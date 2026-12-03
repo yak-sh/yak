@@ -14,6 +14,7 @@ import {
   fields,
   limit,
   line,
+  or,
   order,
   present,
 } from '@yaks/query'
@@ -63,7 +64,7 @@ export let indexing = async (at: FaceStore): Promise<Index> => {
 export let indexRequest = (
   origin: string,
   photo: string,
-  options: { authorized?: true; batch?: string } = {},
+  options: { authorized?: true; batch?: string; copies?: true } = {},
 ): Bundle => ({
   entity: { eid: derivedEid(`face-index|${origin}|${photo}`) },
   face_index_request: { photo, ...options },
@@ -74,9 +75,13 @@ export let queueIndex = async (
   graph: Graph,
   access: Access,
 ): Promise<Bundle[]> => {
-  let { photo: eid, authorized } = argsOf(call)
+  let { photo: eid, authorized, copies } = argsOf(call)
   let photo = String(eid), at = await access(call, graph)
-  if (await imported(graph, at, photo, authorized)) {
+  let done = await imported(graph, at, photo, authorized)
+  let [signed] = copies === true
+    ? await graph.get([photo], ['photo_signature'], at.read)
+    : []
+  if (done && (copies !== true || signed?.photo_signature)) {
     return [said(call, 'This photo is already indexed.')]
   }
   if (!await at.recognition?.()) {
@@ -86,7 +91,10 @@ export let queueIndex = async (
   let job = indexRequest(
     call.entity.eid,
     photo,
-    authorized === true ? { authorized } : {},
+    {
+      ...authorized === true ? { authorized } : {},
+      ...copies === true ? { copies } : {},
+    },
   )
   return [
     job,
@@ -97,10 +105,12 @@ export let queueIndex = async (
   ]
 }
 
-let eligible = [
+let eligible = (copies = false) => [
   present('face_import'),
   present('photo_scanned'),
-  absent('photo_indexed'),
+  copies
+    ? or(absent('photo_indexed'), absent('photo_signature'))
+    : absent('photo_indexed'),
 ]
 
 export let queueIndexes = async (
@@ -110,14 +120,15 @@ export let queueIndexes = async (
 ): Promise<Bundle[]> => {
   let at = await access(call, graph)
   await indexing(at)
-  let rows = await graph.rows(and(...eligible, count()), at.read)
+  let copies = argsOf(call).copies === true
+  let rows = await graph.rows(and(...eligible(copies), count()), at.read)
   let { count: remaining } = reduced('count', rows) as { count: number }
   if (!remaining) {
     return [said(call, 'Every scanned import is already indexed.')]
   }
   let eid = derivedEid(`face-index-batch|${call.entity.eid}`)
   return [
-    { entity: { eid }, face_index_batch: {} },
+    { entity: { eid }, face_index_batch: copies ? { copies } : {} },
     said(call, [
       `Queued the app's scanned imports for indexing (${remaining} remaining at submission).`,
       `Use graph_show with id ${eid} to see when all photo jobs have been scheduled.`,
@@ -131,10 +142,11 @@ export let indexPage = (
   at: FaceStore,
   size: number,
   cursor?: string,
+  copies = false,
 ): Bundle[] | Promise<Bundle[]> =>
   graph.read(
     and(
-      ...eligible,
+      ...eligible(copies),
       fields('entity.eid'),
       order('entity.eid'),
       limit(size),

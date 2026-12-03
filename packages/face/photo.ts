@@ -10,6 +10,14 @@ export type FaceStore = {
   read: ReadOpts
   photo: (eid: string) => Promise<Photo | null>
   open: (eid: string) => Promise<Opened | null>
+  thumbnail?: (eid: string) => Promise<
+    {
+      data: Uint8Array
+      width: number
+      height: number
+      channels: number
+    } | null
+  >
   /** A signed image source when direct resizing cannot take the original. */
   prepare?: (
     eid: string,

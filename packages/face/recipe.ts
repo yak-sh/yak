@@ -113,7 +113,7 @@ export let photoRecipe = (replace = false): Bundle[] =>
   )
 
 /** An app's upload workflow when the space owner directs automatic matching. */
-export let automaticPhotoRecipe = (): Bundle[] =>
+export let automaticPhotoRecipe = (group = false): Bundle[] =>
   recipe([
     {
       name: 'images',
@@ -127,15 +127,21 @@ export let automaticPhotoRecipe = (): Bundle[] =>
       name: 'automatic-index',
       title: 'Match faces when recognition is enabled',
       match: photo + ' .photo_scanned !photo_indexed',
-      write: [call('face_index_photo', { photo: '$photo' })],
+      write: [
+        call('face_index_photo', {
+          photo: '$photo',
+          ...group ? { copies: true } : {},
+        }),
+      ],
       after: ['scan'],
     },
     {
       name: 'automatic-match',
       title: 'Apply confident matches',
       match:
-        '$face .face .face_embedded !identified .face.photo=$photo; $photo !faces_set_aside',
-      write: [call('face_match', { face: '$face' })],
+        '$face .face .face_embedded !identified !face_copy .face.photo=$photo; $photo !faces_set_aside' +
+        (group ? ' .photo_signature' : ''),
+      write: [call('face_match', { face: '$face', ...group ? { group } : {} })],
     },
     {
       name: 'match-confirmed-tag',

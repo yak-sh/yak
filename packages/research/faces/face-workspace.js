@@ -4,19 +4,27 @@ import { AppShell, Button, Card, Modal } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
   asideFaces,
-  confirmGroup,
-  confirmTags,
+  compareFaces,
+  editFaceTags,
   faceFinds,
+  faceNote,
   faces,
   faceSuggestions,
   fillPortrait,
-  mergeGroup,
+  groupTransfer,
   rejectTag,
-  removeTag,
   useReviewFaces,
 } from '@yaks/ux/face-tagger'
-import { Avatar, crop, FaceAction, FaceEditor } from './face-editor.js'
+import { citeName } from './face-clues.js'
+import {
+  Avatar,
+  crop,
+  FaceAction,
+  FaceEditor,
+  similarity,
+} from './face-editor.js'
 import { PhotoDetails } from './photo-details.js'
+import { ReviewBar } from './face-review.js'
 
 const message = (err) => err instanceof Error ? err.message : String(err)
 
@@ -26,18 +34,6 @@ const boxStyle = ({ x, y, w, h }) => ({
   width: w * 100 + '%',
   height: h * 100 + '%',
 })
-
-const useCompactEditor = () => {
-  const [media] = useState(() => matchMedia('(max-width: 560px)'))
-  const [compact, setCompact] = useState(media.matches)
-  useEffect(() => {
-    const sync = () => setCompact(media.matches)
-    media.addEventListener('change', sync)
-    sync()
-    return () => media.removeEventListener('change', sync)
-  }, [media])
-  return compact
-}
 
 function FaceStrip({ rows, api, pick, selected, label, title }) {
   const strip = useRef(null)
@@ -129,32 +125,55 @@ export function FaceWorkspace(
   {
     options,
     photo,
-    firstFace,
+    review,
     anchorPerson,
-    afterReview,
     back,
-    close: closeReview,
+    closeReview,
     archive,
+    status,
+    say,
   },
 ) {
-  const [selected, select] = useState(firstFace)
-  const currentFace = useRef(selected)
-  currentFace.current = selected
-  useEffect(() => () => {
-    currentFace.current = undefined
-  }, [])
+  const [selection, select] = useState()
+  const selected = review ? review.face : selection
+  const queue = review?.queue
   const [busy, setBusy] = useState(false)
-  const [status, say] = useState('')
+  const writing = useRef(false)
+  const [undo, offerUndo] = useState()
+  const [comparison, showComparison] = useState()
   const [imageUrl, setImageUrl] = useState(photo.url)
   const [aspect, setAspect] = useState()
   const [missing, setMissing] = useState(false)
   const [details, setDetails] = useState(() =>
-    !!archive && matchMedia('(min-width: 840px)').matches
+    matchMedia('(min-width: 840px)').matches
   )
-  const compact = useCompactEditor()
   const trigger = useRef(null)
   const swipe = useRef(null)
-  const rows = useRows(options.store, photo.eid ? faces(photo.eid) : '')
+  const detections = useRows(options.store, photo.eid ? faces(photo.eid) : '')
+  const originals = [
+    ...new Set(
+      detections.flatMap((row) =>
+        row.face_copy ? [row.face_copy.original] : []
+      ),
+    ),
+  ]
+  const shared = useRows(
+    options.store,
+    originals.length
+      ? `.entity.eid=${originals.join(',')} .face ?identified ?face_embedded`
+      : '',
+  )
+  const byOriginal = new Map(shared.map((row) => [row.entity.eid, row]))
+  const rows = detections.map((row) => {
+    const original = row.face_copy && byOriginal.get(row.face_copy.original)
+    return original
+      ? {
+        ...row,
+        identified: original.identified,
+        face_embedded: original.face_embedded,
+      }
+      : row
+  })
   const [scan] = useRows(
     options.store,
     photo.eid
@@ -165,6 +184,7 @@ export function FaceWorkspace(
   const active = options.writable && !aside && aspect
     ? rows.find((row) => row.entity.eid === selected)
     : undefined
+  const targetFace = active?.face_copy?.original ?? selected
   const person = active?.identified?.person
   const unknown = person && !options.person(person)
   const [held] = useRows(
@@ -172,18 +192,38 @@ export function FaceWorkspace(
     unknown ? `.entity.eid=${person} ?face_group` : '',
   )
   const group = held?.face_group && person
+  const members = useRows(
+    options.store,
+    group
+      ? `.face .identified.person=${group} .fields=face.photo,identified.person`
+      : '',
+  )
+  const model = active?.face_embedded?.model
+  useEffect(() => {
+    if (!selected || !model) return
+    const abort = new AbortController()
+    compareFaces(options.api, targetFace, abort.signal).then((answer) => {
+      if (!abort.signal.aborted) showComparison({ selected, person, ...answer })
+    }).catch((error) => {
+      if (!abort.signal.aborted) {
+        showComparison({ selected, person, error: message(error) })
+      }
+    })
+    return () => abort.abort()
+  }, [selected, targetFace, model, person])
   const label = (row) => {
     const named = options.person(row.identified?.person)
     return named
       ? options.name(named)
       : row.identified
-      ? 'Unnamed person'
-      : 'Unnamed'
+      ? 'Unnamed group'
+      : 'Unidentified'
   }
   const editing = missing ? undefined : active
   const pick = (eid) => {
     if (busy) return
-    select(eid)
+    if (review) review.pick(eid)
+    else select(eid)
     say('')
   }
   const close = () => {
@@ -202,79 +242,143 @@ export function FaceWorkspace(
     }
   }
   const navigate = (direction, unnamed) => {
+    if (queue) {
+      const move = direction < 0 ? queue.previous : queue.next
+      move?.()
+      return !!move
+    }
     const target = next(direction, unnamed)
     if (target) pick(target)
     return !!target
   }
   const run = async (act) => {
-    if (busy) return
+    if (writing.current) return
+    writing.current = true
     setBusy(true)
     say('')
     try {
       await act()
+      return true
     } catch (error) {
       say(message(error))
     } finally {
       setBusy(false)
+      writing.current = false
     }
   }
-  const changed = async (write, saved, after) => {
-    say('')
-    try {
-      await write()
-    } catch (error) {
-      say(message(error))
-      return
-    }
-    say(saved)
-    try {
-      await after?.()
-    } catch (error) {
-      say('Tag saved. ' + message(error))
-    }
-  }
-  const save = (target, newName) => {
-    if (busy || unknown && !held) return
-    const write = () =>
-      group
-        ? mergeGroup(
-          options.store,
-          group,
-          target,
-          newName && options.createPerson(newName),
-          rows.filter((row) => row.identified?.person === group)
-            .map((row) => row.entity.eid),
-        )
-        : confirmTags(options.store, [{ face: selected, person: target }])
-    const saving = changed(write, 'Tag saved', () => {
-      if (anchorPerson && currentFace.current === selected) {
-        afterReview(selected)
-      }
-      if (newName || options.person(target)) {
-        return fillPortrait(options.store, target, options.portrait)
-      }
+  const changed = (write, saved) =>
+    run(async () => {
+      const inverse = await write()
+      offerUndo(() => () =>
+        run(async () => {
+          await inverse()
+          offerUndo(undefined)
+          say('Change undone.')
+        })
+      )
+      say(saved)
     })
-    if (!anchorPerson) select(next(1, true))
-    return saving
+  const transfer = (target, extra = []) => {
+    const { patch, inverse } = groupTransfer(
+      group,
+      target,
+      held.face_group.touched,
+    )
+    return editFaceTags(
+      options.store,
+      members.map(({ entity }) => ({
+        face: entity.eid,
+        before: group,
+        after: target,
+      })),
+      [patch, ...extra],
+      [inverse],
+    )
+  }
+  const save = (target, newName, clue) => {
+    if (unknown && !held || group && !members.length) return
+    const name = newName ?? options.name(options.person(target))
+    const citation = clue &&
+      { ...citeName(targetFace, clue), entity: { eid: crypto.randomUUID() } }
+    const extra = [
+      ...newName
+        ? [{ entity: { eid: target }, ...options.createPerson(newName) }]
+        : [],
+      ...citation ? [citation] : [],
+    ]
+    return changed(
+      async () => {
+        const reverse = group
+          ? await transfer(target, extra)
+          : await editFaceTags(options.store, [{
+            face: targetFace,
+            before: person,
+            after: target,
+          }], extra)
+        let undoPortrait
+        try {
+          undoPortrait = await fillPortrait(
+            options.store,
+            target,
+            options.portrait,
+          )
+        } catch (error) {
+          globalThis.reportError?.(error)
+        }
+        return () =>
+          reverse([
+            ...undoPortrait ? [undoPortrait] : [],
+            ...citation ? [{ entity: citation.entity, $delete: true }] : [],
+          ])
+      },
+      group
+        ? 'Tagged ' + members.length + ' faces as ' + name + '.'
+        : 'Tagged this face as ' + name + '.',
+    )
   }
   const reject = async (face, target) => {
     await rejectTag(options.store, { face, person: target })
-    if (target === anchorPerson) afterReview(face)
-    say('Suggestion dismissed')
+    say('Suggestion dismissed.')
   }
-  const groupFaces = (similar) =>
-    changed(
+  const combine = (match) => {
+    if (match.kind === 'group') {
+      return group
+        ? changed(() => transfer(match.person), 'Groups merged.')
+        : changed(() =>
+          editFaceTags(options.store, [
+            { face: targetFace, after: match.person },
+          ]), 'Added this face to the unnamed group.')
+    }
+    const target = group ?? crypto.randomUUID()
+    return changed(
       () =>
-        group
-          ? confirmTags(
-            options.store,
-            similar.map((face) => ({ face, person: group })),
-          )
-          : confirmGroup(options.store, [selected, ...similar]),
-      'Unnamed person saved',
+        editFaceTags(
+          options.store,
+          [
+            ...group ? [] : [{ face: targetFace, after: target }],
+            { face: match.face, after: target },
+          ],
+          group
+            ? []
+            : [{ entity: { eid: target }, face_group: { sample: targetFace } }],
+        ),
+      group
+        ? 'Added the comparison face to the group.'
+        : 'Grouped two faces without a name.',
     )
+  }
   const untag = () =>
-    changed(() => removeTag(options.store, selected), 'Tag removed')
+    changed(
+      () => editFaceTags(options.store, [{ face: targetFace, before: person }]),
+      group
+        ? 'Split this face from the group.'
+        : 'Removed the name from this face.',
+    )
+  const saveNote = (id, text, before) =>
+    changed(async () => {
+      await options.store.apply([faceNote(id, text, before)])
+      return () => options.store.apply([faceNote(id, before ?? '', text)])
+    }, text ? 'Note saved.' : 'Note removed.')
   const keys = (event) => {
     if (event.defaultPrevented) return
     if (event.key === 'Escape' && selected && !busy) {
@@ -282,18 +386,16 @@ export function FaceWorkspace(
       close()
     } else if (
       ['ArrowLeft', 'ArrowRight'].includes(event.key) && !busy &&
-      !event.target.matches('[role=combobox]')
+      !event.target.closest(
+        'input, textarea, [contenteditable=true], .FaceReview_ClueBoard',
+      )
     ) {
       const direction = event.key === 'ArrowLeft' ? -1 : 1
       if (
-        selected || !archive
-          ? navigate(direction, true)
-          : archive.move(direction)
+        selected || review ? navigate(direction, true) : archive.move(direction)
       ) event.preventDefault()
     }
   }
-  const turn = (direction) =>
-    archive ? archive.move(direction) : navigate(direction, false)
   const copy = () =>
     run(async () => {
       await navigator.clipboard.writeText(location.href)
@@ -301,8 +403,8 @@ export function FaceWorkspace(
     })
   const swipeStart = (event) => {
     if (
-      archive && event.pointerType === 'touch' &&
-      !event.target.closest('button, input, a, .FaceReview_Popover')
+      event.pointerType === 'touch' &&
+      !event.target.closest('button, input, a, .FaceReview_ClueBoard')
     ) {
       swipe.current = { x: event.clientX, y: event.clientY }
     }
@@ -314,9 +416,24 @@ export function FaceWorkspace(
     const dx = event.clientX - start.x
     const dy = event.clientY - start.y
     if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      archive.move(dx > 0 ? -1 : 1)
+      const direction = dx > 0 ? -1 : 1
+      if (review) navigate(direction, false)
+      else archive.move(direction)
     }
   }
+  const setAside = photo.eid && options.writable && h(Button, {
+    type: 'button',
+    className: 'FaceReview_SetAside',
+    onClick: () => {
+      if (!review) select(undefined)
+      say('')
+      void options.store.apply([asideFaces(photo.eid, !aside)])
+        .catch((error) => say(message(error)))
+    },
+  }, aside ? 'Restore faces' : 'Set aside faces')
+  const faceIndex = rows.findIndex((row) => row.entity.eid === selected)
+  const step = (direction) =>
+    next(direction, false) ? () => navigate(direction, false) : null
   const scanStatus = aside
     ? 'Faces set aside'
     : rows.length || scan?.photo_scanned
@@ -335,49 +452,50 @@ export function FaceWorkspace(
     },
     h(FaceAction, {
       icon: 'left',
-      label: archive ? 'Previous photo' : 'Previous face',
-      disabled: busy || (archive ? !archive.previous : !next(-1, false)),
-      onClick: () => turn(-1),
+      label: 'Previous photo',
+      disabled: busy || !archive.previous,
+      onClick: () => archive.move(-1),
     }),
     h(FaceAction, {
       icon: 'right',
-      label: archive ? 'Next photo' : 'Next face',
-      disabled: busy || (archive ? !archive.next : !next(1, false)),
-      onClick: () => turn(1),
+      label: 'Next photo',
+      disabled: busy || !archive.next,
+      onClick: () => archive.move(1),
     }),
-    archive && h(FaceAction, {
+    h(FaceAction, {
       icon: 'info',
       label: details ? 'Hide photo details' : 'Show photo details',
+      disabled: !!editing,
       'aria-pressed': details,
       onClick: () => setDetails(!details),
     }),
-    archive && options.writable && h(FaceAction, {
+    archive.act && options.writable && h(FaceAction, {
       icon: 'edit',
       label: 'Edit photo',
-      onClick: () => archive.act('photoedit'),
+      onClick: () => archive.act(archive.edit),
     }),
-    archive && options.writable && h(FaceAction, {
+    archive.act && options.writable && h(FaceAction, {
       icon: 'link',
       label: 'Link a person to the photo',
-      onClick: () => archive.act('photolink'),
+      onClick: () => archive.act(archive.link),
     }),
-    archive &&
-      h(FaceAction, {
-        icon: 'share',
-        label: 'Copy photo link',
-        onClick: copy,
-      }),
-    photo.eid && options.writable && h(Button, {
-      type: 'button',
-      className: 'FaceReview_SetAside',
-      onClick: () => {
-        select(undefined)
-        say('')
-        void options.store.apply([asideFaces(photo.eid, !aside)])
-          .catch((error) => say(message(error)))
-      },
-    }, aside ? 'Restore faces' : 'Set aside faces'),
+    h(FaceAction, {
+      icon: 'share',
+      label: 'Copy photo link',
+      onClick: copy,
+    }),
+    !review && setAside,
   )
+  const faceActions = review && h(ReviewBar, {
+    face: !aside && faceIndex >= 0
+      ? 'Face ' + (faceIndex + 1) + ' of ' + rows.length
+      : undefined,
+    left: queue ? queue.left : undefined,
+    previous: busy ? null : queue ? queue.previous : step(-1),
+    next: busy ? null : queue ? queue.next : step(1),
+    skip: queue ? (busy ? null : queue.skip) : undefined,
+    setAside,
+  })
   return h(
     AppShell,
     { mod: 'fill', className: 'FaceReview_Workspace', onKeyDown: keys },
@@ -385,17 +503,20 @@ export function FaceWorkspace(
       title: photo.alt || 'Photo',
       subtitle: h('small', { className: 'FaceReview_Meta' }, scanStatus),
       className: 'FaceReview_Head',
-      close: { onClick: closeReview },
       leading: back && h(FaceAction, {
         icon: 'back',
-        label: 'Back to person suggestions',
+        label: anchorPerson ? 'Back to person suggestions' : 'Back to document',
         onClick: back,
       }),
-      actions,
+      close: { onClick: closeReview },
+      actions: [actions, faceActions],
     }),
     h(
       AppShell.Body,
-      { className: 'FaceReview_Body' },
+      {
+        className: 'FaceReview_Body',
+        'data-identifying': editing ? '' : undefined,
+      },
       h(
         AppShell.Canvas,
         {
@@ -461,40 +582,40 @@ export function FaceWorkspace(
                 )
               ),
             ),
-          status && h('p', {
+          !editing && status && h('p', {
             className: 'FaceReview_Status',
             role: 'status',
           }, status),
         ),
-        editing && h(FaceEditor, {
-          key: editing.entity.eid,
-          options,
-          active: editing,
-          photo,
-          group,
-          anchor: anchorPerson,
-          trigger,
-          compact,
-          onKeyDown: compact ? undefined : keys,
-          person: editing.identified && label(editing),
-          run,
-          busy,
-          save,
-          reject,
-          navigate,
-          close,
-          untag,
-          groupFaces,
-        }),
       ),
-      archive && details &&
-        h(PhotoDetails, {
-          archive,
-          options,
-          faces: rows,
-          photo,
-          close: closeReview,
-        }),
+      editing && h(FaceEditor, {
+        key: editing.entity.eid,
+        options,
+        active: editing,
+        photo,
+        rows,
+        group,
+        members,
+        anchor: anchorPerson,
+        comparison:
+          comparison?.selected === selected && comparison.person === person
+            ? comparison
+            : undefined,
+        person: editing.identified && label(editing),
+        run,
+        busy,
+        save,
+        reject,
+        close,
+        untag,
+        combine,
+        status,
+        undo,
+        saveNote,
+        navigate: back && anchorPerson ? back : navigate,
+      }),
+      details && !editing &&
+        h(PhotoDetails, { archive, options, faces: rows, photo }),
     ),
     aside && options.writable && h(NotableFinds, {
       photo: photo.eid,
@@ -515,46 +636,28 @@ export function FaceWorkspace(
 
 export function PersonSuggestions({ options, person, open, close }) {
   const [result, setResult] = useState(null)
-  const [handled, setHandled] = useState([])
-  const [status, say] = useState('')
   useEffect(() => {
     const abort = new AbortController()
-    faceSuggestions(options.api, { person }, abort.signal).then((found) => {
-      if (!abort.signal.aborted) setResult({ found })
-    }).catch((error) => {
+    faceSuggestions(options.api, { person, grouped: true }, abort.signal).then(
+      (found) => {
+        if (!abort.signal.aborted) setResult({ found })
+      },
+    ).catch((error) => {
       if (!abort.signal.aborted) setResult({ error: message(error) })
     })
     return () => abort.abort()
   }, [person, options])
-  const ids = (result?.found ?? []).map(({ face }) => face).filter((face) =>
-    !handled.includes(face)
-  )
+
+  const ids = (result?.found ?? []).map(({ face }) => face)
   const rows = useReviewFaces(
     options.store,
     ids.length
-      ? `.entity.eid=${ids.join(',')} .face ?portrait !identified`
+      ? `.entity.eid=${ids.join(',')} .face ?portrait ?identified`
       : '',
   )
-  const ranked = ids.flatMap((id) =>
-    rows.filter((row) => row.entity.eid === id)
-  )
-  const review = async (face, accept) => {
-    setHandled((rows) => [...rows, face])
-    say('')
-    try {
-      if (accept) await confirmTags(options.store, [{ face, person }])
-      else await rejectTag(options.store, { face, person })
-      say(accept ? 'Tag saved' : 'Suggestion dismissed')
-    } catch (error) {
-      setHandled((rows) => rows.filter((id) => id !== face))
-      say(message(error))
-      return
-    }
-    if (accept) {
-      await fillPortrait(options.store, person, options.portrait)
-        .catch((error) => say('Tag saved. ' + message(error)))
-    }
-  }
+  const by = new Map(rows.map((row) => [row.entity.eid, row]))
+  const ranked = (result?.found ?? []).filter(({ face }) => by.has(face))
+
   return h(
     AppShell,
     { mod: 'fill', className: 'FaceReview_Workspace' },
@@ -571,10 +674,15 @@ export function PersonSuggestions({ options, person, open, close }) {
     h(
       'div',
       { className: 'FaceReview_Collection' },
-      ranked.map((row) =>
-        h(
+      ranked.map(({ face, score }) => {
+        const row = by.get(face)
+        return h(
           Card.Frame,
-          { as: 'div', key: row.entity.eid, className: 'FaceReview_Card' },
+          {
+            as: 'div',
+            key: face,
+            className: 'FaceReview_Card',
+          },
           h(
             Button,
             {
@@ -583,24 +691,15 @@ export function PersonSuggestions({ options, person, open, close }) {
               onClick: () => open(row),
             },
             h(Avatar, { src: crop(options.api, row) }),
-            options.title(row.face.photo),
-          ),
-          h(
-            'div',
-            { className: 'FaceReview_CardActions' },
-            h(FaceAction, {
-              icon: 'check',
-              label: 'Confirm match',
-              onClick: () => review(row.entity.eid, true),
-            }),
-            h(FaceAction, {
-              icon: 'cross',
-              label: 'Reject match',
-              onClick: () => review(row.entity.eid, false),
-            }),
+            h(
+              'span',
+              null,
+              options.title(row.face.photo),
+              h('small', null, similarity(score)),
+            ),
           ),
         )
-      ),
+      }),
       !ranked.length && h(
         'p',
         { role: 'status' },
@@ -609,7 +708,5 @@ export function PersonSuggestions({ options, person, open, close }) {
           : 'Looking for matching photos…',
       ),
     ),
-    status &&
-      h('p', { className: 'FaceReview_Status', role: 'status' }, status),
   )
 }

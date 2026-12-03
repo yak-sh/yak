@@ -874,41 +874,42 @@ The complete list of reserved names:
     domain_renewal domain_renewal_paid domain_renewals_due domain_transfer
     domain_transfer_answer donation_loan draft draft_rows draft_writer
     durable_retirement edge effect email entity entry error event exception
-    execution face face_embed_request face_embed_work face_embedded
-    face_group face_import face_index_batch face_index_expand
+    execution face face_copy face_embed_request face_embed_work
+    face_embedded face_group face_import face_index_batch face_index_expand
     face_index_request face_index_work face_merged face_name_request
-    face_name_suggestion face_recognition face_rejection face_review
-    face_scan_request face_scan_work faces_set_aside failed favorite
-    featured fee feed feedback file file_retirement filed finding fired form
-    form_guest form_mail form_phone form_post former free_ai_budget
-    free_spaces friend_invite fund fund_receipt fundraiser_confirmed
-    fundraiser_offer fundraiser_page fundraiser_published
-    fundraiser_purchase fundraiser_released fundraiser_revision gallery
-    geocode gift git_backfill gitobj gmail_cursor gmail_mailbox gmail_poll
-    grant grants_listed handoff_spent heard heard_turn hearing held
-    history_pruned holds home hook hostname identified image inference
-    install installed integration integration_install interrupted invite
-    inviting key keyword_replies knock last_deploy lease lent lines located
-    made mail mail_answered mail_dismissed mail_domain mail_post mail_task
-    mcp_list mcp_server member memory mentions metadata metadata_extract
-    meter miss model model_estimate model_reservation model_result newcomer
-    newcomer_builds notice notice_confirmed notice_letter notice_posted
-    notice_subscription notified notify_deaths notify_trash oauth_grant
-    occupancy occurrence offer openai opened openrouter operator
-    operator_alerts operator_credit operator_reach order output output_of
-    outreach_batch outreach_letter outreach_read outreach_trial
-    outreach_write outreach_written own_number page_purge parent pending
-    pending_upload pending_upload_failed person person_name persona phone
-    phone_line phone_login phone_release phone_slow photo_indexed
-    photo_scanned plan play_invite portrait preview price pro_grant product
-    project proposed provider provisional public_file published purge_pages
-    push_subscription quarantined question questions rating reads recalled
-    recipient reconnecting ref referenced refund_failed refund_request
-    refund_retry refund_sale refund_sent refusal refusal_report
-    register_domain register_writes registration relationship release_remake
-    release_view renew_domain_order renew_domains renew_transferred_domain
-    report report_refusals repository representation requires restored
-    result retired revision role_free_spaces rtc rtc_lapse sale_access
+    face_name_suggestion face_note face_recognition face_rejection
+    face_review face_scan_request face_scan_work faces_set_aside failed
+    favorite featured fee feed feedback file file_retirement filed finding
+    fired form form_guest form_mail form_phone form_post former
+    free_ai_budget free_spaces friend_invite fund fund_receipt
+    fundraiser_confirmed fundraiser_offer fundraiser_page
+    fundraiser_published fundraiser_purchase fundraiser_released
+    fundraiser_revision gallery geocode gift git_backfill gitobj
+    gmail_cursor gmail_mailbox gmail_poll grant grants_listed handoff_spent
+    heard heard_turn hearing held history_pruned holds home hook hostname
+    identified image inference install installed integration
+    integration_install interrupted invite inviting key keyword_replies
+    knock last_deploy lease lent lines located made mail mail_answered
+    mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
+    member memory mentions metadata metadata_extract meter miss model
+    model_estimate model_reservation model_result newcomer newcomer_builds
+    notice notice_confirmed notice_letter notice_posted notice_subscription
+    notified notify_deaths notify_trash oauth_grant occupancy occurrence
+    offer openai opened openrouter operator operator_alerts operator_credit
+    operator_reach order output output_of outreach_batch outreach_letter
+    outreach_read outreach_trial outreach_write outreach_written own_number
+    page_purge parent pending pending_upload pending_upload_failed person
+    person_name persona phone phone_line phone_login phone_release
+    phone_slow photo_copy photo_indexed photo_scanned photo_signature plan
+    play_invite portrait preview price pro_grant product project proposed
+    provider provisional public_file published purge_pages push_subscription
+    quarantined question questions rating reads recalled recipient
+    reconnecting ref referenced refund_failed refund_request refund_retry
+    refund_sale refund_sent refusal refusal_report register_domain
+    register_writes registration relationship release_remake release_view
+    renew_domain_order renew_domains renew_transferred_domain report
+    report_refusals repository representation requires restored result
+    retired revision role_free_spaces rtc rtc_lapse sale_access
     sale_artifact satisfies screen screenshot secret seeded seller sender
     sending serves service_checkout service_quote session session_input
     session_result session_resume session_run sessions_ended sfu shared

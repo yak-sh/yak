@@ -22,8 +22,14 @@ export type TagStore = {
   apply: (bundles: Bundle[]) => unknown
 }
 
+type TagReceipt = { bundles: Bundle[] }
+
 export type Tag = { face: string; person: string }
 export type Match = { face: string; person?: string; score: number }
+export type ReviewMatch = Match & {
+  kind: 'person' | 'group' | 'face'
+  photo: string
+}
 export type FaceFind = Match & { source: string; photo: string }
 export type Frame = { eid: string; url: string; alt?: string }
 export type Portrait = {
@@ -51,7 +57,7 @@ export type Face = Bundle & {
 
 /** A face row projected with its portrait and confirmed person. */
 export let faces = (photo: string): string =>
-  line`.face.photo=${photo} ?portrait ?identified ?face_embedded`
+  line`.face.photo=${photo} ?portrait ?identified ?face_embedded ?face_copy`
 
 /** One photo mark governs its current and future detections. */
 export let asideFaces = (photo: string, setAside: boolean): Bundle => ({
@@ -78,10 +84,31 @@ export let lookup = async (
 /** Read review suggestions for a face or for a person's confirmed examples. */
 export let faceSuggestions = async (
   url: URL,
-  target: { face: string } | { person: string },
+  target: { face: string } | { person: string; grouped?: boolean },
   signal?: AbortSignal,
 ): Promise<Match[]> =>
-  await faceMatches(url, { ...target, suggest: '1' }, signal)
+  await faceMatches(
+    url,
+    'face' in target ? { face: target.face, suggest: '1' } : {
+      person: target.person,
+      suggest: '1',
+      ...target.grouped ? { grouped: '1' } : {},
+    },
+    signal,
+  )
+
+/** One read returns named, grouped and unassigned comparison faces. */
+export let compareFaces = async (
+  url: URL,
+  face: string,
+  signal?: AbortSignal,
+): Promise<{ matches: ReviewMatch[]; enabled: boolean }> => {
+  let answer = await faceAnswer(url, { face, review: '1' }, signal)
+  return {
+    matches: (answer.matches ?? []) as ReviewMatch[],
+    enabled: answer.enabled !== false,
+  }
+}
 
 let faceMatches = async (
   url: URL,
@@ -93,7 +120,7 @@ let faceAnswer = async (
   url: URL,
   params: Record<string, string>,
   signal?: AbortSignal,
-): Promise<{ matches?: Match[]; finds?: FaceFind[] }> => {
+): Promise<{ enabled?: boolean; matches?: Match[]; finds?: FaceFind[] }> => {
   let at = new URL('face/matches', url)
   at.search = new URLSearchParams(params).toString()
   let response = await fetch(at, { signal })
@@ -158,6 +185,73 @@ export let confirmTags = async (
   if (tags.length) await store.apply(tags.map(identify))
 }
 
+export type FaceEdit = { face: string; before?: string; after?: string }
+
+/** Guard a group transfer against a membership change since it was shown. */
+export let groupTransfer = (
+  group: string,
+  person: string,
+  touched?: string,
+): { patch: Bundle; inverse: Bundle } => ({
+  patch: {
+    entity: { eid: group },
+    face_merged: { person },
+    $was: {
+      face_group: { touched: touched == null ? null : token(touched) },
+      face_merged: { person: null },
+    },
+  },
+  inverse: {
+    entity: { eid: group },
+    face_merged: null,
+    $was: { face_merged: { person: token(person) } },
+  },
+})
+
+/** Compare a value against the store's current field token. */
+export let faceNote = (id: string, text: string, before?: string): Bundle => ({
+  entity: { eid: id },
+  face_note: text ? { text } : null,
+  $was: { face_note: { text: before ? token(before) : null } },
+})
+
+/** Save face assignments and return an inverse guarded against later edits. */
+export let editFaceTags = async (
+  store: TagStore,
+  edits: FaceEdit[],
+  accompanying: Bundle[] = [],
+  inverse: Bundle[] = [],
+): Promise<(extra?: Bundle[]) => Promise<void>> => {
+  let patch = (face: string, person: string | undefined): Bundle =>
+    person
+      ? identify({ face, person })
+      : { entity: { eid: face }, identified: null }
+  let result = await store.apply([
+    ...accompanying,
+    ...edits.map(({ face, before, after }) => ({
+      ...patch(face, after),
+      $was: { identified: { person: before == null ? null : token(before) } },
+    })),
+  ]) as TagReceipt
+  let saved = new Map(result.bundles.map((row) => [row.entity.eid, row]))
+  return async (extra = []) => {
+    await store.apply([
+      ...inverse,
+      ...extra,
+      ...edits.map(({ face, before, after }) => {
+        let updated = (saved.get(face)?.updated as { at?: string })?.at
+        return {
+          ...patch(face, before),
+          $was: {
+            identified: { person: after == null ? null : token(after) },
+            ...updated ? { updated: { at: token(updated) } } : {},
+          },
+        }
+      }),
+    ])
+  }
+}
+
 /** Dismiss one suggestion wherever the app presents it. */
 export let rejectTag = async (store: TagStore, tag: Tag): Promise<void> => {
   await store.apply([{
@@ -218,7 +312,7 @@ export let fillPortrait = async (
   store: TagStore,
   person: string,
   field: Portrait,
-): Promise<void> => {
+): Promise<Bundle | undefined> => {
   if (await field.present?.(person)) return
   let [row] = await store.query(line`.entity.eid=${person} *`)
   if (!row || set(row, field) != null) return
@@ -239,6 +333,12 @@ export let fillPortrait = async (
   } catch (error) {
     let [after] = await store.query(line`.entity.eid=${person} *`)
     if (set(after, field) == null) throw error
+    return
+  }
+  return {
+    entity: { eid: person },
+    [component]: { [property]: null },
+    $was: { [component]: { [property]: token(best.portrait.artifact) } },
   }
 }
 

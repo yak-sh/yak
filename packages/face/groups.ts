@@ -5,6 +5,7 @@ import { token } from '@yaks/graph/sha256'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import type { Access, FaceStore } from './tools.ts'
+import { canonicalFace } from './copies.ts'
 
 let comp = (row: Bundle | undefined, name: string) =>
   row?.[name] as Comp | undefined
@@ -53,7 +54,13 @@ export let confirmGroup = async (
 ) => {
   let { faces } = argsOf(call)
   let at = await access(call, graph), by = editor(at)
-  let ids = [...new Set(faces as string[])]
+  let ids = [
+    ...new Set(
+      await Promise.all(
+        (faces as string[]).map((face) => canonicalFace(graph, face, at.read)),
+      ),
+    ),
+  ]
   if (!ids.length) throw new CallError('face', 'Choose faces to confirm')
   let group = derivedEid('face-group|' + call.entity.eid)
   let [held] = await graph.get([group], ['face_group', 'face_merged'], at.read)
@@ -99,7 +106,7 @@ export let mergeGroup = async (call: Bundle, graph: Graph, access: Access) => {
     group = String(args.group),
     person = String(args.person)
   let at = await access(call, graph)
-  editor(at)
+  let by = editor(at)
   if (group == person) {
     throw new CallError('person', 'Choose a different person')
   }
@@ -130,7 +137,10 @@ export let mergeGroup = async (call: Bundle, graph: Graph, access: Access) => {
     },
     ...faces.map((row): Bundle => ({
       entity: row.entity,
-      identified: { person },
+      identified: !target?.face_group && row.entity.eid === from.sample &&
+          comp(row, 'identified')?.score != null
+        ? { person, by, at: new Date().toISOString(), score: null }
+        : { person },
       $was: { identified: { person: token(group) } },
     })),
     ...make ? [{ ...make, entity: { eid: person } }] : [],

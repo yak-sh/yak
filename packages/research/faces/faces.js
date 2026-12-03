@@ -1,4 +1,5 @@
 import { h, render } from 'preact'
+import { useState } from 'preact/hooks'
 import store from './api/client.js'
 import {
   automaticPhotoRecipe,
@@ -9,12 +10,23 @@ import {
 import { Button } from '@yaks/ui/parts'
 import { kits, themes } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
-import { useReviewFaces, useUnnamedFaces } from '@yaks/ux/face-tagger'
+import { useRows } from '@yaks/ux'
+import { useUnnamedFaces } from '@yaks/ux/face-tagger'
 import { bindUploads } from '@yaks/ux/upload'
 import { db, person, photoUrl } from './data.js'
 import { Avatar, crop } from './face-editor.js'
+import { archiveClues } from './archive-clues.js'
+import { reviewNeighbors, usePendingFaces } from './face-review.js'
 import { FaceWorkspace, PersonSuggestions } from './face-workspace.js'
 import { PhotoGrid } from './photo-details.js'
+import { recordHref } from './navigation.js'
+import {
+  facePaintingCrop,
+  isPainting,
+  paintingOf,
+  paintingsOf,
+  paintingSource,
+} from './portraits.js'
 
 const api = new URL('./api/', document.baseURI)
 const galleryRule = '828330ac-eb6e-4f82-97bb-d219a34b3e0d'
@@ -30,6 +42,27 @@ const blobUrl = (id) => new URL('blob/' + id, api).href
 const records = () => [...db.photos, ...db.documents]
 const record = (id) => records().find((row) => file(row) === id)
 const title = (id) => record(id)?.doc?.title || 'Archive photo'
+const photoContext = (id) => {
+  const row = record(id)
+  return {
+    row,
+    title: row?.doc.title || 'Archive photo',
+    date: row?.date,
+    place: row?.place,
+    url: blobUrl(id),
+    people: [
+      ...db.photoLinks.filter((link) => link.photo === row?.eid),
+      ...db.documentLinks.filter((link) => link.document === row?.eid),
+    ].map((link) => link.subject),
+  }
+}
+
+const archiveHref = (tab, id) =>
+  tab === 'tree'
+    ? routes.personHref(id)
+    : tab === 'research'
+    ? routes.sourceHref(id)
+    : recordHref(tab, id)
 
 const clue = (label, values, source) => {
   const text = values.filter(Boolean).join(' · ').slice(0, 800)
@@ -66,6 +99,43 @@ const clues = ({ eid }) =>
     ]
   })
 
+const sourceLink = (source, image, photo) => {
+  const text = db.documentTexts.find((item) => item.eid === source)
+  const document = db.documents.find((item) =>
+    item.eid === source || item.eid === text?.document ||
+    (source && file(item) === source)
+  )
+  if (document) {
+    return {
+      title: document.doc.title,
+      href: recordHref('documents', document.eid),
+    }
+  }
+  const archive = db.sources.find((item) => item.eid === source)
+  if (archive) {
+    return { title: archive.doc.title, href: routes.sourceHref(archive.eid) }
+  }
+  const member = person(source)
+  if (member) {
+    return { title: name(member), href: routes.personHref(member.eid) }
+  }
+  const picture =
+    db.photos.find((item) =>
+      item.eid === source || (source && file(item) === source) ||
+      (image && file(item) === image)
+    ) ?? record(photo)
+  const tab = db.documents.includes(picture) ? 'documents' : 'photos'
+  return {
+    title: picture?.doc?.title ?? 'Open source photo',
+    href: picture ? recordHref(tab, picture.eid) : blobUrl(image ?? photo),
+  }
+}
+
+const clueSource = ({ source, image }, photo) => ({
+  ...sourceLink(source, image, photo),
+  image: image && blobUrl(image),
+})
+
 const options = {
   store,
   api,
@@ -73,12 +143,21 @@ const options = {
   name,
   photoUrl,
   title,
-  openPhoto: (address) => {
-    const photo = db.photos.find((row) => file(row) === address)
-    if (photo && routes) routes.open(photo.eid)
-    else photoView(address)
-  },
+  photoContext,
+  evidence: (photo, faces, metadata, active, uploads) =>
+    archiveClues(
+      photoContext(photo.eid),
+      db,
+      name,
+      archiveHref,
+      active,
+      faces,
+      metadata,
+      uploads,
+    ),
+  openPhoto: (address) => routes.open(record(address)?.eid ?? address),
   clues,
+  clueSource,
   people: () => db.people,
   portrait: {
     component: 'ancestor_person',
@@ -110,26 +189,6 @@ const show = (view) => {
   if (!dialog().open) dialog().showModal()
   viewport()
 }
-const photoView = (
-  id,
-  firstFace,
-  anchorPerson,
-  afterReview,
-  label = title(id),
-) =>
-  show(
-    h(FaceWorkspace, {
-      key: id + '|' + (firstFace ?? ''),
-      options,
-      photo: { eid: id, url: blobUrl(id), alt: label },
-      firstFace,
-      anchorPerson,
-      afterReview,
-      back: anchorPerson ? () => reviewPerson(anchorPerson) : undefined,
-      close,
-    }),
-  )
-
 export const canReviewFaces = () => editor
 export const canScan = (photo) => {
   const address = file(photo) ?? ''
@@ -137,30 +196,16 @@ export const canScan = (photo) => {
     (sha.test(address) || legacyImage.test(address) && !address.includes('..'))
 }
 
-export async function reviewPhoto(photo) {
-  if (!canScan(photo)) return
-  const address = file(photo)
-  if (sha.test(address)) {
-    photoView(address)
-    return
-  }
-  const name = address.split('/').pop()
-  const [uploaded] = await store.query(
-    `.attachment.name=${
-      JSON.stringify(name)
-    } .attachment.blob .order=-created.at .limit=1`,
-  )
-  if (!uploaded) {
-    throw Error('This archived image is waiting for its face scan.')
-  }
-  photoView(
-    uploaded.attachment.blob,
-    undefined,
-    undefined,
-    undefined,
-    photo.doc.title,
-  )
+export function reviewPhoto(photo) {
+  if (canScan(photo)) routes.open(photo.eid, { review: 'photo' })
 }
+
+const openFace = ({ entity, face }, review, person) =>
+  routes.open(record(face.photo)?.eid ?? face.photo, {
+    review,
+    face: entity.eid,
+    person,
+  })
 
 export function reviewPerson(id) {
   if (!editor || !person(id)) return
@@ -169,8 +214,7 @@ export function reviewPerson(id) {
     options,
     person: id,
     close,
-    open: ({ entity, face }) =>
-      photoView(face.photo, entity.eid, id, () => reviewPerson(id)),
+    open: (face) => openFace(face, 'person', id),
   }))
 }
 
@@ -178,7 +222,17 @@ export function drawPhotoGrid() {
   render(
     h(PhotoGrid, {
       store,
-      photos: db.photos,
+      photos: db.photos.filter((row) => {
+        if (facePaintingCrop(row)) return false
+        const source = paintingSource(row)
+        return !source || !db.photos.some((item) => item.eid === source)
+      }).map((row) => {
+        const painting = db.portraits === 'paintings' && !isPainting(row) &&
+          paintingOf(row.eid)
+        return painting || isPainting(row)
+          ? { ...row, display: painting?.image, painted: true }
+          : row
+      }),
       photoUrl,
       href: routes?.href ?? ((id) => '#photos?id=' + encodeURIComponent(id)),
     }),
@@ -186,67 +240,142 @@ export function drawPhotoGrid() {
   )
 }
 
-export function syncPhotoRoute(id) {
-  if (!routes) return
-  const index = db.photos.findIndex((photo) => photo.eid === id)
-  const row = db.photos[index]
-  if (!row) {
-    if (routedPhoto && dialog().open) close()
-    routedPhoto = undefined
-    return
-  }
-  if (routedPhoto === id && dialog().open) return
-  routedPhoto = id
-  const address = file(row)
-  const eid = sha.test(address ?? '') ? address : undefined
-  const original = row.image
+function PhotoView({ id, row, search }) {
+  const [status, say] = useState('')
+  const index = db.photos.indexOf(row)
+  const document = db.documents.includes(row)
+  const address = file(row) ?? id
+  const original = row?.image ?? (document ? row.file : undefined)
   const originalUrl =
     original && (/^https:\/\//i.test(original) || sha.test(original) ||
         legacyImage.test(original) && !original.includes('..'))
-      ? photoUrl(original)
+      ? original.startsWith('documents/') ? './' + original : photoUrl(original)
       : undefined
-  const url = eid ? blobUrl(eid) : originalUrl
-  const source = db.sources.find((source) => source.eid === row.source)
-  show(h(FaceWorkspace, {
-    key: id,
+  const legacy = legacyImage.test(address) && !address.includes('..')
+  const [uploaded] = useRows(
+    store,
+    legacy
+      ? `.attachment.name=${
+        JSON.stringify(address.split('/').pop())
+      } .attachment.blob .order=-created.at .limit=1`
+      : '',
+  )
+  const eid = sha.test(address) ? address : uploaded?.attachment.blob
+  const source = db.sources.find((source) => source.eid === row?.source)
+  const paintedFrom = !document && paintingSource(row)
+  const sourcePhoto = paintedFrom &&
+    db.photos.find((item) => item.eid === paintedFrom)
+  const mode = editor && search.get('review')
+  const queued = mode === 'queue'
+  const selected = search.get('face') ?? undefined
+  const anchor = mode === 'person' && person(search.get('person'))?.eid
+  const pending = usePendingFaces(store, queued)
+  const { previous, next, skip } = reviewNeighbors(pending, eid, selected)
+  const pick = (face) => routes.open(id, { review: mode, face, person: anchor })
+  const step = (target) => target ? () => openFace(target, mode) : null
+  const returnToPerson = () => {
+    routes.openPerson(anchor)
+    reviewPerson(anchor)
+  }
+  const back = anchor
+    ? returnToPerson
+    : document && mode === 'photo'
+    ? () => routes.openDocument(id)
+    : null
+  return h(FaceWorkspace, {
+    key: id + '|' + (eid ?? ''),
     options,
-    close,
+    back,
+    closeReview: close,
+    status,
+    say,
     photo: {
       eid,
-      url,
+      url: eid ? blobUrl(eid) : originalUrl,
       fallback: original !== eid ? originalUrl : undefined,
-      alt: row.doc.title,
+      alt: row?.doc.title ?? 'Archive photo',
     },
+    review: mode && {
+      face: selected,
+      pick,
+      queue: queued && {
+        left: pending.length,
+        previous: step(previous),
+        next: step(next),
+        skip: step(skip),
+      },
+    },
+    anchorPerson: anchor,
     archive: {
-      record: row,
+      record: row ?? { doc: {} },
       source: source &&
         { title: source.doc.title, href: routes.sourceHref(source.eid) },
-      people: db.photoLinks.filter((link) => link.photo === id).map((link) =>
-        link.subject
-      ),
+      people: document
+        ? db.documentLinks.filter((link) => link.document === id).map((link) =>
+          link.subject
+        )
+        : db.photoLinks.filter((link) =>
+          link.photo === id || (sourcePhoto && link.photo === sourcePhoto.eid)
+        ).map((link) => link.subject),
+      painting: !document && isPainting(row)
+        ? {
+          source: sourcePhoto && {
+            title: sourcePhoto.doc.title || 'Photograph',
+            href: routes.href(sourcePhoto.eid),
+          },
+          engine: row.painting_of?.engine,
+          strokes: row.painting_of?.strokes,
+          note: row.painting_of?.note,
+        }
+        : undefined,
+      paintings: !document && row && !isPainting(row)
+        ? paintingsOf(id).map((item) => ({
+          eid: item.eid,
+          title: item.doc.title || 'Painting',
+          href: routes.href(item.eid),
+        }))
+        : [],
+      addPainting: !document && row && !isPainting(row) && editor
+        ? () => {
+          close()
+          routes.act('photopainting', id)
+        }
+        : undefined,
       personHref: routes.personHref,
-      previous: db.photos[index - 1],
-      next: db.photos[index + 1],
+      previous: index >= 0 && db.photos[index - 1],
+      next: index >= 0 && db.photos[index + 1],
       move: (direction) => {
-        const target = db.photos[index + direction]
+        const target = index >= 0 && db.photos[index + direction]
         if (target) routes.open(target.eid)
         return !!target
       },
-      act: (type) => {
+      act: row && ((type) => {
         close()
         routes.act(type, id)
-      },
+      }),
+      edit: document ? 'docedit' : 'photoedit',
+      link: document ? 'doclink' : 'photolink',
     },
-  }))
+  })
+}
+
+export function syncPhotoRoute(search) {
+  const id = search?.get('id')
+  const row = records().find((row) => row.eid === id)
+  if (!row && !sha.test(id ?? '')) {
+    const wasOpen = routedPhoto
+    routedPhoto = undefined
+    if (wasOpen && dialog().open) close()
+    return
+  }
+  routedPhoto = id
+  show(h(PhotoView, { id, row, search }))
 }
 
 function Queue() {
-  const pending = useReviewFaces(
-    store,
-    '.face .portrait !identified .limit=100',
-  )
+  const pending = usePendingFaces(store)
   const unnamed = useUnnamedFaces(store)
-  const strip = (label, rows) =>
+  const strip = (label, rows, mode) =>
     h(
       'div',
       { className: 'FaceReview_Queue' },
@@ -262,7 +391,7 @@ function Queue() {
             'aria-label': label + ' · ' + (i + 1) + ' · ' +
               title(row.face.photo),
             title: title(row.face.photo),
-            onClick: () => photoView(row.face.photo, row.entity.eid),
+            onClick: () => openFace(row, mode),
           }, h(Avatar, { src: crop(api, row) }))
         ),
         !rows.length && h('span', null, 'None'),
@@ -271,24 +400,31 @@ function Queue() {
   return h(
     'div',
     { className: 'FaceReview_Queues' },
-    strip('Faces to review', pending),
-    strip('Unnamed people', unnamed),
+    strip('Faces to review', pending, 'queue'),
+    strip('Unnamed groups', unnamed, 'unnamed'),
   )
 }
 
 const setup = async () => {
-  const recipe = automaticPhotoRecipe()
+  const recipe = automaticPhotoRecipe(true)
   const names = faceNameRecipe()
   const needed = [...recipe, ...names].filter((row) => row.step)
     .map((row) => row.entity.eid)
+  const stepIds = [...new Set([...needed, galleryRule])]
   const steps = await store.query(
-    `.entity.eid=${[...needed, galleryRule].join(',')} .step`,
+    `.entity.eid=${
+      stepIds.join(',')
+    }&.step&.fields=step&.limit=${stepIds.length}`,
   )
   const installed = new Map(
-    steps.map((row) => [row.entity.eid, row.step.match]),
+    steps.map((row) => [row.entity.eid, row.step]),
   )
   const changed = (row) =>
-    row.step && installed.get(row.entity.eid) !== row.step.match
+    row.step && (
+      installed.get(row.entity.eid)?.match !== row.step.match ||
+      JSON.stringify(installed.get(row.entity.eid)?.write) !==
+        JSON.stringify(row.step.write)
+    )
   if (recipe.some(changed)) await store.apply(recipe)
   if (names.some(changed)) await store.apply(names)
   if (!installed.has(galleryRule)) {

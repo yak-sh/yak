@@ -3,6 +3,10 @@ import type { Bundle, Comp, Graph, ReadOpts } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 
 export type Match = { face: string; person?: string; score: number }
+export type ReviewMatch = Match & {
+  kind: 'person' | 'group' | 'face'
+  photo: string
+}
 export type VectorOf = (eid: string) => Float32Array | null
 type Find = Match & { source: string; photo: string }
 
@@ -24,7 +28,7 @@ export let matches = async (
   let query = visible?.face ? vectorOf(anchor) : null
   if (!query) return []
   let near = sub(
-    line`.near=${anchor} .order=similar .face !face.photo.faces_set_aside.at`,
+    line`.near=${anchor} .order=similar .face !face_copy !face.photo.faces_set_aside.at`,
   )
   let q = untagged
     ? line`${near} !identified`
@@ -122,11 +126,15 @@ export let knownMatches = async (
   face: string,
   vectorOf: VectorOf,
   read: ReadOpts,
+  crossPhoto = false,
 ): Promise<Match[]> => {
   let query = vectorOf(face)
   if (!query) return []
+  let [source] = crossPhoto ? await graph.get([face], ['face'], read) : []
+  let all =
+    line`.face .face_embedded .identified !identified.score !face_copy !face.photo.faces_set_aside.at .fields=identified.person`
   let tagged = await graph.read(
-    '.face .face_embedded .identified !identified.score !face.photo.faces_set_aside.at .fields=identified.person',
+    source?.face ? line`${sub(all)} .face.photo!=${photoOf(source)}` : all,
     read,
   )
   let ids = [
@@ -165,7 +173,7 @@ export let candidates = async (
   let vector = reference && vectorOf(anchor)
   if (!vector) return { faces: [] }
   let query =
-    line`.face .face_embedded !identified !face.photo.faces_set_aside.at .order=entity.eid .limit=${MATCH_PAGE}`
+    line`.face .face_embedded !identified !face_copy !face.photo.faces_set_aside.at .order=entity.eid .limit=${MATCH_PAGE}`
   let rows = await graph.read(
     after ? line`${sub(query)} .entity.eid>${after}` : query,
     read,
@@ -200,11 +208,93 @@ export let suggestions = async (
     matches(graph, face, vectorOf, read, false, true),
     rejectedPeople(graph, face, read),
   ])
+  let targets = await graph.get(
+    [...new Set(found.flatMap(({ person }) => person ? [person] : []))],
+    ['face_group', 'face_merged'],
+    read,
+  )
+  let named = new Set(
+    targets.filter((row) => !row.face_group && !row.face_merged).map((
+      { entity },
+    ) => entity.eid),
+  )
   return found.filter(({ person, score }) => {
-    if (!person || score < SUGGEST || seen.has(person)) return false
+    if (!person || !named.has(person) || score < SUGGEST || seen.has(person)) {
+      return false
+    }
     seen.add(person)
     return true
   })
+}
+
+/** Compare one face against the archive. The exemplar always comes from
+ * another photo, and an unconfirmed tag never supplies an identity. */
+export let reviewMatches = async (
+  graph: Graph,
+  anchor: string,
+  vectorOf: VectorOf,
+  read: ReadOpts,
+  signedPhotos = false,
+): Promise<ReviewMatch[]> => {
+  let [source] = await graph.read(
+    line`.entity.eid=${anchor} .face !face.photo.faces_set_aside.at ?identified`,
+    read,
+  )
+  let vector = source && vectorOf(anchor)
+  if (!vector) return []
+  let near = sub(
+    line`.near=${anchor} .order=similar .face .face.photo!=${
+      photoOf(source)
+    } !face_copy !face.photo.faces_set_aside.at ?identified .limit=64`,
+  )
+  let [rows, rejected, reverse] = await Promise.all([
+    graph.read(
+      signedPhotos
+        ? line`${near} .face.photo.photo_signature.aspect`
+        : line`${near}`,
+      read,
+    ),
+    rejectedPeople(graph, anchor, read),
+    graph.read(line`.face_rejection.person=${anchor}`, read),
+  ])
+  for (let row of reverse) {
+    rejected.add((row.face_rejection as Comp).face as string)
+  }
+  let personOf = (row: Bundle) =>
+    (row.identified as Comp | undefined)?.person as
+      | string
+      | undefined
+  let targets = await graph.get(
+    [...new Set(rows.flatMap((row) => personOf(row) ? [personOf(row)!] : []))],
+    ['face_group', 'face_merged'],
+    read,
+  )
+  let by = new Map(targets.map((row) => [row.entity.eid, row]))
+  let own = personOf(source)
+  let found: ReviewMatch[] = []
+  for (let row of rows) {
+    let face = row.entity.eid
+    let person = personOf(row)
+    let target = person && by.get(person)
+    let sample = vectorOf(face)
+    if (!sample || person && (!target || target.face_merged || person == own)) {
+      continue
+    }
+    let score = Math.min(1, cosine(vector, sample))
+    let kind: ReviewMatch['kind'] = target
+      ? target.face_group ? 'group' : 'person'
+      : 'face'
+    if (kind == 'person' && (row.identified as Comp).score != null) continue
+    if (score < (kind == 'person' ? SUGGEST : 0.55)) continue
+    found.push({ face, photo: photoOf(row), person, kind, score })
+  }
+  let seen = new Set(rejected)
+  return found.sort((a, b) => b.score - a.score).filter(({ face, person }) => {
+    let key = person ?? face
+    if (seen.has(face) || seen.has(key)) return false
+    seen.add(key)
+    return true
+  }).slice(0, 12)
 }
 
 /** Review candidates for a person, based on their confirmed face examples. */
@@ -213,6 +303,7 @@ export let personSuggestions = async (
   person: string,
   vectorOf: VectorOf,
   read: ReadOpts,
+  grouped = false,
 ): Promise<Match[]> => {
   let [references, rejected] = await Promise.all([
     graph.read(
@@ -226,7 +317,10 @@ export let personSuggestions = async (
   )
   let found: Match[] = []
   for (let { entity: { eid } } of references) {
-    found.push(...await matches(graph, eid, vectorOf, read, true))
+    if (grouped) {
+      found.push(...(await reviewMatches(graph, eid, vectorOf, read))
+        .filter(({ kind }) => kind !== 'person'))
+    } else found.push(...await matches(graph, eid, vectorOf, read, true))
   }
   return found.sort((a, b) => b.score - a.score).filter(({ face, score }) => {
     if (score < SUGGEST || seen.has(face)) return false
@@ -285,7 +379,7 @@ export let clusters = async (
     ? Math.min(size, CLUSTER_LIMIT)
     : CLUSTER_PAGE
   let query =
-    line`.face .face_embedded !identified !face.photo.faces_set_aside.at .fields=entity.eid .limit=${limit}`
+    line`.face .face_embedded !identified !face_copy !face.photo.faces_set_aside.at .fields=entity.eid .limit=${limit}`
   let rows = await graph.read(
     after ? line`${sub(query)} .after=${after}` : query,
     read,

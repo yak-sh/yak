@@ -246,6 +246,10 @@
           "pattern": "^[a-f0-9]{64}$",
           "description": "The SHA-256 eid the app’s upload returned."
         },
+        "copies": {
+          "type": "boolean",
+          "description": "Link verified copies of this photograph."
+        },
         "authorized": {
           "type": "boolean",
           "description": "True after documenting any required notice, consent and release for the photo."
@@ -259,7 +263,12 @@
       "description": "Queue all scanned photo imports in this app that still need face indexing. The space must have recognition enabled. Returns the batch to watch and a query for its photo jobs.",
       "destructive": false,
       "idempotent": true,
-      "input": {}
+      "input": {
+        "copies": {
+          "type": "boolean",
+          "description": "Find copies across the archive, including photos already indexed."
+        }
+      }
     },
     "face_index_request": {
       "$id": "urn:uuid:9ed8164a-b819-47e0-a359-4991eedbc982",
@@ -278,6 +287,10 @@
           "death": "keep",
           "index": true,
           "description": "The photo this request indexes."
+        },
+        "copies": {
+          "$id": "urn:uuid:b933ce34-1143-41da-a0a1-d3bf6b3e4898",
+          "type": "boolean"
         },
         "batch": {
           "$id": "urn:uuid:41fa2805-3507-4dad-a9df-7fbf1e2997d5",
@@ -302,6 +315,10 @@
       "floor": "editor",
       "description": "A durable request to schedule indexing of the scanned imports in this app.",
       "properties": {
+        "copies": {
+          "$id": "urn:uuid:e8c82511-818c-4679-a6e9-03ad5166a9ab",
+          "type": "boolean"
+        },
         "after": {
           "$id": "urn:uuid:2984b8c9-8d43-4bd5-b4b0-c36fa8827b4d",
           "type": "string",
@@ -344,6 +361,60 @@
           "type": "integer",
           "minimum": 0,
           "description": "Faces without usable alignment for this model."
+        }
+      }
+    },
+    "photo_signature": {
+      "$id": "urn:uuid:9887bf40-f800-4343-a783-4ceb39d3be3c",
+      "component": true,
+      "type": "object",
+      "floor": "owner",
+      "readers": "editor",
+      "description": "A bounded luminance sample used to verify copies of this photograph.",
+      "properties": {
+        "luma": {
+          "$id": "urn:uuid:b6ca0324-e9bc-49ed-95ff-6f7c3f11e92a",
+          "type": "string"
+        },
+        "aspect": {
+          "$id": "urn:uuid:89cc4031-7e35-40ad-849a-039230b82405",
+          "type": "number",
+          "index": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "photo_copy": {
+      "$id": "urn:uuid:df6bd91d-1066-4063-b14a-402b047652d1",
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "required": ["original"],
+      "description": "This image is another copy of the same photograph.",
+      "properties": {
+        "original": {
+          "$id": "urn:uuid:5d222838-76b9-4668-abab-f9aa5739482c",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "index": true
+        }
+      }
+    },
+    "face_copy": {
+      "$id": "urn:uuid:1639fb83-1931-4670-accf-29796f99af21",
+      "component": true,
+      "type": "object",
+      "floor": "editor",
+      "required": ["original"],
+      "description": "A detection in another copy of a photograph. Its named face and research note live on the original detection.",
+      "properties": {
+        "original": {
+          "$id": "urn:uuid:92bf75c7-28dc-4e1c-b114-7b2de9ebbf10",
+          "type": "string",
+          "ref": "face",
+          "death": "detach",
+          "index": true
         }
       }
     },
@@ -404,6 +475,10 @@
         "from_tag": {
           "type": "boolean",
           "description": "Match earlier faces against this human-confirmed tag."
+        },
+        "group": {
+          "type": "boolean",
+          "description": "Also group similar unknown faces when there is no clear named match."
         },
         "after": {
           "type": "string",
@@ -558,6 +633,20 @@
         }
       }
     },
+    "face_note": {
+      "$id": "urn:uuid:3520fa34-fd5c-4fa2-8f32-9978e27aa38d",
+      "component": true,
+      "floor": "editor",
+      "type": "object",
+      "required": ["text"],
+      "description": "An editor's research note on a face or a group.",
+      "properties": {
+        "text": {
+          "$id": "urn:uuid:5c196ec5-0684-493f-8282-cd07a0df57fd",
+          "type": "string"
+        }
+      }
+    },
     "face_review": {
       "$id": "urn:uuid:2ef5132b-7dd9-40ec-8c64-e854178ddd48",
       "component": true,
@@ -580,7 +669,7 @@
       "$id": "urn:uuid:50e6a99c-5cce-4921-b2d3-e36245c582a5",
       "component": true,
       "type": "object",
-      "description": "A reviewer dismissed this suggested identification.",
+      "description": "A reviewer ruled out a person, an unnamed group or a comparison face.",
       "required": ["face", "person"],
       "properties": {
         "face": {
@@ -604,7 +693,7 @@
       "type": "object",
       "component": true,
       "floor": "editor",
-      "description": "A person confirmed to appear in one or more faces, whose name is unknown.",
+      "description": "Faces believed to depict the same person whose name is unknown.",
       "properties": {
         "sample": {
           "$id": "urn:uuid:b1cf79b4-c91a-4b97-8d35-2b4a429aa1a6",

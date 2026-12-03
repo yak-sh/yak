@@ -128,6 +128,28 @@ test('one graph write merges an unnamed person and keeps each reviewer', async (
     return { by, at }
   }
   equal(members.map(confirmedBy), tags.map(confirmedBy))
+  await apply([
+    {
+      entity: { eid: group },
+      face_merged: null,
+      $was: { face_merged: { person: token(name) } },
+    },
+    ...[sample, other].map((eid) => ({
+      entity: { eid },
+      identified: { person: group },
+      $was: { identified: { person: token(name) } },
+    })),
+  ])
+  let restored = await store(
+    '/query?' +
+      new URLSearchParams({ q: line`.face .identified.person=${group}` }),
+    {},
+    ADA_OWNS,
+  )
+  equal(
+    (await restored.json() as Bundle[]).map((row) => row.entity.eid).sort(),
+    [sample, other].sort(),
+  )
 })
 
 let nora = JSON.stringify({

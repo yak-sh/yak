@@ -217,6 +217,7 @@ import {
   matches,
   notableFinds,
   personSuggestions,
+  reviewMatches,
   suggestions,
 } from '@yaks/face/matches'
 import { FACE_MODEL } from '@yaks/face/protocol'
@@ -547,7 +548,7 @@ import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
 import { apex, url } from '@yaks/platform/host'
 import { faceInput } from '@yaks/platform/face-input'
-import { IMAGE_INPUT_LIMIT } from '@yaks/platform/blob-images'
+import { IMAGE_INPUT_LIMIT, photoThumbnail } from '@yaks/platform/blob-images'
 import { ELSEWHERE, inAppWords } from '@yaks/platform/app-words'
 
 import {
@@ -3263,7 +3264,15 @@ export class Store extends Durable {
         this.#faceIndex(graph),
         () =>
           person
-            ? personSuggestions(graph, person, index.get, store.read)
+            ? personSuggestions(
+              graph,
+              person,
+              index.get,
+              store.read,
+              query.has('grouped'),
+            )
+            : query.get('review') == '1'
+            ? reviewMatches(graph, anchor!, index.get, store.read)
             : query.get('suggest') == '1'
             ? suggestions(graph, anchor!, index.get, store.read)
             : matches(
@@ -3344,6 +3353,8 @@ export class Store extends Durable {
         return photo && { key, size: photo.size }
       },
       open: (eid) => upload.store.open!(eid),
+      thumbnail: async (photo) =>
+        await photoThumbnail(await upload.store.open!(photo), env.IMAGES),
       prepare: async (sha, size, mime) => {
         if (size <= IMAGE_INPUT_LIMIT) return
         let [use] = mime

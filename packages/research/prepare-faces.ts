@@ -4,7 +4,10 @@ const sources = new URL('./faces/', import.meta.url)
 const files = [
   'faces.js',
   'faces.css',
+  'archive-clues.js',
+  'face-clues.js',
   'face-editor.js',
+  'face-review.js',
   'face-picker.js',
   'face-workspace.js',
   'photo-details.js',

@@ -12,6 +12,7 @@ import {
 } from './index.ts'
 import type { Access } from './photo.ts'
 import { scanPhoto } from './scan.ts'
+import { linkCopies } from './copies.ts'
 
 const PAGE = 32
 
@@ -91,10 +92,17 @@ export let effects = (
     face_index_work: paced(async ({ entity, comp, actor }, _tx, write) => {
       let at = await access({ entity, $actor: actor }, graph)
       let photo = String(comp!.photo)
-      let rows = await imported(graph, at, photo, comp!.authorized)
-        ? []
-        : await indexPhoto(graph, at, photo, await indexing(at))
-      await write(signed([...rows, { entity, completed: {} }], actor ?? null))
+      let done = await imported(graph, at, photo, comp!.authorized)
+      let index = !done || comp!.copies === true
+        ? await indexing(at)
+        : undefined
+      let rows = done ? [] : await indexPhoto(graph, at, photo, index!)
+      let copies = comp!.copies === true
+        ? await linkCopies(graph, at, photo, index!.get)
+        : []
+      await write(
+        signed([...rows, ...copies, { entity, completed: {} }], actor ?? null),
+      )
     }),
     face_index_expand: reported(async (event, _tx, write, attempt) => {
       if (!attempt?.defer) {
@@ -104,11 +112,15 @@ export let effects = (
       let at = await access({ entity, $actor: actor }, graph)
       await indexing(at)
       let after = comp!.after as string | undefined
-      let photos = await indexPage(graph, at, PAGE, after)
+      let copies = comp!.copies === true
+      let photos = await indexPage(graph, at, PAGE, after, copies)
       let more = photos.length == PAGE
       await write(signed([
         ...photos.map(({ entity: photo }) =>
-          indexRequest(entity.eid, photo.eid, { batch: entity.eid })
+          indexRequest(entity.eid, photo.eid, {
+            batch: entity.eid,
+            ...copies ? { copies } : {},
+          })
         ),
         more
           ? { entity, face_index_batch: { after: photos.at(-1)!.entity.eid } }

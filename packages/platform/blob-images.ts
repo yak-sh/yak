@@ -1,4 +1,6 @@
 import type { Options } from '@yaks/blob/routes'
+import type { Opened } from '@yaks/blob'
+import { decode } from 'fast-png'
 import { json } from './refused.ts'
 import { matches } from '@yaks/blob/serve'
 import { opened, signed } from '@yaks/secrets/signed'
@@ -115,12 +117,58 @@ export let transformImage = async (
   source: ReadableStream<Uint8Array>,
   width: number,
   images: Images,
+  output = format,
 ): Promise<Response> =>
   (await images.input(source).transform({
     width,
     height: width,
     fit: 'scale-down',
-  }).output({ format, quality, anim: false })).response()
+  }).output({ format: output, quality, anim: false })).response()
+
+/** Read an oriented, bounded raster through the platform's image decoder. */
+export let photoThumbnail = async (
+  opened: Opened | null,
+  images: Images | undefined,
+): Promise<
+  {
+    width: number
+    height: number
+    channels: number
+    data: Uint8Array
+  } | null
+> => {
+  if (!opened || !images || opened.size > IMAGE_INPUT_LIMIT) return null
+  let response
+  try {
+    response = await transformImage(
+      await opened.read(),
+      80,
+      images,
+      'image/png',
+    )
+  } catch (error) {
+    if (invalidImage(error)) return null
+    throw error
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`Photo comparison thumbnail returned ${response.status}`)
+  }
+  let { width, height, channels, data } = decode(
+    new Uint8Array(await response.arrayBuffer()),
+  )
+  return {
+    width,
+    height,
+    channels,
+    data: data instanceof Uint8Array
+      ? data
+      : Uint8Array.from(data, (value) => value >> 8),
+  }
+}
+
+let invalidImage = (error: unknown) =>
+  [9413, 9520, 9523].includes(Number((error as { code?: number } | null)?.code))
 
 export let resizeImage = async (
   source: Response,

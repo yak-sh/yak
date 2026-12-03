@@ -20,8 +20,10 @@ import {
   confident,
   knownMatches,
   rejectedPeople,
+  reviewMatches,
 } from './matches.ts'
 import { rejectAutomatic } from './identification.ts'
+import { canonicalFace } from './copies.ts'
 
 type Portrait =
   | { artifact: string; batch?: undefined }
@@ -148,6 +150,7 @@ let matchFaces = async (
   vectorOf: (eid: string) => Float32Array | null,
   face: string,
   after?: string,
+  group = false,
 ): Promise<Bundle[]> => {
   let { faces, next } = await candidates(
     graph,
@@ -161,8 +164,76 @@ let matchFaces = async (
     call: { to: identityEid('tool', ['face_match']), args },
   })
   return [
-    ...faces.map((face) => ask(face, { face })),
-    ...next ? [ask('next', { face, from_tag: true, after: next })] : [],
+    ...faces.map((face) => ask(face, { face, ...group ? { group } : {} })),
+    ...next
+      ? [
+        ask('next', {
+          face,
+          from_tag: true,
+          after: next,
+          ...group ? { group } : {},
+        }),
+      ]
+      : [],
+  ]
+}
+
+let groupMatch = async (
+  call: Bundle,
+  graph: Graph,
+  at: FaceStore,
+  eid: string,
+  vector: (eid: string) => Float32Array | null,
+): Promise<Bundle[]> => {
+  let found = await reviewMatches(graph, eid, vector, at.read, true)
+  let best = found.find(({ kind }) => kind != 'person')
+  if (!best || !at.app) return []
+  let group = best.person ?? derivedEid('face-group|' + call.entity.eid)
+  let [target] = best.person
+    ? await graph.get([group], ['face_group', 'face_merged'], at.read)
+    : []
+  if (best.person && (!target?.face_group || target.face_merged)) return []
+  let members = target
+    ? await graph.read(
+      line`.face .identified.person=${group} .fields=face.photo`,
+      at.read,
+    )
+    : []
+  let [source] = await graph.get([eid], ['face'], at.read)
+  if (
+    !source?.face ||
+    members.some((row) =>
+      (row.face as Comp).photo === (source.face as Comp).photo
+    )
+  ) return []
+  let tag = (face: string): Bundle => ({
+    entity: { eid: face },
+    identified: {
+      person: group,
+      by: at.app,
+      at: new Date().toISOString(),
+      score: best.score,
+    },
+    $was: {
+      identified: { person: null },
+      face_embedded: { model: token(FACE_MODEL) },
+    },
+  })
+  return [
+    target
+      ? {
+        ...touched(target, call.entity.eid),
+        $was: {
+          face_group: { touched: token((target.face_group as Comp).touched) },
+          face_merged: { person: null },
+        },
+      }
+      : {
+        entity: { eid: group },
+        face_group: { sample: best.face, touched: call.entity.eid },
+      },
+    tag(eid),
+    ...target ? [] : [tag(best.face)],
   ]
 }
 
@@ -170,7 +241,7 @@ let matchFace = async (call: Bundle, graph: Graph, access: Access) => {
   let at = await access(call, graph)
   let index = await at.recognition?.()
   if (!index || !at.app) return []
-  let { face, from_tag, after } = argsOf(call)
+  let { face, from_tag, after, group } = argsOf(call)
   let eid = String(face)
   if (from_tag === true) {
     return await matchFaces(
@@ -180,20 +251,25 @@ let matchFace = async (call: Bundle, graph: Graph, access: Access) => {
       index.get,
       eid,
       typeof after == 'string' ? after : undefined,
+      group === true,
     )
   }
   let [row] = await graph.read(
-    line`.entity.eid=${eid} .face .face_embedded !identified !face.photo.faces_set_aside.at`,
+    line`.entity.eid=${eid} .face .face_embedded !identified !face_copy !face.photo.faces_set_aside.at`,
     at.read,
   )
   let model = (row?.face_embedded as Comp | undefined)?.model
   if (model != FACE_MODEL) return []
   let [found, rejected] = await Promise.all([
-    knownMatches(graph, eid, index.get, at.read),
+    knownMatches(graph, eid, index.get, at.read, group === true),
     rejectedPeople(graph, eid, at.read),
   ])
   let best = confident(found, rejected)
-  if (!best?.person) return []
+  if (!best?.person) {
+    return group === true
+      ? await groupMatch(call, graph, at, eid, index.get)
+      : []
+  }
   return [{
     entity: { eid },
     identified: {
@@ -220,7 +296,7 @@ let sign = async (
   if (!at.person) {
     throw new CallError('person', 'Sign in to confirm or remove a face tag')
   }
-  let id = String(args.face)
+  let id = await canonicalFace(graph, String(args.face), at.read)
   let [face] = await graph.get([id], ['face', 'identified'], at.read)
   if (!face?.face) {
     throw new CallError('face', 'No detected face at that address')

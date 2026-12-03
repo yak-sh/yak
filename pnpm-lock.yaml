@@ -4465,6 +4465,9 @@ importers:
       exifreader:
         specifier: 4.56.0
         version: 4.56.0
+      fast-png:
+        specifier: 8.0.0
+        version: 8.0.0
       idiomorph:
         specifier: 0.8.0
         version: 0.8.0

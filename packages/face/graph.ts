@@ -21,13 +21,16 @@ let person = (row: Bundle | undefined, key = 'identified') => {
   return typeof id == 'string' ? id : undefined
 }
 
+let merged = (id: string, held: Rows, pending: Rows) =>
+  pending.get(id)?.face_merged !== null && !!held.get(id)?.face_merged
+
 type Move = { face: string; from?: string; to?: string }
 type Rows = Map<string, Bundle>
 
 let sampleGroups = (tx: Tx, held: Rows, pending: Rows, moves: Move[]) => {
   let groups = [...new Set(moves.flatMap(({ from, to }) => [from, to]))]
     .flatMap((id) =>
-      id && held.get(id)?.face_group && !held.get(id)?.face_merged &&
+      id && held.get(id)?.face_group && !merged(id, held, pending) &&
         !pending.get(id)?.face_merged
         ? [id]
         : []
@@ -61,7 +64,7 @@ let sampleGroups = (tx: Tx, held: Rows, pending: Rows, moves: Move[]) => {
 
 let active = (id: string, held: Rows, pending: Rows) => {
   let present = pending.get(id)
-  return (held.has(id) || present) && !held.get(id)?.face_merged &&
+  return (held.has(id) || present) && !merged(id, held, pending) &&
     !(present && (dead(present) || present.face_merged))
 }
 
@@ -119,7 +122,15 @@ let assign = (
   let rejected: Bundle[] = []
   let remaining = new Map(members.map((row) => [row.entity.eid, person(row)!]))
   let writer = writers(batch)
-  let at = new Date(tx.clock?.() ?? Date.now()).toISOString()
+  let at = new Date().toISOString()
+  let promoted = (face: string, from: string, to: string, by: string) => {
+    let original = remaining.get(face)
+    let sample = aspect(held.get(from), 'face_group')?.sample
+    let named = !held.get(to)?.face_group && !pending.get(to)?.face_group
+    return original && named && sample === face
+      ? { person: to, by, at, score: null }
+      : { person: to }
+  }
   let result = batch.map((patch) => {
     if (!Object.hasOwn(patch, 'identified')) return patch
     let { face, to, by } = tag(
@@ -130,13 +141,21 @@ let assign = (
     )
     let row = held.get(face)
     let from = person(row)
-    remaining.delete(face)
     if (from != to) moves.push({ face, from, to })
     if (from && to && targets.get(from) === to) {
-      return { ...patch, identified: { person: to } }
+      let change = aspect(row, 'identified')?.score != null
+        ? promoted(face, from, to, by)
+        : { person: to }
+      remaining.delete(face)
+      return { ...patch, identified: change }
     }
+    remaining.delete(face)
     if (!to && from) removed.push(face)
-    if (row) rejected.push(...rejectAutomatic(row, to))
+    if (row) {
+      rejected.push(
+        ...rejectAutomatic(row, to, !!from && !!held.get(from)?.face_group),
+      )
+    }
     return {
       ...patch,
       identified: to ? { person: to, by, at, score: null } : null,

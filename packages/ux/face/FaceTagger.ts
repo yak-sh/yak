@@ -38,12 +38,16 @@ export type { Face, TagStore } from './tags.ts'
 export { reviewGroups, useReviewFaces, useUnnamedFaces } from './review.ts'
 export {
   asideFaces,
+  compareFaces,
   confirmGroup,
   confirmTags,
+  editFaceTags,
   faceFinds,
+  faceNote,
   faces,
   faceSuggestions,
   fillPortrait,
+  groupTransfer,
   lookup,
   mergeGroup,
   rejectTag,
