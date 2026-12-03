@@ -63,13 +63,31 @@ test('a missing program is refused as it starts', async () => {
   await throws(() => child.status, 'ENOENT')
 })
 
+// Apple's ps has no numeric sid column. Ask the same kernel for both IDs.
+let DARWIN_IDS = `
+let libc = Deno.dlopen('/usr/lib/libSystem.B.dylib', {
+  getpgid: { parameters: ['i32'], result: 'i32' },
+  getsid: { parameters: ['i32'], result: 'i32' },
+})
+let { getpgid, getsid } = libc.symbols
+console.log(getpgid(0), getsid(0))
+libc.close()
+`
+
 test('a detached child leads its own session and group under its pid', async () => {
-  let child = command('sh', {
-    args: ['-c', 'echo $(ps -o pgid= -o sid= -p $$)'],
+  let [program, ...args] = Deno.build.os == 'darwin'
+    ? [execPath, 'eval', DARWIN_IDS]
+    : ['sh', '-c', 'ps -o pgid= -o sid= -p $$']
+  let child = command(program, {
+    args,
     stdout: 'piped',
+    stderr: 'piped',
     detached: true,
   }).spawn()
-  let said = new TextDecoder().decode((await child.output()).stdout)
+  let out = await child.output()
+  let decode = new TextDecoder()
+  equal(out.success, true, decode.decode(out.stderr))
+  let said = decode.decode(out.stdout)
   equal(said.trim().split(/\s+/).map(Number), [child.pid, child.pid])
 })
 
