@@ -25,6 +25,7 @@ export class SandboxReleased extends Error {}
 export type SandboxProvider = {
   /** A provider may report a retained, released id with {@link SandboxReleased}. */
   request?: (request: SandboxRequest) => Promise<SandboxConnection>
+  /** A provider may report a released id with {@link SandboxReleased}. */
   connect(ref: SandboxRef): Promise<SandboxConnection>
   dispose(ref: SandboxRef): Promise<void>
   restore?(ref: SandboxRef): Promise<void>

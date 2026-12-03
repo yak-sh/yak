@@ -399,7 +399,20 @@ export let sandboxed = (g: Graph, sandbox: SandboxProvider) => {
       return request(await current(root) ?? root)
     },
     open,
-    dispose: (at: SandboxRequest) => sandbox.dispose(at),
+    // Disposing stops whatever the sandbox ran, and nothing can look in it
+    // again: its processes end here, their codes unknown.
+    dispose: async (at: SandboxRequest) => {
+      await sandbox.dispose(at)
+      let running = await g.read(
+        line`.process.workspace=${at.id}&!exit&.fields=entity.eid`,
+      )
+      if (running.length) {
+        await g.apply(
+          running.map((r) => ({ entity: { eid: r.entity.eid }, exit: {} })),
+          { trusted: true },
+        )
+      }
+    },
   }
 }
 

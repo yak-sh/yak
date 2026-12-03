@@ -180,8 +180,17 @@ test('submit_patch hands the patch and the task’s claim to a lander; a sandbox
     // The handed sandbox is let go, and so is a run's when it ends; the next
     // run is asked for in another.
     equal(o.disposed, [o.requested[0].id])
+    // What a disposed sandbox ran has ended, since nothing can look in it.
+    await o.g.apply([
+      { entity: { eid: o.requested[0].id }, workspace: {} },
+      { entity: { eid: 'elsewhere' }, workspace: {} },
+      { entity: { eid: 'ran' }, process: { workspace: o.requested[0].id } },
+      { entity: { eid: 'kept' }, process: { workspace: 'elsewhere' } },
+    ], { trusted: true })
     await r.ended!('fixer')
     equal(o.disposed, [o.requested[0].id, o.requested[0].id])
+    let ended = await o.g.get(['ran', 'kept'], ['exit'])
+    equal(ended.map((p) => !!p.exit), [true, false])
     await o.g.apply([{
       entity: { eid: 'again' },
       entry: { session: 'fixer' },

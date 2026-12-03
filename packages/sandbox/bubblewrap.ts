@@ -478,7 +478,7 @@ export let sandboxProvider = (o: SandboxProviderOpts): SandboxProvider => {
       location(ref)
       return await locked(ref, async () => {
         if (await exists(`${root}/.${ref.id}.released`)) {
-          throw new Error('sandbox: sandbox was disposed')
+          throw new SandboxReleased('sandbox: sandbox was disposed')
         }
         await configuration(ref)
         if (!await exists(`${location(ref).control}/ready`)) {

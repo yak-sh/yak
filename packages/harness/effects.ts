@@ -18,6 +18,7 @@ import { openingFor } from './instructions.ts'
 import type { Handlers } from '@yaks/effects'
 import type { Host } from '@yaks/host'
 import { recordedWorkspace } from '@yaks/machine/recorded'
+import { SandboxReleased } from '@yaks/sandbox'
 
 import { recall, type Runner, running, starting } from '@yaks/session'
 import { usingFor } from './default.ts'
@@ -122,11 +123,12 @@ export let effects = (
         if (!sandbox) {
           throw new Refused('The isolated workspace is unavailable.')
         }
-        return recordedWorkspace(
-          g,
-          id,
-          (await sandbox.connect({ id })).workspace,
-        )
+        // A released sandbox refuses, as a released workspace row does.
+        let connection = await sandbox.connect({ id }).catch((error) => {
+          if (!(error instanceof SandboxReleased)) throw error
+          throw new Refused('Workspace has been released: ' + id)
+        })
+        return recordedWorkspace(g, id, connection.workspace)
       },
     }
   }
