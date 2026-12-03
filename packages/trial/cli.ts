@@ -187,7 +187,7 @@ export let commands: CliCommand[] = [{
   noun: 'trial',
   verb: 'run',
   description:
-    'Run what a skill round still owes: each attempt planned and not yet written is asked of a writer, then each guess planned of a judge, every one a session offered no tools, the persona arm selecting its persona. Says first what it will cost at list price by what earlier rows cost, writes each row as its session ends, and asks nothing more at the cap. Running it again asks only what never returned.',
+    'Run what a skill round still owes: each attempt planned and not yet written is asked of a writer, then each guess planned of a judge, Skill rounds use sessions offered no tools. Behavior rounds run isolated native sessions with fixture tools and grade recorded actions. Says first what it will cost at list price by what earlier rows cost, writes each row as its session ends, and asks nothing more at the cap. Running it again asks only what never returned.',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -212,13 +212,19 @@ export let commands: CliCommand[] = [{
     let { find, gather, keyed } = await import('./round.ts')
     let { run } = await import('./run.ts')
     let eid = await find(host.graph, String(args.round))
+    let { behaviorOf } = await import('./behavior.ts')
+    let [round] = await host.graph.get([eid], ['round'])
+    let asking = behaviorOf(round)
+      ? (await import('./behavior-run.ts')).fixtureAsking(host)
+      : undefined
     let ran = await run(host.graph, eid, {
+      asking,
       cap: Number(args.cap),
       jobs: args.jobs == null ? undefined : Number(args.jobs),
       label: await keyed(host.graph, await gather(host.graph, eid, true)),
       out: context.out,
       signal: host.stopping,
-    })
+    }).finally(() => asking?.close())
     return ran.failed ? 1 : 0
   },
 }, {

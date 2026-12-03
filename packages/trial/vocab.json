@@ -53,6 +53,11 @@
       "embed": false,
       "description": "one round of a skill trial: attempts at cases under variants, the pairs a person compares and the judges' scores, read back to plan the next round. Its title is its `doc`. What its writers are told is its `writers`, and the model they and its judges are asked is its `using` (@yaks/session)",
       "properties": {
+        "behavior": {
+          "$id": "urn:uuid:4340ea98-458f-4de2-bdb5-ef5d2aea3b68",
+          "type": "boolean",
+          "description": "runs a native harness session with fixture tools and scores its actions"
+        },
         "skill": {
           "$id": "urn:uuid:158fb75a-fb7e-4da7-ad9d-24c8ff5bcb16",
           "type": "string",
@@ -290,6 +295,11 @@
       "embed": false,
       "description": "what a writer in a skill trial is handed to work on: a brief, or (wearing `riddle`) a fact sheet. Its title is its `doc`",
       "properties": {
+        "behavior": {
+          "$id": "urn:uuid:0e2c0f04-3a99-4337-aca7-88f72a70e383",
+          "type": "object",
+          "description": "tool declarations and fixture replies, with required and forbidden actions used only to score the trace"
+        },
         "body": {
           "$id": "urn:uuid:7516e00c-25f9-4540-a5c7-ebf2a303e4c8",
           "type": "string",
@@ -371,6 +381,11 @@
       "embed": false,
       "description": "what one writer returned for one case in a skill trial. A model's attempt names its variant, persona, run and model, and wears `usage` and `cost`; a person's own attempt names only its round and case, and its writer is its `created.by`",
       "properties": {
+        "trace": {
+          "$id": "urn:uuid:ae8b5867-3a22-4269-9efc-4255aaf834d6",
+          "type": "object",
+          "description": "actions the isolated native session called, the request count and any cutoff or execution failure"
+        },
         "round": {
           "$id": "urn:uuid:8a8d27bd-d0c7-465e-836b-ba74f2461f85",
           "type": "string",
@@ -790,7 +805,7 @@
         "doing": "Planning a comparison…",
         "done": "Planned a comparison"
       },
-      "description": "Write a round of a skill trial from its file, to improve a skill on cases its users bring: the skill it develops (found by its title, made where there is none), the variants (candidate texts of the skill; give the skill's current text as one, and say what each later one came `from`), the cases writers are handed, the wording writers are given, the model asked, judges and a `plan` of what to write. With `plan.paired`, every two variants' attempts at one case, arm and run are a pair to compare. Planning again with the same key replaces what the plan no longer holds. It writes no results: an attempt with an `output` or a guess with `guesses` is refused, since only a run writes those. Nothing is asked until trial_cap.",
+      "description": "Write a round of a skill trial from its file, to improve a skill on cases its users bring: the skill it develops (found by its title, made where there is none), the variants (candidate texts of the skill; give the skill's current text as one, and say what each later one came `from`), the cases writers are handed, the wording writers are given, the model asked, judges and a `plan` of what to write. With `plan.paired`, every two variants' attempts at one case, arm and run are a pair to compare. Planning again with the same key replaces what the plan no longer holds. It writes no results: an attempt with an `output` or a guess with `guesses` is refused, since only a run writes those. For a behavior round, set behavior: true and give each case behavior with fixture tools and action expectations. Run it with yak trial run. Other rounds start with trial_cap.",
       "input": {
         "round": {
           "type": "object",

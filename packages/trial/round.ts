@@ -167,6 +167,16 @@ export let load = async (
   /** who the rows are written as, where not the graph's own writer */
   actor?: Actor,
 ): Promise<{ round: Eid; rows: number; removed: number; left: number }> => {
+  if (
+    file.behavior &&
+    file.cases?.some((c) =>
+      !Array.isArray(c.behavior?.tools) || !c.behavior.require?.length
+    )
+  ) {
+    throw new Refused(
+      'a behavior case needs fixture tools and required actions',
+    )
+  }
   let apply = (bundles: Bundle[]) =>
     g.apply(actor ? signed(bundles, actor) : bundles)
   let made = rows(file)

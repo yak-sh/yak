@@ -1,0 +1,216 @@
+// The native harness runs fixture tools on a fresh in-memory graph for each
+// attempt. Only the model provider is lent by the host.
+import { compose, type Host } from '@yaks/cli/host'
+import type { Bundle, Comp } from '@yaks/graph'
+import { agent } from '@yaks/harness'
+import { here, hosted } from '@yaks/harness/local'
+import {
+  type Model,
+  ModelError,
+  type Price,
+  type Usage,
+  weigh,
+} from '@yaks/model'
+import { statusOf } from '@yaks/session'
+import { CallError } from '@yaks/tools/errors'
+import { type Action, type Behavior, reply, type Trace } from './behavior.ts'
+import { tokens as estimateTokens } from './mod.ts'
+import type { Asking, Call, Said } from './run.ts'
+
+let plugins = [
+  '@yaks/kernel',
+  '@yaks/provenance',
+  '@yaks/id',
+  '@yaks/key',
+  '@yaks/edge',
+  '@yaks/blob',
+  '@yaks/doc',
+  '@yaks/effects',
+  '@yaks/task',
+  '@yaks/session',
+  '@yaks/tools',
+  '@yaks/model',
+  '@yaks/context',
+  '@yaks/persona',
+  '@yaks/harness',
+]
+
+let requests = 6
+let tokens = 768
+
+let comp = (b: Bundle, key: string) => (b[key] ?? {}) as Comp
+
+let actionsOf = (entries: Bundle[]): Action[] => {
+  let results = new Map(
+    entries.filter((b) => b.result).map((b) => [comp(b, 'result').call, b]),
+  )
+  return entries.filter((b) => b.call).map((b) => {
+    let { name, args } = comp(b, 'call')
+    let result = results.get(b.entity.eid)
+    return {
+      tool: String(name),
+      args: (args ?? {}) as Action['args'],
+      ok: !!result && !result.refusal && !result.exception,
+    }
+  })
+}
+
+let sum = (rows: Bundle[], of: string, key: string): number | undefined => {
+  let amounts = rows.map((row) => comp(row, of)[key])
+    .filter((n): n is number => typeof n == 'number')
+  return amounts.length ? amounts.reduce((a, b) => a + b, 0) : undefined
+}
+
+export let attempt = async (o: {
+  model: Model
+  provider: string
+  name: string
+  effort?: string
+  instructions: string
+  prompt: string
+  spec: Behavior
+  signal?: AbortSignal
+  price?: Price
+}): Promise<Said> => {
+  let host = await compose(
+    { db: ':memory:', plugins },
+    ['graph'],
+    undefined,
+    { process: false },
+  )
+  let count = 0
+  let incomplete: string | undefined
+  let tools = o.spec.tools.map(({ fixtures, ...tool }) => ({
+    ...tool,
+    run: (args: Action['args'], ctx?: { entries: Bundle[] }) => {
+      let found = reply(fixtures, actionsOf(ctx?.entries ?? []), args)
+      if (found == null) {
+        throw new CallError('fixture', 'No fixture matches these arguments')
+      }
+      return found
+    },
+  }))
+  let model: Model = async (req) => {
+    if (count == requests) {
+      incomplete = 'request limit reached'
+      throw new ModelError('behavior_limit', incomplete)
+    }
+    count++
+    try {
+      let reply = await o.model({
+        ...req,
+        tokens,
+        signal: AbortSignal.any([
+          AbortSignal.timeout(30_000),
+          ...req.signal ? [req.signal] : [],
+          ...o.signal ? [o.signal] : [],
+        ]),
+      })
+      return reply.cost == null && o.price && reply.usage
+        ? { ...reply, cost: weigh(o.price, reply.usage), costReported: false }
+        : reply
+    } catch (error) {
+      if (!(error instanceof ModelError)) {
+        incomplete = String(error)
+        throw error
+      }
+      incomplete = error.message
+      throw new ModelError(error.code, error.message)
+    }
+  }
+  let a = agent({
+    h: { g: host.graph, fx: host.fx, vocab: host.vocab, me: host.me },
+    model,
+    provider: o.provider,
+    name: o.name,
+    instructions: o.instructions,
+    tools,
+  })
+  try {
+    let s = await a.start(o.prompt, { effort: o.effort })
+    await a.idle(s)
+    let entries = await a.transcript(s)
+    let paid = entries.filter((row) => row.usage)
+    let phase = statusOf(entries)
+    let trace: Trace = {
+      actions: actionsOf(entries),
+      requests: count,
+      ...phase != 'settled' ? { incomplete: incomplete ?? phase } : {},
+    }
+    return {
+      reply: '',
+      trace,
+      usage: Object.fromEntries(
+        ['input_tokens', 'output_tokens', 'cached_tokens'].flatMap((key) => {
+          let value = sum(paid, 'usage', key)
+          return value == null ? [] : [[key, value]]
+        }),
+      ),
+      cost: sum(paid, 'cost', 'dollars'),
+      reported: paid.length > 0 &&
+        paid.every((b) => comp(b, 'cost').reported === true),
+    }
+  } finally {
+    await a.close()
+    await host.close()
+  }
+}
+
+export let fixtureAsking = (
+  host: Host,
+): Asking & { close: () => Promise<void> } => {
+  let providers: ReturnType<typeof here> | undefined
+  let modelRow = async (call: Call) =>
+    (await host.graph.get([String(call.using.model)], ['model', 'price']))[0]
+  let priceOf = (row?: Bundle) => row?.price as Price | undefined
+  return {
+    quote: async (call) => {
+      if (!call.behavior) return
+      let price = priceOf(await modelRow(call))
+      if (!price) return
+      let { instructions, spec } = call.behavior
+      let offered = spec.tools.map(({ fixtures: _fixtures, ...tool }) => tool)
+      let opening = estimateTokens(
+        instructions + call.text + JSON.stringify(offered),
+      )
+      let largest = Math.max(
+        0,
+        ...spec.tools.flatMap((tool) =>
+          tool.fixtures.map(({ reply }) => estimateTokens(reply))
+        ),
+      )
+      let usage: Usage = {
+        input_tokens: requests *
+          (opening + (requests - 1) * (tokens + largest)),
+        output_tokens: requests * tokens,
+      }
+      return weigh(price, usage)
+    },
+    close: async () =>
+      await (await providers?.catch(() => undefined))?.lent.release?.(),
+    ask: async (call) => {
+      if (!call.behavior) return { stop: 'expected a behavior case' }
+      let [[p], m] = await Promise.all([
+        host.graph.get([String(call.using.provider)], ['provider']),
+        modelRow(call),
+      ])
+      let provider = String(p && comp(p, 'provider').name)
+      let name = String(m && comp(m, 'model').name)
+      let { lent } = await (providers ??= here(hosted(host)))
+      let model = lent.providers?.[provider]
+      if (!model || !m) {
+        return { stop: `no configured model ${provider}/${name}` }
+      }
+      return await attempt({
+        ...call.behavior,
+        model,
+        provider,
+        name,
+        price: priceOf(m),
+        effort: call.using.effort as string | undefined,
+        prompt: call.text,
+        signal: host.stopping,
+      })
+    },
+  }
+}

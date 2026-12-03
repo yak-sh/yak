@@ -6114,6 +6114,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.33
         version: link:../graph
+      '@yaks/harness':
+        specifier: 0.2.33
+        version: link:../harness
       '@yaks/id':
         specifier: 0.2.23
         version: link:../id

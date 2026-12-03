@@ -1,0 +1,138 @@
+/** Behavior trials score tool actions in an isolated native session. The case
+ * supplies fixture replies and the expected actions. Only tool declarations
+ * and replies enter the session.
+ * @module
+ */
+import type { Bundle, Comp } from '@yaks/graph'
+import type { Tool } from '@yaks/model'
+
+export type MatchAction = {
+  tool: string
+  args?: Record<string, unknown>
+  contains?: Record<string, string>
+}
+
+export type Fixture = {
+  args?: Record<string, unknown>
+  after?: MatchAction[]
+  reply: string
+}
+
+export type Behavior = {
+  tools: (Tool & { fixtures: Fixture[] })[]
+  require: { label: string; action: MatchAction; after?: MatchAction[] }[]
+  forbid?: { label: string; action: MatchAction }[]
+}
+
+export type Action = {
+  tool: string
+  args: Record<string, unknown>
+  ok: boolean
+}
+
+export type Trace = { actions: Action[]; requests: number; incomplete?: string }
+
+let field = (value: unknown, key: string): unknown =>
+  value == null ? undefined : (value as Record<string, unknown>)[key]
+
+let includes = (value: unknown, pattern: unknown): boolean => {
+  if (Array.isArray(pattern)) {
+    return Array.isArray(value) && value.length == pattern.length &&
+      pattern.every((item, at) => includes(value[at], item))
+  }
+  if (pattern && typeof pattern == 'object') {
+    return !!value && typeof value == 'object' &&
+      Object.entries(pattern).every(([key, item]) =>
+        includes(field(value, key), item)
+      )
+  }
+  return value === pattern
+}
+
+let matches = (action: Action, rule: MatchAction) =>
+  action.tool == rule.tool && includes(action.args, rule.args ?? {}) &&
+  Object.entries(rule.contains ?? {}).every(([key, piece]) => {
+    let value = action.args[key]
+    return typeof value == 'string'
+      ? value.includes(piece)
+      : Array.isArray(value) && value.includes(piece)
+  })
+
+let did = (actions: Action[], rule: MatchAction) =>
+  actions.some((a) => a.ok && matches(a, rule))
+
+export let reply = (
+  fixtures: Fixture[],
+  actions: Action[],
+  args: Action['args'],
+): string | undefined =>
+  fixtures.find((f) =>
+    includes(args, f.args ?? {}) &&
+    (f.after ?? []).every((rule) => did(actions, rule))
+  )?.reply
+
+export let grade = (
+  spec: Behavior,
+  trace: Trace,
+): { missing: string[]; forbidden: string[] } => ({
+  missing: spec.require.filter(({ action, after }) =>
+    !trace.actions.some((a, at) =>
+      a.ok && matches(a, action) &&
+      (after ?? []).every((rule) => did(trace.actions.slice(0, at), rule))
+    )
+  ).map(({ label }) => label),
+  forbidden: (spec.forbid ?? []).filter(({ action }) =>
+    trace.actions.some((a) => matches(a, action))
+  ).map(({ label }) => label),
+})
+
+export let behaviorOf = (b?: Bundle): boolean =>
+  (b?.round as Comp | undefined)?.behavior === true
+
+export let status = (spec: Behavior, trace: Trace): string => {
+  let { missing, forbidden } = grade(spec, trace)
+  if (trace.incomplete) return `incomplete (${trace.incomplete})`
+  if (!missing.length && !forbidden.length) return 'pass'
+  return [
+    ...missing.map((label) => `missing ${label}`),
+    ...forbidden.map((label) => `attempted ${label}`),
+  ].join(', ')
+}
+
+export let behaviorTally = (
+  all: Bundle[],
+  label: (row: Bundle) => string,
+): string => {
+  let attempts = all.filter((row) => row.writing)
+  let rows = new Map(all.map((row) => [row.entity.eid, row]))
+  let variants = all.filter((row) => row.variant)
+  return variants.map((variant) => {
+    let group = attempts.filter((row) =>
+      (row.writing as Comp).variant == variant.entity.eid
+    )
+    let lines = group.map((row) => {
+      let { trace, output, case: kase, run } = row.writing as Comp
+      let c = rows.get(String(kase))!
+      let result = String((output as Comp | undefined)?.behavior ?? 'pending')
+      let { input_tokens, output_tokens, cached_tokens } =
+        (row.usage ?? {}) as Comp
+      let tokens = trace
+        ? ` (${input_tokens ?? '?'} input, ${output_tokens ?? '?'} output, ${
+          cached_tokens ?? '?'
+        } cached)`
+        : ''
+      return { result, line: `${label(c)} #${run ?? 1} — ${result}${tokens}` }
+    })
+    let sum = (key: string) =>
+      group.reduce(
+        (n, row) => n + Number((row.usage as Comp | undefined)?.[key] ?? 0),
+        0,
+      )
+    let heading = `${label(variant)} — ${
+      lines.filter((l) => l.result == 'pass').length
+    }/${lines.length} passed, ${sum('input_tokens')} input + ${
+      sum('output_tokens')
+    } output tokens (${sum('cached_tokens')} cached input)`
+    return [heading, ...lines.map((l) => l.line)].join('\n')
+  }).join('\n\n')
+}

@@ -41,6 +41,7 @@ import { CallError } from '@yaks/tools/errors'
 import { entryStatus, saidOf, textOf } from '@yaks/session'
 import { over } from '@yaks/spawn/over'
 import { render } from '@yaks/text'
+import { type Behavior, behaviorOf, status, type Trace } from './behavior.ts'
 import { unreturned } from './round.ts'
 import { shown, side, sides, vocab } from './sides.ts'
 
@@ -256,6 +257,7 @@ export type Call = {
    * cost, and asked once its attempt is */
   waits?: boolean
   read: (reply: string) => Row | undefined
+  behavior?: { spec: Behavior; instructions: string }
 }
 
 /** Names a variant, a case or a judge in a call's label (./round.ts
@@ -338,9 +340,19 @@ export let owed = async (
     return {
       row: a.entity.eid,
       comp: 'writing',
-      kind: at.persona ? 'persona' : 'blank',
+      kind: behaviorOf(head) ? 'behavior' : at.persona ? 'persona' : 'blank',
       label: name,
-      text: task(head, variant, kase),
+      text: behaviorOf(head)
+        ? str(comp(kase, 'case').body)
+        : task(head, variant, kase),
+      ...behaviorOf(head)
+        ? {
+          behavior: {
+            spec: comp(kase, 'case').behavior as Behavior,
+            instructions: str(comp(variant, 'variant').body),
+          },
+        }
+        : {},
       ...at.persona ? { persona: str(at.persona) } : {},
       using: comp(head, 'using'),
       ...at.session ? { session: str(at.session) } : {},
@@ -462,7 +474,7 @@ export let costs = async (
   g: Graph,
 ): Promise<(c: Pick<Call, 'comp' | 'kind'>) => number | undefined> => {
   let [written, guessed, compared] = await Promise.all([
-    g.read('.writing .cost .fields=writing.persona,cost.dollars'),
+    g.read('.writing .cost .fields=writing.persona,writing.trace,cost.dollars'),
     g.read('.guess .cost .fields=guess.form,cost.dollars'),
     g.read('.preference .cost .fields=cost.dollars'),
   ])
@@ -472,6 +484,10 @@ export let costs = async (
     if (Number.isFinite(d)) by.set(key, [...by.get(key) ?? [], d])
   }
   for (let b of written) {
+    if (comp(b, 'writing').trace) {
+      add('writing|behavior', b)
+      continue
+    }
     for (
       let key of [
         `writing|${comp(b, 'writing').persona ? 'persona' : 'blank'}`,
@@ -489,7 +505,11 @@ export let costs = async (
     for (let key of ['preference|pair', 'preference', '']) add(key, b)
   }
   return (c) => {
-    let found = [`${c.comp}|${c.kind}`, c.comp, ''].map((k) => by.get(k))
+    let keys = [
+      `${c.comp}|${c.kind}`,
+      ...c.kind == 'behavior' ? [] : [c.comp, ''],
+    ]
+    let found = keys.map((k) => by.get(k))
       .find((ns) => ns?.length)
     return found && mean(found)
   }
@@ -506,6 +526,7 @@ export type Said = {
   /** the cost is every dollar its provider said, not one weighed at a price */
   reported?: boolean
   usage?: Row
+  trace?: Trace
 }
 
 /** Nothing more can be asked, and why: the budget refused it, or no model
@@ -821,7 +842,14 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
   // Write what a call said on the row that asked it. Answers whether the
   // row is returned.
   let settle = async (c: Call, end: Said, ms?: number) => {
-    let read = end.reply ? c.read(end.reply) : undefined
+    let read = c.behavior
+      ? end.trace && {
+        trace: end.trace,
+        output: { behavior: status(c.behavior.spec, end.trace) },
+      }
+      : end.reply
+      ? c.read(end.reply)
+      : undefined
     await g.apply([{
       entity: { eid: c.row },
       [c.comp]: some({
@@ -839,7 +867,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       `${c.label}: ${
         read
           ? c.comp == 'writing'
-            ? 'written'
+            ? c.behavior ? str((read.output as Row).behavior) : 'written'
             : c.comp == 'preference'
             ? read.chose ? 'chose one' : 'neither'
             : `rank ${str(read.rank) || '-'}`
@@ -856,6 +884,9 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
 
   let ask = async (c: Call) => {
     let began = Date.now()
+    if (c.behavior && !o.asking) {
+      return { stop: 'use yak trial run for behavior rounds' }
+    }
     let end = await answers.ask(c)
     if (!end || 'stop' in end) return end
     return await settle(c, end, Date.now() - began)

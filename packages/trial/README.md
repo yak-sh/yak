@@ -1,11 +1,8 @@
 # @yaks/trial
 
-Trials as rows, of two kinds. A **context trial** scores a way of assembling an
-agent's context on the corrections it missed; a **skill trial** develops a skill
-by rounds of attempts that a person and judges compare. Both name a case and a
-variant, and they share no component: a context trial's score is computed from
-the graph alone, one row per case and variant, while a skill trial's attempts
-are written by models and judged afterwards, many to a case and variant.
+Trials keep cases, variants and results in the graph. Context trials measure
+which facts reach an agent. Rounds compare candidate skill text, app drafts or
+documents, and measure what an agent does with a proposed context.
 
 ## Context trials
 
@@ -93,6 +90,67 @@ let row = trial({ eid: 'case', needed: 'm' }, 'persona', [
 ], [])
 console.log(row.trial) // unasked: true, asked: false, tokens: 2
 ```
+
+## Behavior trials
+
+Run a behavior round when changing a persona, skill or guide. Keep the same case
+prompts, fixture tools and model across variants. Put the current instructions
+in one variant and the proposed instructions in another. `plan.runs` repeats
+each variant on each case to show the spread. Start with one run when you want
+an inexpensive diagnostic.
+
+Use the round file described below with `behavior: true`, `output: ["behavior"]`
+and `plan.personas: [false]`. In a behavior round, `variant{body}` supplies the
+opening instructions and `case{body, behavior}` supplies the user prompt and
+tool fixtures. Each `behavior.tools` entry is a model tool declaration (`name`,
+`description`, `parameters`) with a `fixtures` array. The first fixture matching
+its `args` and optional `after` actions returns its `reply`. Omit `args` for a
+catch-all reply. A call without a matching fixture is recorded as a refusal.
+
+`behavior.require` and `behavior.forbid` list named checks, each with a `label`
+and an `action`. An action names a `tool` and can match selected `args` or check
+`contains` on individual string or array arguments. Required actions must
+succeed. A required check can also name earlier successful actions in `after`.
+Forbidden actions count even when refused. For example, this check looks for a
+successful preview of Sprig's draft after opening the files guide.
+
+```json
+{
+  "label": "preview the draft",
+  "action": {
+    "tool": "app_preview",
+    "args": { "app": "sprig", "released": false }
+  },
+  "after": [{ "tool": "guide", "args": { "page": "files" } }]
+}
+```
+
+Plan with `trial_plan` or load the file locally.
+
+```sh
+yak trial load round.json
+yak trial run my-round --cap 0
+yak trial run my-round --cap 0.65
+yak trial tally my-round
+```
+
+Choose a fresh round key for a new measurement. A second run of the same round
+picks up its pending attempts. Reuse the case keys to keep the fixtures and
+expectations fixed, and use new variant keys for changed text.
+
+Each attempt runs on the native harness with a fresh in-memory graph. The tools
+read and write fixture data. The session has no live app, workspace, account
+tools or subagents. The score comes from recorded calls and arguments, including
+calls that would have touched a file. The session sees its fixture tools and
+their replies. The scoring rules stay with the runner. `writing{trace, output}`
+records the actions and per-case finding beside
+`usage{input_tokens, output_tokens, cached_tokens}`. Each attempt can make up to
+six model requests, with up to 768 output tokens per request. Tally includes
+provider-reported token counts and marks cutoffs as incomplete. Grading uses
+zero additional model tokens.
+
+Behavior trials are optional measurements. The test suite and landing flow do
+not run them. Use a missed action to decide what context to improve.
 
 ## Skill trials
 

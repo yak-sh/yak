@@ -18,6 +18,7 @@ import { Refused } from '@yaks/graph/errors'
 import { actorOf, signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
 import { said } from '@yaks/tools/result'
+import { behaviorOf, behaviorTally } from './behavior.ts'
 import { type Match, matched, ranking } from './match.ts'
 import { find, gather, keyed, load } from './round.ts'
 import { type Asking, owes, owing, spent } from './run.ts'
@@ -117,7 +118,11 @@ export let runs = (o: Options = {}): Runs => ({
       count('guess')
     } guesses and ${count('pair')} pairs${
       removed ? `, ${removed} rows of the last plan removed` : ''
-    }. trial_cap says what it will cost.`
+    }. ${
+      file.behavior
+        ? `Run it with yak trial run ${file.key} --cap <dollars>.`
+        : 'trial_cap says what it will cost.'
+    }`
     return [said(call, await noticed(o, graph, round, line))]
   },
   trial_match: async (call, graph) => {
@@ -148,6 +153,14 @@ export let runs = (o: Options = {}): Runs => ({
     if (!(n >= 0)) throw new Refused(`a cap is dollars, as 2: ${cap}`)
     let eid = await find(graph, String(round))
     let [row] = await graph.get([eid])
+    if (behaviorOf(row)) {
+      return [
+        said(
+          call,
+          `Use yak trial run ${round} --cap ${n} for behavior rounds.`,
+        ),
+      ]
+    }
     let [owed, paid] = await Promise.all([
       owing(graph, eid, { asking: await o.asking?.(row) }),
       spent(graph, eid),
@@ -217,15 +230,16 @@ export let runs = (o: Options = {}): Runs => ({
     ]
   },
   trial_tally: async (call, graph) => {
-    let all = await gather(
-      graph,
-      await find(graph, String(argsOf(call).round)),
-    )
-    let round = all.find((b) => b.round)?.round as { skill?: unknown }
+    let eid = await find(graph, String(argsOf(call).round))
+    let [head] = await graph.get([eid], ['round'])
+    let all = await gather(graph, eid, behaviorOf(head))
+    let round = head?.round as { skill?: unknown }
     return [
       said(
         call,
-        round?.skill
+        behaviorOf(head)
+          ? behaviorTally(all, await keyed(graph, all))
+          : round?.skill
           ? tally(all, await keyed(graph, all))
           : ranking(all, Number(argsOf(call).few) || 4),
       ),

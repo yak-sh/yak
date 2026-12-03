@@ -48,6 +48,7 @@
 import type { Bundle, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Game, rate } from './rating.ts'
+import type { Behavior } from './behavior.ts'
 import { shown } from './sides.ts'
 
 /** A round as the runner writes it: `rounds/<key>/round.json`. Keys name
@@ -60,6 +61,8 @@ export type RoundFile = {
   skill: string
   /** the parts every attempt returns, in order */
   output: string[]
+  /** Ask the native harness and grade its fixture tool calls. */
+  behavior?: boolean
   /** the persona a `persona: true` writer carried, by id (`N-4053`) */
   persona?: string | null
   /** the provider and model its writers and judges are asked, by name */
@@ -94,6 +97,7 @@ export type RoundFile = {
     /** `riddle`: a judge guesses its `name`; `found`: published by `name` at
      * `source`; anything else is a brief */
     kind?: string
+    behavior?: Behavior
     base?: string | null
     name?: string
     source?: string | null
@@ -306,7 +310,11 @@ export let rows = (file: RoundFile): Bundle[] => {
     {
       entity: { eid: '$round' },
       alias: { name: named.round(file.key) },
-      round: { skill: '$skill', parts: file.output },
+      round: {
+        skill: '$skill',
+        parts: file.output,
+        ...file.behavior ? { behavior: true } : {},
+      },
       doc: { title: file.title },
       ...file.writers ? { writers: some(file.writers) } : {},
       ...file.using
@@ -340,7 +348,11 @@ export let rows = (file: RoundFile): Bundle[] => {
     ...(file.cases ?? []).map((c): Bundle => ({
       entity: { eid: `$case:${c.key}` },
       alias: { name: named.case(file.skill, c.key) },
-      case: some({ body: c.body, base: c.base && kase(c.base) }),
+      case: some({
+        body: c.body,
+        base: c.base && kase(c.base),
+        behavior: c.behavior,
+      }),
       doc: { title: c.title },
       ...c.kind == 'found'
         ? { found: some({ name: c.name, source: c.source }) }
