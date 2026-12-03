@@ -293,6 +293,12 @@ export let compares = (p: Pred): boolean =>
   p.op != '!' && p.op != '?' && !!p.value &&
   !((p.value.kind == 'scalar' || p.value.kind == 'time') && p.value.raw == '')
 
+/** Test one condition against the row a forward reference names. */
+export let through = (field: string, where: Clause): Pred => ({
+  ...present(field),
+  where,
+})
+
 export let and = (...clauses: Clause[]): And => ({ kind: 'and', clauses })
 export let or = (...clauses: Clause[]): Or => ({ kind: 'or', clauses })
 

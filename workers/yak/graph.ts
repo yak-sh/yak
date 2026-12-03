@@ -65,9 +65,11 @@ import { storageDoor } from './page-storage.ts'
 import {
   APP_ROLES,
   appGuard,
+  appReader,
   appStanding,
   authenticating,
   editing,
+  sessionAccess,
   signer,
   type Vouch,
   vouchOf,
@@ -1951,6 +1953,12 @@ export class Store extends Durable {
         graph: (options) =>
           graph({
             ...options,
+            plugins: [
+              ...options.plugins ?? [],
+              ...app
+                ? [sessionAccess(app, (actor) => this.#authority(actor))]
+                : [],
+            ],
             clock: clockOf(this.#time),
             report: (error, { phase, plugin }) =>
               defect(error, {
@@ -2268,7 +2276,10 @@ export class Store extends Durable {
               ]
               : []),
             ...(app
-              ? [this.#guarding(app, vocab, meant(this.#get('vocab')))]
+              ? [
+                this.#guarding(app, vocab, meant(this.#get('vocab'))),
+                sessionAccess(app, (actor) => this.#authority(actor)),
+              ]
               : []),
             ...(!meta && app ? [this.#posting()] : []),
             {
@@ -2638,11 +2649,16 @@ export class Store extends Durable {
           let authority = this.#authority(actor)
           return {
             ...read,
-            person: read?.person ?? authority?.person ?? actor?.by ?? null,
-            level: authority?.roles
-              ? this.#roleLevel(authority.roles)
-              : authority?.level ?? null,
-            roles: authority?.roles,
+            ...appReader({
+              person: read?.person ?? authority?.person ?? actor?.by ?? null,
+              via: authority?.via ?? (actor?.via && instrumentEid(actor.via)) ??
+                null,
+              level: authority?.roles
+                ? this.#roleLevel(authority.roles)
+                : authority?.level ?? null,
+              roles: authority?.roles,
+              browsers: authority?.browsers,
+            }),
             administrative: false,
           }
         },
@@ -6505,12 +6521,9 @@ export class Store extends Durable {
   }
 
   #callerRead(request: Request): ReadOpts {
-    let { person, level, roles } = this.#vouchOf(request)
     return {
       ...spoken(request),
-      person,
-      level,
-      ...(roles && { roles }),
+      ...appReader(this.#vouchOf(request)),
       administrative: request.headers.get('x-yak-administrative') == '1',
     }
   }
@@ -7175,15 +7188,16 @@ export class Store extends Durable {
     }
     if (path == '/documents/search' && request.method == 'POST') {
       if (!kernel) return json({ error: 'NotFound' }, 404)
-      let { words, semantic, scope, person, level } = await request
+      let { words, semantic, scope, person, level, browsers } = await request
         .json() as {
           words: string
           semantic: boolean
           scope?: string
           person: string | null
+          browsers?: string[]
           level?: string | null
         }
-      let reader = { person, level: level ?? null }
+      let reader = { person, level: level ?? null, browsers }
       let screen = (line: string) =>
         this.#texts.screen(line, this.#graph.scope(reader))
       let { hits: documentHits } = await import('./document-search.ts')

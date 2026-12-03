@@ -5,6 +5,21 @@
   },
   "title": "apps",
   "$defs": {
+    "session_access": {
+      "$id": "urn:uuid:82b4bfb8-f2ac-4cb0-92e6-36994b446efa",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "The audience of an app transcript, recorded when it starts.",
+      "properties": {
+        "reader": {
+          "$id": "urn:uuid:6d84dd12-1def-4439-a763-7975003a1aae",
+          "type": "string",
+          "stamped": true,
+          "description": "The person or verified browser who started the transcript, or the app for a transcript shared with its readers."
+        }
+      }
+    },
     "product": {
       "$id": "urn:uuid:a94731e2-d3e4-47d9-88c2-f87f92a8743d",
       "component": true,

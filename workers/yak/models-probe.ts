@@ -114,17 +114,21 @@ export let vale = async (
         body: JSON.stringify(body),
       }),
     )
-  let read = async (q: string): Promise<Bundle[]> =>
+  let read = async (
+    q: string,
+    person: string | null = ADA,
+    via?: string,
+  ): Promise<Bundle[]> =>
     await (await store.fetch(
       new Request(`http://store/query?q=${encodeURIComponent(q)}`, {
-        headers: as(ADA),
+        headers: as(person, via),
       }),
     )).json()
   // What a query answers once it answers anything: how a page watching the
   // store sees a reply land.
-  let landed = (q: string) =>
+  let landed = (q: string, person: string | null = ADA, via?: string) =>
     until(async () => {
-      let rows = await read(q)
+      let rows = await read(q, person, via)
       return rows.length ? rows : null
     }, { label: q })
   // Deployed the way app_deploy deploys: its words, then its commands.
@@ -172,6 +176,7 @@ export let vale = async (
     run,
     runRaw,
     read,
+    socket: p.object('ada/vale'),
     landed,
     deployed,
     alarm: () => p.object('ada/vale').alarm(),

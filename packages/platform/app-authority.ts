@@ -1,7 +1,7 @@
 // App authority is the kernel's vouch and the graph's membership policy.
 // The Store and other app graph hosts compose these same functions.
 import { type Authenticate, Unauthorized } from '@yaks/api'
-import type { Actor, Bundle, Plugin } from '@yaks/graph'
+import type { Actor, Bundle, Plugin, ReadOpts } from '@yaks/graph'
 import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { DELIVER } from '@yaks/mail'
 import {
@@ -23,6 +23,7 @@ import {
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { instrumentEid } from './instrument.ts'
 import { noticeComponents } from './notices-vocab.ts'
+export { sessionAccess } from './app-session-access.ts'
 
 /** The standing a space seat or an app grant gives on this app. */
 export let appStanding = (
@@ -119,6 +120,20 @@ export let vouchOf = (req: Request): Vouch => {
     ...(req.headers.has(VISIT) ? { visit: true } : {}),
   }
 }
+
+/** Reader identity from the host's vouch. A browser identifies a signed-out
+ * visitor without granting the standing or data of a signed-in person. */
+export let appReader = (
+  { person, via, level, roles, browsers }: Pick<
+    Vouch,
+    'person' | 'via' | 'level' | 'roles' | 'browsers'
+  >,
+): ReadOpts => ({
+  person,
+  browsers: person ? browsers : via ? [instrumentEid(via)] : [],
+  level,
+  ...(roles && { roles }),
+})
 
 /**
  * The seam: the vouch as @yaks/api's `Authenticate`, which @yaks/mcp's mount

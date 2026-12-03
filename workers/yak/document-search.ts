@@ -4,7 +4,7 @@
 // uploaded document cited with its document.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meaning } from '@yaks/host'
-import { appReads } from '@yaks/platform/app-authority'
+import { appReader, appReads } from '@yaks/platform/app-authority'
 import { keywords } from '@yaks/fts'
 import { speech } from '@yaks/platform/document-ocr'
 import { ANSWER } from './documents.ts'
@@ -205,8 +205,12 @@ let retrieve = (
         words,
         semantic,
         scope,
-        person: asked.who.person,
-        level: asked.who.role,
+        ...appReader({
+          person: asked.who.person,
+          level: asked.who.role,
+          via: asked.who.via ?? null,
+          browsers: asked.who.browsers,
+        }),
       }),
     },
     KERNEL,

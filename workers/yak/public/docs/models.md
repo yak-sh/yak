@@ -697,6 +697,12 @@ Since every line after a `using` asks for a turn, a visitor to an `open` app
 writes entries only in transcripts they started; a line in a member's transcript
 is refused, whatever `models` says.
 
+The visitor can read their transcript and its replies from the account or
+verified browser that started it. Signing in carries forward the browser history
+that account claims. App editors do not get access to visitors’ conversations
+through their app role. An app can offer a separate way for a visitor to share
+what they choose.
+
 ## Models and pricing
 
 These platform models spend the space's monthly yaks.app budget:

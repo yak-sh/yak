@@ -3,9 +3,9 @@
 // including in apps whose ordinary writes are open to visitors.
 import { type Graph, signed } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { purgeEntities, restoring } from '@yaks/graph/trash'
+import { purgeEntities, readTrash, restoring } from '@yaks/graph/trash'
 import { json } from '@yaks/api'
-import { vouchOf, writer } from '@yaks/platform/app-authority'
+import { appReader, vouchOf, writer } from '@yaks/platform/app-authority'
 
 import { type Restored, trashPage } from './trash-wire.ts'
 
@@ -28,16 +28,12 @@ export let trashDoor = async (
   if (
     !kernel && (directory || !v.person ||
       !['owner', 'editor'].includes(v.level ?? '') ||
-      // The archive contains before-images from many transactions and can
-      // carry rows from before the current app scope admitted them.
-      v.roles && graph.scope({
-          person: v.person,
-          level: v.level,
-          roles: v.roles,
-        }).visibility?.entity)
+      v.roles && graph.scope(appReader(v)).visibility?.entity)
   ) return json({ error: 'NotFound', message: 'no such door' }, 404)
-  let read = graph.storage.trash
-  if (!read) throw new Refused('this store has no retained trash')
+  let read = (
+    eids: string[] | undefined,
+    page: Parameters<typeof readTrash>[3],
+  ) => readTrash(graph, eids, kernel ? undefined : appReader(v), page)
   if (url.pathname == '/trash' && request.method == 'GET') {
     let eids = url.searchParams.getAll('eid')
     return json(

@@ -59,6 +59,8 @@ export type ReadOpts = {
   eids?: readonly Eid[]
   /** Authenticated person; null is a guest, absent is an internal read. */
   person?: Eid | null
+  /** Verified browser instruments, including a signed-in person's claims. */
+  browsers?: readonly Eid[]
   /** The permission level the host verified `person` holds on this graph's
    * app (@yaks/member: viewer, editor or owner); absent or null is none. */
   level?: string | null

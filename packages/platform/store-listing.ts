@@ -15,7 +15,7 @@ import { runners } from '@yaks/session/who'
 import type { Derived, Driver } from '@yaks/sql'
 import { storage } from '@yaks/sqlite'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
-import { authenticating, type Vouch } from './app-authority.ts'
+import { authenticating, sessionAccess, type Vouch } from './app-authority.ts'
 import { appListing, appRead } from './app-read.ts'
 import { THROUGH } from './config.ts'
 import { plugins as lenses } from './lenses-graph.ts'
@@ -88,6 +88,7 @@ export let storeListing = (
       aliases(),
       docs(),
       personal(vocab, {}, THROUGH),
+      sessionAccess(options.app, () => undefined),
       {
         name: '@yaks/session',
         address: (tx, ids, kind) =>

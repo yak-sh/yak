@@ -3153,6 +3153,34 @@ let clause = (ctx: Ctx, c: Clause): Cond => {
         test,
       )
     }
+    if (c.where && !c.not && c.op == '!') {
+      let hops = ctx.v.aim([...c.path, 'entity', 'eid'].join('.'))
+      chained(ctx.v, hops)
+      let root = hops[0]
+      if (!reachable(ctx, hops)) return FALSE
+      ctx.tables.add(root.comp)
+      let owner = raw(chain(ctx, hops, refKey(ctx, root.comp, root.prop)))
+      let opts = {
+        absent: ctx.absent,
+        backed: ctx.backed,
+        tags: ctx.tags,
+        derived: ctx.derived,
+        now: ctx.now,
+      }
+      return and(
+        notNull(owner),
+        admitting(
+          ctx.v,
+          opts,
+          {
+            kind: 'and',
+            clauses: [c.where],
+          },
+          owner,
+          ctx.d,
+        ),
+      )
+    }
     if (c.not || c.where) throw new Unsupported('a reverse hop', c.path[0])
     let hops: Hop[]
     try {

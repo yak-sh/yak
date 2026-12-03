@@ -42,6 +42,9 @@ import { as as signedIn, visit } from './serving-probe.ts'
 import { cleanup, test, until } from '@yaks/testing'
 import { hosting } from './inference.ts'
 import { vale } from './models-probe.ts'
+import { COOKIE, seal } from './lib/token.ts'
+import { installPair, made } from '../../packages/workerd/testing.ts'
+import type { Frame } from '@yaks/api'
 import { frozen, granted } from './providers.ts'
 import {
   type Env as ExecutorEnv,
@@ -801,22 +804,143 @@ test('a visitor asks an app for a turn only where it opens its models', async ()
     manifest: { models: 'open' },
   })
   let s = crypto.randomUUID(), guest = crypto.randomUUID()
+  let other = crypto.randomUUID()
   let sent = (b: Bundle[]) => open.send('/apply', b, null, guest)
+  let outputs = `.entry.session=${s}&.output&*`
   assertEquals((await sent(asking(s, FLASH))).status, 200)
-  await until(async () =>
-    (await open.read(`.entry.session=${s}&.output&*`)).some(said)
-  )
+  assertEquals((await open.landed(outputs, null, guest)).map(said), ['hello'])
   await open.settled()
   let paid = (await open.spent()).meter!.models
   assert(paid > 0)
   assertEquals((await sent(line(s))).status, 200)
   await open.settled()
   assertEquals(open.asked.length, 2)
-  assertEquals((await open.read(`.entry.session=${s}&.output`)).length, 2)
+  assertEquals((await open.read(outputs, null, guest)).map(said), [
+    'hello',
+    'hello',
+  ])
+  await open.dir.stamp({
+    entities: [
+      { entity: { eid: BOB }, person: {} },
+      {
+        entity: { eid: '$editor' },
+        grant: { app: open.app.eid, person: BOB, access: 'editor' },
+      },
+    ],
+  })
+  let browser = async (via: string) =>
+    `${COOKIE}=${await seal('browser', {
+      via,
+      exp: Math.floor(Date.now() / 1000) + 60,
+    }, open.env.SESSION_SECRET!)}`
+  let get = async (path: string, cookie: string) => {
+    let result = await apps.fetch(
+      visit(`/vale/api/${path}`, {
+        headers: { cookie },
+      }),
+      open.env,
+    )
+    assertEquals(result.status, 200)
+    return await result.json()
+  }
+  let query = (line: string, cookie: string) =>
+    get(`query?q=${encodeURIComponent(line)}`, cookie)
+  let own = await browser(guest)
+  let editor = await signedIn(BOB)
+  let watch = async (cookie: string) => {
+    let undo = installPair()
+    try {
+      let opened = await apps.fetch(
+        visit('/vale/api/ws', {
+          headers: { cookie, upgrade: 'websocket' },
+        }),
+        open.env,
+      )
+      assertEquals(opened.status, 101)
+      let ws = made.at(-1)![1]
+      await open.socket.webSocketMessage(
+        ws,
+        JSON.stringify({ subscribe: outputs, id: 'visitor-replies' }),
+      )
+      await until(() => ws.sent.length > 0)
+      let rows = (ws.taken() as Frame[]).flatMap((frame) => frame.bundles ?? [])
+      await open.socket.webSocketClose(ws)
+      return rows
+    } finally {
+      undo()
+    }
+  }
+  assertEquals((await query(outputs, own)).map(said), ['hello', 'hello'])
+  assertEquals((await watch(own)).map(said), ['hello', 'hello'])
+  for (let cookie of [editor, await browser(other)]) {
+    assertEquals(await query(outputs, cookie), [])
+    assertEquals(await watch(cookie), [])
+    assertEquals(await query(`.entity.eid=${s}&.session&*`, cookie), [])
+    assertEquals(await query(`.entry.session=${s}&.count`, cookie), {
+      count: 0,
+    })
+  }
+  assertEquals((await open.send('/apply', line(s))).status, 403)
   assertAlmostEquals((await open.spent()).meter!.models, paid * 2)
+  assertEquals(
+    (await open.kernel('/apply', [
+      { entity: { eid: s }, $delete: true },
+    ])).status,
+    200,
+  )
+  assertEquals(await get(`trash?eid=${s}`, editor), [])
   // Opened models are a visitor's to ask in their own transcript only.
   await open.send('/apply', asking(ada, FLASH))
   assertEquals((await sent(line(ada))).status, 403)
+  assertEquals(
+    (await open.read(`.entity.eid=${ada}&.session`, null, guest)).length,
+    1,
+  )
+})
+
+test('kept visitor transcripts use their creator, and separately shared excerpts stay readable', async () => {
+  let v = await vale(() => ({}), {
+    access: 'open',
+    manifest: { models: 'open' },
+  })
+  let guest = crypto.randomUUID(), other = crypto.randomUUID()
+  let session = crypto.randomUUID(), entry = crypto.randomUUID()
+  let browserSession = crypto.randomUUID()
+  let excerpt = crypto.randomUUID()
+  assertEquals(
+    (await v.kernel('/apply?stamp=0', [
+      { entity: { eid: session }, session: {}, created: { by: BOB } },
+      { entity: { eid: browserSession }, session: {}, created: { via: guest } },
+      {
+        entity: { eid: entry },
+        entry: { session },
+        content: { body: 'A kept question' },
+      },
+    ])).status,
+    200,
+  )
+  let query = `.entity.eid=${entry}&*`
+  assertEquals((await v.read(query, BOB)).map(said), ['A kept question'])
+  let browserQuery = `.entity.eid=${browserSession}&.session`
+  assertEquals((await v.read(browserQuery, null, guest)).length, 1)
+  assertEquals(await v.read(browserQuery, null, other), [])
+  assertEquals(await v.read(query), [])
+  assertEquals(await v.read(query, null, guest), [])
+  assertEquals(
+    (await v.send(
+      '/apply',
+      [{
+        entity: { eid: excerpt },
+        doc: { body: 'An excerpt offered for sharing' },
+      }],
+      null,
+      guest,
+    )).status,
+    200,
+  )
+  assertEquals((await v.read(`.entity.eid=${excerpt}&.doc&*`))[0].doc, {
+    body: 'An excerpt offered for sharing',
+  })
 })
 
 // T-144737: what visitors spend together is a share of the space's month,
@@ -841,7 +965,7 @@ test('visitors spend only the share an owner sets for them', async () => {
     (await v.send('/apply', asking(s, FLASH), null, guest)).status,
     200,
   )
-  let [stopped] = await v.landed(`.entry.session=${s}&.refusal&*`)
+  let [stopped] = await v.landed(`.entry.session=${s}&.refusal&*`, null, guest)
   assertEquals((stopped.refusal as Comp).code, 'limit')
   assert(String(said(stopped)).startsWith(plain), String(said(stopped)))
   let { status, said: no } = await v.run({ model: FLASH, input: {} }, null)

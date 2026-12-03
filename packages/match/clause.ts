@@ -635,6 +635,20 @@ export let compile = (ctx: Ctx, c: Clause): Arm => {
         false,
       )
     }
+    if (c.where && !c.not && c.op == '!') {
+      let hops = ctx.v.aim([...c.path, 'entity', 'eid'].join('.'))
+      chained(ctx.v, hops)
+      let reach = follow(hops)
+      let hit = clause(ctx, c.where)
+      return arm(
+        (row, index) => {
+          let target = reach(row, index)
+          return !!target && hit(target, index)
+        },
+        wearing(hops[0].comp),
+        false,
+      )
+    }
     if (c.not || c.where) {
       throw new Unsupported('a reverse association', c.path.join('.'), BY)
     }
