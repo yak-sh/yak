@@ -129,7 +129,7 @@ import {
 } from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
 import { misfit, unheard } from '@yaks/graph/errors'
-import { addressed, type Version } from '@yaks/platform/versions'
+import { addressed, LOCK, type Version } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { unbase64 } from './bytes.ts'
 import { blobPrefix } from './blob-key.ts'
@@ -413,15 +413,19 @@ let built = async (
   let had = await recorded(ctx.env, source)
   if (had) return had
   let last = newest(d.rows)[0]?.at
-  let before = stateOf(
-    space.store,
-    app.eid,
-    link,
-    overlaid(await served(raw, app), d.rows.filter((w) => w.at != last)),
+  let beforeFiles = overlaid(
+    await served(raw, app),
+    d.rows.filter((w) => w.at != last),
   )
+  let before = stateOf(space.store, app.eid, link, beforeFiles)
   let prev = before == source ? null : await filesIn(raw, before)
   let was = prev && await recorded(ctx.env, before)
-  let start = starting(d.files, prev)
+  let start = starting(
+    d.files,
+    prev,
+    beforeFiles,
+    d.rows.some((w) => w.path == LOCK),
+  )
   let files = staged(raw, start, source)
   let read = (path: string) => files.files.read(`${source}/${path}`)
   let parsed = await configured(read)

@@ -714,6 +714,105 @@ test('a draft preview handle resumes preparation after a restart', async () => {
   }
 })
 
+test('draft previews reuse the compile and npm pins after edits', async () => {
+  let locks: (string | undefined)[] = []
+  let lock = JSON.stringify({
+    lockfileVersion: 3,
+    packages: {
+      '': { dependencies: { example: '^1.0.0' } },
+      'node_modules/example': { version: '1.0.0' },
+    },
+  }) + '\n'
+  let k = await fresh({}, (env) => {
+    outlasts(env)
+    let assets = env.ASSETS
+    env.ASSETS = {
+      fetch: (req) =>
+        new URL(req.url).pathname == '/_compiler/packages.json'
+          ? Promise.resolve(Response.json({}))
+          : assets.fetch(req),
+    }
+    env.ESBUILD = {
+      strip,
+      fetch: async (req) => {
+        let { ask } = await req.json() as {
+          ask: { files: Record<string, string> }
+        }
+        locks.push(ask.files['package-lock.json'])
+        return Response.json({
+          pages: { 'main.ts': 'export {}' },
+          assets: {},
+          installed: [],
+          notes: [],
+          errors: [],
+          lock,
+        })
+      },
+    }
+  })
+  try {
+    let space = unique('preview-compile')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let scope = { space, app: 'site' }
+    let first = await agent.answer('app_files', {
+      ...scope,
+      files: [
+        {
+          path: 'index.html',
+          content: '<script type="module" src="main.ts"></script>',
+        },
+        { path: 'main.ts', content: 'let n: number = 1' },
+        { path: 'style.css', content: 'body { color: blue }' },
+        {
+          path: 'package.json',
+          content: '{"dependencies":{"example":"^1.0.0"}}',
+        },
+      ],
+    })
+    let draft = String(first.value?.draft)
+    let preview = async () => {
+      let result = await agent.answer('app_preview', {
+        ...scope,
+        draft,
+        screenshot: false,
+      })
+      assertEquals(result.value?.draft, draft, result.text)
+      return new URL(String(result.value?.url))
+    }
+    let write = async (path: string, content: string) => {
+      let result = await agent.answer('app_files', {
+        ...scope,
+        draft,
+        path,
+        content,
+      })
+      assertEquals(result.value?.draft, draft, result.text)
+    }
+    await preview()
+    assertEquals(locks, [undefined])
+
+    // The deployed compiler accounts for the lock it produced in its cache
+    // key. A CSS-only edit must neither lose that cache hit nor serve old CSS.
+    await write('style.css', 'body { color: red }')
+    let url = await preview()
+    assertEquals(locks, [undefined])
+    let css = await k.at(url.hostname, url.pathname + 'style.css')
+    assertEquals(await css.text(), 'body { color: red }')
+
+    // A code edit must recompile, but doesn't need to resolve the same npm
+    // ranges again. Changing the manifest discards the generated pins.
+    await write('main.ts', 'let n: number = 2')
+    await preview()
+    assertEquals(locks, [undefined, lock])
+    await write('package.json', '{"dependencies":{"example":"^2.0.0"}}')
+    await preview()
+    assertEquals(locks, [undefined, lock, undefined])
+  } finally {
+    await k.stop()
+  }
+})
+
 test('a sandbox command handle recovers its process without launching it twice', async () => {
   let time = clock(Date.now())
   let { WORKBENCH, ran } = sandboxes(() => ({ stdout: 'kept output\n' }))

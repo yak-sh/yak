@@ -45,7 +45,7 @@ import { decoded, inside, seedy } from './files.ts'
 import { type Host, spaceHost } from './host.ts'
 import { VOCABS } from './manifest.ts'
 import { PREVIEW } from './routes.ts'
-import { BUILT, type Files } from './versions.ts'
+import { BUILT, type Files, LOCK } from './versions.ts'
 
 /** Where a link's pages are mounted: under its app, at its ticket. */
 /// mountOf('cookbook', 't') -> '/cookbook/_preview/t/'
@@ -375,15 +375,32 @@ export type PreparedPreview =
     | { failed: { code: string; reason: string } }
   )
 
-/** The files a state is built from: the draft's, with what the state before
- * it compiled carried over, so a page script is compiled once per sha. */
+/** Stage the draft's source and reuse the preceding state's build outputs.
+ * When neither source had a lock and the manifest is unchanged, carry the
+ * compiler's generated lock too. Its hashes were made with that lock, and
+ * the next code edit can install the pinned versions without resolving the
+ * same ranges again. An authored lock (including a deletion) stays the
+ * draft's to control. */
 /// starting({ 'a.js': '1' }, { 'a.js': '0', 'esbuild/x': '9', [RECORD]: '8' }) -> { 'a.js': '1', 'esbuild/x': '9', [RECORD]: '8' }
 /// starting({ 'a.js': '1' }, null) -> { 'a.js': '1' }
-export let starting = (files: Files, before: Files | null): Files => ({
+/// starting({ 'package.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '1' }) -> { 'package.json': '1', 'package-lock.json': '2' }
+/// starting({ 'package.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '1' }, true) -> { 'package.json': '1' }
+/// starting({ 'package.json': '1', 'package-lock.json': '3' }, { 'package-lock.json': '2' }, { 'package.json': '1' }) -> { 'package.json': '1', 'package-lock.json': '3' }
+export let starting = (
+  files: Files,
+  built: Files | null,
+  before?: Files,
+  lockEdited = false,
+): Files => ({
   ...files,
   ...Object.fromEntries(
-    Object.entries(before ?? {}).filter(([path]) => path.startsWith(BUILT)),
+    Object.entries(built ?? {}).filter(([path]) => path.startsWith(BUILT)),
   ),
+  ...built?.[LOCK] && before && !lockEdited &&
+      !Object.hasOwn(files, LOCK) && !Object.hasOwn(before, LOCK) &&
+      files['package.json'] === before['package.json']
+    ? { [LOCK]: built[LOCK] }
+    : {},
 })
 
 // The files whose change sets the store's words up again.
