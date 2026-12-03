@@ -193,6 +193,8 @@ export type Opts<H extends Host = Host> = ChildLimits & {
    * it asks, read again before every ask: by default the graph's own
    * (./default.ts) */
   defaultUsing?: () => Promise<Comp>
+  /** When compaction must use the model selected for the session. */
+  compactWithCurrent?: Deps['compactWithCurrent']
   /** the provider to ask, by name, and the one `model` serves */
   provider?: string
   /** what the agent may call */
@@ -521,6 +523,7 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
     onward: (using, _error, passed) =>
       movedOn(h.g, using, { available, passed }),
     compactModel: compact,
+    compactWithCurrent: opts.compactWithCurrent,
     elideCold: opts.elideCold,
     background: opts.background,
     answers: answers(h.g, implementations, opts.model),

@@ -75,7 +75,7 @@ import { toldOf } from '@yaks/session/told'
 import { dispatchStatus } from '@yaks/session/admission'
 import { labelOf, type Tool } from '@yaks/model'
 import { caught } from './defects.ts'
-import { MACHINE } from './operator-machine.ts'
+import { onMachine } from '@yaks/platform/operator-machine'
 import {
   frame,
   helperFrame,
@@ -445,7 +445,7 @@ let ranOn = async (
     ['model', 'provider'],
   )
   let at = (e: string) => rows.find((b) => b?.entity.eid == e)
-  let machine = comp(at(from), 'provider')?.name == MACHINE
+  let machine = onMachine(comp(at(from), 'provider')?.name)
   let model = eid
     ? labelOf(
       comp(at(eid), 'model'),

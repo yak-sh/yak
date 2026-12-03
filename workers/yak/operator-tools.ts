@@ -110,7 +110,9 @@ let chat: Omit<Tool, 'title' | 'description'> = {
       task: str(
         'The id of an existing operator task to continue. Omit for a new request.',
       ),
-      provider: str('The configured model provider to use for this run.'),
+      provider: str(
+        'The configured provider for this run. Use machine-only to run model steps on your own machine with this space’s context and no hosted fallback.',
+      ),
       model: str('The model the selected provider lists for this run.'),
       effort: {
         type: 'string',

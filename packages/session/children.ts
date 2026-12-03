@@ -54,7 +54,7 @@ export type ChildLimits = {
   /** The model a child asks (`using{provider, model, effort}`, each by eid
    * or by name), given the one it would take: its parent's in force, with the
    * model and effort its spawn named. Without this, that one. */
-  using?: (using: Comp) => Comp | Promise<Comp>
+  using?: (using: Comp, parent: Comp) => Comp | Promise<Comp>
 }
 let locks = new WeakMap<Graph, Promise<unknown>>()
 let comp = (b: Bundle | undefined, name: string) =>
@@ -279,12 +279,11 @@ let delegation = (
       }
       if (minted) ctx = { ...ctx, entries: await transcript(g, ctx.session) }
       let { ask, anchor } = calledFrom(ctx)
-      let using: Comp = latest
-        ? {
-          ...comp(ask, 'using') ??
-            usingBefore(ctx.entries, anchor && seqOf(anchor)),
-        }
-        : { ...usingBefore(ctx.entries) }
+      let inherited = latest
+        ? comp(ask, 'using') ??
+          usingBefore(ctx.entries, anchor && seqOf(anchor))
+        : usingBefore(ctx.entries)
+      let using = { ...inherited }
       let models: Bundle[] = []
       if (args.model != null) {
         // A model is named by its id or by its own name. The provider in force
@@ -316,7 +315,7 @@ let delegation = (
       for (let key of ['effort']) {
         if (args[key] != null) using[key] = String(args[key])
       }
-      if (limits.using) using = await limits.using(using)
+      if (limits.using) using = await limits.using(using, inherited ?? {})
       // Never inherit the unanswered delegation call (or any sibling calls).
       if (minted) {
         // User tasks reference a contiguous parent prefix. Only an active

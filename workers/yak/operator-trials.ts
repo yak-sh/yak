@@ -49,7 +49,7 @@ import { spaceOf } from './operator-root.ts'
 import type { Env } from './env.ts'
 import { skillAt } from './skill-page.ts'
 import { accounted } from './meter.ts'
-import { MACHINE } from './operator-machine.ts'
+import { onMachine } from '@yaks/platform/operator-machine'
 import { notification } from './operator-updates.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { refuse } from './tool.ts'
@@ -86,7 +86,7 @@ export let answering =
   (env: Env, lent: Lending, round: Bundle): Answering => async (names) => {
     let from = names.provider ?? lent.provider
     let name = names.model ?? lent.name
-    let base = from == MACHINE ? undefined : lent.models[from]
+    let base = onMachine(from) ? undefined : lent.models[from]
     if (!base) {
       throw refuse('arguments', `No ${from} provider answers a trial here.`)
     }

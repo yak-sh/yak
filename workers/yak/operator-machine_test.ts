@@ -4,7 +4,7 @@
 // hosted model.
 import { line as q } from '@yaks/query'
 import { test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { identityEid, mint } from '@yaks/graph'
 import { type Model, ModelError, type Request } from '@yaks/model'
 import { answering } from '@yaks/model/step'
@@ -14,11 +14,17 @@ import { agents } from './config.ts'
 import { platform } from './directory-probe.ts'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env } from './env.ts'
-import { chatted, operatorMemory, operatorModel } from './operator-testing.ts'
+import {
+  chatted,
+  operatorMemory,
+  operatorModel,
+  promptOf,
+} from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating, operatorChoice } from './operator.ts'
 import { personaFor } from './operator-persona.ts'
 import { resumeWaiting } from '@yaks/platform/operator-wait'
+import { gatewayOf } from '@yaks/tunnel/hosted'
 
 // The machine: what it was asked for, the models it has no allowance left for
 // (`spent`), and whether its tunnel's gateway reaches it (`up`).
@@ -41,12 +47,18 @@ let answer = answering(serve, (e) => {
 })
 // Who the platform told the machine was asking, a step at a time.
 let callers: (string | null)[] = []
+let forwarded: { gateway: string; path: string; prompt: string }[] = []
 let DISPATCH = {
-  get: () => {
+  get: (gateway: string) => {
     if (!up) throw new Error('the machine is off')
     return {
-      fetch: (r: globalThis.Request) => {
+      fetch: async (r: globalThis.Request) => {
         callers.push(r.headers.get(CALLER))
+        forwarded.push({
+          gateway,
+          path: new URL(r.url).pathname,
+          prompt: promptOf(await r.clone().json()),
+        })
         return answer(r)
       },
     }
@@ -77,6 +89,11 @@ await stamp(env, {
   }],
 })
 let space = (await dir.at(eid))!
+let personal = (await dir.seats(jeff, 'owner')).find((s) => s.space.eid == eid)!
+await stamp(env, {
+  entities: [{ entity: { eid: personal.seat }, member: { own: true } }],
+})
+let family = (await dir.at(await dir.mint(jeff, 'family', 'Family', as(jeff))))!
 
 // The hosted model, and every request it was sent.
 let hosted: Request[] = []
@@ -97,6 +114,13 @@ let on = (provider: string, model: string) => ({
 })
 let HOSTED = on(operatorChoice(env).provider, paid.name)
 let [lent] = agents.machine
+let change = 'In Ancestry, rename the Photos tab to Family photos.'
+let preference =
+  'Ancestry profile tabs use the kit and keep keyboard navigation.'
+let familyStore = operatorMemory()
+let familyOperator = operating(familyStore, env, paid)
+await familyOperator.ask({ person: jeff }, family, { say: preference })
+await drain(familyStore)
 
 // One turn: what the machine and the hosted model were asked, the model its
 // input names, what it was answered, and what its entries cost the space.
@@ -203,6 +227,44 @@ test('a run names the machine’s provider and a model of it, and only its owner
     Error,
     'no available machine provider',
   )
+})
+
+test('app work on the machine keeps the app space’s Operator context across the model relay', async () => {
+  let held = { person: jeff }
+  let args = { say: change }
+  let before = await chatted(familyOperator, held, family, args)
+  let original = hosted.at(-1)!
+  let after = await chatted(familyOperator, held, family, {
+    ...args,
+    provider: 'machine-only',
+  })
+  assertEquals([after.model, after.cost, after.status], [
+    lent.model,
+    0,
+    'settled',
+  ])
+  assertEquals(before.cost > 0, true)
+  assertEquals(hosted.at(-1), original)
+  let { gateway, path, prompt } = forwarded.at(-1)!
+  assertEquals([gateway, path], [gatewayOf(eid), '/model/step'])
+  for (let text of [change, preference]) {
+    assertStringIncludes(promptOf(original), text)
+    assertStringIncludes(prompt, text)
+  }
+})
+
+test('a machine-only turn whose machine has no allowance cannot spend on a hosted answer', async () => {
+  spent = agents.machine.map(({ model }) => model)
+  let count = hosted.length
+  try {
+    let out = await chatted(familyOperator, { person: jeff }, family, {
+      say: change,
+      provider: 'machine-only',
+    })
+    assertEquals([out.status, out.cost, hosted.length], ['failed', 0, count])
+  } finally {
+    spent = []
+  }
 })
 
 test('words that name their own model, as a call’s do, are answered by the hosted one', async () => {

@@ -1943,6 +1943,10 @@ operator_chat:
     and once it settles it leaves a notice there that they see, so a test or a
     timing check of the operator runs in a space kept for testing, never
     through a person's conversation.
+    With provider machine-only, model steps run on your machine, including
+    for another space whose Operator you may use. Select the space that owns
+    the app. This mode is available to platform admins with an owned tunnel
+    and has no paid hosted fallback.
 conversation_projects:
   title: List the spaces you can talk in
   step:

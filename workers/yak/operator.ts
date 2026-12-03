@@ -83,7 +83,13 @@ import {
 } from '@yaks/model'
 import { forwarding } from '@yaks/model/step'
 import { overloaded } from '@yaks/durable-object/resets'
-import { falling, MACHINE, namesFor } from './operator-machine.ts'
+import {
+  falling,
+  MACHINE,
+  MACHINE_ONLY,
+  namesFor,
+  onMachine,
+} from '@yaks/platform/operator-machine'
 import {
   BudgetError,
   resumeWaiting,
@@ -1960,6 +1966,7 @@ export let operating = (
   // Operator's helpers do. A helper runs on a machine only where helper_spawn
   // names one.
   let machined = identityEid('provider', [MACHINE])
+  let local = identityEid('provider', [MACHINE_ONLY])
   let children: ChildLimits = {
     forkLatest: true,
     forkRecap: (request, visible) =>
@@ -1970,7 +1977,8 @@ export let operating = (
         })
         return undefined
       }),
-    using: async (u) => {
+    using: async (u, parent) => {
+      if (parent.provider == local) return { ...u, provider: local }
       if (u.provider != machined) return u
       let hosted = await current()
       return { ...u, provider: hosted.provider, model: hosted.model }
@@ -2007,12 +2015,26 @@ export let operating = (
   // The machine a step is asked of: the one that serves the person its
   // session works for, read as the step is asked, so a session is never
   // answered by a machine its person has no claim to.
-  let machineOf = async (ask?: string) => machineAt(await sessionOf(ask))
-  let machineAt = async (session?: string) => {
+  // Only explicit machine-only work may use the caller's personal tunnel
+  // from another space. This fetch is used solely by the model step relay.
+  let localMachine = async (
+    space: Space,
+    person: string,
+    via?: Calling['via'],
+  ) => {
+    let there = await reachMachine(space, person, via)
+    if (there) return there
+    let home = (await dir().seats(person, 'owner')).find((s) => s.own)?.space
+    return home && home.eid != space.eid
+      ? reachMachine(home, person, via)
+      : null
+  }
+  let machineAt = async (session?: string, only = false) => {
     let o = session ? await workingOf(store, session) : undefined
     let space = o ? await dir().at(o.space) : undefined
     if (!session || !o || !space || space.trashed) return null
-    return reachMachine(space, o.person, () => topOf(g, session))
+    let reach = only ? localMachine : reachMachine
+    return reach(space, o.person, () => topOf(g, session))
   }
   // Whether the turn a session takes was started without its person asking
   // at that moment: the newest words of its conversation are routine news
@@ -2032,8 +2054,11 @@ export let operating = (
     let channel = said && cameBy(said).name
     return !!work?.occurrence || UNASKED.has(String(channel ?? ''))
   }
-  let machine: Model = async (req) => {
-    let fetch = reached('machine', await machineOf(req.call))
+  let machine = (only = false): Model => async (req) => {
+    let session = only
+      ? (await payerOf(store, req.call)).paying?.session
+      : await sessionOf(req.call)
+    let fetch = reached('machine', await machineAt(session, only))
     if (!fetch) {
       throw new ModelError(
         'unreachable',
@@ -2046,12 +2071,16 @@ export let operating = (
     ...options.model
       ? { [provider]: options.model }
       : served(env, () => platform(env), operatorProviders),
-    [MACHINE]: machine,
+    [MACHINE]: machine(),
+    [MACHINE_ONLY]: machine(true),
     ...options.providers,
   }
   // Whether a machine serves this person in this space.
-  let servedTo = (held: Asker, space: Space) => async () =>
-    !!await reachMachine(space, held.person)
+  let servedTo = (held: Asker, space: Space) => async (from: string) =>
+    !!await (from == MACHINE_ONLY ? localMachine : reachMachine)(
+      space,
+      held.person,
+    )
   // The model a machine answers this person's words with before any other,
   // where the space's persona chose its owner's machine (`using` naming the
   // provider `machine`) and a machine serves them: the model `using` names,
@@ -2138,7 +2167,7 @@ export let operating = (
     space ??= await spaceOf(store)
     let own = space ? await namedBy(g, personaFor(space)) : undefined
     let all = [
-      own?.provider == MACHINE ? undefined : own,
+      onMachine(own?.provider) ? undefined : own,
       await namedBy(bases(env), BASE),
     ]
     return [
@@ -2191,20 +2220,23 @@ export let operating = (
     own: Choice,
     model?: string,
     asked?: string,
-    served?: () => Promise<boolean>,
+    served?: (from: string) => Promise<boolean>,
     first?: () => Promise<string | undefined>,
   ): Promise<Choice> => {
     let theirs = !model && !asked ? await first?.() : undefined
     if (theirs) return { provider: MACHINE, model: theirs }
     let from = asked ?? own.provider
-    if (from == MACHINE && !await served?.()) {
-      throw refuse(
-        'arguments',
-        `The Operator has no available ${from} provider.`,
-      )
+    if (onMachine(from)) {
+      if (!await served?.(from)) {
+        throw refuse(
+          'arguments',
+          `The Operator has no available ${from} provider.`,
+        )
+      }
+      if (model || from == MACHINE_ONLY) {
+        return { provider: from, model: model ?? mine.name }
+      }
     }
-    // A machine lists nothing: it answers the model or refuses the step.
-    if (from == MACHINE && model) return { provider: from, model }
     if (!implementations[from]) {
       throw refuse(
         'arguments',
@@ -2391,7 +2423,7 @@ export let operating = (
     }
   }
   let charged = Object.fromEntries(
-    Object.entries(implementations).filter(([p]) => p != MACHINE)
+    Object.entries(implementations).filter(([p]) => !onMachine(p))
       .map(([p, m]) => [p, accounting(m, p)]),
   )
   // A hosted step its provider refuses (@yaks/model `refused`: the model
@@ -2437,6 +2469,16 @@ export let operating = (
       ]
     }, fell),
     { result: resultOf(env, modelResults(g), implementations) },
+  )
+  let locally = accounting(implementations[MACHINE_ONLY], MACHINE_ONLY, true)
+  models[MACHINE_ONLY] = falling(
+    (req) =>
+      namesFor(req.model, agents.machine).map((name) => ({
+        model: locally,
+        name,
+      })),
+    undefined,
+    { wait: false },
   )
   // The base persona as plugins/yaks.app/persona says it, kept in the
   // directory once per wake; one that could not be written is reported and
@@ -3248,6 +3290,7 @@ export let operating = (
     h: { g, fx, vocab, me, gone },
     providers: models,
     provider,
+    compactWithCurrent: (using) => using?.provider == local,
     // A summary is asked of the model it answers with now (`current`), its
     // rows written where the store has not met it.
     ...options.name ? { name } : {
@@ -4127,6 +4170,7 @@ export let operating = (
           space,
           words.files?.map((f) => f.address),
         )
+        let changes = await reopened(words)
         return {
           words: {
             ...words,
@@ -4141,7 +4185,11 @@ export let operating = (
           },
           beside: [
             await carrying(words.session, held, space, { files }),
-            ...await reopened(words),
+            ...changes,
+            ...await before(words.session, words.body, held, space),
+            ...changes.length
+              ? await readsBeside(words.session, words.body, space, false)
+              : [],
           ],
         }
       },
@@ -4164,6 +4212,7 @@ export let operating = (
         }
         return [
           ...await chatFork(g, parent, session),
+          ...await readsBeside(session, body, space, false),
           {
             entity: { eid: derivedEid('operator-chat-task|' + session) },
             edge: { from: task, to: session },

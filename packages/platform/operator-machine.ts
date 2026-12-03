@@ -18,6 +18,13 @@ import { type Model, ModelError, type Request } from '@yaks/model'
  * (`provider{name, transport: 'machine'}`). */
 export const MACHINE = 'machine'
 
+/** Explicitly use the caller's machine for every model step. */
+export const MACHINE_ONLY = 'machine-only'
+
+/** Whether this provider forwards model steps to the person's machine. */
+export let onMachine = (provider: unknown): boolean =>
+  provider == MACHINE || provider == MACHINE_ONLY
+
 /** What a machine is asked for: a model for each provider it lends. */
 export type Lends = { model: string }[]
 
@@ -52,6 +59,7 @@ export let namesFor = (asked: string, lends: Lends): string[] => [
  * answers the request to send. A step with no hosted leg waits for the
  * machine: its last failure before any output is thrown as a wait
  * until readiness or the provider's own retry time, and counts no failure.
+ * Explicit work with no readiness signal can pass `wait: false`.
  *
  * ```ts
  * import { type Model, ModelError } from '@yaks/model'
@@ -77,6 +85,7 @@ export let namesFor = (asked: string, lends: Lends): string[] => [
 export let falling = (
   legs: (req: Request) => Leg[] | Promise<Leg[]>,
   fell?: (req: Request, error: ModelError) => Request | Promise<Request>,
+  { wait = true } = {},
 ): Model =>
 async (req) => {
   let all = await legs(req)
@@ -104,7 +113,7 @@ async (req) => {
       let retry = error.retry?.after
       if (retry && retry > 0) after = Math.min(after ?? retry, retry)
       if (i == all.length - 1) {
-        throw all.some((l) => l.hosted) ? error : away(error, after)
+        throw !wait || all.some((l) => l.hosted) ? error : away(error, after)
       }
       failed = error
     }

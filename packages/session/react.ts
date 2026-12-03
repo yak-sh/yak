@@ -336,6 +336,8 @@ export type Deps = {
    * Without one, leave the history intact instead of sending a summary to an
    * arbitrary (possibly media-only) model. */
   compactModel?: Served
+  /** Use the session's selected model for compaction when its route requires it. */
+  compactWithCurrent?: (using: Comp | undefined) => boolean
   /** Project old turn context out of a cold request without archiving it. */
   elideCold?: boolean
   /** Project a background turn from its first unanswered input. A mixed
@@ -960,11 +962,12 @@ let summarize = async (
   tools: Map<Eid, Declared>,
   results?: Map<Eid, string>,
   tasks: Bundle[] = [],
+  summarizer = deps.compactModel!,
 ): Promise<string> => {
   // A cap on output counts reasoning too, and a provider's default effort can
   // spend any cap on it, so a summary asks for none: it asks for the lowest
   // effort the model declares, and ends where its text does.
-  let name = deps.compactModel!.name
+  let name = summarizer.name
   let [row] = await g.get([identityEid(MODEL, [name])], [MODEL])
   let [effort] = String(comp(row ?? {} as Bundle, MODEL)?.efforts ?? '')
     .split(/\s+/).filter(Boolean)
@@ -995,7 +998,7 @@ let summarize = async (
     tools: [],
     signal: deps.signal,
   }
-  let compacted = await compactAsk(g, parent, source, deps.compactModel!, req)
+  let compacted = await compactAsk(g, parent, source, summarizer, req)
   let summary = compacted.items.filter((i) => i.kind == 'assistant')
     .map((i) => i.text).join('\n').trim()
   if (!summary) throw new ModelError('compaction', 'Empty summary')
@@ -2225,8 +2228,11 @@ export let react = async (
   // of the newest request since the last checkpoint, which includes whatever
   // history an anchor kept there, plus the lines since; text estimates it
   // before the first count.
-  let measured = deps.compactModel ? requestTokens(req) : 0
-  let cut = deps.compactModel
+  let summarizer = deps.compactWithCurrent?.(using)
+    ? resolved
+    : deps.compactModel
+  let measured = summarizer ? requestTokens(req) : 0
+  let cut = summarizer
     ? {
       g,
       session,
@@ -2238,7 +2244,7 @@ export let react = async (
       reads: await windowOf(
         g,
         comp(
-          (await g.get([identityEid(MODEL, [deps.compactModel.name])]))[0] ??
+          (await g.get([identityEid(MODEL, [summarizer.name])]))[0] ??
             {} as Bundle,
           MODEL,
         ),
@@ -2284,6 +2290,7 @@ export let react = async (
         toolEntities,
         historyResults,
         held,
+        summarizer,
       )
       return append([
         line(
@@ -2663,6 +2670,7 @@ export let react = async (
               toolEntities,
               forced.results,
               held,
+              summarizer,
             )
             let through = forced.chunk.at(-1)!
             let step = await finish(ask, {

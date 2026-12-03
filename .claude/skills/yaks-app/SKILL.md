@@ -3,14 +3,23 @@ name: yaks-app
 description: >
   Use for workers/yak, kernel Workers, stores, app vocab/rows, platform words,
   connector tools/prompts/guides, space spending, or building and fixing yaks
-  apps. This is the hosted platform; local yak serve is separate. Shapes are
-  vocabulary; migrations are data-migration; pricing is yaks-app-business.
+  apps. For changes to a hosted app, start its space's Operator on the box.
+  Shapes are vocabulary; migrations are data-migration; pricing is
+  yaks-app-business.
 ---
 
 # The yaks.app platform
 
-Before building a yaks app, read
-[the yaks app standard](../../../workers/yak/public/docs/culture.md).
+For a task changing a hosted yaks app, use its space's Operator on the box:
+
+```sh
+yak operator_chat --space <space> --provider machine-only --say @<task-brief>
+```
+
+Name the app and give the task's words and feedback. Use the account that owns
+the box's tunnel and has access to the app. Follow the returned task with
+`operator_read` in the same space, and keep `--provider machine-only` when
+sending follow-ups.
 
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
 the message they haven't sent yet. Every commit on main reaches all of them
@@ -153,10 +162,9 @@ packages together (M-17).
   those and each Operator's ask rows (operator-spending.ts). A new thing that
   costs money names its source too. An app's builders are `builders-and-builds`.
 - **A person's machine**: a space's tunnel (`tunnel.ts`) reaches its owner's
-  machine. The Operator of a platform admin who owns one asks that machine for
-  its model steps (operator.ts `machineFor`, the provider `machine`), charged to
-  nobody, and falls to the hosted model a step at a time when the machine can't
-  answer (operator-machine.ts). Everyone else's turn there stays hosted.
+  machine. `machineFor` connects a platform admin's Operator to their model
+  providers. `@yaks/platform/operator-machine` holds model routing for both
+  `machine` and `machine-only`.
 - **Drawing**: yak-raster (`raster/`), the Worker behind RASTER, draws an app's
   icon.svg as the icon.png a home screen reads (`raster.ts`). It is its own
   Worker because resvg is 2.4 MB of WebAssembly, which every isolate of the
@@ -642,10 +650,6 @@ Operator. Live reports are investigated through the platform admin's read-only
 view. `--as admin` selects the platform's identity for production operations.
 Jeff-authenticated connectors write as Jeff. His name belongs on acts he asked
 to have recorded as his (M-31958).
-
-When changing an app, test the changes in its own draft with `app_preview`
-before releasing. Build and preview in `yourname` when Jeff needs a link to
-the app itself.
 
 A call to the Operator is checked the same way, from a number of our own:
 `scripts/test-call.ts` beside this skill dials the platform's number from the

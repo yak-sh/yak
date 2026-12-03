@@ -15,10 +15,7 @@ specimens in `/ui` or `yak ui`. Use `Combobox` for autocomplete and
 `@yaks/ux/token-picker` for multiple values. For a floating panel use `Float` or
 the kit's `overlay` prop on a part such as `Choices` or `Menu`.
 
-Before designing or building a yaks app, read
-[the yaks app standard](../../../workers/yak/public/docs/culture.md) and
-[UI Kits](../../../workers/yak/public/docs/kits.md). Start a new interactive app
-with `app_new` and `kit: true`.
+For a hosted app's UI, start with the space's Operator (`yaks-app`).
 
 Everything a person sees here is drawn twice: once in a browser, once in a
 terminal, from the same Preact tree. That only works because interface is three
@@ -386,8 +383,7 @@ stylesheet is compiled into the worker (apps/crayonbloom/look/look.ts). Never
 compose it from `env.FILES` reads: each is a trip through the gateway, about 30
 ms, and a new isolate pays all of them again. A page script is found only
 through a static `.html` file that names it, so a screen drawn in the browser
-keeps one. When working on a yaks app, `app_preview` opens its draft before
-release. For platform UI checks, use a fixture app in `checks` and pass
+keeps one. For platform UI checks, use a fixture app in `checks` and pass
 `--as checks --space checks`. The preview JSON carries the screenshot in base64.
 See `end-to-end-checks` for account selection and production investigation.
 
