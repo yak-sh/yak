@@ -40,7 +40,8 @@
  * ## A lock is a lease, not a patch
  * A `claim{session}` is a session's lock, stored on the entity it locks.
  * Writing one over somebody else's fails the whole batch loudly
- * ({@link Bounced}) — release, then claim. The same session re-claiming is a
+ * ({@link Bounced}) unless the host uses a guarded {@link handoffClaim}.
+ * The same session re-claiming is a
  * no-op refresh, and a release is unguarded, because releasing is how a lock is
  * handed over. The collision is recorded as a `conflict` row on the `audit`
  * phase, after the rollback. `claim.session` is declared `death: 'release'`:

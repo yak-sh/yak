@@ -39,6 +39,27 @@
         }
       }
     },
+    "sandbox_patch": {
+      "$id": "urn:uuid:afc7cb9d-6b00-4608-969a-092c6ba43425",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "the latest unsubmitted changes saved outside an isolated session's sandbox",
+      "properties": {
+        "workspace": {
+          "$id": "urn:uuid:872964ed-98ef-4a40-ace8-a357cbf77d09",
+          "type": "string",
+          "stamped": true,
+          "description": "the provider workspace id the diff was captured in"
+        },
+        "diff": {
+          "$id": "urn:uuid:fe65bb54-4423-42b8-96aa-5fbc47143659",
+          "type": "string",
+          "stamped": true,
+          "description": "the binary-capable Git diff against the sandbox's starting commit"
+        }
+      }
+    },
     "session_list": {
       "tool": true,
       "description": "List agent work sessions, newest first: each row carries its session (with its status), created, spawned, doc and exit, without its command line or context sizes (graph_show a session, or put * in query, for every component). With no arguments, answers the 20 newest live sessions (no session.ended mark). A last row reports sessions waiting for machine room and how to read the next page when more match. Pass query for other sessions (.session for every status), limit for a longer page.",

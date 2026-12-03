@@ -3,6 +3,8 @@ import { assert, assertEquals, assertThrows } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { Bounced } from './bounce.ts'
 import { ids, locked, lockOn, store } from './testing.ts'
+import { handoffClaim } from './lease.ts'
+import { Stale } from '@yaks/graph/errors'
 
 let AT = '2026-03-04T05:06:07.000Z'
 let clock = { now: () => AT }
@@ -65,6 +67,17 @@ test('a release is unguarded — letting go is how a lock moves', () => {
   assertEquals(lockOn(s, ids.p1), undefined)
   g.apply([{ entity: { eid: ids.p1 }, claim: { session: ids.run2 } }])
   assertEquals(lockOn(s, ids.p1)?.session, ids.run2)
+})
+
+test('a handoff changes the holder only with host standing and a current guard', () => {
+  let s = store()
+  let g = locked(s, clock)
+  g.apply([{ entity: { eid: ids.p1 }, claim: { session: ids.run1 } }])
+  let transfer = handoffClaim(ids.p1, ids.run1, ids.run2)
+  assertThrows(() => g.apply([transfer]), Bounced)
+  g.apply([transfer], { trusted: true })
+  assertEquals(lockOn(s, ids.p1), { session: ids.run2, at: AT })
+  assertThrows(() => g.apply([transfer], { trusted: true }), Stale)
 })
 
 test('two runs taking one lock in one batch collide with each other', () => {

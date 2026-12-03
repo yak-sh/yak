@@ -191,7 +191,7 @@ let OVER = ['stopped', 'failed']
 // Whether a session's run goes on outside the graph: a command its provider
 // runs (@yaks/spawn), started or about to be, or a harness that reads its own
 // file. One that has ended is asked for its next run instead.
-let outside = async (
+export let outside = async (
   graph: Graph,
   s: Eid,
   using?: Comp,

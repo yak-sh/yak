@@ -14,20 +14,25 @@ import { at } from './testing.ts'
 let BUG = '55555555-5555-4555-8555-555555555555'
 
 // A machine whose every command prints `out` and exits 0, recording each.
-let machine = (out: string, ran: string[]): Workspace => ({
-  start: (command) => {
-    ran.push(command)
-    return Promise.resolve('p')
-  },
-  look: () => Promise.resolve({ exit: { code: 0 } } as unknown as Proc),
-  tail: () => Promise.resolve(out.split('\n')),
-  kill: () => Promise.resolve(),
-  read: () => Promise.resolve(''),
-  stat: () => Promise.resolve([]),
-  write: () => Promise.resolve(),
-})
+let machine = (diff: string, ran: string[]): Workspace => {
+  let encoded = new TextEncoder().encode(diff).toBase64()
+  return {
+    start: (command) => {
+      ran.push(command)
+      return Promise.resolve(command.includes('base64 -w0') ? 'diff' : 'p')
+    },
+    look: () => Promise.resolve({ exit: { code: 0 } } as unknown as Proc),
+    tail: (id) => Promise.resolve(id === 'diff' ? [encoded] : []),
+    kill: () => Promise.resolve(),
+    read: () => Promise.resolve(''),
+    stat: () => Promise.resolve([]),
+    write: () => Promise.resolve(),
+  }
+}
 
-let office = async (diff = 'diff --git a/x b/x\n+fixed') => {
+let PATCH = 'diff --git a/x b/x\n+fixed\r\n'
+
+let office = async (diff: string | ((id: string) => string) = PATCH) => {
   let config = at()
   let host = await compose(
     { ...config, plugins: [...config.plugins!, '@yaks/heal', '@yaks/mail'] },
@@ -55,7 +60,7 @@ let office = async (diff = 'diff --git a/x b/x\n+fixed') => {
       if (!workspace) {
         let files = new Map<string, string>()
         workspace = {
-          ...machine(diff, ran),
+          ...machine(typeof diff == 'function' ? diff(r.id) : diff, ran),
           read: (path) => Promise.resolve(files.get(path) ?? ''),
           write: (path, text) => Promise.resolve(void files.set(path, text)),
         }
@@ -123,7 +128,7 @@ test('an exposed session holds its sandbox, submit_patch and the named reads, no
       { command: 'ls' },
       { session: 'fixer', call: { entity: { eid: 'c1' } }, entries: [] },
     )
-    equal(o.requested.map((x) => x.from), ['HEAD'])
+    equal([...new Set(o.requested.map((x) => x.from))], ['HEAD'])
     equal(await o.scope('mine', o.runner), o.runner)
   } finally {
     await o.host.close()
@@ -166,7 +171,7 @@ test('submit_patch hands the patch and the task’s claim to a lander; a sandbox
       line`.entity.eid=${first.entity.eid} ?sending`,
     )
     ok(
-      ['shell', 'land', 'admin_support'].every((t) =>
+      ['shell', 'land', 'claim_release', 'admin_support'].every((t) =>
         ((chosen.sending as Comp).tools as string[]).includes(t)
       ),
     )
@@ -199,6 +204,71 @@ test('submit_patch hands the patch and the task’s claim to a lander; a sandbox
     }], { trusted: true })
     await shell('c4')
     equal(o.requested.at(-1)!.id, o.requested.at(-2)!.id)
+  } finally {
+    await o.host.close()
+  }
+})
+
+test('a saved fixer patch survives a reset and goes once to the new claim holder', async () => {
+  let original: string | undefined
+  let o = await office((id) => id === (original ??= id) ? PATCH : '')
+  try {
+    await o.g.apply([
+      { entity: { eid: 'task' }, task: {}, doc: { title: 'Fix the bug' } },
+      { entity: { eid: 'task' }, claim: { session: 'fixer' } },
+    ], { trusted: true })
+    let r = await o.scope('fixer', o.runner)
+    let tool = (name: string) => r.tools.find((t) => t.name == name)!
+    let ctx = (eid: string) => ({
+      session: 'fixer',
+      call: { entity: { eid } },
+      entries: [],
+    })
+    await tool('shell').run({ command: 'git add x' }, ctx('edit'))
+    let [saved] = await o.g.read('.sandbox_patch')
+    equal((saved.sandbox_patch as Comp).diff, PATCH)
+    await r.ended!('fixer')
+    await o.g.apply([{ entity: { eid: 'task' }, claim: null }], {
+      trusted: true,
+    })
+    await o.g.apply([{
+      entity: { eid: 'task' },
+      claim: { session: 'landing' },
+    }], { trusted: true })
+
+    let submit = tool('submit_patch')
+    let args = { summary: 'Replacement fix' }
+    let said = await submit.run(args, ctx('submit'))
+    ok(String(said).includes('queued for claim holder landing'))
+    equal(await submit.recover!(args, ctx('submit')), said)
+    let inputs = await o.g.read('.entry.session=landing ?content')
+    equal(inputs.length, 1)
+    ok(String((inputs[0].content as Comp).body).includes(PATCH))
+    let [task] = await o.g.get(['task'], ['claim'])
+    equal((task.claim as Comp).session, 'landing')
+    equal(await o.g.read('.lands.from=fixer'), [])
+    equal(await o.g.read('.sandbox_patch'), [])
+  } finally {
+    await o.host.close()
+  }
+})
+
+test('a running managed claim holder gets a knock pointing to the exact diff', async () => {
+  let o = await office(PATCH)
+  try {
+    await o.g.apply([
+      { entity: { eid: 'mine' }, process: { pid: 1 } },
+      { entity: { eid: 'task' }, task: {}, claim: { session: 'mine' } },
+    ], { trusted: true })
+    let r = await o.scope('fixer', o.runner)
+    await r.tools.find((t) => t.name == 'submit_patch')!.run(
+      { task: 'task', summary: 'Fixed' },
+      { session: 'fixer', call: { entity: { eid: 'send' } }, entries: [] },
+    )
+    let [knock] = await o.g.read('.knock.target=mine ?content ?doc')
+    ok(String((knock.doc as Comp).body).includes(knock.entity.eid))
+    ok(String((knock.content as Comp).body).includes(PATCH))
+    equal(await o.g.read('.entry.session=mine'), [])
   } finally {
     await o.host.close()
   }

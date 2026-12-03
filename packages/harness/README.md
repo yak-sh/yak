@@ -242,10 +242,17 @@ place of the host's tools, persona tool lists and MCP servers:
   `graph_query`, `graph_schema`, `search`, `bug_show`) and `session_handup`.
 
 A sandbox lasts one run (each input carrying `using`, as heal's and a helper's
-do): it is disposed when the transcript ends or hands off its patch, and a later
-run starts from a fresh snapshot. Its instructions are the runner's with a note
-on where it works. An exposed fixer gets no host checkout. The plugin's
-`isolation` option says what the sandbox is:
+do). The harness saves the workspace diff in the graph after write and command
+tools return. A later run starts from a fresh snapshot and can submit the saved
+patch if the checkout is empty. Submission queues the handoff for the current
+claim holder when another session holds the task. When the fixer holds it, the
+new lander takes the claim in the same write as the handoff. Landers record
+their reason when rejecting a patch and release the claim if they are done
+working on the task.
+
+The sandbox is disposed when the transcript ends or hands off its patch. Its
+instructions are the runner's with a note on where it works. An exposed fixer
+gets no host checkout. The plugin's `isolation` option says what the sandbox is:
 
 ```json
 {

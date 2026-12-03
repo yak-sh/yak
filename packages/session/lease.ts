@@ -10,7 +10,8 @@
 // after the cascade would find an empty lock and admit the take.
 //
 // The lock. A claim is a lease, not a patch. Writing one over another session's
-// fails the whole batch loudly — release, then claim. The same session
+// fails the whole batch loudly, except for a trusted handoff guarded by the
+// previous holder's token. The same session
 // re-claiming is a no-op refresh, so a worker replaying its own take is
 // idempotent. A release (`claim: null`) is deliberately unguarded: releasing is
 // how a lock is handed over, and the start-up pass frees a dead session's locks
@@ -27,6 +28,7 @@
 
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid, Graph, Hook } from '@yaks/graph'
+import { token } from '@yaks/graph/guard'
 import type { Vocab } from '@yaks/vocab'
 import { after } from '@yaks/fp'
 import { EDGE, link } from '@yaks/edge'
@@ -52,6 +54,13 @@ export let takes = (bundles: Bundle[]): [Eid, Eid][] =>
     let s = of(b, CLAIM)?.session
     return s ? [[b.entity.eid, String(s)] as [Eid, Eid]] : []
   })
+
+/** Transfer a lease in the same batch that gives its new holder work. */
+export let handoffClaim = (on: Eid, from: Eid, to: Eid): Bundle => ({
+  entity: { eid: on },
+  claim: { session: to },
+  $was: { claim: { session: token(from) } },
+})
 
 /** The relation a take leaves from its session to what it took. */
 export let WORKED = 'worked'
@@ -80,7 +89,8 @@ export let workedOn = (g: Graph, session: Eid): Promise<Eid[]> =>
 export let takers = (g: Graph, on: Eid[]): Promise<Eid[]> => across(g, 'to', on)
 
 /**
- * The `precondition` hook: refuse a take of a held lock ({@link Bounced}),
+ * The `precondition` hook: refuse a take of a held lock without a trusted,
+ * guarded handoff ({@link Bounced}),
  * stamp `at` on every lock the batch newly takes, and link its session
  * `worked` to what it took.
  *
@@ -103,10 +113,21 @@ export let leasing = (opts: LeaseOpts = {}): Hook => (bundles, tx, _, ctx) => {
       if (s) held.set(on, String(s))
     }
     let fresh = new Set<Eid>()
+    let handoffs = new Map(
+      (ctx?.trusted ? bundles : []).filter((b) =>
+        of(b, CLAIM)?.session && b.$was?.claim?.session
+      ).map((b) => [b.entity.eid, b]),
+    )
     for (let [on, session] of taken) {
       let holder = held.get(on)
-      if (holder && holder != session) throw new Bounced(on, session, holder)
-      if (!holder) fresh.add(on)
+      if (holder && holder != session) {
+        let handoff = handoffs.get(on)
+        if (
+          fresh.has(on) || handoff?.$was?.claim?.session !== token(holder) ||
+          of(handoff, CLAIM)?.session !== session
+        ) throw new Bounced(on, session, holder)
+      }
+      if (holder != session) fresh.add(on)
       held.set(on, session)
     }
     if (!fresh.size) return bundles
