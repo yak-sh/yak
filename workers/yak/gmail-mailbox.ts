@@ -23,7 +23,7 @@ import { line } from '@yaks/query'
 import { comp, ctxOf, pageOf } from './connections.ts'
 import type { Directory, Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { deposited } from './inbox.ts'
+import { deposited, mailboxReply } from './inbox.ts'
 import { KERNEL, meta } from './meta.ts'
 import { mailSpend } from './meter.ts'
 import { diverted } from './post.ts'
@@ -45,6 +45,45 @@ export let mailboxFor = async (env: Host, space: string) =>
 export let activeMailboxFor = async (env: Host, space: string) => {
   let row = await choice(env, space)
   return gmailCursorOf(row) ? gmailMailboxOf(row) : undefined
+}
+
+/**
+ * Where a letter an Operator writes for `person` leaves from: the space's
+ * Gmail mailbox, its primary address or the verified Send mail as address
+ * `from` names, only when `person` is an owner of the space now. The mailbox
+ * is the space's own voice. Anyone else's letter carries nothing here and
+ * leaves from the Operator's own address. Naming `from` is an owner's alone,
+ * and it is checked against the mailbox's addresses as the letter is written.
+ */
+export let operatorFrom = async (
+  env: Host,
+  dir: Pick<Directory, 'role'>,
+  space: Pick<Space, 'eid'>,
+  person: string,
+  from = '',
+): Promise<{ from: string; connection: string } | undefined> => {
+  let box = await activeMailboxFor(env, space.eid)
+  let owner = !!box && await dir.role(space, person) == 'owner'
+  if (from && !owner) {
+    throw refuse(
+      'arguments',
+      box
+        ? 'Only an owner of the space sends as its Gmail mailbox. Leave from out to send from your own address.'
+        : 'The space has no Gmail mailbox to send from. Leave from out.',
+    )
+  }
+  if (!box || !owner) return undefined
+  if (!from) return { from: box.address, connection: box.connection }
+  let addresses = await gmailAddresses(asking(ctxOf(env), box), box.address)
+  if (!addresses.has(from)) {
+    throw refuse(
+      'arguments',
+      `${from} is not an address of the space’s Gmail mailbox. Send as one of ${
+        [...addresses].join(', ')
+      }.`,
+    )
+  }
+  return { from, connection: box.connection }
 }
 
 let connection = async ({ graph }: Ctx, eid: string) => {
@@ -118,6 +157,7 @@ export let pollMailbox = async (
         ) {
           throw new MailboxMoved()
         }
+        if (await mailboxReply(env, target.space, mail)) return
         await deposited(env, target, mail, {
           eid: derivedEid(`gmail|${box.app}|${box.address}|${id}`),
           connection: box.connection,

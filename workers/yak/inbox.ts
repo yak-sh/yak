@@ -406,11 +406,17 @@ let threadOf = (m: Incoming) =>
 // address, with only their permissions, and the person it was written for is told
 // (operator-host.ts `operatorReply`). A machine's reply (an auto-responder, a
 // bounce) is only told: answering it could answer forever.
+//
+// One that nothing authenticated (`unproven`: a Gmail mailbox's arrival,
+// which carries no verdict) is the words of an outsider: heard, so the turn
+// it starts holds no authority of anyone's, and only told where the address
+// is a member's here, whose conversation unproven words never run.
 let replied = async (
   m: Incoming,
   env: Env,
   space: Space,
   from: string,
+  unproven = false,
 ): Promise<string | null> => {
   let thread = threadOf(m)
   if (!thread.length) return null
@@ -431,12 +437,17 @@ let replied = async (
     throw new Error('Operator letter lookup failed: ' + await found.text())
   }
   let { letter, to } = await found.json() as { letter: string; to?: string }
-  if (!m.vouched || !to || from != to.trim().toLowerCase()) {
+  if ((!m.vouched && !unproven) || !to || from != to.trim().toLowerCase()) {
     throw new Refused(
       'The operator needs an authenticated reply from the address its letter was sent to.',
     )
   }
-  let bot = machine(m, from)
+  let dir = directoryOf(env.STORE)
+  let seated = async () => {
+    let person = await dir.personAt(from)
+    return !!person && !!await dir.role(space, person)
+  }
+  let told = machine(m, from) || unproven && await seated()
   let { personOf } = await import('./signin.ts')
   return await asked(
     m,
@@ -445,11 +456,33 @@ let replied = async (
     '/operator/replied',
     {
       'x-yak-kernel': '1',
-      ...bot ? {} : { 'x-yak-person': await personOf(meta(env), from) },
+      ...told ? {} : { 'x-yak-person': await personOf(meta(env), from) },
     },
-    { reply: letter },
+    { reply: letter, heard: unproven },
     { address: from, thread },
   )
+}
+
+/**
+ * A letter a space's Gmail mailbox received (gmail-mailbox.ts `pollMailbox`)
+ * that answers a letter its Operator wrote: taken to the Operator as an
+ * outsider's reply ({@link replied}), never filed in the mailbox's app. It
+ * answers whether the letter was one: a reply from an address the letter did
+ * not go to is dropped, as inbox mail nothing authenticated is.
+ */
+export let mailboxReply = async (
+  env: Env,
+  space: Space,
+  mail: Incoming,
+): Promise<boolean> => {
+  try {
+    let from = author(mail).trim().toLowerCase()
+    return await replied(mail, env, space, from, true) != null
+  } catch (e) {
+    if (!(e instanceof Refused)) throw e
+    console.log(`yak: mailbox reply refused for ${space.slug}`)
+    return true
+  }
 }
 
 // A letter for the Operator, its attachments kept, handed to the space's
@@ -460,7 +493,7 @@ let asked = async (
   space: Space,
   path: string,
   who: Record<string, string>,
-  arrival: { verified?: boolean; reply?: string },
+  arrival: { verified?: boolean; reply?: string; heard?: boolean },
   extra: { address?: string; thread?: string[]; signup?: boolean } = {},
 ): Promise<string> => {
   let { keepFile, requestId } = await import('./operator-channels.ts')
@@ -505,7 +538,12 @@ let asked = async (
           files,
           ...(extra.signup ? { signup: true } : {}),
         },
-        options: { id, mail: received.mail, title: head.get('subject') ?? '' },
+        options: {
+          id,
+          mail: received.mail,
+          title: head.get('subject') ?? '',
+          ...arrival.heard ? { heard: true } : {},
+        },
         in_reply_to: head.get('in-reply-to') ?? undefined,
         ...(extra.thread ? { thread: extra.thread } : {}),
       }),

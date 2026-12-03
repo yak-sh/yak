@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import { test } from '@yaks/testing'
 import { brokerKey } from '@yaks/connections'
 import type { D1Like } from '@yaks/d1'
@@ -14,12 +19,20 @@ import { platform } from './testing.ts'
 import { call } from './tools.ts'
 import { packageTools } from './package-tools.ts'
 import { letters as mailboxTools } from './letters.ts'
-import { operatorMemory } from './operator-testing.ts'
+import {
+  operatorMemory,
+  operatorModel,
+  operatorService,
+} from './operator-testing.ts'
+import type { Binding } from '@yaks/cloudflare-mail'
+import { CallError } from '@yaks/tools/errors'
 import { mailSend } from './operator-channels.ts'
 import { operatorContext } from './operator.ts'
 import { operatorPost } from './metered.ts'
 
-test('a space connects a Gmail mailbox and sends and receives through its app', async () => {
+/** A space whose Gmail mailbox is connected, polled once, and delivering
+ * into its app `office`. */
+let connected = async () => {
   let vault = counting()
   let primary = 'mailbox@workspace.example'
   let alias = 'office@workspace.example'
@@ -35,12 +48,13 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
   let content: string[] = []
   let ids: string[] = []
   let old = Date.now() - 60_000
-  let raw = toBase64url(new TextEncoder().encode(rfc822({
-    From: 'Test Sender <tester@example.net>',
-    To: alias,
-    Subject: 'Mailbox test',
-    'Message-ID': '<delivered@example.net>',
-  }, 'Hello from the test mailbox.')))
+  let raws: Record<string, string> = {}
+  let arrive = (id: string, headers: Record<string, string>, text: string) => {
+    raws[id] = toBase64url(new TextEncoder().encode(rfc822(headers, text)))
+    // Gmail's history names what it holds more than once, and its own sent
+    // letters and those before the mailbox started, which are never read.
+    ids = ['old', 'sent', id, id]
+  }
   let fetcher: typeof fetch = async (input, init) => {
     let req = new Request(input, init)
     let url = new URL(req.url)
@@ -110,7 +124,7 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
       let id = path.split('/').at(-1)!
       if (url.searchParams.get('format') == 'raw') {
         content.push(id)
-        return Response.json({ raw })
+        return Response.json({ raw: raws[id] })
       }
       return Response.json({
         internalDate: String(id == 'old' ? old : Date.now()),
@@ -119,7 +133,7 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
     }
     throw new Error('Unexpected Gmail request ' + path)
   }
-  await using k = platform('gmail mailbox', {
+  let k = platform('gmail mailbox', {
     CONNECTION_FETCH: fetcher,
     VAULT: vault.db as unknown as D1Like,
     VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
@@ -189,11 +203,30 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
   assertStringIncludes(status.text!, 'Receiving mail since')
   assertStringIncludes(status.text!, alias)
   assertEquals(content, [])
-  ids = ['old', 'sent', 'arrived', 'arrived']
-  await tick()
+  let mailed: string[] = []
+  env.MAIL = {
+    send: (letter) => {
+      mailed.push(String(letter.from))
+      return Promise.resolve({ messageId: `mailed-${mailed.length}` })
+    },
+  } satisfies Binding
   let operator = operatorMemory(undefined, {}, {
     operator: operatorPost(env, undefined, () => space.eid),
   })
+  let service = operatorService(
+    env,
+    { person, role: 'owner', space: eid },
+    operatorModel(() =>
+      Promise.resolve({
+        id: crypto.randomUUID(),
+        model: 'test-model',
+        items: [{ kind: 'assistant', text: 'Thank you.' }],
+        cost: 0,
+      })
+    ),
+    operator,
+  )
+  env.BUILDER = service.binding
   let appMail = (name: string, args: Record<string, unknown>) => {
     let ctx = { env, dir, person }
     let tool = [...mailboxTools(ctx), ...packageTools(ctx)]
@@ -203,6 +236,79 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
       call: { args: { space: slug, app: 'office', ...args } },
     }, operator.g)
   }
+  let write = async (who: string, args: Record<string, unknown>) =>
+    await mailSend(
+      env,
+      await operatorContext(env, { person: who }, space),
+      space,
+      operator,
+    ).run(args)
+  let join = async (role: 'editor' | 'viewer', address: string) => {
+    let who = crypto.randomUUID()
+    await meta(env).apply([
+      {
+        entity: { eid: who },
+        person: {},
+        doc: { title: `Test ${role}` },
+        email: { address },
+      },
+      {
+        entity: { eid: crypto.randomUUID() },
+        member: { person: who, space: eid, role },
+      },
+    ], KERNEL)
+    return who
+  }
+  return {
+    k,
+    env,
+    dir,
+    space,
+    slug,
+    person,
+    primary,
+    alias,
+    send,
+    content,
+    mailed,
+    operator,
+    service,
+    tick,
+    tool,
+    appMail,
+    arrive,
+    write,
+    join,
+    [Symbol.asyncDispose]: () => k[Symbol.asyncDispose](),
+  }
+}
+
+test('a space connects a Gmail mailbox and sends and receives through its app', async () => {
+  await using m = await connected()
+  let {
+    k,
+    env,
+    space,
+    slug,
+    person,
+    primary,
+    alias,
+    send,
+    content,
+    operator,
+    tick,
+    tool,
+    appMail,
+    arrive,
+    write,
+  } = m
+  arrive('arrived', {
+    From: 'Test Sender <tester@example.net>',
+    To: alias,
+    Subject: 'Mailbox test',
+    'Message-ID': '<delivered@example.net>',
+  }, 'Hello from the test mailbox.')
+  await tick()
   let letters = await appMail('mail_list', {
     app: 'office',
     direction: 'received',
@@ -227,12 +333,7 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
   assertStringIncludes(send[0], `From: ${alias}`)
   assertStringIncludes(send[0], 'To: tester@example.net')
 
-  let ctx = await operatorContext(
-    env,
-    { person },
-    space,
-  )
-  await mailSend(env, ctx, space, operator).run({
+  await write(person, {
     to: 'owner@example.net',
     name: 'Test Owner',
     subject: 'Operator mailbox test',
@@ -252,4 +353,70 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
     !(await meta(env).query(line`.entity.eid=${mailboxId(space.eid)}&?wake`))[0]
       ?.wake,
   )
+})
+
+test('only an owner’s Operator writes as the space’s Gmail mailbox', async () => {
+  await using m = await connected()
+  let { person, primary, alias, send, mailed, operator, write, join } = m
+  let letter = (from?: string) => ({
+    to: 'tester@example.net',
+    name: 'Tester',
+    subject: 'From the space',
+    text: 'A letter for the tester.',
+    ...from ? { from } : {},
+  })
+  let sent = async () => {
+    await operator.fx.work(operator.g)
+    return [send.length, mailed.length]
+  }
+  for (let role of ['viewer', 'editor'] as const) {
+    let member = await join(role, `${role}@example.net`)
+    await assertRejects(() => write(member, letter(alias)), CallError, 'owner')
+    await write(member, letter())
+  }
+  assertEquals(await sent(), [0, 2])
+  assert(mailed.every((from) => from != primary && from != alias))
+  let refused = await assertRejects(
+    () => write(person, letter('pending@workspace.example')),
+    CallError,
+  )
+  assertStringIncludes(refused.message, `${primary}, ${alias}`)
+  await write(person, letter(alias))
+  assertEquals(await sent(), [1, 2])
+  assertStringIncludes(send[0], `<${alias}>`)
+})
+
+test('a reply to an Operator letter reaches the Operator, not the mailbox’s app', async () => {
+  await using m = await connected()
+  let { person, alias, send, operator, service, appMail, arrive } = m
+  await m.write(person, {
+    to: 'tester@example.net',
+    name: 'Tester',
+    subject: 'Tuesday',
+    text: 'Does Tuesday at 3 work?',
+  })
+  await operator.fx.work(operator.g)
+  let id = /Message-ID: <([^>]+)>/.exec(send[0])![1]
+  arrive('replied', {
+    From: 'Tester <tester@example.net>',
+    To: alias,
+    Subject: 'Re: Tuesday',
+    'Message-ID': '<reply@example.net>',
+    'In-Reply-To': `<${id}>`,
+    References: `<${id}>`,
+  }, 'Tuesday at 3 works.')
+  await m.tick()
+  await service.drain()
+  assertEquals(await appMail('mail_list', { direction: 'received' }), [])
+  let [asked] = await operator.g.read('.operator_request.channel=letter&*')
+  assert(asked?.heard, 'the reply is heard')
+  assertEquals(
+    (asked.operator_request as { address: string }).address,
+    'tester@example.net',
+  )
+  assert((asked.operator_request as { person: string }).person != person)
+  let told = await operator.g.read(
+    line`.notification.to=${person}&*`,
+  )
+  assertEquals(told.length, 1)
 })

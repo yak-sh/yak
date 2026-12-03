@@ -1358,7 +1358,9 @@ export let channels = (env: Env): Record<string, Channel> => {
 
 /**
  * The Operator's `mail_send`: a letter to anyone, written for the person it
- * works for, from its own address with them copied. It is kept in its store
+ * works for, from its own address with them copied, or from the space's
+ * Gmail mailbox when they own the space (gmail-mailbox.ts `operatorFrom`).
+ * It is kept in its store
  * (`operator_letter`), so a reply naming it comes back into their
  * conversation (inbox.ts).
  */
@@ -1381,7 +1383,7 @@ export let mailSend = (
       from: {
         type: 'string',
         description:
-          'An optional verified Send mail as address on the space’s Gmail mailbox.',
+          'For an owner of a space with a Gmail mailbox, whose letters leave from it: a verified Send mail as address to send as instead of its primary. Left out for anyone else.',
       },
       name: {
         type: 'string',
@@ -1437,15 +1439,15 @@ export let mailSend = (
     if (spent) throw refuse('limit', spent)
     // A letter to the person themselves needs no copy, nor a word about one.
     let cc = me.email.toLowerCase() == to ? undefined : me.email
-    let { activeMailboxFor } = await import('./gmail-mailbox.ts')
-    let box = await activeMailboxFor(env, space.eid)
     let from = String(args.from ?? '').trim().toLowerCase()
-    if (from && (!box || !sendable(from))) {
+    if (from && !sendable(from)) {
       throw refuse(
         'arguments',
         'Choose a Send mail as address on the space’s Gmail mailbox.',
       )
     }
+    let { operatorFrom } = await import('./gmail-mailbox.ts')
+    let mailbox = await operatorFrom(env, ctx.dir, space, ctx.person, from)
     let letter = crypto.randomUUID()
     let [recipient, written] = letterRows(env, space, {
       eid: letter,
@@ -1454,7 +1456,7 @@ export let mailSend = (
       body: `${text}\n\n${cc ? signedFor(space, me.name) : signed(space)}`,
       name: cc ? `${space.operator} for ${me.name}` : space.operator,
       cc,
-      ...(box ? { from: from || box.address, connection: box.connection } : {}),
+      ...mailbox,
       reply_to: answered?.entity.eid,
     })
     await store.g.apply([recipient, {
