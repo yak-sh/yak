@@ -1,10 +1,9 @@
 // The service: a loop over the queue, whoever wrote what it holds.
 
-import { equal, test } from '@yaks/testing'
-import { assert, assertEquals } from '@std/assert'
+import { equal, test, until } from '@yaks/testing'
+import { assertEquals } from '@std/assert'
 import { service } from './service.ts'
 import { TABLE } from './ddl.ts'
-import { retries } from './remote.ts'
 import { OVERDUE, Overdue } from './outage.ts'
 import { Unanswered } from './embedder.ts'
 import type { Host } from './service.ts'
@@ -13,16 +12,7 @@ import { entity } from '../sqlite/testing.ts'
 import type { Options, Rows } from './options.ts'
 import { none, serving, shelf, shop } from './testing.ts'
 
-retries.waits = [0]
-
 let count = (db: Statements) => tally(db, TABLE)
-
-let until = async (want: () => boolean) => {
-  for (let i = 0; i < 400 && !want(); i++) {
-    await new Promise((go) => setTimeout(go, 1))
-  }
-  assert(want(), 'the service never got there')
-}
 
 // A service running over a fresh shop until the test is done with it.
 let running = (
@@ -123,7 +113,7 @@ test('a model that cannot be reached is logged, and the work waits for it', asyn
     }
     let { db, end } = running({
       after: 1,
-      embedder: { provider: 'box', model: 'm', fetch },
+      embedder: { provider: 'box', model: 'm', fetch, waits: [] },
     }, await box())
     await until(() => said.length > 0)
     assertEquals(count(db), 0)

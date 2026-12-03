@@ -308,8 +308,9 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     ])
     assertEquals(conversations(m)[0].waiting, 0)
 
-    // HELP names the church and its office; every STOP word opts Bo out, once
-    // and out of every later send; START puts Bo back.
+    // HELP names the church and its office; STOP opts Bo out, once and out
+    // of every later send; START puts Bo back. Which words are STOP is
+    // @yaks/phone's `keyword`.
     // The page keeps the directory's office number where the platform reads it.
     await office.applied({ entities: helpBundles(m) })
     assertEquals(helpBundles(await picture()), [])
@@ -319,36 +320,28 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     assertEquals(asked.length, 1)
     assertStringIncludes(asked[0].message, OFFICE)
     assertStringIncludes(asked[0].message, 'STOP')
-    for (
-      let word of ['STOP', 'stopall', 'Unsubscribe', 'cancel', 'END', 'quit']
-    ) {
-      asked.length = 0
-      await textIn(`stop-${word}`, BO, word)
-      assertEquals(asked.length, 1, word)
-      assertEquals(asked[0].message, said.stop)
-      assertEquals(
-        recipients(m, general).to.map((p) => p.eid).includes(bo),
-        false,
-      )
-      assertEquals(
-        recipients(m, general).left.map((l) => l.why),
-        ['opted out (texted STOP)'],
-      )
-      if (word == 'STOP') {
-        // Every later send skips Bo.
-        let after = await send('Choir is cancelled.')
-        assertEquals(asked.map((a) => a.dst).includes(ten(BO)), false)
-        assertEquals(
-          after.delivered.length + after.bounced.length + after.sending.length,
-          3,
-        )
-      }
-      await textIn(`start-${word}`, BO, 'START')
-      assertEquals(
-        recipients(m, general).to.map((p) => p.eid).includes(bo),
-        true,
-      )
-    }
+    asked.length = 0
+    await textIn('stop-1', BO, 'Unsubscribe')
+    assertEquals(asked.map((a) => a.message), [said.stop])
+    assertEquals(
+      recipients(m, general).to.map((p) => p.eid).includes(bo),
+      false,
+    )
+    assertEquals(
+      recipients(m, general).left.map((l) => l.why),
+      ['opted out (texted STOP)'],
+    )
+    let after = await send('Choir is cancelled.')
+    assertEquals(asked.map((a) => a.dst).includes(ten(BO)), false)
+    assertEquals(
+      after.delivered.length + after.bounced.length + after.sending.length,
+      3,
+    )
+    await textIn('start-1', BO, 'START')
+    assertEquals(
+      recipients(m, general).to.map((p) => p.eid).includes(bo),
+      true,
+    )
     // The same text posted twice is answered once.
     asked.length = 0
     await textIn('dup', BO, 'HELP')

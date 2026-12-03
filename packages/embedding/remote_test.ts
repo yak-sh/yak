@@ -2,10 +2,8 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
-import { cut, type Fetch, remote, retries } from './remote.ts'
+import { cut, type Fetch, remote } from './remote.ts'
 import { Refused } from './embedder.ts'
-
-retries.waits = [0]
 
 // Float32 stores what it can: compare a vector at the precision it has.
 let round = (v: Float32Array) => [...v].map((n) => Math.round(n * 1e6) / 1e6)
@@ -83,6 +81,7 @@ test('a status and a shapeless answer both throw, with the body in the words', a
     model: 'gone',
     base: 'https://box',
     fetch: bad.go,
+    waits: [],
   })
   let cause = (p: Promise<unknown>) =>
     p.then(() => '', (e) => String((e as Error).cause))
@@ -95,6 +94,7 @@ test('a status and a shapeless answer both throw, with the body in the words', a
     model: 'm',
     base: 'https://box',
     fetch: empty.go,
+    waits: [],
   })
   assert((await cause(f.embed('x'))).includes('no vector'))
 })
@@ -130,6 +130,7 @@ test('a refused input is Refused; an unreachable server is not', async () => {
       model: 'm',
       base: 'b',
       fetch: answered({}, false, status).go,
+      waits: [],
     })
   await assertRejects(() => Promise.resolve(at(413).embed('x')), Refused)
   let down = await Promise.resolve(at(503).embed('x')).catch((e) => e)

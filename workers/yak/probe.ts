@@ -50,6 +50,8 @@ let fitting = (schema: unknown) => {
 }
 let transport = endpoints(globalThis)
 export let endpoint = transport.open
+let modelPrices: typeof fetch = async () =>
+  (await import('./testing.ts')).modelPage(0.15, 0.5)
 
 /** What the in-process kernel checks a Stripe event against. */
 export let WEBHOOK_SECRET = 'probe-webhook-secret'
@@ -228,6 +230,17 @@ export type Kernel = Door & {
 
 type Mailbox = Pick<Kernel, 'log'> & Partial<Pick<Kernel, 'deliveries'>>
 
+let afterReply = new WeakMap<Response, ReadonlySet<Promise<void>>>()
+let noDeliveries: ReadonlySet<Promise<void>> = new Set()
+let retainIn = (pending: Set<Promise<void>>, work: Promise<void>) => {
+  pending.add(work)
+  let done = () => pending.delete(work)
+  void work.then(done, done)
+}
+let drained = async (pending: ReadonlySet<Promise<void>>) => {
+  while (pending.size) await Promise.allSettled([...pending])
+}
+
 let owning = <K extends Door>(k: K, close = () => Promise.resolve()) => ({
   ...k,
   stop: close,
@@ -276,7 +289,7 @@ let boot = async (
 ) => {
   let [
     { handler, email },
-    { ai, dataset, emailed, lasting, modelPage, PROBE_DEPLOY },
+    { ai, dataset, emailed, lasting, PROBE_DEPLOY },
     { within },
   ] = await Promise
     .all([
@@ -314,7 +327,7 @@ let boot = async (
       // break starts its space's Operator (unseen.ts `fix`), and no test
       // reaches Workers AI or its catalogue.
       AI: model,
-      MODEL_FETCH: () => Promise.resolve(modelPage(0.15, 0.5)),
+      MODEL_FETCH: modelPrices,
       ...bindings,
     },
     load,
@@ -335,10 +348,6 @@ let boot = async (
   // What a request left running past its answer (defects.ts `background`),
   // held the way the runtime's waitUntil holds it, so `settled` waits for it.
   let held = new Set<Promise<void>>()
-  let retain = (work: Promise<void>) => {
-    held.add(work)
-    void work.finally(() => held.delete(work))
-  }
   let settled = async () => {
     await p.settled()
     while (held.size) {
@@ -346,8 +355,9 @@ let boot = async (
       await p.settled()
     }
   }
-  let service = endpoint((req) =>
-    within(
+  let service = endpoint(async (req) => {
+    let pending: Set<Promise<void>> | undefined
+    let response = await within(
       p.env,
       {},
       () =>
@@ -355,9 +365,16 @@ let boot = async (
           ? emailed(req, email, p.env)
           : handler.fetch(req, p.env),
       reportClock,
-      { retain },
+      {
+        retain: (work) => {
+          retainIn(held, work)
+          retainIn(pending ??= new Set(), work)
+        },
+      },
     )
-  )
+    afterReply.set(response, pending ?? noDeliveries)
+    return response
+  })
   // Once, however many ask: a test's `stop`, and its scope after it.
   let closed: Promise<void> | undefined
   let close = () =>
@@ -367,9 +384,7 @@ let boot = async (
       await cf.stop()
     })()
   let door = driven(service.url, secret, log, apex(), cf.url)
-  let deliveries = async () => {
-    while (held.size) await Promise.allSettled([...held])
-  }
+  let deliveries = () => drained(held)
   try {
     return {
       ...door,
@@ -567,9 +582,9 @@ export let client = (
   return { get, post, applied, put, headers }
 }
 
-// The output schemas each caller of a kernel was listed, by tool: a caller
-// lists its tools once, however many clients it opens (`meta` opens one a
-// call), and lists them again only for a tool it was not listed yet.
+// The connector's output schemas are fixed for a deployment. Automatic
+// reply checks share them across fixture accounts. An explicit tools/list
+// still goes through the door, and other MCP endpoints list per credential.
 type Schemas = Map<
   string,
   { schema: object; check?: ReturnType<typeof fitting> }
@@ -602,7 +617,9 @@ export let connector = (
   let session = ''
   let schemas = listedFor(
     k,
-    `${k.host}${path} ${cookie ?? ''} ${bearer ?? ''}`,
+    path == '/mcp'
+      ? `${k.host}${path}`
+      : `${k.host}${path} ${cookie ?? ''} ${bearer ?? ''}`,
   )
   let ask = async (method: string, params: unknown = {}) => {
     let r = await k.at(k.host, path, {
@@ -895,7 +912,9 @@ export let signIn = async (
   await inn.body?.cancel()
   // Signed in a moment ago: their space, settled behind the answer
   // (identity.ts `landed`), stands.
-  await k.deliveries?.()
+  let pending = afterReply.get(inn)
+  if (pending) await drained(pending)
+  else await k.deliveries?.()
   let cookie = (inn.headers.get('set-cookie') ?? '').split(';')[0]
   let claims = await verify(cookie.slice(COOKIE.length + 1), k.secret)
   if (!claims) throw new Error('the sign-in set no session')
@@ -1005,17 +1024,19 @@ let ownedAll = async (
   each: { slug: string; title?: string }[],
 ) => {
   let eids = each.map(() => crypto.randomUUID())
-  await meta(k).apply(each.flatMap(({ slug, title = slug }, i) => [
-    {
-      entity: { eid: eids[i] },
-      doc: { title },
-      space: { slug, store: spaceHandle(slug, eids[i]) },
-    },
-    {
-      entity: { eid: `$seat${i}` },
-      member: { space: eids[i], person, role: 'owner' },
-    },
-  ]))
+  await k.dir.stamp({
+    entities: each.flatMap(({ slug, title = slug }, i) => [
+      {
+        entity: { eid: eids[i] },
+        doc: { title },
+        space: { slug, store: spaceHandle(slug, eids[i]) },
+      },
+      {
+        entity: { eid: `$seat${i}` },
+        member: { space: eids[i], person, role: 'owner' },
+      },
+    ]),
+  }, { 'x-yak-person': k.owner.person, 'x-yak-role': 'owner' })
   return eids
 }
 

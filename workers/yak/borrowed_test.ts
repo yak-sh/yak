@@ -353,9 +353,11 @@ test('an app tells the Operator whose subscription read it of each commit, until
   await until(() => told.spaces.length == 1)
   told.status = 410
   await shelved('Ivanhoe')
-  await until(() => told.spaces.length == 2)
+  let shelfState = runtime.states.get(storeName(space, shelf))!
+  await shelfState.settled()
+  equal(told.spaces, [space.eid, space.eid])
   await shelved('Rebecca')
-  await new Promise((done) => setTimeout(done, 300))
+  await shelfState.settled()
   equal(told.spaces, [space.eid, space.eid])
 })
 

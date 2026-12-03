@@ -1,5 +1,12 @@
-import { equal, test } from '@yaks/testing'
-import { cloudflare, endpoint, letters, mailed } from './probe.ts'
+import { equal, test, until } from '@yaks/testing'
+import {
+  cloudflare,
+  endpoint,
+  kernel,
+  letters,
+  mailed,
+  signIn,
+} from './probe.ts'
 
 test('mailed returns the new delivery rather than a spent code', async () => {
   let log = crypto.randomUUID()
@@ -54,6 +61,21 @@ test('a delivery observer waits for this request without waiting for platform al
   } finally {
     release.resolve()
     await cf.stop()
+  }
+})
+
+test('a sign-in waits for its own settlement while other deliveries are pending', async () => {
+  let k = await kernel()
+  let other = Promise.withResolvers<void>()
+  let person: Awaited<ReturnType<typeof signIn>> | undefined
+  let signed = signIn({ ...k, deliveries: () => other.promise })
+    .then((who) => person = who)
+  try {
+    let who = await until(() => person, { label: 'sign-in to settle' })
+    equal((await k.dir.own(who.person))?.slug, who.name)
+  } finally {
+    other.resolve()
+    await signed
   }
 })
 

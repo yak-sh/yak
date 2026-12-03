@@ -592,7 +592,7 @@ export let embedding: Config = {
   plugins: [{
     use: '@yaks/workers-ai',
     facets: ['graph'],
-    with: { ai: { binding: 'AI' } },
+    with: { ai: { binding: 'AI' }, clock: { binding: 'CLOCK' } },
   }],
 }
 

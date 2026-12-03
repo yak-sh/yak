@@ -3,7 +3,6 @@
 // before anyone has talked with the Operator is embedded too, where a store
 // that knew its space only from a session asked no model and fell behind.
 import { equal, test, until } from '@yaks/testing'
-import { retries } from '@yaks/embedding'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf } from './directory.ts'
 import { DIM } from './embedding.ts'
@@ -11,8 +10,6 @@ import { spacedAt } from './operator-root.ts'
 import { type OperatorStore, operatorStore } from './operator-store.ts'
 import { operatorVectors } from './operator-vectors.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
-
-retries.waits = [0]
 
 let { env } = platform('operator-vectors')
 let asked = 0

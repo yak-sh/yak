@@ -2,6 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { type IconPage, ICONS } from '@yaks/platform/app-icon'
 import { encode } from 'fast-png'
 import { connector, fresh, seed } from './probe.ts'
+import { modelPage } from './testing.ts'
 
 let svg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>'
@@ -19,11 +20,14 @@ test('releases use the default icon until backfill and preserve custom artwork',
   let k = await fresh({
     OPENAI_OPERATOR_API_KEY: 'probe',
     MODEL_FETCH: async (input, init) => {
-      let { instructions, max_output_tokens, model } = await new Request(
-        input,
-        init,
-      )
-        .json()
+      let req = new Request(input, init)
+      if (
+        req.method == 'GET' &&
+        new URL(req.url).hostname == 'developers.cloudflare.com'
+      ) {
+        return modelPage(0.15, 0.5)
+      }
+      let { instructions, max_output_tokens, model } = await req.json()
       if (!instructions?.includes('Draw one app icon')) {
         throw new Error('Unexpected model call in icon test')
       }

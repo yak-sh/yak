@@ -72,6 +72,8 @@ export type Remote = {
   timeout?: number
   /** the fetch to call through (default: the global one) */
   fetch?: Fetch
+  /** pauses before resending a failed call, in milliseconds */
+  waits?: readonly number[]
 } & Load
 
 // Where each server takes an embedding request, and where it puts the answer.
@@ -99,8 +101,10 @@ export let SHORTEST = 256
 
 /** The pauses before a call that failed on the provider's side is sent again,
  * one per resend: about eight seconds in all, which a passing failure rarely
- * outlasts. A test replaces them. */
-export let retries: { waits: number[] } = { waits: [500, 2_000, 6_000] }
+ * outlasts. */
+export const retries: { readonly waits: readonly number[] } = Object.freeze({
+  waits: Object.freeze([500, 2_000, 6_000]),
+})
 
 // The statuses that mean the input was refused, not the request: malformed,
 // too large, or unprocessable.
@@ -302,21 +306,21 @@ export let retrying = (
   provider: string,
   model: string,
   ask: Ask,
-  waits?: number[],
+  waits: readonly number[] = retries.waits,
+  wait = (ms: number): Promise<void> => new Promise((go) => setTimeout(go, ms)),
 ): Ask =>
 async (input) => {
-  let pauses = waits ?? retries.waits
   for (let sent = 1;; sent++) {
     try {
       return await ask(input)
     } catch (error) {
       if (error instanceof Refused || error instanceof Withheld) throw error
-      if (sent > pauses.length) {
+      if (sent > waits.length) {
         let texts = String(input.length), tries = String(sent)
         throw new Unanswered(provider, { model, texts, tries }, error)
       }
-      let pause = pauses[sent - 1]
-      if (pause > 0) await new Promise((ok) => setTimeout(ok, pause))
+      let pause = waits[sent - 1]
+      if (pause > 0) await wait(pause)
     }
   }
 }
@@ -381,7 +385,7 @@ export let remote = (said: Remote): Batched => {
   }
   return batched(
     said.space ?? space(said),
-    halving(retrying(said.api, said.model, ask)),
+    halving(retrying(said.api, said.model, ask, said.waits)),
     said,
   )
 }

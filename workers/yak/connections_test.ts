@@ -51,7 +51,7 @@ import { operatorMemory, operatorModel } from './operator-testing.ts'
 import { type Approval, digestOf } from './operator-approvals.ts'
 import { directory, over, storeName } from './directory.ts'
 import { PLATFORM_OBJECT } from './door.ts'
-import { db, named, platform, signedInAs } from './testing.ts'
+import { db, named, platform, preparedPlatform, signedInAs } from './testing.ts'
 import { scan } from '@yaks/sql'
 import { KERNEL, meta } from './meta.ts'
 import { envDoor, fetchDoor, outbound } from './outbound.ts'
@@ -72,7 +72,7 @@ let SECRET = 'a probe secret'
 
 let setup = async (vault = true) => {
   // The stand-in binds its own statement type; the env names D1's slice.
-  let p = platform(
+  let p = preparedPlatform(
     SECRET,
     vault ? { VAULT: d1() as unknown as D1Like, VAULT_KEY: KEY } : {},
   )

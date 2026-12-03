@@ -6,11 +6,14 @@
 // {"binding": "AI"}}}`. Where no binding is lent, it lends nothing.
 import { type Ai, embedder, type Embeds } from './embedder.ts'
 import type { Batched } from '@yaks/embedding'
+import type { Clock } from '@yaks/fp'
 
 /** The plugin's options in a config. */
 export type Options = {
   /** the `AI` binding */
   ai?: Ai
+  /** the host's clock */
+  clock?: Clock
 }
 
 /** The `workers-ai` embedder, made from the model and width a config names,
@@ -20,5 +23,9 @@ export let embedders = (
   options: Options = {},
 ): Record<string, (said: Omit<Embeds, 'ai'>) => Batched> => {
   let ai = options.ai
-  return ai ? { 'workers-ai': (said) => embedder({ ...said, ai }) } : {}
+  return ai
+    ? {
+      'workers-ai': (said) => embedder({ clock: options.clock, ...said, ai }),
+    }
+    : {}
 }

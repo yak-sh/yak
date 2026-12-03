@@ -33,6 +33,10 @@ import { type Env, hasStore } from './env.ts'
 import { background, invocationKey } from './defects.ts'
 import { keyed } from './platform-keys.ts'
 
+// Published catalogues are shared within an isolate by transport. The
+// default transport is the same across each Store's own bindings.
+let platformFetch: typeof fetch = (input, init) => fetch(input, init)
+
 /** What the platform lends a provider for its own agents (the Operator, the
  * builder): the transport it holds as it lends and its settings. Nobody is
  * signed in, and it keeps no generated media for them. One lending per env,
@@ -41,7 +45,7 @@ import { keyed } from './platform-keys.ts'
 export let platform = (env: Env): Lent => {
   let held = platforms.get(env)
   if (held && held.transport == env.MODEL_FETCH) return held.lent
-  let send = env.MODEL_FETCH ?? ((input, init) => fetch(input, init))
+  let send = env.MODEL_FETCH ?? platformFetch
   let lent = lending(env, send)
   platforms.set(env, { transport: env.MODEL_FETCH, lent })
   return lent

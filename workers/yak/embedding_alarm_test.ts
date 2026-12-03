@@ -4,12 +4,10 @@ import { assert, assertEquals } from '@std/assert'
 import { driver } from '@yaks/durable-object'
 import { retries, TABLE } from '@yaks/embedding'
 import { col, eq, join, select, table } from '@yaks/sql'
-import { test, until } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import { Store } from './graph.ts'
 import { DIM } from './embedding.ts'
 import { state } from './testing.ts'
-
-retries.waits = [0]
 
 const headers = {
   'x-store': 'ada/embedding-alarm',
@@ -21,7 +19,21 @@ test('an embedding failure honors the store retry interval across reboot', async
   let ctx = state()
   using _db = ctx.storage
   let failures = 0, up = false
+  let time = clock(Date.now())
+  let attempts = 1 + retries.waits.length
+  let failFrom = async (count: number) => {
+    await until(() => failures > count, {
+      label: 'the first embedding attempt',
+    })
+    for (let [i, pause] of retries.waits.entries()) {
+      await time.advance(pause)
+      await until(() => failures > count + i + 1, {
+        label: 'the next embedding attempt',
+      })
+    }
+  }
   let bind = {
+    CLOCK: time,
     AI: {
       gateway: () => ({
         getUrl: () => Promise.resolve('http://unused.invalid'),
@@ -52,11 +64,11 @@ test('an embedding failure honors the store retry interval across reboot', async
   // Schema setup can leave an earlier continuation alarm. Delivering that
   // alarm is outside this fixture: isolate the failed write's retry below.
   await ctx.storage.deleteAlarm()
-  let began = Date.now()
+  let began = time.now()
   // A text the model is owed: an app's store holds none until it writes one.
   let note = [{ entity: { eid: 'note' }, doc: { title: 'A note' } }]
   assertEquals((await post('/apply', note)).status, 200)
-  await until(() => failures > 0)
+  await failFrom(0)
   // The provider rejects before the drain catches it and rearms the alarm.
   // Wait for that durable outcome, not just the attempted provider call.
   let alarm = await until(async () => {
@@ -66,18 +78,18 @@ test('an embedding failure honors the store retry interval across reboot', async
   assert(alarm >= began + Store.RETRY, `${alarm - began}ms`)
   // The embedder asked again before it gave up, and gave up once: a write
   // before the retry is due queues its text and leaves the model alone.
-  assertEquals(failures, 2)
+  assertEquals(failures, attempts)
   let more = [{ entity: { eid: 'more' }, doc: { title: 'Another note' } }]
   assertEquals((await post('/apply', more)).status, 200)
   await store.alarm()
-  while (ctx.pending.size) await Promise.allSettled([...ctx.pending])
-  assertEquals(failures, 2)
+  await ctx.settled()
+  assertEquals(failures, attempts)
   await ctx.storage.deleteAlarm()
-  began = Date.now()
+  began = time.now()
   let count = failures
   store = new Store(ctx, bind, [])
   await store.alarm()
-  await until(() => failures > count)
+  await failFrom(count)
   alarm = await until(async () => {
     let at = await ctx.storage.getAlarm()
     return at != null && at >= began + Store.RETRY ? at : null
@@ -97,4 +109,5 @@ test('an embedding failure honors the store retry interval across reboot', async
       joins: [join(table('entity', 'o'), eq(o('id'), col('owner', 'e')))],
     })).map((r) => r.eid)
   await until(() => ['note', 'more'].every((eid) => held().includes(eid)))
+  await ctx.settled()
 })

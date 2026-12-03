@@ -3,7 +3,7 @@
 // space and holds its own tests, so here it is stood in for by a module that
 // answers fixed dates and keeps what it was asked: what is under test is the
 // instant the page asks about, in its zone, and what the page says back.
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { page } from './site/mod.ts'
@@ -28,7 +28,7 @@ let opened = async () => {
   block.dataset.dues = `data:text/javascript,${encodeURIComponent(stand)}`
   let before = block.hidden
   new Function('document', code)(document)
-  while (block.hidden) await new Promise((r) => setTimeout(r, 1))
+  await until(() => !block.hidden, { label: 'the dues calculator to load' })
   let type = (fields: Record<string, string | boolean>) => {
     asked.length = 0
     for (let [name, value] of Object.entries(fields)) {

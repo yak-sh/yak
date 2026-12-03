@@ -2,10 +2,8 @@
 
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { Refused, retries, Unanswered } from '@yaks/embedding'
+import { Refused, Unanswered } from '@yaks/embedding'
 import { embedder as workersAi } from './embedder.ts'
-
-retries.waits = [0, 0]
 
 // A stand-in binding: a vector per text, [length, 1, 0, 0], and every run it
 // was asked for.
@@ -36,7 +34,7 @@ test('texts asked together ride one run, cut to the width asked for', async () =
 test('an input the model will not take is Refused; an outage is not', async () => {
   let refused = binding('AiError: 3010: Invalid input for the model')
   let down = binding('AiError: 3040: Capacity temporarily exceeded')
-  let e = (ai: typeof down.ai) => workersAi({ model: 'm', ai })
+  let e = (ai: typeof down.ai) => workersAi({ model: 'm', ai, waits: [0, 0] })
   await assertRejects(() => e(refused.ai).embed('x'), Refused)
   let error = await assertRejects(() => e(down.ai).embed('x'))
   assertEquals(error instanceof Refused, false)

@@ -29,6 +29,7 @@ import {
   retrying,
   space,
 } from '@yaks/embedding'
+import { type Clock, sleep } from '@yaks/fp'
 
 /** The slice of a Worker's `AI` binding the embedder calls. */
 export type Ai = {
@@ -45,6 +46,10 @@ export type Embeds = {
   dim?: number
   /** the Worker's `AI` binding */
   ai: Ai
+  /** pauses before resending a failed call, in milliseconds */
+  waits?: readonly number[]
+  /** the clock used for retry pauses */
+  clock?: Clock
 } & Load
 
 // How the binding says the input itself was the problem, in its own words.
@@ -72,25 +77,31 @@ export let embedder = (said: Embeds): Batched => {
   let made = batched(
     space(said),
     halving(
-      retrying('workers-ai', said.model, async (input) => {
-        let got: unknown
-        try {
-          got = await said.ai.run(said.model, { text: input })
-        } catch (e) {
-          if (!unfit(e)) throw e
-          let bytes = utf8.encode(JSON.stringify({ text: input })).length
-          throw new Refused(
-            `@yaks/workers-ai: ${said.model} refused ${input.length} text(s), ${bytes} input bytes — ${e}`,
-            { cause: e },
+      retrying(
+        'workers-ai',
+        said.model,
+        async (input) => {
+          let got: unknown
+          try {
+            got = await said.ai.run(said.model, { text: input })
+          } catch (e) {
+            if (!unfit(e)) throw e
+            let bytes = utf8.encode(JSON.stringify({ text: input })).length
+            throw new Refused(
+              `@yaks/workers-ai: ${said.model} refused ${input.length} text(s), ${bytes} input bytes — ${e}`,
+              { cause: e },
+            )
+          }
+          return answered(
+            'workers-ai',
+            input,
+            (got as { data?: number[][] } | null)?.data,
+            said.dim,
           )
-        }
-        return answered(
-          'workers-ai',
-          input,
-          (got as { data?: number[][] } | null)?.data,
-          said.dim,
-        )
-      }),
+        },
+        said.waits,
+        said.clock && ((ms) => sleep(ms, undefined, said.clock)),
+      ),
       context ? { retries: 1, shortest: 1 } : undefined,
     ),
     {

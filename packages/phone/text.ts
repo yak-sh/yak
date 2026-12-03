@@ -153,6 +153,9 @@ let WORDS: Record<string, Keyword> = {
  * import { equal } from '@yaks/testing'
  * import { keyword } from '@yaks/phone'
  * equal(keyword(' Stop.'), 'stop')
+ * equal(['stopall', 'Unsubscribe', 'cancel', 'END', 'quit'].map((w) => keyword(w)), [
+ *   'stop', 'stop', 'stop', 'stop', 'stop',
+ * ])
  * equal(keyword('help'), 'help')
  * equal(keyword('join'), 'start')
  * equal(keyword('YES'), 'start')

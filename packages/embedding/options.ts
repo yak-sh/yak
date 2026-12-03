@@ -70,6 +70,8 @@ export type Named = {
   load?: number
   /** the fetch to call through: a test's */
   fetch?: Fetch
+  /** the pauses before resending a failed call, in milliseconds */
+  waits?: readonly number[]
 }
 
 /** What a config declares to `@yaks/embedding`. */
