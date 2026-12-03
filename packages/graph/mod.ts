@@ -98,6 +98,7 @@ export * from './edit.ts'
 export * from './preflight.ts'
 
 export * from './transient.ts'
+export { canonicalQueries } from './query-values.ts'
 
 export {
   addressed,

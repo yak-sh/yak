@@ -103,6 +103,13 @@ export let relabelQueries = (from: Vocab, to: Vocab) =>
 export let labelQueries = (vocab: Vocab, reader = vocab) =>
   turn(vocab, label, reader)
 
+/** Express each query-valued property as the graph reads it back after a write. */
+export let canonicalQueries = (vocab: Vocab): (rows: Bundle[]) => Bundle[] => {
+  let keep = keepAcceptedQueries(vocab)
+  let read = labelQueries(vocab)
+  return (rows) => read(keep(rows))
+}
+
 export let labelQueryColumn = (
   vocab: Vocab,
   path: string,

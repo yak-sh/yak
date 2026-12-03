@@ -25,7 +25,13 @@
 // host keeping many graphs on one vocabulary copies it into none of them.
 
 import { bare, type Clause, map, type Pred, type Query } from '@yaks/query'
-import type { Bundle, Comp, Graph, Plugin } from '@yaks/graph'
+import {
+  type Bundle,
+  canonicalQueries,
+  type Comp,
+  type Graph,
+  type Plugin,
+} from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { link, unlink } from '@yaks/edge'
 import { toBundles, type Vocab, type VocabDoc } from '@yaks/vocab'
@@ -184,10 +190,12 @@ export let described = async (
       doc: null,
     }
   }
+  // Compare the declared queries in the same spelling the store reads back.
+  let candidates = canonicalQueries(g.vocab)(changed ?? [...fresh.values()])
   return [
-    ...(changed ?? [...fresh.values()]).filter((b) =>
-      moves(b, at.get(b.entity.eid))
-    ).map((b) => renamed(b, at.get(b.entity.eid))),
+    ...candidates.filter((b) => moves(b, at.get(b.entity.eid))).map((b) =>
+      renamed(b, at.get(b.entity.eid))
+    ),
     ...held.filter((b) => rank(b) >= 0 && !fresh.has(b.entity.eid)).map(
       cleared,
     ),
