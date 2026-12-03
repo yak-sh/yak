@@ -127,26 +127,30 @@ deployed. `yak admin rollback [version]` is for a broken build path and refuses
 to cross a data migration boundary. A Durable Object already migrated keeps its
 data, even when older code is deployed.
 
-A busy Durable Object has up to 30 minutes to finish its work on an ordinary
-deploy. Cloudflare applies the update when the object hibernates or reaches
-`max_delay` in `wrangler.toml`. A deploy that changes the Store runtime,
-including its graph, SQLite, or HTTP write code, or changes its vocabulary, uses
-`--durable-objects-code-update-mode immediate`. While the update propagates, the
-shared store door retries queries refused by an older version. Signed reads
-allow 30 seconds for those retries. A confirmed query mistake returns its usual
-refusal. An immediate update can interrupt an active Builder, whose next
-incarnation recovers checkpointed Operator work.
+### Store and Builder releases
 
-The deploy also uses immediate updates when the demo space's recipe box API
-returns a 5xx or takes more than 10 seconds to answer. A fix that needs new
-Durable Object code uses the Git trailer `Fixes-Platform-Bug: <bug eid>` on its
-commit. A platform bug tracked only as a task can name its `T-…` instead.
-Workers Builds checks the commits since the serving release and applies
-immediate updates on their first promotion, even if the probe answers or the
-upload is reused. To hurry an already-serving version during an incident, use
-`npx wrangler versions deploy <version>@100% --yes --durable-objects-code-update-mode immediate`.
-Verify that the affected Store adopted a fix by comparing `running.version.id`
-from `store_inspect` with the kernel version from `admin_deploys`.
+`yak-store` and `yak-builder` own the production Store and Builder namespaces.
+The staging hosts have the `-staging` suffix. The Store host releases changes
+with immediate updates. The Builder host defers updates until an object
+hibernates, with up to 30 minutes for active Operator turns. A restarted Builder
+resumes checkpointed work.
+
+Workers Builds resolves each namespace's owner from the kernel's binding ID.
+Each host uploads only when its bundle or configuration changes. The kernel,
+Site, query Worker, and front use the same owners on their next upload. Check an
+affected Store's `running.version.id` from `store_inspect` against the deployed
+version of its Store host in Cloudflare.
+
+Each host uses its environment's vault, blob bucket, tracking credentials, and
+existing session signer. The Store reaches Git packs through the kernel. The
+Builder has its own code loader and script entrypoints. Both hosts use private
+kernel bindings for assets and dispatch. Dispatch still uses the environment's
+outbound Worker for app calls.
+
+While the kernel owns Store, its deploy applies immediate updates for Store
+runtime or vocabulary changes, platform fixes marked with
+`Fixes-Platform-Bug: <bug eid>`, or a failing recipe box API. An immediate
+kernel update can interrupt an active Builder in that configuration.
 
 ### Store and Builder deployment rehearsal
 
@@ -163,19 +167,13 @@ account. The fixture uses a shorter Builder deferral deadline.
 A receiving Worker applies a `transferred_classes` migration for the existing
 namespace ID. Keep the class name, binding name and each `idFromName` input.
 Cloudflare follows the namespace from existing bindings. Subsequent uploads of
-callers name the current owning script. To return, use a new migration on the
-original Worker receiving the same namespace from its current owner. The old
-Worker version is unable to roll back across a Durable Object migration. Retain
-the original Worker artifact for the return deployment.
-
-The Store host uses immediate updates. The Builder host uses the deferred update
-policy the kernel already used for active Operator turns. A live cutover also
-needs the kernel's runtime bindings on the two hosts, including the Store's peer
-and directory calls and Git pack service, and the Builder's code loader and
-script entrypoints. Worker credentials and asset bindings are
-environment-specific. The disposable rehearsal carries the graph bindings for
-its fixture. The regular kernel deployment owns both namespaces in production
-and on yaks.fyi.
+callers name the current owning script. Capture the kernel artifact and each
+namespace's inventory before a transfer. To return a namespace, upload the
+kernel artifact with a `transferred_classes` migration from the current owner
+and a local binding for the returning class. Retain the kernel's environment
+bindings and assets. Check the namespace ID and the inventory with stored data
+after the return. Cloudflare version rollback cannot reverse a namespace
+transfer.
 
 [Cloudflare's transfer migration documentation](https://developers.cloudflare.com/durable-objects/reference/durable-object-class-migrations-legacy/#transfer-migration)
 

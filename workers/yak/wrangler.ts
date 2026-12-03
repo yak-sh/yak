@@ -1319,11 +1319,12 @@ let uploadObjectHost = async (
     let entry = join(output, entryPoint.replace(/\.ts$/, '.js'))
     let digest = inputsOf(stringify(config), [], contents(output, shipped))
     file = preparedConfig(path, config, { entry, output })
+    let name = relative(dir, file)
     if (
       await sameServing(
         digest,
-        await cloudflare.deployments(file),
-        async (id) => await cloudflare.version(file!, id) ?? null,
+        await cloudflare.deployments(name),
+        async (id) => await cloudflare.version(name, id) ?? null,
       )
     ) return 0
     let commit = argv[argv.indexOf('--message') + 1]?.slice(0, 40)
