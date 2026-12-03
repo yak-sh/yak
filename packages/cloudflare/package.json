@@ -8,6 +8,8 @@
     "./analytics": "./analytics.ts",
     "./alarm-logs": "./alarm-logs.ts",
     "./deployed": "./deployed.ts",
+    "./durable-transfer": "./durable-transfer.ts",
+    "./staged-worker": "./staged-worker.ts",
     "./hook": "./hook.ts",
     "./wrangler": "./wrangler.ts",
     "./scripts": "./scripts.ts"

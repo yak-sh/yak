@@ -30,6 +30,12 @@ repository's.
 - `./scripts`: `putSecret({CF_ACCOUNT, token}, script, name, value)` puts a
   secret on a Worker script, which deploys its current version again with it.
   Cloudflare never answers a secret's value back.
+- `./durable-transfer` builds the migration for the Worker receiving an existing
+  namespace. It reads ownership by namespace ID, so returning the namespace or
+  resuming a partial transfer uses the same operation. It also rewrites bindings
+  to name the script that owns the class.
+- `./staged-worker` uploads prepared JavaScript modules to the Workers API and
+  reads the account's Durable Object namespace inventory.
 - `./analytics`: `ask(env, query, variables)` posts a GraphQL query with the
   analytics token (`CF_ANALYTICS_TOKEN`, aimed at `ANALYTICS_API` when a probe
   sets it), and `said(answer)` reads its data or throws its errors, as

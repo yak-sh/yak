@@ -301,6 +301,7 @@
     "./app-patch": "./app-patch.ts",
     "./app-command": "./app-command.ts",
     "./app-worker": "./app-worker.ts",
+    "./object-hosts": "./object-hosts.ts",
     "./app-effects": "./app-effects.ts",
     "./app-decision": "./app-decision.ts",
     "./publishing-graph": "./publishing-graph.ts",

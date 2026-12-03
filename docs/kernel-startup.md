@@ -1111,6 +1111,29 @@ IDs from the Store's deployment-skew lineage.
 The experiment used its own namespaces. Production continues to serve the same
 authorization paths and Store namespace. The 926 ms Township gap remains open.
 
+### Store and Builder hosts, December 3 (T-5311)
+
+Fresh processes compiled every JavaScript module in the minified esbuild output
+with Node 26's `vm.SourceTextModule`, over eight alternating runs per entry.
+Times are median process CPU. All three builds used the same source revision
+with the same empty asset manifest. The kernel baseline used its original
+combined facet. The staged Store and Builder builds each excluded the other
+class's entry and the kernel router.
+
+| Entry           | JavaScript modules | JavaScript bytes | Compile CPU |
+| --------------- | -----------------: | ---------------: | ----------: |
+| Combined kernel |                971 |       11,396,070 |      817 ms |
+| Store           |                751 |       10,035,542 |      686 ms |
+| Builder         |                850 |       10,446,482 |      735 ms |
+
+The compile comparison omits Cloudflare scheduling, object initialization, and
+network latency. Separate Cloudflare rehearsals preserved both object IDs and
+SQLite state across a transfer out, version update, and transfer back. In the
+update-policy rehearsal a Store call reached its immediate version while an
+active Builder request held its starting version and committed its result. The
+next Builder version read the result. The request used a controlled wait in
+place of a model call.
+
 ## A sleeping Store waits on the registry's compile (T-151187)
 
 November 27, 2026. The comparisons above timed new, empty objects, where an

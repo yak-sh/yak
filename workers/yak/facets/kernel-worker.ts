@@ -9,120 +9,37 @@
 // first imported: an isolate that wakes a Store evaluates the Store's code, one
 // that answers a page from Site evaluates Site's, and neither the other's.
 // The legacy module registry loads them (wrangler.toml, T-148980).
-import { mint } from '@yaks/graph'
 import { incoming } from '@yaks/platform/app-outbound'
 import {
   DurableObject,
   exports as loopback,
-  RpcTarget,
   waitUntil,
   WorkerEntrypoint,
 } from 'cloudflare:workers'
 import { type Deferred, type WorkerFacet, workerUpgrade } from '@yaks/workerd'
 import type { Caller } from '@yaks/egress'
 import type { Inference, InferenceReceipt, Mark } from '@yaks/model'
-import { type Env, hasScriptBrowser, type Inbound } from '../env.ts'
+import { type Env, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'
 import type { EntryCache } from '@yaks/workerd/cache'
 import type { Conversion } from '../arrival.ts'
 import type { builds } from '../builds.ts'
 import type { Explanation } from '@yaks/tracker/resolution'
-import type { ScriptAttempt } from '../outlast.ts'
 
-let openFiles = () => caches.open('Files')
-let filed = (env: Env): Env =>
-  env.FILES ? { ...env, FILE_CACHE: openFiles } : env
-// A Worker's isolates multiply with its traffic, so they share the colo's
-// marks of what the platform store took (used.ts). An object is one instance
-// and holds its own.
-let openUses = () => caches.open('Uses')
-let openOperators = () => caches.open('Operators')
-let shelved = (env: Env): Env => ({
-  ...filed(env),
-  USE_CACHE: openUses,
-  OPERATOR_CACHE: openOperators,
-})
-
-// What a script's Worker is lent (code-runtime.ts `Lend`), the same for a
-// script run in the request and a REPL's cell run in its object: egress for
-// its caller, the tail that settles its bill, and yak-browser's browser.
-let lending = (env: Env): import('../code-runtime.ts').Lend => {
-  let services = loopback as {
-    ScriptOutbound(
-      opts: { props: { caller?: Caller; attempt?: ScriptAttempt } },
-    ): import('../code-runtime.ts').Outbound
-    ScriptTail(
-      opts: { props: { call: string } },
-    ): import('../code-runtime.ts').Tail
-    ScriptBrowser(
-      opts: { props: { scope: string } },
-    ): import('../code-runtime.ts').Outbound
-  }
-  return {
-    outbound: (caller, attempt) =>
-      services.ScriptOutbound({
-        props: { ...caller ? { caller } : {}, ...attempt ? { attempt } : {} },
-      }),
-    tail: (call) => services.ScriptTail({ props: { call } }),
-    ...hasScriptBrowser(env)
-      ? { browser: () => services.ScriptBrowser({ props: { scope: mint() } }) }
-      : {},
-  }
-}
-
-// Agent entrypoints share the same isolated code evaluator, loaded with the
-// first of them.
-let agentEnv = async () => {
-  let [{ evaluator }, { reserveScript, browseScript }] = await Promise.all([
-    import('../code-runtime.ts'),
-    import('../script-spend.ts'),
-  ])
-  return (env: Env): Env => ({
-    ...shelved(env),
-    ...(env.LOADER
-      ? {
-        CODE_MODE: evaluator(
-          env.LOADER,
-          (bridge) =>
-            new class extends RpcTarget {
-              call(set: string, name: string, args: string) {
-                return bridge.call(set, name, args)
-              }
-              read(id: string) {
-                return bridge.read(id)
-              }
-              file(app: string, args: string) {
-                return bridge.file!(app, args)
-              }
-            }(),
-          {
-            lend: lending(env),
-            permit: (bill) => reserveScript(env, bill),
-            browse: (bill, work) => browseScript(env, bill, work),
-            ...env.REPLS
-              ? {
-                repls: (repl: string) =>
-                  env.REPLS!.get(env.REPLS!.idFromName(repl)),
-              }
-              : {},
-          },
-        ),
-      }
-      : {}),
-  })
-}
-
-let instrumented = async <C>(load: Promise<C>) =>
-  (await import('../defects-runtime.ts')).instrument(await load)
-
-// A class's object, made the way the runtime constructs it.
-type Class = new (...args: never[]) => object
-let made = (C: Class, prepare = filed) => (ctx: never, env: Env) =>
-  new C(ctx, prepare(env) as never)
+import {
+  DURABLE,
+  entered,
+  filed,
+  instrumented,
+  made,
+  openFiles,
+} from './object-runtime.ts'
+import { Builder } from './builder-worker.ts'
+import { storeWorker } from './store-worker.ts'
+import { agentEnv, lending, scriptClasses } from './script-worker.ts'
 
 let withGitPacks = (env: Env): Env => ({
   ...filed(env),
-  // Keep pack encoding and R2 streaming off the directory's thread.
   GIT_PACKS: {
     refresh: (space, tip) =>
       (loopback as { GitPacks(): NonNullable<Env['GIT_PACKS']> }).GitPacks()
@@ -130,35 +47,12 @@ let withGitPacks = (env: Env): Env => ({
   },
 })
 
-// @yaks/durable-object `Durable`'s own, which every object on it answers.
-let DURABLE = [
-  'fetch',
-  'alarm',
-  'webSocketMessage',
-  'webSocketClose',
-  'webSocketError',
-  'specify',
-  'open',
-  'accept',
-  'enter',
-] as const
+export { BUILDER } from './builder-worker.ts'
+export { STORE } from './store-worker.ts'
 
 // What each deferred object answers: its class's own methods, every one of
 // which the tracker wraps (defects-runtime.ts `instrument`, @yaks/tracker/instrument). index_test.ts
 // holds each list to its class.
-export let STORE = [
-  'tick',
-  'alarm',
-  'fetch',
-  'webSocketMessage',
-  'webSocketClose',
-  'webSocketError',
-  // @yaks/durable-object `Durable`'s own.
-  'specify',
-  'open',
-  'accept',
-  'enter',
-] as const
 export let WIRE = [
   'log',
   'warm',
@@ -174,19 +68,6 @@ export let WIRE = [
   'attach',
   'tell',
   ...DURABLE,
-] as const
-export let BUILDER = [
-  'wipe',
-  'fetch',
-  'alarm',
-  'webSocketMessage',
-  'webSocketClose',
-  // @yaks/durable-object `Durable`'s own.
-  'webSocketError',
-  'specify',
-  'open',
-  'accept',
-  'enter',
 ] as const
 export let PUBLIC_DIRECTORY = [
   'valid',
@@ -216,22 +97,6 @@ export let OUTLAST = [
 export let LEXICON = ['admit', 'grow', 'put', 'forget', ...DURABLE] as const
 export let CHATS = ['listen', 'stop', 'alarm', 'voice', 'voiced'] as const
 export let REPL = ['run', 'alarm'] as const
-
-// An entrypoint or object whose every call enters the tracker's boundary as
-// `<Name> <method>`, answered by what `make` returns from its context and env.
-let entered = (
-  base: Deferred['base'],
-  methods: readonly string[],
-  make: (ctx: never, env: Env) => object | Promise<object>,
-): Deferred => ({
-  base,
-  methods,
-  entered: true,
-  load: () =>
-    Promise.resolve((ctx: never, env: never) =>
-      make(ctx, base == DurableObject ? filed(env) : shelved(env))
-    ),
-})
 
 type BrowserRelayState = Parameters<
   typeof import('@yaks/browser/machine-relay').machineRelay
@@ -290,20 +155,7 @@ export let classes: Record<string, Deferred> = {
         workerUpgrade,
       ),
   ),
-  // The Store, at every address the binding names — the directory at
-  // `yak/platform` and every app's own beside it (T-33815). It carries the
-  // DO's own name, so wrangler's migration list never moves (T-33807). Each
-  // object is wrapped for tracker reporting (defects.ts): what one throws
-  // past its own catch, and what it reports itself, is a defect we hear about.
-  Store: {
-    base: Object,
-    methods: STORE,
-    load: async () =>
-      made(
-        await instrumented(import('../graph.ts').then((m) => m.Store)),
-        withGitPacks,
-      ),
-  },
+  Store: storeWorker(withGitPacks),
   GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
     let { refreshSpacePack } = await import('../gitobj.ts')
     return {
@@ -317,18 +169,7 @@ export let classes: Record<string, Deferred> = {
     load: async () =>
       made(await instrumented(import('../stream.ts').then((m) => m.Wire))),
   },
-  Builder: {
-    base: Object,
-    methods: BUILDER,
-    load: async () => {
-      let [Built, agent] = await Promise.all([
-        instrumented(import('../build.ts').then((m) => m.Builder)),
-        agentEnv(),
-      ])
-      return (ctx: ConstructorParameters<typeof Built>[0], env: Env) =>
-        new Built(ctx, agent(env))
-    },
-  },
+  Builder,
 
   // Independent of yak/platform: only a missed directory deadline reads here
   // (public-directory.ts).
@@ -472,35 +313,7 @@ export let classes: Record<string, Deferred> = {
       )
     return { send, fetch: (req: Request) => incoming(req, send) }
   }),
-  ScriptOutbound: entered(WorkerEntrypoint, ['fetch'], async (ctx, env) => {
-    let { scriptOutbound } = await import('../outbound.ts')
-    let { caller, attempt } =
-      (ctx as { props: { caller?: Caller; attempt?: ScriptAttempt } }).props
-    return {
-      fetch: async (req: Request) => {
-        if (attempt) {
-          let objects = env.OUTLAST!
-          await objects.get(objects.idFromName(attempt.object)).effect(
-            attempt.id,
-          )
-        }
-        return scriptOutbound(req, env, caller)
-      },
-    }
-  }),
-  ScriptBrowser: entered(WorkerEntrypoint, ['fetch'], async (ctx, env) => {
-    let { scriptBrowserDoor } = await import('../script-browser.ts')
-    let { scope } = (ctx as { props: { scope: string } }).props
-    return { fetch: scriptBrowserDoor(env, scope) }
-  }),
-  ScriptTail: entered(WorkerEntrypoint, ['tail'], async (ctx, env) => {
-    let { settleScript } = await import('../script-spend.ts')
-    let { call } = (ctx as { props: { call: string } }).props
-    return {
-      tail: (events: import('../script-spend.ts').ScriptTrace[]) =>
-        settleScript(env, call, events),
-    }
-  }),
+  ...scriptClasses(),
   // A sandbox container's calls to this platform and its spaces, handed here
   // by yak-sandbox (sandbox/index.ts), which holds the container but not the
   // secret its placeholder is swapped with (sandbox.ts `swapped`).

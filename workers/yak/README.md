@@ -148,6 +148,37 @@ upload is reused. To hurry an already-serving version during an incident, use
 Verify that the affected Store adopted a fix by comparing `running.version.id`
 from `store_inspect` with the kernel version from `admin_deploys`.
 
+### Store and Builder deployment rehearsal
+
+`deno run -A bin/stage-yak-objects.ts` builds the kernel and the separate Store
+and Builder entries using the deploy build's esbuild settings. It uses the
+staging config's Cloudflare account and Wrangler's existing login. It creates
+three disposable Workers, uses the Store and Builder graph doors to write
+fixture rows, transfers the two SQLite namespaces to their receiving Workers,
+updates each receiving Worker, then transfers the namespaces back. It checks the
+object IDs and the rows at each step and removes the disposable Workers. The
+rehearsal uses ordinary Workers deploy, request and SQLite usage on the existing
+account. The fixture uses a shorter Builder deferral deadline.
+
+A receiving Worker applies a `transferred_classes` migration for the existing
+namespace ID. Keep the class name, binding name and each `idFromName` input.
+Cloudflare follows the namespace from existing bindings. Subsequent uploads of
+callers name the current owning script. To return, use a new migration on the
+original Worker receiving the same namespace from its current owner. The old
+Worker version is unable to roll back across a Durable Object migration. Retain
+the original Worker artifact for the return deployment.
+
+The Store host uses immediate updates. The Builder host uses the deferred update
+policy the kernel already used for active Operator turns. A live cutover also
+needs the kernel's runtime bindings on the two hosts, including the Store's peer
+and directory calls and Git pack service, and the Builder's code loader and
+script entrypoints. Worker credentials and asset bindings are
+environment-specific. The disposable rehearsal carries the graph bindings for
+its fixture. The regular kernel deployment owns both namespaces in production
+and on yaks.fyi.
+
+[Cloudflare's transfer migration documentation](https://developers.cloudflare.com/durable-objects/reference/durable-object-class-migrations-legacy/#transfer-migration)
+
 ## Workers Builds
 
 A push to `main` deploys, through Cloudflare Workers Builds — not through a

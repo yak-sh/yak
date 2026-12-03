@@ -96,9 +96,10 @@ export let options = (
   root: string,
   named: Record<string, string> = {},
   imports: Record<string, string[]> = {},
+  entry = 'index.ts',
 ): BuildOptions => ({
   absWorkingDir: root,
-  entryPoints: ['index.ts'],
+  entryPoints: [entry],
   bundle: true,
   splitting: true,
   format: 'esm',
@@ -164,7 +165,12 @@ export let bundleServing = async (
 
 /** Build the source once, then group its eager closure without duplicating
  * the modules shared with a deferred door. Both passes compose source maps. */
-export let bundle = async (root: string, output: string, meta: string) => {
+export let bundle = async (
+  root: string,
+  output: string,
+  meta: string,
+  entryPoint = 'index.ts',
+) => {
   let scratch = io.makeTempDirSync({
     dir: dirname(output),
     prefix: '.modules-',
@@ -173,13 +179,13 @@ export let bundle = async (root: string, output: string, meta: string) => {
     let publicDir = join(root, 'public')
     let names = planned(publicDir).names
     let built = await build({
-      ...options(root, names, scriptImports(publicDir, names)),
+      ...options(root, names, scriptImports(publicDir, names), entryPoint),
       outdir: scratch,
     })
     let source = built.metafile!
-    operatorRead(source)
+    if (entryPoint == 'index.ts') operatorRead(source)
     let entry = Object.keys(source.outputs).find((file) =>
-      source.outputs[file].entryPoint == 'index.ts'
+      source.outputs[file].entryPoint == entryPoint
     )!
     let eager = new Set(
       [...closure(source, entry)].map((file) => resolve(root, file)),
@@ -251,6 +257,6 @@ if (import.meta.main) {
   if (entry == 'query' || entry == 'public-serving') {
     await bundleServing(root, resolve(output), resolve(meta), entry)
   } else {
-    await bundle(root, resolve(output), resolve(meta))
+    await bundle(root, resolve(output), resolve(meta), entry)
   }
 }
