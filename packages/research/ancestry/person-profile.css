@@ -138,6 +138,7 @@
 
 .Profile_Section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 9px;
   min-width: 0;
 }
@@ -157,6 +158,7 @@
 .Profile_ArchiveList {
   display: grid;
   gap: 6px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
