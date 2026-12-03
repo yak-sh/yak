@@ -96,6 +96,7 @@ import {
   namesOf,
   need,
   type Offer,
+  openedBy,
   opens,
   type Owners,
   type Path,
@@ -1241,26 +1242,41 @@ export let spaceConnections = async (env: Env, space: Space, app: App) => {
 }
 
 /** Who outside space `space` would call out through connection `connection`
- * once app `app` (its slug or eid) is given it, in the person's words: nobody
+ * once app `app` (its slug or eid) is given it, `anyone` saying whether the
+ * act opens the link or keeps it to members, in the person's words: nobody
  * where everyone holding a level on the app, and all the code running with
  * it, is the space's own, and then any of its apps may be given it without
- * asking (operator-approvals.ts). Null where the connection is not the
- * space's own or the app not a live app of it. */
+ * asking (operator-approvals.ts). The link is open where it already is, or
+ * where the act or a new link's default (`attach`) opens it. Null where the
+ * connection is not the space's own or the app not a live app of it. */
 export let outsiders = async (
   env: Env,
   space: Space,
   connection: string,
   app: string,
+  anyone?: boolean,
 ): Promise<string[] | null> => {
   let dir = dirOf(env)
-  let at = await spaceKeeps(env, space.eid, connection) &&
-    await dir.findApp(space, app)
+  let [kept] = EID.test(connection)
+    ? await keptConnections(env, space.eid, [connection])
+    : []
+  let at = kept && await dir.findApp(space, app)
   if (!at || at.trashed) return null
-  let { held } = await dir.people([space.eid])
+  let read = readOf(env)
+  let [policy, [l], { held }] = await Promise.all([
+    known(read, integrationOf(kept)).then(visitorPolicy),
+    read(line`.entity.eid=${edgeEid(at.eid, USES, connection)}&.${USES}`),
+    dir.people([space.eid]),
+  ])
+  let open = visitorsAllowed(
+    policy,
+    anyone ?? (l ? comp(l, USES).anyone : openedBy(policy)),
+  )
   let seated = new Set(
     held.flatMap((h) => h.held == 'seat' ? [h.person] : []),
   )
   return [
+    open && 'anyone who opens the app',
     held.some((h) => h.on == at.eid && !seated.has(h.person)) &&
     'people invited to this app alone',
     !!at.join && Object.keys(at.join).length > 0 &&

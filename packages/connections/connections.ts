@@ -92,9 +92,11 @@ import {
   known,
   knownAll,
   knownIn,
+  openedBy,
   type Read,
   set,
   told,
+  visitorPolicy,
 } from './integrations.ts'
 import type { Place } from '@yaks/host/keepers'
 import {
@@ -376,12 +378,19 @@ export let bindingOf = (integration: string): string =>
   integration.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^(?=\d)/, '_')
     .slice(0, 64)
 
-// The link from an app, saying what its code reads the connection by, and
-// whether each person connects their own.
+// The link from an app, saying what its code reads the connection by,
+// whether each person connects their own, and whether visitors call out
+// through it where that was said.
 let linked = (
   app: Eid,
   to: Eid,
-  u: { binding: string; direct: boolean; each?: boolean; separate?: boolean },
+  u: {
+    binding: string
+    direct: boolean
+    each?: boolean
+    separate?: boolean
+    anyone?: boolean
+  },
 ): Bundle => ({
   ...link(app, USES, to),
   [USES]: {
@@ -389,6 +398,7 @@ let linked = (
     ...u.direct ? { direct: true } : {},
     ...u.each ? { each: true } : {},
     ...u.separate ? { separate: true } : {},
+    ...u.anyone == null ? {} : { anyone: u.anyone },
   },
 })
 
@@ -905,11 +915,20 @@ export let borrowed = async (
 
 /** Link an app to a connection its space already owns and has connected.
  * The host verifies that the actor owns both. A previous unmet ask is
- * replaced, with its binding kept, and an unused ask is removed. The new
- * link starts members-only and never hands the app code a key. */
+ * replaced, with its binding kept, and an unused ask is removed. `anyone`
+ * opens the link to visitors or keeps it to the app's members; left out, a
+ * new link says what the integration's visitor policy opens it to
+ * (`openedBy`) and a link already made keeps what it says. It never hands
+ * the app code a key. */
 export let attach = async (
   read: Read,
-  a: { owner: Eid; app: Eid; connection: Eid; binding?: string },
+  a: {
+    owner: Eid
+    app: Eid
+    connection: Eid
+    binding?: string
+    anyone?: boolean
+  },
 ): Promise<Bundle[]> => {
   let target = await held(read, a.connection)
   let grant = comp(target, CONNECTION)
@@ -928,22 +947,37 @@ export let attach = async (
   let current = uses.find((m) => m.connection.entity.eid == a.connection)?.link
   let selected = a.binding == null ? undefined : boundAs(uses, a.binding)
   if (current) {
-    // Attached again, it is renamed when given a new name, and otherwise
-    // already is what was asked.
-    let had = comp(current, USES).binding
-    if (a.binding == null || a.binding == had) return []
-    if (!NAME.test(a.binding)) {
+    // Attached again, it is renamed when given a new name and opened or
+    // closed when told to, and otherwise already is what was asked.
+    let had = comp(current, USES)
+    let renamed = a.binding != null && a.binding != had.binding
+    let opened = a.anyone != null && a.anyone !== had.anyone
+    if (!renamed && !opened) return []
+    if (renamed && !NAME.test(a.binding!)) {
       throw new Error('The binding must be a name code can read')
     }
-    if (selected && selected.link.entity.eid != current.entity.eid) {
+    if (
+      renamed && selected && selected.link.entity.eid != current.entity.eid
+    ) {
       throw new Error(
         'This app already uses another connection under that binding',
       )
     }
     return [{
       entity: current.entity,
-      [USES]: { binding: a.binding },
-      $was: { [USES]: { binding: had == null ? null : token(had) } },
+      [USES]: {
+        ...renamed ? { binding: a.binding } : {},
+        ...opened ? { anyone: a.anyone } : {},
+      },
+      ...renamed
+        ? {
+          $was: {
+            [USES]: {
+              binding: had.binding == null ? null : token(had.binding),
+            },
+          },
+        }
+        : {},
     }]
   }
   let old = selected ??
@@ -1000,6 +1034,7 @@ export let attach = async (
       binding,
       direct: false,
       separate: u.separate == true,
+      anyone: a.anyone ?? (openedBy(visitorPolicy(i), u.anyone) || undefined),
     }),
   ]
 }

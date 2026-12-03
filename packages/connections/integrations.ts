@@ -218,12 +218,30 @@ export let visitorPolicy = (i?: Integration): VisitorPolicy => {
   return (visitorDefaults as Record<string, VisitorPolicy>)[i.name] ?? 'off'
 }
 
-/** The policy limits the app's choice, and supplies its default. */
+/** Whether visitors may call out through a link: only where it says
+ * `anyone: true` and the policy allows it. A link that says nothing is
+ * members-only, whatever the policy.
+ *
+ * ```ts
+ * visitorsAllowed('on', undefined) // false
+ * visitorsAllowed('never', true) // false
+ * ``` */
 export let visitorsAllowed = (
   policy: VisitorPolicy,
   anyone: unknown,
-): boolean =>
-  policy != 'never' && (typeof anyone == 'boolean' ? anyone : policy == 'on')
+): boolean => policy != 'never' && anyone === true
+
+/** What a link made now says of visitors when nobody chose: open where the
+ * policy is `on`, unless the link it replaces was closed. It is written on
+ * the link, never read from one that says nothing.
+ *
+ * ```ts
+ * openedBy('on') // true
+ * openedBy('on', false) // false
+ * openedBy('off') // false
+ * ``` */
+export let openedBy = (policy: VisitorPolicy, prior?: unknown): boolean =>
+  policy == 'on' && prior !== false
 
 /** Whether a person can connect it here: by pasting a key, through a sign-in
  * that answers a key to any caller (OpenRouter), or through what it signs in

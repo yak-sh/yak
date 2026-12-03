@@ -126,7 +126,11 @@ export type Turn = {
   /** who outside the space would call out through a connection given to
    * an app (connections.ts `outsiders`): none, and it is given without
    * asking; null where the connection is not the space's own */
-  ours?: (connection: string, app: string) => Promise<string[] | null>
+  ours?: (
+    connection: string,
+    app: string,
+    anyone?: boolean,
+  ) => Promise<string[] | null>
   /** The space's connections the app already uses, for an act widening it. */
   connections?: (args: Args, tool: Widening) => Promise<string[]>
   texted?: boolean
@@ -274,13 +278,14 @@ export let ESCALATING: Record<
   // A connection the space keeps is the space's to use: attaching it to
   // another of its apps keeps the key in the vault and the calls to the app's
   // members. A person's own connection is privileged, as is a link anyone
-  // outside the space would call out through: anyone using the app, its
-  // guests and joiners, or a sandboxed copy's publisher's code, which its
-  // answer names when the person asked for it.
+  // outside the space would call out through: anyone who opens the app,
+  // where the act or the integration's default opens it, its guests and
+  // joiners, or a sandboxed copy's publisher's code, which its answer names
+  // when the person asked for it.
   connection_attach: async (a, { ours }) => {
-    let outside = a.anyone === true
-      ? ['anyone using it']
-      : await ours?.(String(a.connection), String(a.app)) ?? null
+    let anyone = typeof a.anyone == 'boolean' ? a.anyone : undefined
+    let outside = await ours?.(String(a.connection), String(a.app), anyone) ??
+      (anyone ? ['anyone who opens the app'] : null)
     if (outside?.length === 0) return
     let say = `Give the app ${a.app} the connection ${a.connection}`
     if (!outside?.length) return say

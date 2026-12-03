@@ -219,13 +219,17 @@ caller to apply in its own name:
 - `list(read, owner)` returns the owner's connections, the `uses` links to them,
   and the integrations they go through.
 
-`attach(read, {owner, app, connection, binding?})` plans an owner's grant of an
-existing connected space connection to an app. The host checks that the actor
-owns the space and that the app belongs to it; `attach` checks the connection's
-owner and requested OAuth scopes. It replaces an unmet ask, retains that ask's
-binding, removes the unused needed connection, and starts the new link
-members-only with a sentinel. Attaching the connection an app already uses, with
-a new `binding`, renames that binding. The key stays in the vault.
+`attach(read, {owner, app, connection, binding?, anyone?})` plans an owner's
+grant of an existing connected space connection to an app. The host checks that
+the actor owns the space and that the app belongs to it; `attach` checks the
+connection's owner and requested OAuth scopes. It replaces an unmet ask, retains
+that ask's binding, removes the unused needed connection, and gives the app a
+sentinel. `anyone` opens the link to visitors or keeps it to the app's members;
+left out, a new link is written `anyone: true` where the integration's visitor
+policy is `on` (`openedBy`, unless the ask it replaces was closed) and says
+nothing otherwise. A link that says nothing is members-only whatever the policy
+(`visitorsAllowed`). Attaching the connection an app already uses, with a new
+`binding` or `anyone`, changes only that. The key stays in the vault.
 
 `set(read, {owner, integration, title?, tagline?, site?, instructions?, listed?})`
 plans an owner's change to what is said about a custom integration: each

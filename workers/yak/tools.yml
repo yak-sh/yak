@@ -879,16 +879,19 @@ connection_attach:
     Give an app access to one connected connection its space already owns.
     A connection the space holds is the space's to use: look with
     store_connection_list before asking the person for a new key, and attach
-    it. Only an owner of the space may do this. The app starts members-only, receives
-    a sentinel rather than the credential, and reads it by binding (the name
+    it. Only an owner of the space may do this. The app receives a sentinel
+    rather than the credential, and reads it by binding (the name
     its code reads, env.NAME in worker.js and from ./api/env in a page): the
     one given, else any it already asked for, else the service's name in
     capitals. Attaching a connection the app already uses, with a new binding,
-    renames it. It reaches the running app at once, with no redeploy. anyone:
-    true lets anyone using the app call out through it, as a public page
-    serving everybody needs, and anyone: false keeps it to the app's members
-    again. An app answering another app's service operation already calls out
-    through its own connections for every caller, and needs neither. Find the
+    renames it. It reaches the running app at once, with no redeploy. A new
+    link to a maps, geocoding or weather key (an integration whose visitor
+    policy is on) lets anyone who opens the app call out through it, signed
+    in or not; every other new link is members-only. anyone: true lets anyone
+    using the app call out through it, as a public page serving everybody
+    needs, and anyone: false keeps it to the app's members. An app answering
+    another app's service operation already calls out through its own
+    connections for every caller, and needs neither. Find the
     connection id with store_connection_list. No key or token passes through
     this tool or its answer. Documentation: https://yaks.app/docs/code.
 app_upload:

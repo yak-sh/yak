@@ -14,6 +14,8 @@ import {
   set,
   USES,
   using,
+  visitorPolicy,
+  visitorsAllowed,
 } from '@yaks/connections'
 import { edgeEid } from '@yaks/edge'
 import { url } from '@yaks/platform/host'
@@ -130,7 +132,8 @@ let CONNECTIONS: Row[] = [
           type: 'boolean',
           description: 'true lets anyone using the app call out through it, ' +
             'as a public page serving everybody needs; false keeps it to ' +
-            "the app's members, as it starts; omit to leave it as it is",
+            "the app's members; omit to leave a link as it is, or, for a " +
+            "new one, to take the integration's default",
         },
       },
       required: ['app', 'connection'],
@@ -142,7 +145,7 @@ let CONNECTIONS: Row[] = [
       let [b] = EID.test(connection)
         ? await c.graph.read(line`.entity.eid=${connection}&.${CONNECTION}`)
         : []
-      let anyone = args.anyone == null ? null : args.anyone === true
+      let anyone = args.anyone == null ? undefined : args.anyone === true
       // Attaching makes the link, so who may call out through it is this
       // space's to say once the attach itself is allowed.
       let refused = barred(
@@ -154,27 +157,26 @@ let CONNECTIONS: Row[] = [
         owner: space.eid,
         app: app.eid,
         connection,
+        anyone,
         ...args.binding == null
           ? {}
           : { binding: text(args.binding, 'binding') },
       }).catch((e) => {
         throw refuse('conflict', e instanceof Error ? e.message : String(e))
       })
-      // Opening the link to anyone, or closing it to the app's members, is
-      // the connections page's open and close (connections.ts), said here.
       let link = edgeEid(app.eid, USES, connection)
-      if (anyone != null) {
-        bundles.push({ entity: { eid: link }, [USES]: { anyone } })
-      }
       if (bundles.length) await c.graph.apply(bundles)
       await rebound(ctx.env, [app.eid])
       let [l] = await c.graph.read(line`.entity.eid=${link}&.${USES}`)
+      let i = await known(c.graph.read, String(comp(b, CONNECTION).integration))
       return {
         space,
         text: `${space.slug}/${app.slug} can use connection ${connection}, ` +
           `as env.${comp(l, USES).binding}. ` +
-          (comp(l, USES).anyone == true
-            ? 'Anyone using the app can call out through it.'
+          (visitorsAllowed(visitorPolicy(i), comp(l, USES).anyone)
+            ? 'Anyone who opens the app, signed in or not, can call out ' +
+              'through it; connection_attach with anyone: false keeps it ' +
+              "to the app's members."
             : 'Only app members can call out through it.') +
           ' The credential stays in the vault.',
       }

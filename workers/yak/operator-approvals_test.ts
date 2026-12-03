@@ -289,8 +289,12 @@ test('connection_attach runs with a connection the space keeps for an app only t
   let [attach] = confirming([tool('connection_attach')], ask, {
     known,
     texted: true,
-    ours: (connection, app) =>
-      Promise.resolve(connection == 'esv' ? reach[app] : null),
+    ours: (connection, app, anyone) =>
+      Promise.resolve(
+        connection == 'esv'
+          ? [...anyone ? ['anyone who opens the app'] : [], ...reach[app]]
+          : null,
+      ),
   })
   let asked = async (args: Record<string, unknown>) => {
     let said = String(await attach.run(args))
@@ -301,9 +305,13 @@ test('connection_attach runs with a connection the space keeps for an app only t
     [{ app: 'a', connection: 'esv', anyone: false }, 'ran'],
     [
       { app: 'a', connection: 'esv', anyone: true },
-      'Give the app a the connection esv, for anyone using it to call out through',
+      'Give the app a the connection esv, for anyone who opens the app to call out through',
     ],
     [{ app: 'a', connection: 'mine' }, 'Give the app a the connection mine'],
+    [
+      { app: 'a', connection: 'mine', anyone: true },
+      'Give the app a the connection mine, for anyone who opens the app to call out through',
+    ],
     [
       { app: 'guests', connection: 'esv' },
       'Give the app guests the connection esv, for people invited to this app alone to call out through',

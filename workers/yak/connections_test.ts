@@ -15,6 +15,7 @@ import {
 } from '@std/assert'
 import {
   brokerKey,
+  CONNECTION,
   envOf,
   integrationEid,
   listing,
@@ -720,10 +721,49 @@ test('attaching a space connection is an owner tool, not an editor tool', async 
     let [l] = await ctxOf(s.p.env).graph.read(
       line`.entity.eid=${edgeEid(app.eid, USES, connection)}&.${USES}`,
     )
-    return [comp(l, USES).anyone, String(said.text).includes('Anyone using')]
+    return [comp(l, USES).anyone, String(said.text).includes('Anyone who')]
   }
   assertEquals(await anyone(true), [true, true])
   assertEquals(await anyone(false), [false, false])
+})
+
+test('a new link to a key whose visitor policy is on is made open, and one that says nothing stays members-only', async () => {
+  let s = await setup()
+  await s.post({
+    do: 'add',
+    integration: 'Weather',
+    hosts: 'api.weather.test',
+    key: 'private-key',
+  })
+  let app = await liveApp(s)
+  let connection = (await s.shown()).list[0].eid
+  let host = ctxOf(s.p.env).graph
+  let [row] = await host.read(line`.entity.eid=${connection}&.${CONNECTION}`)
+  await host.apply([{
+    entity: { eid: integrationEid(String(comp(row, CONNECTION).integration)) },
+    integration: { visitors: 'on' },
+  }])
+  let edge = edgeEid(app.eid, USES, connection)
+  let reach = (anyone?: boolean) =>
+    outsiders(s.p.env, s.space, connection, 'notes', anyone)
+  let attached = async () => {
+    let said = await TOOLS.find((t) => t.name == 'connection_attach')!.run(
+      { env: s.p.env, dir: s.dir, person: s.person },
+      { space: 'ada', app: 'notes', connection },
+    )
+    let [l] = await host.read(line`.entity.eid=${edge}&.${USES}`)
+    return [comp(l, USES).anyone, String(said.text).includes('Anyone who')]
+  }
+  assertEquals(await reach(), ['anyone who opens the app'])
+  assertEquals(await reach(false), [])
+  // A link made before the default says nothing, and attaching it again
+  // leaves it so.
+  await host.apply([{ ...link(app.eid, USES, connection), [USES]: {} }])
+  assertEquals(await reach(), [])
+  assertEquals(await attached(), [undefined, false])
+  await host.apply([{ entity: { eid: edge }, tombstone: {} }])
+  assertEquals(await attached(), [true, true])
+  assertEquals(await reach(), ['anyone who opens the app'])
 })
 
 test('attaching a space connection may say who calls out through it as it makes the link', async () => {

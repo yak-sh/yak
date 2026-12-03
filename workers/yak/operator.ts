@@ -3073,7 +3073,8 @@ export let operating = (
             }),
             ...came,
             place: space.title || space.slug,
-            ours: (connection, app) => outsiders(env, space, connection, app),
+            ours: (connection, app, anyone) =>
+              outsiders(env, space, connection, app, anyone),
             connections: async (args, tool) => {
               let scope = { ...ctx }
               let call = { ...args }
