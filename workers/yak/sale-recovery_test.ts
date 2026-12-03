@@ -20,7 +20,18 @@ let SENT = '2026-09-06T14:20:00.000Z'
 let receipt = (session: string) => derivedEid(`${orderEid(session)}-letter`)
 
 let time = clock(Date.now())
-let { env, dir, files } = platform(SECRET, { CLOCK: time })
+let pause = backoff.pauses[0]!
+let retrying = resolvers<void>()
+let { env, dir, files } = platform(SECRET, {
+  CLOCK: {
+    now: time.now,
+    after: (ms, callback) => {
+      let stop = time.after(ms, callback)
+      if (ms >= pause / 2 && ms <= pause) retrying.resolve()
+      return stop
+    },
+  },
+})
 let states: ReturnType<typeof state>[] = []
 let open = (
   checkpoint?: ReturnType<typeof states[number]['storage']['checkpoint']>,
@@ -162,7 +173,13 @@ test('an app rewind keeps the paid orders, refund marks and sent receipts while 
     release.resolve()
   }
   assertEquals((await first).orders, 2)
-  await time.advance(backoff.pauses[0]!)
+  await Promise.race([
+    retrying.promise,
+    paid.then(() => {
+      throw new Error('The payment answered without retrying')
+    }),
+  ])
+  await time.advance(pause)
   assertEquals(attempts.map((context) => states.indexOf(context)), [0, 1])
   assertEquals(await paid, `${app.slug}: paid 1200`)
 

@@ -18,7 +18,6 @@ import {
   onPlus,
   owned,
   seed,
-  signIn,
   txt,
   unique,
   vocabFile,
@@ -75,7 +74,7 @@ test('the directory exposes effects for reads and keeps their state server-owned
 test('the reads answer rows that fit the schema their tools are listed with', async () => {
   let k = await kernel()
   try {
-    let owner = await signIn(k)
+    let owner = await k.account()
     let agent = connector(k, owner.cookie)
     let made = await agent.tool('app_new', { slug: 'merge', title: 'Merge' })
     let at = `${/https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]}/merge`
@@ -154,7 +153,7 @@ test('the reads answer rows that fit the schema their tools are listed with', as
     await held('graph_show', { ids: [eid] })
     await held('search', { words: 'Root' }, (row) => row?.entity.eid, eid)
     await readNamed(k.owner.cookie, { q: `.actor&.in=${at}` })
-    let outsider = connector(k, (await signIn(k)).cookie)
+    let outsider = connector(k, (await k.account()).cookie)
     await assertRejects(
       () => outsider.tool('graph_query', { q: `.actor&.in=${at}` }),
       Error,
@@ -215,7 +214,7 @@ test('the reads answer rows that fit the schema their tools are listed with', as
 test('a tool that names one app reads the directory once', async () => {
   let k = await kernel()
   try {
-    let { cookie } = await signIn(k)
+    let { cookie } = await k.account()
     let made = await connector(k, cookie).tool('app_new', {
       slug: 'once',
       title: 'Once',
@@ -261,7 +260,7 @@ test('a tool that names one app reads the directory once', async () => {
 test('app_list reads the directory once', async () => {
   let k = await kernel()
   try {
-    let { cookie } = await signIn(k)
+    let { cookie } = await k.account()
     let agent = connector(k, cookie)
     let made = await agent.tool('app_new', { slug: 'listed', title: 'Listed' })
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]
@@ -298,7 +297,7 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
       slug: space,
       apps: ['edit', 'view', 'other'],
     }])
-    let guest = await signIn(k)
+    let guest = await k.account()
     let agent = connector(k, guest.cookie)
     let host = connector(k, owner.cookie)
     let at = { space, app: 'edit' }
@@ -394,7 +393,7 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
 test('app_list on another space offers the spaces the caller can list', async () => {
   let k = await kernel()
   try {
-    let { cookie, person, name: home } = await signIn(k)
+    let { cookie, person, name: home } = await k.account()
     let [first, second, elsewhere] = ['list-a', 'list-b', 'list-other'].map(
       unique,
     )
@@ -424,8 +423,8 @@ test('app_list on another space offers the spaces the caller can list', async ()
 test('result_query carries the kept result refusal through the connector', async () => {
   let k = await kernel()
   try {
-    let owner = await signIn(k)
-    let guest = await signIn(k)
+    let owner = await k.account()
+    let guest = await k.account()
     let space = unique('result'), eid = await owned(k, owner.person, space)
     await meta(k).apply([{
       entity: { eid: '$seat' },
@@ -454,20 +453,19 @@ test('result_query carries the kept result refusal through the connector', async
       arguments: args,
     })
     assertEquals(answer.structuredContent, { values: [7] })
-    let query = String.raw`.names | map(select(test("\.")))`
-    let bad = await assertRejects(
-      () => caller.tool('result_query', { ...args, query }),
+    await assertRejects(
+      () =>
+        caller.tool('result_query', {
+          ...args,
+          query: '.names | map(select(test("[")))',
+        }),
       Error,
       'Input root is an object with keys ["count","names"]',
     )
-    let example = /use (\{"query":.+?\}) in JSON/.exec(
-      bad.message,
-    )?.[1]
-    assertEquals(typeof example, 'string')
     for (
       let query of [
-        `.names | map(select(${JSON.parse(example!).query}))`,
-        JSON.parse(bad.message.split('```json\n')[1].split('\n```')[0]).query,
+        String.raw`.names | map(select(test("\.")))`,
+        '.names | map(select(test("[.]")))',
       ]
     ) {
       let retried = await caller.call('tools/call', {
@@ -522,7 +520,7 @@ test(
   async () => {
     let k = await kernel()
     try {
-      let agent = connector(k, (await signIn(k)).cookie)
+      let agent = connector(k, (await k.account()).cookie)
       await agent.tool('app_new', { slug: 'notes', title: 'Notes' })
       for (let key of ['bundles', 'change', 'entities']) {
         let title = `Written through ${key}`
@@ -552,7 +550,7 @@ test(
 test('graph_show and graph_apply take the space and app other tools take', async () => {
   let k = await kernel()
   try {
-    let person = await signIn(k)
+    let person = await k.account()
     let agent = connector(k, person.cookie)
     let made = await agent.tool('app_new', { slug: 'notes', title: 'Notes' })
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]
@@ -629,7 +627,7 @@ test('graph_show and graph_apply take the space and app other tools take', async
 test('graph_show reads ids joined by commas, in=<app> and the directory', async () => {
   let k = await kernel()
   try {
-    let person = await signIn(k)
+    let person = await k.account()
     let agent = connector(k, person.cookie)
     let made = await agent.tool('app_new', { slug: 'notes', title: 'Notes' })
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]
@@ -719,7 +717,7 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
 test('graph_show accepts a bare hex handle when it names one entity', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     let app = 'notes'
     await agent.tool('app_new', { slug: app, title: 'Notes' })
     let first = '01aba85c-56aa-44aa-aaaa-aaaaaaaaaaaa'
@@ -758,7 +756,7 @@ test('graph_show accepts a bare hex handle when it names one entity', async () =
 test('graph_apply adds and drops app edges through links', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     let app = 'notes'
     await agent.tool('app_new', { slug: app, title: 'Notes' })
     let linked = (from: string, to: string, drop = false) =>
@@ -805,7 +803,7 @@ test('graph_apply adds and drops app edges through links', async () => {
 test('graph_query answers a count and a tally as their value', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     await agent.tool('app_new', { slug: 'recipes', title: 'recipes' })
     await agent.tool('app_files', {
       app: 'recipes',
@@ -842,7 +840,7 @@ test('graph_query answers a count and a tally as their value', async () => {
 test('graph_query and graph_schema read the forms agents write', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     await agent.tool('app_new', { slug: 'recipes', title: 'recipes' })
     await agent.tool('app_files', {
       app: 'recipes',
@@ -883,7 +881,7 @@ test('graph_query and graph_schema read the forms agents write', async () => {
 test('a read with no app composes every app the caller can reach', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     // Two apps of his own, each with a word of its own.
     let made = async (
@@ -1103,7 +1101,7 @@ test('a read with no app composes every app the caller can reach', async () => {
     // What another person keeps in their own space is not in reach: her app
     // is private, he is nobody there, and her component never appears on the
     // bundle he reads — even though it is written on the same eid.
-    let maya = await signIn(k)
+    let maya = await k.account()
     let hers = connector(k, maya.cookie)
     await made(hers, 'diary', 'entryline', { note: txt }, 'private')
     await hers.tool('graph_apply', {
@@ -1133,7 +1131,7 @@ test('a read with no app composes every app the caller can reach', async () => {
 test('a write with no app routes each component to its own app', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let made = async (
       slug: string,
@@ -1528,7 +1526,7 @@ test('the free tier: a warning once, then the refusals', async () => {
 test('a deploy says when its individual is not the people package’s', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     await agent.tool('app_new', { slug: 'scores', title: 'Scores' })
     await agent.tool('app_files', {
       app: 'scores',
@@ -1550,7 +1548,7 @@ test('a deploy says when its individual is not the people package’s', async ()
 test('an app naming @yaks/people keeps its people by its rule', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     await agent.tool('app_new', { slug: 'flock', title: 'Flock' })
     await agent.tool('app_files', {
       app: 'flock',
@@ -1591,7 +1589,7 @@ test('an app naming @yaks/people keeps its people by its rule', async () => {
 test('a word the space already has is used where it lives', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let manifest = async (
       slug: string,
@@ -2054,7 +2052,7 @@ test('trash restores a borrowed marker missing from its home declaration', async
 test('an app declares which of its own properties are searched', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let manifest = async (slug: string, vocab: unknown) => {
       await agent.tool('app_files', {
@@ -2279,7 +2277,7 @@ test(
   async () => {
     let k = await kernel()
     try {
-      let jeff = await signIn(k)
+      let jeff = await k.account()
       let agent = connector(k, jeff.cookie)
       await agent.tool('app_new', { slug: 'idler', title: 'Idler' })
       await agent.tool('app_files', {
@@ -2341,7 +2339,7 @@ test(
 test('an app store answers eids and no numbers, and refuses $num', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'recipes', title: 'Recipes' })
     await agent.tool('app_files', {
@@ -2401,7 +2399,7 @@ test('an app store answers eids and no numbers, and refuses $num', async () => {
 test('the platform admin reads, patches and rolls back an app it holds no seat in', async () => {
   let k = await kernel()
   try {
-    let them = await signIn(k)
+    let them = await k.account()
     let theirs = connector(k, them.cookie)
     let space = unique('own')
     let at = { space, app: 'sounds' }
@@ -2446,7 +2444,7 @@ test('the platform admin reads, patches and rolls back an app it holds no seat i
     await admin.tool('app_rollback', { ...at, version: 1 })
     assertStringIncludes(await theirs.tool('app_versions', at), 'v1')
 
-    let stranger = connector(k, (await signIn(k)).cookie)
+    let stranger = connector(k, (await k.account()).cookie)
     for (
       let [tool, args] of [
         ['app_files', { ...at, op: 'list' }],

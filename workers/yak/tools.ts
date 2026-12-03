@@ -5129,16 +5129,18 @@ let OURS: Row[] = [
         })
       }
       renew(ctx)
-      let pair = await ctx.dir.appAt(eid)
-      if (!pair || pair.space.eid != space.eid) {
-        throw refuse('missing', 'the new app no longer exists here')
-      }
-      let app = pair.app
+      let app: App
       if (ctx.reopen) {
-        let current = await reacquire(ctx, space, app, true)
+        let current = await reacquire(ctx, space, { eid }, true)
         space = current.space
         who = current.who
         app = current.app!
+      } else {
+        let pair = await ctx.dir.appAt(eid)
+        if (!pair || pair.space.eid != space.eid) {
+          throw refuse('missing', 'the new app no longer exists here')
+        }
+        app = pair.app
       }
       // Its schema is laid now, behind the answer (T-143070), in the object
       // started beside the directory's write: the person's first write or

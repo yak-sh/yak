@@ -102,13 +102,15 @@ test('a Dashboard starts its Operator before the directory answers', async () =>
   let page = open()
   // The colo's note, read as the page starts, wakes the Operator while the
   // directory still holds the page's read.
-  for (let i = 0; i < 100 && !operator.includes(WAKE); i++) {
-    await new Promise((r) => setTimeout(r, 5))
+  try {
+    await until(() => operator.includes(WAKE), {
+      label: 'the Operator wake before the directory answers',
+    })
+  } finally {
+    held = undefined
+    release()
+    assertEquals(await page, 200)
   }
-  assert(operator.includes(WAKE), operator.join(', '))
-  held = undefined
-  release()
-  assertEquals(await page, 200)
 })
 
 test('a full chat prepares its Builder while admission reads the seat', async () => {

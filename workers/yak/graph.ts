@@ -2694,7 +2694,7 @@ export class Store extends Durable {
       own,
       spoke: (line) => this.#spoke(line),
       trusted: () => this.#kernelGraph(g, branch),
-      taught: (answer) => this.#taught(answer),
+      taught: (answer) => this.#taught(answer, g.vocab),
     })
     return { graph: g, live, route, reading, afar }
   }
@@ -5803,7 +5803,7 @@ export class Store extends Durable {
       vouch: (v) => this.#vouch(v),
       ignore: this.#staleGrant,
       spoke: (line) => this.#spoke(line),
-      taught: (answer) => this.#taught(answer),
+      taught: (answer) => this.#taught(answer, shape.vocab),
       tags: () => this.#tags(),
       report: (error, request) => defect(error, { request, store: name }),
     })
@@ -7497,13 +7497,14 @@ export class Store extends Durable {
   // word of your own comes from, and which words the app declares. The
   // directory says nothing of the kind — its callers are the kernel's own —
   // and nor does a word no vocab.json can declare (`.$was`).
-  async #taught(answer: Response): Promise<Response> {
-    if (answer.ok || this.#get('name') == PLATFORM_STORE) return answer
+  async #taught(answer: Response, vocab: Vocab): Promise<Response> {
+    if (answer.status != 400 || this.#get('name') == PLATFORM_STORE) {
+      return answer
+    }
     let said = await answer.json() as { error?: string; message?: string }
     let manifest = meant(this.#get('vocab'))
     let own = [...new Set(componentsOf([manifest, ...lentDocs(manifest)]))]
       .sort()
-    let vocab = this.#graph.vocab
     let message = inAppWords(
       said.message ?? '',
       own,

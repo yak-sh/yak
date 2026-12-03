@@ -12,7 +12,6 @@ import {
   kernel,
   num,
   seed,
-  signIn,
   txt,
   unique,
   vocabFile,
@@ -30,7 +29,7 @@ import { HELLO } from './mcp-probe.ts'
 test('a refused seed bundle names its file and index', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'cellar', title: 'Cellar' })
     let app = { app: 'cellar' }
@@ -95,7 +94,7 @@ test('a refused seed bundle names its file and index', async () => {
 test('store_load writes a file already in the app into its store', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'atlas', title: 'Atlas' })
     let app = { app: 'atlas' }
@@ -313,7 +312,7 @@ test(
 test('store_load reads a CSV as rows of one component', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'kitchen', title: 'Kitchen' })
     let app = { app: 'kitchen' }
@@ -397,7 +396,7 @@ test('store_load reads a CSV as rows of one component', async () => {
 test('store_load writes a load too big for one batch a part at a time', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'census', title: 'Census' })
     let app = { app: 'census' }
@@ -462,7 +461,7 @@ test('a load the store keeps for later is pending, not loaded', async () => {
   let k: Awaited<ReturnType<typeof fresh>> | undefined
   try {
     k = await fresh({}, undefined, fixtureLoad)
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'pantry', title: 'Pantry' })
     let app = { app: 'pantry' }
@@ -503,7 +502,7 @@ test('a load the store keeps for later is pending, not loaded', async () => {
 test('an app says what it holds, and keeps notes about itself', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
       .exec(
@@ -640,7 +639,7 @@ test('an app says what it holds, and keeps notes about itself', async () => {
 
     // A member of another space is told nothing about any of it: reach is
     // membership, the same question the tool list asks (declared.ts).
-    let maya = connector(k, (await signIn(k)).cookie)
+    let maya = connector(k, (await k.account()).cookie)
     let hers = await maya.call('initialize', HELLO)
     assertEquals(hers.instructions.includes('Weights in grams'), false)
     assertEquals(hers.instructions.includes(`${space}/recipes`), false)
@@ -673,7 +672,7 @@ test('an app says what it holds, and keeps notes about itself', async () => {
 test('a title is one line on the roster, and a name-sized one', async () => {
   let k = await kernel()
   try {
-    let them = await signIn(k)
+    let them = await k.account()
     let agent = connector(k, them.cookie)
     await agent.tool('app_new', {
       slug: 'recipes',

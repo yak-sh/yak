@@ -87,7 +87,7 @@ test('only a space owner can inspect and retry held store writes', async () => {
     let slug = `review${crypto.randomUUID().slice(0, 8)}`
     let them = await seed(k, [{ slug, apps: ['notes'] }])
     let owner = connector(k, them.cookie)
-    let guest = await signIn(k, `editor-${slug}@yaks.app`)
+    let guest = await k.account(`editor-${slug}@yaks.app`)
     await k.dir.stamp({
       entities: [{
         entity: { eid: crypto.randomUUID() },
@@ -261,8 +261,7 @@ test('the front page moves, and only the owner moves it', async () => {
     assert(!cleared.text.includes(' opens '), cleared.text)
     assertEquals(appsIn(cleared).some((a) => a.home), false)
 
-    let ann = await signIn(
-      k,
+    let ann = await k.account(
       `ann-${crypto.randomUUID().slice(0, 8)}@yaks.app`,
     )
     await agent.tool('member_add', {
@@ -455,7 +454,7 @@ test('deleting the front page puts the space back to the default', async () => {
 test('the platform admin trashes and restores an app without a seat', async () => {
   let k = await kernel()
   try {
-    let them = await signIn(k)
+    let them = await k.account()
     let owner = connector(k, them.cookie)
     let space = `trash${crypto.randomUUID().slice(0, 8)}`
     let at = { space, app: 'notes' }
@@ -467,7 +466,7 @@ test('the platform admin trashes and restores an app without a seat', async () =
     })
     await owner.tool('app_deploy', at)
     let admin = connector(k, k.owner.cookie)
-    let stranger = connector(k, (await signIn(k)).cookie)
+    let stranger = connector(k, (await k.account()).cookie)
     let directory = meta(k)
     let [parent] = await directory.query(`.space.slug=${space}`)
     let [held] = await directory.query(
@@ -690,7 +689,7 @@ test(
     try {
       // Their one free space (@yaks/platform/plans `SPACES`), the one signing
       // in made, so there is room to bring it back.
-      let them = await signIn(k)
+      let them = await k.account()
       let binspace50 = them.email.split('@')[0]
       let agent = connector(k, them.cookie)
       let at = { space: binspace50, app: 'notes' }
@@ -711,7 +710,7 @@ test(
         entities: [{ entity: { eid: '$n' }, doc: { title: 'a kept thing' } }],
       })
       let admin = connector(k, k.owner.cookie)
-      let colleague = await signIn(k)
+      let colleague = await k.account()
       let editor = connector(k, colleague.cookie)
       let space = (await k.dir.space(binspace50))!
       await k.dir.stamp({
@@ -982,7 +981,7 @@ test('the front page says which paths it answers first', async () => {
 test('deleting a reviewer space waits on its letter', async () => {
   let k = await kernel()
   try {
-    let them = await signIn(k, 'grok-review@bot.yak.sh')
+    let them = await k.account('grok-review@bot.yak.sh')
     let agent = connector(k, them.cookie)
     await agent.tool('app_new', {
       space: 'grok-review',
@@ -1007,7 +1006,7 @@ test('deleting a reviewer space waits on its letter', async () => {
 test("a space's owner sets what its apps' visitors may spend", async () => {
   let k = await kernel()
   try {
-    let them = await signIn(k, `welcome@${k.host}`)
+    let them = await k.account(`welcome@${k.host}`)
     let agent = connector(k, them.cookie)
     // The share the reply names is the one read back from the directory.
     assertStringIncludes(
@@ -1059,7 +1058,7 @@ test('trashing a bot-owned space with an app commits and returns without queryin
     let slug = `botbin-${suffix}`
     // Their one free space (@yaks/platform/plans `SPACES`), the one signing in
     // made.
-    let them = await signIn(k, `${slug}@bot.yak.sh`)
+    let them = await k.account(`${slug}@bot.yak.sh`)
     let agent = connector(k, them.cookie)
     await agent.tool('app_new', { space: slug, slug: 'notes', title: 'Notes' })
     let before = await k.at(`${slug}.yaks.app`, '/notes/api/query?q=.doc')

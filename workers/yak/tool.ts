@@ -972,8 +972,8 @@ export let unavailable = (error: unknown) =>
  * together. Old doors stay invalid; no effects are retried. */
 export let reacquire = async (
   ctx: Ctx,
-  previous: Space,
-  held?: App,
+  previous: Pick<Space, 'eid'>,
+  held?: Pick<App, 'eid'>,
   write = true,
   over = false,
   trash = false,

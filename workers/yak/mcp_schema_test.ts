@@ -17,7 +17,6 @@ import {
   num,
   rowsOf,
   seed,
-  signIn,
   txt,
   unique,
   vocabFile,
@@ -27,7 +26,7 @@ import { hearing, HELLO } from './mcp-probe.ts'
 test('tool discovery exposes the numeric bounds callers must satisfy', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     let { tools } = await agent.call('tools/list')
     let ajv = new Ajv({ strict: false })
     let fits = (name: string) =>
@@ -77,7 +76,7 @@ test('tool discovery exposes the numeric bounds callers must satisfy', async () 
 test('an app declares its own commands, and command runs them', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
       .exec(await agent.tool('app_new', { slug: 'runs', title: 'Run club' }))![
@@ -275,7 +274,7 @@ test('an app declares its own commands, and command runs them', async () => {
 
     // Someone who may read this app and not write it: the write tool refuses
     // with the sentence a page would show them, and the read tool answers.
-    let maya = await signIn(k)
+    let maya = await k.account()
     await agent.tool('member_add', {
       space,
       email: maya.email,
@@ -350,7 +349,7 @@ test(
   async () => {
     let k = await kernel()
     try {
-      let jeff = await signIn(k)
+      let jeff = await k.account()
       let agent = connector(k, jeff.cookie)
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
@@ -498,7 +497,7 @@ test(
 test('a kind declared under kinds deploys, and its add writes it whole', async () => {
   let k = await kernel()
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     await agent.tool('app_new', { slug: 'meals', title: 'Meals' })
     await agent.tool('app_files', {
       app: 'meals',
@@ -584,12 +583,12 @@ test(
         await agent.tool('app_deploy', { space, app: slug })
         return { agent, space }
       }
-      let jeff = await signIn(k)
+      let jeff = await k.account()
       let club = await made(jeff, 'runs', 'Run club', 'jog', 'log_run')
-      let maya = await signIn(k)
+      let maya = await k.account()
       await made(maya, 'diary', 'Diary', 'entryline', 'note', 'private')
       // And somebody with no apps at all, whose list is the same list.
-      let nobody = await signIn(k)
+      let nobody = await k.account()
 
       let named = async (agent: ReturnType<typeof connector>) =>
         ((await agent.call('tools/list')).tools as { name: string }[])
@@ -695,7 +694,7 @@ test(
 test('graph_schema answers the index, a word whole, and a kind', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'cookbook', title: 'Cookbook' })
     await agent.tool('app_files', {
@@ -845,7 +844,7 @@ test('graph_schema resolves a space before choosing its vocabulary', async () =>
     for (let space of [two, renamed, them.eids[two]]) {
       assertEquals(Object.keys(await schema(space)), ['date'])
     }
-    let stranger = connector(k, (await signIn(k)).cookie)
+    let stranger = connector(k, (await k.account()).cookie)
     await assertRejects(
       () =>
         stranger.tool('graph_schema', {
@@ -869,7 +868,7 @@ let unfit = (k: Awaited<ReturnType<typeof kernel>>) =>
 test('graph_schema answers every word whole within its output schema', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'cookbook', title: 'Cookbook' })
     await agent.tool('app_files', {
@@ -910,7 +909,7 @@ test('graph_schema answers every word whole within its output schema', async () 
 test('graph_apply takes the bundle a client sends, and the server decides', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     await agent.tool('app_new', { slug: 'cookbook', title: 'cookbook' })
     let { tools } = await agent.call('tools/list')

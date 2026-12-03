@@ -204,6 +204,7 @@ export type Door = ReturnType<typeof driven>
 /** A kernel's door, its meta-space owner, and its cleanup. */
 export type Kernel = Door & {
   owner: Person
+  account: (email?: string) => Promise<Omit<Person, 'code'>>
   dir: Directory
   // The stand-in for Resend's Domains API a space's mail domains are set up
   // at (mail-domains.ts): what it holds, and `arrive` to mark a domain's
@@ -245,6 +246,28 @@ let owning = <K extends Door>(k: K, close = () => Promise.resolve()) => ({
   ...k,
   stop: close,
 })
+
+// Enter at the verified-address boundary for fixtures whose subject starts
+// with a person already signed in. The directory still creates their account,
+// home and browser session, and requests still authenticate the cookie.
+let account =
+  (env: Env, host: string) => async (email = `${unique('probe')}@${host}`) => {
+    let [{ arrive }, { meta }, { minted, sessionStart }] = await Promise.all([
+      import('./signin.ts'),
+      import('./meta.ts'),
+      import('./session.ts'),
+    ])
+    let req = new Request(`https://${host}/`)
+    let session = await sessionStart(req, env)
+    let { person } = await arrive(meta(env), email, 'code', { session })
+    let set = await minted(req, env, env.SESSION_SECRET!, person, null, session)
+    return {
+      person,
+      cookie: set.split(';')[0],
+      email,
+      name: email.split('@')[0],
+    }
+  }
 
 /**
  * The test kernel's settings, its own and never the deploy's `[vars]`: a test
@@ -389,6 +412,7 @@ let boot = async (
     return {
       ...door,
       owner: await signIn({ ...door, deliveries }, `owner@${apex()}`),
+      account: account(p.env, door.host),
       dir: directoryOf(p.env.STORE, p.env),
       mailDomains: domains,
       views,
@@ -1047,14 +1071,14 @@ export let starterGuide = (title: string): Record<string, string> => {
   return guide
 }
 
-// A person with spaces and apps: they sign in, own each space (`owned`), and
+// A signed-in person with spaces and apps: they own each space (`owned`) and
 // make its apps through their own agent's app_new. The first app in a space
 // answers its bare hostname. Returns who they are, and the eids by slug.
 export let seed = async (
   k: Kernel,
   spaces: { slug: string; apps: string[] }[],
 ) => {
-  let them = await signIn(k)
+  let them = await k.account()
   let agent = connector(k, them.cookie)
   // Each of those tools answers the eid of what it made.
   let made = async (tool: string, args: Record<string, unknown>) =>

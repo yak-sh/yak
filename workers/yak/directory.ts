@@ -3885,13 +3885,17 @@ export let directoryRows = (rows: {
     // One app by eid, with the space it belongs to — what an installed app's
     // pin names (`installed.of`), and how an offer is read back.
     appAt: async (eid: string) => {
-      let row = await one(line`.entity.eid=${eid}`)
-      if (!row?.app) return null
-      let app = appOf(row)
-      let space = await self.at(app.space)
-      if (!space) return null
-      let selected = (await self.apps(space)).find((one) => one.eid == eid)
-      return selected ? { space, app: selected } : null
+      if (!eid || eid.includes(',')) return null
+      let rows = await query(
+        line`(.entity.eid=${eid}&.app&${
+          sub(ABOUT)
+        })|(.space&.app.space[<=1]<-${eid}&${sub(SPACE_ABOUT)})`,
+      )
+      let app = rows.find((row) => row.app && row.entity.eid == eid)
+      if (!app?.app) return null
+      let home = idOf(app.app.space)
+      let space = rows.find((row) => row.space && row.entity.eid == home)
+      return space ? { space: spaceOf(space), app: appOf(app) } : null
     },
     // A target a tool holds, read again by identity in one round trip, as it
     // is after a directory commit (tool.ts `reacquire`): the space, the app

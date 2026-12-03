@@ -86,6 +86,23 @@ let columns = (v: Vocab, name: string): string[] => {
   ]
 }
 
+// Every use of a stored relation shares its column spellings. Only the
+// projection changes with the query that reads it.
+let layouts = new WeakMap<Vocab, Map<string, [string, string][]>>()
+let projected = (v: Vocab, comp: string): [string, string][] => {
+  let held = layouts.get(v)
+  if (!held) layouts.set(v, held = new Map())
+  let found = held.get(comp)
+  if (found) return found
+  let fields = columns(v, comp).map((name): [string, string] => {
+    if (!stoodColumn(v, comp, name)) return [name, `null as ${q(name)}`]
+    let at = stored(v, comp, name)
+    return [name, at == name ? q(name) : `${q(at)} as ${q(name)}`]
+  })
+  held.set(comp, fields)
+  return fields
+}
+
 // Whether a name is a component's table the vocabulary stores apart from its
 // labels, so a statement naming it is rewritten. Asked of every table a
 // statement names, so answered once a vocabulary.
@@ -475,11 +492,10 @@ export let relationOf = (
   read: (column: string) => boolean = () => true,
 ): string => {
   if (!renamed(v, comp)) return `${schema}${q(comp)}${indexed}`
-  let named = columns(v, comp).filter(read).map((k) => {
-    if (!stoodColumn(v, comp, k)) return `null as ${q(k)}`
-    let at = stored(v, comp, k)
-    return at == k ? q(k) : `${q(at)} as ${q(k)}`
-  })
+  let named: string[] = []
+  for (let [column, text] of projected(v, comp)) {
+    if (read(column)) named.push(text)
+  }
   // Its owner alone is the stored table's own column.
   if (!named.length && !indexed) return `${schema}${q(stored(v, comp))}`
   return `(select ${['"entity"', ...named].join(', ')} from ${schema}${
@@ -518,7 +534,7 @@ let KEYWORDS = new Set(
     'all distinct like glob between asc desc collate escape cast values with ' +
     'materialized indexed using').split(' '),
 )
-let mentions = function* (
+let mentioned = function* (
   sql: string,
 ): Generator<[string | undefined, string]> {
   let unquote = (s: string) => s.replaceAll('""', '"')
@@ -534,13 +550,29 @@ let mentions = function* (
     else if (!word || !KEYWORDS.has(word)) yield [undefined, first]
   }
 }
+let mentionsByText = new Map<string, [string | undefined, string][]>()
+let mentions = (sql: string) => {
+  if (sql.length > 4096) return mentioned(sql)
+  let held = mentionsByText.get(sql)
+  if (held) return held
+  let names = [...mentioned(sql)]
+  if (mentionsByText.size == 1024) {
+    mentionsByText.delete(mentionsByText.keys().next().value!)
+  }
+  mentionsByText.set(sql, names)
+  return names
+}
+
 let readings = new WeakMap<Select, Reads>()
+let allColumns: Reads = () => () => true
 let reading = (s: Select): Reads => {
+  if (!s.cols?.length || s.cols.some((e) => e.t == 'star' && !e.of)) {
+    return allColumns
+  }
   let held = readings.get(s)
   if (held) return held
   let by = new Map<string, Set<string> | true>()
   let bare = new Set<string>()
-  let all = !s.cols?.length || s.cols.some((e) => e.t == 'star' && !e.of)
   let add = (of: string, name: string | true) => {
     let at = by.get(of)
     if (at === true) return
@@ -569,7 +601,7 @@ let reading = (s: Select): Reads => {
   }
   walk(s)
   let reads: Reads = (source) => {
-    let named = all ? true : by.get(source)
+    let named = by.get(source)
     return (column) =>
       named === true || column == 'entity' || bare.has(column) ||
       !!named?.has(column)
@@ -648,7 +680,7 @@ let query: (s: Query, c: Ctx) => string = kept((s: Query, c: Ctx) => {
   }
   let from = s.from == null ? [] : Array.isArray(s.from) ? s.from : [s.from]
   c = shadowed(c, from, s.joins)
-  let own = c.v ? { ...c, reads: reading(s) } : c
+  let own = c.v ? { ...c, reads: (from: string) => reading(s)(from) } : c
   return withs(s.with, c) +
     `select${s.distinct ? ' distinct' : ''} ` +
     (s.cols?.length ? list(s.cols, c) : '*') +

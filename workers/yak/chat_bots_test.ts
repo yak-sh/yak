@@ -8,7 +8,7 @@
 // stops it.
 
 import { assert, assertEquals } from '@std/assert'
-import { clock, test } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { line } from '@yaks/query'
 import type { D1Like } from '@yaks/d1'
@@ -156,12 +156,6 @@ let setup = async (refused?: (url: string) => number | undefined) => {
     send: (rows: Bundle[]) =>
       Promise.resolve(void told.push(JSON.stringify(rows))),
   } as never
-  let settled = async (done: () => boolean) => {
-    for (let i = 0; i < 400 && !done(); i++) {
-      await new Promise((r) => setTimeout(r, 5))
-    }
-  }
-
   let said = await post({
     do: 'add',
     integration: 'discord-bot',
@@ -186,7 +180,6 @@ let setup = async (refused?: (url: string) => number | undefined) => {
     asked,
     told,
     call,
-    settled,
   }
 }
 
@@ -317,7 +310,7 @@ test('a pasted bot listens with its own token, and what it hears is its space’
       mentions: [{ id: ME }],
     },
   })
-  await s.settled(() => s.asked.length > 0)
+  await until(() => s.asked.length > 0, { label: 'the Operator request' })
   assertEquals(s.wires[0].sent[0].d?.token, TOKEN)
   let [one] = s.asked
   assertEquals(one.space, s.space.eid)
@@ -345,7 +338,7 @@ test('a final close reaches the tracker in Discord’s words, and pasting the ke
   s.wires[0].fire.close({ code: 4014 })
   await s.time.advance(1000)
   s.wires[1].fire.close({ code: 4014 })
-  await s.settled(() => s.told.length > 0)
+  await until(() => s.told.length > 0, { label: 'the tracker report' })
   assert(
     s.told.some((t) => t.includes('Turn on Message Content Intent')),
     s.told.join('\n'),
@@ -413,11 +406,12 @@ test('the servers a pasted bot is in are kept on its connection, named for its O
       let [c] = await s.at.query(line`.entity.eid=${s.connection}&*`)
       return serves(c)
     }
-    for (let i = 0; i < 400 && (await kept()).length < 2; i++) {
-      await new Promise((r) => setTimeout(r, 5))
-    }
-    assertEquals(await kept(), ['barn', 'mill'])
-    await s.settled(() => nicknames.length > 1)
+    let roster = await until(async () => {
+      let rows = await kept()
+      return rows.length >= 2 ? rows : null
+    }, { label: 'both Discord servers' })
+    assertEquals(roster, ['barn', 'mill'])
+    await until(() => nicknames.length > 1, { label: 'both nicknames' })
     let nick = `Bot ${TOKEN} {"nick":"${s.space.operator}"}`
     assertEquals(nicknames, [`barn ${nick}`, `mill ${nick}`])
 
@@ -446,7 +440,7 @@ test('the servers a pasted bot is in are kept on its connection, named for its O
         timestamp: '2026-11-20T05:41:00.000Z',
       },
     })
-    await s.settled(() => s.asked.length > 0)
+    await until(() => s.asked.length > 0, { label: 'the Operator request' })
     assertEquals(
       s.asked.map((a) => [a.space, (a.body.said as { text: string }).text]),
       [[s.space.eid, 'the mill is quiet today']],

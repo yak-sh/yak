@@ -1,7 +1,7 @@
 import { aside, keep } from '@yaks/api/log'
 import { driver } from '@yaks/durable-object'
 import { mint } from '@yaks/graph'
-import { equal, test } from '@yaks/testing'
+import { equal, ok, test } from '@yaks/testing'
 import { ACROSS, BRANCH, WAKE } from './door.ts'
 import { Store } from './graph.ts'
 import { slotsOf } from './store-schema.ts'
@@ -78,10 +78,8 @@ test('a fitted private listing checks fresh standing and keeps its policy floor'
   )
   using _db = ctx.storage
   let store = open()
-  equal((await read(await store.fetch(request(listing)))).slice(0, 2), [
-    401,
-    false,
-  ])
+  let [status, started, body] = await read(await store.fetch(request(listing)))
+  equal([status, started], [401, false], body)
   equal(
     await read(
       await store.fetch(request(listing, {
@@ -103,6 +101,21 @@ test('a fitted private listing checks fresh standing and keeps its policy floor'
   )
   await ctx.settled()
   equal((await open().fetch(request(listing, owner))).status, 503)
+  await ctx.settled()
+})
+
+test("a fitted listing explains an unknown query word in the app's vocabulary", async () => {
+  let { ctx, open, request } = await cookbook()
+  using _db = ctx.storage
+  let [status, started, body] = await read(
+    await open().fetch(
+      request('/query?listing=1&q=.unplanted'),
+    ),
+  )
+  equal([status, started], [400, false], body)
+  let { message } = JSON.parse(body)
+  ok(message.includes('unknown prop: .unplanted'), message)
+  ok(message.includes('.recipe'), message)
   await ctx.settled()
 })
 

@@ -14,7 +14,6 @@ import {
   meta,
   reviewed,
   seed,
-  signIn,
   starterGuide,
   txt,
   unique,
@@ -171,7 +170,7 @@ test('an app names no app, and the copy works at its own address', async () => {
   let k = await kernel()
   try {
     let published = unique('chore-chart').padEnd(63, 'x')
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let his = connector(k, jeff.cookie)
     let write = (path: string, content: string) =>
       his.tool('app_files', { app: 'chores', op: 'write', path, content })
@@ -199,7 +198,7 @@ test('an app names no app, and the copy works at its own address', async () => {
     // The offer says what it will be called.
     assertStringIncludes(await his.tool('app_published'), 'installs as chores')
 
-    let ann = await signIn(k, `${unique('ann')}@yaks.app`)
+    let ann = await k.account(`${unique('ann')}@yaks.app`)
     let hers = connector(k, ann.cookie)
     let space = ann.email.split('@')[0]
     let host = `${space}.yaks.app`
