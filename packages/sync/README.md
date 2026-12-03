@@ -133,6 +133,11 @@ inverse; an accepted response supplies the tombstones. The inverse patches for
 optimistic writes affect touched properties and do not implement general
 conflict resolution for overlapping writes.
 
+A batch whose `$was` names an entity this replica doesn't hold waits for the
+server the same way: the page read that entity from the server (a one-time read,
+say), so only the server can judge the precondition. Nothing of the batch is
+applied locally until the server answers, and its answer lands the entity.
+
 `apply(bundles)` returns the server-applied bundles while keeping optimistic
 local visibility. It uses the same queue and reconciliation as the plugin's
 background graph writes. A write containing only browser-owned or relayed

@@ -23,7 +23,7 @@
 // one's properties backwards. One promise chain, in the order the writes
 // committed.
 
-import type { Bundle, Eid, Graph, Plugin } from '@yaks/graph'
+import type { Bundle, Eid, Graph, Plugin, Tx } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { comps, dead } from '@yaks/graph/bundle'
 import { status } from '@yaks/graph/errors'
@@ -440,24 +440,47 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     }
   }
 
+  // The entities a list names, as this replica holds them, by id.
+  let holding = (bundles: Bundle[], tx: Tx) =>
+    after(
+      tx.get([...new Set(bundles.map((b) => b.entity.eid))]),
+      (rows) => new Map(rows.map((b) => [b.entity.eid, b])),
+    )
+  // The caller's list, each marked with the copy to put back and written
+  // whatever the page held (`$touch`): its copy may be stale, and the
+  // server's copy decides what changes.
+  let touched = (bundles: Bundle[], was: Map<string, Bundle>) =>
+    bundles.map((b) => ({
+      ...asking(b, was.get(b.entity.eid) ?? null),
+      $touch: true,
+    }))
+
   let plugin: Plugin = {
     name: '@yaks/sync',
     // The two marks a batch carries through `apply()` (./mark.ts): what the
     // caller sent, and what came back from the server.
     requests: [SENT, ECHO, ACK],
     hooks: {
+      // Before the transaction: a `$was` on an entity this replica doesn't
+      // hold was read from the server, which alone can judge it, so the
+      // whole list waits for the server and none of it is applied here.
+      // Here, because the precondition's own `$was` check runs before its
+      // hooks and would refuse the id as naming nothing.
+      prepare: (bundles, tx) => {
+        if (bundles.some(echoed) || !bundles.some((b) => b.$was)) return bundles
+        return after(holding(bundles, tx), (was) => {
+          if (bundles.every((b) => !b.$was || was.has(b.entity.eid))) {
+            return bundles
+          }
+          send(touched(bundles, was), true)
+          return []
+        })
+      },
       // Inside the transaction, before the patches: the copy to put back.
       precondition: (bundles, tx) => {
         if (bundles.some(echoed)) return bundles
-        let eids = [...new Set(bundles.map((b) => b.entity.eid))]
-        return after(tx.get(eids), (held) => {
-          let was = new Map(held.map((b) => [b.entity.eid, b]))
-          // Written whatever the page held (`$touch`): its copy may be
-          // stale, and the server's copy decides what changes.
-          let asked = bundles.map((b) => ({
-            ...asking(b, was.get(b.entity.eid) ?? null),
-            $touch: true,
-          }))
+        return after(holding(bundles, tx), (was) => {
+          let asked = touched(bundles, was)
           // A delete waits for the server: the whole list is sent as it
           // stands, and none of it is applied here until the response is.
           if (bundles.some(dead)) {

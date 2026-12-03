@@ -7,10 +7,10 @@
 
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { type Bundle, dead, Refused } from '@yaks/graph'
+import { type Bundle, dead, Refused, token } from '@yaks/graph'
 import { at, boxGraph, client, comp, COOK, pair, server } from './testing.ts'
 import { Dropped, wire } from './socket.ts'
-import { MOVED } from './outbound.ts'
+import { MOVED, type WriteRefused } from './outbound.ts'
 
 let dal = (eid = 'r1'): Bundle => ({
   entity: { eid },
@@ -263,6 +263,37 @@ test("an accepted delete lands from the server's answer", () => {
   assertEquals(comp(at(c.graph, 'r1'), 'recipe'), {})
   assertEquals(comp(at(srv.graph, 'r1'), 'recipe'), {})
   assertEquals(c.trouble, [])
+  c.wire.close()
+})
+
+// A row the page read from the server, never held by its replica: its `$was`
+// is the server's to judge, and the write answers with the server's word.
+let guarding = async (serves: number) => {
+  let srv = server()
+  srv.graph.apply([dal()])
+  let c = client(srv)
+  let answer = await Promise.resolve(c.wire.apply([{
+    entity: { eid: 'r1' },
+    recipe: { serves: 6 },
+    $was: { recipe: { serves: await token(serves) } },
+  }])).catch((error: Error) => error)
+  await c.idle()
+  return { srv, c, answer }
+}
+
+test('a guarded write on a row the replica never held goes to the server', async () => {
+  let { srv, c, answer } = await guarding(4)
+  assertEquals(comp((answer as Bundle[])[0], 'recipe').serves, 6)
+  assertEquals(comp(at(srv.graph, 'r1'), 'recipe').serves, 6)
+  assertEquals(comp(at(c.graph, 'r1'), 'recipe').serves, 6)
+  c.wire.close()
+})
+
+test('a stale guard on a row the replica never held is refused by the server', async () => {
+  let { srv, c, answer } = await guarding(5)
+  assertEquals((answer as WriteRefused).refusal.error, 'Stale')
+  assertEquals(comp(at(srv.graph, 'r1'), 'recipe').serves, 4)
+  assertEquals(at(c.graph, 'r1'), undefined)
   c.wire.close()
 })
 
