@@ -223,24 +223,31 @@ function Evidence(
     options.store,
     `.photo_copy.original=${original} .limit=25`,
   )
-  for (
-    const id of new Set([
-      original,
-      ...copies.map(({ entity }) => entity.eid),
-    ])
-  ) {
-    if (id === photo.eid) continue
+  const copyIds = [original, ...copies.map(({ entity }) => entity.eid)]
+    .filter((id) => id !== photo.eid)
+  const attachments = useRows(
+    options.store,
+    copyIds.length
+      ? `.attachment.blob=${
+        copyIds.join(',')
+      } .fields=attachment.blob,attachment.name .limit=64`
+      : '',
+  )
+  for (const id of copyIds) {
     const record = options.photoContext(id)
+    const attachment = attachments.find((row) => row.attachment.blob === id)
     clues.push({
-      label: record.title,
+      label: record.row?.doc.title || attachment?.attachment.name ||
+        'Open photo copy',
       text: [
         'Another copy of this photograph',
         record.date,
         record.place,
         record.row?.doc.body,
+        record.source,
       ]
         .filter(Boolean).join(' · '),
-      href: options.clueSource({ source: id, image: id }, id).href,
+      href: options.photoHref(id),
     })
   }
   const subject = active.identified?.person

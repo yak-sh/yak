@@ -49,6 +49,7 @@ const photoContext = (id) => {
     title: row?.doc.title || 'Archive photo',
     date: row?.date,
     place: row?.place,
+    source: db.sources.find((source) => source.eid === row?.source)?.doc.title,
     url: blobUrl(id),
     people: [
       ...db.photoLinks.filter((link) => link.photo === row?.eid),
@@ -144,6 +145,7 @@ const options = {
   photoUrl,
   title,
   photoContext,
+  photoHref: (id) => recordHref('photos', record(id)?.eid ?? id),
   evidence: (photo, faces, metadata, active, uploads) =>
     archiveClues(
       photoContext(photo.eid),
