@@ -265,6 +265,7 @@ export let releaseRecord = async (
     accessWas,
     view = null,
     sourceCommit,
+    releaseEid,
   }: {
     homes?: { app: App; release: string }[]
     sourceWas?: string | null
@@ -283,6 +284,7 @@ export let releaseRecord = async (
     message?: string
     git?: Bound
     sourceCommit?: string
+    releaseEid?: string
     head?: Awaited<ReturnType<Directory['deployHead']>>
     /** A release without a fence commits only while the app stays private. */
     accessWas?: App['access']
@@ -293,7 +295,7 @@ export let releaseRecord = async (
     app,
     !!taken?.commit && !sourceCommit && !target,
   )
-  let eid = target?.eid ?? mint()
+  let eid = target?.eid ?? releaseEid ?? mint()
   // Who put it live, and when: the agent writing for a person, or the person
   // (M-31958), with its session. The deploy row's `created` says the same of
   // a new release; `last_deploy` on the app answers for its latest move.

@@ -1,6 +1,6 @@
 // A release through the connector's door runs in the object it may outlast
 // its caller in (outlast.ts), as the caller, and answers what it released.
-import { clock, test } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import { system } from '@yaks/fp'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { mint } from '@yaks/graph'
@@ -548,6 +548,90 @@ test('app_deploy through the door runs in its object, one per arguments, and ans
     assertStringIncludes(keys[0], '|app_deploy|')
     assertEquals(keys[0] == keys[1], false)
   } finally {
+    await k.stop()
+  }
+})
+
+test('an app_deploy handle recovers the committed release after a restart', async () => {
+  let time = clock(Date.now())
+  let spread = Promise.withResolvers<void>()
+  let held = false
+  let purges = 0
+  let restart = () => {}
+  let k = await fresh({
+    PURGER: {
+      idFromName: () => 'purger',
+      get: () => ({
+        purge: async (_, wait) => {
+          if (held && wait) {
+            purges++
+            await spread.promise
+          }
+        },
+      }),
+    },
+  }, (env) => restart = outlasts(env, undefined, time))
+  try {
+    let space = unique('outlast')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let target = { space, app: 'site' }
+    let staged = await agent.answer('app_files', {
+      ...target,
+      files: [{ path: 'index.html', content: '<h1>Outlast</h1>' }],
+    })
+    held = true
+    let first = agent.answer('app_deploy', target)
+    let home = (await k.dir.space(space))!
+    let app = await until(async () => {
+      let current = await k.dir.app(home, 'site')
+      return current?.version == 1 && purges == 1 ? current : undefined
+    }, { timeout: 10_000, label: 'the release committed during the purge' })
+    await time.advance(PATIENCE)
+    let pending = await first
+    assertEquals(pending.value?.running, true)
+    restart()
+    // A newer release and an open draft are both unrelated to this handle.
+    held = false
+    let second = await agent.answer('app_files', {
+      ...target,
+      files: [{ path: 'index.html', content: '<h1>Second release</h1>' }],
+    })
+    let deployed = await agent.answer('app_deploy', {
+      ...target,
+      draft: second.value?.draft,
+    })
+    assertEquals(deployed.value?.version, 2)
+    let newer = await agent.answer('app_files', {
+      ...target,
+      files: [{ path: 'index.html', content: '<h1>Not released</h1>' }],
+    })
+    let pick = () =>
+      agent.answer('result_wait', {
+        result_handle: pending.value?.result_handle,
+      })
+    let answer = await pick()
+    assertStringIncludes(answer.text, `deployed ${space}/site v1`)
+    assertEquals(answer.value, {
+      deployed: true,
+      version: 1,
+      draft: staged.value?.draft,
+    })
+    restart()
+    assertEquals((await pick()).value, answer.value)
+    assertEquals((await k.dir.deploys(app)).map((r) => r.version).sort(), [
+      1,
+      2,
+    ])
+    assertEquals(
+      (await k.dir.draftsOf([app])).get(app.eid)?.map((d) => d.eid),
+      [
+        newer.value?.draft,
+      ],
+    )
+    assertEquals(purges, 1)
+  } finally {
+    spread.resolve()
     await k.stop()
   }
 })

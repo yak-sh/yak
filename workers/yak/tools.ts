@@ -101,7 +101,12 @@ import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import { fullFiles } from './usage.ts'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools'
-import { type Actor, type Bundle, mint as mintEid } from '@yaks/graph'
+import {
+  type Actor,
+  type Bundle,
+  derivedEid,
+  mint as mintEid,
+} from '@yaks/graph'
 import { unlike } from '@yaks/people'
 import {
   appDoc,
@@ -1768,6 +1773,7 @@ let published = async (
   rows: Rows = 'none',
   repair = false,
   deferred?: DeferredRelease,
+  releaseEid?: string,
 ): Promise<Released> => {
   let c = ctx.clock ?? clock()
   let blobs = files.files
@@ -2296,6 +2302,7 @@ let published = async (
       head,
       view,
       sourceCommit: deferred?.sourceCommit,
+      releaseEid,
     },
   ]
   let finish = async (): Promise<Released> => {
@@ -2552,6 +2559,7 @@ export let released = async (
     purgeInBackground = false,
     deferred,
     copyFeedback,
+    releaseEid,
   }: {
     target?: Version
     reload?: Reload
@@ -2591,6 +2599,7 @@ export let released = async (
     purgeInBackground?: boolean
     deferred?: DeferredRelease
     copyFeedback?: import('@yaks/copy').Feedback & { visitor?: string }
+    releaseEid?: string
   } = {},
 ): Promise<Released> => {
   if (!target && message != null) message = releaseMessage(message)
@@ -2794,6 +2803,7 @@ export let released = async (
             return await finish()
           }),
       },
+      releaseEid,
     )
     released = true
     if (deferred) {
@@ -2805,6 +2815,32 @@ export let released = async (
     if (!released) await unfenced(ctx.dir, standing, fence, who)
   }
 }
+
+// The release row is also the receipt for this invocation. Its identity is
+// fixed before work starts, but the row exists only if the release commits.
+let deployReceipt = (call: string) => derivedEid(`app-deploy:${call}`)
+
+let deployedAnswer = (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  version: number,
+  draft?: string | null,
+  said = '',
+  serves?: string,
+): Out => ({
+  text:
+    `deployed ${space.slug}/${app.slug} v${version}${
+      draft ? ` from draft ${draft}` : ''
+    }: ${url(space, app, ctx.env)}` + said,
+  space,
+  value: {
+    deployed: true,
+    version,
+    ...serves && { serves },
+    ...draft && { draft },
+  },
+})
 
 let repairVocab = async (ctx: Ctx, args: Args): Promise<Out> => {
   if (!await admin(ctx)) throw refuse('access', 'platform admin required')
@@ -6246,6 +6282,7 @@ let OURS: Row[] = [
   },
   {
     name: 'app_deploy',
+    resumablePreparation: true,
     // A compile in a cold container, or again under a compiler rollout, can
     // take longer than a client waits (outlast.ts, T-141686). A call joins
     // only a release asked with the same arguments: one naming another draft,
@@ -6310,6 +6347,9 @@ let OURS: Row[] = [
       then: { properties: { base: SAFE_POSITIVE }, required: ['base'] },
     },
     run: async (ctx, args) => {
+      // Keep the call for recovery without allowing a resend to pick a new
+      // draft or do any of the release's writes a second time.
+      await ctx.beforeEffect?.()
       if (args.repair_vocab != null) return await repairVocab(ctx, args)
       if (args.clean_page_links != null) return await cleanLinks(ctx, args)
       let c = ctx.clock ?? clock()
@@ -6406,6 +6446,9 @@ let OURS: Row[] = [
           message,
           draft,
           rows,
+          releaseEid: ctx.beforeEffect && ctx.call
+            ? deployReceipt(ctx.call)
+            : undefined,
           // It outlasts its caller (outlast.ts), so it can wait its turn.
           patience: TURN,
         },
@@ -6425,20 +6468,28 @@ let OURS: Row[] = [
       if (version == 1) {
         step(ctx.env, 'first_deploy', undefined, await stepper(ctx))
       }
-      return {
-        text:
-          `deployed ${space.slug}/${app.slug} v${version}${
-            draft ? ` from draft ${draft.eid}` : ''
-          }: ${url(space, app, ctx.env)}` +
-          said,
-        space,
-        value: {
-          deployed: true,
-          version,
-          ...serves && { serves },
-          ...draft && { draft: draft.eid },
-        },
+      return deployedAnswer(ctx, space, app, version, draft?.eid, said, serves)
+    },
+    recover: async (ctx, args) => {
+      let call = ctx.call
+      if (!call || args.repair_vocab != null || args.clean_page_links != null) {
+        return
       }
+      ctx.buildApp = true
+      let { space, app } = await inApp(ctx, args, true)
+      let release = await ctx.dir.deployReceipt(app, deployReceipt(call))
+      if (!release) return
+      return deployedAnswer(
+        ctx,
+        space,
+        app,
+        release.version,
+        release.draft,
+        '\nRecovered from the release history after a restart.' +
+          (args.rows == 'all'
+            ? ' The release committed, but this does not confirm the draft rows were merged.'
+            : ''),
+      )
     },
   },
   // Bulk data that is not seed data (T-34392). The seed is the app's first

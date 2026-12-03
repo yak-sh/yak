@@ -4589,6 +4589,16 @@ export let directoryRows = (rows: {
       )
       return new Map(ids.map((id) => [id, agents.get(id) ?? id]))
     },
+    // A committed release identified by its original deploy invocation.
+    deployReceipt: async (app: Pick<App, 'eid'>, release: string) => {
+      let row = await one(
+        line`.entity.eid=${release}&.deploy.app=${app.eid}&.fields=deploy.version,deploy.draft`,
+      )
+      if (row?.deploy) {
+        let { version, draft } = row.deploy
+        return { version, draft: draft ? idOf(draft) : undefined }
+      }
+    },
     // One release of the app, by its version.
     deployAt: async (app: App, version: number) => {
       let row = await one(
