@@ -79,6 +79,7 @@ let heardFrom = async (
   object: string,
   asked: Asked,
   time: Clock,
+  marks: string[],
 ): Promise<Heard> => {
   let id = objects.idFromName(object)
   let start = time.now()
@@ -88,22 +89,35 @@ let heardFrom = async (
     patience: Math.max(0, patience - (time.now() - start)),
   })
   let sends = 0
-  let send = () => (sends++, objects.get(id))
-  let key = mint()
-  let invoking = () => {
-    let objectStub = send()
-    if (asked.pickup) return objectStub.call(next())
-    // An older object ignores the Operator scope on the connector endpoint.
-    if (asked.operator) return objectStub.invokeOperator(object, key, next())
-    return objectStub.invoke(object, key, next())
+  let failed = 0, backoff = 0
+  let send = async (invoke: (stub: ToolRun) => Promise<Heard>) => {
+    sends++
+    let at = time.now()
+    try {
+      return await invoke(objects.get(id))
+    } catch (error) {
+      failed += time.now() - at
+      throw error
+    }
   }
+  let key = mint()
+  let invoking = () =>
+    send((stub) => {
+      if (asked.pickup) return stub.call(next())
+      // An older object ignores the Operator scope on the connector endpoint.
+      if (asked.operator) return stub.invokeOperator(object, key, next())
+      return stub.invoke(object, key, next())
+    })
+  let pause = jittered(time)
   try {
-    return await retried(
-      invoking,
-      true,
-      evicted,
-      jittered(time),
-    )
+    return await retried(invoking, true, evicted, async (ms) => {
+      let at = time.now()
+      try {
+        await pause(ms)
+      } finally {
+        backoff += time.now() - at
+      }
+    })
   } catch (error) {
     // The previous deploy's object still accepts the legacy call. Workerd
     // rejects the missing method before running any of the object's code.
@@ -113,7 +127,13 @@ let heardFrom = async (
       error.message !=
         'The RPC receiver does not implement the method "invoke".'
     ) throw error
-    return await send().call(next())
+    return await send((stub) => stub.call(next()))
+  } finally {
+    marks.push(`outlast_rpc;dur=${time.now() - start}`)
+    // Like hops in Server-Timing, sends is a count, not a duration.
+    if (sends > 1) marks.push(`outlast_sends;dur=${sends}`)
+    if (failed) marks.push(`outlast_failed_rpc;dur=${failed}`)
+    if (backoff) marks.push(`outlast_backoff;dur=${backoff}`)
   }
 }
 
@@ -158,14 +178,16 @@ export let outlasted = async (
 ): Promise<Bundle[]> => {
   let name = asked.tool
   let start = time.now()
-  let heard = await heardFrom(objects, key, asked, time)
-  // A pickup (result_wait) waits on a run an earlier call started, because
-  // its caller asked it to: that wait is the run's time, not the pickup's.
-  let header = [
-    'running' in heard ? undefined : heard.timing,
-    asked.pickup ? `${WAITED};dur=${time.now() - start}` : undefined,
-  ].filter(Boolean).join(', ')
-  if (header) include?.(header)
+  let marks: string[] = []
+  let heard: Heard
+  try {
+    heard = await heardFrom(objects, key, asked, time, marks)
+    if (!('running' in heard) && heard.timing) marks.push(heard.timing)
+    // A pickup (result_wait) waits on a run an earlier call started.
+    if (asked.pickup) marks.push(`${WAITED};dur=${time.now() - start}`)
+  } finally {
+    if (marks.length) include?.(marks.join(', '))
+  }
   if ('running' in heard) {
     let { running, doing } = heard
     let handle = secret && await seal(

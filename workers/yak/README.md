@@ -1742,6 +1742,12 @@ one occurrence. A tool's `waited` stage, such as the `wait`s an `app_preview`
 was asked for, is its caller's choice rather than latency, and the budget does
 not count it.
 
+An outlasting tool reports `outlast_rpc` from the caller beside the stages
+returned by Outlast. The RPC includes the run, so these times are not additive.
+`outlast_sends` appears when the caller sent more than once; it counts attempts.
+`outlast_failed_rpc` and `outlast_backoff` show time in failed attempts and the
+pauses between them, respectively.
+
 Before turn traces, `operator_wait` in Server-Timing measured requests to the
 Builder, such as the page open in C-1303. The session's `fixed{parts}` splits
 the fixed input token estimate by persona and tool. The ask records the

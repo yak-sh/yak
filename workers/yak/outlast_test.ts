@@ -127,12 +127,22 @@ test('the door says a late answer was asked earlier, and a refusal stays one', a
       'again with the same arguments: it waits up to 40 seconds for the ' +
       'answer, so call it now without waiting first.',
   )
+  let headers: string[] = []
   let refused = await outlasted(
-    objects({ refused: { code: 'limit', text: 'no' }, asked: 'T' }),
+    objects({
+      refused: { code: 'limit', text: 'no' },
+      asked: 'T',
+      timing: 'tool_preview_link;dur=12',
+    }),
     'k',
     asked,
+    undefined,
+    undefined,
+    (header) => headers.push(header),
+    clock(),
   ).catch((e) => [e.name, e.code, e.message])
   equal(refused, ['CallError', 'limit', 'no'])
+  equal(headers, ['outlast_rpc;dur=0, tool_preview_link;dur=12'])
 })
 
 test("a pickup's wait on the run is the waited stage, beside the run's own", async () => {
@@ -163,8 +173,12 @@ test("a pickup's wait on the run is the waited stage, beside the run's own", asy
     return headers
   }
   let done = { ...body('exit 0'), asked: 'T', timing: 'tool_exec;dur=900' }
-  equal(await header(done, 'T'), ['tool_exec;dur=900, waited;dur=40000'])
-  equal(await header({ running: 'T' }, 'T'), ['waited;dur=40000'])
-  equal(await header(done), ['tool_exec;dur=900'])
-  equal(await header({ running: 'T' }), [])
+  equal(await header(done, 'T'), [
+    'outlast_rpc;dur=40000, tool_exec;dur=900, waited;dur=40000',
+  ])
+  equal(await header({ running: 'T' }, 'T'), [
+    'outlast_rpc;dur=40000, waited;dur=40000',
+  ])
+  equal(await header(done), ['outlast_rpc;dur=40000, tool_exec;dur=900'])
+  equal(await header({ running: 'T' }), ['outlast_rpc;dur=40000'])
 })
