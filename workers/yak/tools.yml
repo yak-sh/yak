@@ -1543,6 +1543,18 @@ app_rate:
     the thing is listed, beside its review and installs. Rating again
     replaces the space's earlier rating in the count. Documentation:
     https://yaks.app/docs/sharing.
+app_roles:
+  title: App roles
+  description: List the built-in and custom roles on an app, their abilities, and who holds them.
+role_set:
+  title: Define app role
+  description: Define an app role and replace its abilities. Ability queries can use me to refer to the person asking.
+role_remove:
+  title: Remove app role
+  description: Remove an app role and report who held it. The assignments remain visible as removed roles.
+member_roles:
+  title: Assign app roles
+  description: Set the roles a person holds on an app. An empty list removes their app grants.
 member_add:
   title: Invite someone
   step:

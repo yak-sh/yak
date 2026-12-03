@@ -143,7 +143,8 @@ let letting = (
 // — this phase runs after `mutate`, so it must see this batch's own writes —
 // and reads the cascade properties together with the detach/release ones, so
 // one reverse read serves both.
-let reckon = (
+/** The full set of writes a deletion causes. */
+export let deathPlan = (
   tx: Tx,
   vocab: Vocab,
   killed: Eid[],
@@ -297,7 +298,7 @@ export let cascade = (
   let pass = (out: Bundle[]): Bundle[] | Promise<Bundle[]> => {
     let pending = st.killed.filter((eid) => !swept.has(eid))
     if (!pending.length) return out
-    return after(reckon(tx, vocab, pending), ({ gone, loose }) => {
+    return after(deathPlan(tx, vocab, pending), ({ gone, loose }) => {
       let killed = [...new Set([...pending, ...gone.map((g) => g.eid)])]
       emptied(out, killed)
       for (let eid of killed) swept.add(eid)

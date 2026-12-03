@@ -60,6 +60,9 @@ export let peopleApply = async (
         ...asked.friend ? { friend: asked.friend } : { email: asked.email },
         ...asked.app ? { app: asked.app } : {},
         ...asked.role ? { role: asked.role } : {},
+        ...asked.roles != null
+          ? { roles: asked.roles.split(',').filter(Boolean) }
+          : {},
         ...asked.note ? { note: asked.note } : {},
       })
       said = told(
@@ -68,6 +71,14 @@ export let peopleApply = async (
           ? 'Invitation sent.'
           : 'Saved.',
       )
+    } else if (act == 'memberRoles') {
+      await tool('member_roles', {
+        space: space.slug,
+        email: asked.email,
+        app: asked.app,
+        roles: (asked.roles ?? '').split(',').filter(Boolean),
+      })
+      said = 'Saved roles.'
     } else if (act == 'memberRemove') {
       let out = await tool('member_remove', {
         space: space.slug,

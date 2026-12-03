@@ -1,0 +1,95 @@
+import { type Frame, subscriptions } from '@yaks/api'
+import { type Bundle, graph, mint } from '@yaks/graph'
+import { appRoles, memberDoc } from '@yaks/member'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
+import { equal, test } from '@yaks/testing'
+import { loadVocab } from '@yaks/vocab'
+
+let ref = { type: 'string', ref: 'entity' }
+let vocab = loadVocab([memberDoc, {
+  $defs: {
+    team: { component: true, properties: { coach: ref } },
+    player: { component: true, properties: { team: ref } },
+    practice: { component: true, properties: { team: ref } },
+  },
+}])
+let [
+  app,
+  coachA,
+  coachB,
+  teamA,
+  teamB,
+  playerA,
+  playerB,
+  practiceB,
+  coach,
+  scheduler,
+  extra,
+] = Array.from({ length: 11 }, mint)
+let roles = ['coach', 'scheduler']
+let g = graph({
+  vocab,
+  storage: storage(open(':memory:'), vocab),
+  plugins: [appRoles({ app, vocab, holder: () => undefined })],
+})
+let row = (eid: string, parts: Omit<Bundle, 'entity'>): Bundle => ({
+  entity: { eid },
+  ...parts,
+})
+await g.apply([
+  row(app, { access: { mode: 'private' } }),
+  row(teamA, { team: { coach: coachA } }),
+  row(teamB, { team: { coach: coachB } }),
+  row(playerA, { player: { team: teamA } }),
+  row(playerB, { player: { team: teamB } }),
+  row(practiceB, { practice: { team: teamB } }),
+  row(coach, { app_role: { name: 'coach', level: 'editor' } }),
+  row(scheduler, { app_role: { name: 'scheduler', level: 'viewer' } }),
+  row(mint(), {
+    app_ability: {
+      role: coach,
+      act: 'read',
+      query: '.player.team.team.coach=me',
+    },
+  }),
+  row(extra, {
+    app_ability: { role: scheduler, act: 'read', query: '.practice' },
+  }),
+])
+
+test('a coaching subscription follows the union when a team or ability changes', async () => {
+  let sub = subscriptions(g)
+  let frames: Frame[] = []
+  let to = (frame: Frame) => {
+    frames.push(frame)
+  }
+  let seen = new Set<string>()
+  let take = () => {
+    for (let frame of frames.splice(0)) {
+      if (frame.reset) seen.clear()
+      for (let eid of frame.gone ?? []) seen.delete(eid)
+      for (let row of frame.bundles ?? []) seen.add(row.entity.eid)
+    }
+    return [...seen].sort()
+  }
+  try {
+    await sub.open(to, 'coaching', '.player|.practice', {
+      person: coachA,
+      level: 'editor',
+      roles,
+    })
+    equal(take(), [playerA, practiceB].sort())
+    await g.apply([row(teamB, { team: { coach: coachA } })])
+    await sub.check()
+    equal(take(), [playerA, playerB, practiceB].sort())
+    await g.apply([row(extra, { tombstone: {} })])
+    await sub.check()
+    equal(take(), [playerA, playerB].sort())
+    await g.apply([row(teamA, { team: { coach: coachB } })])
+    await sub.check()
+    equal(take(), [playerB])
+  } finally {
+    await sub.drop(to)
+  }
+})

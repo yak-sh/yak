@@ -766,7 +766,7 @@
       "$id": "urn:uuid:2faca36f-4687-417a-9d5f-ed6364b8c03e",
       "component": true,
       "type": "object",
-      "description": "One app's access for one person, at the levels a seat (`member`) has; a seat reaches every app in its space, and this reaches one. Somebody granted one app holds its data and its page as a member does, and no other app in the space. Never its files: writing an app's bytes stays a member's act.",
+      "description": "One role a person holds on one app. A person can hold several roles on the same app.",
       "kind": true,
       "before": [
         "doc"
@@ -774,7 +774,8 @@
       "unique": [
         [
           "app",
-          "person"
+          "person",
+          "access"
         ]
       ],
       "properties": {
@@ -792,12 +793,7 @@
         },
         "access": {
           "$id": "urn:uuid:91d9bc22-3eef-4d0a-894a-df5e3f987f51",
-          "type": "string",
-          "enum": [
-            "owner",
-            "editor",
-            "viewer"
-          ]
+          "type": "string"
         },
         "build": {
           "$id": "urn:uuid:577f3fac-7b8a-4ae2-93ea-7cadfacad360",
@@ -1043,7 +1039,8 @@
       "unique": [
         [
           "to",
-          "person"
+          "person",
+          "role"
         ]
       ],
       "properties": {
@@ -1061,12 +1058,7 @@
         },
         "role": {
           "$id": "urn:uuid:7cd7a618-54bd-4818-8d7c-ec7ed74c2768",
-          "type": "string",
-          "enum": [
-            "owner",
-            "editor",
-            "viewer"
-          ]
+          "type": "string"
         },
         "sent": {
           "$id": "urn:uuid:0412ca8d-7ea1-47d6-870f-3a2da871868d",
@@ -2257,7 +2249,9 @@
     },
     "operator_credit": {
       "effect": true,
-      "created": ["credit_block"],
+      "created": [
+        "credit_block"
+      ],
       "tries": 5,
       "description": "Resume Operator work waiting for a space's budget after a credit arrives."
     },

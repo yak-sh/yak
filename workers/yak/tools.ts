@@ -1,3 +1,9 @@
+import { APP_ROLES } from '@yaks/platform/app-authority'
+import { builtIn } from '@yaks/member'
+import { appRoleTools } from '@yaks/platform/app-role-tools'
+import { knownRoles, roleGrants } from '@yaks/platform/app-roles'
+import { appRoleRows } from './directory.ts'
+import { appVocab } from './vocab.ts'
 import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
@@ -95,7 +101,7 @@ import { checkedIndex, releaseView } from '@yaks/platform/release-index'
 import { fullFiles } from './usage.ts'
 import { TOOLS_EXAMPLE, viewsOf } from '@yaks/tools/declared'
 import { CallError } from '@yaks/tools'
-import type { Actor, Bundle } from '@yaks/graph'
+import { type Actor, type Bundle, mint as mintEid } from '@yaks/graph'
 import { unlike } from '@yaks/people'
 import {
   appDoc,
@@ -4412,6 +4418,105 @@ let storeInspection = (administrative: boolean): Row => ({
 
 // The platform's own rows. The roster every door serves is these plus what
 // the plugins bring — `TOOLS`, at the foot of this file.
+let appRoleTarget = async (ctx: Ctx, args: Args) => {
+  let { space, who } = await owns(ctx, args)
+  let app = await ctx.dir.app(space, text(args.app, 'app'))
+  if (!app) throw await noApp(ctx, space, args.app)
+  return { space, app, who }
+}
+
+let selectedRoles = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  roles: unknown,
+) => {
+  if (!Array.isArray(roles) || roles.some((name) => typeof name != 'string')) {
+    throw refuse('arguments', 'Roles must be a list of names')
+  }
+  let names = [...new Set(roles as string[])]
+  let unknown = knownRoles(
+    names.some((name) => !builtIn(name))
+      ? await appRoleRows(ctx.env, space, app)
+      : [],
+    names,
+  )
+  if (unknown.length) {
+    throw refuse(
+      'arguments',
+      `Unknown roles on ${app.slug}: ${unknown.join(', ')}`,
+    )
+  }
+  return names
+}
+
+let roleHolders = async (ctx: Ctx, space: Space, app: App) => {
+  let { held, persons } = await ctx.dir.people([space.eid])
+  return held.filter((row) => row.held == 'grant' && row.on == app.eid).map((
+    row,
+  ) => ({
+    person: row.person,
+    email: persons.get(row.person)?.email,
+    role: row.role,
+  }))
+}
+
+let roleWrite = (ctx: Ctx, space: Space, app: App, who: Who, rows: Bundle[]) =>
+  appStore(ctx.env.STORE, space, app, ctx.env).consume(
+    '/apply',
+    async (response) => {
+      if (!response.ok) throw refuse('arguments', await response.text())
+      await response.body?.cancel()
+    },
+    { method: 'POST', body: JSON.stringify(rows) },
+    vouched(who),
+  )
+
+let roleTools = appRoleTools({
+  spaceInput: SPACE,
+  text,
+  address,
+  target: async (ctx: Ctx, args) => {
+    let { space, app, who } = await appRoleTarget(ctx, args)
+    let store = appStore(ctx.env.STORE, space, app, ctx.env)
+    return {
+      space,
+      app: app.eid,
+      slug: app.slug,
+      definitions: () => appRoleRows(ctx.env, space, app),
+      holders: () => roleHolders(ctx, space, app),
+      vocab: async () =>
+        appVocab((await declarationOf(ctx.env, space, app)).vocab),
+      write: (rows) => roleWrite(ctx, space, app, who, rows),
+      reach: (person, roles) =>
+        store.consume(
+          '/role-reach',
+          async (response) => {
+            if (!response.ok) throw new Error(await response.text())
+            return await response.json()
+          },
+          undefined,
+          {
+            'x-yak-kernel': '1',
+            'x-yak-person': person,
+            [APP_ROLES]: roles.join(','),
+          },
+        ),
+      personAt: (email) => ctx.dir.personAt(email),
+      select: (names) => selectedRoles(ctx, space, app, names),
+      grants: (person) => ctx.dir.appGrants(app, person),
+      assign: async (person, rows) => {
+        let pending = await ctx.dir.appInvites(app.eid, person)
+        let entities = [
+          ...rows,
+          ...pending.map(({ eid }) => ({ entity: { eid }, tombstone: {} })),
+        ]
+        if (entities.length) await ctx.dir.stamp({ entities }, vouched(who))
+      },
+    }
+  },
+})
+
 let OURS: Row[] = [
   {
     name: 'space_new',
@@ -8613,6 +8718,7 @@ let OURS: Row[] = [
         offered(ctx, release),
         vetting(ctx, space, offer, theirs),
       ])
+      let definitions = await appRoleRows(ctx.env, offer.space, offer.app)
       let walled = !ok(release)
       // The words the copy will declare, read off the app it is copied from,
       // before anything is written. A release refuses a manifest it cannot
@@ -8738,6 +8844,30 @@ let OURS: Row[] = [
           draft,
         },
       )
+      if (definitions.length) {
+        let rows = definitions.map((
+          { entity, app_role, app_ability, doc },
+        ) => ({
+          entity: { eid: entity.eid },
+          ...(app_role ? { app_role } : {}),
+          ...(app_ability ? { app_ability } : {}),
+          ...(doc ? { doc } : {}),
+        }))
+        await appStore(ctx.env.STORE, space, app, ctx.env).consume(
+          '/apply',
+          async (response) => {
+            if (!response.ok) {
+              throw new Error(`Copying app roles: ${await response.text()}`)
+            }
+            await response.body?.cancel()
+          },
+          {
+            method: 'POST',
+            body: JSON.stringify(rows),
+          },
+          { 'x-yak-kernel': '1' },
+        )
+      }
       return {
         text:
           `installed ${name} v${version} as ${space.slug}/${s}: ${
@@ -8935,6 +9065,11 @@ let OURS: Row[] = [
             'two, at most 500 characters. Leave it out and the email is the ' +
             'invitation alone',
         ),
+        roles: {
+          type: 'array',
+          description: 'Role names for one app. Use app_roles to list them.',
+          items: { type: 'string' },
+        },
         role: {
           type: 'string',
           enum: [...ROLES],
@@ -8989,6 +9124,13 @@ let OURS: Row[] = [
         ? null
         : await ctx.dir.app(space, text(args.app, 'app'))
       if (args.app != null && !app) throw await noApp(ctx, space, args.app)
+      if (!app && args.roles != null) {
+        throw refuse('arguments', 'Name an app to assign app roles')
+      }
+      let names = app
+        ? await selectedRoles(ctx, space, app, args.roles ?? [want])
+        : [want]
+      if (!names.length) throw refuse('arguments', 'Choose at least one role')
       let to = app ? app.eid : space.eid
       // Where they stand here, and whether one more letter may go, asked
       // together. Somebody the platform has never seen stands nowhere, so
@@ -8999,53 +9141,45 @@ let OURS: Row[] = [
         Promise.allSettled([
           them.fresh ? [] : Promise.all([
             ctx.dir.member(space, person),
-            app && ctx.dir.grant(app, person),
-            ctx.dir.invite(to, person),
+            app ? ctx.dir.appGrants(app, person) : [],
+            ctx.dir.appInvites(to, person),
           ]),
           room(ctx.dir, ctx.person),
         ]))
       if (here.status == 'rejected') throw here.reason
-      let [had, held, standing] = here.value
-      // One app, or the space (T-37615). A seat is read space-wide — that is
-      // what the roster is — so the way to invite somebody to a single app is
-      // the other rung: a grant on that app, which gives them its page and its
-      // data and nothing else in the space. Naming the app is asking for that,
-      // because an invitation that named one app and handed over the space was
-      // the tool saying one thing and doing another.
-      if (app && had) {
-        throw refuse(
-          'conflict',
-          `${email} is already ${an(had.role)} ${had.role}` +
-            ` of ${space.slug}, which reaches every app in it — ` +
-            `member_remove takes the seat back, and then this invitation is ` +
-            `${app.slug} alone`,
-        )
-      }
-      // Already in: change the role on the seat or grant they accepted.
-      let seat = app ? held : had
-      if (seat) {
+      let [had, held = [], pending = []] = here.value
+      let standing = pending[0]
+      if (app && (held.length || had)) {
+        let entities = [
+          ...roleGrants(app.eid, person, held, names),
+          ...pending.map(({ eid }) => ({ entity: { eid }, tombstone: {} })),
+        ]
         await Promise.all([
-          app
-            ? ctx.dir.apply({
-              entities: [{
-                entity: { eid: seat.eid },
-                grant: { access: want },
-              }],
-            }, vouched(who))
-            : ctx.dir.changeMember(had!, want, vouched(who)),
+          entities.length && ctx.dir.stamp({ entities }, vouched(who)),
           them.write.length && stamp(ctx.env, { entities: them.write }),
         ])
-        let was = held ? held.access : had!.role
-        // A lowered seat keeps no Operator beyond it (operator-reach.ts).
-        let unreached = !app && !reaches(want, had!.role)
+        return {
+          text: `${email} holds ${
+            names.join(', ')
+          } on ${space.slug}/${app.slug}`,
+          space,
+          value: { invited: false },
+        }
+      }
+      if (!app && had) {
+        await Promise.all([
+          ctx.dir.changeMember(had, want, vouched(who)),
+          them.write.length && stamp(ctx.env, { entities: them.write }),
+        ])
+        let unreached = !reaches(want, had.role)
           ? await leftWith(ctx.dir, space, person, want, vouched(who))
           : []
         return {
-          text: `${email} is now ${an(want)} ${want} of ` +
-            (app
-              ? `${space.slug}/${app.slug} and nothing else in ${space.slug}`
-              : space.slug) +
-            ` (was ${was})` + operatorsOut(unreached),
+          text:
+            `${email} is now ${
+              an(want)
+            } ${want} of ${space.slug} (was ${had.role})` +
+            operatorsOut(unreached),
           space,
           value: { invited: false, unreached: unreached.map((s) => s.slug) },
         }
@@ -9055,14 +9189,24 @@ let OURS: Row[] = [
       // written in the one batch with the invitation and the person it names,
       // and never on the space's monthly emails (T-131892).
       if (counting.status == 'rejected') throw counting.reason
-      let eid = standing?.eid ?? crypto.randomUUID()
+      let matched = new Map(pending.map((row) => [row.role, row]))
+      let spare = pending.filter((row) => !names.includes(row.role))
+      let rows = names.map((role) => ({
+        entity: {
+          eid: matched.get(role)?.eid ?? spare.shift()?.eid ?? mintEid(),
+        },
+        invite: { to, person, role },
+      }))
+      let eid = rows[0].entity.eid
       await c.time('invite', () =>
         ctx.dir.stamp({
           entities: [
             ...them.write,
-            standing
-              ? { entity: { eid }, invite: { role: want } }
-              : { entity: { eid }, invite: { to, person, role: want } },
+            ...rows,
+            ...spare.map((row) => ({
+              entity: { eid: row.eid },
+              tombstone: {},
+            })),
             counting.value,
           ],
         }, vouched(who)))
@@ -9075,7 +9219,7 @@ let OURS: Row[] = [
           invite: eid,
           place: { space, app },
           email,
-          role: want,
+          role: names.join(', '),
           by: ctx.person,
           name,
           note,
@@ -9087,7 +9231,7 @@ let OURS: Row[] = [
       return {
         text: invitedWords({
           email,
-          role: want,
+          role: names.join(', '),
           place: { space, app },
           standing: !!standing,
           note,
@@ -9127,11 +9271,15 @@ let OURS: Row[] = [
       if (args.app != null && !app) throw await noApp(ctx, space, args.app)
       // An invitation not yet accepted is withdrawn the same way: the row
       // goes, and the letter's link opens onto nothing (invite.ts).
-      let pending = person &&
-        await ctx.dir.invite(app ? app.eid : space.eid, person)
-      if (pending) {
+      let pending = person
+        ? await ctx.dir.appInvites(app ? app.eid : space.eid, person)
+        : []
+      if (pending.length) {
         await ctx.dir.apply({
-          entities: [{ entity: { eid: pending.eid }, tombstone: {} }],
+          entities: pending.map(({ eid }) => ({
+            entity: { eid },
+            tombstone: {},
+          })),
         }, vouched(who))
         return {
           text: `the invitation for ${email} to ${space.slug}` +
@@ -9139,16 +9287,16 @@ let OURS: Row[] = [
           space,
         }
       }
-      let held = app && person && await ctx.dir.grant(app, person)
+      let held = app && person ? await ctx.dir.appGrants(app, person) : []
       if (app) {
-        if (!held) {
+        if (!held.length) {
           throw refuse(
             'missing',
             `${email} is not a guest of ${space.slug}/${app.slug}`,
           )
         }
         await ctx.dir.apply({
-          entities: [{ entity: { eid: held.eid }, tombstone: {} }],
+          entities: held.map(({ eid }) => ({ entity: { eid }, tombstone: {} })),
         }, vouched(who))
         return {
           text: `${email} no longer holds ${space.slug}/${app.slug}`,
@@ -9696,6 +9844,7 @@ export let TOOLS: Tool[] = [
   worded(transferTool),
   ...friendTools.map(worded),
   ...OURS.map(worded),
+  ...roleTools.map(worded),
   ...operatorTools.map(worded),
   ...libraryTools.map(worded),
   ...uploadTools.map(worded),

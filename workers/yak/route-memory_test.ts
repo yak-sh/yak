@@ -1,3 +1,4 @@
+import { appStanding } from '@yaks/platform/app-authority'
 import { graph, mint } from '@yaks/graph'
 import { edits, mode, reads } from '@yaks/member'
 import { by, tally } from '@yaks/sql'
@@ -73,7 +74,7 @@ let fixture = (initial: 'viewer' | 'editor' = 'viewer') => {
               if (!page.app || page.app.trashed) return false
               return (write ? edits : reads)(
                 mode(page.app.access),
-                page.role ?? page.grants?.get(app) ?? null,
+                appStanding(page.role, page.grants?.get(app)).role,
               )
             }
             : undefined,
@@ -216,7 +217,7 @@ test('a new grant can admit a write and a new app can admit a read immediately',
   let editor = await f.route(true)
   equal([editor.remembered, [...editor.grants!.values()]], [
     undefined,
-    ['editor'],
+    [['editor']],
   ])
   ok((await f.route(true)).remembered)
 

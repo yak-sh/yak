@@ -1,0 +1,245 @@
+// App role definitions are read from the same store as the rows they select.
+import { after } from '@yaks/fp'
+import {
+  type Actor,
+  type Bundle,
+  type Comp,
+  dead,
+  deathPlan,
+  type Hook,
+  type Plugin,
+  type ReadTx,
+  type Tx,
+  withPerson,
+} from '@yaks/graph'
+import { actorOf } from '@yaks/graph/provenance'
+import {
+  absent,
+  and,
+  bare,
+  kinded,
+  map,
+  or,
+  parse,
+  type Query,
+} from '@yaks/query'
+import type { Vocab } from '@yaks/vocab'
+import { Denied } from './deny.ts'
+import { modeOn } from './policy.ts'
+import { type Level, LEVELS, writes } from './words.ts'
+
+/** The rows shared by a published app and its installed copies. */
+export let ROLE_DEFINITIONS = ['app_role', 'app_ability']
+
+export let builtIn = (name: string): name is Level =>
+  LEVELS.includes(name as Level)
+
+export let roleRows = (
+  tx: Pick<ReadTx, 'read'>,
+): Bundle[] | Promise<Bundle[]> =>
+  tx.read('.app_role|.app_ability', {}, ROLE_DEFINITIONS.concat('doc'))
+
+/** The highest level among the roles the app recognizes. */
+export let roleLevel = (
+  names: readonly string[],
+  rows: Bundle[] = [],
+): Level | null => {
+  let levels = new Set(names.filter(builtIn))
+  for (let row of rows) {
+    let role = row.app_role as Comp | undefined
+    if (
+      role && names.includes(String(role.name)) && !builtIn(String(role.name))
+    ) {
+      let level = role.level
+      if (level === 'editor' || level === 'viewer') levels.add(level)
+    }
+  }
+  return LEVELS.findLast((level) => levels.has(level)) ?? null
+}
+
+/** An ability selects entities using the same predicates as a graph query. */
+export let abilityQuery = (vocab: Vocab, query: string): Query => {
+  let ast = kinded(vocab, parse(query)) as Query
+  map(ast, (clause) => {
+    if (clause.kind == 'pred') {
+      vocab.aim(clause.path.join('.'), bare(clause))
+    } else if (!['and', 'or', 'refs', 'walk'].includes(clause.kind)) {
+      throw new Error(
+        'An ability query must select entities without shaping the answer',
+      )
+    }
+    return clause
+  })
+  return ast
+}
+
+let none = and(absent('entity.eid'))
+let fits = (
+  vocab: Vocab,
+  person: string,
+  names: readonly string[],
+  rows: Bundle[],
+  act: 'read' | 'write',
+): Query | undefined => {
+  if (names.some((name) => builtIn(name) && (act == 'read' || writes(name)))) {
+    return undefined
+  }
+  let held = new Set(
+    rows.filter((row) => {
+      let role = row.app_role as Comp | undefined
+      return role && !builtIn(String(role.name)) &&
+        names.includes(String(role.name)) &&
+        (role.level == 'editor' || act == 'read' && role.level == 'viewer')
+    }).map((row) => row.entity.eid),
+  )
+  let arms: Query[] = []
+  for (let row of rows) {
+    let ability = row.app_ability as Comp | undefined
+    if (!ability || ability.act != act || !held.has(String(ability.role))) {
+      continue
+    }
+    let query = ability.query
+    if (query == null || query === '') return undefined
+    if (typeof query != 'string') continue
+    try {
+      arms.push(withPerson(vocab, abilityQuery(vocab, query), person))
+    } catch {
+      // A release can retire a component a stored ability used to select.
+      // That ability then selects nothing until the app's policy is updated.
+    }
+  }
+  return arms.length ? and(or(...arms)) : none
+}
+
+type Holder = { person: string; roles: readonly string[] }
+type AppRoles = {
+  app: string
+  vocab: Vocab
+  holder: (actor: Actor) => Holder | undefined
+}
+
+let denied = (holder: Holder, app: string) =>
+  new Denied(holder.person, app, 'editor', 'write')
+
+let permits = (
+  tx: ReadTx,
+  ids: string[],
+  query: Query,
+  refuse: () => Error,
+) => {
+  if (!ids.length) return undefined
+  return after(
+    tx.read(query, { eids: ids, unordered: true }, ['entity']),
+    (rows) => {
+      if (rows.length != ids.length) throw refuse()
+    },
+  )
+}
+
+/** Scope private reads and check writes in both transaction states. */
+export let appRoles = ({ app, vocab, holder }: AppRoles): Plugin => {
+  let checking = (tx: Tx, found: Holder, bundles: Bundle[], before: boolean) =>
+    after(roleRows(tx), (definitions) => {
+      let query = fits(vocab, found.person, found.roles, definitions, 'write')
+      if (!query) return bundles
+      let ids = [
+        ...new Set(
+          bundles.filter((b) => b.entity.eid).map((b) => b.entity.eid),
+        ),
+      ]
+      let refuse = () => denied(found, app)
+      if (!before) {
+        let removed = new Set(bundles.filter(dead).map((b) => b.entity.eid))
+        return after(
+          permits(tx, ids.filter((eid) => !removed.has(eid)), query, refuse),
+          () => bundles,
+        )
+      }
+      return after(
+        tx.get(ids, ['entity']),
+        (rows) =>
+          after(
+            permits(
+              tx,
+              rows.filter((b) => !dead(b)).map((b) => b.entity.eid),
+              query,
+              refuse,
+            ),
+            () => bundles,
+          ),
+      )
+    })
+
+  let held = (bundles: Bundle[]) => {
+    let found = holder(actorOf(bundles) ?? {})
+    return found?.roles.some((role) => !builtIn(role)) &&
+        !found.roles.some((role) => role == 'owner' || role == 'editor')
+      ? found
+      : undefined
+  }
+
+  let authorize: Hook = (bundles, tx, _error, context) => {
+    let found = context?.trusted ? undefined : held(bundles)
+    return found ? checking(tx, found, bundles, true) : bundles
+  }
+  let scope: NonNullable<Plugin['scope']> = ({ tx, opts }) => {
+    if (!opts.person || !opts.roles?.some((name) => !builtIn(name))) return
+    let mode = modeOn(tx, app)
+    if (mode == 'public' || mode == 'open') return
+    let rows = roleRows(tx)
+    return {
+      entity: Array.isArray(rows)
+        ? fits(vocab, opts.person, opts.roles, rows, 'read')
+        : none,
+      dependencies: ROLE_DEFINITIONS,
+    }
+  }
+  return {
+    name: '@yaks/member/roles',
+    scope,
+    reads: (opts) => !!opts.roles?.some((name) => !builtIn(name)),
+    answer: ({ tx, opts, screened }, rows) => {
+      if (screened || !rows.length) return rows
+      let visibility = scope({ tx, opts })
+      if (!visibility?.entity) return rows
+      return after(
+        tx.get(rows.map((b) => b.entity.eid), ['entity'], {
+          visibility,
+          graves: true,
+        }),
+        (found) => {
+          let seen = new Set(found.map((b) => b.entity.eid))
+          return rows.filter((b) => seen.has(b.entity.eid))
+        },
+      )
+    },
+    authorize,
+    hooks: {
+      rules: (rows, tx, _error, context) => {
+        let found = context?.trusted
+          ? undefined
+          : held(context?.bundles ?? rows)
+        if (!found) return rows
+        let killed = rows.filter(dead).map((b) => b.entity.eid)
+        return after(
+          killed.length ? deathPlan(tx, vocab, killed) : undefined,
+          (plan) =>
+            after(
+              checking(tx, found, [
+                ...rows,
+                ...plan?.gone.map(({ eid }) => ({ entity: { eid } })) ?? [],
+                ...plan?.loose.map(({ eid }) => ({ entity: { eid } })) ?? [],
+              ], true),
+              () => rows,
+            ),
+        )
+      },
+      cascade: (bundles, tx, _error, context) => {
+        let found = context?.trusted
+          ? undefined
+          : held(context?.bundles ?? bundles)
+        return found ? checking(tx, found, bundles, false) : bundles
+      },
+    },
+  }
+}

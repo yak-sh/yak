@@ -52,7 +52,7 @@
           "type": "string",
           "ref": "entity",
           "death": "cascade",
-          "description": "the person it is for — absent on a share link, which names a token instead"
+          "description": "the person it is for \u2014 absent on a share link, which names a token instead"
         },
         "token": {
           "$id": "urn:uuid:10192a2d-ae35-4d55-9626-218bbdac248d",
@@ -124,7 +124,11 @@
         "floor": {
           "$id": "urn:uuid:9c71cd97-b0d8-4b35-b607-b3b01770efa4",
           "type": "string",
-          "enum": ["viewer", "editor", "owner"],
+          "enum": [
+            "viewer",
+            "editor",
+            "owner"
+          ],
           "stamped": true,
           "description": "The highest level a component asks its readers to hold."
         },
@@ -173,6 +177,66 @@
               }
             }
           }
+        }
+      }
+    },
+    "app_role": {
+      "$id": "urn:uuid:6677ebb7-fc2a-42f6-86c6-03a2ced1a3cc",
+      "component": true,
+      "type": "object",
+      "description": "A named role in this app.",
+      "unique": [
+        [
+          "name"
+        ]
+      ],
+      "required": [
+        "name",
+        "level"
+      ],
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:fcc85a3e-9694-4f2d-abdd-81f9ca328974",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$"
+        },
+        "level": {
+          "$id": "urn:uuid:1e4d2b78-3336-4926-b0db-ab24cbd36851",
+          "type": "string",
+          "enum": [
+            "editor",
+            "viewer"
+          ]
+        }
+      }
+    },
+    "app_ability": {
+      "$id": "urn:uuid:bddce680-1040-445f-ab19-ba1d942c2288",
+      "component": true,
+      "type": "object",
+      "description": "An app role's permission to read or write the rows selected by a query.",
+      "required": [
+        "role",
+        "act"
+      ],
+      "properties": {
+        "role": {
+          "$id": "urn:uuid:e4d9abdf-f146-4f5d-9fb2-21f65a8c76cd",
+          "type": "string",
+          "ref": "app_role",
+          "death": "cascade"
+        },
+        "act": {
+          "$id": "urn:uuid:a81a3cb7-72f7-44cc-bcd8-8229c7a30f2d",
+          "type": "string",
+          "enum": [
+            "read",
+            "write"
+          ]
+        },
+        "query": {
+          "$id": "urn:uuid:484e5102-eb6f-45fc-b1ad-f8fa306963bc",
+          "type": "string"
         }
       }
     }

@@ -14,7 +14,7 @@
 // is the vocabulary a row is written in.
 import type { Security } from '@yaks/mcp'
 import { edits, type Level, mode, writes } from '@yaks/member'
-import { appStanding } from '@yaks/platform/app-authority'
+import { appRoleStanding } from './directory.ts'
 import type { Binding } from '@yaks/platform/connected-activity'
 import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
@@ -810,7 +810,7 @@ let callerIn = async (
   seat?: Role | null,
   administrative?: boolean,
   app?: App | null,
-  appGrant?: () => Promise<Role | null | undefined>,
+  appGrant?: () => Promise<string[] | undefined>,
   target?: string,
 ) => {
   if (
@@ -833,8 +833,11 @@ let callerIn = async (
       : seat ?? null,
   )
   if (administrative ?? (over && await admin(ctx))) who.administrative = true
-  if (!who.role && appGrant) {
-    Object.assign(who, appStanding(who.role, await appGrant()))
+  if (who.role != 'owner' && app && appGrant) {
+    Object.assign(
+      who,
+      await appRoleStanding(ctx.env, space, app, who.role, await appGrant()),
+    )
   }
   if (app && ctx.buildApp && !writes(who.role)) {
     let grant = await ctx.dir.grant(app, ctx.person)
@@ -1171,7 +1174,9 @@ async function reached(
           ? async () =>
             page?.grants
               ? page.grants.get(target.eid)
-              : (await scope.dir.grant(target, scope.person))?.access
+              : (await scope.dir.appGrants(target, scope.person)).map((grant) =>
+                grant.access
+              )
           : undefined,
         slug,
       )

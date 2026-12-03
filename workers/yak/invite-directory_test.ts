@@ -63,6 +63,10 @@ let invited = () => {
   let dir = {
     invite: (to: string, person: string) =>
       Promise.resolve(invites.get(`${to}/${person}`) ?? null),
+    appInvites: (to: string, person: string) => {
+      let found = invites.get(`${to}/${person}`)
+      return Promise.resolve(found ? [found] : [])
+    },
     invitation: (eid: string) =>
       Promise.resolve(
         eid == 'inv'
@@ -75,6 +79,7 @@ let invited = () => {
     emailAt: (person: string) => Promise.resolve(emailOf(person)),
     nameAt: () => Promise.resolve('Jeff'),
     grant: () => Promise.resolve(null),
+    appGrants: () => Promise.resolve([]),
     apply: (b: unknown) => Promise.resolve(void applied.push(b)),
   } as unknown as Directory
   return { dir, applied }
@@ -197,7 +202,7 @@ test('a pending invitation commits access before redirecting while the update is
     { retain: (work) => held.push(work) },
   )
   try {
-    await started.promise
+    await Promise.race([started.promise, reply])
     let response = await Promise.race([
       reply,
       new Promise<null>((done) => setImmediate(() => done(null))),

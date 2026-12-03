@@ -25,7 +25,8 @@ export let staleGrant = (
     | undefined
   let app = grant?.app, person = grant?.person
   return typeof app == 'string' && typeof person == 'string' &&
-    row.entity.eid == grantEid(app, person) && held(person)?.level === null
+    row.entity.eid == grantEid(app, person) &&
+    (held(person)?.level === null || !!held(person)?.roles?.length)
 }
 
 /** Lower named references to the eid the vocabulary stores. */
@@ -101,7 +102,7 @@ export let vouching = ({ app, authority }: {
           person: {},
           ...(v.title ? { doc: { title: v.title } } : {}),
         }]
-        if (app && v.level) {
+        if (app && v.level && !v.roles?.length) {
           out.push({
             entity: { eid: grantEid(app, who) },
             grant: { app, person: who, access: v.level },

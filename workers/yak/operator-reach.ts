@@ -119,7 +119,8 @@ export let leftWith = async (
   let { held } = await dir.people(admitted.map((r) => r.space.eid))
   let alone = (home: string) => {
     let at = held.filter((h) =>
-      h.held == 'seat' && h.on == home && writes(h.role)
+      h.held == 'seat' && h.on == home &&
+      (h.role == 'owner' || h.role == 'editor')
     )
     return at.length == 1 && at[0].person == person
   }

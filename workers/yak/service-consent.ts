@@ -97,7 +97,7 @@ export let serviceConsent = async (req: Request, env: Env) => {
     }
     let caller = serviceUser(source.app, {
       ...who,
-      role: await serviceRole(dir, source, who.person),
+      role: await serviceRole(env, dir, source, who.person),
     })
     let { target, tools } = await offeredService(
       env,

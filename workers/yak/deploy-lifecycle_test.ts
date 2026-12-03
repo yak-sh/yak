@@ -1,5 +1,8 @@
 import { assertEquals, assertRejects } from '@std/assert'
-import { test, until } from '@yaks/testing'
+import { cleanup, test, until } from '@yaks/testing'
+import { directoryDerived } from '@yaks/platform/directory-derived'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
 import { appStore, type Directory, storeName } from './directory.ts'
 import { type Door, doorOf, type Namespace } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
@@ -22,6 +25,17 @@ import { staged } from './release.ts'
 import { CallError } from '@yaks/tools'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
+let installing = (secret: string) =>
+  platform(secret, {}, {}, {
+    storage: (vocab) => {
+      let db = open(':memory:')
+      let graph = storage(db, vocab, { derived: directoryDerived })
+      graph.install()
+      cleanup(db.close)
+      return graph
+    },
+  })
+
 let fixture = async (env: Env, dir: Directory) => {
   let ctx: Ctx = { env, dir, person: ADA }
   await call(ctx, 'space_new', { slug: 'ada', title: 'Ada' })
@@ -299,7 +313,7 @@ test('a release notice reaches the store after a timeout', async () => {
 
 // Capture every intermediate update before later releases move its pointer.
 let crossed = await (async () => {
-  await using scenario = platform('reload-secret')
+  await using scenario = installing('reload-secret')
   let f = await fixture(scenario.env, scenario.dir)
   await f.kept(1, '1', 'required')
   let deploy = (n: number, reload?: Reload) => f.kept(n, String(n), reload)
@@ -370,7 +384,7 @@ test('updates carry every crossed required source mark but exclude the installed
 })
 
 let restored = await (async () => {
-  await using scenario = platform('restore-words')
+  await using scenario = installing('restore-words')
   let host = lifecycleStores(scenario.env)
   let f = await fixture(scenario.env, scenario.dir)
   // The source accepted this vocabulary before the platform reserved cost.

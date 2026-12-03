@@ -1,3 +1,4 @@
+import { APP_ROLES } from '@yaks/platform/app-authority'
 // An app's own server code (D-32318 §Code, T-32778): a `worker.js` among its
 // files becomes a script in the `yak-apps` dispatch namespace at deploy, and
 // the kernel forwards the app's non-`/api/` requests to it, falling back to
@@ -114,6 +115,7 @@ let VOUCH = [
   'x-yak-person',
   'x-yak-browsers',
   'x-yak-role',
+  APP_ROLES,
   'x-yak-via',
   'x-via',
   'x-yak-mount',
@@ -133,6 +135,7 @@ type Grant = {
   store: string
   person: string | null
   role: Role | null
+  roles?: string[]
   via?: string
   // On the app's own grant, the visitor its worker answers (`owning`).
   visitor?: Visitor
@@ -348,6 +351,7 @@ export let granting = (
       ...(who.service ? { service: who.service } : {}),
       person: who.person,
       role: who.role,
+      ...(who.roles ? { roles: who.roles } : {}),
       ...(who.via ? { via: who.via } : {}),
       ...(visitor ? { visitor } : {}),
       exp: Math.floor(Date.now() / 1000) + LIFE,
@@ -453,6 +457,7 @@ export let granted = async (
     ...(g.service ? { service: g.service } : {}),
     person: g.person ?? null,
     role,
+    ...(g.roles ? { roles: g.roles } : {}),
     via: instrumentEid(
       typeof via == 'string' && via ? via : `visit:${sha256(sealed)}`,
     ),
@@ -524,6 +529,7 @@ let handed = async (
     headers.set('x-yak-browsers', (who.browsers ?? []).join(','))
   }
   if (who.role) headers.set('x-yak-role', who.role)
+  if (who.roles) headers.set(APP_ROLES, who.roles.join(','))
   if (who.via) headers.set('x-yak-via', who.via)
   if (call) headers.set(COMMAND_CALL, call)
   if (at) headers.set(COMMAND_AT, at)

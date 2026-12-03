@@ -90,6 +90,10 @@ let mapped = (vocab: Vocab, c: Clause, f: Says): Clause =>
     return c
   })
 
+/** Bind the current person wherever a query names an entity. */
+export let withPerson = (vocab: Vocab, ast: Ast, person: Eid | null): Ast =>
+  mapped(vocab, ast, (id) => id == 'me' ? person ?? '\x00me' : id) as Ast
+
 /**
  * The read side of name resolution: a query in, the same query with every id
  * it names replaced by the eid it refers to, resolved through `address` in one

@@ -1545,7 +1545,10 @@ let saved = async (
     if (!act) return refused('people', { say: 'Choose an action.', no: true })
     let fields = peopleFields(
       act,
-      (name) => String(form.get(name) ?? '').trim(),
+      (name) =>
+        name == 'roles'
+          ? form.getAll(name).join(',')
+          : String(form.get(name) ?? '').trim(),
     )
     // Keep both fields if the person typed an address before choosing a friend.
     let draft = act == 'memberAdd'

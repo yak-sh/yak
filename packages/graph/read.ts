@@ -33,7 +33,7 @@ import type { Plugin, ReadContext, ReadView } from './plugin.ts'
 import type { Graph, GraphBranches, Options } from './graph.ts'
 import { Refused } from './errors.ts'
 import { minted } from './mint.ts'
-import { addressing } from './said.ts'
+import { addressing, withPerson } from './said.ts'
 import { aggregate } from './aggregate.ts'
 import { flat, named, only, projection } from './projection.ts'
 
@@ -168,6 +168,14 @@ export let reader = (opts: {
       visibility = {
         entity: combine(visibility?.entity, more.entity),
         components,
+        ...(more.dependencies || visibility?.dependencies
+          ? {
+            dependencies: [
+              ...visibility?.dependencies ?? [],
+              ...more.dependencies ?? [],
+            ],
+          }
+          : {}),
       }
     }
     return visibility ? { ...readOpts, visibility } : readOpts
@@ -187,6 +195,7 @@ export let reader = (opts: {
         ...extra,
         person: options.person,
         level: options.level,
+        roles: options.roles,
         administrative: options.administrative,
       })
     let read: ReadTx['read'] = (q, o, comps) =>
@@ -397,11 +406,20 @@ export let reader = (opts: {
 
   // A query with its ids addressed as its reader may (`address`), and its
   // words searched for as prose is stored (`worded`).
-  let aimed = (query: Query, readOpts?: ReadOpts) =>
-    continuing(
+  let aimed = (query: Query, readOpts?: ReadOpts) => {
+    if (
+      readOpts?.person !== undefined &&
+      (typeof query != 'string' || /\bme\b/.test(query))
+    ) {
+      let ast = typeof query == 'string' ? parse(query) : query
+      let bound = withPerson(vocab, ast, readOpts.person)
+      if (bound !== ast) query = bound
+    }
+    return continuing(
       aim(query, (ids: string[]) => address(ids, undefined, readOpts, 'query')),
       (q) => continuing(paged(q, readOpts), worded),
     )
+  }
 
   // Words that type an id prose stores as an eid (`T-12`) are searched for
   // either way: as stored, which a body holds, and as typed, which a
@@ -913,4 +931,4 @@ export { transient, type TransientFrame, type Transients } from './transient.ts'
 
 export { doomed } from './cascade.ts'
 
-export { addressing } from './said.ts'
+export { addressing, withPerson } from './said.ts'

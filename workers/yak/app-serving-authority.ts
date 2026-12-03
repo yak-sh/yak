@@ -8,6 +8,7 @@ import { EPOCH, FENCE_WAIT } from './directory-copy.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
 import {
+  APP_ROLES,
   appStanding,
   FRIEND_READER,
   VISIT,
@@ -28,6 +29,7 @@ type Host = {
   now(): number
   transport(): { fetch(request: Request): Promise<Response> }
   vouch(value: Vouch): void
+  roles?(names: string[]): Level | null
   atomic(run: () => void): void
   bind(): void
   mode(value: Mode): void
@@ -181,7 +183,9 @@ export let servingAuthority = (host: Host) => {
         : (m?.space as { eid?: string } | undefined)?.eid
       return held == space && !!m
     })?.member as Comp | undefined
-    let grant = rows.find((r) => r.grant)?.grant as Comp | undefined
+    let grants = rows.flatMap((r) =>
+      r.grant ? [String((r.grant as Comp).access)] : []
+    )
     let visitor = edge
       ? visitorRole(
         appAbout(row as Row),
@@ -193,14 +197,19 @@ export let servingAuthority = (host: Host) => {
     // the app's live row, since it has no seat in its own roster.
     let standing = appStanding(
       member?.role as Level | undefined,
-      grant?.access as Level | undefined,
+      grants,
     )
-    let role = itself ? 'editor' : standing.role ?? visitor
+    let role = itself
+      ? 'editor'
+      : standing.roles && host.roles
+      ? host.roles(standing.roles)
+      : standing.role ?? visitor
     req.headers.set('x-yak-app', app!)
     if (expired && space) req.headers.set('x-yak-space', space)
     req.headers.set('x-yak-access', mode(definition.access))
     req.headers.set('x-yak-policy', raw)
     req.headers.delete('x-yak-role')
+    req.headers.delete(APP_ROLES)
     req.headers.delete(VISIT)
     req.headers.delete(FRIEND_READER)
     if (
@@ -216,6 +225,7 @@ export let servingAuthority = (host: Host) => {
     ) {
       req.headers.set('x-yak-role', String(role))
     }
+    if (standing.roles) req.headers.set(APP_ROLES, standing.roles.join(','))
     if (visitor) req.headers.set(VISIT, '1')
     return Number(raw)
   }

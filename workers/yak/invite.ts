@@ -22,6 +22,7 @@
 //
 // Owner, 2026-09-22: "oh yes, one-click to accept invite is good".
 import type { Bundle } from '@yaks/graph'
+import { roleGrants } from '@yaks/platform/app-roles'
 import { token } from '@yaks/graph/sha256'
 import { mode, reads } from '@yaks/member'
 import { opened, seal } from './lib/token.ts'
@@ -106,7 +107,7 @@ export let allowed = async (env: Env, dir: Directory, person: string) => {
 }
 
 /** The article a role takes: an editor, an owner, a viewer. */
-export let an = (role: Role) => role == 'viewer' ? 'a' : 'an'
+export let an = (role: string) => /^[aeiou]/i.test(role) ? 'an' : 'a'
 
 /**
  * What member_add tells the inviter once the invitation stands. Asked again
@@ -115,7 +116,7 @@ export let an = (role: Role) => role == 'viewer' ? 'a' : 'an'
  */
 export let invitedWords = (o: {
   email: string
-  role: Role
+  role: string
   place: Place
   /** the invitation was already there, and another letter goes */
   standing: boolean
@@ -157,7 +158,7 @@ export let send = async (
     invite: string
     place: Place
     email: string
-    role: Role
+    role: string
     /** who is inviting them, by person */
     by: string
     /** what to call them, where the inviter said */
@@ -297,7 +298,10 @@ export let again = async (
     invite: invite.eid,
     place: place!,
     email,
-    role: invite.role,
+    role: place!.app
+      ? (await dir.appInvites(invite.to, invite.person)).map((row) => row.role)
+        .join(', ')
+      : invite.role,
     by: who.person,
   })
   return sent ? null : {
@@ -325,7 +329,9 @@ export let holding = async (
   role: Role,
 ): Promise<Bundle> => {
   let held = place.app
-    ? await dir.grant(place.app, person)
+    ? (await dir.appGrants(place.app, person)).find((grant) =>
+      grant.access == role
+    )
     : await dir.member(place.space, person)
   return place.app
     ? held ? { entity: { eid: held.eid }, grant: { access: role } } : {
@@ -346,10 +352,34 @@ export let holding = async (
  */
 export let accept = async (
   dir: Directory,
-  invite: { eid: string; person: string; role: Role },
+  invite: { eid: string; person: string; role: string },
   place: Place,
 ) => {
   let { person, role } = invite
+  let app = place.app
+  if (app) {
+    let [waiting, held] = await Promise.all([
+      dir.appInvites(app.eid, person),
+      dir.appGrants(app, person),
+    ])
+    if (!waiting.some((row) => row.eid == invite.eid)) return
+    let names = [
+      ...new Set([
+        ...held.map((g) => g.access),
+        ...waiting.map((row) => row.role),
+      ]),
+    ]
+    await dir.apply({
+      entities: [
+        ...waiting.map((row) => ({ entity: { eid: row.eid }, tombstone: {} })),
+        ...roleGrants(app.eid, person, held, names),
+      ],
+    }, { 'x-yak-person': person, 'x-yak-role': 'owner' })
+    return
+  }
+  if (role != 'owner' && role != 'editor' && role != 'viewer') {
+    throw refuse('arguments', 'The invitation has no space role')
+  }
   await dir.apply({
     entities: [
       { entity: { eid: invite.eid }, tombstone: {} },
@@ -363,7 +393,7 @@ export let accept = async (
 let announce = async (
   env: Env,
   dir: Directory,
-  invite: { eid: string; person: string; role: Role },
+  invite: { eid: string; person: string; role: string },
   place: Place,
   notify: typeof tell,
 ) => {

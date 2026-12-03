@@ -21,7 +21,7 @@ import {
 } from 'react'
 import { sendable } from '@yaks/mail/addr'
 import { type Token, TokenPicker } from '@yaks/ux/token-picker'
-import { Select, Stack } from '@yaks/ui/parts'
+import { Badge, Check, Select, Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -35,6 +35,8 @@ import {
   type Admitted,
   admitted,
   admittedOf,
+  type AppRole,
+  appRolesOf,
   type Holder,
   holders,
   holdersOf,
@@ -58,7 +60,12 @@ export type PeopleView = {
 }
 
 /** An app of the space, which an invitation may name. */
-export type PeopleApp = { eid: string; slug: string; title: string }
+export type PeopleApp = {
+  eid: string
+  slug: string
+  title: string
+  roles?: AppRole[]
+}
 
 /** A space whose Operator the owner may let in. */
 export type PeopleSpace = { eid: string; slug: string; title: string }
@@ -96,6 +103,7 @@ export let peopleRows = (view: PeopleView, rows: Watched): PeopleRows => ({
     eid,
     slug,
     title,
+    roles: appRolesOf(rows.holders).filter((r) => r.app == eid),
   })),
   spaces: pickedOf(rows.spaces).map(({ eid, slug, title }) => ({
     eid,
@@ -145,6 +153,39 @@ export type SendInvites = (
 let typed = (text: string): Token | undefined =>
   sendable(text) ? { value: text, label: text } : undefined
 
+let defaults = [
+  { name: 'editor', title: 'Editor', body: 'Read and edit all app rows.' },
+  { name: 'viewer', title: 'Viewer', body: 'Read all app rows.' },
+  { name: 'owner', title: 'Owner', body: 'Manage app data and access.' },
+]
+
+let roleChecks = (app: PeopleApp, id: string, selected: string[]) =>
+  h(
+    'fieldset',
+    { className: 'Form_Field' },
+    h('legend', { className: 'Form_Label' }, `Roles in ${named(app)}`),
+    hidden('app-roles', '1'),
+    [...app.roles ?? [], ...defaults].map((role) =>
+      h(
+        Check,
+        { key: role.name, for: `${id}-${role.name}` },
+        h(Check.Input, {
+          name: 'roles',
+          id: `${id}-${role.name}`,
+          value: role.name,
+          type: 'checkbox',
+          defaultChecked: selected.includes(role.name),
+        }),
+        h(
+          'span',
+          null,
+          role.title,
+          role.body ? h(Check.Note, null, role.body) : null,
+        ),
+      )
+    ),
+  )
+
 // Inviting someone (member_add): a friend or their address, the whole space
 // or one app, what they may do there, and a note for the letter if the owner
 // wants one.
@@ -160,6 +201,8 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
     label: p.name,
     note: p.handle ? '@' + p.handle : p.email,
   })
+  let [selectedApp, chooseApp] = useState(draft.app ?? '')
+  let choosing = apps.find((app) => app.slug == selectedApp)
   let [tokens, setTokens] = useState<Token[]>([])
   let [rev, clear] = useState(0)
   let [busy, setBusy] = useState(false)
@@ -225,7 +268,12 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
         'Invite them to',
         h(
           Select,
-          { id: 'invite-app', name: 'app' },
+          {
+            id: 'invite-app',
+            name: 'app',
+            onChange: (event: { currentTarget: HTMLSelectElement }) =>
+              chooseApp(event.currentTarget.value),
+          },
           option('', 'All of ' + named(at.space), !draft.app),
           apps.map((a) =>
             option(a.slug, a.title || a.slug, a.slug == draft.app)
@@ -233,18 +281,24 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
         ),
         'Whole-space invitations include every app, the Operator, and Tasks. Single-app invitations open only the selected app.',
       ),
-      labeled(
-        'invite-role',
-        'Role',
-        h(
-          Select,
-          { id: 'invite-role', name: 'role' },
-          option('editor', 'Editor', !draft.role || draft.role == 'editor'),
-          option('viewer', 'Viewer', draft.role == 'viewer'),
-          option('owner', 'Owner', draft.role == 'owner'),
+      choosing
+        ? roleChecks(
+          choosing,
+          `invite-${choosing.eid}`,
+          draft.roles?.split(',') ?? ['editor'],
+        )
+        : labeled(
+          'invite-role',
+          'Role',
+          h(
+            Select,
+            { id: 'invite-role', name: 'role' },
+            option('editor', 'Editor', !draft.role || draft.role == 'editor'),
+            option('viewer', 'Viewer', draft.role == 'viewer'),
+            option('owner', 'Owner', draft.role == 'owner'),
+          ),
+          'Owners of the whole space can also manage billing, connections, and people.',
         ),
-        'Owners of the whole space can also manage billing, connections, and people.',
-      ),
       labeled(
         'invite-note',
         optional('A note for the email'),
@@ -274,7 +328,7 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
 
 // One person's row: their name, then one line of where they stand, their
 // address first.
-let holding = (p: Holder) =>
+let holding = (p: Holder, roles?: string[], app?: PeopleApp) =>
   h(
     Rows.Main,
     null,
@@ -282,18 +336,24 @@ let holding = (p: Holder) =>
     h(
       Rows.Meta,
       null,
-      `${p.email ? `${p.email} · ` : ''}${p.role}${
-        p.held == 'invite' ? ' · ' : ''
-      }`,
+      [p.email, roles ? '' : p.role].filter(Boolean).join(' · '),
       p.held == 'invite'
         ? h(
           'span',
           { className: 'People_Waiting' },
           p.sent
-            ? ['invited ', h(Time, { at: p.sent }), ', not accepted yet']
-            : 'invited, not accepted yet',
+            ? [' · invited ', h(Time, { at: p.sent }), ', not accepted yet']
+            : ' · invited, not accepted yet',
         )
         : null,
+    ),
+    roles?.map((name) =>
+      h(
+        Badge,
+        { key: name },
+        [...app?.roles ?? [], ...defaults].find((role) => role.name == name)
+          ?.title ?? `${name} (removed)`,
+      )
     ),
   )
 
@@ -341,33 +401,111 @@ let actions = (at: PeopleView, p: Holder, app?: string) => {
   return again || off ? h(Rows.Actions, { mod: 'feedback' }, again, off) : null
 }
 
-let HolderRow = memo(({ at, app, ...p }: Holder & {
+let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
   at: PeopleView
-  app?: string
-}) =>
-  h(Rows.Item, { as: 'li', mod: 'feedback' }, holding(p), actions(at, p, app))
-)
+  app?: PeopleApp
+  roles?: string[]
+}) => {
+  let [open, show] = useState(false)
+  return h(
+    Rows.Item,
+    { as: 'li', mod: 'feedback' },
+    holding(p, roles, app),
+    app && p.held != 'invite' && p.email
+      ? h(Button, {
+        type: 'button',
+        'aria-expanded': open,
+        'aria-label': `Change ${possessive(p.name || p.email)} roles`,
+        onClick: () => show(!open),
+      }, 'Roles')
+      : null,
+    app && p.held == 'seat' ? null : actions(at, p, app?.slug),
+    app && open
+      ? h(
+        Rows.Detail,
+        null,
+        acting(
+          at,
+          'memberRoles',
+          {},
+          hidden('member-roles', p.email),
+          hidden('app', app.slug),
+          roleChecks(app, p.place, roles ?? []),
+          h(
+            Form.Hint,
+            null,
+            'Clear every role to remove app access. A space member keeps the access their seat gives them.',
+          ),
+          h(
+            Form.Actions,
+            null,
+            send('Save roles'),
+            h(Button, {
+              type: 'button',
+              mod: 'quiet',
+              onClick: () => show(false),
+            }, 'Cancel'),
+          ),
+          said(),
+        ),
+      )
+      : null,
+  )
+})
 
-// A card listing `all`, each beside what the owner may do to them.
+// One row per person and invitation state, with a chip for each assignment.
 let list = (
   at: PeopleView,
   key: string,
   title: string,
   all: Holder[],
-  app?: string,
-) =>
-  all.length
-    ? h(
-      Card,
-      { key },
-      heading(title),
-      h(
+  app?: PeopleApp,
+) => {
+  let groups = app
+    ? [...Map.groupBy(all, (p) => `${p.person}:${p.held}`).values()]
+    : all.map((p) => [p])
+  if (!groups.length && !app?.roles?.length) return null
+  return h(
+    Card,
+    { key },
+    heading(title),
+    groups.length
+      ? h(
         Rows,
         { as: 'ul' },
-        all.map((p) => h(HolderRow, { ...p, key: p.place, at, app })),
-      ),
-    )
-    : null
+        groups.map(([p, ...more]) =>
+          h(HolderRow, {
+            ...p,
+            key: app ? `${p.person}:${p.held}` : p.place,
+            at,
+            app,
+            roles: app
+              ? [
+                ...new Set(
+                  [p, ...more].map((holder) => holder.role).filter(Boolean),
+                ),
+              ]
+              : undefined,
+          })
+        ),
+      )
+      : null,
+    app?.roles?.length
+      ? h(
+        Rows.Note,
+        null,
+        `${named(app)} roles: ${
+          app.roles.map((role) => role.title).join(', ')
+        }. `,
+        h(
+          'a',
+          { href: managePath('operator', at.space.slug) },
+          'Ask your Operator to change app roles',
+        ),
+      )
+      : null,
+  )
+}
 
 let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
   h(
@@ -477,8 +615,17 @@ export let peopleView = (
         at,
         a.eid,
         `${a.title || a.slug} · app-only access`,
-        [...on(a.eid, 'grant'), ...on(a.eid, 'invite')],
-        a.slug,
+        [
+          ...on(a.eid, 'grant'),
+          ...on(a.eid, 'invite'),
+          ...a.roles?.length
+            ? on(at.space.eid, 'seat').filter((p) =>
+              p.role != 'owner' &&
+              !on(a.eid, 'grant').some((g) => g.person == p.person)
+            ).map((p) => ({ ...p, role: '' }))
+            : [],
+        ],
+        a,
       )
     ),
   ]

@@ -31,7 +31,7 @@ import type { Claims } from './lib/token.ts'
 import * as browsers from './browser-sessions.ts'
 import { HOST_COOKIE, sessionCookie } from './browser-cookie.ts'
 
-import { FRIEND_READER } from '@yaks/platform/app-authority'
+import { APP_ROLES, FRIEND_READER } from '@yaks/platform/app-authority'
 import type { ServiceAuthority } from '@yaks/connections'
 
 export type Who = {
@@ -51,6 +51,7 @@ export type Who = {
   agent?: string
   role: Role | null
   friend?: boolean
+  roles?: string[]
   /** The instrument the kernel verified, independent of the person's level. */
   via?: string
   /** The role above is held by a grant on the one app this request is for,
@@ -195,6 +196,7 @@ export let vouched = (who: Who): Record<string, string> => ({
   ...(who.person ? { 'x-yak-person': who.person } : {}),
   ...(who.person && who.actor ? { 'x-yak-actor': who.actor } : {}),
   ...(who.role ? { 'x-yak-role': who.role } : {}),
+  ...(who.roles ? { [APP_ROLES]: who.roles.join(',') } : {}),
   ...(who.via ? { 'x-yak-via': instrumentEid(who.via) } : {}),
   ...(who.person && who.browsers
     ? { 'x-yak-browsers': who.browsers.join(',') }
@@ -219,6 +221,9 @@ export let vouchedAs = (headers: Headers): Who => {
   return {
     person: headers.get('x-yak-person'),
     role: headers.get('x-yak-role') as Role | null,
+    ...(headers.has(APP_ROLES)
+      ? { roles: headers.get(APP_ROLES)!.split(',') }
+      : {}),
     ...(headers.has('x-yak-actor')
       ? { actor: headers.get('x-yak-actor')! }
       : {}),

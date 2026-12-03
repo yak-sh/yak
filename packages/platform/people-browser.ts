@@ -64,12 +64,16 @@ export let bindPeople = (
     }
   }
   let fieldsOf = (form: HTMLFormElement, act: PeopleAct) =>
-    peopleFields(
-      act,
-      (name) =>
-        (form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ?? '')
-          .trim(),
-    )
+    peopleFields(act, (name) => {
+      if (name == 'roles') {
+        return [
+          ...form.querySelectorAll<HTMLInputElement>('[name=roles]:checked'),
+        ]
+          .map((input) => input.value).join(',')
+      }
+      return (form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ??
+        '').trim()
+    })
   let sendInvites: SendInvites = async (form, tokens) => {
     let accepted = new Set<string>()
     if (!tokens.length) {

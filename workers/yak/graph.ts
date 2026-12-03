@@ -1,3 +1,4 @@
+import { builtIn, roleLevel, roleRows } from '@yaks/member'
 import { trashDoor } from './graph-trash.ts'
 import { marked } from '@yaks/cloudflare/alarm-logs'
 import { formatted } from './query-text.ts'
@@ -62,7 +63,9 @@ import {
 } from './app-declarations.ts'
 import { storageDoor } from './page-storage.ts'
 import {
+  APP_ROLES,
   appGuard,
+  appStanding,
   authenticating,
   editing,
   signer,
@@ -1219,6 +1222,7 @@ export class Store extends Durable {
         policy(store.#graph.storage, { ignore: store.#staleGrant }),
         () => store.#get('app'),
         store.#auth,
+        (req) => store.#vouchOf(req),
       )(request),
     log: store.#log,
   }))(this)
@@ -2326,6 +2330,7 @@ export class Store extends Durable {
       (v) => {
         if (!this.#rememberedVouch.getStore()) this.#vouch(v)
       },
+      (req) => this.#vouchOf(req),
     )
     ;({
       live: this.#live,
@@ -2500,14 +2505,20 @@ export class Store extends Durable {
           return {
             ...read,
             person: read?.person ?? authority?.person ?? actor?.by ?? null,
-            level: authority?.level ?? null,
+            level: authority?.roles
+              ? this.#roleLevel(authority.roles)
+              : authority?.level ?? null,
+            roles: authority?.roles,
             administrative: false,
           }
         },
-        authorize: (read, writer) =>
-          directory && !writer
-            ? !!read?.person
-            : this.#socketStanding(local, read?.person ?? null, writer?.actor),
+        authorize: (read, writer, held) =>
+          directory && !writer ? !!read?.person : this.#socketStanding(
+            local,
+            read?.person ?? null,
+            writer?.actor,
+            held,
+          ),
       },
     )
     let read = (request: Request) => this.#callerRead(request)
@@ -2735,6 +2746,7 @@ export class Store extends Durable {
     now: () => this.#now(),
     transport: () => this.#directoryTransport(),
     vouch: (value) => this.#vouch(value),
+    roles: (names) => this.#roleLevel(names),
     // Learning the directory's authority is store bookkeeping. A read
     // must be able to follow a new policy even when app writes are stopped.
     atomic: (run) => this.ceiling.free(() => this.#atomic(run)),
@@ -2899,6 +2911,7 @@ export class Store extends Durable {
     local: ReturnType<typeof policy>,
     person: string | null,
     actor?: Actor | null,
+    held?: ReadOpts,
   ) {
     let app = this.#get('app')
     if (!this.#bind.STORE || !app) return false
@@ -2916,11 +2929,17 @@ export class Store extends Durable {
     try {
       await this.#recheck(req)
       await this.#learn(req)
-      let v = vouchOf(req)
+      let v = this.#vouchOf(req)
       let access = mode(req.headers.get('x-yak-access'))
       if (
+        (held?.roles || v.roles) &&
+        (held?.level != v.level ||
+          (held?.roles ?? []).length != (v.roles ?? []).length ||
+          held?.roles?.some((role) => !v.roles?.includes(role)))
+      ) return false
+      if (
         reads(access, v.level, v.friend) ||
-        reads(access, await local.levelOf(person, app))
+        !v.roles && reads(access, await local.levelOf(person, app))
       ) {
         this.#vouch(v)
         return true
@@ -2935,7 +2954,9 @@ export class Store extends Durable {
   #vouched = new Map<string, Vouch>()
   #rememberedVouch = new AsyncLocalStorage<Vouch | undefined>()
   #routeStanding<T>(request: Request, answer: () => T): T {
-    let vouch = request.headers.has(ROUTE_MEMORY) ? vouchOf(request) : undefined
+    let vouch = request.headers.has(ROUTE_MEMORY)
+      ? this.#vouchOf(request)
+      : undefined
     return vouch || this.#rememberedVouch.getStore()
       ? this.#rememberedVouch.run(vouch, answer)
       : answer()
@@ -3120,8 +3141,18 @@ export class Store extends Durable {
    */
   #guarding(app: string, vocab: Vocab, manifest: VocabDoc): Plugin {
     let standing = {
-      level: (_who: unknown, writer: Actor) =>
-        this.#authority(writer)?.level ?? undefined,
+      level: (_who: unknown, writer: Actor) => {
+        let held = this.#authority(writer)
+        return held?.roles
+          ? this.#roleLevel(held.roles)
+          : held?.level ?? undefined
+      },
+      holder: (writer: Actor) => {
+        let held = this.#authority(writer)
+        return held?.person && held.roles
+          ? { person: held.person, roles: held.roles }
+          : undefined
+      },
       ignore: this.#staleGrant,
     }
     let plugin = appGuard(app, vocab, manifest, standing)
@@ -3326,10 +3357,7 @@ export class Store extends Durable {
     let person = this.#authority(actor)?.person ?? actor?.by ?? null
     let level = person == eid
       ? 'editor'
-      : person
-      ? await dir.role(space, person) ??
-        (await dir.grant(app, person))?.access ?? null
-      : null
+      : (await this.#standing(dir, space, app, person)).role
     if (level != 'editor' && level != 'owner') {
       throw new CallError('access', 'An app editor can work with faces')
     }
@@ -3480,14 +3508,14 @@ export class Store extends Durable {
         let person = this.#authority(actor)?.person ?? actor?.by ??
           (actor?.via ? null : appId)
         let local = policy(g.storage, { ignore: this.#staleGrant })
-        let role = person == appId
-          ? 'editor'
+        let standing = person == appId
+          ? { role: 'editor' as const }
           : person
           ? held && dir
-            ? await dir.role(held.space, person) ??
-              (await dir.grant(held.app, person))?.access ?? null
-            : await local.levelOf(person, appId)
-          : null
+            ? await this.#standing(dir, held.space, held.app, person)
+            : { role: await local.levelOf(person, appId) }
+          : { role: null }
+        let { role, roles } = standing
         let access = held ? mode(held.app.access) : await local.modeOf(appId)
         if (held) {
           let req = new Request('http://store', {
@@ -3499,11 +3527,16 @@ export class Store extends Durable {
                 : { 'x-yak-policy': String(held.app.policy) }),
               ...(person && person != appId ? { 'x-yak-person': person } : {}),
               ...(role ? { 'x-yak-role': role } : {}),
+              ...(roles ? { [APP_ROLES]: roles.join(',') } : {}),
             },
           })
           await this.#learn(req)
           access = mode(req.headers.get('x-yak-access'))
-          if (person != appId) role = vouchOf(req).level
+          if (person != appId) {
+            let standing = this.#vouchOf(req)
+            role = standing.level
+            roles = standing.roles
+          }
         }
         if (!reads(access, role)) {
           let denied = new Denied(person, appId, 'viewer', 'read')
@@ -3516,12 +3549,14 @@ export class Store extends Durable {
             ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
             via: actor?.via ?? null,
             level: role,
+            roles,
             title: null,
           })
         }
         let caller = {
           person,
           role,
+          roles,
           ...(actor?.by && actor.by != person ? { actor: actor.by } : {}),
           ...(actor?.via ? { via: actor.via } : {}),
         }
@@ -4628,6 +4663,7 @@ export class Store extends Durable {
             policy(g.storage, { ignore: this.#staleGrant }),
             () => this.#get('app'),
             this.#auth,
+            (req) => this.#vouchOf(req),
           )(request),
         log: undefined,
       }, id)
@@ -5997,6 +6033,7 @@ export class Store extends Durable {
     if (!app) return null
     let who = vouchedAs(request.headers)
     let found = await homesOf(
+      this.#bind as Env,
       this.#directory(),
       app,
       uses,
@@ -6120,7 +6157,13 @@ export class Store extends Durable {
       let person = personAtHome(app, asker)
       let same = asking.get(person)
       if (same) return same
-      let found = homesOf(this.#directory(), app, uses, person)
+      let found = homesOf(
+        this.#bind as Env,
+        this.#directory(),
+        app,
+        uses,
+        person,
+      )
         .finally(() => asking.delete(person))
       asking.set(person, found)
       return found
@@ -6173,6 +6216,7 @@ export class Store extends Durable {
     return {
       person: opts?.person ?? null,
       role: (opts?.level ?? null) as Role | null,
+      ...(opts?.roles ? { roles: [...opts.roles] } : {}),
       ...(v?.actor ? { actor: v.actor } : {}),
       ...(via ? { via } : {}),
       ...(v?.browsers?.length ? { browsers: v.browsers } : {}),
@@ -6292,12 +6336,42 @@ export class Store extends Durable {
     return name ? { store: name } : {}
   }
 
+  #roleDefinitions(names: string[]) {
+    let rows = names.some((name) => !builtIn(name)) && this.#graph
+      ? roleRows(this.#graph.storage)
+      : []
+    return Array.isArray(rows) ? rows : []
+  }
+
+  #roleLevel(names: string[]) {
+    return roleLevel(names, this.#roleDefinitions(names))
+  }
+
+  async #standing(
+    dir: ReturnType<typeof directory>,
+    space: Parameters<typeof dir.role>[0],
+    app: Parameters<typeof dir.appGrants>[0],
+    person: string | null,
+  ) {
+    if (!person) return appStanding(null, null)
+    let seat = await dir.role(space, person)
+    if (seat == 'owner') return appStanding(seat, null)
+    let names = (await dir.appGrants(app, person)).map((g) => g.access)
+    return appStanding(seat, names, this.#roleDefinitions(names))
+  }
+
+  #vouchOf(request: Request): Vouch {
+    let v = vouchOf(request)
+    return v.roles ? { ...v, level: this.#roleLevel(v.roles) } : v
+  }
+
   #callerRead(request: Request): ReadOpts {
-    let { person, level } = vouchOf(request)
+    let { person, level, roles } = this.#vouchOf(request)
     return {
       ...spoken(request),
       person,
       level,
+      ...(roles && { roles }),
       administrative: request.headers.get('x-yak-administrative') == '1',
     }
   }
@@ -6358,6 +6432,11 @@ export class Store extends Durable {
     let kernel = request.headers.get('x-yak-kernel') == '1'
     // Brought up for the request behind it (door.ts `WAKE`), and nothing more.
     if (path == WAKE && kernel) return new Response(null, { status: 204 })
+    if (kernel && path == '/role-reach' && request.method == 'GET') {
+      return Response.json(
+        await this.#graph.rows('.count', this.#callerRead(request)),
+      )
+    }
     let branch = request.headers.get(BRANCH)
     if (branch != null && !path.startsWith('/branches')) {
       if (!/^\d+$/.test(branch)) throw new Refused(`no branch ${branch}`)
@@ -6918,7 +6997,7 @@ export class Store extends Durable {
           })
           : this.#host.runner
         await run.ensure([name])
-        let vouch = vouchOf(request)
+        let vouch = this.#vouchOf(request)
         this.#vouch(vouch)
         let call = signed([{
           entity: { eid: id },

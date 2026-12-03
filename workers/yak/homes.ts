@@ -14,7 +14,13 @@ import type { VocabDoc } from '@yaks/vocab'
 import { Denied, mode, reads } from '@yaks/member'
 import { borrowed } from '@yaks/reach'
 import { sandboxed } from '@yaks/platform/installs'
-import type { App, Directory, Role, Space } from './directory.ts'
+import {
+  type App,
+  appRoleStanding,
+  type Directory,
+  type Role,
+  type Space,
+} from './directory.ts'
 import type { Env } from './env.ts'
 import type { Reach } from './reach.ts'
 import type { Who } from './session.ts'
@@ -23,7 +29,7 @@ import type { Who } from './session.ts'
  * install. Neither borrows across the space. */
 export let local = (app: App) => app.scope == 'store' || sandboxed(app)
 
-type Home = { app: App; role: Role | null }
+type Home = { app: App; role: Role | null; roles?: string[] }
 
 /** An app and the homes of its words, with the caller's standing at each. */
 export type Homes = { space: Space; app: App; homes: Home[] }
@@ -36,6 +42,7 @@ export let personAtHome = (app: Eid, who: Who): string | null =>
 /** The homes of the words `app` uses: none where it borrows none or keeps to
  * its own store, and null where the directory has no such app. */
 export let homesOf = async (
+  env: Env,
   dir: Pick<Directory, 'appAt' | 'page'>,
   app: Eid,
   uses: Record<string, string>,
@@ -47,10 +54,15 @@ export let homesOf = async (
   let pages = await Promise.all(
     slugs.map((slug) => dir.page(at.space.slug, slug, person)),
   )
-  let homes = pages.flatMap(({ app: home, role, grants }): Home[] =>
-    home && home.space == at.space.eid && !home.trashed && !sandboxed(home)
-      ? [{ app: home, role: role ?? grants?.get(home.eid) ?? null }]
-      : []
+  let homes = await Promise.all(
+    pages.flatMap(({ app: home, role, grants }): Promise<Home>[] =>
+      home && home.space == at.space.eid && !home.trashed && !sandboxed(home)
+        ? [
+          appRoleStanding(env, at.space, home, role, grants?.get(home.eid))
+            .then((standing) => ({ app: home, ...standing })),
+        ]
+        : []
+    ),
   )
   return { ...at, homes }
 }
@@ -106,10 +118,10 @@ export let reachIn = (
     : { person: null, role: null, via: who.via }
   return [
     { space, app, who, ...self },
-    ...homes.filter(readable).map(({ app: home, role }) => ({
+    ...homes.filter(readable).map(({ app: home, role, roles }) => ({
       space,
       app: home,
-      who: { ...caller, role },
+      who: { ...caller, role, roles },
       headers: heed,
     })),
   ]

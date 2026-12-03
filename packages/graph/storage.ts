@@ -41,6 +41,8 @@ export type Reads<R, Rest extends unknown[] = [opts?: ReadOpts]> = <
 export type Visibility = {
   entity?: Query
   components?: Record<string, Query>
+  /** Changes to these components can replace the policy itself. */
+  dependencies?: readonly string[]
 }
 
 /** Options passed with a read, such as a fixed `now` for relative time
@@ -60,6 +62,8 @@ export type ReadOpts = {
   /** The permission level the host verified `person` holds on this graph's
    * app (@yaks/member: viewer, editor or owner); absent or null is none. */
   level?: string | null
+  /** App role names vouched for this person by the host. */
+  roles?: readonly string[]
   /** Explicit administrative access vouched by the host. */
   administrative?: boolean
   /** Relational visibility, applied before predicates, references and shaping. */

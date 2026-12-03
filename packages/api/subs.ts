@@ -303,6 +303,7 @@ type Sub = {
   routed: boolean
   network?: ReturnType<typeof net<Sub>>
   policy?: Interest | null
+  policyDependencies?: readonly string[]
   policyRefs?: boolean
   /** the query reads a component held by peers rather than storage */
   peer: boolean
@@ -726,16 +727,19 @@ export let subscriptions = (graph: Graph, opts: {
   // answer that shows one; a write to what the policy reads may also reveal
   // a reference the answer hides.
   let policyMoved = (sub: Sub, applied: Bundle[]) =>
-    sub.policyRefs && sub.policy !== undefined &&
-    (!sub.policy ||
+    !!sub.policyDependencies?.length &&
       applied.some((b) =>
-        dead(b)
-          ? shows(sub, b.entity.eid)
-          : comps(b).some(([name]) =>
-            sub.policy!.near.has(name) || sub.policy!.far.has(name) ||
-            sub.policy!.via.has(name)
-          )
-      ))
+        dead(b) || sub.policyDependencies!.some((name) => name in b)
+      ) || sub.policyRefs && sub.policy !== undefined &&
+      (!sub.policy ||
+        applied.some((b) =>
+          dead(b)
+            ? shows(sub, b.entity.eid)
+            : comps(b).some(([name]) =>
+              sub.policy!.near.has(name) || sub.policy!.far.has(name) ||
+              sub.policy!.via.has(name)
+            )
+        ))
   // Policies read dependencies without changing what the caller selected or
   // requiring their private components on otherwise public members.
   let dependencies = (reads: Interest | null, readOpts?: ReadOpts) => {
@@ -1311,6 +1315,7 @@ export let subscriptions = (graph: Graph, opts: {
     let visibility = graph.scope(readOpts).visibility
     let sub: Sub = {
       abort,
+      policyDependencies: visibility?.dependencies,
       loading: query !== true,
       policy: visibility?.entity === undefined ? undefined : interest(
         typeof visibility.entity == 'string'
@@ -1730,6 +1735,20 @@ export let subscriptions = (graph: Graph, opts: {
           )
       ),
     )
+    for (let s of invalidated) {
+      if (!s.policyDependencies?.length) continue
+      let visibility = graph.scope(s.opts).visibility
+      let query = visibility?.entity
+      s.policy = query === undefined ? undefined : interest(
+        typeof query == 'string' ? parse(query) : query,
+        graph.vocab,
+        graph.worn,
+      )
+      s.reads = dependencies(
+        interest(parse(s.query), graph.vocab, graph.worn),
+        s.opts,
+      )
+    }
     let noticedBy = new Map(queries.map((s) => [
       s,
       new Set(applied.filter((b) => notices(s, b)).map((b) => b.entity.eid)),

@@ -188,6 +188,8 @@
     "./credential-drafts": "./credential-drafts.ts",
     "./credential-draft-move": "./credential-draft-move.ts",
     "./presence": "./presence.ts",
+    "./app-roles": "./app-roles.ts",
+    "./app-role-tools": "./app-role-tools.ts",
     "./app-authority": "./app-authority.ts",
     "./app-writes": "./app-writes.ts",
     "./app-read": "./app-read.ts",

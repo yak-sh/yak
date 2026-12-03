@@ -27,7 +27,14 @@ export let trashDoor = async (
   let v = vouchOf(request)
   if (
     !kernel && (directory || !v.person ||
-      !['owner', 'editor'].includes(v.level ?? ''))
+      !['owner', 'editor'].includes(v.level ?? '') ||
+      // The archive contains before-images from many transactions and can
+      // carry rows from before the current app scope admitted them.
+      v.roles && graph.scope({
+          person: v.person,
+          level: v.level,
+          roles: v.roles,
+        }).visibility?.entity)
   ) return json({ error: 'NotFound', message: 'no such door' }, 404)
   let read = graph.storage.trash
   if (!read) throw new Refused('this store has no retained trash')

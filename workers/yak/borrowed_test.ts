@@ -220,6 +220,7 @@ test('a home stops telling a store nobody there watches', async () => {
 test('a store-scoped app keeps the homes of the words it uses out of its reach', async () => {
   let scoped = { ...loans, scope: 'store' } as App
   let found = await homesOf(
+    env,
     {
       appAt: () => Promise.resolve({ space, app: scoped }),
       page: () =>

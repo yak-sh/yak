@@ -167,7 +167,8 @@ test('the People page invites and takes people off the way member_add and member
     assertStringIncludes(l.body, '> have a look')
     let listed = await page()
     assertStringIncludes(listed, 'Notes · app-only access')
-    assertStringIncludes(listed, `${ana.email} · viewer · `)
+    assertStringIncludes(listed, ana.email)
+    assertStringIncludes(listed, '>Viewer</')
 
     // Withdrawn from its row, the invitation is gone from the page.
     let gone = await press('memberRemove', { email: ana.email, app: 'notes' })

@@ -1,9 +1,12 @@
 // App authority is the kernel's vouch and the graph's membership policy.
 // The Store and other app graph hosts compose these same functions.
 import { type Authenticate, Unauthorized } from '@yaks/api'
-import type { Actor, Plugin } from '@yaks/graph'
+import type { Actor, Bundle, Plugin } from '@yaks/graph'
+import { actorOf as writerOf } from '@yaks/graph/provenance'
 import { DELIVER } from '@yaks/mail'
 import {
+  appRoles,
+  builtIn,
   Denied,
   edits,
   type Floor,
@@ -15,6 +18,7 @@ import {
   mode,
   type Policy,
   reads,
+  roleLevel,
 } from '@yaks/member'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { instrumentEid } from './instrument.ts'
@@ -23,13 +27,24 @@ import { noticeComponents } from './notices-vocab.ts'
 /** The standing a space seat or an app grant gives on this app. */
 export let appStanding = (
   seat: Level | null | undefined,
-  grant: Level | null | undefined,
-): { role: Level | null; guest?: true } =>
-  seat != null
-    ? { role: seat }
-    : grant != null
-    ? { role: grant, guest: true }
-    : { role: null }
+  grants: string | readonly string[] | null | undefined,
+  definitions?: Bundle[],
+): { role: Level | null; roles?: string[]; guest?: true } => {
+  if (seat == 'owner') return { role: seat }
+  let names = typeof grants == 'string' ? [grants] : [...grants ?? []]
+  if (!names.length) return { role: seat ?? null }
+  let custom = names.some((name) => !builtIn(name))
+  let role = roleLevel(names, definitions) ??
+    (custom && !definitions ? 'viewer' : null)
+  return {
+    role,
+    ...custom || names.length > 1 ? { roles: names } : {},
+    ...seat ? {} : { guest: true },
+  }
+}
+
+/** The header that carries the app role names alongside the compatibility level. */
+export let APP_ROLES = 'x-yak-roles'
 
 /** The app-mode read decision at a door that already knows the caller. */
 export let appReads = (
@@ -46,6 +61,7 @@ export type Vouch = {
   actor?: string
   via: string | null
   level: Level | null
+  roles?: string[]
   title: string | null
   visit?: boolean
   friend?: boolean
@@ -83,6 +99,9 @@ export let vouchOf = (req: Request): Vouch => {
   let via = req.headers.get('x-yak-via')
   return {
     person,
+    ...(person && req.headers.has(APP_ROLES)
+      ? { roles: req.headers.get(APP_ROLES)!.split(',').filter(Boolean) }
+      : {}),
     ...(person
       ? {
         browsers: (req.headers.get('x-yak-browsers') ?? '').split(',').filter(
@@ -118,15 +137,16 @@ export let authenticating = (
   may: Policy,
   app: () => string | null,
   heard: (v: Vouch) => void = () => {},
+  vouch = vouchOf,
 ): Authenticate =>
 async (req) => {
-  let v = vouchOf(req)
+  let v = vouch(req)
   heard(v)
   let who = signer(v)
   let held = app()
   if (!held) return who
   let m = await may.modeOf(held)
-  let has = v.level ?? await may.levelOf(v.person, held)
+  let has = v.roles ? v.level : v.level ?? await may.levelOf(v.person, held)
   if (reads(m, has, v.friend)) return who
   // Signed out, the way in is to sign in; signed in and holding nothing, it
   // is the app owner's to grant. Neither answer says more about the app than
@@ -172,14 +192,15 @@ export let editing = (
   may: Policy,
   app: () => string | null,
   read: Authenticate,
+  vouch = vouchOf,
 ): (req: Request) => Promise<void> =>
 async (req) => {
   await read(req)
   let held = app()
   if (!held) return
-  let v = vouchOf(req)
+  let v = vouch(req)
   let m = await may.modeOf(held)
-  let has = v.level ?? await may.levelOf(v.person, held)
+  let has = v.roles ? v.level : v.level ?? await may.levelOf(v.person, held)
   if (edits(m, has)) return
   if (!v.person) throw new Unauthorized('sign in to write this app')
   throw new Denied(v.person, held, 'editor')
@@ -281,7 +302,9 @@ export let appGuard = (
   app: string,
   vocab: Vocab,
   manifest: VocabDoc,
-  standing: Pick<Parameters<typeof members>[0], 'level' | 'ignore'>,
+  standing: Pick<Parameters<typeof members>[0], 'level' | 'ignore'> & {
+    holder?: Parameters<typeof appRoles>[0]['holder']
+  },
   visit = false,
 ): Plugin => {
   let guard = members({
@@ -292,10 +315,21 @@ export let appGuard = (
     within: WITHIN,
     ...standing,
   })
+  let roles = standing.holder &&
+    appRoles({ app, vocab, holder: standing.holder })
   return {
     ...guard,
+    ...(roles && {
+      scope: roles.scope,
+      reads: roles.reads,
+      answer: roles.answer,
+      authorize: roles.authorize,
+      admission: (bundles: Bundle[]) =>
+        !standing.holder!(writerOf(bundles))?.roles.length,
+    }),
     hooks: {
       ...guard.hooks,
+      ...roles && roles.hooks,
       // Trusted delivery is the host's internal capability (#asIs in Store).
       // Its ordinary door already checked the writer before staging the work.
       precondition: (rows, tx, error, context) =>

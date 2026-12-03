@@ -247,7 +247,7 @@ export let runServiceCommand = async (
   ) {
     throw refuse('access', 'This credential does not reach the source space')
   }
-  let role = await serviceRole(ctx.dir, source, ctx.person)
+  let role = await serviceRole(ctx.env, ctx.dir, source, ctx.person)
   let who = asCaller(ctx, role)
   return callService(ctx.env, ctx.dir, source, who, service, name, args)
 }

@@ -133,7 +133,7 @@ accepts a visitor's rows, never a visitor's deploy.
 
 ## Inviting people: `member_add` and `member_remove`
 
-    member_add(email, app?, name?, note?, role?, space?)
+    member_add(email, app?, name?, note?, role?, roles?, space?)
     member_remove(email, app?, space?)
 
 Any owner can invite people. A space can have multiple owners with the same
@@ -192,16 +192,41 @@ is the app's files: only a member can write an app's files, so an app accepts a
 guest's rows and never a guest's deploy. The second is access for their agent: a
 guest uses the app's pages, and their connector does not list your apps.
 
-Inviting an existing space member to one app is refused, rather than silently
-reducing their access: remove their space membership with `member_remove` first,
-and then the invitation is for that one app.
+App roles apply to space members and guests. An app assignment replaces the
+person's space role on that app. Removing all app assignments gives a space
+member access through their seat again. Space owners keep owner access on every
+app.
 
-The three roles come from the space's member list, and a guest's grant uses the
-same three. The `role` that `me()` returns is the caller's role on the app they
-are looking at: their role in the space if they are a member, otherwise their
-grant on that app. Inside an app's own store, `member` is something else: it has
-two roles, `owner` and `member`, and records whether someone belongs. Write both
-with `member_add`, never by hand.
+### App roles and abilities
+
+On the People page, open **Roles** next to a person and select all the roles
+they should have on that app. You can also select several roles when sending an
+invitation to one app. An app's Operator can make the same assignments with
+`member_roles(app, email, roles)` or invite someone with
+`member_add(email, app, roles)`.
+
+Use `role_set(app, name, title, body, level, abilities)` to define a role and
+its abilities. Each ability has an `act` of `read` or `write` and a graph
+`query` that selects its rows. Omit the query to select every row. Use
+`app_roles(app)` to inspect the definitions and assignments, and
+`role_remove(app, name)` to retire a definition.
+
+For a coaching app, make `team{coach}` reference the coach's person entity and
+make `player{team}` and `practice{team}` reference the team. Give the Coach role
+read and write abilities for `.team.coach=me`, `.player.team.team.coach=me` and
+`.practice.team.team.coach=me`. In a reference filter, `me` means the person
+asking. An assistant can have a read ability for every row and a write ability
+for `.practice`.
+
+A person can use every ability granted by any of their roles. A write must match
+an allowed row in its stored state and in its new state. The app's normal write
+requirements still apply. The built-in owner, editor and viewer roles keep their
+existing access. Public and open apps keep their public reads. Custom write
+abilities apply in every access mode.
+
+`me().role` gives the highest permission level the person holds and `me().roles`
+gives the role names. Installed copies carry the role definitions. Each copy has
+its own assignments.
 
 The `app` argument also decides the link in the invitation email. With `app`, it
 links to that app; without it, it links to the space's own address, which shows

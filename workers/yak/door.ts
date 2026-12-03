@@ -1,3 +1,4 @@
+import { APP_ROLES } from '@yaks/platform/app-authority'
 // The kernel's door onto one store: where its object stands, what the kernel
 // alone may say to it, and `storeOf`, which builds every request the kernel
 // makes to an object. The door itself — a stub by name, a request built from
@@ -183,6 +184,7 @@ let VOUCH = [
   'x-yak-browsers',
   'x-yak-actor',
   'x-yak-role',
+  APP_ROLES,
   'x-yak-title',
   'x-yak-write',
   'x-yak-kernel',

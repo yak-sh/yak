@@ -264,6 +264,7 @@ export let wanting = (where: Guard) => (bundles: Bundle[]): Ask[] => {
  */
 export let guarding = (where: Guard): Hook => {
   let floors = held(where)
+  let floored = Object.keys(floors).filter((name) => where.vocab.comp(name))
   let permits = permitsIn(where.vocab)
   let paces = pacesIn(where.vocab)
   let instrument = where.instrument ?? ((via: Eid) => via)
@@ -290,12 +291,34 @@ export let guarding = (where: Guard): Hook => {
               throw new Denied(who, where.app, floors[comp], 'write', comp)
             }
             let via = writerOf(bundles).via
+            let deleted = bundles.filter(dead).map((b) => b.entity.eid)
+            let protectedComps = deleted.length
+              ? floored.filter((name) => !stands(who, level, floors[name]))
+              : []
             return after(
-              writes(level) ? bundles : after(
-                inside(tx, who, where.app, bundles, via, within, instrument),
-                (b) => adding(tx, who, where.app, b, via, permits, instrument),
-              ),
-              (b) => pacing(paces, tx, b, now(), where.instrument),
+              protectedComps.length ? tx.get(deleted, protectedComps) : [],
+              (rows) => {
+                let comp = short(floors, who, level, rows)
+                if (comp) {
+                  throw new Denied(who, where.app, floors[comp], 'write', comp)
+                }
+                return after(
+                  writes(level) ? bundles : after(
+                    inside(
+                      tx,
+                      who,
+                      where.app,
+                      bundles,
+                      via,
+                      within,
+                      instrument,
+                    ),
+                    (b) =>
+                      adding(tx, who, where.app, b, via, permits, instrument),
+                  ),
+                  (b) => pacing(paces, tx, b, now(), where.instrument),
+                )
+              },
             )
           },
         ),

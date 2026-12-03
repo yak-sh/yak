@@ -11,6 +11,7 @@ export let platform = (
   secret: string,
   vars: Partial<Env> = {},
   catalog: Catalog = {},
+  composition: Parameters<typeof runtime>[2] = {},
 ) => {
   let scenario = runtime(secret, {
     BUILDER: operators,
@@ -52,7 +53,7 @@ export let platform = (
       }),
     },
     ...vars,
-  })
+  }, composition)
 
   let assets = scenario.env.ASSETS
   scenario.env.ASSETS = {

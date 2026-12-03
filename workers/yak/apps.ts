@@ -1,3 +1,4 @@
+import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
 import { browsersOf } from './attribution.ts'
 import {
@@ -2090,6 +2091,7 @@ export let storeApi = async (
           person,
           name,
           role: who.role,
+          roles: who.roles ?? (who.role ? [who.role] : []),
           reads: mayRead,
           // A stranger reading the sample writes, and their first write gives
           // them a store of their own (visit.ts).
@@ -2818,7 +2820,7 @@ let routeApp = (
                   !page.space || page.space.trashed || !app || app.trashed ||
                   app.access == 'friends' || sandboxed(app)
                 ) return false
-                let role = page.role ?? page.grants?.get(app.eid) ?? null
+                let { role } = appStanding(page.role, page.grants?.get(app.eid))
                 return (reading ? reads : edits)(mode(app.access), role)
               }
               : undefined,
@@ -3059,20 +3061,17 @@ let appAccess = async (
     ? await beforeGuest?.(req, path, who, paper)
     : null
   if (earlier) return earlier
-  // A guest of this one app (T-37615). The roster is read space-wide, so
-  // somebody invited to a single app holds no seat and the answer above is
-  // null; what they hold is a grant on this app, and from here on they are
-  // that level — the app's page, its data, its `me()`, and the vouch its store
-  // mirrors. Here rather than beside the seat, because rung 1.5 above hands
-  // `who` to the HOME app's router: a guest of one app must not arrive at
-  // another app's worker wearing a level. Asked only of a signed-in caller
-  // with no seat, so a member pays nothing for it and a stranger nothing.
-  if (who.person && !who.role) {
+  // App grants replace the seat on this app. A space owner keeps owner access.
+  if (who.person && who.role != 'owner' && !itsApp(who, app)) {
     let { grants } = routing
-    let held = who.person == person && grants
-      ? grants.has(app.eid) ? { access: grants.get(app.eid)! } : null
-      : await c.time('guest', () => dir.grant(app!, who.person!))
-    if (held) who = { ...who, ...appStanding(who.role, held.access) }
+    let names = who.person == person && grants
+      ? grants.get(app.eid)
+      : await c.time('guest', async () =>
+        (await dir.appGrants(app!, who.person!)).map((g) =>
+          g.access
+        ))
+    let standing = await appRoleStanding(env, space, app, who.role, names)
+    who = { ...who, ...standing, roles: standing.roles }
   }
   if (app.access == 'friends' && !appReads(app.access, who)) {
     if (who.person && await dir.friendOfOwner(space.eid, who.person)) {
@@ -3192,8 +3191,19 @@ let aheadOfApp = async (
   let url = new URL(req.url)
   if (edge && claims(home, url.pathname)) return passed()
   if (home?.access == 'friends' && claims(home, url.pathname)) {
-    let held = who.person && await dir.grant(home, who.person)
-    who = { ...who, ...appStanding(who.role, held ? held.access : null) }
+    if (who.person && who.role != 'owner') {
+      let held = await dir.appGrants(home, who.person)
+      who = {
+        ...who,
+        ...await appRoleStanding(
+          env,
+          space,
+          home,
+          who.role,
+          held.map((g) => g.access),
+        ),
+      }
+    }
     if (!appReads(home.access, who)) {
       if (!who.person || !await dir.friendOfOwner(space.eid, who.person)) {
         return null
@@ -3417,9 +3427,13 @@ let served = async (
       edge && (install == MANIFEST ||
         url.searchParams.get('v') != installVersion(app))
     ) return passed()
-    let role = person
-      ? appStanding(routing.role, routing.grants?.get(app.eid)).role
-      : null
+    let { role } = await appRoleStanding(
+      env,
+      space,
+      app,
+      routing.role,
+      person ? routing.grants?.get(app.eid) : undefined,
+    )
     let answer = await installOut(
       req,
       env,
@@ -3439,9 +3453,12 @@ let served = async (
   }
   if (path == APP_WARM && (req.method == 'HEAD' || req.method == 'GET')) {
     if (edge) return passed()
-    let { role } = appStanding(
+    let { role } = await appRoleStanding(
+      env,
+      space,
+      app,
       routing.role,
-      person ? routing.grants?.get(app.eid) : null,
+      person ? routing.grants?.get(app.eid) : undefined,
     )
     if (app.worker !== '' && (restricted || reads(mode(app.access), role))) {
       warmApp(env, space, app)

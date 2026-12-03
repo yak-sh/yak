@@ -35,7 +35,13 @@ export let GRANT = 'grant'
 export let ACCESS = 'access'
 
 /** The components this package governs: only an owner may write one. */
-export let GOVERNED: string[] = [MEMBER, GRANT, ACCESS]
+export let GOVERNED: string[] = [
+  MEMBER,
+  GRANT,
+  ACCESS,
+  'app_role',
+  'app_ability',
+]
 
 /**
  * The membership vocabulary, to load beside your own:

@@ -164,7 +164,7 @@ export let api = (opts: Options): Handler => {
     let context = opts.read && (path == '/query' || path == '/ws')
       ? await opts.read(request)
       : undefined
-    let readOpts: ReadOpts = { ...context, person: who?.by ?? null }
+    let readOpts: ReadOpts = { person: who?.by ?? null, ...context }
     if (path == '/query') {
       if (request.method != 'GET' && request.method != 'POST') {
         return no('/query takes GET or POST', 405)

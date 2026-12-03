@@ -46,7 +46,7 @@ export type Holder = {
   person: string
   name: string
   email: string | null
-  role: Role
+  role: string
   sent: string | null
 }
 
@@ -137,6 +137,7 @@ export let peopleWords: VocabDoc = peopleJson as VocabDoc
 /** The acts the People page writes. */
 export let PEOPLE_ACTS = [
   'memberAdd',
+  'memberRoles',
   'memberRemove',
   'inviteAgain',
   'operatorAdmit',
@@ -154,7 +155,8 @@ export let peopleAct = (form: Pick<FormData, 'has'>): PeopleAct | undefined =>
   PEOPLE_ACTS.find((act) => form.has(FIELDS[act][0]))
 
 let FIELDS: Record<PeopleAct, [string, string, ...string[]]> = {
-  memberAdd: ['invite', 'email', 'app', 'role', 'note'],
+  memberAdd: ['invite', 'email', 'app', 'role', 'roles', 'note'],
+  memberRoles: ['member-roles', 'email', 'app', 'roles'],
   memberRemove: ['remove', 'email', 'app'],
   inviteAgain: ['again', 'invite'],
   operatorAdmit: ['operator', 'operator', 'role'],
@@ -171,7 +173,7 @@ export let peopleFields = (
   let fields: PeopleFields = friend ? { friend } : { [target]: get(field) }
   for (let name of optional) {
     let value = get(name)
-    if (value) fields[name] = value
+    if (value || name == 'roles' && get('app-roles')) fields[name] = value
   }
   return fields
 }
@@ -252,3 +254,19 @@ export let admittedOf = (rows: Bundle[]): Admitted[] =>
   )
     .map(({ space: _, ...a }) => a)
     .sort((a, b) => (a.title || a.slug).localeCompare(b.title || b.slug))
+
+/** A role the People page can assign. */
+export type AppRole = {
+  app: string
+  name: string
+  title: string
+  body?: string
+}
+
+export let appRoleRow = (role: AppRole): Bundle => ({
+  entity: { eid: derivedEid(JSON.stringify(['appRole', role.app, role.name])) },
+  appRole: role,
+})
+
+export let appRolesOf = (rows: Bundle[]) =>
+  rows.flatMap((row) => row.appRole ? [row.appRole as AppRole] : [])

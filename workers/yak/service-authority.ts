@@ -9,7 +9,12 @@ import {
 import { mode, reads } from '@yaks/member'
 import { mayCall } from '@yaks/tools/declared'
 import { toolsOf } from './declaration.ts'
-import type { App, Directory, Space } from './directory.ts'
+import {
+  type App,
+  appRoleFor,
+  type Directory,
+  type Space,
+} from './directory.ts'
 import type { Env } from './env.ts'
 import { meta } from './meta.ts'
 
@@ -18,12 +23,11 @@ export type Source = { space: Space; app: App }
 /** A service customer uses the source app under a seat or an app grant
  * when the source is private. */
 export let serviceRole = async (
-  dir: Pick<Directory, 'role' | 'grant'>,
+  env: Env,
+  dir: Pick<Directory, 'role' | 'appGrants'>,
   source: Source,
   person: string,
-) =>
-  await dir.role(source.space, person) ??
-    (await dir.grant(source.app, person))?.access ?? null
+) => (await appRoleFor(env, dir, source.space, source.app, person)).role
 
 // A tree is printed as the line it parses back from.
 export let serviceRead = (env: Env): Read => (said) => {
@@ -46,7 +50,7 @@ export let verifyService = async (
     source.space.eid != a.space
   ) return false
   let access = mode(source.app.access)
-  if (!reads(access, null) && !await serviceRole(dir, source, a.person)) {
+  if (!reads(access, null) && !await serviceRole(env, dir, source, a.person)) {
     return false
   }
   let target = await dir.appAt(a.service)

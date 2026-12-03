@@ -1,3 +1,4 @@
+import { caught } from './defects.ts'
 // What the person's own pages draw, read from the directory: the sidebar's
 // spaces and apps (@yaks/platform/side-rows), their account, browsers and
 // friends (@yaks/platform/account-rows), the apps a space's Apps page lists
@@ -28,7 +29,13 @@ import {
 } from '@yaks/platform/side-rows'
 import type { Env } from './env.ts'
 import { visitDayRows, visitRows } from './views.ts'
-import { type App, type Directory, type Space, walkTo } from './directory.ts'
+import {
+  type App,
+  appRoleRows,
+  type Directory,
+  type Space,
+  walkTo,
+} from './directory.ts'
 import { warmApps } from './app-warm.ts'
 import { type Listed, listedRows, listedSpace } from '@yaks/platform/space-apps'
 import {
@@ -61,6 +68,7 @@ import { friendList, friendsOf, messagesOf } from './friends.ts'
 import {
   admittedRows,
   admittedSpace,
+  appRoleRow,
   holderRows,
   holdersSpace,
   INVITABLE,
@@ -266,7 +274,7 @@ export let personRows = async (
     )
   }
   let people = holdersSpace(line) ?? admittedSpace(line)
-  if (people) return await peopleRows(dir, person, line, people)
+  if (people) return await peopleRows(dir, person, line, people, env)
   return await sideRows(dir, person, line, env)
 }
 
@@ -367,19 +375,48 @@ let peopleRows = async (
   person: string,
   line: string,
   eid: string,
+  env: Env,
 ): Promise<Bundle[]> => {
   let space = await ownedBy(dir, person, eid)
   if (!space) return []
   let walk = walkTo(space.slug, space.eid)
   if (holdersSpace(line)) {
-    return holderRows(
-      person,
-      eid,
-      ranked(await dir.people(walk)).map(({ eid: place, ...p }) => ({
-        place,
-        ...p,
-      })),
+    let [people, apps] = await Promise.all([dir.people(walk), dir.apps(space)])
+    let roles = await Promise.all(
+      apps.filter((app) => !app.trashed).map(async (app) => {
+        try {
+          return (await appRoleRows(env, space, app)).flatMap((row) => {
+            let name = (row.app_role as { name?: string } | undefined)?.name
+            let doc = row.doc as { title?: string; body?: string } | undefined
+            return name
+              ? [
+                appRoleRow({
+                  app: app.eid,
+                  name,
+                  title: doc?.title ?? name,
+                  body: doc?.body ?? '',
+                }),
+              ]
+              : []
+          })
+        } catch (error) {
+          caught(error, {
+            request: 'People role definitions',
+            app: app.slug,
+            space: space.slug,
+          })
+          return []
+        }
+      }),
     )
+    return [
+      ...holderRows(
+        person,
+        eid,
+        ranked(people).map(({ eid: place, ...p }) => ({ place, ...p })),
+      ),
+      ...roles.flat(),
+    ]
   }
   return admittedRows(
     person,

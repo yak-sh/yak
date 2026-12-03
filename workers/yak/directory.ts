@@ -1,3 +1,5 @@
+import type { Env } from './env.ts'
+import { builtIn, roleLevel } from '@yaks/member'
 import {
   ABOUT,
   pageLine,
@@ -467,7 +469,7 @@ export type Held = {
   held: 'seat' | 'grant' | 'invite'
   on: string
   person: string
-  role: Role
+  role: string
   sent: string | null
 }
 /** The modes an app's `access.mode` takes, from everyone to its own people. */
@@ -946,12 +948,12 @@ export type Row = MeteredRow & {
   last_deploy?: { at?: string; by?: Id | null; via?: Id | null }
   acts_for?: { person?: Id | null }
   member?: { space: Id; person: Id; role: Role; own?: boolean }
-  grant?: { app: Id; person: Id; access: Role; build?: boolean }
+  grant?: { app: Id; person: Id; access: string; build?: boolean }
   operator_reach?: { space: Id; operator: Id; role: Role; by?: Id | null }
   invite?: {
     to: Id
     person: Id
-    role: Role
+    role: string
     sent?: string | null
     by?: Id | null
   }
@@ -2210,6 +2212,56 @@ export let appStore = (
   return storeOf(ns, at.name, at.app, jittered(env?.CLOCK), vocab, env?.CLOCK)
 }
 
+/** Read an app's role definitions through the kernel's trusted query. */
+export let appRoleRows = (
+  env: Env,
+  space: Space,
+  app: App,
+): Promise<Bundle[]> =>
+  appStore(env.STORE, space, app, env).consume(
+    `/query?trusted=1&q=${encodeURIComponent('(.app_role|.app_ability)&?doc')}`,
+    async (res) => {
+      if (!res.ok) {
+        throw new Error(
+          `Role definitions for ${space.slug}/${app.slug}: ${res.status}`,
+        )
+      }
+      return await res.json()
+    },
+    undefined,
+    { 'x-yak-kernel': '1' },
+  )
+
+/** The request's standing on one app, resolving its custom grants in the app. */
+export let appRoleStanding = async (
+  env: Env,
+  space: Space,
+  app: App,
+  seat: Role | null | undefined,
+  names: string[] | undefined,
+) =>
+  appStanding(
+    seat,
+    names,
+    seat != 'owner' && names?.some((name) => !builtIn(name))
+      ? await appRoleRows(env, space, app)
+      : undefined,
+  )
+
+/** Resolve a person's current standing when no routing snapshot is held. */
+export let appRoleFor = async (
+  env: Env,
+  dir: Pick<Directory, 'role' | 'appGrants'>,
+  space: Space,
+  app: App,
+  person: string,
+) => {
+  let seat = await dir.role(space, person)
+  if (seat == 'owner') return appStanding(seat, null)
+  let grants = await dir.appGrants(app, person)
+  return appRoleStanding(env, space, app, seat, grants.map((g) => g.access))
+}
+
 /** Prepare a declaration without selecting it for ordinary Store requests.
  * The directory's pointer moves only when record() commits. */
 export let draftStore = (
@@ -2483,15 +2535,22 @@ let paged = (
               platformSpace(space?.space) && member?.role == 'owner',
           }
           : {}),
-        grants: new Map(
-          rows.filter((row) => row.grant).map((row) => [
-            idOf(row.grant!.app),
-            row.grant!.access as Role,
-          ]),
-        ),
+        grants: grantNames(rows),
       }
       : {},
   }
+}
+
+let grantNames = (rows: Row[]): Map<string, string[]> => {
+  let names = new Map<string, string[]>()
+  for (let { grant } of rows) {
+    if (!grant) continue
+    let app = idOf(grant.app)
+    let roles = names.get(app) ?? []
+    roles.push(grant.access)
+    names.set(app, roles)
+  }
+  return names
 }
 
 let seatMatch = (person: string) => {
@@ -2674,6 +2733,7 @@ export let listingOf = async (
     dir.people(owned),
     dir.freeBudget(),
   ])
+
   return {
     freeMonthly,
     seats,
@@ -2829,7 +2889,7 @@ type Found = {
   invited?: {
     at: number
     person: string
-    to: Map<string, { eid: string; role: Role } | null>
+    to: Map<string, { eid: string; role: string } | null>
   }
 }
 let requests = new WeakMap<Tally, Found>()
@@ -3136,6 +3196,20 @@ export let directoryRows = (rows: {
   }
   // Named, because two of the questions below are asked in terms of the
   // others: a person's own space is read, minted, and read back.
+  let appGrants = async (app: App, person: string) => {
+    if (!person) return []
+    let rows = await query(line`.grant.app=${app.eid}&.grant.person=${person}`)
+    return rows.flatMap((row) =>
+      row.grant
+        ? [{
+          eid: row.entity.eid,
+          access: row.grant.access,
+          build: !!row.grant.build,
+        }]
+        : []
+    )
+  }
+
   let self = {
     get stale() {
       return !!rows.stale
@@ -3306,7 +3380,7 @@ export let directoryRows = (rows: {
         ? found()
         : undefined
       if (mine && person) {
-        let to = new Map<string, { eid: string; role: Role } | null>(
+        let to = new Map<string, { eid: string; role: string } | null>(
           rows.filter((row) => row.space || row.app)
             .map((row) => [row.entity.eid, null]),
         )
@@ -4613,22 +4687,29 @@ export let directoryRows = (rows: {
     // The same guard as `member` — an empty person is a caller who has not
     // signed in, and `.grant.person=` would read as that property being absent
     // and hand a stranger somebody's grant.
+    appGrants: (app: App, person: string) => appGrants(app, person),
     grant: async (app: App, person: string) => {
-      if (!person) return null
-      let row = await one(
-        line`.grant.app=${app.eid}&.grant.person=${person}`,
-      )
-      return row?.grant
+      let grants = await appGrants(app, person)
+      let access = roleLevel(grants.map((g) => g.access))
+      let primary = grants.find((g) => g.access == access) ?? grants[0]
+      return primary
         ? {
-          eid: row.entity.eid,
-          access: row.grant.access,
-          ...row.grant.build ? { build: true } : {},
+          eid: primary.eid,
+          access: access ?? 'viewer' as Role,
+          ...grants.some((g) => g.build) ? { build: true } : {},
         }
         : null
     },
     // The invitation standing for this person on a space or an app (invite.ts,
     // T-37880): the eid, so asking again revises the one that stands, and the
     // role it offers. The same guard as `member`.
+    appInvites: async (to: string, person: string) => {
+      if (!person) return []
+      return (await query(line`.invite.to=${to}&.invite.person=${person}`))
+        .flatMap((row) =>
+          row.invite ? [{ eid: row.entity.eid, role: row.invite.role }] : []
+        )
+    },
     invite: async (to: string, person: string) => {
       if (!person) return null
       let known = held(to, person)
@@ -5153,11 +5234,7 @@ export let directoryRows = (rows: {
         ) => [idOf(r.member!.space), r.member!.role as Role]),
       )
       let apps = rows.filter((r) => r.app).map(appOf)
-      let grants = new Map(
-        rows.flatMap((r) =>
-          r.grant ? [[idOf(r.grant.app), r.grant.access] as const] : []
-        ),
-      )
+      let grants = grantNames(rows)
       // Every app of each space they sit in, the platform's and an empty one
       // too, is what this request's `apps` of those spaces asks.
       keep(roles.keys(), apps, since)
@@ -5176,10 +5253,7 @@ export let directoryRows = (rows: {
     // dashboard lists as shared with them (apps.ts `shared`). Fresh, because
     // that page is often opened right after the click that accepted one.
     granted: async (person: string): Promise<Granted[]> => {
-      let held = new Map<string, Role>()
-      for (let r of await theirs(person, line`.grant.person=${person}`)) {
-        if (r.grant) held.set(idOf(r.grant.app), r.grant.access)
-      }
+      let held = grantNames(await theirs(person, line`.grant.person=${person}`))
       if (!held.size) return []
       // Bare `.entity.eid=`, as in `seated`: the rows are read whole.
       let apps = (await query(line`.entity.eid=${[...held.keys()]}`))
@@ -5193,7 +5267,9 @@ export let directoryRows = (rows: {
       )
       return apps.flatMap((app) => {
         let space = spaces.get(app.space)
-        return space ? [{ space, app, access: held.get(app.eid)! }] : []
+        return space
+          ? [{ space, app, access: appStanding(null, held.get(app.eid)).role! }]
+          : []
       })
     },
     // The spaces that let a space's Operator in (T-136179), and the other
