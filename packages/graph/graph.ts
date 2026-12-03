@@ -673,19 +673,20 @@ export let graph = (opts: Options): Graph => {
   // batch names or references, which is what the `$was` check, `mutate` and
   // storage's own number assignment all need — plus whatever each plugin
   // declares.
+  let subjects = (bundles: Bundle[]): Ask => {
+    let eids = reached(bundles, vocab)
+    if (eids.length != 1) return { eids }
+    // Only a lone entity uses a projected gather. The rules also need the
+    // components they name, so they can read what that entity already holds.
+    let select = new Set<string>()
+    for (let b of bundles) for (let [name] of comps(b)) select.add(name)
+    for (let r of ruled('rules')) {
+      for (let name of sees(r, vocab)) select.add(name)
+    }
+    return { eids, select: [...select] }
+  }
   let asking = (bundles: Bundle[], admission = false): Ask[] => [
-    {
-      eids: reached(bundles, vocab),
-      // The batch's own components, and what the rules phase's rules name:
-      // they see the entity through this read (`of`), before anything
-      // completes it, and a `+meter, *spend` rule adds to the meter held.
-      select: [
-        ...new Set([
-          ...bundles.flatMap((b) => comps(b).map(([name]) => name)),
-          ...ruled('rules').flatMap((r) => sees(r, vocab)),
-        ]),
-      ],
-    },
+    subjects(bundles),
     // Provenance can introduce references that the input did not name. Read
     // those identities alongside the batch, rather than one query at stamp.
     // These are hints: unused metadata must never add a refusal.
@@ -1563,30 +1564,28 @@ export let graph = (opts: Options): Graph => {
       }[] = []
       for (let [i, row] of named.entries()) {
         for (let [comp, patch] of comps(row)) {
-          for (let prop of Object.keys(patch ?? {})) {
-            let value = patch![prop]
+          if (!patch) continue
+          for (let prop of Object.keys(patch)) {
+            let value = patch[prop]
+            if (typeof value != 'string' || minted(value)) continue
             let p = vocab.prop(comp, prop)
-            if (
-              p?.category == 'ref' && typeof value == 'string' &&
-              isAlias(value) && !aliases
-            ) {
-              throw new Refused(
-                `${comp}.${prop} references unresolved alias ${value}`,
-              )
+            if (p?.category != 'ref') continue
+            if (isAlias(value)) {
+              if (!aliases) {
+                throw new Refused(
+                  `${comp}.${prop} references unresolved alias ${value}`,
+                )
+              }
+              continue
             }
-            if (
-              p?.category == 'ref' && typeof value == 'string' &&
-              !isAlias(value) && !minted(value)
-            ) {
-              refs.push({
-                i,
-                comp,
-                prop,
-                value,
-                kind: String(p.ref),
-                keep: p.death == 'keep',
-              })
-            }
+            refs.push({
+              i,
+              comp,
+              prop,
+              value,
+              kind: String(p.ref),
+              keep: p.death == 'keep',
+            })
           }
         }
       }

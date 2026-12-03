@@ -21,7 +21,7 @@
 
 import { after, same } from '@yaks/fp'
 import type { Bundle, Comp, Eid } from './bundle.ts'
-import { alive, comps, dead } from './bundle.ts'
+import { alive, comps, dead, reserved } from './bundle.ts'
 import { merged } from './gather.ts'
 import { writers } from './stamp.ts'
 import type { ReadTx } from './storage.ts'
@@ -92,16 +92,19 @@ export let unchanged = (
     kept: Bundle[]
     idle: Bundle[]
   }> => {
-  let named = new Map<Eid, Set<string>>()
+  let eids = new Set<Eid>()
+  let names = new Set<string>()
   for (let b of bundles) {
-    if (dead(b) || b.$prune || b.$touch || !comps(b).length) continue
-    let set = named.get(b.entity.eid) ?? new Set()
-    for (let [c] of comps(b)) set.add(c)
-    named.set(b.entity.eid, set)
+    if (dead(b) || b.$prune || b.$touch) continue
+    for (let c in b) {
+      if (reserved(c)) continue
+      names.add(c)
+      eids.add(b.entity.eid)
+    }
   }
-  if (!named.size) return { kept: bundles, idle: [] }
-  let names = [...new Set([...named.values()].flatMap((s) => [...s]))]
-  return after(tx.get([...named.keys()], names), (rows) => {
+  if (!eids.size) return { kept: bundles, idle: [] }
+  return after(tx.get([...eids], [...names]), (rows) => {
+    if (!rows.length) return { kept: bundles, idle: [] }
     // Each row with the batch's earlier patches folded in, so a later patch
     // is compared with what an earlier one in the same batch left.
     let held = new Map(rows.map((r) => [r.entity.eid, r]))

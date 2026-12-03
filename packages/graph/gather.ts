@@ -231,14 +231,16 @@ let gathering = (
   // from deferring the components nobody asked for.
   let narrow = named.length == 1 && !back.length &&
     asks.every((a) => !a.eids?.length || a.select != null)
-  let selected = new Set(asks.flatMap((a) => a.select ?? []))
-  let rows = !named.length
-    ? []
-    : tx.get(named, narrow ? [...selected] : undefined)
+  let selected = narrow
+    ? new Set(asks.flatMap((a) => a.select ?? []))
+    : undefined
+  let rows = !named.length ? [] : tx.get(named, selected && [...selected])
   return after(rows, (found) => {
     for (let e of named) snap.got.set(e, null)
     for (let b of found) snap.got.set(b.entity.eid, b)
-    if (narrow) snap.only = new Map(found.map((b) => [b.entity.eid, selected]))
+    if (selected) {
+      snap.only = new Map(found.map((b) => [b.entity.eid, selected]))
+    }
     let q = pointing(back)
     if (!q) return snap
     return after(seek(tx, q), (rows) => {
@@ -353,7 +355,14 @@ export let holding = (tx: Tx, vocab: Vocab, snap: Snap): Tx => {
     // only the requested owners and components; whole reads still complete
     // the snapshot before returning bundles a phase may retain.
     get: (eids, names) => {
-      let mine = () => eids.flatMap((e) => snap.got.get(e) ?? [])
+      let mine = () => {
+        let rows: Bundle[] = []
+        for (let e of eids) {
+          let row = snap.got.get(e)
+          if (row) rows.push(row)
+        }
+        return rows
+      }
       let read = (e: Eid) =>
         snap.got.has(e) &&
         (!snap.only?.has(e) || !!names?.every((n) => snap.only!.get(e)!.has(n)))

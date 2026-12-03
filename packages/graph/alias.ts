@@ -107,14 +107,21 @@ let reference = (vocab: References, name: string, prop: string) =>
 let pointsAt = (
   b: Bundle,
   vocab: References,
-): Eid[] =>
-  comps(b).flatMap(([name, comp]) =>
-    Object.entries(comp ?? {}).flatMap(([prop, val]) =>
-      typeof val == 'string' && isAlias(val) && reference(vocab, name, prop)
-        ? [val]
-        : []
-    )
-  )
+): Eid[] => {
+  let out: Eid[] = []
+  for (let [name, comp] of comps(b)) {
+    if (!comp) continue
+    for (let prop of Object.keys(comp)) {
+      let val = comp[prop]
+      if (
+        typeof val == 'string' && isAlias(val) && reference(vocab, name, prop)
+      ) {
+        out.push(val)
+      }
+    }
+  }
+  return out
+}
 
 // A stalled alias can lead into a cycle or to an alias the batch never creates.
 // Walk the unresolved references and report only the loop when there is one.
@@ -268,7 +275,7 @@ export function resolve(
     (b) => b.entity.eid,
   )
   let at = new Map<Eid, Eid>()
-  let explicit = held
+  let explicit = held && Object.values(derive).some((d) => d?.former)
     ? bundles.flatMap((b) => {
       if (isAlias(b.entity.eid) || b.$prune) return []
       if (!comps(b).some(([n, c]) => c && derive[n]?.former)) return []
@@ -280,7 +287,8 @@ export function resolve(
   if (
     !groups.size && !explicit.length &&
     !bundles.some((b) =>
-      pointsAt(b, vocab).length || Object.values(b.$actor ?? {}).some(isAlias)
+      pointsAt(b, vocab).length ||
+      b.$actor && Object.values(b.$actor).some(isAlias)
     )
   ) {
     return bundles

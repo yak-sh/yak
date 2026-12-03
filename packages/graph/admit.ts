@@ -141,8 +141,8 @@ let admitComp = (
   }
   if (ignored && !Object.keys(kept).length) return undefined
   let cut = cast(v, name, kept)
-  let authoritative = trusted ||
-    Object.keys(cut).some((p) => v.prop(name, p)?.stamped && restored?.(p))
+  let authoritative = trusted || !!restored &&
+      Object.keys(cut).some((p) => v.prop(name, p)?.stamped && restored(p))
   let errs = v.check(name, cut, { stamped: authoritative })
   if (errs.length) {
     // Which property is at fault, asked one at a time only once refused.

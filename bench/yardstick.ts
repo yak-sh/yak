@@ -2,6 +2,7 @@
  * deno run -A bench/yardstick.ts parse <repo> <spool>
  * deno run -A bench/yardstick.ts run <spool> <db> <result.json> [prefix-files]
  * deno run -A bench/yardstick.ts ram <spool> <result.json> [prefix-files] [target-rss-mib]
+ * Add --load-only to run or ram to stop after the load report.
  * deno run -A bench/yardstick.ts coarse <spool> <db> <result.json> file|declaration
  * deno run -A bench/yardstick.ts restart <db> <file> <expected count>
  */
@@ -267,7 +268,12 @@ function fixtures(files: SpoolFile[]) {
   }
 }
 
-type Replay = { db?: string; prefix?: number; targetRss?: number }
+type Replay = {
+  db?: string
+  prefix?: number
+  targetRss?: number
+  loadOnly?: boolean
+}
 
 async function fresh(db: string) {
   try {
@@ -296,6 +302,7 @@ async function run(spool: string, out: string, replay: Replay) {
   let probes = new Set([small, large, subtreeIndex])
   let selected = (i: number) => i < prefix || probes.has(i)
   let indices = files.map((_, i) => i).filter(selected)
+  let engineSha = await command('git', ['rev-parse', 'HEAD'])
   let env = await environment()
   let start = stopwatch()
   let sql = db === undefined ? undefined : connect(db)
@@ -357,17 +364,25 @@ async function run(spool: string, out: string, replay: Replay) {
     out + '.load.json',
     JSON.stringify({
       env,
+      engineSha,
+      corpusSha: manifest.sha,
+      corpusHash: manifest.corpusHash,
       prefixFiles: prefix,
       files: loaded.length,
       nodes,
       references,
       applyMs,
       applyWallMs,
+      batches: batchTimes.length,
       spoolReadMs,
       peakRss,
       bytes,
     }),
   )
+  if (replay.loadOnly) {
+    driver?.close?.()
+    return
+  }
   let edits = []
   await init()
   for (let i of [small, large]) {
@@ -468,7 +483,7 @@ async function run(spool: string, out: string, replay: Replay) {
   let report = {
     env,
     adapter: db === undefined ? 'ram' : 'sqlite',
-    engineSha: await command('git', ['rev-parse', 'HEAD']),
+    engineSha,
     corpusSha: manifest.sha,
     corpusHash: manifest.corpusHash,
     prefixFiles: prefix,
@@ -1013,22 +1028,23 @@ async function coarse(
 
 if (import.meta.main) {
   await backgroundCheck()
-  let [mode, a, b, c] = Deno.args
+  let loadOnly = Deno.args.includes('--load-only')
+  let [mode, a, b, c, d] = Deno.args.filter((v) => v != '--load-only')
   if (mode == 'parse') await parse(a, b)
   else if (mode == 'run') {
     await run(a, c, {
       db: b,
-      prefix: Deno.args[4] === undefined ? undefined : Number(Deno.args[4]),
+      prefix: d === undefined ? undefined : Number(d),
+      loadOnly,
     })
   } else if (mode == 'ram') {
     await run(a, b, {
       prefix: c === undefined ? undefined : Number(c),
-      targetRss: Deno.args[4] === undefined
-        ? undefined
-        : Number(Deno.args[4]) * 2 ** 20,
+      targetRss: d === undefined ? undefined : Number(d) * 2 ** 20,
+      loadOnly,
     })
   } else if (mode == 'coarse') {
-    await coarse(a, b, c, Deno.args[4] as 'file' | 'declaration')
+    await coarse(a, b, c, d as 'file' | 'declaration')
   } else if (mode == 'restart') {
     let start = stopwatch()
     let { driver, g } = connect(a)

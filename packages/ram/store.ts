@@ -49,7 +49,13 @@ import type {
   Row,
 } from '@yaks/graph'
 import { isPromise, same } from '@yaks/fp'
-import { comps, dead, TOMBSTONE, tombstoned } from '@yaks/graph/bundle'
+import {
+  comps,
+  dead,
+  reserved as metadata,
+  TOMBSTONE,
+  tombstoned,
+} from '@yaks/graph/bundle'
 import { only } from '@yaks/graph/read'
 import {
   clash,
@@ -693,22 +699,23 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
     }
     let unnumbered = ({ num: _, prefix: __, ...entity }: Entity): Entity =>
       entity
-    // What each entity is given by this write.
+    // Only a numbered store needs to plan which components determine the
+    // series of a new identity. Reference-only identities wait for a bundle.
     let giving = new Map<Eid, string[]>()
-    for (let b of bundles) {
-      let held = giving.get(b.entity.eid) ?? []
-      giving.set(b.entity.eid, held)
-      for (let [name, comp] of comps(b)) if (comp != null) held.push(name)
+    if (series && !base.adopt) {
+      for (let b of bundles) {
+        for (let name in b) {
+          if (metadata(name) || b[name] == null) continue
+          let eid = b.entity.eid
+          let held = giving.get(eid)
+          if (held) held.push(name)
+          else giving.set(eid, [name])
+        }
+      }
     }
     // An eid a reference only names gets a record to hold the pointer and no
     // number, until a bundle of its own arrives (@yaks/sqlite `patch`): one
     // giving it a component, or one stating its number.
-    let own = new Set(
-      bundles.filter((b) =>
-        !buried(rows.get(b.entity.eid)) &&
-        (comps(b).some(([, c]) => c != null) || stated.has(b.entity.eid))
-      ).map((b) => b.entity.eid),
-    )
     // Create a record for every eid this write touches or points at, so that a
     // reference may name a target created by the same write, in any order.
     let birth = (eid: Eid) => {
@@ -729,7 +736,7 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
         } else if (
           // A record numbered nothing so far is numbered when a bundle of its
           // own gives the first component in its series.
-          !told && !base.adopt && own.has(eid) && !!series &&
+          !told && !base.adopt && giving.has(eid) && !!series &&
           !buried(rec) && rec.entity.num == null &&
           !!series(giving.get(eid) ?? [])
         ) {
@@ -756,7 +763,7 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
           eid,
           ...told
             ? take(eid)
-            : own.has(eid) && base.number
+            : giving.has(eid)
             ? numbered(giving.get(eid) ?? [])
             : {},
         }

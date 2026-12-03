@@ -21,15 +21,22 @@ import type { Query, ReadOpts, ReadTx, Row, Tx } from './storage.ts'
 
 let rekey = <T extends Record<string, unknown>>(
   row: T,
-  change: (name: string, value: T[string]) => [string, unknown],
+  key: (name: string) => string,
+  value?: (name: string, current: unknown) => unknown,
 ): T => {
-  let changed = false
-  let entries = Object.entries(row).map(([k, v]) => {
-    let next = change(k, v as T[string])
-    changed ||= next[0] !== k || next[1] !== v
-    return next
-  })
-  return changed ? Object.fromEntries(entries) as T : row
+  let entries: [string, unknown][] | undefined
+  let names = Object.keys(row)
+  for (let i = 0; i < names.length; i++) {
+    let name = names[i]
+    let next = key(name)
+    let was = row[name]
+    let now = value ? value(name, was) : was
+    if (!entries && (next !== name || now !== was)) {
+      entries = names.slice(0, i).map((k) => [k, row[k]])
+    }
+    entries?.push([next, now])
+  }
+  return entries ? Object.fromEntries(entries) as T : row
 }
 
 type Names = {
@@ -62,23 +69,20 @@ let naming = (from: Vocab, to: Vocab): Names => {
   }
   let fields = (name: string, value: unknown) =>
     value && typeof value == 'object' && !Array.isArray(value)
-      ? rekey(value as Comp, (p, v) => [prop(name, p), v])
+      ? rekey(value as Comp, (p) => prop(name, p))
       : value
   let components = (names?: string[]) => names?.map(comp)
   let bundle = (row: Bundle): Bundle =>
-    rekey(row, (name, value) => {
-      if (name == '$was' && value) {
-        return [
-          name,
-          rekey(value as NonNullable<Bundle['$was']>, (c, v) => [
-            comp(c),
-            fields(c, v),
-          ]),
-        ]
-      }
-      if (reserved(name) && name != 'entity') return [name, value]
-      return [name == 'entity' ? name : comp(name), fields(name, value)]
-    })
+    rekey(
+      row,
+      (name) => reserved(name) ? name : comp(name),
+      (name, value) =>
+        name == '$was' && value
+          ? rekey(value as NonNullable<Bundle['$was']>, comp, fields)
+          : name == 'entity' || !reserved(name)
+          ? fields(name, value)
+          : value,
+    )
   let query = <Q extends Query>(q: Q) => reworded(q, from, to)
   let path = (parts: string[]) =>
     rewordedPath(parts.join('.'), from, to).split('.')
@@ -122,10 +126,7 @@ let naming = (from: Vocab, to: Vocab): Names => {
     found.map((row) =>
       rekey(
         row,
-        (
-          path,
-          value,
-        ) => [path.includes('.') ? rewordedPath(path, from, to) : path, value],
+        (path) => path.includes('.') ? rewordedPath(path, from, to) : path,
       )
     )
   let bundles = (bs: Bundle[]) => bs.map(bundle)
@@ -380,10 +381,9 @@ export let namespaceViews = (base: Graph): Graph['in'] => {
           base.rows(into().query(q) as never, into().opts(o)),
           (found) =>
             out().rows(found).map((row) =>
-              rekey(row, (path, value) => [
-                path,
-                labelQueryColumn(vocab(), path, value, base.vocab),
-              ])
+              rekey(row, (path) =>
+                path, (path, value) =>
+                labelQueryColumn(vocab(), path, value, base.vocab))
             ),
         ),
 

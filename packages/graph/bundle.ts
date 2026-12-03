@@ -172,7 +172,10 @@ export let dead = (b: Bundle): boolean =>
  * gives({ entity: { eid: 'a' }, doc: null }) // false
  * ```
  */
-export let gives = (b: Bundle): boolean => comps(b).some(([, c]) => c != null)
+export let gives = (b: Bundle): boolean => {
+  for (let name in b) if (!reserved(name) && b[name] != null) return true
+  return false
+}
 
 /** Whether a whole stored row is a live entity, rather than an empty identity
  * or a tombstone. */

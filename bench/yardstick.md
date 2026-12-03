@@ -252,6 +252,69 @@ Replay stops advancing the prefix at the end of the first file that reaches the
 target and continues with any remaining fixtures. Leave room for the rest of
 that file, the fixtures, and indexes built during reads.
 
+## Apply load profile and optimization (T-5400)
+
+The profile replays the first 100 files and the three fixtures from the same
+spool, for 271,714 nodes and 27,014 references. V8 samples CPU stacks at 500 µs.
+A separate RAM replay sums `@yaks/trace` apply and phase spans. These are
+elapsed times with tracing enabled. The full-slice comparison uses
+uninstrumented process CPU.
+
+| RAM load phase | Share of traced apply elapsed time |
+| -------------- | ---------------------------------: |
+| Stamp          |                              40.1% |
+| Mutate         |                              29.4% |
+| Admit          |                              11.7% |
+| Mint           |                               4.5% |
+| Gather         |                               2.8% |
+| Precondition   |                              <0.1% |
+
+RAM's record conversion accounts for about 27% of sampled time. The path through
+`put` accounts for 29.5% inclusive, of which 26.8 percentage points are inside
+`records.set`. That leaves about 2.7 points for the rest of `put`, including
+index updates. The load builds component presence indexes. RAM builds property
+indexes when a query first uses them. Precondition receives no `$was` tokens in
+this insert-heavy load. The SQLite CPU profile spends about 28% of sample time
+in its two FFI statement loops, across reads and writes.
+
+GC accounts for 12.7% of RAM sample time. An Inspector heap sampling run
+includes objects collected during the replay and attributes its largest
+allocation sites to object entries and RAM record conversion. RAM now shares
+record and projection objects when their keys agree and skips numbering plans
+for unnumbered stores. The apply pipeline avoids some temporary arrays and
+unneeded lookups in relabeling, reference resolution, admission, gather and
+no-op detection.
+
+The matched load uses the original 1,906-file prefix and its additional
+fixtures. Each run applies **3,693,631 nodes and 328,008 references in 6,619
+batches**. The baseline is `c986d9299` and the optimized runs apply the T-5400
+changes to that revision. All four runs use Deno 2.9.8, fresh stores, CPU
+niceness 15 and best-effort I/O priority 7 on the shared host.
+
+| Load measure         | RAM before | RAM after | SQLite before | SQLite after |
+| -------------------- | ---------: | --------: | ------------: | -----------: |
+| Apply CPU (s)        |    260.200 |   161.468 |       443.746 |      386.574 |
+| Apply elapsed (s)    |    339.943 |   204.840 |       751.504 |      536.741 |
+| Nodes per CPU second |     14,195 |    22,875 |         8,324 |        9,555 |
+| Peak RSS (MiB)       |    4,025.9 |   3,333.8 |         519.1 |        501.0 |
+
+Apply uses **37.9% less CPU on RAM** and **12.9% less on SQLite**. Each
+measurement is one replay. CPU includes the adapter and GC. The adapter swap
+also changes index maintenance, cache behavior and durability work.
+
+To reproduce the CPU sample and matched-slice load, run against a fresh store
+per process. `--load-only` writes the existing load report and stops before the
+edits and reads. Use a different database file for each SQLite replay.
+
+```sh
+nice -n 15 ionice -c 2 -n 7 deno run -A --cpu-prof --cpu-prof-interval=500 \
+  --cpu-prof-dir=.scratch bench/yardstick.ts ram .scratch/spool .scratch/profile 100 --load-only
+nice -n 15 ionice -c 2 -n 7 deno run -A bench/yardstick.ts \
+  ram .scratch/spool .scratch/ram 1906 --load-only
+nice -n 15 ionice -c 2 -n 7 deno run -A bench/yardstick.ts \
+  run .scratch/spool .scratch/sqlite.db .scratch/sqlite 1906 --load-only
+```
+
 ## File and declaration JSONB grains (T-126603)
 
 The same harness now has a `coarse` mode; it reuses the emitter, per-file spool,

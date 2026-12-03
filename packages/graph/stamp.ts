@@ -28,7 +28,7 @@
 
 import type { Vocab } from '@yaks/vocab'
 import type { Actor, Bundle, Comp, Eid } from './bundle.ts'
-import { comps } from './bundle.ts'
+import { comps, gives } from './bundle.ts'
 import type { State } from './state.ts'
 import type { Bound, Patch, Rule } from './rules.ts'
 
@@ -301,8 +301,7 @@ export let births = (bundles: Bundle[], st: State): Bundle[] => {
   if (!st.born.length) return bundles
   let dead = new Set(st.killed)
   let given = new Set(
-    bundles.filter((b) => comps(b).some(([, c]) => c != null))
-      .map((b) => b.entity.eid),
+    bundles.filter(gives).map((b) => b.entity.eid),
   )
   return [
     ...bundles,
