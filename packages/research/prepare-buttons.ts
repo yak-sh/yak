@@ -57,21 +57,44 @@ let buttons = (source: string) =>
       : control.replace('<button', `<button class="${kit}"`)
   })
 
+let treeModes = (source: string) =>
+  source.replace(
+    /<div class="segments" data-workspace-view="tree">([\s\S]*?)<\/div>/,
+    (_, modes: string) => {
+      let tabs = modes.replace(/<button\b[^>]*>/g, (tag) => {
+        let id = tag.match(/\bid="([^"]+)"/)?.[1]
+        let on = id === 'connected'
+        return `<button type="button" id="${id}" class="Tabs_Tab${
+          on ? ' Tabs_Tab-on' : ''
+        }" aria-pressed="${on}">`
+      })
+      return `<div class="Tabs tree-modes" data-workspace-view="tree" role="group" aria-label="Tree view">${tabs}</div>`
+    },
+  )
+
+let toolbarIcons = (source: string) =>
+  source.replace(
+    /(<button\b[^>]*\bid="(?:portrait-mode|inspector-toggle|inspector-close)"[^>]*>)<svg aria-hidden="true"/g,
+    '$1<svg class="Icon" aria-hidden="true"',
+  )
+
 let page = (source: string) =>
   buttons(
-    source.includes('href="https://yaks.app/_button.css"')
-      ? source
-      : source.replace(
-        '<link rel="stylesheet" href="./style.css">',
-        '<link rel="stylesheet" href="https://yaks.app/_button.css"><link rel="stylesheet" href="./style.css">',
-      ),
+    toolbarIcons(treeModes(source)).replace(
+      /<link rel="stylesheet" href="\.\/style\.css">/,
+      (link) =>
+        (source.includes('href="https://yaks.app/_button.css"')
+          ? ''
+          : '<link rel="stylesheet" href="https://yaks.app/_button.css">') +
+        link,
+    ),
   )
 
 let script = (source: string) =>
   buttons(source)
     .replace(
-      "classList.toggle('active',mode===m)",
-      "classList.toggle('Button-go',mode===m)",
+      /classList\.toggle\('(?:active|Button-go)',mode===m\)/,
+      "classList.toggle('Tabs_Tab-on',mode===m)",
     )
     .replace(
       /b\.classList\.toggle\('active',(b\.dataset\.(?:researchfilter|docfilter)===\w+)\)/g,
@@ -110,6 +133,41 @@ let workspace = (source: string) =>
     .replace(
       /\.tree-menu\[open\] > summary, \.tree-menu summary:hover, \.bar-actions > button:hover,\n[^{}]+\{/,
       '.tree-menu[open] > summary, .tree-menu summary:hover {',
+    )
+    .replace(
+      '#treepage {\n',
+      (line) =>
+        source.includes('--tree-control:')
+          ? line
+          : line + '  --tree-control: max(44px, var(--tap));\n',
+    )
+    .replace(
+      '.tree-bar #focus { height: 33px;',
+      '.tree-bar #focus { height: var(--tree-control);',
+    )
+    .replace('.tree-bar .segments {\n', '.tree-bar .tree-modes {\n')
+    .replace(
+      '.bar-actions { margin-left: auto; }',
+      (line) =>
+        source.includes('--tree-control:') ? line : `${line}
+.bar-actions > .Button { min-height: var(--tree-control); }
+#tree-settings > summary { width: var(--tree-control); height: var(--tree-control); }`,
+    )
+    .replace(
+      '  .tree-bar .segments { display: none; }',
+      '  .tree-bar .tree-modes { display: none; }',
+    )
+    .replace(
+      '#compact-view { display: block; height: 34px;',
+      '#compact-view { display: block; height: var(--tree-control);',
+    )
+
+let paintings = (source: string) =>
+  source
+    .replace(/\.bar-actions > button\.portrait-mode \{[^}]*\}\n/, '')
+    .replace(
+      'width: 33px; padding: 0; justify-content: center;',
+      'min-width: var(--tree-control); padding: 0; justify-content: center;',
     )
 
 let profile = (source: string) =>
@@ -157,6 +215,8 @@ export let buttonFiles = (shell: string, navigation: File[]): Promise<File[]> =>
       ['style.css', style],
       ['dark.css', dark],
       ['tree-workspace.css', workspace],
+      ['paintings-dna.css', paintings],
+      ['family-map.css', undefined],
       ['family-map.js', familyMap],
       ['person-profile.js', profile],
       ['person-profile.css', profileStyle],

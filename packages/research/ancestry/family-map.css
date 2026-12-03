@@ -163,7 +163,8 @@ body.Ancestry {
   }
 
   .family-year {
-    bottom: calc(max(6px, env(safe-area-inset-bottom)) + 45px);
+    bottom: calc(max(6px, env(safe-area-inset-bottom)) + var(--tree-control) +
+      10px);
     left: 6px;
     transform: none;
     width: min(380px, calc(100% - 12px));
