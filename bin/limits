@@ -81,6 +81,12 @@
 # page. The user manager re-executes to see the io controller; its units and
 # processes keep running. The servers move to yak.slice at their next `yak restart`.
 #
+# Proxmox snapshot backups run outside the container's limits. An uncapped
+# backup of this volume read 67 MiB/s and SQLite waited seconds for pages
+# (T-133091). Set a host VZDump default of 30 MiB/s, the bulk writer budget.
+# VZDump paces the tar stream before compression for LXC snapshot backups.
+# Scheduled and manual backups inherit the default unless given their own rate.
+#
 # The dirty pages, set on the host. A cap holds a job's writeback, not its
 # writes, so a job could dirty as much as its memory let it (a session's 6 GB
 # let about a gigabyte) and leave it queued at its cap. ext4's journal is
@@ -131,6 +137,7 @@ session="MemoryMax=6G
 MemorySwapMax=2G
 OOMPolicy=continue"
 dirty=$((256 << 20))
+backup_kib=$((30 * 1024))
 host=pve
 volume=$(basename "$(findmnt -no SOURCE /)")
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -169,7 +176,7 @@ printf '[Service]\nSlice=yak.slice\n' >"$user/yak-.service.d/slice.conf"
 printf '[Service]\nCPUWeight=100\n' >"$user/yak-.service.d/cpu.conf"
 systemctl --user daemon-reload
 
-ssh "$host" sh -s "$volume" "$dirty" "$floor" <<'EOF'
+ssh "$host" sh -s "$volume" "$dirty" "$floor" "$backup_kib" <<'EOF'
 set -eu
 rm -f /etc/udev/rules.d/61-yak-dirty.rules
 udevadm control --reload
@@ -215,4 +222,12 @@ rm -f "$drop/yak-floor.conf"
 printf '[Service]\nExecStartPost=%s\n' "$limits" >"$drop/yak-limits.conf"
 systemctl daemon-reload
 "$limits"
+
+config=/etc/vzdump.conf
+tmp=$(mktemp "$config.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+cp -p "$config" "$tmp"
+sed '/^[[:space:]]*bwlimit[[:space:]]*:/d' "$config" >"$tmp"
+printf 'bwlimit: %s\n' "$4" >>"$tmp"
+mv "$tmp" "$config"
 EOF
