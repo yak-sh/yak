@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "@yaks/client": "platform",
+    "@yaks/game": "platform",
+    "@yaks/graph": "platform",
+    "@yaks/stage": "platform",
+    "@yaks/workerd": "platform",
+    "preact": "^10.29.1",
+    "three": "^0.186.1"
+  }
+}

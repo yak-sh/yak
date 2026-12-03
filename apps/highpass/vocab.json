@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Highpass",
+  "description": "A co-op journey over the mountains. Each room's story is its log of turns; everything the party sees is replayed from it.",
+  "$defs": {
+    "trek_turn": {
+      "component": true,
+      "type": "object",
+      "description": "One accepted turn in a room: what a hero or foe did and the pips its dice landed. Written once by the room's worker and never changed.",
+      "properties": {
+        "room": {
+          "type": "string",
+          "ref": "game_room",
+          "death": "cascade",
+          "index": true
+        },
+        "n": {
+          "type": "integer",
+          "description": "The turn's place in the room's story, from 0."
+        },
+        "kind": {
+          "type": "string",
+          "description": "pick, start, pace, move, camp, event, buy, use, end, skip, skill, flee, foe or gale."
+        },
+        "seat": {
+          "type": "string",
+          "description": "The seat that acted; absent for the foes and the dice."
+        },
+        "hero": { "type": "integer" },
+        "foe": { "type": "integer" },
+        "path": {
+          "type": "array",
+          "items": { "type": "array", "items": { "type": "integer" } }
+        },
+        "target": { "type": "integer" },
+        "targets": { "type": "array", "items": { "type": "integer" } },
+        "skill": { "type": "string" },
+        "item": { "type": "string" },
+        "pips": {
+          "type": "array",
+          "items": { "type": "boolean" },
+          "description": "Each pip of the roll, landed or not."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "The first pip was locked with the party's Nerve."
+        },
+        "helped": {
+          "type": "boolean",
+          "description": "A friend's lent hand added a pip."
+        },
+        "name": { "type": "string" },
+        "cls": { "type": "string" }
+      }
+    },
+    "trek_here": {
+      "component": true,
+      "type": "object",
+      "description": "A seat with the room open, and the hex it points at, while its page is connected.",
+      "properties": {
+        "room": {
+          "type": "string",
+          "ref": "game_room",
+          "death": "cascade",
+          "index": true
+        },
+        "seat": { "type": "string" },
+        "aim": { "type": "array", "items": { "type": "integer" } }
+      },
+      "sync": "peers",
+      "durable": "connection"
+    }
+  }
+}
