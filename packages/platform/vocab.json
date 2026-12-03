@@ -124,9 +124,10 @@
           "enum": [
             "public",
             "open",
-            "private"
+            "private",
+            "friends"
           ],
-          "description": "public: anyone reads. open: anyone writes. private: only members"
+          "description": "Public lets anyone read. Open lets anyone write. Private requires permission. Friends also lets confirmed friends of a space owner read."
         },
         "draft": {
           "$id": "urn:uuid:6c43131d-d383-453c-8a50-7343064df891",

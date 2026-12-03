@@ -3,6 +3,7 @@
 // waiting on a person in their Updates. What a friendship is, and who may
 // write which side of it, is @yaks/platform/friends.
 import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
+import { appReads, appStanding } from '@yaks/platform/app-authority'
 import { possessive } from '@yaks/text'
 import {
   type Request as FriendRequest,
@@ -74,8 +75,15 @@ let presenceOf = async (
       let held = await dir.appAt(eid)
       if (!held || held.app.trashed) return []
       let { app, space } = held
-      let opens = app.access != 'private' ||
-        !!await dir.role(space, reader) || !!await dir.grant(app, reader)
+      let opens = appReads(app.access, { role: null }) ||
+        appReads(
+          app.access,
+          appStanding(
+            await dir.role(space, reader),
+            (await dir.grant(app, reader))?.access,
+          ),
+        ) ||
+        app.access == 'friends' && await dir.friendOfOwner(space.eid, reader)
       return opens ? [{ app, space }] : []
     })),
   ])

@@ -225,7 +225,8 @@ export let servedTo = async (
         ),
       env.CLOCK,
     )
-  return app.branch == null && !sandboxed(app) && mode(app.access) != 'private'
+  return app.branch == null && !sandboxed(app) &&
+      (mode(app.access) == 'public' || mode(app.access) == 'open')
     ? await files.servableOf(
       env,
       app,

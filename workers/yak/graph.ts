@@ -2896,7 +2896,7 @@ export class Store extends Durable {
       let v = vouchOf(req)
       let access = mode(req.headers.get('x-yak-access'))
       if (
-        reads(access, v.level) ||
+        reads(access, v.level, v.friend) ||
         reads(access, await local.levelOf(person, app))
       ) {
         this.#vouch(v)

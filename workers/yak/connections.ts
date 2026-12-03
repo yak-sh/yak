@@ -1,3 +1,4 @@
+import { appReads } from '@yaks/platform/app-authority'
 import { discoverIcon, suppliedIcon } from './integration-icons.ts'
 import {
   credentialAt,
@@ -119,7 +120,6 @@ import { PROVISIONAL } from '@yaks/effects'
 import { capOf, monthOf, spent } from '@yaks/egress'
 import type { Bundle, Comp, Taken } from '@yaks/graph'
 import { hooked, refusal } from '@yaks/hook'
-import { mode, reads } from '@yaks/member'
 import { givenOf, loginFields } from '@yaks/connections/form'
 import { reveal, SECRET } from '@yaks/secrets'
 import {
@@ -2285,7 +2285,7 @@ export let own: Answer = async (
   }`
   if (!domainOf(req, env)) return Response.redirect(here, 303)
   if (!who.person) return Response.redirect(signInAt(here, env), 303)
-  if (!reads(mode(app.access), who.role)) return refuse('not_a_reader')
+  if (!appReads(app.access, who)) return refuse('not_a_reader')
   let c = ctxOf(env, who)
   let asked = await using(c.graph.read, {
     app: app.eid,

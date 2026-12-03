@@ -26,8 +26,9 @@ export type Level = 'owner' | 'editor' | 'viewer'
  * - `public` — anyone with the link reads it; only the granted write.
  * - `open` — anyone with the link reads it and writes it, signed in or not.
  * - `private` — only principals holding a permission see it at all.
+ * - `friends` — confirmed friends of a space owner may also read it.
  */
-export type Mode = 'public' | 'open' | 'private'
+export type Mode = typeof MODES[number]
 
 /** The roles, least to most. */
 export let ROLES: Role[] = ['member', 'owner']
@@ -36,7 +37,7 @@ export let ROLES: Role[] = ['member', 'owner']
 export let LEVELS: Level[] = ['viewer', 'editor', 'owner']
 
 /** The modes an app can be in. */
-export let MODES: Mode[] = ['public', 'open', 'private']
+export let MODES = ['public', 'open', 'private', 'friends'] as const
 
 /** Read a stored `member.role`: an unset one is a plain `member`. */
 export let role = (v: unknown): Role => v == 'owner' ? 'owner' : 'member'
@@ -52,7 +53,7 @@ export let level = (v: unknown): Level =>
  * `app_new` writes `public`), so a missing one is a failure to report, not a
  * choice to honour. */
 export let mode = (v: unknown): Mode =>
-  v == 'open' ? 'open' : v == 'public' ? 'public' : 'private'
+  MODES.includes(v as Mode) ? v as Mode : 'private'
 
 /** May a principal holding this level write? An `owner` and an `editor` write;
  * a `viewer`, and a principal holding nothing, do not. */
@@ -103,11 +104,10 @@ export let stands = (
 // directory) calls them directly, with no storage at all, and so cannot drift
 // from the graph that enforces them.
 
-/** May a principal holding this level read an app in this mode? Anything not
- * `private` is readable by anyone with the link; a `private` app is readable by
- * whoever holds any level on it. */
-export let reads = (m: Mode, l: Level | null): boolean =>
-  m != 'private' || l != null
+/** May this principal read the app? Friendship is a read permission on its
+ * own, independent of membership or a grant. */
+export let reads = (m: Mode, l: Level | null, friend = false): boolean =>
+  l != null || m == 'public' || m == 'open' || m == 'friends' && friend
 
 /** May a principal holding this level write an app in this mode? An `open` app
  * is written by anyone, signed in or not; anything else requires owner or

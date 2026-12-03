@@ -12,6 +12,7 @@ import {
   type Level,
   level,
   members,
+  mode,
   type Policy,
   reads,
 } from '@yaks/member'
@@ -30,6 +31,12 @@ export let appStanding = (
     ? { role: grant, guest: true }
     : { role: null }
 
+/** The app-mode read decision at a door that already knows the caller. */
+export let appReads = (
+  access: unknown,
+  who: { role: Level | null; friend?: boolean },
+) => reads(mode(access), who.role, who.friend)
+
 /** What the kernel vouched for one request: who is asking, the level the
  * platform says they hold on this app, what to call them, and whether they
  * stand in the app as a visitor (./visits.ts). */
@@ -41,12 +48,16 @@ export type Vouch = {
   level: Level | null
   title: string | null
   visit?: boolean
+  friend?: boolean
 }
 
 /** The header the kernel marks a visitor's request with: a stranger reading
  * the sample or standing in a store of their own (./visits.ts, session.ts
  * `vouched`). */
 export let VISIT = 'x-yak-visit'
+
+/** The request vouch that the caller is a confirmed friend of a space owner. */
+export let FRIEND_READER = 'x-yak-friend-reader'
 
 /** The kernel's authenticated person and verified instrument are separate:
  * a browser's via never supplies a person. The principal is `person ?? via`,
@@ -85,6 +96,7 @@ export let vouchOf = (req: Request): Vouch => {
     via: via ? instrumentEid(via) : null,
     level: (person || via) && said ? level(said) : null,
     title: person ? req.headers.get('x-yak-title') : null,
+    ...(person && req.headers.has(FRIEND_READER) ? { friend: true } : {}),
     ...(req.headers.has(VISIT) ? { visit: true } : {}),
   }
 }
@@ -115,7 +127,7 @@ async (req) => {
   if (!held) return who
   let m = await may.modeOf(held)
   let has = v.level ?? await may.levelOf(v.person, held)
-  if (reads(m, has)) return who
+  if (reads(m, has, v.friend)) return who
   // Signed out, the way in is to sign in; signed in and holding nothing, it
   // is the app owner's to grant. Neither answer says more about the app than
   // the address already did.

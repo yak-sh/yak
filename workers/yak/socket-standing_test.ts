@@ -16,13 +16,14 @@ import {
 } from './serving-data-probe.ts'
 import { servingCopy } from './serving-probe.ts'
 import { grantEid } from '@yaks/platform/app-writes'
+import { friendSide } from '@yaks/platform/friends'
 import { storeName } from './directory.ts'
 
 let BOB = 'b0000000-0000-4000-8000-0000000000b0'
 let CAROL = 'c0000000-0000-4000-8000-0000000000c0'
 let STANDING = 'b0000000-0000-4000-8000-00000000000a'
 
-type Standing = 'seat' | 'grant'
+type Standing = 'seat' | 'grant' | 'friend'
 
 // Ada's private cookbook, Bob standing in it by a seat in her space or by a
 // grant on the app alone, both written in the directory.
@@ -33,22 +34,30 @@ let scene = async (standing: Standing, copied: boolean) => {
     copied ? { SERVING_COPY: { idFromName: (n) => n, get: () => rpc } } : {},
   )
   let { env } = runtime
-  let { dir, space, app } = await seeded(env, 'private')
+  let { dir, space, app } = await seeded(
+    env,
+    standing == 'friend' ? 'friends' : 'private',
+  )
   await dir.apply({
     entities: [
       { entity: { eid: BOB }, person: {} },
       { entity: { eid: CAROL }, person: {} },
-      standing == 'seat'
-        ? {
-          entity: { eid: STANDING },
-          member: { space: space.eid, person: BOB, role: 'editor' },
-        }
-        : {
-          entity: { eid: STANDING },
-          grant: { app: app.eid, person: BOB, access: 'editor' },
-        },
+      ...standing == 'friend' ? [] : [{
+        entity: { eid: STANDING },
+        ...(standing == 'seat'
+          ? { member: { space: space.eid, person: BOB, role: 'editor' } }
+          : { grant: { app: app.eid, person: BOB, access: 'editor' } }),
+      }],
     ],
   }, ADA_OWNS)
+  let friendship = (verdict: 'approved' | 'declined') =>
+    dir.stamp({
+      entities: [
+        friendSide(ADA, BOB, { decided: { verdict } }),
+        friendSide(BOB, ADA, { decided: { verdict: 'approved' } }),
+      ],
+    })
+  if (standing == 'friend') await friendship('approved')
   let object = runtime.object(storeName(space, app))
   let write = async (cookie: string, ...bundles: object[]) => {
     let response = await apps.fetch(
@@ -99,7 +108,7 @@ let scene = async (standing: Standing, copied: boolean) => {
     return { ws, closes, titles, subscribe }
   }
   let withdraw = () =>
-    dir.apply(
+    standing == 'friend' ? friendship('declined') : dir.apply(
       { entities: [{ entity: { eid: STANDING }, $delete: true }] },
       ADA_OWNS,
     )
@@ -108,8 +117,8 @@ let scene = async (standing: Standing, copied: boolean) => {
 
 for (let copied of [false, true]) {
   let copy = copied ? 'with' : 'without'
-  for (let standing of ['seat', 'grant'] as const) {
-    test(`a private app ${copy} a serving copy closes open sockets when their ${standing} is withdrawn`, async () => {
+  for (let standing of ['seat', 'grant', 'friend'] as const) {
+    test(`a restricted app ${copy} a serving copy closes open sockets when their ${standing} is withdrawn`, async () => {
       let { runtime, write, titled, watch, withdraw } = await scene(
         standing,
         copied,
@@ -118,7 +127,10 @@ for (let copied of [false, true]) {
       let bob = await as(BOB), ada = await as(ADA)
       // Bob's write mirrors his grant into the app's store (`vouching`),
       // the row the store's own policy would otherwise still answer for.
-      equal(await write(bob, titled('Lemon drizzle')), 200)
+      equal(
+        await write(standing == 'friend' ? ada : bob, titled('Lemon drizzle')),
+        200,
+      )
       let inbound = await watch(bob), outbound = await watch(bob)
       if (typeof inbound == 'number' || typeof outbound == 'number') {
         throw new Error(`refused ${inbound} ${outbound}`)

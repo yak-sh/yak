@@ -26,6 +26,7 @@
 // a write to the directory nobody waits on (@yaks/egress `defer`), and a link
 // at its monthly cap is refused, saying whose limit it is and where the person
 // calling connects a key of their own.
+import { appReads } from '@yaks/platform/app-authority'
 import { namesOf, USES } from '@yaks/connections'
 import {
   type Caller,
@@ -39,7 +40,6 @@ import {
 } from '@yaks/egress'
 import { bodyOf, holding } from '@yaks/blob'
 import type { Comp } from '@yaks/graph'
-import { mode, reads } from '@yaks/member'
 import { ctxOf } from './connections.ts'
 import { storesOf } from './attached.ts'
 import { bound, type Env } from './env.ts'
@@ -211,7 +211,7 @@ let callerOf = ({ app, who }: Asked): Caller => ({
 export let envDoor: Answer = async (asked) => {
   let { env, path, space, app, who, refuse } = asked
   if (path != '/env') return null
-  if (!reads(mode(app.access), who.role)) return refuse('not_a_reader')
+  if (!appReads(app.access, who)) return refuse('not_a_reader')
   let out: Record<string, string> = await storesOf(env, space, app)
   for (let r of await usable(ctxOf(env), callerOf(asked))) {
     let u = (r.link[USES] ?? {}) as Comp
@@ -227,7 +227,7 @@ export let envDoor: Answer = async (asked) => {
 export let fetchDoor: Answer = async (asked) => {
   let { env, req, path, app, who, json, refuse } = asked
   if (path != '/fetch') return null
-  if (!reads(mode(app.access), who.role)) return refuse('not_a_reader')
+  if (!appReads(app.access, who)) return refuse('not_a_reader')
   let to = new URL(req.url).searchParams.get('url') ?? ''
   if (!URL.canParse(to)) {
     return json(400, 'bad_url', 'url= is the whole address to call')

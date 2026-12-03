@@ -9,11 +9,12 @@ import { PLATFORM_STORE } from '@yaks/platform/names'
 import { ROUTE_MEMORY } from '@yaks/platform/route-memory'
 import {
   appStanding,
+  FRIEND_READER,
   VISIT,
   type Vouch,
   vouchOf,
 } from '@yaks/platform/app-authority'
-import { appAbout, type Row } from './directory.ts'
+import { appAbout, directory, type Row } from './directory.ts'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
 
 type Word = 'name' | 'app' | 'space' | 'access' | 'mail' | 'phone' | 'policy'
@@ -201,6 +202,13 @@ export let servingAuthority = (host: Host) => {
     req.headers.set('x-yak-policy', raw)
     req.headers.delete('x-yak-role')
     req.headers.delete(VISIT)
+    req.headers.delete(FRIEND_READER)
+    if (
+      definition.access == 'friends' && !role && person && space &&
+      await directory(host.transport()).friendOfOwner(space, person)
+    ) {
+      req.headers.set(FRIEND_READER, '1')
+    }
     if (person || via) host.vouch({ ...vouchOf(req), level: null })
     if (
       (person || via) &&

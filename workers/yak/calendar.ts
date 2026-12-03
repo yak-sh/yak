@@ -119,8 +119,9 @@ export let calendarOut = async (
   space: Space,
   app: App,
   token?: string,
+  mayRead = false,
 ): Promise<Response> => {
-  if (!token && !reads(mode(app.access), null)) {
+  if (!token && !mayRead && !reads(mode(app.access), null)) {
     return new Response('Public calendar not found.', { status: 404 })
   }
   if (req.method != 'GET' && req.method != 'HEAD') {
@@ -138,8 +139,11 @@ export let calendarOut = async (
       KERNEL,
     )
   }
+  // A feed the kernel let this caller read (a friends-only app's, `mayRead`)
+  // is read as the kernel; a public one is read as anyone may.
   let rows = await metaOf(appStore(env.STORE, space, app, env)).query(
     '.event ?doc ?created ?updated !cancelled',
+    { trusted: mayRead },
   )
-  return response(req, rows.filter(entry))
+  return response(req, rows.filter(entry), mayRead)
 }

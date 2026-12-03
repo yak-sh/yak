@@ -19,9 +19,9 @@
 // same way.
 //
 // Every text that leaves spends from the space's one budget (text-spend.ts).
+import { appReads } from '@yaks/platform/app-authority'
 import { line } from '@yaks/query'
 import { type Bundle, derivedEid } from '@yaks/graph'
-import { mode, reads } from '@yaks/member'
 import type { Answer } from './apps.ts'
 import {
   type Arrival,
@@ -85,7 +85,7 @@ export let lineAnswer: Answer = async (
 ) => {
   if (path != '/line') return null
   if (req.method != 'GET') return json(405, 'method_not_allowed')
-  if (!reads(mode(app.access), who.role)) return await refuse('not_a_reader')
+  if (!appReads(app.access, who)) return await refuse('not_a_reader')
   let number = app.phone || null
   let { campaignOf } = await import('./operator-line.ts')
   return Response.json({

@@ -13,6 +13,7 @@
 // (metered.ts `metering`). This is why the door was lifted out of the store that
 // graph.ts replaced: living beside that class dragged src/db.ts into the
 // object's graph and failed that check. That class is gone (T-33807).
+import { FRIEND_READER } from '@yaks/platform/app-authority'
 import type { Caller } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
@@ -187,6 +188,7 @@ let VOUCH = [
   'x-yak-kernel',
   'x-yak-administrative',
   'x-yak-visit',
+  FRIEND_READER,
   'x-yak-observe',
   'x-via',
   'x-yak-via',

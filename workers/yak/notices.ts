@@ -1,12 +1,12 @@
 // Subscription links are app-bound seals. Subscription rows, confirmations
 // and fan-out letters use the app's graph and its existing metered mail effect.
+import { appReads } from '@yaks/platform/app-authority'
 import { line } from '@yaks/query'
 import { type Bundle, mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
 import { parts } from '@yaks/mail'
-import { mode, reads } from '@yaks/member'
 import type { Handler } from '@yaks/effects'
 import type { Stored } from './graph.ts'
 import type { Answer } from './apps.ts'
@@ -220,7 +220,7 @@ export let notices: Answer = async (
       .includes(path)
   ) return null
   let action = path.split('/').at(-1)!
-  if (action == 'subscribe' && !reads(mode(app.access), who.role)) {
+  if (action == 'subscribe' && !appReads(app.access, who)) {
     return refuse('not_a_reader')
   }
   if (

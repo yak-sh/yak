@@ -1,5 +1,6 @@
 // Only a route's public publication may refine a sign-in card's preview.
 // Private routes never read the directory.
+import { mode, reads } from '@yaks/member'
 import type { Directory } from './directory.ts'
 import { type Host, url } from '@yaks/platform/host'
 import { destination, type Preview } from './link-preview.ts'
@@ -28,7 +29,7 @@ export let linked = async (
   }
   let { app, space } = offer
   let { shotOf } = await import('./gallery.ts')
-  let image = app.access != 'private' || app.gallery?.listedAt
+  let image = reads(mode(app.access), null) || app.gallery?.listedAt
     ? shotOf(space, app, env)
     : undefined
   return {

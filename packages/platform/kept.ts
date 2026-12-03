@@ -714,8 +714,9 @@ export let keepable = (
     (path == null
       ? declared(assets)
       : uploaded(path) || fixed(path) || !workerFirst(assets, path))) &&
-  (mode(app.access) != 'private' ||
-    offered(app) && (path == null || fixed(path)))
+  (mode(app.access) == 'public' || mode(app.access) == 'open' ||
+    mode(app.access) == 'private' && offered(app) &&
+      (path == null || fixed(path)))
 
 /** Site's half: the gateway's anonymous answer as Site keeps it, or the pass
  * every other answer is. At a session's own key (`personal`) that is only

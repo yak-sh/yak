@@ -98,7 +98,8 @@ export let sampling = (app: Pick<Offered, 'access' | 'published'>) =>
 /** Whether a stranger can open the app: one everyone shares, or a private
  * one that keeps a sample for them. */
 export let opens = (app: Offered) =>
-  app.access != 'private' || (sampling(app) && !!app.demo)
+  (app.access == 'public' || app.access == 'open') ||
+  (sampling(app) && !!app.demo)
 
 /** What a sample is made from, as one sha: the declaration and the seed
  * files' own shas, so a republish that changed neither is the same sample. */

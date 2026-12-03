@@ -55,6 +55,7 @@
  * @module
  */
 import { type Level, type Mode, mode, reads } from '@yaks/member'
+import { appReads } from './app-authority.ts'
 import { decoded } from './files.ts'
 import { type Host, spaceHost, url } from './host.ts'
 import { PLATFORM_STORE } from './names.ts'
@@ -340,6 +341,7 @@ export type Asking = {
   person: string | null
   role: Level | null
   guest?: boolean
+  friend?: boolean
 }
 
 /** Whether a visitor may see an app's page: `page`, else `sign-in` for
@@ -394,11 +396,7 @@ export type Door =
  * wrong address gets, whether the app exists being its owner's to tell.
  */
 export let seen = (access: Mode, who: Asking, itself = false): Seen =>
-  itself || reads(mode(access), who.role)
-    ? 'page'
-    : who.person
-    ? 'nothing'
-    : 'sign-in'
+  itself || appReads(access, who) ? 'page' : who.person ? 'nothing' : 'sign-in'
 
 /** Which door `path`, from an app's root, goes to for `who`, on an app of
  * `access`; `itself` where the app's own worker is asking. */
@@ -429,7 +427,7 @@ export let door = (
     // tell them.
     if (path == DATA || path == DATA_SCRIPT || path.startsWith(DATA_ASSETS)) {
       if (!who.person) return { to: 'data', part: 'sign-in' }
-      if (!who.role || !reads(mode(access), who.role)) {
+      if ((!who.role && !who.friend) || !appReads(access, who)) {
         return { to: 'data', part: 'nothing' }
       }
       if (path == DATA_SCRIPT) return { to: 'data', part: 'script' }

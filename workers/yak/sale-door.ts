@@ -1,5 +1,6 @@
 // The customer door returns one checked receipt or artifact. The seller's
 // graph remains behind its existing editor authority.
+import { appReads } from '@yaks/platform/app-authority'
 import type { Bundle, Comp } from '@yaks/graph'
 import { createElement as h, type ReactNode } from 'react'
 import { Stack } from '@yaks/ui/parts'
@@ -223,7 +224,7 @@ let accessFilter = (who: Buyer): Built | null => {
 
 let subscription = async (at: Asked) => {
   if (at.req.method != 'GET') return at.json(405, 'method_not_allowed')
-  if (!reads(mode(at.app.access), at.who.role)) return at.refuse('not_a_reader')
+  if (!appReads(at.app.access, at.who)) return at.refuse('not_a_reader')
   let params = new URL(at.req.url).searchParams
   let buyer = params.get('buyer')
   if (params.has('buyer') && !editor(at)) {
@@ -415,7 +416,7 @@ let givingSource = (at: GivingAt) => {
   return {
     slug: app.slug,
     title: app.title || app.slug,
-    public: app.access != 'private',
+    public: reads(mode(app.access), null),
     link: new URL('api/pay/give', appUrl(space, app, env)).href,
     store: {
       read: store.query,

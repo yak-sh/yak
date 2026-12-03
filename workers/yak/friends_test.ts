@@ -553,3 +553,118 @@ test('app friends require the player’s consent and a play invite reaches both 
   assertEquals((await read(APP_FRIEND)).length, 1)
   await change('source-revoke')
 })
+
+test('a friends-only release follows confirmation and removal across its read doors', async () => {
+  let [owner, friend] = await Promise.all([signIn(k), signIn(k)])
+  let space = await k.dir.own(owner.person)
+  let agent = tools(owner)
+  let slug = 'friends-only'
+  let ask = (path: string, p?: typeof owner, init?: RequestInit) =>
+    k.at(`${space.slug}.${k.host}`, `/${slug}/${path}`, {
+      ...init,
+      headers: { ...init?.headers, ...(p ? { cookie: p.cookie } : {}) },
+    })
+  await agent.tool('app_new', { slug, title: 'Friends-only calendar' })
+  assertEquals((await k.dir.app(space, slug))?.access, 'public')
+  await agent.tool('app_files', {
+    app: slug,
+    op: 'write',
+    path: 'club.txt',
+    content: 'Club meeting',
+  })
+  await agent.tool('app_deploy', { app: slug })
+  await agent.tool('graph_apply', {
+    app: slug,
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      doc: { title: 'Club meeting' },
+      event: { starts: '2026-11-08T15:00:00Z' },
+    }],
+  })
+  let publicFile = await ask('api/public/club', owner, {
+    method: 'PUT',
+    body: 'Club meeting',
+  })
+  assertEquals(publicFile.status, 200, await publicFile.text())
+  let upload = await ask('api/blob', owner, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: 'Club meeting',
+  })
+  assert(upload.ok, await upload.clone().text())
+  let kept = await upload.json()
+  let named = await ask('club.txt', owner)
+  let source = await named.text()
+  assertStringIncludes(source, 'Club meeting')
+  let paths = [
+    '',
+    'club.txt',
+    'club',
+    'api/query?q=.event',
+    'api/vocab',
+    'api/release?version=1',
+    `api/blob/${kept.eid}`,
+    'manifest.webmanifest',
+    'calendar.ics',
+  ]
+
+  let allowed = async (caller: typeof owner) => {
+    for (let path of paths) {
+      let read = await ask(path, caller)
+      assert(
+        read.ok || [302, 307].includes(read.status),
+        `${path}: ${read.status} ${await read.text()}`,
+      )
+      assertStringIncludes(
+        read.headers.get('cache-control') ?? '',
+        'no-store',
+        path,
+      )
+    }
+  }
+  let denied = async (caller?: typeof owner) => {
+    for (let path of paths) {
+      let read = await ask(path, caller)
+      assert(
+        [401, 403, 404].includes(read.status) ||
+          !caller && read.status == 303 &&
+            (read.headers.get('location') ?? '').includes('login'),
+        `${path}: ${read.status} ${await read.text()}`,
+      )
+    }
+  }
+
+  await agent.tool('app_set', { app: slug, access: 'friends' })
+  assertEquals((await k.dir.app(space, slug))?.access, 'friends')
+  await agent.tool('friend_add', { person: friend.person })
+  await denied()
+  await denied(friend)
+  await allowed(owner)
+
+  await tools(friend).tool('friend_add', { person: owner.person })
+  await allowed(friend)
+  let query = await ask('api/query?q=.event%20%3Fdoc', friend)
+  assertStringIncludes(await query.text(), 'Club meeting')
+  let write = await ask('api/apply', friend, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify([{ doc: { title: 'Not a writer' } }]),
+  })
+  assertEquals(write.status, 403)
+
+  let app = (await k.dir.app(space, slug))!
+  // Ordinary grants still work once friendship no longer supplies access.
+  await k.dir.stamp({
+    entities: [{
+      entity: { eid: '$grant' },
+      grant: { app: app.eid, person: friend.person, access: 'editor' },
+    }],
+  })
+  await agent.tool('friend_remove', { person: friend.person })
+  await allowed(friend)
+  let grant = (await k.dir.grant(app, friend.person))!
+  await k.dir.stamp({
+    entities: [{ entity: { eid: grant.eid }, $delete: true }],
+  })
+  await denied(friend)
+})

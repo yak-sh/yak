@@ -2,6 +2,8 @@ import type {
   Answer as TransferAnswer,
   Offer as TransferOffer,
 } from '@yaks/platform/app-transfer'
+import { type Mode, MODES } from '@yaks/member'
+import { ownerFriend } from '@yaks/platform/friends'
 import { appStanding } from '@yaks/platform/app-authority'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import { RECENT } from '@yaks/platform/versions'
@@ -460,8 +462,8 @@ export type Held = {
   sent: string | null
 }
 /** The modes an app's `access.mode` takes, from everyone to its own people. */
-export let MODES = ['public', 'open', 'private'] as const
-export type Access = typeof MODES[number]
+export { MODES }
+export type Access = Mode
 
 /** Every address an app answered at: the slug it wears now, then the ones a
  * rename left behind (`former.slugs`, space-separated). */
@@ -2007,7 +2009,7 @@ let offering = (rows: ReadRow[]): OnOffer[] => {
     ) => [row.entity.eid, spaceOf(row)]),
   )
   return rows.filter((row) => row.app).map(appOf)
-    .filter((app) => app.published && !app.trashed)
+    .filter((app) => app.published && !app.trashed && app.access != 'friends')
     .sort((a, b) => b.published!.at.localeCompare(a.published!.at))
     .flatMap((app) => {
       let space = spaces.get(app.space)
@@ -4017,7 +4019,8 @@ export let directoryRows = (rows: {
     // came from — an offer is an app, so this is one row read two ways.
     offered: async (name: string) => {
       let row = await one(line`.published.name=${name}&.app`)
-      return row?.app ? await self.appAt(row.entity.eid) : null
+      let offer = row?.app ? await self.appAt(row.entity.eid) : null
+      return offer?.app.access == 'friends' ? null : offer
     },
     // The skill offered under a platform-wide name, or one by its eid, with
     // the space it came from: a trashed space offers nothing, as `offering`
@@ -4849,6 +4852,8 @@ export let directoryRows = (rows: {
           ? [{ person: idOf(r.member.person)!, role: r.member.role as Role }]
           : []
       ),
+    friendOfOwner: (space: string, person: string) =>
+      ownerFriend(query, space, person),
     // Everyone who owns a space, by person eid.
     owners: async (space: Space): Promise<string[]> =>
       (await query(line`.member.space=${space.eid}&.member.role=owner`))

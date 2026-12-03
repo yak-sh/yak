@@ -241,7 +241,7 @@ import {
 import { sessionCookie } from './browser-cookie.ts'
 import { noted, refusal, serving } from './unseen.ts'
 import { door as reportDoor, flood } from '@yaks/tracker/report'
-import { appStanding, writer } from '@yaks/platform/app-authority'
+import { appReads, appStanding, writer } from '@yaks/platform/app-authority'
 import { ADDRESS } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
 import { background, caught, defect, failing, refusing } from './defects.ts'
@@ -593,7 +593,7 @@ let namedClient = async (req: Request, env: Env, path: string) => {
 // (public/visit.js, `barOf`): decided as it is served, so every version and
 // release an app serves wears them, and none of their files change.
 let appPreview = (app: App, at: string): Preview =>
-  app.access == 'private' ? APP : {
+  !reads(mode(app.access), null) ? APP : {
     title: app.title || app.slug,
     description: app.published?.about,
     image: app.screenshot ? `${at}api/blob/${app.screenshot}` : undefined,
@@ -1684,13 +1684,18 @@ let reporting = (
   res: Response,
   req: Request,
   at: string,
-  app: Pick<App, 'preview'> | null,
+  app: Pick<App, 'preview' | 'access'> | null,
 ) => {
   // A socket is not a page: the 101 carries the runtime's own `webSocket`,
   // which no Response constructor here can copy, and nothing about it reports.
   if (res.status == 101) return res
   let headers = new Headers(res.headers)
-  if (app?.preview) headers.set('x-robots-tag', 'noindex, nofollow')
+  if (app?.preview || app?.access == 'friends') {
+    headers.set('x-robots-tag', 'noindex, nofollow')
+  }
+  if (app?.access == 'friends') {
+    headers.set('cache-control', 'private, no-store')
+  }
   headers.set(
     'reporting-endpoints',
     `yak="${
@@ -1800,7 +1805,7 @@ export let acting = (env: Env, space: Space, app: App, who: Who) => {
       }
     },
     query: (line: string) => {
-      if (!reads(mode(app.access), who.role)) no('not_a_reader')
+      if (!appReads(app.access, who)) no('not_a_reader')
       return queried(env, space, app, who, lined(line))
     },
   }
@@ -1815,7 +1820,7 @@ let appDoor = async (
   worker: (req: Request) => Promise<Response | null>,
 ): Promise<Response | null> => {
   let { env, req, path, space, app, who, refuse, json } = asked
-  let mayUse = reads(mode(app.access), who.role)
+  let mayUse = appReads(app.access, who)
   let fingerprint = fingerprintPath(path)
   if (fingerprint) {
     if (req.method != 'GET' && req.method != 'HEAD') {
@@ -2179,7 +2184,7 @@ let appDoor = async (
   }
   if (path == '/copy') {
     if (req.method != 'GET') return json(405, 'method_not_allowed')
-    if (!reads(mode(app.access), who.role)) return refuse('not_a_reader')
+    if (!appReads(app.access, who)) return refuse('not_a_reader')
     let words = await copyFor(env, space, app, req, mount)
     return Response.json(words?.copy ?? {}, {
       headers: {
@@ -2215,7 +2220,7 @@ let appDoor = async (
   }
   if (path == '/copy/suggest') {
     if (req.method != 'POST') return json(405, 'method_not_allowed')
-    if (!reads(mode(app.access), who.role) || sandboxed(app)) {
+    if (!appReads(app.access, who) || sandboxed(app)) {
       return refuse('not_a_reader')
     }
     if (!req.headers.get('content-type')?.startsWith('application/json')) {
@@ -2401,7 +2406,7 @@ let queryStore = async (
   let { req, env, space, app, who } = ask
   let headers = await pageVouch(ask, dir, c, true)
   if (headers instanceof Response) return headers
-  if (!reads(mode(app.access), who.role)) return ask.refuse('not_a_reader')
+  if (!appReads(app.access, who)) return ask.refuse('not_a_reader')
   // The page writes its filter as the query string itself, or escaped once
   // as `?q=`, and either way in the page's grammar (`id=`, `limit=`), which
   // @yaks/platform/page-wire `lineOf` turns into the Store's line. The ask
@@ -2491,7 +2496,7 @@ export let storeApi = async (
     ['/apply', '/ws', '/vocab', '/vocab.json'].includes(path),
   )
   if (headers instanceof Response) return headers
-  let mayRead = reads(mode(app.access), who.role)
+  let mayRead = appReads(app.access, who)
   let mayPost = edits(mode(app.access), who.role)
   // Who is looking, before the first write (T-32679), as @yaks/api's `/who`
   // answers it: the actor the store signs this caller's writes as, and beside
@@ -2861,7 +2866,7 @@ export let shelf = (apps: App[], who: Who) => {
   let all = here.filter((a) =>
     !a.trashed && (writes(who.role) || !!a.version || !!a.publishing?.length)
   )
-  let mine = all.filter((a) => reads(mode(a.access), who.role))
+  let mine = all.filter((a) => appReads(a.access, who))
   return { here, all, mine }
 }
 
@@ -2890,6 +2895,9 @@ export let index = async (
       page: redirect(hostUrl(env, dashboardPath(space.slug))),
       alone: null,
     }
+  }
+  if (who.person && !who.role && apps.some((app) => app.access == 'friends')) {
+    who = { ...who, friend: await dir?.friendOfOwner(space.eid, who.person) }
   }
   let { all, mine } = shelf(apps, who)
   let warming = warmable(mine).filter((app) => app.worker !== '')
@@ -3260,7 +3268,7 @@ let routeApp = (
                 let app = candidate(page)
                 if (
                   !page.space || page.space.trashed || !app || app.trashed ||
-                  sandboxed(app)
+                  app.access == 'friends' || sandboxed(app)
                 ) return false
                 let role = page.role ?? page.grants?.get(app.eid) ?? null
                 return (reading ? reads : edits)(mode(app.access), role)
@@ -3499,7 +3507,9 @@ let appAccess = async (
       who.session,
     )}/`
     : bare
-  let earlier = await beforeGuest?.(req, path, who, paper)
+  let earlier = app.access != 'friends'
+    ? await beforeGuest?.(req, path, who, paper)
+    : null
   if (earlier) return earlier
   // A guest of this one app (T-37615). The roster is read space-wide, so
   // somebody invited to a single app holds no seat and the answer above is
@@ -3515,6 +3525,17 @@ let appAccess = async (
       ? grants.has(app.eid) ? { access: grants.get(app.eid)! } : null
       : await c.time('guest', () => dir.grant(app!, who.person!))
     if (held) who = { ...who, ...appStanding(who.role, held.access) }
+  }
+  if (app.access == 'friends' && !appReads(app.access, who)) {
+    if (who.person && await dir.friendOfOwner(space.eid, who.person)) {
+      who = { ...who, friend: true }
+    } else {
+      return path.startsWith('/api/')
+        ? apiAsk(req, env, dir, space, app, path, who).refuse('not_a_reader')
+        : who.person
+        ? nothingHere(env)
+        : redirect(signInAt(req.url, env), 303)
+    }
   }
   // A stranger at a private published app is served the app from its sample,
   // or from a store of their own once they have written (visit.ts, D-134327),
@@ -3613,6 +3634,7 @@ let publicData = (app: App, req: Request, path: string) =>
 
 let aheadOfApp = async (
   env: Env,
+  dir: Directory,
   { space, read: { home } }: AppRoute,
   req: Request,
   who: Who,
@@ -3621,6 +3643,16 @@ let aheadOfApp = async (
 ) => {
   let url = new URL(req.url)
   if (edge && claims(home, url.pathname)) return passed()
+  if (home?.access == 'friends' && claims(home, url.pathname)) {
+    let held = who.person && await dir.grant(home, who.person)
+    who = { ...who, ...appStanding(who.role, held ? held.access : null) }
+    if (!appReads(home.access, who)) {
+      if (!who.person || !await dir.friendOfOwner(space.eid, who.person)) {
+        return null
+      }
+      who = { ...who, friend: true }
+    }
+  }
   let early = await firstly(env, space, home, req, who, c)
   // The answer is the home app's, so it reports as the home app — and is
   // counted as the home app's page view — at the bare hostname, which is
@@ -3813,6 +3845,24 @@ let served = async (
   let { front, bare } = step
   let app = step.app
   let path = step.path
+  let accessFor = () =>
+    appAccess(
+      req,
+      env,
+      c,
+      dir,
+      visitor,
+      step,
+      identified,
+      (request, path, who, paper) =>
+        !front && !bearing(request) && !paper && !webPath(path)
+          ? aheadOfApp(env, dir, step, request, who, c, edge)
+          : Promise.resolve(null),
+      birth,
+    )
+  if (edge && app.access == 'friends') return passed()
+  let restricted = app.access == 'friends' ? await accessFor() : null
+  if (restricted instanceof Response) return restricted
   let install = installFile(path)
   if (install && (req.method == 'GET' || req.method == 'HEAD')) {
     if (
@@ -3829,12 +3879,14 @@ let served = async (
       app,
       bare,
       install,
-      reads(mode(app.access), role),
+      !!restricted || reads(mode(app.access), role),
     )
     return edge && answer.headers.get('cache-control')?.includes('immutable')
       ? marked(keep(answer, space, app))
       : edge
       ? passed()
+      : restricted
+      ? reporting(answer, req, bare, app)
       : answer
   }
   if (path == APP_WARM && (req.method == 'HEAD' || req.method == 'GET')) {
@@ -3843,7 +3895,7 @@ let served = async (
       routing.role,
       person ? routing.grants?.get(app.eid) : null,
     )
-    if (app.worker !== '' && reads(mode(app.access), role)) {
+    if (app.worker !== '' && (restricted || reads(mode(app.access), role))) {
       warmApp(env, space, app)
     }
     return new Response(null, {
@@ -3970,29 +4022,23 @@ let served = async (
         space!,
         app!,
         req,
-        walls
+        restricted?.who ?? (walls
           ? { person: null, role: null }
-          : await whoIs(req, env, seatOf, space!.eid, dir),
+          : await whoIs(req, env, seatOf, space!.eid, dir)),
       ))
-    if (own && own.status != 404) return own
+    if (own && own.status != 404) {
+      return restricted ? reporting(own, req, bare, app) : own
+    }
     await own?.body?.cancel()
     let { calendarOut } = await import('./calendar.ts')
-    return calendarOut(req, env, space, app, calendarToken)
+    return reporting(
+      await calendarOut(req, env, space, app, calendarToken, !!restricted),
+      req,
+      bare,
+      app,
+    )
   }
-  let access = await appAccess(
-    req,
-    env,
-    c,
-    dir,
-    visitor,
-    step,
-    identified,
-    (request, path, who, paper) =>
-      !front && !bearing(request) && !paper && !webPath(path)
-        ? aheadOfApp(env, step, request, who, c, edge)
-        : Promise.resolve(null),
-    birth,
-  )
+  let access = restricted ?? await accessFor()
   if (access instanceof Response) return access
   ;({ req, url, path, app } = access)
   let {

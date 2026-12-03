@@ -4,13 +4,13 @@
 // uploaded document cited with its document.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meaning } from '@yaks/host'
+import { appReads } from '@yaks/platform/app-authority'
 import { keywords } from '@yaks/fts'
 import { speech } from '@yaks/platform/document-ocr'
 import { ANSWER } from './documents.ts'
 import type { Answer, Asked } from './apps.ts'
 import { appStore } from './directory.ts'
 import { KERNEL } from './meta.ts'
-import { mode, reads } from '@yaks/member'
 import { modelAccess, modelRun } from './models.ts'
 import { caught } from './defects.ts'
 
@@ -216,7 +216,7 @@ export let documents: Answer = async (asked) => {
   let { path, req, who, app, refuse, json } = asked
   if (path != '/documents/search' && path != '/documents/ask') return null
   if (req.method != 'POST') return json(405, 'method_not_allowed')
-  if (!reads(mode(app.access), who.role)) return refuse('not_a_reader')
+  if (!appReads(app.access, who)) return refuse('not_a_reader')
   let body = await req.json().catch(() => null) as {
     words?: unknown
     semantic?: unknown

@@ -5,8 +5,8 @@ guide:
   slug: sharing
   brief: access settings, inviting people, building installable apps, publishing and installing
   description: >-
-    Who may read and write an app (the public, open and private access
-    settings), inviting people with member_add to one app or the whole space,
+    Who may read and write an app (the public, open, private and friends
+    access settings), inviting people with member_add to one app or the whole space,
     roles, inviting a friend to yaks.app with your own invite,
     letting the people an app's own rows list join it (join in
     vocab.json), a stranger's own copy of a private published app, kept by
@@ -126,6 +126,15 @@ to anyone at its path; that is how a private app puts a page on the public web
 worker's code decides who gets in. Use it to write an access rule finer than the
 three settings, such as an invitation code that opens one household's row and no
 other. See `env.APP` in [Backend Code](./code.md).
+
+**`friends`** — the space's owners and members, people granted the app, and the
+confirmed friends of a space owner can read; writing still needs a writer role,
+so a friend who should change things gets a grant (`member_add` with `friend`
+and `app`). Only a space owner can choose it. Everyone else is answered as for
+`private`, and nothing is served to them first: no published file, and not the
+app's `worker.js`. A friend who is removed, or whose friendship was never
+confirmed, loses access at once, open pages included. A friends-only app is
+never listed in the gallery or indexed by search engines.
 
 A private app that is published (`app_publish`) answers strangers differently;
 see "A stranger at a private published app" below.

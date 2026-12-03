@@ -60,7 +60,7 @@ import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
 import { WAITED } from '@yaks/platform/operator-timing'
 import { firstPreview, toolDraft } from '@yaks/platform/draft-choice'
-import { writes } from '@yaks/member'
+import { mode, reads, writes } from '@yaks/member'
 import { ours } from './asking.ts'
 import { compiled, pageInputs } from './esbuild.ts'
 import { configured } from './deploy_worker.ts'
@@ -1183,7 +1183,7 @@ let released = async (
       value,
     }
   }
-  let signed = app.access == 'private' && who.person
+  let signed = !reads(mode(app.access), null) && who.person
   let cookies = signed
     ? [await signedIn(ctx.env, who.person!, space, new URL(at).host)]
     : []

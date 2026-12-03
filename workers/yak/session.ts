@@ -31,6 +31,7 @@ import type { Claims } from './lib/token.ts'
 import * as browsers from './browser-sessions.ts'
 import { HOST_COOKIE, sessionCookie } from './browser-cookie.ts'
 
+import { FRIEND_READER } from '@yaks/platform/app-authority'
 import type { ServiceAuthority } from '@yaks/connections'
 
 export type Who = {
@@ -49,6 +50,7 @@ export type Who = {
    * CLI), by its name; absent for the person at their own browser. */
   agent?: string
   role: Role | null
+  friend?: boolean
   /** The instrument the kernel verified, independent of the person's level. */
   via?: string
   /** The role above is held by a grant on the one app this request is for,
@@ -198,6 +200,7 @@ export let vouched = (who: Who): Record<string, string> => ({
     ? { 'x-yak-browsers': who.browsers.join(',') }
     : {}),
   ...(who.administrative ? { 'x-yak-administrative': '1' } : {}),
+  ...(who.friend ? { [FRIEND_READER]: '1' } : {}),
   ...(who.visit ? { 'x-yak-visit': '1' } : {}),
 })
 
@@ -224,6 +227,7 @@ export let vouchedAs = (headers: Headers): Who => {
     ...(headers.get('x-yak-administrative') == '1'
       ? { administrative: true }
       : {}),
+    ...(headers.has(FRIEND_READER) ? { friend: true } : {}),
     ...(headers.get('x-yak-visit') == '1' ? { visit: { kept: false } } : {}),
   }
 }

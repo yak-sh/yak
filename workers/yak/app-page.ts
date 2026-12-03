@@ -14,6 +14,7 @@
 // the gallery has listed it (gallery.ts). Unpublishing takes it away at once,
 // since it reads the offers (`shown`) and is served uncached, as the install
 // page is.
+import { mode, reads } from '@yaks/member'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { caught } from './defects.ts'
@@ -32,7 +33,7 @@ export let page = (a: Shown, env: Host = {}) => {
   // A stranger who cannot open it is offered the copy and nothing to open.
   let opened = openable(a, env)
   let listed = !!a.app.gallery?.listedAt
-  let shot = a.shot && (a.app.access != 'private' || listed) ? a.shot : ''
+  let shot = a.shot && (reads(mode(a.app.access), null) || listed) ? a.shot : ''
   let small = (...said: ReactNode[]) =>
     h('p', { className: 'Note Note-small' }, ...said)
   return drawn(

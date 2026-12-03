@@ -839,7 +839,8 @@ app_set:
     redirects there until another app takes it. A trashed app releases its
     slug immediately. A slug another live app holds is refused with that app and a free slug to use. access is app_new's choice:
     'public' (the default: anyone reads, members with write permission change
-    data), 'open' (everyone with the link writes) or 'private' (members only).
+    data), 'open' (everyone with the link writes), 'private' (members only),
+    or 'friends' (also readable by confirmed friends of a space owner).
     home makes this app the space's front page, what <space>.yaks.app/ opens; no
     app is the front page just by being created. home: false removes this app as
     the front page if it is one, never another app; with none, the space address

@@ -361,7 +361,8 @@ export let pictures = (all: Shown[], env: Host = {}): Shown[] =>
 // Whom an offered app's picture is for: anyone, for a public app; a private
 // one's only while it is listed or the home page features it.
 let showing = ({ space, app }: { space: Space; app: App }) =>
-  app.access != 'private' || !!app.gallery?.listedAt || featured(space, app)
+  app.access != 'friends' &&
+  (app.access != 'private' || !!app.gallery?.listedAt || featured(space, app))
 
 /** An offered app's selected image: a public app's whenever it is offered, as
  * its own `/api/blob` serves it to anyone; a private app's with its listing, or

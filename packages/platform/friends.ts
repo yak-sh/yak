@@ -14,7 +14,7 @@ import { hook } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
 import { edgeEid } from '@yaks/edge'
 import { after, each } from '@yaks/fp'
-import { line } from '@yaks/query'
+import { type Line, line, sub } from '@yaks/query'
 
 /** The relationship role a friend's side carries. */
 export let FRIEND = 'friend'
@@ -114,6 +114,28 @@ export let standings = (
     if (standing) out.set(other, { standing, at })
   }
   return out
+}
+
+/** Read the owners of one space alongside the approved sides involving this
+ * reader. Both halves come from the same directory snapshot. */
+export let ownerFriend = (
+  read: (q: Line) => Bundle[] | Promise<Bundle[]>,
+  space: string,
+  person: string,
+) => {
+  let owners = line`.member.space=${space}&.member.role=owner`
+  let sides =
+    line`.relationship.role=${FRIEND}&.decided.verdict=approved&(.edge.from=${person}|.edge.to=${person})`
+  return after(
+    read(line`(${sub(owners)})|(${sub(sides)})`),
+    (rows) => {
+      let standing = standings(person, rows)
+      return rows.some((row) => {
+        let member = part(row, 'member')
+        return member && standing.get(id(member.person))?.standing == 'friend'
+      })
+    },
+  )
 }
 
 /** The confirmed friends of people whose presence changed. */

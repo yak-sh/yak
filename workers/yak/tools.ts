@@ -125,7 +125,7 @@ import {
   withoutJoin,
 } from '@yaks/platform/manifest'
 import { commandsOf } from '@yaks/platform/app-commands'
-import { mode, reaches } from '@yaks/member'
+import { mode, reaches, reads } from '@yaks/member'
 import type { PropSchema, VocabDoc } from '@yaks/vocab'
 import type { Props, Sheet } from './csv.ts'
 import {
@@ -603,7 +603,8 @@ let ACCESS = {
     'open, anyone with the link adds to it too and changes only what they ' +
     'added, which is what a vote page, a guest book or a signup sheet ' +
     'needs; private, nobody but the person ' +
-    'and invited members may read; writing still needs a writer role',
+    'and invited members may read; friends, confirmed friends of a space ' +
+    'owner may also read. Both modes require a writer role to write',
 }
 
 let ROLES: Role[] = ['owner', 'editor', 'viewer']
@@ -2259,7 +2260,7 @@ let published = async (
       : null
     message = changeNote(live, pinned)
   }
-  let view = index && stagedApp.access != 'private'
+  let view = index && reads(mode(stagedApp.access), null)
     ? await releaseView(release, index, parsed.config)
     : null
   let recording: Parameters<typeof releaseRecord> = [
@@ -4182,6 +4183,8 @@ let SANDBOX: Row[] = machineDeclared().map((t) => {
 let told = (access: Access) =>
   access == 'open'
     ? 'anyone with the link can use it, signed in or not'
+    : access == 'friends'
+    ? 'space owners, confirmed friends of a space owner and people with an app grant can read it'
     : access == 'private'
     ? 'only its members can see it; member_add mails an invitation to one'
     : 'anyone with the link can see it; only its members can change it'
@@ -4934,9 +4937,13 @@ let OURS: Row[] = [
       paused(ctx, space)
       let s = fresh(args.slug, 'slug')
       let previews = previewing(space)
+      let chosen = args.access == null ? 'public' : access(args.access)
+      if (chosen == 'friends' && who.role != 'owner') {
+        throw refuse('access', `not an owner of ${space.slug}`)
+      }
       let row = born(space, s, {
         title: titled(args.title),
-        access: args.access == null ? 'public' : access(args.access),
+        access: chosen,
         previews,
       })
       // The plan's app ceiling (T-32758), at the one door that adds one.
@@ -6904,6 +6911,12 @@ let OURS: Row[] = [
       let title = args.title == null ? null : titled(args.title)
       let to = args.slug == null ? null : fresh(args.slug, 'slug')
       let open = args.access == null ? null : access(args.access)
+      if (
+        (open == 'friends' || app.access == 'friends' && open) &&
+        who.role != 'owner'
+      ) {
+        throw refuse('access', `not an owner of ${space.slug}`)
+      }
       if (open && open != 'private' && app.preview) {
         throw refuse('access', HELD(app.preview.site))
       }

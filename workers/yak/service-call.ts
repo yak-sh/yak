@@ -1,4 +1,5 @@
 // The service door admits one operation, carrying no merchant membership.
+import { appReads } from '@yaks/platform/app-authority'
 import { line } from '@yaks/query'
 import type { Comp } from '@yaks/graph'
 import {
@@ -21,7 +22,6 @@ import { asCaller, type Ctx, refuse } from './tool.ts'
 import { vouched, type Who } from './session.ts'
 import type { Command } from './declared.ts'
 import { opened, seal } from './lib/token.ts'
-import { mode, reads } from '@yaks/member'
 import { atApp } from '@yaks/platform/visits'
 import {
   serviceRead as read,
@@ -36,7 +36,7 @@ export let serviceUser = (app: App, who: Who) => {
   let caller = atApp(who)
   if (
     !caller.person || caller.person == app.eid ||
-    !reads(mode(app.access), caller.role)
+    !appReads(app.access, caller)
   ) throw refuse('access', 'Use the source app as a signed-in person')
   return { ...caller, person: caller.person }
 }

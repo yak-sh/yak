@@ -84,10 +84,11 @@
           "enum": [
             "public",
             "open",
-            "private"
+            "private",
+            "friends"
           ],
           "default": "public",
-          "description": "public: anyone reads. open: anyone reads and writes. private: only those with a permission see it."
+          "description": "public: anyone reads. open: anyone reads and writes. private: only those with a permission see it. friends: as private, and confirmed friends of a space owner also read."
         }
       }
     },
