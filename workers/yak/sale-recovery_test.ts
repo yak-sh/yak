@@ -1,8 +1,9 @@
 import { assert, assertEquals, assertObjectMatch } from '@std/assert'
+import { backoff } from '@yaks/durable-object/resets'
 import { derivedEid } from '@yaks/graph/identity'
 import { mint } from '@yaks/graph/mint'
 import { line } from '@yaks/query'
-import { cleanup, test } from '@yaks/testing'
+import { cleanup, clock, test } from '@yaks/testing'
 import { resolvers } from '@yaks/fp'
 import { owed } from '@yaks/mail'
 import { appStore, stamp } from './directory.ts'
@@ -18,7 +19,8 @@ let NAME = 'ada/cookbook.aaa111'
 let SENT = '2026-09-06T14:20:00.000Z'
 let receipt = (session: string) => derivedEid(`${orderEid(session)}-letter`)
 
-let { env, dir, files } = platform(SECRET)
+let time = clock(Date.now())
+let { env, dir, files } = platform(SECRET, { CLOCK: time })
 let states: ReturnType<typeof state>[] = []
 let open = (
   checkpoint?: ReturnType<typeof states[number]['storage']['checkpoint']>,
@@ -31,7 +33,8 @@ let current = open()
 let during = resolvers<void>()
 let release = resolvers<void>()
 let arrived = resolvers<void>()
-let pausing = false
+let attempts: ReturnType<typeof state>[] = []
+let duringOrder = line`.entity.eid=${orderEid('during')}`
 let directory = env.STORE
 env.STORE = {
   ...directory,
@@ -39,9 +42,13 @@ env.STORE = {
     id == NAME
       ? {
         fetch: (request: Request) => {
-          let response = current.store.fetch(request)
-          let query = new URL(request.url).searchParams.get('q')
-          if (pausing && query?.includes(orderEid('during'))) {
+          let { store, context } = current
+          let response = store.fetch(request)
+          let url = new URL(request.url)
+          if (
+            url.pathname == '/query' && url.searchParams.get('q') == duringOrder
+          ) {
+            attempts.push(context)
             arrived.resolve()
           }
           return response
@@ -143,7 +150,6 @@ test('an app rewind keeps the paid orders, refund marks and sent receipts while 
       throw new Error('The rewind finished without reaching the pause')
     }),
   ])
-  pausing = true
   let paid = payment('during')
   try {
     await Promise.race([
@@ -156,7 +162,9 @@ test('an app rewind keeps the paid orders, refund marks and sent receipts while 
     release.resolve()
   }
   assertEquals((await first).orders, 2)
-  await paid
+  await time.advance(backoff.pauses[0]!)
+  assertEquals(attempts.map((context) => states.indexOf(context)), [0, 1])
+  assertEquals(await paid, `${app.slug}: paid 1200`)
 
   let [keptNote] = await graph.query(line`.entity.eid=${note}`)
   assertObjectMatch(keptNote, { doc: { title: 'before the rewind' } })
