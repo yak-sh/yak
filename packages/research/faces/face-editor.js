@@ -6,7 +6,7 @@ import {
   Combobox,
   Float,
   IconButton,
-  Surface,
+  Popover,
 } from '@yaks/ui/parts'
 import { useRows } from '@yaks/ux'
 import {
@@ -269,8 +269,8 @@ export function FaceEditor({
     input(value)
     field.current?.focus({ preventScroll: true })
   }
-  const editor = h(
-    Surface.Raised,
+  const body = h(
+    Popover.Body,
     {
       as: 'section',
       className: 'FaceReview_Popover',
@@ -478,5 +478,10 @@ export function FaceEditor({
       answers.error && h('small', { role: 'status' }, answers.error),
     ),
   )
+  const editor = h(Popover, {
+    as: 'div',
+    className: 'FaceReview_PopoverShell',
+    'data-open': '',
+  }, body)
   return compact ? editor : h(Float, { anchor: trigger, side: 'below' }, editor)
 }

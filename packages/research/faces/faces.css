@@ -1,13 +1,15 @@
 .Modal.FaceReview {
   --face-canvas: #202624;
-  --face-panel: #f8f6ee;
-  --face-ink: #202a25;
-  --face-muted: #506257;
-  --face-line: #d8dfd6;
+  --tap: 44px;
   --face-accent: #a5ebc4;
   inset: var(--face-top, 0) auto auto var(--face-left, 0);
   width: var(--face-width, 100%);
   height: var(--face-height, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   padding: 0;
   overflow: hidden;
 }
@@ -33,27 +35,27 @@
   background: var(--face-canvas);
   color: #f9f8f1;
 }
-.FaceReview .FaceReview_Bar {
-  display: flex;
-  gap: .45rem;
-  align-items: center;
-  flex-wrap: nowrap;
-  padding: max(.55rem, env(safe-area-inset-top)) .85rem .55rem;
-  border-bottom: 1px solid #394740;
-  background: #292f2b;
-}
 .FaceReview_Actions {
   display: flex;
   align-items: center;
-  gap: inherit;
+  flex-wrap: wrap;
+  gap: .25rem;
 }
 .FaceReview .FaceReview_Head {
   margin: 0;
+  align-content: center;
+  border-bottom: 1px solid #394740;
   padding: max(.2rem, env(safe-area-inset-top))
     max(.6rem, env(safe-area-inset-right)) .2rem
     max(.6rem, env(safe-area-inset-left));
   background: #292f2b;
   color: inherit;
+}
+.FaceReview_Head .Card_Name {
+  align-items: center;
+}
+.FaceReview_Head .Card_Actions {
+  justify-content: flex-start;
 }
 .FaceReview_Head :is(.Modal_Title, .Modal_Close) {
   color: inherit;
@@ -104,9 +106,7 @@
 }
 .FaceReview .FaceReview_DetailsPanel {
   --app-panel-width: min(25vw, 20rem);
-  color: var(--face-ink);
-  background: var(--face-panel);
-  border-color: var(--face-line);
+  color: var(--text);
   font-size: .85rem;
   overflow-wrap: anywhere;
 }
@@ -256,10 +256,13 @@
   flex: none;
   border-radius: 6px;
   object-fit: cover;
-  background: #dce5dc;
-  color: #2e5141;
+  background: var(--soft);
+  color: var(--text);
 }
-.FaceReview_Popover {
+.FaceReview_PopoverShell {
+  display: contents;
+}
+.FaceReview .FaceReview_Popover {
   box-sizing: border-box;
   width: min(19rem, calc(var(--face-width, 100vw) - 12px));
   max-height: calc(var(--face-height, 100dvh) * .55);
@@ -267,8 +270,7 @@
   display: grid;
   gap: .4rem;
   padding: .6rem;
-  color: var(--face-ink);
-  --card: var(--face-panel);
+  color: var(--text);
   font-size: .85rem;
 }
 .FaceReview_PopContent {
@@ -300,8 +302,7 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  min-height: 36px;
-  width: 36px;
+  width: var(--tap);
   border-radius: 7px;
   border: 1px solid transparent;
   padding: 6px;
@@ -309,8 +310,8 @@
   color: inherit;
 }
 .FaceReview .FaceReview_Icon:is(:hover, :focus-visible) {
-  background: #5f8c6c33;
-  border-color: #759982;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-color: currentColor;
 }
 .FaceReview .FaceReview_Icon:disabled {
   opacity: .38;
@@ -331,13 +332,13 @@
   width: 100%;
   margin: 0;
   padding: .48rem .56rem;
-  border: 1px solid #9bab9c;
+  border: 1px solid var(--border2);
   border-radius: 7px;
-  background: var(--face-panel);
-  color: var(--face-ink);
+  background: var(--well, var(--surface));
+  color: var(--text);
 }
 .FaceReview .FaceReview_Field:focus-visible {
-  outline: 2px solid #387953;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 .FaceReview .FaceReview_Chip,
@@ -346,10 +347,10 @@
   align-items: center;
   gap: .4rem;
   padding: .28rem .47rem;
-  border: 1px solid #a6bcab;
+  border: 1px solid var(--border2);
   border-radius: 8px;
-  background: #e7efe1;
-  color: #243b2f;
+  background: var(--soft);
+  color: var(--text);
   font: 600 .77rem/1.3 system-ui, sans-serif;
   min-height: 34px;
   text-align: start;
@@ -361,11 +362,11 @@
 }
 .FaceReview_Details {
   display: block;
-  color: var(--face-muted);
+  color: var(--muted);
   font-weight: 400;
 }
 .FaceReview_Empty {
-  color: var(--face-muted);
+  color: var(--muted);
   padding: .3rem;
 }
 .FaceReview_Status {
@@ -425,29 +426,13 @@
   margin-top: .8rem;
 }
 @media (max-width: 560px) {
-  .FaceReview_Workspace .FaceReview_Bar {
-    flex-wrap: wrap;
-    gap: .25rem;
-    padding: max(.2rem, env(safe-area-inset-top))
-      max(.6rem, env(safe-area-inset-right)) .2rem
-      max(.6rem, env(safe-area-inset-left));
-  }
-  .FaceReview_Actions {
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-  }
-  .FaceReview .FaceReview_SetAside {
-    min-height: 36px;
-    padding: .3rem .5rem;
-    font-size: .8rem;
-  }
   .FaceReview_Canvas:has(.FaceReview_Popover) {
     grid-template-rows: minmax(0, 1fr) auto;
   }
   .FaceReview_Stage {
     padding: .3rem .6rem;
   }
-  .FaceReview_Popover {
+  .FaceReview .FaceReview_Popover {
     width: auto;
     min-width: 0;
     max-height: min(19rem, 65cqh);
