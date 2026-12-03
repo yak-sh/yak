@@ -1,7 +1,7 @@
 import { line } from '@yaks/query'
-import { clock, equal, test, until } from '@yaks/testing'
+import { clock, equal, ok, test, until } from '@yaks/testing'
 import { ownedBy } from './directory-fixture.ts'
-import { derivedEid, graph, signed } from '@yaks/graph'
+import { type Bundle, derivedEid, graph, signed } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { useDoc } from '@yaks/platform/directory-vocab'
@@ -81,7 +81,7 @@ test('directory use survives platform writes and excludes administrative work', 
   ])
 })
 
-let visits = await (async () => {
+test('an app visit records use in the directory while platform diagnostics do not', async () => {
   await using p = platform('directory use proof')
   let dir = directory({ fetch: (r) => directoryFetch(r, p.env) })
   let space = await ownedBy(dir, VISITOR, 'used-proof')
@@ -103,7 +103,6 @@ let visits = await (async () => {
   })
   let use = async () =>
     (await meta(p.env).query(line`.entity.eid=${app.eid} ?used`))[0].used
-  let found: unknown[] = []
   let installed = await ask('/vocab', {
     method: 'POST',
     body: JSON.stringify({
@@ -140,14 +139,8 @@ let visits = await (async () => {
     move: (row) => [{ entity: row.entity, pulse: { n: 2 } }],
   }
   let state = p.states.get('used-proof/probe')!
-  let retained: Promise<unknown>[] = []
-  let keep = state.waitUntil
-  state.waitUntil = (work) => {
-    retained.push(work)
-    keep(work)
-  }
   let current = new Store(state, p.env, [rule])
-  let reports: unknown[] = []
+  let reports: Bundle[] = []
   p.env.ERRORS = {
     send: (rows) => {
       reports.push(...rows)
@@ -156,8 +149,7 @@ let visits = await (async () => {
   }
   let get = p.env.STORE.get.bind(p.env.STORE)
   let receiptDown = false
-  let release: (response: Response) => void = () => {}
-  let stalled = new Promise<Response>((resolve) => release = resolve)
+  let stalled = Promise.withResolvers<void>()
   p.env.STORE.get = (id) => {
     if (String(id) == 'used-proof/probe') {
       return { fetch: (r) => current.fetch(r) }
@@ -167,7 +159,9 @@ let visits = await (async () => {
       fetch: (r) =>
         receiptDown && String(id) == PLATFORM_OBJECT &&
           new URL(r.url).pathname == '/used'
-          ? stalled
+          ? stalled.promise.then(() =>
+            new Response('receipt unavailable', { status: 503 })
+          )
           : stub.fetch(r),
     }
   }
@@ -184,7 +178,10 @@ let visits = await (async () => {
   let moved = (await checked.json() as unknown[]).length
   let response = await ask('/query?q=.entity', {}, KERNEL)
   await response.body?.cancel()
-  found.push(await use())
+  // Finish the alarm and any receipts before proving maintenance did not
+  // count as use. Otherwise the receipt cache can hide the next request.
+  await state.settled()
+  equal(await use(), undefined)
   receiptDown = true
   let served: number | undefined
   let mutation = within(
@@ -202,22 +199,24 @@ let visits = await (async () => {
     served = r.status
     await r.body?.cancel()
   })
-  await until(() => served != null, {
-    label: 'mutation served while receipt stalls',
-  })
-  checked = await ask('/query?q=.pulse.n=3', {}, KERNEL)
-  let changed = (await checked.json() as unknown[]).length
-  release(new Response('receipt unavailable', { status: 503 }))
+  let changed: number
+  try {
+    await until(() => served != null, {
+      label: 'mutation served while receipt stalls',
+    })
+    checked = await ask('/query?q=.pulse.n=3', {}, KERNEL)
+    changed = (await checked.json() as unknown[]).length
+  } finally {
+    stalled.resolve()
+  }
   await mutation
-  await Promise.all(retained)
-  await until(
-    () =>
-      reports.some((row) =>
-        (row as { error?: { tags?: { request?: string } } }).error?.tags
-          ?.request ==
-          'record app use'
-      ),
-    { label: 'failed background receipt reported' },
+  await state.settled()
+  equal(
+    reports.some((row) =>
+      (row as { error?: { tags?: { request?: string } } }).error?.tags
+        ?.request == 'record app use'
+    ),
+    true,
   )
   receiptDown = false
   response = await ask('/query?q=.entity', {}, {
@@ -226,34 +225,26 @@ let visits = await (async () => {
     'x-yak-administrative': '1',
   })
   await response.body?.cancel()
-  found.push(await use())
+  await state.settled()
+  equal(await use(), undefined)
   response = await ask('/query?q=.entity', {}, {
     'x-yak-person': VISITOR,
     'x-yak-role': 'viewer',
   })
   await response.body?.cancel()
-  await until(async () => await use() != null, {
-    label: 'visitor receipt recorded',
-  })
-  found.push(response.status, await use())
-  let at = (found.at(-1) as { at: string }).at
+  await state.settled()
+  equal(response.status, 200)
+  let { at } = ok(await use() as { at: string } | undefined)
   receiptDown = true
   let coalesced = await recordUse(p.env.STORE, app.eid)
   receiptDown = false
   response = await ask('/query?q=.entity', {}, KERNEL)
   await response.body?.cancel()
-  found.push(await use())
-  return { found, at, moved, served, changed, coalesced }
-})()
-
-test('an app visit records use in the directory while platform diagnostics do not', () => {
-  equal(visits.found, [undefined, undefined, 200, { at: visits.at }, {
-    at: visits.at,
-  }])
-  equal(visits.moved, 1)
-  equal(visits.served, 200)
-  equal(visits.changed, 1)
-  equal(visits.coalesced, useUntil(Date.parse(visits.at)))
+  equal(await use(), { at })
+  equal(moved, 1)
+  equal(served, 200)
+  equal(changed, 1)
+  equal(coalesced, useUntil(Date.parse(at)))
 })
 
 let delivery = await (async () => {

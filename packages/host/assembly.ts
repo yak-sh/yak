@@ -676,7 +676,7 @@ export let assemble = (
             if (!declared.has(name)) throw undeclared(plugin, name)
             if (by.has(name)) throw twice(name, [by.get(name)!, plugin])
             by.set(name, plugin)
-            code[name] = (event, tx, write, attempt) => {
+            let bound: Handlers[string] = (event, tx, write, attempt) => {
               let local = host.graph.in({ label: plugin })
               let names = namesBetween(g!.vocab, local.vocab)
               let inward = namesBetween(local.vocab, g!.vocab)
@@ -697,6 +697,9 @@ export let assemble = (
                 attempt,
               )
             }
+            // The concrete host uses annotations such as maintenance to
+            // distinguish housekeeping from app activity.
+            code[name] = Object.assign(bound, run)
           }
         }
         let operations = new Set(
