@@ -28,7 +28,7 @@ let draw = () => {
     videos.map((v) =>
       `<button data-open="${v.entity.eid}" aria-current="${
         v.entity.eid == open
-      }">${esc(v.doc?.title)}</button>`
+      }" aria-pressed="${v.entity.eid == open}">${esc(v.doc?.title)}</button>`
     ).join(''),
   )
   let video = videos.find((v) => v.entity.eid == open)

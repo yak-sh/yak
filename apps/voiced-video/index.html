@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-yak-kit>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Voiced Video</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://yaks.app/_app-controls.css">
+<link rel="stylesheet" href="./theme.css">
+<link rel="stylesheet" href="style.css">
   <main>
     <header>
       <h1>Voiced Video</h1>
@@ -21,7 +23,7 @@
       <label>About how long, in seconds
         <input name="seconds" type="number" min="10" max="180" value="45">
       </label>
-      <button>Make it</button>
+      <button class="Button Button-go">Make it</button>
     </form>
     <nav id="videos" aria-label="Videos"></nav>
     <section id="video" aria-live="polite"></section>

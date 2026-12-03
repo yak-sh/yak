@@ -1,0 +1,9 @@
+:root {
+  color-scheme: light dark;
+  --bg: Canvas;
+  --surface: Canvas;
+  --card: Canvas;
+  --text: CanvasText;
+  --font: system-ui, sans-serif;
+  --size: 16px;
+}
