@@ -29,7 +29,8 @@ let deploy = async (page: string, message?: string) => {
   if (message === undefined) await releaseWithoutMessage()
   else await agent.tool('app_deploy', { ...app, message })
 }
-let generatedFirst = 'First release with index.html.'
+let generatedFirst =
+  'First release with index.html, style-guide.html, theme.css.'
 let second = 'Adds a Christmas services page.\n\nThe church asked for one ' +
   'page listing the Christmas Eve and Day services.'
 await deploy('<h1>Locust Grove</h1>')

@@ -15,6 +15,7 @@ import {
   reviewed,
   seed,
   signIn,
+  starterGuide,
   txt,
   unique,
   vocabFile,
@@ -383,10 +384,16 @@ test('a deploy is a version, and one word puts it back', async () => {
       `no v9 of ${space}/recipes — it keeps v2, v1`,
     )
     let listing = await agent.answer('app_files', { ...app, op: 'list' })
-    let files = [
-      { path: 'broken.js', sha: await digest('throw new Error("no")') },
-      { path: 'index.html', sha: await digest('<h1>OOPS</h1>') },
-    ]
+    let files = await Promise.all(
+      Object.entries({
+        'broken.js': 'throw new Error("no")',
+        'index.html': '<h1>OOPS</h1>',
+        ...starterGuide('recipes'),
+      }).sort(([a], [b]) => a.localeCompare(b)).map(async ([path, text]) => ({
+        path,
+        sha: await digest(text),
+      })),
+    )
     let { releases, ...listed } = listing.value!
     assertEquals(listed, {
       files,

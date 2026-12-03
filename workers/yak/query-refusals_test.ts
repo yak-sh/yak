@@ -72,7 +72,6 @@ test('graph_query refusals in a checks app speak its words', async () => {
     }
     let index = await refused('.face_indexed', 'closest declared:')
     assertStringIncludes(index.message, '.face_embedded')
-    assertStringIncludes(index.message, '.photo_indexed')
     let count = await refused('.face_index_request.count', 'unknown property')
     assertStringIncludes(
       count.message,

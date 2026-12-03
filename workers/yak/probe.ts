@@ -3,6 +3,7 @@
 import './runtime-resolve.ts'
 import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
 import { apex } from '@yaks/platform/host'
+import { plainStarter } from '@yaks/platform/app-starter'
 import { challenge } from '@yaks/oauth'
 import { cleanup, clock, kept } from '@yaks/testing'
 import { COOKIE, sign, verify } from './lib/token.ts'
@@ -1016,6 +1017,13 @@ let ownedAll = async (
     },
   ]))
   return eids
+}
+
+// The files app_new stages beside index.html in a seeded app titled `title`:
+// its theme and its style guide.
+export let starterGuide = (title: string): Record<string, string> => {
+  let { 'index.html': _, ...guide } = plainStarter(title, {})
+  return guide
 }
 
 // A person with spaces and apps: they sign in, own each space (`owned`), and

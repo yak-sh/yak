@@ -25,7 +25,7 @@ test('the home page sends an idea to the studio under its mount', async () => {
   equal(hrefs(document, 'link[rel=stylesheet]'), ['/preview/look/crayon.css'])
   let rules = document.querySelector('style')!.textContent!
   ok(rules.includes('.Hero_Title'))
-  let kit = rules.indexOf('.Button {')
+  let kit = rules.search(/\.Button(?![-\w])/)
   let skin = rules.indexOf('.Button-go')
   ok(kit >= 0 && skin > kit)
 })
