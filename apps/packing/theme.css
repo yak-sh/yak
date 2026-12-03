@@ -1,0 +1,10 @@
+@import url('https://yaks.app/_guide.theme.gouache.css');
+
+@layer yak-app {
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: var(--size)/1.5 var(--font);
+  }
+  .Field { min-width: 0; }
+}

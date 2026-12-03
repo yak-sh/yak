@@ -1,10 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-yak-kit>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Packing list</title>
   <link rel="yaks-native" href="view.ts">
-  <style>
+  <link rel="icon" href="./icon.png">
+<link rel="stylesheet" href="/_app-controls.css">
+<link rel="stylesheet" href="./theme.css">
+<style>
+@layer yak-app {
   body {
     margin: 0 auto;
     max-width: 36rem;
@@ -22,7 +26,8 @@
     gap: .5rem;
     padding: .25rem 0;
   }
-  </style>
+  }
+</style>
   <div id="app"></div>
   <script type="module" src="main.ts"></script>
 </html>
