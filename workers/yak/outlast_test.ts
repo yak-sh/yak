@@ -134,3 +134,37 @@ test('the door says a late answer was asked earlier, and a refusal stays one', a
   ).catch((e) => [e.name, e.code, e.message])
   equal(refused, ['CallError', 'limit', 'no'])
 })
+
+test("a pickup's wait on the run is the waited stage, beside the run's own", async () => {
+  let time = clock(0)
+  let objects = (heard: unknown) => ({
+    idFromName: (name: string) => name,
+    get: () => {
+      let answer = async () => (await time.advance(40_000), heard as never)
+      return {
+        call: answer,
+        invoke: answer,
+        invokeOperator: answer,
+        effect: () => Promise.resolve(),
+      }
+    },
+  })
+  let header = async (heard: unknown, pickup?: string) => {
+    let headers: string[] = []
+    await outlasted(
+      objects(heard),
+      'k',
+      { tool: 'sandbox_wait', args: {}, person: 'p', pickup },
+      undefined,
+      undefined,
+      (h) => headers.push(h),
+      time,
+    )
+    return headers
+  }
+  let done = { ...body('exit 0'), asked: 'T', timing: 'tool_exec;dur=900' }
+  equal(await header(done, 'T'), ['tool_exec;dur=900, waited;dur=40000'])
+  equal(await header({ running: 'T' }, 'T'), ['waited;dur=40000'])
+  equal(await header(done), ['tool_exec;dur=900'])
+  equal(await header({ running: 'T' }), [])
+})

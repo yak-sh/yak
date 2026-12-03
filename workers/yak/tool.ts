@@ -153,6 +153,13 @@ export type Entered = {
 
 /** Discard only the directory view, never carry its role or app into the next
  * operation. Callers must acquire both again before doing authorized work. */
+/** Where an outlasting call's run hands its Server-Timing: onto the
+ * request's clock, and to the Operator for the call's turn part. */
+export let timedFor = (ctx: Ctx, call?: string) => (header: string) => {
+  ctx.clock?.include(header)
+  if (call) ctx.staged?.(call, header)
+}
+
 export let renew = (ctx: Ctx) => {
   if (ctx.reopen) ctx.dir = ctx.reopen(true)
 }

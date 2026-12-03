@@ -1,5 +1,5 @@
 import { applyOptions } from '@yaks/graph'
-import { reacquire } from './tool.ts'
+import { reacquire, timedFor } from './tool.ts'
 // The agent door's two halves (T-33812), so mcp.ts is a mount and nothing
 // else: the caller's reach as one `Graph`, and the platform's own tools as a
 // `Plugin` on it.
@@ -255,10 +255,7 @@ export let running =
             },
             progress,
             ctx.env.SESSION_SECRET,
-            (header) => {
-              ctx.clock?.include(header)
-              if (call) ctx.staged?.(call, header)
-            },
+            timedFor(ctx, call),
             ctx.env.CLOCK,
           ),
         t.name,

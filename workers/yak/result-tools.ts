@@ -8,7 +8,15 @@ import { opened } from './anon.ts'
 import { queryResult } from './result-query.ts'
 import { resultOf } from './outlast.ts'
 import { keepResult, missingResult, readResult } from './results.ts'
-import { apart, APP, type Args, type Ctx, inSpace, SPACE } from './tool.ts'
+import {
+  apart,
+  APP,
+  type Args,
+  type Ctx,
+  inSpace,
+  SPACE,
+  timedFor,
+} from './tool.ts'
 
 /** A running Operator already stands inside the space's durable graph. */
 export type ResultHost = { graph: Graph; person: string; space: string }
@@ -186,7 +194,7 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
       ctx.person,
       ctx.who,
       call.entity.eid,
-      ctx.clock?.include,
+      timedFor(ctx, call.entity.eid),
       ctx.env.CLOCK,
     ),
 }]

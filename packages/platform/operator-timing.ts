@@ -37,8 +37,9 @@ export let stagesOf = (header: string): string | undefined =>
     .map((entry) => entry.replace(/^tool_/, '')).join(', ') || undefined
 
 /** The stage a tool reports for the time it idled because its caller asked
- * it to, such as an app_preview's `wait`s: part of the call's time, and none
- * of its latency, so its budget does not count it. */
+ * it to, such as an app_preview's `wait`s or a result_wait's wait on the run
+ * it picks up: part of the call's time, and none of its latency, so its
+ * budget does not count it. */
 export let WAITED = 'waited'
 
 let waitedOf = (stages = ''): number => {

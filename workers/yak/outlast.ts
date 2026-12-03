@@ -20,6 +20,7 @@ import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { type Clock, system } from '@yaks/fp'
 import { type Heard, KEPT, PATIENCE } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
+import { WAITED } from '@yaks/platform/operator-timing'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Caller } from './session.ts'
 import { reported } from './defects.ts'
@@ -156,7 +157,15 @@ export let outlasted = async (
   time: Clock = system,
 ): Promise<Bundle[]> => {
   let name = asked.tool
+  let start = time.now()
   let heard = await heardFrom(objects, key, asked, time)
+  // A pickup (result_wait) waits on a run an earlier call started, because
+  // its caller asked it to: that wait is the run's time, not the pickup's.
+  let header = [
+    'running' in heard ? undefined : heard.timing,
+    asked.pickup ? `${WAITED};dur=${time.now() - start}` : undefined,
+  ].filter(Boolean).join(', ')
+  if (header) include?.(header)
   if ('running' in heard) {
     let { running, doing } = heard
     let handle = secret && await seal(
@@ -195,7 +204,6 @@ export let outlasted = async (
       asked.call,
     )
   }
-  if (heard.timing) include?.(heard.timing)
   let before = heard.late ? earlier(name, heard.asked) : ''
   if ('failed' in heard) {
     let failure = Error(before + heard.failed)
