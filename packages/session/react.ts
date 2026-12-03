@@ -12,7 +12,12 @@ import {
 import { absent, and, eq, line as query, or, present } from '@yaks/query'
 import { entryStatus, reach } from './reach.ts'
 import { actionable, exceptionOf } from '@yaks/tools/fault'
-import { Busy, CallError, UnfinishedCall } from '@yaks/tools/errors'
+import {
+  Busy,
+  CallError,
+  Interrupted,
+  UnfinishedCall,
+} from '@yaks/tools/errors'
 import { toolEid } from '@yaks/tools/result'
 import type { InputText } from './source.ts'
 import type { Steps } from '@yaks/tools/title'
@@ -1750,7 +1755,23 @@ export let react = async (
                 })
               }
             }),
-          ),
+          ).catch((error) => {
+            let stopping = deps.stopping
+            if (
+              !(stopping?.aborted && error === stopping.reason) &&
+              !(error instanceof StepHandoff && error === deps.signal?.reason)
+            ) {
+              throw error
+            }
+            if (call.entity.eid == deferredCall) {
+              throw new Busy('Waiting for a replacement worker', 1)
+            }
+            throw new Interrupted(
+              'Worker shutdown interrupted this tool. Its effects may have ' +
+                'completed. Inspect the state before repeating it.',
+              'restart',
+            )
+          }),
         )]
       },
     })

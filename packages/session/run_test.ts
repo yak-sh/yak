@@ -21,6 +21,7 @@ import {
 import { storage } from '@yaks/sqlite'
 import { mem } from '../sqlite/testing.ts'
 import { effectDoc, effects, enqueue, LEASE, leaseEid } from '@yaks/effects'
+import { answering, requestEffect } from '@yaks/effects/invocation'
 import { loadVocab, pick, type VocabDoc } from '@yaks/vocab'
 import { taskDoc } from '@yaks/task/vocab'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel/vocab'
@@ -48,6 +49,7 @@ import { clock, match, test, until } from '@yaks/testing'
 let stand: VocabDoc = {
   $defs: {
     stand: { component: true, type: 'object', properties: {} },
+    slow_operation: { effect: true, call: true },
   },
 }
 let vocab = loadVocab([
@@ -1047,6 +1049,141 @@ test('graceful stop after ask persistence drains the admitted dispatch', async (
   assertEquals(asked.length, 1)
   assertEquals(await kinds(p, 's1'), ['input', 'ask', 'output'])
   assertEquals(statusOf(await transcript(p.g, 's1')), 'settled')
+})
+
+for (let shutdown of [true, false]) {
+  test(
+    shutdown
+      ? 'a tool cancelled by worker shutdown is interrupted and the next worker continues'
+      : 'an independent tool abort during worker shutdown still reports a failure',
+    async () => {
+      let s = store(), stop = new AbortController()
+      let started = Promise.withResolvers<void>()
+      let defect = new DOMException('Tool transport failed', 'AbortError')
+      let reports: unknown[] = [], runs = 0
+      let { model } = script((n) =>
+        n == 1 ? [{ kind: 'call', id: 'c1', name: 'slow', args: '{}' }] : done
+      )
+      let tool: Runner['tools'][number] = {
+        name: 'slow',
+        description: 'Wait for the worker to stop',
+        parameters: { type: 'object', properties: {} },
+        run: (_args, ctx) => {
+          let signal = ctx?.signal
+          assert(signal)
+          runs++
+          let failed = new Promise<never>((_, reject) => {
+            signal.addEventListener('abort', () => {
+              reject(shutdown ? signal.reason : defect)
+            }, { once: true })
+          })
+          started.resolve()
+          return failed
+        },
+      }
+      let a = proc(s, 'w1', model, {
+        stopping: stop.signal,
+        tools: [tool],
+        report: (error) => void reports.push(error),
+      })
+      await a.g.apply([
+        { entity: { eid: toolEid(tool.name) }, tool: { name: tool.name } },
+        ...ask('s1'),
+      ])
+      let working = a.fx.work(a.g, stop.signal)
+      await started.promise
+      stop.abort()
+      await working
+      await a.fx.idle()
+
+      let entries = await transcript(a.g, 's1')
+      let call = entries.find((b) => b.call)!
+      assert(call.tool_async)
+      assertEquals(
+        (call.execution as Comp).state,
+        shutdown ? 'interrupted' : 'failed',
+      )
+      assertEquals(
+        (call.interrupted as Comp | undefined)?.code,
+        shutdown ? 'restart' : undefined,
+      )
+      assertEquals(entries.filter((b) => b.result).length, 1)
+      assertEquals(entries.some((b) => b.exception), !shutdown)
+      assertEquals(reports, shutdown ? [] : [defect])
+      if (shutdown) {
+        let b = proc(s, 'w2', model, { tools: [tool] })
+        await b.fx.work(b.g)
+        await b.fx.idle()
+        assertEquals(statusOf(await transcript(b.g, 's1')), 'settled')
+        assertEquals(runs, 1)
+      }
+    },
+  )
+}
+
+test('a replacement worker collects the same durable tool result after shutdown', async () => {
+  let s = store(), stop = new AbortController()
+  let now = Date.now(), runs = 0
+  let reports: unknown[] = []
+  let { model } = script((n) =>
+    n == 1 ? [{ kind: 'call', id: 'c1', name: 'slow', args: '{}' }] : done
+  )
+  let tool: Runner['tools'][number] = {
+    name: 'slow',
+    description: 'Collect the durable operation result',
+    parameters: { type: 'object', properties: {} },
+    defers: () => true,
+    run: async (_, ctx) => {
+      assert(ctx)
+      let source = ctx.call.entity.eid
+      let result = await requestEffect(a.g, 'slow_operation', () => {
+        stop.abort()
+        return Promise.resolve({})
+      }, {
+        id: identityEid('effect for test tool', [source]),
+        source,
+        signal: ctx.signal,
+        defer: ctx.deferred,
+      })
+      return textOf(result)
+    },
+  }
+  let a = proc(s, 'w1', model, {
+    stopping: stop.signal,
+    tools: [tool],
+    report: (error) => void reports.push(error),
+  }, () => now)
+  let b = proc(s, 'w2', model, { tools: [tool] }, () => now)
+  let operation = answering('slow_operation', () => {
+    runs++
+    return { body: 'operation completed' }
+  })
+  a.fx.handle({ slow_operation: operation })
+  b.fx.handle({ slow_operation: operation })
+  await a.g.apply([
+    { entity: { eid: toolEid(tool.name) }, tool: { name: tool.name } },
+    ...ask('s1'),
+  ])
+  await a.fx.work(a.g, stop.signal)
+  await a.fx.idle()
+
+  let entries = await transcript(a.g, 's1')
+  let call = entries.find((b) => b.call)!
+  assertEquals((call.execution as Comp).by ?? null, null)
+  assertEquals(call.interrupted, undefined)
+  assert(!entries.some((b) => b.result || b.exception))
+  assertEquals(reports, [])
+
+  await b.fx.work(b.g)
+  now += 1000
+  await b.fx.work(b.g)
+  await b.fx.idle()
+  entries = await transcript(b.g, 's1')
+  assertEquals(statusOf(entries), 'settled')
+  assertEquals(entries.filter((b) => b.result).map(textOf), [
+    'operation completed',
+  ])
+  assertEquals(runs, 1)
 })
 
 test('a quiet provider yields its admitted step to the replacement worker', async () => {
