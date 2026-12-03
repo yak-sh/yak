@@ -689,27 +689,38 @@ export let signedDirectory = (
   return {
     fetch: async (req) => {
       if (req.method !== 'GET') return via.fetch(req)
+      let { signal } = req
+      signal.throwIfAborted()
       let key = new URL(req.url).searchParams.get('q') ?? ''
       // A copy read observes its revision and fence together. Many blobs
       // share the same routing row and need the directory on a miss.
       if (copyFirst && copy.read) {
         let answer = await within(copy.read(key), STALL, time).catch(() => null)
+        signal.throwIfAborted()
         if (answer) {
           return new Response(answer.body, {
             headers: { [EPOCH]: String(answer.revision) },
           })
         }
       }
-      return new Promise<Response>((resolve) => {
+      return new Promise<Response>((resolve, reject) => {
         let settled = false
+        let clear = () => {
+          settled = true
+          cancel()
+          cancelDeadline()
+          signal.removeEventListener('abort', abort)
+        }
+        let abort = () => {
+          clear()
+          reject(signal.reason)
+        }
         let done = (answer: Response) => {
           if (settled) {
             void answer.body?.cancel()
             return
           }
-          settled = true
-          cancel()
-          cancelDeadline()
+          clear()
           resolve(answer)
         }
         let fallback = async () => {
@@ -717,7 +728,7 @@ export let signedDirectory = (
             let answer = await copy.read?.(key)
             // A miss cannot turn a healthy but slow first read into a 503, and
             // a fenced copy is no answer: the directory read keeps waiting.
-            if (!answer) return false
+            if (!answer || settled) return false
             let accepted = await accept(answer.revision, answer.body)
             if (accepted) done(accepted)
             return !!accepted
@@ -735,6 +746,7 @@ export let signedDirectory = (
           FENCE_WAIT,
           () => done(unavailable(last)),
         )
+        signal.addEventListener('abort', abort, { once: true })
         // One read of the directory: an answer that stands, a refusal
         // included, or why nothing can be confirmed yet.
         let look = async (): Promise<Response | string> => {
@@ -743,11 +755,16 @@ export let signedDirectory = (
           // answer it was sending as well as the call it was taking.
           try {
             answer = await reads.fetch(new Request(req, { headers }))
+            if (signal.aborted) {
+              await answer.body?.cancel()
+              return last
+            }
             body = await spanned('body', () => answer.text(), key.slice(0, 120))
           } catch (e) {
-            await fallback()
+            if (!settled) await fallback()
             return `the directory did not answer: ${said(e)}`
           }
+          if (signal.aborted) return last
           // A 5xx is the directory failing to answer for the moment, not
           // saying no: its own failure is reported where it happened.
           if (answer.status >= 500) {

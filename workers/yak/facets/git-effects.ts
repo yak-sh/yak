@@ -39,7 +39,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       await minting(releases(at.env, dir))([row], tx)
     },
     git_pack: async (event, tx) => {
-      let { STORE, BLOBS, META, CLOCK } = at.env
+      let { STORE, BLOBS, META, CLOCK, GIT_PACKS } = at.env
       if (!STORE || !BLOBS) return
       let [row] = await tx.get([event.entity.eid])
       let ref = row?.ref as
@@ -49,9 +49,11 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let [space] = await tx.get([ref.app])
       if (!space?.space || space.tombstone) return
       let { spaceOf } = await import('../directory.ts')
-      let { spacePacks } = await import('../gitobj.ts')
-      await spacePacks({ STORE, BLOBS, META, CLOCK }, spaceOf(space as Row))
-        .refresh(ref.commit)
+      let { eid, store } = spaceOf(space as Row)
+      let repo = { eid, store }
+      if (GIT_PACKS) return await GIT_PACKS.refresh(repo, ref.commit)
+      let { refreshSpacePack } = await import('../gitobj.ts')
+      await refreshSpacePack({ STORE, BLOBS, META, CLOCK }, repo, ref.commit)
     },
     git_prunes: async (_event, tx, write) => {
       let { stalled, unpruned } = await import('@yaks/platform/git-history')

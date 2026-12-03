@@ -254,6 +254,12 @@ export let spacePacks = (
     () => refAt(held(meta(env), true), space.eid),
   )
 
+export let refreshSpacePack = (
+  env: Pick<Env, 'STORE' | 'BLOBS' | 'META' | 'CLOCK'>,
+  space: Pick<Space, 'eid' | 'store'>,
+  tip: string,
+): Promise<void> => spacePacks(env, space).refresh(tip)
+
 export let eraseAppGit = <T>(
   env: Env,
   space: Space,

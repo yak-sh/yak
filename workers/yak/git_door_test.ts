@@ -50,6 +50,7 @@ import {
   pruneGit,
   refAt,
   refEid,
+  refreshSpacePack,
 } from './gitobj.ts'
 import { KERNEL, meta } from './meta.ts'
 import { PLATFORM_OBJECT, storeOf } from './door.ts'
@@ -392,7 +393,16 @@ let pushNotes = async (
 }
 
 test('space ref moves refresh the clone pack and a fetch sends only missing objects', async () => {
-  let p = platform(SECRET)
+  let refreshes: string[] = []
+  let p = platform(SECRET, {
+    GIT_PACKS: {
+      refresh: (space, tip) => {
+        refreshes.push(tip)
+        let { BLOBS, STORE, CLOCK } = p.env
+        return refreshSpacePack({ BLOBS, STORE, CLOCK }, space, tip)
+      },
+    },
+  })
   let { env } = p
   let { space, app } = await standing(env, 'private')
   let token = await tokenFor(env, ADA)
@@ -409,6 +419,7 @@ test('space ref moves refresh the clone pack and a fetch sends only missing obje
   await deploy(p, app, 2, { 'index.html': '<h1>second</h1>' }, true)
   let after = await tip()
   assertEquals(await packHead(env, space), after)
+  assertEquals(refreshes, [before, after])
   let read = env.BLOBS.get.bind(env.BLOBS)
   let objectReads: string[] = []
   env.BLOBS.get = (key, options) => {

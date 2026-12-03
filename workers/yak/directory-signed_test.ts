@@ -320,6 +320,39 @@ await proof(
   },
 )
 
+test('a caller leaving a signed read stops its fallback and late fill', async () => {
+  let f = independent(), time = clock()
+  let upstream = Promise.withResolvers<Response>()
+  let reads = 0
+  let read = f.door.read!
+  f.door.read = (key) => (reads++, read(key))
+  let caller = new AbortController()
+  let reason = Error('caller left')
+  let forwarded: AbortSignal | undefined
+  let transport = signedDirectory(
+    {
+      fetch: (req) => {
+        forwarded = req.signal
+        return upstream.promise
+      },
+    },
+    f.door,
+    time,
+  )
+  let answer = transport.fetch(
+    new Request(query('page'), {
+      signal: caller.signal,
+    }),
+  ).catch((e) => e)
+  caller.abort(reason)
+  equal(await answer, reason)
+  equal(forwarded?.reason, reason)
+  upstream.resolve(new Response('late', { headers: { [EPOCH]: '0' } }))
+  await time.advance(FENCE_WAIT)
+  await flush()
+  equal([reads, f.publications.length], [0, 0])
+})
+
 // Each look fails once the way a moving object fails it, then answers.
 let blip = async (at: string) => {
   let f = independent(), time = clock(), tripped = false

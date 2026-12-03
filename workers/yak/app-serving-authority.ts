@@ -152,8 +152,11 @@ export let servingAuthority = (host: Host) => {
       }`
       : definitionAt
     let q = line`${sub(live)}${sub(seat)}${sub(visit)}`
+    let signal = req.method === 'GET' ? req.signal : undefined
     let answer = await host.transport().fetch(
-      new Request(`http://directory/query?q=${encodeURIComponent(q)}`),
+      new Request(`http://directory/query?q=${encodeURIComponent(q)}`, {
+        signal,
+      }),
     )
     let raw = answer.headers.get(EPOCH)
     if (!answer.ok || raw == null || !/^\d+$/.test(raw)) {

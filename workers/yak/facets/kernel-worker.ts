@@ -117,8 +117,18 @@ let instrumented = async <C>(load: Promise<C>) =>
 
 // A class's object, made the way the runtime constructs it.
 type Class = new (...args: never[]) => object
-let made = (C: Class) => (ctx: never, env: Env) =>
-  new C(ctx, filed(env) as never)
+let made = (C: Class, prepare = filed) => (ctx: never, env: Env) =>
+  new C(ctx, prepare(env) as never)
+
+let withGitPacks = (env: Env): Env => ({
+  ...filed(env),
+  // Keep pack encoding and R2 streaming off the directory's thread.
+  GIT_PACKS: {
+    refresh: (space, tip) =>
+      (loopback as { GitPacks(): NonNullable<Env['GIT_PACKS']> }).GitPacks()
+        .refresh(space, tip),
+  },
+})
 
 // @yaks/durable-object `Durable`'s own, which every object on it answers.
 let DURABLE = [
@@ -289,8 +299,18 @@ export let classes: Record<string, Deferred> = {
     base: Object,
     methods: STORE,
     load: async () =>
-      made(await instrumented(import('../graph.ts').then((m) => m.Store))),
+      made(
+        await instrumented(import('../graph.ts').then((m) => m.Store)),
+        withGitPacks,
+      ),
   },
+  GitPacks: entered(WorkerEntrypoint, ['refresh'], async (_ctx, env) => {
+    let { refreshSpacePack } = await import('../gitobj.ts')
+    return {
+      refresh: (space: Parameters<typeof refreshSpacePack>[1], tip: string) =>
+        refreshSpacePack(env, space, tip),
+    }
+  }),
   Wire: {
     base: Object,
     methods: WIRE,

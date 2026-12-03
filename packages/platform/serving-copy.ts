@@ -53,6 +53,7 @@ export class ServingCopy {
   #blocked: boolean
   #ceiling: number
   #answers = new Map<string, string>()
+  #units = 0
   #maxAnswers: number
 
   constructor(private readonly options: ServingCopyOptions) {
@@ -88,7 +89,7 @@ export class ServingCopy {
     }
     this.#revision = revision
     this.#blocked = true
-    this.#answers.clear()
+    this.#clear()
     if (revision > this.#ceiling) {
       let ceiling = Math.min(revision + LEASE, RETIRED)
       this.options.persistence.write({ ceiling })
@@ -118,7 +119,7 @@ export class ServingCopy {
     // serves nothing a read can confirm: it moves to the committed revision.
     if (!this.#blocked) {
       if (committed === revision) return true
-      this.#answers = new Map()
+      this.#clear()
       this.#revision = committed
       return true
     }
@@ -133,19 +134,36 @@ export class ServingCopy {
     return this.#revision == RETIRED
   }
 
+  #clear(): void {
+    this.#answers.clear()
+    this.#units = 0
+  }
+
+  #drop(key: string, body: string): void {
+    this.#answers.delete(key)
+    this.#units -= key.length + body.length
+  }
+
   /**
    * Accept only a current, unblocked fill. Replacement refreshes insertion order;
    * eviction removes the oldest fill, never registers a cold key.
    */
   put(revision: number, key: string, body: string): boolean {
     if (this.#blocked || revision !== this.#revision) return false
-    if (this.#answers.get(key) === body) return true
+    let previous = this.#answers.get(key)
+    if (previous === body) return true
     // Directory answers can be listings. Bound UTF-16 code units as well as
     // keys (at most 2 MiB UTF-8 total); oversized listings stay directory-only.
-    if (key.length + body.length > 64 * 1024) return false
-    this.#answers.delete(key)
+    let units = key.length + body.length
+    if (units > 64 * 1024) return false
+    if (previous !== undefined) this.#drop(key, previous)
     this.#answers.set(key, body)
-    this.#trim(this.#answers)
+    this.#units += units
+    let oldest = this.#answers.entries()
+    while (this.#answers.size > this.#maxAnswers || this.#units > 512 * 1024) {
+      let [key, body] = oldest.next().value!
+      this.#drop(key, body)
+    }
     return true
   }
 
@@ -179,13 +197,5 @@ export class ServingCopy {
     return answers.map(([revision, key, body]) =>
       this.publish(revision, key, body)
     )
-  }
-
-  #trim(answers: Map<string, string>): void {
-    let bytes = () =>
-      [...answers].reduce((n, [k, b]) => n + k.length + b.length, 0)
-    while (answers.size > this.#maxAnswers || bytes() > 512 * 1024) {
-      answers.delete(answers.keys().next().value!)
-    }
   }
 }

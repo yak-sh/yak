@@ -193,6 +193,25 @@ test('serving copy: default bound evicts the oldest of 1000 answers', () => {
   equal(copy.get('new'), 'new body')
 })
 
+test('serving copy: replacing and clearing bodies return room to the copy', () => {
+  let { copy } = fixture()
+  let large = 'x'.repeat(64 * 1024 - 1)
+  for (let n = 0; n < 8; n++) ok(copy.put(0, String(n), large))
+  ok(copy.put(0, '0', ''))
+  ok(copy.put(0, '8', large))
+  unavailable(copy, '1')
+  equal(copy.get('0'), '')
+  equal(copy.get('2'), large)
+
+  let at = copy.begin()
+  ok(copy.finish(at))
+  for (let n = 0; n < 8; n++) ok(copy.put(at, String(n), large))
+  equal(copy.get('0').length, large.length)
+  ok(copy.settle(at, 0))
+  for (let n = 0; n < 8; n++) ok(copy.put(0, String(n), large))
+  equal(copy.get('0').length, large.length)
+})
+
 test('serving copy: configured bound must remain between one and 1000', () => {
   for (let maxAnswers of [0, -1, 1.5, 1001, NaN, Infinity]) {
     let caught = false

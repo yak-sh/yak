@@ -382,6 +382,12 @@ export type Env = {
   /** Comma-separated space IDs using experimental Operator reply threads. */
   OPERATOR_THREAD_SPACES?: string
   DIRECTORY?: Fetcher
+  GIT_PACKS?: {
+    refresh(
+      space: Pick<import('./directory.ts').Space, 'eid' | 'store'>,
+      tip: string,
+    ): Promise<void>
+  }
   APPS?: Fetcher
   // Release warming and older objects' reads reach the named Files
   // entrypoint. A probe can also supply a fetcher for the files door.

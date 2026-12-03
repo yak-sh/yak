@@ -13,6 +13,7 @@ let yak = compose(config, facets)
 export default yak.default
 export let {
   Store,
+  GitPacks,
   Wire,
   Builder,
   Purger,
