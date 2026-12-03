@@ -609,6 +609,50 @@ test('runs without an exit record are told alike, whatever each last printed', a
   ])
 })
 
+test('a failed tool call is not the reason a run ended without an exit record', async () => {
+  let missing = 'the provider and its wrapper ended without an exit record'
+  let err = 'a warning on stderr'
+  let toolError = 'Exit code 1: could not open the debug script'
+  let { g, dir, close } = await logged([
+    {
+      type: 'assistant',
+      message: { content: [{ type: 'tool_use', id: 'toolu_1', name: 'Bash' }] },
+    },
+    {
+      type: 'user',
+      message: {
+        content: [{
+          type: 'tool_result',
+          tool_use_id: 'toolu_1',
+          content: toolError,
+          is_error: true,
+        }],
+      },
+    },
+    {
+      type: 'assistant',
+      message: { content: [{ type: 'text', text: 'I will keep going.' }] },
+    },
+  ], null)
+  let told: string[] = []
+  try {
+    Deno.writeTextFileSync(`${dir}/S1.err`, err)
+    await follow(g, 'S1', claude.read, { dir, report: heard(told) })
+    let rows = await entries(g)
+    let tool = rows.find((row) => row.result)
+    assertEquals(comp(tool, 'refusal')?.code, 'is_error')
+    assertEquals(comp(tool, 'content')?.body, toolError)
+    let end = rows.at(-1)
+    assertEquals(comp(end, 'failed')?.reason, 'Provider exit was not observed')
+    assertEquals(comp(end, 'content')?.body, `${missing}: ${err}`)
+    assertEquals(told, [
+      `run ended: Error: a spawned run ended: ${missing} / ${err}`,
+    ])
+  } finally {
+    close()
+  }
+})
+
 test('an exit record recovered after disk exhaustion names the disk failure', async () => {
   let how = 'the provider exited 101 during a disk-full incident: last line'
   assertEquals(await ending(101, 'last line', false, [], 'disk_full'), [

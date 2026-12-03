@@ -1185,13 +1185,14 @@ let declined = (code?: string) =>
 
 // What the provider said refused this turn, if it did: a `refusal` after the
 // request, one that declined the run (DECLINED) first, else the newest.
+// A failed tool result is a refusal of that call, not of the turn.
 let refused = async (
   g: Graph,
   session: string,
   after: number,
 ): Promise<{ code: string; body: string } | undefined> => {
   let rows = await g.read(
-    line`.entry.session=${session}&.refusal&.entry.seq>${after}&.order=-entry.seq&.limit=8&*`,
+    line`.entry.session=${session}&.refusal&!result&.entry.seq>${after}&.order=-entry.seq&.limit=8&*`,
   )
   let hit = rows.find((r) => declined(String(comp(r, 'refusal')?.code))) ??
     rows[0]
