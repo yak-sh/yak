@@ -69,7 +69,11 @@ export let metering = (
         throw new Undeliverable('This space no longer has a mailbox.')
       }
       let env = { ...bind, STORE: ns }
-      return await charging(env, space, mailboxSender(env, box)).send(m)
+      // Queued app letters may still carry an older sender address.
+      return await charging(env, space, mailboxSender(env, box)).send({
+        ...m,
+        from: box.address,
+      })
     }
     let box = ns ? await mailedTo(from() ?? '', directoryOf(ns), bind) : null
     if (!ns || !box) return await sender.send(m)

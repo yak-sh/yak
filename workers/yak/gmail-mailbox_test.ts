@@ -28,7 +28,9 @@ import type { Binding } from '@yaks/cloudflare-mail'
 import { CallError } from '@yaks/tools/errors'
 import { mailSend } from './operator-channels.ts'
 import { operatorContext } from './operator.ts'
-import { operatorPost } from './metered.ts'
+import { metering, operatorPost } from './metered.ts'
+import { written } from './reach.ts'
+import { inAppRows } from './tool.ts'
 
 /** A space whose Gmail mailbox is connected, polled once, and delivering
  * into its app `office`. */
@@ -227,8 +229,8 @@ let connected = async () => {
     operator,
   )
   env.BUILDER = service.binding
-  let appMail = (name: string, args: Record<string, unknown>) => {
-    let ctx = { env, dir, person }
+  let appMail = (name: string, args: Record<string, unknown>, who = person) => {
+    let ctx = { env, dir, person: who }
     let tool = [...mailboxTools(ctx), ...packageTools(ctx)]
       .find((entry) => entry.name == name)!
     return tool.run!({
@@ -317,21 +319,49 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
   assertEquals(letters.length, 1)
   assertEquals((letters[0].mail as { to: string }).to, alias)
   assertEquals((letters[0].doc as { title: string }).title, 'Mailbox test')
+  let editor = await m.join('editor', 'editor@example.net')
   let posted = await appMail('store_mail_send', {
     app: 'office',
     from: alias,
     to: 'tester@example.net',
     subject: 'Mailbox response',
     body: 'A reply from the test space.',
-  })
-  assertEquals(
-    (posted.find((b) => b.mail)?.mail as { from: string }).from,
-    alias,
-  )
+  }, editor)
+  let sent = posted.find((b) => b.mail)!.mail as {
+    from: string
+    connection: string
+  }
+  assertEquals(sent.from, primary)
   await k.settled()
   assertEquals(send.length, 1)
-  assertStringIncludes(send[0], `From: ${alias}`)
+  assertStringIncludes(send[0], `From: ${primary}\r\n`)
   assertStringIncludes(send[0], 'To: tester@example.net')
+
+  let target = await inAppRows(
+    { env, dir: m.dir, person: editor },
+    { space: slug, app: 'office' },
+    true,
+  )
+  let reply = await written(env, [target], target, [{
+    entity: { eid: '$reply' },
+    doc: { title: 'Re: Mailbox test', body: 'Thanks for writing.' },
+    mail: {
+      from: 'someone@else.example',
+      name: 'Office',
+      reply_to: letters[0].entity.eid,
+    },
+    deliver: {
+      to: (posted.find((b) => b.deliver)!.deliver as { to: string }).to,
+    },
+  }])
+  assertEquals(
+    (reply.bundles.find((b) => b.mail)!.mail as { from: string }).from,
+    primary,
+  )
+  await k.settled()
+  assertEquals(send.length, 2)
+  assertStringIncludes(send[1], `From: "Office" <${primary}>\r\n`)
+  assertStringIncludes(send[1], 'In-Reply-To: <delivered@example.net>')
 
   await write(person, {
     to: 'owner@example.net',
@@ -340,9 +370,26 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
     text: 'The Operator sends through the same mailbox.',
   })
   await operator.fx.work(operator.g)
-  assertEquals(send.length, 2)
-  assertStringIncludes(send[1], `<${primary}>`)
-  assertStringIncludes(send[1], 'To: owner@example.net')
+  assertEquals(send.length, 3)
+  assertStringIncludes(send[2].split('\r\n')[0], `<${primary}>`)
+  assertStringIncludes(send[2], 'To: owner@example.net')
+
+  let sender = metering(env, () => null, {
+    send: () => Promise.reject(new Error('Expected Gmail delivery')),
+  }, () => ({
+    app: target.app.eid,
+    space: space.eid,
+  }))
+  await sender.send({
+    from: alias,
+    connection: sent.connection,
+    to: 'tester@example.net',
+    subject: 'Queued before the sender address was fixed',
+    text: 'Hello',
+    html: '<p>Hello</p>',
+  })
+  assertEquals(send.length, 4)
+  assertStringIncludes(send[3], `From: ${primary}\r\n`)
 
   await tool('space_gmail_mailbox', { space: slug, disconnect: true })
   assertEquals(

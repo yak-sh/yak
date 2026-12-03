@@ -103,9 +103,9 @@ and `mail_list(app, direction)` reads the mailbox back, newest first. Both work
 on an app's mailbox, never on a person's own: "check my email" with no app named
 means the person's own email account, which is somewhere else entirely.
 
-**The platform sets `mail.from`.** Leave `mail: {}` empty to use the app's own
-address. An app connected to a space's Gmail mailbox can specify a verified
-Gmail alias in `mail.from` or the `from` argument to `store_mail_send`.
+**The platform sets `mail.from`.** Leave `mail: {}` empty. The app sends from
+its own address, or from the primary address of its connected Gmail mailbox. Set
+`mail.name` to include a display name.
 
 **The body is markdown, rendered into two parts**: a plain text part and a small
 HTML part. Headings, bullets, links, bold, italic and code are supported, and
@@ -132,9 +132,9 @@ other new incoming email. The platform checks Gmail for new messages every five
 minutes. It starts at Gmail's current history position and skips messages from
 before activation.
 
-The primary account is the default sender. Add an alternate address to the
-account in Google Workspace and verify it under **Send mail as** in Gmail to
-send from it.
+The primary account is the default sender for an owner's Operator. To give the
+owner's Operator another address to send from, add it to the account in Google
+Workspace and verify it under **Send mail as** in Gmail.
 [Workspace email aliases](https://support.google.com/a/answer/33327) and
 [Gmail Send mail as](https://support.google.com/mail/answer/22370) describe the
 steps.

@@ -3001,12 +3001,12 @@ export class Store extends Durable {
       let own = this.#get('mail') ?? ''
       return {
         ...b,
-        [MAIL]: { ...given, from: sending(b) ? given.from ?? own : own },
+        [MAIL]: { ...given, from: own },
       }
     }
     // The selected transport and its address are stamped on the letter
-    // before it is queued. A reply can use the address its provider delivered
-    // to. The Gmail sender checks that Google verified that address.
+    // before it is queued. Gmail uses its primary address. A reply through
+    // the platform's mail transport can use a custom domain the app holds.
     let replying = async (bundles: Bundle[], tx: Tx): Promise<Bundle[]> => {
       let own = this.#get('mail') ?? '',
         app = this.#get('app'),
@@ -3041,27 +3041,21 @@ export class Store extends Durable {
       let asked = [...new Set(letters.map(answers).filter((e) => e != null))]
       let dir = this.#directory()
       let from = new Map<string, string>()
-      let via = new Map<string, string>()
       for (let row of await tx.get(asked, [MAIL, DELIVER])) {
         let { to, message_id, connection } = mailOf(row) ?? {}
         if (!message_id || row[DELIVER] || typeof to != 'string') continue
-        if (gmail && connection == gmail.connection) via.set(row.entity.eid, to)
-        else if (await heldBy(to, app, dir, this.#bind)) {
+        if (gmail && connection == gmail.connection) continue
+        if (await heldBy(to, app, dir, this.#bind)) {
           from.set(row.entity.eid, to)
         }
       }
       return bundles.map((b) => {
         if (!ours.has(b)) return b
-        let mail = mailOf(b)!
         let reply = answers(b) ?? ''
-        let at = from.get(reply) ?? own
         if (gmail && sending(b) && !from.has(reply)) {
-          at = mail.from && mail.from != own
-            ? String(mail.from)
-            : via.get(reply) ?? gmail.address
-          return stamped(b, at, gmail.connection)
+          return stamped(b, gmail.address, gmail.connection)
         }
-        return stamped(b, at)
+        return stamped(b, from.get(reply) ?? own)
       })
     }
     return {
