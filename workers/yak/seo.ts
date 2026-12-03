@@ -85,6 +85,7 @@ export let SITE = [
   '/churches',
   '/organizations',
   '/townships',
+  '/games',
   '/pricing',
   '/help',
   '/terms',

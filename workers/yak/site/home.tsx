@@ -415,11 +415,10 @@ let yak = () => (
  * `path`, telling `landing`; `head` is what its head carries besides.
  */
 export let Told = (
-  { copy, path, landing, robots, head }: {
+  { copy, path, landing, head }: {
     copy: string
     path: string
     landing: Landing
-    robots?: string
     head?: ReactNode
   },
 ) => {
@@ -431,7 +430,6 @@ export let Told = (
       kind='Home Story_Page'
       sheet='_home.css'
       dates={false}
-      robots={robots}
       sections={[
         ...landing.features.map((feature) => FEATURES[feature].section),
         'cost',

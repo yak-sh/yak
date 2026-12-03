@@ -109,6 +109,7 @@ let pages = [
   'churches.html',
   'organizations.html',
   'townships.html',
+  'games.html',
   'help.html',
   'pricing.html',
   'terms.html',
@@ -154,12 +155,12 @@ test('every page wears the raster yak', () => {
       `${page} has no home-screen icon`,
     )
     assert(!html.includes('yak.svg'), `${page} still uses the old drawing`)
-    // The mark in the header (the home page's hero instead) and the footer is
-    // the seated yak, idling (idle.js).
+    // The seated yak idles in the footer and in the header or story hero.
+    // The games page has both a header mark and a story hero.
     let marks = document.querySelectorAll(
       '.Top_Name img[data-idle], .Hello_Yak img[data-idle], .Foot img[data-idle]',
     )
-    assertEquals(marks.length, 2, `${page} wears ${marks.length} idling marks`)
+    assertEquals(marks.length, page == 'games.html' ? 3 : 2, page)
     assert(
       document.querySelector('script[src="idle.js"]'),
       `${page} has no idle.js`,
@@ -173,7 +174,6 @@ test('the retained site mascots keep their asset origin when the Operator takes 
     let page of [
       ...branded,
       'build.html',
-      'games.html',
       'operator.html',
       'operator-email.html',
     ]
@@ -323,8 +323,8 @@ test('the style guide demonstrates every shared component', async () => {
   }
 })
 
-// Other pages share their links. The home page's bar is shorter, and links to
-// its own pricing section where the others link /pricing. A person signed in
+// Story pages have a shorter bar and link to their own pricing section.
+// Other pages link to /pricing. A person signed in
 // reads "Open yaks.app" where "Sign in" was, on every page as it leaves.
 test('the home nav links to its sections and other pages share their nav', () => {
   let want = ['/#how', '/gallery', '/pricing', '/docs', '/login', '/manage']
@@ -344,7 +344,7 @@ test('the home nav links to its sections and other pages share their nav', () =>
     }
     assertEquals(
       nav.map((a) => a.getAttribute('href')),
-      page == 'index.html' ? home : want,
+      page == 'index.html' || page == 'games.html' ? home : want,
       page,
     )
     assertEquals(
@@ -562,7 +562,14 @@ test('every footer link names a page that is there', () => {
     let foot = parsed(page).querySelector('body > footer')
       ?.outerHTML ?? ''
     assert(foot, `${page} has no footer`)
-    if (page == 'index.html') {
+    if (page == 'index.html' || page == 'games.html') {
+      let games = parsed(page).querySelector('footer a[href="/games"]')
+      assertEquals(games?.textContent, 'Games')
+      assertEquals(
+        games?.closest('.Home_FootColumn')
+          ?.querySelector('.Home_FootTitle')?.textContent,
+        'Made for',
+      )
       assertEquals(links(foot), [
         '/integrations',
         '/gallery',
@@ -571,6 +578,7 @@ test('every footer link names a page that is there', () => {
         '/churches',
         '/organizations',
         '/townships',
+        '/games',
         '/help',
         '/docs',
         '/agent',
@@ -733,6 +741,12 @@ test('every page carries the head an engine reads', () => {
     assert(description, `${page} has no description`)
     titles.push(title)
     let document = parsed(page)
+    if (pages.includes(page)) {
+      assert(
+        !/\bnoindex\b/i.test(meta(document, 'meta[name="robots"]') ?? ''),
+        page,
+      )
+    }
     assertEquals(document.documentElement.getAttribute('lang'), 'en', page)
     assertEquals(
       document.querySelector('link[rel="canonical"]')?.getAttribute('href'),

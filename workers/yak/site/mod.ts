@@ -38,13 +38,11 @@ export let PAGES: Record<string, FunctionComponent> = {
   'operator.html': () => h(Operator, { by: 'text' }),
   'operator-email.html': () => h(Operator, { by: 'email' }),
   // The home page that leads with the app a visitor gets (home.tsx
-  // `DESCRIBE`), and the landing pages for a church office, a township and
-  // any organization's (variant.ts).
+  // `DESCRIBE`) and the audience landing pages (variant.ts).
   'build.html': () => h(Home, { pitch: DESCRIBE }),
   'churches.html': Churches,
   'organizations.html': Organizations,
   'townships.html': Townships,
-  // The games landing page, unlisted (games.tsx).
   'games.html': Games,
   'pricing.html': Pricing,
   'help.html': Help,

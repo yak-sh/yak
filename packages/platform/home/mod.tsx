@@ -377,6 +377,7 @@ let COLUMNS = [
     ['churches', '/churches'],
     ['organizations', '/organizations'],
     ['townships', '/townships'],
+    ['games', '/games'],
   ]],
   ['help', [['help', '/help'], ['docs', '/docs'], ['agent', '/agent'], [
     'operator',
