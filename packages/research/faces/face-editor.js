@@ -1,5 +1,5 @@
 import { h } from 'preact'
-import { useState } from 'preact/hooks'
+import { useRef, useState } from 'preact/hooks'
 import {
   Button,
   Card,
@@ -73,7 +73,19 @@ const count = (rows) => new Set(rows.map((row) => row.face.photo)).size
 const faceCount = (n) => n + (n === 1 ? ' face' : ' faces')
 
 function Comparison(
-  { options, source, match, row, group, person, busy, save, combine, reject },
+  {
+    options,
+    source,
+    match,
+    row,
+    group,
+    groupSize,
+    person,
+    busy,
+    save,
+    combine,
+    reject,
+  },
 ) {
   const target = match.person && options.person(match.person)
   const [whole, show] = useState(false)
@@ -147,9 +159,19 @@ function Comparison(
       { className: 'FaceReview_ReviewActions' },
       button(whole ? 'Hide full photo' : 'View full photo', () => show(!whole)),
       target
-        ? button('Tag as ' + name, () => save(target.eid), busy)
+        ? button(
+          group
+            ? 'Tag ' + faceCount(groupSize) + ' as ' + name
+            : 'Tag as ' + name,
+          () => save(target.eid),
+          busy || !!group && !groupSize,
+        )
         : (!person || group) && button(
-          group && match.kind === 'group' ? 'Merge groups' : 'Same person',
+          group && match.kind === 'group'
+            ? 'Merge groups'
+            : match.kind === 'group'
+            ? 'Join group'
+            : 'Same person',
           () => combine(match),
           busy,
         ),
@@ -168,7 +190,9 @@ function Comparison(
   )
 }
 
-function Evidence({ options, photo, rows, metadata, active, save, busy }) {
+function Evidence(
+  { options, photo, rows, metadata, active, save, busy, section },
+) {
   const [upload] = useRows(
     options.store,
     `.attachment.blob=${photo.eid} .created.at ?attachment .order=-created.at .limit=1`,
@@ -193,7 +217,12 @@ function Evidence({ options, photo, rows, metadata, active, save, busy }) {
   )
   return h(
     'section',
-    { className: 'FaceReview_EvidenceBoard', 'aria-label': 'Photo clues' },
+    {
+      className: 'FaceReview_EvidenceBoard',
+      'aria-label': 'Photo clues',
+      ref: section,
+      tabIndex: -1,
+    },
     h('h3', null, 'Photo clues'),
     clues.length === 0 && h('p', null, 'No archive clues for this photo yet.'),
     clues.map(({ label, text, href }, i) =>
@@ -230,6 +259,7 @@ function Evidence({ options, photo, rows, metadata, active, save, busy }) {
 export function FaceEditor({
   options,
   active,
+  namePhoto,
   photo,
   rows,
   person,
@@ -256,6 +286,12 @@ export function FaceEditor({
   const [dismissed, dismiss] = useState([])
   const [note, setNote] = useState()
   const [more, setMore] = useState(false)
+  const cluesSection = useRef(null)
+  const namesSection = useRef(null)
+  const jump = (section) => {
+    section.current?.focus({ preventScroll: true })
+    section.current?.scrollIntoView({ block: 'start' })
+  }
   const noteId = group ?? eid
   const [noted] = useRows(options.store, `.entity.eid=${noteId} ?face_note`)
   const [photoRow] = useRows(
@@ -333,6 +369,8 @@ export function FaceEditor({
         untag,
         busy,
       ),
+      button(group ? 'Name group' : 'Name face', () => jump(namesSection)),
+      button('Photo clues', () => jump(cluesSection)),
       button(
         anchor ? 'Back to suggested photos' : 'Next face',
         () => navigate(1, true),
@@ -366,7 +404,7 @@ export function FaceEditor({
             ? 'No close lookalikes found.'
             : null),
       ),
-      suggestions.slice(0, more ? suggestions.length : 3).map((match) =>
+      suggestions.slice(0, more ? suggestions.length : 1).map((match) =>
         h(Comparison, {
           key: match.face,
           options,
@@ -374,6 +412,7 @@ export function FaceEditor({
           match,
           row: examples.find(({ entity }) => entity.eid === match.face),
           group,
+          groupSize: number,
           person,
           busy,
           save: choose,
@@ -381,16 +420,30 @@ export function FaceEditor({
           reject: different,
         })
       ),
-      suggestions.length > 3 &&
+      suggestions.length > 1 &&
         button(
           more ? 'Show fewer lookalikes' : 'Show more lookalikes',
           () => setMore(!more),
         ),
     ),
-    h(Evidence, { options, photo, rows, metadata, active, save: choose, busy }),
+    h(Evidence, {
+      options,
+      photo,
+      rows,
+      metadata,
+      active,
+      save: choose,
+      busy,
+      section: cluesSection,
+    }),
     h(
       'section',
-      { className: 'FaceReview_Naming', 'aria-label': 'Name this face' },
+      {
+        className: 'FaceReview_Naming',
+        'aria-label': group ? 'Name group' : 'Name this face',
+        ref: namesSection,
+        tabIndex: -1,
+      },
       h('h3', null, group ? 'Name group' : 'Name this face'),
       group &&
         h(
@@ -445,6 +498,7 @@ export function FaceEditor({
         face: eid,
         group,
         photo,
+        namePhoto,
         accept,
         clear: (request) =>
           setClue((held) => held === request ? undefined : held),

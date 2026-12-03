@@ -39,7 +39,7 @@ function ClueEvidence({ clue, original, source }) {
 }
 
 export function NameClues(
-  { options, face, group, photo, accept, clear, run, busy },
+  { options, face, group, photo, namePhoto, accept, clear, run, busy },
 ) {
   const target = group ? { group } : { face }
   const kind = group ? 'group' : 'face'
@@ -57,8 +57,11 @@ export function NameClues(
         entity: { eid: mint() },
         face_name_request: {
           ...target,
-          photo: photo.eid,
-          clues: options.clues(photo).slice(0, 12),
+          photo: namePhoto ?? photo.eid,
+          clues: [
+            ...options.clues(photo),
+            ...namePhoto ? options.clues({ eid: namePhoto }) : [],
+          ].slice(0, 12),
         },
       }])
     )

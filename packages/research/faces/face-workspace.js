@@ -592,6 +592,7 @@ export function FaceWorkspace(
         key: editing.entity.eid,
         options,
         active: editing,
+        namePhoto: editing.face_copy && byOriginal.get(targetFace)?.face?.photo,
         photo,
         rows,
         group,

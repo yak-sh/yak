@@ -52,6 +52,15 @@ export function archiveClues(
     undefined,
     row?.eid,
   )
+  for (const note of [...db.documentTexts, ...db.documentAnnotations]) {
+    if (note.document !== row?.eid || !note.doc?.body) continue
+    add(
+      note.doc.title || 'Writing on the photo',
+      [note.doc.body],
+      href('documents', note.document),
+      note.eid,
+    )
+  }
   const original = db.sources.find((item) => item.eid === row?.source)
   if (original) {
     add(
@@ -75,7 +84,7 @@ export function archiveClues(
   const candidates = []
   if (when && place) {
     const events = db.events.filter((event) =>
-      nearby(event.place, place) && event.person
+      nearby(event.place, place) && event.subject
     )
     for (const person of db.people) {
       if (coSubjects.has(person.eid)) continue
@@ -85,7 +94,7 @@ export function archiveClues(
         continue
       }
       const located = events.find((event) =>
-        event.person === person.eid && Math.abs(when - year(event.date)) <= 15
+        event.subject === person.eid && Math.abs(when - year(event.date)) <= 15
       )
       const where = located?.place ??
         [person.birthplace, person.deathplace].find((value) =>

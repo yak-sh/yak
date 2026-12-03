@@ -267,10 +267,18 @@ function PhotoView({ id, row, search }) {
     db.photos.find((item) => item.eid === paintedFrom)
   const mode = editor && search.get('review')
   const queued = mode === 'queue'
+  const grouping = mode === 'unnamed'
   const selected = search.get('face') ?? undefined
   const anchor = mode === 'person' && person(search.get('person'))?.eid
   const pending = usePendingFaces(store, queued)
-  const { previous, next, skip } = reviewNeighbors(pending, eid, selected)
+  const groups = useUnnamedFaces(store, 100, grouping)
+  const awaiting = grouping
+    ? groups.toSorted((a, b) =>
+      (a.face.photo + '/' + a.entity.eid)
+        .localeCompare(b.face.photo + '/' + b.entity.eid)
+    )
+    : pending
+  const { previous, next, skip } = reviewNeighbors(awaiting, eid, selected)
   const pick = (face) => routes.open(id, { review: mode, face, person: anchor })
   const step = (target) => target ? () => openFace(target, mode) : null
   const returnToPerson = () => {
@@ -298,8 +306,8 @@ function PhotoView({ id, row, search }) {
     review: mode && {
       face: selected,
       pick,
-      queue: queued && {
-        left: pending.length,
+      queue: (queued || grouping) && {
+        left: awaiting.length,
         previous: step(previous),
         next: step(next),
         skip: step(skip),
@@ -400,8 +408,8 @@ function Queue() {
   return h(
     'div',
     { className: 'FaceReview_Queues' },
-    strip('Faces to review', pending, 'queue'),
     strip('Unnamed groups', unnamed, 'unnamed'),
+    strip('Faces to review', pending, 'queue'),
   )
 }
 
