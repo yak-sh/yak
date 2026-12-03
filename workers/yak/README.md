@@ -1687,7 +1687,10 @@ tool names, timings and token counts. The browser sends one small report per
 observed Send, and timing uses the existing tracker queue and no model tokens. A
 budget breach files a `Slow turn: …` occurrence with the turn ID and its admin
 trace address. The tracker groups it by phase or tool so the same issue reaches
-the fixer as one bug.
+the fixer as one bug. A step several turns share is recorded in each, and files
+one occurrence. A tool's `waited` stage, such as the `wait`s an `app_preview`
+was asked for, is its caller's choice rather than latency, and the budget does
+not count it.
 
 Before turn traces, `operator_wait` in Server-Timing measured requests to the
 Builder, such as the page open in C-1303. The session's `fixed{parts}` splits

@@ -36,6 +36,16 @@ export let stagesOf = (header: string): string | undefined =>
   header.split(/,\s*/).filter((entry) => !/;dur=0(;|$)/.test(entry))
     .map((entry) => entry.replace(/^tool_/, '')).join(', ') || undefined
 
+/** The stage a tool reports for the time it idled because its caller asked
+ * it to, such as an app_preview's `wait`s: part of the call's time, and none
+ * of its latency, so its budget does not count it. */
+export let WAITED = 'waited'
+
+let waitedOf = (stages = ''): number => {
+  let entry = stages.split(/,\s*/).find((e) => e.startsWith(`${WAITED};`))
+  return Number(/;dur=([\d.]+)/.exec(entry ?? '')?.[1] ?? 0)
+}
+
 export let turnRows = (
   turn: Turn,
   { key, at, ...part }: Part,
@@ -51,19 +61,25 @@ export let turnRows = (
     ...commit ? { commit } : {},
     ...budget == null ? {} : { budget },
   }, key)
-  if (budget == null || part.ms <= budget) return [row]
+  let waited = Math.round(waitedOf(part.stages))
+  let ms = Math.round(part.ms)
+  if (budget == null || ms - waited <= budget) return [row]
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   return [
     row,
     ...capture({
       name: 'Slow turn',
-      message: `${name} took ${Math.round(part.ms)} ms (budget ${budget} ms)`,
+      message: `${name} took ${ms} ms (budget ${budget} ms${
+        waited ? `, beside ${waited} ms of waits it was asked for` : ''
+      })`,
     }, {
       sink: () => {},
       environment: 'production',
       commit,
       at: new Date(at + part.ms).toISOString(),
-      eid: derivedEid(`slow|${row.entity.eid}`),
+      // One step can serve several turns and is recorded in each: keyed by
+      // the step, it is one occurrence however many turns it served.
+      eid: derivedEid(`slow|${key ?? row.entity.eid}`),
       during: { entity: turn.turn, kind: 'operator turn' },
       level: 'error',
       fault: `operator turn|${name}`,
@@ -75,6 +91,7 @@ export let turnRows = (
         phase: part.phase,
         ms: part.ms,
         budget,
+        ...waited ? { waited } : {},
         ...part.stages ? { stages: part.stages } : {},
       },
     }),

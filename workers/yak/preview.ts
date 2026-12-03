@@ -58,6 +58,7 @@ import {
 import { bound, type Env } from './env.ts'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
+import { WAITED } from '@yaks/platform/operator-timing'
 import { firstPreview, toolDraft } from '@yaks/platform/draft-choice'
 import { writes } from '@yaks/member'
 import { ours } from './asking.ts'
@@ -1057,9 +1058,9 @@ let rendering = async (
   let { image, text, shots: _, ...diagnostics } = rendered
   let scroll = diagnostics.scroll
   if (rendered.browserTiming) {
-    let { opening, page, diagnostics } = rendered.browserTiming
+    let { opening, page, diagnostics, waited } = rendered.browserTiming
     ctx.clock?.include(
-      `browser_opening;dur=${opening}, browser_page;dur=${page}, browser_diagnostics;dur=${diagnostics}`,
+      `browser_opening;dur=${opening}, browser_page;dur=${page}, browser_diagnostics;dur=${diagnostics}, ${WAITED};dur=${waited}`,
     )
   }
   return {

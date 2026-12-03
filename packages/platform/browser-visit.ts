@@ -383,7 +383,14 @@ export type Rendered = {
   status: number
   /** The document or one of its data requests was still loading at capture. */
   loading?: 'document' | 'data'
-  browserTiming?: { opening: number; page: number; diagnostics: number }
+  /** Where a preview's time went; `waited` is the part of `page` spent in
+   * the waits the visit asked for. */
+  browserTiming?: {
+    opening: number
+    page: number
+    diagnostics: number
+    waited: number
+  }
   /** The accessibility check, unless the visit asked for none. */
   accessibility?: Checked
   /** How long the page took to load, and each move a step made in place
@@ -1163,6 +1170,8 @@ type Loaded =
   & {
     page: Page
     traced?: Timing[]
+    /** The milliseconds spent in the visit's own waits. */
+    waited: number
   }
 
 class BrowserClosed extends Error {
@@ -1406,6 +1415,7 @@ let loaded = async (
         }
         signal.throwIfAborted()
       }
+      let waited = 0
       if (view.wait && !partial) {
         waitingFor(`waiting ${view.wait} ms after the page loaded`)
         await pause(
@@ -1415,6 +1425,7 @@ let loaded = async (
           signal,
           time,
         )
+        waited += view.wait
       }
       let shots: Rendered['shots'] = []
       let evaluated: string[] = []
@@ -1469,6 +1480,7 @@ let loaded = async (
             time,
             () => skipped(steps, i + 1),
           )
+          waited += step.wait
           continue
         }
         if ('open' in step) {
@@ -1582,6 +1594,7 @@ let loaded = async (
       }
       return {
         page,
+        waited,
         image: screens ? '' : image,
         shots,
         console,
@@ -1674,7 +1687,7 @@ export let capture = async (
     ...browsing,
     acquire: (signal) => browsing.acquire(signal, keepAlive),
   }
-  let browserTiming = { opening: 0, page: 0, diagnostics: 0 }
+  let browserTiming = { opening: 0, page: 0, diagnostics: 0, waited: 0 }
   let opened = false
   let attempt = (openBy: number) => {
     opened = false
@@ -1688,7 +1701,7 @@ export let capture = async (
       browserTiming.opening += time.now() - began
       let pageAt = time.now()
       await screens?.reset()
-      let { page, traced = [], ...shot } = await loaded(
+      let { page, traced = [], waited, ...shot } = await loaded(
         browser,
         visit,
         Math.min(render, left()),
@@ -1697,6 +1710,7 @@ export let capture = async (
         screens,
         files,
       ).finally(() => browserTiming.page += time.now() - pageAt)
+      browserTiming.waited += waited
       let readingAt = time.now()
       screens?.progress("reading the page's text and timings")
       let read = await checked(

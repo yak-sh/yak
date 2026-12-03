@@ -800,6 +800,7 @@ test('a preview captures a stalled document and skips its browser steps', async 
     opening: 0,
     page: 10_000,
     diagnostics: 0,
+    waited: 0,
   })
   assertEquals(p.log.includes('press Enter'), false)
   assertEquals(time.pending(), 0)
@@ -1625,6 +1626,10 @@ for (let audit of [false, undefined]) {
     await time.advance(12_000)
     let result = await visit
     assertEquals(result.shots, [{ name: 'after', image: 'png-bytes' }])
+    assertEquals(
+      result.browserTiming?.waited,
+      audit === false ? undefined : 12_000,
+    )
     assertEquals(p.released, ['session'])
   })
 }

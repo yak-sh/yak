@@ -22,6 +22,15 @@ let parts = [
       'tool_open;dur=2400, tool_hops;dur=0, tool_total;dur=2500',
     ),
   }),
+  // Over budget only by the waits it was asked for: no bug.
+  turnRows(turn, {
+    at,
+    phase: 'tool',
+    ms: 20_000,
+    name: 'app_preview',
+    key: 'tool|asked-waits',
+    stages: stagesOf('tool_browser_page;dur=17000, tool_waited;dur=12000'),
+  }),
   turnRows(turn, {
     at,
     phase: 'model',
@@ -53,7 +62,7 @@ await tracker.drain()
 
 test('turn parts can be read as one trace and only over-budget parts file bugs', async () => {
   let rows = await tracker.graph.read(line`.turn_part.turn=${turn.turn} *`)
-  equal(rows.length, 5)
+  equal(rows.length, 6)
   let model = rows.find((row) => (row.turn_part as Comp).phase == 'model')!
   equal((model.turn_part as Comp).cached, 1000)
   let bugs = await tracker.bugs()
@@ -78,5 +87,24 @@ test('turn parts can be read as one trace and only over-budget parts file bugs',
       ((slow.error as Comp).tags as Comp).stages,
     ],
     [stages, stages],
+  )
+})
+
+test('a slow step several turns share is one occurrence, its waits aside', () => {
+  let turns = [crypto.randomUUID(), crypto.randomUUID()]
+  let step = {
+    at,
+    phase: 'tool',
+    ms: 30_000,
+    name: 'app_preview',
+    key: `tool|${crypto.randomUUID()}|${at}`,
+    stages: 'browser_page;dur=29000, waited;dur=9000',
+  }
+  let errors = turns.flatMap((turn) => turnRows({ turn }, step))
+    .filter((row) => row.error)
+  equal(new Set(errors.map((row) => row.entity.eid)).size, 1)
+  equal(
+    (errors[0].error as Comp).message,
+    'Slow turn: tool app_preview took 30000 ms (budget 12000 ms, beside 9000 ms of waits it was asked for)',
   )
 })
