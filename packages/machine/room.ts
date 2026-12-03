@@ -6,6 +6,8 @@
 
 import type { ComputerTransport } from './workspace.ts'
 import { localConnector } from './connectors.ts'
+import { applicationSlice } from '@yaks/process/isolate'
+import { quote } from './workspace.ts'
 
 /** What a machine has room for: the bytes it could give without swapping,
  * and the share of the last ten seconds some task waited
@@ -42,6 +44,29 @@ if read -r limit 2>/dev/null <"$cgroup/memory.max" &&
 fi
 cat /proc/meminfo || exit`
 
+// Slice capacity follows its capped ancestors. The parent can be short of
+// room even when the slice could grow into its own cap.
+let sliceRoom = (slice: string): string => `
+group=$(systemctl --user show --property=ControlGroup --value ${
+  quote(slice)
+} 2>/dev/null)
+[ -n "$group" ] || exit 0
+while [ -n "$group" ]; do
+  path="$cgroup$group"
+  if read -r limit <"$path/memory.max" && read -r used <"$path/memory.current"; then
+    awk -v limit="$limit" -v used="$used" '
+      $1 == "inactive_file" { cache = $2 }
+      $1 == "file_dirty" || $1 == "file_writeback" { dirty += $2 }
+      END {
+        clean = cache > dirty ? cache - dirty : 0
+        if (limit != "max") printf "SliceMemory: %.0f\\n", limit - used + clean
+      }
+    ' "$path/memory.stat"
+    sed -n 's/^some avg10=\\([^ ]*\\) .*/SlicePressure: \\1/p' "$path/memory.pressure"
+  fi
+  group=\${group%/*}
+done`
+
 let mem = (text: string, field: string): number | undefined => {
   let kb = text.match(new RegExp(`^${field}:[ \\t]+(\\d+) kB$`, 'm'))
   if (kb) return Number(kb[1]) * 1024
@@ -69,23 +94,61 @@ export let roomOf = (text: string): Room => {
   if (!some) {
     throw new Error('Machine memory pressure (PSI some avg10) is missing')
   }
-  return { available: available(text), pressure: Number(some[1]) }
+  let limits = [...text.matchAll(/^SliceMemory: (-?\d+)$/gm)]
+  let pressures = [...text.matchAll(/^SlicePressure: (\d+(?:\.\d+)?)$/gm)]
+  return {
+    available: Math.max(
+      0,
+      Math.min(available(text), ...limits.map(([, bytes]) => Number(bytes))),
+    ),
+    pressure: Math.max(
+      Number(some[1]),
+      ...pressures.map(([, pressure]) => Number(pressure)),
+    ),
+  }
 }
 
-/** Read a computer's room through its transport. */
-export let room = async (transport: ComputerTransport): Promise<Room> =>
-  roomOf(await transport.execute(SCRIPT))
+/** Read a computer's room, optionally within a systemd user slice. */
+export let room = async (
+  transport: ComputerTransport,
+  slice?: string,
+): Promise<Room> =>
+  roomOf(await transport.execute(slice ? SCRIPT + sliceRoom(slice) : SCRIPT))
 
 /** Whether one more run fits, with `held` runs admitted but not yet grown. */
 export let fits = (r: Room, need: Need = NEED, held = 0): boolean =>
   r.pressure < need.pressure &&
   r.available - held * need.memory >= need.memory
 
+/** Read the room left for a start, reserving its need for `settle` ms if it
+ * fits. Calls are answered in order so a burst sees its own reservations. */
+export let reserving = (
+  read: () => Promise<Room>,
+  need: Need = NEED,
+  now: () => number = Date.now,
+): () => Promise<Room> => {
+  let held: number[] = []
+  let turn: Promise<unknown> = Promise.resolve()
+  let reserve = async () => {
+    let room = await read()
+    let t = now()
+    held = held.filter((at) => t - at < need.settle)
+    let remaining = {
+      ...room,
+      available: Math.max(0, room.available - held.length * need.memory),
+    }
+    if (fits(remaining, need)) held.push(t)
+    return remaining
+  }
+  return () => {
+    let answer = turn.then(reserve)
+    turn = answer.catch(() => {})
+    return answer
+  }
+}
+
 /**
- * Admits runs on one machine while it has room: each call reads the room and
- * answers whether a run may start now, reserving its need for `settle` ms.
- * Calls are answered one at a time, so a burst of starts sees its own
- * reservations.
+ * Whether a run can start now, with room reserved for recent starts.
  *
  * ```ts
  * import { admitter } from '@yaks/machine/room'
@@ -101,26 +164,17 @@ export let admitter = (
   need: Need = NEED,
   now: () => number = Date.now,
 ): () => Promise<boolean> => {
-  let held: number[] = []
-  let turn: Promise<unknown> = Promise.resolve()
-  let admit = async () => {
-    let t = now()
-    held = held.filter((at) => t - at < need.settle)
-    if (!fits(await read(), need, held.length)) return false
-    held.push(t)
-    return true
-  }
-  return () => {
-    let answer = turn.then(admit)
-    turn = answer.catch(() => {})
-    return answer
-  }
+  let reserve = reserving(read, need, now)
+  return async () => fits(await reserve(), need)
 }
 
 /** The room of the computer this process runs on. */
-export let hereRoom = async (): Promise<Room> =>
-  room(await localConnector().connect('local://'))
+export let hereRoom = async (slice?: string): Promise<Room> =>
+  room(await localConnector().connect('local://'), slice)
 
 /** The {@link admitter} of the computer this process runs on. */
 export let here = (need: Need = NEED): () => Promise<boolean> =>
   admitter(hereRoom, need)
+
+/** The room in the systemd slice that holds managed runs. */
+export let managedRoom = (): Promise<Room> => hereRoom(applicationSlice)

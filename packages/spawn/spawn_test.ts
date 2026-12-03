@@ -1,4 +1,5 @@
 import { machineDoc } from '@yaks/machine/vocab'
+import { NEED } from '@yaks/machine/room'
 import { fileDoc } from '@yaks/file/vocab'
 
 import { clock, test } from '@yaks/testing'
@@ -71,7 +72,12 @@ let launched: typeof launch = async (g, spec, options = {}) => {
 // The facet, composed the way `yak serve` composes it.
 let watching = (g: ReturnType<typeof tracked>, o: Record<string, unknown>) =>
   g.fx.handle(
-    spawning({ adapters: { fake }, launch: launched, ...o })({ graph: g.g }),
+    spawning({
+      adapters: { fake },
+      admit: () => Promise.resolve(true),
+      launch: launched,
+      ...o,
+    })({ graph: g.g }),
   )
 
 let said = async (g: Pick<Graph, 'read'>) =>
@@ -212,9 +218,12 @@ test('a request made beside a server is started by the server, not the command',
     })
     let g = graph({ storage, vocab, plugins: [sessions(), processes(), fx] })
     fx.handle(
-      spawning({ adapters: { fake }, launch: launched, cwd: where })({
-        graph: g,
-      }, { dir: where, poll: 5 }),
+      spawning({
+        adapters: { fake },
+        admit: () => Promise.resolve(true),
+        launch: launched,
+        cwd: where,
+      })({ graph: g }, { dir: where, poll: 5 }),
     )
     return { g, fx }
   }
@@ -608,23 +617,23 @@ test('managed starts wait for room and launch in request order', async () => {
   let starts: string[] = []
   let launchingFirst = Promise.withResolvers<void>()
   let pidKnown = Promise.withResolvers<void>()
-  let handlers = spawning({
+  let recovery: Promise<unknown>[] = []
+  let opts: Opts = {
     adapters: { fake },
     cwd: where,
     dir: where,
-    admit: () => Promise.resolve({ available, pressure: 0.25 }),
+    clock: time,
+    room: () => Promise.resolve({ available, pressure: 0.25 }),
     launch: async (g, spec, opts) => {
       starts.push(String(opts?.eid))
       if (opts?.eid == 'S1') {
         launchingFirst.resolve()
         await pidKnown.promise
       }
-      // The next machine reading includes the launch's memory before it
-      // tries to start another run.
-      available -= 2 * GiB
       return launched(g, spec, opts)
     },
-  })({ graph: g, stopping: AbortSignal.abort() })
+  }
+  let handlers = spawning(opts)({ graph: g, stopping: AbortSignal.abort() })
   fx.handle(handlers)
   peer.handle(handlers)
   let pass = () => fx.work(g, undefined, 1)
@@ -644,10 +653,16 @@ test('managed starts wait for room and launch in request order', async () => {
     ])
     assertEquals((await owing()).map((b) => comp(b, 'effect')?.target), ['E1'])
     await time.advance(1)
-    await g.apply(asking('S2', 'E2', 'second'))
+    await g.apply([
+      ...asking('S2', 'E2', 'second'),
+      { entity: { eid: P }, process: OVER, exit: {} },
+      { entity: { eid: 'S2' }, process: { watcher: P, cwd: where } },
+    ])
     await time.advance(1)
     await g.apply(asking('S3', 'E3', 'newest'))
     available = 5 * GiB
+    await takeUp(g, { ...opts, detach: (work) => void recovery.push(work) })
+    await Promise.all(recovery)
     await pass()
     assertEquals(starts, [])
     assertEquals(await fx.next(g), 15_000)
@@ -664,8 +679,10 @@ test('managed starts wait for room and launch in request order', async () => {
     await pass()
     assertEquals(starts, ['S1'])
     for (let i of [2, 3]) {
-      available = 5 * GiB
       await time.advance(15_000)
+      await pass()
+      assertEquals(starts.length, i - 1)
+      await time.advance(NEED.settle)
       await pass()
       assertEquals(starts.length, i)
       await pass()

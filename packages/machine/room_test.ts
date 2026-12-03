@@ -29,6 +29,16 @@ test('a total-only meminfo uses the machine cgroup usage', () => {
   equal(fits(roomOf(out)), false)
 })
 
+test('a start accounts for the tightest slice and its memory pressure', () => {
+  let host = text(16 * GB / 1024, 0)
+  let slice = `SliceMemory: ${8 * GB}\nSliceMemory: ${3 * GB}\n`
+  equal(roomOf(host + slice).available, 3 * GB)
+  equal(roomOf(host + 'SliceMemory: -1000\n').available, 0)
+  let raced = roomOf(host + `SliceMemory: ${8 * GB}\nSlicePressure: 20\n`)
+  equal(raced.pressure, 20)
+  equal(fits(raced), false)
+})
+
 // How many of `n` starts are admitted, at `gb` free and `avg10` pressure, the
 // clock at `at` for each.
 let admitted = async (gb: number, avg10: number, at: number[]) => {

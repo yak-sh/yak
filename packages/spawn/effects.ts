@@ -45,7 +45,7 @@ import {
   start,
 } from './run.ts'
 import { complete } from './completion.ts'
-import { fits, hereRoom, type Room } from '@yaks/machine/room'
+import { fits, managedRoom, reserving, type Room } from '@yaks/machine/room'
 
 /** How long a start the machine has no room for waits before it asks again
  * (ms). */
@@ -129,7 +129,8 @@ export let spawning =
       report,
       detach: detaching(o, host),
     }
-    let admit = o.admit ?? hereRoom
+    let admit = o.admit ??
+      reserving(o.room ?? managedRoom, undefined, o.clock?.now)
     return {
       spawn_complete: async (e) => {
         let entry = await one(host.graph, e.entity.eid)
@@ -149,8 +150,8 @@ export let spawning =
         let session = String(comp(entry, 'entry')?.session ?? '')
         if (!session) return
         let defer = attempt?.defer
-        // The pool holds the head until launch has reported its pid (or
-        // ended). The next read then includes the launched process.
+        // Reporting a pid does not account for a run's growing memory yet.
+        // The pool keeps the queued start pending while room is reserved.
         await start(
           host.graph,
           session,

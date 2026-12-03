@@ -123,12 +123,14 @@ equal(await workspace.receipt!(mint()), undefined)
 `room(transport)` reads memory pressure (PSI `some avg10`) from the cgroup mount
 root or `/proc/pressure/memory`, and available bytes from `/proc/meminfo`.
 Without `MemAvailable`, `roomOf` estimates from free memory and cache, or from
-the cgroup limit and usage when meminfo reports only the total.
-`admitter(read, need)` answers, one call at a time, whether a run may start now:
-while the pressure is under `need.pressure` and the memory available, less what
-runs admitted in the last `need.settle` ms were reserved, covers `need.memory`.
-`here()` is the admitter of the computer the process runs on. There is no count:
-light runs fit many to a machine, heavy ones few.
+the cgroup limit and usage when meminfo reports only the total. `managedRoom()`
+also reads the memory limits and pressure where systemd starts a managed run.
+`reserving(read, need)` reports the room left after reserving memory for recent
+starts. `admitter(read, need)` answers, one call at a time, whether a run may
+start now: while the pressure is under `need.pressure` and the memory available,
+less what runs admitted in the last `need.settle` ms were reserved, covers
+`need.memory`. `here()` is the admitter of the computer the process runs on.
+There is no count: light runs fit many to a machine, heavy ones few.
 
 ## Exports
 

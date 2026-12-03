@@ -7,6 +7,9 @@ export let bus = (uid: number): Record<string, string> => ({
   DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${uid}/bus`,
 })
 
+/** The systemd user slice that holds managed runs. */
+export let applicationSlice = 'app.slice'
+
 /** Lift the following command out of the launcher's systemd unit. Failure to
  * reach that manager must fail the launch, never fall back inside its unit.
  * `properties` are the scope's own, such as `MemoryMax=6G`: a command that
@@ -38,7 +41,7 @@ export let service = (
   '--property=ExitType=main',
   '--property=KillMode=control-group',
   '--property=TimeoutStopSec=2s',
-  '--slice=app.slice',
+  `--slice=${applicationSlice}`,
   `--unit=${unit}`,
   `--working-directory=${cwd}`,
   ...names.map((name) => `--setenv=${name}`),

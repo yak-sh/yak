@@ -28,7 +28,7 @@
 # in swap, and yak-mail stalled 42 s for memory with yak.db's write lock held.
 # A session is a managed run's process-* service or a tmux pane's tmux-spawn-*
 # scope (older runs still use process-* scopes). A session at its cap gives
-# back page cache, swaps up to 2 GB, and then
+# back page cache, swaps within the shared 2 GB app.slice budget, and then
 # the kernel kills a test run's process first (bin/test.ts raises its
 # oom_score_adj), else the largest; OOMPolicy=continue keeps the rest of the
 # session, where a scope's default stops it whole. The caps are Max, never
@@ -39,8 +39,8 @@
 #
 # A cap alone does not keep the servers' memory. Everything of user 1000 shares
 # the 21 GB its slice may hold, 3 GB under the container's 24 GB so root can
-# always ssh in. Sessions' 16 GB beside the servers' 4-5 GB fills it, and the
-# kernel then takes pages from every group by its size: the servers' page cache
+# always ssh in. When sessions and servers fill it, the kernel would otherwise
+# take pages from every group by its size: the servers' page cache
 # of yak.db went with the sessions'. Their next reads waited on the disk 8-10 s
 # of 11 (T-165939). yak.slice's floor of 8 GB, the servers and the yak.db pages
 # they read, is never taken, so a full slice gives back the sessions' cache and
@@ -106,9 +106,12 @@
 # user.slice inside it hold 8 GB as well. With the floor only inside, the
 # host's reclaim still took 740 MB of yak.slice's pages in 20 s. The host keeps
 # no cgroup files across a start, so /usr/local/bin/yak-floor writes its two
-# after each start of the container, from a drop-in on pve-container@<id>; a
-# hook in the container's own config is refused by Proxmox. To undo it, delete
-# the drop-in and the script, and write 0 to both memory.min files.
+# after each start of the container, from a drop-in on pve-container@<id>.
+#
+# Pve prefers compressed RAM (zram) for swap. CT disk swap bandwidth uses
+# integer bytes per second in cgroup io.max. A kernel accepted "50M" there as
+# 50 bytes/s. When disk swap was needed, even pvestatd hung on page faults
+# reading process metadata (T-5370).
 #
 # The dirty limit is the host's, for every guest on it, since the container cannot
 # write sysctls. This also clears the strict_limit an earlier version set on
@@ -119,7 +122,8 @@ all="IOWriteBandwidthMax=/ 80M
 IOReadBandwidthMax=/ 150M"
 job="IOWriteBandwidthMax=/ 30M
 IOReadBandwidthMax=/ 100M"
-sessions="MemoryMax=16G"
+sessions="MemoryMax=13G
+MemorySwapMax=2G"
 floor=8G
 servers="MemoryMin=$floor"
 user_max="MemoryMax=21G"
@@ -176,17 +180,39 @@ printf 'vm.dirty_bytes = %s\nvm.dirty_background_bytes = %s\n' "$2" $(($2 / 4)) 
   >/etc/sysctl.d/61-yak-dirty.conf
 sysctl -q -p /etc/sysctl.d/61-yak-dirty.conf
 id=$(echo "$1" | sed -n 's/^pve-vm--\([0-9]*\)--disk.*/\1/p')
-floor=/usr/local/bin/yak-floor
-cat >"$floor" <<FLOOR
+limits=/usr/local/bin/yak-limits
+tmp=$(mktemp "${limits}.XXXXXX")
+cat >"$tmp" <<LIMITS
 #!/bin/sh
-# The yak servers' memory floor in container $id (bin/limits in the yaks repo).
+# Swap on pve and memory limits for CT $id (bin/limits in the yaks repo).
+set -eu
+if ! swapon --show=NAME --noheadings | grep -q zram; then
+  modprobe zram
+  udevadm settle
+  zram=/sys/block/zram0
+  [ "\$(cat "\$zram/disksize")" = 0 ] || echo 1 >"\$zram/reset"
+  echo lz4 >"\$zram/comp_algorithm"
+  echo 12G >"\$zram/disksize"
+  mkswap -q /dev/zram0
+  swapon -p 100 /dev/zram0
+fi
 for i in \$(seq 60); do [ -d /sys/fs/cgroup/lxc/$id ] && break; sleep 1; done
-for d in lxc lxc/$id; do echo $3 >/sys/fs/cgroup/\$d/memory.min; done
-FLOOR
-chmod +x "$floor"
-mkdir -p "/etc/systemd/system/pve-container@$id.service.d"
-printf '[Service]\nExecStartPost=%s\n' "$floor" \
-  >"/etc/systemd/system/pve-container@$id.service.d/yak-floor.conf"
+echo $3 >/sys/fs/cgroup/lxc/memory.min
+cgroup=/sys/fs/cgroup/lxc/$id
+echo $3 >"\$cgroup/memory.min"
+swapon --show=NAME --noheadings | while read -r dev; do
+  case "\$dev" in /dev/zram*) continue ;; esac
+  device=\$(lsblk -dno MAJ:MIN "\$dev" | tr -d ' ')
+  printf '%s rbps=50000000 wbps=25000000\n' "\$device" >"\$cgroup/io.max"
+done
+LIMITS
+sh -n "$tmp"
+chmod 755 "$tmp"
+mv "$tmp" "$limits"
+drop="/etc/systemd/system/pve-container@$id.service.d"
+mkdir -p "$drop"
+rm -f "$drop/yak-floor.conf"
+printf '[Service]\nExecStartPost=%s\n' "$limits" >"$drop/yak-limits.conf"
 systemctl daemon-reload
-"$floor"
+"$limits"
 EOF

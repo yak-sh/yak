@@ -165,9 +165,11 @@ export type Opts = {
    * place a run touches the machine's processes, so a host that starts them
    * another way, or a test that starts none, lends its own */
   launch?: typeof launch
-  /** The room reading for a queued start, or an admission decision from
-   * a caller supplying its own policy. Defaults to this computer's room. */
+  /** A queued start's available room or a caller's own admission decision.
+   * By default the managed slice and recent launches bound available room. */
   admit?: () => Promise<Room | boolean>
+  /** Read memory available to managed runs before applying reservations. */
+  room?: () => Promise<Room>
   /** the clock for account limit resets and weekly pace (default system time) */
   clock?: Clock
   /** mint an entry's eid (default a uuid) */
@@ -918,7 +920,24 @@ export let takeUp = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
 // this host has no provider for) is let go, so it no longer reads as running.
 let again = async (g: Graph, row: Bundle, o: Opts): Promise<void> => {
   let session = row.entity.eid
-  if (await start(g, session, o)) return
+  if (!g.vocab.comp('effect')) {
+    if (await start(g, session, o)) return
+  } else if (
+    !row.stop && await requested(g, session) &&
+    adapterOf(await asked(g, session), o)
+  ) {
+    let request = await latestRequest(g, session)
+    if (request) {
+      // An interrupted effect may already be pending. Let the same queue
+      // admit recovery starts so they share room with ordinary starts.
+      let target = request.entity.eid
+      let [pending] = await g.read(
+        line`.effect.handler=spawn_start&.effect.target=${target}&.effect.state=pending&.fields=entity.eid&.limit=1`,
+      )
+      if (!pending) await enqueue(g, 'spawn_start', target)
+      return
+    }
+  }
   try {
     await g.apply([{
       entity: { eid: session },
