@@ -1,0 +1,69 @@
+{
+  "$id": "urn:uuid:b5e80b4e-2afa-47f7-9e80-c9a9c9f8de00",
+  "title": "monitor",
+  "$defs": {
+    "monitor": {
+      "$id": "urn:uuid:aa50602f-03a7-4940-9a22-f17e2fdf8934",
+      "component": true,
+      "type": "object",
+      "description": "the latest successful observation from an infrastructure monitor",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:009525bb-20c7-4d15-a543-78a6774c8d86",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the sample was recorded"
+        },
+        "cursor": {
+          "$id": "urn:uuid:b79e8bfa-b3f6-400d-8a6c-82c5641c90a7",
+          "type": "string",
+          "description": "the collector's checkpoint for events included in this sample"
+        },
+        "facts": {
+          "$id": "urn:uuid:e8f62c79-1820-403e-8f62-5542e31cf9b7",
+          "type": "object",
+          "additionalProperties": true,
+          "description": "the collector's measurements and health summaries"
+        },
+        "active": {
+          "$id": "urn:uuid:d33234ef-5ce1-4bae-9003-e2d88a47a51b",
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "the checks with a finding in this sample"
+        }
+      }
+    },
+    "monitor_finding": {
+      "$id": "urn:uuid:da85a520-0181-4f69-82c0-e38bb842164a",
+      "component": true,
+      "type": "object",
+      "description": "the observation that opened a repair task and when it was last seen",
+      "properties": {
+        "monitor": {
+          "$id": "urn:uuid:6539f08c-2fbc-46a5-99e6-af96857fe347",
+          "type": "string",
+          "ref": "entity",
+          "index": true,
+          "description": "the monitor that reported the finding"
+        },
+        "key": {
+          "$id": "urn:uuid:ce1a3374-4339-49cf-880f-14eaf09c0553",
+          "type": "string",
+          "description": "the collector's stable name for a check or a journal event"
+        },
+        "firstSeen": {
+          "$id": "urn:uuid:73fe6e81-757a-4239-a586-db12190910e0",
+          "type": "string",
+          "format": "date-time",
+          "description": "when this repair was first needed"
+        },
+        "lastSeen": {
+          "$id": "urn:uuid:7445e693-427b-4bfe-b26d-fd51e090a44c",
+          "type": "string",
+          "format": "date-time",
+          "description": "when the finding was most recently observed"
+        }
+      }
+    }
+  }
+}

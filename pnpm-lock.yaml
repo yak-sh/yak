@@ -3885,6 +3885,49 @@ importers:
         specifier: 0.2.30
         version: link:../testing
 
+  packages/monitor:
+    dependencies:
+      '@yaks/fp':
+        specifier: 0.2.23
+        version: link:../fp
+      '@yaks/graph':
+        specifier: 0.2.33
+        version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.29
+        version: link:../host
+      '@yaks/process':
+        specifier: 0.2.28
+        version: link:../process
+      '@yaks/session':
+        specifier: 0.2.33
+        version: link:../session
+      '@yaks/vocab':
+        specifier: 0.2.32
+        version: link:../vocab
+    devDependencies:
+      '@yaks/doc':
+        specifier: 0.2.24
+        version: link:../doc
+      '@yaks/kernel':
+        specifier: 0.2.28
+        version: link:../kernel
+      '@yaks/notify':
+        specifier: 0.2.28
+        version: link:../notify
+      '@yaks/project':
+        specifier: 0.2.28
+        version: link:../project
+      '@yaks/ram':
+        specifier: 0.2.24
+        version: link:../ram
+      '@yaks/task':
+        specifier: 0.2.23
+        version: link:../task
+      '@yaks/testing':
+        specifier: 0.2.30
+        version: link:../testing
+
   packages/names:
     dependencies:
       '@yaks/vocab':

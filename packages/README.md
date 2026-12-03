@@ -455,6 +455,8 @@ grouped approximately by function, **not** by dependency order.
   follower requests a native session on the harness's default model, holding the
   task's claim and marked `fixer{bug}`, behind the `nofix`, cap and cooldown
   gates. Tracker regressions can start another fixer on completed work.
+- **[@yaks/monitor](./monitor)** — records infrastructure samples and files
+  repair tasks that reach the configured operator.
 - **[@yaks/context](./context)** — Build instruction entries with source ids and
   snapshot hashes so a transcript can record what a model was given.
   `promptEntry()` itself performs no writes; `outputView()` stores projection
