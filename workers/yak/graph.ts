@@ -4720,6 +4720,18 @@ export class Store extends Durable {
     }
   }
 
+  #form = (request: Request, g: Graph, branch?: number) => {
+    let at = { ...this.#stored(g), graph: this.#kernelGraph(g, branch) }
+    if (!at.app) return new Response('No such form.', { status: 404 })
+    return formDoor({
+      graph: at.graph,
+      who: (req) => {
+        let by = req.headers.get('x-yak-person')
+        return by ? { by } : null
+      },
+    }, formsOptions(at))(request)
+  }
+
   // A page on a branch, a draft's preview (preview.ts): the doors a page
   // uses, each on the branch's graph (`#doorsOn`) with the branch's own
   // sockets, words and page storage, and nothing else. Its writes are the
@@ -4762,6 +4774,12 @@ export class Store extends Durable {
       })
     }
     let on = await this.#doorsOn(id)
+    if (
+      path.startsWith(FORM) && request.method == 'GET' &&
+      request.headers.get('x-yak-kernel') == '1'
+    ) {
+      return await this.#form(request, on.graph, id)
+    }
     if (path == '/face/matches' && request.method == 'GET') {
       return await this.#faceMatches(request, on.graph)
     }
@@ -6624,15 +6642,7 @@ export class Store extends Durable {
     // An app's form, whoever asks (@yaks/forms/routes): the edge vouches the
     // person and answers the browser (forms.ts).
     if (path.startsWith(FORM) && kernel) {
-      let at = this.#stored(this.#graph)
-      if (!at.app) return new Response('No such form.', { status: 404 })
-      return formDoor({
-        graph: at.graph,
-        who: (req) => {
-          let by = req.headers.get('x-yak-person')
-          return by ? { by } : null
-        },
-      }, formsOptions(at))(request)
+      return await this.#form(request, this.#graph)
     }
     if (path == '/notices' && kernel) {
       return subscription(request, this.#stored(this.#graph))

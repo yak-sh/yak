@@ -23,6 +23,7 @@
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
 import { stated } from './vocab.ts'
 import { ACCEPTED } from './door.ts'
+import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
 import {
   copyFor,
@@ -1457,6 +1458,19 @@ let serve = async (
     headers,
     ...signal ? { signal: AbortSignal.any([req.signal, signal]) } : {},
   })
+  if (path.startsWith(FORM) && req.method == 'GET') {
+    if (found.of && found.of.branch == null) return no(503)
+    let { forms } = await import('./forms.ts')
+    let answer = await forms({
+      req,
+      env,
+      space,
+      app: found.preview,
+      path: path.slice(4),
+      who,
+    })
+    return answer ? privateResponse(answer) : no()
+  }
   let to = door({
     path,
     method: req.method,

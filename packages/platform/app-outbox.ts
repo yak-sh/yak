@@ -12,7 +12,9 @@ export let appOutbox = (
   let closed = false
   return {
     load: async () => {
-      if (!globalThis.indexedDB) return []
+      // Sandboxed pages expose IndexedDB but cannot open a database in their
+      // opaque origin. There is no outbox to look up by person there.
+      if (!globalThis.indexedDB || globalThis.origin == 'null') return []
       let person = await identity()
       if (closed) return []
       disk = outboxIdb<Envelope>(`${scope}:${person ?? 'anonymous'}`)

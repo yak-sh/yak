@@ -15,8 +15,31 @@ import { parseHTML } from 'linkedom'
 import { pair } from '../sync/testing.ts'
 import * as engine from './_client-replica.js'
 import { appClient } from './app-client.ts'
+import { appOutbox } from './app-outbox.ts'
 import { wordsOf } from './client-words.ts'
 import { morph, store } from './client.js'
+
+test('a sandboxed page can recover its outbox without asking who is signed in', async () => {
+  let globals = { origin: 'null', indexedDB: {} }
+  let saved = Object.keys(globals).map((key) =>
+    [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
+  )
+  try {
+    for (let [key, value] of Object.entries(globals)) {
+      Object.defineProperty(globalThis, key, { configurable: true, value })
+    }
+    let outbox = appOutbox(
+      'https://preview.test/draft/api/',
+      () => Promise.reject(new Error('Opaque pages have no saved writes')),
+    )
+    equal(await outbox.load(), [])
+  } finally {
+    for (let [key, previous] of saved) {
+      if (previous) Object.defineProperty(globalThis, key, previous)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
 
 test('a page subscription uses the Store window and its cursor despite other cached rows', async () => {
   let vocab = loadVocab({

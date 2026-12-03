@@ -5,14 +5,19 @@
 // can send it again when a deploy's restart cuts it off (door.ts `storeOf`).
 import { FORM, native, noFile } from '@yaks/forms/routes'
 import type { Door as Shown } from '@yaks/forms/fill'
-import type { Answer } from './apps.ts'
+import type { Answer, Asked } from './apps.ts'
 import type { Door } from '@yaks/durable-object/door'
 import { appStore } from './directory.ts'
 import { KERNEL } from './meta.ts'
 import { ADDRESS } from '@yaks/platform/routes'
 import { resend } from '@yaks/platform/page-wire'
 
-export let forms: Answer = ({ req, env, path, space, app, who }) => {
+export let forms = (
+  { req, env, path, space, app, who }: Pick<
+    Asked,
+    'req' | 'env' | 'path' | 'space' | 'app' | 'who'
+  >,
+): ReturnType<Answer> => {
   if (!/^\/form\/[^/]+$/.test(path)) return null
   let store = appStore(env.STORE, space, app, env)
   return native(

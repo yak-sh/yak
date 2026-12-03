@@ -75,6 +75,40 @@ let submit = (answers: object, extra = {}) =>
     body: JSON.stringify({ answers, ...extra }),
   })
 let show = (name: string) => k.at(host, `/${app}/api/form/${name}`)
+
+test('a draft reads its form definition from its own branch', async () => {
+  let { value } = await agent.answer('app_files', {
+    app,
+    draft: 'new',
+    path: 'index.html',
+    content: '<h1>Preview of tea</h1>',
+  })
+  let shown = await agent.answer('app_preview', {
+    app,
+    draft: value!.draft,
+    screenshot: false,
+  })
+  let base = new URL(String(shown.value!.url))
+  let at = (path: string, init?: RequestInit) =>
+    k.at(base.hostname, new URL(path, base).pathname, init)
+  let changed = await at('api/apply', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      entities: [{
+        entity: { eid: question },
+        question: { label: 'Email for tea' },
+      }],
+    }),
+  })
+  equal(changed.status, 200)
+  await changed.body?.cancel()
+  let preview = await at('api/form/tea')
+  equal(preview.status, 200)
+  equal((await preview.json()).questions[0].question.label, 'Email for tea')
+  equal((await (await show('tea')).json()).questions[0].question.label, 'Email')
+})
+
 let unfilled = await show('tea')
 let invalid = await submit({})
 let accepted = await submit({ [question]: 'ann@example.com' }, {
