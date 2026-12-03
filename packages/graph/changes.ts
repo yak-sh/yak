@@ -37,8 +37,10 @@ export let textEdited = (current: string, edit: TextEdit): string => {
         current,
         [{ old: find, new: replace ?? '', all }],
         edit.path,
+        { showNearby: true },
       )
     } catch (error) {
+      if (error instanceof Refused) throw error
       throw new Refused(error instanceof Error ? error.message : String(error))
     }
   } else if (replace !== undefined) current = replace

@@ -13,12 +13,9 @@ export let RESULT_MAX: number = 33_554_432
 let BAD_ESCAPE = /^Invalid escape sequence "(\\[\s\S])"$/
 let LIMITS = { maxSteps: 1_000_000, maxDepth: 128 }
 
-let DOT_TEST = 'test("\\\\.")'
-
 /** Regex escaping as it appears in a result_query JSON argument. */
-export let jqRegex: string = 'For a literal dot in a regular expression, ' +
-  'use ' + JSON.stringify({ query: DOT_TEST }) +
-  ' in JSON (four backslashes), or use test("[.]") in the jq filter.'
+export let jqRegex: string =
+  'For a literal question mark or dot in a regex, use test("[?]") or test("[.]").'
 
 let object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value == 'object' && !Array.isArray(value)
@@ -121,15 +118,7 @@ let jqFailure = (error: Error, filter: string, value: Value): Error => {
   let said = 'jq query failed: ' + error.message + '. Input root is ' +
     root(value) + '.'
   if (error instanceof LexError && BAD_ESCAPE.test(error.message)) {
-    let fixed = escaped(filter, error)
-    return new Error(
-      said +
-        ' ' + jqRegex +
-        (fixed
-          ? ' To retry your filter, send this JSON argument with the same id:' +
-            '\n\n```json\n' + JSON.stringify({ query: fixed }) + '\n```'
-          : ''),
-    )
+    return new Error(said + ' ' + jqRegex)
   }
   let operand = error instanceof RuntimeError && nullOperand(filter, error)
   return new Error(
@@ -144,8 +133,9 @@ let jqFailure = (error: Error, filter: string, value: Value): Error => {
 
 /**
  * The values a jq filter makes of a kept result, with bounded work even for
- * a recursive filter. Refusals describe the input's root and can point to the
- * offending expression or give a JSON query argument the caller can send back.
+ * a recursive filter. Preserve backslashes in escapes jq does not recognize,
+ * so regex escapes can be entered directly. Refusals describe the root and
+ * can point to an offending expression or give a query the caller can retry.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -157,12 +147,17 @@ export let jqOver = (
   value: unknown,
   outputs = RESULT_MAX,
 ): unknown[] => {
+  let options = { limits: { ...LIMITS, maxOutputs: outputs } }
   try {
-    return run(filter, value as Value, {
-      limits: { ...LIMITS, maxOutputs: outputs },
-    })
+    return run(filter, value as Value, options)
   } catch (error) {
-    throw jqFailure(error as Error, filter, value as Value)
+    let fixed = escaped(filter, error)
+    if (!fixed) throw jqFailure(error as Error, filter, value as Value)
+    try {
+      return run(fixed, value as Value, options)
+    } catch (error) {
+      throw jqFailure(error as Error, fixed, value as Value)
+    }
   }
 }
 export let resultBytes = (value: unknown): number =>

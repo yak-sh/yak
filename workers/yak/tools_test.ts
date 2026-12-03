@@ -384,7 +384,10 @@ test('an ambiguous patch gives the count and the starting line of each match', (
   assertStringIncludes(why, 'find matched 2 times in index.html')
   assertStringIncludes(why, 'Add surrounding text to find')
   assertStringIncludes(why, 'all: true to replace every match')
-  assertStringIncludes(why, '\nline 1: before Old\nline 4: after Old')
+  assertStringIncludes(
+    why,
+    '\nline 1, column 8: before Old\nline 4, column 7: after Old',
+  )
 })
 
 test('an ambiguous patch gives context for each match even across many lines', () => {
@@ -400,8 +403,22 @@ test('an ambiguous patch gives context for each match even across many lines', (
   )
   assertEquals(
     message.split('\n').slice(1),
-    page.split('\n').map((item, i) => `line ${i + 1}: ${item}`),
+    page.split('\n').map((item, i) => `line ${i + 1}, column 1: ${item}`),
   )
+})
+
+test('a batch patch locates repeated matches on the same line after earlier edits', () => {
+  let path = 'worker.js'
+  let texts = { [path]: 'send(old); send(old);' }
+  let { message } = assertThrows(() =>
+    patching(texts, [
+      { path, find: 'send(old);', replace: 'send(old, first);', all: true },
+      { path, find: 'old', replace: 'fresh' },
+    ]), Error)
+  assertStringIncludes(message, 'find matched 2 times in worker.js (edits[1])')
+  assertStringIncludes(message, '\nline 1, column 6: send(old, first);')
+  assertStringIncludes(message, '\nline 1, column 24: send(old, first);')
+  assertEquals(texts[path], 'send(old); send(old);')
 })
 
 test('a patch takes a list of edits across files, in order, all or none', () => {

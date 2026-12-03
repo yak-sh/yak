@@ -1,6 +1,8 @@
 // Find-and-replace edits to a text property, shared by the `$edit` field
 // operator and by any handler that accepts a patch format.
 import { type Bundle, comps, dead } from './bundle.ts'
+import { nearbyText } from './edit-nearby.ts'
+import { Refused } from './errors.ts'
 import { token } from './guard.ts'
 import type { Plugin } from './plugin.ts'
 
@@ -18,13 +20,16 @@ export let patchText = (
   value: string,
   hunks: EditHunk[],
   where: string,
+  { showNearby = false } = {},
 ): string => {
   let out = value
   for (let { old, new: replacement, all } of hunks) {
     if (!old) throw new Error('edit: the text to replace is empty')
     let hits = out.split(old).length - 1
     if (hits == 0) {
-      throw new Error(`edit: not found in ${where}: ${JSON.stringify(old)}`)
+      let message = `edit: not found in ${where}: ${JSON.stringify(old)}`
+      if (showNearby) throw new Refused(message, {}, nearbyText(out, old))
+      throw new Error(message)
     }
     if (hits > 1 && !all) {
       throw new Error(

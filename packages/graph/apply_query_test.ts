@@ -1,6 +1,11 @@
 // Query writes use the graph's schema and the same address/write door as bundles.
 import { test } from '@yaks/testing'
-import { assertEquals, assertThrows } from '@std/assert'
+import {
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+  assertThrows,
+} from '@std/assert'
 import { graph } from './graph.ts'
 import type { Bundle } from './bundle.ts'
 import { runs } from './tools.ts'
@@ -118,6 +123,39 @@ let addressed = graph({
   }],
 })
 await addressed.apply([{ entity: { eid: fresh }, book: { title: 'Dune' } }])
+
+test('graph_apply shows text near a missed find in the pending edit', async () => {
+  let title = 'Unrelated introduction. '.repeat(12) +
+    'The connection uses "calendar.read".\nKeep this note.'
+  let args = (find: string) => ({
+    edits: [
+      { id: 'T-1', set: { 'book.title': title } },
+      {
+        id: 'T-1',
+        text: [{ path: 'book.title', find, replace: 'calendar.write' }],
+      },
+    ],
+  })
+  let { message, summary } = await assertRejects(
+    async () =>
+      await apply({
+        entity: { eid: 'call' },
+        call: { args: args('calendar.reed') },
+      }, addressed),
+    Refused,
+    'edit: not found in book.title: "calendar.reed"',
+  )
+  assertStringIncludes(message, 'Nearby text: …"')
+  assertStringIncludes(message, 'uses \\"calendar.read\\".\\nKeep this note.')
+  assertEquals(summary, 'edit: not found in book.title: "calendar.reed"')
+  let patches = await apply({
+    entity: { eid: 'call' },
+    call: { args: args('calendar.read') },
+  }, addressed) as Bundle[]
+  assertEquals(patches[1].book, {
+    title: title.replace('calendar.read', 'calendar.write'),
+  })
+})
 
 test('query apply resolves human ids and names at the same write door as bundles', async () => {
   for (let id of ['T-1', 'book:dune']) {

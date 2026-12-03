@@ -66,26 +66,23 @@ test('jq narrows kept data and returns full query outputs to programs', () => {
   equal(repeated, { values: [{ result: data }] })
 })
 
-test('a jq escape refusal gives a JSON argument the caller can replay', async () => {
+test('jq accepts regex escapes alongside valid jq escapes', async () => {
   let query = '# Keep \\. as written here\n' +
-    '.result[0].name | split("\\n") | map(select(test("row \\.?\\d+|env\\\\.FILES"; "i"))) | .[:70]'
-  let error = await assertRejects(
-    () => queryResult(g, summary.id, query, source, person),
-    CallError,
-  )
-  equal(error.code, 'arguments')
-  ok(error.message.includes('Input root is an object with keys ["result"]'))
-  ok(error.message.includes('Invalid escape sequence'))
-  let { query: fixed } = JSON.parse(
-    error.message.split('```json\n')[1].split('\n```')[0],
+    '(.result[0].name + "?\\nrow 0!") | split("\\n") | ' +
+    'map(select(test("^row \\d+\\?|env\\\\.FILES"; "i")))'
+  equal(
+    await queryResult(g, summary.id, query, source, person),
+    { values: [['row 0?']] },
   )
   equal(
-    fixed,
-    query.replace('row \\.', 'row \\\\.').replace('\\d', '\\\\d'),
-  )
-  equal(
-    await queryResult(g, summary.id, fixed, source, person),
-    { values: [['row 0']] },
+    await queryResult(
+      g,
+      summary.id,
+      '.result[0].name + "?" | test("[?]")',
+      source,
+      person,
+    ),
+    { values: [true] },
   )
 })
 

@@ -33,7 +33,7 @@ let locations = (text: string, find: string, parts: string[]) => {
       start = end + 1
       end = text.indexOf('\n', start)
     }
-    let row = `line ${line}: ${
+    let row = `line ${line}, column ${at - start + 1}: ${
       excerpt(text, at, start, end < 0 ? text.length : end)
     }`
     if (row.length + 1 > left) break

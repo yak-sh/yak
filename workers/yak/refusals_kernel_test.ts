@@ -172,8 +172,8 @@ test('graph_show names missing references only in the caller response', async ()
 test('patch context reaches its caller and is absent from refusal reports', async () => {
   equal(ambiguous.isError, true)
   let answer = JSON.stringify(ambiguous)
-  ok(answer.includes('line 1: first private line'))
-  ok(answer.includes('line 2: second private line'))
+  ok(answer.includes('line 1, column 7: first private line'))
+  ok(answer.includes('line 2, column 8: second private line'))
   let rows = (await heard('app_files')).filter((r) =>
     r.tool_refusal.space == them.eids[space] && r.refusal.code == 'arguments'
   )
