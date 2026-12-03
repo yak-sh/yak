@@ -28,6 +28,11 @@ import { type Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { bounce, FROM, mail, mailable, REPLY_TO } from './mail.ts'
 import { posts } from './config.ts'
+import { setMailSender } from './mail-sender.ts'
+import { directoryOf } from './directory.ts'
+import { operatorPost } from './metered.ts'
+import { letterRows as operatorLetter } from './operator-channels.ts'
+import type { Env } from './env.ts'
 import { ctxOf } from './connections.ts'
 import { Store } from './graph.ts'
 import { KERNEL, type Meta, metaOf } from './meta.ts'
@@ -448,6 +453,92 @@ test("the from address is the platform's word, never the batch's", async () => {
   assertEquals((await post(store, '/apply', forged, owner)).status, 200)
   await settled(store)
   assertEquals(mail.sent[0].from, 'ada.cookbook@yaks.app')
+})
+
+test('app and Operator letters use the verified custom domain and its scoped sender', async () => {
+  let { ns } = await platform()
+  let meta = metaOf(storeOf(ns, PLATFORM_STORE))
+  let domain = 'mail.ada.example'
+  await meta.apply([{
+    entity: { eid: crypto.randomUUID() },
+    hostname: {
+      name: 'ada.example',
+      stage: 'active',
+      serves: SPACE,
+      at: new Date().toISOString(),
+    },
+    mail_domain: { name: domain, via: 'resend' },
+  }], KERNEL)
+  let sent = new Map<string, string | null>()
+  let env = {
+    STORE: ns,
+    MAIL_VIA: 'resend',
+    RESEND_TOKEN: 'platform-key',
+    VAULT: d1() as unknown as D1Like,
+    VAULT_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(17))),
+    MAIL_FETCH: (_url: string, init: RequestInit) => {
+      sent.set(
+        JSON.parse(String(init.body)).from,
+        new Headers(init.headers).get('authorization'),
+      )
+      return Promise.resolve(Response.json({ id: 'accepted' }))
+    },
+  }
+  let store = hosted(state(), env)
+  let put = (path: string, rows: unknown) =>
+    store.fetch(
+      new Request(`http://store${path}`, {
+        method: 'POST',
+        headers: {
+          ...headers(owner),
+          'x-yak-space': SPACE,
+          'x-yak-at': 'ada/cookbook',
+        },
+        body: JSON.stringify(rows),
+      }),
+    )
+  let send = async () => {
+    let rows = letter()
+    let eid = rows[1].entity.eid = crypto.randomUUID()
+    assertEquals((await put('/apply', rows)).status, 200)
+    await settled(store, eid)
+    return (await read(store, eid)).mail
+  }
+  assertEquals((await put('/vocab', {})).status, 200)
+  await setMailSender(env, domain, false, 'scoped-key')
+  let standard = await send() as { from: string }
+  assertEquals(standard.from, 'ada.cookbook@yaks.app')
+  await setMailSender(env, domain, true)
+  let custom = await send() as { from: string }
+  assertEquals(custom.from, `cookbook@${domain}`)
+  let space = (await directoryOf(ns).at(SPACE))!
+  let [, operator] = await operatorLetter(env as Env, space, {
+    eid: crypto.randomUUID(),
+    to: 'ana@example.com',
+    title: 'An Operator letter',
+    body: 'Hello',
+  })
+  let from = (operator.mail as { from: string }).from
+  assertEquals(from, `ada@${domain}`)
+  await operatorPost(env).send({
+    from,
+    to: 'ana@example.com',
+    subject: 'An Operator letter',
+    text: 'Hello',
+    html: '<p>Hello</p>',
+  })
+  let authorizations = new Map([...sent].map(([from, auth]) => [
+    from.match(/<([^>]+)>/)?.[1] ?? from,
+    auth,
+  ]))
+  assertEquals(
+    authorizations,
+    new Map([
+      ['ada.cookbook@yaks.app', 'Bearer platform-key'],
+      [`cookbook@${domain}`, 'Bearer scoped-key'],
+      [`ada@${domain}`, 'Bearer scoped-key'],
+    ]),
+  )
 })
 
 test('an anonymous visitor to an open app may not send', async () => {

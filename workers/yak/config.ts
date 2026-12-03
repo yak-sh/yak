@@ -648,9 +648,8 @@ let mailing = (token: string): Plug[] => [
       base: { secret: 'RESEND_API' },
       fetch: { binding: 'MAIL_FETCH' },
       receipts: { secret: { secret: 'RESEND_WEBHOOK_SECRET' } },
-      // Reading a letter Resend received takes a `full_access` key, the one
-      // a space's mail domains are set up with (#a3030ebc6a).
-      receiving: { token: { secret: 'RESEND_DOMAINS_TOKEN' } },
+      // The box receives a durable handoff after the webhook is authenticated.
+      receiving: { defer: true },
     },
   },
 ]
@@ -662,10 +661,8 @@ export let posts: Record<'platform' | 'apps', Post> = {
   apps: { via: 'binding', plugins: mailing('RESEND_TOKEN') },
 }
 
-/** The mail provider a space's own domains take mail through, both ways
- * (mail-domains.ts): its plugin lends the domains it sets up under its name,
- * with the `full_access` key domains are managed with, read from the Worker's
- * environment at its use. Unset, no domain is set up and each verb says why. */
+/** The provider and its direct fixture for in-process domain tests.
+ * Production runs its operations through the box. */
 export let mailDomains: Config & { via: string } = {
   via: 'resend',
   plugins: [{
@@ -674,7 +671,7 @@ export let mailDomains: Config & { via: string } = {
     with: {
       base: { secret: 'RESEND_API' },
       fetch: { binding: 'MAIL_FETCH' },
-      domains: { token: { secret: 'RESEND_DOMAINS_TOKEN' } },
+      domains: { token: { secret: 'RESEND_FIXTURE_TOKEN' } },
     },
   }],
 }

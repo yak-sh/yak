@@ -4,6 +4,7 @@
 // here holds a provider's id for a domain: a domain is its name, and a
 // hostname row names the provider that carries it (`mail_domain{via}`).
 import type { MailDomains } from '@yaks/host/senders'
+import type { Env } from './env.ts'
 import { mailDomains as config } from './config.ts'
 import { sharing } from './lib/shared.ts'
 
@@ -24,6 +25,10 @@ export let mailDomains = async (
   env: object,
   via: string = config.via,
 ): Promise<MailDomains> => {
+  let box = env as Partial<Env>
+  if (via === 'resend' && box.RESEND_BOX_BRIDGE_SECRET && box.BLOBS) {
+    return (await import('./resend-box.ts')).boxMail(box as Env).domains
+  }
   let all = await lending(env)
   if (!Object.hasOwn(all, via)) {
     throw new Error(`no mail domains ${via} are lent`)

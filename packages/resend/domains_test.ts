@@ -1,7 +1,8 @@
 // A mail domain set up, read and removed through Resend's Domains API, by
 // its name alone.
 import { equal, test, throws } from '@yaks/testing'
-import { domains } from './domains.ts'
+import { ramVault } from '@yaks/secrets'
+import { domains, sendingKeys } from './domains.ts'
 import { mailDomains } from './graph.ts'
 import { domainsApi } from './testing.ts'
 
@@ -123,4 +124,41 @@ test('the lent domains wait for their key, read at every call', async () => {
   options.domains = { token: 'full-access' }
   equal(lent.waiting?.(), undefined)
   equal((await lent.setup('ada.yaks.app')).name, 'ada.yaks.app')
+})
+
+test('the box retries one scoped sending key until the Worker receives it', async () => {
+  let { api, mail } = made()
+  let name = 'ada.yaks.app'
+  await mail.setup(name)
+  let [domain] = api.held.values()
+  let minted: unknown[] = [], revoked: string[] = []
+  let vault = ramVault()
+  let keys = sendingKeys({
+    token: 'full-access',
+    fetch: (url, init) => {
+      let path = new URL(url).pathname
+      if (!path.startsWith('/api-keys')) return api.fetch(url, init)
+      if (init.method == 'POST') {
+        minted.push(JSON.parse(String(init.body)))
+        return Promise.resolve(Response.json({ id: 'key-id', token: 'scoped' }))
+      }
+      if (init.method == 'DELETE') revoked.push(path)
+      return Promise.resolve(Response.json({ data: [] }))
+    },
+  }, vault)
+  equal(await keys.pending(name), 'scoped')
+  equal(await keys.pending(name), 'scoped')
+  equal(minted, [{
+    name: `yak:${domain.id}`,
+    permission: 'sending_access',
+    domain_id: domain.id,
+  }])
+  await keys.acknowledged(name)
+  equal(vault.all().map(([, key]) => JSON.parse(key.value ?? '{}')), [
+    { id: 'key-id' },
+  ])
+  equal(vault.trash(), [])
+  await keys.remove(name)
+  await keys.remove(name)
+  equal(revoked, ['/api-keys/key-id'])
 })

@@ -216,6 +216,8 @@ export type Notice = {
   tags?: Record<string, string>
   /** the letters it received, one for each recipient, read in full */
   letters?: Incoming[]
+  /** An authenticated arrival that still needs to be retrieved. */
+  pending?: string
 }
 
 /** Reads one request a provider posted about the letters it carried. A

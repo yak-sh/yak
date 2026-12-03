@@ -476,7 +476,7 @@ let sent = async (
     return route.by
   }
   let { letterFor, letterRows } = await import('./operator-channels.ts')
-  let [recipient, letter] = letterRows(env, space, {
+  let [recipient, letter] = await letterRows(env, space, {
     eid: letterFor(id),
     to: route.to,
     title: subjectOf(subject ?? words),

@@ -33,6 +33,7 @@ export let notices = (
       options.receipts?.secret,
       options.receiving && {
         token: options.receiving.token,
+        defer: options.receiving.defer,
         base: options.base,
         fetch: options.fetch,
       },

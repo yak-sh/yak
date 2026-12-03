@@ -60,7 +60,7 @@ let resending = () => {
       get: () => ({
         fetch: async (r: Request) => {
           assertEquals(new URL(r.url).pathname, '/operator/write')
-          let rows = owedRows(env, space, await r.json())
+          let rows = await owedRows(env, space, await r.json())
           wrote.push(...rows)
           return Response.json({ letter: rows[1].entity.eid })
         },

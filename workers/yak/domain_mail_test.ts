@@ -140,7 +140,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
 })
 
 test('a domain is released for good where the mail provider has no key', async () => {
-  let k = await fresh({}, (env) => delete env.RESEND_DOMAINS_TOKEN)
+  let k = await fresh({}, (env) => delete env.RESEND_FIXTURE_TOKEN)
   try {
     let ada = unique('ada')
     let { cookie, eids } = await seed(k, [{ slug: ada, apps: ['recipes'] }])

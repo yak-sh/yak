@@ -41,6 +41,8 @@ type ReceivedEmail = {
 export type Receiving = {
   /** a `full_access` key: a sending key cannot read received mail */
   token?: string
+  /** Hand authenticated arrivals off to the host for later retrieval. */
+  defer?: boolean
   base?: string
   fetch?: Fetch
 }
@@ -120,27 +122,60 @@ let address = (said: string) => (/<([^>]+)>/.exec(said)?.[1] ?? said).trim()
 export let received = async (
   options: Receiving,
   email: string,
-): Promise<Incoming[]> => {
+): Promise<Incoming[]> =>
+  decoded(await retrieved(options, email), options.fetch)
+
+/** The provider responses needed to relay a received letter. Attachment
+ * bytes travel separately from the provider's expiring download URLs. */
+export type Retrieved = { mail: string; attachments?: string }
+
+export let retrieved = async (
+  options: Receiving,
+  email: string,
+): Promise<Retrieved> => {
   if (!options.token) throw new Error('Resend receiving key is not configured')
   let go = options.fetch ?? fetch
-  let sources: MailSource[] = []
   let get = async (path: string) => {
     let res = await go(`${root(options.base)}${path}`, {
       headers: { authorization: `Bearer ${options.token}` },
+      redirect: 'manual',
     })
     if (!res.ok) throw new Error(`Resend receive failed (HTTP ${res.status})`)
-    let bytes = new Uint8Array(await res.arrayBuffer())
-    sources.push({
-      name: path.endsWith('/attachments') ? 'attachments.json' : 'message.json',
-      type: 'application/json',
-      bytes,
-    })
-    return JSON.parse(new TextDecoder().decode(bytes)) as ReceivedEmail
+    return await res.text()
   }
-  let mail = await get(`/emails/receiving/${encodeURIComponent(email)}`)
-  let attached = mail.attachments?.length
-    ? await get(`/emails/receiving/${encodeURIComponent(email)}/attachments`)
+  let path = `/emails/receiving/${encodeURIComponent(email)}`
+  let mail = await get(path)
+  let found = JSON.parse(mail) as ReceivedEmail
+  return {
+    mail,
+    ...found.attachments?.length
+      ? { attachments: await get(`${path}/attachments`) }
+      : {},
+  }
+}
+
+export let decoded = async (
+  raw: Retrieved,
+  go: Fetch = fetch,
+): Promise<Incoming[]> => {
+  let mail = JSON.parse(raw.mail) as ReceivedEmail
+  let attached = raw.attachments
+    ? JSON.parse(raw.attachments) as ReceivedEmail
     : { data: [] }
+  let sources: MailSource[] = [
+    {
+      name: 'message.json',
+      type: 'application/json',
+      bytes: text.encode(raw.mail),
+    },
+    ...raw.attachments
+      ? [{
+        name: 'attachments.json',
+        type: 'application/json',
+        bytes: text.encode(raw.attachments),
+      }]
+      : [],
+  ]
   let attachments: Incoming['attachments'] = []
   for (let a of attached.data ?? []) {
     // The signed download URL authorizes these bytes; never send the API key.
@@ -200,7 +235,9 @@ export let notification = async (
   let arrived = await event(request, secret)
   if (arrived.type == 'email.received') {
     let email = arrived.data.email_id
-    if (!receiving || !email) return {}
+    if (!receiving) return {}
+    if (!email) throw new Error('Resend arrival has no email id')
+    if (!receiving.token && receiving.defer) return { pending: email }
     let letters = await received(receiving, email)
     let bytes = new Uint8Array(await original.arrayBuffer())
     for (let mail of letters) {

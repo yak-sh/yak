@@ -2681,17 +2681,19 @@ export let operating = (
       let at = comp(items[i], 'chat_message')?.room
       return at && newest.get(room(i)) == i ? peopleIn(env, g, String(at)) : []
     }))
-    let sent = heard.flatMap(({ channel }, i) =>
-      items[i] && !items[i].operator_request && from &&
-        newest.get(room(i)) == i
-        ? replyRows(env, from, channel, items[i], {
-          eid: derivedEid(
-            `operator-reply|${items[i].entity.eid}|${mark.entity.eid}`,
-          ),
-          text,
-        }, people[i])
-        : []
-    )
+    let sent = (await Promise.all(
+      heard.map(({ channel }, i) =>
+        items[i] && !items[i].operator_request && from &&
+          newest.get(room(i)) == i
+          ? replyRows(env, from, channel, items[i], {
+            eid: derivedEid(
+              `operator-reply|${items[i].entity.eid}|${mark.entity.eid}`,
+            ),
+            text,
+          }, people[i])
+          : []
+      ),
+    )).flat()
     let ids = [
       ...receipt ? [receipt.entity.eid] : [],
       ...comment ? [comment] : [],

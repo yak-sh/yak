@@ -1,9 +1,11 @@
 // A letter Resend received, through the whole kernel: its signed
 // `email.received` posted at `/mail/resend` (mail-receipts.ts), read in full
-// from Resend's receiving API with the full-access key, and filed by the path
+// on the box with the full-access key, and filed by the path
 // a letter from Email Routing takes (inbox.ts `arrived`).
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { cleanup, test, until } from '@yaks/testing'
+import { path, ticket, type Work } from '@yaks/resend/box-wire'
+import { retrieved } from '@yaks/resend/receive'
 import { webhook } from '../../packages/resend/testing.ts'
 import {
   client,
@@ -16,6 +18,7 @@ import {
 } from './probe.ts'
 
 let secret = 'whsec_' + btoa('the inbox webhook key')
+let bridge = 'the box bridge key'
 let API = 'https://resend.test'
 
 // Resend's receiving API, held here: each email by its id, its attachments
@@ -46,7 +49,7 @@ let resend = (url: string, init: RequestInit = {}) => {
 
 let k = await fresh({
   RESEND_WEBHOOK_SECRET: secret,
-  RESEND_DOMAINS_TOKEN: 'full-access',
+  RESEND_BOX_BRIDGE_SECRET: bridge,
   RESEND_API: API,
   MAIL_FETCH: (url: string, init: RequestInit) =>
     url.startsWith(API) ? resend(url, init) : fetch(url, init),
@@ -74,7 +77,31 @@ let posted = async (email: Record<string, unknown>) => {
       headers: Object.fromEntries(signed.headers),
       body,
     })
-  return { first: await post(), again: await post() }
+  let first = await post()
+  let again = await post()
+  let work = await k.at(k.host, path, {
+    headers: { authorization: 'Bearer ' + await ticket(bridge, 'GET') },
+  })
+  let { jobs } = await work.json() as { jobs: Work[] }
+  let job = jobs.find(({ job }) => job.op === 'receive' && job.email === id)
+  assertEquals(!!job, true)
+  let incoming = await retrieved({
+    token: 'full-access',
+    base: API,
+    fetch: resend,
+  }, id)
+  let completion = JSON.stringify({ id: job!.id, result: { incoming } })
+  let deliver = (body: string) =>
+    k.at(k.host, path, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + ticketForCompletion },
+      body,
+    })
+  let ticketForCompletion = await ticket(bridge, 'POST', completion)
+  assertEquals((await deliver(completion + ' ')).status, 401)
+  assertEquals((await deliver(completion)).status, 200)
+  assertEquals((await deliver(completion)).status, 200)
+  return { first, again }
 }
 
 test('a letter Resend received files once in the app its address named, attachments and all', async () => {

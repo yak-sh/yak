@@ -425,6 +425,7 @@ import { appTexter } from './app-texts.ts'
 import { appChatters } from './chat.ts'
 import { expireDirect, nextDirect } from '@yaks/chat'
 import { heldBy, mailTags, outgoing, platformPost } from './post.ts'
+import { appAddress } from './mail-sender.ts'
 import { realtimeOf } from './rtc.ts'
 import type { Env } from './env.ts'
 import {
@@ -3217,8 +3218,13 @@ export class Store extends Durable {
         refOf(mailOf(b)?.reply_to ?? kept.get(b.entity.eid))
       let asked = [...new Set(letters.map(answers).filter((e) => e != null))]
       let dir = this.#directory()
+      let sentFrom = space && !gmail && letters.some(sending)
+        ? await appAddress(this.#bind, dir, space, app)
+        : undefined
       let from = new Map<string, string>()
-      for (let row of await tx.get(asked, [MAIL, DELIVER])) {
+      for (
+        let row of asked.length ? await tx.get(asked, [MAIL, DELIVER]) : []
+      ) {
         let { to, message_id, connection } = mailOf(row) ?? {}
         if (!message_id || row[DELIVER] || typeof to != 'string') continue
         if (gmail && connection == gmail.connection) continue
@@ -3232,7 +3238,7 @@ export class Store extends Durable {
         if (gmail && sending(b) && !from.has(reply)) {
           return stamped(b, gmail.address, gmail.connection)
         }
-        return stamped(b, from.get(reply) ?? own)
+        return stamped(b, from.get(reply) ?? sentFrom ?? own)
       })
     }
     return {

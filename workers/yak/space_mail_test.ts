@@ -119,7 +119,7 @@ test("erasing a space removes its subdomains' mail, but not one another space ha
     CF_ZONE: 'zone',
     CF_DNS_TOKEN: 'a-token',
     HOSTNAMES_API: cf.url,
-    RESEND_DOMAINS_TOKEN: 'a-token',
+    RESEND_FIXTURE_TOKEN: 'a-token',
     MAIL_FETCH: api.fetch,
   }
   let k = { cloudflare: cf.url }

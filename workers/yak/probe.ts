@@ -253,7 +253,7 @@ export let vars = (secret: string, cloudflare: string) => ({
   CF_HOSTNAMES_TOKEN: 'a-token',
   CF_DNS_TOKEN: 'a-token',
   HOSTNAMES_API: cloudflare,
-  RESEND_DOMAINS_TOKEN: 'a-token',
+  RESEND_FIXTURE_TOKEN: 'a-token',
   DNS_API: `${cloudflare}/dns-query`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   STRIPE_CONNECT_WEBHOOK_SECRET: WEBHOOK_SECRET,

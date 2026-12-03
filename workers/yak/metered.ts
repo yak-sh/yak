@@ -6,7 +6,8 @@ import { type Listed, ModelError, type Native, type Price } from '@yaks/model'
 import type { Namespace } from '@yaks/durable-object/door'
 import { type Directory, directoryOf, type Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { mailedTo, outgoing } from './post.ts'
+import { heldBy, mailedTo, outgoing } from './post.ts'
+import { customFrom } from './mail-sender.ts'
 import { defect } from './defects.ts'
 import { reserved, tabbed } from './model-spend.ts'
 import { counted } from './meter.ts'
@@ -75,7 +76,15 @@ export let metering = (
         from: box.address,
       })
     }
-    let box = ns ? await mailedTo(from() ?? '', directoryOf(ns), bind) : null
+    let dir = ns && directoryOf(ns)
+    let box = dir ? await mailedTo(from() ?? '', dir, bind) : null
+    let own = app?.().app
+    if (
+      dir && own && customFrom(bind, m.from) &&
+      !await heldBy(m.from, own, dir, bind)
+    ) {
+      throw new Undeliverable(`${m.from} is not this app's address`)
+    }
     if (!ns || !box) return await sender.send(m)
     return await charging({ ...bind, STORE: ns }, box.space, sender).send(m)
   },
@@ -111,7 +120,10 @@ export let operatorPost = (
       return await charging(env, space, mailboxSender(env, box)).send(m)
     }
     let box = await mailedTo(m.from, directoryOf(env.STORE), env)
-    if (!box || box.app) {
+    let custom = customFrom(env, m.from)
+    if (
+      !box || box.app || custom && spaceOf && await spaceOf() != box.space.eid
+    ) {
       throw new Undeliverable(`${m.from} is not a space’s own address`)
     }
     let { space } = box

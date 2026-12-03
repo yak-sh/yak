@@ -34,6 +34,8 @@ export type Options = Partial<Resend> & {
   receiving?: {
     /** a `full_access` key: a sending key cannot read received mail */ token?:
       string
+    /** Defer retrieval to the host when a receiving key is unavailable here. */
+    defer?: boolean
   }
 }
 

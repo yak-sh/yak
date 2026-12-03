@@ -15,6 +15,8 @@ import { cancel } from '@yaks/wake'
 import { base64 } from './bytes.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { directoryOf, type Role, type Space } from './directory.ts'
+import { customFrom, mailSenderToken, operatorAddress } from './mail-sender.ts'
+import { mailedTo } from './post.ts'
 import type { Env } from './env.ts'
 import { extractor, legible, pageText } from './documents.ts'
 import { isPdf, supported } from '@yaks/platform/documents'
@@ -588,7 +590,7 @@ export let hear = async (
     await g.apply([
       { entity: item.entity, failed: { reason } },
       ...attachmentRows(id, files.map(attachedOf)),
-      ...replyRows(env, space, channel, item, {
+      ...await replyRows(env, space, channel, item, {
         eid: derivedEid('operator-answer|' + id),
         text: error instanceof CallError ? error.message : TROUBLE,
       }),
@@ -839,6 +841,18 @@ export let heardAt = async (
   return Response.json({ request: id }, { status: fresh ? 202 : 200 })
 }
 
+let operatorReplyAddress = async (
+  env: Env,
+  space: Space,
+  address: unknown,
+) => {
+  if (typeof address != 'string') return
+  let domain = customFrom(env, address)
+  if (!domain || !await mailSenderToken(env, domain)) return
+  let box = await mailedTo(address, directoryOf(env.STORE), env)
+  if (box?.space.eid == space.eid && !box.app) return address
+}
+
 /** A letter the space's Operator writes, as @yaks/mail keeps one to send:
  * the address it is for, a `recipient` row of its own, and the letter naming
  * it in `deliver{to}`, from the space's own address and written by its
@@ -846,7 +860,7 @@ export let heardAt = async (
  * lends (metered.ts `operatorPost`) and writes what became of it on it. One
  * that carries something of the Operator's (an answer, a notification) names
  * it as its `target`. */
-export let letterRows = (
+export let letterRows = async (
   env: Env,
   space: Space,
   letter: {
@@ -861,8 +875,10 @@ export let letterRows = (
     reply_to?: string
     target?: string
   },
-): Bundle[] => {
-  let { eid, to, title, body, ...given } = letter
+): Promise<Bundle[]> => {
+  let { eid, to, title, body, from: addressFrom, ...given } = letter
+  let from = addressFrom ??
+    await operatorAddress(env, directoryOf(env.STORE), space)
   let address = to.trim().toLowerCase()
   let recipient = derivedEid('operator-address|' + address)
   return [
@@ -871,6 +887,7 @@ export let letterRows = (
       entity: { eid },
       mail: {
         ...envelope(space, env),
+        from,
         ...Object.fromEntries(Object.entries(given).filter(([, v]) => v)),
         at: new Date().toISOString(),
       },
@@ -900,12 +917,17 @@ export type Invited = { invite: string; place: string; role: string }
  * emails never count or refuse it (metered.ts `operatorPost`), and naming
  * the person it is for, so a reply to it from anyone comes back to the
  * Operator (inbox.ts `replied`). */
-export let owedRows = (env: Env, space: Space, owed: Owed): Bundle[] => {
-  let [recipient, letter] = letterRows(env, space, {
+export let owedRows = async (
+  env: Env,
+  space: Space,
+  owed: Owed,
+): Promise<Bundle[]> => {
+  let [recipient, letter] = await letterRows(env, space, {
     eid: crypto.randomUUID(),
     to: owed.to,
     title: owed.subject,
     body: owed.body,
+    from: envelope(space, env).from,
   })
   return [recipient, {
     ...letter,
@@ -936,14 +958,14 @@ export let LETTERED = new Set(['email', 'letter'])
  * space's Operator, naming the answer it carries where it is one of its own (`target`). Words
  * answered where they were said need nothing written.
  */
-export let replyRows = (
+export let replyRows = async (
   env: Env,
   space: Space,
   channel: string,
   item: Bundle,
   reply: { eid: string; text: string; target?: string },
   people: Named[] = [],
-): Bundle[] =>
+): Promise<Bundle[]> =>
   PLATFORMS.has(channel)
     ? chatRows(channel, item, reply, people)
     : LETTERED.has(channel)
@@ -952,6 +974,11 @@ export let replyRows = (
       to: String(part<Comp>(item, 'mail')?.from ?? ''),
       title: re(String(part<Comp>(item, 'doc')?.title || 'Your request')),
       body: `${reply.text}\n\n${signed(space)}`,
+      from: await operatorReplyAddress(
+        env,
+        space,
+        part<Comp>(item, 'mail')?.to,
+      ),
       reply_to: item.entity.eid,
       target: reply.target,
     })
@@ -1449,14 +1476,18 @@ export let mailSend = (
     let { operatorFrom } = await import('./gmail-mailbox.ts')
     let mailbox = await operatorFrom(env, ctx.dir, space, ctx.person, from)
     let letter = crypto.randomUUID()
-    let [recipient, written] = letterRows(env, space, {
+    let [recipient, written] = await letterRows(env, space, {
       eid: letter,
       to,
       title: subject,
       body: `${text}\n\n${cc ? signedFor(space, me.name) : signed(space)}`,
       name: cc ? `${space.operator} for ${me.name}` : space.operator,
       cc,
-      ...mailbox,
+      ...mailbox ?? {
+        from: answered?.deliver
+          ? undefined
+          : await operatorReplyAddress(env, space, envelope?.to),
+      },
       reply_to: answered?.entity.eid,
     })
     await store.g.apply([recipient, {
@@ -2074,7 +2105,7 @@ export let handleChannels = (
         let space = await directoryOf(env.STORE).at(request.space)
         if (!space) throw new Error('Operator reply has no space')
         await g.apply(
-          replyRows(env, space, request.channel, asked, {
+          await replyRows(env, space, request.channel, asked, {
             eid: letterFor(row.entity.eid),
             text: answer.text,
             target: row.entity.eid,

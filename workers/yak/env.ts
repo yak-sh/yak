@@ -166,12 +166,13 @@ export type Env = {
   // root, and Cloudflare Email Sending's token and API root (its account is
   // CF_ACCOUNT). A probe
   // aims an API root somewhere else, and calls through MAIL_FETCH.
-  // RESEND_DOMAINS_TOKEN is the `full_access` key `mailDomains` there sets up
-  // a space's mail domains with, and that reads the letters Resend receives.
+  // The in-process Resend domain test provider uses RESEND_FIXTURE_TOKEN.
+  // The live provider's full-access credential is held by the box duty.
   RESEND_WEBHOOK_SECRET?: string
   RESEND_TOKEN?: string
   RESEND_PLATFORM_TOKEN?: string
-  RESEND_DOMAINS_TOKEN?: string
+  RESEND_FIXTURE_TOKEN?: string
+  RESEND_BOX_BRIDGE_SECRET?: string
   RESEND_API?: string
   MAIL_FETCH?: (url: string, init: RequestInit) => Promise<Response>
   MAIL_TOKEN?: string

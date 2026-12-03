@@ -370,7 +370,7 @@ test('an authenticated machine at the recipient address tells the member without
 // question is answered knowing what accepting gives them, and that Jeff
 // already has their words, which their own permissions could never read.
 await store.g.apply(
-  owedRows(env, space, {
+  await owedRows(env, space, {
     to: 'bea@example.com',
     person,
     subject: 'Jeff invited you',

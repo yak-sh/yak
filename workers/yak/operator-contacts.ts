@@ -102,7 +102,11 @@ let sendCode = async (
 ) => {
   let { owedRows } = await import('./operator-channels.ts')
   await store.g.apply(
-    owedRows(env, space, { to: address, person, ...contactCode(space, code) }),
+    await owedRows(env, space, {
+      to: address,
+      person,
+      ...contactCode(space, code),
+    }),
     { trusted: true },
   )
 }

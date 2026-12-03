@@ -29,6 +29,8 @@ import type { Env } from './env.ts'
 import type { App, Directory, Space } from './directory.ts'
 import { type Post, posts } from './config.ts'
 import { keyed } from './platform-keys.ts'
+import { customFrom, mailSenderToken } from './mail-sender.ts'
+import { vaulted } from './vault.ts'
 
 // Apply at the transport so app effects and platform letters obey one rule.
 // A letter every recipient of which is the fleet's own (@yaks/platform/bots
@@ -207,15 +209,21 @@ export let transport = async (
   env: Delivery,
   kind: Post = posts.apps,
   tags: Record<string, string> = {},
+  domain?: string,
 ): Promise<Built> => {
-  let built = env.MAIL_DEV == '1' ? { sender: printed } : post(
-    { via: env.MAIL_VIA ?? kind.via },
+  if (env.MAIL_DEV == '1') return { sender: diverted(printed, env) }
+  let token = domain && await mailSenderToken(env, domain)
+  if (domain && !token) {
+    return { waiting: `waiting for the verified sender for ${domain}` }
+  }
+  let built = post(
+    { via: domain ? 'resend' : env.MAIL_VIA ?? kind.via },
     {
       senders: await (await import('./lent.ts')).lent(
         await keyed(env),
         'senders',
         kind,
-        { tags },
+        { tags, ...token ? { token } : {} },
       ),
     },
   )
@@ -235,7 +243,10 @@ export let outgoing = (
   kind: Post = posts.apps,
 ): Sender => ({
   send: async (m) => {
-    let { sender, waiting } = await transport(env, kind, tags)
+    let domain = kind == posts.apps && vaulted(env)
+      ? customFrom(env, m.from)
+      : undefined
+    let { sender, waiting } = await transport(env, kind, tags, domain)
     if (!sender) throw new Unsent(waiting!, 60_000)
     return sender.send(m)
   },

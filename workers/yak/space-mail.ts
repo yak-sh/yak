@@ -17,10 +17,17 @@
 // on the web. A space that leaves the Plus plan keeps receiving there: mail
 // already on its way to a person is never dropped. Only erasing the space
 // removes them.
-import { spaceHost } from '@yaks/platform/host'
+import { apex, spaceHost } from '@yaks/platform/host'
 import type { DomainRecord } from '@yaks/host/senders'
+import { MailPending } from '@yaks/resend/box-queue'
 import { caught } from './defects.ts'
-import { type App, type Directory, type Space, stamp } from './directory.ts'
+import {
+  type App,
+  type Directory,
+  directoryOf,
+  type Space,
+  stamp,
+} from './directory.ts'
 import { paid } from '@yaks/platform/plans'
 import type { Env } from './env.ts'
 import { MAIL_VIA, mailDomains } from './mail-domains.ts'
@@ -85,19 +92,49 @@ let zoned = (name: string, records: DomainRecord[]): ZoneRecord[] => {
 let running = new Map<string, number>()
 let SETTING = 60_000
 
-let setUp = async (env: Bound, space: Space, name: string) => {
-  let provider = await mailDomains(env)
-  if (provider.waiting?.() || zoneWaiting(env)) return
-  let { records } = await provider.setup(name)
+let publish = async (
+  env: { STORE: Env['STORE'] } & Zone,
+  space: Space,
+  name: string,
+  records: DomainRecord[],
+) => {
   await written(env, zoned(name, records))
-  // Reading asks the provider to check the records just written.
-  await provider.read(name)
-  await stamp(env as { STORE: NonNullable<Env['STORE']> }, {
+  await stamp(env, {
     entities: [{
       entity: { eid: space.eid },
       mail_domain: { name, via: MAIL_VIA },
     }],
   })
+}
+
+/** Publish provider records for a space subdomain owned by the platform. */
+export let publishSubdomainMail = async (
+  env: Env,
+  name: string,
+  records: DomainRecord[],
+) => {
+  let suffix = '.' + apex(env)
+  if (!name.endsWith(suffix)) return
+  let slug = name.slice(0, -suffix.length)
+  if (slug.includes('.') || zoneWaiting(env)) return
+  let space = await directoryOf(env.STORE).space(slug)
+  if (
+    !space || space.trashed || !paid(space.tier) || subdomainMail(env, space)
+  ) return
+  await publish(env, space, name, records)
+}
+
+let setUp = async (
+  env: Bound & { STORE: Env['STORE'] },
+  space: Space,
+  name: string,
+) => {
+  let provider = await mailDomains(env)
+  if (provider.waiting?.() || zoneWaiting(env)) return
+  let { records } = await provider.setup(name)
+  await publish(env, space, name, records)
+  // Reading asks the provider to check the records just written.
+  await provider.read(name)
 }
 
 /**
@@ -112,10 +149,12 @@ export let usedMail = async (env: Bound, space: Space) => {
   let name = spaceHost(env, space.slug)
   if (Date.now() - (running.get(space.eid) ?? -Infinity) < SETTING) return
   running.set(space.eid, Date.now())
-  await setUp(env, space, name)
-    .catch((why) =>
-      caught(why, { request: 'subdomain mail', space: space.slug })
-    )
+  await setUp(env as Bound & { STORE: Env['STORE'] }, space, name)
+    .catch((why) => {
+      if (!(why instanceof MailPending)) {
+        caught(why, { request: 'subdomain mail', space: space.slug })
+      }
+    })
     .finally(() => running.delete(space.eid))
 }
 

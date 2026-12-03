@@ -24,6 +24,7 @@ export let receipts = async (
   let notices = await lent(env, 'notices')
   if (!Object.hasOwn(notices, via)) return new Response(null, { status: 404 })
   if (request.method != 'POST') return new Response(null, { status: 405 })
+  let original = env.RESEND_BOX_BRIDGE_SECRET ? request.clone() : undefined
   let arrived
   try {
     arrived = await notices[via](request)
@@ -32,6 +33,14 @@ export let receipts = async (
       return Response.json({ error: error.message }, { status: 401 })
     }
     throw error
+  }
+  if (arrived.pending) {
+    if (!original) throw new Error('The Resend box bridge is unavailable')
+    await (await import('./resend-box.ts')).boxMail(env).arrival(
+      arrived.pending,
+      original,
+    )
+    return Response.json({ ok: true })
   }
   if (arrived.letters) {
     let { received } = await import('./inbox.ts')

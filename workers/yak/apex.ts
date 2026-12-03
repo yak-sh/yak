@@ -91,6 +91,9 @@ let atApex = async (req: Request, env: Env, path: string) => {
   if (path == MANAGED_BROWSER || path.startsWith(MANAGED_BROWSER + '/')) {
     return (await import('./managed-browser.ts')).managedDoor(req, env)
   }
+  if (path === '/mail/resend-box') {
+    return (await import('./resend-box.ts')).box(req, env)
+  }
   let noticed = path.match(/^\/mail\/([a-z0-9-]+)$/)
   if (noticed) {
     return (await import('./mail-receipts.ts')).receipts(req, env, noticed[1])

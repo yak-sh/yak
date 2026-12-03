@@ -8,6 +8,7 @@
 // reached, or refuses, is said beside the web records, and attaching the
 // domain again finishes the setup.
 import type { DomainRecord } from '@yaks/host/senders'
+import { MailPending } from '@yaks/resend/box-queue'
 import { caught } from './defects.ts'
 import type { MailDomain } from './directory.ts'
 import { mailHost } from './domains.ts'
@@ -50,6 +51,7 @@ let at = async (
     if (waiting) return { records: [], waiting }
     return await run(provider)
   } catch (why) {
+    if (why instanceof MailPending) return { records: [], waiting: why.message }
     caught(why, { request: 'mail domain', domain: mail.name, via: mail.via })
     return { records: [], failed: (why as Error).message }
   }

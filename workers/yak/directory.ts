@@ -4007,6 +4007,28 @@ export let directoryRows = (rows: {
           h.space ? h.space == space.eid : h.serves && mine.has(h.serves)
         )
     },
+    sendingMail: async (space: string, app?: string) => {
+      let hosts = line`.hostname.serves=${
+        app ? [app, space] : [space]
+      }&.mail_domain&!trashed`
+      let rows = await query(
+        app
+          ? line`(${
+            sub(hosts)
+          })|(.entity.eid=${app}&.app.space=${space}&!trashed)`
+          : hosts,
+      )
+      let named = rows.find((row) => row.app)
+      let domains = rows
+        .filter((row) => !!row.mail_domain?.name)
+        .sort((a, b) =>
+          Number(idOf(b.hostname!.serves!) == app) -
+            Number(idOf(a.hostname!.serves!) == app) ||
+          a.hostname!.name.localeCompare(b.hostname!.name)
+        )
+        .map((row) => row.mail_domain!.name)
+      return { slug: named?.app ? appSlug(named) : undefined, domains }
+    },
     // The app offered under a platform-wide name (T-32888), with the space it
     // came from — an offer is an app, so this is one row read two ways.
     offered: async (name: string) => {

@@ -12,7 +12,7 @@ test('a mail domain is set up, read and removed through the configured provider'
     mail.waiting?.(),
     'waiting for credentials: Resend mail domains need `domains.token`',
   )
-  env.RESEND_DOMAINS_TOKEN = 'domains-key'
+  env.RESEND_FIXTURE_TOKEN = 'domains-key'
   equal(mail.waiting?.(), undefined)
   let set = await mail.setup('ada.yaks.app')
   equal(set.records.map((r) => `${r.type} ${r.name}`), [

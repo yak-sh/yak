@@ -466,7 +466,7 @@ export class Builder extends Durable {
             if (!at) return no(404, 'that space is gone')
             let { owedRows } = await import('./operator-channels.ts')
             let { store } = await this.#stored()
-            let rows = owedRows(this.#env, at, await request.json())
+            let rows = await owedRows(this.#env, at, await request.json())
             await store.g.apply(rows, { trusted: true })
             return Response.json({ letter: rows[1].entity.eid })
           }
