@@ -6,8 +6,8 @@ let config = (imports = {}, lib = ['dom', 'es2023']): Config => ({
   compilerOptions: { lib, strict: true },
   imports,
 })
-let a = new URL('file:///repo/packages/a/browser.json')
-let b = new URL('file:///repo/packages/b/browser.json')
+let a = new URL('file:///repo/packages/a/workers.json')
+let b = new URL('file:///repo/packages/b/workers.json')
 
 test('platform maps resolve at their own config, then share one program', () => {
   assertEquals(
@@ -32,16 +32,6 @@ test('platform maps resolve at their own config, then share one program', () => 
         external: 'jsr:@example/package@1',
       },
     },
-  )
-})
-
-test('package resources coexist with the platform type-checking program', () => {
-  assertEquals(
-    mergeConfigs([
-      { url: a, config: { ...config(), resources: ['**/*.css'] } },
-      { url: b, config: config() },
-    ]),
-    mergeConfigs([{ url: a, config: config() }]),
   )
 })
 
@@ -98,13 +88,27 @@ test('platform merging refuses conflicts, hidden options and runtime libs', () =
 
 let fixture = Deno.makeTempDirSync({ prefix: 'yaks-platform-' })
 let files: Record<string, unknown> = {
-  'packages/a/browser.json': config(),
   'packages/a/package.json': {
     exports: {
       '.': './mod.ts',
+      './box': './box.ts',
+      './shared': './shared.ts',
       './vocab': './vocab.ts',
       './views': './views.ts',
+      './ui': './ui.ts',
     },
+    runs: {
+      '.': ['browser'],
+      './box': ['node'],
+      './shared': ['browser', 'workers'],
+      './vocab': ['browser'],
+      './views': ['browser'],
+    },
+    resources: ['**/*.css'],
+  },
+  'packages/b/package.json': {
+    exports: './mod.ts',
+    runs: { '.': ['browser'] },
   },
   'packages/a/workers.json': {
     ...config({}, ['esnext']),
@@ -134,17 +138,22 @@ let browser = await platformConfig(root, 'browser')
 let workers = await platformConfig(root, 'workers')
 Deno.removeSync(fixture, { recursive: true })
 
-test('platform entrypoints cover browser facets and nested shipped Workers with separate capabilities', () => {
+test('platform entrypoints follow declared exports and nested Workers keep separate capabilities', () => {
   assertEquals(
     browser.entries,
-    ['packages/a/mod.ts', 'packages/a/views.ts', 'packages/a/vocab.ts'].map((
-      p,
-    ) => new URL(p, root).href),
+    [
+      'packages/a/mod.ts',
+      'packages/a/shared.ts',
+      'packages/a/views.ts',
+      'packages/a/vocab.ts',
+      'packages/b/mod.ts',
+    ].map((p) => new URL(p, root).href),
   )
   assertEquals(
     workers.entries,
     [
       'packages/a/conform.ts',
+      'packages/a/shared.ts',
       'workers/edge/conform.ts',
       'workers/edge/front/index.ts',
       'workers/edge/index.ts',

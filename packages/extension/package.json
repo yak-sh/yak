@@ -8,6 +8,11 @@
     "./tools": "./tools.ts",
     "./build": "./build.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./wire": ["browser"],
+    "./tools": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "A browser extension that lends a person's tab to their agent: reading and acting on the page with per-site consent, a Do it before any step that sends, buys, posts or deletes, and an unpacked Chrome extension built from a configuration.",
   "dependencies": {

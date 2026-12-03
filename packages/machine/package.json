@@ -13,6 +13,10 @@
     "./graph": "./graph.ts",
     "./room": "./room.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Computers, explicit connection transports and durable file-and-command workspaces, separate from sandbox provisioning.",
   "dependencies": {

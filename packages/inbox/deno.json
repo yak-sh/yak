@@ -3,8 +3,7 @@
     "exclude": [
       "**/*_test.ts",
       "**/*_test.tsx",
-      "./testing.tsx",
-      "./browser.json"
+      "./testing.tsx"
     ]
   }
 }

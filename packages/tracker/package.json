@@ -29,6 +29,12 @@
     "./digest": "./digest.ts",
     "./chart": "./chart.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./report": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Groups tracked errors into bugs, reports without interrupting callers, and retains and notifies their occurrences.",
   "dependencies": {

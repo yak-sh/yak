@@ -398,10 +398,17 @@ export let hostEntries = (
   entries: string[],
   changed: string[],
   platform?: string,
-) =>
-  changed.some((p) => p.endsWith(`/${platform}.json`))
-    ? entries
-    : entries.filter((entry) => s.reaches([entry], changed, false, false))
+) => {
+  if (platform == 'workers' && changed.some(workerConfig)) return entries
+  let packages = changed.filter(packageConfig).map((p) => dirname(p) + '/')
+  return entries.filter((entry) =>
+    packages.some((p) => entry.startsWith(p)) ||
+    s.reaches([entry], changed, false, false)
+  )
+}
+
+let packageConfig = (p: string) => p.endsWith('/package.json')
+let workerConfig = (p: string) => p.endsWith('/workers.json')
 
 /** Of a change's `roots`, those a host's `entries` load. The host's program
  * checks them too, under its globals: a native program reports only its
@@ -941,7 +948,7 @@ export let types = async (
   let entry = (p: string) => on.some((h) => h.entries.includes(p))
   if (
     !changed.some((p) =>
-      checked(p) || entry(p) || /\/(browser|workers)\.json$/.test(p)
+      checked(p) || entry(p) || packageConfig(p) || workerConfig(p)
     )
   ) return true
   let { roots, hosted, survey, preact } = await reached(

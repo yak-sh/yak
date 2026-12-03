@@ -19,6 +19,16 @@
     "./tracks": "./tracks.ts",
     "./testing": "./testing.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./style": ["browser"],
+    "./theme": ["browser"],
+    "./Place": ["browser"],
+    "./Map": ["browser"],
+    "./MapExplorer": ["browser"],
+    "./YearSlider": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Maps of OpenStreetMap data in an app's own colours, from tile and lookup providers that are rows of data: serving a PMTiles archive, themed styles, <Place> and <Map>, and lookups kept once answered.",
   "dependencies": {

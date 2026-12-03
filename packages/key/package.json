@@ -7,6 +7,10 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Represents an entity's identifying values as separate graph entities, with ids derived from each value and its kind to enforce uniqueness.",
   "dependencies": {

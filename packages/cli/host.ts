@@ -771,6 +771,8 @@ let composed = async (
       },
       host: {
         fetch: freshFetch(),
+        cwd: process.cwd,
+        tailText: disk.tailTextSync,
         vault,
         // A key given to the box can be kept in 1Password too
         // (@yaks/connections `keep`), where this machine has `op`.

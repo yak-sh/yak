@@ -14,6 +14,12 @@
     "./service": "./service.ts",
     "./gmail": "./gmail.ts"
   },
+  "runs": {
+    ".": ["browser", "workers"],
+    "./vocab": ["browser"],
+    "./graph": ["browser"],
+    "./effects": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Represents letters and their delivery outcomes as graph components, sends them through a sender the caller supplies, and converts arrivals to bundles.",
   "dependencies": {

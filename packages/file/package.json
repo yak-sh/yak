@@ -12,6 +12,16 @@
     "./io": "./io.ts",
     "./blobs": "./blobs.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./local": ["node"],
+    "./occupancy": ["browser"],
+    "./service": ["node"],
+    "./views": ["browser"],
+    "./io": ["node"],
+    "./blobs": ["node"]
+  },
   "license": "Apache-2.0",
   "description": "Files as entities: a path read in a root (a repository's tree, or a volume a machine mounts), the lines of a file an entity sits at, and what fills each volume of a machine, day by day.",
   "dependencies": {

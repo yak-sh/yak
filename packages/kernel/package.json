@@ -13,6 +13,16 @@
     "./views": "./views.ts",
     "./component-views": "./component-views.tsx"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./graph": ["browser"],
+    "./tools": ["browser"],
+    "./Comments": ["browser"],
+    "./comment-host": ["browser"],
+    "./comments": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Shared identity, marks and relationship components for graphs of work, with vocabulary documents, a completion plugin, citation helpers and a comment tool.",
   "dependencies": {

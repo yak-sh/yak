@@ -1,4 +1,3 @@
-import * as system from '@yaks/process/system'
 // The routes facet, exported as `@yaks/mcp/routes`: `/mcp` as one route on a
 // host's own listener.
 //
@@ -30,6 +29,8 @@ export let PATH = '/mcp'
 export type Hosting = {
   config: { name?: string }
   graph: Graph
+  /** Working directory of a host that supplies local repository skills. */
+  cwd?: () => string
   who: Authenticate
   /** the tools a request is offered, where the link it came through narrows
    * them (@yaks/host `Host.offers`) */
@@ -76,7 +77,7 @@ let mounted = async (host: Hosting): Promise<Handler> => {
     readable: host.readable,
     name: host.config.name ?? 'yak',
     skills: (built, exchange) =>
-      attachSkills(built, { graph: host.graph, cwd: system.cwd() }, exchange),
+      attachSkills(built, { graph: host.graph, cwd: host.cwd?.() }, exchange),
     // Each vocabulary's own instructions, then the kinds it makes.
     instructions: [
       ...[graphDoc, ...host.graph.vocab.docs].map((doc) =>

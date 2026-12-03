@@ -34,9 +34,9 @@ let workspace = (): Record<string, string> => ({
       './server': './server.ts',
       './style': './base.css',
     },
+    runs: { '.': ['browser'], './server': ['node'] },
     dependencies: { tiny: '2.0.0', preact: '10.29.2', '@yaks/b': '1.0.0' },
   }),
-  'packages/a/browser.json': '{}',
   'packages/a/mod.tsx': `
     /** import nope from '@std/assert' */
     import type { Nope } from '@yaks/missing'
@@ -152,8 +152,8 @@ test('compiler catalog refuses unknown exports and excluded source paths', async
 
 test('browser catalog captures declared resource globs, their digests and their exports', async () => {
   let files = workspace()
-  files['packages/a/browser.json'] = json({
-    entries: ['.'],
+  files['packages/a/package.json'] = json({
+    ...JSON.parse(files['packages/a/package.json']),
     resources: ['**/*.css'],
   })
   files['packages/a/parts/Button.css'] = '.Button {}'

@@ -7,6 +7,10 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Compiles reversible JSON document changes, with graph bundle, query, and migration adapters.",
   "dependencies": {

@@ -5,8 +5,7 @@
       "**/*_test.tsx",
       "**/*_bench.ts",
       "./testing.ts",
-      "./host_testing.ts",
-      "./browser.json"
+      "./host_testing.ts"
     ]
   }
 }

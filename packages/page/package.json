@@ -9,6 +9,9 @@
     "./effects": "./effects.ts",
     "./routes": "./routes.ts"
   },
+  "runs": {
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Records a web page as it was seen: its canonical address becomes its entity id, and its bytes are stored as one self-contained document.",
   "dependencies": {

@@ -10,6 +10,12 @@
     "./vocab": "./vocab.ts",
     "./testing": "./testing.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./notice": ["browser"],
+    "./browser": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Web Push: a browser's subscription, kept on its person; a message pushed to it, encrypted for that browser and signed with the site's VAPID key; a notification as a view of a row, and the service worker that shows it and takes it away.",
   "dependencies": {

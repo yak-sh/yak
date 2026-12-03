@@ -12,6 +12,12 @@
     "./interaction": "./interaction.ts",
     "./interaction-browser": "./interaction-browser.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./views": ["browser"],
+    "./interaction-browser": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Timing summaries, stored span-entity traces and trace views for insight into request time and rows in tracker stores.",
   "dependencies": {

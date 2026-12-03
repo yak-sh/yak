@@ -6,6 +6,10 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "An event another system delivered, kept as it arrived: the payload, the route it came in on, and whether it was signed.",
   "dependencies": {

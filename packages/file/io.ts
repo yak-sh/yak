@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 export { homedir } from 'node:os'
 import { join, sep } from 'node:path'
 import process from 'node:process'
+import type { TextTail } from './mod.ts'
 export {
   basename,
   dirname,
@@ -146,6 +147,34 @@ export let readTextFile = (path: Path): Promise<string> =>
   fsp.readFile(reading(path), 'utf8')
 export let readTextFileSync = (path: Path): string =>
   fs.readFileSync(reading(path), 'utf8')
+
+/** A bounded, best-effort tail. Skip special files that could block or stream. */
+export let tailTextSync: TextTail = (path, limit) => {
+  let file: FsFile | undefined
+  try {
+    if (!statSync(path).isFile) return
+    file = openSync(path, { read: true })
+    let size = file.statSync().size
+    let start = Math.max(0, size - limit)
+    file.seekSync(start, SeekMode.Start)
+    let bytes = new Uint8Array(size - start)
+    let read = 0
+    while (read < bytes.length) {
+      let n = file.readSync(bytes.subarray(read))
+      if (n == null) break
+      read += n
+    }
+    return {
+      text: new TextDecoder().decode(bytes.subarray(0, read)),
+      truncated: start > 0,
+    }
+  } catch {
+    return
+  } finally {
+    file?.close()
+  }
+}
+
 export let readFile = async (path: Path): Promise<Uint8Array> =>
   new Uint8Array(await fsp.readFile(reading(path)))
 export let readFileSync = (path: Path): Uint8Array =>

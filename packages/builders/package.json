@@ -14,6 +14,10 @@
     "./graph": "./graph.ts",
     "./workflow": "./workflow.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Build query-selected graph inputs into stable, named output entities.",
   "dependencies": {

@@ -8,6 +8,12 @@
     "./graph": "./graph.ts",
     "./views": "./views.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./graph": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "A shared doc component for an entity's title and Markdown body, with portable views for displaying both.",
   "dependencies": {

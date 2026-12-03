@@ -23,6 +23,7 @@ import type {
 import type { Anatomy, AnatomyObserver } from '@yaks/code/anatomy'
 import type { Contributions } from '@yaks/ui/contributions'
 import type { Blobs } from '@yaks/blob'
+import type { TextTail } from '@yaks/file'
 import type { Effects } from '@yaks/effects'
 import type { Vault } from '@yaks/secrets'
 import type { Finding, Registry, Reply, Runner } from '@yaks/tools'
@@ -78,6 +79,10 @@ export type MigrationMonitor = {
 export interface Host {
   /** HTTP transport owned by this host; portable callers use standard fetch. */
   fetch?: typeof fetch
+  /** Working directory on a host that has one. */
+  cwd?: () => string
+  /** Bounded reads of local logs on a host that can read them. */
+  tailText?: TextTail
   /** Already-observed composition metadata; never imports a lazy facet. */
   anatomy: () => Anatomy
   /** Already-loaded metadata only; never triggers an import or a factory. */

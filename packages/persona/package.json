@@ -16,6 +16,12 @@
     "./views": "./views.ts",
     "./ui": "./ui.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./views": ["browser"],
+    "./ui": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Who is acting and with what instructions — the people a graph knows, the personas an agent runs with, the skills it loads on demand, and a persona rendered as one markdown document.",
   "dependencies": {

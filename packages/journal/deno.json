@@ -8,8 +8,7 @@
   "publish": {
     "exclude": [
       "**/*_test.ts",
-      "./testing.ts",
-      "./browser.json"
+      "./testing.ts"
     ]
   }
 }

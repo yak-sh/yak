@@ -10,6 +10,12 @@
 import type { Bundle, Eid } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 
+/** Read at most `limit` trailing bytes of a regular file as UTF-8. */
+export type TextTail = (
+  path: string | URL,
+  limit: number,
+) => { text: string; truncated: boolean } | undefined
+
 let UNITS: [number, string][] = [
   [1e12, 'TB'],
   [1e9, 'GB'],

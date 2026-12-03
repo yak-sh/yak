@@ -18,6 +18,11 @@
     "./recipe": "./recipe.ts",
     "./import": "./import.ts"
   },
+  "runs": {
+    "./vocab": ["browser"],
+    "./recipe": ["browser"],
+    "./import": ["browser"]
+  },
   "dependencies": {
     "@yaks/blob": "0.2.30",
     "@yaks/effects": "0.2.33",

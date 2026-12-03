@@ -257,12 +257,10 @@ When this skill is wrong or missing something, fix it in the same change.
 
 ## Shipping code a browser imports
 
-Builder execution and the app compiler are different doors. A package with a
-`browser.json` enters the toolkit catalog through `bin/compiler-packages.ts`.
-List browser-only subpaths in `entries` (for example `"./controls"`); its
-`imports` map is for type checking and does not add catalog entries. List CSS
-and other runtime assets in `resources` globs (for example `"hud/*.css"`); its
-browser exports and source closure travel with each compiler job
+The toolkit catalog reads browser exports from each package's `runs` map
+in `package.json`, for example `"runs": { "./controls": ["browser"] }`. List
+CSS and other runtime assets in `resources` globs such as `"hud/*.css"`. The
+browser exports and their imported source files travel with each compiler job
 (`packages/esbuild/README.md`, "Toolkit packages"). Land the package and its
 consumer together. The next main Worker release carries that catalog
 asynchronously; landing does not wait for it. An app that needs the new catalog

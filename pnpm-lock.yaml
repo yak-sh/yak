@@ -3657,9 +3657,6 @@ importers:
       '@yaks/persona':
         specifier: 0.2.23
         version: link:../persona
-      '@yaks/process':
-        specifier: 0.2.28
-        version: link:../process
       '@yaks/session':
         specifier: 0.2.33
         version: link:../session
@@ -6620,6 +6617,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.33
         version: link:../graph
+      '@yaks/host':
+        specifier: 0.2.29
+        version: link:../host
       '@yaks/id':
         specifier: 0.2.23
         version: link:../id

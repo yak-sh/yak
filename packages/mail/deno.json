@@ -3,7 +3,6 @@
     "exclude": [
       "**/*_test.ts",
       "./testing.ts",
-      "./browser.json",
       "./conform.ts",
       "./workers.json"
     ]

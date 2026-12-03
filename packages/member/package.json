@@ -8,6 +8,10 @@
     "./graph": "./graph.ts",
     "./words": "./words.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Access control for a graph: space membership, per-app permission grants, and access modes, with the checks that enforce them on reads and writes.",
   "dependencies": {

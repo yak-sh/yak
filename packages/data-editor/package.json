@@ -7,6 +7,11 @@
     "./form": "./form.js",
     "./editor": "./editor.js"
   },
+  "runs": {
+    ".": ["browser"],
+    "./form": ["browser"],
+    "./editor": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "A store's rows as forms, from the words it declares: the kinds it keeps and a field per property, the row form a row is added, edited and deleted with, what a row holds shown as words, and the data editor page drawn from them.",
   "dependencies": {

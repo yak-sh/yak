@@ -1,7 +1,1 @@
-{
-  "publish": {
-    "exclude": [
-      "browser.json"
-    ]
-  }
-}
+{}

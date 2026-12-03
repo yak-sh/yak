@@ -20,6 +20,16 @@
     "./clock": "./clock.ts",
     "./trash": "./trash.ts"
   },
+  "runs": {
+    ".": ["node"],
+    "./vocab": ["browser"],
+    "./views": ["browser"],
+    "./system": ["node"],
+    "./command": ["node"],
+    "./modules": ["node"],
+    "./socket": ["node"],
+    "./trash": ["node"]
+  },
   "license": "Apache-2.0",
   "description": "Starts, adopts and supervises operating-system processes, recording each one as a graph entity with its pid and exit code.",
   "dependencies": {

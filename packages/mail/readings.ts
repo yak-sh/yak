@@ -11,8 +11,8 @@
 // the configured packages for theirs, so a config that names none records
 // letters and nothing else.
 
-import { given, subpath, used } from '@yaks/cli/config'
-import type { Plug } from '@yaks/host'
+import { subpath } from '@yaks/cli/facets'
+import { given, type Plug, used } from '@yaks/host/config'
 import type { Reading } from './arrive.ts'
 
 /** A package's `./mail` facet: how it reads an arrival, given its options. */

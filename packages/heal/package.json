@@ -9,6 +9,11 @@
     "./routes": "./routes.ts",
     "./views": "./views.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Follows tracker bugs to file tasks and request fixers.",
   "dependencies": {

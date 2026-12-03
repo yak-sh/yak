@@ -19,6 +19,23 @@
     "./air": "./air.ts",
     "./scene": "./scene.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./pace": ["browser"],
+    "./aim": ["browser"],
+    "./cam": ["browser"],
+    "./render": ["browser"],
+    "./halo": ["browser"],
+    "./flames": ["browser"],
+    "./instances": ["browser"],
+    "./ears": ["browser"],
+    "./bus": ["browser"],
+    "./sound": ["browser"],
+    "./samples": ["browser"],
+    "./fx": ["browser"],
+    "./air": ["browser"],
+    "./scene": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Three.js scenes, effects, instancing, orbit cameras, picking and positional sound over caller-supplied values.",
   "dependencies": {

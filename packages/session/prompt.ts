@@ -4,7 +4,7 @@
 // The transcript may lag the hook. Prefer a matching queued submission's
 // timestamp; otherwise label the hook's clock as an observation, not a send.
 
-import * as fs from '@yaks/file/io'
+import type { TextTail } from '@yaks/file'
 
 type Row = Record<string, unknown>
 let object = (value: unknown): Row =>
@@ -64,33 +64,21 @@ export let promptTiming = (
   }; previous reply ended: ${ended || 'unknown'}.`
 }
 
-/** Best-effort local read, bounded even for a months-long session. Missing,
- * unreadable or non-file transcripts mean no context, never a failed prompt. */
-export let promptContext = (hook: Row, now = new Date()): string => {
+/** Timing from the retained end of a local transcript. */
+export let promptContext = (
+  hook: Row,
+  read: TextTail | undefined,
+  now = new Date(),
+): string => {
   if (typeof hook.transcript_path != 'string') return ''
-  let file: fs.FsFile | undefined
-  try {
-    // Check before opening so a FIFO cannot wedge the hook.
-    if (!fs.statSync(hook.transcript_path).isFile) return ''
-    file = fs.openSync(hook.transcript_path, { read: true })
-    let size = file.statSync().size
-    let start = Math.max(0, size - 1024 * 1024)
-    file.seekSync(start, 0)
-    let bytes = new Uint8Array(size - start)
-    let read = 0
-    while (read < bytes.length) {
-      let n = file.readSync(bytes.subarray(read))
-      if (n == null) break
-      read += n
-    }
-    let text = new TextDecoder().decode(bytes.subarray(0, read))
-    if (start) text = text.slice(text.indexOf('\n') + 1)
-    return promptTiming(hook, text, now)
-  } catch {
-    return ''
-  } finally {
-    file?.close()
-  }
+  let tail = read?.(hook.transcript_path, 1024 * 1024)
+  if (!tail) return ''
+  let { text, truncated } = tail
+  return promptTiming(
+    hook,
+    truncated ? text.slice(text.indexOf('\n') + 1) : text,
+    now,
+  )
 }
 
 /** Bad JSON is deliberately not an error at a hook boundary. */

@@ -22,6 +22,24 @@
     "./token-picker": "./TokenPicker.ts",
     "./face-tagger": "./face/FaceTagger.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./views": ["browser"],
+    "./vocab": ["browser"],
+    "./ui": ["browser"],
+    "./entity-popup": ["browser"],
+    "./entity-popup-browser": ["browser"],
+    "./keys": ["browser"],
+    "./save": ["browser"],
+    "./sort": ["browser"],
+    "./sending": ["browser"],
+    "./fit-list": ["browser"],
+    "./swipe": ["browser"],
+    "./image-fallback": ["browser"],
+    "./upload": ["browser"],
+    "./token-picker": ["browser"],
+    "./face-tagger": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Controlled components for editing, navigation, fields and submissions. Page state lives in graph bundles; durable drafts belong to the host.",
   "dependencies": {

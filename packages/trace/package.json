@@ -6,6 +6,9 @@
     ".": "./mod.ts",
     "./browser": "./browser.ts"
   },
+  "runs": {
+    ".": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Subscriber-only, bounded, value-free causal runtime activity for graphs and their consumers.",
   "dependencies": {},

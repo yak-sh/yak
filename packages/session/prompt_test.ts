@@ -1,3 +1,4 @@
+import { tailTextSync } from '@yaks/file/io'
 import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { promptContext, promptHook, promptTiming } from './prompt.ts'
@@ -96,21 +97,24 @@ Deno.writeTextFileSync(
 
 test('the hook reads its local transcript as one short context line', () => {
   assertEquals(
-    promptContext({ ...hook, transcript_path: path }, now),
+    promptContext({ ...hook, transcript_path: path }, tailTextSync, now),
     `Prompt sent: ${queued}; previous reply ended: ${ended}.`,
   )
 })
 
 test('the bounded tail drops its partial first record', () => {
   assertStringIncludes(
-    promptContext({ ...hook, transcript_path: large }, now),
+    promptContext({ ...hook, transcript_path: large }, tailTextSync, now),
     `previous reply ended: ${ended}.`,
   )
 })
 
 test('missing transcripts and malformed hook payloads are silent', () => {
-  assertEquals(promptContext({ transcript_path: `${path}.missing` }, now), '')
-  assertEquals(promptContext({}, now), '')
+  assertEquals(
+    promptContext({ transcript_path: `${path}.missing` }, tailTextSync, now),
+    '',
+  )
+  assertEquals(promptContext({}, tailTextSync, now), '')
   assertEquals(promptHook('{'), undefined)
   assertEquals(promptHook('null'), undefined)
   assertEquals(promptHook('{"hook_event_name":"SessionStart"}'), undefined)

@@ -53,6 +53,7 @@ import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { TOMBSTONE } from '@yaks/graph/bundle'
 import { identityEid } from '@yaks/graph/identity'
+import { tailTextSync } from '@yaks/file/io'
 import * as systemProcess from '@yaks/process/system'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
@@ -372,7 +373,7 @@ export let runs = (
     let args = argsOf(call)
     let prompt = promptHook(args.hook)
     if (prompt) {
-      let body = promptContext(prompt)
+      let body = promptContext(prompt, tailTextSync)
       return body
         ? [{
           entity: { eid: '$said' },

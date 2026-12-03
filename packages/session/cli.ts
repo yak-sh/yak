@@ -1,3 +1,4 @@
+import { tailTextSync } from '@yaks/file/io'
 // Prompt timing is local. The hook reads its transcript without retrieving
 // historical context or opening a graph.
 import { promptContext, promptHook } from './prompt.ts'
@@ -13,7 +14,7 @@ export let tools: {
     if (context.json) return undefined
     let prompt = promptHook(args.hook)
     if (prompt) {
-      let body = promptContext(prompt)
+      let body = promptContext(prompt, tailTextSync)
       if (body) context.out(body)
       return 0
     }

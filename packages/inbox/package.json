@@ -16,6 +16,14 @@
     "./actions-browser": "./actions-browser.ts",
     "./views": "./views.tsx"
   },
+  "runs": {
+    ".": ["browser"],
+    "./queries": ["browser"],
+    "./vocab": ["browser"],
+    "./letters": ["browser"],
+    "./mail": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Exact person and thread attention policy, with server-owned summaries and lazy conversation reads shared by inbox doors.",
   "dependencies": {

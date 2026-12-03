@@ -161,7 +161,7 @@ are explicit npm roots because the installer keeps a preseeded package as it is,
 without installing its dependencies or reporting it as installed.
 
 `resources` holds runtime text files by package-relative path. The generator
-reads a browser package's `browser.json` resource globs (for example,
+reads each browser package's `package.json` resource globs (for example,
 `"resources": ["**/*.css"]`); their bytes contribute to the catalog digest.
 `seed` and `Answer.assets` place them under `__packages/<package>/<path>` for
 server builds. The compiler rewrites parsed server package `import.meta.url`

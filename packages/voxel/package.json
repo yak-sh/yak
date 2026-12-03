@@ -12,6 +12,16 @@
     "./chartsheet": "./chartsheet.ts",
     "./three": "./three/mod.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./mesh": ["browser"],
+    "./boxes": ["browser"],
+    "./light": ["browser"],
+    "./stream": ["browser"],
+    "./chartbook": ["browser"],
+    "./chartsheet": ["browser"],
+    "./three": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Worker-safe voxel geometry, baked lamp light, chunk detail and heightfield charts, with Three.js materials and box rigs at /three.",
   "dependencies": {

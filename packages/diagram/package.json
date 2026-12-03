@@ -5,6 +5,9 @@
   "exports": {
     ".": "./mod.ts"
   },
+  "runs": {
+    ".": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Draws the entities a query selects, and the references between them, as SVG: a pure layout that keeps each entity's place as the graph changes, the markup, and a mount that follows a graph.",
   "dependencies": {

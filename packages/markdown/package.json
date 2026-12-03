@@ -9,6 +9,12 @@
     "./away": "./away.ts",
     "./site": "./site.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./structural": ["browser"],
+    "./away": ["browser"],
+    "./site": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Parses GitHub Flavored Markdown into structural renderer nodes rather than HTML strings or terminal escape sequences.",
   "dependencies": {

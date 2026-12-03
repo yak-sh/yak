@@ -21,6 +21,11 @@
     "./arrive": "./arrive.ts",
     "./match": "./match.ts"
   },
+  "runs": {
+    "./vocab": ["browser"],
+    "./page": ["browser"],
+    "./main": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Trials as rows. Scores a way of assembling an agent's context on the corrections it missed, and develops a skill by rounds: candidate texts, cases, attempts, a person's taps between pairs and a judge's guesses, loaded from a file and tallied.",
   "dependencies": {

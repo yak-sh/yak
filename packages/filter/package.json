@@ -6,6 +6,10 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "The query field: completion wherever a query is typed, in a browser and in a terminal, its state a component in the page's own graph and its parts @yaks/ui's.",
   "dependencies": {

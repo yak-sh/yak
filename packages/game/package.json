@@ -16,6 +16,21 @@
     "./rooms": "./rooms.ts",
     "./party": "./party.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./rules": ["browser"],
+    "./controls": ["browser"],
+    "./hud": ["browser"],
+    "./screen": ["browser"],
+    "./vocab": ["browser"],
+    "./ui": ["browser"],
+    "./page": ["browser"],
+    "./friends": ["browser"],
+    "./room": ["browser"],
+    "./rooms": ["browser"],
+    "./party": ["browser"]
+  },
+  "resources": ["hud/*.css", "screen.css"],
   "license": "Apache-2.0",
   "description": "Game rules, browser controls, HUD parts and live rooms over values, without a game world.",
   "dependencies": {

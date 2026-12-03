@@ -57,6 +57,7 @@ export let routes = (
     who?: Authenticate
     runner?: Runner
     text?: Host['text']
+    tailText?: Host['tailText']
   },
   { wait = RECALL }: { wait?: number } = {},
 ): Route[] => {
@@ -121,7 +122,7 @@ export let routes = (
           ? ''
           : await recall(host, wait).said(words, new Date().toISOString())
         let text = [
-          promptContext(event),
+          promptContext(event, host.tailText),
           recalled,
         ].filter(Boolean).join('\n\n')
         return Response.json(

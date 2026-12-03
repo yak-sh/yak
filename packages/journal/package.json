@@ -11,6 +11,11 @@
     "./views": "./views.ts",
     "./kept": "./kept.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Records every committed graph transaction, and who wrote it, inside that same transaction: entity history and undo, and a short-lived feed that carries every commit to the other processes on the store.",
   "dependencies": {

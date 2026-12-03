@@ -6,6 +6,10 @@
     ".": "./mod.ts",
     "./vocab": "./vocab.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Calendar event rows, pure occurrence expansion and iCalendar feeds.",
   "dependencies": {

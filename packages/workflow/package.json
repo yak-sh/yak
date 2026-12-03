@@ -11,6 +11,13 @@
     "./views": "./views.ts",
     "./effects": "./effects.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./queue": ["browser"],
+    "./work": ["browser"],
+    "./vocab": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Steps stored as rows, run in a write, after it commits or when a wake fires; workflows of steps, the cases moving through them, and which step made each row.",
   "dependencies": {

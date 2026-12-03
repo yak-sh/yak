@@ -11,6 +11,12 @@
     "./earlier": "./earlier.ts",
     "./graph": "./graph.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./tools": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Stores a person's words with context as graph entities and retrieves them for subsequent conversations.",
   "dependencies": {

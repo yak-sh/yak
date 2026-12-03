@@ -11,6 +11,13 @@
     "./form": "./DecisionForm.ts",
     "./views": "./views.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./graph": ["browser"],
+    "./tools": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Task components for a graph: a status computed from marks instead of stored, dependency counts, and completion attribution.",
   "dependencies": {

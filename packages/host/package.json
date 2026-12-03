@@ -16,6 +16,10 @@
     "./lending": "./lending.ts",
     "./payments": "./payments.ts"
   },
+  "runs": {
+    "./assembly": ["browser"],
+    "./payments": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "The portable capabilities a host lends the plugins it composes.",
   "dependencies": {

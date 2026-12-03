@@ -6,6 +6,11 @@
     "./vocab": "./vocab.ts",
     "./ui": "./ui.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./ui": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Speech to text, text to speech and speech to speech, each provider given as data: Deepgram, OpenAI and ElevenLabs, their endpoints, models, voices and prices.",
   "type": "module",

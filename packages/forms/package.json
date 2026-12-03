@@ -11,6 +11,11 @@
     "./text": "./text.ts",
     "./routes": "./routes.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./fill": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Form, question and registration rows, with pure functions for the next question, missing required answers and sign-up availability, the rules a registration is accepted by and the letters a completed one owes, and the door a page\u2019s form is shown and sent at.",
   "dependencies": {

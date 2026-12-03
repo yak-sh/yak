@@ -8,6 +8,11 @@
     "./draw": "./draw.ts",
     "./testing": "./testing.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./host": ["browser"],
+    "./draw": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Renders registry-selected views with React and binds them to an entity store.",
   "dependencies": {

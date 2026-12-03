@@ -8,6 +8,10 @@
     "./tracker": "./tracker.ts",
     "./authorship": "./authorship.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Who made an entity and who last changed it, when, and through what: the created and updated stamps the graph fills in on every write.",
   "dependencies": {

@@ -9,6 +9,10 @@
     "./tools": "./tools.ts",
     "./views": "./views.ts"
   },
+  "runs": {
+    "./vocab": ["browser"],
+    "./views": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "A portfolio: the projects work is filed under, the boards that are saved filters over it, the ventures being built, and where a project lands its source.",
   "dependencies": {

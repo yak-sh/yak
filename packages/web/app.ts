@@ -1,6 +1,7 @@
 // Browser applications are contributed by configured plugins through ./web.
 // The door chooses a contribution; it knows neither that app's state nor views.
-import { type Plug, subpath, used } from '@yaks/cli/config'
+import { subpath } from '@yaks/cli/facets'
+import { type Plug, used } from '@yaks/host/config'
 
 /** Source assets an application contributes to the browser door. */
 export type Application = { entry: URL; mount: URL; styles?: URL }

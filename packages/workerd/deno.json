@@ -10,8 +10,7 @@
       "**/*_test.ts",
       "testing.ts",
       "conform.ts",
-      "workers.json",
-      "browser.json"
+      "workers.json"
     ]
   }
 }

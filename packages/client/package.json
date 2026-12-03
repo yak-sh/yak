@@ -10,6 +10,13 @@
     "./replica": "./replica.ts",
     "./router": "./router.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./named": ["browser"],
+    "./edit-query": ["browser"],
+    "./uploads": ["browser"],
+    "./replica": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Assembles a browser graph with server synchronization, reactive queries, and IndexedDB persistence for local components and retained server data.",
   "dependencies": {

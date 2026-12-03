@@ -120,8 +120,8 @@ The `@yaks/archetype/sets` subpath exports the pure table-set helpers and
 ## Compatibility
 
 The package uses only portable TypeScript and web APIs: Deno, Node, browsers and
-Workers. `browser.json` checks the shipped code without Deno/Node globals.
-SQLite and RAM support the pointer; remote adapters must implement that storage
-metadata before composing in this plugin. The benchmarks run in-memory and
-file-backed SQLite over the repository's shared deterministic workload and join
-`bench:check`.
+Workers. The browser type program checks the exports declared in `package.json`
+without Deno or Node globals. SQLite and RAM support the pointer; remote
+adapters must implement that storage metadata before composing in this plugin.
+The benchmarks run in-memory and file-backed SQLite over the repository's shared
+deterministic workload and join `bench:check`.

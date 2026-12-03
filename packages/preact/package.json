@@ -9,6 +9,11 @@
     "./renderer": "./renderer.ts",
     "./test-utils": "./test-utils.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./host": ["browser"],
+    "./draw": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Renders registry-selected views with Preact and binds them to an entity store with subscriptions scoped to mounted components.",
   "dependencies": {

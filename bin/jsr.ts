@@ -22,6 +22,7 @@
 // and a value, and a package with three stale fields is three requests.
 import { cmp } from '@yaks/fp'
 import { manifest, publishing } from './release.ts'
+import { runtimeExports } from './package-runtimes.ts'
 
 export let API = 'https://api.jsr.io'
 export let TOKENS = 'https://jsr.io/account/tokens'
@@ -74,17 +75,8 @@ export let split = (name: string) => {
 export let fits = (description: string) =>
   description.length <= DESC_MAX && !description.includes('\n')
 
-// What the repo proves about a runtime, never what it hopes. A `browser.json`
-// or `workers.json` beside a package's package.json is the platform program
-// bin/check-platform.ts typechecks in CI, so carrying one is a gate rather
-// than a claim, and every package is checked and tested under Deno. Node and
-// Bun stay absent on purpose: nothing here runs them, and JSR reads an absent
-// key as "unknown support", which is the true answer.
-//
-// Grepping sources for `Deno.` is deliberately not the probe. Five
-// browser-proven packages (blob, context, git, openai, session) mention it in
-// a file outside their published mod.ts graph, so the grep would call them
-// browser-hostile while CI compiles them for the browser every run.
+// Browser exports and Worker conformance files are checked in their own
+// programs. Every package is checked and tested under Deno.
 /// compat({ browser: true, workers: false }) -> { deno: true, browser: true }
 /// compat({ browser: false, workers: true }) -> { deno: true, workerd: true }
 /// compat({ browser: false, workers: false }) -> { deno: true }
@@ -198,8 +190,9 @@ export let packages = async (root = '.'): Promise<Pkg[]> => {
       name: config.name,
       dir,
       want: want(config, {
-        browser: await there(`${dir}/browser.json`),
-        workers: await there(`${dir}/workers.json`),
+        browser: runtimeExports(config, 'browser').length > 0,
+        workers: runtimeExports(config, 'workers').length > 0 ||
+          await there(`${dir}/workers.json`),
       }),
     })
   }

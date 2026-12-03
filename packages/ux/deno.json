@@ -2,8 +2,7 @@
   "publish": {
     "exclude": [
       "**/*_test.ts",
-      "**/*_test.tsx",
-      "./browser.json"
+      "**/*_test.tsx"
     ]
   }
 }

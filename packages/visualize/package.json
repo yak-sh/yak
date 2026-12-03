@@ -16,6 +16,14 @@
     "./vocab": "./vocab.ts",
     "./main": "./main.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./http": ["browser"],
+    "./front": ["browser"],
+    "./model": ["browser"],
+    "./vocab": ["browser"],
+    "./main": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "A value-free atlas of a composed platform and its subscriber-owned live causal activity, on /visualize and through agent doors.",
   "dependencies": {

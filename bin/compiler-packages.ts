@@ -10,10 +10,10 @@ import { glob, stat } from 'node:fs/promises'
 import type { Catalog, Renderer } from '../packages/esbuild/platform.ts'
 import { COMPILER, toolkits } from '../packages/esbuild/plan.ts'
 import { members as workspace } from '@yaks/cli/dependencies'
+import { runtimeExports, type RuntimeManifest } from './package-runtimes.ts'
 
-type Manifest = {
+type Manifest = RuntimeManifest & {
   name?: string
-  exports?: string | Record<string, string>
   dependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
   yaksRenderer?: Renderer
@@ -36,17 +36,6 @@ let exportedAs = (manifest: Manifest, path: string) => {
     return named(manifest, path)?.[0]
   } catch {
     return undefined
-  }
-}
-
-let optional = (
-  path: string,
-): { entries?: string[]; resources?: string[] } | null => {
-  try {
-    return JSON.parse(Deno.readTextFileSync(path))
-  } catch (e) {
-    if (e instanceof Deno.errors.NotFound) return null
-    throw e
   }
 }
 
@@ -153,9 +142,9 @@ export let catalog = async (
     return name
   }
   for (let [name, member] of members) {
-    let browser = optional(join(member.dir, 'browser.json'))
-    if (!browser) continue
-    for (let pattern of browser.resources ?? []) {
+    let entries = runtimeExports(member.manifest, 'browser')
+    if (!entries.length) continue
+    for (let pattern of member.manifest.resources ?? []) {
       if (pattern.startsWith('/') || pattern.split('/').includes('..')) {
         throw new Error(
           `${name}: resource glob must be package-relative: ${pattern}`,
@@ -168,16 +157,7 @@ export let catalog = async (
         member.resources[file] = Deno.readTextFileSync(path)
       }
     }
-    for (
-      let key of new Set([
-        ...(browser.entries ?? ['.']),
-        './vocab',
-        './views',
-        './ui',
-      ])
-    ) {
-      if (member.exports[key]) enqueue(name, member.exports[key])
-    }
+    for (let [, file] of entries) enqueue(name, file)
   }
   while (pending.length) {
     let [name, file] = pending.shift()!

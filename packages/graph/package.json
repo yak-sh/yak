@@ -25,6 +25,10 @@
     "./asker": "./asker.ts",
     "./mint": "./mint.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "The entity-component data model, the bundle write format, and the phased, pluggable transaction pipeline the yaks packages share.",
   "dependencies": {

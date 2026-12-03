@@ -13,6 +13,10 @@
     "./fetch": "./fetch.ts",
     "./upgrade": "./upgrade.ts"
   },
+  "runs": {
+    ".": ["workers"],
+    "./upgrade": ["browser", "workers"]
+  },
   "license": "Apache-2.0",
   "description": "Makes a Cloudflare Worker from a plugin config, and serves the graph API from one with WebSocket upgrades, request authentication, and forwarding to Durable Objects.",
   "dependencies": {

@@ -20,6 +20,11 @@
     "./png": "./png.ts",
     "./browser": "./browser.ts"
   },
+  "runs": {
+    "./object": ["workers"],
+    "./vocab": ["browser"],
+    "./browser": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Stores text and binary content under SHA-256 addresses, with transparent graph text reads and writes, verified artifacts and HTTP responses.",
   "dependencies": {

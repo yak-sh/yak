@@ -7,6 +7,11 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"],
+    "./graph": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Formatting and resolution of human ids with opt-in entity numbers and vocabulary-declared prefixes.",
   "dependencies": {

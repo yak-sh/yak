@@ -64,6 +64,15 @@
     "./interaction": "./interaction.ts",
     "./store": "./store.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./contents": ["browser"],
+    "./ui": ["browser"],
+    "./navigate": ["browser"],
+    "./overlays": ["browser"],
+    "./wear": ["browser"]
+  },
+  "resources": ["**/*.css"],
   "license": "Apache-2.0",
   "description": "UI parts with semantic variants, CSS and terminal sheet entries; compose kits with themes and skins, and inspect their specimens in the style guide.",
   "dependencies": {

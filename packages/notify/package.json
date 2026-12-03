@@ -9,6 +9,10 @@
     "./whereabouts": "./whereabouts.ts",
     "./tab": "./tab.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "How somebody is notified: a knock aimed at an entity, what they watch or mute, an open conversation, and where they are available right now.",
   "dependencies": {

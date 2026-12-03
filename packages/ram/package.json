@@ -3,6 +3,9 @@
   "version": "0.2.24",
   "type": "module",
   "exports": "./mod.ts",
+  "runs": {
+    ".": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Synchronous in-memory graph storage over a Map of bundles, with queries evaluated by @yaks/match.",
   "dependencies": {

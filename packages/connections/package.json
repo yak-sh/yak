@@ -19,6 +19,12 @@
     "./mcp": "./mcp.ts",
     "./mcp-retirement": "./mcp-retirement.ts"
   },
+  "runs": {
+    "./vocab": ["browser"],
+    "./views": ["browser"],
+    "./form": ["browser"],
+    "./paste": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Integrations and connections: the outside services a space can reach, the link between a space or a person and one, and the credential behind it, kept as a secret.",
   "dependencies": {

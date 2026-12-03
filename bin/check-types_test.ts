@@ -128,6 +128,12 @@ test('host boundaries follow transitive imports through platform composition and
     ], 'workers'),
     ['app/far.ts', 'pkg/apart.ts'].map(at),
   )
+  equal(
+    hostEntries(s, ['app/far.ts', 'pkg/apart.ts'].map(at), [
+      at('pkg/package.json'),
+    ], 'browser'),
+    [at('pkg/apart.ts')],
+  )
 })
 
 test('a host checks imported source under its globals, excluding named resources', async () => {

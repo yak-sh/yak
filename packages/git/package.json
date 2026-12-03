@@ -17,6 +17,10 @@
     "./source": "./source.ts",
     "./workspace": "./workspace.ts"
   },
+  "runs": {
+    ".": ["browser"],
+    "./vocab": ["browser"]
+  },
   "license": "Apache-2.0",
   "description": "Builds Git trees and commits from a file manifest, stores the objects as graph entities, and serves clones and pushes over Git smart HTTP.",
   "dependencies": {

@@ -69,9 +69,10 @@ packages/draft is a good small one to copy:
 
 - **package.json**: `name`, the family's current `version`, `description`,
   `license`, `type: module`, `exports` and `dependencies`, the one manifest
-  these are written in. pnpm installs the root workspace, and Deno and esbuild
-  resolve the same package exports and dependencies. Add an import and its
-  package dependency where it is used; the kernel needs no matching alias.
+  these are written in. The `runs` map lists export subpaths by runtime, for
+  example `"runs": { ".": ["browser"], "./op": ["node"] }`. pnpm installs
+  the root workspace, and Deno and esbuild resolve the same package exports
+  and dependencies. Add an import and its package dependency where it is used.
 - **deno.json** keeps only `publish.exclude` and Deno compiler settings. It
   carries no `name` or `exports`: Deno would resolve through those too, so an
   export missing from package.json would pass locally and fail the Workers
@@ -82,9 +83,11 @@ packages/draft is a good small one to copy:
   pnpm-lock.yaml.
 - **README.md**, written the way `writing-documentation` describes.
 - **vocab.json and vocab.ts** if it declares words (`vocabulary`).
-- **browser.json** if a page imports it. `deno task check:types`
-  (bin/check-types.ts) type-checks its browser-facing exports, and always its
-  `./vocab` and `./views`, with only the web platform in scope.
+- **Browser and Worker type programs.** `deno task check:types` checks the
+  corresponding exports in `runs` and the modules they import. Include
+  the browser facets `./vocab`, `./views` and `./ui` when declaring a
+  package's browser exports. Platform boundaries own host APIs and pass
+  capabilities to portable modules.
 - **Explicit types on every export.** A published package's exported functions
   and values declare their types, return types included, because jsr refuses to
   publish an export whose type it has to infer. `deno task test` dry-runs the
