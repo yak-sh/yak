@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
+    "./plan": "./plan.ts",
     "./compile": "./compile.ts",
     "./unpack": "./unpack.ts",
     "./strip": "./strip.ts",

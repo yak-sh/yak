@@ -1,0 +1,119 @@
+import type { Asset, Assets } from './fingerprint.ts'
+import { otherThanAsset } from './asset-response.ts'
+import { type appFile, media } from './app-file.ts'
+import { assetUrl, cssUrls } from './asset-url.ts'
+import { releaseId } from './versions.ts'
+import * as fence from './files.ts'
+import { decodedPath } from './release-file.ts'
+import { json } from './refused.ts'
+import { platformPath } from './home-router.ts'
+import { loadsAsset, staticCaching } from './kept.ts'
+import type { Objects } from '@yaks/blob'
+
+type Opened = NonNullable<Awaited<ReturnType<Objects['open']>>>
+
+export let releaseAsset = (assets: Assets, path: string) => {
+  let name = fence.decoded(path)?.slice(1)
+  return name && Object.hasOwn(assets, name) ? assets[name] : null
+}
+
+export let assetRedirect = (
+  req: Request,
+  mount: string,
+  path: string,
+  asset: Asset,
+) =>
+  new Response(null, {
+    status: 307,
+    headers: {
+      location: `${mount}api/assets/${asset.sha}${path}${
+        new URL(req.url).search
+      }`,
+    },
+  })
+
+// A subresource requested at a bare address can follow it to the release
+// when the files door or the worker served those bytes to this caller.
+export let releasedAlias = async (
+  req: Request,
+  assets: () => Promise<Assets>,
+  open: (sha: string) => Promise<Opened | null>,
+  mount: string,
+  path: string,
+  page: Response,
+) => {
+  if (
+    req.method != 'GET' || page.status != 200 || !loadsAsset(req) ||
+    page.headers.get('content-type')?.startsWith('text/html') ||
+    path == '/icon.png' || new URL(req.url).search
+  ) return page
+  let asset = releaseAsset(await assets(), path)
+  if (!asset) return page
+  let other = await otherThanAsset(
+    page,
+    asset,
+    () => open(asset.original),
+  )
+  if (other) return other
+  let moved = assetRedirect(req, mount, path, asset)
+  moved.headers.set('cache-control', staticCaching(false))
+  return moved
+}
+
+export let versionedAsset = async (
+  req: Request,
+  source: string,
+  path: string,
+  c: {
+    time<T>(
+      stage: string,
+      run: () => Promise<T>,
+      said?: (value: T) => string | null,
+    ): Promise<T>
+  },
+  // The app's address as the browser asked it, its release's below it.
+  mount: string,
+  read: Parameters<typeof appFile>[4]['read'],
+  cache: string,
+) => {
+  let decoded = decodedPath(path)
+  if (decoded == null || fence.inside(decoded)) {
+    return json(404, 'no_such_file')
+  }
+  let range = req.method == 'GET' ? req.headers.get('range') : null
+  let got = await c.time(
+    'bytes',
+    () => read(path, range, req.method),
+    (r) => r.headers.get('cf-cache-status'),
+  )
+  if (![200, 206, 416].includes(got.status)) {
+    await got.body?.cancel()
+    return json(404, 'no_such_file')
+  }
+  let type = got.headers.get('content-type') ?? ''
+  if (type.startsWith('text/html')) {
+    await got.body?.cancel()
+    return json(404, 'no_such_file')
+  }
+  // A stylesheet's relative addresses already resolve inside its release;
+  // one naming a file by the app's own address is moved there too, so the
+  // fonts and pictures it loads are kept as it is. Its bytes still answer to
+  // their file's version: the same file at the same address moves the same.
+  let id = releaseId(source)
+  if (type.startsWith('text/css') && got.status == 200 && id) {
+    let base = mount + path.slice(1, path.lastIndexOf('/') + 1)
+    let sheet = cssUrls(
+      await got.text(),
+      (ref) => assetUrl(ref, mount, mount, id, platformPath, base),
+    )
+    let headers = new Headers(got.headers)
+    headers.delete('content-length')
+    got = new Response(sheet, { status: 200, headers })
+  }
+  return await media(
+    req,
+    got,
+    cache,
+    () => read(path),
+  ) ?? json(404, 'no_such_file')
+}

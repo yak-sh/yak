@@ -1,3 +1,10 @@
+import {
+  ABOUT,
+  pageLine,
+  SPACE_ABOUT,
+  SPACE_PARTS,
+} from '@yaks/platform/directory-route'
+export { APP_PARTS, SPACE_PARTS } from '@yaks/platform/directory-route'
 import type {
   Answer as TransferAnswer,
   Offer as TransferOffer,
@@ -1471,34 +1478,6 @@ export let stamp = async (
 // because `appOf` reads all of it and a filter that forgets one answers null
 // where there is a value. What a page can show of an app or a space is in
 // these too (facets/pages-graph.ts).
-export let APP_PARTS = [
-  'doc',
-  'former',
-  'home',
-  'meter',
-  'withdrawn',
-  'published',
-  'installed',
-  'gallery',
-  'code_review',
-  'featured',
-  'screenshot',
-  'app_icon',
-  'app_splash',
-  'preview',
-  'seeded',
-  'demo',
-  'trashed',
-  'untrashed',
-  'created',
-  'theme',
-  'rooted',
-  'publishing',
-  'phone',
-  'join',
-]
-let ABOUT = chain(APP_PARTS.map((part) => line`?${part}`), '&')
-
 /** Each kind the admin's census reads, as rows. */
 export type Census = Record<CensusKind, Row[]>
 export type CensusKind =
@@ -1512,56 +1491,6 @@ export type CensusKind =
 /** The `.fields` paths the census reads each kind with; a kind given none is
  * not read. */
 export type CensusFields = Partial<Record<CensusKind, string[]>>
-
-// And what every read of a space asks for, for the same reason.
-export let SPACE_PARTS = [
-  'doc',
-  'plan',
-  'domain_choice',
-  'domain_credit_used',
-  'credit',
-  'meter',
-  'notified',
-  'trashed',
-  'seller',
-  'fee',
-  'budget',
-  'starter',
-  'visitor_share',
-  'former',
-  'tunnel',
-  'tunnel_trashed',
-  'operator',
-  'sender',
-  'phone',
-  'comped',
-  'plan_trial',
-  'comp',
-  'space_logo',
-  'preview',
-  'featured',
-  'byline',
-  'badge_hidden',
-  'face_recognition',
-  'mail_domain',
-]
-let SPACE_ABOUT = chain(SPACE_PARTS.map((part) => line`?${part}`), '&')
-
-let pageLine = (
-  slug: string,
-  app: string | null | undefined,
-  every = !app,
-  seat = NONE,
-  views = false,
-) => {
-  let at = line`.app.space.space.slug=${slug}`
-  let which = every
-    ? at
-    : line`((${sub(at)}&.app.slug=${app ?? ''})|(${sub(at)}&.home))`
-  return line`(.space.slug=${slug}&${sub(SPACE_ABOUT)})|(${sub(which)}&${
-    sub(ABOUT)
-  }${sub(views ? line`&?release_view` : NONE)})${sub(seat)}`
-}
 
 /** A regional fill may only originate from the anonymous routing line. */
 export let regionalPageAsked = (

@@ -1,0 +1,147 @@
+name = "yak-site"
+main = "index.ts"
+account_id = "0f9613dfd3f0451df0bd0f12a1372ea3"
+compatibility_date = "2025-05-08"
+compatibility_flags = [
+  "nodejs_compat",
+  "global_fetch_strictly_public",
+  "enable_nodejs_process_v2",
+  "enable_request_signal",
+]
+workers_dev = false
+preview_urls = false
+minify = true
+upload_source_maps = true
+
+[assets]
+directory = "../public"
+binding = "ASSETS"
+run_worker_first = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+
+[observability.traces]
+enabled = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[cache]
+enabled = true
+cross_version_cache = true
+
+[vars]
+APEX = "yaks.app"
+WORKER_NAME = "yak-site"
+ENVIRONMENT = "production"
+
+[exports.default]
+type = "worker"
+[exports.default.cache]
+enabled = false
+[exports.Files]
+type = "worker"
+[exports.Files.cache]
+enabled = false
+[exports.Site]
+type = "worker"
+[exports.Site.cache]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak"
+
+[[durable_objects.bindings]]
+name = "SERVING_COPY"
+class_name = "PublicDirectory"
+script_name = "yak"
+
+[[services]]
+binding = "LEGACY_SITE"
+service = "yak"
+entrypoint = "Site"
+
+[[services]]
+binding = "RASTER"
+service = "yak-raster"
+
+[[queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs"
+
+[env.staging]
+name = "yak-site-staging"
+workers_dev = false
+preview_urls = false
+
+[env.staging.assets]
+directory = "../public"
+binding = "ASSETS"
+run_worker_first = true
+
+[env.staging.observability.logs]
+enabled = true
+invocation_logs = true
+
+[env.staging.observability.traces]
+enabled = true
+
+[env.staging.version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[env.staging.cache]
+enabled = true
+cross_version_cache = true
+
+[env.staging.vars]
+APEX = "yaks.fyi"
+WORKER_NAME = "yak-site-staging"
+ENVIRONMENT = "staging"
+
+[env.staging.exports.default]
+type = "worker"
+[env.staging.exports.default.cache]
+enabled = false
+[env.staging.exports.Files]
+type = "worker"
+[env.staging.exports.Files.cache]
+enabled = false
+[env.staging.exports.Site]
+type = "worker"
+[env.staging.exports.Site.cache]
+enabled = true
+
+[[env.staging.durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+script_name = "yak-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "SERVING_COPY"
+class_name = "PublicDirectory"
+script_name = "yak-staging"
+
+[[env.staging.services]]
+binding = "LEGACY_SITE"
+service = "yak-staging"
+entrypoint = "Site"
+
+[[env.staging.services]]
+binding = "RASTER"
+service = "yak-raster-staging"
+
+[[env.staging.queues.producers]]
+binding = "ERRORS"
+queue = "yak-errors"
+
+[[env.staging.r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs-staging"

@@ -585,6 +585,11 @@ binding = "SITE"
 service = "yak"
 entrypoint = "Site"
 
+[[services]]
+binding = "PUBLIC_SITE"
+service = "yak-site"
+entrypoint = "Site"
+
 # What compiles an app's TypeScript and npm imports at app_deploy
 # (esbuild.ts, @yaks/esbuild): yak-esbuild (esbuild/), a Worker in front of a
 # container running native esbuild, so a build's memory is never the kernel's.
@@ -1005,8 +1010,18 @@ service = "yak-staging"
 entrypoint = "Files"
 
 [[env.staging.services]]
+binding = "PUBLIC_FILES"
+service = "yak-site-staging"
+entrypoint = "Files"
+
+[[env.staging.services]]
 binding = "SITE"
 service = "yak-staging"
+entrypoint = "Site"
+
+[[env.staging.services]]
+binding = "PUBLIC_SITE"
+service = "yak-site-staging"
 entrypoint = "Site"
 
 [[env.staging.services]]

@@ -276,7 +276,10 @@ let page = (
 // address answers with, rewritten for this deployment's own host the way every
 // other text asset is (index.ts). A page's frontmatter is the row the
 // connector lists it by (gen.ts), not part of the document, so it comes off.
-let source = async (env: Env, path: string) => {
+let source = async (
+  env: Pick<Env, 'ASSETS' | 'APEX' | 'CF_VERSION_METADATA'>,
+  path: string,
+) => {
   let got = await env.ASSETS.fetch(new Request(url(env, path)))
   return got.ok ? hosted(front(await got.text(), path).body, env) : null
 }
@@ -291,7 +294,7 @@ let MOVED = /^\/guide(\/[\w.-]+)?\.md$/
  * answer. Null for anything else, so the assets are reached as they were. */
 export let answer = async (
   req: Request,
-  env: Env,
+  env: Pick<Env, 'ASSETS' | 'APEX' | 'CF_VERSION_METADATA'>,
   path: string,
 ): Promise<Response | null> => {
   // A moved address keeps its query, so a shared link's `ref` arrives too.

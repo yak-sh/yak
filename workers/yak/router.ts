@@ -14,40 +14,15 @@
 // store, no directory — so it is the same rule in a test, in `app_set`, and in
 // the router.
 
-import { covers, globbed } from '@yaks/platform/files'
-import { OURS } from '@yaks/platform/routes'
+import { globbed } from '@yaks/platform/files'
 import { refuse } from './tool.ts'
 
-// A glob is read as an app's declared routes are (@yaks/platform/files
-// `covers`): `*` is any run of characters, slashes included.
-export { covers }
-
-/**
- * The paths no `first` glob may name, and which the home app's router is never
- * asked about first (apps.ts `claims`). On a space's hostname the kernel
- * answers some of them itself (D-34197 rung 1): the store doors, `/_yaks` and
- * the webhooks under it, and a POST to `/deploy` (kernel.ts `serve`).
- * `/login`, `/connect` and `/mcp` are the kernel's at the apex only; on a
- * space's hostname they reach the home app like any path no app claims.
- * `/api/*` is here beside `/<app>/api/*` because the home app is served at the
- * bare hostname, where its own store door is `/api/…` with no slug in front of
- * it (apps.ts `served`) — one door, two addresses.
- */
-export let PLATFORM_PATHS = [
-  '/login',
-  '/login/*',
-  '/connect',
-  '/deploy',
-  '/mcp',
-  '/api/*',
-  '/*/api/*',
-  OURS,
-  `${OURS}/*`,
-]
-
-/** Whether the platform answers this path rather than any app. */
-export let platformPath = (path: string) =>
-  PLATFORM_PATHS.some((p) => covers(p, path))
+import { PLATFORM_PATHS } from '@yaks/platform/home-router'
+export {
+  covers,
+  PLATFORM_PATHS,
+  platformPath,
+} from '@yaks/platform/home-router'
 
 // A glob's witness: the pattern with its wildcards filled by a character no
 // path may hold, so only another wildcard can match it. Two globs overlap when

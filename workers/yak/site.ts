@@ -1,3 +1,4 @@
+import { checksum, validateListing } from '@yaks/platform/site-validation'
 import { LANGUAGE, language } from '@yaks/copy'
 import { integrationDirectory } from './catalog.ts'
 import { EDGE_REGION, regionOf } from '@yaks/platform/regional-route'
@@ -86,16 +87,6 @@ export let forward = (req: Request, env: Env, path: string) => {
     !anonymous,
   )
 }
-
-let checksum = async (body: string) =>
-  [
-    ...new Uint8Array(
-      await crypto.subtle.digest(
-        'SHA-256',
-        new TextEncoder().encode(body),
-      ),
-    ),
-  ].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 
 // A page at a custom domain's own address, as Site serves it (yak-front keys
 // it by the hostname the browser asked, front.ts `kept`): the domain read as
@@ -463,38 +454,14 @@ export let worn = async (req: Request, page: Response, env: Host) => {
     : new Response(body, { headers })
 }
 
-export let validated = async (
+export let validated = (
   req: Request,
   page: Response,
   env: Pick<Env, 'CF_VERSION_METADATA'>,
   path: string,
-): Promise<Response> => {
-  let body = await page.text()
-  let headers = new Headers(page.headers)
-  headers.delete('content-length')
-  // App provenance follows the page from `fromHome`, even at the apex.
-  // Listing changes purge both kinds through the directory's usual hook.
-  headers.set(
-    'cache-control',
-    siteLifetime(headers.has(KEEP) ? 'app' : 'platform'),
+) =>
+  validateListing(
+    req,
+    page,
+    PATHS.includes(path) ? env.CF_VERSION_METADATA?.id : undefined,
   )
-  headers.set(
-    TAGS,
-    [SITE_TAG, ...headers.get(KEEP)?.split(',') ?? []].join(','),
-  )
-  headers.delete(KEEP)
-  if (PATHS.includes(path) && env.CF_VERSION_METADATA) {
-    headers.set('x-yak-version', env.CF_VERSION_METADATA.id)
-  }
-  // A revalidation must replace deployment metadata even when the page's
-  // rendered bytes are identical across deployments.
-  headers.set(
-    'etag',
-    `W/"${await checksum(
-      JSON.stringify([headers.get('x-yak-version'), body]),
-    )}"`,
-  )
-  return matches(req.headers.get('if-none-match'), headers.get('etag') ?? '')
-    ? new Response(null, { status: 304, headers })
-    : new Response(body, { headers })
-}

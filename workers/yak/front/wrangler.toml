@@ -44,6 +44,7 @@ binding = "CF_VERSION_METADATA"
 [vars]
 APEX = "yaks.app"
 WORKER_NAME = "yak-front"
+PUBLIC_SITE_HOST = "checks.yaks.app"
 
 [[services]]
 binding = "KERNEL"
@@ -56,6 +57,11 @@ service = "yak-query"
 [[services]]
 binding = "SITE"
 service = "yak"
+entrypoint = "Site"
+
+[[services]]
+binding = "PUBLIC_SITE"
+service = "yak-site"
 entrypoint = "Site"
 
 [[services]]
@@ -145,6 +151,11 @@ service = "yak-query-staging"
 [[env.staging.services]]
 binding = "SITE"
 service = "yak-staging"
+entrypoint = "Site"
+
+[[env.staging.services]]
+binding = "PUBLIC_SITE"
+service = "yak-site-staging"
 entrypoint = "Site"
 
 [[env.staging.services]]

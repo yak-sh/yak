@@ -1,3 +1,4 @@
+import { preferSite } from '@yaks/platform/public-site-choice'
 // yak-front takes yaks.app's routes and answers what Site's cache holds, so a
 // request answered from the edge never waits for the kernel to start (T-133886,
 // D-133933). A Worker's isolate pays for everything uploaded with it, used or
@@ -91,6 +92,8 @@ export type FrontEnv = Host & {
   KERNEL: Pick<Fetcher, 'fetch'>
   QUERY?: Pick<Fetcher, 'fetch'>
   SITE: Pick<Fetcher, 'fetch'>
+  PUBLIC_SITE?: Pick<Fetcher, 'fetch'>
+  PUBLIC_SITE_HOST?: string
   STORE: Namespace
   USES: {
     used(eid: string): Promise<void> | void
@@ -163,6 +166,7 @@ let browser = (req: Request, env: Host): boolean => {
 // the gateway uses for its own.
 let served = 0
 let SITE_WAIT = 60
+let PUBLIC_SITE_WAIT = 350
 // Leave most of the 1.5 s picture-open budget for the answer and its paint.
 let CONNECTIONS_GRACE = 650
 let finished = (
@@ -240,7 +244,14 @@ export let kept = (
   ) return null
   if (host == apex(env)) {
     if (!isListing(path) || (path == LOGIN && !stranger(req))) return null
-    return listing(req, env.SITE, apex(env), path).then(
+    return listing(
+      req,
+      path == '/docs' || path.startsWith('/docs/')
+        ? withSite(env, host)
+        : env.SITE,
+      apex(env),
+      path,
+    ).then(
       async (page) => {
         if (page.status >= 500) return null
         // Site keeps no page that isn't found (site.ts `rendered`), so a 4xx
@@ -286,7 +297,9 @@ export let kept = (
   let read = publicRead(path)
   return asked(
     req,
-    env.SITE,
+    person || read || uploaded(path) || foreign(host, env)
+      ? env.SITE
+      : withSite(env, host),
     host,
     null,
     timer(said),
@@ -323,9 +336,25 @@ export let kept = (
   )
 }
 
-// A shared-page hit is usually local. A miss can cross regions and start a
-// Worker before it knows whether it can serve the page. Give the gateway
-// its turn while an outstanding cache fill finishes.
+let choices = new WeakMap<FrontEnv['SITE'], FrontEnv['SITE']>()
+let publicSite = (env: FrontEnv, host: string) =>
+  !env.PUBLIC_SITE_HOST || env.PUBLIC_SITE_HOST == host
+    ? env.PUBLIC_SITE
+    : undefined
+
+let withSite = (env: FrontEnv, host: string): FrontEnv['SITE'] => {
+  let site = publicSite(env, host)
+  if (!site) return env.SITE
+  let door = choices.get(site)
+  if (!door) {
+    door = { fetch: preferSite(site, env.SITE) }
+    choices.set(site, door)
+  }
+  return door
+}
+
+// The split Worker can complete a cold public read inside this wait. Other
+// requests keep the existing short cache glance before using the kernel.
 let glance = async (
   req: Request,
   env: FrontEnv,
@@ -334,10 +363,16 @@ let glance = async (
 ) => {
   let stop = new AbortController()
   let at = (env.CLOCK?.now ?? Date.now)()
+  let host = hostOf(req, env)
+  let patience = publicSite(env, host) && !session(req, env) &&
+      !foreign(host, env) &&
+      !req.headers.has('Cloudflare-Workers-Version-Overrides')
+    ? PUBLIC_SITE_WAIT
+    : SITE_WAIT
   let work = Promise.resolve(kept(req, env, ctx, said, stop.signal))
     .then((answer) => ({ answer }))
   try {
-    let ready = await within(work, SITE_WAIT, env.CLOCK)
+    let ready = await within(work, patience, env.CLOCK)
     if (ready) return ready.answer
     stop.abort()
     ctx.waitUntil(work.catch((error) => {
@@ -579,7 +614,12 @@ let serving = async (
   let mount = res.headers.get(UNKEPT_AT)
   // An app whose pages are never kept pays the hop to Site once in a while,
   // not on every view.
-  if (mount) remember(env.SITE, scope(host, null, mount))
+  if (mount) {
+    let key = scope(host, null, mount)
+    remember(env.SITE, key)
+    let site = withSite(env, host)
+    if (site != env.SITE) remember(site, key)
+  }
   // Every answer says the time it spent here, beside the gateway's: a page's
   // open timing counts the rest of its wait as the visitor's network.
   let out = new Response(res.body, res)

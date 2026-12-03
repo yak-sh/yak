@@ -5337,6 +5337,7 @@
             "npm:@yaks/vocab@0.2.32",
             "npm:@yaks/workerd@0.2.24",
             "npm:@yaks/yaml@0.2.24",
+            "npm:entities@6.0.1",
             "npm:es-module-lexer@2.3.2",
             "npm:exifreader@4.56.0",
             "npm:fast-png@8.0.0",

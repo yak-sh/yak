@@ -252,6 +252,7 @@ let logTail = (path: string) => {
 // its Store classes and yak-front binds both Workers.
 export let QUERY = 'query/wrangler.toml'
 export let FRONT = 'front/wrangler.toml'
+export let SITE = 'public-serving/wrangler.toml'
 export let SIBLINGS = [
   'outbound/wrangler.toml',
   'esbuild/wrangler.toml',
@@ -259,6 +260,7 @@ export let SIBLINGS = [
   'onnx/wrangler.toml',
   'browser/wrangler.toml',
   'sandbox/wrangler.toml',
+  SITE,
   QUERY,
   FRONT,
 ]
@@ -395,11 +397,12 @@ export let runWrangler = async (
 ): Promise<number> => {
   let all = siblings(argv)
   let downstream = all.filter((args) => [QUERY, FRONT].includes(args.at(-1)!))
+  let site = all.find((args) => args.at(-1) == SITE)
   let completed = await Promise.allSettled(
     [
-      ...all.filter((args) => !downstream.includes(args)).map((args) =>
-        Promise.resolve().then(() => run(args, true))
-      ),
+      ...all.filter((args) => args != site && !downstream.includes(args)).map((
+        args,
+      ) => Promise.resolve().then(() => run(args, true))),
       Promise.resolve().then(prepare),
     ],
   )
@@ -407,6 +410,8 @@ export let runWrangler = async (
     if (result.status == 'rejected') throw result.reason
     if (typeof result.value == 'number' && result.value) return result.value
   }
+  let siteCode = site ? await run(site, true) : 0
+  if (siteCode) return siteCode
   let code = await run(
     (completed.at(-1) as PromiseFulfilledResult<string[]>).value,
   )
@@ -890,6 +895,8 @@ export let fronted = (args: string[], root = dir) => {
         overridden('wrangler.toml'),
         '-c',
         overridden(QUERY),
+        '-c',
+        overridden(SITE),
       ],
       remove,
     }
@@ -899,12 +906,17 @@ export let fronted = (args: string[], root = dir) => {
   }
 }
 
-let bundleEntry = (output: string, meta: string, base: string): Bundle => {
+let bundleEntry = (
+  output: string,
+  meta: string,
+  base: string,
+  main?: string,
+): Bundle => {
   let { outputs } = JSON.parse(io.readTextFileSync(meta)) as {
     outputs: Record<string, { entryPoint?: string }>
   }
   let entries = Object.entries(outputs).filter(([, output]) =>
-    output.entryPoint
+    main ? output.entryPoint == main : output.entryPoint
   )
   if (entries.length != 1) throw new Error('Bundle has no unique entrypoint')
   let entry = resolve(base, entries[0][0])
@@ -1063,20 +1075,20 @@ export let prepareSibling = async (
   let config = args[args.indexOf('-c') + 1]
   let started = performance.now()
   let dry = args.includes('--dry-run')
-  let queryWorker = config == QUERY
-  if (dry && !queryWorker) {
+  let preparedWorker = config == QUERY || config == SITE
+  if (dry && !preparedWorker) {
     return { args, config, root, started, remove: () => {} }
   }
   let output = scratch(root, 'sibling-')
   let remove = () => io.removeSync(output, { recursive: true })
   let meta = join(output, 'metafile.json')
   let compile = async () => {
-    if (queryWorker) {
-      await generated('Query modules', [
+    if (preparedWorker) {
+      await generated('Serving modules', [
         join(root, 'bundle.ts'),
         output,
         meta,
-        'query',
+        config == QUERY ? 'query' : 'public-serving',
       ])
       return 0
     }
@@ -1108,7 +1120,8 @@ export let prepareSibling = async (
     let bundle = bundleEntry(
       output,
       meta,
-      queryWorker ? root : dirname(join(root, config)),
+      preparedWorker ? root : dirname(join(root, config)),
+      preparedWorker ? join(dirname(config), 'index.ts') : undefined,
     )
     if (dry) return { args, config, root, started, bundle, remove }
     let modules: Record<string, Uint8Array> = {}
@@ -1700,7 +1713,7 @@ if (import.meta.main) {
       // its bundle and digest read. Prepare every sibling now; only its turn
       // in runWrangler releases the upload, with the gateway after the kernel.
       let work = preflight(
-        () => Promise.all([readied, made.cli]),
+        () => args.at(-1) == SITE ? made.all : Promise.all([readied, made.cli]),
         async () => await start.promise && await inspected,
         () => prepareSibling(args, wrangler),
         async (prepared) => uploadSibling(await prepared, run, wrangler),

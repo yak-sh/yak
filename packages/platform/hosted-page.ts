@@ -1,0 +1,258 @@
+import { decodeHTMLAttribute } from 'entities'
+import { mode, reads } from '@yaks/member'
+import { assetLoads, assetMaps, assetUrl } from './asset-url.ts'
+import { releaseId } from './versions.ts'
+import type { Assets } from './fingerprint.ts'
+import { type Host, url as hostUrl } from './host.ts'
+import { APP, type Preview } from './link-preview.ts'
+import { previewed } from './preview-html.ts'
+import { copyPage, type PageCopy } from './page-copy.ts'
+import { pageScript, type Scripts } from './page-script.ts'
+import { included, type ReadPartial } from './partials.ts'
+import { type PageHref } from './files.ts'
+import { sandboxed } from './installs.ts'
+import { admitted, based, hasBase, intoHead, pinned } from './woven.ts'
+import { platformPath } from './home-router.ts'
+
+type PageApp = Parameters<typeof pinned>[2] & {
+  eid: string
+  slug: string
+  access: string
+  scope?: string | null
+  title?: string | null
+  published?: { about?: string | null; name?: string | null } | null
+  screenshot?: string | null
+  source?: string | null
+  version?: number | null
+  installed?: Parameters<typeof sandboxed>[0]['installed']
+}
+
+type PageHost = Host & {
+  ASSETS: Parameters<typeof pageScript>[0]
+  reporter(): string
+  client(): string | null
+  releaseAssets(source?: string | null): Promise<Assets>
+  pageLinks(
+    source: string | null | undefined,
+    at: string,
+    address: string,
+    assets?: Assets,
+  ): Promise<PageHref>
+  failed(error: unknown): void
+  share?: Parameters<typeof pageScript>[5]
+}
+
+let local = (app: PageApp) => app.scope == 'store' || sandboxed(app)
+
+// The runtime's streaming HTML rewriter, the slice this file asks for, so
+// `deno check` reads the Worker without @cloudflare/workers-types (env.ts).
+type Html = { html: boolean }
+type Rewriter = {
+  on(
+    selector: string,
+    handlers: {
+      element(el: {
+        getAttribute(name: string): string | null
+        setAttribute(name: string, value: string): void
+        remove(): void
+        prepend(s: string, o: Html): void
+        before(s: string, o: Html): void
+        onEndTag(fn: (end: { before(s: string, o: Html): void }) => void): void
+      }): void
+    },
+  ): Rewriter
+  onDocument(
+    handlers: { end(end: { append(s: string, o: Html): void }): void },
+  ): Rewriter
+  transform(res: Response): Response
+}
+declare let HTMLRewriter: { new (): Rewriter }
+
+// The reporter, into every page the kernel serves (page-script.ts), wherever
+// the page has a place to put it ahead of its own code: first inside
+// `<head>`, else first inside `<body>`, else before the page's first script,
+// else at the end of a document with none of them. A page needs neither tag,
+// and one without them that threw in its first script went unreported when
+// the reporter landed after it. Streaming — the bytes are never held — and
+// once, whichever came first.
+//
+// It is told the app's address as served (`at`), where it finds its doors: at
+// the app's prefix normally, at the root for a front page or a custom domain,
+// where the prefix is an address the browser asking cannot reach (T-33040).
+//
+// A page answered with a policy of its own (an app's worker can send one) has
+// that policy admit the scripts by their hashes (@yaks/platform/woven
+// `admitted`), so its own rules hold for everything else. A `<meta>` policy
+// governs only what follows it, and the tags come first.
+//
+// A page can wear the badge too (public/badge.js,
+// @yaks/platform/woven `badgeOf`), and a visitor's page their bar
+// (public/visit.js, `barOf`): decided as it is served, so every version and
+// release an app serves wears them, and none of their files change.
+export let appPreview = (app: PageApp, at: string): Preview =>
+  !reads(mode(app.access), null) ? APP : {
+    title: app.title || app.slug,
+    description: app.published?.about ?? undefined,
+    image: app.screenshot ? `${at}api/blob/${app.screenshot}` : undefined,
+  }
+
+export let reported = async (
+  env: PageHost,
+  at: string,
+  page: Response,
+  version: number,
+  scripts: Scripts,
+  preview: Preview = APP,
+  address = hostUrl(env, at),
+  links?: PageHref,
+) => {
+  page = previewed(env, page, address, preview, links)
+  let policy = page.headers.get('content-security-policy')
+  let { tags, hashes } = await pageScript(
+    env.ASSETS,
+    at,
+    version,
+    {
+      ...scripts,
+      reporter: scripts.api && !policy ? env.reporter() : undefined,
+    },
+    env.failed,
+    env.share,
+  )
+  let done = false
+  let once = (put: (s: string, o: { html: boolean }) => void) => {
+    if (done) return
+    done = true
+    put(tags, { html: true })
+  }
+  if (policy) {
+    let headers = new Headers(page.headers)
+    headers.set('content-security-policy', admitted(policy, hashes))
+    page = new Response(page.body, {
+      status: page.status,
+      statusText: page.statusText,
+      headers,
+    })
+  }
+  return new HTMLRewriter()
+    .on('head', { element: (el) => once((s, o) => el.prepend(s, o)) })
+    .on('body', { element: (el) => once((s, o) => el.prepend(s, o)) })
+    .on('script', { element: (el) => once((s, o) => el.before(s, o)) })
+    .onDocument({ end: (end) => once((s, o) => end.append(s, o)) })
+    .transform(page)
+}
+
+// A page revalidates, while its local loads can keep their own bytes.
+export let mapped = (
+  html: string,
+  at: string,
+  bare: string,
+  source: string | null | undefined,
+  base = at,
+  holds?: (path: string) => boolean,
+  assets: Assets = {},
+  client: string | null = null,
+) => {
+  let id = releaseId(source)
+  return id && !hasBase(html)
+    ? assetMaps(html, at, bare, id, platformPath, base, client, holds, assets)
+    : html
+}
+// The page's loads moved the same way: each element's file, and an icon's.
+// A streamed page stops rewriting links after a <base>. A worker's page
+// moves only what the release holds, since the worker also answers its own routes.
+export let released = (
+  page: Response,
+  at: string,
+  bare: string,
+  source: string | null | undefined,
+  base = at,
+  holds?: (path: string) => boolean,
+  assets: Assets = {},
+  streamed = false,
+) => {
+  let id = releaseId(source)
+  if (!id) return page
+  return assetLoads(
+    new HTMLRewriter(),
+    (ref) => assetUrl(ref, at, bare, id, platformPath, base, holds, assets),
+    decodeHTMLAttribute,
+    streamed,
+  ).transform(page)
+}
+
+// A page as the browser gets it: the app's address before its own first
+// relative URL, the tags a home screen needs, its release's asset addresses,
+// any tags the caller adds, its copy filled in (page-copy.ts), and the
+// platform's scripts (`worn`), left out when `scripts` is null. The weaving is
+// done here rather than behind the cache because the same file is a different
+// document at each mount, and one cached copy of the bytes serving every mount
+// beats one copy per mount.
+export let weavePage = async (
+  env: PageHost,
+  original: string,
+  at: string,
+  bare: string,
+  app: PageApp,
+  tags: string,
+  scripts: Scripts | null,
+  base = at,
+  address = hostUrl(env, at),
+  copy: PageCopy | null = null,
+  hostedVersion?: string,
+  linkSource = app.source,
+  readPartial?: ReadPartial,
+) => {
+  if (readPartial && /data-include/i.test(original)) {
+    original = await included(new Response(original), readPartial).text()
+  }
+  let assets = await env.releaseAssets(app.source)
+  let links = /\.html/i.test(original)
+    ? await env.pageLinks(
+      linkSource,
+      at,
+      address,
+      linkSource == app.source ? assets : undefined,
+    )
+    : undefined
+  let own = pinned(
+    at,
+    mapped(
+      original,
+      at,
+      bare,
+      app.source,
+      base,
+      undefined,
+      assets,
+      env.client(),
+    ),
+    app,
+    !local(app),
+    undefined,
+    hostedVersion == null ? undefined : { at: bare, version: hostedVersion },
+  )
+  let html = new Response(based(base, tags ? intoHead(own, tags) : own))
+  let page = copyPage(
+    hasBase(original)
+      ? html
+      : released(html, at, bare, app.source, base, undefined, assets),
+    copy,
+    address,
+    app.version ?? undefined,
+    !scripts?.draft,
+  )
+  if (scripts) {
+    page = await reported(
+      env,
+      at,
+      page,
+      app.version ?? 0,
+      scripts,
+      appPreview(app, bare),
+      address,
+      links,
+    )
+  } else page = previewed(env, page, address, appPreview(app, bare), links)
+  return await page.text()
+}

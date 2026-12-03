@@ -89,6 +89,27 @@ let merge = (r: Round, later: Round | null) => {
   return r
 }
 
+type Quota = { take(): Promise<void>; limited(): void }
+
+let quota = (wait: (ms: number) => Promise<void>, now: () => number): Quota => {
+  let tokens = BUCKET, at = now()
+  let take = async () => {
+    for (;;) {
+      let t = now()
+      tokens = Math.min(BUCKET, tokens + (t - at) / REFILL)
+      at = t
+      if (tokens >= 1) return void tokens--
+      await wait((1 - tokens) * REFILL)
+    }
+  }
+  return {
+    take,
+    limited: () => {
+      tokens = 0
+    },
+  }
+}
+
 /**
  * Purges for one cached entrypoint: `purge(tags)` resolves once those tags
  * are gone from the cache, sharing a purge with every tag owed beside them,
@@ -124,19 +145,10 @@ export let purger = (
   site: Purges,
   wait: (ms: number) => Promise<void> = sleep,
   now: () => number = Date.now,
+  account: Quota = quota(wait, now),
 ): (tags: string[], spread?: boolean) => Promise<void> => {
   let owed: Round | null = null
   let flying = false
-  let tokens = BUCKET, at = now()
-  let token = async () => {
-    for (;;) {
-      let t = now()
-      tokens = Math.min(BUCKET, tokens + (t - at) / REFILL)
-      at = t
-      if (tokens >= 1) return void tokens--
-      await wait((1 - tokens) * REFILL)
-    }
-  }
   let send = async (r: Round) => {
     let batch = [...r.tags].slice(0, BATCH)
     r.sent = now()
@@ -144,7 +156,7 @@ export let purger = (
     if (said.success) { for (let tag of batch) r.tags.delete(tag) }
     else {
       let limited = said.errors.some((e) => e.code == LIMITED)
-      if (limited) tokens = 0
+      if (limited) account.limited()
       if (!limited || ++r.refused == TRIES) {
         throw new Unpurged(
           `purge of ${batch.length} tags refused: ${
@@ -161,7 +173,7 @@ export let purger = (
   let fly = async () => {
     await null
     while (owed) {
-      await token()
+      await account.take()
       let r = owed
       owed = null
       await send(r).catch((e) => r.done.reject(e))
@@ -193,9 +205,20 @@ export let purger = (
  */
 export class Purger extends Durable {
   #purge: (tags: string[], spread?: boolean) => Promise<void>
-  constructor(ctx: State, site?: Partial<Purges>) {
+  constructor(ctx: State, site?: Partial<Purges>, extra?: Partial<Purges>) {
     super(ctx, { report: (e, entry) => console.error('Purger', entry, e) })
-    this.#purge = purger({ purge: (tags) => site!.purge!(tags) })
+    let account = quota(sleep, Date.now)
+    let sites = [site, ...extra ? [extra] : []].map((entry) =>
+      purger({ purge: (tags) => entry!.purge!(tags) }, sleep, Date.now, account)
+    )
+    this.#purge = async (tags, spread) => {
+      let results = await Promise.allSettled(
+        sites.map((send) => send(tags, spread)),
+      )
+      for (let result of results) {
+        if (result.status == 'rejected') throw result.reason
+      }
+    }
   }
   purge(tags: string[], spread = false): Promise<void> {
     return this.enter('purge', () => this.#purge(tags, spread))

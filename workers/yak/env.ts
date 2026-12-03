@@ -404,6 +404,8 @@ export type Env = {
   // pages out of its cache (@yaks/workerd/purge); the in-process stand-in has
   // none, and no cache either.
   SITE?: Fetcher & Partial<Purges>
+  PUBLIC_SITE?: Fetcher & Purges
+  PUBLIC_FILES?: Fetcher
   // The one object every purge of Site's cache goes through (facets/kernel-worker.ts
   // `Purger`), keeping the account's purge budget. Bound where Site's cache
   // is on; a test run binds none, so nothing is purged.

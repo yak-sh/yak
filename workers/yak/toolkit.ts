@@ -14,7 +14,12 @@
 // (@yaks/esbuild `COMPILER`), so a change in what pages compile to reaches
 // every app the same way (tools.ts `recompileRelease`, apps.ts `refresh`):
 // the next page is the fixed one, and nobody recompiles anything by hand.
-import { COMPILER, toolkitOf, type Toolkits, toolkits } from '@yaks/esbuild'
+import {
+  COMPILER,
+  toolkitOf,
+  type Toolkits,
+  toolkits,
+} from '@yaks/esbuild/plan'
 import type { Env } from './env.ts'
 import { url } from '@yaks/platform/host'
 import { filesIn } from './release.ts'

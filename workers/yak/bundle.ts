@@ -130,19 +130,30 @@ export let options = (
 
 /** The query Worker has one entry and no asset manifest. A single module
  * lets esbuild discard unused exports across its shared app-serving code. */
-export let bundleQuery = async (root: string, output: string, meta: string) => {
+export let bundleServing = async (
+  root: string,
+  output: string,
+  meta: string,
+  entry: 'query' | 'public-serving',
+) => {
   try {
+    let publicDir = join(root, 'public')
+    let names = entry == 'public-serving' ? planned(publicDir).names : {}
     let result = await build({
-      ...options(root),
-      entryPoints: ['query/index.ts'],
-      splitting: false,
+      ...options(
+        root,
+        names,
+        entry == 'public-serving' ? scriptImports(publicDir, names) : {},
+      ),
+      entryPoints: [`${entry}/index.ts`],
+      splitting: entry == 'public-serving',
       outdir: output,
     })
     let source = result.metafile!
     let missing = lacking(source)
     if (Object.keys(missing).length) {
       throw new Error(
-        `Query Worker uses unavailable modules: ${JSON.stringify(missing)}`,
+        `Serving Worker uses unavailable modules: ${JSON.stringify(missing)}`,
       )
     }
     io.writeTextFileSync(meta, JSON.stringify(source))
@@ -237,6 +248,9 @@ export let bundle = async (root: string, output: string, meta: string) => {
 if (import.meta.main) {
   let root = dirname(fileURLToPath(import.meta.url))
   let [output, meta, entry] = system.args
-  let make = entry == 'query' ? bundleQuery : bundle
-  await make(root, resolve(output), resolve(meta))
+  if (entry == 'query' || entry == 'public-serving') {
+    await bundleServing(root, resolve(output), resolve(meta), entry)
+  } else {
+    await bundle(root, resolve(output), resolve(meta))
+  }
 }

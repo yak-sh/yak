@@ -1,5 +1,4 @@
 import { type Line } from '@yaks/query'
-import { decodedPath } from './request-path.ts'
 import { type Clock, clock, timed } from './timing.ts'
 // The cached half of serving an app's files and blobs: bytes out of R2, and
 // whether the app's rows still name an upload's bytes. This part knows an
@@ -15,13 +14,7 @@ import { type Clock, clock, timed } from './timing.ts'
 // gateway and the named Files entrypoint use the same local cache.
 import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
 import { filesIn } from './release.ts'
-import {
-  type Loaded,
-  mimeOf,
-  type Objects,
-  rangedOpen,
-  type Representation,
-} from '@yaks/blob'
+import { rangedOpen, type Representation } from '@yaks/blob'
 import { servable } from '@yaks/blob/upload'
 import {
   readUpload,
@@ -32,21 +25,9 @@ import {
   uploadPermissions,
   uploads,
 } from '@yaks/platform/uploads'
-import {
-  aliasLocation,
-  inside,
-  missingOf,
-  pageAlias,
-  pretty,
-  resolve,
-  rootOf,
-  script,
-  servedAt,
-  WORKER,
-} from '@yaks/platform/files'
+import { inside, rootOf, servedAt } from '@yaks/platform/files'
 import {
   blobAt,
-  fileAt,
   immutable,
   keptAt,
   SERVABILITY_AGE,
@@ -58,11 +39,10 @@ import { placed, type Served, storeOf } from './door.ts'
 import { answered, KERNEL, metaOf } from './meta.ts'
 import { background, caught, failing, relayed, responding } from './defects.ts'
 import type { Env, Fetcher } from './env.ts'
-import { BUILT } from '@yaks/platform/versions'
-import { drawn, ICON_SVG } from './raster.ts'
-import { type Config, parse } from './wrangler_app.ts'
+import { drawn } from './raster.ts'
+import type { Config } from './wrangler_app.ts'
 import * as shared from './shared.ts'
-import { inFlight, sharing } from './lib/shared.ts'
+import { inFlight } from './lib/shared.ts'
 import { system } from '@yaks/fp'
 import {
   jittered,
@@ -71,90 +51,29 @@ import {
   unserved,
 } from '@yaks/durable-object/resets'
 
-// What the gateway tells this part, in headers rather than the path, because
-// the path is the cache key and these two are not part of what distinguishes
-// one answer from another. Relocating legacy bytes keeps their identity,
-// so changing a prefix preserves the cached answer.
-export let PREFIX = 'x-yak-prefix'
-
-// The store that holds an app's rows and what it is told of the app
-// (directory.ts `storeAt`), as JSON, so this part opens it as the gateway
-// does. The same answer whatever it says: told, like the prefix, not keyed.
-export let STORE = 'x-yak-store'
-
-/** Where an app's store is, as {@link STORE} carries it. */
-export type StoreAt = { name: string; app: Served }
-
-// The bytes' version, handed back so the gateway can build an ETag without
-// hashing a response body. A release index carries its SHA; older files use
-// the object store's ETag. The full and partial doors use the same version.
-export let VERSION = 'x-yak-version'
-
+import {
+  fileRequest,
+  PREFIX,
+  releaseFile,
+  STORE,
+} from '@yaks/platform/release-file'
+export {
+  CLEAN_PAGE,
+  FILE,
+  keyed,
+  PREFIX,
+  prefixOf,
+  STORE,
+  VERSION,
+} from '@yaks/platform/release-file'
 export { mimeOf } from '@yaks/blob'
 
-// A file's key in the blob store: the app's prefix then its path, a directory
-// answering with its index. Decoded, so the key is the name the file was put
-// under. Request paths are checked before a key is constructed.
-export let keyed = (prefix: string, path: string) =>
-  `${prefix}${
-    decodeURIComponent(path.endsWith('/') ? `${path}index.html` : path)
-  }`
+import { releaseReads } from '@yaks/platform/release-reads'
+import { releaseId } from '@yaks/platform/versions'
+import { sharing } from './lib/shared.ts'
+export let { configOf, ofRelease } = releaseReads(sharing)
 
-import { ownedPrefix } from '@yaks/platform/file-root'
-
-export let prefixOf = (
-  space: { store: string },
-  app: { slug: string; source?: string | null; files?: string | null },
-) => app.source ?? ownedPrefix(space, app)
-
-// Which file answered, told back to the gateway: its path inside the served
-// folder (`about/index.html`, `404.html`), which is where the page's own
-// relative URLs start from. Encoded as a URL path, since a header carries no
-// other characters and the gateway writes it into a base href
-// (@yaks/platform/woven `baseOf`).
-export let FILE = 'x-yak-file'
-export let CLEAN_PAGE = 'x-yak-clean-page'
-let encoded = (path: string) =>
-  path.split('/').map(encodeURIComponent).join('/')
-
-// A release never gains a file after its source is selected. A later release
-// gets a different key, so its file can answer after this 404 was cached.
-let missing = () =>
-  new Response('not found', {
-    status: 404,
-    headers: { 'content-type': 'text/plain; charset=utf-8', ...immutable },
-  })
-
-// A release never gains or changes a file after its source is selected, so an
-// isolate keeps what it read of one, for the last few hundred releases it
-// served; anything else (a draft's state) is read each time. `kept` is the
-// caller's own map of what it read, by the release's prefix.
-let RELEASED = /\/\.releases\/[^/]+\/[^/]+$/
-let KEPT = 512
-export let ofRelease = <T>(
-  kept: Map<string, T>,
-  prefix: string,
-  read: () => Promise<T>,
-  key = prefix,
-): Promise<T> => RELEASED.test(prefix) ? sharing(kept, key, read, KEPT) : read()
-
-// What serving reads of an app's wrangler config: its server source (`main`,
-// never served) and the folder its addresses serve (`assets.directory`). Both
-// files are asked for at once; an app carries at most one, so the miss is
-// unavoidable and paying for it twice over is not.
-let configs = new Map<string, Config>()
-export let configOf = (
-  blobs: Pick<Objects, 'read'>,
-  prefix: string,
-): Promise<Config> =>
-  ofRelease(configs, prefix, () =>
-    Promise.all([
-      blobs.read(`${prefix}/wrangler.jsonc`),
-      blobs.read(`${prefix}/wrangler.json`),
-    ]).then(([jsonc, json]) => {
-      let bytes = jsonc ?? json
-      return bytes ? parse(new TextDecoder().decode(bytes)).config : {}
-    }))
+export type StoreAt = { name: string; app: Served }
 
 /** Which served paths (decoded, below the app's address) a release holds a
  * file at, its index and config read once per isolate: what a worker's page
@@ -208,7 +127,10 @@ export let servesSaid = (dir?: string) =>
 
 // Each read is counted as `files` and timed as `files_wait`. A cache hit
 // never reaches the bucket.
-type FileRoutes = Pick<Env, 'FILE_CACHE' | 'RELEASE_VIEWS' | 'FILES' | 'CLOCK'>
+type FileRoutes = Pick<
+  Env,
+  'FILE_CACHE' | 'RELEASE_VIEWS' | 'FILES' | 'PUBLIC_FILES' | 'CLOCK'
+>
 
 let fileDoor = (env: FileRoutes, draw: Fetcher['fetch']): Fetcher => ({
   fetch: (req) => {
@@ -223,30 +145,39 @@ export let door = (env: Env): Fetcher => fileDoor(env, (req) => fetch(req, env))
 // in this invocation. A second deadline on the whole answer used to abandon
 // an R2 read already in flight and start it again (T-1112).
 let trip = async (env: FileRoutes, req: Request, draw: Fetcher['fetch']) => {
-  if (env.FILE_CACHE) {
-    return relayed(
-      await stored(env.FILE_CACHE, req, draw, {
+  let legacy = (req: Request) =>
+    env.FILE_CACHE
+      ? stored(env.FILE_CACHE, req, draw, {
         hold: background,
         failed: failing('Files cache'),
         clock: env.CLOCK,
-      }),
-    )
-  }
-  return relayed(
-    await through(
-      req.cache == 'no-store' ||
-        env.RELEASE_VIEWS?.has(req.headers.get(PREFIX) ?? '')
-        ? undefined
-        : env.FILES,
-      req,
-      draw,
-      {
+      })
+      : through(
+        req.cache == 'no-store' ||
+          env.RELEASE_VIEWS?.has(req.headers.get(PREFIX) ?? '')
+          ? undefined
+          : env.FILES,
+        req,
+        draw,
+        { clock: env.CLOCK, failed: unanswered, patience: Infinity },
+      )
+  let source = req.headers.get(PREFIX) ?? ''
+  if (
+    env.PUBLIC_FILES && req.cache != 'no-store' && releaseId(source) &&
+    !env.RELEASE_VIEWS?.has(source)
+  ) {
+    try {
+      let answer = await through(env.PUBLIC_FILES, req, legacy, {
         clock: env.CLOCK,
         failed: unanswered,
-        patience: Infinity,
-      },
-    ),
-  )
+      })
+      return await relayed(answer)
+    } catch (error) {
+      if (req.signal.aborted) throw error
+      caught(error, { request: 'public Files' })
+    }
+  }
+  return relayed(await legacy(req))
 }
 
 // A files cache that answered for want of an answer from Files.
@@ -307,29 +238,6 @@ export let fileText = async (
   }
   return await got.text()
 }
-
-// The request for one of an app's files at the Files door. A folder's
-// redirect is the browser's to follow (apps.ts `asset`): the binding would
-// follow it here and answer the folder's page at the address without its
-// slash.
-let fileRequest = (
-  eid: string,
-  prefix: string,
-  path: string,
-  source: string,
-  { method = 'GET', range, signal, asset }: {
-    method?: string
-    range?: string | null
-    signal?: AbortSignal
-    asset?: boolean
-  } = {},
-) =>
-  new Request(fileAt(eid, path, source, asset), {
-    method,
-    headers: { [PREFIX]: prefix, ...(range ? { range } : {}) },
-    redirect: 'manual',
-    signal,
-  })
 
 // The addresses a browser opens for a release's files, pages first: a page
 // at its clean address, the rest at their own encoded paths, never the app's
@@ -706,7 +614,7 @@ let fileResponse = (
 export let fetch = (req: Request, env: Env): Promise<Response> =>
   fileResponse((c) => fileFetch(req, env, c))
 
-let fileFetch = async (req: Request, env: Env, c: Clock): Promise<Response> => {
+let fileFetch = (req: Request, env: Env, c: Clock): Promise<Response> => {
   let url = new URL(req.url)
   if (url.pathname.startsWith('/' + shared.PREFIX)) {
     return shared.fetch(req, env)
@@ -716,113 +624,13 @@ let fileFetch = async (req: Request, env: Env, c: Clock): Promise<Response> => {
   if (url.pathname.startsWith('/servable/')) {
     return serves(req, env, url.pathname)
   }
-  // `/<app eid>/<the app's own path>` (@yaks/platform/kept `fileAt`): the
-  // eid is the cache key's tenant discriminator and is not part of the
-  // file's name.
-  let eid = url.pathname.slice(1).split('/')[0] ?? ''
-  let path = url.pathname.replace(/^\/[^/]+/, '') || '/'
-  let prefix = req.headers.get(PREFIX)
-  if (!prefix || !eid) return missing()
-  // An undecodable path is absent, not a failure of the file service.
-  let at = decodedPath(path)
-  if (at == null) return missing()
   let blobs = servedObjects(env)
-  let config = await c.time(
-    'config',
-    () =>
-      Promise.resolve(
-        env.RELEASE_VIEWS?.get(prefix)?.config ?? configOf(blobs, prefix),
-      ),
-  )
-  let root = rootOf(prefix, config)
-  let key = keyed(root, path)
-  // Server source is not a public asset, even when `main` names a nested build
-  // output. apps.ts `MANIFEST` already refuses the default `/worker.js` at the
-  // gateway; this covers the configured path, which only the config names.
-  if (key == keyed(prefix, `/${config.main ?? WORKER}`)) return missing()
-  let type = mimeOf(key)
-  let resource = path.startsWith('/__packages/')
-  // A compiled page script is kept by its source's path from the app's root
-  // (esbuild.ts), whatever folder is served.
-  let built = script.test(key)
-    ? `${prefix}/${BUILT}${key.slice(prefix.length + 1)}`
-    : resource
-    ? keyed(prefix, `/${BUILT}${path.slice(1)}`)
-    : null
-  if (
-    (req.method == 'HEAD' || req.headers.has('range')) &&
-    !pretty(path) && !type.startsWith('text/html')
-  ) {
-    let compiled = built ? await blobs.open(built) : null
-    let object = compiled ?? await blobs.open(key)
-    if (!object) return path == ICON ? icon(env, blobs, root, eid) : missing()
-    return rangedOpen(object, req, {
-      'content-type': compiled && !resource ? mimeOf('compiled.js') : type,
-      [VERSION]: object.version,
-      ...immutable,
-    })
-  }
-  // A page script the deploy compiled serves in its source's place, as
-  // JavaScript whatever its extension (esbuild.ts): `<script type="module"
-  // src="main.ts">` gets main.ts compiled. Asked for beside the source, in the
-  // same round trip. One read, not a stat and then a read (T-33176): the
-  // bucket is a round trip away.
-  if (built) {
-    let [compiled, file] = await Promise.all([
-      blobs.load(built),
-      blobs.load(key),
-    ])
-    if (compiled) {
-      return served(compiled, resource ? type : mimeOf('compiled.js'))
-    }
-    return file ? served(file, type, at.slice(1)) : missing()
-  }
-  let found = await c.time('resolve', () =>
-    resolve(
-      at,
-      (p) => blobs.load(`${root}${p}`),
-      missingOf(config.assets),
-      url.searchParams.get('asset') == '1',
-    ))
-  if (found && 'to' in found) {
-    return new Response(null, {
-      status: 307,
-      headers: { location: found.to, ...immutable },
-    })
-  }
-  if (!found) return path == ICON ? icon(env, blobs, root, eid) : missing()
-  let response = served(
-    found.file,
-    mimeOf(found.path),
-    found.path,
-    found.status,
-  )
-  let clean = found.status == 200 && `/${found.path}` == at &&
-    pageAlias(at, config.assets)
-  if (clean && !await blobs.has(root + clean)) {
-    response.headers.set(CLEAN_PAGE, aliasLocation(clean))
-  }
-  return response
-}
-
-// An app's icon.png, where it wrote none, is its icon.svg drawn (raster.ts).
-// The drawing belongs to the release as much as the SVG does, so it is cached
-// with it. One that failed for a reason of ours answers uncached: the gateway
-// serves the platform's tile meanwhile (apps.ts `unwritten`), and the next
-// request draws again.
-let ICON = '/icon.png'
-let icon = async (env: Env, blobs: Objects, prefix: string, eid: string) => {
-  let svg = await blobs.load(keyed(prefix, `/${ICON_SVG}`))
-  if (!svg) return missing()
-  let png = await drawn(env, new TextDecoder().decode(svg.bytes), eid)
-  if (typeof png == 'string') return missing()
-  if (!png) {
-    return new Response('not drawn', {
-      status: 503,
-      headers: { 'cache-control': 'no-store' },
-    })
-  }
-  return served({ bytes: png, version: svg.version }, 'image/png')
+  return releaseFile(req, {
+    blobs,
+    configOf: (prefix) =>
+      env.RELEASE_VIEWS?.get(prefix)?.config ?? configOf(blobs, prefix),
+    draw: (svg, eid) => drawn(env, svg, eid),
+  }, c)
 }
 
 // Only content-addressed bytes cross this cached door. The gateway already
@@ -867,22 +675,3 @@ let kept = async (req: Request, env: Pick<Env, 'BLOBS'>, path: string) => {
     headers: { 'content-type': 'application/octet-stream', ...immutable },
   })
 }
-
-// What a module script can be written in, and what a page may load as one.
-
-let served = (
-  file: Loaded,
-  type: string,
-  path?: string,
-  status = 200,
-) =>
-  new Response(file.bytes, {
-    status,
-    headers: {
-      'content-type': type,
-      'content-length': String(file.bytes.byteLength),
-      [VERSION]: file.version,
-      ...(path == null ? {} : { [FILE]: encoded(path) }),
-      ...immutable,
-    },
-  })

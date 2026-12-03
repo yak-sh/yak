@@ -1,0 +1,403 @@
+import { apex, url } from '@yaks/platform/host'
+import { validateListing } from '@yaks/platform/site-validation'
+// The service-bound runtime for public pages and release bytes.
+import { waitUntil, WorkerEntrypoint } from 'cloudflare:workers'
+import type { Env } from '../env.ts'
+import {
+  copyOf,
+  EPOCH,
+  MEND,
+  regionalOf,
+  servingDirectory,
+} from '../directory-copy.ts'
+import { pageLine, routePage } from '@yaks/platform/directory-route'
+import { doorOf, resending } from '@yaks/durable-object/door'
+import { placed } from '@yaks/platform/store-wake'
+import { PLATFORM_STORE } from '@yaks/platform/names'
+import {
+  PAGE_ROUTE,
+  regionalLook,
+  regionalSpace,
+} from '@yaks/platform/regional-route'
+import { elapsed, hop } from '../lib/hops.ts'
+import { background, caught, failing, responding, within } from '../defects.ts'
+import { inFlight, sharing } from '../lib/shared.ts'
+import {
+  r2RawObjects,
+  releasedBytes,
+  releaseIndex,
+  servedObjects,
+} from '../lib/objects.ts'
+import { assetsIn, servingIn } from '../release.ts'
+import { releaseReads } from '@yaks/platform/release-reads'
+import { drawn } from '../raster.ts'
+import { asset, client } from '@yaks/platform/site-assets'
+import { clock, timed } from '../timing.ts'
+
+import { type EntryCache, purging, stored } from '@yaks/workerd/cache'
+import { appCopy } from '@yaks/platform/page-copy'
+import { fixed, immutable } from '@yaks/platform/kept'
+import { addressed, releaseId } from '@yaks/platform/versions'
+import { readView, type ServingIndex } from '@yaks/platform/release-index'
+import { passSite } from '@yaks/platform/public-site-choice'
+import { publicPage, type Site as Serving } from '@yaks/platform/public-site'
+import { fileRequest, releaseFile } from '@yaks/platform/release-file'
+import { releasedAlias } from '@yaks/platform/release-asset'
+import { type Region } from '@yaks/platform/regional-route'
+import {
+  loopedFromRoot,
+  page,
+  pageHrefs,
+  type Serving as ReleaseConfig,
+} from '@yaks/platform/files'
+import { origin } from '@yaks/tracker/report'
+
+type Bindings =
+  & Pick<
+    Env,
+    | 'ASSETS'
+    | 'BLOBS'
+    | 'STORE'
+    | 'RASTER'
+    | 'SERVING_COPY'
+    | 'REGIONAL_ROUTE_SPACES'
+    | 'WORKER_NAME'
+    | 'ENVIRONMENT'
+    | 'ERRORS'
+    | 'APEX'
+    | 'CF_VERSION_METADATA'
+  >
+  & {
+    LEGACY_SITE: { refresh(app: string, source: string): Promise<void> }
+  }
+
+type ServingEnv = Bindings & Pick<Env, 'RELEASE_VIEWS' | 'FILE_CACHE' | 'CLOCK'>
+
+type ServingDir = ReturnType<Serving['directory']>
+let openFiles = () => caches.open('Files')
+let { configOf, ofRelease } = releaseReads(sharing)
+let retained = new WeakMap<ServingDir, ServingEnv>()
+
+let observed = <T>(
+  env: Bindings,
+  name: string,
+  req: Request | undefined,
+  work: () => Promise<T>,
+) =>
+  within(env, { request: name }, work, undefined, {
+    retain: waitUntil,
+    origin: origin(
+      env.WORKER_NAME ?? 'yak-site',
+      env.CF_VERSION_METADATA?.id,
+      name,
+      req,
+    ),
+  })
+
+let files = (req: Request, env: ServingEnv) => {
+  let c = clock()
+  let blobs = servedObjects(env)
+  return c.counting(async () =>
+    timed(
+      await releaseFile(req, {
+        blobs,
+        configOf: (prefix) =>
+          env.RELEASE_VIEWS?.get(prefix)?.config ?? configOf(blobs, prefix),
+        draw: (svg, eid) => drawn(env, svg, eid),
+      }, c),
+      c,
+      'file_',
+    )
+  )
+}
+
+let cachedFile = (req: Request, env: ServingEnv) =>
+  req.method != 'GET' || req.headers.has('range')
+    ? files(req, env)
+    : stored(openFiles, req, (req) => files(req, env), {
+      hold: background,
+      failed: failing('Files cache'),
+    })
+
+let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
+  let views = new Map<string, ServingIndex>()
+  let path = new URL(req.url).pathname
+  let send = resending(
+    doorOf((req) => placed(env.STORE, PLATFORM_STORE).fetch(req)),
+    {
+      report: failing('Site directory'),
+    },
+  )
+  let direct = {
+    fetch: (req: Request) => {
+      let at = new URL(req.url)
+      if (req.headers.has(MEND)) at.searchParams.set('mend', '1')
+      let headers = Object.fromEntries(req.headers)
+      headers['x-yak-static-query'] = '1'
+      headers['x-store'] = PLATFORM_STORE
+      hop('hops')
+      return elapsed('directory_wait', () =>
+        send.consume(
+          at.pathname + at.search,
+          async (answer) => new Response(await answer.arrayBuffer(), answer),
+          {},
+          headers,
+        ))
+    },
+  }
+  let copyFirst = fixed(path) || loopedFromRoot(path)
+  let dir = servingDirectory(direct, {
+    copy: copyOf(env),
+    public: true,
+    copyFirst,
+  })
+  let serving: ServingDir = {
+    get stale() {
+      return dir.stale
+    },
+    page: async (space, app) => {
+      let q = pageLine(space, app, !app, undefined, !!app && page(path))
+      let key = q
+      let nearby =
+        region && !copyFirst && regionalSpace(env.REGIONAL_ROUTE_SPACES, space)
+          ? regionalOf(env.SERVING_COPY, region)
+          : undefined
+      let regional = nearby &&
+        await regionalLook(() => nearby.regionalRead(key))
+          .catch((
+            error,
+          ) => (caught(error, { request: 'regional route read', region }),
+            null)
+          )
+      let answer = regional?.answer?.body
+      if (answer == null) {
+        let req = new Request(
+          `http://directory/query?q=${encodeURIComponent(key)}`,
+          {
+            headers: regional?.reachable
+              ? { [PAGE_ROUTE]: JSON.stringify([region, space, app]) }
+              : {},
+          },
+        )
+        let read = await dir.fetch(req)
+        let epoch = read.headers.get(EPOCH)
+        if (!read.ok || epoch == null || !/^\d+$/.test(epoch)) {
+          await read.body?.cancel()
+          throw Error(
+            `Directory route answered ${read.status} without a usable revision`,
+          )
+        }
+        answer = await read.text()
+      }
+      let route = routePage(answer, space, app)
+      await Promise.all(route.views.map(async (index) => {
+        try {
+          views.set(index.source, await readView(index))
+        } catch (error) {
+          caught(error, { request: 'read release view', source: index.source })
+        }
+      }))
+      return route
+    },
+    formerly: () => Promise.resolve(null),
+    former: () => Promise.resolve(null),
+  }
+  retained.set(serving, { ...env, RELEASE_VIEWS: views })
+  return serving
+}
+
+let partials = new Map<string, string | null>()
+type Legacy = Bindings['LEGACY_SITE']
+let warmed = new WeakMap<Legacy, Map<string, boolean>>()
+type ReadFile = ReturnType<ReturnType<Serving['withFiles']>['read']>
+let fileHost = (
+  env: ServingEnv,
+  legacy: Legacy,
+): ReturnType<Serving['withFiles']> => {
+  let raw = r2RawObjects(env.BLOBS)
+  let index = releaseIndex(env)
+  let releaseAssets = (source?: string | null) =>
+    releaseId(source)
+      ? assetsIn(raw, source!, index, env.RELEASE_VIEWS?.get(source!))
+      : Promise.resolve({})
+  let read: ReturnType<Serving['withFiles']>['read'] =
+    (app, prefix) => (path, range, method, asset) =>
+      cachedFile(
+        fileRequest(app.eid, prefix, path, app.source ?? '', {
+          range,
+          method,
+          asset,
+        }),
+        env,
+      )
+  let text = async (read: ReadFile, path: string) => {
+    let got = await read('/' + path, null, 'GET', true)
+    if (got.ok) return got.text()
+    await got.body?.cancel()
+    if (got.status == 404) return null
+    throw new Error(`${path} answered ${got.status}`)
+  }
+  return {
+    host: {
+      APEX: env.APEX,
+      ASSETS: env.ASSETS,
+      reporter: () => asset(env, 'report.js'),
+      client,
+      releaseAssets,
+      failed: failing('page script'),
+      share: sharing,
+      pageLinks: async (source, at, address, assets) => {
+        let [serving, files]: [
+          ReleaseConfig,
+          Awaited<ReturnType<typeof assetsIn>>,
+        ] = await Promise.all([
+          source
+            ? servingIn(raw, source, index, env.RELEASE_VIEWS?.get(source))
+            : {},
+          assets ??
+            (source
+              ? assetsIn(raw, source, index, env.RELEASE_VIEWS?.get(source))
+              : {}),
+        ])
+        return pageHrefs(
+          address,
+          at,
+          serving.assets,
+          (name) => Object.hasOwn(files, name),
+        )
+      },
+    },
+    read,
+    copy: (app, prefix, req, mount) =>
+      appCopy(
+        (path) => text(read(app, prefix), path),
+        ofRelease,
+        prefix,
+        req,
+        mount,
+      )
+        .catch((
+          error,
+        ) => (caught(error, { request: 'page copy', app: app.eid }), null)),
+    partial: (app, prefix) => (path) =>
+      ofRelease(
+        partials,
+        prefix,
+        () => text(read(app, prefix), path),
+        `${prefix}/${path}`,
+      )
+        .catch((
+          error,
+        ) => (caught(error, { request: 'page partial', app: app.eid }), null)),
+    asset: (req, asset) =>
+      releasedBytes(req, env, asset, immutable['cache-control']),
+    alias: (req, app, at, path, page) =>
+      releasedAlias(
+        req,
+        () => releaseAssets(app.source),
+        (sha) => raw.open(addressed(sha)),
+        at,
+        path,
+        page,
+      ),
+    refresh: (_space, app) => {
+      if (!app.source) return
+      let seen = warmed.get(legacy) ?? new Map<string, boolean>()
+      warmed.set(legacy, seen)
+      if (seen.has(app.source)) return
+      let source = app.source
+      background(
+        inFlight(seen, source, async () => {
+          let { stale } = await import('../toolkit.ts')
+          if (await stale(env, source)) {
+            await legacy.refresh(app.eid, source)
+          }
+          seen.set(source, true)
+          if (seen.size > 512) seen.delete(seen.keys().next().value!)
+        }).catch(failing('toolkit refresh')),
+      )
+    },
+  }
+}
+
+let host = (env: Bindings): Serving => {
+  let local = { ...env, FILE_CACHE: openFiles }
+  return {
+    APEX: env.APEX,
+    directory: (req, region) => routing(local, req, region),
+    withFiles: (dir) => fileHost(retained.get(dir) ?? local, env.LEGACY_SITE),
+    store: (space, app) => app.store ?? `${space.slug}/${app.slug}`,
+  }
+}
+
+type Context = { cache?: EntryCache }
+let Service = WorkerEntrypoint as unknown as new () => {
+  env: Bindings
+  ctx: Context
+}
+
+let documentation = async (
+  req: Request,
+  env: Bindings,
+  c: ReturnType<typeof clock>,
+) => {
+  let path = new URL(req.url).pathname
+  let root = `/${encodeURIComponent(apex(env))}`
+  if (!path.startsWith(`${root}/docs`)) return null
+  let name = path.slice(root.length)
+  let { answer } = await import('../docs.ts')
+  let page = await c.time(
+    'static',
+    () => answer(new Request(url(env, name)), env, name),
+  )
+  if (
+    !page || page.status != 200 || page.headers.has('set-cookie') ||
+    page.headers.get('cache-control')?.includes('no-store')
+  ) {
+    await page?.body?.cancel()
+    return null
+  }
+  return validateListing(req, page)
+}
+
+export class Site extends Service {
+  fetch(req: Request) {
+    return observed(this.env, 'Site fetch', req, () => {
+      let c = clock()
+      return c.counting(async () => {
+        let answer = await documentation(req, this.env, c) ??
+          await publicPage(req, host(this.env), c)
+        if (!answer) return passSite()
+        answer.headers.set(
+          'x-yak-site-version',
+          this.env.CF_VERSION_METADATA?.id ?? '',
+        )
+        return timed(answer, c, 'site_')
+      })
+    })
+  }
+
+  purge(tags: string[]) {
+    return observed(
+      this.env,
+      'Site purge',
+      undefined,
+      () => purging(this.ctx.cache)(tags),
+    )
+  }
+}
+
+export class Files extends Service {
+  fetch(req: Request) {
+    return observed(this.env, 'Files fetch', req, async () => {
+      let answer = await responding(
+        () => cachedFile(req, { ...this.env, FILE_CACHE: openFiles }),
+        { request: 'Files fetch' },
+      )
+      answer.headers.append('server-timing', 'files_split')
+      return answer
+    })
+  }
+}
+
+export default { fetch: () => new Response(null, { status: 404 }) }

@@ -20,7 +20,6 @@ import {
   type Region,
   type RegionalDoor,
 } from '@yaks/platform/regional-route'
-import { readable } from './query-line.ts'
 
 export type ServingCopyDoor = {
   read?(key: string): Promise<{ revision: number; body: string } | null>
@@ -404,14 +403,10 @@ export let gathered = (via: Fetcher): Fetcher => {
   let waiting = new WeakMap<object, [Asked[], Asked[]]>()
   let single = ({ req, answer, fail }: Asked) =>
     via.fetch(req).then(answer, fail)
-  // Older stores put query refusals inside a successful batch response. A
-  // line this Worker can compile goes through the version-aware query door.
-  let refusedRead = async (q: string, { status, body }: ReadAnswer) => {
-    if (status != 400) return false
-    if (!['Unknown', 'Unsupported'].includes(refusalName(body))) return false
-    let { platformVocab } = await import('./vocab.ts')
-    return readable(q, platformVocab())
-  }
+  // A batch can carry a refusal from an older store. The single-query door
+  // can distinguish an invalid line from a word the store has yet to load.
+  let refusedRead = ({ status, body }: ReadAnswer) =>
+    status == 400 && ['Unknown', 'Unsupported'].includes(refusalName(body))
   let send = async (asked: Asked[]) => {
     if (asked.length == 1) return await single(asked[0])
     let url = new URL(READS, asked[0].req.url)
@@ -436,7 +431,7 @@ export let gathered = (via: Fetcher): Fetcher => {
       )
       await Promise.all(asked.map(async (one, n) => {
         let { status, epoch, body } = answers[n]
-        if (await refusedRead(one.q, answers[n])) return await single(one)
+        if (refusedRead(answers[n])) return await single(one)
         one.answer(
           new Response(body, {
             status,

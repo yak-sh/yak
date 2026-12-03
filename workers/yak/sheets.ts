@@ -1,3 +1,5 @@
+import { asset, IMPORTS, NAMES } from '@yaks/platform/site-assets'
+export { asset, client } from '@yaks/platform/site-assets'
 // What a page names so it paints without waiting on a chain of sheets or on
 // another site, and so a later page asks for none of it again. The bundle
 // states the content-made names (assets.ts `planned`); without one, in a test or
@@ -18,21 +20,6 @@ import { intoHead } from '@yaks/platform/woven'
 import { openingHead } from '@yaks/web/opening'
 import { releaseRecovery } from '@yaks/web/release-recovery'
 import { importMap } from './page-imports.ts'
-
-declare const YAK_NAMED: Record<string, string> | undefined
-declare const YAK_IMPORTS: Record<string, string[]> | undefined
-
-let NAMES = typeof YAK_NAMED == 'undefined' ? {} : YAK_NAMED
-let IMPORTS = typeof YAK_IMPORTS == 'undefined' ? {} : YAK_IMPORTS
-
-/** Where a page fetches one of the site's files: its content-made address,
- * which the browser keeps for good, or its source's where none was made. */
-export let asset = (
-  env: Host,
-  name: string,
-  names = NAMES,
-  base = url(env, '/'),
-) => base + (names[name] ?? name)
 
 /** What the page scripts `names` import, preloaded (assets.ts
  * `scriptImports`): a phone fetches it beside the scripts, instead of
@@ -65,11 +52,6 @@ export let chatPreloads = (env: Host): string =>
     .join('\n') +
   '\n' +
   preloads(['_talk.js', '_talk-views.js', '_updates.js', '_inbox-actions.js'])
-
-/** The store client's content-made name below an app's `api/` (apps.ts
- * `api`), or null where none was made. */
-export let client = (names = NAMES) =>
-  names['_client.js']?.replace(/^_yak\/_/, '') ?? null
 
 /** The same observer in platform pages and the platform's mounted editors. */
 export let interaction = (env: Host, names = NAMES, base?: string) =>

@@ -26,7 +26,7 @@ let REFUSED = 422
  * that failed, which is reported.
  */
 export let drawn = async (
-  env: Env,
+  env: Pick<Env, 'RASTER'>,
   svg: string,
   app: string,
 ): Promise<Uint8Array<ArrayBuffer> | string | null> => {
@@ -59,7 +59,7 @@ export let pictured = async (
 // fails rather than holding its caller.
 let PATIENCE = 60_000
 
-let rastered = (env: Env, query: string, svg: string) =>
+let rastered = (env: Pick<Env, 'RASTER'>, query: string, svg: string) =>
   env.RASTER!.fetch(
     new Request(`https://raster.invalid/?${query}`, {
       method: 'POST',

@@ -25,8 +25,8 @@ import { r2RawObjects, releaseIndex } from './lib/objects.ts'
 import { pictured } from './raster.ts'
 import { assetsIn } from './release.ts'
 
-export let installVersion = (app: App) =>
-  `2.${releaseId(app.source) ?? app.version ?? ''}.${app.generatedIcon ?? ''}`
+import { fileVersion as installVersion } from '@yaks/platform/public-site'
+export { installVersion }
 
 let installRead = async (env: Env, space: Space, app: App, at: URL) => {
   let source = app.source

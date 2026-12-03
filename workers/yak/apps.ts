@@ -19,8 +19,7 @@ import {
   regionalOf,
 } from './directory-copy.ts'
 import type { Region } from '@yaks/platform/regional-route'
-import { APP, type Preview } from './link-preview.ts'
-import { previewed } from './preview-html.ts'
+import { APP } from './link-preview.ts'
 // The app-serving part: `<space>.yaks.app/<app>/…` — the deploy seam's first
 // hosted implementation (D-32318 §v1 sequencing). One fetch handler: it
 // reads the hostname and path (@yaks/platform/routes), resolves the space and app through
@@ -63,14 +62,16 @@ import { splashAsked, splashPrefix } from '@yaks/platform/splash'
 import { monogram } from '@yaks/platform/monogram'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
+import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
 import {
-  apiOut,
-  assetLoads,
-  assetMaps,
-  assetUrl,
-  cssUrls,
-} from '@yaks/platform/asset-url'
-import { decodeHTMLAttribute } from 'entities'
+  appPreview,
+  mapped,
+  released,
+  reported as reportPage,
+  weavePage,
+} from '@yaks/platform/hosted-page'
+import { appFile, pageTag, reporting, unchanged } from '@yaks/platform/app-file'
+export { folderMove } from '@yaks/platform/app-file'
 import {
   addressed as pinnedAsset,
   assetPath,
@@ -78,14 +79,20 @@ import {
   releaseId,
   SHA,
 } from '@yaks/platform/versions'
-import { type Asset, type Assets, publicPath } from '@yaks/platform/fingerprint'
+import { type Assets, publicPath } from '@yaks/platform/fingerprint'
 import { etagOf, otherThanAsset } from '@yaks/platform/asset-response'
+import {
+  assetRedirect,
+  releaseAsset,
+  releasedAlias,
+  versionedAsset,
+} from '@yaks/platform/release-asset'
+import { fileCache } from '@yaks/platform/public-site'
 import { assetsIn, keptAsset, servingIn } from './release.ts'
 import * as files from './files.ts'
 import * as fence from '@yaks/platform/files'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
-import { parse as parseRedirects, sentOn } from './redirects.ts'
-import { prefixOf, VERSION } from './files.ts'
+import { prefixOf } from './files.ts'
 import { appCopy, copyHeaders, copyPage, type PageCopy } from './page-copy.ts'
 import { included, type ReadPartial } from '@yaks/platform/partials'
 import { languageAt, LANGUAGES } from '@yaks/copy'
@@ -164,7 +171,8 @@ import {
   queryPath,
   signInAt,
 } from '@yaks/platform/routes'
-import { covers, platformPath } from './router.ts'
+import { platformPath } from './router.ts'
+import { covered } from '@yaks/platform/home-router'
 import {
   browsing,
   nobody,
@@ -188,25 +196,19 @@ import {
   rung,
   webPath,
 } from '@yaks/platform/ladder'
-import { pageScript, type Scripts } from './page-script.ts'
+import type { Scripts } from './page-script.ts'
 import {
-  admitted,
   badged,
-  based,
-  baseOf,
   hasBase,
   installStart,
-  intoHead,
   manifesting,
   paintedColors,
   paintedManifest,
-  pinned,
   pinnedPage,
 } from '@yaks/platform/woven'
 import { json, MEMBER, SAYS, WAITING } from '@yaks/platform/refused'
 import { Refused } from '@yaks/graph/errors'
 import { mistaken } from './mistake.ts'
-import { digest } from '@yaks/graph/sha256'
 import { edits, mode, reads, writes } from '@yaks/member'
 import { ACROSS } from './door.ts'
 import { type Clock, clock, timed } from './timing.ts'
@@ -221,7 +223,6 @@ import {
 import { SITE_CHECKED } from './kept-page.ts'
 import {
   type Alone,
-  assetAtPage,
   assetKept,
   browserImmutable,
   CLIENT,
@@ -234,7 +235,6 @@ import {
   passed,
   publicRead,
   recordsUse,
-  staticCaching,
   uploaded,
   workerMaxAge,
 } from '@yaks/platform/kept'
@@ -246,6 +246,7 @@ import { ADDRESS } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
 import { background, caught, defect, failing, refusing } from './defects.ts'
 import { apart } from './lib/hops.ts'
+import { sharing } from './lib/shared.ts'
 import {
   atApp,
   barOf,
@@ -571,115 +572,8 @@ let namedClient = async (req: Request, env: Env, path: string) => {
   return new Response(file.body, { status: file.status, headers })
 }
 
-// The reporter, into every page the kernel serves (page-script.ts), wherever
-// the page has a place to put it ahead of its own code: first inside
-// `<head>`, else first inside `<body>`, else before the page's first script,
-// else at the end of a document with none of them. A page needs neither tag,
-// and one without them that threw in its first script went unreported when
-// the reporter landed after it. Streaming — the bytes are never held — and
-// once, whichever came first.
-//
-// It is told the app's address as served (`at`), where it finds its doors: at
-// the app's prefix normally, at the root for a front page or a custom domain,
-// where the prefix is an address the browser asking cannot reach (T-33040).
-//
-// A page answered with a policy of its own (an app's worker can send one) has
-// that policy admit the scripts by their hashes (@yaks/platform/woven
-// `admitted`), so its own rules hold for everything else. A `<meta>` policy
-// governs only what follows it, and the tags come first.
-//
-// A page can wear the badge too (public/badge.js,
-// @yaks/platform/woven `badgeOf`), and a visitor's page their bar
-// (public/visit.js, `barOf`): decided as it is served, so every version and
-// release an app serves wears them, and none of their files change.
-let appPreview = (app: App, at: string): Preview =>
-  !reads(mode(app.access), null) ? APP : {
-    title: app.title || app.slug,
-    description: app.published?.about,
-    image: app.screenshot ? `${at}api/blob/${app.screenshot}` : undefined,
-  }
-
-export let reported = async (
-  env: Env,
-  at: string,
-  page: Response,
-  version: number,
-  scripts: Scripts,
-  preview: Preview = APP,
-  address = hostUrl(env, at),
-  links?: fence.PageHref,
-) => {
-  page = previewed(env, page, address, preview, links)
-  let policy = page.headers.get('content-security-policy')
-  let { tags, hashes } = await pageScript(env.ASSETS, at, version, {
-    ...scripts,
-    reporter: scripts.api && !policy ? siteAsset(env, 'report.js') : undefined,
-  })
-  let done = false
-  let once = (put: (s: string, o: { html: boolean }) => void) => {
-    if (done) return
-    done = true
-    put(tags, { html: true })
-  }
-  if (policy) {
-    let headers = new Headers(page.headers)
-    headers.set('content-security-policy', admitted(policy, hashes))
-    page = new Response(page.body, {
-      status: page.status,
-      statusText: page.statusText,
-      headers,
-    })
-  }
-  return new HTMLRewriter()
-    .on('head', { element: (el) => once((s, o) => el.prepend(s, o)) })
-    .on('body', { element: (el) => once((s, o) => el.prepend(s, o)) })
-    .on('script', { element: (el) => once((s, o) => el.before(s, o)) })
-    .onDocument({ end: (end) => once((s, o) => end.append(s, o)) })
-    .transform(page)
-}
-
-// A page revalidates, while its local loads can keep their own bytes.
-let mapped = (
-  html: string,
-  at: string,
-  bare: string,
-  source: string | null | undefined,
-  base = at,
-  holds?: (path: string) => boolean,
-  assets: Assets = {},
-) => {
-  let id = releaseId(source)
-  return id && !hasBase(html)
-    ? assetMaps(html, at, bare, id, platformPath, base, client(), holds, assets)
-    : html
-}
-// The page's loads moved the same way: each element's file, and an icon's.
-// A streamed page stops rewriting links after a <base>. A worker's page
-// moves only what the release holds, since the worker also answers its own routes.
-let released = (
-  page: Response,
-  at: string,
-  bare: string,
-  source: string | null | undefined,
-  base = at,
-  holds?: (path: string) => boolean,
-  assets: Assets = {},
-  streamed = false,
-) => {
-  let id = releaseId(source)
-  if (!id) return page
-  return assetLoads(
-    new HTMLRewriter(),
-    (ref) => assetUrl(ref, at, bare, id, platformPath, base, holds, assets),
-    decodeHTMLAttribute,
-    streamed,
-  ).transform(page)
-}
-
 // Pages revalidate to follow the live release and the visitor's standing.
-export let keeping = (app: App) =>
-  `${app.access == 'public' ? 'public' : 'private'}, ` +
-  'no-cache'
+export let keeping = fileCache
 
 let sharedFiles = (app: App) => reads(mode(app.access), null) && !sandboxed(app)
 
@@ -757,48 +651,6 @@ let iconAsked = async (req: Request, env: Env, space: Space, app: App) => {
 // platform's own tags), and any of those can move while the bytes stay put.
 // Hashing what is sent is what keeps a refresh from being told it already
 // holds a page it does not.
-let pageTag = async (page: string) => `W/"${(await digest(page)).slice(0, 32)}"`
-
-let unchanged = (req: Request, etag: string) =>
-  (req.headers.get('if-none-match') ?? '').split(',')
-    .some((t) => t.trim().replace(/^W\//, '') == etag.replace(/^W\//, ''))
-
-let media = async (
-  req: Request,
-  got: Response,
-  cache: string,
-  whole: () => Promise<Response>,
-) => {
-  let type = got.headers.get('content-type') ?? 'application/octet-stream'
-  let etag = etagOf(got.headers.get(VERSION) ?? '')
-  let headers = { 'content-type': type, 'cache-control': cache, etag }
-  if (unchanged(req, etag)) {
-    await got.body?.cancel()
-    return new Response(null, { status: 304, headers })
-  }
-  let ifRange = req.headers.get('if-range')
-  if (got.status != 200 && ifRange && ifRange != etag) {
-    await got.body?.cancel()
-    got = await whole()
-    if (got.status != 200) return null
-    type = got.headers.get('content-type') ?? type
-    etag = etagOf(got.headers.get(VERSION) ?? '')
-    headers = { 'content-type': type, 'cache-control': cache, etag }
-  }
-  let length = got.headers.get('content-length')
-  return new Response(got.status == 416 ? null : got.body, {
-    status: got.status,
-    headers: {
-      ...headers,
-      'accept-ranges': 'bytes',
-      ...(length ? { 'content-length': length } : {}),
-      ...(got.headers.has('content-range')
-        ? { 'content-range': got.headers.get('content-range')! }
-        : {}),
-    },
-  })
-}
-
 // The two addresses the kernel answers for an app that wrote neither file
 // (T-34493), so the links @yaks/platform/woven `pinned` wove in are never
 // dead. Both are the fallback and nothing more: an app with its own `icon.png`
@@ -906,45 +758,6 @@ let storefront = async (
 
 // A folder asked for without its slash, sent to it: the location is relative,
 // so it holds at any mount, and the query goes with it.
-export let folderMove = (to: string, search: string, cache: string) =>
-  new Response(null, {
-    status: 307,
-    headers: { location: to + search, 'cache-control': cache },
-  })
-
-// An app's `_redirects` (redirects.ts) answering a page's address: the visitor
-// is sent on, to a path of the app at whatever mount it has, or to an address
-// elsewhere. Read as any file is, through the cache, so an app with none costs
-// a cached miss; its file answers by its own name, or the app's 404 or index
-// did, which is no rules.
-let redirected = async (
-  req: Request,
-  env: Env,
-  app: App,
-  prefix: string,
-  path: string,
-  at: string,
-) => {
-  let got = await files.fileBytes(
-    env,
-    app.eid,
-    prefix,
-    '/_redirects',
-    app.source ?? '',
-  )
-  let rules = got.status == 200 && got.headers.get(files.FILE) == '_redirects'
-    ? parseRedirects(await got.text())
-    : (await got.body?.cancel(), [])
-  let to = sentOn(rules, path, new URL(req.url).search)
-  return to && new Response(null, {
-    status: to.status,
-    headers: {
-      location: to.to.startsWith('/') ? at + to.to.slice(1) : to.to,
-      'cache-control': keeping(app),
-    },
-  })
-}
-
 // The platform's scripts a page wears as the files door hands it: none when
 // an app's worker asked for it, since what the worker answers is woven on its
 // way out (`reported`), and the browser would run each script twice.
@@ -1102,7 +915,7 @@ let held = async (env: Env, space: Space, app: App, path: string) => {
   return got.status != 404
 }
 
-let asset = async (
+let asset = (
   req: Request,
   env: Env,
   space: Space,
@@ -1126,17 +939,13 @@ let asset = async (
   openPage?: () => void,
 ) => {
   let prefix = prefixOf(space, app)
-  let decoded = decodedPath(path)
-  if (decoded == null || fence.inside(decoded)) return nothingHere(env)
-  // Asked beside the page's bytes, not before them: no page waits on it.
-  let gone = fence.page(path)
-    ? redirected(req, env, app, prefix, decoded, at)
-    : null
-  gone?.catch(() => {})
-  let range = req.method == 'GET' ? req.headers.get('range') : null
-  let got = await c.time(
-    'bytes',
-    () =>
+  let address = req.headers.get(ADDRESS) ?? req.url
+  return appFile(req, path, at, c, {
+    cache: keeping(app),
+    fromWorker: bearing(req),
+    rooted: !!app.rooted,
+    shared: sharedFiles(app),
+    read: (path, range, method, asset) =>
       files.fileBytes(
         env,
         app.eid,
@@ -1144,146 +953,37 @@ let asset = async (
         path,
         app.source ?? '',
         range,
-        req.method,
-        assetAtPage(req, path),
+        method,
+        asset,
       ),
-    // Whether that trip stopped at the edge or went on to the bucket, in the
-    // same Server-Timing entry as the time it took: a slow `bytes` stage and a
-    // fast one are the same call, and this is the word for which happened.
-    (r) => r.headers.get('cf-cache-status'),
-  )
-  if (
-    !['HIT', 'UPDATING', 'STALE'].includes(
-      got.headers.get('cf-cache-status') ?? '',
-    )
-  ) {
-    c.include(got.headers.get('server-timing'))
-  }
-  let sent = await gone
-  if (sent) {
-    await got.body?.cancel()
-    return sent
-  }
-  // A folder asked for without its slash is sent to it (files.ts `resolve`),
-  // keeping the query: the location is relative, so it holds at any mount.
-  let to = got.status == 307 ? got.headers.get('location') : null
-  if (to) {
-    await got.body?.cancel()
-    return folderMove(to, new URL(req.url).search, keeping(app))
-  }
-  let clean = got.status == 200 && !bearing(req) && !assetAtPage(req, path) &&
-    fence.pageMove(req, got.headers.get(files.CLEAN_PAGE))
-  if (clean) {
-    await got.body?.cancel()
-    return new Response(null, {
-      status: 308,
-      headers: { location: clean, 'cache-control': keeping(app) },
-    })
-  }
-  // The app's own 404.html answering a page that is not there. With none,
-  // the files hold nothing here, and the answer is the caller's: null.
-  let lost = got.status == 404 && got.headers.has(files.FILE)
-  if (![200, 206, 416].includes(got.status) && !lost) {
-    await got.body?.cancel()
-    return await unwritten(
-      req,
-      env,
-      space,
-      app,
-      path,
-      bare,
-      got.status != 404,
-    ) ??
-      (got.status == 404 ? null : nothingHere(env))
-  }
-  let type = got.headers.get('content-type') ?? 'application/octet-stream'
-  if (fence.sitemapPath(path) && type.includes('xml')) {
-    let links = await pageLinksAt(
-      env,
-      app,
-      at,
-      req.headers.get(ADDRESS) ?? req.url,
-    )
-    let page = fence.sitemapResponse(path, got, links)
-    page.headers.set('cache-control', keeping(app))
-    return page
-  }
-  if (!type.startsWith('text/html')) {
-    if (path == `/${MANIFEST}` && req.method == 'GET') {
-      got = await paintedManifest(req, got, app)
-    }
-    // A worker can hand Files' answer out under its own access rules.
-    let cache = path == '/icon.png'
-      ? await iconCaching(req, env, space, app)
-      : path == `/${MANIFEST}` || got.status == 416
-      ? keeping(app)
-      : staticCaching(sharedFiles(app) && !bearing(req))
-    return await media(
-      req,
-      got,
-      cache,
-      () => files.fileBytes(env, app.eid, prefix, path, app.source ?? ''),
-    ) ?? nothingHere(env)
-  }
-  if (got.status == 200) openPage?.()
-  // A sandboxed page is woven its person's saved keys (installed.ts
-  // `stored`) and carries a token for them: it is sent whole every time, and
-  // no cache on the way may keep it.
-  //
-  // A page an app's worker asked for (its own `env.FILES`, or the home app's
-  // router passing a path on) reaches the browser inside the worker's answer,
-  // which is woven the platform's scripts on its way out (`served`), so it
-  // gets none here, or the browser would run each of them twice.
-  let base = baseOf(at, got.headers.get(files.FILE) ?? '', !!app.rooted)
-  refresh(env, space, app)
-  let words = await copy
-  let page = await c.time('render', async () =>
-    woven(
-      env,
-      await got.text(),
-      at,
-      bare,
-      app,
-      sandbox ? await sandbox() : '',
-      worn(req, space, app, env, who),
-      base,
-      req.headers.get(ADDRESS) ?? req.url,
-      words,
-      installVersion(app),
-      app.source,
-      bearing(req) ? undefined : partialsFor(env, space, app),
-    ))
-  if (sandbox) {
-    return new Response(page, {
-      status: got.status,
-      headers: {
-        'content-type': type,
-        'cache-control': 'private, no-store',
-        ...copyHeaders(words),
-      },
-    })
-  }
-  if (lost) {
-    return new Response(req.method == 'HEAD' ? null : page, {
-      status: 404,
-      headers: {
-        'content-type': type,
-        'cache-control': keeping(app),
-        ...copyHeaders(words),
-      },
-    })
-  }
-  let headers = {
-    'content-type': type,
-    'cache-control': keeping(app),
-    etag: await pageTag(page),
-    ...copyHeaders(words),
-  }
-  // The browser already has this page, so it is told so and sent none.
-  if (unchanged(req, headers.etag)) {
-    return new Response(null, { status: 304, headers })
-  }
-  return new Response(req.method == 'HEAD' ? null : page, { headers })
+    missing: () => nothingHere(env),
+    unwritten: (retry) => unwritten(req, env, space, app, path, bare, retry),
+    links: () => pageLinksAt(env, app, at, address),
+    manifest: (got) => paintedManifest(req, got, app),
+    iconCache: () => iconCaching(req, env, space, app),
+    refresh: () => {
+      refresh(env, space, app)
+    },
+    weave: (original, base, tags, words) =>
+      woven(
+        env,
+        original,
+        at,
+        bare,
+        app,
+        tags,
+        worn(req, space, app, env, who),
+        base,
+        address,
+        words,
+        installVersion(app),
+        app.source,
+        bearing(req) ? undefined : partialsFor(env, space, app),
+      ),
+    copy,
+    sandbox,
+    openPage,
+  })
 }
 
 // The copy an app's pages are filled from: the copy.json of the files it
@@ -1324,73 +1024,31 @@ let pageWithPartials = (page: Response, read: ReadPartial) =>
     ? included(page, read)
     : page
 
-// A page as the browser gets it: the app's address before its own first
-// relative URL, the tags a home screen needs, its release's asset addresses,
-// any tags the caller adds, its copy filled in (page-copy.ts), and the
-// platform's scripts (`worn`), left out when `scripts` is null. The weaving is
-// done here rather than behind the cache because the same file is a different
-// document at each mount, and one cached copy of the bytes serving every mount
-// beats one copy per mount.
-export let woven = async (
+let pageHost = (env: Env) => ({
+  ...env,
+  reporter: () => siteAsset(env, 'report.js'),
+  client,
+  releaseAssets: (source?: string | null) => releaseAssets(env, source),
+  pageLinks: (
+    source: string | null | undefined,
+    at: string,
+    address: string,
+    assets?: Assets,
+  ) => pageLinksAt(env, { source }, at, address, assets),
+  failed: failing('page script'),
+  share: sharing,
+})
+
+export let woven = (env: Env, ...args: Tail<Parameters<typeof weavePage>>) =>
+  weavePage(pageHost(env), ...args)
+
+export let reported = (
   env: Env,
-  original: string,
-  at: string,
-  bare: string,
-  app: App,
-  tags: string,
-  scripts: Scripts | null,
-  base = at,
-  address = hostUrl(env, at),
-  copy: PageCopy | null = null,
-  hostedVersion?: string,
-  linkSource = app.source,
-  readPartial?: ReadPartial,
-) => {
-  if (readPartial && /data-include/i.test(original)) {
-    original = await included(new Response(original), readPartial).text()
-  }
-  let assets = await releaseAssets(env, app.source)
-  let links = /\.html/i.test(original)
-    ? await pageLinksAt(
-      env,
-      { source: linkSource },
-      at,
-      address,
-      linkSource == app.source ? assets : undefined,
-    )
-    : undefined
-  let own = pinned(
-    at,
-    mapped(original, at, bare, app.source, base, undefined, assets),
-    app,
-    !local(app),
-    undefined,
-    hostedVersion == null ? undefined : { at: bare, version: hostedVersion },
-  )
-  let html = new Response(based(base, tags ? intoHead(own, tags) : own))
-  let page = copyPage(
-    hasBase(original)
-      ? html
-      : released(html, at, bare, app.source, base, undefined, assets),
-    copy,
-    address,
-    app.version ?? undefined,
-    !scripts?.draft,
-  )
-  if (scripts) {
-    page = await reported(
-      env,
-      at,
-      page,
-      app.version ?? 0,
-      scripts,
-      appPreview(app, bare),
-      address,
-      links,
-    )
-  } else page = previewed(env, page, address, appPreview(app, bare), links)
-  return await page.text()
-}
+  ...args: Tail<Parameters<typeof reportPage>>
+) => reportPage(pageHost(env), ...args)
+
+type Tail<T extends unknown[]> = T extends [unknown, ...infer Rest] ? Rest
+  : never
 
 let releaseAssets = (
   env: Env,
@@ -1449,17 +1107,6 @@ let declaredOf = async (env: Env, app: App) =>
     ? (await releaseServing(env, app.source!)).assets
     : undefined
 
-let releaseAsset = (assets: Assets, path: string) => {
-  let name = fence.decoded(path)?.slice(1)
-  return name && Object.hasOwn(assets, name) ? assets[name] : null
-}
-
-let assetRedirect = (req: Request, mount: string, path: string, asset: Asset) =>
-  redirect(
-    `${mount}api/assets/${asset.sha}${path}${new URL(req.url).search}`,
-    307,
-  )
-
 let workerPage = async (
   page: Response,
   app: App,
@@ -1497,7 +1144,16 @@ let workerPage = async (
     if (resolved.origin != new URL(base).origin) return new Response(held, page)
     base = resolved.href
   }
-  let html = mapped(original, at, bare, app.source, base, holds, assets)
+  let html = mapped(
+    original,
+    at,
+    bare,
+    app.source,
+    base,
+    holds,
+    assets,
+    client(),
+  )
   let headers = new Headers(page.headers)
   headers.delete('content-length')
   headers.delete('etag')
@@ -1572,34 +1228,6 @@ let kept = async (
   return page
 }
 
-// A subresource requested at a bare address can follow it to the release
-// when the files door or the worker served those bytes to this caller.
-let releasedAlias = async (
-  req: Request,
-  env: Env,
-  app: App,
-  mount: string,
-  path: string,
-  page: Response,
-) => {
-  if (
-    req.method != 'GET' || page.status != 200 || !loadsAsset(req) ||
-    page.headers.get('content-type')?.startsWith('text/html') ||
-    path == '/icon.png' || new URL(req.url).search
-  ) return page
-  let asset = releaseAsset(await releaseAssets(env, app.source), path)
-  if (!asset) return page
-  let other = await otherThanAsset(
-    page,
-    asset,
-    () => r2RawObjects(env.BLOBS).open(pinnedAsset(asset.original)),
-  )
-  if (other) return other
-  let moved = assetRedirect(req, mount, path, asset)
-  moved.headers.set('cache-control', staticCaching(false))
-  return moved
-}
-
 // Report a page's file that loads without reusable bytes, once per app and
 // path while the isolate lives (T-3170).
 let noticed = new Set<string>()
@@ -1619,99 +1247,6 @@ let mutable = (req: Request, app: App, page: Response) => {
     { request: 'asset caching', app: app.eid, path, cache: cache ?? '' },
     { fault: `asset caching ${app.eid}` },
   )
-}
-
-let versionedAsset = async (
-  req: Request,
-  env: Env,
-  app: App,
-  source: string,
-  path: string,
-  c: Clock,
-  // The app's address as the browser asked it, its release's below it.
-  mount: string,
-) => {
-  let decoded = decodedPath(path)
-  if (decoded == null || fence.inside(decoded)) {
-    return json(404, 'no_such_file')
-  }
-  let range = req.method == 'GET' ? req.headers.get('range') : null
-  let got = await c.time(
-    'bytes',
-    () =>
-      files.fileBytes(env, app.eid, source, path, source, range, req.method),
-    (r) => r.headers.get('cf-cache-status'),
-  )
-  if (![200, 206, 416].includes(got.status)) {
-    await got.body?.cancel()
-    return json(404, 'no_such_file')
-  }
-  let type = got.headers.get('content-type') ?? ''
-  if (type.startsWith('text/html')) {
-    await got.body?.cancel()
-    return json(404, 'no_such_file')
-  }
-  // A stylesheet's relative addresses already resolve inside its release;
-  // one naming a file by the app's own address is moved there too, so the
-  // fonts and pictures it loads are kept as it is. Its bytes still answer to
-  // their file's version: the same file at the same address moves the same.
-  let id = releaseId(source)
-  if (type.startsWith('text/css') && got.status == 200 && id) {
-    let base = mount + path.slice(1, path.lastIndexOf('/') + 1)
-    let sheet = cssUrls(
-      await got.text(),
-      (ref) => assetUrl(ref, mount, mount, id, platformPath, base),
-    )
-    let headers = new Headers(got.headers)
-    headers.delete('content-length')
-    got = new Response(sheet, { status: 200, headers })
-  }
-  return await media(
-    req,
-    got,
-    sharedFiles(app) ? immutable['cache-control'] : browserImmutable,
-    () => files.fileBytes(env, app.eid, source, path, source),
-  ) ?? json(404, 'no_such_file')
-}
-
-// Where the browser sends what it notices on its own: the app's own report
-// door at the address the browser asked (a custom domain's, carried here),
-// named as an endpoint group, with nel asking for the failures that never
-// reached us at all.
-// A site's preview (newcomer.ts `previewing`) asks too that no search engine
-// index or follow any of it.
-let reporting = (
-  res: Response,
-  req: Request,
-  at: string,
-  app: Pick<App, 'preview' | 'access'> | null,
-) => {
-  // A socket is not a page: the 101 carries the runtime's own `webSocket`,
-  // which no Response constructor here can copy, and nothing about it reports.
-  if (res.status == 101) return res
-  let headers = new Headers(res.headers)
-  if (app?.preview || app?.access == 'friends') {
-    headers.set('x-robots-tag', 'noindex, nofollow')
-  }
-  if (app?.access == 'friends') {
-    headers.set('cache-control', 'private, no-store')
-  }
-  headers.set(
-    'reporting-endpoints',
-    `yak="${
-      new URL(`${at}api/report`, req.headers.get(ADDRESS) ?? req.url).href
-    }"`,
-  )
-  headers.set(
-    'nel',
-    '{"report_to":"yak","max_age":86400,"success_fraction":0,' +
-      '"failure_fraction":1}',
-  )
-  return new Response(res.body, {
-    status: res.status,
-    statusText: res.statusText,
-    headers,
-  })
 }
 
 // Reports per app per minute (@yaks/tracker/report `flood`): a page in a
@@ -1951,7 +1486,16 @@ let appDoor = async (
     }
     let asked = new URL(req.headers.get(ADDRESS) ?? req.url).pathname
     let mount = asked.slice(0, asked.indexOf('/api/assets/') + 1)
-    return versionedAsset(req, env, app, source, versioned.path, c, mount)
+    return versionedAsset(
+      req,
+      source,
+      versioned.path,
+      c,
+      mount,
+      (path, range, method) =>
+        files.fileBytes(env, app.eid, source, path, source, range, method),
+      sharedFiles(app) ? immutable['cache-control'] : browserImmutable,
+    )
   }
   // An image of the app's splash (@yaks/platform/splash), named by its set's
   // key, which is what it was drawn from: kept for good. It is the app's icon
@@ -2988,8 +2532,7 @@ export let closed = async (
 // Whether the home app's router asked to see this path first (`home.first`),
 // which it never may for a platform path.
 let claims = (home: App | null, path: string): home is App =>
-  !platformPath(path) &&
-  !!home?.first.some((g) => covers(g, path))
+  covered(home, path)
 
 let firstly = async (
   env: Env,
@@ -4414,7 +3957,16 @@ let served = async (
   }
   // The Files validator identifies the release's original bytes before
   // kept() rewrites CSS and gives it a validator of its own.
-  if (!itself) page = await releasedAlias(req, env, app, at, path, page)
+  if (!itself) {
+    page = await releasedAlias(
+      req,
+      () => releaseAssets(env, app.source),
+      (sha) => r2RawObjects(env.BLOBS).open(pinnedAsset(sha)),
+      at,
+      path,
+      page,
+    )
+  }
   if (worker) {
     if (fence.sitemapPath(path)) {
       let links = await pageLinksAt(

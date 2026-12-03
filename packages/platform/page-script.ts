@@ -1,0 +1,167 @@
+// The platform's own script in every page an app serves: the reporter
+// (public/report.js), the release listener (public/release.js), the framed
+// address reporter (public/location.js), the note that the page ran
+// (public/seen.js) where the app's doors are under its mount, the badge
+// (public/badge.js), the corner (public/edit.js), its chat with the
+// Operator and its pencil, in a page served to a member who may write the
+// app, and the visitor's bar (public/visit.js) in a
+// page served to a stranger from a published app's sample or their own store of
+// it (@yaks/platform/visits), woven into the page's text inline, as
+// @yaks/platform/woven `tagged` weaves them.
+//
+// Beside the mount and release every tag says, the release listener's and
+// the pencil's also say where the app's own `api/` is when it is not under
+// the mount (`data-yak-api`). The badge's says what it opens
+// (`data-yak-badge`): the app's own page on yaks.app, or yaks.app itself; on
+// a paid space whose owner chose it, it is the line "Website by yaks.app" at
+// the page's foot (`data-yak-byline`), opening yaks.app's organizations page. The
+// corner's says where the Operator's chat for the app is (`data-yak-edit`).
+// The bar's says where keeping it goes and what its button says
+// (`data-yak-keep`, `data-yak-keep-says`).
+//
+// A page with a Content-Security-Policy of its own is given the scripts'
+// hashes (@yaks/platform/woven `admitted`).
+import type { Bar } from '@yaks/platform/visits'
+import { type Kept, sharing } from '@yaks/fp'
+import { inline, type Script, tagged } from '@yaks/platform/woven'
+import { INTERACTION_PATH } from '@yaks/timing/interaction'
+import { openScript } from '@yaks/platform/open-script'
+import { EARLY_REPORT, reportTag } from '@yaks/platform/early-report'
+import { SEEN } from '@yaks/platform/ladder'
+
+type Assets = { fetch: (req: Request) => Promise<Response> }
+
+let FILES = [
+  '/report.js',
+  '/release.js',
+  '/badge.js',
+  '/visit.js',
+  '/location.js',
+  '/edit.js',
+  '/_install.js',
+  '/seen.js',
+]
+
+/** The platform's scripts a page wears beyond the reporter and the release
+ * listener: the badge, opening `badge` unless it is null; a draft's preview
+ * link it follows, which wears the release and address listeners; the pencil,
+ * offering the Operator's chat at `edit`; the visitor's bar. */
+export type Scripts = {
+  badge: string | null
+  /** The host of the site a preview was rebuilt from, which its badge says
+   * this page is not (newcomer.ts `previewing`). */
+  preview?: string | null
+  /** What the paid space's optional "Website by yaks.app" byline opens. */
+  byline?: string
+  draft?: string
+  edit?: string | null
+  /** Where the app's own `api/` is for this browser, where it is not under
+   * the mount (@yaks/platform/routes `API_AT`): the release listener's and
+   * the pencil's doors. */
+  api?: string | null
+  /** A same-origin reporter asset for the platform's own apex pages. */
+  reporter?: string
+  bar?: Bar | null
+}
+
+let read = (assets: Assets) =>
+  Promise.all(FILES.map(async (path): Promise<Script> => {
+    let res = await assets.fetch(new Request(`https://assets.invalid${path}`))
+    if (!res.ok) throw new Error(`page script ${path}: ${res.status}`)
+    let source = await res.text()
+    return await inline(
+      path == '/report.js'
+        ? `${source}\n;${openScript()}`
+        : path == '/release.js'
+        ? `;(() => {\n${source}\n})()`
+        : source,
+    )
+  }))
+
+// Read once per isolate: the files are the deploy's own and never change
+// under it. A failed read is not kept, so the next page asks again.
+let held = new WeakMap<Assets, Script[]>()
+let early: Promise<Script> | undefined
+
+/** The tags for a page mounted at `at`, of release `version`, wearing
+ * `worn`, and the hashes a policy needs to admit them. A page of a draft's
+ * preview link (preview.ts) carries the release and address listeners, told the
+ * `draft` it follows (`data-yak-draft`). A page whose scripts could not be
+ * read is served without them, and the failure is reported: a page that
+ * paints without its reporter beats one that fails. */
+export let pageScript = async (
+  assets: Assets,
+  at: string,
+  version: number,
+  { badge, draft, bar, preview, byline, edit, api, reporter }: Scripts,
+  failed: (error: unknown) => void,
+  share: <K, T>(
+    kept: Kept<K, T>,
+    key: K,
+    read: () => Promise<T>,
+  ) => Promise<T> = sharing,
+) => {
+  try {
+    let [report, release, badged, barred, location, pencil, install, ran] =
+      await share(held, assets, () => read(assets))
+    if (draft) {
+      return tagged(at, version, [
+        [location],
+        [release, { 'data-yak-draft': draft }],
+      ])
+    }
+    let doors: Record<string, string> = api ? { 'data-yak-api': api } : {}
+    // Where the page's timings go: its opens, and the pencil's saves.
+    let timings = api
+      ? INTERACTION_PATH
+      : `${at.replace(/\/$/, '')}/_web/assets/interaction`
+    let worn: [Script, Record<string, string>][] = [
+      [release, doors],
+      [location, {}],
+      [install, {}],
+    ]
+    // The home app's doors are the apex's, which count its visits as the
+    // funnel's own steps (funnel.ts `loaded`).
+    if (!api) {
+      worn.push([ran, { 'data-yak-seen': at.replace(/\/$/, '') + SEEN }])
+    }
+    if (badge != null) {
+      worn.push([badged, {
+        'data-yak-badge': badge,
+        ...preview ? { 'data-yak-preview': preview } : {},
+      }])
+    }
+    if (byline) {
+      worn.push([badged, { 'data-yak-badge': byline, 'data-yak-byline': '' }])
+    }
+    if (edit) {
+      worn.push([pencil, {
+        'data-yak-edit': edit,
+        'data-yak-interaction': timings,
+        ...doors,
+      }])
+    }
+    if (bar) {
+      worn.push([barred, {
+        'data-yak-keep': bar.keep,
+        'data-yak-keep-says': bar.says,
+      }])
+    }
+    let first = reporter
+      ? await (early ??= inline(`${EARLY_REPORT}\n;${openScript()}`))
+      : report
+    let opening = tagged(at, version, [
+      [first, { 'data-yak-open': `${timings}?open=1` }],
+    ])
+    let rest = tagged(at, version, worn)
+    return {
+      tags: opening.tags +
+        (reporter ? reportTag(reporter, at, undefined, version) : '') +
+        rest.tags,
+      hashes: [...opening.hashes, ...rest.hashes],
+    }
+  } catch (e) {
+    failed(e)
+    return { tags: '', hashes: [] }
+  }
+}

@@ -32,6 +32,7 @@ import {
   siblingMessage,
   SIBLINGS,
   siblings,
+  SITE,
   staged,
   stagedDeploy,
   UPDATE_MODE,
@@ -443,6 +444,7 @@ test('a local dev run puts yak-front first and shares its vars with both bound W
   let root = Deno.makeTempDirSync()
   try {
     Deno.mkdirSync(join(root, 'query'))
+    Deno.mkdirSync(join(root, 'public-serving'))
     Deno.writeTextFileSync(
       join(root, 'wrangler.toml'),
       'name="yak"\n[vars]\nAPEX="yaks.app"\n[env.staging]\nname="yak-staging"',
@@ -451,11 +453,29 @@ test('a local dev run puts yak-front first and shares its vars with both bound W
       join(root, QUERY),
       'name="yak-query"\n[vars]\nAPEX="yaks.app"\n[env.staging]\nname="yak-query-staging"',
     )
+    Deno.writeTextFileSync(
+      join(root, SITE),
+      'name="yak-site"\n[vars]\nAPEX="yaks.app"\n[env.staging]\nname="yak-site-staging"',
+    )
     let args = ['dev', '--var', 'LOCAL_DEV:1', '--env', 'staging']
     let dev = fronted(args, root)
-    let [kernel, query] = [dev.args.at(-3)!, dev.args.at(-1)!]
-    assertEquals(dev.args, [...args, '-c', FRONT, '-c', kernel, '-c', query])
-    for (let copy of [kernel, query]) {
+    let [kernel, query, site] = [
+      dev.args.at(-5)!,
+      dev.args.at(-3)!,
+      dev.args.at(-1)!,
+    ]
+    assertEquals(dev.args, [
+      ...args,
+      '-c',
+      FRONT,
+      '-c',
+      kernel,
+      '-c',
+      query,
+      '-c',
+      site,
+    ])
+    for (let copy of [kernel, query, site]) {
       let config = parse(Deno.readTextFileSync(join(root, copy))) as {
         vars: unknown
         env: { staging: { vars: unknown } }
@@ -465,6 +485,7 @@ test('a local dev run puts yak-front first and shares its vars with both bound W
     }
     dev.remove()
     assertEquals([...Deno.readDirSync(root)].map((e) => e.name).sort(), [
+      'public-serving',
       'query',
       'wrangler.toml',
     ])
@@ -482,6 +503,8 @@ test('a local dev run puts yak-front first and shares its vars with both bound W
       'wrangler.toml',
       '-c',
       QUERY,
+      '-c',
+      SITE,
     ])
     for (let same of [['deploy'], ['dev', '-c', 'front/wrangler.toml']]) {
       assertEquals(fronted(same, root).args, same)
@@ -670,7 +693,7 @@ test("a sibling's images are its Dockerfiles and their build contexts", async ()
 test('dependencies overlap, then the kernel and query Worker promote in order before the public gateway', async () => {
   let started: { args: string[]; unpinned?: boolean }[] = []
   let dependencies = siblings(['deploy', '--env', 'staging']).filter((args) =>
-    args.at(-1) != QUERY && args.at(-1) != FRONT
+    ![QUERY, FRONT, SITE].includes(args.at(-1)!)
   )
   let waits = dependencies.map(() => Promise.withResolvers<number>())
   let kernel = Promise.withResolvers<number>(),
@@ -687,7 +710,7 @@ test('dependencies overlap, then the kernel and query Worker promote in order be
       querying.resolve()
       return query.promise
     }
-    return args.at(-1) == FRONT
+    return [FRONT, SITE].includes(args.at(-1)!)
       ? Promise.resolve(0)
       : waits[started.length - 1].promise
   })
@@ -706,14 +729,18 @@ test('dependencies overlap, then the kernel and query Worker promote in order be
     assertEquals(started.length, dependencies.length)
     waits.at(-1)!.resolve(0)
     await promoting.promise
-    assertEquals(started.length, dependencies.length + 1)
+    assertEquals(started.length, dependencies.length + 2)
     assertEquals(started[dependencies.length], {
+      args: ['deploy', '--env', 'staging', '-c', SITE],
+      unpinned: true,
+    })
+    assertEquals(started[dependencies.length + 1], {
       args: ['deploy', '--env', 'staging'],
       unpinned: undefined,
     })
     kernel.resolve(0)
     await querying.promise
-    assertEquals(started.length, dependencies.length + 2)
+    assertEquals(started.length, dependencies.length + 3)
     assertEquals(started.at(-1), {
       args: ['deploy', '--env', 'staging', '-c', QUERY],
       unpinned: true,
@@ -750,7 +777,7 @@ for (let failure of [7, Error('process wait failed')]) {
     })
     try {
       await Promise.resolve()
-      assertEquals(starts, SIBLINGS.length - 2)
+      assertEquals(starts, SIBLINGS.length - 3)
       assertEquals(ended, false)
       other.resolve(0)
       assertEquals(

@@ -1,0 +1,185 @@
+import { type Built, joined, line, sub } from '@yaks/query'
+import { meteredOf, type MeteredRow } from './meter.ts'
+import { firstOf } from './routes.ts'
+import type { ReleaseView } from './release-index.ts'
+import type { Site } from './public-site.ts'
+
+let NONE = line``
+let parts = (names: string[]): Built =>
+  joined(names.map((part) => line`?${part}`), '&')
+
+export let APP_PARTS: string[] = [
+  'doc',
+  'former',
+  'home',
+  'meter',
+  'withdrawn',
+  'published',
+  'installed',
+  'gallery',
+  'code_review',
+  'featured',
+  'screenshot',
+  'app_icon',
+  'app_splash',
+  'preview',
+  'seeded',
+  'demo',
+  'trashed',
+  'untrashed',
+  'created',
+  'theme',
+  'rooted',
+  'publishing',
+  'phone',
+  'join',
+]
+export let ABOUT: Built = parts(APP_PARTS)
+
+// And what every read of a space asks for, for the same reason.
+export let SPACE_PARTS: string[] = [
+  'doc',
+  'plan',
+  'domain_choice',
+  'domain_credit_used',
+  'credit',
+  'meter',
+  'notified',
+  'trashed',
+  'seller',
+  'fee',
+  'budget',
+  'starter',
+  'visitor_share',
+  'former',
+  'tunnel',
+  'tunnel_trashed',
+  'operator',
+  'sender',
+  'phone',
+  'comped',
+  'plan_trial',
+  'comp',
+  'space_logo',
+  'preview',
+  'featured',
+  'byline',
+  'badge_hidden',
+  'face_recognition',
+  'mail_domain',
+]
+export let SPACE_ABOUT: Built = parts(SPACE_PARTS)
+
+export let pageLine = (
+  slug: string,
+  app: string | null | undefined,
+  every = !app,
+  seat: Built = NONE,
+  views = false,
+): Built => {
+  let at = line`.app.space.space.slug=${slug}`
+  let which = every
+    ? at
+    : line`((${sub(at)}&.app.slug=${app ?? ''})|(${sub(at)}&.home))`
+  return line`(.space.slug=${slug}&${sub(SPACE_ABOUT)})|(${sub(which)}&${
+    sub(ABOUT)
+  }${sub(views ? line`&?release_view` : NONE)})${sub(seat)}`
+}
+
+type Row = MeteredRow & {
+  entity: { eid: string }
+  doc?: { title?: string | null }
+  space?: { slug: string; store?: string | null }
+  app?: {
+    slug?: string | null
+    worker?: string | null
+    store?: string | null
+    source?: string | null
+    version?: number | null
+    files?: string | null
+    fence?: string | null
+    access?: string | null
+  }
+  home?: { first?: string | null }
+  preview?: { site?: string | null }
+  installed?: { sandboxed?: string | null }
+  publishing?: unknown
+  published?: { name?: string | null; about?: string | null }
+  theme?: { theme_color?: string | null; background_color?: string | null }
+  app_icon?: { drawn?: string | null }
+  screenshot?: { blob?: string | null }
+  rooted?: unknown
+  release_view?: ReleaseView
+  trashed?: unknown
+  byline?: unknown
+  badge_hidden?: unknown
+}
+
+export type RoutePage = Awaited<
+  ReturnType<ReturnType<Site['directory']>['page']>
+>
+type PageApp = NonNullable<RoutePage['app']>
+
+/** The directory's public route projection. The ladder selects the mount. */
+export let pageApp = (row: Row): PageApp | null => {
+  let app = row.app
+  if (!app?.slug || !app.access) return null
+  return {
+    ...app,
+    slug: app.slug,
+    access: app.access,
+    eid: row.entity.eid,
+    title: row.doc?.title || app.slug,
+    home: row.home != null,
+    first: firstOf(row.home),
+    ...(row.preview?.site ? { preview: { site: row.preview.site } } : {}),
+    installed: row.installed,
+    published: row.published,
+    theme: row.theme
+      ? {
+        themeColor: row.theme.theme_color ?? null,
+        backgroundColor: row.theme.background_color ?? null,
+      }
+      : null,
+    generatedIcon: row.app_icon?.drawn,
+    screenshot: row.screenshot?.blob,
+    rooted: row.rooted != null,
+    // The public files door handles these paths before the app's own files.
+    ...(row.publishing ? { publishing: true } : {}),
+    trashed: row.trashed,
+  }
+}
+
+export let routePage = (
+  text: string,
+  slug: string,
+  app: string | null,
+): RoutePage & { views: ReleaseView[] } => {
+  let rows = JSON.parse(text) as Row[]
+  let row = rows.find((row) => row.space?.slug == slug)
+  let here = rows.filter((row) => row.app?.slug == app).flatMap((row) =>
+    pageApp(row) ?? []
+  )
+  let home = rows.find((row) => row.app && row.home && !row.trashed)
+  return {
+    space: row?.space?.store
+      ? {
+        eid: row.entity.eid,
+        slug,
+        store: row.space.store,
+        tier: meteredOf(row).tier,
+        trashed: row.trashed,
+        byline: !!row.byline,
+        badgeHidden: !!row.badge_hidden,
+      }
+      : null,
+    app: here.find((app) => !app.trashed) ?? here.at(0) ?? null,
+    home: home ? pageApp(home) : null,
+    views: rows.flatMap(({ app, release_view: view }) =>
+      view?.source && view.source == app?.source &&
+        (app.access == 'public' || app.access == 'open')
+        ? [view]
+        : []
+    ),
+  }
+}

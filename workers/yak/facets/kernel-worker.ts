@@ -335,7 +335,7 @@ export let classes: Record<string, Deferred> = {
     load: async () => {
       let { Purger } = await import('@yaks/workerd/purge')
       return (ctx: ConstructorParameters<typeof Purger>[0], env: Env) =>
-        new Purger(ctx, env.SITE)
+        new Purger(ctx, env.SITE, env.PUBLIC_SITE)
     },
   },
   // A call that outlasts its caller (outlast.ts, outlast-object.ts): one
@@ -409,11 +409,16 @@ export let classes: Record<string, Deferred> = {
   // so a purge with no cache to reach is a refusal to hear about.
   Site: entered(
     WorkerEntrypoint,
-    ['fetch', 'purge'],
+    ['fetch', 'purge', 'refresh'],
     async (ctx: { cache?: EntryCache }, env) => ({
       fetch: async (req: Request) =>
         (await import('../site.ts')).fetch(req, env),
       purge: (await import('@yaks/workerd/cache')).purging(ctx.cache),
+      refresh: async (app: string, source: string) => {
+        if (await (await import('../toolkit.ts')).stale(env, source)) {
+          await (await import('../remake.ts')).ask(env, { app, source })
+        }
+      },
     }),
   ),
   // The use receipt for a page yak-front answered from the edge. The wake
