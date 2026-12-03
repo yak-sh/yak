@@ -36,6 +36,7 @@ import {
   packagePath,
   publicRead,
   recordsUse,
+  releaseAddress,
   scope,
   sealed,
   shareable,
@@ -200,10 +201,18 @@ let htmlRay = (req: Request, res: Response) =>
     ? rayTiming(req)
     : undefined
 
-// The front Worker keeps no per-request clock of its own: what it says of a
-// page is what Site said of rendering it.
+// The elapsed service call includes the cache and Worker startup. Site's own
+// timings account for work after the handler began.
 let timer = (said: string[]): Timer => ({
-  time: (_name, work) => work(),
+  time: async (_name, work, status) => {
+    let at = Date.now()
+    let answer = await work()
+    let cache = status?.(answer)
+    said.push(
+      `site_binding;dur=${Date.now() - at}${cache ? `;desc="${cache}"` : ''}`,
+    )
+    return answer
+  },
   include: (timing) => {
     if (timing) said.push(timing)
   },
@@ -297,7 +306,7 @@ export let kept = (
   let read = publicRead(path)
   return asked(
     req,
-    person || read || uploaded(path) || foreign(host, env)
+    person || read || !splitPath(path) || foreign(host, env)
       ? env.SITE
       : withSite(env, host),
     host,
@@ -337,6 +346,9 @@ export let kept = (
 }
 
 let choices = new WeakMap<FrontEnv['SITE'], FrontEnv['SITE']>()
+let splitPath = (path: string) =>
+  !uploaded(path) && (!fixed(path) || releaseAddress(path))
+
 let publicSite = (env: FrontEnv, host: string) =>
   !env.PUBLIC_SITE_HOST || env.PUBLIC_SITE_HOST == host
     ? env.PUBLIC_SITE
@@ -366,6 +378,7 @@ let glance = async (
   let host = hostOf(req, env)
   let patience = publicSite(env, host) && !session(req, env) &&
       !foreign(host, env) &&
+      splitPath(new URL(req.url).pathname) &&
       !req.headers.has('Cloudflare-Workers-Version-Overrides')
     ? PUBLIC_SITE_WAIT
     : SITE_WAIT

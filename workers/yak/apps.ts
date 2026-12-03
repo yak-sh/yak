@@ -70,7 +70,13 @@ import {
   reported as reportPage,
   weavePage,
 } from '@yaks/platform/hosted-page'
-import { appFile, pageTag, reporting, unchanged } from '@yaks/platform/app-file'
+import {
+  appFile,
+  fileCache,
+  pageTag,
+  reporting,
+  unchanged,
+} from '@yaks/platform/app-file'
 export { folderMove } from '@yaks/platform/app-file'
 import {
   addressed as pinnedAsset,
@@ -87,7 +93,6 @@ import {
   releasedAlias,
   versionedAsset,
 } from '@yaks/platform/release-asset'
-import { fileCache } from '@yaks/platform/public-site'
 import { assetsIn, keptAsset, servingIn } from './release.ts'
 import * as files from './files.ts'
 import * as fence from '@yaks/platform/files'

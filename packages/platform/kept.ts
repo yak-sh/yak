@@ -507,6 +507,12 @@ let appApiPath = (path: string) =>
 export let fingerprinted = (path: string): boolean =>
   !!fingerprintPath(appApiPath(path))
 
+let releaseAsset = (api: string) => !!assetPath(api) || !!fingerprintPath(api)
+
+/** Whether an app API address names immutable release bytes. */
+export let releaseAddress = (path: string): boolean =>
+  releaseAsset(appApiPath(path))
+
 /** Whether a path names bytes at an app's `/api/` that are the same for
  * everyone who may read the app: a release's asset or one of the platform's
  * modules. A page's first paint loads them, so Site keeps them as it keeps
@@ -515,8 +521,7 @@ export let fingerprinted = (path: string): boolean =>
 /// fixed('/menu/api/who') -> false
 export let fixed = (path: string): boolean => {
   let api = appApiPath(path)
-  return CLIENT.includes(api) || NAMED_CLIENT.test(api) || !!assetPath(api) ||
-    !!fingerprintPath(api)
+  return CLIENT.includes(api) || NAMED_CLIENT.test(api) || releaseAsset(api)
 }
 
 /** A complete upload representation, whose bytes and headers are fixed but

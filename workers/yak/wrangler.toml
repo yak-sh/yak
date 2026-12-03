@@ -581,6 +581,11 @@ service = "yak"
 entrypoint = "Files"
 
 [[services]]
+binding = "PUBLIC_FILES"
+service = "yak-site"
+entrypoint = "Files"
+
+[[services]]
 binding = "SITE"
 service = "yak"
 entrypoint = "Site"

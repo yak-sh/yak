@@ -1,6 +1,6 @@
 import type { Asset, Assets } from './fingerprint.ts'
 import { otherThanAsset } from './asset-response.ts'
-import { type appFile, media } from './app-file.ts'
+import { type appFile, fileTiming, media } from './app-file.ts'
 import { assetUrl, cssUrls } from './asset-url.ts'
 import { releaseId } from './versions.ts'
 import * as fence from './files.ts'
@@ -70,6 +70,7 @@ export let versionedAsset = async (
       run: () => Promise<T>,
       said?: (value: T) => string | null,
     ): Promise<T>
+    include(timing: string | null): void
   },
   // The app's address as the browser asked it, its release's below it.
   mount: string,
@@ -86,6 +87,7 @@ export let versionedAsset = async (
     () => read(path, range, req.method),
     (r) => r.headers.get('cf-cache-status'),
   )
+  fileTiming(got, c)
   if (![200, 206, 416].includes(got.status)) {
     await got.body?.cancel()
     return json(404, 'no_such_file')

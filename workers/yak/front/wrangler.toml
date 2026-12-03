@@ -44,7 +44,6 @@ binding = "CF_VERSION_METADATA"
 [vars]
 APEX = "yaks.app"
 WORKER_NAME = "yak-front"
-PUBLIC_SITE_HOST = "checks.yaks.app"
 
 [[services]]
 binding = "KERNEL"

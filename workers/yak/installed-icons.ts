@@ -25,7 +25,7 @@ import { r2RawObjects, releaseIndex } from './lib/objects.ts'
 import { pictured } from './raster.ts'
 import { assetsIn } from './release.ts'
 
-import { fileVersion as installVersion } from '@yaks/platform/public-site'
+import { installVersion } from '@yaks/platform/install-icons'
 export { installVersion }
 
 let installRead = async (env: Env, space: Space, app: App, at: URL) => {

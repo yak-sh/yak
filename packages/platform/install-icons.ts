@@ -1,6 +1,7 @@
 import { holding, type Size, sizeOf } from '@yaks/blob'
 import { esc } from './escape.ts'
 import { MANIFEST } from './routes.ts'
+import { releaseId } from './versions.ts'
 
 const ROOT = '_web/install/'
 const marks = {
@@ -27,6 +28,14 @@ export let isInstallPath = (path: string): boolean =>
 let address = (at: string, file: string) => `${at}${ROOT}${file}`
 let iconAddress = (at: string, file: Mark, version: string) =>
   `${address(at, file)}?v=${encodeURIComponent(version)}`
+
+/** The install artwork tracks the release and the generated icon. */
+export let installVersion = (app: {
+  source?: string | null
+  version?: number | null
+  generatedIcon?: string | null
+}): string =>
+  `2.${releaseId(app.source) ?? app.version ?? ''}.${app.generatedIcon ?? ''}`
 
 export let installTags = (
   at: string,

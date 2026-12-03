@@ -46,9 +46,19 @@ Worker in front of a container running native esbuild; its image is
 the image when its inputs change. Sibling preparation runs concurrently with the
 kernel bundle. Dependencies must finish successfully before the kernel upload
 begins; a failure waits for the other work and refuses the kernel upload.
+`yak-site` (`public-serving/`) deploys before the kernel. It serves eligible
+anonymous app pages, documentation, and immutable release files. The kernel
+keeps access checks for its file requests. Its Purger sends directory
+invalidations to both Site caches under one account quota.
+
 `yak-query` deploys after the kernel and `yak-front` deploys last. The pinned
 Wrangler bundles once, including node compatibility code and source maps; the
 upload reads those generated modules without bundling again.
+
+The front can route a canary host to `yak-site` through `PUBLIC_SITE_HOST`. To
+route traffic back to the kernel, remove `PUBLIC_SITE` from the front and
+`PUBLIC_FILES` from the kernel. The kernel's `SITE` and `FILES` bindings serve
+those requests as before.
 
 Hosted model execution has its own [executor release](../model/README.md),
 independently deployed by Workers Builds. A production kernel build adds its

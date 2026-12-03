@@ -126,6 +126,7 @@ import {
   RESERVED as KEPT,
   ROOT,
   SLUG,
+  storeName,
 } from '@yaks/platform/names'
 import { ADMIN, isTestAddress, isTestNumber } from '@yaks/platform/bots'
 import {
@@ -178,6 +179,7 @@ export let unspaced = (slug: string): boolean =>
 
 export let META = { space: 'yak', app: 'platform' }
 // The directory's immutable app handle (door.ts).
+export { storeName }
 export let META_STORE = PLATFORM_STORE
 
 // What a space pays and what the payment provider knows about it (platform.rs
@@ -2100,19 +2102,6 @@ export let restoreOf = (r: Row) => ({
   by: r.restored!.by ? idOf(r.restored!.by) : '',
   from: r.restored!.from_bookmark ?? '',
 })
-
-// A Durable Object cannot be renamed, so an app's store must not be named by
-// anything a person may change: renaming `recipes` to `cookbook` would strand
-// every recipe in it. The name is therefore the app's own handle, written once
-// at birth (`handle` below) and read back here — never derived from a slug.
-// The fallback is the answer for an app the backfill has not reached
-// (migrate.ts `handled`), which is what the app was already named before the
-// property existed; it fires for nobody after the directory's first request of
-// the deploy.
-export let storeName = (
-  space: Pick<Space, 'slug'>,
-  app: { slug: string; store?: string | null },
-) => app.store ?? `${space.slug}/${app.slug}`
 
 /** The dispatch script serving the app's live release: each release uploads
  * its own (`app-<eid>-r-<uuid>`, tools.ts), and an app released before that

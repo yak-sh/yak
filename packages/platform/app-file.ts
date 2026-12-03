@@ -45,6 +45,26 @@ export let unchanged = (req: Request, etag: string) =>
   (req.headers.get('if-none-match') ?? '').split(',')
     .some((t) => t.trim().replace(/^W\//, '') == etag.replace(/^W\//, ''))
 
+export let fileCache = (app: { access: string }): string =>
+  `${app.access == 'public' ? 'public' : 'private'}, no-cache`
+
+/** The file handler's current timing. A cached body carries the clock of
+ * its fill, while the binding marks dispatch on every answer. */
+export let fileTiming = (
+  got: Response,
+  clock: { include(timing: string | null): void },
+): void => {
+  let binding = got.headers.get('x-yak-files-time')
+  if (binding) clock.include(`files_split;dur=${binding}`)
+  if (
+    !['HIT', 'UPDATING', 'STALE'].includes(
+      got.headers.get('cf-cache-status') ?? '',
+    )
+  ) {
+    clock.include(got.headers.get('server-timing'))
+  }
+}
+
 export let media = async (
   req: Request,
   got: Response,
@@ -157,13 +177,7 @@ export let appFile = async (
     // fast one are the same call, and this is the word for which happened.
     (r) => r.headers.get('cf-cache-status'),
   )
-  if (
-    !['HIT', 'UPDATING', 'STALE'].includes(
-      got.headers.get('cf-cache-status') ?? '',
-    )
-  ) {
-    c.include(got.headers.get('server-timing'))
-  }
+  fileTiming(got, c)
   let sent = await gone
   if (sent) {
     await got.body?.cancel()

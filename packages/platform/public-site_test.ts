@@ -29,7 +29,6 @@ test('public Site asks the route before sharing current release bytes', async ()
   }
   let asked: string[] = []
   let site = {
-    store: (_space, app) => app.store!,
     directory: () => ({
       formerly: () => Promise.resolve(null),
       former: () => Promise.resolve(null),

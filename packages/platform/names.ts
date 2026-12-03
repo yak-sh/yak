@@ -72,6 +72,13 @@ export let PLATFORM_STORE = 'yak/platform'
 /** The immutable handle on the space that owns the directory. */
 export let PLATFORM_SPACE = 'yak'
 
+/** The app's immutable store handle. Before the handle was added, the
+ * store's name was the app's original space and slug. */
+export let storeName = (
+  space: { slug: string },
+  app: { slug: string; store?: string | null },
+): string => app.store ?? `${space.slug}/${app.slug}`
+
 /** Whether a space is the directory's owner, independent of its address. */
 export let platformSpace = (space?: { store?: unknown } | null): boolean =>
   space?.store == PLATFORM_SPACE

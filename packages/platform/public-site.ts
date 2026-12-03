@@ -1,6 +1,6 @@
 import { LANGUAGE, language, languageAt } from '@yaks/copy'
 import { mode, reads } from '@yaks/member'
-import { appFile, reporting } from './app-file.ts'
+import { appFile, fileCache, reporting } from './app-file.ts'
 import { apiOut } from './asset-url.ts'
 import * as files from './files.ts'
 import { covered } from './home-router.ts'
@@ -24,7 +24,8 @@ import type { Assets } from './fingerprint.ts'
 import type { PageCopy } from './page-copy.ts'
 import type { Region } from './regional-route.ts'
 import { EDGE_REGION, regionOf } from './regional-route.ts'
-import { installFile } from './install-icons.ts'
+import { installFile, installVersion } from './install-icons.ts'
+import { storeName } from './names.ts'
 import { versionedAsset } from './release-asset.ts'
 
 type PageApp = Parameters<typeof weavePage>[4]
@@ -81,21 +82,10 @@ export type Site = Host & {
     ): Promise<Response>
     refresh(space: Space, app: App): void
   }
-  store(space: Space, app: App): string
 }
 
 let nobody = { person: null, role: null }
 let missed = () => new Response(null, { status: 404 })
-export let fileVersion = (app: {
-  source?: string | null
-  version?: number | null
-  generatedIcon?: string | null
-}) =>
-  `2.${releaseId(app.source) ?? app.version ?? ''}.${app.generatedIcon ?? ''}`
-
-export let fileCache = (app: { access: string }) =>
-  `${app.access == 'public' ? 'public' : 'private'}, no-cache`
-
 let namedAsset = async (
   req: Request,
   part: string,
@@ -234,7 +224,7 @@ export let publicPage = async (
           base,
           at,
           words,
-          fileVersion(app),
+          installVersion(app),
           app.source,
           serving.partial(app, prefix),
         ),
@@ -255,7 +245,7 @@ export let publicPage = async (
         handle: space.store,
         app: app.eid,
         slug: app.slug,
-        store: site.store(space, app),
+        store: storeName(space, app),
         stranger: true,
       },
     },

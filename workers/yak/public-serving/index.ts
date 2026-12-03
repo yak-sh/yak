@@ -208,7 +208,7 @@ let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
 
 let partials = new Map<string, string | null>()
 type Legacy = Bindings['LEGACY_SITE']
-let warmed = new WeakMap<Legacy, Map<string, boolean>>()
+let warmed = new WeakMap<Legacy, Map<string, number>>()
 type ReadFile = ReturnType<ReturnType<Serving['withFiles']>['read']>
 let fileHost = (
   env: ServingEnv,
@@ -302,19 +302,25 @@ let fileHost = (
       ),
     refresh: (_space, app) => {
       if (!app.source) return
-      let seen = warmed.get(legacy) ?? new Map<string, boolean>()
+      let seen = warmed.get(legacy) ?? new Map<string, number>()
       warmed.set(legacy, seen)
-      if (seen.has(app.source)) return
       let source = app.source
+      let at = Date.now()
+      if ((seen.get(source) ?? -Infinity) > at - 60_000) return
+      seen.set(source, at)
+      if (seen.size > 512) seen.delete(seen.keys().next().value!)
       background(
         inFlight(seen, source, async () => {
           let { stale } = await import('../toolkit.ts')
           if (await stale(env, source)) {
             await legacy.refresh(app.eid, source)
+          } else {
+            seen.set(source, Infinity)
           }
-          seen.set(source, true)
-          if (seen.size > 512) seen.delete(seen.keys().next().value!)
-        }).catch(failing('toolkit refresh')),
+        }).catch((error) => {
+          seen.delete(source)
+          caught(error, { request: 'toolkit refresh', app: app.eid })
+        }),
       )
     },
   }
@@ -326,7 +332,6 @@ let host = (env: Bindings): Serving => {
     APEX: env.APEX,
     directory: (req, region) => routing(local, req, region),
     withFiles: (dir) => fileHost(retained.get(dir) ?? local, env.LEGACY_SITE),
-    store: (space, app) => app.store ?? `${space.slug}/${app.slug}`,
   }
 }
 
@@ -390,11 +395,12 @@ export class Site extends Service {
 export class Files extends Service {
   fetch(req: Request) {
     return observed(this.env, 'Files fetch', req, async () => {
+      let at = Date.now()
       let answer = await responding(
         () => cachedFile(req, { ...this.env, FILE_CACHE: openFiles }),
         { request: 'Files fetch' },
       )
-      answer.headers.append('server-timing', 'files_split')
+      answer.headers.set('x-yak-files-time', String(Date.now() - at))
       return answer
     })
   }
