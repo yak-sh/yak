@@ -12,6 +12,7 @@ import {
   personMedia,
   recordEvents,
   relatedRecords,
+  watchPersonFaces,
 } from './ancestry/person-records.js'
 
 const figure = {
@@ -228,6 +229,33 @@ test('kinship captions keep viewer perspective and mark provisional links', () =
   )
   equal(viewerKin({ eid: 'me' }, 'me', () => null), 'Your profile')
   equal(viewerKin({ eid: 'unknown' }, 'me', () => null), '')
+})
+
+test('face profiles accept cached rows and discard deliveries from a previous person', async () => {
+  type Deliver = (rows: Array<{ face: { photo: string } }>) => void
+  let deliveries: Deliver[] = []
+  let redrawn = 0
+  let stopped = 0
+  let faces = watchPersonFaces(
+    (query: string, deliver: Deliver) => {
+      let photo = query.split(/[=&]/)[1]
+      deliveries.push(deliver)
+      deliver([{ face: { photo } }])
+      return Object.assign(() => stopped++, { ready: Promise.resolve() })
+    },
+    () => redrawn++,
+    (error: unknown) => {
+      throw error
+    },
+  )
+  equal(faces.read('first'), [{ face: { photo: 'first' } }])
+  equal(faces.read('second'), [{ face: { photo: 'second' } }])
+  deliveries[0]([{ face: { photo: 'late' } }])
+  equal(faces.read('second'), [{ face: { photo: 'second' } }])
+  await Promise.resolve()
+  equal(redrawn, 1)
+  faces.clear()
+  equal(stopped, 2)
 })
 
 test('inline edits guard both name fields and preserve unrelated profile data', async () => {

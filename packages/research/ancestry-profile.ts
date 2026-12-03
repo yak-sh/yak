@@ -26,9 +26,14 @@ export let personProfilePage = (page: string) => {
 }
 
 export let personProfileEvidence = (app: string) => {
-  if (app.includes('const savedFields=')) return app
+  if (app.includes('const savedFields=')) {
+    return app.replace(
+      'if(!savedFields.has(field))',
+      'if(field&&!savedFields.has(field))',
+    )
+  }
   let fields = '    const savedFields=new Map(fields);\n' +
-    '    for(const {field} of saved)if(!savedFields.has(field))savedFields.set(field,labelOf(field));\n' +
+    '    for(const {field} of saved)if(field&&!savedFields.has(field))savedFields.set(field,labelOf(field));\n' +
     '    const rows=[...savedFields].flatMap(([field,label])=>{'
   return replace(
     replace(

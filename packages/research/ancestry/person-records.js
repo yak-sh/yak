@@ -178,23 +178,29 @@ export let personMedia = (p, photos, links, faces, name) => {
 export let watchPersonFaces = (subscribe, redraw, report) => {
   let selected, stop
   let faces = []
+  let generation = 0
   let read = (id) => {
     if (selected === id) return faces
     selected = id
+    let active = ++generation
     stop?.()
+    stop = undefined
     faces = []
     if (id) {
-      let listen = subscribe(
+      stop = subscribe(
         '.identified.person=' + id +
           '&.face&?portrait&!face.photo.faces_set_aside.at&.order=-face.score',
         (rows) => {
-          if (selected !== id || stop !== listen) return
+          if (generation !== active) return
           faces = rows
-          queueMicrotask(redraw)
+          queueMicrotask(() => {
+            if (generation === active) redraw()
+          })
         },
       )
-      stop = listen
-      stop.ready.catch(report)
+      stop.ready.catch((error) => {
+        if (generation === active) report(error)
+      })
     }
     return faces
   }
