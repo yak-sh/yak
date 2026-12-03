@@ -327,6 +327,8 @@ export type ReadView = {
 export type Restored = { bundles: Bundle[]; notices?: string[] }
 
 export type Plugin = {
+  /** The package that owns the facet, where its diagnostic name differs. */
+  namespace?: import('@yaks/vocab').Namespace | null
   /** Erase this plugin's history only for a person's confirmed purge or a
    * deliberate security redaction, returning the removed logical values. */
   purge?: (

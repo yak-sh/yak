@@ -3,6 +3,7 @@
 // graph and navigation as every other app view. The readings stay in inspect;
 // this is only the app's host adapter, not a second inspector or registry.
 import { createElement as h, type ReactNode, useMemo } from 'react'
+import { contributed } from '@yaks/render'
 import { define, prepared, resolve } from '@yaks/render'
 import { signal } from '@preact/signals-core'
 import { useObserved } from '@yaks/ux'
@@ -251,6 +252,7 @@ export let InspectPage = (
  * inspector views, the pages it lists in the sidebar, the owner's home page,
  * tabs on what its views draw, and the glyphs those wear. */
 export type Facet = {
+  package?: string
   views?: import('@yaks/render').Registry<
     Entry | import('@yaks/inspect').View
   >
@@ -282,12 +284,15 @@ export let contributedViews = async (facets: Facet[]): Promise<Entry[]> =>
       ? await f.componentViews()
       : f.componentViews
     let adapted = new Set<unknown>(views)
-    return (await prepared(define([
+    let entries = [
       ...adaptViews(views),
       ...[...f.views?.renderers ?? [], ...components?.renderers ?? []].filter((
         r,
       ): r is Entry => !adapted.has(r)),
-    ]))).renderers
+    ]
+    return (await prepared(
+      define(f.package ? contributed(f.package, entries) : entries),
+    )).renderers
   }))).flat()
 
 /** Take in what the configured packages offer, before the app paints: their

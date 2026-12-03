@@ -7,7 +7,7 @@
 //    before a rename, until another of N's words takes it;
 // 2. a word N uses by that label: one a namespace it names in `uses` declares,
 //    such as another app of its space;
-// 3. the one other word by that label.
+// 3. base package words by that label, then another word when no package has it.
 //
 // Read in no namespace, a bare label means the one word by that label. A tier
 // that holds several is ambiguous, and refused with the full labels to write
@@ -87,7 +87,9 @@ export let reading = (
       if (pick.length) return pick
     }
     let near = all.filter(used)
-    return near.length ? near : all
+    if (near.length) return near
+    let base = all.filter((w) => w.ns?.label?.startsWith('@'))
+    return base.length ? base : all
   }
   // A full label: its namespace's word by that label, else the one that was
   // called it.

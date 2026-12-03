@@ -8,8 +8,8 @@ import type {
   NamedTool,
   Plugin,
 } from '@yaks/graph'
-import type { graph } from '@yaks/graph'
-import { type Clock, groupBy, id } from '@yaks/fp'
+import { type graph, namesBetween, toolIn, transactionIn } from '@yaks/graph'
+import { after, type Clock, groupBy, id } from '@yaks/fp'
 import { toolName } from '@yaks/graph/call'
 import { loadTools, type Search, tier } from '@yaks/graph/tools'
 import type { Reply, Runner, runner } from '@yaks/tools'
@@ -443,7 +443,9 @@ export let assemble = (
         defer: (release) => void releases.push(release),
         config,
         roles,
-        vocab,
+        get vocab() {
+          return g?.vocab ?? vocab
+        },
         derived,
         anatomy: () => {
           if (makeTools) host.tools
@@ -546,6 +548,14 @@ export let assemble = (
           return replying
         },
       }
+      let forPackage = (label: string): Host => {
+        let ns = { label }
+        if (vocab.in(ns) === vocab) return host
+        return Object.create(host, {
+          vocab: { get: () => (g?.vocab ?? vocab).in(ns) },
+          graph: { get: () => host.graph.in(ns) },
+        })
+      }
       for (let [ui, , plugin] of dressed) {
         observed.observe({
           package: plugin,
@@ -597,10 +607,11 @@ export let assemble = (
         // Vocabulary facets and graph-owned documents are the declarations.
         // A graph plugin's legacy document must not reintroduce words or rules
         // that selection omitted, or that the graph's own declarations shadow.
-        let made = (r.plugins?.(host, options) ?? []).map((p) =>
+        let made = (r.plugins?.(forPackage(plugin), options) ?? []).map((p) =>
           onGraph({
             ...p,
             vocab: [],
+            namespace: { label: plugin },
           })
         )
         observed.graph(plugin, made)
@@ -646,7 +657,7 @@ export let assemble = (
           let omitted = omissions[i]
           for (
             let [name, run] of Object.entries(
-              mod.effects?.(host, options) ?? {},
+              mod.effects?.(forPackage(plugin), options) ?? {},
             )
           ) {
             // A selected-out declaration is intentionally absent, even where
@@ -659,7 +670,27 @@ export let assemble = (
             if (!declared.has(name)) throw undeclared(plugin, name)
             if (by.has(name)) throw twice(name, [by.get(name)!, plugin])
             by.set(name, plugin)
-            code[name] = run
+            code[name] = (event, tx, write, attempt) => {
+              let local = host.graph.in({ label: plugin })
+              let names = namesBetween(g!.vocab, local.vocab)
+              let inward = namesBetween(local.vocab, g!.vocab)
+              let name = names.comp(event.name)
+              return run(
+                {
+                  ...event,
+                  name,
+                  touched: event.touched?.map(names.comp),
+                  before: event.before && names.read([event.before])[0],
+                  comp: event.comp && names.read([{
+                    entity: event.entity,
+                    [event.name]: event.comp,
+                  }])[0][name] as Comp,
+                },
+                transactionIn(tx, g!.vocab, local.vocab),
+                (bs) => after(write(inward.write(bs)), names.read),
+                attempt,
+              )
+            }
           }
         }
         fx.handle(code)
@@ -717,7 +748,8 @@ export let assemble = (
           if (facets !== undefined && !facets.includes('tools')) continue
           let tools = loadTools(docs, async () => {
             let code = await observedLoad(plugin, 'tools')
-            let runs = code?.runs?.(host, optionsOf(plugin, options)) ?? {}
+            let runs =
+              code?.runs?.(forPackage(plugin), optionsOf(plugin, options)) ?? {}
             let declarations = toolsIn(docs)
             let names = declarations.map((d) => d.name ?? toolName(d))
             let joined = declarations.filter((d) =>
@@ -732,7 +764,7 @@ export let assemble = (
               joined.length == names.length ? joined : [],
             )
             return runs
-          })
+          }).map((tool) => ({ ...tool, ...toolIn(tool, plugin) }))
           sources.set(plugin, [...sources.get(plugin) ?? [], ...tools])
         }
         return registry([...sources].map(([name, tools]) => ({ name, tools })))

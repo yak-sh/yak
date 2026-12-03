@@ -49,3 +49,21 @@ export let extendsVocab = (was: Vocab, next: Vocab): boolean => {
       schemas.every((s) => added.some((n) => same(s, n)))
   })
 }
+
+/** Whether the new labels can be read over the standing layout. Words
+ * without identities keep their storage names and cannot move here. */
+export let relabelsVocab = (was: Vocab, next: Vocab): boolean =>
+  was.all.length === next.all.length && was.all.every((name) => {
+    let id = was.comp(name)?.id
+    let word = id && next.word(id)
+    let comp = word && 'comp' in word ? word.comp : name
+    if (!next.comp(comp) || was.stored(name) !== next.stored(comp)) return false
+    let props = was.props(name)
+    return props.length === next.props(comp).length && props.every((p) => {
+      let prior = was.prop(name, p)!
+      let fresh = next.prop(comp, prior.id ?? p)
+      return !!fresh && was.stored(name, p) === next.stored(comp, fresh.prop) &&
+        prior.category === fresh.category && prior.scalar === fresh.scalar &&
+        prior.affinity === fresh.affinity && prior.computed === fresh.computed
+    })
+  })

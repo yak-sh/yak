@@ -21,6 +21,7 @@ import {
   rendering,
   resolve,
   type Selection,
+  viewIn,
 } from '@yaks/render'
 import {
   committed,
@@ -151,6 +152,49 @@ export let renderSelected = <E>(
     },
   }
   if ('Render' in renderer) {
+    let words = viewIn(renderer, vocab)
+    if (words) {
+      let e = props?.e as unknown
+      let local = words.into.read([bundle])[0]
+      if (e && typeof e == 'object' && e !== bundle) {
+        let { entity: _, ...components } = local
+        let value = { ...e } as Record<string, unknown>
+        for (let name of Object.keys(bundle)) {
+          if (name in value && words.into.comp(name) != name) delete value[name]
+        }
+        local = { ...value, ...components } as Bundle
+      }
+      let comp = context.comp
+      return h(renderer.Render, {
+        ...context,
+        ...props,
+        e: local as E,
+        vocab: words.local,
+        comp: comp && words.into.comp(comp),
+        prop: comp && context.prop
+          ? words.into.prop(comp, context.prop)
+          : context.prop,
+        onPatch: ctx.onPatch &&
+          ((patch: Parameters<NonNullable<Events['onPatch']>>[0]) => {
+            let [{ entity: _, ...out }] = words.out.write([{
+              ...patch,
+              entity: bundle.entity,
+            }])
+            ctx.onPatch!(out as typeof patch, bundle)
+          }),
+        render: (view: string, overrides?: Context) =>
+          context.render!(
+            view,
+            overrides && {
+              ...overrides,
+              comp: overrides.comp && words.out.comp(overrides.comp),
+              prop: overrides.comp && overrides.prop
+                ? words.out.prop(overrides.comp, overrides.prop)
+                : overrides.prop,
+            },
+          ),
+      })
+    }
     // Without explicit props the public overload requires E to be Bundle.
     return h(
       renderer.Render,

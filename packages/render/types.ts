@@ -7,7 +7,7 @@
 
 import type { Bundle } from '@yaks/match'
 import type { Query } from '@yaks/query'
-import type { Vocab } from '@yaks/vocab'
+import type { Namespace, Vocab } from '@yaks/vocab'
 import type { ArchetypeLookup } from './archetype.ts'
 
 /** A node the backend built, literal content, an empty child, or nested
@@ -52,6 +52,7 @@ export type RenderContext<Node> = Context & {
  * backend defines itself. */
 export type Registration = {
   view: string
+  namespace?: Namespace
   match: Query | true
   /** Additional entities this view reads, supplied by the host. */
   needs?: (bundle: Bundle) => string[]

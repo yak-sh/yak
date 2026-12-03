@@ -7,6 +7,7 @@ import { description as toolsAbout, toolsDoc } from '@yaks/tools/vocab'
 import { docs as machineDocs } from '@yaks/machine/vocab'
 import { docs as fileDocs } from '@yaks/file/vocab'
 import { gitDoc } from '@yaks/git/vocab'
+import { idOf } from '@yaks/vocab'
 import { narrow, type VocabDoc } from '@yaks/vocab/runtime'
 
 /** Select definitions without changing their schemas or document metadata.
@@ -33,18 +34,24 @@ export let selected = (
 /** A graph's own component declarations replace the plugins' declarations
  * and extensions of those components. Its extensions still add to plugins. */
 export let beneath = (docs: VocabDoc[], own: VocabDoc[]): VocabDoc[] => {
-  let mine = new Set(
+  let mine = new Map(
     own.flatMap((d) =>
       Object.entries(d.$defs ?? {}).filter(([, s]) =>
         s.component === true && s.extends !== true
-      ).map(([name]) => name)
+      ).map(([name, schema]) => [name, { doc: d, schema }] as const)
     ),
   )
   let replaced = new Set<string>()
   return docs.map((d) =>
     narrow(d, (name) => {
       let s = d.$defs![name]
-      if (!mine.has(name) || s.component !== true) return true
+      let local = mine.get(name)
+      if (!local || s.component !== true) return true
+      let here = idOf(s.$id), there = idOf(local.schema.$id)
+      if (
+        here && there && here !== there && d.label && local.doc.label &&
+        d.label !== local.doc.label
+      ) return true
       // A shadow cannot conceal two plugins declaring the same component.
       // The vocabulary loader checks every declaration we retain.
       if (s.extends !== true) {

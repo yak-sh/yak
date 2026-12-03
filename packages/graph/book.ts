@@ -22,6 +22,7 @@ export let book = (
   storage: Pick<Storage, 'tx'>,
   vocab: Vocab,
   bundles: Bundle[],
+  reader = vocab,
 ): Eid[] | Promise<Eid[]> => {
   for (let b of bundles) {
     for (let k of Object.keys(b)) {
@@ -42,7 +43,7 @@ export let book = (
         found.filter((b) => !dead(b)).map((b) => b.entity.eid),
       )
       let here = bundles.filter((b) => standing.has(b.entity.eid))
-      preconditions(here, found, vocab)
+      preconditions(here, found, vocab, reader)
       let gone = here.filter(dead).map((b) => b.entity)
       let patched = here.filter((b) => !dead(b) && comps(b).length)
         .map((b) => ({ entity: b.entity, ...Object.fromEntries(comps(b)) }))

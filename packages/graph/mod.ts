@@ -117,3 +117,10 @@ export * from './declared.ts'
 // `graph_schema` answers. No runtime of its own, so a browser tab that wants
 // the index pays nothing for it.
 export * from './schema.ts'
+
+export {
+  namesBetween,
+  namespaceViews,
+  toolIn,
+  transactionIn,
+} from './namespace.ts'

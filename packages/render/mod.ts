@@ -49,6 +49,8 @@ import type { Query } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab/runtime'
 import { type ArchetypeLookup, archetypeMatch, drawable } from './archetype.ts'
 export type { ArchetypeLookup } from './archetype.ts'
+import { matchIn } from './namespace.ts'
+export { contributed, needsIn, viewIn } from './namespace.ts'
 import { projection, propVocab } from './prop.ts'
 import type {
   Action,
@@ -156,7 +158,7 @@ let best = <R extends Registration>(
   let top: R | undefined
   let max = -Infinity
   for (let r of pool) {
-    if (!matches(r.match, bundle, vocab, archetypes)) continue
+    if (!matches(matchIn(r, vocab), bundle, vocab, archetypes)) continue
     // Shift the whole query tier so an empty conjunction beats the catch-all
     // while still ranking below every query with clauses.
     let score = r.match === true ? 0.5 : 1 + r.match.clauses.length

@@ -4,6 +4,7 @@
 // components (@yaks/ux) are handed at the root: what a bundle they emit
 // writes, where their own state lives (the page's graph, ./fields.tsx), and
 // where what the person types waits (their drafts, ./drafts.ts).
+import { needsIn } from '@yaks/render'
 import {
   actions,
   applicable as offered,
@@ -220,7 +221,7 @@ let Portable = ({ e, b, ctx, entry }: {
   ctx: Context & Events
   entry: PortableRenderer
 }) => {
-  useRows([e.eid, ...entry.needs?.(b) ?? []])
+  useRows([e.eid, ...needsIn(entry, b, vocab)])
   return mount(e, b, entry, ctx)
 }
 

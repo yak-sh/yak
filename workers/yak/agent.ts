@@ -1,4 +1,4 @@
-import { applyOptions } from '@yaks/graph'
+import { applyOptions, namespaceViews } from '@yaks/graph'
 import { reacquire, timedFor } from './tool.ts'
 // The agent door's two halves (T-33812), so mcp.ts is a mount and nothing
 // else: the caller's reach as one `Graph`, and the platform's own tools as a
@@ -911,6 +911,7 @@ export let reaching = async (
     reachWrite(ctx, reach, bundles, opts?.check === true)
   let self: Graph = {
     vocab,
+    in: (ns, reader) => views(ns, reader),
     extend: () => false,
     worn: () => false,
     storage,
@@ -953,5 +954,6 @@ export let reaching = async (
       throw new Refused('a reach holds no bookkeeping of its own to book')
     },
   }
+  let views = namespaceViews(self)
   return self
 }

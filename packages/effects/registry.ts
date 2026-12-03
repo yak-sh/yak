@@ -68,7 +68,13 @@ import {
   limit,
   parse,
 } from '@yaks/query'
-import { type EffectDecl, effectsIn, type Vocab } from '@yaks/vocab'
+import {
+  type EffectDecl,
+  effectsIn,
+  namespaceOf,
+  type Vocab,
+} from '@yaks/vocab'
+import { reworded, rewordedPath } from '@yaks/query'
 import {
   BEFORE,
   type Before,
@@ -511,7 +517,25 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
   }
 
   // The declared effects, one slot per trigger, all under the effect's name.
-  for (let effect of effectsIn(vocab.docs)) {
+  effectsIn(vocab.docs)
+  let declared = vocab.docs.flatMap((doc) => {
+    let local = vocab.in(namespaceOf(doc))
+    return effectsIn(doc).map((effect) => {
+      if (local === vocab) return effect
+      for (let key of ['created', 'changed', 'removed'] as const) {
+        if (effect[key]) {
+          effect[key] = effect[key].map((path) =>
+            rewordedPath(path, local, vocab)
+          )
+        }
+      }
+      for (let key of ['match', 'target', 'eligible', 'active'] as const) {
+        if (effect[key]) effect[key] = reworded(effect[key], local, vocab)
+      }
+      return effect
+    })
+  })
+  for (let effect of declared) {
     let query = effect.eligible
     let eligible: Slot['eligible'] = query
       ? (eid, tx) =>
@@ -964,6 +988,7 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
 
   let fx: Effects = {
     name: opts.name ?? '@yaks/effects',
+    namespace: null,
     admission: () => true,
     // The generation counter an effect's own write carries (write.ts `ORIGIN`)
     // comes back in through `apply()` like any other request, so this plugin

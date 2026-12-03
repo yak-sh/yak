@@ -55,3 +55,4 @@ export {
   type Statements,
   statements,
 } from './statements.ts'
+export { backingsIn, derivedIn } from './namespace.ts'

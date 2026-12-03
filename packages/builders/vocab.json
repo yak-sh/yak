@@ -13,6 +13,7 @@
         "query": {
           "$id": "urn:uuid:714551bd-58e1-48e9-9505-d01e67d652bd",
           "type": "string",
+          "format": "query",
           "description": "query whose outer bindings each name a build"
         },
         "to": {

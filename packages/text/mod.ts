@@ -8,7 +8,7 @@
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * import { define } from '@yaks/render'
+import { define } from '@yaks/render'
  * import { loadVocab } from '@yaks/vocab'
  * import { render } from '@yaks/text'
  *
@@ -29,6 +29,7 @@ import {
   type Bundle,
   type Child,
   type Context,
+  needsIn,
   type Registry,
   type RenderContext,
   rendering,
@@ -67,7 +68,7 @@ export let tree = (
       tree(registry, bundle, view, vocab, { ...ctx, ...overrides }),
   }
   let selected = resolve(registry, bundle, view, vocab, context)
-  context.needed?.(selected?.needs?.(bundle) ?? [])
+  context.needed?.(selected ? needsIn(selected, bundle, vocab) : [])
   return selected
     ? rendering(selected, context)?.(bundle, h, context) ?? null
     : null

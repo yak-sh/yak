@@ -10,27 +10,46 @@
 // word with no `$id` yet) is kept as written.
 
 import type { Vocab } from '@yaks/vocab'
-import type { Clause } from './ast.ts'
+import type { And, Clause, Value } from './ast.ts'
+import { type MatchPart, parseMatch } from './multi.ts'
 import { parse } from './parse.ts'
 import { stringify } from './stringify.ts'
 
 // A path turned name by name, from the component whose property may come
 // first (a reverse test's child, past its association): the names, and the
 // component the path ends on.
-type Turn = (path: string[], from?: string) => [string[], string?]
+type Turn = {
+  path: (path: string[], from?: string) => [string[], string?]
+  kind: (name: string) => string
+}
+let kindValue = (value: Value, kind: Turn['kind']): Value => {
+  if (value.kind == 'scalar') return { ...value, raw: kind(value.raw) }
+  if (value.kind == 'list') {
+    return {
+      ...value,
+      items: value.items.map((v) =>
+        v.kind == 'scalar' ? { ...v, raw: kind(v.raw) } : v
+      ),
+    }
+  }
+  return value
+}
 
 // The clauses with every path turned. Unturned, a clause is itself.
 let turned = (c: Clause, turn: Turn, from?: string): Clause => {
-  let one = (path: string[]) => turn(path, from)[0]
+  let one = (path: string[]) => turn.path(path, from)[0]
   switch (c.kind) {
     case 'and':
     case 'or':
       return { ...c, clauses: c.clauses.map((x) => turned(x, turn, from)) }
     case 'pred': {
-      let [path, at] = turn(c.path, from)
+      let [path, at] = turn.path(c.path, from)
       return {
         ...c,
         path,
+        ...c.path.length == 1 && c.path[0] == 'kind' && c.op == '=' && c.value
+          ? { value: kindValue(c.value, turn.kind) }
+          : {},
         ...c.where ? { where: turned(c.where, turn, at) } : {},
       }
     }
@@ -63,9 +82,75 @@ let turned = (c: Clause, turn: Turn, from?: string): Clause => {
 }
 
 let rewritten = (q: string, turn: Turn): string => {
-  let tree = parse(q, { hashResources: true })
-  let out = turned(tree, turn)
-  return JSON.stringify(out) == JSON.stringify(tree) ? q : stringify(out)
+  let opts = { hashResources: true }
+  let changed = false
+  let rewrite = (part: MatchPart): MatchPart => {
+    if (part.kind == 'collection') {
+      return { ...part, parts: part.parts.map(rewrite) }
+    }
+    let out = turned(part.query, turn)
+    changed ||= JSON.stringify(out) != JSON.stringify(part.query)
+    return { ...part, query: out as And }
+  }
+  let print = (part: MatchPart): string =>
+    part.kind == 'pattern'
+      ? stringify(part.query)
+      : (part.none ? '![' : '[') + part.parts.map(print).join('; ') + ']'
+  let parts: MatchPart[]
+  try {
+    parts = [{ kind: 'pattern', query: parse(q, opts) }]
+  } catch (error) {
+    try {
+      parts = parseMatch(q, opts)
+    } catch {
+      throw error
+    }
+  }
+  let out = parts.map(rewrite)
+  return changed ? out.map(print).join('; ') : q
+}
+
+let pathBy = (v: Vocab, word: (name: string, id?: string) => string): Turn => {
+  let kindOf = (name: string) => {
+    let kind = v.kind(name)
+    return word(kind?.name ?? name, kind?.id)
+  }
+  let path: Turn['path'] = (path, from) => {
+    let at = from
+    let out = path.map((name) => {
+      let p = at ? v.prop(at, name) : undefined
+      let assoc = !p && v.assoc(name)
+      let comp = !p && !assoc ? v.held(name) : undefined
+      at = assoc ? assoc.comp : comp
+      if (p) return word(p.prop, p.id)
+      if (comp) return word(comp, v.comp(comp)?.id)
+      if (assoc) return name
+      return kindOf(name)
+    })
+    return [out, at]
+  }
+  return { path, kind: kindOf }
+}
+
+let translating = (from: Vocab, to: Vocab): Turn =>
+  pathBy(from, (name, id) => {
+    let w = id && to.word(id)
+    return !w ? name : 'kind' in w ? w.kind : w.prop ?? w.comp
+  })
+
+/** A query path written in another vocabulary's labels. */
+export let rewordedPath = (path: string, from: Vocab, to: Vocab): string =>
+  from === to ? path : translating(from, to).path(path.split('.'))[0].join('.')
+
+/** The same query in another vocabulary's labels. Built queries stay built. */
+export let reworded = <Q extends string | Clause>(
+  q: Q,
+  from: Vocab,
+  to: Vocab,
+): Q => {
+  if (from === to) return q
+  let turn = translating(from, to)
+  return (typeof q == 'string' ? rewritten(q, turn) : turned(q, turn)) as Q
 }
 
 /**
@@ -97,36 +182,17 @@ let rewritten = (q: string, turn: Turn): string => {
  * ```
  */
 export let identified = (q: string, v: Vocab): string =>
-  rewritten(q, (path, from) => {
-    let out: string[] = []
-    let at = from
-    for (let name of path) {
-      let p = at ? v.prop(at, name) : undefined
-      let assoc = !p && v.assoc(name)
-      let comp = !p && !assoc ? v.held(name) : undefined
-      out.push(
-        p
-          ? p.id ?? name
-          : comp
-          ? v.comp(comp)?.id ?? name
-          : assoc
-          ? name
-          : v.kind(name)?.id ?? name,
-      )
-      at = assoc ? assoc.comp : comp
-    }
-    return [out, at]
-  })
+  rewritten(q, pathBy(v, (name, id) => id ?? name))
 
 /**
  * A kept query written in a reader's labels: each identity as the name `v`'s
  * reader writes its word by, bare where that reads back to it and in full
  * otherwise. Every other name is kept as written.
  */
-export let labeled = (q: string, v: Vocab): string =>
-  rewritten(q, (path) => [
-    path.map((name) => {
-      let w = v.word(name)
-      return !w ? name : 'kind' in w ? w.kind : w.prop ?? w.comp
-    }),
-  ])
+export let labeled = (q: string, v: Vocab): string => {
+  let label = (name: string) => {
+    let w = v.word(name)
+    return !w ? name : 'kind' in w ? w.kind : w.prop ?? w.comp
+  }
+  return rewritten(q, { path: (path) => [path.map(label)], kind: label })
+}

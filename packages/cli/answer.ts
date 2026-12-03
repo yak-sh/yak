@@ -20,8 +20,10 @@ import { type Built, joined as among, type Line, line, sub } from '@yaks/query'
 import { human, idOf, short } from '@yaks/id'
 import { homeOf } from '@yaks/reach'
 import {
+  contributed,
   define,
   type H,
+  needsIn,
   prepared,
   type Registry,
   type RenderContext,
@@ -178,10 +180,10 @@ export async function registry(
         ? await m.componentViews()
         : m?.componentViews
       : undefined
-    let views = define([
+    let views = define(contributed(plugin, [
       ...m?.views?.renderers ?? [],
       ...faces?.renderers ?? [],
-    ])
+    ]))
     observe?.({
       package: plugin,
       facet: 'views',
@@ -236,10 +238,10 @@ export let terminal = async (
       bound: true,
       value: m,
     })
-    return m
+    return contributed(plugin, m?.views?.renderers ?? [])
   }))
   return prepared(define([
-    ...own.flatMap((m) => m?.views?.renderers ?? []),
+    ...own.flat(),
     ...(await registry(plugins, load, observe, true)).renderers,
   ]))
 }
@@ -360,9 +362,10 @@ export let referenced = (
   for (let b of answer) {
     let view = b.entity.eid == page ? 'Page' : 'Tile'
     for (let [, , eid] of refsOf(vocab, b)) if (!held.has(eid)) out.add(eid)
-    for (
-      let eid of views ? resolve(views, b, view, vocab)?.needs?.(b) ?? [] : []
-    ) if (!held.has(eid)) out.add(eid)
+    let chosen = views && resolve(views, b, view, vocab)
+    for (let eid of chosen ? needsIn(chosen, b, vocab) : []) {
+      if (!held.has(eid)) out.add(eid)
+    }
   }
   return [...out]
 }

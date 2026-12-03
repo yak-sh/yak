@@ -49,7 +49,31 @@ import { type Restored, restoreFields } from './trash.ts'
 // wrote inside the transaction is never left believing its rows are still
 // there.
 
-import { extendsVocab, rulesIn, syncOf, type Vocab } from '@yaks/vocab'
+import {
+  extendsVocab,
+  type Namespace,
+  namespaceOf,
+  type Reader,
+  relabelsVocab,
+  rulesIn,
+  syncOf,
+  type Vocab,
+} from '@yaks/vocab'
+import { reworded } from '@yaks/query'
+import {
+  hookIn,
+  namesBetween,
+  namespaceOfPlugin,
+  namespaceViews,
+  ruleIn,
+  transactionIn,
+  writeReading,
+} from './namespace.ts'
+import {
+  keepAcceptedQueries,
+  keepQueries,
+  labelQueries,
+} from './query-values.ts'
 import {
   type Context,
   context,
@@ -360,9 +384,15 @@ let lending = (
 export type Graph = {
   /** the component vocabulary this graph uses */
   vocab: Vocab
+  /** Read and write in another vocabulary namespace on the same graph. */
+  in: (ns?: Namespace, reader?: Reader) => Graph
   /** Adopt a vocabulary that only adds words, retaining this graph, its
    * storage, rows and plugins. False leaves both graph and storage unchanged. */
   extend: (next: Vocab) => boolean
+  /** Rebind the vocabulary after an identity-preserving rename. */
+  reload?: (next: Vocab) => boolean
+  /** Observe a new vocabulary on this graph. */
+  onVocabulary?: (changed: (previous: Vocab) => void) => () => void
   /** Whether a value of this property means its entity wears the
    * component (its storage's `worn`; no by default). */
   worn: (comp: string, prop: string) => boolean
@@ -459,7 +489,7 @@ export type Graph = {
    * derives from, such as an effect's run (@yaks/effects pool.ts). A changed
    * `$was` throws {@link Stale}, as `apply()` does. → the eids written: one
    * already gone is not. */
-  book: (bundles: Bundle[]) => Eid[] | Promise<Eid[]>
+  book: (bundles: Bundle[], reader?: Vocab) => Eid[] | Promise<Eid[]>
   /** The graph's branches, where its host gives them ({@link
    * Options.branches}). A read or write naming one (`branch`) runs on that
    * branch's graph. */
@@ -500,6 +530,7 @@ export type Access =
 // One step of the pipeline: the bundles in, the bundles the next step sees
 // out.
 type Step = (bundles: Bundle[]) => Bundle[] | Promise<Bundle[]>
+type HookCall = [Plugin, Hook]
 type Timing = <T>(
   name: Phase | 'gather' | 'transaction' | 'compose' | 'flush',
   run: () => T | Promise<T>,
@@ -573,7 +604,16 @@ let pointing = <T>(
 let declaredRules = new WeakMap<Vocab, ReturnType<typeof rulesIn>>()
 let declaredIn = (vocab: Vocab) => {
   let held = declaredRules.get(vocab)
-  if (!held) declaredRules.set(vocab, held = rulesIn(vocab.docs))
+  if (!held) {
+    rulesIn(vocab.docs)
+    held = vocab.docs.flatMap((doc) =>
+      rulesIn(doc).map((r) => ({
+        ...r,
+        match: reworded(r.match, vocab.in(namespaceOf(doc)), vocab),
+      }))
+    )
+    declaredRules.set(vocab, held)
+  }
   return held
 }
 
@@ -584,15 +624,34 @@ let declaredIn = (vocab: Vocab) => {
  */
 export let graph = (opts: Options): Graph => {
   let { vocab } = opts
-  let storage = lentStorage(opts.storage, opts.reader)
+  let lent = opts.reader && {
+    ...opts.reader,
+    answering: () => lendingReads && (opts.reader?.answering?.() ?? true),
+  }
+  let lendingReads = true
+  let storage = lentStorage(opts.storage, lent)
+  let vocabularyListeners = new Set<(previous: Vocab) => void>()
   let plugins = [...(opts.plugins ?? [])]
   let report = opts.report ?? failed
   let mint = opts.mint ?? (() => fresh() as Eid)
   let clock = opts.clock ?? system
   let committed = detached(storage)
 
-  let phaseHooks = new Map<Phase, [string, Hook][]>()
+  let phaseHooks = new Map<Phase, HookCall[]>()
   let phaseRules = new Map<Phase, Rule[]>()
+  let scoped = <T extends object>(bind: (plugin: Plugin, entry: T) => T) => {
+    let seen = new WeakMap<Plugin, WeakMap<T, T>>()
+    return (plugin: Plugin, entry: T) => {
+      let entries = seen.get(plugin)
+      if (!entries) seen.set(plugin, entries = new WeakMap())
+      let bound = entries.get(entry)
+      if (!bound) entries.set(entry, bound = bind(plugin, entry))
+      return bound
+    }
+  }
+  let scopingHooks = () => scoped((p, h: Hook) => hookIn(g, p, h))
+  let scopingRules = () => scoped((p, r: Rule) => ruleIn(vocab, p, r))
+  let scopedHook = scopingHooks(), scopedRule = scopingRules()
   let declarations: Ready[] = []
   let defaultDeclarations: Ready[] = []
   let noRules: Rule[] = []
@@ -601,6 +660,9 @@ export let graph = (opts: Options): Graph => {
   // Every content-addressed component's id-deriving function, by component
   // name (identity.ts). Read once per apply, so a plugin registered later is
   // included.
+  let canonical = namesBetween(vocab, vocab)
+  let keep = keepQueries(vocab)
+  let label = labelQueries(vocab)
   let derives = (): Record<string, Derive> => deriving(vocab, plugins)
 
   // Every read this batch is going to need: the core's own — every entity the
@@ -636,9 +698,18 @@ export let graph = (opts: Options): Graph => {
         hint: true,
       }]
       : [],
-    ...plugins.flatMap((p) =>
-      p.wants?.(bundles, { graph: g, admission }) ?? []
-    ),
+    ...plugins.flatMap((p) => {
+      if (!p.wants) return []
+      let view = g.in(namespaceOfPlugin(p))
+      if (view === g) return p.wants(bundles, { graph: g, admission })
+      let inward = namesBetween(view.vocab, vocab)
+      let local = namesBetween(vocab, view.vocab).bundles(bundles)
+      return p.wants(local, { graph: view, admission }).map((ask) => ({
+        ...ask,
+        ...ask.select ? { select: inward.components(ask.select) } : {},
+        ...ask.comps ? { comps: inward.components(ask.comps) } : {},
+      }))
+    }),
   ]
 
   let certified = (bundles: Bundle[]) =>
@@ -663,20 +734,20 @@ export let graph = (opts: Options): Graph => {
     )
 
   // The hooks registered on a phase, in plugin registration order.
-  let hooks = (phase: Phase): [string, Hook][] => {
+  let hooks = (phase: Phase): HookCall[] => {
     let found = phaseHooks.get(phase)
     let i = 0
     let same = !!found
     for (let p of plugins) {
       let h = p.hooks?.[phase]
       if (!h) continue
-      if (found?.[i]?.[0] !== p.name || found?.[i]?.[1] !== h) same = false
+      if (found?.[i]?.[0] !== p || found?.[i]?.[1] !== h) same = false
       i++
     }
     if (!same || found!.length != i) {
       found = plugins.flatMap((p) => {
         let h = p.hooks?.[phase]
-        return h ? [[p.name, h] as [string, Hook]] : []
+        return h ? [[p, h] as HookCall] : []
       })
       phaseHooks.set(phase, found)
     }
@@ -707,8 +778,13 @@ export let graph = (opts: Options): Graph => {
     if (!plugins.length && declarationKey !== undefined) return declarations
     let vocabRules = declaredIn(vocab)
     let theirs = plugins.flatMap((p) => [
-      ...(p.declared ?? []),
-      ...rulesIn((p.vocab ?? []).filter((d) => !loaded.has(d))),
+      ...[
+        ...p.declared ?? [],
+        ...rulesIn((p.vocab ?? []).filter((d) => !loaded.has(d))),
+      ].map((r) => ({
+        ...r,
+        match: reworded(r.match, vocab.in(namespaceOfPlugin(p)), vocab),
+      })),
     ])
     let key = theirs.length ? JSON.stringify(theirs) : ''
     if (key !== declarationKey) {
@@ -731,13 +807,15 @@ export let graph = (opts: Options): Graph => {
     for (let p of plugins) {
       for (let r of p.rules ?? []) {
         if (r.phase != phase) continue
-        if (found?.[i] !== r) same = false
+        if (found?.[i] !== scopedRule(p, r)) same = false
         i++
       }
     }
     if (!same || found!.length != i) {
-      found = plugins.flatMap((p) => p.rules ?? []).filter((r) =>
-        r.phase == phase
+      found = plugins.flatMap((p) =>
+        (p.rules ?? []).filter((r) => r.phase == phase).map((r) =>
+          scopedRule(p, r)
+        )
       )
       phaseRules.set(phase, found)
     }
@@ -792,12 +870,14 @@ export let graph = (opts: Options): Graph => {
     run: Run,
     name: Phase,
     tx: Tx,
-    calls: [string, Hook][],
+    calls: HookCall[],
     bundles: Bundle[],
     start = 0,
   ): Bundle[] | Promise<Bundle[]> => {
     for (let i = start; i < calls.length; i++) {
-      let [plugin, h] = calls[i]
+      let [owner, original] = calls[i]
+      let plugin = owner.name
+      let h = scopedHook(owner, original)
       if (!relevant(h, bundles)) continue
       let out = run.tracing && live(run.tracing) && peek(g)
         ? run.timed(
@@ -835,7 +915,7 @@ export let graph = (opts: Options): Graph => {
     core: Step | undefined,
     of: ((eid: Eid) => Bundle | undefined) | undefined,
     rules: Rule[],
-    calls: [string, Hook][],
+    calls: HookCall[],
     bundles: Bundle[],
   ): Bundle[] | Promise<Bundle[]> => {
     if (core) {
@@ -862,7 +942,10 @@ export let graph = (opts: Options): Graph => {
         of,
         tracing,
         owner: tracing
-          ? (r) => plugins.find((p) => p.rules?.includes(r))?.name
+          ? (r) =>
+            plugins.find((p) =>
+              p.rules?.some((original) => scopedRule(p, original) === r)
+            )?.name
           : undefined,
       })
       if (isPromise(out)) {
@@ -914,7 +997,7 @@ export let graph = (opts: Options): Graph => {
       return {
         ...tx,
         patch: (made) =>
-          after(referring(formed(made), tx, pending), (b) => tx.patch(b)),
+          after(referring(keep(formed(made)), tx, pending), (b) => tx.patch(b)),
       }
     }
     let outside = traced(protecting(committed))
@@ -965,7 +1048,8 @@ export let graph = (opts: Options): Graph => {
       resources,
       now: began,
       timed,
-      admit: (b, tx, pending) => referring(admit(b, vocab, true), tx, pending),
+      admit: (b, tx, pending) =>
+        referring(keep(admit(b, vocab, true)), tx, pending),
       actors: (b, tx) => actors(b, tx),
     }
 
@@ -1016,7 +1100,7 @@ export let graph = (opts: Options): Graph => {
       let rules: [string, Rule][] = []
       for (let p of plugins) {
         for (let r of p.rules ?? []) {
-          if (r.phase == 'effect') rules.push([p.name, r])
+          if (r.phase == 'effect') rules.push([p.name, scopedRule(p, r)])
         }
       }
       // Rules see the whole entity, including components this write left out.
@@ -1069,8 +1153,10 @@ export let graph = (opts: Options): Graph => {
       let made = rules.length ? observed('graph', applied, observing) : applied
       return after(made, (b) =>
         after(
-          each(hooks('effect'), b, (out, [plugin, hook]) =>
-            !relevant(hook, out)
+          each(hooks('effect'), b, (out, [owner, original]) => {
+            let plugin = owner.name
+            let hook = scopedHook(owner, original)
+            return !relevant(hook, out)
               ? out
               : observed(plugin, out, () =>
                 tracing && live(tracing) && peek(g)
@@ -1087,9 +1173,9 @@ export let graph = (opts: Options): Graph => {
                   : hook(out, outside, undefined, {
                     graph: g,
                     transaction: run.transaction,
-                  }))),
-          () =>
-            b,
+                  }))
+          }),
+          () => b,
         ))
     }
 
@@ -1100,7 +1186,9 @@ export let graph = (opts: Options): Graph => {
     // rollback runs them, because a hook that wrote inside the transaction has
     // to be told its rows are gone, whatever ended it.
     let auditing = (bundles: Bundle[], err: unknown) =>
-      each(hooks('audit'), bundles, (b, [plugin, hook]) => {
+      each(hooks('audit'), bundles, (b, [owner, original]) => {
+        let plugin = owner.name
+        let hook = scopedHook(owner, original)
         if (!relevant(hook, b)) return b
         try {
           let out = tracing && live(tracing) && peek(g)
@@ -1238,8 +1326,8 @@ export let graph = (opts: Options): Graph => {
                       run,
                       'precondition',
                       held,
-                      plugins.flatMap((p): [string, Hook][] =>
-                        p.authorize ? [[p.name, p.authorize]] : []
+                      plugins.flatMap((p): HookCall[] =>
+                        p.authorize ? [[p, p.authorize]] : []
                       ),
                       b,
                     ),
@@ -1249,7 +1337,7 @@ export let graph = (opts: Options): Graph => {
                   'precondition',
                   held,
                   (b) =>
-                    after(guard(b, held, vocab), (guarded) => {
+                    after(guard(b, held, vocab, writeReading(o)), (guarded) => {
                       if (!admission || !o.overlay?.length) {
                         return guarded
                       }
@@ -1356,13 +1444,16 @@ export let graph = (opts: Options): Graph => {
                 // written in its transaction.
                 (b: Bundle[]) =>
                   o.receipt
-                    ? after(o.receipt(answer(b)), (more) =>
-                      more.length
-                        ? after(
-                          after(run.admit(more, held, b), write),
-                          (wrote) => [...b, ...wrote],
-                        )
-                        : b)
+                    ? after(
+                      o.receipt(label(answer(b))),
+                      (more) =>
+                        more.length
+                          ? after(
+                            after(run.admit(more, held, b), write),
+                            (wrote) => [...b, ...wrote],
+                          )
+                          : b,
+                    )
                     : b,
                 // Journal and commit hooks read the classified writes. Their
                 // own writes need the second flush after those hooks finish.
@@ -1613,7 +1704,7 @@ export let graph = (opts: Options): Graph => {
         // declarations, it may predate the current writer's admission rules.
         o.trusted && o.replica
           ? (b: Bundle[]) =>
-            known(b, vocab).map((row) => {
+            keepAcceptedQueries(vocab)(known(b, vocab)).map((row) => {
               // Accepted rows are copied, not proposed against this replica.
               // A source read token cannot guard the replica's prior value.
               let out = { ...row }
@@ -1636,7 +1727,7 @@ export let graph = (opts: Options): Graph => {
                   o.replica,
                   restored,
                 ),
-                (b) => referring(b, outside, [], true),
+                (b) => referring(keep(b), outside, [], true),
               ),
           ),
         // Derive the id, then check it still matches: an id derived from a
@@ -1661,9 +1752,13 @@ export let graph = (opts: Options): Graph => {
         ),
         phase('prepare', outside),
         inside,
-        (b) => timed('compose', () => answer(b)),
+        (b) => timed('compose', () => after(answer(b), label)),
       ],
-      owned(formed(bundles, (name) => name in derives())),
+      owned(
+        canonical.bundles(
+          formed(bundles, (name) => canonical.comp(name) in derives()),
+        ),
+      ),
       (b, step) => step(b),
     )
   }
@@ -1783,43 +1878,65 @@ export let graph = (opts: Options): Graph => {
   let on = branchOn(branches)
   let main = queries(
     () => g,
-    lending(opts.reader, {
+    lending(lent, {
       read: (q, o) => reads.read(q, o),
       rows: (q, o) => reads.rows(q, o),
       get: (ids, comps, o) => reads.get(ids, comps, o),
     }),
   )
 
+  let rebind = (next: Vocab, rename: boolean): boolean => {
+    if (next === vocab) return true
+    let adopt = rename ? storage.reload : storage.extend
+    let compatible = rename ? relabelsVocab : extendsVocab
+    if (!adopt || !compatible(vocab, next)) return false
+    let nextReads = reading({
+      storage,
+      vocab: next,
+      plugins,
+      outside: outsideRead,
+    })
+    let nextStamps = groupBy(
+      [...provenance(opts.provenance), ...marks(next)],
+      (r) => r.phase,
+    )
+    declaredIn(next)
+    if (!adopt(next)) return false
+    let previous = vocab
+    if (rename) lendingReads = false
+    vocab = next
+    canonical = namesBetween(vocab, vocab)
+    keep = keepQueries(vocab)
+    label = labelQueries(vocab)
+    reads = nextReads
+    ;({ address, ask, answer, view, rewrites } = reads)
+    stamping = nextStamps
+    loaded = new Set(next.docs)
+    declarationKey = undefined
+    scopedRule = scopingRules()
+    scopedHook = scopingHooks()
+    for (let changed of vocabularyListeners) changed(previous)
+    return true
+  }
+
   let g: Graph = {
     get vocab() {
       return vocab
     },
-    extend: (next) => {
-      if (next === vocab) return true
-      if (!extendsVocab(vocab, next) || !storage.extend) return false
-      let nextReads = reading({
-        storage,
-        vocab: next,
-        plugins,
-        outside: outsideRead,
-      })
-      let nextStamps = groupBy(
-        [...provenance(opts.provenance), ...marks(next)],
-        (r) => r.phase,
-      )
-      declaredIn(next)
-      if (!storage.extend(next)) return false
-      vocab = next
-      reads = nextReads
-      ;({ address, ask, answer, view, rewrites } = reads)
-      stamping = nextStamps
-      loaded = new Set([...loaded, ...next.docs])
-      declarationKey = undefined
-      return true
+    in: (ns, reader) => views(ns, reader),
+    extend: (next) => rebind(next, false),
+    reload: (next) => rebind(next, true),
+    onVocabulary: (changed) => {
+      vocabularyListeners.add(changed)
+      return () => {
+        vocabularyListeners.delete(changed)
+      }
     },
     worn: (comp, prop) => storage.worn?.(comp, prop) ?? false,
     storage,
-    outside: committed,
+    get outside() {
+      return transactionIn(committed, vocab, vocab)
+    },
     plugins,
     address: (ids, kind, o) => address(ids, kind, o),
     named: (ids) => reads.named(ids),
@@ -1827,7 +1944,7 @@ export let graph = (opts: Options): Graph => {
     rewrites: (o) => rewrites(o),
     scope: (o) => reads.scope(o),
     ask: (q, o) => ask(q, o),
-    answer: (bs, o) => answer(bs, o),
+    answer: (bs, o) => after(answer(bs, o), label),
     view: (q, o) => view(q, o),
     use: (plugin) => {
       plugins.push(plugin)
@@ -1838,8 +1955,10 @@ export let graph = (opts: Options): Graph => {
     ...branchReads(main, on),
     apply,
     admit: (bundles, o) => apply(bundles, { ...o, check: true }, true),
-    book: (bundles) => book(storage, vocab, bundles),
+    book: (bundles, reader) =>
+      book(storage, vocab, keep(canonical.bundles(bundles)), reader),
     ...branches ? { branches } : {},
   }
+  let views = namespaceViews(g)
   return g
 }

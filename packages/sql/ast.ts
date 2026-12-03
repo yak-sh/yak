@@ -558,20 +558,31 @@ export let sources = <T extends Expr | Query>(
   node: T,
   source: (name: string, as: string | undefined, node: Source) => Source,
 ): T => {
-  let walk = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(walk)
+  let walk = (value: unknown, bound: ReadonlySet<string>): unknown => {
+    if (Array.isArray(value)) return value.map((node) => walk(node, bound))
     if (!value || typeof value != 'object' || isRaw(value)) return value
     let obj = value as Record<string, unknown>
-    if (obj.t == 'table' && !obj.args) {
+    if (
+      obj.t == 'table' && !obj.args &&
+      (obj.schema || obj.physical || !bound.has(obj.name as string))
+    ) {
       return source(
         obj.name as string,
         obj.as as string | undefined,
         obj as Source,
       )
     }
-    return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, walk(v)]))
+    let names = obj.t == 'select' || obj.t == 'compound'
+      ? obj.with as Cte[] | undefined
+      : undefined
+    let inside = names?.length
+      ? new Set([...bound, ...names.map((cte) => cte.name)])
+      : bound
+    return Object.fromEntries(
+      Object.entries(obj).map(([k, v]) => [k, walk(v, inside)]),
+    )
   }
-  return walk(node) as T
+  return walk(node, new Set()) as T
 }
 export let join = (src: Source, on: Expr): Join => ({ how: 'join', src, on })
 export let left = (src: Source, on: Expr): Join => ({ how: 'left', src, on })

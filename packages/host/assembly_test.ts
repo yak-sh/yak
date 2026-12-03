@@ -1,7 +1,7 @@
 /** Portable assembly binds the same facets over storage with no box resources. */
 import { memoryBlobs } from '@yaks/blob'
 import { effects } from '@yaks/effects'
-import { type Bundle, type Comp, graph, type Plugin } from '@yaks/graph'
+import { type Bundle, type Comp, graph, mint, type Plugin } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { ramVault } from '@yaks/secrets'
 import { equal, test, throws } from '@yaks/testing'
@@ -163,6 +163,74 @@ test('portable assembly loads tool code once on its first call', async () => {
   equal(toolImports, ['vocab', 'graph', 'tools'])
   await lazy.runner.read(asked)
   equal(toolImports, ['vocab', 'graph', 'tools'])
+})
+
+test('composed tools and effects read colliding words in their package', async () => {
+  let packageOf = (field: string): VocabDoc => ({
+    $id: `urn:uuid:${mint()}`,
+    $defs: {
+      score: {
+        $id: `urn:uuid:${mint()}`,
+        component: true,
+        properties: { [field]: { type: 'number' } },
+      },
+    },
+  })
+  let tally = packageOf('points')
+  Object.assign(tally.$defs!, {
+    score_show: {
+      tool: true,
+      description: 'Read the scores',
+      input: {},
+      readOnly: true,
+    },
+    score_seen: { effect: true, created: ['score'] },
+  })
+  let other = packageOf('rank')
+  let seen: unknown[] = []
+  let load: Load = (plugin, facet) =>
+    Promise.resolve(
+      facet == 'vocab'
+        ? { docs: [plugin == '@test/tally' ? tally : other] }
+        : plugin != '@test/tally'
+        ? null
+        : facet == 'tools'
+        ? { runs: () => ({ score_show: (_, g) => g.read('.score') }) }
+        : facet == 'effects'
+        ? {
+          effects: () => ({
+            score_seen: async (event, tx) => {
+              let [row] = await tx.get([event.entity.eid], ['score'])
+              seen.push([event.name, event.comp, row.score])
+            },
+          }),
+        }
+        : null,
+    )
+  let plan = await assembly(
+    { plugins: ['@test/rank', '@test/tally'] },
+    ['graph', 'effects'],
+    load,
+  )
+  let { host } = plan.bind(binding())
+  await host.graph.in({ label: '@test/rank' }).apply([
+    { entity: { eid: 'rank' }, score: { rank: 1 } },
+  ])
+  await host.graph.in({ label: '@test/tally' }).apply([
+    { entity: { eid: 'score' }, score: { points: 7 } },
+  ])
+  equal(seen, [['score', { points: 7 }, { points: 7 }]])
+  let rows = await host.runner.read({
+    entity: { eid: 'ask' },
+    call: { to: toolEid('score_show'), args: {} },
+  })
+  equal(
+    rows.filter((row) => row['@test/tally:score'] || row['@test/rank:score'])
+      .map((row) => [row.entity.eid, row['@test/tally:score']]),
+    [
+      ['score', { points: 7 }],
+    ],
+  )
 })
 
 let deferred = await prepare(config, ['graph'], loading([]))

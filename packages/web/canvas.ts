@@ -42,9 +42,10 @@ export let canvas = async (
     `import ${JSON.stringify(new URL('./browser.ts', import.meta.url).href)}`,
     `import { mount } from ${JSON.stringify(chosen.mount.href)}`,
     ...specs.map((s, i) => `import * as f${i} from ${JSON.stringify(s)}`),
-    `await mount([${specs.map((_, i) => `f${i}`).join(',')}], ${
-      JSON.stringify(options.home) ?? 'undefined'
-    })`,
+    `await mount([${
+      specs.map((_, i) => `{ ...f${i}, package: ${JSON.stringify(views[i])} }`)
+        .join(',')
+    }], ${JSON.stringify(options.home) ?? 'undefined'})`,
   ].join('\n')
   return {
     recipe: JSON.stringify({ app: chosen.plugin, views, home: options.home }),

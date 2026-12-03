@@ -43,9 +43,10 @@ import { cardinality, population } from './population.ts'
 // `query`/`exec` (@yaks/sql `Driver`) — an in-process SQLite for a test, a pooled
 // handle for a server — so nothing here names a concrete SQLite library.
 
-import type { Vocab } from '@yaks/vocab'
+import { relabelsVocab, type Vocab } from '@yaks/vocab'
 import { type And, bare, type Clause } from '@yaks/query'
 import { type Filter, filter } from '@yaks/match'
+import { backingsIn, derivedIn } from '@yaks/sql'
 import {
   type BindOpts,
   type Driver,
@@ -641,7 +642,35 @@ export let storage = (
   let store: Store | undefined
   let at = () => store ??= bound(driver, bindStorage(driver, vocab), base)
   return new Proxy({} as Store, {
-    get: (target, k) => Reflect.get(target, k) ?? Reflect.get(at(), k),
+    get: (target, k) => {
+      if (k != 'reload') return Reflect.get(target, k) ?? Reflect.get(at(), k)
+      return (next: Vocab): boolean => {
+        let old = bindStorage(driver, vocab)
+        let fresh = bindStorage(driver, next)
+        if (!relabelsVocab(old, fresh)) {
+          bindStorage(driver, vocab)
+          return false
+        }
+        let options = {
+          ...base,
+          ...base.derived
+            ? { derived: derivedIn(base.derived, vocab, next) }
+            : {},
+          ...base.backed
+            ? { backed: backingsIn(base.backed, vocab, next) }
+            : {},
+        }
+        try {
+          store = bound(driver, fresh, options)
+        } catch (error) {
+          bindStorage(driver, vocab)
+          throw error
+        }
+        base = options
+        vocab = next
+        return true
+      }
+    },
     has: (target, k) => Reflect.has(target, k) || Reflect.has(at(), k),
     ownKeys: (
       target,

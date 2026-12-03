@@ -1758,7 +1758,10 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
   // The vocabulary as each reader reads it, by who the reader is: this one
   // where it reads every name alike.
   let viewed = new Map<string, Vocab>()
+  let unshared = compsNamed.every((w) => w.held === w.label) &&
+    kindsNamed.every((w) => w.held === w.label)
   let viewOf = (ns?: Namespace, reader: Reader = {}): Vocab => {
+    if (unshared && !reader.former) return v
     let key = JSON.stringify([
       ns?.id,
       ns?.label,

@@ -25,6 +25,8 @@ import type { Bundle, Comp } from './bundle.ts'
 import { dead, TOMBSTONE } from './bundle.ts'
 import type { Tx } from './storage.ts'
 import { token } from './sha256.ts'
+import { labelQueries } from './query-values.ts'
+import { namesBetween } from './namespace.ts'
 export { token } from './sha256.ts'
 import { Refused, Stale } from './errors.ts'
 export { Stale } from './errors.ts'
@@ -40,11 +42,12 @@ export let guard = (
   bundles: Bundle[],
   tx: Tx,
   vocab: Vocab,
+  reader = vocab,
 ): Bundle[] | Promise<Bundle[]> => {
   let guarded = bundles.filter((b) => b.$was)
   if (!guarded.length) return bundles
   return after(tx.get(guarded.map((b) => b.entity.eid)), (found) => {
-    preconditions(guarded, found, vocab)
+    preconditions(guarded, found, vocab, reader)
     return bundles
   })
 }
@@ -56,8 +59,13 @@ export let preconditions = (
   bundles: Bundle[],
   found: Bundle[],
   vocab: Vocab,
+  reader = vocab,
 ): void => {
-  let at = new Map(found.map((b) => [b.entity.eid, b]))
+  let current = labelQueries(vocab, reader)(found)
+  let at = new Map(current.map((b) => [b.entity.eid, b]))
+  let physical = current === found
+    ? at
+    : new Map(found.map((b) => [b.entity.eid, b]))
   for (let b of bundles) {
     let stored = at.get(b.entity.eid)
     let buried = !!stored && dead(stored)
@@ -79,7 +87,13 @@ export let preconditions = (
         let cur = prop === ''
           ? stored?.[comp] ?? null
           : (stored?.[comp] as Comp | undefined)?.[prop] ?? null
-        if (token(cur) === expected) continue
+        let raw = physical.get(b.entity.eid)?.[comp]
+        if (
+          token(cur) === expected ||
+          current !== found &&
+            token(prop === '' ? raw : (raw as Comp | undefined)?.[prop]) ===
+              expected
+        ) continue
         // A value read from an id that names nothing was never read: the
         // id is mistyped or made up, which no re-read would merge onto.
         if (!stored) {
@@ -89,7 +103,13 @@ export let preconditions = (
             { eid: b.$alias ?? b.entity.eid, comp, prop },
           )
         }
-        throw new Stale(b.entity.eid, comp, prop, cur)
+        let names = namesBetween(vocab, reader)
+        throw new Stale(
+          b.entity.eid,
+          names.comp(comp),
+          names.prop(comp, prop),
+          cur,
+        )
       }
     }
   }

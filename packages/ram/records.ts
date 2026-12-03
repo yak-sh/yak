@@ -42,6 +42,9 @@ export let records = (vocab: () => Vocab) => {
     return bundle
   }
   return {
+    relabel: () => {
+      bundles = new WeakMap()
+    },
     get: (eid: Eid) => {
       let row = rows.get(eid)
       return row && read(row)

@@ -1,6 +1,7 @@
 // Preparing a renderer belongs to the host boundary. Selection keeps the
 // complete registration list; preparing replaces implementations without
 // changing metadata, ordering, or the caller's registry.
+import { renderingIn } from './namespace.ts'
 import type {
   Registration,
   Registry,
@@ -42,7 +43,11 @@ export let rendering = <Node>(
   renderer: Renderer,
   ctx: RenderContext<Node>,
 ): Rendering | undefined => {
-  if (renderer.render) return renderer.render
+  if (renderer.render) {
+    return renderer.namespace
+      ? renderingIn(renderer, renderer.render)
+      : renderer.render
+  }
   if (!ctx.deferred) {
     throw new Error(`View ${renderer.view} requires preparation`)
   }

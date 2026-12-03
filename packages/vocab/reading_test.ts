@@ -71,7 +71,7 @@ test('a full label and an identity mean their word to every reader', () => {
     [undefined, 'yourname/trip:cost', '@yaks/model:cost'],
     [IN_MODEL, 'yourname/trip:cost', 'cost'],
     [IN_TRIP, 'cost', '@yaks/model:cost'],
-    [LEND, 'yourname/trip:cost', '@yaks/model:cost'],
+    [LEND, 'yourname/trip:cost', 'cost'],
   ]
   for (let [ns, tripCost, modelCost] of rows) {
     let r = v.in(ns)
@@ -94,7 +94,7 @@ test('a bare label is the reader’s own word, then one it uses, then the one ot
     [IN_TRIP, 'cost.euros', 'cost.euros'],
     [IN_TRIP, '@yaks/model:cost.dollars', '@yaks/model:cost.dollars'],
     [IN_TRIP, 'cost.dollars', /unknown property: cost.dollars/],
-    [LEND, 'cost', /ambiguous/],
+    [LEND, 'cost.dollars', 'cost.dollars'],
   ])
   // An app reads a word of its space it uses before the base's.
   aims([model, trip], [[LEND, 'cost.euros', 'cost.euros']], undefined, [

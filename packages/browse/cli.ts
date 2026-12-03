@@ -143,7 +143,7 @@ let browsers: CliCommand[] = ['browse', 'inspect'].map((name) => ({
                 subpath<import('./components/inspect.tsx').Facet>(
                   used(p),
                   'views',
-                )
+                ).then((facet) => facet && { ...facet, package: used(p) })
               ),
             )).filter((f) => f != null),
         })

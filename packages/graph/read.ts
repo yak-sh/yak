@@ -36,6 +36,8 @@ import { minted } from './mint.ts'
 import { addressing, withPerson } from './said.ts'
 import { aggregate } from './aggregate.ts'
 import { flat, named, only, projection } from './projection.ts'
+import { labelQueries, labelQueryColumn } from './query-values.ts'
+import { namespaceViews, readPluginIn } from './namespace.ts'
 
 /** The committed storage a reader needs, without any mutation methods. */
 export type ReadStorage = Pick<Storage, 'read' | 'rows' | 'get' | 'revision'>
@@ -137,7 +139,7 @@ export let reader = (opts: {
   outside?: () => ReadTx
 }): Reader => {
   let { storage, vocab } = opts
-  let plugins = [...opts.plugins ?? []]
+  let plugins = (opts.plugins ?? []).map((p) => readPluginIn(p, vocab))
   let askHooks = plugins.filter((p) => p.ask)
   let answerHooks = plugins.filter((p) => p.answer)
   let viewHooks = plugins.filter((p) => p.view)
@@ -711,16 +713,17 @@ export let reader = (opts: {
     ? rowsTranslated
     : rowsPlain
 
+  let label = labelQueries(vocab)
   return {
     address: (ids, kind, o) => address(ids, kind, o && scoped(o)),
     named: (ids) => address(ids, undefined, undefined, 'words'),
     prose,
     scope: scoped,
     ask: (q, o) => ask(q, scoped(o)),
-    answer,
+    answer: (bs, o) => continuing(answer(bs, o), label),
     view: (q, o) => view(q, scoped(o)),
     rewrites,
-    read: (q, o) => read(q, scoped(o)),
+    read: (q, o) => continuing(read(q, scoped(o)), label),
     rows: (q, o) => {
       let opts = scoped(o)
       return continuing(rows(q, opts), (out) =>
@@ -729,7 +732,13 @@ export let reader = (opts: {
             p.answerRows && (!opts.native || p.scope) &&
             (!p.reads || p.reads(opts))
           ),
-          out,
+          out.map((row) =>
+            Object.fromEntries(
+              Object.entries(row).map((
+                [path, value],
+              ) => [path, labelQueryColumn(vocab, path, value)]),
+            )
+          ),
           (at, p) =>
             p.answerRows!(
               readContext(p, opts),
@@ -738,8 +747,9 @@ export let reader = (opts: {
             ),
         ))
     },
-    get: (ids, comps, o) => get(ids, comps, scoped(o)),
-    use: (plugin) => {
+    get: (ids, comps, o) => continuing(get(ids, comps, scoped(o)), label),
+    use: (registered) => {
+      let plugin = readPluginIn(registered, vocab)
       plugins.push(plugin)
       // A plugin that addresses ids may answer what the others did not.
       if (plugin.address) answered = undefined
@@ -901,6 +911,7 @@ export let graph = (opts: Options): Graph => {
     storage,
     outside,
     plugins,
+    in: (ns, reader) => views(ns, reader),
     extend: () => false,
     worn: (comp, prop) => storage.worn?.(comp, prop) ?? false,
     use: (plugin) => {
@@ -913,6 +924,7 @@ export let graph = (opts: Options): Graph => {
     book: refuse,
     install: refuse,
   }
+  let views = namespaceViews(g)
   return g
 }
 

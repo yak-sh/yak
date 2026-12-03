@@ -11,7 +11,7 @@ import {
   type VocabDoc,
 } from '@yaks/vocab/runtime'
 import { fields as searched } from '@yaks/fts/fields'
-import type { Backings, Derived } from '@yaks/sql'
+import { type Backings, backingsIn, type Derived, derivedIn } from '@yaks/sql'
 import type { Configured, Options } from './config.ts'
 import type { FacetName, Facets, Load, VocabFacet } from './facets.ts'
 import { understood } from './keywords.ts'
@@ -165,10 +165,17 @@ let spoken = (
     docs = [...beneath(docs, own), ...own]
   }
   let vocab = loadVocab(docs, keywords)
-  let derived = Object.assign(
+  let by = vocabs.map(([v, , label]) => ({
+    facet: v,
+    local: vocab.in({ label }),
+  }))
+  let tools = vocab.in({ label: '@yaks/tools' })
+  let derived: Derived = Object.assign(
     {},
-    callsDerived(vocab),
-    ...vocabs.map(([v]) => v.derived?.(vocab)),
+    derivedIn(callsDerived(tools), tools, vocab),
+    ...by.map(({ facet, local }) =>
+      facet.derived && derivedIn(facet.derived(local), local, vocab)
+    ),
   )
   return {
     docs,
@@ -176,7 +183,14 @@ let spoken = (
     derived,
     backed: Object.assign(
       {},
-      ...vocabs.map(([v]) => v.backed?.(vocab, derived)),
+      ...by.map(({ facet, local }) => {
+        if (!facet.backed) return {}
+        return backingsIn(
+          facet.backed(local, derivedIn(derived, vocab, local)),
+          local,
+          vocab,
+        )
+      }),
     ),
     // The generic tier lists `search` only where a property is indexed, so its
     // declarations are read off the tier the graph would build. Read on asking,

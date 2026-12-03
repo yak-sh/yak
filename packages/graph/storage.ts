@@ -310,6 +310,8 @@ export type Storage = {
   /** Adopt an additive vocabulary snapshot without replacing stored data.
    * False leaves the store unchanged. Absent when growth needs a new store. */
   extend?: (next: Vocab) => boolean
+  /** Rebind the labels of the standing storage layout. */
+  reload?: (next: Vocab) => boolean
   /** A connection-local token invalidated by every committed data/schema
    * change, including other connections. Optional: read-result memoization
    * must not survive a call when the store cannot prove this token. */

@@ -44,6 +44,7 @@ import type {
   Taken,
 } from '@yaks/graph'
 import { type Asker, asker, asking } from '@yaks/graph/asker'
+import { namesBetween } from '@yaks/graph'
 import { after, isPromise, over } from '@yaks/fp'
 import { during, link, parent, peek, scope, unlink } from '@yaks/trace'
 import type { TransientFrame } from '@yaks/graph'
@@ -593,6 +594,9 @@ export let subscriptions = (graph: Graph, opts: {
   }
   graph = {
     ...base,
+    get vocab() {
+      return base.vocab
+    },
     read: (q, opts) => base.read(q, readingOpts(opts)),
     rows: (q, opts) => base.rows(q, readingOpts(opts)),
     get: (ids, comps, opts) => base.get(ids, comps, readingOpts(opts)),
@@ -2462,6 +2466,9 @@ export let subscriptions = (graph: Graph, opts: {
   // without it. A pass that fails is said here, where nobody waits on it.
   graph.use({
     name: '@yaks/api',
+    // This hook follows its registry's reading. A namespace view supplies
+    // that namespace at registration.
+    namespace: null,
     hooks: {
       effect: (bundles, _tx, _err, context) => {
         if (ending.signal.aborted) return bundles
@@ -2650,6 +2657,49 @@ export let subscriptions = (graph: Graph, opts: {
     )
   }
 
+  let stopVocabulary = base.onVocabulary?.((previous) => {
+    let out = ordered(() => {
+      let watched = [...held.values()].flatMap((mine) => [...mine.values()])
+      let queries = watched.filter((s) => !s.raw)
+      for (let sub of queries) {
+        let mine = held.get(sub.sink)!
+        mine.delete(sub.id)
+        forget(sub, false)
+      }
+      for (let share of shared.values()) unshare(share)
+      scopedNets.clear()
+      durableNet = net<Sub>(graph.vocab)
+      peerNet = net<Sub>(graph.vocab)
+      peerRows.clear()
+      backlinks.clear()
+      durableCandidates.clear()
+      advance()
+      let names = namesBetween(previous, graph.vocab)
+      return parallel(queries, (sub) => {
+        let mine = held.get(sub.sink)!
+        mine.set(sub.id, sub)
+        try {
+          let query = names.query(sub.query)
+          return open(
+            sub.sink,
+            sub.id,
+            query,
+            names.opts(sub.opts),
+            undefined,
+            undefined,
+            false,
+            true,
+          )
+        } catch (error) {
+          cut(sub, error)
+        }
+      })
+    })
+    if (isPromise(out)) {
+      out.catch((error) => fault(error, 'subscription vocabulary'))
+    }
+  })
+
   let checking = () => {
     let out = check()
     if (isPromise(out)) out.catch((err) => fault(err, 'subscription revision'))
@@ -2682,6 +2732,7 @@ export let subscriptions = (graph: Graph, opts: {
       held.clear()
       for (let sub of subs) forget(sub, false)
       for (let share of shared.values()) unshare(share)
+      stopVocabulary?.()
       stopLive()
       peers.close()
       pending.clear()
@@ -2690,7 +2741,9 @@ export let subscriptions = (graph: Graph, opts: {
       batch?.resolve()
       batch = undefined
     },
-    vocab: graph.vocab,
+    get vocab() {
+      return graph.vocab
+    },
     activity: opts.activity ?? base,
     // A host can read while its own graph apply is saving a relay. This read
     // takes the currently admitted held values without entering ordered work.

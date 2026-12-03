@@ -69,7 +69,7 @@ import {
   rows as answer,
   statusOf,
 } from '@yaks/match'
-import { extendsVocab, type Vocab } from '@yaks/vocab'
+import { extendsVocab, relabelsVocab, type Vocab } from '@yaks/vocab'
 import { bindings } from './rules.ts'
 import { records } from './records.ts'
 
@@ -155,6 +155,8 @@ export type Store = {
 
   /** Adopt an additive vocabulary without replacing rows or their indexes. */
   extend: (next: Vocab) => boolean
+  /** Read a renamed vocabulary over the same records. */
+  reload: (next: Vocab) => boolean
   /** Whether a value this store reads for the property means its entity
    * wears the component. */
   worn: (comp: string, prop: string) => boolean
@@ -1037,6 +1039,24 @@ export let ram = (vocab: Vocab, base: RamOpts = {}): Store => {
       hasUnique = uniqueIn(vocab)
       binary = binariesOf(vocab)
       statuses = statusesOf(vocab)
+      return true
+    },
+    reload: (next) => {
+      if (next === vocab) return true
+      if (depth || !relabelsVocab(vocab, next)) return false
+      let before = [...rows].map(([eid, b]) => [eid, laid.get(b)] as const)
+      vocab = next
+      hasUnique = uniqueIn(vocab)
+      binary = binariesOf(vocab)
+      statuses = statusesOf(vocab)
+      rows.relabel()
+      for (let index of [worn, filed, banded, uniques, cells]) index.clear()
+      for (let [eid, at] of before) {
+        let row = rows.get(eid)!
+        if (at != null) laid.set(row, at)
+        rows.delete(eid)
+        put(eid, row)
+      }
       return true
     },
     // A computed override may read another component, even when its named
