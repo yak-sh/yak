@@ -106,8 +106,9 @@ export type Exit = {
    * memory limit while it ran (Linux, its scope's memory.events); absent when
    * none were or nothing counts them */
   oom?: number
-  /** a storage failure observed while the process was ending */
-  reason?: 'disk_full' | 'exit_write_failed'
+  /** a storage failure observed while the process was ending, or the machine
+   * restarting under it (`reboot`), which ends a run with no code */
+  reason?: 'disk_full' | 'exit_write_failed' | 'reboot'
 }
 
 /** A bundle carrying a process, as {@link Store.running} returns. */

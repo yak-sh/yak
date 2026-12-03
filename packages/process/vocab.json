@@ -132,8 +132,8 @@
         "reason": {
           "$id": "urn:uuid:26a89f9a-39de-422c-94ca-2ac17687d57d",
           "type": "string",
-          "enum": ["disk_full", "exit_write_failed"],
-          "description": "a storage failure observed while the process was ending"
+          "enum": ["disk_full", "exit_write_failed", "reboot"],
+          "description": "a storage failure observed while the process was ending, or the machine restarting under it (reboot), which ends a run with no code"
         }
       }
     }

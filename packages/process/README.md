@@ -18,7 +18,7 @@ A **bundle** is one entity's components as a JSON object. This package defines:
 | `service{command, cwd, restart, attempts}` | a program that should run      |
 | `process{pid, command, cwd}`               | a tracked running process      |
 | `runtime{name, version, os}`               | what a process of ours runs on |
-| `exit{code, oom}`                          | the observed end of a process  |
+| `exit{code, oom, reason}`                  | the observed end of a process  |
 
 A process that opens a graph writes its own row when it starts (`started()`),
 with `runtime` beside `process`: `deno`, its version, and the operating system
@@ -101,10 +101,13 @@ pidfile contains the wrapper's process-group ID and the child's PID. Monitoring
 uses signals and the files because the tracked program is not a direct child;
 this package does not call `waitpid` or reap children. This allows a child to
 outlive the process that opened the graph and be monitored again after restart.
-On Linux, a transient service tracks the wrapper's lifetime. When it exits,
-systemd stops every remaining process in that service, including fixtures
-started with `setsid` or `nohup`, with two seconds to drain before SIGKILL.
-Independently managed launches have their own services and survive that cleanup.
+A run launched before the machine last started went with that restart: `watch`
+follows none of its pids, which may name other processes now, and records
+`exit{reason: 'reboot'}` with no code. On Linux, a transient service tracks the
+wrapper's lifetime. When it exits, systemd stops every remaining process in that
+service, including fixtures started with `setsid` or `nohup`, with two seconds
+to drain before SIGKILL. Independently managed launches have their own services
+and survive that cleanup.
 
 Only the detaching differs by operating system:
 

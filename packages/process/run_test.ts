@@ -178,6 +178,23 @@ test('watch picks up an unfinished row and stamps the one already gone', async (
   assertEquals(await watch(store(g), opts), [])
 })
 
+test('watch stamps a run launched before the machine restarted, following none of its pids', async () => {
+  let g = tracked()
+  let at = dir()
+  Deno.writeTextFileSync(`${at}/p1.started`, '1000')
+  // Since the restart, its pids name somebody else's processes.
+  Deno.writeTextFileSync(`${at}/p1.pid`, `${Deno.pid} ${Deno.pid}\n`)
+  await g.apply([{ entity: { eid: 'p1' }, [PROCESS]: { pid: Deno.pid } }])
+  let runs = await watch(store(g), {
+    dir: at,
+    booted: () => 2000,
+    running: () => Promise.resolve(true),
+  })
+  assertEquals(await runs[0].done, null)
+  let row = (await g.read(line`.${PROCESS}&*`))[0]
+  assertEquals(comp(row, EXIT), { reason: 'reboot' })
+})
+
 test('a run that ended without saying so is found; a live one, a launched one and the asker are not', async () => {
   let g = tracked()
   let at = dir()
@@ -278,6 +295,7 @@ for (let recovering of [true, false]) {
     let options = {
       dir: at,
       mint: () => 'finished',
+      booted: () => start.getTime() - 1,
       running: () => {
         Deno.writeTextFileSync(`${at}/finished.code`, '0\n')
         Deno.utimeSync(`${at}/finished.code`, end, end)

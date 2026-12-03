@@ -586,7 +586,7 @@ let ending = async (
   err: string,
   asked = false,
   lines: unknown[] = [],
-  reason?: 'disk_full' | 'exit_write_failed',
+  reason?: 'disk_full' | 'exit_write_failed' | 'reboot',
 ) => {
   let { g, dir, close } = await logged(lines, code)
   Deno.writeTextFileSync(`${dir}/S1.err`, err)
@@ -659,6 +659,31 @@ test('an exit record recovered after disk exhaustion names the disk failure', as
     how,
     [`process exit record: Error: Disk full during a spawned process exit / ${how}`],
   ])
+})
+
+test('a run the machine restarted under is carried on once, and told only when the retry is taken too', async () => {
+  let { g, dir, close } = await logged([], null)
+  await g.apply([{ entity: { eid: 'S1' }, exit: { reason: 'reboot' } }])
+  let told: string[] = []
+  try {
+    for (let i = 0; i < 2; i++) {
+      await follow(g, 'S1', claude.read, { dir, report: heard(told) })
+    }
+    let rows = await entries(g)
+    let asked = rows.filter((e) => e.using).map((e) => comp(e, 'content').body)
+    assertEquals(
+      asked.at(-1),
+      'The machine restarted and ended your last turn. Carry on where you left off.',
+    )
+    let ends = rows.filter((e) => e.stop).map((e) => comp(e, 'failed')?.reason)
+    let how = 'the machine restarted while the provider ran'
+    assertEquals([asked.length, ends, told], [2, [
+      'Machine restarted',
+      'Machine restarted',
+    ], [`run ended: Error: a spawned run ended: ${how}`]])
+  } finally {
+    close()
+  }
 })
 
 test('a run somebody stopped says how it ended, and is not told', async () => {

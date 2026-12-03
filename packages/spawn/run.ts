@@ -803,7 +803,9 @@ export let finish = async (
     // A run carried on in another account, or retried, goes on as one that
     // ended well.
     if (next == 'limit' && await moveOn(g, session, o)) return true
-    if (next == 'retry') return await retry(g, session), true
+    if (next == 'retry' || next == 'restart') {
+      return await retry(g, session, next), true
+    }
     let well = cleanEnd(await ran(g, session))
     if (well) await rouse(g, session)
     await complete(g, session)
@@ -1058,9 +1060,12 @@ let ended = async (
   let stopped = !!row?.stop || [129, 130, 143].includes(code ?? 0)
   let said = code === 0 ? undefined : await refused(g, session, seq(request))
   let no = declined(said?.code)
-  // A provider it could not reach is tried once more: the run the retry
-  // started that ends the same way is the failure.
-  let again = !stopped && no == DECLINED.server_error &&
+  // The machine restarting under a run took it, not a fault of the run.
+  let restart = exit?.reason == 'reboot'
+  // A provider it could not reach, or a machine that restarted under it, is
+  // tried once more: the run the retry started that ends the same way is the
+  // failure.
+  let again = !stopped && (restart || no == DECLINED.server_error) &&
     !await retried(g, request)
   let end = code === 0
     ? undefined
@@ -1086,6 +1091,8 @@ let ended = async (
           ? 'Asked to stop'
           : exit?.reason == 'disk_full'
           ? 'Disk full'
+          : restart
+          ? 'Machine restarted'
           : no
           ? no.reason
           : code == null
@@ -1100,7 +1107,7 @@ let ended = async (
   // told where it is seen. One its provider declined ended as the provider
   // chose, and its starter hears why (./completion.ts); one that played a
   // recording ended as it was chosen to; one that is retried goes on.
-  if (exit?.reason) {
+  if (exit?.reason && !restart) {
     failure(
       o,
       session,
@@ -1129,28 +1136,36 @@ let ended = async (
     : no == DECLINED.rate_limit
     ? 'limit'
     : again
-    ? 'retry'
+    ? restart ? 'restart' : 'retry'
     : undefined
 }
 
-// How a run that ended goes on: in another account (`moveOn`), or retried.
-type Onward = 'limit' | 'retry'
+// How a run that ended goes on: in another account (`moveOn`), or retried
+// after its provider was out of reach or its machine restarted.
+type Onward = 'limit' | 'retry' | 'restart'
 
-// What a run a provider it could not reach ended is told as it is retried.
-const RETRIED = 'The provider could not be reached and ended your last ' +
-  'turn. Carry on where you left off.'
+// What a retried run is told, by what ended its last turn.
+const RETRIED: Record<'retry' | 'restart', string> = {
+  retry: 'The provider could not be reached and ended your last turn. ' +
+    'Carry on where you left off.',
+  restart: 'The machine restarted and ended your last turn. ' +
+    'Carry on where you left off.',
+}
 
-// Whether a request is the retry of a run its provider could not reach.
+// Whether a request is the retry of a run.
 let retried = async (g: Graph, request?: Bundle): Promise<boolean> =>
-  !!request && comp(
-      await one(g, request.entity.eid, ['content']),
-      'content',
-    )?.body == RETRIED
+  !!request && Object.values(RETRIED).includes(String(
+    comp(await one(g, request.entity.eid, ['content']), 'content')?.body,
+  ))
 
 // A run a provider it could not reach ended (a network down, a DNS not up
-// yet at boot) is asked again on its thread and account, once, by a request
-// that tells it to carry on.
-let retry = async (g: Graph, session: string): Promise<void> => {
+// yet at boot), or one the machine restarting took, is asked again on its
+// thread and account, once, by a request that tells it to carry on.
+let retry = async (
+  g: Graph,
+  session: string,
+  why: 'retry' | 'restart',
+): Promise<void> => {
   let last = await latestRequest(g, session)
   await g.apply([{
     entity: {
@@ -1158,7 +1173,7 @@ let retry = async (g: Graph, session: string): Promise<void> => {
     },
     entry: { session },
     using: comp(last, 'using'),
-    content: { body: RETRIED },
+    content: { body: RETRIED[why] },
   }], { trusted: true })
 }
 
@@ -1243,14 +1258,16 @@ let cause = async (
   let reported = proc(row)?.pid != null ||
     await disk.stat(f.pid).then(() => true, () => false)
   let cap = signal == 'SIGKILL' && exit?.oom ? capped(exit.oom) : ''
-  let how = code != null
+  let how = exit?.reason == 'reboot'
+    ? 'the machine restarted while the provider ran'
+    : code != null
     ? signal
       ? `the provider was ended by ${signal} (exit ${code})${cap}`
       : `the provider exited ${code}`
     : reported
     ? 'the provider and its wrapper ended without an exit record'
     : 'the provider never started: its wrapper reported no pid'
-  if (exit?.reason) {
+  if (exit?.reason == 'disk_full' || exit?.reason == 'exit_write_failed') {
     how += exit.reason == 'disk_full'
       ? ' during a disk-full incident'
       : ' and the wrapper could not write its exit record to disk'

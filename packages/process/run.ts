@@ -94,6 +94,9 @@ export type Opts = {
   os?: string
   /** whether a pid is running (default: `kill -0`) */
   running?: (pid: number) => Promise<boolean>
+  /** when this machine last started (ms since the epoch, default from its
+   * uptime): a run launched before then went with the restart */
+  booted?: () => number
   /** Stop retrying a failed exit write when the supervisor is shutting down. */
   signal?: AbortSignal
   /** Where to report a disk-full graph write while the observation waits. */
@@ -416,6 +419,14 @@ let endingIn = async (path: string): Promise<Exit | null> => {
 
 let exitIn = async (path: string) => (await endingIn(path))?.code ?? null
 
+// Whether a run was launched before this machine last started. Its wrapper and
+// its child went with the restart, writing no code, and its pids may name
+// other processes now.
+let restarted = async (f: ReturnType<typeof files>, o: Opts) => {
+  let at = await codeOf(f.started)
+  return at != null && at < (o.booted ?? system.booted)()
+}
+
 let mtimeOf = async (path: string) => {
   try {
     return (await disk.stat(path)).mtime?.getTime() ?? null
@@ -687,6 +698,7 @@ async () => {
     await endingIn(f.code) ?? (recovery ? await endingIn(recovery) : null)
   let withDisk = async (exit: Exit): Promise<Exit> => {
     if (exit.code === 0 || exit.reason == 'disk_full') return exit
+    if (exit.reason == 'reboot') return exit
     let started = await codeOf(f.started)
     let last = await mtimeOf(f.err)
     if (
@@ -695,13 +707,15 @@ async () => {
     ) return { ...exit, reason: 'disk_full' }
     return exit
   }
-  let wrapper = await groupOf(f.pid)
+  let lost = await restarted(f, o)
+  let wrapper = lost ? 0 : await groupOf(f.pid)
+  let none: Exit = lost ? { code: null, reason: 'reboot' } : { code: null }
   for (let i = 0, end = Date.now() + WRITE;; i++) {
     let exit = await read()
     if (exit) return await withDisk(exit)
-    let over = wrapper ? !(await alive(o)(wrapper)) : i >= 20
+    let over = lost || (wrapper ? !(await alive(o)(wrapper)) : i >= 20)
     if (over || Date.now() >= end) {
-      return await withDisk(await read() ?? { code: null })
+      return await withDisk(await read() ?? none)
     }
     await sleep(beat(o))
   }
@@ -848,7 +862,8 @@ export let adopt = async (
  * is still alive is watched again; one that is already gone has its exit
  * recorded now — with the code its wrapper wrote when we launched it. When
  * nothing observed the code, the exit component has no code property and the
- * returned run’s `done` resolves to `null`.
+ * returned run’s `done` resolves to `null`. One launched before the machine
+ * last restarted went with it: its exit says `reason: 'reboot'`.
  *
  * ```ts
  * import { store, watch } from '@yaks/process'
@@ -865,8 +880,11 @@ export let watch = async (store: Store, o: Opts = {}): Promise<Run[]> => {
     let eid = b.entity.eid
     let f = files(dir, eid)
     // The pidfile wins: it is where the wrapper wrote its own pid, and it is
-    // current even for a row whose pid was never written.
-    let pid = await pidOf(f.pid) || Number((b[PROCESS] as Process)?.pid ?? 0)
+    // current even for a row whose pid was never written. A run launched
+    // before the machine restarted has no pid left to follow.
+    let pid = await restarted(f, o)
+      ? 0
+      : await pidOf(f.pid) || Number((b[PROCESS] as Process)?.pid ?? 0)
     let timing = await elapsedOf(dir, eid)
     runs.push({
       eid,
