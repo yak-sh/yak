@@ -227,14 +227,13 @@ export let follow = (
       if (!ids.length) return {}
       let rows = new Map((await g.get(ids)).map((row) => [row.entity.eid, row]))
       let s = rows.get(session), t = rows.get(task)
-      // Only a commit CI blamed is the session's own breakage, worth starting
-      // it again for; any other session only saw the failure (a slow read
-      // during its hook), and a knock is all it gets while it can hear.
+      // Resume a session for a commit CI blamed. A fixer is tied to its
+      // original bug, so new failures from an ended fixer wait for a slot.
       let blamed = during?.kind == 'ci'
       return {
         ...s?.session && live(s)
           ? { session }
-          : s?.session && !s.stop && blamed
+          : s?.session && !s.fixer && !s.stop && blamed
           ? { ended: session }
           : {},
         ...t?.task && !t.cancelled ? { task: t } : {},

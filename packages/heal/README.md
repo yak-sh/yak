@@ -79,20 +79,21 @@ it, the opening is an input carrying the `using` its last request carried
 account it ran on. Any other opening names a session that only saw the failure
 (a slow read during its hook), so an ended one is not started again. Either way
 the bug's task is claimed for it, so no fixer starts beside it while it is at
-work or its next run is asked for. A session that cannot be started again (one
-never given a `using`, an outside harness's own) leaves the knock to the home
-project and the work to a fixer. Once it ends, its claim no longer holds the
-task, and a fixer may take the work. An existing task linked by an `about` edge
-is reused. A replay or another follower reads the task and its claim and writes
-nothing while its fixer has work outstanding. A pass reads its bugs' work
-together, so its reads do not grow with its bugs: one read finds every bug's
-`about` edges, one reads their tasks, and the first decision that needs fixer
-history reads it for every open bug. The home project and `nofix` are read once
-a pass, and the running fixers once until the pass requests a fixer. A bug whose
-work the pass writes reads its task and fixers again. The request is a
-`session{operator}` with `fixer{bug}`, an `entry{session}` with `content{body}`
-and `using{provider, model, effort, why}`, and a `claim{session}` on the task.
-The provider and model are the native harness's default (`defaultUsing` from
+work or its next run is asked for. A new bug from an ended fixer waits for its
+own fixer slot. A session that cannot be started again (one never given a
+`using`, an outside harness's own) leaves the knock to the home project and the
+work to a fixer. Once it ends, its claim no longer holds the task, and a fixer
+may take the work. An existing task linked by an `about` edge is reused. A
+replay or another follower reads the task and its claim and writes nothing while
+its fixer has work outstanding. A pass reads its bugs' work together, so its
+reads do not grow with its bugs: one read finds every bug's `about` edges, one
+reads their tasks, and the first decision that needs fixer history reads it for
+every open bug. The home project and `nofix` are read once a pass, and the
+running fixers once until the pass requests a fixer. A bug whose work the pass
+writes reads its task and fixers again. The request is a `session{operator}`
+with `fixer{bug}`, an `entry{session}` with `content{body}` and
+`using{provider, model, effort, why}`, and a `claim{session}` on the task. The
+provider and model are the native harness's default (`defaultUsing` from
 `@yaks/harness/default`: the offering its router chooses, the pinned one where
 `yak model pin` pinned one, else the `using` on the harness's package row), read
 when the request is written, so the graph write that changes every native

@@ -2091,10 +2091,15 @@ test('unmuting reopened regression starts a fresh fixer instead of continuing it
 // model it ran on recorded (`resumable`), or over with none (`ended`). The
 // bug is resolved and comes back once, and the finished task stays as it was.
 let ran = { provider, model, effort: 'max' }
-let raised = async (state: 'up' | 'resumable' | 'ended', kind = 'ci') => {
-  let f = await fixture()
+let raised = async (
+  state: 'up' | 'resumable' | 'ended',
+  kind = 'ci',
+  fromFixer = false,
+) => {
+  let f = await fixture(fromFixer ? { cap: 1 } : {})
   f.g.use(sessions())
   let session = crypto.randomUUID(), work = crypto.randomUUID()
+  let running = crypto.randomUUID()
   let done = { at: '2026-10-02T00:00:00Z' }
   let up = state == 'up'
   await put(f.g, [
@@ -2102,7 +2107,16 @@ let raised = async (state: 'up' | 'resumable' | 'ended', kind = 'ci') => {
       entity: { eid: session },
       session: up ? {} : { ended: true },
       ...up ? { process: { pid: 1 } } : { exit: { code: 0 } },
+      ...fromFixer ? { fixer: { bug: work } } : {},
     },
+    ...fromFixer
+      ? [{
+        entity: { eid: running },
+        session: {},
+        process: { pid: 42 },
+        fixer: { bug: other },
+      }]
+      : [],
     ...state == 'resumable'
       ? [{
         entity: { eid: crypto.randomUUID() },
@@ -2134,8 +2148,12 @@ let raised = async (state: 'up' | 'resumable' | 'ended', kind = 'ci') => {
       .filter((e) => comp(e, 'content').body != 'land the lens mover')
   }
   let told = await inputs()
+  if (fromFixer) {
+    await put(f.g, [{ entity: { eid: running }, exit: { code: 0 } }])
+  }
   await f.replay()
   let replayed = await inputs()
+  let [reconciled] = await f.g.get([taskEid(bug)])
   await put(f.tracker, [{
     entity: { eid: bug },
     resolved: { at: '2026-10-02T00:00:02Z' },
@@ -2162,6 +2180,7 @@ let raised = async (state: 'up' | 'resumable' | 'ended', kind = 'ci') => {
     fixers,
     told,
     replayed,
+    reconciled,
     again,
     later,
     about: (await f.g.get([edgeEid(work, 'about', bug)]))[0],
@@ -2170,6 +2189,7 @@ let raised = async (state: 'up' | 'resumable' | 'ended', kind = 'ci') => {
 let atWork = await raised('up'), ended = await raised('ended')
 let resumable = await raised('resumable')
 let witness = await raised('resumable', 'call')
+let priorFixer = await raised('resumable', 'ci', true)
 test('a bug goes to the session at work that raised it, on its own task', () => {
   let { session, done, task, opened, knocks, fixers, about } = atWork
   equal(comp(task, 'completed').at, done.at)
@@ -2199,6 +2219,12 @@ test('a bug a session only saw does not start it again once it ended', () => {
   equal([told, fixers.length], [[], 1])
   equal(comp(opened, 'claim').session, fixers[0].entity.eid)
   equal(knocks.map((k) => comp(k, 'knock').target), [project])
+})
+test('CI work from an ended fixer waits for another fixer slot', () => {
+  let { session, opened, reconciled, told, replayed } = priorFixer
+  equal(opened.claim, undefined)
+  equal([told, replayed], [[], []])
+  ok(comp(reconciled, 'claim').session != session)
 })
 test('a bug whose session ended with no provider on record starts a fixer on its own task', () => {
   let { done, task, opened, knocks, fixers, about } = ended
