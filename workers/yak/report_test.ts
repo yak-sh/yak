@@ -139,6 +139,8 @@ test('a page reports its own breaks, and the agent hears', async () => {
     assertEquals(entries.map((file) => file.path), [
       'bare.html',
       'index.html',
+      'style-guide.html',
+      'theme.css',
       'thrown.html',
     ])
     assert(
@@ -530,6 +532,8 @@ let browser = (code: string, page: string, version = 1) => {
     body,
     documentElement: body,
     createElement: () => ({ style: {}, setAttribute: () => {} }),
+    visibilityState: 'visible',
+    addEventListener: () => {},
   }
   // The server refuses each file the page failed to load, which is what makes
   // the miss news (T-124011); nothing else is ever answered, and a page that
