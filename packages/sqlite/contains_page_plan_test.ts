@@ -67,10 +67,9 @@ d.query(insert('tombstone', { entity: id(N - 3) }))
 // Planned with statistics, as a store that has analyzed its tables is.
 d.query({ t: 'analyze' })
 
-let page = (q: string) => {
-  let s = render(
-    compile(parse(q), vocab, { visibility: { entity: '!hidden' } }),
-  )
+let page = (q: string, scoped = true) => {
+  let visibility = scoped ? { entity: '!hidden' } : undefined
+  let s = render(compile(parse(q), vocab, { visibility }))
   let stmt = db.prepare(s.sql)
   try {
     let rows = stmt.all(...s.params) as { eid: string }[]
@@ -105,4 +104,32 @@ test('a page of a substring a few notes hold takes both halves in order', () => 
 test('a substring holding a wildcard matches it literally', () => {
   equal(page('.note.text~="50%" .limit=5').eids, ['n6'])
   equal(page('.note.text~="5_0" .limit=5').eids, [])
+})
+
+// A rare partial EID has no usable seek, but its scan need not visit the
+// entity rows in number order just to read their text. Only hits need rows.
+let idHits = [
+  { id: N * 10 + 1, eid: 'abcdef0193ACD337D00000000000000000000000', num: 1 },
+  { id: N * 10 + 2, eid: '000000000000000000000000000000193acd337d', num: 2 },
+  { id: N * 10 + 3, eid: '93acd337d0000000000000000000000000000002', num: 3 },
+  { id: N * 10 + 4, eid: '93acd337d0000000000000000000000000000003', num: 4 },
+]
+
+test('a projected partial EID page scans the covering index, not entity rows', () => {
+  d.query(insert('entity', ...idHits))
+  d.query(insert('hidden', { entity: idHits[2].id }))
+  d.query(insert('tombstone', { entity: idHits[3].id }))
+  let q = '.entity.eid~=93acd337d .fields=note.text .limit=10'
+  // Apply a projection and the ordinary live-row filter, as the box does.
+  let plan = d.query({ t: 'explain query plan', of: compile(parse(q), vocab) })
+    .map((r) => String(r.detail)).join('\n')
+  ok(
+    plan.includes('SCAN entity USING COVERING INDEX sqlite_autoindex_entity_1'),
+    plan,
+  )
+  ok(!plan.includes('SCAN entity USING INDEX entity_num'), plan)
+  let [older, newer, hidden] = idHits.map((hit) => hit.eid)
+  equal(page(q, false).eids, [hidden, newer, older])
+  equal(page(q + ' .after=' + newer, false).eids, [older])
+  equal(page(q).eids, [newer, older])
 })

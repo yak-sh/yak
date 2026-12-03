@@ -1107,6 +1107,16 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
   let keyed = !!(ctx.bounded || ctx.correlated || ctx.owner) ||
     !!ctx.few && ctx.few != p
   let point = keyed || ctx.narrowed
+  if (
+    !point && !ctx.row && !ctx.spine && !ctx.eids && !ctx.candidates &&
+    !selected && !stored?.computed && ctx.d.spine == '"entity"' &&
+    hop.comp == 'entity' && hop.prop == 'eid' && op == '~' &&
+    ctx.d.col('entity', 'eid', ctx.v) == '"entity"."eid"' &&
+    tagAt(ctx.v, ctx.derived, 'entity', 'eid') == 'text'
+  ) {
+    let ids = ctx.d.eidContains?.(flat(p.value))
+    if (ids) return among(raw(ctx.d.ownerKey('entity')), ids)
+  }
   let operands = op == '' ? literals(p.value) : undefined
   if ((point ? selected?.test : selected?.select) && operands?.length) {
     // Use the same typed equality lowering as the scalar expression.

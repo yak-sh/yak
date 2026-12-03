@@ -24,7 +24,16 @@ import { stored } from './layout.ts'
 import { groupBy } from '@yaks/fp'
 import type { Vocab } from '@yaks/vocab'
 import { binaryOperand, timeEdges, type Value } from '@yaks/query/core'
-import { bounded, type Frag, spelled } from './ast.ts'
+import {
+  bounded,
+  col as column,
+  cond,
+  type Frag,
+  type Query,
+  select,
+  spelled,
+  table as fromTable,
+} from './ast.ts'
 import { literal, nest, q, relationOf, tableOf } from './render.ts'
 import { unicode } from './unicode.ts'
 
@@ -110,6 +119,8 @@ export type Dialect = {
     textAffinity?: boolean,
   ) => Frag | null
   contains: (colExpr: string, value: string) => Frag | null
+  /** Owners of a selective substring of the stored identity column. */
+  eidContains?: (needle: string) => Query | undefined
   time: (
     colExpr: string,
     op: string,
@@ -427,7 +438,7 @@ let ne = (
 // Durable Object SQLite. instr() handles longer needles using the same fold.
 let LIKE_MAX = 50
 let utf8 = new TextEncoder()
-let contains = (c: string, value: string): Frag | null => {
+let contains = (c: string, value: string): Frag => {
   if (value == '') return { sql: `${c} is not null`, params: [] }
   let text = `coalesce(${asText(c)}, '')`
   let needle = value.toLowerCase()
@@ -493,6 +504,17 @@ export let sqlite: Dialect = {
   ne,
   cmp,
   contains,
+  eidContains: (needle) => {
+    if (!/^[a-f0-9]{8,64}$/i.test(needle)) return
+    // Hex fragments can occur anywhere, so the unique EID index cannot seek
+    // them. Scan it as a covering index: only matches need the entity row
+    // for ordering, visibility, or projection.
+    return select({
+      cols: [column('id')],
+      from: fromTable('entity', undefined, 'sqlite_autoindex_entity_1'),
+      where: cond(contains('"eid"', needle)),
+    })
+  },
   time: (c, op, value, now, tag = 'time') => {
     // `op` is '' for equals, '!' for not-equals (none of what equals selects),
     // otherwise a comparison. What each asks of a stamp is @yaks/query's
