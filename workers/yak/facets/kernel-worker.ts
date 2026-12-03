@@ -42,7 +42,7 @@ let withGitPacks = (env: Env): Env => ({
   ...filed(env),
   GIT_PACKS: {
     refresh: (space, tip) =>
-      (loopback as { GitPacks(): NonNullable<Env['GIT_PACKS']> }).GitPacks()
+      (loopback as { GitPacks: NonNullable<Env['GIT_PACKS']> }).GitPacks
         .refresh(space, tip),
   },
 })
