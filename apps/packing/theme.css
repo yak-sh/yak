@@ -6,5 +6,7 @@
     color: var(--text);
     font: var(--size)/1.5 var(--font);
   }
-  .Field { min-width: 0; }
+  .Field {
+    min-width: 0;
+  }
 }
