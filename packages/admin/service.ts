@@ -17,7 +17,7 @@
 // The build is started through main's deploy hook, kept in the vault.
 // Each attempt is recorded before contacting Cloudflare. Refused hooks
 // wait for backoff, then a guarded direct deploy takes over if they persist.
-// Origin connection failures are retried and reported if they persist.
+// Origin going unanswered is logged, and reported once it lasts OUTAGE.
 //
 // A deploy is timed from the same reads: wrangler's deployments say when each
 // commit went live, and the version that went live says when the deploy door
@@ -764,8 +764,11 @@ let catchUp = async (
 ) => {
   let settled: string | undefined
   let live: string | undefined
+  // Since the last look that reached origin: when the first that did not
+  // began, and whether that outage has been reported. A failure other than
+  // origin's silence is reported once until a look succeeds again.
   let failing = false
-  let unanswered = 0
+  let down: number | undefined, told = false
   let released = releases(doors, report, RELEASED)
   // An app's page imports what the Worker serves (`./api/client.js`, the
   // compiler's catalog), so an app is released from a commit whose Worker
@@ -774,9 +777,11 @@ let catchUp = async (
   let ready = async (tip: string) =>
     live && (live == tip || await doors.same(live, tip)) ? tip : live
   for (;;) {
+    let at = doors.now()
     try {
       let tip = await doors.main()
-      unanswered = 0
+      down = undefined
+      told = false
       let sha = await ready(tip.sha)
       if (sha) await released(sha)
       let done = await pass(g, doors, report, options, settled, tip)
@@ -787,15 +792,28 @@ let catchUp = async (
       }
       failing = false
     } catch (error) {
-      if (!(error instanceof Interrupted)) {
-        let down = originDown(error)
-        if (down ? ++unanswered == 2 : !failing) {
+      // Origin unreachable is the box's network or GitHub, which come back
+      // on their own (a box resumed or booted has no DNS for minutes): it is
+      // logged until it lasts OUTAGE.
+      if (originDown(error)) {
+        down ??= at
+        if (doors.now() - down < OUTAGE) {
+          console.warn(`@yaks/admin — deploy catch-up: ${String(error)}`)
+        } else if (!told) {
+          told = true
+          let since = new Date(down).toISOString()
+          await report(
+            Error(`origin has not answered since ${since}`, { cause: error }),
+            { tags: { duty: 'deploy catch-up' } },
+          )
+        }
+      } else if (!(error instanceof Interrupted)) {
+        down = undefined
+        told = false
+        if (!failing) {
           await report(error, { tags: { duty: 'deploy catch-up' } })
         }
-        if (!down) {
-          unanswered = 0
-          failing = true
-        }
+        failing = true
       }
     }
     if (signal.aborted) return

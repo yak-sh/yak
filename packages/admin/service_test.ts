@@ -17,6 +17,7 @@ import { GitFailure } from './deploys.ts'
 import { adminDoc } from './vocab.ts'
 import {
   type Doors,
+  OUTAGE,
   pass,
   releases,
   ReleaseSourceMoved,
@@ -465,12 +466,13 @@ let connection = failedRemote(
 let dns = failedRemote('Could not resolve host: github.com')
 let auth = failedRemote('The requested URL returned error: 403')
 
+// The deploy watch's looks, a minute apart, each failing as `looks` says or
+// answering: the look each report came after, its message, and its duty.
 let remoteLooks = async (looks: (Error | undefined)[]) => {
   let f = fixture()
   let stop = new AbortController()
   let next = 0
-  let waits: number[] = []
-  let reports: [number, unknown, unknown][] = []
+  let reports: [number, string, unknown][] = []
   let main = f.doors.main
   f.doors.main = () => {
     let error = looks[next++]
@@ -478,36 +480,52 @@ let remoteLooks = async (looks: (Error | undefined)[]) => {
   }
   f.doors.wait = (ms) => {
     if (next == looks.length) stop.abort()
-    else waits.push(ms)
+    f.at.now += ms
     return Promise.resolve()
   }
-  await service(
-    host(
-      f.g,
-      (error, context) => void reports.push([next, error, context?.tags?.duty]),
-    ),
-    { every: MIN },
-    stop.signal,
-    f.doors,
-  )
-  equal(waits, looks.slice(1).map(() => MIN))
+  let warn = console.warn
+  console.warn = () => {}
+  try {
+    await service(
+      host(f.g, (error, context) =>
+        void reports.push([
+          next,
+          (error as Error).message,
+          context?.tags?.duty,
+        ])),
+      { every: MIN },
+      stop.signal,
+      f.doors,
+    )
+  } finally {
+    console.warn = warn
+  }
   return reports
 }
 
-test('a deploy look retries a single Git connection failure on its next tick', async () => {
-  equal(await remoteLooks([connection, undefined, dns, undefined]), [])
+let silent = (n: number) => Array<Error>(n).fill(dns)
+let outage = `origin has not answered since ${new Date(landed).toISOString()}`
+let outageAt = (minutes: number) =>
+  `origin has not answered since ${
+    new Date(landed + minutes * MIN).toISOString()
+  }`
+
+test('a deploy look logs Git connection failures shorter than an outage', async () => {
+  let short = [connection, ...silent(OUTAGE / MIN - 1), undefined]
+  equal(await remoteLooks(short), [])
 })
 
-test('a deploy look reports a lasting Git outage once until origin answers again', async () => {
-  equal(
-    await remoteLooks([connection, dns, connection, undefined, dns, dns]),
-    [[2, dns, 'deploy catch-up'], [6, dns, 'deploy catch-up']],
-  )
+test('a deploy look reports a Git outage once it lasts OUTAGE, once until origin answers again', async () => {
+  let n = OUTAGE / MIN + 1
+  equal(await remoteLooks([...silent(n + 2), undefined, ...silent(n)]), [
+    [n, outage, 'deploy catch-up'],
+    [2 * n + 3, outageAt(n + 3), 'deploy catch-up'],
+  ])
 })
 
 test('a Git refusal still reports on its first tick', async () => {
   equal(await remoteLooks([connection, auth, auth]), [
-    [2, auth, 'deploy catch-up'],
+    [2, auth.message, 'deploy catch-up'],
   ])
 })
 
