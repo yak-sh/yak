@@ -410,7 +410,14 @@ let told = async (
 
 /** A change worth telling: what happened, what it says (the task's title, or
  * the comment's words), who did it and through what. */
-type Change = { key: string; what: string; text: string; by: Eid; via: Eid }
+type Change = {
+  key: string
+  what: string
+  text: string
+  by: Eid
+  via: Eid
+  decision?: boolean
+}
 
 // A task's newest mark: answered, completed or cancelled.
 let marked = (g: G, task: Bundle): Change | undefined => {
@@ -438,6 +445,7 @@ let marked = (g: G, task: Bundle): Change | undefined => {
     text: str(comp(task, 'doc').title),
     by: str(c.by),
     via: str(c.via),
+    decision: mark.name == 'decided',
   }
 }
 
@@ -542,12 +550,18 @@ export let knocks = async (
     to = to.filter((t) => [replied, ''].includes(stood.get(t) ?? ''))
   }
   if (!to.length) return []
-  let [who] = change.by ? await g.get([change.by], ['doc']) : []
+  let actorFields = change.decision
+    ? ['doc', 'persona', 'project'].filter((c) => g.vocab.comp(c))
+    : ['doc']
+  let [who] = change.by ? await g.get([change.by], actorFields) : []
   let name = who ? str(comp(who, 'doc').title) || human(g.vocab)(who) : ''
+  let prefix = change.decision && (who?.persona || who?.project)
+    ? 'Agent decision: '
+    : ''
   // The words whole: a knock cut short costs its reader a second command,
   // and with it a second read of its whole context.
   let text = fold(change.text, Infinity)
-  let body = `${change.what}${name ? ` by ${name}` : ''}` +
+  let body = `${prefix}${change.what}${name ? ` by ${name}` : ''}` +
     (text ? `: ${text}` : '')
   let named = to.map((target) => ({
     target,

@@ -175,24 +175,33 @@ test('a session whose own words mention the task hears it; one that only read it
   equal(await o.heard('reader'), [])
 })
 
-test('an answered decision knocks once, with the choice', async () => {
-  let o = await office()
-  await o.write([{
-    entity: { eid: 't' },
-    decision: {
-      question: 'Which?',
-      choices: [
-        { label: 'Yes', description: 'do it' },
-        { label: 'No', description: 'do not' },
-      ],
-      recommended: 'Yes',
+for (
+  let { actor, message } of [
+    { actor: JEFF, message: (id: string) => `${id} answered "Yes" by Jeff` },
+    {
+      actor: { by: 'taskmaster', via: 'operator' },
+      message: (id: string) =>
+        `Agent decision: ${id} answered "Yes" by TaskMaster`,
     },
-  }], { by: 'taskmaster', via: 'worker' })
-  await o.write([{ entity: { eid: 't' }, decided: { choice: 'Yes' } }])
-  equal(await o.heard('worker'), [
-    `${o.id} answered "Yes" by Jeff: ${TITLE}`,
-  ])
-})
+  ]
+) {
+  test(`an answer by ${actor.by} knocks once with its choice and attribution`, async () => {
+    let o = await office()
+    await o.write([{
+      entity: { eid: 't' },
+      decision: {
+        question: 'Which?',
+        choices: [
+          { label: 'Yes', description: 'do it' },
+          { label: 'No', description: 'do not' },
+        ],
+        recommended: 'Yes',
+      },
+    }], { by: 'taskmaster', via: 'worker' })
+    await o.write([{ entity: { eid: 't' }, decided: { choice: 'Yes' } }], actor)
+    equal(await o.heard('worker'), [`${message(o.id)}: ${TITLE}`])
+  })
+}
 
 test("an agent's comment knocks the filer; a person's reaches it as a comment once the task is closed", async () => {
   let o = await office()

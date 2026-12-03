@@ -227,9 +227,8 @@ let brief = (g: G, home: Bundle, owed: Owed[]): string => {
     `You are the helper of ${project}'s operator. ${owed.length} ` +
     `item${s(owed.length)} arrived for the operator and ${
       owed.length == 1 ? 'is' : 'are'
-    } yours to take in its place, so its own session is not woken. Handle ` +
-    'each as the operator would and record what you did in the graph, where ' +
-    "the work lives. Hand up only what needs the operator's judgment or a " +
+    } yours to handle. Record your work in the graph and keep the named actor ` +
+    "when passing on a decision. Hand up only what needs the operator's judgment or a " +
     'person, as one short line about the entity it concerns, with ' +
     '`session_handup`. When handing up a scheduled wake, carry forward its ' +
     'firing date and the conditions in its note.',
