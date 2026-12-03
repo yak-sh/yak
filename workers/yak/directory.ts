@@ -4069,10 +4069,10 @@ export let directoryRows = (rows: {
         made.map((m) => m.of),
       ),
     // The spaces that installed each `of`, by its eid, never its maker's own
-    // (T-131912): those with an `install` row for it, and for an app those
-    // holding a copy, which also answers for copies made before installs
-    // were recorded. A space counts once, however often it installs or
-    // deletes its copy.
+    // (T-131912), one each however often it installs: for an app, those
+    // holding a copy outside the trash, which also answers for copies made
+    // before installs were recorded; for anything else, those with an
+    // `install` row. Only spaces that count ({@link counting}) are kept.
     installers: async (
       made: { of: string; maker: string }[],
     ): Promise<Map<string, Set<string>>> => {
@@ -4080,19 +4080,46 @@ export let directoryRows = (rows: {
         ...new Set(made.map((m) => m.of).filter((of) => EID.test(of))),
       ]
       let spaces = new Map(ofs.map((of) => [of, new Set<string>()]))
-      if (ofs.length) {
-        for (
-          let r of await query(
-            line`(.install.of=${ofs})|(.installed.of=${ofs}&.app)`,
-          )
-        ) {
-          let of = r.install?.of ?? r.installed?.of
-          let at = r.install?.space ?? r.app?.space
-          if (of && at) spaces.get(idOf(of))?.add(idOf(at))
+      if (!ofs.length) return spaces
+      let rows = await query(
+        line`(.install.of=${ofs})|(.installed.of=${ofs}&.app&?trashed)|(.entity.eid=${ofs}&.app)`,
+      )
+      let apps = new Set(
+        rows.filter((r) => r.app && ofs.includes(r.entity.eid))
+          .map((r) => r.entity.eid),
+      )
+      for (let r of rows) {
+        let of = r.installed?.of
+          ? idOf(r.installed.of)
+          : r.install?.of && !apps.has(idOf(r.install.of))
+          ? idOf(r.install.of)
+          : null
+        let at = r.installed?.of ? r.app?.space : r.install?.space
+        if (of && at && !(r.installed?.of && r.trashed)) {
+          spaces.get(of)?.add(idOf(at))
         }
       }
       for (let { of, maker } of made) spaces.get(of)?.delete(maker)
-      return spaces
+      let kept = await self.counting(
+        [...spaces.values()].flatMap((s) => [...s]),
+      )
+      return new Map(
+        [...spaces].map((
+          [of, at],
+        ) => [of, new Set([...at].filter((s) => kept.has(s)))]),
+      )
+    },
+    // Of the eids given, the spaces whose installs count as somebody's: a
+    // space outside the trash that is not a test space (`space.test`), so
+    // never our own checks'.
+    counting: async (eids: string[]): Promise<Set<string>> => {
+      let all = [...new Set(eids)].filter((eid) => EID.test(eid))
+      return new Set(
+        all.length
+          ? (await query(line`.entity.eid=${all}&.space.test=false&!trashed`))
+            .map((r) => r.entity.eid)
+          : [],
+      )
     },
     // The uptake of each integration named (T-160642), by its name.
     integrationUptakes: async (
@@ -4124,13 +4151,8 @@ export let directoryRows = (rows: {
         }
       }
       // A person's own connection is no space's install.
-      let owners = [...new Set([...spaces.values()].flatMap((s) => [...s]))]
-        .filter((eid) => EID.test(eid))
-      let spaced = new Set(
-        owners.length
-          ? (await query(line`.entity.eid=${owners}&.space`))
-            .map((r) => r.entity.eid)
-          : [],
+      let spaced = await self.counting(
+        [...spaces.values()].flatMap((s) => [...s]),
       )
       return new Map(all.map(({ name, owner }) => [
         integrationEid(name),
