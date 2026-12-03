@@ -156,9 +156,10 @@ code or the signal it names, the machine restarting under it, a wrapper killed
 before it wrote a code, or one that never reported a pid, then the last line the
 provider wrote on stderr. A run nobody asked to stop that ends any way but
 cleanly is reported. One whose provider could not reach its API (`server_error`:
-a 5xx, or no DNS yet at boot), or whose machine restarted under it
-(`exit.reason` `reboot`, @yaks/process), is retried once instead, by a request
-telling it to carry on; the retry that ends the same way is reported.
+a 5xx, or no DNS yet at boot) gets one retry. When the machine restarts under a
+run (`exit{reason: 'reboot'}`), the final import receipt carries
+`interrupted{code: 'restart'}` and the same write queues its continuation.
+Another reboot interrupts and resumes that attempt in the same way.
 
 <a id="carrying-on"></a>
 

@@ -6,10 +6,13 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { type Bundle, type Comp, type Graph, graph, mint } from '@yaks/graph'
+import { effectDoc, effects } from '@yaks/effects'
 import { accountEid } from '@yaks/model'
 import { identityEid } from '@yaks/graph/identity'
-import { link } from '@yaks/edge'
+import { edgeKeywords, link } from '@yaks/edge'
 import { processes } from '@yaks/process'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
 import { onDisk } from '@yaks/file/local'
 import { sessionDerived, sessions } from '@yaks/session'
 import { storage } from '@yaks/sqlite'
@@ -31,8 +34,11 @@ import {
 
 // A log file and the run that wrote it, both already over: `follow` then does
 // one pass and returns, which is the whole importer without a process.
-let logged = async (lines: unknown[], code: number | null = 0) => {
-  let { g } = tracked()
+let logged = async (
+  lines: unknown[],
+  code: number | null = 0,
+  g = tracked().g,
+) => {
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })
   await g.apply(asking('S1', 'E1', 'do it'))
   await g.apply([{
@@ -661,13 +667,39 @@ test('an exit record recovered after disk exhaustion names the disk failure', as
   ])
 })
 
-test('a run the machine restarted under is carried on once, and told only when the retry is taken too', async () => {
-  let { g, dir, close } = await logged([], null)
-  await g.apply([{ entity: { eid: 'S1' }, exit: { reason: 'reboot' } }])
+test('each reboot queues one continuation on the same transcript', async () => {
+  let vocab = loadVocab([...host.docs, effectDoc], [edgeKeywords])
+  let fx = effects(vocab, { write: (b) => g.apply(b, { trusted: true }) })
+  let g = graph({
+    storage: ram(vocab, { number: true }),
+    vocab,
+    plugins: [sessions(), processes(), fx],
+  })
+  fx.handle({ spawn_start: () => {} })
+  let { dir, close } = await logged([], null, g)
   let told: string[] = []
+  let drain = () => Promise.resolve()
+  let detach = detached((release) => drain = release)
+  let opts = { dir, adapters: { fake: claude }, detach, report: heard(told) }
+  let recover = async () => {
+    await resume(g, opts)
+    await drain()
+  }
   try {
-    for (let i = 0; i < 2; i++) {
-      await follow(g, 'S1', claude.read, { dir, report: heard(told) })
+    for (let at of ['1000', '2000']) {
+      let watcher = mint()
+      Deno.writeTextFileSync(`${dir}/S1.started`, at)
+      await g.apply([
+        { entity: { eid: watcher }, process: { pid: 1 }, exit: {} },
+        {
+          entity: { eid: 'S1' },
+          process: { watcher },
+          exit: { reason: 'reboot' },
+        },
+      ])
+      await recover()
+      // A new watcher sees the same exit before the queued retry starts.
+      await recover()
     }
     let rows = await entries(g)
     let asked = rows.filter((e) => e.using).map((e) => comp(e, 'content').body)
@@ -675,12 +707,16 @@ test('a run the machine restarted under is carried on once, and told only when t
       asked.at(-1),
       'The machine restarted and ended your last turn. Carry on where you left off.',
     )
-    let ends = rows.filter((e) => e.stop).map((e) => comp(e, 'failed')?.reason)
-    let how = 'the machine restarted while the provider ran'
-    assertEquals([asked.length, ends, told], [2, [
-      'Machine restarted',
-      'Machine restarted',
-    ], [`run ended: Error: a spawned run ended: ${how}`]])
+    let ends = rows.filter((e) => e.stop)
+    assertEquals(asked.length, 3)
+    let queued = await g.read('.effect.handler=spawn_start')
+    assertEquals(queued.length, 3)
+    assertEquals(ends.map((e) => comp(e, 'interrupted')?.code), [
+      'restart',
+      'restart',
+    ])
+    assertEquals(ends.some((e) => e.failed != null), false)
+    assertEquals(told, [])
   } finally {
     close()
   }

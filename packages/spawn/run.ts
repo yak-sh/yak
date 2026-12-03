@@ -503,7 +503,8 @@ export let follow = async (
         if (watcher != null && watcher != selfEid()) return
         let well = await finish(g, session, o, run.through)
         if (well != null) {
-          await onward(g, session, o, well).catch(told(o))
+          let reboot = comp(now, EXIT)?.reason == 'reboot'
+          await onward(g, session, o, well, reboot).catch(told(o))
           return
         }
         wait = poll * 20
@@ -803,9 +804,8 @@ export let finish = async (
     // A run carried on in another account, or retried, goes on as one that
     // ended well.
     if (next == 'limit' && await moveOn(g, session, o)) return true
-    if (next == 'retry' || next == 'restart') {
-      return await retry(g, session, next), true
-    }
+    if (next == 'restart') return true
+    if (next == 'retry') return await retry(g, session), true
     let well = cleanEnd(await ran(g, session))
     if (well) await rouse(g, session)
     await complete(g, session)
@@ -826,7 +826,15 @@ let onward = async (
   session: string,
   o: Opts,
   well: boolean,
+  reboot: boolean,
 ): Promise<void> => {
+  if (well && reboot) {
+    // The restart receipt already queued the continuation in the same write.
+    if (!g.vocab.comp('effect') && await requested(g, session)) {
+      await start(g, session, o)
+    }
+    return
+  }
   if (!well || !await parked(g, session)) {
     if (o.worktrees) await taken(g, session, checkoutOf(session, o.worktrees))
     await trash(emptyOf(session, o))
@@ -855,6 +863,27 @@ let readOn = async (g: Graph, session: string, o: Opts): Promise<void> => {
         through: String(ask.through),
       }),
     )
+  }
+}
+
+// Resume can find an exit recorded just before its watcher went away. Take
+// responsibility for the final import before asking the follower to read it.
+let finishWatching = async (g: Graph, session: string): Promise<boolean> => {
+  let row = await ran(g, session)
+  let watcher = await watcherOf(g, row)
+  if (!row?.[EXIT] || watcher == 'reading') return false
+  if (watcher == 'self') return true
+  let p = proc(row)
+  try {
+    await g.apply([{
+      entity: { eid: session },
+      [PROCESS]: { watcher: selfEid() },
+      $was: { [PROCESS]: { pid: token(p?.pid), watcher: token(p?.watcher) } },
+    }])
+    return true
+  } catch (error) {
+    if (error instanceof Stale) return false
+    throw error
   }
 }
 
@@ -1011,8 +1040,10 @@ export let resume = async (g: Graph, o: Opts = {}): Promise<Run[]> => {
   for (let eid of ended) {
     let short = (asks.get(eid) ?? 0) > (over.get(eid) ?? 0)
     if (
-      logs.has(eid) ||
-      short && !await answered(g, eid, await latestRequest(g, eid))
+      (
+        logs.has(eid) ||
+        short && !await answered(g, eid, await latestRequest(g, eid))
+      ) && await finishWatching(g, eid)
     ) {
       await readOn(g, eid, o)
     }
@@ -1032,6 +1063,34 @@ let answered = async (
   return !!stop && seq(stop) > seq(request)
 }
 
+// The launch time belongs to the process whose exit we observed. Keep its
+// files until the retry starts, so another watcher can replay this write even
+// when the newest transcript request already belongs to the retry.
+let restart = async (g: Graph, session: string, request: Bundle, o: Opts) => {
+  let at = await text(paths(session, o).started)
+  let attempt = at?.trim() ?? ''
+  let end = derivedEid(`spawn reboot ${session} ${attempt}`)
+  if ((await one(g, end, ['stop']))?.stop) return
+  let latest = await latestRequest(g, session)
+  await g.apply([{
+    entity: { eid: end },
+    entry: { session },
+    ask: { through: request.entity.eid },
+    stop: {},
+    interrupted: { code: 'restart' },
+    content: { body: 'The machine restarted while the provider ran.' },
+    output: { source: session },
+  }, {
+    entity: { eid: derivedEid(`spawn reboot retry ${session} ${attempt}`) },
+    entry: { session },
+    using: comp(latest, 'using'),
+    content: {
+      body:
+        'The machine restarted and ended your last turn. Carry on where you left off.',
+    },
+  }], { trusted: true })
+}
+
 // A run that ended without saying so. A provider prints a terminal event when
 // it finishes a turn; one that was killed, crashed, or simply stopped talking
 // prints nothing, and a transcript whose newest line is a `say` reads as
@@ -1049,7 +1108,6 @@ let ended = async (
   let request = through
     ? await one(g, through)
     : await latestRequest(g, session)
-  if (await answered(g, session, request)) return undefined
   let seq = (b?: Bundle) => Number(comp(b, 'entry')?.seq ?? 0)
   let row = await ran(g, session)
   let exit = comp(row, EXIT) as Exit | undefined
@@ -1058,14 +1116,16 @@ let ended = async (
   // through session_stop. These signals request termination; SIGKILL and
   // crash signals still report a failure.
   let stopped = !!row?.stop || [129, 130, 143].includes(code ?? 0)
+  let reboot = exit?.reason == 'reboot'
+  if (reboot && !stopped && request) {
+    await restart(g, session, request, o)
+    return 'restart'
+  }
+  if (await answered(g, session, request)) return undefined
   let said = code === 0 ? undefined : await refused(g, session, seq(request))
   let no = declined(said?.code)
-  // The machine restarting under a run took it, not a fault of the run.
-  let restart = exit?.reason == 'reboot'
-  // A provider it could not reach, or a machine that restarted under it, is
-  // tried once more: the run the retry started that ends the same way is the
-  // failure.
-  let again = !stopped && (restart || no == DECLINED.server_error) &&
+  // An unreachable provider gets one retry before its failure is reported.
+  let again = !stopped && no == DECLINED.server_error &&
     !await retried(g, request)
   let end = code === 0
     ? undefined
@@ -1091,7 +1151,7 @@ let ended = async (
           ? 'Asked to stop'
           : exit?.reason == 'disk_full'
           ? 'Disk full'
-          : restart
+          : reboot
           ? 'Machine restarted'
           : no
           ? no.reason
@@ -1107,7 +1167,7 @@ let ended = async (
   // told where it is seen. One its provider declined ended as the provider
   // chose, and its starter hears why (./completion.ts); one that played a
   // recording ended as it was chosen to; one that is retried goes on.
-  if (exit?.reason && !restart) {
+  if (exit?.reason && !reboot) {
     failure(
       o,
       session,
@@ -1118,7 +1178,7 @@ let ended = async (
       why || undefined,
     )
   } else if (
-    code !== 0 && !stopped && !again &&
+    code !== 0 && !stopped && !again && !reboot &&
     (!no || no == DECLINED.server_error) &&
     !(await asked(g, session).catch(() => null))?.recorded
   ) {
@@ -1136,7 +1196,7 @@ let ended = async (
     : no == DECLINED.rate_limit
     ? 'limit'
     : again
-    ? restart ? 'restart' : 'retry'
+    ? 'retry'
     : undefined
 }
 
@@ -1144,28 +1204,18 @@ let ended = async (
 // after its provider was out of reach or its machine restarted.
 type Onward = 'limit' | 'retry' | 'restart'
 
-// What a retried run is told, by what ended its last turn.
-const RETRIED: Record<'retry' | 'restart', string> = {
-  retry: 'The provider could not be reached and ended your last turn. ' +
-    'Carry on where you left off.',
-  restart: 'The machine restarted and ended your last turn. ' +
-    'Carry on where you left off.',
-}
+const RETRIED = 'The provider could not be reached and ended your last turn. ' +
+  'Carry on where you left off.'
 
 // Whether a request is the retry of a run.
 let retried = async (g: Graph, request?: Bundle): Promise<boolean> =>
-  !!request && Object.values(RETRIED).includes(String(
-    comp(await one(g, request.entity.eid, ['content']), 'content')?.body,
-  ))
+  !!request &&
+  comp(await one(g, request.entity.eid, ['content']), 'content')?.body ==
+    RETRIED
 
 // A run a provider it could not reach ended (a network down, a DNS not up
-// yet at boot), or one the machine restarting took, is asked again on its
-// thread and account, once, by a request that tells it to carry on.
-let retry = async (
-  g: Graph,
-  session: string,
-  why: 'retry' | 'restart',
-): Promise<void> => {
+// yet at boot) is asked again on its thread and account, once.
+let retry = async (g: Graph, session: string): Promise<void> => {
   let last = await latestRequest(g, session)
   await g.apply([{
     entity: {
@@ -1173,7 +1223,7 @@ let retry = async (
     },
     entry: { session },
     using: comp(last, 'using'),
-    content: { body: RETRIED[why] },
+    content: { body: RETRIED },
   }], { trusted: true })
 }
 
