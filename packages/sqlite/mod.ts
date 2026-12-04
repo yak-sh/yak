@@ -887,26 +887,28 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
     // Registries are fixed per store. A per-call replacement is unknown and
     // bypasses reuse; the remaining effective inputs belong in the key, the
     // long lists of names as their numbers (@yaks/sql `listed`).
-    let {
-      derived: _d,
-      backed: _b,
-      tags: _t,
-      extend: _e,
-      archetypes: _a,
-      absent,
-      missingIndexes,
-      ...inputs
-    } = o
-    let key = [
-      'get',
-      eids,
-      comps,
-      inputs,
-      pending,
-      listed(absent),
-      listed(missingIndexes),
-    ]
-    return memo.view(keyed(key)!, run, comps)
+    let key = () => {
+      let {
+        derived: _d,
+        backed: _b,
+        tags: _t,
+        extend: _e,
+        archetypes: _a,
+        absent,
+        missingIndexes,
+        ...inputs
+      } = o
+      return keyed([
+        'get',
+        eids,
+        comps,
+        inputs,
+        pending,
+        listed(absent),
+        listed(missingIndexes),
+      ])!
+    }
+    return memo.view(key, run, comps)
   }
   let kept = (
     fetch: (eids: string[], comps?: string[]) => Bundle[],

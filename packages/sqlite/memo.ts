@@ -105,7 +105,7 @@ export type Memo = {
   ) => Bundle[]
   /** A completed get with SQL-state-only policies. Its caller keys every
    * effective read input and keeps authorization/masks inside `run`. */
-  view: (key: string, run: () => Bundle[], comps?: string[]) => Bundle[]
+  view: (key: () => string, run: () => Bundle[], comps?: string[]) => Bundle[]
   /** Run a write that changes the entities `eids` names, given what it
    * returned: they are let go, and kept out until its transaction ends. A
    * write that may make entities it does not name (`mints`, or what it says
@@ -1279,12 +1279,13 @@ export let memoized = (
     trim()
     return out
   }
-  let viewed = (key: string, run: () => Bundle[], comps?: string[]) => {
+  let viewed = (keyOf: () => string, run: () => Bundle[], comps?: string[]) => {
     sync()
     if (
       !reusable.size ||
       comps && !comps.some((n) => reusable.has(n))
     ) return run()
+    let key = keyOf()
     let limit = ANSWER - key.length * 2
     if (limit <= 0) return run()
     let epoch = revision(driver, 'data')
