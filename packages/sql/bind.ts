@@ -3414,7 +3414,27 @@ let selectionScreen = (
           !opts.missingIndexes?.includes(indexName(vocab, comp, props))
         )
   })
-  let seek = indexed.some((c) => opOf(c) == '' && literals(c.value)?.length)
+  // A `~=` test a substring index finds few owners for seeks them too: a
+  // ranking scoped to them reads their postings, where `.entry
+  // .content.body~=de2f2356 limit` ranked every entry saying "limit" to test
+  // each against the screen, 11 s (bug ed14fda7).
+  let found = { ext: frozen.extend ?? [], v: vocab, worn: wornBy(rest) }
+  let few = flattened(rest).filter((c): c is Pred =>
+    c.kind == 'pred' && !c.not && !c.where && !!grams(found, c)?.few
+  )
+  // The components it requires by name ride along, so the seek's index for
+  // the needle is the one the screen's found few through (`within`).
+  if (few.length) {
+    indexed.push(
+      ...few,
+      ...flattened(rest).filter((c): c is Pred =>
+        c.kind == 'pred' && !c.not && !c.where && c.path.length == 1 &&
+        opOf(c) == EXISTS
+      ),
+    )
+  }
+  let seek = few.length > 0 ||
+    indexed.some((c) => opOf(c) == '' && literals(c.value)?.length)
   let quiet = (frozen.extend ?? []).map(({ begin: _begin, ...rest }) => rest)
   // Extensions may retain values resolved for this query. Capture both forms
   // before a later query begins on those same compiler instances.
@@ -4584,7 +4604,10 @@ let binding = (s: Select, ctx: Ctx): Select =>
 // What a substring index finds for a `~=` test of one stored property (an
 // extension's `contains`): the owners whose text may hold the needle, and
 // whether they are few enough to drive a read.
-let grams = (ctx: Ctx, p: Pred): Found | undefined => {
+let grams = (
+  ctx: Pick<Ctx, 'ext' | 'v' | 'worn'>,
+  p: Pred,
+): Found | undefined => {
   if (
     p.path.length != 2 || opOf(p) != '~' || !needs('~', p.value) ||
     p.path[0] == 'entity' || computed(ctx.v, p.path[0])

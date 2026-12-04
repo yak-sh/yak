@@ -350,3 +350,60 @@ test('a needle that ends inside a word reads the texts its words begin', () => {
     tested: 1,
   })
 })
+
+test('words beside a rare needle rank only the texts holding it', () => {
+  // Every decoy says "limit"; two texts hold "wyrm" too.
+  let vocab = loadVocab([{
+    $defs: {
+      entity: { component: true },
+      entry: { component: true, search: ['note.text'] },
+      note: {
+        component: true,
+        properties: { text: { type: 'string', contains: true } },
+      },
+      tombstone: { component: true },
+    },
+  }])
+  let texts = [
+    'a wyrm past its limit',
+    'a wyrm at rest',
+    ...Array.from({ length: 5_000 }, (_, i) => `${i}: the limit of a drake`),
+  ]
+  let db = new Database(':memory:'), plain = driver(db)
+  let store = storage(plain, vocab)
+  store.install()
+  store.raise()
+  let ids = texts.map((_, n) => n + 1)
+  plain.query(insert('entity', ...ids.map((i) => ({ id: i, eid: `n${i}` }))))
+  plain.query(insert('entry', ...ids.map((entity) => ({ entity }))))
+  plain.query(
+    insert('note', ...ids.map((i) => ({ entity: i, text: texts[i - 1] }))),
+  )
+  let fields = indexed(vocab)
+  adopt(plain, fields)
+  let steps = 0
+  let run = (sql: string, params: unknown[]) => {
+    let stmt = db.prepare(sql)
+    try {
+      return stmt.all(...params as never[])
+    } finally {
+      steps += status(stmt.unsafeHandle, 4, 0)
+      stmt.finalize()
+    }
+  }
+  let d: Driver = {
+    ...plain,
+    file: true,
+    query: (s) => {
+      let { sql, params } = render(s)
+      return run(sql, params)
+    },
+  }
+  let s = render(
+    compile(parse('.entry .note.text~=wyrm limit .limit=5'), vocab, {
+      extend: [search(fields, d)],
+    }),
+  )
+  equal(run(s.sql, s.params).map((r) => String(r.eid)), ['n1'])
+  ok(steps < 5_000, `${steps} VM instructions`)
+})
