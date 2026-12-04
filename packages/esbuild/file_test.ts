@@ -1,6 +1,12 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { compiledFiles, compiledName, type Keep } from './file.ts'
+import {
+  addressOf,
+  compiledFiles,
+  compiledName,
+  type Keep,
+  sourcesOf,
+} from './file.ts'
 import { compiled } from './strip.ts'
 
 let kept = () => {
@@ -28,12 +34,12 @@ test('a file is compiled once, whichever app or path holds it', async () => {
   let { held, keep } = kept()
   let { ran, compile } = counting()
   let one = await compiledFiles(
-    [{ path: 'a/x.ts', source: 'export let n: number = 1' }],
+    await sourcesOf([{ path: 'a/x.ts', source: 'export let n: number = 1' }]),
     keep,
     compile,
   )
   let two = await compiledFiles(
-    [{ path: 'b/y.ts', source: 'export let n: number = 1' }],
+    await sourcesOf([{ path: 'b/y.ts', source: 'export let n: number = 1' }]),
     keep,
     compile,
   )
@@ -49,10 +55,10 @@ test('output the release before kept is taken at its word', async () => {
     { path: 'main.ts', source: "import './view.ts'\nlet a: number = 1" },
     { path: 'view.ts', source: 'export let b = 2' },
   ]
-  let before = await compiledFiles(files, keep, compile)
+  let before = await compiledFiles(await sourcesOf(files), keep, compile)
   asked.length = ran.length = 0
   let edited = [files[0], { path: 'view.ts', source: 'export let b = 3' }]
-  let after = await compiledFiles(edited, keep, compile, {
+  let after = await compiledFiles(await sourcesOf(edited), keep, compile, {
     known: new Set(before.values()),
   })
   assertEquals(ran, ['view.ts'])
@@ -60,6 +66,6 @@ test('output the release before kept is taken at its word', async () => {
   assertEquals(after.get('main.ts'), before.get('main.ts'))
   assertEquals(
     after.get('view.ts'),
-    await compiledName('view.ts', 'export let b = 3'),
+    await compiledName('view.ts', await addressOf('export let b = 3')),
   )
 })

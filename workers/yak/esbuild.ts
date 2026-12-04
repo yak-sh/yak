@@ -27,6 +27,12 @@
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
 import { plan, Unplanned } from '@yaks/esbuild'
+import {
+  compiledFiles,
+  type FileOptions,
+  keptIn,
+  type Source,
+} from '@yaks/esbuild/file'
 import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
 import type { Module } from './dispatch.ts'
@@ -296,6 +302,30 @@ export let compileEntry = async (
  * isolate compiled it at start for the few requests that strip (T-133988). A
  * source that does not parse throws its SyntaxError, which the binding
  * carries as it is; a compiler missing or out of reach refuses. */
+/** Each app file's compiled module name (@yaks/esbuild/file), compiling in
+ * the compiler Worker only what the platform has not kept, and keeping it in
+ * the bucket once for every app. `known` is what the release before used. */
+export let compiledModules = (
+  env: Env,
+  files: Source[],
+  options: FileOptions = {},
+  known?: ReadonlySet<string>,
+): Promise<Map<string, string>> => {
+  let compiler = env.ESBUILD
+  if (!compiler) {
+    throw refuse(
+      'unavailable',
+      'this platform has no compiler bound here (ESBUILD)',
+    )
+  }
+  return compiledFiles(
+    files,
+    keptIn(r2Objects(env.BLOBS)),
+    (path, source, options) => compiler.compiled(path, source, options),
+    { known, options },
+  )
+}
+
 export let stripping = (env: Env): Strip => async (path, source) => {
   if (!env.ESBUILD) {
     throw refuse(

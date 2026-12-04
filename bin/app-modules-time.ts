@@ -4,11 +4,14 @@
 // reaches (the app's own, @yaks packages, npm), its minified bytes and the ms
 // native esbuild takes, then the ms sucrase (@yaks/esbuild/strip) takes to strip
 // every one of those files on its own, the app's own files alone, and the
-// largest of them. Printed as one JSON line per entry.
+// largest of them, then compiles and keeps every file on its own
+// (@yaks/esbuild/file) cold, and again after an edit to the largest own file
+// with the names before known. Printed as one JSON line per entry.
 //
 //   deno run -A bin/app-modules-time.ts vale/main.ts packing/main.ts
 import { join } from '@std/path'
-import { strip } from '@yaks/esbuild/strip'
+import { compiled, strip } from '@yaks/esbuild/strip'
+import { compiledFiles, type Keep, sourcesOf } from '@yaks/esbuild/file'
 
 let root = new URL('..', import.meta.url).pathname
 let scratch = await Deno.makeTempDir()
@@ -62,6 +65,33 @@ for (let entry of entries) {
   let t = performance.now()
   for (let i = 0; i < 20; i++) strip(p, text)
   let largest = +((performance.now() - t) / 20).toFixed(1)
+  // Every file compiled on its own and kept (@yaks/esbuild/file), into a
+  // keep that starts empty; then one edit to the largest own file, with the
+  // names the first pass kept known, as a release after it would.
+  let held = new Map<string, string>()
+  let keep: Keep = {
+    has: (name) => Promise.resolve(held.has(name)),
+    put: (name, code) => (held.set(name, code), Promise.resolve()),
+  }
+  // Each file's address is what a host already keeps it under, so it is
+  // made before the clock starts.
+  let sources = await sourcesOf(
+    scripts.map(([path, source]) => ({ path, source })),
+  )
+  let editedSources = await sourcesOf(
+    scripts.map(([path, source]) => ({
+      path,
+      source: path == p ? source + '\n// edited\n' : source,
+    })),
+  )
+  t = performance.now()
+  let names = await compiledFiles(sources, keep, compiled)
+  let cold = ms(t)
+  t = performance.now()
+  await compiledFiles(editedSources, keep, compiled, {
+    known: new Set(names.values()),
+  })
+  let edit = ms(t)
   console.log(JSON.stringify({
     entry,
     modules: { ...count, all: inputs.length },
@@ -75,6 +105,7 @@ for (let entry of entries) {
         ms: largest,
       },
     },
+    files: { cold, edit, kept: held.size },
   }))
 }
 await Deno.remove(scratch, { recursive: true })

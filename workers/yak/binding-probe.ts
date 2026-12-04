@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { memoryMultipart } from '@yaks/blob'
 import { contentType } from 'mime-types'
 import { ram } from '@yaks/ram'
-import { strip } from '@yaks/esbuild/strip'
+import { compiled, strip } from '@yaks/esbuild/strip'
 import { group } from '@yaks/tracker'
 import {
   options as trackerOptions,
@@ -354,7 +354,7 @@ export let limiter = (limit: number, period: number): Limiter => {
 export let compiler = (
   compile: (req: Request) => Promise<Response> = () =>
     Promise.resolve(new Response('no compiler here', { status: 500 })),
-): NonNullable<Env['ESBUILD']> => ({ fetch: compile, strip })
+): NonNullable<Env['ESBUILD']> => ({ fetch: compile, strip, compiled })
 
 export let bindings = (secret: string, vars: Vars = {}) => {
   // A person's stream (stream.ts), one object per person, made on demand and

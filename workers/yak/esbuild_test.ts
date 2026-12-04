@@ -14,13 +14,15 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import type { Answer, Ask } from '@yaks/esbuild'
-import { strip } from '@yaks/esbuild/strip'
+import { compiled, strip } from '@yaks/esbuild/strip'
+import { type FileOptions, MODULES, sourcesOf } from '@yaks/esbuild/file'
 import { unheard } from '@yaks/graph/errors'
 import * as ui from '@yaks/ui/ui'
 import type { Catalog } from '../../packages/esbuild/platform.ts'
 import { unexported } from '../../packages/esbuild/shared.ts'
 import * as apps from './apps.ts'
-import { writeResources } from './esbuild.ts'
+import { compiledModules, writeResources } from './esbuild.ts'
+import { r2Objects } from './lib/objects.ts'
 import type { Env } from './env.ts'
 import { ADA, seeded, visit } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'
@@ -1351,4 +1353,30 @@ test('compiler assets cannot replace an app-owned path', async () => {
   )
   assertEquals(new TextDecoder().decode(files.get(prefix + path)), '.App {}')
   assertEquals(writes, [])
+})
+
+test('an app file compiles once for the platform and is kept in the bucket', async () => {
+  let ran: string[] = []
+  let p = platform('a probe secret', {
+    ESBUILD: {
+      fetch: () => Promise.resolve(new Response(null, { status: 500 })),
+      strip,
+      compiled: (path: string, source: string, options: FileOptions) => (
+        ran.push(path), compiled(path, source, options)
+      ),
+    },
+  } as Partial<Env>, catalog)
+  let source = 'export let n: number = 1'
+  let one = await compiledModules(
+    p.env,
+    await sourcesOf([{ path: 'a/main.ts', source }]),
+  )
+  let two = await compiledModules(
+    p.env,
+    await sourcesOf([{ path: 'b/other.ts', source }]),
+  )
+  let name = one.get('a/main.ts')!
+  assertEquals([ran, two.get('b/other.ts')], [['a/main.ts'], name])
+  let kept = await r2Objects(p.env.BLOBS).read(`${MODULES}${name}.js`)
+  assertEquals(new TextDecoder().decode(kept!), 'export let n = 1')
 })

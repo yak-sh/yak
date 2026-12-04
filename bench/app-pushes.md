@@ -95,3 +95,14 @@ on the fleet box, warm, one thread. 2026-12-04:
 
 The compile container takes 1 to 12 s for these apps on a push (above), and 9 to
 25 s warm for Vale (bench/app-compile).
+
+Compiled and kept on their own (@yaks/esbuild/file `compiledFiles`, an in-memory
+keep), each file named from its address as a host holds it: every file a page
+reaches cold, then an edit to the largest own file with the names before known.
+Same machine, 2026-12-04 afternoon:
+
+| entry                  | files |   cold | one edit |
+| ---------------------- | ----: | -----: | -------: |
+| vale/main.ts           |   622 | 268 ms |    14 ms |
+| packing/main.ts        |   140 |  45 ms |     3 ms |
+| church-website/site.ts |   341 | 123 ms |     6 ms |

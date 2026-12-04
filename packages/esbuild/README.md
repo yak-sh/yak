@@ -66,14 +66,17 @@ from `jsxImportSource`, classic `React.createElement` without one. It does not
 minify: the lines are what a trace reads, and HTTP compression takes most of the
 whitespace.
 
-`compiledName(path, source, options)` (`./file`) names the output: the digest of
-the compiler's version (`COMPILER`), the file's kind, the options and the
-source. The same source compiles to the same name in any app at any path, so a
-host keeps each output once for everyone.
-`compiledFiles(files, keep, compile,
-{known})` names every file and compiles
-only output `keep` lacks; `known`, the names the release before used, is taken
-without asking.
+`compiledName(path, address, options)` (`./file`) names the output: the digest
+of the compiler's version (`COMPILER`), the file's kind, the options and the
+source's address, the SHA-256 of its bytes (`addressOf`), which a host already
+keeps a file under. The same source compiles to the same name in any app at any
+path, so a host keeps each output once for everyone.
+`compiledFiles(sources, keep, compile, {known})` names every file and compiles
+only output `keep` lacks, reading a source (`Source.read`) only then; `known`,
+the names the release before used, is taken without asking. `keptIn(store)` is a
+`Keep` over a byte store, each module at `modules/<name>.js`; yaks.app keeps
+them in its bucket and compiles through its compiler Worker
+(workers/yak/esbuild.ts `compiledModules`).
 
 ## The compile
 

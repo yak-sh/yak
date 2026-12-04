@@ -27,6 +27,7 @@ import type { Sandboxes } from '@yaks/sandbox/cloudflare'
 import type { Inference } from '@yaks/model'
 import type { Clock } from '@yaks/fp'
 import type { Strip } from '@yaks/esbuild'
+import type { Compile } from '@yaks/esbuild/file'
 
 // The door's own word, said again here: every part of this kernel names its
 // bindings out of env.ts, and where a request may be handed is the door's to
@@ -441,7 +442,7 @@ export type Env = {
   // at deploy, and which strips TypeScript to JavaScript for the module walk
   // and code mode, so sucrase is in its upload and not this one (esbuild.ts
   // `stripping`). Absent in a test run and the workerd probes.
-  ESBUILD?: Fetcher & { strip: Strip }
+  ESBUILD?: Fetcher & { strip: Strip; compiled: Compile }
   // Cloudflare Images (wrangler.toml `[images]`), which converts a picture
   // the vision model can't read to one it can (documents.ts `legible`).
   // Absent in a test run and the workerd probes.

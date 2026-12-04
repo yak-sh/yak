@@ -18,7 +18,7 @@ import { recompileRelease, TOOLS } from './tools.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import type { Env } from './env.ts'
-import { strip } from '@yaks/esbuild/strip'
+import { compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { compiler } from './testing.ts'
 import { buildPreview } from './preview.ts'
@@ -762,6 +762,7 @@ test('a burst of writes builds its draft once, after the last, and the preview a
     }
     env.ESBUILD = {
       strip,
+      compiled: compiledFile,
       fetch: () =>
         Promise.resolve(Response.json({
           pages: { 'main.ts': `export {} // ${++compiles}` },
@@ -854,6 +855,7 @@ test('a draft preview keeps the state it built when its serving release is made 
     }
     env.ESBUILD = {
       strip,
+      compiled: compiledFile,
       fetch: () =>
         Promise.resolve(Response.json({
           pages: { 'main.ts': `export {} // ${++compiles}` },
@@ -1013,6 +1015,7 @@ test('a draft preview handle resumes preparation after a restart', async () => {
     }
     env.ESBUILD = {
       strip,
+      compiled: compiledFile,
       fetch: async () => {
         builds++
         compiling.resolve()
@@ -1112,6 +1115,7 @@ test('draft previews reuse the compile and npm pins after edits', async () => {
     }
     env.ESBUILD = {
       strip,
+      compiled: compiledFile,
       fetch: async (req) => {
         let { ask } = await req.json() as {
           ask: { files: Record<string, string> }
@@ -1378,6 +1382,7 @@ test('a private preview link reports preparation while draft files build', async
     }
     env.ESBUILD = {
       strip,
+      compiled: compiledFile,
       fetch: async () => {
         builds++
         compiling.resolve()
