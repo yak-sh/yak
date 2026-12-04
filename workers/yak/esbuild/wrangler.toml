@@ -33,13 +33,6 @@ invocation_logs = true
 name = "COMPILER"
 class_name = "Compiler"
 
-# The compiler's shelf (shelf.ts): npm releases and builds a container keeps
-# for the next. Objects expire 30 days after they are written (the bucket's
-# lifecycle rule); a compile that misses fetches or builds them again.
-[[r2_buckets]]
-binding = "SHELF"
-bucket_name = "yak-compiler-shelf"
-
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Compiler"]
@@ -70,10 +63,6 @@ invocation_logs = true
 [[env.staging.durable_objects.bindings]]
 name = "COMPILER"
 class_name = "Compiler"
-
-[[env.staging.r2_buckets]]
-binding = "SHELF"
-bucket_name = "yak-compiler-shelf-staging"
 
 [[env.staging.migrations]]
 tag = "v1"

@@ -63,7 +63,8 @@ type Packed = {
 // another compile. Retain compressed bytes and only text actually read.
 let held = new Map<string, Packed>()
 let bytes = 0
-let LIMIT = 16 << 20
+// A container has 4 GiB; the tarballs of the packages apps share most fit.
+let LIMIT = 128 << 20
 let size = (pack: Packed) =>
   pack.tgz.byteLength +
   [...pack.holds].reduce((n, path) => n + path.length * 2, 0) +

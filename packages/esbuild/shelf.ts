@@ -3,7 +3,7 @@
 // ./analysis.ts) and loses them when it sleeps, so the first compile after a
 // quiet spell fetched every package again and rebuilt every shared module.
 // The shelf is a plain key-value door over HTTP that the host answers
-// (yak-esbuild's `Shelf`, over R2). Nothing on it is trusted more than what is
+// (yak-esbuild's `Shelf`). Nothing on it is trusted more than what is
 // in memory: a package is checked against its SHA-256, and a build against
 // every source it read, before it is used.
 import { spans } from './timing.ts'
@@ -49,11 +49,12 @@ export let shelf = (
       }
       return null
     },
+    // A put that fails is lost, and says nothing of whether takes work.
     put: (key, bytes) => {
       if (now() - down < REST) return
       get(`${origin}/${key}`, { method: 'PUT', body: bytes }).then(
         (r) => r.body?.cancel(),
-        failed,
+        () => {},
       )
     },
   }

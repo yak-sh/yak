@@ -244,10 +244,11 @@ and a build only when every source it read is unchanged, as in memory.
 version, so another compiler never takes them. Puts run in the background, and a
 shelf that fails is a miss and is left alone for a minute.
 
-yaks.app's compiler Worker answers the shelf from R2 (`workers/yak/esbuild`
-`Shelf`) at a host name the container's object intercepts (`./container.ts`
-`SHELF`), and starts the container with that address in `SHELF`. A container
-started without it compiles without a shelf.
+yaks.app's compiler Worker answers the shelf from its Compiler object's SQLite
+(`workers/yak/esbuild` `Shelf`), beside the container, at a host name the
+container's object intercepts (`./container.ts` `SHELF`), and starts the
+container with that address in `SHELF`. A container started without it compiles
+without a shelf.
 
 ## What is compiled
 

@@ -47,12 +47,14 @@ export let analysisCache = <T>(
     let began = performance.now()
     let held = entries.get(key)
     let found: Entry<T> | null = await valid(held) ? held! : null
-    if (!found) {
-      let kept = await taken<Entry<T>>(shelf, key)
-      if (await valid(kept)) remember(key, found = kept!)
-    } else {
+    if (found) {
       entries.delete(key)
       entries.set(key, held!)
+    } else if (!held) {
+      // What memory held and its sources have since moved past, the shelf
+      // holds too: only a key memory never held is looked for there.
+      let kept = await taken<Entry<T>>(shelf, key)
+      if (await valid(kept)) remember(key, found = kept!)
     }
     looked?.(!!found, performance.now() - began)
     if (found) return found.value

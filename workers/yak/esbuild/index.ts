@@ -7,8 +7,8 @@
 //
 // The runtime keeps the container warm while the Durable Object sleeps. A
 // compile cut short by an interrupted container is sent again. What a
-// container fetches and builds it keeps on its shelf (./shelf.ts, over R2),
-// which the next container, started cold, takes from.
+// container fetches and builds it keeps on its shelf (./shelf.ts, in the
+// object's SQLite), which the next container, started cold, takes from.
 //
 // It also strips TypeScript and JSX to JavaScript for the kernel, here in the
 // Worker with no container woken: the kernel's module walk and code mode
@@ -19,10 +19,14 @@ import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { strip } from '@yaks/esbuild/strip'
 import { forwarded } from '../../../packages/esbuild/forward.ts'
 import { compiler } from '../../../packages/esbuild/container.ts'
-import { type Bucket, shelving } from './shelf.ts'
+import { shelf, shelving } from './shelf.ts'
 
-type Env = { COMPILER: DurableObjectNamespace<Compiler>; SHELF: Bucket }
+type Env = { COMPILER: DurableObjectNamespace<Compiler> }
 type Exports = { Shelf?: (options: { props: object }) => Fetcher }
+
+// The object whose container compiles, unless a job is replayed; its
+// storage holds the one shelf both containers take from.
+let HOME = 'cf-singleton-container'
 
 export class Compiler extends DurableObject<Env> {
   #compile = compiler(
@@ -31,9 +35,18 @@ export class Compiler extends DurableObject<Env> {
     undefined,
     (this.ctx as { exports?: Exports }).exports?.Shelf?.({ props: {} }),
   )
+  #shelf = shelf(this.ctx.storage.sql)
 
   override fetch(request: Request): Promise<Response> {
     return this.#compile(request)
+  }
+
+  take(key: string): Promise<ArrayBuffer | null> {
+    return this.#shelf.take(key)
+  }
+
+  keep(key: string, bytes: ArrayBuffer): Promise<void> {
+    return this.#shelf.keep(key, bytes)
   }
 
   // Consume the last alarm from a deployment that used the Containers SDK.
@@ -43,7 +56,7 @@ export class Compiler extends DurableObject<Env> {
 /** The container's shelf, which the Compiler intercepts for it. */
 export class Shelf extends WorkerEntrypoint<Env> {
   override fetch(req: Request): Promise<Response> {
-    return shelving(this.env.SHELF)(req)
+    return shelving(this.env.COMPILER.getByName(HOME))(req)
   }
 }
 
@@ -55,9 +68,7 @@ export default class extends WorkerEntrypoint {
     return forwarded(
       req,
       (job, retry) =>
-        this.env.COMPILER.getByName(
-          retry ? 'replacement' : 'cf-singleton-container',
-        )
+        this.env.COMPILER.getByName(retry ? 'replacement' : HOME)
           .fetch(job),
     )
   }
