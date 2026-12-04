@@ -1246,6 +1246,38 @@ test('GPT-Live hands its work to a larger model on OpenAI’s side, whose tool c
   equal(stream.close().dollars.toFixed(6), '0.000315')
 })
 
+test('GPT-Live upgrades a saved Sol backend and uses the new cache rate', () => {
+  let s = socket()
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1',
+    format: MULAW,
+    instructions: 'Be brief.',
+    backend: { model: 'gpt-6-sol', instructions: 'Do the work.', tools: [] },
+    open: s.open,
+    told: { audio: () => {}, call: () => Promise.resolve('') },
+  })
+  s.fire('open')
+  equal(s.json()[0].session.delegation.responses.model, 'gpt-6.2-sol')
+  s.fire(
+    'message',
+    JSON.stringify({
+      type: 'response.event',
+      event: {
+        type: 'response.completed',
+        response: {
+          usage: {
+            input_tokens: 4000,
+            input_tokens_details: { cached_tokens: 4000 },
+          },
+        },
+      },
+    }),
+  )
+  equal(stream.close().dollars.toFixed(6), '0.000400')
+})
+
 test('GPT-Live is asked to say what comes while the caller talks once they are quiet', () => {
   let s = socket()
   let stream = talk({

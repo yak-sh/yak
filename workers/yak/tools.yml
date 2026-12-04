@@ -1934,7 +1934,8 @@ operator_chat:
     on your own space is your personal assistant: it also reaches your other
     spaces, with your role in each. An owner of a space may let another space's
     operator work there too, from its People page. Returns the
-    private task and session ids, its answer and model cost in dollars. After 25
+    private task and session ids, its answer, the model that answered, and
+    model cost in dollars. After 25
     seconds of work it returns progress while the task continues; use
     operator_read with task for its eventual answer. Cost is recorded use so far. Pass task
     to continue an earlier request; operator_read reads its work. Ships changes
@@ -1945,9 +1946,11 @@ operator_chat:
     through a person's conversation.
     With provider machine-only, model steps run on your machine, including
     for another space whose Operator you may use. Select the space that owns
-    the app. This mode is available to platform admins with an owned tunnel
-    and has no paid hosted fallback. In the yak CLI, use --as to select the
-    tunnel owner's saved account.
+    the app. New app builds, redesigns, and other UI work use Claude on the
+    machine by default. Pass model to choose explicitly. This mode is
+    available to platform admins with an owned tunnel and has no paid hosted
+    fallback. In the yak CLI, use --as to select the tunnel owner's saved
+    account.
 conversation_projects:
   title: List the spaces you can talk in
   step:

@@ -30,13 +30,26 @@ import { gatewayOf } from '@yaks/tunnel/hosted'
 // (`spent`), and whether its tunnel's gateway reaches it (`up`).
 let box: string[] = [], spent: string[] = [], up = true
 let serve: Model = (req) => {
+  if (req.instructions?.startsWith('Classify the requested work.')) {
+    let input = req.items[0]
+    let work = JSON.parse(input?.kind == 'user' ? input.text : '{}')
+    let design = work.request == 'Build a film diary' ||
+      work.request == 'Redesign the home page' ||
+      work.request == 'Make it darker' &&
+        work.previous.includes('Build a film diary')
+    return Promise.resolve({
+      id: mint(),
+      model: req.model,
+      items: [{ kind: 'assistant', text: design ? 'DESIGN' : 'DEFAULT' }],
+    })
+  }
   box.push(req.model)
   if (spent.includes(req.model)) {
     return Promise.reject(new ModelError('limit', 'usage limit reached'))
   }
   return Promise.resolve({
     id: mint(),
-    model: req.model,
+    model: req.model == agents.design.model ? 'claude-fable-5-2' : req.model,
     items: [{ kind: 'assistant', text: `the machine's ${req.model}` }],
     usage: { input_tokens: 1000, output_tokens: 10 },
     cost: 5,
@@ -272,6 +285,46 @@ test('machine-only finds the caller’s sole tunneled space without a personal s
     await stamp(env, {
       entities: [{ entity: { eid: personal.seat }, member: { own: true } }],
     })
+  }
+})
+
+test('machine-only routes builds and UI follow-ups to Claude and backend work to the usual model', async () => {
+  let count = hosted.length
+  let run = (say: string, args = {}) =>
+    chatted(familyOperator, { person: jeff }, family, {
+      say,
+      provider: 'machine-only',
+      ...args,
+    })
+
+  let build = await run('Build a film diary')
+  let follow = await run('Make it darker', { task: build.task })
+  let backend = await run('Fix the import job', { task: build.task })
+  let explicit = await run('Redesign the home page', { model: lent.model })
+  assertEquals(
+    [build, follow, backend, explicit].map((
+      out,
+    ) => [out.model, out.cost, out.status]),
+    [
+      ['claude-fable-5-2', 0, 'settled'],
+      ['claude-fable-5-2', 0, 'settled'],
+      [lent.model, 0, 'settled'],
+      [lent.model, 0, 'settled'],
+    ],
+  )
+  assertEquals(hosted.length, count)
+  spent = [agents.design.model]
+  try {
+    box.length = 0
+    let unavailable = await run('Redesign the home page')
+    assertEquals([unavailable.status, unavailable.cost, hosted.length, box], [
+      'failed',
+      0,
+      count,
+      [agents.design.model],
+    ])
+  } finally {
+    spent = []
   }
 })
 

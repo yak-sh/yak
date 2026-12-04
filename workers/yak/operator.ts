@@ -88,6 +88,7 @@ import {
 import { forwarding } from '@yaks/model/step'
 import { overloaded } from '@yaks/durable-object/resets'
 import {
+  designWork,
   falling,
   MACHINE,
   MACHINE_ONLY,
@@ -2087,7 +2088,7 @@ export let operating = (
   }
   // The windows a machine serves its models with (config.ts
   // `agents.machine`), which the machine, answering only steps, never lists.
-  let sized = agents.machine.map(({ model, context }) => ({
+  let sized = [...agents.machine, agents.design].map(({ model, context }) => ({
     name: model,
     context,
   }))
@@ -2516,10 +2517,13 @@ export let operating = (
   let locally = accounting(implementations[MACHINE_ONLY], MACHINE_ONLY, true)
   models[MACHINE_ONLY] = falling(
     (req) =>
-      namesFor(req.model, agents.machine).map((name) => ({
-        model: locally,
-        name,
-      })),
+      (req.model == agents.design.model
+        ? [req.model]
+        : namesFor(req.model, agents.machine))
+        .map((name) => ({
+          model: locally,
+          name,
+        })),
     undefined,
     { wait: false },
   )
@@ -4285,10 +4289,32 @@ export let operating = (
   // The model that answers words given naming `model` (and `from`, its
   // provider), else the Operator's own, with what any words given need
   // first: one its provider does not list is refused.
-  let choose: Operator['choose'] = async (held, space, model, from) => {
+  let choose: Operator['choose'] = async (held, space, model, from, work) => {
     let selected = await readying(held, space, model, from)
     if (model && selected.model != model) {
       throw await unknown(model, selected.provider)
+    }
+    if (from == MACHINE_ONLY && !model && work) {
+      let session = work.session
+      let [fetch, previous] = await Promise.all([
+        localMachine(space, held.person),
+        session
+          ? g.read(
+            q`.entry.session=${session}&.channel.name=connector&.using&!ask&.order=-entry.seq&.limit=3&.fields=content.body`,
+          )
+          : [],
+      ])
+      if (
+        fetch && await designWork(
+          forwarding({ fetch }),
+          selected.model,
+          work.text,
+          previous.reverse().map(textOf),
+        ).catch((error) => {
+          caught(error, { request: 'operator machine routing', session })
+          return false
+        })
+      ) return { ...selected, model: agents.design.model }
     }
     return selected
   }
@@ -4530,6 +4556,7 @@ export type Operator = {
     space: Space,
     model?: string,
     provider?: string,
+    work?: { text: string; session?: string },
   ) => Promise<{ provider: string; model: string }>
   /** What a child of one of its sessions is started with (@yaks/session
    * `spawnChild`): on the hosted model, where its parent is answered by a

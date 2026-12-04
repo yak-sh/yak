@@ -7,7 +7,7 @@
 
 export { DEEPGRAM } from './deepgram.ts'
 export { ELEVENLABS } from './elevenlabs.ts'
-export { OPENAI } from './openai.ts'
+export { OPENAI, openaiLiveBackend } from './openai.ts'
 export {
   base64,
   mulawed,

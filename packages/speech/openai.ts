@@ -10,6 +10,7 @@
 // https://developers.openai.com/api/docs/guides/realtime-conversations
 // https://developers.openai.com/api/reference/resources/realtime/server-events
 // https://developers.openai.com/api/reference/resources/live/primary-websocket
+import { listPrice, weigh } from '@yaks/model'
 import {
   audioForm,
   type Cue,
@@ -67,12 +68,11 @@ let PRICES = {
 }
 let TRANSCRIBE_MINUTE = 0.017
 
-// The larger models GPT-Live hands its work to on OpenAI's side, in dollars
-// per million tokens: input, cached input, cache writes and output.
-let BACKENDS: Record<string, [number, number, number, number]> = {
-  'gpt-6-luna': [0.1, 0.01, 0.125, 0.5],
-  'gpt-6-sol': [2, 0.2, 2.5, 10],
-}
+// GPT-6 Luna is the current low-cost model. Saved Sol selections use 6.2.
+let BACKENDS = ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6-sol']
+export let openaiLiveBackend = (model: string) =>
+  model == 'gpt-6-sol' ? 'gpt-6.2-sol' : model
+
 type Used = {
   input_tokens?: number
   output_tokens?: number
@@ -81,14 +81,13 @@ type Used = {
     cache_write_tokens?: number
   }
 }
-let backendCost = (model: string, u: Used = {}) => {
-  let [input, cached, written, output] = BACKENDS[model] ??
-    BACKENDS['gpt-6-sol']
-  let reused = u.input_tokens_details?.cached_tokens ?? 0
-  let wrote = u.input_tokens_details?.cache_write_tokens ?? 0
-  return (((u.input_tokens ?? 0) - reused - wrote) * input + reused * cached +
-    wrote * written + (u.output_tokens ?? 0) * output) / 1e6
-}
+let backendCost = (model: string, u: Used = {}) =>
+  weigh(listPrice(model) ?? listPrice('gpt-6.2-sol')!, {
+    input_tokens: u.input_tokens,
+    output_tokens: u.output_tokens,
+    cached_tokens: u.input_tokens_details?.cached_tokens,
+    cache_write_tokens: u.input_tokens_details?.cache_write_tokens,
+  })
 let priceOf = (model: string) =>
   Object.entries(PRICES).find(([name]) =>
     model == name || model.startsWith(name + '-')
@@ -455,7 +454,7 @@ export let OPENAI: Provider = {
           ? {
             type: 'responses',
             responses: {
-              model: setup.backend.model,
+              model: openaiLiveBackend(setup.backend.model),
               instructions: setup.backend.instructions,
               tools: [
                 ...setup.backend.tools.map((t) => ({
@@ -490,7 +489,7 @@ export let OPENAI: Provider = {
             name?: string
             arguments?: string
           }
-          response?: { usage?: Used }
+          response?: { model?: string; usage?: Used }
         }
       }
       switch (e.type) {
@@ -523,7 +522,12 @@ export let OPENAI: Provider = {
             }]
           }
           if (n.type == 'response.completed' && backend) {
-            return [{ spent: backendCost(backend, n.response?.usage) }]
+            return [{
+              spent: backendCost(
+                n.response?.model ?? openaiLiveBackend(backend),
+                n.response?.usage,
+              ),
+            }]
           }
           return []
         }
@@ -537,7 +541,7 @@ export let OPENAI: Provider = {
     // the session, so asking it that way to say a line now has it say the
     // line again later, and only that.
     answer: (id, output) => appended('commentary', output, id),
-    backends: Object.keys(BACKENDS),
+    backends: BACKENDS,
     result: (call, output) => [
       JSON.stringify({
         type: 'response.item.create',

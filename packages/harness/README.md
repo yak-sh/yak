@@ -157,7 +157,7 @@ yak session new 'inspect the task graph' --persona N-15
 yak session new 'what is an entity?' --topic Q-9
 yak session tui
 yak session send <session> 'and again'
-yak session send <session> 'continue here' --provider openai --model gpt-6-sol
+yak session send <session> 'continue here' --provider openai --model gpt-6.2-sol
 yak session list
 yak session peek <session>
 yak task list

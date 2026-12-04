@@ -37,6 +37,7 @@ import {
   type Keyed,
   type Open,
   OPENAI,
+  openaiLiveBackend,
   type Provider,
   type Socket,
   speak,
@@ -158,7 +159,7 @@ export let BACKENDS: Backend[] = [
       'Answers on OpenAI’s side with your Operator’s tools, and hands bigger work to your Operator.',
   },
   {
-    id: 'gpt-6-sol',
+    id: 'gpt-6.2-sol',
     name: 'OpenAI’s larger model',
     about:
       'Like the quick one, a little slower, and better at harder requests.',
@@ -167,7 +168,7 @@ export let BACKENDS: Backend[] = [
 
 /** The backend named `id`, refused when there is none by that id. */
 export let backendOf = (id: string) => {
-  let backend = BACKENDS.find((b) => b.id == id)
+  let backend = BACKENDS.find((b) => b.id == openaiLiveBackend(id))
   if (!backend) {
     throw new CallError('arguments', 'Pick one of the ways listed.')
   }
@@ -330,8 +331,10 @@ export let setupOf = (
     duplex: !!talk?.duplex,
     // Who its talking model hands a hard request to, where it can hand one
     // to a larger model on its provider's side (operator-calls.ts).
-    backend: BACKENDS.find((b) => b.id == space.voice_backend)?.id ??
-      'operator',
+    backend:
+      BACKENDS.find((b) => b.id == openaiLiveBackend(space.voice_backend ?? ''))
+        ?.id ??
+        'operator',
   }
 }
 

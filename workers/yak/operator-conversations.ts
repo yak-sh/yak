@@ -89,6 +89,7 @@ export let chat = async (
         space,
         undefined,
         args.provider as string | undefined,
+        { text: say, session: carried },
       )).model
       : undefined)
   let given = {
@@ -116,9 +117,16 @@ export let chat = async (
   let status = statusOf(entries)
   let [link] = task ? [] : await g.read(line`.contains .edge.to=${session}`)
   task ||= String(comp(link, 'edge')?.from ?? '')
-  // The model its words were answered in, by the name it is chosen by.
+  // Report the model that answered, falling back to the selection while a
+  // turn is still waiting for its first model step.
   let [input] = await g.get([String(said.input)], ['using'])
-  let chosen = String(comp(input, 'using')?.model ?? '')
+  let answered = mine.findLast((b) =>
+    b.ask && comp(b, 'attempt')?.state == 'completed'
+  )
+  let ask = comp(answered, 'ask')
+  let chosen = String(
+    ask?.served ?? ask?.to ?? comp(input, 'using')?.model ?? '',
+  )
   let [named] = chosen ? await g.get([chosen], ['model']) : []
   return {
     task,

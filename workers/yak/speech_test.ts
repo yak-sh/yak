@@ -354,7 +354,7 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
   )
   // Who its talking model hands hard requests to: the Operator, unless a
   // larger model on its provider's side was picked.
-  equal(setupOf(on, { voice_backend: 'gpt-6-sol' }).backend, 'gpt-6-sol')
+  equal(setupOf(on, { voice_backend: 'gpt-6-sol' }).backend, 'gpt-6.2-sol')
   equal(setupOf(on, { voice_backend: 'gpt-2' }).backend, 'operator')
 })
 
