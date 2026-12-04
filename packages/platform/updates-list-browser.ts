@@ -8,6 +8,12 @@
  * open. Each redraw is said on the view (@yaks/inbox `REDRAWN`), so the
  * card actions paint again what they hold.
  *
+ * A view standing hidden beside another view of an Operator page
+ * (./talk-views.ts) draws only its first screen of cards (`AHEAD`), when the
+ * tab is idle, so a press shows it in that frame; the rest are drawn once it
+ * shows. Drawing all of them as its rows answered held the tab for a third
+ * of a second on each open of a Dashboard, where a page opened next waits.
+ *
  * The view is `[data-view="updates"]`, saying what it draws for in
  * `data-updates-view` (`UpdatesView`).
  *
@@ -27,12 +33,25 @@ import {
   type UpdatesView,
 } from './updates-view.ts'
 import { drawn, pageGraph } from './page-graph.ts'
+import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 import { REDRAWN } from '@yaks/inbox/actions-browser'
 // The day's lines beside the cards, where Updates show in place.
 import './updates-day-browser.ts'
 
 /** The Updates cards view. */
 export let VIEW = '[data-view="updates"]'
+
+/** How many cards a hidden view draws ahead of being shown: a screen of
+ * them. */
+export let AHEAD = 8
+
+/** Runs `run` when the tab is next idle, or a moment from now where the
+ * browser has no idle callback. */
+export type Later = (run: () => void) => void
+let idle: Later = (run) =>
+  'requestIdleCallback' in globalThis
+    ? void requestIdleCallback(run, { timeout: 2000 })
+    : void setTimeout(run, 0)
 
 // What a redraw leaves as it is: what the person opened, and the rows the
 // page carried for its first paint.
@@ -65,10 +84,12 @@ let links = (rows: Bundle[], space: string): Apps =>
 let reading = (updates: Placed[], apps: Apps[]) =>
   JSON.stringify([updates, apps])
 
-/** Keep the cards view `root` drawn from `graph`; the answer lets go. */
+/** Keep the cards view `root` drawn from `graph`; the answer lets go.
+ * While hidden, it draws at most `AHEAD` cards, and `later`. */
 export let bindUpdates = (
   root: HTMLElement,
   graph: Pick<Client, 'watch'>,
+  later: Later = idle,
 ): () => void => {
   let view = JSON.parse(root.dataset.updatesView!) as UpdatesView
   let lines = view.spaces.map(({ eid }) => ({
@@ -86,13 +107,15 @@ export let bindUpdates = (
   let last = was
     ? reading(opening, lines.map((l) => links(was.rows, l.eid)))
     : ''
-  let draw = () => {
+  let talk = root.closest<HTMLElement>(`[${TALK_VIEW}]`)
+  let hidden = () => !!talk?.hidden
+  let draw = (most = hidden() ? AHEAD : Infinity) => {
     // The cards and their links are drawn together. A refused read keeps
     // what it last said.
     if (!watched.every((w) => w.ready || w.refused)) return
     let updates = held().map((u) =>
       fresh.has(u.eid) ? { ...u, unread: true } : u
-    )
+    ).slice(0, most)
     let shelves = lines.map((l) => links(l.apps.value, l.eid))
     let said = reading(updates, shelves)
     if (said == last) return
@@ -114,8 +137,27 @@ export let bindUpdates = (
     let { Event } = root.ownerDocument.defaultView ?? globalThis
     root.dispatchEvent(new Event(REDRAWN, { bubbles: true }))
   }
-  let off = watched.map((w) => w.subscribe(draw))
+  // What a hidden view would draw waits for the tab to be idle, once.
+  let waiting = false
+  let soon = () => {
+    if (waiting) return
+    waiting = true
+    later(() => {
+      waiting = false
+      draw()
+    })
+  }
+  let moved = () => hidden() ? soon() : draw()
+  // Shown, it has its first screen in this frame and the rest after.
+  let viewed = () => {
+    if (hidden()) return
+    if (!root.querySelector(CARD)) draw(AHEAD)
+    soon()
+  }
+  talk?.addEventListener(VIEWED, viewed)
+  let off = watched.map((w) => w.subscribe(moved))
   return () => {
+    talk?.removeEventListener(VIEWED, viewed)
     for (let stop of off) stop()
     for (let w of watched) w.close()
   }

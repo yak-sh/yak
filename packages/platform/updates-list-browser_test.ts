@@ -2,7 +2,8 @@ import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
-import { bindUpdates } from './updates-list-browser.ts'
+import { AHEAD, bindUpdates } from './updates-list-browser.ts'
+import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 import { cardsView, type UpdatesView } from './updates-view.ts'
 import {
   offerRows,
@@ -168,4 +169,30 @@ test('every space’s Updates together: each card names its space, and a space w
     [...root.querySelectorAll('.Update_Where')].map((a) => a.textContent),
     ['club · Iris', 'home · Elihu'],
   )
+})
+
+test('a view hidden beside another draws a screen of cards when the tab is idle, and the rest once shown', () => {
+  let many = Array.from(
+    { length: AHEAD + 3 },
+    (_, i) => update(`u${i}`, String(28 - i).padStart(2, '0')),
+  )
+  let root = page([])
+  let talk = root.ownerDocument.createElement('section')
+  talk.setAttribute(TALK_VIEW, '{}')
+  talk.hidden = true
+  root.replaceWith(talk)
+  talk.append(root)
+  let idle: (() => void)[] = []
+  let g = held([])
+  bindUpdates(root, g, (run) => idle.push(run))
+  g.set(updateCards(SPACE), updateRows(ADA, SPACE, many))
+  g.set(updateOffers(SPACE), [])
+  equal([shown(root).length, idle.length], [0, 1], 'nothing as rows answer')
+  idle.shift()!()
+  equal(shown(root).length, AHEAD)
+  talk.hidden = false
+  talk.dispatchEvent(new (root.ownerDocument.defaultView!).Event(VIEWED))
+  equal(shown(root).length, AHEAD, 'the frame it shows in draws no more')
+  idle.shift()!()
+  equal(shown(root).length, many.length)
 })
