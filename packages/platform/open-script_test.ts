@@ -250,6 +250,7 @@ let incidents = (rows: Bundle[]) =>
             server: number
             bytes?: number
             head?: number
+            from?: string
           }
         },
       ]
@@ -613,6 +614,32 @@ test('a picture the browser read without its worker grades from its request', as
     138_240,
     580.2,
   ]])
+})
+
+test("a slow open says which of the site's pages was left for it, never its address", async () => {
+  let left = async (referrer: string) => {
+    let b = browser('https://yaks.app/ada', undefined, {
+      ...navigation,
+      decodedBodySize: 138_240,
+    })
+    Object.assign(b.document, { referrer })
+    let held = b.run('picture', 580)
+    b.parsed(1050)
+    b.frame(1440, 1750)
+    await held.frame
+    held.waited(920, 789)
+    held.ready(true)
+    let rows = await reported(b, { page: 'dashboard' })
+    return [
+      incidents(rows)[0].tags.from,
+      JSON.stringify(rows).includes('recipes'),
+    ]
+  }
+  equal(await left('https://yaks.app/operator'), ['operator-tour', false])
+  equal(await left('https://yaks.app/pricing?app=1'), ['pricing', false])
+  equal(await left('https://yaks.app/ada/recipes?app=1'), ['other', false])
+  equal(await left('https://example.com/pricing'), [undefined, false])
+  equal(await left(''), [undefined, false])
 })
 
 test("an offline kept picture reports its paint and its worker's answer without pretending its scripts ran", () => {

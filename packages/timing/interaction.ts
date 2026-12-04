@@ -110,6 +110,8 @@ export type Open = {
   // and drew its first frame after, and whether it was hidden before it was
   // sent: what a slow paint waited on in the page.
   head?: number
+  // The kind of this site's page the person left for it (`pageKind`).
+  from?: string
   parsed?: number
   frame?: number
   unseen?: boolean

@@ -25,6 +25,7 @@ import {
   budgetOf,
   interactionPage,
   interactionTarget,
+  pageKind,
   reloading,
   unexpected,
 } from './interaction.ts'
@@ -49,6 +50,13 @@ let navigationOf = (value: unknown): Navigation | undefined => {
 }
 
 let STAGE = /^[a-z]{1,16}$/
+let PATH = /^\/[^\s]{0,511}$/
+
+// The page left, as its kind: the path it came as is never kept.
+let leftFor = (path: string) => {
+  let [pathname, query] = path.split('?')
+  return pageKind(pathname, query == 'app')
+}
 let FILE = /^[\w.-]{1,64}$/
 
 // At most three files, each a name and its times, or none at all.
@@ -131,6 +139,7 @@ let opening = (value: unknown): Open | undefined => {
     left,
     hidden,
     head,
+    from,
     parsed,
     frame,
     unseen,
@@ -149,6 +158,7 @@ let opening = (value: unknown): Open | undefined => {
     hidden != null && typeof hidden != 'boolean' ||
     unseen != null && typeof unseen != 'boolean' ||
     head != null && !duration(head) ||
+    from != null && !(typeof from == 'string' && PATH.test(from)) ||
     parsed != null && !duration(parsed) || frame != null && !duration(frame) ||
     gateway != null && !duration(gateway) ||
     bytes != null && !(Number.isSafeInteger(bytes) && bytes >= 0) ||
@@ -175,6 +185,7 @@ let opening = (value: unknown): Open | undefined => {
     ...left ? { left } : {},
     ...hidden ? { hidden } : {},
     ...head == null ? {} : { head },
+    ...from == null ? {} : { from: leftFor(from) },
     ...parsed == null ? {} : { parsed },
     ...frame == null ? {} : { frame },
     ...unseen ? { unseen } : {},
@@ -337,6 +348,7 @@ let slowOpen = (
         ...open.gateway == null ? {} : { gateway: open.gateway },
         estimated: open.estimated,
         ...open.head == null ? {} : { head: open.head },
+        ...open.from == null ? {} : { from: open.from },
         ...open.parsed == null ? {} : { parsed: open.parsed },
         ...open.frame == null ? {} : { frame: open.frame },
         ...open.unseen ? { unseen: true } : {},

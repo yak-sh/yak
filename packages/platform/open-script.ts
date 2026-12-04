@@ -56,6 +56,14 @@ let OPENING = `(endpoint, source) => {
       estimated: false,
       controlled: self.origin !== 'null' && !!navigator.serviceWorker?.controller,
     }
+    // The page of this site the person left for this one, whose renderer
+    // may still have held the main thread as this document started.
+    try {
+      let left = new URL(document.referrer)
+      if (left.origin == location.origin) {
+        open.from = left.pathname + (left.searchParams.has('app') ? '?app' : '')
+      }
+    } catch {}
     // Hidden before it was sent, from its start or put behind another tab as
     // it loaded: the browser holds back a hidden page, and nobody waited.
     if (document.visibilityState == 'hidden') open.unseen = true
