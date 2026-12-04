@@ -1155,6 +1155,10 @@ let rendering = async (
 ) => {
   ctx.doing?.('the browser is opening and checking the page')
   let { render } = await import('./browser.ts')
+  // The budget's hold before the browser and its settlement after, each a
+  // directory write, are stages of their own beside it.
+  let holding = ctx.clock?.since()
+  let settling: ((name: string) => void) | undefined
   let rendered = await onHold(
     ctx.env,
     space,
@@ -1165,6 +1169,7 @@ let rendering = async (
         ctx,
         'preview_browser',
         async () => {
+          holding?.('browser_hold')
           if (live && visit.steps?.some((step) => !('wait' in step))) {
             await ctx.beforeEffect?.()
           }
@@ -1184,13 +1189,13 @@ let rendering = async (
               ),
           )
         },
-      ),
+      ).finally(() => settling = ctx.clock?.since()),
     { source: 'browser', person: ctx.person },
   ).catch((e) => {
     throw e instanceof ModelError && e.code == 'limit'
       ? refuse('limit', e.message)
       : e
-  })
+  }).finally(() => settling?.('browser_settle'))
   let { image, text, shots: _, ...diagnostics } = rendered
   let scroll = diagnostics.scroll
   return {
@@ -1390,10 +1395,10 @@ export let preview = async (ctx: Ctx, args: Args) => {
     throw refuse('unavailable', 'Draft previews are not configured')
   }
   let live = args.released === true || args.draft === null
-  let { space, app, who } = await inPreviewApp(
+  let { space, app, who } = await previewStage(
     ctx,
-    args,
-    !live || steps.length > 0,
+    'preview_app',
+    () => inPreviewApp(ctx, args, !live || steps.length > 0),
   )
   let keep = args.keep === true
   if (keep && (!live || !screenshot)) {
@@ -1402,7 +1407,11 @@ export let preview = async (ctx: Ctx, args: Args) => {
       'keep: true keeps a picture of the release, so it needs released: true and a screenshot',
     )
   }
-  let of = live ? null : await shownDraft(ctx, space, app, args.draft, args)
+  let of = live ? null : await previewStage(
+    ctx,
+    'preview_shown',
+    () => shownDraft(ctx, space, app, args.draft, args),
+  )
   if (!of && !app.version) {
     throw refuse(
       'missing',

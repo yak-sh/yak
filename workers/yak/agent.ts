@@ -170,12 +170,17 @@ export let answered = async (
     ? held
     : undefined
   let currentWho = kept?.who
+  let c = ctx.clock ?? clock()
   if (kept) space = kept.space
   else if (space && ctx.person && !readOnly && ctx.reopen) {
     // Output metadata is not standing. The tool may have committed a change
     // (including removing its own seat); only a fresh seat gets private news.
     try {
-      let current = await reacquire(ctx, space, undefined, false)
+      let seat = space
+      let current = await c.time(
+        'reseat',
+        () => reacquire(ctx, seat, undefined, false),
+      )
       space = current.space
       currentWho = current.who
     } catch {
@@ -183,7 +188,6 @@ export let answered = async (
     }
   }
   let roster = kept?.apps ? Promise.resolve(kept.apps) : undefined
-  let c = ctx.clock ?? clock()
   // The news rides on an answer the tool already earned. A door it is read
   // from that fails (the space's tracker, the directory) is reported and the
   // answer goes out without it: nothing was marked told, so the next write

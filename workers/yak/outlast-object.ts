@@ -58,6 +58,9 @@ let ran = async (
     script?: ScriptRun
     beforeEffect?: () => Promise<void>
     recover?: boolean
+    /** When the object took the call, so the time its receipt and run
+     * records took before the run is a stage (`outlast_entered`). */
+    entered?: number
   } = {},
 ): Promise<Ended> => {
   let t = toolNamed(asked.tool)
@@ -75,6 +78,9 @@ let ran = async (
     return space || spaceEid ? narrowed(dir, space ?? undefined, spaceEid) : dir
   }
   let c = clock()
+  if (options.entered != null) {
+    c.include(`outlast_entered;dur=${Date.now() - options.entered}`)
+  }
   let ctx: Ctx = {
     env,
     dir: reopen(),
@@ -88,6 +94,7 @@ let ran = async (
   try {
     let said = await c.counting(async () => {
       if (asked.operator) {
+        let opening = c.since()
         let { space: eid, administrative, local } = asked.operator
         let { operatorContext } = await import('./operator.ts')
         let home = await open().at(eid)
@@ -103,6 +110,7 @@ let ran = async (
           local,
         )
         Object.assign(ctx, { dir, reopen, surface: 'operator' })
+        opening('operator_context')
       }
       if (t) {
         if (!options.recover) {
@@ -225,12 +233,13 @@ export class Outlast extends Durable {
   }
 
   invoke(object: string, key: string, asked: Asked): Promise<Heard> {
+    let entered = Date.now()
     return this.enter(
       'invoke',
       () =>
         this.#receipts.ask(
           key,
-          (attempt) => this.#invoke(object, asked, attempt),
+          (attempt) => this.#invoke(object, asked, attempt, entered),
           (handle) =>
             this.#once.recover(handle, asked.patience, (replay, changed) =>
               this.#resume(replay, asked.who, changed)),
@@ -257,20 +266,26 @@ export class Outlast extends Durable {
       )
   }
 
-  #invoke(object: string, asked: Asked, { before }: Attempt) {
+  #invoke(
+    object: string,
+    asked: Asked,
+    { before }: Attempt,
+    entered?: number,
+  ) {
     let replay = { object, asked }
     if (asked.tool == 'code_mode') {
       return this.#once(this.#script(replay), asked.patience, replay, before)
     }
     let tool = toolNamed(asked.tool)
-    let run: Run = (doing) => ran(this.#env, asked, doing)
+    let run: Run = (doing) => ran(this.#env, asked, doing, { entered })
     let mode = replaying(tool)
     if (mode == 'repeat') {
       return this.#once(run, asked.patience, replay)
     }
     if (mode == 'preparation') {
       return this.#once(
-        (doing, beforeEffect) => ran(this.#env, asked, doing, { beforeEffect }),
+        (doing, beforeEffect) =>
+          ran(this.#env, asked, doing, { beforeEffect, entered }),
         asked.patience,
         replay,
         before,
