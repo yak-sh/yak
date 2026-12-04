@@ -2,7 +2,7 @@
  * owns no input state: the base follows x/y, the knob follows pixel offsets
  * dx/dy, and rest puts both back in the CSS resting position. */
 import { block, type Specimen } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { createElement as h, Fragment, type FunctionComponent } from 'react'
 
 /** Display values only; input handling belongs to the controls consumer. */

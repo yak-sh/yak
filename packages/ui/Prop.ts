@@ -11,7 +11,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
 import { Field, type FieldProps } from './Field.ts'
 import { block, el, type Part } from './el.ts'

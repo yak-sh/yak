@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'

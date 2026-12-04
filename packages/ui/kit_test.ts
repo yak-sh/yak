@@ -1,22 +1,8 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
-import { print } from '@yaks/tui/print'
-import { compose } from '@yaks/tui/theme'
-import { createElement as h, type ReactElement } from 'react'
-import { Dot } from './Dot.ts'
 import { everforest } from './everforest.ts'
-import { kits } from './kit.ts'
-import { Guide } from './guide.ts'
-import { sheet, stylesheet, themes } from './kit.ts'
-import { Menu } from './Menu.ts'
-import { Tabs } from './Tabs.ts'
+import { kits, stylesheet, themes } from './kit.ts'
 import { beside } from './theme.ts'
-
-// deno-lint-ignore no-control-regex -- the painter's colours, to read the words
-let plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
-let fg = (hex: string) =>
-  `38;2;${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(';')}`
-let dress = compose(sheet({ kits, theme: everforest }))
 
 test("a theme's colours are its stylesheet's dark ones", async () => {
   for (let [theme, { css, colors }] of Object.entries(themes)) {
@@ -53,68 +39,6 @@ test('a browser gets the theme, then every part', async () => {
   let css = await stylesheet({ kits, theme: everforest })
   assert(css.indexOf('--bg:') < css.indexOf('.Dot {'))
   assert(css.includes('.Menu_Item-danger'))
-})
-
-for (
-  let [name, mod, want] of [
-    ['default', [], `\x1b[${fg(everforest.colors.dim)}m●`],
-    [
-      'half active',
-      ['half', 'active'],
-      `\x1b[${fg(everforest.colors.active)}m◐`,
-    ],
-    [
-      'check positive',
-      ['check', 'positive'],
-      `\x1b[${fg(everforest.colors.positive)}m✓`,
-    ],
-    [
-      'alert negative',
-      ['alert', 'negative'],
-      `\x1b[${fg(everforest.colors.negative)};1m!`,
-    ],
-  ] as [string, string[], string][]
-) {
-  test(`a ${name} part paints its glyph in the theme's colour`, () => {
-    assert(print(h(Dot, { mod }), 20, dress).includes(want), want)
-  })
-}
-
-test('a terminal menu paints button items as rows separated by a rule', () => {
-  // A menu's items are rows, as in a browser, though each is a button.
-  let { Item, Rule } = Menu
-  let menu: ReactElement = h(
-    Menu,
-    {},
-    h(Item, {}, 'open'),
-    h(Item, {}, 'copy'),
-    h(Rule, {}),
-    h(Item, { mod: 'danger' }, 'delete'),
-  )
-  assertEquals(plain(print(menu, 20, dress)).split('\n'), [
-    'open',
-    'copy',
-    '────────',
-    'delete',
-  ])
-})
-
-test("a tab's badge stands beside its face, never over it", () => {
-  let { Tab, Badge } = Tabs
-  let tab = h(Tabs, {}, h(Tab, {}, 'Mail', h(Badge, {}, '12')))
-  assertEquals(
-    plain(print(tab, 20, dress)),
-    'Mail 12',
-  )
-})
-
-test('the style guide paints in a terminal', () => {
-  let out = plain(
-    print(h(Guide, null), 100, dress),
-  )
-  for (let label of ['Dot-ring', 'Id-retired', 'Stamp', 'Tip', 'table']) {
-    assert(out.includes(label), label)
-  }
 })
 
 test('a stylesheet resolves when read, and says its address as a string', () => {

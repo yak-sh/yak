@@ -5,7 +5,7 @@
  * Words given as children stand over the fill in place of the label and its
  * numbers, in a row; the label and the numbers are still what is heard. */
 import { block, type Colors, type Specimen } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { computed } from '@preact/signals'
 import { type ComponentChildren, Fragment, h } from 'preact'
 import { useMemo } from 'preact/hooks'

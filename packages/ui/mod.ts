@@ -28,7 +28,7 @@
  *   same sheet by what each piece dresses), `sheet(composition)` a terminal
  *   and `native(composition)` a native host (kit.ts).
  * - `Guide`: every part in every variant, the guide `./routes` serves at `/ui`
- *   and `./cli` paints as `yak ui`; `Specimens`, one part's entry in it;
+ *   and @yaks/tui paints as `yak ui`; `Specimens`, one part's entry in it;
  *   `Worn`, the entries of the parts a host wears, for a guide of its own.
  *
  * @module

@@ -27,6 +27,8 @@ From this directory, run `deno task demo`. From the repository root, run
 `deno task tui:demo`. The demo provides 500 scrollable transcript lines, a
 multiline input, and two responsive sidebar panels. Press Ctrl+C to exit.
 
+`@yaks/tui/guide` renders the kit’s style guide for `yak ui`.
+
 The public entry point is `mod.ts`. It exports:
 
 - application lifecycle: `run` and `quit`, and `print`, which paints a tree once
@@ -37,7 +39,8 @@ The public entry point is `mod.ts`. It exports:
   `ImageSource`;
 - rendering: `ansiBackend`, `Backend`, `Line`, `Seg`, `Metrics`, `lay`, `clip`,
   `wrap`, `screenful`, `printout`, `ansi`, and `clipboard`;
-- styling: `base`, `Sheet`, and `Style` (also `@yaks/tui/theme`);
+- styling: widget defaults from `@yaks/tui/theme`, and `Sheet` and `Style` from
+  `@yaks/ui/sheet`;
 - input and routing: `decode`, `feed`, `Input`, `Key`, `Mouse`, `MouseEvent`,
   `Name`, `Keys`, `useKeys`, `useKeymap`, `press`, `pressTo`, `pressFocused`,
   `hit`, and `routeMouse`;

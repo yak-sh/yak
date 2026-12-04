@@ -7,7 +7,6 @@
     "./routes": "./routes.ts",
     "./contents": "./contents-browser.ts",
     "./copy-browser": "./copy-browser.ts",
-    "./cli": "./cli.ts",
     "./ui": "./ui.ts",
     "./chart": "./chart-marks.ts",
     "./parts": "./parts.ts",
@@ -55,6 +54,7 @@
     "./contributions": "./contributions.ts",
     "./guide": "./guide.ts",
     "./history": "./history.ts",
+    "./sheet": "./sheet.ts",
     "./slide": "./slide.ts",
     "./navigate": "./navigate.ts",
     "./overlays": "./overlays.ts",
@@ -86,7 +86,6 @@
     "@yaks/markdown": "0.2.30",
     "@yaks/render": "0.2.24",
     "@yaks/trace": "0.2.23",
-    "@yaks/tui": "0.2.24",
     "lucide": "1.31.0",
     "preact": "10.29.7",
     "preact-render-to-string": "6.7.0"

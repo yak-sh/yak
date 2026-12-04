@@ -15,7 +15,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type HTMLAttributes } from 'react'
 import { Surface } from './Surface.ts'
 import { block, type Part, type Props } from './el.ts'

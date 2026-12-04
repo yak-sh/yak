@@ -1,6 +1,6 @@
 /**
  * The style guide in a terminal: `yak ui`, a rendering mode of the CLI
- * (./cli.ts). The guide a browser gets at `/ui` (./guide.ts), painted by
+ * (in @yaks/cli). The guide a browser gets at `/ui` (@yaks/ui/guide), painted by
  * @yaks/tui through each part's terminal sheet, and framed as the browser
  * frames it: beside the page, a nav of the guide's contents under the theme
  * switcher. The walk stops where the contents do (the whole guide, each
@@ -13,17 +13,24 @@
  * @module
  */
 
-import { useStore } from './store.ts'
-import { createElement as h } from 'react'
-import { type Key, quit, run, Scroll, useKeys } from '@yaks/tui'
-import { Contents, Page, stops } from './guide.ts'
-import { kits, sheet, skins, themes } from './kit.ts'
-import { Pairs } from './Pairs.ts'
-import { Panes } from './Panes.ts'
-import { Tabs } from './Tabs.ts'
+import {
+  createElement as h,
+  type ReactElement,
+  useSyncExternalStore,
+} from 'react'
+import { kits, Pairs, Panes, sheet, skins, Tabs, themes } from '@yaks/ui'
+import { Contents, Page, stops } from '@yaks/ui/guide'
+import type { Sheet } from '@yaks/ui/sheet'
+import type { Key } from './input.ts'
+import { quit, run } from './run.ts'
+import { useKeys } from './screen.ts'
+import { Scroll } from './Scroll.ts'
 
 /** A terminal guide instance, with its live composition sheet. */
-export let terminalGuide = () => {
+export let terminalGuide = (): {
+  App: () => ReactElement
+  sheet: () => Sheet
+} => {
   let names = Object.keys(themes)
   let skinNames = ['base', ...Object.keys(skins)]
   // The walk's stop, and the theme and skin painted (the default skin is
@@ -38,6 +45,7 @@ export let terminalGuide = () => {
     readers.add(wake)
     return () => void readers.delete(wake)
   }
+  let read = () => now
   let dressed = () => ({
     kits,
     theme: themes[names[now.theme]],
@@ -66,7 +74,7 @@ export let terminalGuide = () => {
     }
   }
   let App = () => {
-    let { at, skin, theme } = useStore(subscribe, () => now)
+    let { at, skin, theme } = useSyncExternalStore(subscribe, read, read)
     // Keys typed faster than a read arrive as one run of characters: each is
     // its own press, the way it was typed.
     useKeys((k) =>

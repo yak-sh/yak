@@ -1,6 +1,6 @@
 /** A fixed three-cell thumb over an estimated (or exact) scroll range. */
 import type { Line } from './paint.ts'
-import type { Sheet } from './theme.ts'
+import type { Sheet } from '@yaks/ui/sheet'
 
 export type ScrollPosition = {
   total: number

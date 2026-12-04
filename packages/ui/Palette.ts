@@ -4,7 +4,7 @@ import { block, type Part } from './el.ts'
 import { Field } from './Field.ts'
 import { Value } from './Value.ts'
 import type { Colors, Specimen } from './theme.ts'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 
 /** A veil, query line, grouped choices and their feedback. */
 export let Palette:

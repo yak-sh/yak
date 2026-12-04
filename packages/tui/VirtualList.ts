@@ -19,10 +19,10 @@ import {
 import { render } from '@yaks/react/draw'
 import { TElement, touch } from '@yaks/dom'
 import { clip, lay, type Line, viewports } from './paint.ts'
-import { type Sheet, type Style } from './theme.ts'
+import type { Sheet, Style } from '@yaks/ui/sheet'
 import { terminalFocused, useKeys } from './screen.ts'
 import type { Key } from './input.ts'
-import { type Anchor, rekey, type ViewportState, walk } from '@yaks/fp/anchor'
+import { type Anchor, rekey, type ViewportState, walk } from '@yaks/ux/anchor'
 
 export type ListRange = {
   before: boolean

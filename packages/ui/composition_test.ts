@@ -2,9 +2,6 @@ import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { test } from '@yaks/testing'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { print } from '@yaks/tui/print'
-// deno-lint-ignore no-control-regex -- read the terminal's words
-let plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
 import { el } from './el.ts'
 import { sheet as surfaces } from './Surface.ts'
 import { Guide, Page, stopsOf, Worn } from './guide.ts'
@@ -96,7 +93,7 @@ test("a skin's over lays its CSS on the part's rendering, the kit's or its own",
   assert(own.indexOf('color: blue') < own.indexOf('font-weight: 500'))
 })
 
-test('the same guide renders external UI and UX specimens and skin coverage in both places', () => {
+test('the browser guide renders external UI and UX specimens and skin coverage', () => {
   let dressed: Composition = {
     ...c,
     ux: {
@@ -116,9 +113,8 @@ test('the same guide renders external UI and UX specimens and skin coverage in b
   assert(html.includes('id="ui/external/Extra" data-skin="skin"'))
   assert(html.includes('id="Button" data-skin="kit"'))
   assert(html.includes('Controlled choice'))
-  let text = plain(print(node, 100, sheet(dressed)))
-  assert(text.includes('outside'))
-  assert(text.includes('selected'))
+  assert(html.includes('outside'))
+  assert(html.includes('selected'))
 })
 
 test("a host's guide shows the parts it wears, in the kit's groups and its skin", () => {

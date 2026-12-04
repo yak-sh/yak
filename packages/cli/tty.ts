@@ -3,7 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { resolve } from '@yaks/render'
 import type { Vocab } from '@yaks/vocab/runtime'
 import type { ReactNode } from 'react'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { sheet } from '@yaks/render/views'
 import {
   drawn,

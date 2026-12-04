@@ -1,5 +1,5 @@
 /** A dialog over the page, holding a card and a link back to what opened it. */
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { block, type Part, type Props } from './el.ts'
 import { Card } from './Card.ts'

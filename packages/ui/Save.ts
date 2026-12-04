@@ -1,6 +1,6 @@
 /** The viewport's pending changes and the fields they came from. */
 import { createElement as h } from 'react'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { block, type Part } from './el.ts'
 import { Button } from './Button.ts'
 import { Field } from './Field.ts'

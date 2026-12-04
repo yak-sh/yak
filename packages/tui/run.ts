@@ -25,7 +25,7 @@ import { clearMouse, routeMouse } from './mouse.ts'
 import type { Line } from './paint.ts'
 import { feed } from './input.ts'
 import { clear, measured, press, size } from './screen.ts'
-import type { Sheet } from './theme.ts'
+import type { Sheet } from '@yaks/ui/sheet'
 import { setClipboard } from './visual.ts'
 
 let stop = { fn: () => {} }

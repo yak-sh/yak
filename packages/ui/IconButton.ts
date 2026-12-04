@@ -1,4 +1,4 @@
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent, useEffect } from 'react'
 import { Button } from './Button.ts'
 import { classes, el, type Props } from './el.ts'

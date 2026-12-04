@@ -20,7 +20,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 // @ts-types="./lucide.d.ts"
 import grid from 'lucide/dist/esm/icons/layout-grid.mjs'

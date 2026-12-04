@@ -47,7 +47,8 @@ export {
   type Seg,
   wrap,
 } from './paint.ts'
-export { base, type Sheet, type Style } from './theme.ts'
+export { base } from './theme.ts'
+export type { Sheet, Style } from '@yaks/ui/sheet'
 export {
   clear,
   type Keys,

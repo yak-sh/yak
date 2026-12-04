@@ -19,7 +19,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type HTMLAttributes } from 'react'
 // @ts-types="./lucide.d.ts"
 import chevrons from 'lucide/dist/esm/icons/chevrons-up-down.mjs'

@@ -11,7 +11,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import type { ComponentType, JSX } from 'react'
 
 /** A theme's colours, named as its custom properties are (`hues` are

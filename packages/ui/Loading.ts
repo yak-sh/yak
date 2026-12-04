@@ -7,7 +7,7 @@
  * @module
  */
 import { createElement as h, type FunctionComponent } from 'react'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { Dot } from './Dot.ts'
 import { el, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'

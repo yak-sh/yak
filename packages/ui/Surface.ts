@@ -3,7 +3,7 @@
 import { createElement as h } from 'react'
 import { el, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 
 /** A flat surface, an elevated surface, a press and an input well, and the
  * head and foot of one, each ruled off from what it holds. */

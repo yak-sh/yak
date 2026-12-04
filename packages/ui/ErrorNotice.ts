@@ -1,6 +1,6 @@
 /** A failure beside an action or across a page. @module */
 import { createElement as h, type FunctionComponent } from 'react'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 // @ts-types="./lucide.d.ts"
 import alert from 'lucide/dist/esm/icons/circle-alert.mjs'
 // @ts-types="./lucide.d.ts"

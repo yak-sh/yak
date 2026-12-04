@@ -8,7 +8,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { Surface } from './Surface.ts'
 import { Icon } from './Icon.ts'

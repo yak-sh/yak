@@ -1,7 +1,7 @@
 import { assert, assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
-import { mount } from '../tui/testing.ts'
-import { terminalGuide } from './tui.ts'
+import { mount } from './testing.ts'
+import { terminalGuide } from './guide.ts'
 
 test('terminal guide switches skins and themes without losing its place', async () => {
   let guide = terminalGuide()

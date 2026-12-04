@@ -6,7 +6,7 @@
  * Announcing and keeping a notice visible belong to its consumer; anything
  * else an element takes passes to it. */
 import { type Colors, el, type Props, type Specimen } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { h } from 'preact'
 
 let Toast = el('div', 'ValeToast')

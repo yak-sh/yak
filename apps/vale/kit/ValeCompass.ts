@@ -4,7 +4,7 @@
  * turns the rose without its being drawn again; it is drawn again only when
  * a destination comes or goes. */
 import { block, type Colors, type Specimen } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { computed } from '@preact/signals'
 import { Fragment, h } from 'preact'
 import { useMemo } from 'preact/hooks'

@@ -2,7 +2,7 @@
  * talking. Calling, it is gold: something waits to be spent. Anything else
  * an element takes passes to it. */
 import { type Colors, el, type Props, type Specimen } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { Fragment, h } from 'preact'
 
 let Badge = el('span', 'ValeBadge')

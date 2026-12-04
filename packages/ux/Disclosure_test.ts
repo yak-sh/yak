@@ -5,11 +5,8 @@ import { type Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { createElement as h } from 'react'
 import { render } from '@yaks/react/draw'
-import { useValue } from '@yaks/react/testing'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { signal } from '@preact/signals-core'
 import { parseHTML } from 'linkedom'
-import { mount } from '../tui/testing.ts'
 import {
   disclosed,
   Disclosure,
@@ -130,29 +127,5 @@ test('the page graph keeps disclosure state across remounts and apart by owner',
     equal(p.open(), false)
   } finally {
     front.close()
-  }
-})
-
-test('a terminal disclosure follows the same supplied bundle, and shows only its summary while closed', async () => {
-  let e = signal<Bundle>({ entity: { eid: disclosureAt('terminal') } })
-  let App = () =>
-    h(Disclosure, {
-      e: useValue(e),
-      onChange: (b) => e.value = b,
-      summary: 'Completed',
-    }, h('div', {}, 'Saved the village'))
-  let ui = await mount(App, 30, 4)
-  try {
-    equal(ui.text().includes('▸ Completed'), true)
-    equal(ui.text().includes('Saved the village'), false)
-    await ui.send('\x1b[<0;3;1M\x1b[<0;3;1m')
-    equal(isOpen(e.value), true)
-    equal(ui.text().includes('▾ Completed'), true)
-    equal(ui.text().includes('Saved the village'), true)
-    await ui.send('\x1b[<0;3;1M\x1b[<0;3;1m')
-    equal(isOpen(e.value), false)
-    equal(ui.text().includes('Saved the village'), false)
-  } finally {
-    ui.free()
   }
 })

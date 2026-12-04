@@ -20,7 +20,7 @@ import {
   type Props,
   type Specimen,
 } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { createElement as h } from 'react'
 
 let Base = block('div', 'Grid', {

@@ -5,7 +5,7 @@
  * ever marks a change. `two` sets the lines in two columns where there is
  * room for them. */
 import { block, type Colors, type Part, type Specimen } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { createElement as h } from 'react'
 
 export let Stats:

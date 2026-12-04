@@ -20,7 +20,7 @@ import type { ReactNode } from 'react'
 import { render } from '@yaks/react/draw'
 import { install } from '@yaks/dom'
 import { printout } from './paint.ts'
-import type { Sheet } from './theme.ts'
+import type { Sheet } from '@yaks/ui/sheet'
 
 /** The text a terminal prints for `node`; `sheet` extends the widgets' `base`. */
 export let print = (

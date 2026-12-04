@@ -1,5 +1,5 @@
 /** Transient page-wide feedback for an action whose control has gone away. @module */
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part, type Props } from './el.ts'
 import { Surface } from './Surface.ts'

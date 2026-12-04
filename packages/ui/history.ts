@@ -1,7 +1,14 @@
 // A history port is the platform primitive beneath an app's pages.
 // Its path names the page; state holds whatever the app restores with it.
-import type { HistoryPort } from '@yaks/tui/history'
-export type { HistoryEntry, HistoryPort } from '@yaks/tui/history'
+export type HistoryEntry = { path: string; state: unknown }
+export interface HistoryPort {
+  read(): HistoryEntry
+  write(entry: HistoryEntry, replace?: boolean): void
+  listen(fn: (entry: HistoryEntry) => void): () => void
+  back(): void
+  forward(): void
+}
+
 let port: HistoryPort | undefined
 /** A door installs its history before mounting an app; return the prior door
  * so a temporary host can put it back when it leaves. */

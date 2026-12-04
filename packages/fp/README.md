@@ -29,7 +29,6 @@ equal(tally('status')([{ status: 'open' }, { status: 'open' }]), { open: 2 })
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@yaks/fp`         | All functions, `Fn` (a function of any shape), `Table` (see [Dispatch](#dispatch)), `Clock`, with `system` (see [Waits](#waits)), and `Kept`, `Hold` and `Scope` (see [Shared reads](#shared-reads)) |
 | `@yaks/fp/imports` | `importing`, `imported`, `watchImports`: observable module loading                                                                                                                                   |
-| `@yaks/fp/anchor`  | `Anchor`, `ViewportState`, `Box`, `rekey`, `anchorAt`, `topOf`, `walk`, `follows`: where a reader stands in a list that changes (see [Anchors](#anchors))                                            |
 
 `@yaks/fp/imports` supplies the module-loading boundary: `importing(specifier)`
 notifies `watchImports(listener)` observers before delegating to the runtime,
@@ -376,43 +375,6 @@ equal([await c, await d, reads, kept.get('n')], [
 let failing = sharing(kept, 'f', () => Promise.reject(new Error('down')))
 await failing.catch(() => {})
 equal(await sharing(kept, 'f', read), 'page 4')
-```
-
-## Anchors
-
-`@yaks/fp/anchor` says where a reader stands in a list that changes under them:
-an item, by its id, and how far into it their view begins (`Anchor`), rather
-than a distance from the list's start, or that they follow its end
-(`ViewportState`). Items loading above, an item above growing and items arriving
-below all leave the reader's item where it was. @yaks/tui's `VirtualList` keeps
-its reader in rows with it, and @yaks/ux's `anchored` in a browser's pixels; the
-terminal and the browser lists are both built on it, and neither package can
-import the other.
-
-- `rekey(anchor, was, now)`: the anchor once the list's ids went from `was` to
-  `now`; an item removed hands the reader to the nearest one after it that
-  stayed, else before it.
-- `anchorAt(boxes, top)` and `topOf(anchor, boxes)`: the anchor of a view
-  beginning at `top` among items laid out as `boxes`, and where that view begins
-  once they are laid out again.
-- `walk(at, by, size, count)`: the item and offset `by` past `at`, measuring
-  only the items it passes.
-- `follows(follow, {was, now, end})`: whether a reader follows the end after
-  their view moved: once at it, and no longer once they moved up.
-
-```ts
-import { anchorAt, rekey, topOf } from '@yaks/fp/anchor'
-import { equal } from '@yaks/testing'
-
-let was = [{ id: 'a', top: 0, height: 100 }, { id: 'b', top: 100, height: 50 }]
-let anchor = anchorAt(was, 120)!
-equal(anchor, { id: 'b', offset: 20 })
-// Earlier items load above: the reader stays on b.
-let now = [
-  { id: 'z', top: 0, height: 300 },
-  ...was.map((b) => ({ ...b, top: b.top + 300 })),
-]
-equal(topOf(rekey(anchor, ['a', 'b'], ['z', 'a', 'b'])!, now), 420)
 ```
 
 ## Limits

@@ -15,7 +15,7 @@ import { install, onPaint, place } from '@yaks/dom'
 import { decode } from './input.ts'
 import { clearMouse, routeMouse } from './mouse.ts'
 import { ansiBackend, type Line, screenful } from './paint.ts'
-import type { Sheet } from './theme.ts'
+import type { Sheet } from '@yaks/ui/sheet'
 import { clear, measured, press, size } from './screen.ts'
 
 /** Mount an app on a fake terminal, its classes dressed by `sheet`; `free()`

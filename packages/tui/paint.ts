@@ -43,7 +43,8 @@ import { doc, touch, TText } from '@yaks/dom'
 import { table } from './table.ts'
 import { type Track, tracks } from './grid.ts'
 import { graphics } from './graphics.ts'
-import { base, compose, type Sheet, type Style } from './theme.ts'
+import type { Sheet, Style } from '@yaks/ui/sheet'
+import { base, compose } from './theme.ts'
 import type { ImageSource } from './Image.ts'
 
 /** A run of text under one style. */

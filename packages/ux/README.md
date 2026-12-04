@@ -435,12 +435,11 @@ equal(stopped('session-1'), { entity: { eid: 'session-1' }, Stop: {} })
 
 An **anchored list** keeps its reader where they were while the list changes
 under them. Where they are is an item, by its id, and how far into it their view
-begins, not a distance from the top (@yaks/fp's `anchor`, which @yaks/tui's
-`VirtualList` keeps its reader in too). Earlier items put above, an image or a
-code block above sizing in, a fold opening and items arriving below all leave
-the item they were reading where it was; an item removed hands its place to the
-one after it. A reader at the end follows it, and stays at it as items arrive
-and a reply grows, until they scroll up from it.
+begins. Earlier items put above, an image or a code block above sizing in, a
+fold opening and items arriving below all leave the item they were reading where
+it was; an item removed hands its place to the one after it. A reader at the end
+follows it, and stays at it as items arrive and a reply grows, until they scroll
+up from it.
 
 `anchored(pane, { content, rows, follow, onFollow, idle })` holds the reader of
 `pane`, the place that scrolls (or the page's scrolling element): it watches
@@ -454,6 +453,38 @@ own scroll anchoring off on the pane while it holds it. It returns `newest`
 `hold`, `follows` and `stop`. It draws nothing, so a list drawn by any renderer,
 or morphed in by hand, is held the same way. `Conversation` holds its lines in
 one.
+
+### Anchor core
+
+`@yaks/ux/anchor` says where a reader stands in a list that changes under them:
+its item ID and offset (`Anchor`), or that it follows the end (`ViewportState`).
+The browser adapter uses pixels and @yaks/tui's `VirtualList` uses rows.
+
+- `rekey(anchor, was, now)`: the anchor once the list's ids went from `was` to
+  `now`; an item removed hands the reader to the nearest one after it that
+  stayed, else before it.
+- `anchorAt(boxes, top)` and `topOf(anchor, boxes)`: the anchor of a view
+  beginning at `top` among items laid out as `boxes`, and where that view begins
+  once they are laid out again.
+- `walk(at, by, size, count)`: the item and offset `by` past `at`, measuring
+  only the items it passes.
+- `follows(follow, {was, now, end})`: whether a reader follows the end after
+  their view moved: once at it, and no longer once they moved up.
+
+```ts
+import { anchorAt, rekey, topOf } from '@yaks/ux/anchor'
+import { equal } from '@yaks/testing'
+
+let was = [{ id: 'a', top: 0, height: 100 }, { id: 'b', top: 100, height: 50 }]
+let anchor = anchorAt(was, 120)!
+equal(anchor, { id: 'b', offset: 20 })
+// Earlier items load above: the reader stays on b.
+let now = [
+  { id: 'z', top: 0, height: 300 },
+  ...was.map((b) => ({ ...b, top: b.top + 300 })),
+]
+equal(topOf(rekey(anchor, ['a', 'b'], ['z', 'a', 'b'])!, now), 420)
+```
 
 `useRows(front, query)` draws the rows of a live query. Pass a page graph or the
 default client from the app’s `./api/client.js`. The hook manages the

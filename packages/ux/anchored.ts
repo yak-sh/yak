@@ -1,7 +1,7 @@
 /**
  * A list in a browser that stays where its reader left it while things load:
  * where they are is an item and how far into it their view begins
- * (@yaks/fp/anchor), not a distance from the top, so earlier items put above,
+ * (./anchor.ts), so earlier items put above,
  * an image or a code block above sizing in, a fold opening and items arriving
  * below all leave the item they were reading where it was on the screen. A
  * reader at the end follows it, and stays at it as items arrive and a reply
@@ -24,7 +24,7 @@ import {
   rekey,
   topOf,
   type ViewportState,
-} from '@yaks/fp/anchor'
+} from './anchor.ts'
 
 /** What it holds the reader in. */
 export type AnchoredOptions = {

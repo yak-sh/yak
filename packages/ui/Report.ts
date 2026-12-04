@@ -10,7 +10,7 @@
  */
 
 import { Time } from './Time.ts'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactElement } from 'react'
 import { Card } from './Card.ts'
 import { Columns } from './Chart.ts'

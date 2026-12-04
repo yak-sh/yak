@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
 import type { IconNode } from 'lucide'
 // @ts-types="./lucide.d.ts"

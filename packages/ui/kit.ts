@@ -18,7 +18,7 @@ import * as skip from './Skip.ts'
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import * as address from './Address.ts'
 import * as at from './At.ts'
 import * as base from './base.ts'

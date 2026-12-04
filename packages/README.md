@@ -246,6 +246,7 @@ grouped approximately by function, **not** by dependency order.
   page hands down (web's and the inspector's alike). `Disclosure` is a summary
   opening optional content. `Fields` renders controlled inputs and repeat
   groups; `Submit` keeps durable drafts and calls supplied readers and senders.
+  `@yaks/ux/anchor` tracks the reader’s position in browser and terminal lists.
 - **[@yaks/maps](./maps)** — Maps of OpenStreetMap data in an app's own colours.
   Tile and lookup providers are rows of data: the door serves a PMTiles
   archive's tiles and fonts from a bucket, `style(theme)` makes the MapLibre
@@ -772,9 +773,7 @@ grouped approximately by function, **not** by dependency order.
   the ones before it: `compose`, a `pipe` that stops on nil, `when` dispatch
   tables, copy-tweak-return (`beget`, `update`, `defaults`), `tally`, `fold`,
   and `cmp` and `bsearch` for order. Its `./imports` boundary observes module
-  loading, and `./anchor` says where a reader stands in a list that changes (an
-  item and an offset into it), for the terminal's and the browser's lists. No
-  dependencies.
+  loading. The package has no dependencies.
 - **[@yaks/logic](./logic)** — a relational runtime in the miniKanren manner:
   unification over lists and objects (`splat` for a run of items), relations
   that answer from whichever arguments are bound, constraints deferred until

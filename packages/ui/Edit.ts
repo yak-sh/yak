@@ -10,7 +10,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, classes, type Part, type Props } from './el.ts'
 import { Field } from './Field.ts'

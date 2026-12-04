@@ -1,6 +1,6 @@
 /** Cursor/selection over styled layout lines. No graph or Markdown dependency. */
 import type { Line } from './paint.ts'
-import type { Style } from './theme.ts'
+import type { Style } from '@yaks/ui/sheet'
 
 export type TextPoint = { id: string; row: number; col: number }
 export type RenderedCursor = TextPoint & { anchor?: TextPoint }

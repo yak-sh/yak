@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Surface } from './Surface.ts'
 import { Button } from './Button.ts'

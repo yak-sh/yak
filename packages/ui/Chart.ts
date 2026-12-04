@@ -10,7 +10,7 @@
  */
 
 import { day } from './relative.ts'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import {
   cloneElement,
   createElement as h,

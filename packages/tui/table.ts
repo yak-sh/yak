@@ -2,7 +2,7 @@
  * their allocated widths. This module does not depend on Markdown or graphs. */
 import { TElement, TText } from '@yaks/dom'
 import type { Line } from './paint.ts'
-import type { Sheet, Style } from './theme.ts'
+import type { Sheet, Style } from '@yaks/ui/sheet'
 
 type Cell = TElement | undefined
 let elements = (el: TElement) =>

@@ -93,7 +93,7 @@ equal(
 | `@yaks/ui/contributions` | Browser-safe `gather` and `Contributions`                                                                                                                                               |
 | `@yaks/ui/guide`         | `Guide`, `Specimens`, `Contents`, `Page`, `sections`, `stopsOf`, `stops`, `title`                                                                                                       |
 | `@yaks/ui/routes`        | `page`, `routes`: the static browser guide at `/ui`                                                                                                                                     |
-| `@yaks/ui/cli`           | `commands`: the terminal guide, `yak ui`                                                                                                                                                |
+| `@yaks/ui/sheet`         | `Sheet` and `Style` define the kit’s terminal styling format.                                                                                                                           |
 | `@yaks/ui/<Part>.css`    | A part's stylesheet. On yaks.app, a Worker-rendered page links the compiler's copy under `__packages/@yaks/ui/` within the app mount.                                                   |
 
 ## Building parts
@@ -532,10 +532,10 @@ equal(html.includes('color-scheme: light'), true)
 equal(html.includes('skin rendering'), true)
 ```
 
-The CLI facet opens the base guide as `yak ui`: j and k walk its contents, ↑ ↓
-PgUp PgDn scroll, t changes theme, s changes skin, and q quits. Clicking
-contents, theme or skin entries selects them. This interactive command needs a
-terminal, so it is not run by this README's Deno examples.
+Run `yak ui` to open the base guide in a terminal. Use j and k to walk its
+contents, ↑ ↓ PgUp PgDn scroll, t changes theme, s changes skin, and q quits.
+Clicking contents, theme or skin entries selects them. This interactive command
+needs a terminal, so it is not run by this README's Deno examples.
 
 ```sh
 yak ui

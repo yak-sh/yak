@@ -10,7 +10,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
 // @ts-types="./lucide.d.ts"
 import plug from 'lucide/dist/esm/icons/plug.mjs'

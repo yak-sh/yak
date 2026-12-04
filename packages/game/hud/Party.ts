@@ -4,7 +4,7 @@
  * third, and `down` one knocked out. The same part lists a party or the foes
  * it faces; the caller supplies every value and owns what a tap does. */
 import { block, type Colors, Meter, type Specimen } from '@yaks/ui'
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from '@yaks/ui/sheet'
 import { createElement as h, type FunctionComponent } from 'react'
 
 /** One line's values: health from 0 to `most`. */

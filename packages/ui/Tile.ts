@@ -22,7 +22,7 @@
  * @module
  */
 
-import type { Sheet } from '@yaks/tui/theme'
+import type { Sheet } from './sheet.ts'
 import {
   Children,
   createElement as h,

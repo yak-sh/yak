@@ -292,6 +292,22 @@ let rename = async (args: Record<string, unknown>, c: Ctx): Promise<number> => {
 /** The command's built-in subcommands, which shadow a tool of the same name
  * from either list. */
 export let own: Command[] = [
+  {
+    name: 'ui',
+    description: "Open @yaks/ui's style guide in this terminal: every part " +
+      'in every variant, as /ui shows it in a browser, in each theme.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+    },
+    // What it runs is imported when it runs: every command line lists this one.
+    run: async () => {
+      let { open } = await import('@yaks/tui/guide')
+      await open()
+      return 0
+    },
+  },
   unitFailureCommand,
   {
     name: 'unit_handoff',
