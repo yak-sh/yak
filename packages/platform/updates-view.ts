@@ -98,11 +98,13 @@ let leads = (at: At, u: Update, apps: Apps) => {
 /** Where an update's card is drawn: its space, the zone its spaces answer
  * under, and the page it is on where that is not the space's own Updates
  * (`back`), which a choice or a dismissal returns to. */
-export type At = { space: Spot; apex: string; back?: string; history?: boolean }
+export type At = { space: Spot; apex: string; back?: string }
 
-// A reply carries a request id so sending it twice sends it once.
+// Every form a card holds is one of its actions, which the page sends by
+// script (@yaks/inbox `bindActions`) and the server takes as a plain post
+// too. A reply carries a request id so sending it twice sends it once.
 let form = (
-  { space, back, history }: At,
+  { space, back }: At,
   fields: [string, string][],
   ...inner: ReactNode[]
 ) =>
@@ -112,7 +114,7 @@ let form = (
       className: 'Update_Form',
       method: 'post',
       action: talkPath('updates', space.slug),
-      ...!history && actionKinds.some((kind) => kind == fields[0]?.[0])
+      ...actionKinds.some((kind) => kind == fields[0]?.[0])
         ? {
           'data-inbox-action': fields[0][0],
           'data-inbox-space': space.eid,
@@ -636,7 +638,6 @@ export let cardsView = (
             space: u.space,
             apex: view.apex,
             back: view.here ?? view.back,
-            history: !!view.filter,
           },
           u.dismissed ? { ...u, unread: false } : u,
           apps(u.space),

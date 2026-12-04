@@ -4,9 +4,16 @@ export let actionKinds = [
   'friend',
   'transfer',
   'seen',
+  'reply',
+  'message',
 ] as const
 
 export type ActionKind = typeof actionKinds[number]
+
+/** The kinds that send a person's words about a card (to its Operator, or
+ * to the friend who wrote it) and leave the card as it was: each send is an
+ * action of its own, and the card stays open for another. */
+export let sayKinds: readonly ActionKind[] = ['reply', 'message']
 
 /** A card action and the answer its host has committed. `seen` is the
  * person opening a space's Updates where no page was asked for (a view
@@ -19,7 +26,9 @@ export type InboxAction = {
   answer: string
 }
 
-export type InboxReceipt = { label: string }
+/** What the host says it did, and where the conversation the action
+ * started goes on (`href`), which the page opens. */
+export type InboxReceipt = { label: string; href?: string }
 
 export let actionLabel = ({ kind, answer }: InboxAction): string => {
   switch (kind) {
@@ -33,9 +42,12 @@ export let actionLabel = ({ kind, answer }: InboxAction): string => {
       return answer == 'decline' ? 'Declining…' : 'Accepting…'
     case 'seen':
       return 'Read'
+    case 'reply':
+    case 'message':
+      return 'Sending…'
   }
 }
 
-/** The answer control a choice form submits. */
-export let answerField = (kind: ActionKind) =>
-  kind == 'choose' ? 'choice' : 'answer'
+/** The answer control a card's form submits. */
+export let answerField = (kind: ActionKind): string =>
+  kind == 'choose' ? 'choice' : sayKinds.includes(kind) ? 'say' : 'answer'

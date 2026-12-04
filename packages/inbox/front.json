@@ -23,7 +23,11 @@
       "sync": "server",
       "description": "the inbox host's answer to the card action",
       "properties": {
-        "label": { "type": "string" }
+        "label": { "type": "string" },
+        "href": {
+          "type": "string",
+          "description": "where the conversation the action started goes on"
+        }
       }
     },
     "inboxActionNote": {

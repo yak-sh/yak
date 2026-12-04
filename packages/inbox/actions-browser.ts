@@ -5,6 +5,7 @@ import {
   answerField,
   type InboxAction,
   type InboxReceipt,
+  sayKinds,
 } from './actions.ts'
 import front from './front.json' with { type: 'json' }
 import type { VocabDoc } from '@yaks/vocab'
@@ -65,6 +66,51 @@ let answered = (root: HTMLElement, slug: string) => {
   void doc.defaultView?.navigator.setAppBadge?.(count)?.catch(() => {})
 }
 
+// Words sent from a card, to its Operator or to the friend who wrote it:
+// shown sent at once, the box emptied, each send an action of its own that
+// leaves the card as it was. Once the host takes them, the conversation they
+// went to opens; a refusal puts the words back and says why.
+let say = (card: HTMLElement, form: HTMLFormElement, page: Client) => {
+  let kind = form.dataset.inboxAction as ActionKind
+  let field = (name: string) =>
+    form.querySelector<HTMLInputElement>(`[name="${name}"]`)
+  let box = field(answerField(kind))
+  let inboxAction: InboxAction = {
+    kind,
+    space: form.dataset.inboxSpace!,
+    target: field(kind)?.value ?? '',
+    answer: box?.value ?? '',
+  }
+  let status = card.querySelector<HTMLOutputElement>('[data-inbox-status]')!
+  let tell = (label: string) => {
+    status.textContent = label
+    status.hidden = !label
+  }
+  if (box) box.value = ''
+  tell(actionLabel(inboxAction))
+  let entity = { eid: crypto.randomUUID() }
+  let send = async () => {
+    try {
+      let applied = await page.mutate([{ entity, inboxAction }])
+      let receipt = applied.find((b) => b.entity.eid == entity.eid)
+        ?.inboxReceipt as InboxReceipt | undefined
+      tell(receipt?.label ?? '')
+      if (receipt?.href) {
+        card.ownerDocument.defaultView?.location.assign(receipt.href)
+      }
+    } catch (error) {
+      // Refused, the words come back to the box. Unconfirmed, they may
+      // have gone, and the page graph sends them again.
+      if ((error as { outcome?: string })?.outcome != 'refused') {
+        return tell('Waiting to confirm. We’ll try again.')
+      }
+      if (box && !box.value) box.value = inboxAction.answer
+      tell((error as Error).message)
+    }
+  }
+  void send().catch((error) => globalThis.reportError?.(error))
+}
+
 /** Bind the live state of an inbox to its existing forms and card markup. */
 export let bindActions = (
   root: HTMLElement,
@@ -85,6 +131,9 @@ export let bindActions = (
     let eid = card.dataset.inboxCard!
     let entity = { eid }
     event.preventDefault()
+    if (sayKinds.includes(form.dataset.inboxAction as ActionKind)) {
+      return say(card, form, page)
+    }
     if ((page.ent(eid)?.inboxAction as InboxAction | undefined)?.kind) return
     if (!held.has(eid)) {
       let watch = page.watch(`.entity.eid=${eid}`, { remote: false })

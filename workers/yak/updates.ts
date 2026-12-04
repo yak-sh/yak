@@ -443,6 +443,7 @@ let commitAction = async (
   who: Who,
   { kind, target, answer }: InboxAction,
   receipt: boolean,
+  id: string,
 ): Promise<InboxReceipt> => {
   switch (kind) {
     case 'transfer': {
@@ -477,6 +478,21 @@ let commitAction = async (
     case 'seen':
       await updatesOf(env, space, who, true)
       return { label: 'Read' }
+    case 'message':
+      await replyFriend(env, who, target, answer)
+      return { label: 'Sent' }
+    case 'reply': {
+      // Words about an update go on in its chat; words that answer what a
+      // stranger's conversation raised stay in Updates.
+      let { request } = await operatorDoor(env, space, who, 'updates', {
+        reply: target,
+        say: answer,
+        id,
+      }) as { request?: string }
+      return request
+        ? { label: 'Sent', href: chatPath(space.slug, request) }
+        : { label: 'Answer sent' }
+    }
   }
 }
 
@@ -537,7 +553,7 @@ export let updatesApply = async (
     }
     let inboxReceipt = await c.time(
       `updates_${action.kind}`,
-      () => commitAction(env, space, who, action, true),
+      () => commitAction(env, space, who, action, true, entity.eid),
     )
     return Response.json([{ entity, inboxReceipt }])
   } catch (error) {
@@ -556,7 +572,9 @@ export let updatesApply = async (
   }
 }
 
-/** A choice or dismissal stays in Updates. A message opens its chat. */
+/** A card's action posted as a plain form, as a page that has not taken
+ * its forms by script sends it: back to the page it was on, or on to the
+ * conversation it started. */
 export let updatesAnswer = async (
   req: Request,
   env: Env,
@@ -569,33 +587,26 @@ export let updatesAnswer = async (
   let to = new URL(
     backTo(env, field('back'), talkPath('updates', space.slug)),
   )
-  let back = to.pathname + to.search
   let kind = actionKinds.find((kind) => form.has(kind))
-  if (kind) {
-    await commitAction(env, space, who, {
+  if (!kind) {
+    throw new CallError('arguments', 'Send one action from an Updates card.')
+  }
+  let { href } = await commitAction(
+    env,
+    space,
+    who,
+    {
       kind,
       space: space.eid,
       target: field(kind),
       answer: field(answerField(kind)),
-    }, false)
-    return new Response(null, { status: 303, headers: { location: back } })
-  }
-  if (form.has('message')) {
-    await replyFriend(env, who, field('message'), field('say'))
-    return new Response(null, { status: 303, headers: { location: back } })
-  }
-  let { request } = await operatorDoor(
-    env,
-    space,
-    who,
-    'updates',
-    { reply: field('reply'), say: field('say'), id: field('id') },
-  ) as { request?: string }
+    },
+    false,
+    field('id'),
+  )
   return new Response(null, {
     status: 303,
-    headers: {
-      location: request ? chatPath(space.slug, request) : back,
-    },
+    headers: { location: href ?? to.pathname + to.search },
   })
 }
 

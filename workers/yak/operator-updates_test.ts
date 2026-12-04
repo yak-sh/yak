@@ -19,7 +19,7 @@ import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
 import { chatAt, shownAnswer, updatesAnswer, updatesApply } from './updates.ts'
 import { clock } from './timing.ts'
 import { attachmentKey } from './attachment-key.ts'
-import { spaced, talkPath } from '@yaks/platform/routes'
+import { chatPath, spaced, talkPath } from '@yaks/platform/routes'
 import { present } from './whereabouts.ts'
 
 let p = platform('operator-updates')
@@ -911,6 +911,34 @@ test('Updates shown in place are read, as opening their page reads them', async 
   )
   assertEquals(await seen.json(), [{ entity, inboxReceipt: { label: 'Read' } }])
   assertEquals(await unread(), 0)
+})
+
+test("words sent from an update's card reach the Operator, and the card opens their chat", async () => {
+  let joined = (await read(ada)).updates.find((u) =>
+    u.words == 'Bo joined Book club.'
+  )!
+  let entity = { eid: crypto.randomUUID() }
+  let sent = await updatesApply(
+    [{
+      entity,
+      inboxAction: {
+        space: eid,
+        kind: 'reply',
+        target: joined.eid,
+        answer: 'See you Monday!',
+      },
+    }],
+    p.env,
+    directoryOf(p.env.STORE),
+    ada,
+    undefined,
+    clock(),
+  )
+  let [{ inboxReceipt }] = await sent.json()
+  assertEquals(inboxReceipt.label, 'Sent')
+  assertStringIncludes(inboxReceipt.href, chatPath('club') + '/')
+  await service.drain()
+  assertStringIncludes(asked.at(-1)!, 'See you Monday!')
 })
 
 test('a page marks read only the Updates it drew', async () => {
