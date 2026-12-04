@@ -400,7 +400,7 @@ test('the page opens with a place held for the domains suggested for the space, 
     slot(page(spaceView('domains'), rows))
   let none = drawn(held())
   equal(none.querySelector('[data-yak-loading]') != null, true)
-  equal(none.classList.contains('Rows-held'), true)
+  equal(none.querySelector('.Rows-held') != null, true)
   let kept = drawn({ ...held(), suggested: suggestionRows(SPACE, [oak]) })
   equal(kept.textContent!.includes('oak.test'), true)
   equal(kept.querySelector('[data-yak-loading]') != null, true)

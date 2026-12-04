@@ -152,21 +152,26 @@ let suggestions = (
   checkout: boolean,
 ) =>
   h(
-    Rows,
-    { as: 'div', mod: 'held', 'data-domain-suggested': '' },
-    h(Rows.Note, null, 'Available for this space'),
-    h(Answer<DomainOffer>, {
-      answered: {
-        rows: suggested.found,
-        ready: suggested.ready,
-        refused: suggested.error,
-      },
-      empty: 'Nothing available from this space’s names. Search for one above.',
-      loading: 'Finding domains for this space…',
-      name: 'domain suggestions',
-      failed: 'Suggestions could not load.',
-      children: (rows) => offers(path, rows, checkout),
-    }),
+    'div',
+    { 'data-domain-suggested': '' },
+    h(
+      Rows,
+      { as: 'div', mod: 'held' },
+      h(Rows.Note, null, 'Available for this space'),
+      h(Answer<DomainOffer>, {
+        answered: {
+          rows: suggested.found,
+          ready: suggested.ready,
+          refused: suggested.error,
+        },
+        empty:
+          'Nothing available from this space’s names. Search for one above.',
+        loading: 'Finding domains for this space…',
+        name: 'domain suggestions',
+        failed: 'Suggestions could not load.',
+        children: (rows) => offers(path, rows, checkout),
+      }),
+    ),
   )
 
 let option = (id: string, name: string, current: string) =>
