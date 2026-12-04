@@ -312,24 +312,20 @@ export let index = (
   let pending = new Map<string, Pending>()
   let known = new Set<string>()
   let held = 0
-  // A batch's bodies go to the store while the graph is asked which of its
-  // objects it holds already: a body is named by its own bytes, so putting
-  // one that is there changes nothing, and a batch of new objects, a push's,
-  // waits for one round trip rather than two.
+  // Find the objects already stored with one graph read. Only new objects
+  // need uploads, and their bodies must land before the graph names them.
   let publish = async () => {
     let batch = [...pending.values()]
     let checks = batch.filter((p) => p.check).map((p) => p.oid)
-    let saved = new Map<string, Bundle[]>()
-    let [found] = await Promise.all([
-      checks.length
-        ? g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
-        : Promise.resolve([]),
-      lanes(3)(batch, async (p) => {
-        saved.set(p.oid, await p.save())
-      }),
-    ])
+    let found = checks.length
+      ? await g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
+      : []
     let exists = new Set(found.map((b) => b.entity.eid))
     let fresh = batch.filter((p) => !exists.has(p.oid))
+    let saved = new Map<string, Bundle[]>()
+    await lanes(3)(fresh, async (p) => {
+      saved.set(p.oid, await p.save())
+    })
     let written = fresh.flatMap((p) => saved.get(p.oid)!)
     if (written.length) await g.apply(written)
     for (let p of batch) {

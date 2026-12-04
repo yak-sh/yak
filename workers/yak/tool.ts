@@ -416,7 +416,9 @@ export let noApp = async (
       return new CallError(
         'conflict',
         recover.join('\n'),
-        build?.fileTarget ? fileTrashNext(`${space.slug}/${slug}`) : undefined,
+        build?.fileTarget
+          ? fileTrashNext({ space: space.slug, app: String(slug) })
+          : undefined,
       )
     }
     if (build?.fileTarget && kept.length == 1) {
@@ -424,7 +426,7 @@ export let noApp = async (
       return new CallError(
         'conflict',
         inTrash(at, kept[0].eid),
-        fileTrashNext(at),
+        fileTrashNext({ space: space.slug, app: kept[0].slug }),
       )
     }
   }
@@ -957,7 +959,9 @@ let awake = async (
       'conflict',
       `${space.slug} is in the trash — ${hint}`,
       fileTarget
-        ? fileTrashNext(`${space.slug}/${fileTarget}`)
+        ? fileTrashNext({ space: space.slug, app: fileTarget }, {
+          spaceTrashed: true,
+        })
         : preview && role == 'owner'
         ? 'Then retry app_preview.'
         : undefined,
@@ -1301,12 +1305,11 @@ async function reached(
         throw new CallError(
           'conflict',
           inTrash(at, app.eid),
-          fileTrashNext(
-            at,
-            current && !current.trashed
+          fileTrashNext({ space: space.slug, app: app.slug }, {
+            live: current && !current.trashed
               ? { space: space.slug, app: current.slug }
               : undefined,
-          ),
+          }),
         )
       }
       await awake(scope, space, who, trash ? undefined : app)

@@ -40,16 +40,18 @@ export let appList = (space?: string): string =>
 
 /** Next steps for file operations refused because their target is in the trash. */
 export let fileTrashNext = (
-  target: string,
-  live?: { space: string; app: string },
+  target: { space: string; app: string },
+  options?: { spaceTrashed?: boolean; live?: { space: string; app: string } },
 ): string =>
-  (live
+  (options?.live
     ? `If you meant the current app, retry with ${
-      JSON.stringify(live)
+      JSON.stringify(options.live)
     } as the target. `
     : '') +
-  `Skip ${target} in a batch. To work on it, wait until it is restored before retrying. ` +
-  `Use ${appList()} to find another active app.`
+  `Skip ${target.space}/${target.app} in a batch. To work on it, wait until it is restored before retrying. ` +
+  (options?.spaceTrashed
+    ? `Use ${appList()} to find another active app.`
+    : `${appList(target.space)} lists active app slugs and trash eids.`)
 
 /** The calls for a new app, starting with a staged index.html. */
 export let firstDeploy = (space: string, slug: string): string =>

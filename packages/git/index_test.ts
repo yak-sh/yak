@@ -109,19 +109,29 @@ test('one blob under two names is two entries', async () => {
   assertEquals(new Set(rows.map((r) => r.oid)), new Set([HELLO_OID]))
 })
 
-test('a manifest written twice writes one graph and reads no bytes again', async () => {
+test('a manifest written twice reuses the stored Git objects', async () => {
   let { g, git, bytes } = fixture()
   let manifest = deployed(bytes)
   await git.files(manifest)
   let once = (await g.read('.gitobj')).length
   let reads = bytes.reads()
-  let immutable = index({
+  let graph = {
     read: g.read,
     apply: () => {
       throw new Error('rewrote an immutable object')
     },
-  }, bytes)
-  await immutable.files(manifest)
+  }
+  let objects = {
+    ...bytes,
+    put: () => {
+      throw new Error('uploaded an immutable object again')
+    },
+  }
+  for (let buffered of [false, true]) {
+    let immutable = index(graph, objects, buffered)
+    await immutable.files(manifest)
+    await immutable.flush()
+  }
   assertEquals((await g.read('.gitobj')).length, once)
   assertEquals(bytes.reads(), reads)
 })
