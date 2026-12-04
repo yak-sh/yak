@@ -736,7 +736,12 @@ export class Tracker extends Durable {
       // A fixer's mark on a known bug is a few rows, told and never refused:
       // on 2026-11-12 a flood's grouping stopped the platform's tracker for
       // its hour, and every resolution of the bug behind the flood with it.
-      return await (marking(request) ? this.ceiling.free(serve) : serve())
+      if (marking(request)) return await this.ceiling.free(serve)
+      // Anything else a stopped tracker answers here, as its ceiling asks of
+      // a door: an answer that needs no statement would otherwise slip past.
+      let held = this.ceiling.refusal(request.method != 'GET')
+      if (held) return refuse(held)
+      return await serve()
     } catch (error) {
       // A stopped tracker's answer says how long to wait.
       if (stopped(error)) return refuse(error)
