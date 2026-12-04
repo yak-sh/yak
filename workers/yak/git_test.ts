@@ -99,6 +99,9 @@ let deploy = async (
   version: number,
   files: Record<string, string>,
   message?: string,
+  // Whether the release writes its commits itself, as app_deploy's do,
+  // rather than leaving them to the effect its row owes.
+  inline = false,
 ) => {
   let dir = directory({ fetch: (r: Request) => dirPart.fetch(r, env) })
   let blobs = r2Objects(env.BLOBS)
@@ -112,7 +115,10 @@ let deploy = async (
   // Each deploy is a new request; record guards the snapshot it was given.
   let space = (await dir.space('ada'))!
   let current = (await dir.app(space, app.slug))!
-  await record(dir, WHO, current, version, manifest, '', { message })
+  await record(dir, WHO, current, version, manifest, '', {
+    message,
+    ...inline ? { git: env } : {},
+  })
   await settled()
   return manifest
 }
@@ -303,11 +309,9 @@ test('the git object store can write down a break of its own', async () => {
   assertObjectMatch(noted, { exception: { value: 'it broke' } })
 })
 
-test('the next deploy follows the last one and moves the branch', async () => {
-  let p = platform('a probe secret')
-  let { env } = p
-  // The files the object store is asked to name by their bytes.
-  let named: string[] = []
+// The queries the git object store is asked from now on.
+let asked = (env: Env) => {
+  let queries: string[] = []
   let ns = env.STORE!
   env.STORE = {
     ...ns,
@@ -315,22 +319,30 @@ test('the next deploy follows the last one and moves the branch', async () => {
       let store = ns.get(id)
       return String(id) != GIT_STORE ? store : {
         fetch: (r: Request) => {
-          let q = new URL(r.url).searchParams.get('q') ?? ''
-          named.push(
-            ...q.match(/blob\.sha=([0-9a-f,]+)/)?.[1].split(',') ?? [],
-          )
+          queries.push(new URL(r.url).searchParams.get('q') ?? '')
           return store.fetch(r)
         },
       }
     },
   }
+  return queries
+}
+
+test('the next deploy follows the last one and moves the branch', async () => {
+  let p = platform('a probe secret')
+  let { env } = p
+  let queries = asked(env)
   let { app, git } = await standing(env)
   let lib = { 'lib/a.js': 'a\n', 'lib/b.js': 'b\n' }
   await deploy(p, app, 1, { 'index.html': 'one\n', ...lib })
   let first = await headOf(env, app)
-  named.length = 0
+  queries.length = 0
   let manifest = await deploy(p, app, 2, { 'index.html': 'two\n', ...lib })
   let second = await headOf(env, app)
+  // The files the object store is asked to name by their bytes.
+  let named = queries.flatMap((q) =>
+    q.match(/blob\.sha=([0-9a-f,]+)/)?.[1].split(',') ?? []
+  )
 
   assert(first && second && first != second, 'the branch moved')
   let { body } = await bodyOf(env, git, second)
@@ -344,6 +356,22 @@ test('the next deploy follows the last one and moves the branch', async () => {
     return entries.find((e) => e.name == 'lib')!.oid
   }
   assertEquals(await lib0(second), await lib0(first))
+})
+
+test('the next release in a process reads nothing of the space commit it made', async () => {
+  let p = platform('a probe secret')
+  let { env } = p
+  let queries = asked(env)
+  let { app, space, git, platform: dir } = await standing(env)
+  await deploy(p, app, 1, { 'index.html': 'one\n' }, 'One.', true)
+  let made = (await refAt(dir, space.eid))!
+  let tree = (await bodyOf(env, git, made)).body.match(/^tree (\S+)$/m)![1]
+  queries.length = 0
+  await deploy(p, app, 2, { 'index.html': 'two\n' }, 'Two.', true)
+
+  let next = (await bodyOf(env, git, (await refAt(dir, space.eid))!)).body
+  assertEquals(next.match(/^parent (\S+)$/m)?.[1], made)
+  assertEquals(queries.filter((q) => q.includes(made) || q.includes(tree)), [])
 })
 
 test('the Git wake answers before importing retained releases, once', async () => {

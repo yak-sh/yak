@@ -9,7 +9,7 @@ import {
   type CommitTree,
   commitTree,
   DIR,
-  type index,
+  index,
   listTrees,
   MAIN,
   moved,
@@ -309,10 +309,24 @@ export let revivedGit = (
   )
 
 type Manifest = { files: Record<string, string>; root?: CommitTree }
-let manifests = new WeakMap<Namespace, Map<string, Manifest>>()
+// Immutable things by their content address, the last few dozen of each
+// object store: what a process just made is what its next release starts from.
+let recent = <T>() => {
+  let by = new WeakMap<Namespace, Map<string, T>>()
+  return {
+    get: (env: Bound, sha: string) => env.STORE && by.get(env.STORE)?.get(sha),
+    set: (env: Bound, sha: string, value: T) => {
+      let kept = by.get(env.STORE!) ?? new Map()
+      by.set(env.STORE!, kept)
+      kept.set(sha, value)
+      if (kept.size > 32) kept.delete(kept.keys().next().value!)
+    },
+  }
+}
 
-let recalled = (env: Bound, sha: string) =>
-  env.STORE && manifests.get(env.STORE)?.get(sha)
+let manifests = recent<Manifest>()
+
+let recalled = manifests.get
 
 // Keep only path and hash metadata for recently used immutable snapshots.
 let remember = (
@@ -321,10 +335,9 @@ let remember = (
   files: Record<string, string>,
   root?: CommitTree,
 ) => {
-  let kept = manifests.get(env.STORE!) ?? new Map()
-  manifests.set(env.STORE!, kept)
-  if (Object.keys(files).length <= 2_000) kept.set(sha, { files, root })
-  if (kept.size > 32) kept.delete(kept.keys().next().value!)
+  if (Object.keys(files).length <= 2_000) {
+    manifests.set(env, sha, { files, root })
+  }
   return files
 }
 
@@ -430,13 +443,16 @@ export let prepared = async (
   exact = false,
   batch?: ObjectBatch,
 ) => {
-  let at = await placed(dir, env, deploy.app)
-  if (!at) throw new Error(`git: cannot locate app ${deploy.app}`)
-  let repo = repository(at.repo)
-  let files = code(deploy.files)
-  let writtenBy = await author(dir, deploy)
   let storage = objectsOf(env)
-  let candidate = source ? await receivedCommit(storage, source) : null
+  // Where the app is placed names only its rows, so its two reads go on
+  // while the commit is made, which waits on its author alone.
+  let placing = placed(dir, env, deploy.app)
+  placing.catch(() => {})
+  let [writtenBy, candidate] = await Promise.all([
+    author(dir, deploy),
+    source ? receivedCommit(storage, source) : null,
+  ])
+  let files = code(deploy.files)
   let received = candidate && (exact ||
       same(files, await atTree(env, candidate.tree.oid)) &&
         await descends(storage, source!, parent))
@@ -452,6 +468,9 @@ export let prepared = async (
   }, parentAt(env, parent))
   let { commit, tree } = received ??
     await (batch ? build(batch.git) : preparing(storage, build))
+  let at = await placing
+  if (!at) throw new Error(`git: cannot locate app ${deploy.app}`)
+  let repo = repository(at.repo)
   let firstParent = received ? received.parent : parent
   if (!received) {
     let kept = () => remembered(env, { commit, tree }, files)
@@ -482,35 +501,62 @@ export let prepared = async (
 
 type Split = Awaited<ReturnType<typeof prepared>>
 
-/** Prepare the canonical release. A caller publishing several apps supplies
- * all their subtrees together and can attach each version to the one SHA. */
-export let spaceCommit = async (
+/** What a space's next commit is made on: the commit its ref names, and the
+ * entries of that commit's root tree and of its `apps` tree. */
+export type SpaceBase = {
+  parent: Oids | null
+  root: Child[]
+  apps: Child[]
+}
+
+let spaces = recent<SpaceBase>()
+
+/** Read what `space`'s next commit is made on. Nothing in it waits on the
+ * release's own app commit, so a release reads it while that commit is made;
+ * a commit this process made is remembered, and only its ref is read. */
+export let spaceBase = async (
   env: Bound,
   dir: Held,
-  first: Split,
-  others: Split[] = [],
-  batch?: ObjectBatch,
-) => {
-  let { space, origin } = first.at
+  space: Eid,
+): Promise<SpaceBase> => {
   let parent = await refAt(dir, space)
+  if (!parent) return { parent: null, root: [], apps: [] }
+  let held = spaces.get(env, parent)
+  if (held) return held
   let { objects, bytes } = objectsOf(env)
   let named = async (oid: string): Promise<Oids> => {
     let oid256 = (await names(objects, [oid])).get(oid)
     if (!oid256) throw new Error(`git: missing object ${oid}`)
     return { oid, oid256 }
   }
+  let git = index(objects, bytes)
+  let [ids, root] = await Promise.all([
+    named(parent),
+    commitTree(objects, bytes, parent).then(named).then(git.children),
+  ])
+  let apps = root.find((e) => e.name == 'apps')
+  return { parent: ids, root, apps: apps ? await git.children(apps) : [] }
+}
+
+/** Prepare the canonical release. A caller publishing several apps supplies
+ * all their subtrees together and can attach each version to the one SHA.
+ * A caller that began reading the space's `base` already passes it. */
+export let spaceCommit = async (
+  env: Bound,
+  dir: Held,
+  first: Split,
+  others: Split[] = [],
+  batch?: ObjectBatch,
+  base?: Promise<SpaceBase>,
+) => {
+  let { space, origin } = first.at
+  let { parent: parentIds, root, apps } = await (base ??
+    spaceBase(env, dir, space))
+  let parent = parentIds?.oid ?? null
+  let { objects, bytes } = objectsOf(env)
   let splits = [first, ...others]
   let build = async (git: ReturnType<typeof index>) => {
-    let parentIds = parent ? await named(parent) : null
-    let root = parent
-      ? await git.children(
-        await named(await commitTree(objects, bytes, parent)),
-      )
-      : []
-    let apps = root.find((e) => e.name == 'apps')
-    let trees = new Map(
-      (apps ? await git.children(apps) : []).map((e) => [e.name, e]),
-    )
+    let trees = new Map(apps.map((e) => [e.name, e]))
     for (let split of splits) {
       let { slug, previous } = split.at
       if (split.at.space != space) {
@@ -526,15 +572,10 @@ export let spaceCommit = async (
       }
       trees.set(slug, { name: slug, mode: DIR, ...split.tree })
     }
-    let contents: Child = {
-      name: 'apps',
-      mode: DIR,
-      ...await git.tree([...trees.values()]),
-    }
-    let tree = await git.tree([
-      ...root.filter((e) => e.name != 'apps'),
-      contents,
-    ])
+    let next = [...trees.values()]
+    let contents: Child = { name: 'apps', mode: DIR, ...await git.tree(next) }
+    let top = [...root.filter((e) => e.name != 'apps'), contents]
+    let tree = await git.tree(top)
     let commit = await git.commit({
       tree,
       parents: parentIds ? [parentIds] : [],
@@ -543,6 +584,11 @@ export let spaceCommit = async (
       message: first.message,
       headers: { 'yak-release': first.release },
     })
+    // The next release in this process is made on this one.
+    let kept = () =>
+      spaces.set(env, commit.oid, { parent: commit, root: top, apps: next })
+    if (batch) batch.published.push(kept)
+    else kept()
     return { commit, tree }
   }
   let { commit, tree } =

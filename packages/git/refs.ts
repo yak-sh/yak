@@ -121,14 +121,15 @@ let based = async (
 ): Promise<Base | undefined> => {
   let files = await was(commit)
   if (!files) return
-  if (held) return { tree: held, files }
-  let [row] = await repo.objects.read(
-    line`.gitobj.type=commit&?${BLOB}&.entity.eid=${commit}`,
-  )
-  let body = row && await repo.bytes.get(String((row[BLOB] as Comp)?.sha))
-  let tree = body && treeOf(body)
-  let oids = tree && await named(repo.objects, tree)
-  return oids ? { tree: oids, files } : undefined
+  let read = async () => {
+    let [row] = await repo.objects.read(
+      line`.gitobj.type=commit&?${BLOB}&.entity.eid=${commit}`,
+    )
+    let body = row && await repo.bytes.get(String((row[BLOB] as Comp)?.sha))
+    let tree = body && treeOf(body)
+    return (tree && await named(repo.objects, tree)) || undefined
+  }
+  return { tree: held ?? read(), files }
 }
 
 /** The row that points a branch at a commit. */
@@ -240,14 +241,14 @@ export let buildCommit = (
 ): (git: ReturnType<typeof index>) => Promise<CommitTree> =>
 async (git) => {
   let held = typeof at == 'string' ? undefined : at
-  let parent = typeof at == 'string'
-    ? await named(repo.objects, at)
-    : held?.commit
-  if (at && !parent) throw new Error(`git: missing parent ${at}`)
-  let base = parent && l.was
-    ? await based(repo, parent.oid, l.was, held?.tree)
+  let oid = typeof at == 'string' ? at : held?.commit.oid
+  // The parent's other id is asked for while its tree is read and followed.
+  let naming = typeof at == 'string' ? named(repo.objects, at) : held?.commit
+  let base = oid && l.was
+    ? await based(repo, oid, l.was, held?.tree)
     : undefined
-  let tree = await git.files(l.files, base)
+  let [parent, tree] = await Promise.all([naming, git.files(l.files, base)])
+  if (at && !parent) throw new Error(`git: missing parent ${at}`)
   let commit = await git.commit({
     tree,
     parents: parent ? [parent] : [],

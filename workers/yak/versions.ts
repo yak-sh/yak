@@ -32,6 +32,7 @@ import {
   objectBatch,
   prepared,
   refAt,
+  spaceBase,
   spaceCommit,
   spaceMoved,
 } from './gitobj.ts'
@@ -467,18 +468,23 @@ export type ReleaseRecord = Awaited<ReturnType<typeof releaseRecord>>
 /** Publish one release and its generated space commit. */
 export let record = async (...args: Parameters<typeof releaseRecord>) => {
   let [dir, who, app, version, files, worker, options] = args
+  let git = options?.git
   let make = async (batch?: ObjectBatch) => {
+    // What the space's commit is made on is read while the app's is made.
+    let base = batch && !options?.target
+      ? spaceBase(git!, held(meta({ ...git!, STORE: git!.STORE! })), app.space)
+      : undefined
+    base?.catch(() => {})
     let release = await releaseRecord(dir, who, app, version, files, worker, {
       ...options,
       batch,
     })
-    let { git, history, split } = release
+    let { history, split } = release
     let canonical = git && history && split
-      ? await spaceCommit(git, history, split, [], batch)
+      ? await spaceCommit(git, history, split, [], batch, base)
       : undefined
     return { ...release, canonical }
   }
-  let git = options?.git
   let { split, history, actor, active, historyRows, canonical } =
     git?.STORE && git.BLOBS ? await objectBatch(git, make) : await make()
   for (;;) {

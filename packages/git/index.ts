@@ -108,8 +108,9 @@ export type Index = {
 }
 
 /** The commit a manifest follows: its tree, and the manifest that tree was
- * made from. */
-export type Base = { tree: Oids; files: Files }
+ * made from. The tree may still be on its way, none where it could not be
+ * read: the files that moved since are named while it comes. */
+export type Base = { tree: Oids | Promise<Oids | undefined>; files: Files }
 
 /** Resolve a Git commit to its root tree. */
 export let commitTree = async (
@@ -483,15 +484,18 @@ export let index = (
   // of how many unchanged entries the directory contains.
   let readChildren = async (tree: Oids): Promise<Child[]> => {
     if (pending.has(tree.oid)) await flush()
+    // The framed SHA-256 tree's byte address is its Git object id, so no
+    // extra graph pointer is needed to find the other body's children, and
+    // it is asked for beside the row that leads to the SHA-1 body.
+    let framed = Promise.resolve(store.get(tree.oid256))
+    framed.catch(() => {})
     let [row] = await g.read(line`.${GITOBJ}&?${BLOB}&.entity.eid=${tree.oid}`)
     let sha = String((row?.[BLOB] as Comp)?.sha ?? '')
     let body = sha && await store.get(sha)
     if (!body) throw new Error(`git: no bytes stored under ${sha}`)
     let one = treeEntries(body)
     let known: Map<string, string>
-    // The framed SHA-256 tree's byte address is its Git object id, so no
-    // extra graph pointer is needed to find the other body's children.
-    let bytes = await store.get(tree.oid256)
+    let bytes = await framed
     if (bytes) {
       let start = bytes.indexOf(0) + 1
       let body256 = bytes.subarray(start)
@@ -525,10 +529,11 @@ export let index = (
     at: Dir,
     fresh: Map<string, Oids>,
     was?: { dir: Dir; oids: Oids },
+    read?: Child[],
   ): Promise<Oids> => {
     if (was && same(at, was.dir)) return was.oids
     let held = new Map(
-      was ? (await readChildren(was.oids)).map((e) => [e.name, e]) : [],
+      was ? (read ?? await readChildren(was.oids)).map((e) => [e.name, e]) : [],
     )
     let stood = (name: string, sha?: string) =>
       held.has(name) &&
@@ -554,15 +559,27 @@ export let index = (
     tree,
     children: readChildren,
     commit,
-    files: async (m, base) =>
-      fold(
-        nest(m),
-        await blobs(
+    files: async (m, base) => {
+      let at = nest(m)
+      let dir = base && nest(base.files)
+      // The base's root entries are read while the moved files are named:
+      // neither waits on the other.
+      let tree = Promise.resolve(base?.tree)
+      let root = tree.then((oids) =>
+        oids && dir && !same(at, dir) ? readChildren(oids) : undefined
+      )
+      root.catch(() => {})
+      let [fresh, oids] = await Promise.all([
+        blobs(
           Object.entries(m).filter(([path, sha]) => base?.files[path] != sha)
             .map(([, sha]) => sha),
         ),
-        base && { dir: nest(base.files), oids: base.tree },
-      ),
+        tree,
+      ])
+      // A base whose tree could not be read is followed by nothing.
+      if (base && !oids) fresh = await blobs(Object.values(m))
+      return fold(at, fresh, oids && { dir: dir!, oids }, await root)
+    },
   }
 }
 

@@ -2476,7 +2476,7 @@ let published = async (
     return { version, said: '' }
   }
   await c.time('record', () => record(...recording))
-  return await finish()
+  return await c.time('after', finish)
 }
 
 // What a release said of the rows its draft's preview left on its branch
