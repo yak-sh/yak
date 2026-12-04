@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { cleanup, equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
@@ -23,9 +23,9 @@ let card = (answer: (sent: Bundle[]) => Promise<Bundle[]>) => {
       </article>
     </div></body></html>`)
   let went: string[] = []
-  Object.defineProperty(window, 'location', {
-    value: { assign: (href: string) => went.push(href) },
-  })
+  // linkedom's window is the process's: the page's location is lent for the
+  // test, not left for every file after it.
+  cleanup(lend('location', { assign: (href: string) => went.push(href) }))
   let sent: Bundle[][] = []
   let page = {
     mutate: (bundles: Bundle[]) => (sent.push(bundles), answer(bundles)),
