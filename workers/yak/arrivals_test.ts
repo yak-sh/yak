@@ -1,8 +1,9 @@
 // Where each person came from when they signed up (T-154825), through the
 // whole kernel: a home page with a campaign's link, an app's badge, an
-// assistant's connector, an invitation, a letter and the home page's box,
-// and a person's invite link (T-3445) followed to the sign-in page and to the
-// box, then one read listing them since a time.
+// assistant's connector, an invitation (credited to whoever sent it), a
+// letter and the home page's box, and a person's invite link (T-3445)
+// followed to the sign-in page and to the box, then one read listing them
+// since a time.
 import { equal, ok, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { managePath } from '@yaks/platform/routes'
@@ -86,6 +87,11 @@ let t = new URL(/https:\/\/\S+\/invite\?t=\S+/.exec(invited.body)![0])
   .searchParams.get('t')!
 let pressed = await post('/invite', { t })
 await pressed.body?.cancel()
+// Di, signed up by the invitation, builds her first app in her own space.
+await connector(k, cookieIn(pressed, COOKIE)).answer('app_new', {
+  slug: 'garden',
+  title: 'Garden',
+})
 let { joined } = await import('./identity.ts')
 await joined(env, 'eve@example.com', 'Eve', 'Hello')
 let church = await opened('/churches')
@@ -157,9 +163,9 @@ test("a person's invite link says who invited them and what they get, over the s
   ok(card.querySelector('form[action="/login"] [name=address]'))
 })
 
-test("a sign-up on a browser that opened an invite link is credited, by whichever door, and the box's first app gives the month", () => {
-  equal(referrals.length, 2)
-  equal(referrals.filter((r) => r.rewarded).length, 1)
+test('a sign-up by an invitation, or on a browser that opened an invite link by whichever door, is credited, and a first app gives the month', () => {
+  equal(referrals.length, 3)
+  equal(referrals.filter((r) => r.rewarded).length, 2)
 })
 
 test('a sign-up before the time is not listed', async () => {

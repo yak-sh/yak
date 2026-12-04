@@ -233,16 +233,6 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
     Card,
     null,
     heading('Invite someone'),
-    // A seat is no referral (referral.ts `credit` reads only the person's own
-    // code), so the month an invite gives is offered where it is earned.
-    h(
-      Card.Sub,
-      null,
-      'To bring a friend to yaks.app itself, use ',
-      h('a', { href: managePath('invite') }, 'Invite a friend'),
-      ': each friend who signs up from it and builds their first app gives ' +
-        'your own space one more free month of the Plus plan.',
-    ),
     acting(
       at,
       'memberAdd',

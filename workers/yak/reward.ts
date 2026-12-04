@@ -1,8 +1,8 @@
 // The month an invite gives (D-136811 'Invites', T-138778). Each person who
-// signs up through someone's invite (referral.ts `credit`) and builds their
-// first app gives the person who invited them one more free month of the
-// Plus plan, on the space that is theirs (directory.ts `own`), months
-// stacking. Jeff: "free month of paid *per* invitee that signs up and builds
+// signs up through someone's invite, or by their invitation to a space
+// (referral.ts `credit`), and builds their first app gives the person who
+// invited them one more free month of the Plus plan, on the space that is
+// theirs (directory.ts `own`), months stacking. Jeff: "free month of paid *per* invitee that signs up and builds
 // an app".
 //
 // The month goes through the billing the space already has. A space the

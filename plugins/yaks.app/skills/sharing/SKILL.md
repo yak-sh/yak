@@ -272,18 +272,18 @@ that one app and leaves the rest.
 
 ## Inviting a friend to yaks.app
 
-Inviting someone into a space or an app is a seat, not a referral. To bring a
-friend to yaks.app itself, each person has their own invite at
-https://yaks.app/manage/account/invite: a QR code that opens a text or an email
-to yaks.app's sign-up address with their invite code already written in. A
-friend who signs up by sending it gets their own free space with $20 of building
-credit, like anyone signing up free.
+Each person also has their own invite at https://yaks.app/manage/account/invite:
+a QR code that opens a text or an email to yaks.app's sign-up address with their
+invite code already written in. A friend who signs up by sending it gets their
+own free space with $20 of building credit, like anyone signing up free. An
+invitation into a space or an app signs someone new to yaks.app up the same way
+when they accept it.
 
-Each friend who signs up through that invite and then builds their first app
-gives the inviter's own space one more free month of the Plus plan. Months
-stack, one per friend. On a space already paying for a subscription, the next
-charge moves a month later instead. The invite page counts how many people have
-signed up with it and how many built an app.
+Each friend who signs up through that invite, or by accepting an invitation, and
+then builds their first app gives the inviter's own space one more free month of
+the Plus plan. Months stack, one per friend. On a space already paying for a
+subscription, the next charge moves a month later instead. The invite page
+counts how many people have signed up with it and how many built an app.
 
 ## Letting the people an app lists join it
 

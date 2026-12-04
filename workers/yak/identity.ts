@@ -775,17 +775,18 @@ let founding = async (env: Env, person: string) => {
   }
 }
 
-// Whoever's invite `code` is, from the words a person signed up with or the
-// link their browser kept, is credited with them (referral.ts `credit`), for
-// the month it gives once they build an app. A failure there is reported,
-// and the sign-up stands. Answers the inviter, or null.
+// Whoever invited a person, by the code in the words they signed up with or
+// the link their browser kept, or by the space invitation whose letter
+// signed them up, is credited with them (referral.ts `credit`), for the
+// month it gives once they build an app. A failure there is reported, and
+// the sign-up stands. Answers the inviter, or null.
 let invitedBy = async (
   env: Env,
   person: string,
-  code: string | null | undefined,
+  by: Parameters<typeof credit>[2],
 ) => {
   try {
-    return await credit(dirOf(env), person, code)
+    return await credit(dirOf(env), person, by)
   } catch (e) {
     caught(e, { request: 'invite credit' })
     return null
@@ -1035,10 +1036,12 @@ let landed = async (
   let dir = dirOf(env)
   // Record the referral before handing over a newcomer's apps. If the box
   // already built one, give the reward once it belongs to the new account.
+  // An invite link's code this browser kept comes first, then the space
+  // invitation whose letter signed them up.
   let from = proved?.first ? arrival(req) : null
-  let code = from?.invite
-  let invited = code &&
-    await c.time('invite', () => invitedBy(env, person, code))
+  let by = from?.invite ?? (proved?.first && inviter ? { inviter } : null)
+  let invited = by &&
+    await c.time('invite', () => invitedBy(env, person, by))
   let credited = invited || (proved?.first && proved.address &&
     (from?.app || newcomer) &&
     await c.time(

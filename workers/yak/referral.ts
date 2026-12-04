@@ -7,8 +7,9 @@
 // signs up (arrival.ts), is how a sign-up is traced back to whoever invited
 // them.
 //
-// Not a seat: invite.ts offers a seat in a space to an address, and this
-// offers yaks.app itself to whoever is standing in front of you.
+// A seat is the other way in: invite.ts offers a seat in a space to an
+// address, and a newcomer who signs up by its letter is credited to whoever
+// sent it (`credit` by inviter), for the same month (reward.ts).
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { caught } from './defects.ts'
@@ -196,15 +197,16 @@ export let creditBadge = async (
 }
 
 /**
- * Who invited `invitee`, by the `code` they signed up with: the one in their
- * first message's words (`codeIn`), or the one their browser kept from an
- * invite link (arrival.ts). Their referral is written for the month it gives
- * once they build an app. Nothing is refused, and nothing is written where
- * there is no code anybody holds, the code is their own, an invite already
- * brought them in, or they had built an app before, which makes this no
- * sign-up of theirs. What a newcomer built in the home page's box before
- * giving an address is this sign-up's own, not before it. Answers the
- * inviter, or null.
+ * Who invited `invitee`: the person whose `code` they signed up with (the
+ * one in their first message's words, `codeIn`, or the one their browser
+ * kept from an invite link, arrival.ts), or the `inviter` who sent the space
+ * invitation whose letter signed them up (invite.ts). Their referral is
+ * written for the month it gives once they build an app. Nothing is refused,
+ * and nothing is written where there is no code anybody holds, the inviter
+ * is themselves, an invite already brought them in, or they had built an app
+ * before, which makes this no sign-up of theirs. What a newcomer built in the
+ * home page's box before giving an address is this sign-up's own, not before
+ * it. Answers the inviter, or null.
  */
 export let credit = async (
   dir: Pick<
@@ -212,11 +214,11 @@ export let credit = async (
     'referrer' | 'referral' | 'built' | 'signingUp' | 'stamp'
   >,
   invitee: string,
-  code: string | null | undefined,
+  by: string | { inviter: string } | null | undefined,
 ): Promise<string | null> => {
-  if (!code) return null
+  if (!by) return null
   let [inviter, had, built] = await Promise.all([
-    dir.referrer(code),
+    typeof by == 'string' ? dir.referrer(by) : by.inviter,
     dir.referral(invitee),
     builtBefore(dir, invitee),
   ])
