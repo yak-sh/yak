@@ -233,9 +233,12 @@ find "$HOME/runs" -mindepth 1 -maxdepth 1 -type d ! -name .scoped -newermt "@$((
   NEED.settle / 1000
 }))" 2>/dev/null | wc -l`
 
-/// roomy('MemAvailable: 9437184 kB\nsome avg10=0.00 avg60=0.00\n1\n') -> true
-/// roomy('MemAvailable: 9437184 kB\nsome avg10=0.00 avg60=0.00\n2\n') -> false
-/// roomy('MemAvailable: 9437184 kB\nsome avg10=25.00 avg60=0.00\n0\n') -> false
+/// import { NEED } from '@yaks/machine/room'
+/// let reading = (recent: number, pressure = 0) =>
+///   `MemAvailable: ${Math.floor(2.25 * NEED.memory / 1024)} kB\nsome avg10=${pressure}\n${recent}\n`
+/// roomy(reading(1)) -> true
+/// roomy(reading(2)) -> false
+/// roomy(reading(0, NEED.pressure)) -> false
 /** Whether one more run fits, from what {@link ROOM} printed. */
 export let roomy = (out: string) =>
   fits(roomOf(out), NEED, Number(out.trim().split('\n').at(-1)))

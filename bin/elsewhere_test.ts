@@ -3,6 +3,7 @@
 // caller to run it here.
 import { equal, ok, test, throws } from '@yaks/testing'
 import { localConnector } from '@yaks/machine/connectors'
+import { NEED } from '@yaks/machine/room'
 import {
   elsewhere,
   type Git,
@@ -155,18 +156,17 @@ test('YAK_MACHINE names the machine, even as here, before the clone does', async
 })
 
 test('scoped work can start beside recent runs while measured memory has room', async () => {
-  let memory = 'MemAvailable: 9437184 kB\nsome avg10=0.00\n'
-  let counts = (reading: string) => ({
-    execute: (script: string) =>
-      Promise.resolve(reading + (script == ROOM ? '2\n' : '')),
+  let counts = (runs: number, pressure = 0) => ({
+    execute: (script: string) => {
+      let memory = Math.floor(runs * NEED.memory / 1024)
+      let reading = `MemAvailable: ${memory} kB\nsome avg10=${pressure}\n`
+      return Promise.resolve(reading + (script == ROOM ? '2\n' : ''))
+    },
   })
-  equal(await hasRoom(counts(memory), true), false)
-  equal(await hasRoom(counts(memory), false), true)
-  equal(
-    await hasRoom(counts(memory.replace('9437184', '3145728')), false),
-    false,
-  )
-  equal(await hasRoom(counts(memory.replace('0.00', '25.00')), false), false)
+  equal(await hasRoom(counts(2.25), true), false)
+  equal(await hasRoom(counts(2.25), false), true)
+  equal(await hasRoom(counts(0.75), false), false)
+  equal(await hasRoom(counts(2.25, NEED.pressure), false), false)
 })
 
 test('a remote run receipt can be read after a dropped connection', async () => {
