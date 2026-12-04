@@ -127,8 +127,9 @@ test('a failure on a commit before its resolution’s fix is explained by it', a
 
 // Reports through `reporting`, whose doors answer from `logs` (the failing
 // tests of a run by id, each `name file`), `commits` (each commit's paths) and
-// `fix` (a fault's resolution); b was landed by session s for task t. Says
-// each report's message, and the last one's context in `context`.
+// `fix` (a fault's resolution); b was landed by session s for task t. The log
+// of each run in `unread` fails its first read. Says each report's message,
+// and the last one's context in `context`.
 let context: Record<string, unknown> = {}
 let told = async (
   ticks: string[][],
@@ -138,17 +139,20 @@ let told = async (
     listed = Infinity,
     fix = {} as Record<string, string>,
     imports = {} as Record<string, string[]>,
+    unread = [] as number[],
   } = {},
 ) => {
-  let sent: string[] = [], order = Object.keys(commits)
+  let sent: string[] = [], order = Object.keys(commits), tried = new Set()
   let doors: Doors = {
     log: (r) =>
-      Promise.resolve(
-        (logs[r.databaseId] ?? []).map((t) => {
-          let [name, file] = t.split(' ')
-          return `gate\ttests\tT ${name} => ./${file}:3:1`
-        }).join('\n'),
-      ),
+      unread.includes(r.databaseId) && !tried.has(r.databaseId)
+        ? (tried.add(r.databaseId), Promise.reject(new Error('gh 502')))
+        : Promise.resolve(
+          (logs[r.databaseId] ?? []).map((t) => {
+            let [name, file] = t.split(' ')
+            return `gate\ttests\tT ${name} => ./${file}:3:1`
+          }).join('\n'),
+        ),
     imports: (file) =>
       file in imports
         ? Promise.resolve(imports[file])
@@ -308,6 +312,16 @@ test('a failure its fault’s fix explains is not reported', async () => {
     [
       'gate failed on main: lens (w/lens_test.ts); since b (b) run/3; it first failed in run/2',
     ],
+  )
+})
+
+test('a log that cannot be read is read again next pass, not reported without details', async () => {
+  equal(
+    await told([['ok', 'red'], []], { 2: ['lens w/lens_test.ts'] }, {
+      a: [],
+      b: ['w/x.ts'],
+    }, { unread: [2] }),
+    ['gate failed on main: lens (w/lens_test.ts); since b (b) run/2'],
   )
 })
 

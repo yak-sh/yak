@@ -87,7 +87,9 @@ export type Report = (
 /** Reports new failures since the latest success, oldest first, and repeats
  * the current failure until fixed. `runs` answers a workflow's newest
  * finished runs. A listing whose newest run is older than the newest seen is
- * not main's present (GitHub answers so at times) and reports nothing. */
+ * not main's present (GitHub answers so at times) and reports nothing. A
+ * workflow whose runs or logs cannot be read this pass keeps its state, so
+ * the next pass reads them again. */
 export let watch = async (
   workflows: string[],
   state: State,
@@ -96,32 +98,38 @@ export let watch = async (
 ): Promise<State> => {
   let seen = { ...state.seen }, red = { ...state.red }
   for (let workflow of workflows) {
-    let rows = (await runs(workflow)).toSorted((a, b) =>
-      b.databaseId - a.databaseId
-    )
-    let since = seen[workflow] ?? 0
-    if (!rows.length || rows[0].databaseId < since) continue
-    let green = rows.findIndex((r) => r.conclusion == 'success')
-    // A cancelled or skipped run says nothing either way.
-    let said = rows.filter((r) => ['success', 'failure'].includes(r.conclusion))
-    let failures = rows.slice(0, green < 0 ? rows.length : green)
-      .filter((r) => r.conclusion == 'failure')
-    let fresh = failures.filter((r, i) => i == 0 || r.databaseId > since)
-    let kept = red[workflow]
-    let current = kept &&
-      (green < 0 || kept.last.databaseId > rows[green].databaseId)
-    let blamed = current ? kept.blamed : {}
-    let before = (run: Run) =>
-      said.find((r) => r.databaseId < run.databaseId) ??
-        (current && kept.last.databaseId < run.databaseId
-          ? kept.last
-          : undefined)
-    for (let run of fresh.reverse()) {
-      blamed = await report(workflow, run, before(run), blamed)
+    try {
+      let rows = (await runs(workflow)).toSorted((a, b) =>
+        b.databaseId - a.databaseId
+      )
+      let since = seen[workflow] ?? 0
+      if (!rows.length || rows[0].databaseId < since) continue
+      let green = rows.findIndex((r) => r.conclusion == 'success')
+      // A cancelled or skipped run says nothing either way.
+      let said = rows.filter((r) =>
+        ['success', 'failure'].includes(r.conclusion)
+      )
+      let failures = rows.slice(0, green < 0 ? rows.length : green)
+        .filter((r) => r.conclusion == 'failure')
+      let fresh = failures.filter((r, i) => i == 0 || r.databaseId > since)
+      let kept = red[workflow]
+      let current = kept &&
+        (green < 0 || kept.last.databaseId > rows[green].databaseId)
+      let blamed = current ? kept.blamed : {}
+      let before = (run: Run) =>
+        said.find((r) => r.databaseId < run.databaseId) ??
+          (current && kept.last.databaseId < run.databaseId
+            ? kept.last
+            : undefined)
+      for (let run of fresh.reverse()) {
+        blamed = await report(workflow, run, before(run), blamed)
+      }
+      seen[workflow] = rows[0].databaseId
+      if (failures.length) red[workflow] = { last: failures[0], blamed }
+      else delete red[workflow]
+    } catch (e) {
+      console.error(`${workflow} is read again next pass: ${e}`)
     }
-    seen[workflow] = rows[0].databaseId
-    if (failures.length) red[workflow] = { last: failures[0], blamed }
-    else delete red[workflow]
   }
   return { seen, red }
 }
@@ -363,13 +371,20 @@ export type Doors = {
 
 /** A pass's `report` for `watch`. Each run's log is read once. When it gives
  * no failure details, report the workflow failure without attributing a
- * cause to a commit. A failure on a commit that predates its fix is already
- * explained by that fix. */
+ * cause to a commit. A log that cannot be read is not one without details:
+ * the report throws, and `watch` reads it again next pass. A failure on a
+ * commit that predates its fix is already explained by that fix. */
 export let reporting = (doors: Doors) => {
   let logs = new Map<number, Promise<Failed[]>>()
   let failed = (run: Run) => {
     if (!logs.has(run.databaseId)) {
-      logs.set(run.databaseId, doors.log(run).then(failing, () => []))
+      logs.set(
+        run.databaseId,
+        doors.log(run).then(failing, (e) => {
+          logs.delete(run.databaseId)
+          throw e
+        }),
+      )
     }
     return logs.get(run.databaseId)!
   }
@@ -461,13 +476,18 @@ export let reporting = (doors: Doors) => {
 }
 
 let output = async (command: string, args: string[]) => {
-  let { stdout, success } = await new Deno.Command(command, {
+  let { stdout, stderr, success } = await new Deno.Command(command, {
     args,
     stdout: 'piped',
-    stderr: 'null',
+    stderr: 'piped',
   }).output()
-  if (!success) throw new Error(`${command} ${args[0]} failed`)
-  return new TextDecoder().decode(stdout)
+  let text = new TextDecoder()
+  if (!success) {
+    throw new Error(
+      `${command} ${args.join(' ')} failed: ${text.decode(stderr).trim()}`,
+    )
+  }
+  return text.decode(stdout)
 }
 
 /// stored({ seen: { gate: 9 }, red: {} }) -> { seen: { gate: 9 }, red: {} }
