@@ -196,6 +196,45 @@ test('a slow trip cannot hold the next batch past its head start', async () => {
   equal(await first, 'earlier snapshot')
 })
 
+test('readers sharing a stalled trip can send one fresh read together', async () => {
+  let f = fixture(undefined, 250)
+  let first = f.door.consume('/query', (r) => r.text())
+  let readers = Array.from(
+    { length: 8 },
+    () => f.door.consume('/query', (r) => r.text()),
+  )
+  f.flush()
+  equal(f.calls.length, 1)
+
+  await f.time.advance(500)
+  f.flush()
+  equal(f.calls.length, 2)
+  f.answer(1, 'fresh')
+  await f.time.advance(5)
+  equal(await Promise.all(readers), Array(8).fill('fresh'))
+
+  equal(f.calls[0].signal.aborted, false)
+  f.answer(0, 'earlier')
+  equal(await first, 'earlier')
+})
+
+test('readers can send a fresh read when the batch opener has not sent it', async () => {
+  let f = fixture(undefined, 250)
+  let first = f.door.consume('/query', (r) => r.text())
+  let shared = f.door.consume('/query', (r) => r.text())
+  let queued = f.queued.shift()!
+
+  await f.time.advance(250)
+  f.flush()
+  equal(f.calls.length, 1)
+  f.answer(0, 'fresh')
+  equal(await shared, 'fresh')
+
+  queued()
+  f.answer(1, 'earlier caller')
+  equal(await first, 'earlier caller')
+})
+
 test('socket upgrades leave reads queued behind a read in flight', async () => {
   let f = fixture()
   let first = f.door('/query')

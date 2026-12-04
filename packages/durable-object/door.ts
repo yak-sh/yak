@@ -197,9 +197,10 @@ let landed = (batch: Batch) =>
  * lands, as passengers board the next lift rather than the one already
  * moving. However many callers ask one read together, the object answers it
  * once a round trip. A write or an excluded read separates batches. `hold`
- * keeps the opener's trip alive past its own request. With `headStart`, a batch
- * can send after that much time behind a slow trip. Both batches still receive
- * their own snapshots.
+ * keeps the opener's trip alive past its own request. With a shorter
+ * `headStart`, a batch can send after that much time behind a slow trip.
+ * A caller sharing its first batch can also join a fresh batch after that
+ * wait. The original sender can still finish.
  *
  * Callers are often different requests, and a Worker settles a promise only
  * in the request that made it: one request's wake to another is dropped once
@@ -308,12 +309,18 @@ export let coalesced = (
       }
       // The opener sent the trip from its own request, so it hears its own
       // send land; only a caller who boarded another's batch looks for it.
+      let share = sent == 0 ? Math.min(headStart, patience) : patience
       let got = sending
         ? await within(sending.then(() => landed(batch)), patience, clock)
-        : await waitFor(() => landed(batch), patience, looking)
+        : await waitFor(() => landed(batch), share, looking)
       if (got?.answer) return got.answer()
       if (got?.failed) throw got.failed.error
-      lost(key, batch)
+      if (sending || share >= patience) {
+        lost(key, batch)
+      } else if (boarding.get(key) == batch) {
+        // Leave the original sender free to finish while these callers retry.
+        boarding.delete(key)
+      }
     }
     throw Object.assign(
       new Error('The store did not answer the read after a retry'),

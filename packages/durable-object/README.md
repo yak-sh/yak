@@ -408,10 +408,10 @@ the call's own, and hands the request to `send`, which has the last word on its
 headers. An init that is a `Request` carries its method, body and headers
 across, which is how a socket upgrade reaches the object.
 
-`coalesced(door, reads, {hold?, turn?, patience?, clock?, beat?, wait?})` shares
-GETs that `reads(request)` accepts and that arrive before `turn` sends them,
-keyed by address and headers. Each caller gets its own response bytes. A read
-already sent answers no later caller, since its snapshot may predate that
+`coalesced(door, reads, {hold?, turn?, patience?, headStart?, clock?, beat?, wait?})`
+shares GETs that `reads(request)` accepts and that arrive before `turn` sends
+them, keyed by address and headers. Each caller gets its own response bytes. A
+read already sent answers no later caller, since its snapshot may predate that
 caller, so one read of a request travels at a time: callers who ask it meanwhile
 share the next, sent once it lands, and the object answers a burst of one read
 once a round trip. A write or an excluded request separates batches. Select only
@@ -424,10 +424,12 @@ from its own request, and the answer lands on the batch as a value: the bytes,
 or the failure. Every caller looks for it every `beat` ms (5 by default) on its
 own clock (@yaks/fp `waitFor`). A caller unanswered for `patience` ms (15 s by
 default, on `clock`) presumes its batch lost, as when its opener's request
-ended, and boards once more; a second lost trip fails the read. An opener aborts
-its own trip still out after `patience`. `wait` wraps the full wait, so a host
-can name it. Wrap a resending door so reading the shared body participates in
-its retries.
+ended, and boards once more. A second lost trip fails the read. With a shorter
+`headStart`, a batch can send after that much time behind a pending trip, and a
+caller sharing its first batch can join a fresh batch after the same wait. The
+original sender keeps its own trip until it answers or reaches `patience`.
+`wait` wraps the full wait so a host can name it. Wrap a resending door so
+reading the shared body participates in its retries.
 
 `resending(door, { report?, wait? })` sends a call again, as `retried` paces it,
 when the runtime reset the object or lost the call: thrown, or answered as a
