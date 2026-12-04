@@ -18,6 +18,7 @@ import {
   door,
   examples,
   found,
+  hostedPage,
   IMAGE,
   image,
   install,
@@ -350,6 +351,17 @@ test('staging gallery listings, reviews and mail stay on its own host', async ()
       no: door('no', env),
     }, env).to,
     'hello@yaks.fyi',
+  )
+})
+
+test('a site page on staging keeps the demos on yaks.app', () => {
+  let shot = 'https://yaks.app/gallery/image/a/b'
+  assertEquals(
+    hostedPage(
+      `<a href="https://yourname.yaks.app/menu/"><img src="${shot}"></a><a href="https://yaks.app/pricing">`,
+      { APEX: 'yaks.fyi' },
+    ),
+    `<a href="https://yourname.yaks.app/menu/"><img src="${shot}"></a><a href="https://yaks.fyi/pricing">`,
   )
 })
 

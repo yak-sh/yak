@@ -100,6 +100,7 @@ import {
   walkthroughAt,
 } from './walkthrough.ts'
 import { PICTURES } from '@yaks/platform/routes'
+import { DEMOED } from '@yaks/platform/home/demos'
 import { opens } from '@yaks/platform/visits'
 import type { Args, Ctx, Out } from './tool.ts'
 
@@ -1100,6 +1101,11 @@ export let walks = async (env: Env, dir: Directory, slugs: string[]) => {
   return Object.fromEntries(each.flat()) as Record<string, Walked[]>
 }
 
+/** One of the site's own pages as another deployment serves it: its
+ * addresses that deployment's, but for the demos', which only production
+ * holds. */
+export let hostedPage = (text: string, env: Host) => hosted(text, env, DEMOED)
+
 // A home page as served: every app it walks through whose conversation is
 // recorded is beside it (`walks`), and every demo its file names that is not
 // walked through is its app's card, with the app's chosen screenshot. The file
@@ -1107,7 +1113,10 @@ export let walks = async (env: Env, dir: Directory, slugs: string[]) => {
 // not answer, and a page with neither is served as its file.
 export let made = async (env: Env, dir: Directory, file: Response) => {
   let failed = false
-  let { body: served, preload } = sheeted(hosted(await file.text(), env), env)
+  let { body: served, preload } = sheeted(
+    hostedPage(await file.text(), env),
+    env,
+  )
   let walked = await walks(env, dir, walking(served)).catch((e) => {
     failed = true
     caught(e, { request: 'home walkthrough' })
