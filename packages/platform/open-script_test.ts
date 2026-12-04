@@ -554,6 +554,43 @@ test('a picture whose page the network alone held past the usable budget is coun
   equal(await graded(900, 176), ['paint'])
 })
 
+test('a picture the browser read without its worker grades from its request', async () => {
+  let graded = async (paint: number, changes: Partial<typeof navigation>) => {
+    let b = browser('https://yaks.app/ada', undefined, {
+      ...navigation,
+      redirectCount: 0,
+      redirectStart: 0,
+      redirectEnd: 0,
+      workerStart: 0,
+      fetchStart: 571.4,
+      requestStart: 571.4,
+      responseStart: 579.1,
+      responseEnd: 579.5,
+      ...changes,
+    })
+    let held = b.run('picture')
+    b.parsed(679.6)
+    b.frame(paint - 10, paint)
+    await held.frame
+    held.swapping()
+    held.waited(470, 312)
+    b.run()
+    b.entries.set('yak-usable', { startTime: 1400 })
+    b.parsed(1410)
+    return incidents(await reported(b, { page: 'dashboard' })).map((
+      { level, tags },
+    ) => [
+      level,
+      Math.round(tags.ms),
+      tags.elapsed,
+    ])
+  }
+  equal(await graded(928, {}), [])
+  equal(await graded(1780, {}), [['error', 1209, 1780]])
+  equal(await graded(928, { workerStart: 300 }), [['error', 928, undefined]])
+  equal(await graded(928, { redirectCount: 1 }), [['error', 928, undefined]])
+})
+
 test("an offline kept picture reports its paint and its worker's answer without pretending its scripts ran", () => {
   let b = browser()
   let held = b.run('picture')

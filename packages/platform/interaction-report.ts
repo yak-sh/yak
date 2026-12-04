@@ -246,15 +246,18 @@ type Reporting = {
   failed: (error: unknown) => void
 }
 
-// Grade direct cold opens from the document request. The timing rows still
-// count everything since navigation began. Redirects and service workers
-// can do platform work before the final document request.
+// Grade a direct open from its document request: a cold page's from the
+// network, a picture's from the worker's cache. The timing rows still count
+// everything since navigation began. Before the request, the browser's own
+// work, none of the site's, took up to 1.2 s of a desktop picture open whose
+// picture then painted in 270 ms.
+// Redirects and service workers can do platform work before the final
+// document request, and a prerender's times start before anyone asked.
 let requestOffset = (open: Open): number => {
   let nav = open.navigation
   if (
-    open.source != 'cold' || open.controlled !== false ||
-    nav?.workerStart !== 0 || nav.redirectCount !== 0 ||
-    nav.redirectStart || nav.redirectEnd
+    open.source == 'prerender' || nav?.workerStart !== 0 ||
+    nav.redirectCount !== 0 || nav.redirectStart || nav.redirectEnd
   ) return 0
   let { requestStart, responseStart } = nav
   let first = open.paint ?? open.usable
@@ -320,6 +323,7 @@ let slowOpen = (
         ...app ? { app } : {},
         source: open.source,
         device: open.device,
+        installed: open.installed,
         ms,
         ...offset ? { elapsed } : {},
         budget,

@@ -33,6 +33,9 @@ export let OPEN_SOURCES = [
 ] as const
 export let DEVICES = ['iphone-compact', 'phone', 'tablet', 'desktop'] as const
 export let NAVIGATION_DETAILS = [
+  // The page left, unloading (0 when it was another site's or there was none).
+  'unloadEventStart',
+  'unloadEventEnd',
   'workerStart',
   // Chromium's static routing: when it began matching the worker's routes (0
   // with none), and when a matched route began reading the cache.
