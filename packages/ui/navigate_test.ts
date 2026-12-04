@@ -595,6 +595,27 @@ test('a page holding a script that stays is left by loading the next', () => {
   assertEquals(b.fetched, [])
 })
 
+test('a page holding a script that stays still draws in place what it draws itself', () => {
+  let b = browsing({
+    ...site,
+    '/apps': framed(
+      'apps',
+      '<p>chat</p><a href="/apps?app=packing">Packing</a>',
+      '<script data-stays>talk()</script>',
+    ),
+  })
+  b.doc.addEventListener(DRAW, (e) => {
+    let { detail } = e as CustomEvent<Drawing>
+    if (detail.to.search) detail.draw = () => {}
+  })
+  b.click('a[href="/apps?app=packing"]')
+  assertEquals(b.entries.map((e) => e.path), ['/apps?app=packing'])
+  assertEquals(b.loaded, [])
+  b.click('a[href="/updates"]')
+  assertEquals(b.loaded, ['https://y.test/updates'])
+  assertEquals(b.fetched, [])
+})
+
 test('Back swaps the page it comes to without a new history entry', async () => {
   let b = browsing(site, '/updates')
   b.back('/apps')

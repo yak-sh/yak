@@ -7,10 +7,12 @@
 // once a minute; as the network comes back; and as its socket opens again
 // (`yak-reconnect`, the Operator's chat), which every deploy makes it do.
 //
-// A newer deploy is taken at the next link the person follows: this script
-// holds the page (`data-stays`), so the navigator (@yaks/ui/navigate) loads
-// that page whole from the new deploy instead of laying it over this one in
-// place. Until then the page carries on as drawn; nothing reloads it.
+// A newer deploy is taken at the next link the person follows to another
+// page: this script holds the page (`data-stays`), so the navigator
+// (@yaks/ui/navigate) loads that page whole from the new deploy instead of
+// laying it over this one in place. A press the page draws itself (the
+// Operator's chat and an app beside it) is not leaving, and stays instant.
+// Until then the page carries on as drawn; nothing reloads it.
 //
 // Whether a newer deploy answers is also the page's to ask
 // (`Symbol.for('yaks.outlived')`): a view that fails to draw what the newer

@@ -24,6 +24,8 @@
  *   with a signal it aborts then (`leaving`).
  * - A script marked `data-stays` holds its page (a socket, a mounted app)
  *   and cannot be taken back: a page holding one is left by loading the next.
+ *   It still draws in place what it draws itself (`DRAW`), since it is not
+ *   left.
  *
  * A region a script draws for the whole tab rather than for one page (an
  * overlay over every page) is marked `data-kept` (`KEPT`): where the next page
@@ -928,16 +930,16 @@ export let start = (
     own = drawing(to),
     names?: string | null,
   ) => {
-    if (stays(doc)) {
-      pressed?.leaving()
-      return load(to, pop)
-    }
     let mine = ++turn
     if (
       own &&
       land(new URL(to), own.change, 'drawn', began, 0, pop, own.focusAfterPaint)
     ) {
       return pressed?.drawn(0)
+    }
+    if (stays(doc)) {
+      pressed?.leaving()
+      return load(to, pop)
     }
     let held = pages.get(page(to))
     if (win.enter && !held) {
@@ -1004,9 +1006,8 @@ export let start = (
     let ready = () => allowed() && !stays(doc)
     asked.result = (async (): Promise<VisitResult> => {
       if (to.origin != win.location.origin) return 'different origin'
-      if (!ready()) return 'deferred'
+      if (!allowed()) return 'deferred'
       if (to.href == win.location.href) return 'opened'
-      let mine = ++turn
       let began = now()
       let show = (
         own: NonNullable<ReturnType<typeof drawing>>,
@@ -1016,8 +1017,14 @@ export let start = (
         if (shown) slideIn(view())
         return shown ? 'opened' : 'page could not be drawn'
       }
+      // A page that draws `to` itself is not left, so nothing holds it.
       let own = drawing(to)
-      if (own) return show(own, 0)
+      if (own) {
+        turn++
+        return show(own, 0)
+      }
+      if (!ready()) return 'deferred'
+      let mine = ++turn
       let held = pages.get(page(to))
       let using = held ?? ask(to)
       using.used = true
