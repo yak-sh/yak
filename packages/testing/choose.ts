@@ -51,18 +51,21 @@ export let within = (
 ): string[] => {
   let left = budget
   let kept = new Set<string>()
-  // Each file ranked and costed once: a sort asks again at every comparison.
-  let ranks = new Map(files.map((f) => [f, rank(f)]))
-  let costs = new Map(files.map((f) => [f, cost(f)]))
-  let r = (f: string) => ranks.get(f)!, c = (f: string) => costs.get(f)!
-  let order = files.toSorted((a, b) => r(a) == r(b) ? c(a) - c(b) : r(a) - r(b))
-  for (let f of order) {
-    if (c(f) > left) continue
-    left -= c(f)
-    kept.add(f)
+  for (let file of ranked(files, rank, cost)) {
+    if (file.cost > left) continue
+    left -= file.cost
+    kept.add(file.path)
   }
   return files.filter((f) => kept.has(f))
 }
+
+let ranked = (
+  files: string[],
+  rank: (file: string) => number,
+  cost: (file: string) => number,
+) =>
+  files.map((path) => ({ path, rank: rank(path), cost: cost(path) }))
+    .sort((a, b) => a.rank == b.rank ? a.cost - b.cost : a.rank - b.rank)
 
 /**
  * Chooses among `files`. A file runs in a runtime of some `kind`, whose files
@@ -74,10 +77,10 @@ export let within = (
  * A narrowed run with a `budget` keeps changed files, files naming edited
  * code directly or through re-exports, direct consumers of other runtime
  * changes, and files that read the changed file or list its directory.
- * The rest compete for what remains by
- * expected `cost` (`within`), first those naming edited code through another
- * module's declarations (./names.ts `naming`), then nearest first (./deps.ts `distance`).
- * Main's full run covers the files left `beyond` the budget. Given each path's package
+ * Nearby and named consumers compete for the remaining time by expected cost.
+ * A change to shared runtime dependencies also keeps a sample of their files.
+ * Main's full run covers the farther consumers and files beyond the budget.
+ * Given each path's package
  * (`owner`), the files of a changed package its distance reaches come first,
  * followed by those importing it.
  * When deno cannot say what a module imports, a narrowed run reports that
@@ -172,7 +175,7 @@ export let choose = async (
       return common.get(k)!
     }
     let before = all ? new Set<string>() : passed()
-    let run: string[] = []
+    let candidates: string[] = []
     let reached: string[] = []
     for (let f of files) {
       if (
@@ -197,6 +200,9 @@ export let choose = async (
           true,
         )
       ) continue
+      candidates.push(f)
+    }
+    let unpassed = async (f: string) => {
       let digest = await key(
         s,
         await basis(kind(f)),
@@ -205,16 +211,15 @@ export let choose = async (
         true,
       )
       keys.set(f, digest)
-      if (!before.has(await proof(s, digest, reads(f), true))) {
-        run.push(f)
-      }
+      return all || !before.has(await proof(s, digest, reads(f), true))
     }
     let root = (f: string) => plans.get(f) ?? f
-    let kept = run
+    let kept = new Set<string>()
+    let beyond = 0
     if (changed && budget != null) {
-      let info = edits ? await s.info(run.map(root)) : undefined
+      let info = edits ? await s.info(candidates.map(root)) : undefined
       let named = info && edits
-        ? naming(info, run, edits, source, root)
+        ? naming(info, candidates, edits, source, root)
         : new Map<string, number>()
       // A module edited only inside its declarations reaches the tests
       // naming them (`named`); any other change reaches every importer.
@@ -226,7 +231,7 @@ export let choose = async (
       let touched = new Set(changed)
       let directories = new Set(changed.map((file) => dirname(file)))
       let required = new Set(
-        run.filter((f) =>
+        candidates.filter((f) =>
           touched.has(f) || direct(root(f)) <= 1 || named.get(f) == 0 ||
           reads(f)?.some((p) => dependency(p) == 0 || directories.has(p))
         ),
@@ -236,19 +241,45 @@ export let choose = async (
           (nearest, path) => Math.min(nearest, dependency(path)),
           Math.min(far(f), far(root(f))),
         )
-      let rest = run.filter((f) => !required.has(f))
-      let spent = [...required].reduce((sum, f) => sum + cost(f), 0)
-      let fits = new Set(within(rest, rank, cost, Math.max(0, budget - spent)))
-      kept = run.filter((f) => required.has(f) || fits.has(f))
+      let left = budget
+      for (let f of required) {
+        if (!await unpassed(f)) continue
+        kept.add(f)
+        left -= cost(f)
+      }
+      let rest = candidates.filter((f) => !required.has(f))
+      let sharedChanges = new Set(
+        kinds.filter((k) =>
+          s.reaches(also(k), changed, false, true) ||
+          s.reaches(runner, changed, true)
+        ),
+      )
+      for (let file of ranked(rest, rank, cost)) {
+        // A whole platform can load edited code without exercising it.
+        // Keep tests reaching that code by name or a nearby import.
+        if (
+          file.cost > Math.max(0, left) ||
+          file.rank == Infinity && !sharedChanges.has(kind(file.path))
+        ) {
+          beyond++
+          continue
+        }
+        if (!await unpassed(file.path)) continue
+        kept.add(file.path)
+        left -= file.cost
+      }
+    } else {
+      for (let f of candidates) if (await unpassed(f)) kept.add(f)
     }
+    let run = candidates.filter((f) => kept.has(f))
     let typed = sources.filter((f) => !changed || s.reaches([f], changed))
-    let roots = [...kept.map((f) => plans.get(f) ?? f), ...typed]
+    let roots = [...run.map(root), ...typed]
     return {
       keys,
-      run: kept,
+      run,
       affected: reached,
       sources: typed,
-      beyond: run.length - kept.length,
+      beyond,
       reaches: (paths) => s.reaches(roots, paths),
       read: (f) => observed && known[f] == keys.get(f) ? read[f] : undefined,
     }

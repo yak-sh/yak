@@ -1,5 +1,5 @@
 import { choose } from './choose.ts'
-import { note, survey } from './deps.ts'
+import { note, survey, WIDE } from './deps.ts'
 import { equal, test } from './mod.ts'
 
 let unchanged = await choose(['missing_test.ts'], { changed: [] })
@@ -108,6 +108,55 @@ test('a direct test still runs when its estimated cost exceeds the entire budget
   })
   equal(selected.run, ['a_test.ts'])
   equal(selected.beyond, 1)
+})
+
+test('a test loading the change through a whole platform stays with the full suite', async () => {
+  let url = (file: string) => new URL(file, `file://${Deno.cwd()}/`).href
+  let module = (file: string, links: string[] = []) => ({
+    specifier: url(file),
+    dependencies: links.map((path) => ({
+      specifier: './' + path,
+      code: { specifier: url(path) },
+    })),
+  })
+  let files = ['near_test.ts', 'platform_test.ts']
+  let many = Array.from({ length: WIDE }, (_, i) => `unit-${i}.ts`)
+  let inspect = () =>
+    survey(files, () =>
+      Promise.resolve({
+        modules: [
+          module('near_test.ts', ['a.ts']),
+          module('platform_test.ts', ['kernel.ts']),
+          module('kernel.ts', ['a.ts', ...many]),
+          module('a.ts'),
+          ...many.map((file) => module(file)),
+        ],
+        redirects: {},
+      }))
+  let picked = await choose(files, {
+    changed: ['a.ts'],
+    all: true,
+    cost: () => 1,
+    budget: 10,
+    inspect,
+  })
+  equal(picked.run, ['near_test.ts'])
+  equal([...picked.keys.keys()], ['near_test.ts'])
+  equal(picked.beyond, 1)
+})
+
+test('a shared runner edit exercises a file even when it imports none of the runner', async () => {
+  let files = ['a_test.ts']
+  let s = await importing(files)
+  let picked = await choose(files, {
+    changed: ['relay.ts'],
+    runner: ['relay.ts'],
+    all: true,
+    cost: () => 1,
+    budget: 1,
+    inspect: () => Promise.resolve(s),
+  })
+  equal(picked.run, files)
 })
 
 test('a test importing an edited declaration through a re-export still runs when the budget is spent', async () => {
