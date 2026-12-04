@@ -27,12 +27,24 @@ try {
     let value = await reveal(vault, name, { env: (key) => Deno.env.get(key) })
     if (value) env[name] = value
   }
+  // A staging dataset can share block devices outside the scope's root disk cap.
+  let readLimits = restoring
+    ? []
+    : (Deno.env.get('YAK_BACKUP_READ_DEVICES')?.match(/\S+/g) ?? []).flatMap(
+      (device) => {
+        if (!/^\d+:\d+$/.test(device)) {
+          throw new Error(`invalid backup read device: ${device}`)
+        }
+        return ['-p', `IOReadBandwidthMax=/dev/block/${device} 50M`]
+      },
+    )
   let child = new Deno.Command(restoring ? script : 'timeout', {
     args: restoring ? Deno.args : [
       '-k',
       '30',
       Deno.env.get('YAK_BACKUP_TIMEOUT') || '3600',
       capped,
+      ...readLimits,
       script,
       ...Deno.args,
     ],
