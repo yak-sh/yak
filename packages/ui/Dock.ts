@@ -104,6 +104,7 @@ let friends = h(
   ),
 )
 let still = { position: 'relative', inset: 'auto', display: 'grid' } as const
+let addFriend = h(Button, { mod: 'quiet', type: 'button' }, 'Add a friend')
 
 // The panel as it was drawn before it wore the pencil rule: a
 // hairline round it and under its head, a soft shadow, rounder corners.
@@ -125,23 +126,18 @@ let before = h(
     'header',
     { className: 'Dock_Head', style: { borderBottom: hairline } },
     h(Dock.Title, null, 'Friends'),
+    addFriend,
   ),
   h(Dock.Body, null, friends),
-  h(
-    'footer',
-    { className: 'Dock_Foot', style: { borderTop: hairline } },
-    'Add a friend',
-  ),
 )
 
 // The same panel in the kit's own parts: a pencil outline on its hatch, its
-// head and foot ruled off in pencil, the hairlines between friends fine.
+// head ruled off in pencil, the hairlines between friends fine.
 let after = h(
   Dock.Panel,
   { style: { ...still, height: 'auto' } },
-  h(Dock.Head, null, h(Dock.Title, null, 'Friends')),
+  h(Dock.Head, null, h(Dock.Title, null, 'Friends'), addFriend),
   h(Dock.Body, null, friends),
-  h(Dock.Foot, null, 'Add a friend'),
 )
 
 /** The dock, a chat in it, its launchers, the three presence states, and
@@ -158,15 +154,10 @@ export let specimens = (): Specimen[] => [[
         Dock.Head,
         null,
         h(Dock.Title, null, 'Friends'),
-        h(Button, { mod: 'quiet' }, 'Add'),
+        addFriend,
         h(Button, { mod: 'quiet' }, 'Close'),
       ),
       h(Dock.Body, null, 'Ann, online now'),
-      h(
-        Dock.Foot,
-        null,
-        h(Field, { placeholder: 'Write to Ann…', 'aria-label': 'Message' }),
-      ),
     ),
     h(
       Dock.Launcher,
