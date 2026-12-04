@@ -5737,10 +5737,10 @@ let lower = (
         ...projected,
         with: [{
           name: '__page',
-          q: raw(page.sql, page.params),
+          q: page,
           materialized: true,
         }],
-        from: raw('"__page"'),
+        from: table('__page'),
         joins: [
           {
             how: 'cross',

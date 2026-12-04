@@ -41,6 +41,7 @@
 // the order the lowering asked it: a statement is kept only while each answer
 // stands.
 
+import { vacant } from './vacant.ts'
 import { type And, map, type Pred, type Value } from '@yaks/query/core'
 import type { Presence, Vocab } from '@yaks/vocab'
 import { type Expr, type Param, type Raw, raw, type Stmt } from './ast.ts'
@@ -714,12 +715,12 @@ export let compile = (
   vocab: Vocab,
   opts: BindOpts = {},
 ): Compiled => {
-  let vacant = empty(ast, vocab, opts)
-  if (vacant) return { ...render(vacant, vocab), answer: [] }
+  let none = empty(ast, vocab, opts)
+  if (none) return { ...render(none, vocab), answer: [] }
   if (!opts.unordered && !opts.storageOrder) {
     ast = ranking(opts.extend ?? [], ast)
   }
-  return kept(
+  let out = kept(
     'query',
     ast,
     vocab,
@@ -727,6 +728,11 @@ export let compile = (
     (ast, opts, heard) =>
       prepared(ast, vocab, opts, undefined, undefined, undefined, heard),
   )
+  // A filter the catalog folded to false answers nothing: the engine is not
+  // asked to prove it (./vacant.ts).
+  return out.origin?.t == 'select' && vacant(out.origin)
+    ? { ...out, answer: [] }
+    : out
 }
 
 /** The statement selecting the ids a store's visibility admits (./bind.ts
