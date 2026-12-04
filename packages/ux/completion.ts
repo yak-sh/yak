@@ -51,9 +51,10 @@ export type Front = {
 /** An element a list floats beside. */
 export type Anchor = { current: HTMLInputElement | HTMLTextAreaElement | null }
 
-/** Where the list of candidates floats: around it, the field it belongs to. */
+/** Where the list of candidates floats: beside the element it belongs to,
+ * its field or the well around it. */
 export type Float = FunctionComponent<
-  { anchor: Anchor; children?: ReactNode }
+  { anchor: { current: HTMLElement | null }; children?: ReactNode }
 >
 
 /** A person's drafts, by the place they type in: what is typed there ('' for
