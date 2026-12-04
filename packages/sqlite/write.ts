@@ -90,6 +90,7 @@ import {
   table,
   type Update,
   val,
+  VARIABLES,
   type Write,
 } from '@yaks/sql'
 import { tables } from './layout.ts'
@@ -230,20 +231,16 @@ export let mintSql = (
   returning: IDENTITY,
 })
 
-/** The statement that mints identities, from one of @yaks/sql's `parts`:
+/** The statement that mints identities from a row source:
  * each row an eid, the archetype's integer id it is minted in or null, and
  * the number and prefix it is given or nulls. It returns what it minted, as
  * {@link mintSql} does, with the id: nothing for an eid that already had
  * one. */
-export let mintsSql = (part: string): Insert => ({
+export let mintsSql = (source: RowSource): Insert => ({
   t: 'insert',
   into: 'entity',
   cols: ['eid', 'num', 'prefix', 'archetype'],
-  q: select({
-    cols: [cell(0), cell(2), cell(3), cell(1)],
-    from: call('json_each', [val(part)]),
-    where: and(),
-  }),
+  ...rowSource(source, (at) => [at(0), at(2), at(3), at(1)]),
   upsert: [{ on: [col('eid')] }],
   returning: [...IDENTITY, col('id')],
 })
@@ -492,8 +489,8 @@ export let upsertSql = (
 }
 
 /**
- * The statement that inserts whole rows of one component, from one of
- * @yaks/sql's `parts`: each row its owner's id, then a value per property in
+ * The statement that inserts whole rows of one component from a row source:
+ * each row its owner's id, then a value per property in
  * `cols`, a reference's already its target's id. A row already there is
  * updated, as {@link upsertSql} does.
  */
@@ -501,21 +498,15 @@ export let rowsSql = (
   v: Vocab,
   comp: string,
   cols: string[],
-  part: string,
+  source: RowSource,
 ): Insert => ({
   t: 'insert',
   into: comp,
   cols: ['entity', ...cols.map(field)],
-  q: select({
-    cols: [
-      cell(0),
-      ...cols.map((c, i) =>
-        isJsonb(v, comp, c) ? jsonb(cell(i + 1)) : cell(i + 1)
-      ),
-    ],
-    from: call('json_each', [val(part)]),
-    where: and(),
-  }),
+  ...rowSource(source, (at) => [
+    at(0),
+    ...cols.map((c, i) => isJsonb(v, comp, c) ? jsonb(at(i + 1)) : at(i + 1)),
+  ]),
   upsert: [{
     on: [col('entity')],
     set: Object.fromEntries(
@@ -523,6 +514,35 @@ export let rowsSql = (
     ),
   }],
 })
+
+type RowSource = string | Param[]
+
+// Singleton groups fit in VALUES without serializing an array for SQLite to
+// unfold. Keep one JSON bind for wider rows and batches. Embedded NULs and
+// ill-formed strings also keep JSON's escaping on the way into the engine.
+let sources = (rows: Param[][]): RowSource[] => {
+  let [one] = rows
+  return rows.length == 1 && one.length <= VARIABLES &&
+      one.every((p) =>
+        typeof p != 'string' || !p.includes('\0') && p.isWellFormed()
+      )
+    ? [one]
+    : parts(rows)
+}
+
+let rowSource = (
+  source: RowSource,
+  columns: (at: (index: number) => Expr) => Expr[],
+): Pick<Insert, 'rows' | 'q'> =>
+  typeof source == 'string'
+    ? {
+      q: select({
+        cols: columns(cell),
+        from: call('json_each', [val(source)]),
+        where: and(),
+      }),
+    }
+    : { rows: [columns((i) => val(source[i]))] }
 
 /** The statement that drops one component from one entity — the row goes, the
  * entity stays. */
@@ -841,7 +861,7 @@ let wholes = (
   let flush = () => {
     for (let { groups, after } of layers) {
       for (let { name, cols, rows, done } of groups.values()) {
-        for (let part of parts(rows)) {
+        for (let part of sources(rows)) {
           write(driver, rowsSql(vocab, name, cols, part))
         }
         for (let then of done) then()
@@ -1083,7 +1103,7 @@ export let patch = (
       w.take ? w.take.num : null,
       w.take ? w.take.prefix : null,
     ])
-    for (let part of parts(list)) {
+    for (let part of sources(list)) {
       for (let r of driver.query(mintsSql(part))) {
         rows.set(String(r.eid), r)
       }
