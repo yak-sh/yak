@@ -264,9 +264,14 @@ export let running =
         t.name,
       )
     }
-    return t.run(invocation, args).then((out) =>
-      answered(invocation, out, call, t.readOnly)
-    )
+    // A run in this Worker reports its stages the way an outlasting one's
+    // Server-Timing does: a door that keeps no stopwatch of its own lends it
+    // one, so a slow deploy's turn part says it was the compile or the upload.
+    let { staged } = ctx
+    let own = call && staged && !ctx.clock ? clock() : undefined
+    let ran = t.run(own ? { ...invocation, clock: own } : invocation, args)
+    if (own) ran = ran.finally(() => staged?.(call!, own.stages()))
+    return ran.then((out) => answered(invocation, out, call, t.readOnly))
   }
 
 // What the transport says about a tool beside its schemas: what it declares

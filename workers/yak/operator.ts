@@ -3621,10 +3621,12 @@ export let operating = (
         if (work.phase == 'context') {
           modelStarting(turns, work.at + work.ms)
         }
-        // A step shared by several turns reports its tool's stages to each.
-        let stages = work.phase == 'context'
-          ? undefined
-          : stagedFor(work.call) ?? waitedSince(work.at)
+        // A step shared by several turns reports its tool's stages to each:
+        // the ones its run named, and the waits it made.
+        let stages = work.phase == 'context' ? undefined : [
+          stagedFor(work.call),
+          waitedSince(work.at),
+        ].filter(Boolean).join(', ') || undefined
         for (let turn of turns) {
           recordTurn(
             env,

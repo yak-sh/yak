@@ -61,3 +61,25 @@ test("an outlasting call hands its run's stages to the caller's turn", async () 
   equal(stages.outlast_rpc, 1500)
   equal(stages.outlast_backoff, 100)
 })
+
+// A call run in the caller's own Worker names its stages the same way, on a
+// stopwatch lent for the run, so a slow deploy's turn says where it waited.
+test("a call run in place hands the stages it named to the caller's turn", async () => {
+  let staged: [string, string][] = []
+  let ctx = {
+    env: {},
+    person: 'p',
+    staged: (call: string, stages: string) => staged.push([call, stages]),
+  } as unknown as Ctx
+  let tool = {
+    name: 'app_deploy',
+    run: async ({ clock }: Ctx) => {
+      await clock!.time('compile', () => Promise.resolve())
+      return { text: 'released' }
+    },
+  } as never
+  await running(ctx, tool)({}, 'call')
+  equal(staged.map(([call, stages]) => [call, stages.split(';')[0]]), [
+    ['call', 'compile'],
+  ])
+})
