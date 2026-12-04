@@ -39,6 +39,17 @@ test('an overlay flips into the area left visible by a phone keyboard', () => {
   assertEquals(node.style.getPropertyValue('--float-space-below'), '18px')
 })
 
+test("a field's suggestions sit flush with its start, sized to it", () => {
+  let node = el(160)
+  let field = new DOMRect(120, 200, 600, 40)
+  place(node as unknown as HTMLElement, field, 'below', 'start')
+  assertEquals(node.style.left, '120px')
+  assertEquals(node.style.top, '244px')
+  assertEquals(node.style.getPropertyValue('--float-anchor-width'), '600px')
+  place(node as unknown as HTMLElement, field, 'below')
+  assertEquals(node.style.left, '250px')
+})
+
 // A tip shown on focus opens in the task after the focus move.
 let settled = () => new Promise((done) => setTimeout(done))
 

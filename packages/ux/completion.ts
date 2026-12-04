@@ -285,6 +285,7 @@ export let completion = (front: Front, opts: Opts): Controller => {
       anchor,
       options: choices(r),
       active: r.pick,
+      code: true,
       Float,
       onDismiss: () => dismiss(id),
       onChoose: (_value, i) => {

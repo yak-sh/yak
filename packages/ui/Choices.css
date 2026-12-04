@@ -1,54 +1,55 @@
-/* A list of choices: a raised box of rows, each a word in the code face and a
-   muted note after it, the picked one lit. Where it floats is its host's. */
+/* A list of choices: a raised surface, its outline and what it is raised off
+   a raised surface's, as a menu's are. Under a field it is the field's width
+   (--float-anchor-width); only its List scrolls, so nothing cuts off its
+   edge. Each choice is a row as a menu's item is: its words in the body
+   face and ink, a muted note after them, the one picked or under the
+   pointer lit. A list of code sets its words in the code face. */
 .Choices {
-  min-width: min(18rem, 80vw, 100%);
+  box-sizing: border-box;
+  inline-size: var(--float-anchor-width, auto);
+  min-inline-size: min(12rem, 100vw - 12px);
+  max-inline-size: calc(100vw - 12px);
+  background: var(--card-fill, var(--card));
+}
+.Choices_List {
   display: flex;
   flex-direction: column;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 2px;
-  box-shadow: var(--shadow);
-}
-.Choices[role=listbox] {
-  max-inline-size: calc(100vw - 12px);
+  padding: .35rem 0;
+  border-radius: inherit;
   max-block-size: min(22rem, 45dvh);
   overflow: auto;
 }
 .Choices_Item {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--gap);
-  padding: 2px var(--half-gap);
+  gap: var(--half-gap) var(--gap);
+  margin: 0 .35rem;
+  padding: .4rem .65rem;
   border-radius: var(--radius);
+  color: var(--text);
   cursor: pointer;
-  white-space: nowrap;
 }
 .Choices_Item:where(button) {
-  align-items: center;
   min-block-size: var(--tap);
   background: transparent;
   border: 0;
-  color: var(--accent);
   font: inherit;
-  font-size: var(--small);
   text-align: start;
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 @media (hover: hover) and (pointer: fine) {
   .Choices_Item:hover {
-    background: color-mix(in srgb, var(--soft) 50%, transparent);
+    background: var(--hover, var(--soft));
   }
 }
-.Choices_Item-hover {
-  background: color-mix(in srgb, var(--soft) 50%, transparent);
-}
+.Choices_Item-hover,
 .Choices_Item-on {
-  background: var(--soft);
+  background: var(--hover, var(--soft));
 }
 .Choices_Text {
+  min-inline-size: 0;
+}
+.Choices-code .Choices_Text {
   font-family: var(--mono);
   font-size: var(--small);
 }

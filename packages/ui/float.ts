@@ -35,8 +35,8 @@ import { createPortal } from 'react-dom'
 import { type Clock, system } from '@yaks/fp'
 import { openOverlay } from './overlays.ts'
 
-import { place, placeAt } from './placement.ts'
-export { place, placeAt } from './placement.ts'
+import { type Align, place, placeAt } from './placement.ts'
+export { type Align, place, placeAt } from './placement.ts'
 
 let moved = 'yak-float-move'
 
@@ -56,11 +56,12 @@ export let usePlaceAt = (
     return () => ro.disconnect()
   }, [at])
 
-/** What a `Float` is drawn with: the element it springs from, as a ref, and
- * which side of it to float on first. */
+/** What a `Float` is drawn with: the element it springs from, as a ref,
+ * which side of it to float on first, and how it lines up across it. */
 export type FloatProps = {
   anchor: { current: HTMLElement | null }
   side?: 'above' | 'below'
+  align?: Align
   children?: ReactNode
 }
 
@@ -73,7 +74,7 @@ export type FloatProps = {
  * as any children do.
  */
 export let Float: FunctionComponent<FloatProps> = (
-  { anchor, side = 'above', children },
+  { anchor, side = 'above', align = 'center', children },
 ) => {
   // A terminal's document has no body: children stay in the flow. Hooks
   // still run in either host, but only the browser attaches a portal.
@@ -89,7 +90,7 @@ export let Float: FunctionComponent<FloatProps> = (
   let put = (el: HTMLElement) => {
     if (!anchor.current) return
     let { left, top } = el.style
-    place(el, anchor.current.getBoundingClientRect(), side)
+    place(el, anchor.current.getBoundingClientRect(), side, align)
     if (left != el.style.left || top != el.style.top) {
       let Event = el.ownerDocument.defaultView?.Event ?? globalThis.Event
       el.dispatchEvent(new Event(moved))
@@ -127,7 +128,7 @@ export let Float: FunctionComponent<FloatProps> = (
       removeEventListener('scroll', follow, true)
       el.remove()
     }
-  }, [anchor, side])
+  }, [anchor, side, align])
 
   // Every commit: re-place, so an anchor that moved is tracked immediately.
   useLayoutEffect(() => {

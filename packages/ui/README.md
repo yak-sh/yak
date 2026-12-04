@@ -177,7 +177,7 @@ the width beside the action group, and the group's controls stay clear.
 | `Drop`        | `Zone`, `File`, `Say`, `Choose`, `Hint`, `Chosen`, `Item`, `Picture`, `Kind`, `Name`, `Size`, `Note`, `Said`                                                                   | `gather` (takes a drop anywhere on it), `over`; `Zone-over`, `Item-unread`                                                                                |
 | `Notice`      | a line the page says back                                                                                                                                                      | `negative`                                                                                                                                                |
 | `ErrorNotice` | A page banner or a notice in `ErrorNotice.Slot` beside the failed action                                                                                                       | `Slot-above`, `Slot-end`, `Slot-reserved`, `Slot-side`                                                                                                    |
-| `Choices`     | `Item`, `Text`, `Note`                                                                                                                                                         | `Item-on` (the picked one), `Item-hover`                                                                                                                  |
+| `Choices`     | a raised surface; `List` (what scrolls), `Item`, `Text` (body face), `Note`                                                                                                    | `code` (its words in the code face), `Item-on` (the picked one), `Item-hover`                                                                             |
 | `Button`      | a press                                                                                                                                                                        | `add`, `danger`, `go` (the one to press), `quiet`                                                                                                         |
 | `Copy`        | words to paste elsewhere, in the mono face, and a `Button` wearing `Copy_Go`, a copy glyph, that copies them (`what` names them)                                               | `copied` (a check in the glyph's place)                                                                                                                   |
 | `Chip`        | `Tag`: a name, as a token, and what it is a kind of                                                                                                                            | hues `0` to `5`, `ghost`, `quiet` (a label that steps back), `code` (words to copy)                                                                       |
@@ -546,10 +546,12 @@ yak ui
 `Float` renders its children into an `Overlay` fixed on `document.body`,
 positioned on its anchor's live rectangle and carrying the originating tree's
 React context. This avoids clipping and scaling by ancestors. `place` places a
-fixed element above or below a rectangle, flipping and clamping to the viewport;
-`placeAt` positions it at a point, optionally aligned right. `usePlaceAt`
-repeats placement when the element resizes. `tips()` installs one delegated
-tooltip for `[data-tip]` per page.
+fixed element above or below a rectangle, flipping and clamping to the viewport,
+centered on it (`align` `'center'`, a tooltip) or from its start edge
+(`'start'`, a field's suggestions, which `Combobox` floats that way and as wide
+as the field, `--float-anchor-width`); `placeAt` positions it at a point,
+optionally aligned right. `usePlaceAt` repeats placement when the element
+resizes. `tips()` installs one delegated tooltip for `[data-tip]` per page.
 
 This example needs a browser DOM, viewport measurements and `ResizeObserver`, so
 the Deno example runner cannot run it. The supplied point is inside a viewport

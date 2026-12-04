@@ -36,6 +36,8 @@ type ListProps = {
   onDismiss: () => void
   onHover?: (index: number) => void
   side?: FloatProps['side']
+  /** the choices are code, set in the code face */
+  code?: boolean
   Float?: (props: ListFloatProps) => ReturnType<typeof Float>
 }
 
@@ -60,7 +62,8 @@ export let comboboxAttrs = (
   'aria-activedescendant': options[active] ? optionId(id, active) : undefined,
 })
 
-/** Floating results for a field whose value and keyboard are managed by its host. */
+/** Floating results for a field whose value and keyboard are managed by its
+ * host: under the field, flush with its start and as wide as it. */
 let List = (
   {
     id,
@@ -70,6 +73,7 @@ let List = (
     onChoose,
     onDismiss,
     side = 'below',
+    code,
     Float: Floating = Float,
     onHover,
   }: ListProps,
@@ -81,39 +85,41 @@ let List = (
   return options.length
     ? h<ListFloatProps>(
       Floating,
-      { anchor, side },
+      { anchor, side, align: 'start' },
       h(
         Choices,
         {
-          id,
-          role: 'listbox',
-          elRef: list,
+          mod: code && 'code',
           onCancel: onDismiss,
           overlay: { opener: anchor.current, blur: false },
         },
-        options.map(({ value, label, note, content }, i) =>
-          h(
-            Choices.Item,
-            {
-              as: 'button',
-              type: 'button',
-              key: value,
-              id: optionId(id, i),
-              mod: i == active ? 'on' : undefined,
-              role: 'option',
-              'aria-selected': i == active,
-              tabIndex: -1,
-              onPointerDown: (e: PointerEvent) => e.preventDefault(),
-              onClick: () => onChoose(value, i),
-              onMouseEnter: onHover && (() => onHover(i)),
-            },
-            content ?? h(
-              Fragment,
-              null,
-              h(Choices.Text, null, label),
-              note && h(Choices.Note, null, note),
-            ),
-          )
+        h(
+          Choices.List,
+          { id, role: 'listbox', elRef: list },
+          options.map(({ value, label, note, content }, i) =>
+            h(
+              Choices.Item,
+              {
+                as: 'button',
+                type: 'button',
+                key: value,
+                id: optionId(id, i),
+                mod: i == active ? 'on' : undefined,
+                role: 'option',
+                'aria-selected': i == active,
+                tabIndex: -1,
+                onPointerDown: (e: PointerEvent) => e.preventDefault(),
+                onClick: () => onChoose(value, i),
+                onMouseEnter: onHover && (() => onHover(i)),
+              },
+              content ?? h(
+                Fragment,
+                null,
+                h(Choices.Text, null, label),
+                note && h(Choices.Note, null, note),
+              ),
+            )
+          ),
         ),
       ),
     )

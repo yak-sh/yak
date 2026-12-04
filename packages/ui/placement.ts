@@ -24,14 +24,20 @@ let clamp = (at: number, start: number, end: number, size: number) =>
 let fits = (frame: DOMRect, top: number, height: number) =>
   top >= frame.top + MARGIN && top + height <= frame.bottom - MARGIN
 
-/** Place a fixed element centered on the anchor rect's chosen edge, clamped
- * into the viewport and flipped when only the other side has room: a
- * `Float`, and the tooltip. The overlay can cap its height using the room
- * available below the anchor (`--float-space-below`). */
+/** Where a floating element lines up across its anchor: centered on it (a
+ * tooltip), or from its start edge (a field's suggestions). */
+export type Align = 'center' | 'start'
+
+/** Place a fixed element on the anchor rect's chosen edge, centered on it or
+ * from its start, clamped into the viewport and flipped when only the other
+ * side has room: a `Float`, and the tooltip. The overlay can cap its height
+ * using the room available below the anchor (`--float-space-below`) and size
+ * itself to the anchor (`--float-anchor-width`). */
 export let place = (
   el: HTMLElement,
   rect: DOMRect,
   side: 'above' | 'below',
+  align: Align = 'center',
 ): void => {
   let frame = viewport(el)
   if (!frame) return
@@ -40,10 +46,11 @@ export let place = (
     '--float-space-below',
     `${Math.max(0, Math.floor(frame.bottom - below - MARGIN))}px`,
   )
+  el.style.setProperty('--float-anchor-width', `${Math.round(rect.width)}px`)
   let w = el.offsetWidth
   let h = el.offsetHeight
   let left = clamp(
-    rect.left + rect.width / 2 - w / 2,
+    align == 'start' ? rect.left : rect.left + rect.width / 2 - w / 2,
     frame.left,
     frame.right,
     w,
