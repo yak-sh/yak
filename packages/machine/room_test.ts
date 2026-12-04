@@ -39,12 +39,12 @@ test('a start accounts for the tightest slice and its memory pressure', () => {
   equal(fits(raced), false)
 })
 
-// How many of `n` starts are admitted, at `gb` free and `avg10` pressure, the
-// clock at `at` for each.
-let admitted = async (gb: number, avg10: number, at: number[]) => {
+// How many of `n` starts are admitted, with room for `runs` runs' need free
+// and `avg10` pressure, the clock at `at` for each.
+let admitted = async (runs: number, avg10: number, at: number[]) => {
   let i = 0
   let admit = admitter(
-    () => Promise.resolve({ available: gb * GB, pressure: avg10 }),
+    () => Promise.resolve({ available: runs * NEED.memory, pressure: avg10 }),
     NEED,
     () => at[Math.min(i++, at.length - 1)],
   )
@@ -52,12 +52,12 @@ let admitted = async (gb: number, avg10: number, at: number[]) => {
 }
 
 test('a burst is admitted only as far as the room holds it', async () => {
-  equal(await admitted(13, 0, [0, 0, 0, 0, 0, 0]), 3)
-  equal(await admitted(3, 0, [0]), 0)
+  equal(await admitted(3.25, 0, [0, 0, 0, 0, 0, 0]), 3)
+  equal(await admitted(0.75, 0, [0]), 0)
 })
 
 test('a pressed machine admits nothing, however much is free', async () => {
-  equal(await admitted(20, 10, [0]), 0)
+  equal(await admitted(5, 10, [0]), 0)
 })
 
 test('sustained CPU pressure queues a start even with memory free', async () => {
@@ -81,5 +81,5 @@ test('disk I/O pressure holds work until the machine has room again', async () =
 })
 
 test('a reservation lapses once its run has settled', async () => {
-  equal(await admitted(5, 0, [0, 1, NEED.settle]), 2)
+  equal(await admitted(1.25, 0, [0, 1, NEED.settle]), 2)
 })

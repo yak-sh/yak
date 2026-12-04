@@ -612,8 +612,7 @@ test('managed starts wait for room and launch in request order', async () => {
     vocab,
     plugins: [sessions(), processes(), fx],
   })
-  let GiB = 1024 ** 3
-  let available = 3 * GiB
+  let available = 0.75 * NEED.memory
   let ioPressure: number | undefined
   let starts: string[] = []
   let launchingFirst = Promise.withResolvers<void>()
@@ -646,7 +645,7 @@ test('managed starts wait for room and launch in request order', async () => {
     assertEquals(comp(first, 'effect')?.attempts, 0)
     assertEquals(
       comp(first, 'effect')?.waiting,
-      'Waiting for machine room (3.0 GiB available, 0.25% memory pressure (PSI avg10))',
+      'Waiting for machine room (1.1 GiB available, 0.25% memory pressure (PSI avg10))',
     )
     await g.apply([
       ...asking('native', 'native-entry', 'run in the native loop'),
@@ -661,7 +660,7 @@ test('managed starts wait for room and launch in request order', async () => {
     ])
     await time.advance(1)
     await g.apply(asking('S3', 'E3', 'newest'))
-    available = 5 * GiB
+    available = 1.25 * NEED.memory
     ioPressure = 24
     await takeUp(g, { ...opts, detach: (work) => void recovery.push(work) })
     await Promise.all(recovery)
@@ -673,7 +672,7 @@ test('managed starts wait for room and launch in request order', async () => {
     assertEquals(starts, [])
     assertEquals(
       comp((await owing())[0], 'effect')?.waiting,
-      'Waiting for machine room (5.0 GiB available, 0.25% memory pressure (PSI avg10), 24% I/O pressure (PSI avg60))',
+      'Waiting for machine room (1.9 GiB available, 0.25% memory pressure (PSI avg10), 24% I/O pressure (PSI avg60))',
     )
     ioPressure = 0
     await time.advance(15_000)

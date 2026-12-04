@@ -34,14 +34,15 @@ export type Need = {
   settle: number
 }
 
-/** A run on the box peaked at 3.6 GB (memory and swap) at p90 over 135 runs
- * (T-1463): its test run, not its agent. It reaches that within minutes. */
+/** An agent run on the box holds 0.3 to 0.6 GB, and its test runs add to that
+ * for a while (T-1463 measured 3.6 GB at p90 when tests were heavier). Each
+ * start reserves this much until the readings carry its growth. */
 export let NEED: Need = {
-  memory: 4 * 1024 ** 3,
+  memory: 1.5 * 1024 ** 3,
   pressure: 10,
   cpuPressure: 30,
   ioPressure: 20,
-  settle: 300_000,
+  settle: 120_000,
 }
 
 /** Read the machine's pressure, then its memory, in one control call. The
