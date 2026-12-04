@@ -25,6 +25,7 @@ import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Caller } from './session.ts'
 import { reported } from './defects.ts'
 import { opened, seal } from './lib/token.ts'
+import { left } from './lib/waits.ts'
 
 export type OperatorScope = {
   space: string
@@ -165,6 +166,18 @@ let scopeOf = (who?: Caller) =>
     ? `operator:${who.actor}:${who.instrument ?? ''}`
     : who?.spaceEid ?? who?.space ?? null
 
+/** What a request keeps after the run's wait for the rest of its answer:
+ * with the gateway's 50 s deadline, a call asked at once waits all of
+ * {@link PATIENCE}. */
+let REST = 10_000
+
+/** How long the door waits on the run: the call's patience, ended
+ * {@link REST} before the request answers without it (waits.ts `left`), so a
+ * call asked late in its request, after a slow directory read, hears that it
+ * is still running and not the request's deadline. */
+let waitFor = (patience = PATIENCE, rest = left()) =>
+  rest == null ? patience : Math.max(0, Math.min(patience, rest - REST))
+
 /** The door's half: the call, run in the object for its key, and its answer
  * as the caller hears it. */
 export let outlasted = async (
@@ -181,7 +194,13 @@ export let outlasted = async (
   let marks: string[] = []
   let heard: Heard
   try {
-    heard = await heardFrom(objects, key, asked, time, marks)
+    heard = await heardFrom(
+      objects,
+      key,
+      { ...asked, patience: waitFor(asked.patience) },
+      time,
+      marks,
+    )
     if (!('running' in heard) && heard.timing) marks.push(heard.timing)
     // A pickup (result_wait) waits on a run an earlier call started.
     if (asked.pickup) marks.push(`${WAITED};dur=${time.now() - start}`)

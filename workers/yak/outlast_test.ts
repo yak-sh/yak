@@ -1,6 +1,7 @@
 import { clock, equal, test, throws } from '@yaks/testing'
 import { crossed } from '../../packages/durable-object/testing.ts'
 import { outlasted } from './outlast.ts'
+import { watching } from './lib/waits.ts'
 
 let body = (text: string) => ({
   said: [{ entity: { eid: '$said' }, content: { body: text } }],
@@ -181,4 +182,52 @@ test("a pickup's wait on the run is the waited stage, beside the run's own", asy
   ])
   equal(await header(done), ['outlast_rpc;dur=40000, tool_exec;dur=900'])
   equal(await header({ running: 'T' }), ['outlast_rpc;dur=40000'])
+})
+
+test('a call asked late in its request waits only until the request must answer', async () => {
+  let time = clock(0)
+  let waited: (number | undefined)[] = []
+  let objects = {
+    idFromName: (name: string) => name,
+    get: () => {
+      let answer = (
+        _: unknown,
+        __?: unknown,
+        asked?: { patience?: number },
+      ) => (
+        waited.push(asked?.patience), Promise.resolve({ running: 'T' } as never)
+      )
+      return {
+        call: answer,
+        invoke: answer,
+        invokeOperator: answer,
+        effect: () => Promise.resolve(),
+      }
+    },
+  }
+  let asked = { tool: 'app_deploy', args: {}, person: 'p' }
+  let ask = (after: number, patience?: number) =>
+    watching(
+      async () => {
+        await time.advance(after)
+        await outlasted(
+          objects,
+          'k',
+          { ...asked, patience },
+          undefined,
+          undefined,
+          undefined,
+          time,
+        )
+        return new Response()
+      },
+      50_000,
+      () => new Response(),
+      time,
+    )
+  for (let [after, patience] of [[0], [17_000], [45_000], [0, 5_000]]) {
+    await ask(after!, patience)
+  }
+  await outlasted(objects, 'k', asked, undefined, undefined, undefined, time)
+  equal(waited, [40_000, 23_000, 0, 5_000, 40_000])
 })

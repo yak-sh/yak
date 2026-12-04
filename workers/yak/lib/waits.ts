@@ -10,6 +10,8 @@ import { answerBy } from '@yaks/workerd/fetch'
 export type Wait = { name: string; ms: number; what?: string }
 type Scope = {
   time: Clock
+  /** When the watched request answers, waiting or not, on `time`. */
+  end: number
   pending: Map<object, { name: string; at: number; what?: string }>
   waited: Map<string, number>
 }
@@ -53,7 +55,12 @@ export let watching = (
   expired: (elapsed: number, waits: Wait[], waited: Wait[]) => Response,
   time: Clock = system,
 ): Promise<Response> => {
-  let scope: Scope = { time, pending: new Map(), waited: new Map() }
+  let scope: Scope = {
+    time,
+    end: time.now() + ms,
+    pending: new Map(),
+    waited: new Map(),
+  }
   return here.run(scope, () =>
     answerBy(run, ms, (elapsed) => {
       let { waits, waited } = stands(scope)
@@ -67,6 +74,15 @@ export let watching = (
 export let standing = (): () => { waits: Wait[]; waited: Wait[] } => {
   let scope = here.getStore()
   return () => scope ? stands(scope) : { waits: [], waited: [] }
+}
+
+/** How long the work running now has before its request answers without it
+ * (`watching`), so a wait that stands for the answer, such as a call that
+ * outlasts its caller (outlast.ts), ends in time to be the answer. None
+ * outside a watched scope. */
+export let left = (): number | undefined => {
+  let scope = here.getStore()
+  return scope ? Math.max(0, scope.end - scope.time.now()) : undefined
 }
 
 /** Waits as a tag: JSON, or `none`. */
