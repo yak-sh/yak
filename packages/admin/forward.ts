@@ -1,4 +1,10 @@
-import { mapped, packet, readAsk, WIRE } from '@yaks/platform/browser-wire'
+import {
+  BROWSE_ID,
+  mapped,
+  packet,
+  readAsk,
+  WIRE,
+} from '@yaks/platform/browser-wire'
 import { COOKIE } from '@yaks/platform/cookie'
 import {
   ADMIN_BROWSE,
@@ -44,12 +50,15 @@ export let forward = (doors: Forwarding) => async (request: Request) => {
   }
   let mode = request.headers.get('x-yak-credential')
   let browsing = target.href == `https://yaks.app${BROWSE}`
+  // A visit's kept reply, asked for again by its id (admin/browse.ts).
+  let again = browsing && request.method == 'GET' &&
+    request.headers.has(BROWSE_ID)
   let inspecting = target.origin == 'https://yaks.app' &&
     !target.username && !target.password &&
     target.pathname == ADMIN_CONNECTIONS
   if (
     browsing
-      ? request.method != 'POST' || mode != 'session'
+      ? request.method != 'POST' && !again || mode != 'session'
       : inspecting
       ? !['GET', 'HEAD'].includes(request.method) || mode != 'bearer'
       : !allowed(target) || !['bearer', 'session'].includes(mode ?? '')
@@ -74,6 +83,7 @@ export let forward = (doors: Forwarding) => async (request: Request) => {
   let body = ['GET', 'HEAD'].includes(request.method)
     ? undefined
     : await request.arrayBuffer()
+  if (again) return adminVisit(doors, request, target)
   if (browsing) {
     if (!adminPage(browsePage(body!))) {
       return new Response('Choose an /admin page on yaks.app', { status: 403 })
@@ -87,7 +97,7 @@ let adminVisit = (
   doors: Forwarding,
   request: Request,
   target: URL,
-  body: BodyInit,
+  body?: BodyInit,
 ) => {
   // This route uses the OAuth grant and issues a short-lived admin cookie.
   target.pathname = ADMIN_BROWSE

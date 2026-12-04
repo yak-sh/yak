@@ -54,7 +54,7 @@ import {
   mockupPath,
   mockupTooLarge,
 } from '@yaks/platform/browser-mockup'
-import { browseStream, seen, timedOut } from './browser.ts'
+import { browseStream, keptKey, seen, timedOut } from './browser.ts'
 import {
   BROWSE_ID,
   browsePage,
@@ -209,6 +209,35 @@ let sessionCaller = async (
   }
 }
 
+let callerOf = (
+  req: Request,
+  env: Env,
+  path: string,
+  waitingOn: WaitingOn,
+) =>
+  (path == ADMIN_PATH ? adminCaller : sessionCaller)(
+    req,
+    env,
+    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
+      copy: copyOf(env),
+      time: env.CLOCK,
+    }),
+    waitingOn,
+  )
+
+// A reply whose stream was lost on its way to the caller, asked for again by
+// its visit's id once the visit has ended (browser.ts `keptKey`). Only the
+// caller who asked for the visit gets it.
+let keptReply = async (req: Request, env: Env, path: string, id: string) => {
+  let caller = await callerOf(req, env, path, () => {})
+  if (caller instanceof Response) return caller
+  let kept = await env.BLOBS?.get(keptKey(caller.person, id))
+  if (!kept) {
+    return json(404, 'browse_not_kept', 'this visit has no kept reply yet')
+  }
+  return new Response(kept.body, { headers: { 'content-type': WIRE } })
+}
+
 let visitOf = async (
   req: Request,
   env: Env,
@@ -220,16 +249,7 @@ let visitOf = async (
     signal.throwIfAborted()
     setStage(stage)
   }
-  let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-    copy: copyOf(env),
-    time: env.CLOCK,
-  })
-  let caller = await (path == ADMIN_PATH ? adminCaller : sessionCaller)(
-    req,
-    env,
-    dir,
-    waitingOn,
-  )
+  let caller = await callerOf(req, env, path, waitingOn)
   if (caller instanceof Response) return caller
   let { person, token } = caller
   let stream = req.headers.get('content-type') == WIRE
@@ -334,17 +354,21 @@ export let fetch = async (
   env: Env,
   path = PATH,
 ): Promise<Response> => {
-  if (req.method != 'POST') {
+  let id = browserRequestId(req.headers.get(BROWSE_ID))
+  let again = req.method == 'GET' && id != null
+  if (req.method != 'POST' && !again) {
     return json(405, 'method_not_allowed', 'post a visit')
   }
-  let id = browserRequestId(req.headers.get(BROWSE_ID))
   let where = {
-    request: `POST ${path}`,
+    request: `${req.method} ${path}`,
     ...id ? { browse_id: id } : {},
   }
-  if (id) console.log({ message: 'Browse reached the kernel', browse_id: id })
+  if (id && !again) {
+    console.log({ message: 'Browse reached the kernel', browse_id: id })
+  }
   let stage = 'Preparing the browser visit'
   try {
+    if (again) return await keptReply(req, env, path, id!)
     let asked = await bounded(
       env.CLOCK ?? system,
       PREPARE,

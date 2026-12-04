@@ -401,6 +401,29 @@ export let browse = (
     false,
     true,
   )
+/** A visit's reply asked for again by its id, once its stream was lost:
+ * 404 until the visit has ended (workers/yak/browse.ts `keptReply`). */
+export let browseKept = (
+  session: string,
+  id: string,
+  signal?: AbortSignal,
+  transport?: typeof fetch,
+) =>
+  sent(
+    apex(BROWSE),
+    session,
+    {
+      method: 'GET',
+      redirect: 'manual',
+      headers: { accept: WIRE, [BROWSE_ID]: id },
+      rereads: true,
+      signal,
+      transport,
+    },
+    false,
+    true,
+  )
+
 export let browseAnswer = async (answer: Response) => {
   let type = answer.headers.get('content-type') ?? ''
   if (answer.ok && type == WIRE) return

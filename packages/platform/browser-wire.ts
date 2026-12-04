@@ -116,6 +116,30 @@ export let relayBrowseBody = (
   }, { highWaterMark: 0 })
 }
 
+/** Pass the body on and read a copy of it whole on its own, so `kept` gets
+ * every byte even after the next hop stops reading. A body over `limit`
+ * bytes, or one that fails, is not kept. */
+export let keeping = (
+  body: Bytes,
+  limit: number,
+  kept: (bytes: Uint8Array) => Promise<void>,
+): { body: Bytes; done: Promise<void> } => {
+  let [out, copy] = body.tee()
+  let done = (async () => {
+    let parts: Uint8Array[] = []
+    let size = 0
+    for await (let part of copy) {
+      size += part.byteLength
+      if (size > limit) return
+      parts.push(part)
+    }
+    let whole = new Uint8Array(size)
+    parts.reduce((at, part) => (whole.set(part, at), at + part.byteLength), 0)
+    await kept(whole)
+  })().catch(() => {})
+  return { body: out, done }
+}
+
 export let frames = async function* <H>(
   body: Bytes | null,
 ): AsyncGenerator<Frame<H>> {

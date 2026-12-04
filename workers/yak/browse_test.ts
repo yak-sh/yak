@@ -13,6 +13,7 @@ import {
 } from '@yaks/platform/browser-visit'
 import { MOCKUP_ORIGIN } from '@yaks/platform/browser-mockup'
 import {
+  BROWSE_ID,
   frames,
   packet,
   PROGRESS,
@@ -339,6 +340,56 @@ test('a checkout document and the screenshots stream through the kernel', async 
   equal(seen, ['reset', ['before', png], ['end', png], 'result'])
   equal(uploads.at(-1), html)
   equal(did.includes('intercept true'), true)
+})
+
+test('a reply whose stream the caller lost is kept for that caller, who asks for it again by its id', async () => {
+  let id = crypto.randomUUID()
+  let asking = (cookie: string, browse_id = id) =>
+    k.at(k.host, '/api/browse', {
+      headers: {
+        origin: `https://${k.host}`,
+        cookie,
+        accept: WIRE,
+        [BROWSE_ID]: browse_id,
+      },
+    })
+  let notYet = await asking(checks.cookie)
+  equal(notYet.status, 404)
+  await notYet.body?.cancel()
+  let r = await browse(
+    { ...manage, view: { wait: 0 }, steps: [{ shot: 'before' }] },
+    { cookie: checks.cookie, accept: WIRE, [BROWSE_ID]: id },
+  )
+  let reader = r.body!.getReader()
+  await reader.read()
+  await reader.cancel()
+  await k.settled()
+  let kinds = async (body: ReadableStream<Uint8Array> | null) => {
+    let seen: string[] = []
+    for await (let { head, body: file } of frames<BrowseFrame>(body)) {
+      if (file) await new Response(file).arrayBuffer()
+      seen.push(head.kind == 'shot' ? head.name : head.kind)
+    }
+    return seen
+  }
+  let kept = await asking(checks.cookie)
+  equal(kept.headers.get('content-type'), WIRE)
+  equal(await kinds(kept.body), ['reset', 'before', 'end', 'result'])
+  for (
+    let [cookie, other, status] of [
+      [checks.cookie, crypto.randomUUID(), 404],
+      [stranger.cookie, id, 403],
+    ] as const
+  ) {
+    let refused = await asking(cookie, other)
+    equal(refused.status, status)
+    await refused.body?.cancel()
+  }
+  let unnamed = await k.at(k.host, '/api/browse', {
+    headers: { origin: `https://${k.host}`, cookie: checks.cookie },
+  })
+  equal(unnamed.status, 405)
+  await unnamed.body?.cancel()
 })
 
 test('a directory visit serves the page and its assets without account cookies', async () => {

@@ -4,7 +4,7 @@
 import { system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import type { Env } from './env.ts'
-import { caught } from './defects.ts'
+import { background, caught } from './defects.ts'
 import type { Checked } from '@yaks/platform/preview-audit'
 import {
   bounded,
@@ -25,6 +25,7 @@ import {
   BROWSE_ID,
   type Frame,
   IncompleteBrowse,
+  keeping,
   mapped,
   packet,
   PROGRESS,
@@ -111,8 +112,16 @@ let report = (said: Result, where: Record<string, string>) => {
   for (let fault of said.faults ?? []) caught(relayed(fault), where)
 }
 
+// A browse reply is kept by its id once it ends, so a caller whose stream was
+// lost between here and the caller fetches it again rather than losing the
+// visit (browse.ts `keptReply`). The bucket's `browse-replies` lifecycle rule
+// expires them (README.md, "Everything set by hand").
+let KEPT = 'browse-replies/'
+let KEPT_BYTES = 16 * 1024 * 1024
+export let keptKey = (person: string, id: string) => `${KEPT}${person}/${id}`
+
 export let browseStream = async (
-  env: Pick<Env, 'BROWSER' | 'CLOCK'>,
+  env: Pick<Env, 'BROWSER' | 'CLOCK' | 'BLOBS'>,
   visit: Frame<BrowseVisit>,
   where: Record<string, string>,
   progress: boolean,
@@ -189,7 +198,20 @@ export let browseStream = async (
   )
   let headers = new Headers({ 'content-type': WIRE })
   if (r.headers.get(PROGRESS) == '1') headers.set(PROGRESS, '1')
-  return new Response(body, { headers })
+  let blobs = env.BLOBS
+  let person = where.browse_caller
+  if (!id || !person || !blobs) return new Response(body, { headers })
+  let kept = keeping(
+    body,
+    KEPT_BYTES,
+    (bytes) =>
+      blobs.put(keptKey(person, id), bytes).then(
+        () => {},
+        (e) => caught(e, { ...where, browse_stage: 'keeping the reply' }),
+      ),
+  )
+  background(kept.done)
+  return new Response(kept.body, { headers })
 }
 
 /** A render for app_preview: what {@link seen} answers, its accessibility

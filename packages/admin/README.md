@@ -283,6 +283,16 @@ URL may carry the account's secret. Each inspection is recorded as an
 `admin_action` (`connections_inspect`, naming the space and the person) before
 it is drawn, and one that cannot be recorded is refused.
 
+A visit's reply streams back across several hops, and now and then one of them
+stops passing bytes partway. The browser beats every two seconds, so a reply
+silent for eight seconds was lost on its way. The kernel reads every reply to
+its end whatever the hops after it do, and keeps it under the visit's id for a
+day (workers/yak/browser.ts `keptKey`). `browse` then asks for the kept reply by
+that id until the visit's deadline, so a visit whose steps already acted is
+answered without being taken again. Only a visit with no kept reply by the
+deadline is lost: a read-only one is sent again, and one with actions reports
+that the page may already show its steps.
+
 The keyboard step shrinks the window by the keyboard's height, which is what a
 phone does for a page that asks to be resized; a headless browser has no
 on-screen keyboard of its own.

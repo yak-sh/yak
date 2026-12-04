@@ -3,6 +3,7 @@ import { streamingFetch } from '@yaks/process/http'
 import type { BrowseFrame } from '@yaks/platform/browser-visit'
 import { mockupAssets, mockupPath } from '@yaks/platform/browser-mockup'
 import {
+  BROWSE_BEAT,
   BROWSE_IDLE,
   header,
   PROGRESS,
@@ -44,6 +45,20 @@ let answer = (chunks: (Uint8Array | Error)[]) =>
     { headers: { 'content-type': WIRE, 'cf-ray': 'test-ray' } },
   )
 
+// A transport that answers a visit's POST and its kept reply's GET apart.
+let doors = (
+  post: () => Response,
+  kept: (asked: number) => Response,
+) => {
+  let calls = { post: 0, get: 0 }
+  let send: typeof fetch = (_, init) =>
+    Promise.resolve(
+      init?.method == 'GET' ? kept(++calls.get) : (calls.post++, post()),
+    )
+  return { calls, send }
+}
+let notKept = () => Response.json({}, { status: 404 })
+
 let inDir = async (run: (dir: string) => Promise<void>) => {
   let dir = await fs.makeTempDir()
   try {
@@ -66,6 +81,8 @@ test('a directory upload sends the same local files again after a lost answer', 
     let { url, mockup, upload } = await mockupAt(root, '/')
     let calls = 0
     let send: typeof fetch = async (input, init) => {
+      // A kernel that keeps no replies.
+      if (init?.method == 'GET') return new Response(null, { status: 405 })
       let req = new Request(input, init)
       let file = await readAsk<Browse>(req.body)
       try {
@@ -130,35 +147,36 @@ test('a read-only visit replaces a dropped answer with a whole one on a new conn
     )
   }))
 
-test('a visit with actions reports an incomplete answer without replaying or publishing its screenshots', () =>
+test('a visit with actions reports an incomplete answer the kernel did not keep, without replaying or publishing its screenshots', () =>
   inDir(async (dir) => {
-    let calls = 0
-    let send: typeof fetch = () => {
-      calls++
-      return Promise.resolve(answer([shot('end', 1), new Uint8Array([1])]))
-    }
-    await fs.writeTextFile(`${dir}/end.png`, 'previous')
-    let failure = await throws(() =>
-      visit(
-        'session',
-        { ...asked, steps: [{ tap: 'button' }] },
-        dir,
-        undefined,
-        send,
-      )
-    ) as Error
-    equal(failure.message.includes('HTTP 200) (Cloudflare ray test-ray)'), true)
-    equal(
-      failure.message.includes('waiting for the next frame after end.png'),
-      true,
+    let time = clock()
+    let asking = Promise.withResolvers<void>()
+    let { calls, send } = doors(
+      () => answer([shot('end', 1), new Uint8Array([1])]),
+      () => (asking.resolve(), notKept()),
     )
+    await fs.writeTextFile(`${dir}/end.png`, 'previous')
+    let failure = visit(
+      'session',
+      { ...asked, steps: [{ tap: 'button' }] },
+      dir,
+      undefined,
+      send,
+      undefined,
+      time,
+    ).catch((e: Error) => e)
+    await asking.promise
+    await time.advance(600_000)
+    let message = (await failure as Error).message
+    equal(message.includes('HTTP 200) (Cloudflare ray test-ray)'), true)
+    equal(message.includes('asking for the reply the kernel kept'), true)
     equal(
-      failure.message.endsWith(
+      message.endsWith(
         'The browser may have taken the requested steps. Check the page before retrying.',
       ),
       true,
     )
-    equal(calls, 1)
+    equal(calls.post, 1)
     equal(await fs.readTextFile(`${dir}/end.png`), 'previous')
     equal((await Array.fromAsync(fs.readDir(dir))).map((entry) => entry.name), [
       'end.png',
@@ -246,9 +264,15 @@ test('a visit keeps its result when the screenshot directory disappears', () =>
     equal(got.missingShots, true)
   }))
 
-test('an interactive visit can receive its result or failure after a gap in progress', () =>
+test('an interactive visit whose stream goes silent receives its result or failure as the kernel kept it', () =>
   inDir(async (dir) => {
-    let reset = header({ kind: 'reset' } satisfies BrowseFrame)
+    let progress = header(
+      {
+        kind: 'progress',
+        stage: 'taking step 1',
+        ms: 2_000,
+      } satisfies BrowseFrame,
+    )
     let failure = header(
       {
         kind: 'result',
@@ -271,37 +295,39 @@ test('an interactive visit can receive its result or failure after a gap in prog
       ]
     ) {
       let time = clock()
-      let waiting = Promise.withResolvers<void>()
-      let ready = Promise.withResolvers<void>()
-      let calls = 0
-      let send: typeof fetch = () => {
-        calls++
-        return Promise.resolve(
+      let silent = Promise.withResolvers<void>()
+      let asking = Promise.withResolvers<void>()
+      let { calls, send } = doors(
+        () =>
           new Response(
             streamed((async function* () {
-              yield reset
-              waiting.resolve()
-              await ready.promise
-              yield* reply
+              yield progress
+              silent.resolve()
+              await new Promise(() => {})
             })()),
             { headers: { 'content-type': WIRE, [PROGRESS]: '1' } },
           ),
-        )
-      }
+        (asked) => asked == 1 ? (asking.resolve(), notKept()) : answer(reply),
+      )
+      let failures: string[] = []
       let result = visit(
         'session',
         { ...asked, steps: [{ tap: 'button' }] },
         dir,
         undefined,
         send,
-        undefined,
+        (e) => {
+          failures.push(e.message)
+        },
         time,
       ).catch((e: Error) => e)
-      await waiting.promise
-      await time.advance(17_000)
-      ready.resolve()
+      await silent.promise
+      await time.advance(BROWSE_IDLE)
+      await asking.promise
+      await time.advance(BROWSE_BEAT)
       let got = await result
-      equal(calls, 1)
+      equal(calls, { post: 1, get: 2 })
+      equal(failures.length, 1)
       equal(got instanceof Error ? got.message : got.text, expected)
       if (!(got instanceof Error)) {
         equal(await fs.readFile(got.files[0]), new Uint8Array([7]))
@@ -309,7 +335,7 @@ test('an interactive visit can receive its result or failure after a gap in prog
     }
   }))
 
-test('a silent stream retries a read-only visit and describes the last phase', () =>
+test('a silent stream fetches the kept reply of a read-only visit and describes the last phase', () =>
   inDir(async (dir) => {
     let time = clock()
     let listening = Promise.withResolvers<void>()

@@ -1,4 +1,5 @@
 import {
+  BROWSE_ID,
   frames,
   header,
   packet,
@@ -118,6 +119,29 @@ test('the private admin forwards only visits to admin pages, using the private O
   equal(sent.at(-1)?.headers.get('cookie'), null)
   equal(sent.at(-1)?.headers.get('authorization'), `Bearer ${bearer}`)
   equal(await response.json(), { bearer: '[redacted]', session: '[redacted]' })
+})
+
+test('the private admin asks for a visit’s kept reply by its id, using the private OAuth grant', async () => {
+  let id = crypto.randomUUID()
+  let again = (credential: string, headers: Record<string, string> = {}) =>
+    new Request(request('https://yaks.app/api/browse').url, {
+      headers: { 'x-yak-credential': credential, ...headers },
+    })
+  let before = sent.length
+  for (
+    let denied of [
+      again('session'),
+      again('bearer', { [BROWSE_ID]: id }),
+    ]
+  ) equal((await handler(denied)).status, 403)
+  equal(sent.length, before)
+  let response = await handler(again('session', { [BROWSE_ID]: id }))
+  equal(response.status, 200)
+  await response.body?.cancel()
+  equal(sent.at(-1)?.method, 'GET')
+  equal(sent.at(-1)?.url, 'https://yaks.app/api/browse/admin')
+  equal(sent.at(-1)?.headers.get(BROWSE_ID), id)
+  equal(sent.at(-1)?.headers.get('authorization'), `Bearer ${bearer}`)
 })
 
 test('the private admin streams a checkout document and PNG bytes, redacting only response headers and diagnostics', async () => {
