@@ -608,6 +608,24 @@ test('the page says it is reconnecting while the client waits', () => {
   equal([waiting, p.lines()], [['Reconnecting…'], []])
 })
 
+test('an error the server filed is reported as filed however the page leaves it', async () => {
+  let p = page({})
+  let filed = Object.assign(Error('The Store is taking longer'), {
+    status: 504,
+    filed: true,
+  })
+  let report = Reflect.get(p.win, Symbol.for('yaks.report-caught'))
+  p.heard.get('error')!({ target: p.win, error: filed, filename: at })
+  p.heard.get('unhandledrejection')!({ reason: filed })
+  await report(Error('no tree', { cause: filed }), 'tree')
+  p.win.console.error(Error('no tree', { cause: filed }))
+  p.heard.get('unhandledrejection')!({ reason: Error('boom') })
+  equal(
+    (await p.bodies()).map((b) => b.filed ?? false),
+    [true, true, true, true, false],
+  )
+})
+
 test('any other uncaught rejection is filed', async () => {
   let p = page({})
   p.heard.get('unhandledrejection')!({ reason: Error('boom') })

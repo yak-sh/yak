@@ -66,14 +66,18 @@ let refused = (r, body) => {
   if (said?.signIn) e.signIn = said.signIn
   if (said?.code) e.code = said.code
   e.status = r.status
-  return waits(e, r)
+  return carrying(e, r)
 }
 
-// The wait an answer asks for (`retry-after`, a store past the rows it may
-// spend for now), on the error it is thrown as, the shape the outbox reads.
-let waits = (e, r) => {
+// What an answer tells the page, on the error it is thrown as: the wait it
+// asks for (`retry-after`, a store past the rows it may spend for now), the
+// shape the outbox reads, and that the server already filed it
+// (`x-yak-filed`), so the page's reporter (@yaks/tracker/page) files it no
+// second time when the page leaves it uncaught.
+let carrying = (e, r) => {
   let s = Number(r.headers.get('retry-after'))
   if (s > 0) e.retry = { after: s * 1000 }
+  if (r.headers.has('x-yak-filed')) e.filed = true
   return e
 }
 
@@ -155,7 +159,7 @@ let answered = (path, { r, body }) => {
       typeof receipt.aliases != 'object' || Array.isArray(receipt.aliases) ||
       !Array.isArray(receipt?.bundles))
   ) {
-    throw waits(
+    throw carrying(
       new Error(
         receipt?.message || 'Write is still unsaved; its outcome is unknown',
       ),

@@ -172,7 +172,7 @@ test('a page paces Store reads and still shares identical queries', async () => 
   }
 })
 
-test('a read the door timed out is asked again while the store starts, and thrown once its time runs out', async () => {
+test('a read the door timed out is asked again while the store starts, and thrown as filed once its time runs out', async () => {
   let time = clock()
   let late = () =>
     Response.json({
@@ -181,7 +181,7 @@ test('a read the door timed out is asked again while the store starts, and throw
         message: 'The Store is taking longer than usual. Try again shortly.',
         name: 'StoreTimeout',
       },
-    }, { status: 504 })
+    }, { status: 504, headers: { 'x-yak-filed': '1' } })
   let replies = new Map([['.starting', [late, late]], ['.stuck', []]])
   let asked: string[] = []
   let page = store(new URL('https://late.test/api/'), {
@@ -201,17 +201,17 @@ test('a read the door timed out is asked again while the store starts, and throw
   })
   try {
     let starting = page.query('.starting')
-    let said: string | undefined
+    let said: unknown
     let stuck = page.query('.stuck').then(
       () => said = 'answered',
-      (e) => said = e.message,
+      (e) => said = [e.message, e.filed],
     )
     for (let s = 0; said == null && s < 300; s++) await time.advance(1000)
     equal(await starting, [1])
-    equal(
-      await stuck,
+    equal(await stuck, [
       'The Store is taking longer than usual. Try again shortly.',
-    )
+      true,
+    ])
     equal(asked.filter((q) => q == '.starting').length, 3)
     equal(asked.filter((q) => q == '.stuck').length, 8)
   } finally {

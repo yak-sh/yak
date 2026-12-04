@@ -297,6 +297,18 @@
     return false
   }
 
+  // What the server already filed where it caught it: an error
+  // ./api/client.js built from an answer that said so (`x-yak-filed`), as
+  // itself or as another's cause. The report says so, and the door files it
+  // no second time (report.ts `broken`).
+  let onFile = (reason) => {
+    for (let r = reason, n = 0; r && typeof r == 'object' && n < 5; n++) {
+      if (r.filed === true) return { filed: true }
+      r = r.cause
+    }
+    return {}
+  }
+
   // A miss is answered with its handling, settled once it is said or let go.
   let error = (e) => {
     let el = missed(e)
@@ -349,6 +361,7 @@
       url: e.filename || location.href,
       line: e.lineno,
       mechanism: 'onerror',
+      ...onFile(e.error),
     }
     return news(e.error, () => broke(body))
   }
@@ -367,6 +380,7 @@
       url: location.href,
       status,
       mechanism: 'onunhandledrejection',
+      ...onFile(e.reason),
     }
     return news(e.reason, () => (status < 500 ? send : broke)(body))
   }
@@ -385,6 +399,7 @@
       url: location.href,
       mechanism: 'catch',
       tags: { place, ...tags },
+      ...onFile(error),
     }
     return news(error, () => send(body))
   }
@@ -409,6 +424,7 @@
         ...cause ? { cause } : {},
         url: location.href,
         mechanism: 'console',
+        ...onFile(error),
       }
       news(error, () => {
         remember(body)
