@@ -2,6 +2,7 @@
 import { effect } from '@preact/signals-core'
 import { createElement as h } from 'react'
 import { render } from '@yaks/react/draw'
+import { selecting } from '@yaks/ux/select'
 import { Atlas } from './Atlas.tsx'
 import { atlas } from './model.ts'
 
@@ -24,6 +25,7 @@ export let boot = (): () => void => {
     let path = `/visualize/themes/${state.theme}.css`
     if (theme && theme.getAttribute('href') != path) theme.href = path
   })
+  selecting(document)
   render(h(Atlas, { model }), root)
   let closed = false
   let close = () => {

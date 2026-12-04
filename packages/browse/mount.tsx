@@ -12,6 +12,7 @@ import { contribute, type Facet } from './components/inspect.tsx'
 import { box, type Hosting } from './hosting.ts'
 import { lone } from '@yaks/draft/input'
 import { Ux } from '@yaks/ux'
+import { selecting } from '@yaks/ux/select'
 
 export let mount = async (
   facets: Facet[] = [],
@@ -38,6 +39,8 @@ export let mount = async (
   // looks, but nothing reads it back to move the tab. Rendering answers to the
   // URL and to gestures, never to graph state, so there is no follow to arm here.
 
+  // A Select opens the kit's list of its choices.
+  selecting(document)
   render(
     <Ux host={ux}>
       <App />

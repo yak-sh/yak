@@ -21,6 +21,7 @@ import { block, type Part } from './el.ts'
 import { Badge } from './Badge.ts'
 import { Button } from './Button.ts'
 import { Dot } from './Dot.ts'
+import { Field } from './Field.ts'
 import { Identity } from './Identity.ts'
 import { layer } from './Layer.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -71,7 +72,7 @@ export let sheet = (c: Colors): Sheet => ({
   Dock_Toast: { fg: c.muted },
 })
 
-/** The dock, its launchers, and the three presence states. */
+/** The dock, a chat in it, its launchers, and the three presence states. */
 export let specimens = (): Specimen[] => [[
   'Dock, Launcher, Faces, Panel',
   h(
@@ -102,6 +103,19 @@ export let specimens = (): Specimen[] => [[
       h(Badge, null, '2'),
     ),
     h(Dock.Toast, null, h('b', null, 'Ann'), ': Lunch?'),
+  ),
+], [
+  'Dock Panel, Foot',
+  h(
+    Dock.Panel,
+    { style: { position: 'relative', inset: 'auto', display: 'grid' } },
+    h(Dock.Head, null, h(Dock.Title, null, 'Ann')),
+    h(Dock.Body, null, 'Lunch?'),
+    h(
+      Dock.Foot,
+      null,
+      h(Field, { placeholder: 'Message Ann…', 'aria-label': 'Message Ann' }),
+    ),
   ),
 ], [
   'Dock, Launcher-bar',

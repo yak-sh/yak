@@ -47,6 +47,8 @@
     "./Transcript": "./Transcript.ts",
     "./Empty": "./Empty.ts",
     "./Field": "./Field.ts",
+    "./Select": "./Select.ts",
+    "./placement": "./placement.ts",
     "./Button": "./Button.ts",
     "./At": "./At.ts",
     "./Drop": "./Drop.ts",

@@ -13,8 +13,6 @@ import type { IconNode } from 'lucide'
 // @ts-types="@yaks/ui/lucide"
 import Check from 'lucide/dist/esm/icons/check.mjs'
 // @ts-types="@yaks/ui/lucide"
-import ChevronsUpDown from 'lucide/dist/esm/icons/chevrons-up-down.mjs'
-// @ts-types="@yaks/ui/lucide"
 import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Inbox from 'lucide/dist/esm/icons/inbox.mjs'
@@ -28,6 +26,7 @@ import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { Identity } from '@yaks/ui/Identity'
 import { Menu } from '@yaks/ui/Menu'
+import { Select } from '@yaks/ui/Select'
 import { SideNav } from '@yaks/ui/SideNav'
 import { HOLD, NAMES, READY, WARM } from '@yaks/ui/navigate'
 import {
@@ -247,10 +246,10 @@ export let choice = (
   counted = false,
   counts?: Counts,
 ) => {
-  let box = (s: Picked, line = '') => {
+  let box = (s: Picked, line = '', tile?: string) => {
     let said = [about(s), line].filter(Boolean).join(' · ')
     return [
-      spaceTile(s),
+      spaceTile(s, tile),
       h(
         Identity.Text,
         {},
@@ -261,7 +260,7 @@ export let choice = (
   }
   if (all.length < 2) {
     return [
-      h(Identity, { title: named(here) }, box(here)),
+      h(Identity, { title: named(here) }, box(here, '', 'small')),
       make
         ? h(
           Identity.Add,
@@ -276,25 +275,26 @@ export let choice = (
     Menu.Fold,
     { 'data-menu': '' },
     h(
-      Menu.Summary,
+      Select.Button,
       {
-        as: Identity,
         title: `Change space: ${named(here)}`,
         'aria-label': `Change space: ${named(here)}`,
+        'aria-haspopup': 'listbox',
       },
-      box(here),
-      h(Identity.Action, {}, glyph(ChevronsUpDown)),
+      spaceTile(here, 'small'),
+      h(Select.Value, {}, named(here)),
     ),
     h(
-      Menu.Popover,
-      {},
-      h(Menu.Ask, {}, ask),
+      Select.List,
+      { 'aria-label': ask },
+      h(Menu.Ask, { 'aria-hidden': 'true' }, ask),
       all.map((s) =>
         h(
-          Menu.Item,
+          Select.Option,
           {
             href: to(s),
             'data-space-choice': s.slug,
+            'aria-selected': String(s.slug == here.slug),
             'aria-current': s.slug == here.slug ? 'true' : undefined,
           },
           box(s, s.owner ? '' : 'You’re a member'),
@@ -309,8 +309,8 @@ export let choice = (
       ),
       make
         ? h(
-          Menu.Item,
-          { href: make.href },
+          Select.Option,
+          { href: make.href, 'aria-selected': 'false' },
           h(
             Identity.Avatar,
             { mod: 'plain', 'aria-hidden': 'true' },

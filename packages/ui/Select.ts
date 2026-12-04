@@ -1,0 +1,237 @@
+/**
+ * A select: one choice among several, shown in a box as tall as a press
+ * beside it (--control-height), its words at the start and its caret (a
+ * chevron up and down) at the end. It is pressed like a button, and opens a
+ * list of its choices, the kit's `Menu`.
+ *
+ * `<Select name value onChange>` holds a native `<select>` (`Select_Native`)
+ * given every prop but the box's own (`mod`, `className`, `style`), and its
+ * `option`s: a form sends it, a script reads its value and hears its
+ * `change`, a screen reader names it, and a phone opens its own sheet on a
+ * tap. Where the pointer is fine, @yaks/ux/select opens the kit's list in its
+ * place (`Select.List`, `Select.Option`).
+ *
+ * A Select whose choices go somewhere (the space switcher) is a `Menu.Fold`
+ * holding a `Select.Button` and a `Select.List` of `Select.Option` links.
+ * `Select-bare` is the box with no edge or fill, for a choice inside a part
+ * already drawn.
+ *
+ * @module
+ */
+
+import type { Sheet } from '@yaks/tui/theme'
+import { createElement as h, type HTMLAttributes } from 'react'
+// @ts-types="./lucide.d.ts"
+import chevrons from 'lucide/dist/esm/icons/chevrons-up-down.mjs'
+import { Button } from './Button.ts'
+import { Field } from './Field.ts'
+import { Icon } from './Icon.ts'
+import { Identity } from './Identity.ts'
+import { Menu } from './Menu.ts'
+import { Surface } from './Surface.ts'
+import { block, el, type Part, type Props } from './el.ts'
+import type { Colors, Specimen } from './theme.ts'
+
+let Box = block(Surface.Press, 'Select', {
+  Native: 'select',
+  Caret: 'span',
+  Value: 'span',
+})
+let Press = el(Surface.Press, 'Select_Button')
+
+/** The caret every Select ends in. */
+let caret = () =>
+  h(
+    Box.Caret,
+    { 'aria-hidden': 'true' },
+    h(Icon, { of: chevrons, width: '1em', height: '1em' }),
+  )
+
+/** One choice among several. */
+export let Select:
+  & Part
+  & Record<'Button' | 'List' | 'Option' | 'Value' | 'Native', Part> = Object
+    .assign(
+      ({ mod, className, class: named, style, children, ...props }: Props) =>
+        h(
+          Box,
+          { as: 'span', mod, className, class: named, style },
+          h(Box.Native, props, children),
+          caret(),
+        ),
+      {
+        /** A Select's box as a fold's summary: what is chosen, and the caret. */
+        Button: ({ children, ...props }: Props) =>
+          h(Press, { as: 'summary', ...props }, children, caret()),
+        /** The list a Select opens: one choice to a row. */
+        List: (props: Props) =>
+          h(Menu.Popover, {
+            role: 'listbox',
+            ...props,
+            className: [props.className, 'Select_List'].filter(Boolean).join(
+              ' ',
+            ),
+          }),
+        /** One choice in the list, `aria-selected` where it is the one chosen. */
+        Option: (props: Props) =>
+          h(Menu.Item, {
+            role: 'option',
+            tabIndex: -1,
+            ...props,
+            className: [props.className, 'Select_Option'].filter(Boolean)
+              .join(' '),
+          }),
+        Value: Box.Value,
+        Native: Box.Native,
+      },
+    )
+
+/** What it is, in a line. */
+export let description =
+  'One choice among several, in a box as tall as a press, its caret at the end.'
+
+/** A terminal paints a native select's chosen option and its own ▾; the
+ * caret is a glyph it has no lines for. */
+export let sheet = (c: Colors): Sheet => ({
+  Select: { fg: c.text },
+  Select_Button: { fg: c.text },
+  Select_Caret: { hidden: true },
+})
+
+let options = (...words: string[]) =>
+  words.map((w) => h('option', { key: w, value: w.toLowerCase() }, w))
+
+let row = (...kids: unknown[]) =>
+  h(
+    'div',
+    {
+      style: { display: 'flex', gap: '.5rem', alignItems: 'center' },
+    } as HTMLAttributes<HTMLDivElement>,
+    ...kids as never[],
+  )
+
+let open = (scheme?: 'light' | 'dark') =>
+  h(
+    'div',
+    {
+      style: {
+        colorScheme: scheme,
+        inlineSize: '18rem',
+        maxInlineSize: '100%',
+        paddingBottom: '10rem',
+        position: 'relative',
+      },
+    } as HTMLAttributes<HTMLDivElement>,
+    h(
+      Menu.Fold,
+      { open: true },
+      h(Select.Button, { 'aria-label': 'Sort' }, h(Select.Value, {}, 'Recent')),
+      // Drawn in place: Select.List is a popover, shown only once opened.
+      h(
+        Menu,
+        {
+          mod: 'below',
+          role: 'listbox',
+          className: 'Select_List',
+          'aria-label': 'Sort',
+        },
+        h(Select.Option, { 'aria-selected': 'true' }, 'Recent'),
+        h(Select.Option, { mod: 'hover' }, 'Name'),
+        h(Select.Option, {}, 'Most used'),
+      ),
+    ),
+  )
+
+/** Closed and open, at the control height beside a press and a field, in a
+ * row of smaller controls, as the space switcher, bare, and light and dark. */
+export let specimens = (): Specimen[] => [
+  [
+    'Select',
+    h(
+      Select,
+      { defaultValue: 'recent', 'aria-label': 'Sort' },
+      options(
+        'Recent',
+        'Name',
+        'Most used',
+      ),
+    ),
+  ],
+  [
+    'Select, beside a Field and a Button',
+    row(
+      h(Field, { placeholder: 'Filter apps…', 'aria-label': 'Filter apps' }),
+      h(
+        Select,
+        { defaultValue: 'recent', 'aria-label': 'Sort' },
+        options(
+          'Recent',
+          'Name',
+        ),
+      ),
+      h(Button, { type: 'button' }, 'Save'),
+    ),
+  ],
+  [
+    'Select, small',
+    h(
+      'div',
+      { style: { '--control-height': '2rem' } } as HTMLAttributes<
+        HTMLDivElement
+      >,
+      row(
+        h(
+          Select,
+          { defaultValue: 'editor', 'aria-label': 'Role' },
+          options(
+            'Editor',
+            'Viewer',
+          ),
+        ),
+        h(Button, { type: 'button' }, 'Invite'),
+      ),
+    ),
+  ],
+  [
+    'Select.Button, a space',
+    h(
+      Menu.Fold,
+      {},
+      h(
+        Select.Button,
+        { 'aria-label': 'Change space: Jeff' },
+        h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'J'),
+        h(Select.Value, {}, 'Jeff'),
+      ),
+    ),
+  ],
+  ['Select, open', open()],
+  ['Select, open, dark', open('dark')],
+  [
+    'Select, closed, dark',
+    h(
+      'div',
+      { style: { colorScheme: 'dark' } } as HTMLAttributes<HTMLDivElement>,
+      h(
+        Select,
+        { defaultValue: 'name', 'aria-label': 'Sort' },
+        options(
+          'Recent',
+          'Name',
+        ),
+      ),
+    ),
+  ],
+  [
+    'Select, disabled',
+    h(Select, { disabled: true, 'aria-label': 'Sort' }, options('Recent')),
+  ],
+  [
+    'Select-bare',
+    h(
+      Select,
+      { mod: 'bare', defaultValue: 'open', 'aria-label': 'Status' },
+      options('Open', 'Done'),
+    ),
+  ],
+]

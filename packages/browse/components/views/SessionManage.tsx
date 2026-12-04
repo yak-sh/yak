@@ -8,7 +8,7 @@ import { Composer } from '@yaks/kernel/Comments'
 import { Entity } from '../Entity.tsx'
 import { load, providers } from '../Run.tsx'
 import { useModel } from '../subscriptions.ts'
-import { block } from '@yaks/ui'
+import { block, Select } from '@yaks/ui'
 import { Answer } from '@yaks/ux'
 import { answeredOf, retryOf } from '../answered.ts'
 import type { QueryResult } from '../useQuery.ts'
@@ -17,7 +17,6 @@ import { useQueryResult } from '../useQuery.ts'
 let Frame = block('div', 'SessionManage', {
   Input: 'div',
   Label: 'label',
-  Select: 'select',
   Related: 'div',
   Group: 'details',
   Gist: 'summary',
@@ -51,7 +50,8 @@ export let SessionInput = ({ e }: { e: Ent }) => {
     <Input>
       <Label>
         model
-        <Frame.Select
+        <Select
+          className='SessionManage_Select'
           aria-label='model for next message'
           value={choice}
           onChange={(ev: Event) => {
@@ -65,12 +65,13 @@ export let SessionInput = ({ e }: { e: Ent }) => {
           {picks.map((p) => (
             <option key={p.model} value={p.model}>{p.label}</option>
           ))}
-        </Frame.Select>
+        </Select>
       </Label>
       {!!pick?.efforts.length && (
         <Label>
           effort
-          <Frame.Select
+          <Select
+            className='SessionManage_Select'
             aria-label='effort for next message'
             value={tier}
             onChange={(ev: Event) =>
@@ -79,7 +80,7 @@ export let SessionInput = ({ e }: { e: Ent }) => {
             {pick.efforts.map((level) => (
               <option key={level} value={level}>{level}</option>
             ))}
-          </Frame.Select>
+          </Select>
         </Label>
       )}
       <Composer eid={e.eid} entry using={using} />

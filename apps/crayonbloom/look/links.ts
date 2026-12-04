@@ -36,6 +36,7 @@ import kitChips from '@yaks/ui/Chips.css' with { type: 'text' }
 import kitDot from '@yaks/ui/Dot.css' with { type: 'text' }
 import kitEmpty from '@yaks/ui/Empty.css' with { type: 'text' }
 import kitField from '@yaks/ui/Field.css' with { type: 'text' }
+import kitSelect from '@yaks/ui/Select.css' with { type: 'text' }
 import kitForm from '@yaks/ui/Form.css' with { type: 'text' }
 import kitNotice from '@yaks/ui/Notice.css' with { type: 'text' }
 import kitSkip from '@yaks/ui/Skip.css' with { type: 'text' }
@@ -64,6 +65,7 @@ let parts = {
   [ui + 'Cards.css']: kitCards,
   'look/skin/Cards.css': skinCards,
   [ui + 'Field.css']: kitField,
+  [ui + 'Select.css']: kitSelect,
   'look/skin/Field.css': skinField,
   [ui + 'Form.css']: kitForm,
   'look/skin/Form.css': skinForm,

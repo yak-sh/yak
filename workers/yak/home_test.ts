@@ -118,8 +118,8 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
     pick.getAttribute('title'),
     'Change space: Loch Lomond Allotments',
   )
-  assertEquals(pick.querySelector('.Identity_Action')?.textContent, '')
-  assert(pick.querySelector('.Identity_Action .Icon'))
+  assertEquals(pick.querySelector('.Select_Caret')?.textContent, '')
+  assert(pick.querySelector('.Select_Caret .Icon'))
   assert(!pick.textContent!.includes('Change'))
 })
 
@@ -238,7 +238,8 @@ test('the selector names the space, not its address, and keeps the page when ano
     }))
   let page = await block({ view: 'billing', space: 'grove', spaces })
   assertEquals(
-    parseHTML(page).document.querySelector('summary.Identity')?.textContent,
+    parseHTML(page).document.querySelector('summary.Select_Button')
+      ?.textContent,
     'LLocust Grove',
   )
   assertEquals(rows(page), [

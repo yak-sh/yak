@@ -195,6 +195,7 @@ export let StyleGuide = () => (
       <>
         <script dangerouslySetInnerHTML={{ __html: PICK }} />
         <script type='module' src='chart.js' />
+        <script type='module' src='_select.js' />
         <script src='drop.js' defer />
       </>
     }

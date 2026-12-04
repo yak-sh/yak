@@ -4,7 +4,7 @@
  */
 
 import { type KeyboardEvent, useRef } from 'react'
-import { AppShell, Button, Chip, Field } from '@yaks/ui'
+import { AppShell, Button, Chip, Field, Select } from '@yaks/ui'
 import { useObserved } from '@yaks/ux'
 import type { AtlasModel } from './model.ts'
 import { ActivityView } from './ActivityView.tsx'
@@ -212,18 +212,20 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
           </Button>
           <label className='Atlas_Theme'>
             <span className='Atlas_VisuallyHidden'>Color theme</span>
-            <select
+            <Select
               className='Atlas_Select Atlas_Theme_Select'
               value={state.theme}
               aria-label='Color theme'
-              onChange={(event) =>
+              onChange={(event: Event) =>
                 model.set({
-                  theme: event.currentTarget.value as 'everforest' | 'rosepine',
+                  theme: (event.currentTarget as HTMLSelectElement).value as
+                    | 'everforest'
+                    | 'rosepine',
                 })}
             >
               <option value='everforest'>Everforest</option>
               <option value='rosepine'>Rosé Pine</option>
-            </select>
+            </Select>
           </label>
           <Button
             type='button'
@@ -394,11 +396,12 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
             </div>
             <label className='Atlas_Group'>
               <span className='Atlas_VisuallyHidden'>Anatomy group</span>
-              <select
+              <Select
                 className='Atlas_Select Atlas_Group_Select'
                 value={state.group || 'all'}
                 aria-label='Filter anatomy group'
-                onChange={(event) => changeGroup(event.currentTarget.value)}
+                onChange={(event: Event) =>
+                  changeGroup((event.currentTarget as HTMLSelectElement).value)}
               >
                 <option value='all'>All anatomy</option>
                 {sections.map((section) => (
@@ -414,7 +417,7 @@ export let Atlas = ({ model }: { model: AtlasModel }) => {
                 <option value='relations'>
                   Relationships ({model.edges.length})
                 </option>
-              </select>
+              </Select>
             </label>
             <div className='Atlas_Views' role='group' aria-label='Anatomy view'>
               <Button

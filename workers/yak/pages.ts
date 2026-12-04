@@ -328,6 +328,10 @@ ${
       ? `<script type="module" src="${module('_composer.js')}"></script>`
       : ''
   }${
+    framed || main.includes('Select_')
+      ? `<script type="module" src="${module('_select.js')}"></script>`
+      : ''
+  }${
     framed || /data-menu|data-pane|[ <]popover[ =]|<dialog/.test(main)
       ? `<script type="module" src="${module('_overlays.js')}"></script>`
       : ''

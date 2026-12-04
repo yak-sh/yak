@@ -11,7 +11,7 @@
 import { createElement as h } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
-import { Select } from '@yaks/ui/Field'
+import { Select } from '@yaks/ui/Select'
 import { Form } from '@yaks/ui/Form'
 import type { Account } from './account-rows.ts'
 import { PANEL } from './friends-dock-view.ts'

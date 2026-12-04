@@ -300,6 +300,8 @@ export let ASSETS: Asset[] = [
     bundle: of('@yaks/ux/composer-browser'),
     named: true,
   },
+  // A Select opens the kit's list of its choices (pages.ts `documented`).
+  { name: '_select.js', bundle: of('@yaks/ux/select-browser'), named: true },
   {
     name: '_image-fallback.js',
     bundle: of('@yaks/ux/image-fallback'),

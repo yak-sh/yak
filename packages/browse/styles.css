@@ -1790,11 +1790,6 @@ a[data-ref]:hover {
 }
 .SessionManage_Select {
   max-width: min(34vw, 12rem);
-  min-height: var(--tap);
-  background: var(--card);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
 }
 .Session_Body {
   grid-area: body;

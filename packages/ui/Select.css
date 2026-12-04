@@ -1,0 +1,121 @@
+/* A select: one choice among several in a box as tall as a press beside it
+   (--control-height), its words at the start and its caret at the end, the
+   switcher's chevron a pad in from the edge. It is a press (Surface.Press
+   paints it), and it stays pressed in while its list is open. */
+.Select,
+.Select_Button {
+  position: relative;
+  align-items: center;
+  gap: var(--half-gap);
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--control-height, auto);
+  min-height: var(--tap);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  vertical-align: middle;
+  cursor: pointer;
+  list-style: none;
+}
+.Select {
+  display: inline-flex;
+  padding: 0;
+}
+/* A fold's box fills its fold, as a row of the side it sits in does. */
+.Select_Button {
+  display: flex;
+  padding-inline: var(--control-pad-inline, .75rem);
+}
+.Select_Button::-webkit-details-marker {
+  display: none;
+}
+/* The native select fills the box, its own arrow gone, so a press anywhere
+   on the box is a press on it; its end leaves room for the caret. */
+.Select > .Select_Native {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding-block: 4px;
+  padding-inline: var(--control-pad-inline, .75rem)
+    calc(var(--control-pad-inline, .75rem) + 1em + var(--half-gap));
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-overflow: ellipsis;
+  appearance: none;
+  cursor: inherit;
+  outline: 0;
+  user-select: none;
+}
+.Select_Caret {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--accent);
+  pointer-events: none;
+}
+.Select > .Select_Caret {
+  position: absolute;
+  inset-inline-end: var(--control-pad-inline, .75rem);
+}
+.Select_Caret > svg {
+  width: 1em;
+  height: 1em;
+}
+.Select_Value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.Select:has(> .Select_Native:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.Select[data-open],
+.Menu_Fold[open] > .Select_Button {
+  --lift: var(--raised-down-lift, var(--raised-lift));
+  transform: var(--press-down);
+}
+.Select:has(> .Select_Native:disabled) {
+  --lift: 0px;
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+}
+/* With no edge or fill, inside a part already drawn: the words and the
+   caret alone. */
+.Select-bare {
+  height: auto;
+  min-height: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  filter: none;
+  transform: none;
+}
+.Select-bare::before,
+.Select-bare::after {
+  content: none;
+}
+.Select-bare > .Select_Native {
+  padding-block: 0;
+  padding-inline: 0 calc(1em + var(--half-gap));
+}
+.Select-bare > .Select_Caret {
+  inset-inline-end: 0;
+}
+/* The list it opens: the kit's menu, no narrower than the box. */
+.Select_Option[aria-selected='true'] {
+  background: var(--hover, var(--soft));
+  font-weight: 600;
+}

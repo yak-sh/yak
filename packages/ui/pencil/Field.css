@@ -13,14 +13,6 @@
   line-height: 1.25;
   vertical-align: middle;
 }
-select.Field {
-  cursor: pointer;
-}
-@media (hover: hover) and (pointer: fine) {
-  select.Field:not(:disabled):hover {
-    border-color: var(--accent);
-  }
-}
 /* A textarea fills its available width and grows from one line, as tall as
    a press beside it, to its height limit, where it starts to scroll. */
 textarea.Field {

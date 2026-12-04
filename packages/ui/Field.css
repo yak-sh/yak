@@ -1,6 +1,6 @@
 /* A field has a visible edge before focus, so an empty placeholder is still
    recognizably a control. Bare fields belong inside an already framed part. */
-:is(.Field, :where([data-yak-kit]) :where(select, textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
+:is(.Field, :where([data-yak-kit]) :where(select:not(.Select_Native), textarea, input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='image'], [type='button'], [type='submit'], [type='reset']))) {
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -25,8 +25,9 @@
     border-color: var(--negative);
   }
 }
-/* A field picked in is pressed, not typed in. */
-:is(select.Field, :where([data-yak-kit]) select) {
+/* A native select a page wrote by hand is pressed, not typed in; the kit's
+   is a Select (Select.css). */
+:where([data-yak-kit]) select:not(.Select_Native) {
   cursor: pointer;
 }
 .Field-bare,

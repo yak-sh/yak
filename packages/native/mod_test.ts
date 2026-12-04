@@ -193,7 +193,9 @@ test('a select is a pick of its options, and choosing tells the app', async () =
     )
   }
   let { now, free } = await painted(h(App, {}))
-  let pick = now()
+  // the Select's box holds the pick and its caret
+  let picked = () => (now() as Box).children[0]
+  let pick = picked()
   if (pick.kind != 'pick') throw new Error('no pick')
   assertEquals([pick.value, pick.options], ['done', [
     { value: 'open', label: 'Open' },
@@ -201,7 +203,7 @@ test('a select is a pick of its options, and choosing tells the app', async () =
   ]])
   pick.choose('open')
   await settle()
-  assertEquals((now() as typeof pick).value, 'open')
+  assertEquals((picked() as typeof pick).value, 'open')
   free()
 })
 

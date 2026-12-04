@@ -87,7 +87,11 @@ let said = (root: Element) => ({
     ...root.querySelectorAll('[data-side-part="side-apps"] a .SideNav_Label'),
   ]
     .map((l) => l.textContent),
-  spaces: [...root.querySelectorAll('.Sidebar_Whose .Identity_Name')]
+  spaces: [
+    ...root.querySelectorAll(
+      '.Sidebar_Whose :is(.Select_Value, .Identity_Name)',
+    ),
+  ]
     .map((n) => n.textContent),
   across: !!root.querySelector('[data-side-part="side-personal"]'),
   badges: Object.fromEntries(

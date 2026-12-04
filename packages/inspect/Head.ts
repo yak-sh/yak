@@ -38,9 +38,9 @@ let addable = (io: Io, e: Bundle): string[] => {
 
 let Add = ({ e, io }: { e: Bundle; io: Io }) =>
   h(
-    'select',
+    ui.Edit.Choice,
     {
-      className: 'Edit Edit-fit',
+      mod: 'fit',
       'aria-label': 'add a component',
       value: '',
       onChange: (ev: Event & { currentTarget: HTMLSelectElement }) => {

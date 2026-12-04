@@ -1,7 +1,7 @@
 /**
  * A text field: one line to type in, or several (`lines`), showing `value`
- * and, while it is empty, its `placeholder`; or one to pick a value in
- * (`choose`), its options its children. What typing means is the
+ * and, while it is empty, its `placeholder`; or, given `choose`, the kit's
+ * `Select` (./Select.ts), its options its children. What typing means is the
  * caller's. `caret` is where the caret stands while the field has the
  * keyboard: a browser shows its own, and a terminal, which has no focus to
  * show it by, paints a cursor there (@yaks/tui reads it as `data-caret`).
@@ -20,19 +20,18 @@ import type { Sheet } from '@yaks/tui/theme'
 import {
   createElement as h,
   type FunctionComponent,
-  type ReactElement,
   useLayoutEffect,
   useMemo,
   useRef,
 } from 'react'
 import { Surface } from './Surface.ts'
+import { Select } from './Select.ts'
 import { el, type Part, type Props } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 
 let name = 'Field'
 let Input: Part = el(Surface.Well, name)
-let tagOf = (choose?: boolean, lines?: boolean) =>
-  choose ? 'select' : lines ? 'textarea' : 'input'
+let tagOf = (lines?: boolean) => lines ? 'textarea' : 'input'
 
 /** What a field takes besides a part's props. */
 export type FieldProps =
@@ -103,16 +102,21 @@ let show = (el: Typed, value: string) => {
   )
 }
 
-/** A text field. */
-export let Field: FunctionComponent<FieldProps> = (
-  { lines, choose, caret, as, elRef, value, autoFocus, autofocus, ...p },
+/** A text field, or a Select given `choose`. */
+export let Field: FunctionComponent<FieldProps> = (props) =>
+  props.choose
+    ? h(Select, { ...props, choose: undefined, as: undefined })
+    : h(Typing, props)
+
+let Typing: FunctionComponent<FieldProps> = (
+  { lines, caret, as, elRef, value, autoFocus, autofocus, ...p },
 ) => {
   let el = useRef<Typed | null>(null)
   // the text it is to show; none for a field picked in
   let given = useRef<string | undefined>(undefined)
   // a composition is under way, and whether a value waits for its end
   let composing = useRef<false | { waits: boolean }>(false)
-  given.current = !choose && typeof value == 'string' ? value : undefined
+  given.current = typeof value == 'string' ? value : undefined
   let focus = Boolean(autoFocus ?? autofocus)
   let ref = useMemo(() => (node: Typed | null) => {
     if (focus) node?.setAttribute('autofocus', '')
@@ -146,7 +150,7 @@ export let Field: FunctionComponent<FieldProps> = (
   }, [])
   return h(Input, {
     ...p,
-    as: as ?? tagOf(choose, lines),
+    as: as ?? tagOf(lines),
     elRef: ref,
     ...focus && { autoFocus: true },
     // Drawn, a text field is told what it already shows, so drawing it
@@ -158,10 +162,6 @@ export let Field: FunctionComponent<FieldProps> = (
     'data-caret': caret,
   })
 }
-
-/** A native select with the same well as a text field. */
-export let Select = (props: Props): ReactElement<Props> =>
-  h(Input, { ...props, as: 'select' })
 
 /** An input that a person cannot type into, for hosts that build DOM nodes directly. */
 export let drawNativeInput = <Node>(
@@ -178,12 +178,12 @@ export let drawField = <Node, Child>(
     props: Record<string, unknown>,
     ...children: Child[]
   ) => Node,
-  { lines, choose, className, class: named, ...props }: FieldProps,
+  { lines, className, class: named, ...props }: FieldProps & { choose?: false },
   ...children: Child[]
 ): Node => {
   let extra = [className, named].filter(Boolean).join(' ')
   return draw(
-    tagOf(choose, lines),
+    tagOf(lines),
     {
       ...props,
       class: extra ? `Surface_Well ${name} ${extra}` : `Surface_Well ${name}`,
@@ -193,8 +193,7 @@ export let drawField = <Node, Child>(
 }
 
 /** What it is, in a line. */
-export let description =
-  'A text field: one line to type in, or several, or one to pick in.'
+export let description = 'A text field: one line to type in, or several.'
 
 /** Typed text is ink, whatever it sits in. */
 export let sheet = (c: Colors): Sheet => ({
@@ -208,7 +207,7 @@ export let native = (c: Colors): Native => ({
   'Field-bare': { color: c.text },
 })
 
-/** Empty, typed in, typed in with the caret shown, picked in, and bare. */
+/** Empty, typed in, typed in with the caret shown, and bare. */
 export let specimens = (): Specimen[] => [
   [
     'Field, empty',
@@ -230,15 +229,6 @@ export let specimens = (): Specimen[] => [
       caret: 12,
       'aria-label': 'Filter by status',
     }),
-  ],
-  [
-    'Select',
-    h(
-      Select,
-      { defaultValue: 'open', 'aria-label': 'Status' },
-      h('option', { value: 'open' }, 'open'),
-      h('option', { value: 'done' }, 'done'),
-    ),
   ],
   [
     'Field-bare, lines',

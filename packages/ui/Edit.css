@@ -10,7 +10,7 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-:is(input, select).Edit {
+:is(input, .Select).Edit {
   background: none;
   border: 0;
   border-bottom: 1px dotted var(--border2);
@@ -20,10 +20,10 @@
   width: 100%;
   max-width: 40em;
 }
-:is(input, select).Edit:focus {
+:is(input:focus, .Select:focus-within).Edit {
   border-bottom: 1px solid var(--accent);
 }
-:is(input, select).Edit-fit {
+:is(input, .Select).Edit-fit {
   width: auto;
 }
 .Edit_Option {

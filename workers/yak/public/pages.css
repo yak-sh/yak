@@ -1572,6 +1572,19 @@
     display: grid;
     gap: .4rem;
   }
+  /* The space switcher's name starts where the links' labels below it do:
+     the links' pad, their 1.5rem slot for its tile, and their gap (pencil
+     SideNav.css). */
+  .Sidebar_Whose .Select_Button {
+    --control-pad-inline: .6rem;
+    gap: .65rem;
+    font-weight: 700;
+  }
+  .Sidebar_Whose > .Identity {
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    column-gap: .65rem;
+    padding: .45rem .6rem;
+  }
   /* The connect dialog's space switcher is sized to the space it shows. */
   .Connect_Space {
     width: fit-content;
@@ -1706,8 +1719,11 @@
       padding: .4rem;
     }
     .Sidebar-rail .Sidebar_Whose > .Identity .Identity_Text,
-    .Sidebar-rail .Sidebar_Whose > .Menu_Fold > .Menu_Summary :is(.Identity_Text, .Identity_Action) {
+    .Sidebar-rail .Sidebar_Whose .Select_Button :is(.Select_Value, .Select_Caret) {
       display: none;
+    }
+    .Sidebar-rail .Sidebar_Whose .Select_Button {
+      justify-content: center;
     }
   }
   /* On a phone the side stands still under the page, at the left, and the

@@ -42,6 +42,7 @@ never into the one screen that needs it first.
 | a table sorted by a column                                           | `Sort` (`@yaks/ux/sort`)                                                    |
 | several values picked by typing                                      | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
 | Enter keeping and Escape cancelling in an editor of no one property  | `editKeys` (`@yaks/ux/edit-keys`)                                           |
+| one choice among several, walked by key and found by typing          | `selecting` (`@yaks/ux/select`) over @yaks/ui `Select`                      |
 | keys walking the page, and Escape closing the front layer            | `walk` and `keymap` (`@yaks/ux/keys`)                                       |
 | Escape closing a layer no kit part draws (a server's, a frame's)     | `layer` (`@yaks/ux/keys`); a kit part's own `onCancel`                      |
 | files dropped, picked or pasted, uploaded with resume                | `bindUploads` (`@yaks/ux/upload`)                                           |
@@ -960,6 +961,20 @@ only ends it. A part drawn in the browser asks `sends(event)` from
 `@yaks/ux/composer-browser` once, which binds every `Composer_Field` it holds
 and every one a later page swaps in (`composing(document)`); a field whose own
 handler took the key is left to it. The field grows with its lines by CSS alone.
+
+## Choosing one of several
+
+A Select (@yaks/ui `Select`) opens the kit's list of its choices: arrow keys,
+Home and End walk it, typing the start of a choice's words finds it, Enter,
+Space or a click picks it, and Escape shuts it and gives the focus back to the
+box. Under a fine pointer `selecting(document)` from `@yaks/ux/select` opens
+that list in place of a native select's own; a pick sets the select's value and
+fires `input` and `change`, so a form sends it and a script hears it as before.
+A phone keeps the browser's own sheet. A Select whose choices are links (a
+`Menu.Fold` holding `Select.Button` and `Select.List`, as the space switcher is)
+is walked the same way, Down on its box opening it. A server-rendered page loads
+`@yaks/ux/select-browser` once; a page drawn in the browser calls
+`selecting(document)` as it mounts.
 
 ## Face tagger
 

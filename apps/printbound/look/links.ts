@@ -5,6 +5,7 @@ import kitSurface from '@yaks/ui/Surface.css' with { type: 'text' }
 import kitSkip from '@yaks/ui/Skip.css' with { type: 'text' }
 import kitButton from '@yaks/ui/Button.css' with { type: 'text' }
 import kitField from '@yaks/ui/Field.css' with { type: 'text' }
+import kitSelect from '@yaks/ui/Select.css' with { type: 'text' }
 import kitForm from '@yaks/ui/Form.css' with { type: 'text' }
 import kitNotice from '@yaks/ui/Notice.css' with { type: 'text' }
 import kitRows from '@yaks/ui/Rows.css' with { type: 'text' }
@@ -28,6 +29,7 @@ let parts = {
   [ui + 'Skip.css']: kitSkip,
   [ui + 'Button.css']: kitButton,
   [ui + 'Field.css']: kitField,
+  [ui + 'Select.css']: kitSelect,
   [ui + 'Form.css']: kitForm,
   [ui + 'Notice.css']: kitNotice,
   [ui + 'Rows.css']: kitRows,

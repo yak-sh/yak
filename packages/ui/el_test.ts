@@ -114,7 +114,11 @@ test('a composed field keeps its input kind and an explicit element', () => {
       ] as const
     ) {
       let { document } = parseHTML(html(h(Part, props)))
-      assertEquals(document.querySelector('.Field')?.tagName, tag)
+      // a field to choose in is the kit's Select, around a native select
+      assertEquals(
+        document.querySelector('.Field, .Select_Native')?.tagName,
+        tag,
+      )
     }
   }
 })

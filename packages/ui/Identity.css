@@ -107,3 +107,10 @@ img.Identity_Avatar {
   height: 4rem;
   font-size: 1.75rem;
 }
+
+/* As tall as a line of words, where it sits in a control (a Select's box). */
+.Identity_Avatar-small {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: var(--small);
+}

@@ -36,12 +36,7 @@
   font: 10px/1.6 var(--mono);
 }
 .Atlas_Select {
-  min-height: 36px;
-  padding: 6px 28px 6px 10px;
-  border: 1px solid var(--border2);
-  border-radius: var(--radius);
-  color: var(--text);
-  background: var(--surface);
+  --control-height: 36px;
   font-size: 12px;
 }
 .Atlas_VisuallyHidden {
@@ -416,7 +411,7 @@
   outline: none;
 }
 .Atlas_Group_Select {
-  min-height: 42px;
+  --control-height: 42px;
   max-width: 250px;
 }
 .Atlas_Views {
@@ -1628,7 +1623,7 @@
     order: 3;
   }
   .Atlas_Theme_Select {
-    min-height: 32px;
+    --control-height: 32px;
     font-size: 11px;
   }
   .Atlas_Connection {
