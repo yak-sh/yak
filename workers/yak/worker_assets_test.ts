@@ -5,6 +5,8 @@
 import { cleanup, equal, test } from '@yaks/testing'
 import { assertMatch } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
+import { APP_LAYER_CSS } from '@yaks/platform/routes'
+import { parseHTML } from 'linkedom'
 import { KERNEL } from './meta.ts'
 import { connector, seed, unique } from './probe.ts'
 import { serverSource, workerKernel } from './worker-probe.ts'
@@ -154,6 +156,14 @@ let release = (path: string) =>
 let faviconOf = (html: string) =>
   /<link rel="icon"[^>]+href="([^"]+)"/.exec(html)?.[1] ?? ''
 
+let stylesOf = (html: string) =>
+  [...parseHTML(html).document.querySelectorAll('link[rel=stylesheet]')]
+    .flatMap((link) => {
+      let url = new URL(link.getAttribute('href')!, `https://${host}`)
+      let source = url.searchParams.get('href')
+      return url.pathname == APP_LAYER_CSS && source ? [source] : []
+    })
+
 test("a worker's page names release files by their hashes", async () => {
   let html = await (await at('/made/made')).text()
   assertMatch(faviconOf(html), /^\/made\/_web\/install\/favicon\.png\?v=.+$/)
@@ -162,8 +172,7 @@ test("a worker's page names release files by their hashes", async () => {
     new RegExp(`as="font" href="${release('fonts/f.ttf').source}"`),
   )
   assertMatch(html, new RegExp(`<img src="${release('art/p.svg').source}"`))
-  assertMatch(html, /href="look.css"/)
-  assertMatch(html, /href="private.css"/)
+  equal(stylesOf(html), ['/made/look.css', '/made/private.css'])
   assertMatch(html, /<img src="drawn.png">/)
   assertMatch(html, /<a href="art\/p.svg">/)
   // And it wears the platform's reporter, as every page does.
@@ -173,8 +182,7 @@ test("a worker's page names release files by their hashes", async () => {
 test('a worker links a release stylesheet relative to its page base', async () => {
   for (let [domain, mount] of [[host, '/gated/'], [customHost, '/']]) {
     let html = () => k.at(domain, mount + 'studio').then((res) => res.text())
-    let link = (markup: string) => markup.match(/href="([^"]+\.css)"/)![1]
-    let url = link(await html())
+    let [url] = stylesOf(await html())
     assertMatch(
       url,
       new RegExp(`^${mount}api/assets/[a-f0-9]{64}/styles/studio\\.css$`),
@@ -200,7 +208,7 @@ test('a worker links a release stylesheet relative to its page base', async () =
       bytes.headers.get('cache-control'),
       'private, max-age=31536000, immutable',
     )
-    equal(link(await html()), url)
+    equal(stylesOf(await html()), [url])
   }
 })
 
@@ -259,8 +267,7 @@ test('a private release serves its public assets without dispatching', async () 
     let mount = domain == host ? '/gated/' : '/'
     let get = (path: string, init?: RequestInit) => k.at(domain, path, init)
     let html = await (await get(mount + 'public-files')).text()
-    let kit = html.match(/href="([^"]+\/theme\/kit\.css)"/)![1]
-    let owner = html.match(/href="([^"]+\/owner\.css)"/)![1]
+    let [kit, owner] = stylesOf(html)
     assertMatch(kit, /\/api\/assets\/[a-f0-9]{64}\//)
     equal((await get(mount + 'theme/kit.css')).headers.get('location'), kit)
     let css = await get(kit)
