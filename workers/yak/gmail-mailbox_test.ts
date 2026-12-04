@@ -402,7 +402,7 @@ test('a space connects a Gmail mailbox and sends and receives through its app', 
   )
 })
 
-test('only an owner’s Operator writes as the space’s Gmail mailbox', async () => {
+test('every member’s Operator sends through the active Gmail mailbox', async () => {
   await using m = await connected()
   let { person, primary, alias, send, mailed, operator, write, join } = m
   let letter = (from?: string) => ({
@@ -421,22 +421,25 @@ test('only an owner’s Operator writes as the space’s Gmail mailbox', async (
     await assertRejects(() => write(member, letter(alias)), CallError, 'owner')
     await write(member, letter())
   }
-  assertEquals(await sent(), [0, 2])
-  assert(mailed.every((from) => from != primary && from != alias))
+  assertEquals(await sent(), [2, 0])
+  for (let letter of send) {
+    assertStringIncludes(letter.split('\r\n')[0], `<${primary}>`)
+  }
   let refused = await assertRejects(
     () => write(person, letter('pending@workspace.example')),
     CallError,
   )
   assertStringIncludes(refused.message, `${primary}, ${alias}`)
   await write(person, letter(alias))
-  assertEquals(await sent(), [1, 2])
-  assertStringIncludes(send[0], `<${alias}>`)
+  assertEquals(await sent(), [3, 0])
+  assertStringIncludes(send[2].split('\r\n')[0], `<${alias}>`)
 })
 
-test('a reply to an Operator letter reaches the Operator, not the mailbox’s app', async () => {
+test('a Gmail reply is filed and reaches the member whose Operator wrote', async () => {
   await using m = await connected()
-  let { person, alias, send, operator, service, appMail, arrive } = m
-  await m.write(person, {
+  let { alias, send, operator, service, appMail, arrive } = m
+  let member = await m.join('viewer', 'viewer@example.net')
+  await m.write(member, {
     to: 'tester@example.net',
     name: 'Tester',
     subject: 'Tuesday',
@@ -454,16 +457,19 @@ test('a reply to an Operator letter reaches the Operator, not the mailbox’s ap
   }, 'Tuesday at 3 works.')
   await m.tick()
   await service.drain()
-  assertEquals(await appMail('mail_list', { direction: 'received' }), [])
+  let letters = await appMail('mail_list', { direction: 'received' })
+  assertEquals(letters.length, 1)
+  assertEquals((letters[0].doc as { body: string }).body, 'Tuesday at 3 works.')
   let [asked] = await operator.g.read('.operator_request.channel=letter&*')
   assert(asked?.heard, 'the reply is heard')
   assertEquals(
     (asked.operator_request as { address: string }).address,
     'tester@example.net',
   )
-  assert((asked.operator_request as { person: string }).person != person)
+  assert((asked.operator_request as { person: string }).person != member)
   let told = await operator.g.read(
-    line`.notification.to=${person}&*`,
+    line`.notification.to=${member}&*`,
   )
   assertEquals(told.length, 1)
+  assertEquals(await operator.g.read(line`.notification.to=${m.person}&*`), [])
 })

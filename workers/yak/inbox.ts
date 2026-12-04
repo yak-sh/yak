@@ -477,24 +477,19 @@ let replied = async (
 }
 
 /**
- * A letter a space's Gmail mailbox received (gmail-mailbox.ts `pollMailbox`)
- * that answers a letter its Operator wrote: taken to the Operator as an
- * outsider's reply ({@link replied}), never filed in the mailbox's app. It
- * answers whether the letter was one: a reply from an address the letter did
- * not go to is dropped, as inbox mail nothing authenticated is.
+ * After Gmail files and counts a letter in the receiving app, a reply from
+ * its original recipient also reaches the Operator as an outsider's reply.
  */
 export let mailboxReply = async (
   env: Env,
   space: Space,
   mail: Incoming,
-): Promise<boolean> => {
+): Promise<void> => {
   try {
     let from = author(mail).trim().toLowerCase()
-    return await replied(mail, env, space, from, true) != null
+    await replied(mail, env, space, from, true, false)
   } catch (e) {
     if (!(e instanceof Refused)) throw e
-    console.log(`yak: mailbox reply refused for ${space.slug}`)
-    return true
   }
 }
 

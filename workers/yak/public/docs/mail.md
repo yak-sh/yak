@@ -123,18 +123,18 @@ A space owner can choose a dedicated Gmail account and a receiving app with
 OAuth configuration before the owner can sign in from **Connections**. Gmail
 handles delivery on the domain's existing mail records.
 
-After the first successful poll, the receiving app sends through Gmail, and so
-does the Operator for an owner of the space. Every other member's Operator
-letters leave from the Operator's own address, and only an owner's Operator
-chooses which Gmail address a letter leaves from. A reply to an Operator letter
-goes to the Operator, never to the receiving app. The app's `mail_list` shows
-other new incoming email. The platform checks Gmail for new messages every five
-minutes. It starts at Gmail's current history position and skips messages from
-before activation.
+After the first successful poll, the receiving app and every member's Operator
+send through Gmail. The primary account is the default sender. A space owner can
+choose another sender address verified under **Send mail as** in Gmail.
 
-The primary account is the default sender for an owner's Operator. To give the
-owner's Operator another address to send from, add it to the account in Google
-Workspace and verify it under **Send mail as** in Gmail.
+The receiving app's `mail_list` shows incoming email, including replies to
+Operator letters. A reply from the original recipient also reaches the member
+whose Operator sent the letter. The platform checks Gmail for new messages every
+five minutes. It starts at Gmail's current history position and skips messages
+from before activation.
+
+Add an alternate address to the account in Google Workspace and verify it in
+Gmail before using it.
 [Workspace email aliases](https://support.google.com/a/answer/33327) and
 [Gmail Send mail as](https://support.google.com/mail/answer/22370) describe the
 steps.
