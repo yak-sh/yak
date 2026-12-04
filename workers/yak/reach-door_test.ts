@@ -1197,8 +1197,11 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
       document.querySelector(`[data-across="${slug}"]`)!
     let counts = () => Object.fromEntries(waitingCounts(watch.value))
     let side = () => ({
-      spaces: [...document.querySelectorAll('.Sidebar_Whose .Identity_Name')]
-        .map((n) => n.textContent),
+      spaces: [
+        ...document.querySelectorAll(
+          '.Sidebar_Whose .Select_Value, .Sidebar_Whose .Identity_Name',
+        ),
+      ].map((n) => n.textContent),
       apps: [
         ...document.querySelectorAll(
           '[data-side-part="side-apps"] a .SideNav_Label',

@@ -711,7 +711,7 @@ test("the chat app says whose Operator it is, and opens another space's", () => 
       said('title'),
       `Message ${at.operator} · ${at.operator} · yaks.app`,
     )
-    assertEquals(said('.Sidebar_Whose .Identity b'), name)
+    assertEquals(said('.Sidebar_Whose .Select_Value'), name)
     assertEquals(said('.Toolbar_Sub'), `${at.operator}, ${name}’s Operator`)
     assertStringIncludes(said('.Talk_Hello')!, `Ask ${at.operator}`)
     // the yak waits beside the box, played by its script (mascot.ts `idle`)

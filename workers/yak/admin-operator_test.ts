@@ -7,7 +7,7 @@ import { TOOLS } from './tools.ts'
 
 import { test } from '@yaks/testing'
 import { identityEid } from '@yaks/graph/identity'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { answer } from './admin.ts'
 import { manage } from './manage.ts'
@@ -401,7 +401,7 @@ test('the margin reveals request details in the kit tooltip on keyboard focus', 
   )
   await new Promise((done) => setTimeout(done)) // a focused tip opens a task later
   let tip = document.querySelector('[role=tooltip]')!
-  assertEquals(tip.className, 'Overlay Tip')
+  assert(tip.matches('.Overlay.Tip'), tip.className)
   for (
     let detail of [
       'Entry 2071',

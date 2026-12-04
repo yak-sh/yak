@@ -931,7 +931,7 @@ test('owners invited through People can manage the space and invite others', asy
   await owned(k, them.person, space)
   let people = managePath('people', space)
   let page = parseHTML(await (await get(people)).text())
-  assert(page.document.querySelector('#invite-role option[value="owner"]'))
+  assert(page.document.querySelector('input[name=role][value="owner"]'))
 
   let invite = await post(people, { invite: second.email, role: 'owner' })
   assertEquals(invite.status, 303)
