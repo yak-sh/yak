@@ -17,6 +17,11 @@ When the person has said how the app should look (a color, a style, a site to
 match), do what they said, even where it is one of the defaults listed below.
 Use the design guidance for choices the person leaves to you.
 
+A look is made in the app's theme and its own pieces, never in its controls. The
+kit's buttons, fields, tabs and dialogs take the theme's tokens
+([UI Kits](kits.md#the-apps-style-guide)), and the app's own CSS gives the
+pieces that are its subject (a card, a board, a page) their look.
+
 Work as a designer whose client has already turned down proposals that looked
 templated: make deliberate choices of color, type and layout that belong to this
 person and this subject, and would look out of place on anyone else's app.
@@ -38,7 +43,7 @@ Open the app's living `style-guide` before editing its theme or controls.
 
 ## The first screen
 
-Start from the [app shell](kits.md#app-shell).
+Start from the kit's `AppShell` ([UI Kits](kits.md#component-lookup)).
 
 Open with the thing the app is for: the list of recipes, today's workout, the
 form to sign up. A visitor should be able to do the main job without scrolling

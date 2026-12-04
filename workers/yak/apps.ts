@@ -3281,7 +3281,9 @@ let aheadOfApp = async (
         appPreview(early.app, '/'),
         req.headers.get(ADDRESS) ?? req.url,
         undefined,
-        req.headers.has(API_AT) ? undefined : '/',
+        req.headers.has(API_AT)
+          ? undefined
+          : { mount: '/', born: early.app.born },
       )
     }
     let res = reporting(page, req, '/', early.app)
@@ -3574,7 +3576,7 @@ let served = async (
         APP,
         req.headers.get(ADDRESS) ?? req.url,
         undefined,
-        bare,
+        { mount: bare, born: app.born },
       )
     }
     let page = reporting(open, req, bare, app)
@@ -4080,7 +4082,9 @@ let served = async (
       appPreview(app, bare),
       req.headers.get(ADDRESS) ?? req.url,
       await pageLinksAt(env, app, at, req.headers.get(ADDRESS) ?? req.url),
-      !itself && !req.headers.has(API_AT) ? at : undefined,
+      !itself && !req.headers.has(API_AT)
+        ? { mount: at, born: app.born }
+        : undefined,
     )
   }
   mutable(req, app, page)

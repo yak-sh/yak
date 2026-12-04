@@ -699,7 +699,7 @@ An app can supply its own `apple-touch-startup-image` links.
 Use the client’s upload queue for files a person adds to an app. The kit drop
 zone accepts a folder, a drop, or a picker selection and shows each file’s
 progress. Add `@yaks/ui` and `@yaks/ux` as platform dependencies and load the
-[kit styles](./kits.md#colours-and-type).
+[kit styles](./kits.md#the-apps-style-guide).
 
 Put `<div id="uploads"></div>` on the page and run this from its TypeScript
 module:

@@ -11,8 +11,12 @@ doc:
 
 Start from the yaks app standard in your briefing (`guide` with page `culture`).
 
-Use `app_new` with `kit: true` for interactive apps. Open the app’s
-`style-guide` before editing its theme or controls.
+Use `app_new` with `kit: true` for interactive apps, keep the `index.html` it
+stages, and draw every view in `main.tsx` from @yaks/ui and @yaks/ux. A look the
+person asks for (skeuomorphic, retro, playful) is the app's theme: open its
+`style-guide`, set the tokens in `theme.css`, and give the app's own pieces (a
+card, a board, a page) their look in its CSS. Its buttons, fields, tabs and
+dialogs stay the kit's: a new app's pages wear them above its own CSS.
 
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version

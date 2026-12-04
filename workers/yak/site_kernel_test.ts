@@ -75,7 +75,7 @@ test('an app can release and load the shared controls from its own origin', asyn
   await loaded(custom, '/')
 })
 
-test('old releases and their previews use the kit and a guide with their own styles', async () => {
+test('a page written by hand and its preview wear the kit over its own styles, with a guide in them', async () => {
   let k = await kernel()
   let space = unique('kit')
   let app = 'old'
@@ -135,7 +135,7 @@ test('old releases and their previews use the kit and a guide with their own sty
       )
       return document
     }
-    await check(mount, '_app-defaults.css')
+    await check(mount, '_app-controls.css')
     let defaults = await read('/_app-defaults.css')
     assertEquals(defaults.status, 200)
     assertStringIncludes(await defaults.text(), '@layer yak-defaults {')

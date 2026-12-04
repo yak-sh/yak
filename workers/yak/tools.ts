@@ -5210,9 +5210,9 @@ let OURS: Row[] = [
           }${
             starter
               ? (args.kit === true
-                ? '\nThe UI kit starter is staged. Edit main.tsx.'
+                ? "\nThe UI kit starter is staged. Keep its index.html and draw the app's views in main.tsx from @yaks/ui."
                 : '\nA full-screen HTML starter is staged.') +
-                ' Open style-guide in the draft before editing theme.css. See guide with page kits for shared controls.' +
+                " Its controls are the kit's. A look of its own is its theme: open style-guide in the draft, then set the tokens in theme.css (guide with page kits)." +
                 landedIn(app, who, starter.draft, starter.drafts)
               : ''
           }`,

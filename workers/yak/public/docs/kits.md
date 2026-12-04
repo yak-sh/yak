@@ -71,11 +71,21 @@ version):
 
 ## The app’s style guide
 
-Plain buttons, fields, dialogs and popovers get shared kit styles. The starters
-use `data-yak-kit` on `<html>` so kit controls take precedence over local CSS.
-Add it when migrating an older page from its existing control styles. Edit
-palette and type tokens in `theme.css` and check `style-guide` in light and
-dark.
+Buttons, fields, dialogs and popovers, plain or from @yaks/ui, wear the kit's
+styles. On every page of an app made since December 4, 2026 they sit above the
+app's own CSS, so a rule there that repaints a button changes nothing. An older
+app's page does the same once its `<html>` has `data-yak-kit`.
+
+A look of the app's own, skeuomorphic or plain, is its theme. Set the tokens in
+`theme.css` and check `style-guide` in light and dark:
+
+- colors by role: `--bg`, `--surface`, `--card`, `--text`, `--muted`,
+  `--accent`, `--border`, `--border2`
+- type and shape: `--font`, `--size`, `--small`, `--radius`, `--shadow`, `--gap`
+- buttons: `--button-fill` and `--button-padding`
+
+The app's own pieces, which are not controls (a flash card, a game board, a
+ledger page), take whatever look its CSS gives them.
 
 The guide renders the kit’s `specimens()`. For an app component, export
 `description` and `specimens()` beside the component. In the guide’s page

@@ -88,17 +88,26 @@ export let layerSheet = (req: Request) => {
   )
 }
 
-/** Give older pages kit defaults. Pages that name the kit give its controls
- * precedence over their own sheets. */
+/** When every new app's controls became the kit's (T-5285). */
+export let KIT_BORN = '2026-12-04T02:38:07.000Z'
+
+/** Where a page's styles are woven: the app's mount, and when the app was
+ * born (its row's `created.at`, empty where unknown). */
+export type Styled = { mount: string; born?: string | null }
+
+/** An app born since the kit took over has kit controls above its own sheets
+ * on every page, whatever the page says, so a page written by hand can't give
+ * its buttons a look of their own (T-5507). An older app's page keeps its own
+ * controls above the kit's defaults until it names the kit. */
 export let appStyles = (
   page: Response,
   address: string,
-  mount: string,
+  { mount, born }: Styled,
   platformOrigin: string,
 ) => {
   let from = new URL(address)
   let base = from, based = false, inserted = false, scoped = false
-  let kit = APP_DEFAULTS_CSS
+  let kit = (born ?? '') >= KIT_BORN ? APP_CONTROLS_CSS : APP_DEFAULTS_CSS
   let insert = (put: (s: string, o: Html) => void) => {
     if (inserted) return
     inserted = true
