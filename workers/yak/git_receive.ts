@@ -32,7 +32,8 @@ import {
   wroteGitDraft,
 } from './tools.ts'
 import { recordPush } from './versions.ts'
-import { ownBy, served as servedFiles } from './written.ts'
+import { ownBy } from './written.ts'
+import { filesAt } from './release.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { caught } from './defects.ts'
 import { waiting } from './lib/waits.ts'
@@ -174,7 +175,11 @@ let releaseSpace = async (
         let [parent, served] = await time('serving_files', () =>
           Promise.all([
             refAt(held(meta(ctx.env)), app.eid),
-            servedFiles(r2RawObjects(ctx.env.BLOBS), standing, ctx.env),
+            // The serving release's manifest, which names every file it
+            // pinned: what a push need not put again.
+            standing.source
+              ? filesAt(r2RawObjects(ctx.env.BLOBS), standing.source)
+              : {},
           ]))
         let live = served
         let staged = []
