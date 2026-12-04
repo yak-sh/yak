@@ -153,7 +153,7 @@ test('a test of code calling an edited declaration comes before cheaper farther 
   equal((await chosen({ 'a.ts': ['render'] })).run, ['page_test.ts'])
 })
 
-test('a test importing a declaration that calls an edited local helper runs past the budget', async () => {
+test('a test reaching an edited local helper through a public declaration competes for the budget', async () => {
   let files = ['page_test.ts', 'other_test.ts']
   let s = await importing(files)
   let texts: Record<string, string> = {
@@ -161,17 +161,18 @@ test('a test importing a declaration that calls an edited local helper runs past
     'page_test.ts': "import { page } from './a.ts'",
     'other_test.ts': "import { other } from './a.ts'",
   }
-  let selected = await choose(files, {
-    changed: ['a.ts'],
-    all: true,
-    budget: 0,
-    cost: () => 1,
-    edits: { 'a.ts': ['links'] },
-    source: (f) => texts[f],
-    inspect: () => Promise.resolve(s),
-  })
-  equal(selected.run, ['page_test.ts'])
-  equal(selected.beyond, 1)
+  let select = (budget: number) =>
+    choose(files, {
+      changed: ['a.ts'],
+      all: true,
+      budget,
+      cost: () => 1,
+      edits: { 'a.ts': ['links'] },
+      source: (f) => texts[f],
+      inspect: () => Promise.resolve(s),
+    })
+  equal((await select(0)).run, [])
+  equal((await select(1)).run, ['page_test.ts'])
 })
 
 test('a test of a public wrapper in the same module competes for the budget', async () => {

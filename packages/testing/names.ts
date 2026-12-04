@@ -63,8 +63,8 @@ export let imported = (text: string): Imported[] =>
     },
   )
 
-/** How many declarations can relay an edited name. Private helpers and
- * re-exports keep the same distance. */
+/** How many public declarations can relay an edited name. Re-exports and
+ * references inside private declarations keep the same distance. */
 export const STEPS = 2
 
 /**
@@ -72,10 +72,9 @@ export const STEPS = 2
  * declarations, by checkout path, `*` for its top-level code): 0 for a file
  * importing an edited declaration by name, directly or from a module
  * re-exporting it, or reading it off the whole module (`m.fields`), and for
- * one directly importing a module whose top-level code is edited. Local
- * private helpers belong to the declarations that use them. Calling a
- * public declaration adds a step, even inside its own module, as does a
- * re-export of a module with edited top-level code; and so on
+ * one directly importing a module whose top-level code is edited. A public
+ * declaration that uses edited code adds a step, even inside the same
+ * module, as does a re-export of a module with edited top-level code; and so on
  * to `steps`. A file naming none is left out. Each file is read for the root it stands for
  * (`root`, an example page's plan module), and modules as `info` resolved
  * them.
@@ -149,13 +148,14 @@ export let naming = (
     let { m, n, step } = go[at]
     if ((seen.get(`${m}#${n}`) ?? Infinity) <= step) continue
     seen.set(`${m}#${n}`, step)
-    let next = (module: string, word: string, distance: number) => {
-      if (distance > steps) return
+    let next = (module: string, word: string) => {
       for (let d of saying(module, word)) {
-        if (d != n || module != m) go.push({ m: module, n: d, step: distance })
+        if (d == n && module == m) continue
+        let distance = step + Number(publicName(module, d))
+        if (distance <= steps) go.push({ m: module, n: d, step: distance })
       }
     }
-    if (n != '*') next(m, n, step + Number(publicName(m, n)))
+    if (n != '*') next(m, n)
     for (let e of importers.get(m) ?? []) {
       for (let i of of(e)) {
         if (resolved.get(e)?.get(i.from) != m) continue
@@ -178,7 +178,7 @@ export let naming = (
         if (!words.length) continue
         let f = roots.get(e)
         if (f != undefined) near.set(f, Math.min(near.get(f) ?? Infinity, step))
-        for (let w of words) next(e, w, step + 1)
+        for (let w of words) next(e, w)
       }
     }
   }
