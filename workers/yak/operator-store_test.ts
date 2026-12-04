@@ -11,6 +11,8 @@ import {
   operatorStore,
 } from './operator-store.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
+import { driver } from '@yaks/durable-object/sql'
+import { meta } from '@yaks/sqlite'
 import { operatorMemory } from './operator-testing.ts'
 
 // A store whose every step owes another (forks forking) is worked a slice per
@@ -81,7 +83,7 @@ test('a wake whose schema its store was fitted to runs no DDL and writes nothing
   assertEquals(await written('v1'), [])
   assertEquals(await written('v2'), [])
   // What a release that fitted once a Worker version recorded.
-  fitted.sql.exec(`update server_meta set v = 'v1' where k = '${FITTED}'`)
+  meta(driver(fitted)).set(FITTED, 'v1')
   assertEquals((await written('v2')).length > 0, true)
   assertEquals(await written('v3'), [])
 })
