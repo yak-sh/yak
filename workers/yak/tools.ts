@@ -3610,8 +3610,10 @@ let admitted = async (
 
 /** A Git snapshot made ready to release with no draft between (a space
  * push, git_receive.ts): each file the release it follows (`live`) lacks is
- * checked as any write is and put at its content address, and the answer is
- * the files the release serves, the snapshot with that release's build. */
+ * checked as any write is and put at its content address. The answer is the
+ * files the release serves, the snapshot with that release's build, and
+ * `kept`, the puts, which the release's record waits for and nothing before
+ * it does: a release reads the bytes a push carried from its hand. */
 export let pinnedGit = async (
   ctx: Ctx,
   space: Space,
@@ -3619,7 +3621,7 @@ export let pinnedGit = async (
   files: Files,
   live: Files,
   read: NonNullable<import('@yaks/blob').Blobs['get']>,
-): Promise<Files> => {
+): Promise<{ files: Files; kept: Promise<unknown> }> => {
   let c = ctx.clock ?? clock()
   let fresh = new Map(
     Object.entries(files).filter(([path, sha]) => live[path] != sha),
@@ -3643,12 +3645,13 @@ export let pinnedGit = async (
     .map((path) => ({ path }))
   await admitted(ctx.env, space, app, [...changes, ...gone], c)
   let raw = r2RawObjects(ctx.env.BLOBS)
-  await c.time(
-    'pin',
+  let kept = c.time(
+    'kept',
     () =>
       lanes(LANES)([...bytes], ([sha, body]) => raw.put(addressed(sha), body)),
   )
-  return withBuild(files, live)
+  kept.catch(() => {})
+  return { files: withBuild(files, live), kept }
 }
 
 /** Stage a Git snapshot through the same write admission and draft transaction

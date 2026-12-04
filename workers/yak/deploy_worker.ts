@@ -70,11 +70,14 @@ export let deployWorker = async (
   let refused = [...parsed.refused]
   let why = unreached(space, app, config)
   if (why) refused.push(why)
-  let held = await bindings(env, app)
+  let main = compiled?.source ?? config.main ?? WORKER
+  // The app's bindings and whether it has a server source, read together.
+  let [held, has] = await Promise.all([
+    bindings(env, app),
+    compiled != null || read(main).then((bytes) => bytes != null),
+  ])
   let worker = ''
   let unchanged = 'the files remain staged; the prior worker is unchanged'
-  let main = compiled?.source ?? config.main ?? WORKER
-  let has = compiled != null || await read(main) != null
   if (!has && config.main) {
     refused.push(
       `refused main: ${main} is not an app file; upload the server source at that path`,

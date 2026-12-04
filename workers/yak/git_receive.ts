@@ -177,6 +177,8 @@ let releaseSpace = async (
         ])
         let live = served
         let staged = []
+        // What each version pinned, which its record waits for.
+        let pins: Promise<unknown>[] = []
         // Each version's commit follows the one before, once the objects
         // they are made of are stored.
         let projected: Promise<string | null> = importing.then(() => parent)
@@ -202,7 +204,7 @@ let releaseSpace = async (
                   .get(tree)!
               ),
           )
-          let release = await time('pin', () =>
+          let { files: release, kept } = await time('pin', () =>
             pinnedGit(
               ctx,
               space,
@@ -212,6 +214,7 @@ let releaseSpace = async (
               (sha) => incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
             ))
           live = release
+          pins.push(kept)
           staged.push({ commit, sourceCommit: made, files: release })
         }
         let fence: string | undefined
@@ -245,6 +248,7 @@ let releaseSpace = async (
               }),
           )
         }
+        await Promise.all(pins)
         releases.push(plans)
       })
     }
