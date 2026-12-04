@@ -505,7 +505,13 @@ export let spaceCommit = async (
         { ...split.row, commit: { ...split.row.commit, origin: commit.oid } },
         moved(split.app, MAIN, split.sha),
       ]),
-      { ...ref, $was: { ref: { commit: token(parent) } } },
+      {
+        ...ref,
+        // A root we built has only the apps in this release. There is no
+        // inherited history for the legacy erasure sweep to inspect.
+        ...parent == null ? { history_pruned: {} } : {},
+        $was: { ref: { commit: token(parent) } },
+      },
     ] satisfies Bundle[],
   }
 }

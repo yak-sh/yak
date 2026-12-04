@@ -11,7 +11,7 @@
       "component": true,
       "type": "object",
       "properties": {},
-      "description": "On a space's main branch: its history was walked and holds only paths of apps whose rows stand. A later erasure rewrites the history itself."
+      "description": "On a space's main branch: its history holds only paths of apps whose rows stand. It was either made from those apps or pruned. A later erasure rewrites the history itself."
     },
     "browser_run": {
       "$id": "urn:uuid:cb574823-d8cf-46f5-8eb8-91a1e82399c4",

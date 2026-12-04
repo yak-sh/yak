@@ -418,7 +418,15 @@ test('a space push writes only its new objects and clones and fetches see them',
     assert(commit)
     return commit
   }
+  let firstPacks = 0
+  let save = env.BLOBS.put.bind(env.BLOBS)
+  env.BLOBS.put = (key, body) => {
+    if (key == packKey(space)) firstPacks++
+    return save(key, body)
+  }
   await deploy(p, app, 1, { 'index.html': '<h1>first</h1>' }, true)
+  env.BLOBS.put = save
+  assertEquals(firstPacks, 1)
   let released = (await dir.app(space, app.slug))!
   await keepDeclaration(env, space, released, releaseOf(released), {
     vocab: {},

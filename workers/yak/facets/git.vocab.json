@@ -20,8 +20,8 @@
     "git_prune": {
       "effect": true,
       "created": ["ref"],
-      "target": ".ref.name=\"refs/heads/main\" .ref.app.space",
-      "description": "Once for each space's main branch, when it is made or owed by git_prunes: remove from a space's Git history every path under apps/ that no standing app holds, as an app erased before erasure rewrote history left behind; rebuild its clone pack and mark its main branch history_pruned."
+      "target": ".ref.name=\"refs/heads/main\" .ref.app.space !history_pruned",
+      "description": "Once for each unpruned main branch, when it is made or owed by git_prunes: remove from a space's Git history every path under apps/ that no standing app holds, as an app erased before erasure rewrote history left behind; rebuild its clone pack and mark its main branch history_pruned."
     }
   }
 }
