@@ -24,6 +24,7 @@ let page = () => {
     h('input', { name: 'note' }),
     h(MoreButton, { id, label: 'More for Recipes' }),
     h(ActionMenu, { id, label: 'Recipes', actions }),
+    h('div', { id: 'trash-recipes', popover: '' }),
   )
   let { document, window, Event } = parseHTML(
     `<html><body><ul>${renderToString(row)}</ul></body></html>`,
@@ -31,6 +32,10 @@ let page = () => {
   Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
   let menu = document.getElementById(id)!
   let shown = false
+  let dialog = false
+  Object.assign(document.getElementById('trash-recipes')!, {
+    showPopover: () => void (dialog = true),
+  })
   let focused = ''
   let toggled = (newState: string) =>
     menu.dispatchEvent(
@@ -70,6 +75,7 @@ let page = () => {
     menu,
     send,
     time,
+    opened: () => dialog,
     state: () => ({
       shown,
       focused,
@@ -138,16 +144,16 @@ test('a press on an item does it and closes the menu', async () => {
     configurable: true,
   })
   try {
-    let { $, menu, send, state } = page()
+    let { $, menu, send, state, opened } = page()
     send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
     send(menu.querySelector('[data-copy]')!, 'click')
     await Promise.resolve()
     equal(copied, ['https://jo.yaks.app/recipes/'])
     equal(state().shown, false)
-    // One that opens a dialog leaves the closing to the dialog.
+    // One that opens a dialog closes the menu, which the dialog replaces.
     send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
-    send(menu.querySelector('[popovertarget]')!, 'click')
-    equal(state().shown, true)
+    equal(send(menu.querySelector('[popovertarget]')!, 'click'), true)
+    equal([state().shown, opened()], [false, true])
   } finally {
     if (prior) Object.defineProperty(navigator, 'clipboard', prior)
     else delete (navigator as { clipboard?: unknown }).clipboard

@@ -171,10 +171,13 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     let { copy, share: link } = pressed.dataset
     if (copy != null) void navigator.clipboard?.writeText(copy)
     if (link != null) void share(link)
-    // A dialog it opens takes the menu's place; anything else closes it.
-    if (!pressed.hasAttribute('popovertarget') && open(menu)) {
-      menu.hidePopover()
-    }
+    // The menu closes, and a dialog it opens takes its place: opened by the
+    // press itself, the dialog would hold the menu open under it, its
+    // invoker's popover.
+    let dialog = pressed.getAttribute('popovertarget')
+    if (dialog) e.preventDefault()
+    if (open(menu)) menu.hidePopover()
+    if (dialog) doc.getElementById(dialog)?.showPopover()
   }, true)
 
   doc.addEventListener('keydown', (e) => {
