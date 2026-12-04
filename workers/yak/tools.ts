@@ -15,7 +15,7 @@ import { base64 } from './bytes.ts'
 import { decodeHTML } from 'entities'
 import { appTest } from './app-test.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
-import { groupBy, size } from '@yaks/fp'
+import { groupBy, lanes, size } from '@yaks/fp'
 import { type LinkRewriter, pageLinks } from '@yaks/platform/page-links'
 import { retried } from '@yaks/durable-object/resets'
 import { tell } from './operator-updates.ts'
@@ -400,6 +400,7 @@ import { an, invitedWords, room, send } from './invite.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
   fenced,
+  LANES,
   latest,
   overtaken,
   record,
@@ -2566,6 +2567,7 @@ export let released = async (
     over,
     keep = !!over,
     draft: asked = null,
+    files: pushed,
     rows = 'none',
     patience,
     repair = false,
@@ -2598,8 +2600,11 @@ export let released = async (
     keep?: boolean
     /** The draft this release is made of (written.ts `releasing`), which it
      * closes; none releases the live files again. A release of other files
-     * (`target`, `over`) takes none, and leaves every draft open. */
+     * (`target`, `over`, `files`) takes none, and leaves every draft open. */
     draft?: AppDraft | null
+    /** The files to release, pinned already, in place of a draft's: a space
+     * push releases what it carried with no draft between (`pinnedGit`). */
+    files?: Files
     /** Which rows the draft's preview wrote merge into the live ones
      * (app_deploy `rows`): none, the default, keeps them on its branch. */
     rows?: Rows
@@ -2624,7 +2629,7 @@ export let released = async (
     who = current.who
     store = current.store!
   }
-  let taken = target || over || keep ? null : asked
+  let taken = target || over || keep || pushed ? null : asked
   // Releases of one app take turns: each waits for the fence before it, and
   // one that took the fence or committed between this read and the take
   // moves the row, so the take reads it again and waits behind it.
@@ -2717,7 +2722,7 @@ export let released = async (
     // A draft discarded just before the fence was acquired may already
     // have a tombstone. Check it is open while this release holds it.
     if (taken) taken = await openDraft(ctx.dir, standing, taken.eid)
-    if (deferred && taken?.commit != deferred.sourceCommit) {
+    if (deferred && !pushed && taken?.commit != deferred.sourceCommit) {
       throw refuse('conflict', 'the pushed draft changed; retry')
     }
     // A deploy names the shas its draft holds, and a version put back that
@@ -2726,7 +2731,7 @@ export let released = async (
     // the draft read here is the one this release takes.
     // A version put back already has its index; what it no longer serves
     // of the release it replaces is kept for the pages open on that one.
-    let drafted = kept || target || over ? null : await c.time(
+    let drafted = kept || target || over || pushed ? null : await c.time(
       'staged',
       () => drafting(blobs, ctx.dir, standing, taken),
     )
@@ -2736,7 +2741,7 @@ export let released = async (
       ? await releaseFiles(ctx, target)
       : over
       ? await over(await served(blobs, standing, ctx.env))
-      : drafted!.files
+      : pushed ?? drafted!.files
     // A draft its preview already built releases that build rather than
     // asking the compiler for the same files again. A draft nobody previewed
     // or follows has no build to look for.
@@ -3588,6 +3593,49 @@ let admitted = async (
   await c.time('icon', () => iconed(env, app, sent))
   let stopped = await c.time('quota', () => fullAt(env, space, sent))
   if (stopped) throw refuse('limit', stopped)
+}
+
+/** A Git snapshot made ready to release with no draft between (a space
+ * push, git_receive.ts): each file the release it follows (`live`) lacks is
+ * checked as any write is and put at its content address, and the answer is
+ * the files the release serves, the snapshot with that release's build. */
+export let pinnedGit = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  files: Files,
+  live: Files,
+  read: NonNullable<import('@yaks/blob').Blobs['get']>,
+): Promise<Files> => {
+  let c = ctx.clock ?? clock()
+  let fresh = new Map(
+    Object.entries(files).filter(([path, sha]) => live[path] != sha),
+  )
+  let bytes = new Map<string, Uint8Array>()
+  await lanes(LANES)([...new Set(fresh.values())], async (sha) => {
+    let body = await read(sha)
+    if (!body) throw new Error(`git: no bytes stored under ${sha}`)
+    bytes.set(sha, body)
+  })
+  let changes = [...fresh].map(([path, sha]) => ({
+    path,
+    sha,
+    bytes: bytes.get(sha)!,
+    size: bytes.get(sha)!.length,
+  }))
+  await pictured(changes)
+  let gone = own(Object.keys(live)).filter((path) =>
+    !Object.hasOwn(files, path)
+  )
+    .map((path) => ({ path }))
+  await admitted(ctx.env, space, app, [...changes, ...gone], c)
+  let raw = r2RawObjects(ctx.env.BLOBS)
+  await c.time(
+    'pin',
+    () =>
+      lanes(LANES)([...bytes], ([sha, body]) => raw.put(addressed(sha), body)),
+  )
+  return withBuild(files, live)
 }
 
 /** Stage a Git snapshot through the same write admission and draft transaction

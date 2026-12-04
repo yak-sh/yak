@@ -27,11 +27,13 @@ import { type Ctx, reacquire } from './tool.ts'
 import {
   type DeferredRelease,
   paused,
+  pinnedGit,
   released,
   wroteGitDraft,
 } from './tools.ts'
 import { recordPush } from './versions.ts'
-import { ownBy } from './written.ts'
+import { ownBy, served as servedFiles } from './written.ts'
+import { r2RawObjects } from './lib/objects.ts'
 import { caught } from './defects.ts'
 import { waiting } from './lib/waits.ts'
 
@@ -163,7 +165,11 @@ let releaseSpace = async (
       await refusing(app.slug, async () => {
         let at = await reacquire(ctx, space, app)
         let standing = at.app!
-        let parent = await refAt(held(meta(ctx.env)), app.eid)
+        let [parent, served] = await Promise.all([
+          refAt(held(meta(ctx.env)), app.eid),
+          servedFiles(r2RawObjects(ctx.env.BLOBS), standing, ctx.env),
+        ])
+        let live = served
         let staged = []
         for (let { tree, commit } of versions) {
           let split = await time(
@@ -175,26 +181,21 @@ let releaseSpace = async (
             'tree',
             () => filesOf(() => atTree(ctx.env, tree)),
           )
-          let draft = await time('draft', () =>
-            wroteGitDraft(
+          let release = await time('pin', () =>
+            pinnedGit(
               ctx,
               space,
               standing,
-              at.who,
               files,
+              live,
               (sha) => incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
-              { commit: split.oid },
-              { opens: commit.oid },
             ))
-          staged.push({
-            commit,
-            sourceCommit: split.oid,
-            draft: draft.drafts.find((d) => d.eid == draft.draft)!,
-          })
+          live = release
+          staged.push({ commit, sourceCommit: split.oid, files: release })
         }
         let fence: string | undefined
         let plans: typeof releases[number] = []
-        for (let [i, { commit, sourceCommit, draft }] of staged.entries()) {
+        for (let [i, { commit, sourceCommit, files }] of staged.entries()) {
           let final = i == staged.length - 1
           let deferred: DeferredRelease = {
             sourceCommit,
@@ -215,7 +216,7 @@ let releaseSpace = async (
             'released',
             () =>
               released(ctx, space, standing, at.who, at.store!, {
-                draft,
+                files,
                 message: commit.message,
                 expectedVersion: standing.version ?? 0,
                 purgeInBackground: true,
