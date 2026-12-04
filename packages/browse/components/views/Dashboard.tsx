@@ -1,5 +1,4 @@
 /** @jsxImportSource react */
-import { Loading } from '@yaks/ui'
 import { awake, type Ent } from '../../types.ts'
 import { ent, sessionDetail } from '../../live.ts'
 import { block } from '@yaks/ui'
@@ -8,7 +7,8 @@ import { useQueryResult } from '../useQuery.ts'
 import { applicable } from '../registry.ts'
 import { tabOffers } from '../offers.ts'
 import { Waiting } from '../inspect.tsx'
-import { SubscriptionFailure } from '../SubscriptionFailure.tsx'
+import { Answer } from '@yaks/ux'
+import { answeredOf, retryOf } from '../answered.ts'
 import type { QueryResult } from '../useQuery.ts'
 
 // The Project Cockpit (D-14587): a project's facets in a fixed grid —
@@ -27,14 +27,17 @@ let Frame = block('div', 'Dash', {
   Badge: 'span',
   Rows: 'div',
   More: 'div',
-  Empty: 'div',
 })
-let { Cell, Name, Badge, Rows, More, Empty } = Frame
+let { Cell, Name, Badge, Rows, More } = Frame
 
 // Enough to glance; the facet's own view holds the rest.
 let CAP = 8
 // The claims whose sessions the sessions facet may draw.
 let CLAIMS = 32
+
+// The first of a cell's reads the server refused.
+let refusedRead = (reads: QueryResult[]) =>
+  reads.find((r) => r.subscription?.state.status == 'failed')?.subscription
 
 let Facet = (
   { name, ids, badge, reads = [] }: {
@@ -49,24 +52,24 @@ let Facet = (
       {name}
       {(badge ?? 0) > 0 && <Badge>{badge}</Badge>}
     </Name>
-    {reads.some((r) => r.subscription?.state.status == 'failed')
-      ? reads.map((r) =>
-        r.subscription && (
-          <SubscriptionFailure key={r.subscription.sub} read={r.subscription} />
-        )
-      )
-      : reads.some((r) => !r.ready)
-      ? <Loading />
-      : ids.length
-      ? (
+    <Answer
+      answered={answeredOf(ids, {
+        ready: reads.every((r) => r.ready),
+        subscription: refusedRead(reads),
+      })}
+      empty={`No ${name.toLowerCase()}`}
+      failed={`${name} could not load.`}
+      retry={retryOf(refusedRead(reads))}
+    >
+      {(shown) => (
         <Rows>
-          {ids.slice(0, CAP).map((id) => (
+          {shown.slice(0, CAP).map((id) => (
             <Entity key={id} eid={id} view='List.Tile' />
           ))}
-          {ids.length > CAP && <More>+{ids.length - CAP} more</More>}
+          {shown.length > CAP && <More>+{shown.length - CAP} more</More>}
         </Rows>
-      )
-      : <Empty>none</Empty>}
+      )}
+    </Answer>
   </Cell>
 )
 

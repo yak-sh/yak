@@ -9,15 +9,17 @@
  */
 import './kit.js'
 import { h, render } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 import { Button, Card, Empty, Form, Notice, Rows, Stack } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
 import {
+  Answer,
   type Bundle,
   Fields,
   type FieldSpec,
   putValue,
   Submit,
+  useAnswered,
   type Values,
 } from '@yaks/ux'
 import { SignatureRow } from './signature.ts'
@@ -29,7 +31,7 @@ type Signature = {
 }
 
 // client.js is served beside the page, so its address is resolved at runtime.
-let { apply, drafts, subscribe } = await import(
+let { default: app, apply, drafts } = await import(
   new URL('api/client.js', document.baseURI).href
 )
 let copy = await fetch('copy.json').then((r) => r.json())
@@ -123,38 +125,31 @@ let Sign = () => {
   })
 }
 
-/** Every signature, newest first. */
-let Book = () => {
-  let [signed, setSigned] = useState<Signature[]>()
-  useEffect(() => {
-    return subscribe('.signature&?created', (rows: Signature[]) =>
-      setSigned(
-        [...rows].sort((a, b) =>
+/** Every signature, newest first; until the book answers, that it is
+ * loading, and if it cannot, why. */
+let Book = () =>
+  h(Answer<Bundle>, {
+    answered: useAnswered(app, '.signature&?created'),
+    empty: [
+      h(Empty.Title, { key: 'title', ...say('empty.title') }),
+      h('p', { key: 'body', ...say('empty.body') }),
+    ],
+    failed: copy.failed,
+    children: (rows) =>
+      h(
+        Rows,
+        {},
+        (rows as Signature[]).toSorted((a, b) =>
           (b.created?.at ?? '').localeCompare(a.created?.at ?? '')
+        ).map((n) =>
+          h(SignatureRow, {
+            key: n.entity.eid,
+            ...n.signature,
+            when: n.created && relative(n.created.at, Date.now()),
+          })
         ),
-      ))
-  }, [])
-  if (!signed) return null
-  if (!signed.length) {
-    return h(
-      Empty,
-      {},
-      h(Empty.Title, say('empty.title')),
-      h('p', say('empty.body')),
-    )
-  }
-  return h(
-    Rows,
-    {},
-    signed.map((n) =>
-      h(SignatureRow, {
-        key: n.entity.eid,
-        ...n.signature,
-        when: n.created && relative(n.created.at, Date.now()),
-      })
-    ),
-  )
-}
+      ),
+  })
 
 render(
   h(Stack, {}, h(Card, {}, h(Sign, {})), h(Book, {})),

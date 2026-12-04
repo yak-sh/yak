@@ -35,7 +35,7 @@ never into the one screen that needs it first.
 | a chat or log that stays at the newest line and draws earlier ones   | `Conversation` (`@yaks/ux/conversation`)                                    |
 | a box to write in whose words survive a reload and a failed send     | `Conversation.Box`, over the host's [drafts](../draft/README.md)            |
 | a form kept as a draft until its save is answered, saying why not    | `Submit` with `Fields`; `bindSave` (`@yaks/ux/save`) on a server-drawn page |
-| live rows from a query                                               | `useRows`                                                                   |
+| a list that says loading, empty or could not load from its query     | `Answer` over `useAnswered`; `useRows` for the rows alone                   |
 | an edit shown at once, put back with the refusal's words if refused  | `useStoreEdit`                                                              |
 | a fold that remembers being open                                     | `Disclosure`, `Fold`                                                        |
 | rows put in order, or an entity moved between lists, by dragging     | `Order`, `drag`                                                             |

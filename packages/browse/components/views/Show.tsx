@@ -23,7 +23,7 @@ import {
 } from '../../live.ts'
 import { actionsAt } from '../nav.tsx'
 import { useBoardsOver, useQueryEids } from '../useQuery.ts'
-import { block } from '@yaks/ui'
+import { block, Loading } from '@yaks/ui'
 import { Stamp } from '../Stamp.tsx'
 import { Comments } from '@yaks/kernel/Comments'
 import { Dot } from '../Dot.tsx'
@@ -584,7 +584,7 @@ let ClaimLine = ({ session }: { session: string }) => {
         ? 'could not load'
         : claimant.ready
         ? 'unavailable'
-        : 'Loading…'}
+        : <Loading as='span' state='claim' />}
     </Claim>
   )
 }

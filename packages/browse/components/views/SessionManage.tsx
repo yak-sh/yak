@@ -8,8 +8,9 @@ import { Composer } from '@yaks/kernel/Comments'
 import { Entity } from '../Entity.tsx'
 import { load, providers } from '../Run.tsx'
 import { useModel } from '../subscriptions.ts'
-import { block, Loading } from '@yaks/ui'
-import { SubscriptionFailure } from '../SubscriptionFailure.tsx'
+import { block } from '@yaks/ui'
+import { Answer } from '@yaks/ux'
+import { answeredOf, retryOf } from '../answered.ts'
 import type { QueryResult } from '../useQuery.ts'
 import { useQueryResult } from '../useQuery.ts'
 
@@ -21,9 +22,8 @@ let Frame = block('div', 'SessionManage', {
   Group: 'details',
   Gist: 'summary',
   List: 'div',
-  Empty: 'span',
 })
-let { Input, Label, Related, Group, Gist, List, Empty } = Frame
+let { Input, Label, Related, Group, Gist, List } = Frame
 
 export let SessionInput = ({ e }: { e: Ent }) => {
   let current = useModel(e)
@@ -91,15 +91,17 @@ let Links = ({ name, read }: { name: string; read: QueryResult }) => (
   <Group>
     <Gist>{name} · {read.ready ? read.eids.length : '…'}</Gist>
     <List>
-      {read.subscription?.state.status == 'failed'
-        ? <SubscriptionFailure read={read.subscription} />
-        : !read.ready
-        ? <Loading />
-        : read.eids.length
-        ? read.eids.map((eid) => (
-          <Entity key={eid} eid={eid} view='Session.Related.List.Tile' />
-        ))
-        : <Empty>none</Empty>}
+      <Answer
+        answered={answeredOf(read.eids, read)}
+        empty={`No ${name.toLowerCase()}`}
+        failed={`${name} could not load.`}
+        retry={retryOf(read.subscription)}
+      >
+        {(eids) =>
+          eids.map((eid) => (
+            <Entity key={eid} eid={eid} view='Session.Related.List.Tile' />
+          ))}
+      </Answer>
     </List>
   </Group>
 )

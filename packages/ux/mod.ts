@@ -14,6 +14,9 @@
  *   `DisclosureMark`, a second way to open it; `Loading`, what a lazy one
  *   holds until opened; `disclosureAt`, `isOpen`,
  *   `disclosed`, its page eid and bundles, pure (./Disclosure.ts).
+ * - `Answer`: a query's rows, or that it is loading, empty or could not
+ *   load, from its `Answered` state (`useAnswered`); `Refused`, a read of
+ *   one entity that could not load (./Answer.ts).
  * - `Fields`: controlled inputs and repeat groups (./Fields.ts).
  * - `Submit`: loading, durable drafts and submission lifecycle (./Submit.ts).
  * - `Ux`, `useHost`, `Host`: what a page hands down, once per tree
@@ -95,7 +98,20 @@ export {
   TAKE,
   useFold,
 } from './Conversation.ts'
-export { useObserved, useRows, useStoreEdit, useWatch } from './rows.ts'
+export {
+  useAnswered,
+  useObserved,
+  useRows,
+  useStoreEdit,
+  useWatch,
+} from './rows.ts'
+export {
+  Answer,
+  type Answered,
+  type AnswerProps,
+  Refused,
+  type RefusedProps,
+} from './Answer.ts'
 export { Fields, type FieldSpec, type FieldsProps } from './Fields.ts'
 export {
   type Feedback,

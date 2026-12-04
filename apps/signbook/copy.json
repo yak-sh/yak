@@ -12,5 +12,6 @@
   "empty": {
     "title": "Nobody has signed yet",
     "body": "Be the first."
-  }
+  },
+  "failed": "The book could not load."
 }

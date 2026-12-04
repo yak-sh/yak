@@ -804,7 +804,7 @@ test('a board whose saved query cannot be read shows why', () => {
   try {
     assertEquals(root.querySelector('.Fault'), null)
     assertEquals(
-      root.querySelector('.SubscriptionFailure')?.textContent
+      root.querySelector('.ErrorNotice')?.textContent
         ?.includes('.limit takes a whole number'),
       true,
     )

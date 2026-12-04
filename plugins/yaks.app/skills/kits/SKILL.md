@@ -62,7 +62,7 @@ never writes its own scrolling, draft keeping or Enter handling:
 | a form kept as a draft until the store saves it, saying why not    | `Submit` with `Fields` (the visitors' book below)       |
 | a chat or log that stays at the newest line and draws earlier ones | `Conversation` from `@yaks/ux/conversation`             |
 | a box to write in whose words survive a reload and a failed send   | `Conversation.Box`, given the page's `drafts()`         |
-| live rows from the store                                           | `useRows(app, filter)`                                  |
+| a list that says loading, empty or could not load                  | `Answer` over `useAnswered(app, filter)`                |
 | an edit shown at once, put back with the store's words if refused  | `useStoreEdit(app, eid)`                                |
 | a fold that remembers being open                                   | `Disclosure`                                            |
 | rows put in order by dragging                                      | `Order`                                                 |
@@ -181,12 +181,13 @@ import { createRoot } from 'react-dom/client'
 import { Button, Card, Empty, Form, Notice, Rows, Stamp } from '@yaks/ui'
 import { relative } from '@yaks/ui/relative'
 import {
+  Answer,
   type Bundle,
   Fields,
   type FieldSpec,
   putValue,
   Submit,
-  useRows,
+  useAnswered,
   type Values,
 } from '@yaks/ux'
 
@@ -294,38 +295,37 @@ let Sign = () => {
   })
 }
 
-/** Every signature, newest first. */
-let Book = () => {
-  let rows = useRows(app, '.signature&?created') as Signature[]
-  let signed = [...rows].sort((a, b) =>
-    (b.created?.at ?? '').localeCompare(a.created?.at ?? '')
-  )
-  if (!signed.length) {
-    return h(
-      Empty,
-      {},
-      h(Empty.Title, say('empty.title')),
-      h('p', say('empty.body')),
-    )
-  }
-  return h(
-    Rows,
-    {},
-    signed.map((n) =>
+/** Every signature, newest first; until the book answers, that it is
+ * loading, and if it cannot, why. */
+let Book = () =>
+  h(Answer<Bundle>, {
+    answered: useAnswered(app, '.signature&?created'),
+    empty: [
+      h(Empty.Title, { key: 'title', ...say('empty.title') }),
+      h('p', { key: 'body', ...say('empty.body') }),
+    ],
+    failed: copy.failed,
+    children: (rows) =>
       h(
-        Rows.Item,
-        { key: n.entity.eid },
-        h(
-          Rows.Main,
-          {},
-          h(Rows.Name, {}, n.signature.name),
-          h(Rows.Meta, {}, n.signature.message),
+        Rows,
+        {},
+        (rows as Signature[]).toSorted((a, b) =>
+          (b.created?.at ?? '').localeCompare(a.created?.at ?? '')
+        ).map((n) =>
+          h(
+            Rows.Item,
+            { key: n.entity.eid },
+            h(
+              Rows.Main,
+              {},
+              h(Rows.Name, {}, n.signature.name),
+              h(Rows.Meta, {}, n.signature.message),
+            ),
+            n.created ? h(Stamp, {}, relative(n.created.at, Date.now())) : null,
+          )
         ),
-        n.created ? h(Stamp, {}, relative(n.created.at, Date.now())) : null,
-      )
-    ),
-  )
-}
+      ),
+  })
 
 createRoot(document.getElementById('app')!).render(
   h('div', {}, h(Card, {}, h(Sign, {})), h(Book, {})),
@@ -367,6 +367,12 @@ Static HTML apps can import `actionError(control, message)`,
 styles it needs.
 
 ## Parts for a list
+
+A list read from the store is drawn through `Answer` from `@yaks/ux`, given
+`useAnswered(app, filter)`: it says `Loading…` until the store answers, draws
+`Empty` with what `empty` holds when it answered nothing, and an `ErrorNotice`
+with the store's reason when it refused, so the page draws only the rows. Rows
+already on screen stay while the next answer comes.
 
 A list of entries is `Rows`, one `Rows.Item` each: `Rows.Main` holding the
 entry's `Rows.Name` over its `Rows.Meta`, and `Rows.Actions` for buttons that

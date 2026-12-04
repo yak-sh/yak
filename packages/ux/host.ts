@@ -37,6 +37,10 @@ export type Front = {
   mutate: (bundles: Bundle[]) => unknown
   watch: (query: string) => {
     value: Bundle[]
+    /** the first answer has arrived; a watch without it always has */
+    readonly ready?: boolean
+    /** why the query was refused */
+    readonly refused?: string
     subscribe: (fn: (rows: Bundle[]) => void) => () => void
     close?: () => void
   }

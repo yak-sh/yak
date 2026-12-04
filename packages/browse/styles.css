@@ -1772,9 +1772,6 @@ a[data-ref]:hover {
   color: var(--text);
   overflow-wrap: anywhere;
 }
-.SessionManage_Empty {
-  color: var(--muted);
-}
 .SessionManage_Input {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2497,8 +2494,7 @@ a[data-ref]:hover {
   display: grid;
   gap: 2px;
 }
-.Dash_More,
-.Dash_Empty {
+.Dash_More {
   color: var(--muted);
   font-size: var(--small);
 }

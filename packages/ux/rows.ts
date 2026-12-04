@@ -10,14 +10,42 @@ import { useStore } from '@yaks/ui/store'
 import { useCallback, useEffect, useMemo } from 'react'
 import type { Bundle } from '@yaks/graph'
 import type { Front } from './host.ts'
+import type { Answered } from './Answer.ts'
+
+/** Read a query live from a page graph or the app's store client: its rows,
+ * whether its first answer has arrived, and why it was refused, for `Answer`
+ * to draw. The hook owns the subscription for as long as the component needs
+ * it. A watch that says nothing of its readiness (a page's own graph) is
+ * ready. */
+export let useAnswered = (
+  front: Pick<Front, 'watch'>,
+  query: string,
+): Answered => {
+  let watch = useMemo(() => front.watch(query), [front, query])
+  useEffect(() => () => watch.close?.(), [watch])
+  let read = useMemo(() => {
+    let last: Answered | undefined
+    return () => {
+      let { value: rows, refused } = watch
+      let ready = refused === undefined && (watch.ready ?? true)
+      if (
+        last?.rows !== rows || last.ready !== ready ||
+        last.refused !== refused
+      ) last = { rows, ready, refused }
+      return last
+    }
+  }, [watch])
+  let subscribe = useCallback(
+    (wake: () => void) => watch.subscribe(wake),
+    [watch],
+  )
+  return useStore(subscribe, read)
+}
 
 /** Read matching bundles live from a page graph or the app's store client.
  * The hook owns the subscription for as long as the component needs it. */
-export let useRows = (front: Pick<Front, 'watch'>, query: string): Bundle[] => {
-  let watch = useMemo(() => front.watch(query), [front, query])
-  useEffect(() => () => watch.close?.(), [watch])
-  return useWatch(watch)
-}
+export let useRows = (front: Pick<Front, 'watch'>, query: string): Bundle[] =>
+  useAnswered(front, query).rows
 
 /** Read a watch already held by the host without taking over its lifetime. */
 export let useWatch = <T>(watch: {

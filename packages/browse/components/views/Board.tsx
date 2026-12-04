@@ -22,8 +22,9 @@ import { fieldsOf, orderOf, parseQuery, windowOf } from '../../query.ts'
 import { drafts, useDraft } from '@yaks/draft/input'
 import { bundlesOf } from '../../wire.ts'
 import { useBoardTally } from '../subscriptions.ts'
-import { SubscriptionFailure } from '../SubscriptionFailure.tsx'
-import { block, Field, Loading } from '@yaks/ui'
+import { answeredOf, retryOf } from '../answered.ts'
+import { block, Field } from '@yaks/ui'
+import { Answer } from '@yaks/ux'
 import { Dot } from '../Dot.tsx'
 import { Prio } from '../Prio.tsx'
 import { useFilteredQuery } from '../Filter.tsx'
@@ -228,41 +229,27 @@ export let Board = ({ e }: { e: Ent }) => {
   // query at read time only — drops and quick-adds still adopt from
   // board.query alone, so a glance never leaks into what a filed task
   // carries.
-  let failed = boardRead?.state.status == 'failed' ? boardRead : undefined
-  if (failed) {
-    return (
-      <Frame elRef={root}>
-        <SubscriptionFailure read={failed} />
-      </Frame>
-    )
-  }
-  if (invalid) return <Frame elRef={root}>bad query: {invalid}</Frame>
-  let tasks: Ent[]
-  try {
-    tasks = [...new Set(pages.flatMap((p) => p.eids))].map(ent)
-  } catch (err) {
-    return (
-      <Frame elRef={root}>
-        bad query: {String(err instanceof Error ? err.message : err)}
-      </Frame>
-    )
-  }
   let screen = me ? clientSubscription(me) : undefined
   let row = me ? foldFor(me, e.eid) : null
-  if (screen?.state.status == 'failed') {
-    return (
-      <Frame elRef={root}>
-        <SubscriptionFailure read={screen} />
-      </Frame>
-    )
+  let tasks: Ent[] = []
+  let broken = invalid
+  if (!broken) {
+    try {
+      tasks = [...new Set(pages.flatMap((p) => p.eids))].map(ent)
+    } catch (err) {
+      broken = String(err instanceof Error ? err.message : err)
+    }
   }
-  if (screen?.state.status == 'loading') {
-    return (
-      <Frame elRef={root}>
-        <Loading>Loading board preferences…</Loading>
-      </Frame>
-    )
-  }
+  // The board answers its columns once this client's folds have arrived, or
+  // is refused: a bad query, a column's refusal, or the folds'.
+  let refusal = boardRead ?? screen
+  let folds = screen?.state.status != 'loading'
+  let columns = broken
+    ? { rows: [], ready: false, refused: broken }
+    : answeredOf(folds ? [...statuses] : [], {
+      ready: folds,
+      subscription: refusal,
+    })
   let folded = new Set(
     String(row?.statuses ?? '').split(',').filter(Boolean),
   )
@@ -357,92 +344,108 @@ export let Board = ({ e }: { e: Ent }) => {
 
   return (
     <Frame elRef={root}>
-      {statuses.map((s, i) => {
-        let list = tasks.filter((k) => k.task && statusOf(k) == s).sort(order)
-        let read = pages[i]
-        let win = read.subscription
-          ? subWindow(read.subscription.sub)
-          : undefined
-        let total = counts?.[s] ?? win?.total ?? list.length
-        let bound = windowOf(parseQuery(query)).limit
-        let more = Math.max(
-          0,
-          Math.min(total, bound ?? Infinity) - list.length,
-        )
-        let grow = () => {
-          if (!read.ready || !more) return
-          setLimits((ls) => ({
-            ...ls,
-            [s]: Math.max(pageSize, ls[s] ?? 0) + pageSize,
-          }))
-        }
-        return (
-          <Col
-            key={s}
-            mod={folded.has(s) && 'folded'}
-            // the drop target cancels dragover ITSELF — leaning on an
-            // ancestor's cancel is how fullscreen boards lost their drops
-            onDragOver={(ev: DragEvent) => ev.preventDefault()}
-            onDrop={(ev: DragEvent & { currentTarget: HTMLElement }) =>
-              drop(ev, s)}
-          >
-            <ColName onDoubleClick={() => fold(s)}>
-              <Dot status={s} />
-              {s}
-              <Count>
-                {counts?.[s] ?? win?.total ?? (read.ready ? list.length : '…')}
-              </Count>
-              {!folded.has(s) && adding != s && !drafted(s) && (
-                <Add onClick={() => setAdding(s)} title={`new ${s} task`}>
-                  +
-                </Add>
-              )}
-            </ColName>
-            {!folded.has(s) && (adding == s || drafted(s)) && (
-              <QuickAdd
-                dkey={addKey(e.eid, s)}
-                file={(text) => create(s, list, text)}
-                close={() => setAdding('')}
-                focus={adding == s}
-              />
-            )}
-            {!folded.has(s) && (
-              <Scroll
-                onScroll={(ev: Event) => {
-                  let node = ev.currentTarget as HTMLElement
-                  if (
-                    node.scrollHeight - node.scrollTop - node.clientHeight < 160
-                  ) grow()
-                }}
+      <Answer
+        answered={columns}
+        empty='No columns'
+        loading='Loading board preferences…'
+        failed='The board could not load.'
+        retry={retryOf(refusal)}
+      >
+        {(cols) =>
+          cols.map((s, i) => {
+            let list = tasks.filter((k) => k.task && statusOf(k) == s).sort(
+              order,
+            )
+            let read = pages[i]
+            let win = read.subscription
+              ? subWindow(read.subscription.sub)
+              : undefined
+            let total = counts?.[s] ?? win?.total ?? list.length
+            let bound = windowOf(parseQuery(query)).limit
+            let more = Math.max(
+              0,
+              Math.min(total, bound ?? Infinity) - list.length,
+            )
+            let grow = () => {
+              if (!read.ready || !more) return
+              setLimits((ls) => ({
+                ...ls,
+                [s]: Math.max(pageSize, ls[s] ?? 0) + pageSize,
+              }))
+            }
+            return (
+              <Col
+                key={s}
+                mod={folded.has(s) && 'folded'}
+                // the drop target cancels dragover ITSELF — leaning on an
+                // ancestor's cancel is how fullscreen boards lost their drops
+                onDragOver={(ev: DragEvent) => ev.preventDefault()}
+                onDrop={(ev: DragEvent & { currentTarget: HTMLElement }) =>
+                  drop(ev, s)}
               >
-                {list.map((k) => (
-                  <Item
-                    key={k.eid}
-                    draggable
-                    data-eid={k.eid}
-                    onDragStart={(ev: DragEvent) => dragData(ev, k.eid, 'Full')}
-                  >
-                    <Entity eid={k.eid} view='Board.List.Tile' />
-                  </Item>
-                ))}
-                {!read.ready && (
-                  <Loading>
-                    {list.length ? 'Loading more…' : 'Loading…'}
-                  </Loading>
+                <ColName onDoubleClick={() => fold(s)}>
+                  <Dot status={s} />
+                  {s}
+                  <Count>
+                    {counts?.[s] ?? win?.total ??
+                      (read.ready ? list.length : '…')}
+                  </Count>
+                  {!folded.has(s) && adding != s && !drafted(s) && (
+                    <Add onClick={() => setAdding(s)} title={`new ${s} task`}>
+                      +
+                    </Add>
+                  )}
+                </ColName>
+                {!folded.has(s) && (adding == s || drafted(s)) && (
+                  <QuickAdd
+                    dkey={addKey(e.eid, s)}
+                    file={(text) => create(s, list, text)}
+                    close={() => setAdding('')}
+                    focus={adding == s}
+                  />
                 )}
-                {read.ready && more > 0 && (
-                  <More
-                    type='button'
-                    onClick={grow}
+                {!folded.has(s) && (
+                  <Scroll
+                    onScroll={(ev: Event) => {
+                      let node = ev.currentTarget as HTMLElement
+                      if (
+                        node.scrollHeight - node.scrollTop - node.clientHeight <
+                          160
+                      ) grow()
+                    }}
                   >
-                    +{more} more
-                  </More>
+                    <Answer
+                      answered={answeredOf(list, read)}
+                      empty={`No ${s} tasks`}
+                      loading={list.length ? 'Loading more…' : 'Loading…'}
+                    >
+                      {(rows) => (
+                        <>
+                          {rows.map((k) => (
+                            <Item
+                              key={k.eid}
+                              draggable
+                              data-eid={k.eid}
+                              onDragStart={(ev: DragEvent) =>
+                                dragData(ev, k.eid, 'Full')}
+                            >
+                              <Entity eid={k.eid} view='Board.List.Tile' />
+                            </Item>
+                          ))}
+                          {read.ready && more > 0 && (
+                            <More type='button' onClick={grow}>
+                              +{more} more
+                            </More>
+                          )}
+                        </>
+                      )}
+                    </Answer>
+                  </Scroll>
                 )}
-              </Scroll>
-            )}
-          </Col>
-        )
-      })}
+              </Col>
+            )
+          })}
+      </Answer>
     </Frame>
   )
 }

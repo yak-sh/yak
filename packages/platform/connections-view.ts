@@ -16,6 +16,7 @@ import {
   type ComponentProps,
   createContext,
   createElement as h,
+  Fragment,
   type ReactElement,
   type ReactNode as Kids,
   useContext,
@@ -28,6 +29,7 @@ import { Cards } from '@yaks/ui/Cards'
 import { Check } from '@yaks/ui/Check'
 import { Chip } from '@yaks/ui/Chip'
 import { Chips } from '@yaks/ui/Chips'
+import { Empty } from '@yaks/ui/Empty'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
@@ -42,7 +44,7 @@ import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
 import { Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
-import { Save } from '@yaks/ux'
+import { Answer, Save } from '@yaks/ux'
 import { type Host, spaceHost } from './host.ts'
 import { FRIENDS_ACCESS } from './app-friends.ts'
 import { enabling, integrationLogo, managePath } from './routes.ts'
@@ -887,13 +889,14 @@ let credentialTrash = (
         className: 'Connection_TrashItems',
         hidden: !open,
       },
-      !open
-        ? null
-        : !cards
-        ? h(Loading, { as: 'p', state: 'trash' }, 'Loading trash…')
-        : cards.length
-        ? h(Cards, null, cards)
-        : h(Card.Sub, null, 'No saved credentials in the trash.'),
+      open &&
+        h(Answer<Kids>, {
+          answered: { rows: cards ?? [], ready: !!cards },
+          empty: 'No saved credentials in the trash.',
+          loading: 'Loading trash…',
+          name: 'trash',
+          children: (kept) => h(Cards, null, kept),
+        }),
     ),
   )
 
@@ -1101,6 +1104,9 @@ let mcpStatus = (s: McpPage['servers'][number]) =>
     ? status(...MCP_STATE[s.status])
     : status('Off')
 
+// A tool a server offers, which a person may allow.
+type Tool = NonNullable<NonNullable<McpPage['tools']>['list']>[number]
+
 let mcpLine = (s: McpPage['servers'][number]) =>
   s.machine ? `${s.url} on your machine` : s.url
 
@@ -1119,16 +1125,21 @@ let mcpDetails = (
     if (!t) {
       return h(Button, { href: chooseTools, mod: 'quiet' }, 'Choose its tools')
     }
-    if (t.failed) {
-      return h(
-        ErrorNotice,
-        null,
-        'The tools could not load. Refresh the page to try again.',
-      )
-    }
-    return form([
+    return h(Answer<Tool>, {
+      answered: {
+        rows: t.list ?? [],
+        ready: true,
+        refused: t.failed && 'Refresh the page to try again.',
+      },
+      empty: 'This server offers no tools',
+      failed: 'The tools could not load.',
+      children: (list) => toolsForm(list),
+    })
+  }
+  let toolsForm = (list: Tool[]) =>
+    form([
       h(Card.Sub, null, 'The tools your agents and apps may use:'),
-      t.list!.map((tool) =>
+      list.map((tool) =>
         h(
           Check,
           null,
@@ -1144,7 +1155,6 @@ let mcpDetails = (
       ),
       h(Form.Actions, null, press('mcp-tools', 'Save tools', false)),
     ])
-  }
   let head = h(Modal.Head, {
     title: s.name,
     mark: logo(s),
@@ -1718,27 +1728,33 @@ export let connectionsView = (
     to.searchParams.set('q', k.name)
     return h(Chip, { key: k.name, href: pathOf(to) }, k.label)
   }
-  let found = cat && cat.q != q
-    ? h(Loading, { as: 'p', state: 'connection-search' }, 'Searching…')
-    : cat?.q
-    ? [
-      h(
-        Card.Sub,
-        null,
-        cat.matched
-          ? cat.matched > cat.found.length
-            ? `The first ${cat.found.length} of ${
+  // A search answers once the catalog has answered what was typed.
+  let found = cat && (cat.q != q || cat.q)
+    ? h(Answer<CatalogEntry>, {
+      answered: { rows: cat.q == q ? cat.found : [], ready: cat.q == q },
+      empty: [
+        h(Empty.Title, { key: 'title' }, `No connections match “${cat.q}”`),
+        h('p', { key: 'add' }, 'You can add an API key below.'),
+      ],
+      loading: 'Searching…',
+      name: 'connection-search',
+      children: (shown) => [
+        h(
+          Card.Sub,
+          { key: 'matched' },
+          cat.matched > shown.length
+            ? `The first ${shown.length} of ${
               count(cat.matched)
             } connections matching “${cat.q}”.`
             : `${
               cat.matched == 1
                 ? 'One connection matches'
                 : `${cat.matched} connections match`
-            } “${cat.q}”.`
-          : `No connections match “${cat.q}”. You can add an API key below.`,
-      ),
-      grid(cat.found.map(tile)),
-    ]
+            } “${cat.q}”.`,
+        ),
+        h(Fragment, { key: 'found' }, grid(shown.map(tile))),
+      ],
+    })
     : cat
     ? [
       group('Featured', grid(cat.featured.map(tile))),

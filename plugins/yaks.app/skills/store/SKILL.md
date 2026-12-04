@@ -1,6 +1,6 @@
 ---
 name: store
-description: "Frontend Data (yaks.app). The @yaks/client frontend data API at ./api/client.js. Live reads with useRows, watch and subscribe, shared writes with apply, snapshots with readOnce, search, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; the created.by author stamp on a row; shared work queues for people and agents; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
+description: "Frontend Data (yaks.app). The @yaks/client frontend data API at ./api/client.js. Live reads with useAnswered and Answer, watch and subscribe, shared writes with apply, snapshots with readOnce, search, upload, digest, me, the outbox of unsaved writes, friends for the person's yaks.app friends and inviting one, morph for drawing rows in place, qr for SVG QR codes and store(base) for another app's store; the bundle of components a write sends; patching and deleting; compare-and-set with $was so two writers cannot both spend one value; read and write access; the created.by author stamp on a row; shared work queues for people and agents; seed.json seed data and store_load imports; and the HTTP endpoints underneath."
 ---
 
 # Frontend Data
@@ -11,20 +11,27 @@ Every app has its own graph of data, the app's **store**. The platform serves
 
 ## Live data and collaboration
 
-On a kit page, read the rows the component renders with `useRows()`. It opens
-and closes the live query as the component mounts and unmounts.
+On a kit page, read the query the component draws with `useAnswered()` and draw
+it through `Answer`. The hook opens and closes the live query as the component
+mounts and unmounts; `Answer` says the list is loading until the store answers,
+empty when it answered nothing, and why when it refused, and draws the rows
+otherwise. `useRows()` gives the rows alone.
 
 ```ts ignore
-import { useRows } from '@yaks/ux'
+import { createElement as h } from 'react'
+import { Answer, useAnswered } from '@yaks/ux'
 
 let { default: app } = await import(
   new URL('api/client.js', document.baseURI).href
 )
 
-let Recipes = () => {
-  let recipes = useRows(app, '.recipe&?doc')
-  return drawRecipes(recipes)
-}
+let Recipes = () =>
+  h(Answer, {
+    answered: useAnswered(app, '.recipe&?doc'),
+    empty: 'No recipes yet',
+    failed: 'The recipes could not load.',
+    children: drawRecipes,
+  })
 ```
 
 On a plain JavaScript page, `subscribe(filter, draw)` gives the view its initial
@@ -245,7 +252,7 @@ message if it refused the query. An aggregate query puts its answer in
     recipes.close()
 
 Identical queries on one client share a subscription. Kit components use
-`useRows(app, filter)` to manage the watch and render its rows.
+`useAnswered(app, filter)` to manage the watch, and `Answer` to draw it.
 
 ### readOnce(filter)
 

@@ -228,8 +228,9 @@ questions and handoffs, so work can resume in another session. See ${
     url(env, '/docs/store.md#shared-work-queues')
   }.
 
-Use @yaks/client at ./api/client.js. Read with useRows(app, filter) on kit
-pages. Plain JavaScript pages use:
+Use @yaks/client at ./api/client.js. On kit pages, draw a list with
+Answer over useAnswered(app, filter), which says loading, empty or could not
+load. Plain JavaScript pages use:
 
   import { apply, me, mint, subscribe } from './api/client.js'
 

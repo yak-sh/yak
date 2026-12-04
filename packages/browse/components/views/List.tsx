@@ -12,7 +12,8 @@ import {
   subWindow,
 } from '../../live.ts'
 import { orderOf, parseQuery, windowOf } from '../../query.ts'
-import { block, Button, Loading, Rows } from '@yaks/ui'
+import { block, Button, Rows } from '@yaks/ui'
+import { Answer } from '@yaks/ux'
 import { menuAt } from '../nav.tsx'
 import { useFilteredQuery, usePassOf } from '../Filter.tsx'
 import { dragData } from '../drag.ts'
@@ -22,7 +23,7 @@ import { useDerived } from '../read.ts'
 import { Id } from './Inline.tsx'
 import { Entity } from '../Entity.tsx'
 import { slot, tileLink, type TileProps, tileTitle } from '../Tile.tsx'
-import { SubscriptionFailure } from '../SubscriptionFailure.tsx'
+import { answeredOf, retryOf } from '../answered.ts'
 
 // A canvas as a linear list — every pinned card's target, one summary row
 // each, id chips linking through. The mobile answer to a spatial plane.
@@ -34,29 +35,27 @@ export let List = ({ e }: { e: Ent }) => {
   // those rows itself — nothing else subscribes them (T-22371).
   let ps = usePinned(e.eid)
   usePinTargets(ps)
-  if (pass.subscription?.state.status == 'failed') {
-    return (
-      <Rows>
-        <SubscriptionFailure read={pass.subscription} />
-      </Rows>
-    )
-  }
+  let shown = ps.toSorted((a, b) => b.z - a.z).filter((p) => pass(p.target))
   return (
     <Rows>
-      {!pass.ready && <Loading />}
-      {ps
-        .toSorted((a, b) => b.z - a.z)
-        .filter((p) => pass(p.target))
-        .map((p) => (
-          <Rows.Item
-            key={p.eid}
-            draggable={capable('canvas')}
-            onDragStart={(ev: DragEvent) =>
-              dragData(ev, p.target, p.view, p.w, p.eid)}
-          >
-            <Entity eid={p.target} view='List.Tile' />
-          </Rows.Item>
-        ))}
+      <Answer
+        answered={answeredOf(shown, pass)}
+        empty='Nothing on this canvas'
+        failed='The canvas could not load.'
+        retry={retryOf(pass.subscription)}
+      >
+        {(pins) =>
+          pins.map((p) => (
+            <Rows.Item
+              key={p.eid}
+              draggable={capable('canvas')}
+              onDragStart={(ev: DragEvent) =>
+                dragData(ev, p.target, p.view, p.w, p.eid)}
+            >
+              <Entity eid={p.target} view='List.Tile' />
+            </Rows.Item>
+          ))}
+      </Answer>
     </Rows>
   )
 }
@@ -154,7 +153,6 @@ export let QueryList = (
     node.addEventListener('scroll', scroll)
     return () => node.removeEventListener('scroll', scroll)
   }, [more, size, limit, page.ready])
-  let failed = boardRead?.state.status == 'failed' ? boardRead : undefined
   let rows = useDerived(() => {
     try {
       let listed = boardPost({ eid }, false, page.eids)
@@ -165,14 +163,11 @@ export let QueryList = (
       return undefined
     }
   }, [eid, saved, page.eids])
-  if (failed) {
-    return (
-      <Rows elRef={root} mod='ruled'>
-        <SubscriptionFailure read={failed} />
-      </Rows>
-    )
-  }
-  if (!rows) return <Rows elRef={root} />
+  let answered = answeredOf(rows ?? [], {
+    ready: page.ready,
+    subscription: boardRead,
+  })
+  if (!rows && !answered.refused) return <Rows elRef={root} />
   // The member sub is a WINDOW now (live.ts boardLine), so `rows` is a page of
   // the board and not the board. "+N more" counts against the total the server
   // STATED, or the feed would say "+300 more" while four thousand match — the
@@ -180,27 +175,35 @@ export let QueryList = (
   // part of this page's query, so the total follows it too.
   return (
     <Rows elRef={root} mod='ruled' aria-busy={!page.ready}>
-      {rows.map((eid) => (
-        // a feed row dragged onto a canvas spawns the entity as a card
-        <Rows.Item
-          key={eid}
-          draggable={capable('canvas')}
-          onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
-        >
-          <Entity eid={eid} view='Feed.List.Tile' />
-        </Rows.Item>
-      ))}
-      {!page.ready && (
-        <Loading>{rows.length ? 'Loading more…' : 'Loading…'}</Loading>
-      )}
-      {page.ready && !rows.length && <Rows.More>No results.</Rows.More>}
-      {page.ready && more > 0 && (
-        <Rows.More>
-          <Button type='button' mod='quiet' onClick={grow}>
-            Load more{total != null && ` (${more} remaining)`}
-          </Button>
-        </Rows.More>
-      )}
+      <Answer
+        answered={answered}
+        empty='No results'
+        loading={rows?.length ? 'Loading more…' : 'Loading…'}
+        failed='The list could not load.'
+        retry={retryOf(boardRead)}
+      >
+        {(eids) => (
+          <>
+            {eids.map((eid) => (
+              // a feed row dragged onto a canvas spawns the entity as a card
+              <Rows.Item
+                key={eid}
+                draggable={capable('canvas')}
+                onDragStart={(ev: DragEvent) => dragData(ev, eid, 'Full')}
+              >
+                <Entity eid={eid} view='Feed.List.Tile' />
+              </Rows.Item>
+            ))}
+            {page.ready && more > 0 && (
+              <Rows.More>
+                <Button type='button' mod='quiet' onClick={grow}>
+                  Load more{total != null && ` (${more} remaining)`}
+                </Button>
+              </Rows.More>
+            )}
+          </>
+        )}
+      </Answer>
     </Rows>
   )
 }

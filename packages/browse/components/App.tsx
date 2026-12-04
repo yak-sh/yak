@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useObserved } from '@yaks/ux'
+import { Refused, useObserved } from '@yaks/ux'
 import { useDerived } from './read.ts'
 import { InspectPage, PagePart, PastPage } from './inspect.tsx'
 import { hosting } from '../hosting.ts'
@@ -50,7 +50,7 @@ import {
 } from './Navigation.tsx'
 import { QueryList } from './views/List.tsx'
 import { Id } from './views/Inline.tsx'
-import { SubscriptionFailure } from './SubscriptionFailure.tsx'
+import { refusalOf, retryOf } from './answered.ts'
 import { Configuration } from './Configuration.tsx'
 import { New } from './New.tsx'
 import { Peek } from './Peek.tsx'
@@ -287,7 +287,13 @@ export let Page = ({ at }: { at: string }) => {
             )
             : <Lost at={at} />
           : read?.state.status == 'failed'
-          ? <SubscriptionFailure read={read} />
+          ? (
+            <Refused
+              failed='This page could not load.'
+              refused={refusalOf(read)!}
+              retry={retryOf(read)}
+            />
+          )
           : read && !read.ready
           ? <Loading />
           : past && e
