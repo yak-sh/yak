@@ -348,8 +348,9 @@ for a particular reference.
 | `.limit=200`             | at most 200 entities; `0` requests none                                         |
 | `.after=13882`           | continue past one entity, by number, human id, eid, or unique eid prefix        |
 
-`.with=` is an alias for `.fields=`. `.sort=` is an alias for `.order=`,
-including the `[last]` qualifier. `.take=` is an alias for `.limit=`. Write
+`.with=` and `.select=` are aliases for `.fields=`. `.sort=` is an alias for
+`.order=`, including the `[last]` qualifier. `.take=` is an alias for `.limit=`.
+Each `.fields=` entry may start with a dot, as in `.fields=.doc.title`. Write
 filters directly, as in `.task.status=open`.
 
 A property path through a reference in `.fields` requests what it reaches as its

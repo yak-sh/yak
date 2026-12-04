@@ -246,6 +246,8 @@ for (
     ['.space{slug="chata"}', '.space.slug="chata"'],
     ['.app{name:"menu"} .doc', '.app.name="menu" .doc'],
     ['.space{slug="claude review"}', '.space.slug="claude review"'],
+    ['.check&.select=check.note', '.check&.fields=check.note'],
+    ['.doc .fields=doc.title,.doc.body~', '.doc .fields=doc.title,doc.body~'],
   ]
 ) {
   test(`${q} reads as ${means}`, () => assertEquals(parse(q), parse(means)))
@@ -305,7 +307,7 @@ refused([
   ['.order=tool_refusal.at:desc', 'is written .order=-tool_refusal.at'],
   ['.tally=.filed.project', 'with no leading dot: .tally=filed.project'],
   ['.distinct=filed.', '.distinct=filed.project'],
-  ['.fields=doc.title,.doc.body', 'with no leading dot: .fields=pin.x,pin.y'],
+  ['.doc .fields>doc.title', 'Try q: ".doc .fields=doc.title"'],
   // an operator with spaces around it is refused with the clause it was part of
   [
     '.entity ~= mossvale',
@@ -445,7 +447,11 @@ test('text: false refuses a bare word', () => {
     parse('.doc, *task', { text: false }),
     and(present('doc'), mutable('task')),
   )
-  assertThrows(() => parse('.doc hello', { text: false }), Error, 'not words')
+  assertThrows(
+    () => parse('.doc hello', { text: false }),
+    SyntaxError,
+    `Try q: ${JSON.stringify('.doc "hello"')}`,
+  )
   // quoting is how a strict query still asks for a word
   assertEquals(parse('"hello"', { text: false }), and(text('hello')))
 })
@@ -516,14 +522,22 @@ test('refusals', () => {
   assertThrows(() => parse('?doc[x]'), Error, 'not a clause')
 })
 
-// A path with no operator the grammar has is refused with the ones it has.
-test('.doc.title^cake is refused with the operators', () => {
-  assertThrows(
-    () => parse('.doc.title^cake'),
-    SyntaxError,
-    'not a clause: .doc.title^cake; an operator is one of = != ~= < <= > >=',
-  )
-})
+refused([
+  [
+    '.task (.doc.title^cake | .doc.title~pie) .limit=5',
+    'Try q: ".task (.doc.title=cake | .doc.title~=pie) .limit=5"',
+  ],
+  ['.task .fields:doc.title', 'Try q: ".task .fields=doc.title"'],
+  [
+    '.task.status=open, .doc.title^cake',
+    'Try q: ".task.status=open, .doc.title=cake"',
+  ],
+  [
+    '.task .comments!.doc.title^cake',
+    'Try q: ".task .comments!.doc.title=cake"',
+  ],
+  ['.task .cake/recipes', `Try q: ${JSON.stringify('.task ".cake/recipes"')}`],
+])
 
 // A `~` short of its `=` is refused with the match it meant.
 for (

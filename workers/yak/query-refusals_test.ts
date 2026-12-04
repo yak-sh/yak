@@ -78,7 +78,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
     for (
       let [q, hint] of [
         ['.check{note', '.check{note is written .check.note'],
-        ['.check&.select=check.note', '.fields=component.property'],
+        ['.check&.check.note^cake', 'Try q: ".check&.check.note=cake'],
         ['.check&.resulte', 'closest declared: .result'],
         ['.check.nte', 'closest declared: check.note'],
       ]
@@ -86,6 +86,11 @@ test('graph_query refusals in a checks app speak its words', async () => {
       let error = await refused(q, hint)
       assertStringIncludes(error.message, 'https://yaks.app/docs/querying')
     }
+    let query = (q: string) => agent.tool('graph_query', { app: 'checks', q })
+    assertEquals(
+      JSON.parse(await query('.check&.select=check.note')),
+      JSON.parse(await query('.check&.fields=check.note')),
+    )
     let index = await refused('.face_indexed', 'closest declared:')
     assertStringIncludes(index.message, '.face_embedded')
     let count = await refused('.face_index_request.count', 'unknown property')

@@ -40,7 +40,7 @@ import {
   Value,
   WALK_DEPTH,
 } from './ast.ts'
-import { BACKLINKS, OPERATORS } from './teach.ts'
+import { BACKLINKS } from './teach.ts'
 import { frozen } from '@yaks/fp'
 import { parse as parseId } from '@yaks/id'
 import { handleEid, NAME, SEG, WORD } from './name.ts'
@@ -230,16 +230,30 @@ let needsText = (path: string): SyntaxIssue =>
     '~= needs text after it',
   )
 
-// A path followed by something no operator begins (`.p^2`): the
-// refusal names the operators there are, and the two ways to match text.
-let unknown = (token: string) =>
-  new SyntaxIssue(
-    `not a clause: ${token}; an operator is one of ` +
-      `${OPERATORS.map((o) => o.spell).join(' ')} ` +
-      `(.doc.title~=cake matches part of a value), ` +
-      `a bare word searches all indexed text, and .near=T-42 ranks by meaning`,
-    `Expected an operator: ${OPERATORS.map((o) => o.spell).join(' ')}`,
+let quotedText = (token: string): string =>
+  `"${token.replace(/["\\]/g, '\\$&')}"`
+
+// Keep the path and operand of a malformed comparison. When the token has
+// no recognizable comparison, show how to search for it literally.
+let unknown = (
+  token: string,
+  head: string,
+  rest: string,
+  compares: boolean,
+) => {
+  let operand = rest.replace(/^[^\w\s.'"-]+/, '')
+  if (compares && operand && operand != rest) {
+    return spelled(token, `${head}=${operand}`)
+  }
+  return new SyntaxEdit(
+    `Expected an operator after ${head}. To search for ${token}, quote it.`,
+    0,
+    token.length,
+    quotedText(token),
+    head.length,
+    'Expected an operator after the path',
   )
+}
 
 // A component written as prose and bundles write it. One property given one
 // value, `.space{slug="chata"}` or `.app{name:"menu"}`, says one thing, and
@@ -500,7 +514,16 @@ export let parseDot = (
   // Whether the leading name is an association is still for the binder to say.
   let reverse = token.match(REVERSE)
   if (reverse) {
-    let inner = parseDot(`.${reverse[2]}`, opts, false)
+    let childToken = `.${reverse[2]}`
+    let inner
+    try {
+      inner = parseDot(childToken, opts, false)
+    } catch (error) {
+      if (error instanceof SyntaxEdit) {
+        throw error.shifted(token.length - childToken.length)
+      }
+      throw error
+    }
     if (inner?.length == 1 && inner[0].kind == 'pred') {
       let names = reverse[1].split('.')
       let child = inner[0]
@@ -639,13 +662,13 @@ export let parseDot = (
       throw spelled(token, `${dotted ? '' : '.'}${head}~=${rest.slice(1)}`)
     }
     if (dotted && bracket == null) orderSpelling(token, token)
-    throw unknown(token)
+    throw unknown(token, head, rest, segs.length > 1 || pathStr == 'fields')
   }
   let op: string = o[1]
   if (aliases && dotted && op == '=') {
     if (pathStr == 'sort') pathStr = 'order'
     if (pathStr == 'take') pathStr = 'limit'
-    if (pathStr == 'with') pathStr = 'fields'
+    if (pathStr == 'with' || pathStr == 'select') pathStr = 'fields'
     if (pathStr == 'group') {
       throw new SyntaxIssue(
         'Use .tally=component.property for counts grouped by a property. ' +
@@ -736,14 +759,15 @@ export let parseDot = (
       let name = wake ? seg : seg.slice(0, -1)
       strayName(name, start)
       start += seg.length + 1
-      return { path: path(name), wake }
+      return { path: path(name.replace(/^\./, '')), wake }
     })
-    if (op != '=' || fields.some((f) => !f.path.every(Boolean))) {
+    if (fields.some((f) => !f.path.every(Boolean))) {
       throw new SyntaxIssue(
-        '.fields names properties as comp.prop, with no leading dot: ' +
-          '.fields=pin.x,pin.y',
+        '.fields takes a comma-separated list of components or properties, ' +
+          'for example .fields=pin.x,pin.y',
       )
     }
+    if (op != '=') throw spelled(token, `.fields=${rawValue}`)
     return [{ kind: 'fields', fields }]
   }
   // `.limit=200` — how many rows at most. A bound that was guessed is worse
@@ -982,7 +1006,14 @@ export let valued = (tok: string): boolean => VALUED.test(tok)
 let EVERY = new Set(['*', '?*'])
 let clauseish = (tok: string): boolean => {
   let first = splitOutside(tok.replace(/^,+/, ''), ',', true)[0]
-  return EVERY.has(first) || /^["']/.test(first) || parseDot(first) != null
+  if (EVERY.has(first) || /^["']/.test(first)) return true
+  try {
+    return parseDot(first) != null
+  } catch (error) {
+    // The clause reports its error at its own position when read.
+    if (error instanceof SyntaxIssue) return true
+    throw error
+  }
 }
 let parts = (tok: string, prev?: string, next?: string): string[] => {
   // A group is one term; its commas belong to the clauses inside it.
@@ -1030,8 +1061,12 @@ let read = (tok: string, opts: ParseOpts, old: string[]): Clause[] => {
     if (cs && kept(tok)) old.push(tok)
     if (cs) return cs
     if (opts.text === false) {
-      throw new SyntaxIssue(
+      throw new SyntaxEdit(
         `a query takes clauses, not words: ${tok} — quote it to search for it`,
+        0,
+        tok.length,
+        quotedText(tok),
+        0,
         'Expected a query clause or quoted text',
       )
     }

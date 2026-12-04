@@ -200,12 +200,6 @@ export let queryRefusal = async (
         'Query .face_index_request.batch=<batch-eid> ?completed ?failed to see individual photo jobs.',
     )
   }
-  if (word == 'select') {
-    return explain(
-      'Use .fields=component.property to select returned fields, or ' +
-        '?component to include a whole component without filtering on it.',
-    )
-  }
   let optionalResults = error.name == 'Unsupported' &&
     message.includes('.results? is neither a count nor a child filter')
   if (
