@@ -1516,6 +1516,13 @@ test("a page's map names each package file its packages' modules import, each co
       previous,
     ))!
   }
+  // A release with no scripts has no map to make.
+  assertEquals(
+    await hashedModules(p.env, { 'index.html': 'a' }, () => {
+      throw new Error('read nothing')
+    }),
+    null,
+  )
   let hashed = await release(texts['main.ts'])
   assertEquals(Object.keys(hashed!.imports).sort(), [
     'lucide',

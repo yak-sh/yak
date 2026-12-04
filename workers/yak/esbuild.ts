@@ -517,8 +517,9 @@ export type Hashed = {
  * by path with `read`, and
  * the packages its lock pins and the toolkit packages it names, each once
  * for the platform. `previous` is what the release before kept, whose
- * modules are taken at their word. Null when the lock does not pin every
- * package the app names: the compiler's container installs them first. */
+ * modules are taken at their word. Null when the release has no scripts,
+ * so no map, or when the lock does not pin every package the app names: the
+ * compiler's container installs them first. */
 export let hashedModules = async (
   env: Env,
   files: Files,
@@ -531,6 +532,10 @@ export let hashedModules = async (
     if (got == null) throw new Error(`release bytes of ${path} are missing`)
     return got
   }
+  let scripts = own(Object.keys(files)).filter((path) =>
+    script.test(path) && !path.startsWith('node_modules/')
+  )
+  if (!scripts.length) return null
   let [pkg, lock, catalog] = await Promise.all([
     text('package.json'),
     text(LOCK),
@@ -562,9 +567,6 @@ export let hashedModules = async (
   // depends on none of them. Packages the release before mapped need none.
   let keeping = standing ? null : keep()
   keeping?.catch(() => {})
-  let scripts = own(Object.keys(files)).filter((path) =>
-    script.test(path) && !path.startsWith('node_modules/')
-  )
   let known = new Set(Object.values(previous?.modules ?? {}))
   let named = await compiledModules(
     env,
