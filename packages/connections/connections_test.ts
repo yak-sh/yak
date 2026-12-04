@@ -2105,6 +2105,52 @@ test("a broker's grant from another account than the beginner's is held for that
   )
 })
 
+test("a broker's grant without identity scopes is named by the service's own profile, and a hold that named nobody attaches once it can be", async () => {
+  let { g, c, needs } = await setup()
+  let drive = {
+    ...MAIL,
+    userinfo: 'https://svc.example/about',
+    account: 'user.email',
+  }
+  await g.apply([...await install(g.read, [drive]), brokerKey('nango', 'nk')], {
+    trusted: true,
+  })
+  let eid = await needs({ integration: 'mail' })
+  let about: [number, unknown] = [401, {}]
+  c.fetch = nangoAt({
+    'GET /connections?': () => [200, {
+      connections: [{
+        connection_id: 'n1',
+        provider_config_key: 'google-mail',
+        tags: { end_user_id: eid, end_user_email: 'ann@example.com' },
+      }],
+    }],
+    'GET /connections/n1': () => [200, {
+      credentials: { access_token: 'T1', raw: { id_token: identity('x@y.z') } },
+    }],
+    'GET /about': () => about,
+  }).fetch
+  // A service that won't say who approved is a failure, and holds nothing.
+  await assertRejects(() => settle(c, eid), Error, 'userinfo endpoint refused')
+  assertEquals((await at(g, eid))!.approving, undefined)
+  // A hold an earlier reading left naming nobody is read again, not waited on.
+  await g.apply([{
+    entity: { eid },
+    approving: {
+      id: 'n1',
+      account: '',
+      began: 'ann@example.com',
+      at: new Date(NOW).toISOString(),
+    },
+  }])
+  about = [200, { user: { email: 'Ann@example.com' } }]
+  await settle(c, eid)
+  let b = await at(g, eid)
+  assertEquals(of(b, 'connection').status, 'connected')
+  assertEquals(of(b, 'connection').account, 'ann@example.com')
+  assertEquals(b!.approving, undefined)
+})
+
 test('an app request for a catalog integration prepares its broker at sign-in', async () => {
   let { g, c, needs } = await setup()
   await g.apply([{

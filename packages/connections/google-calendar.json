@@ -26,5 +26,6 @@
     "base": "https://www.googleapis.com/calendar/v3",
     "docs": "https://developers.google.com/workspace/calendar/api/v3/reference"
   },
-  "userinfo": "https://openidconnect.googleapis.com/v1/userinfo"
+  "userinfo": "https://www.googleapis.com/calendar/v3/users/me/calendarList/primary?fields=id",
+  "account": "id"
 }

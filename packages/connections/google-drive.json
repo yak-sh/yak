@@ -26,5 +26,6 @@
     "base": "https://www.googleapis.com/drive/v3",
     "docs": "https://developers.google.com/workspace/drive/api/reference/rest/v3"
   },
-  "userinfo": "https://openidconnect.googleapis.com/v1/userinfo"
+  "userinfo": "https://www.googleapis.com/drive/v3/about?fields=user",
+  "account": "user.emailAddress"
 }

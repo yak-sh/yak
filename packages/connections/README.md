@@ -313,12 +313,15 @@ its vault, and the redirect):
   sign-in (`{attempt, callback}`), and marks the connection `connected`. A key
   goes from here straight to the vault. An OAuth sign-in names its account from
   the exchanged `id_token` email or `integration.userinfo`, or by the field
-  `integration.account` names, keeps what `integration.account_title` names as
-  its `title`, and keeps the scopes the service says it granted. Another account
-  makes another connection; the same account renews behind its held handle.
-  Connecting answers the owner's other asks through the same integration and
-  scopes, and the same binding for separate asks. Each closes, and the apps it
-  served are linked to the connection now connected.
+  `integration.account` names in the `userinfo` answer (asked even beside an
+  `id_token`). A brokered Google grant has no identity scope, so Drive, Calendar
+  and Gmail name the service's own profile as `userinfo`. It keeps what
+  `integration.account_title` names as its `title`, and keeps the scopes the
+  service says it granted. Another account makes another connection; the same
+  account renews behind its held handle. Connecting answers the owner's other
+  asks through the same integration and scopes, and the same binding for
+  separate asks. Each closes, and the apps it served are linked to the
+  connection now connected.
 - `disconnect(ctx, connection)` trashes the connection and retains its
   credential in the vault’s trash for restoration. Each app that shared it is
   linked to a new `needed` connection in the same batch, by the same name, as
@@ -422,7 +425,10 @@ broker in the background. The status updates after the broker confirms sign-in.
   one. A mark left over an hour is removed. A grant approved by an account other
   than the beginner's address is held, attaching nothing, under the mark
   `approving{id, account, began, at}`, until that account confirms it
-  (`approve`) or declines (`decline`).
+  (`approve`) or declines (`decline`). A service that refuses to name the
+  account fails the settle, which reaches the host's reporter and holds nothing.
+  A hold naming no account was asked of nobody, so the next settle reads its
+  grant again.
 - A hold lasts one day (`HOLD`). Writing it owes the effect
   `connection_hold_lapse`, which waits until the day is out, then forgets the
   grant at the broker and clears the mark, whether or not anyone reads the

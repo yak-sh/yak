@@ -1362,13 +1362,14 @@ let signedIn = async (
     return { account: tokens.account, title: tokens.account_title }
   }
   let body: Record<string, unknown> = {}
-  if (tokens.id_token) {
-    body = claims(tokens.id_token)
-    if (!Object.keys(body).length) {
-      throw new Error('the provider returned an invalid id_token')
-    }
-  } else if (integration.userinfo && tokens.access_token) {
-    let res = await fetcher(integration.userinfo, {
+  // An account the integration names is a path of its userinfo answer, so
+  // an id_token is read only where it names none.
+  let userinfo =
+    tokens.access_token && (integration.account || !tokens.id_token)
+      ? integration.userinfo
+      : undefined
+  if (userinfo) {
+    let res = await fetcher(userinfo, {
       headers: {
         authorization: `Bearer ${tokens.access_token}`,
         accept: 'application/json',
@@ -1380,6 +1381,11 @@ let signedIn = async (
       throw new Error(`the userinfo endpoint refused: ${res.status}`)
     }
     body = await res.json()
+  } else if (tokens.id_token) {
+    body = claims(tokens.id_token)
+    if (!Object.keys(body).length) {
+      throw new Error('the provider returned an invalid id_token')
+    }
   }
   let at = (path?: string) => {
     let v = path?.split('.').reduce<unknown>(
@@ -1632,7 +1638,10 @@ export let settle = async (
   let kept = again
     ? await records<Kept>(c.graph, c.vault, '').read(nameOf(b))
     : undefined
-  if (!found || found.id == kept?.id || found.id == waiting?.id) {
+  // A hold naming no account was never asked of anyone, so its grant is
+  // read again rather than waited on.
+  let asked = waiting?.account ? waiting.id : undefined
+  if (!found || found.id == kept?.id || found.id == asked) {
     // Signing in again that found nothing new within the hour is let go.
     let stale = again && now - Date.parse(String(again.at)) > HOUR
     return stale
@@ -1666,7 +1675,8 @@ export let settle = async (
   }
   let account = await grantAccount(c, i, grant)
   if (!account || account != found.began) {
-    if (waiting) {
+    if (found.id == waiting?.id && !account) return []
+    if (waiting && found.id != waiting.id) {
       await broker.forget(integration, String(waiting.id))
         .catch(c.report ?? (() => {}))
     }
@@ -1864,11 +1874,9 @@ let adopt = async (c: Ctx, b: Bundle, id: string, grant?: Grant) => {
 }
 
 // The account a broker's grant names, lower-cased: the broker's word, else
-// what the service says of the token.
+// what the service says of the token. A service that refuses to say fails.
 let grantAccount = async (c: Ctx, i: Integration, g: Grant) =>
-  (g.account ??
-    await accountOf(i, g, c.fetch ?? fetch).catch(() => undefined))
-    ?.toLowerCase()
+  (g.account ?? await accountOf(i, g, c.fetch ?? fetch))?.toLowerCase()
 
 let HOUR = 3_600_000
 
@@ -1973,7 +1981,8 @@ export let connect = async (
     let g = given.grant ??
       await (await brokering(c, name)).grant(integration, given.brokered)
     Object.assign(tokens, keptGrant(name, integration, given.brokered, g))
-    account = await grantAccount(c, i, g) ?? account
+    account = await grantAccount(c, i, g)
+      .catch((e) => (c.report?.(e), undefined)) ?? account
     made = { broker: name, ...g.scopes ? { scopes: g.scopes } : {} }
   } else {
     await (await signIn(c, b, tokens)).complete(given.attempt, given.callback)
