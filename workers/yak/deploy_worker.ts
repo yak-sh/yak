@@ -113,13 +113,17 @@ export let deployWorker = async (
     }
   }
   let bound
-  let modules = compiled?.modules ?? await carried(read, config.main)
   // What its code reads as env.NAME rides in the upload: the release's script
   // is new, so it is born bound to the app's connections, and nothing asks
-  // Cloudflare about a script it may not list yet (bug 3130eb30).
-  let secrets = await connectedEnv(env, app)
+  // Cloudflare about a script it may not list yet (bug 3130eb30). Those, its
+  // modules and its resources are read together, each its own round trip.
+  let reading = Promise.all([
+    connectedEnv(env, app),
+    compiled?.modules ?? carried(read, config.main),
+  ])
+  reading.catch(() => {})
   try {
-    bound = await provision(env, app, store, config)
+    bound = await provision(env, app, store, config, held)
   } catch (e) {
     if (!(await meta(env).query(line`.entity.eid=${app.eid}&.app`)).length) {
       throw e
@@ -143,6 +147,7 @@ export let deployWorker = async (
   // answered none: never empty once something is up, since an empty worker
   // is a release that built none, and its pages ask for no worker at all
   // (dispatch.ts `called`).
+  let [secrets, modules] = await reading
   let send = () =>
     upload(
       env,

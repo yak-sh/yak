@@ -162,13 +162,16 @@ let made = async (env: Env, b: Bound, want: Request) => {
 let matches = (a: Bound, b: Pick<Bound, 'name' | 'type'>) =>
   a.name == b.name && a.type == b.type
 
+/** The resources `config` asks for, made where `held` (the app's bindings,
+ * which a caller that read them already hands) has none. */
 export let provision = async (
   env: Env,
   app: Pick<App, 'eid'>,
   store: string,
   config: Config,
+  had: Binding[] | Promise<Binding[]> = bindings(env, app),
 ) => {
-  let held = await bindings(env, app)
+  let held = await had
   let bound: Binding[] = []
   for (let want of requests(config)) {
     if (
