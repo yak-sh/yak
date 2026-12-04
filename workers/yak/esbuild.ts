@@ -490,6 +490,20 @@ export let hashedModules = async (
   if (Object.keys(setup.dependencies).some((name) => !pinned[name])) {
     return null
   }
+  let packages: [string, string, Toolkit?][] = [
+    ...Object.entries(pinned),
+    ...Object.entries(setup.platform).map(([name, version]) =>
+      [name, version, catalog[name]] as [string, string, Toolkit]
+    ),
+  ]
+  // Each package's record is read while the app's own scripts compile: it
+  // depends on none of them.
+  let keeping = Promise.all(
+    packages.map(([name, version, toolkit]) =>
+      packageEntries(env, name, version, toolkit)
+    ),
+  )
+  keeping.catch(() => {})
   let scripts = own(Object.keys(files)).filter((path) =>
     script.test(path) && !path.startsWith('node_modules/')
   )
@@ -504,21 +518,13 @@ export let hashedModules = async (
     { jsxImportSource: setup.jsxImportSource },
     known,
   )
-  let fresh = await Promise.all(
-    scripts.filter((path) => !known.has(named.get(path)!))
-      .map(async (path) => [path, (await text(path))!] as const),
-  )
-  let packages: [string, string, Toolkit?][] = [
-    ...Object.entries(pinned),
-    ...Object.entries(setup.platform).map(([name, version]) =>
-      [name, version, catalog[name]] as [string, string, Toolkit]
+  let [fresh, kept] = await Promise.all([
+    Promise.all(
+      scripts.filter((path) => !known.has(named.get(path)!))
+        .map(async (path) => [path, (await text(path))!] as const),
     ),
-  ]
-  let kept = await Promise.all(
-    packages.map(([name, version, toolkit]) =>
-      packageEntries(env, name, version, toolkit)
-    ),
-  )
+    keeping,
+  ])
   let wanted = new Set([
     ...bareIn(Object.fromEntries(fresh)),
     ...previous?.subpaths ?? [],

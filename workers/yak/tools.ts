@@ -1870,16 +1870,18 @@ let published = async (
   let hashed = kept || scripted || !hashing(ctx.env, space)
     ? null
     : await c.time('modules', async () => {
-      let before = standing.source
-        ? await assetsIn(blobs, standing.source).catch(() => ({} as Assets))
-        : {}
       let decode = (bytes: Uint8Array | null) =>
         bytes && new TextDecoder().decode(bytes)
       // A push carries no lock, which the compile kept in the release it
       // made: the serving release's goes on in this one.
-      let lock = !files.manifest()[LOCK] && standing.source
-        ? await blobs.read(`${standing.source}/${LOCK}`)
-        : null
+      let [before, lock] = await Promise.all([
+        standing.source
+          ? assetsIn(blobs, standing.source).catch(() => ({} as Assets))
+          : {} as Assets,
+        !files.manifest()[LOCK] && standing.source
+          ? blobs.read(`${standing.source}/${LOCK}`)
+          : null,
+      ])
       if (lock) await blobs.put(prefix + LOCK, lock)
       return await hashedModules(
         ctx.env,
