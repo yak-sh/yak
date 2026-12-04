@@ -171,13 +171,8 @@ let minter = (
       if (!held) throw new Unpointed([eid])
       if (held.length) throw new Error(`Archetype identity is occupied: ${eid}`)
     }
-    driver.query(mintSql(eid))
-    id = Number(
-      run(
-        select({ cols: [col('id')], from: table('entity'), where: byEid(eid) }),
-      )[0]
-        .id,
-    )
+    let owner = existing ?? run({ ...mintSql(eid), returning: [col('id')] })[0]
+    id = Number(owner.id)
     let list = JSON.stringify(cache.get(eid)!.descriptor)
     run({
       t: 'insert',
