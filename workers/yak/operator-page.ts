@@ -1912,7 +1912,6 @@ export let panelPage = async (
     at: PANEL,
     ticket,
     app: asking.app,
-    operator: space.operator,
     parentOrigin,
     root: talked.root,
     person: who.person!,

@@ -43,7 +43,6 @@ export type Panel = {
   at: string
   ticket: string
   app: App
-  operator: string
   parentOrigin: string
   root: string
   person: string
@@ -102,7 +101,7 @@ export type PanelParts = {
     older: (take: number) => void
     onError: (e: Error) => void
     unfold: (line: string, signal: AbortSignal) => Promise<unknown>
-    threaded: { root: string; app: App; operator: string; onlyApp: true }
+    threaded: { root: string; app: App; onlyApp: true }
   }) => Talk
 }
 
@@ -128,8 +127,7 @@ export let mountPanel = (
   panel: Panel,
   { words, dates, browserDrafts, mountAsk, mountTalk }: PanelParts,
 ): void => {
-  let { at, ticket, app, root, operator, person, space, place, parentOrigin } =
-    panel
+  let { at, ticket, app, root, person, space, place, parentOrigin } = panel
   let signal = new AbortController()
   let doc = document
   let element = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -379,7 +377,7 @@ export let mountPanel = (
       take = requested
       void readAgain()
     },
-    threaded: { root, app, operator, onlyApp: true },
+    threaded: { root, app, onlyApp: true },
   })
   let submission: FormData | undefined
   let pageGraph = pageDrafts(space, person, graph)

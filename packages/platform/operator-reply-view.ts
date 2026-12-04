@@ -14,22 +14,9 @@ let quote = ({ to, quote }: ChatMark) =>
     }, 'You · ' + quote)
     : null
 
-let who = (name: string) =>
-  h(
-    'div',
-    { className: 'OperatorReply_By' },
-    h(
-      'span',
-      { className: 'OperatorReply_Mark', 'aria-hidden': 'true' },
-      name.slice(0, 1),
-    ),
-    h('strong', null, name),
-  )
-
 let drawThread = (
   lines: ChatLine[],
   row: DatedRow<Line>,
-  name: string,
   focused: boolean,
   now: number,
   divider?: ReactNode,
@@ -54,14 +41,13 @@ let drawThread = (
           null,
           datedRows(
             lines.slice(0, -1),
-            (b, time) => h('div', { key: b.id }, time, who(name), row(b)),
+            (b, time) => h('div', { key: b.id }, time, row(b)),
             now,
             latest.at,
           ),
         ),
       )
       : null,
-    who(name),
     row(latest),
   )
 }
@@ -70,7 +56,6 @@ let drawThread = (
 export let displayReplies = (
   shown: Line[],
   row: DatedRow<Line>,
-  name: string,
   now: number,
   app?: string,
 ): ReactNode[] => {
@@ -95,9 +80,7 @@ export let displayReplies = (
     else groups.push({ at: b.at, items: [item], other })
   }
   let draw = ({ line, thread }: Item, divider?: ReactNode) =>
-    thread
-      ? drawThread(thread, row, name, !!app, now, divider)
-      : row(line, divider)
+    thread ? drawThread(thread, row, !!app, now, divider) : row(line, divider)
   let shownGroups = groups.flatMap(({ at, items, other }) => {
     let count = other
       ? items.reduce(
@@ -184,21 +167,6 @@ export let replyStyle = h(
   min-width: 0;
   color: var(--muted);
   font-size: var(--small);
-}
-.OperatorReply_By {
-  display: flex;
-  align-items: center;
-  gap: .375rem;
-  font-size: var(--small);
-}
-.OperatorReply_Mark {
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 50%;
-  color: var(--bg);
-  background: var(--accent);
 }
 `,
 )

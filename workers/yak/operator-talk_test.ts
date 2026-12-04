@@ -92,7 +92,6 @@ let page = (
       ? {
         threaded: {
           root: task.entity.eid,
-          operator: 'Operator',
           app: { slug: 'recipes', title: 'Recipe Box' },
         },
       }

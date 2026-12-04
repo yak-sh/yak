@@ -130,7 +130,6 @@ export let mountTalk = (
     clock?: () => string
     threaded?: {
       root: string
-      operator: string
       app?: AppView
       space?: string
       onlyApp?: boolean
@@ -238,7 +237,6 @@ export let mountTalk = (
         ...threads(talk.task)
           ? {
             threaded: {
-              operator: threaded!.operator,
               app,
               onlyApp: threaded!.onlyApp,
             },
