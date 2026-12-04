@@ -302,12 +302,12 @@ deno task bench box -- --config ~/.cache/yak-bench/yak.json \
 ```
 
 `bin/copy-db` takes the snapshot as one read transaction saw it, under the box's
-memory and disk caps; a bare `sqlite3 .backup` starts over at every commit on
-the box and never finishes. Copying a 10 GB snapshot takes minutes; without
-`--base` the copy keeps what earlier runs wrote. Local children run this
-checkout's code without network permission and with no session, token or other
-graph in their environment; the CLI serves no effects, and the in-process pool
-runs a no-op for every declared effect. The suite's sections, each one
+memory and disk caps. A bare `sqlite3 .backup` starts over at every commit on
+the box. Reuse `base.db` across runs that compare the same data. Without
+`--base`, the working copy keeps what earlier runs wrote. Local children run
+this checkout's code without network permission and with no session, token or
+other graph in their environment; the CLI serves no effects, and the in-process
+pool runs a no-op for every declared effect. The suite's sections, each one
 selectable with `--only`:
 
 | Section   | Benches                                                                                                                                                                                                                                                                                               |

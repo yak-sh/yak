@@ -58,6 +58,13 @@
 # 6 minutes. With two bulk jobs at 30 under a slice at 80, that fsync takes
 # 10 ms.
 #
+# Graph copies share their own read budget under app.slice. During the
+# T-5437 alert, the offsite backup read the live database from SATA while
+# staging on NVMe. CT 107 accounted for about 96% of the SATA reads in the
+# ten-minute sample around the alert. At a shared 40 MB/s, copies leave
+# room for the servers and other jobs even when more than one copy runs.
+# The backup's verification reads its NVMe copy.
+#
 # Never an IOPS cap. A job at an operations cap queues its small IO behind
 # itself, and the box's servers wait on that queue twice: a job's dirty pages,
 # written back a page at a time at 500 writes/s, drain at 2 MB/s instead of
@@ -125,9 +132,11 @@
 # set vm.dirty_ratio=20 and vm.dirty_background_ratio=10.
 set -eu
 all="IOWriteBandwidthMax=/ 80M
-IOReadBandwidthMax=/ 150M"
+IOReadBandwidthMax=/ 80M"
 job="IOWriteBandwidthMax=/ 30M
-IOReadBandwidthMax=/ 100M"
+IOReadBandwidthMax=/ 60M"
+copies="IOWriteBandwidthMax=/ 30M
+IOReadBandwidthMax=/ 40M"
 sessions="MemoryMax=13G
 MemorySwapMax=2G"
 floor=8G
@@ -146,7 +155,7 @@ user="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 system=/etc/systemd/system
 slice="$system/user-$(id -u).slice.d"
 sudo mkdir -p "$system/user@.service.d" "$system/cron.service.d" "$slice" \
-  "$system/user.slice.d"
+  "$system/user.slice.d" "$system/deno-cache-prune.service.d"
 printf '[Service]\nDelegate=pids memory cpu io\n' |
   sudo tee "$system/user@.service.d/io.conf" >/dev/null
 printf '[Service]\n%s\n' "$servers" |
@@ -155,14 +164,17 @@ printf '[Slice]\n%s\n%s\n' "$user_max" "$servers" |
   sudo tee "$slice/memory.conf" >/dev/null
 sudo rm -f "$slice/override.conf"
 printf '[Slice]\n%s\n' "$servers" | sudo tee "$system/user.slice.d/memory.conf" >/dev/null
-printf '[Service]\n%s\n' "$job" |
-  sudo tee "$system/cron.service.d/io.conf" >/dev/null
+printf '[Service]\n%s\n' "$job" | sudo tee \
+  "$system/cron.service.d/io.conf" \
+  "$system/deno-cache-prune.service.d/io.conf" >/dev/null
 sudo systemctl daemon-reload
 systemctl --user daemon-reexec
 
 mkdir -p "$user/app.slice.d" "$user/scope.d" "$user/yak-.service.d"
 printf '[Slice]\n%s\n' "$all" >"$user/app.slice.d/io.conf"
 printf '[Slice]\n%s\n' "$sessions" >"$user/app.slice.d/memory.conf"
+printf '[Unit]\nDescription=SQLite database copies\n\n[Slice]\n%s\n' "$copies" \
+  >"$user/app-copy.slice"
 printf '[Scope]\n%s\n' "$job" >"$user/scope.d/io.conf"
 for name in process- tmux-spawn-; do
   mkdir -p "$user/$name.scope.d"

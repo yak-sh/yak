@@ -614,6 +614,7 @@ test('managed starts wait for room and launch in request order', async () => {
   })
   let GiB = 1024 ** 3
   let available = 3 * GiB
+  let ioPressure: number | undefined
   let starts: string[] = []
   let launchingFirst = Promise.withResolvers<void>()
   let pidKnown = Promise.withResolvers<void>()
@@ -623,7 +624,7 @@ test('managed starts wait for room and launch in request order', async () => {
     cwd: where,
     dir: where,
     clock: time,
-    room: () => Promise.resolve({ available, pressure: 0.25 }),
+    room: () => Promise.resolve({ available, pressure: 0.25, ioPressure }),
     launch: async (g, spec, opts) => {
       starts.push(String(opts?.eid))
       if (opts?.eid == 'S1') {
@@ -661,11 +662,20 @@ test('managed starts wait for room and launch in request order', async () => {
     await time.advance(1)
     await g.apply(asking('S3', 'E3', 'newest'))
     available = 5 * GiB
+    ioPressure = 24
     await takeUp(g, { ...opts, detach: (work) => void recovery.push(work) })
     await Promise.all(recovery)
     await pass()
     assertEquals(starts, [])
     assertEquals(await fx.next(g), 15_000)
+    await time.advance(15_000)
+    await pass()
+    assertEquals(starts, [])
+    assertEquals(
+      comp((await owing())[0], 'effect')?.waiting,
+      'Waiting for machine room (5.0 GiB available, 0.25% memory pressure (PSI avg10), 24% I/O pressure (PSI avg60))',
+    )
+    ioPressure = 0
     await time.advance(15_000)
     let firstPass = pass()
     try {

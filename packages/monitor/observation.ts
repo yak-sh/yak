@@ -126,7 +126,7 @@ export let observe = async (
       knock: { target: await recipient() },
       doc: {
         body:
-          `${monitor.name} needs repair. Take or route the work for live verification.\n\n${
+          `${monitor.name} needs repair. Read these repair tasks with graph_show and take or route the work for live verification.\n\n${
             opened.join('\n')
           }`,
       },

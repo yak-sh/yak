@@ -44,14 +44,14 @@ export let NEED: Need = {
   settle: 300_000,
 }
 
-/** Read the machine's pressure, then its memory, in one control call. In a
- * container the cgroup mount root covers the machine's work, including runs
- * outside the caller's own service cgroup. */
+/** Read the machine's pressure, then its memory, in one control call. The
+ * cgroup mount root covers the container. Host I/O pressure also covers work
+ * outside it, such as Proxmox snapshots on the same disk. */
 export let SCRIPT = `cgroup=/sys/fs/cgroup
 wait_pressure() {
   label="$1"
   file="$2"
-  if read -r kind ten minute rest 2>/dev/null <"$file"; then
+  if [ -r "$file" ] && read -r kind ten minute rest 2>/dev/null <"$file"; then
     case "$kind:$minute" in
       some:avg60=*) printf '%s: %s\\n' "$label" "\${minute#avg60=}" ;;
     esac
@@ -62,6 +62,9 @@ for resource in cpu io; do
   [ -r "$path" ] || path="/proc/pressure/$resource"
   wait_pressure "$resource" "$path"
 done
+if [ -r "$cgroup/io.pressure" ]; then
+  wait_pressure io /proc/pressure/io
+fi
 pressure=$(cat "$cgroup/memory.pressure" 2>/dev/null) || pressure=''
 case "$pressure" in
   'some avg10='*) printf '%s\\n' "$pressure" ;;

@@ -121,8 +121,9 @@ equal(await workspace.receipt!(mint()), undefined)
 
 `@yaks/machine/room` says whether a machine has room for one more run.
 `room(transport)` reads memory pressure (PSI `some avg10`) from the cgroup mount
-root or `/proc/pressure/memory`, CPU and disk I/O wait (PSI `some avg60`) from
-the cgroup root or `/proc/pressure`, and available bytes from `/proc/meminfo`.
+root or `/proc/pressure/memory`, CPU wait (PSI `some avg60`) from the cgroup
+root or `/proc/pressure/cpu`, and available bytes from `/proc/meminfo`. Disk I/O
+pressure uses the higher reading from the cgroup root and `/proc/pressure/io`.
 Without `MemAvailable`, `roomOf` estimates from free memory and cache, or from
 the cgroup limit and usage when meminfo reports only the total. `managedRoom()`
 also reads the limits and pressure where systemd starts a managed run.
