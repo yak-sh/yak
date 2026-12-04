@@ -93,6 +93,7 @@ import {
   list,
   namesOf,
   need,
+  type NewSignIn,
   type Offer,
   opens,
   type Owners,
@@ -238,10 +239,11 @@ let faceOf = async (
 })
 
 // A read of the directory. Every read the verbs make is a filter line.
-let readOf = (env: Partial<Env> & Pick<Env, 'STORE'>): Read => (said) => {
-  let q = said as Taken
-  return typeof q == 'string' ? meta(env).query(q) : []
-}
+let readOf =
+  (env: Partial<Env> & Pick<Env, 'STORE'>, live = false): Read => (said) => {
+    let q = said as Taken
+    return typeof q == 'string' ? meta(env).query(q, { live }) : []
+  }
 
 /** The verbs' context: the directory, the vault, and the person acting — or
  * the kernel, for what nobody in particular does (a token refreshed on the way
@@ -1299,7 +1301,7 @@ let HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
 // who began it and from which sign-in, and the page to bring them back to.
 type Held = {
   space: string
-  connection: string
+  connection: string | NewSignIn
   person: string
   /** the browser session it was begun from, which must still be signed in */
   session?: string
@@ -1418,6 +1420,9 @@ let told = (page: string, how: 'connected' | 'refused') =>
 let asking = async (read: Read, eid: string) =>
   (await read(line`.edge.to=${eid}&.${USES}&*`)).some((l) => comp(l, USES).each)
 
+let namesAccount = (i: Integration | undefined) =>
+  i?.account && !i.broker && !keyed(i)
+
 // Send the person to the service, the attempt kept for its return.
 let signingIn = async (
   req: Request,
@@ -1425,21 +1430,21 @@ let signingIn = async (
   c: Ctx,
   space: Space,
   who: Who,
-  eid: string,
+  connection: string | NewSignIn,
   back = enabling(pageOf(env, space.slug), enabled(req)),
   app?: string,
   again = false,
   binding?: string,
 ): Promise<Response> => {
-  let gmail = comp(
-    (await c.graph.read(line`.entity.eid=${eid}&.connection`))[0],
-    CONNECTION,
-  ).integration == GMAIL_MAILBOX
   let expected: string | undefined
-  if (gmail) {
+  if (
+    typeof connection == 'string' && integrationOf(
+        (await c.graph.read(line`.entity.eid=${connection}&.connection`))[0],
+      ) == GMAIL_MAILBOX
+  ) {
     let { mailboxFor } = await import('./gmail-mailbox.ts')
     let box = await mailboxFor(env, space.eid)
-    if (!box || box.connection != eid) {
+    if (!box || box.connection != connection) {
       throw new CallError(
         'connection',
         'Choose the space’s Gmail mailbox first.',
@@ -1449,7 +1454,7 @@ let signingIn = async (
   }
   let { url: to, attempt } = await begin(
     c,
-    eid,
+    connection,
     again,
     expected ?? await dirOf(env).emailAt(who.person!) ?? undefined,
   )
@@ -1457,10 +1462,10 @@ let signingIn = async (
   if (!attempt) {
     return new Response(null, { status: 303, headers: { location: to } })
   }
-  await opens(c, eid, to)
+  await opens(c, connection, to)
   let held: Held = {
     space: space.slug,
-    connection: eid,
+    connection,
     person: who.person!,
     ...who.session ? { session: who.session } : {},
     ...who.via ? { via: who.via } : {},
@@ -1576,22 +1581,29 @@ export let connecting = async (
       // A card's Connect names a service the catalog may only offer yet,
       // which is written as an integration first; a key for a service of
       // the space's own names its hosts.
-      let existing = await known(c.graph.read, name)
-      let pending = existing && !existing.built && !existing.owner &&
-        Array.isArray(existing.categories)
-      if (!hosts.length && (!existing || pending)) {
+      let i = await known(c.graph.read, name)
+      let pending = i && !i.built && !i.owner && Array.isArray(i.categories)
+      if (!hosts.length && (!i || pending)) {
         await adopting(
           env,
           await offersOf(env, await catalogued(c.graph.read)),
           name,
         )
+        i = await known(c.graph.read, name)
       }
       // A person's own account says who they are, so it is theirs wherever
       // they connect it: a space's would stand for whichever of its owners
       // there is, and for nobody once it has two. One the space's plan has
       // no room for is refused before it is asked for.
-      let owner = existing?.personal ? who.person! : space.eid
+      let owner = i?.personal ? who.person! : space.eid
       await c.admit!(owner)
+      if (namesAccount(i)) {
+        let back = backTo(env, space, req, field('back'))
+        return await signingIn(req, env, c, space, who, {
+          owner,
+          integration: name,
+        }, back)
+      }
       let made = await c.graph.apply(
         await need(c.graph.read, {
           owner,
@@ -1604,7 +1616,6 @@ export let connecting = async (
         }),
       )
       eid = made[0].entity.eid
-      let i = await known(c.graph.read, name)
       if (i && !keyed(i)) {
         let back = backTo(env, space, req, field('back'))
         return await signingIn(req, env, c, space, who, eid, back)
@@ -1630,6 +1641,20 @@ export let connecting = async (
       let given = await pasted(integration)
       if ((!i || keyed(i)) && typeof given == 'string') return no(given)
       await c.admit!(space.eid)
+      if (namesAccount(i)) {
+        return await signingIn(
+          req,
+          env,
+          c,
+          space,
+          who,
+          { owner: space.eid, integration },
+          undefined,
+          app,
+          false,
+          binding,
+        )
+      }
       let made = await c.graph.apply(
         await need(c.graph.read, {
           owner: space.eid,
@@ -1925,11 +1950,13 @@ export let callback: Door<Env> = async ({ env, req, path, space }) => {
     whoIs(req, env, () => Promise.resolve(null), null, dir),
   ])
   // What the attempt names is asked at once.
+  let connection = held?.connection
+  let eid = typeof connection == 'string' ? connection : undefined
   let [at, began, [b]] = held
     ? await Promise.all([
       dir.space(held.space),
       !held.session || live(env, held.person, held.via ?? '', held.session),
-      readOf(env)(line`.entity.eid=${held.connection}&.${CONNECTION}`),
+      eid ? readOf(env)(line`.entity.eid=${eid}&.${CONNECTION}`) : [],
     ])
     : [null, false, []]
   let who: Who | null = held && at && began
@@ -1940,7 +1967,9 @@ export let callback: Door<Env> = async ({ env, req, path, space }) => {
       ...held.session ? { session: held.session } : {},
     }
     : null
-  let owner = comp(b, CONNECTION).owner
+  let owner = typeof connection == 'object'
+    ? connection.owner
+    : comp(b, CONNECTION).owner
   // A return that cannot be finished is a failure to hear about, and the
   // person goes back to the page they began on, told so; never to another
   // space's.
@@ -1952,7 +1981,7 @@ export let callback: Door<Env> = async ({ env, req, path, space }) => {
     ? 'its space is gone'
     : !began || !who
     ? 'the person who began it has since signed out'
-    : !b
+    : eid && !b
     ? 'its connection is gone'
     : owner != who.person && !(owner == at.eid && who.role == 'owner')
     ? 'the person who began it does not own its space'
@@ -1961,7 +1990,7 @@ export let callback: Door<Env> = async ({ env, req, path, space }) => {
     if (held) await take(env, ATTEMPT, one)
     caught(new Error(`A sign-in came back unfinished: ${why}.`), {
       request: `GET ${CALLBACK}`,
-      ...held ? { space: held.space, connection: held.connection } : {},
+      ...held ? { space: held.space, connection: eid } : {},
     })
     return held ? told(held.back, 'refused') : answer(url(env, MANAGE))
   }
@@ -1977,17 +2006,22 @@ export let callback: Door<Env> = async ({ env, req, path, space }) => {
         {
           request: `GET ${CALLBACK}`,
           space: held.space,
-          connection: held.connection,
+          connection: eid,
         },
       )
     }
-    let asked = await confirming(req, env, held, at, b)
+    let name = typeof connection == 'object'
+      ? connection.integration
+      : integrationOf(b)
+    let asked = await confirming(req, env, held, at, name)
     if (asked) return asked
   }
   if (!await take(env, ATTEMPT, one)) return answer(url(env, MANAGE))
   let { back } = held
   try {
-    let saved = await connect(ctxOf(env, who), held.connection, {
+    let c = ctxOf(env, who)
+    c.graph.read = readOf(env, true)
+    let saved = await connect(c, held.connection, {
       attempt: held.attempt,
       callback: req.url,
       person: held.person,
@@ -2035,7 +2069,7 @@ let confirming = async (
   env: Env,
   held: Held,
   at: Space,
-  b: Bundle,
+  name: string,
 ): Promise<Response | null> => {
   let form = req.method == 'POST'
     ? await req.formData().catch(() => null)
@@ -2053,7 +2087,6 @@ let confirming = async (
       headers: PRIVATE,
     })
   }
-  let name = integrationOf(b)
   let dir = dirOf(env)
   let [i, beginner] = await Promise.all([
     known(readOf(env), name),
@@ -2220,6 +2253,12 @@ export let linkOwn = async (
   back: string,
 ): Promise<Response> => {
   let c = ctxOf(env, who)
+  if (namesAccount(await known(c.graph.read, integration))) {
+    return await signingIn(req, env, c, space, who, {
+      owner: who.person,
+      integration,
+    }, back)
+  }
   let [begun] = (await c.graph.read(
     line`.${CONNECTION}.owner=${who.person}&*`,
   )).filter((b) =>

@@ -1684,6 +1684,42 @@ test('signing in to another account preserves the held grant, and the same accou
   assertEquals((await g.read(line`.entity.eid=${transient}`)).length, 0)
 })
 
+test('direct sign-ins reuse the account and satisfy existing app requests', async () => {
+  let { g, c, needs } = await setup(
+    [200, { access_token: 'A', id_token: identity('ann@example.com') }],
+    [200, { access_token: 'B', id_token: identity('ann@example.com') }],
+    [200, { access_token: 'C', id_token: identity('bob@example.com') }],
+  )
+  let connection = { owner: 'space', integration: 'calendar' }
+  let start = async () => {
+    let { attempt } = await begin(c, connection)
+    return () =>
+      connect(c, connection, {
+        attempt: attempt!,
+        callback: `${REDIRECT}?state=${attempt!.state}&code=one`,
+      })
+  }
+  let pending = await needs()
+  let a = await start(), b = await start()
+  await Promise.all([a(), b()])
+  assertEquals(
+    (await pick(g.read, 'space', 'calendar', 'ann'))?.entity.eid,
+    pending,
+  )
+  assertEquals(
+    (await resolve(c, 'app', 'calendar'))?.connection.entity.eid,
+    pending,
+  )
+  let before = await credential(c, pending)
+  assert(before == 'A' || before == 'B')
+  await (await start())()
+  assertEquals(await credential(c, pending), before)
+  let bob = await pick(g.read, 'space', 'calendar', 'bob')
+  assert(bob)
+  assertEquals(await credential(c, bob.entity.eid), 'C')
+  assertEquals((await g.read('.connection.owner=space')).length, 2)
+})
+
 test('pick computes the own-address default then the oldest, and only explicit ambiguous names refuse', async () => {
   let { g, c } = await setup()
   let make = async (now: string) =>
@@ -2350,6 +2386,32 @@ test('a person who already linked their Discord account keeps the one link', asy
     },
   )
   assertEquals(accounts, [['4242', 'Ann K', 'connected']])
+})
+
+test('adding the Discord bot preserves the person’s own renewable grant', async () => {
+  let { g, c } = await setup(
+    [200, { access_token: 'personal', refresh_token: 'renew' }],
+    [200, { id: '4242', global_name: 'Ann' }],
+    [200, { access_token: 'server', guild: { id: '1234', name: 'Barn' } }],
+    [200, { id: '4242', global_name: 'Ann K' }],
+  )
+  await g.apply([registration('discord', { id: 'app', secret: 's' })])
+  let finish = async (owner: string, integration: string, person?: string) => {
+    let connection = { owner, integration }
+    let { attempt } = await begin(c, connection)
+    return await connect(c, connection, {
+      attempt: attempt!,
+      callback: `${REDIRECT}?code=C&state=${attempt!.state}`,
+      person,
+    })
+  }
+  let [own] = await finish('ann', 'discord-account')
+  await finish('space', 'discord', 'ann')
+  assertEquals(await credential(c, own.entity.eid), 'personal')
+  assertEquals(
+    (await g.read('.connection.owner=ann')).map((b) => b.entity.eid),
+    [own.entity.eid],
+  )
 })
 
 test('a Discord that will not say who added its bot still connects the server', async () => {

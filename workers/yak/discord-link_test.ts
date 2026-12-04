@@ -94,19 +94,33 @@ let linked = async (person: string) =>
     )
     .map((c) => [c.account, c.title])
 
-test('adding the bot to a server links the Discord account of whoever added it', async () => {
+let addServer = async () => {
   let form = new FormData()
   form.set('do', 'add')
   form.set('integration', 'discord')
-  let went = await connecting(
+  return await connecting(
     new Request('https://yaks.app/manage/barn/connections?enable=discord'),
     env,
     space,
     { person: ann, role: 'owner' },
     form,
   ) as Response
-  await back(went, { id: '4242', global_name: 'Ann' }, ann)
-  assertEquals(scopes.pop(), 'bot identify')
+}
+
+test('started sign-ins leave no Discord connection until completion, and the same server keeps its row', async () => {
+  let servers = () =>
+    ctxOf(env).graph.read(
+      line`.connection.owner=${barn}&.connection.integration=discord`,
+    )
+  let started = await addServer()
+  let retried = await addServer()
+  assertEquals(await servers(), [])
+  let who = { id: '4242', global_name: 'Ann' }
+  await back(started, who, ann)
+  let [saved] = await servers()
+  await back(retried, who, ann)
+  assertEquals(scopes.splice(0), ['bot identify', 'bot identify'])
+  assertEquals((await servers()).map((b) => b.entity.eid), [saved.entity.eid])
   assertEquals(await linked(ann), [['4242', 'Ann']])
 })
 
@@ -118,6 +132,12 @@ test('a member who did not add the bot links their own account from Profile', as
     space,
     'discord-account',
     'https://yaks.app/manage/profile',
+  )
+  assertEquals(
+    await ctxOf(env).graph.read(
+      line`.connection.owner=${bob}&.connection.integration=discord-account`,
+    ),
+    [],
   )
   await back(went, { id: '5151', global_name: 'Bob' }, bob)
   assertEquals(scopes.pop(), 'identify')

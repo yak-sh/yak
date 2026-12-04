@@ -155,6 +155,7 @@ export {
   namesOf,
   type Need,
   need,
+  type NewSignIn,
   opens,
   type Owners,
   type Path,
