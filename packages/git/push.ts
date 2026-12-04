@@ -132,6 +132,27 @@ let reporting = async (
   )
 }
 
+// The trees and commits of the pushes this isolate took lately, by id: the
+// trees the next push replaces are nearly always the last one's, and an
+// object's id names its bytes, so they are read from here before the store.
+// Values only, never a promise, and at most RECENT bytes, oldest out first.
+let RECENT = 4 * 1024 ** 2
+let recent = new Map<string, Obj>()
+let recentBytes = 0
+let remember = (pushed: ReadonlyMap<string, Obj>) => {
+  for (let [id, object] of pushed) {
+    if (object.type == 'blob' || object.bytes.length > RECENT / 8) continue
+    if (recent.has(id)) recent.delete(id)
+    else recentBytes += object.bytes.length
+    recent.set(id, object)
+  }
+  for (let [id, object] of recent) {
+    if (recentBytes <= RECENT) break
+    recent.delete(id)
+    recentBytes -= object.bytes.length
+  }
+}
+
 // What a push may name without carrying: an object the repository holds
 // that its refs reach, so a push can't borrow an object of somebody else's
 // repository from the store every repository shares. Nearly every such object
@@ -153,7 +174,8 @@ let retained = (
   let load = (id: string) => {
     let one = got.get(id)
     if (!one) {
-      one = (async () => {
+      let kept = recent.get(id)
+      one = kept ? Promise.resolve(kept) : (async () => {
         for await (let object of objects.read([id])) return object
       })()
       got.set(id, one)
@@ -345,7 +367,7 @@ export let receivePack = async (
       }
     })
     let status = receiver.accept({ update, objects: held, read, kind }).then(
-      () => refStatus(updates),
+      () => (remember(held), refStatus(updates)),
       (error) => {
         if (!(error instanceof BadPush)) throw error
         return refStatus(updates, error.message)

@@ -256,3 +256,79 @@ test('receive-pack names no object its refs never reached', async () => {
   assertEquals(walked, ['snapshots', 'reach'])
   assertEquals(accepted, ['tree', undefined])
 })
+
+// One push of `objects` from `before` to `after`, reading the store through
+// `stored`, each id it reads noted in `read`.
+let pushOf = async (
+  before: string,
+  after: string,
+  objects: { type: Kind; bytes: Uint8Array }[],
+  stored: Map<string, Obj>,
+  read: string[] = [],
+  accept: Parameters<typeof receivePack>[3]['accept'] = () => Promise.resolve(),
+) =>
+  await (await receivePack(
+    new Request('https://example.org/.git/git-receive-pack', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-git-receive-pack-request' },
+      body: concat([
+        pkt(`${before} ${after} ${MAIN}\0report-status\n`),
+        mark(0),
+        await packOf(objects),
+      ]),
+    }),
+    { list: () => Promise.resolve([{ name: MAIN, oid: before }]) },
+    {
+      read: async function* (ids) {
+        for (let id of ids) {
+          read.push(id)
+          yield stored.get(id)!
+        }
+      },
+      reach: () => Promise.resolve([before]),
+      pack: () => Promise.resolve(new ReadableStream()),
+    },
+    { branch: MAIN, accept },
+  )).text()
+
+test('a push reads the trees the push before it carried from memory', async () => {
+  let initial = await commitOf((await treeObj([])).oid, [])
+  let first = await space('first push')
+  let tip = await commitOf(first.root.oid, [initial.oid])
+  let second = await space('second push')
+  let next = await commitOf(second.root.oid, [tip.oid])
+  let stored = new Map<string, Obj>([[initial.oid, {
+    type: 'commit',
+    bytes: initial.bytes,
+  }]])
+  let trees = (t: { bytes: Uint8Array }[]) =>
+    t.map(({ bytes }) => ({ type: 'tree' as const, bytes }))
+  let blobs = (b: { bytes: Uint8Array }[]) =>
+    b.map(({ bytes }) => ({ type: 'blob' as const, bytes }))
+  assertStringIncludes(
+    await pushOf(initial.oid, tip.oid, [
+      { type: 'commit', bytes: tip.bytes },
+      ...trees([first.root, first.apps, first.appA, first.appB]),
+      ...blobs([first.a, first.b]),
+    ], stored),
+    `ok ${MAIN}`,
+  )
+  let read: string[] = []
+  let kinds: (Kind | undefined)[] = []
+  assertStringIncludes(
+    await pushOf(
+      tip.oid,
+      next.oid,
+      [
+        { type: 'commit', bytes: next.bytes },
+        ...trees([second.root, second.apps, second.appA]),
+        ...blobs([second.a]),
+      ],
+      new Map(),
+      read,
+      async ({ kind }) => void kinds.push(await kind(second.appB.oid)),
+    ),
+    `ok ${MAIN}`,
+  )
+  assertEquals([read, kinds], [[], ['tree']])
+})
