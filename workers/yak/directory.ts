@@ -2961,6 +2961,27 @@ export let decisions = (
   seatQuery = seatsLine,
 ) => {
   let one = (q: Line) => after(read(q), (rows) => rows[0])
+  let claimOwn = (
+    person: string,
+    seats: Seat[],
+    row?: Row,
+    want?: string,
+  ): Bundle[] | Promise<Bundle[]> => {
+    if (!row || seats.some((s) => s.role == 'owner')) return []
+    let chosen = !!want && SLUG.test(want) && !unspaced(want)
+    return after(
+      chosen ? self.space(want!) : null,
+      (taken) =>
+        after(
+          chosen && !taken ? want! : self.free(slugOf(row)),
+          (slug) =>
+            after(
+              self.minting(person, slug, slug, { own: true }, seats),
+              (minted) => minted.entities,
+            ),
+        ),
+    )
+  }
   let self = {
     space: (slug: string) =>
       after(
@@ -3006,12 +3027,13 @@ export let decisions = (
       slug: string,
       title: string,
       { own = false, operator }: { own?: boolean; operator?: string } = {},
+      seats?: Seat[],
     ) => {
       let eid = crypto.randomUUID()
       return after(
         together([
           self.claimed(slug),
-          self.seats(person),
+          seats ?? self.seats(person),
           one(line`.entity.eid=${person}&?started`),
         ]),
         ([claims, seats, row]) => {
@@ -3061,27 +3083,18 @@ export let decisions = (
       as?: Row,
     ): Bundle[] | Promise<Bundle[]> =>
       after(
-        together([
-          self.seats(person, 'owner'),
-          as ?? one(line`.entity.eid=${person}`),
-        ]),
-        ([mine, row]) => {
-          if (mine.length || !row) return []
-          let chosen = !!want && SLUG.test(want) && !unspaced(want)
-          return after(
-            chosen ? self.space(want!) : null,
-            (taken) =>
-              after(
-                chosen && !taken ? want! : self.free(slugOf(row)),
-                (slug) =>
-                  after(
-                    self.minting(person, slug, slug, { own: true }),
-                    (minted) => minted.entities,
-                  ),
-              ),
-          )
-        },
+        together([self.seats(person), as ?? one(line`.entity.eid=${person}`)]),
+        ([seats, row]) => claimOwn(person, seats, row, want),
       ),
+    // A sign-in can say where an existing seat lands, or mint a new person's
+    // space in the same transaction. Both use the seats already read here.
+    landing: (person: string, as?: Row): Bundle[] | Promise<Bundle[]> =>
+      after(self.seats(person), (seats) => {
+        let own = seats.find((s) => s.role == 'owner' && s.own)?.space
+        return own
+          ? [{ entity: { eid: own.eid }, space: { slug: own.slug } }]
+          : claimOwn(person, seats, as)
+      }),
   }
   return self
 }
@@ -5422,11 +5435,13 @@ export let directoryRows = (rows: {
     // admin's own seat is the seed's (`seed` above), not somebody claiming the
     // platform, so it does not answer that question: two rows are proof
     // somebody else is here, one row has to be looked at.
-    memberless: async (space: Space) => {
-      // Admission cannot use a cached vacancy: sign-in writes the first seat
-      // directly to meta, and another isolate's cache would not hear even a
-      // directory write. A later sign-in must not mint a second owner seat.
-      let seats = await query(line`.member.space=${space.eid}&.limit=2`)
+    memberless: async (space?: Pick<Space, 'eid'>) => {
+      // Admission reads the directory directly because a cached vacancy
+      // could outlive the first seat. Most sign-ins only need this answer.
+      let on = space
+        ? line`.member.space=${space.eid}`
+        : line`.member.space.space.store=${PLATFORM_SPACE}`
+      let seats = await query(line`${sub(on)}&.fields=member.person&.limit=2`)
       if (seats.length != 1) return !seats.length
       let seat = seats[0].member
       return !!seat && idOf(seat.person) == await self.personAt(ADMIN)

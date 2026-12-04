@@ -763,6 +763,7 @@ export let settle = async (
 // write, did not do.
 let founding = async (env: Env, person: string) => {
   let dir = dirOf(env)
+  if (!await dir.memberless()) return
   let platform = () => dir.platform()
   let space = await platform() ??
     await dirPart.seeding(meta(env)).then(platform)

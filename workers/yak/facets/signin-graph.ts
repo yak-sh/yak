@@ -52,14 +52,7 @@ import {
 } from '../signin.ts'
 import { texts } from '../operator-texts.ts'
 import { consentEid } from '@yaks/phone'
-import {
-  idOf,
-  inside,
-  newcomerIs,
-  ownOf,
-  type Row,
-  seatsLine,
-} from '../directory.ts'
+import { idOf, inside, newcomerIs, type Row } from '../directory.ts'
 import { ended, sessionRow, type SessionSeed } from '../browser-sessions.ts'
 
 type Guess = {
@@ -150,8 +143,7 @@ let arrival = (
           taken ? ending(tx, person.entity.eid) : [],
           (cancelled) =>
             after(
-              landing(
-                tx,
+              inside(tx).landing(
                 person.entity.eid,
                 handed ? undefined : { ...who, ...person } as unknown as Row,
               ),
@@ -189,28 +181,6 @@ let ending = (tx: Tx, person: string) =>
         })),
       ),
   )
-
-// Where somebody signing in lands: the space marked their own, as the write
-// finds it (directory.ts `own`), so the code and the place it sends them are
-// one trip (T-150300). It is said back as it stands, its address and nothing
-// else, which writes nothing: a bundle holding what is stored leaves the
-// write and comes back in its answer (@yaks/graph unchanged.ts). Somebody
-// with no space at all is minted theirs in this write (directory.ts
-// `owning`), `as` the person it makes them, so a new person's code is one
-// trip too (T-151251) and their space stands for the first page it sends
-// them to. Somebody owning spaces none of which is marked theirs, or due a
-// newcomer's handover (no `as`), lands nowhere yet, and directory.ts `own`
-// finds, marks or mints theirs after it.
-let landing = (
-  tx: Tx,
-  person: string,
-  as?: Row,
-): Bundle[] | Promise<Bundle[]> =>
-  after(tx.read(seatsLine(person)), (rows) => {
-    let own = ownOf(rows as Row[], person)
-    if (own) return [{ entity: { eid: own.eid }, space: { slug: own.slug } }]
-    return as ? inside(tx).owning(person, undefined, as) : []
-  })
 
 // An ask is a new code: a `signin` carrying one.
 let asking = (b: Bundle) => !!(b.signin as { code?: string } | undefined)?.code
