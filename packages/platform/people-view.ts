@@ -43,6 +43,7 @@ import {
   type Invitable,
   invitable,
   invitableOf,
+  invitableTo,
   matchInvitable,
   type PeopleAct,
   type PeopleFields,
@@ -247,9 +248,10 @@ let roleChecks = (app: PeopleApp, id: string, selected: string[]) =>
 // Inviting someone (member_add): a friend or their address, the whole space
 // or one app, what they may do there, and a note for the letter if the owner
 // wants one.
-let Inviting = memo(({ at, friends, apps, sendInvites }: {
+let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   at: PeopleView
   friends: Invitable[]
+  held: Holder[]
   apps: PeopleApp[]
   sendInvites?: SendInvites
 }) => {
@@ -261,6 +263,7 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
   })
   let [selectedApp, chooseApp] = useState(draft.app ?? '')
   let choosing = apps.find((app) => app.slug == selectedApp)
+  let open = invitableTo(friends, held, at.space.eid, choosing?.eid)
   let [tokens, setTokens] = useState<Token[]>([])
   let [rev, clear] = useState(0)
   let [busy, setBusy] = useState(false)
@@ -304,8 +307,8 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
           name: 'invite',
           initial: rev ? undefined : draft.email,
           placeholder: 'Find a person or enter an email',
-          choices: friends.map(choice),
-          find: (text: string) => matchInvitable(friends, text).map(choice),
+          choices: open.map(choice),
+          find: (text: string) => matchInvitable(open, text).map(choice),
           tokens,
           onTokens: setTokens,
           typed,
@@ -654,6 +657,7 @@ export let peopleView = (
       at,
       sendInvites,
       friends: rows.friends,
+      held: rows.holders,
       apps: rows.apps,
     }),
     list(at, at.space.eid, 'Members · every app', [

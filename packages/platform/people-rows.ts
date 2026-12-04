@@ -88,6 +88,22 @@ export let matchInvitable = (
   }).sort((a, b) => a.rank - b.rank).map(({ person }) => person)
 }
 
+/** Whom an invitation to the space `space`, or to its app `app`, may still
+ * name: nobody already holding or offered a place there. A place in the
+ * space reaches every app in it, so it counts for an app's too. */
+export let invitableTo = (
+  all: readonly Invitable[],
+  held: readonly Pick<Holder, 'person' | 'on'>[],
+  space: string,
+  app?: string,
+): Invitable[] => {
+  let there = new Set(
+    held.filter((h) => h.on == space || (app && h.on == app))
+      .map((h) => h.person),
+  )
+  return all.filter((p) => !there.has(p.person))
+}
+
 /** Another space's Operator let in to work here. */
 export type Admitted = {
   operator: string
