@@ -105,8 +105,10 @@ test('a long task names the functions its samples found running', () => {
               { id: 2, callFrame: frame('land', 40) },
               { id: 3, callFrame: frame('', 9) },
               { id: 4 },
+              // A builtin: V8 writes no url or line for it.
+              { id: 5, callFrame: { functionName: 'parse' } },
             ],
-            samples: [1, 2, 2, 3, 4],
+            samples: [1, 2, 5, 3, 4],
           },
           // 5 ms in, then 20, 30, 50 and 55 ms, in microseconds; the last
           // sample names no function or file.
@@ -117,8 +119,9 @@ test('a long task names the functions its samples found running', () => {
   ]
   let [task] = tasks(events, { name: 'yak-trace', ms: 0 })
   assertEquals(task.hot, [
-    ['land@_page-client.1.js:41', 30],
+    ['parse', 20],
+    ['land@_page-client.1.js:41', 10],
     ['(anonymous)@_page-client.1.js:10', 5],
-    ['(anonymous)@:0', 5],
+    ['(anonymous)', 5],
   ])
 })

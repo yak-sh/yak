@@ -43,7 +43,9 @@ export type TraceEvent = {
   }
 }
 
-/** A function in V8's sampled profile, as a `ProfileChunk` names it. */
+/** A function in V8's sampled profile, as a `ProfileChunk` names it. V8
+ * leaves out what it does not know: the `url` of a function no script file
+ * holds, such as a builtin or an evaluated string, and its `lineNumber`. */
 export type ProfileNode = {
   id: number
   callFrame?: { functionName?: string; url?: string; lineNumber?: number }
@@ -100,10 +102,12 @@ let sampled = (events: TraceEvent[], pid: number): Sample[] => {
   }
   return out.sort((a, b) => a.ts - b.ts)
 }
-let named = ({ callFrame: f = {} }: ProfileNode) =>
-  `${f.functionName || '(anonymous)'}@${file(f.url ?? '')}:${
-    (f.lineNumber ?? -1) + 1
-  }`
+let named = ({ callFrame: f = {} }: ProfileNode) => {
+  let name = f.functionName || '(anonymous)'
+  if (!f.url) return name
+  let line = f.lineNumber == null ? '' : `:${f.lineNumber + 1}`
+  return `${name}@${file(f.url)}${line}`
+}
 
 // Script runs under these: their own time is the script's, named by the
 // file of the nearest one that says it.
