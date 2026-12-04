@@ -150,8 +150,26 @@ export let compiledFiles = async (
   return names
 }
 
+/** What names a package's compile: `name@version`, and after it the rest of
+ * a specifier a pattern export matches, built alone (./package.ts).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(packageKey('three', '0.180.0'), 'three@0.180.0')
+ * assertEquals(
+ *   packageKey('three', '0.180.0', 'three/addons/controls/OrbitControls.js'),
+ *   'three@0.180.0/addons/controls/OrbitControls.js',
+ * )
+ * ```
+ */
+export let packageKey = (
+  name: string,
+  version: string,
+  subpath?: string,
+): string => `${name}@${version}${subpath ? subpath.slice(name.length) : ''}`
+
 /** The name a package version's compile is kept under (./package.ts), from
- * its key, `name@version`: its record of entries is `<name>.json` beside its
+ * its key (`packageKey`): its record of entries is `<name>.json` beside its
  * modules.
  *
  * ```ts
@@ -172,22 +190,33 @@ export type Kept = {
   put: (key: string, bytes: Uint8Array) => Promise<unknown>
 }
 
-/** A package version's entries, specifier to module file, compiled once for
- * the platform: read from its record in `store`, or compiled, every module
- * kept, and then the record, so a record names only modules that are there. */
+/** A specifier no export of its package names: nothing to compile. */
+export class Unexported extends Error {
+  override name = 'Unexported'
+}
+
+/** What is kept of a package's compile: each entry's specifier and its
+ * module file, and the bare specifiers its modules import. */
+export type KeptPackage = {
+  entries: Record<string, string>
+  imports: string[]
+}
+
+/** A package version's entries and imports, compiled once for the platform:
+ * read from its record in `store`, or compiled, every module kept, and then
+ * the record, so a record names only modules that are there. A record from
+ * before it said its imports is compiled again. */
 export let keptPackage = async (
   store: Kept,
   key: string,
-  compile: () => Promise<{
-    entries: Record<string, string>
-    modules: Record<string, string>
-  }>,
+  compile: () => Promise<KeptPackage & { modules: Record<string, string> }>,
   prefix = MODULES,
-): Promise<Record<string, string>> => {
+): Promise<KeptPackage> => {
   let record = `${prefix}${await packageName(key)}.json`
   let held = await store.read(record)
-  if (held) return JSON.parse(new TextDecoder().decode(held))
-  let { entries, modules } = await compile()
+  let was = held && JSON.parse(new TextDecoder().decode(held))
+  if (was?.entries && was.imports) return was
+  let { entries, modules, imports } = await compile()
   let queue = Object.entries(modules)
   let work = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
@@ -195,8 +224,9 @@ export let keptPackage = async (
     }
   }
   await Promise.all(Array.from({ length: 6 }, work))
-  await store.put(record, new TextEncoder().encode(JSON.stringify(entries)))
-  return entries
+  let kept = { entries, imports }
+  await store.put(record, new TextEncoder().encode(JSON.stringify(kept)))
+  return kept
 }
 
 let TYPES: Record<string, string> = {

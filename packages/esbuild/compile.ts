@@ -43,7 +43,7 @@ import {
   type Toolkit,
   urlOf,
 } from './platform.ts'
-import { packageName } from './file.ts'
+import { packageKey, packageName, Unexported } from './file.ts'
 import { type Compiled, packageModules } from './package.ts'
 import { valid } from 'semver'
 export type { Catalog, Toolkit } from './platform.ts'
@@ -63,7 +63,13 @@ export type Job = {
  * platform (D-499): an npm package at an exact version, or a toolkit
  * package at its catalog version, with its sources. */
 export type PackageJob = {
-  package: { name: string; version: string; toolkit?: Toolkit }
+  package: {
+    name: string
+    version: string
+    toolkit?: Toolkit
+    /** A specifier a pattern export matches, built alone. */
+    subpath?: string
+  }
   origin: string
 }
 
@@ -76,17 +82,18 @@ export type CompiledPackage = Compiled & { tarballs: Record<string, string> }
  * A toolkit package's resources are kept beside its modules, under its
  * package's name; an npm package's are served from its home on `origin`. */
 export let compilePackage = async (
-  { package: { name, version, toolkit }, origin }: PackageJob,
+  { package: { name, version, toolkit, subpath }, origin }: PackageJob,
   { get = fetch, shelves }: { get?: typeof fetch; shelves?: Shelves } = {},
 ): Promise<CompiledPackage> => {
-  let key = `${name}@${version}`
+  let key = packageKey(name, version, subpath)
   let fs = new npm.Files()
   let root = `node_modules/${name}/`
   if (toolkit) {
     if (toolkit.version != version) {
       throw new Error(`${name} is at ${toolkit.version} here, not ${version}`)
     }
-    let base = await packageName(key)
+    // Its resources are the version's, whichever build asks.
+    let base = await packageName(packageKey(name, version))
     fs = new npm.Files(
       Object.fromEntries(
         Object.entries(toolkit.files).map(([path, text]) => [
@@ -97,13 +104,16 @@ export let compilePackage = async (
     )
     let built = await packageModules(fs, name, key, {
       moved: (path) => urlOf(`./${base}/${path.slice(root.length)}`),
+      subpath,
     })
     for (let [path, text] of Object.entries(toolkit.resources ?? {})) {
       built.modules[`${base}/${path}`] = text
     }
     return { ...built, tarballs: {} }
   }
-  if (!valid(version)) throw new Error(`${key} is not an exact version`)
+  if (!valid(version)) {
+    throw new Error(`${name}@${version} is not an exact version`)
+  }
   let { warnings } = await npm.install(fs, { [name]: version }, get, REGISTRY, {
     shelf: shelves?.packages,
     alone: true,
@@ -112,7 +122,10 @@ export let compilePackage = async (
     throw new Error(warnings.join('; ') || `${key} did not install`)
   }
   let home = homes((n) => fs.tarball(n), origin)
-  let built = await packageModules(fs, name, key, { moved: home.moved })
+  let built = await packageModules(fs, name, key, {
+    moved: home.moved,
+    subpath,
+  })
   return { ...built, tarballs: home.tarballs }
 }
 
@@ -566,6 +579,9 @@ let packageAnswer = async (job: PackageJob, shelves?: Shelves) => {
   } catch (e) {
     if (e instanceof Stopped) {
       return new Response(e.message, { status: REPLACED })
+    }
+    if (e instanceof Unexported) {
+      return new Response(e.message, { status: 404 })
     }
     return new Response(said(e).join('\n'), { status: 422 })
   }

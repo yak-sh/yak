@@ -15,14 +15,16 @@ import { parse } from 'es-module-lexer/js'
 import { initSync, parse as cjs } from 'cjs-module-lexer'
 import { posix } from 'node:path'
 import { bundle, type Options, packaged, type Source } from './bundle.ts'
-import { COMPILER } from './file.ts'
+import { COMPILER, Unexported } from './file.ts'
 import { packageOf } from './graph.ts'
 
 /** A compiled package: each export entry's specifier and the module it is,
- * and every module by its file name (`<name>.js`, kept and served as is). */
+ * every module by its file name (`<name>.js`, kept and served as is), and
+ * the bare specifiers its modules import, which a page's map resolves. */
 export type Compiled = {
   entries: Record<string, string>
   modules: Record<string, string>
+  imports: string[]
 }
 
 let hex = (bytes: ArrayBuffer) =>
@@ -129,19 +131,30 @@ let production: Options = {
 }
 
 /** Compile the package `name`, installed in `files` under `node_modules/`,
- * as `key` names it (`npm:preact@10.26.0`): its export entries, minified, for
- * a browser. `moved` is how a module that reads `import.meta.url` finds the
- * package's other files (./bundle.ts). Throws esbuild's failure. */
+ * as `key` names it (`preact@10.26.0`): its export entries, minified, for a
+ * browser. `moved` is how a module that reads `import.meta.url` finds the
+ * package's other files (./bundle.ts). With `subpath`, a specifier a pattern
+ * export matches (`three/addons/controls/OrbitControls.js`), the build is of
+ * that alone: the files it reaches are in it, and its imports of the
+ * package's concrete exports stay bare. Throws esbuild's failure. */
 export let packageModules = async (
   files: Source,
   name: string,
   key: string,
-  { moved }: Pick<Options, 'moved'> = {},
+  { moved, subpath }: Pick<Options, 'moved'> & { subpath?: string } = {},
 ): Promise<Compiled> => {
   // A stylesheet entry is a file a page links, not a module.
-  let entries = Object.fromEntries(
+  let concrete = Object.fromEntries(
     Object.entries(exportsOf(files, name)).filter(([, p]) => SCRIPT.test(p)),
   )
+  let entries = concrete
+  if (subpath) {
+    let path = packaged(files, subpath)
+    if (!path || !SCRIPT.test(path)) {
+      throw new Unexported(`${subpath} names no module of ${name}`)
+    }
+    entries = { [subpath]: path }
+  }
   let specs = Object.keys(entries).sort()
   let written: Record<string, string> = {}
   let points: Record<string, string> = {}
@@ -172,7 +185,7 @@ export let packageModules = async (
     external: (spec) => {
       let of = packageOf(spec)
       if (!of) return
-      if (of != name || spec in entries || !packaged(files, spec)) return spec
+      if (of != name || spec in concrete || !packaged(files, spec)) return spec
     },
   })
   let names = Object.fromEntries(
@@ -184,14 +197,21 @@ export let packageModules = async (
     ),
   )
   let modules: Record<string, string> = {}
+  let imports = new Set<string>()
   for (let [file, code] of Object.entries(built.files)) {
-    modules[names[file]] = file.endsWith('.js') ? linked(code, names) : code
+    if (!file.endsWith('.js')) {
+      modules[names[file]] = code
+      continue
+    }
+    modules[names[file]] = linked(code, names)
+    for (let { n } of parse(code)[0]) if (n && packageOf(n)) imports.add(n)
   }
   return {
     entries: Object.fromEntries(
       specs.map((spec, i) => [spec, names[`entry-${i}.js`]]),
     ),
     modules,
+    imports: [...imports].sort(),
   }
 }
 

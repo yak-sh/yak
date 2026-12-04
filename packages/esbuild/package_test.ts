@@ -3,6 +3,7 @@ import { test } from '@yaks/testing'
 import { parse } from 'es-module-lexer/js'
 import { compilePackage } from './compile.ts'
 import { packageModules } from './package.ts'
+import { Unexported } from './file.ts'
 import { registry } from './registry_fixture_test.ts'
 
 let installed = (files: Record<string, string>) => ({
@@ -123,4 +124,33 @@ test("a toolkit package's resources are kept beside its modules, where its own U
     }`
   )
   assertEquals(modules[sheet.slice(at.length)], 'a{}')
+})
+
+test("a pattern export's subpath compiles alone, its imports of the package's exports bare", async () => {
+  let three = installed({
+    'node_modules/three/package.json': JSON.stringify({
+      type: 'module',
+      exports: { '.': './build/three.js', './addons/*': './examples/jsm/*' },
+    }),
+    'node_modules/three/build/three.js': 'export let Vector3 = class {}',
+    'node_modules/three/examples/jsm/controls/Orbit.js':
+      "import { Vector3 } from 'three'; import { damp } from '../math/damp.js'; export let Orbit = () => [Vector3, damp]",
+    'node_modules/three/examples/jsm/math/damp.js': 'export let damp = 0.5',
+  })
+  let spec = 'three/addons/controls/Orbit.js'
+  let { entries, modules, imports } = await packageModules(
+    three,
+    'three',
+    'three@1.0.0/addons/controls/Orbit.js',
+    { subpath: spec },
+  )
+  assertEquals([Object.keys(entries), imports], [[spec], ['three']])
+  let orbit = await run(modules[entries[spec]], {
+    three: 'export let Vector3 = 3',
+  })
+  assertEquals(orbit.Orbit(), [3, 0.5])
+  await assertRejects(
+    () => packageModules(three, 'three', 'k', { subpath: 'three/addons/x.js' }),
+    Unexported,
+  )
 })

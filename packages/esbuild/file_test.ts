@@ -92,9 +92,13 @@ test('a package version compiles once, and its record is written after its modul
     Promise.resolve({
       entries: { kit: `${'a'.repeat(64)}.js` },
       modules: { [`${'a'.repeat(64)}.js`]: 'export let kit = 1' },
+      imports: [],
     }))
-  let entries = await keptPackage(store, 'kit@1.0.0', compile)
-  assertEquals(await keptPackage(store, 'kit@1.0.0', compile), entries)
+  let { entries } = await keptPackage(store, 'kit@1.0.0', compile)
+  assertEquals(
+    (await keptPackage(store, 'kit@1.0.0', compile)).entries,
+    entries,
+  )
   assertEquals(runs, 1)
   assertEquals(order.at(-1)?.endsWith('.json'), true)
   let served = await servedModule(store, entries.kit)

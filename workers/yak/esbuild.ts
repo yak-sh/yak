@@ -26,14 +26,17 @@
 // for the walk that plans a compile, and for code mode's scripts.
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
-import { pins, plan, Unplanned } from '@yaks/esbuild'
+import { packageOf, pins, plan, Unplanned } from '@yaks/esbuild'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
 import {
   compiledFiles,
   type FileOptions,
   keptIn,
+  type KeptPackage,
   keptPackage,
+  packageKey,
   type Source,
+  Unexported,
 } from '@yaks/esbuild/file'
 import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
@@ -333,45 +336,73 @@ export let packageEntries = (
   name: string,
   version: string,
   toolkit?: Toolkit,
-): Promise<Record<string, string>> =>
-  keptPackage(r2Objects(env.BLOBS), `${name}@${version}`, async () => {
-    let r = await env.ESBUILD!.fetch(
-      new Request('https://esbuild.invalid/', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-compiler-job': '1',
-        },
-        body: JSON.stringify({
-          package: { name, version, toolkit },
-          origin: url(env),
+  subpath?: string,
+): Promise<KeptPackage> =>
+  keptPackage(
+    r2Objects(env.BLOBS),
+    packageKey(name, version, subpath),
+    async () => {
+      let r = await env.ESBUILD!.fetch(
+        new Request('https://esbuild.invalid/', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-yak-compiler-job': '1',
+          },
+          body: JSON.stringify({
+            package: { name, version, toolkit, subpath },
+            origin: url(env),
+          }),
         }),
-      }),
-    )
-    if (!r.ok) {
-      throw new Error(
-        `yak-esbuild ${r.status} compiling ${name}@${version}: ${
-          (await r.text()).slice(0, 400)
-        }`,
       )
-    }
-    let compiled: CompiledPackage = await r.json()
-    for (let [sha256, tarball] of Object.entries(compiled.tarballs)) {
-      if (!fillable(sha256, tarball)) {
-        throw new Error(`${name}@${version} names a home ${tarball} fills`)
+      if (r.status == 404 && subpath) {
+        await r.body?.cancel()
+        throw new Unexported(subpath)
       }
-    }
-    await noted(r2Objects(env.BLOBS), compiled.tarballs)
-    return compiled
-  })
+      if (!r.ok) {
+        throw new Error(
+          `yak-esbuild ${r.status} compiling ${name}@${version}: ${
+            (await r.text()).slice(0, 400)
+          }`,
+        )
+      }
+      let compiled: CompiledPackage = await r.json()
+      for (let [sha256, tarball] of Object.entries(compiled.tarballs)) {
+        if (!fillable(sha256, tarball)) {
+          throw new Error(`${name}@${version} names a home ${tarball} fills`)
+        }
+      }
+      await noted(r2Objects(env.BLOBS), compiled.tarballs)
+      return compiled
+    },
+  )
+
+// Each bare specifier a script imports by a literal, as a lexer that reads
+// TypeScript too would find it, or an import in a comment, which names a
+// module nobody compiles.
+let BARE = /\b(?:from|import)\s*\(?\s*(['"])([^'"./\s][^'"\s]*)\1/g
+let SCRIPTED = /\.(?:[mc]?[jt]sx?)$/
+
+/** The bare specifiers `files`' scripts import. */
+export let bareIn = (files: Record<string, string>): Set<string> =>
+  new Set(
+    Object.entries(files).flatMap(([path, text]) =>
+      SCRIPTED.test(path) && !path.startsWith('node_modules/')
+        ? [...text.matchAll(BARE)].map(([, , spec]) => spec)
+        : []
+    ),
+  )
 
 /** Compile each package a release's lock pins, and each toolkit package it
  * was made of, that nobody has compiled before, behind the deploy: one at a
- * time, since they share the compiler's container. */
+ * time, since they share the compiler's container. A specifier the app
+ * imports that is no entry of its package (a pattern export's,
+ * `three/addons/controls/OrbitControls.js`) is compiled alone. */
 let packagesNamed = async (
   env: Env,
   lock: string | null,
   record: Record<string, string>,
+  imported: Set<string> = new Set(),
 ) => {
   if (!env.ESBUILD) return
   let catalog: Record<string, Toolkit> = Object.keys(record).length
@@ -386,9 +417,17 @@ let packagesNamed = async (
     ),
   ]
   for (let [name, version, toolkit] of named) {
-    await packageEntries(env, name, version, toolkit).catch((e) =>
-      caught(e, { request: 'esbuild package', package: `${name}@${version}` })
+    let tags = { request: 'esbuild package', package: `${name}@${version}` }
+    let kept = await packageEntries(env, name, version, toolkit).catch((e) =>
+      caught(e, tags)
     )
+    if (!kept) continue
+    for (let spec of imported) {
+      if (packageOf(spec) != name || spec in kept.entries) continue
+      await packageEntries(env, name, version, toolkit, spec).catch((e) =>
+        e instanceof Unexported ? undefined : caught(e, { ...tags, spec })
+      )
+    }
   }
 }
 
@@ -696,7 +735,12 @@ export let compiled = async (
     !retained && used(ctx.env, current.files['package.json'] ?? null).then(
       (record) => {
         background(
-          packagesNamed(ctx.env, current.files[LOCK] ?? null, record)
+          packagesNamed(
+            ctx.env,
+            current.files[LOCK] ?? null,
+            record,
+            bareIn(current.files),
+          )
             .catch((e) => caught(e, { request: 'esbuild packages' })),
         )
         return blobs.put(prefix + RECORD, encode(JSON.stringify(record)))

@@ -20,13 +20,19 @@ import {
   MODULES,
   MODULES_AT,
   sourcesOf,
+  Unexported,
 } from '@yaks/esbuild/file'
 import { unheard } from '@yaks/graph/errors'
 import * as ui from '@yaks/ui/ui'
 import type { Catalog } from '../../packages/esbuild/platform.ts'
 import { unexported } from '../../packages/esbuild/shared.ts'
 import * as apps from './apps.ts'
-import { compiledModules, packageEntries, writeResources } from './esbuild.ts'
+import {
+  bareIn,
+  compiledModules,
+  packageEntries,
+  writeResources,
+} from './esbuild.ts'
 import { r2Objects } from './lib/objects.ts'
 import type { Env } from './env.ts'
 import { ADA, seeded, visit } from './serving-data-probe.ts'
@@ -1396,6 +1402,7 @@ test('a package version compiles once for the platform and is served immutable f
           Response.json({
             entries: { kit: entry },
             modules: { [entry]: "import 'preact'; export let kit = 1" },
+            imports: ['preact'],
             tarballs: {},
           })
       ),
@@ -1403,9 +1410,11 @@ test('a package version compiles once for the platform and is served immutable f
       compiled,
     },
   } as Partial<Env>, catalog)
-  let entries = await packageEntries(p.env, 'kit', '1.0.0')
-  assertEquals(await packageEntries(p.env, 'kit', '1.0.0'), entries)
-  assertEquals(jobs, [{ name: 'kit', version: '1.0.0' }])
+  let { entries, imports } = await packageEntries(p.env, 'kit', '1.0.0')
+  assertEquals((await packageEntries(p.env, 'kit', '1.0.0')).entries, entries)
+  assertEquals([jobs, imports], [[{ name: 'kit', version: '1.0.0' }], [
+    'preact',
+  ]])
   let r = await handler.fetch(
     new Request(`https://yaks.app${MODULES_AT}${entries.kit}`),
     p.env,
@@ -1416,5 +1425,30 @@ test('a package version compiles once for the platform and is served immutable f
       "import 'preact'; export let kit = 1",
       'public, max-age=31536000, immutable',
     ],
+  )
+})
+
+test("a deploy's bare imports are what its scripts import, and a subpath no export names is nothing to compile", async () => {
+  assertEquals(
+    [
+      ...bareIn({
+        'main.ts': "import { Orbit } from 'three/addons/controls/Orbit.js'\n" +
+          "import './view.ts'; let x = import('preact')",
+        'style.css': "@import 'kit';",
+        'node_modules/three/x.js': "import 'nope'",
+      }),
+    ],
+    ['three/addons/controls/Orbit.js', 'preact'],
+  )
+  let p = platform('a probe secret', {
+    ESBUILD: {
+      fetch: () => Promise.resolve(new Response('no', { status: 404 })),
+      strip,
+      compiled,
+    },
+  } as Partial<Env>, catalog)
+  await assertRejects(
+    () => packageEntries(p.env, 'three', '1.0.0', undefined, 'three/x.js'),
+    Unexported,
   )
 })
