@@ -90,6 +90,42 @@ export let named = (text: string): string =>
 export let keywords = (text: string): string[] =>
   split(text).filter((word) => !common(word))
 
+// Common wording for the same lifecycle event. Keep the literal query as
+// well, and leave quoted terms to the person who asked for exact words.
+let END_OF_LIFE = '(?<![\\w.-])(?:end[\\s-]+of[\\s-]+life|eol)\\b(?![\\w-])'
+let LIFECYCLE = /"[^"]*"?/.source + '|' +
+  END_OF_LIFE + '(?:\\s+' + END_OF_LIFE + ')*'
+export let lifecycleTerms: readonly string[] = ['sunset*', 'eol', 'end of life']
+
+let lifecycle = (text: string, word: string): string =>
+  text.replace(
+    new RegExp(LIFECYCLE, 'gi'),
+    (m) => m.startsWith('"') ? m : word,
+  )
+
+/** Literal and alternate word searches for a product's end of life. */
+export let wordings = (text: string): string[] => [
+  ...new Set([
+    text,
+    ...lifecycleTerms.map((word) =>
+      lifecycle(text, word.includes(' ') ? `"${word}"` : word)
+    ),
+  ]),
+]
+
+/** Wording to embed for a ranked search. Keep the literal query for FTS. */
+export let meaningWords = (text: string): string => lifecycle(text, 'sunset')
+
+/** The subject immediately before an end-of-life premise in prose. */
+export let lifecycleSubject = (text: string): string | undefined => {
+  let premise = new RegExp(END_OF_LIFE, 'i').exec(text)
+  if (!premise) return
+  let subject =
+    /(?:^|[^\p{L}\p{N}_.-])`?([\p{L}\p{N}][\p{L}\p{N}_.-]*)`?(?:['’]s)?(?:\s+(?:is|was|reached))?\s+$/iu
+      .exec(text.slice(0, premise.index))?.[1]
+  return subject && !common(subject) ? subject : undefined
+}
+
 // Mark distinctive words in a snippet, while still searching for *all* words.
 // Keep quoted phrases intact, even those made only of common words, and a
 // common word explicitly starred. If the query has nothing else, marking one

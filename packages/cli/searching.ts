@@ -7,34 +7,44 @@
 import type { Bundle } from '@yaks/graph'
 import type { Search } from '@yaks/graph/tools'
 import type { Hit } from '@yaks/fts'
+import { meaningWords } from '@yaks/fts/term'
 import type { MeaningHit } from '@yaks/host'
 
 /** What the two halves found for some words. */
 export type Found = { words: Hit[]; meaning: MeaningHit[] }
 
-/** A search from how its halves find, each asked for `count`, and how the
- * best `limit` of what they found are said.
+/** A search from how its literal and semantic halves find, each asked for
+ * `count`, and how the best `limit` of what they found are said.
  *
  * ```ts
  * import { searching } from './searching.ts'
  * import { equal } from '@yaks/testing'
  *
- * let asked: number[] = []
+ * let asked: [string, number, string][] = []
  * let search = searching(
- *   (_, count) => (asked.push(count), Promise.resolve({ words: [], meaning: [] })),
+ *   (words, count, semantic) =>
+ *     (asked.push([words, count, semantic]), Promise.resolve({ words: [], meaning: [] })),
  *   (_, __, limit) => Promise.resolve([{ entity: { eid: `${limit}` } }]),
  * )
  * equal(await search('mossvale', { limit: 300 }), [{ entity: { eid: '100' } }])
  * equal(await search('mossvale', { limit: 0 }), [])
- * equal(asked, [200])
+ * await search('aster end of life', { limit: 5 })
+ * equal(asked, [
+ *   ['mossvale', 200, 'mossvale'],
+ *   ['aster end of life', 20, 'aster sunset'],
+ * ])
  * ```
  */
 export let searching = (
-  find: (words: string, count: number) => Promise<Found>,
+  find: (words: string, count: number, semantic: string) => Promise<Found>,
   say: (words: string, found: Found, limit: number) => Promise<Bundle[]>,
 ): Search =>
 async (words, opts) => {
   let limit = Math.max(0, Math.min(100, Math.trunc(opts?.limit ?? 20)))
   if (!limit) return []
-  return say(words, await find(words, Math.max(20, limit * 2)), limit)
+  return say(
+    words,
+    await find(words, Math.max(20, limit * 2), meaningWords(words)),
+    limit,
+  )
 }

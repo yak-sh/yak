@@ -57,14 +57,14 @@ import {
   trim,
   worded,
 } from './fields.ts'
-import { excerpt, match, named } from './term.ts'
+import { excerpt, match, named, wordings } from './term.ts'
 import { cut } from './snippet.ts'
 
 // One search hit: the entity, its rank, and a snippet marking the matches.
 export type Hit = {
   // the matched entity
   entity: Eid
-  // the relevance rank — FTS5's bm25, where a lower number is a closer match
+  // FTS5's bm25 for the matched wording, where a lower number is a closer match
   rank: number
   // matching text with distinctive terms wrapped in OPEN…CLOSE for display
   snippet: string
@@ -163,19 +163,46 @@ export let withinOwners = (owner: Expr, ids: readonly number[]): Expr =>
 // transcripts matches thousands of rows, some of them megabytes of command
 // output: cutting a snippet for every match before choosing twenty took
 // seconds where ranking alone takes milliseconds.
+let alternatives = (forms: string[]): string =>
+  forms.length == 1 ? forms[0] : forms.map((f) => `(${f})`).join(' OR ')
+
+// Compare positions across wordings. Putting every term in one BM25 query
+// rewards rows that repeat several spellings, which buries the original text
+// under later discussions of how to find it.
+let interleave = (rankings: Candidate[][], limit: number): Candidate[] => {
+  let kept = new Map<number, Candidate>()
+  let depth = Math.max(0, ...rankings.map((rows) => rows.length))
+  for (let i = 0; i < depth; i++) {
+    for (let rows of rankings) {
+      let hit = rows[i]
+      if (!hit || kept.has(hit.owner)) continue
+      kept.set(hit.owner, hit)
+      if (kept.size >= limit) return [...kept.values()]
+    }
+  }
+  return [...kept.values()]
+}
+
 export let hits = (
   db: Driver,
   fields: Field[],
   text: string,
   opts: SearchOpts = {},
 ): Hit[] | null => {
-  let ranking = best(db, fields, match(text), { name: named(text), ...opts })
-  if (!ranking) return null
+  let forms = wordings(text)
+  let rank = (words: string) =>
+    best(db, fields, match(words), { name: named(words), ...opts })
+  let literal = rank(text)
+  if (!literal) return null
+  let ranking = forms.length == 1 ? literal : interleave([
+    literal,
+    ...forms.slice(1).map((words) => rank(words) ?? []),
+  ], opts.limit ?? 20)
   if (!ranking.length) return []
   let context = opts.context ?? 10
   // Membership and rank still use the full match; the excerpt leaves common
   // terms unmarked, so FTS5 does less work cutting large matching texts.
-  let marked = excerpt(text)
+  let marked = alternatives(forms.map(excerpt))
   let ids = (rows: Candidate[]) => rows.map((r) => lit(r.owner))
   // FTS5 takes a rowid list beside a match as one seek an id, and each seek
   // merges again every token a prefix term begins: the forty hits of

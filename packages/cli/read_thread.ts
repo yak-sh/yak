@@ -457,10 +457,10 @@ export let readThread = (
     // Each half of a search on a lane of its own, at once, then its lines
     // made where its rows are read.
     search: searching(
-      (words, count) =>
+      (words, count, semantic) =>
         Promise.all([
           ask({ op: 'hits', words, opts: { limit: count } }),
-          ask({ op: 'meaning', words, opts: { limit: count } }),
+          ask({ op: 'meaning', words: semantic, opts: { limit: count } }),
         ]).then(([hits, meaning]) => ({
           words: hits as Hit[],
           meaning: meaning as MeaningHit[],

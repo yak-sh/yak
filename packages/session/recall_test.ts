@@ -122,3 +122,38 @@ test('a recall for a session leaves out what its model still has in front of it'
   equal(saw.elsewhere.includes(EARLIER), true)
   equal(saw.within.includes(EARLIER), false)
 })
+
+let history = graph({ vocab, storage: ram(vocab) })
+let fact = 'Aster is being sunsetted after the acquisition.'
+await history.apply([
+  { entity: { eid: 'ada' }, doc: { title: 'Ada' } },
+  { entity: { eid: 'bob' }, doc: { title: 'Bob' } },
+  { entity: { eid: 'old' }, session: { id: 'old' } },
+  { entity: { eid: 'current' }, session: { id: 'current' } },
+  ...[
+    ['fact', 'ada', 'old', '2026-01-01', fact],
+    ['other', 'bob', 'old', '2026-01-01', 'Aster was sunsetted yesterday.'],
+    ['future', 'ada', 'old', '2026-03-01', 'Aster sunsetted today.'],
+    ['seen', 'ada', 'current', '2026-01-01', 'Aster is being sunsetted.'],
+    ['different', 'ada', 'old', '2026-01-01', 'Birch is being sunsetted.'],
+  ].map(([eid, by, session, date, body]) => ({
+    entity: { eid },
+    entry: { session },
+    content: { body },
+    created: { by, at: `${date}T00:00:00Z` },
+  })),
+], { trusted: true })
+
+test('prompt recall quotes the named premise even when semantic recall is still pending', async () => {
+  let from = recall({
+    graph: history,
+    config: { person: 'ada' },
+    meaning: () => new Promise(() => {}),
+  }, 0)
+  let found = await from.said(
+    'If `Aster` is EOL, should we switch to Cedar?',
+    '2026-02-01T00:00:00Z',
+    { session: 'current' },
+  )
+  equal(found.split('\n').slice(1), [`#fact · 2026-01-01 · "${fact}"`])
+})

@@ -1049,9 +1049,9 @@ let composed = async (
           }).slice(0, limit)
         }
         return searching(
-          async (words, count) => ({
+          async (words, count, semantic) => ({
             words: hits!(words, count),
-            meaning: await built.meaning?.(words, { limit: count }) ?? [],
+            meaning: await built.meaning?.(semantic, { limit: count }) ?? [],
           }),
           said,
         )

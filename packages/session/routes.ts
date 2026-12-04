@@ -9,8 +9,8 @@
 //
 // A prompt is answered with its transcript's timing and, beside it, what the
 // configured person said, kept and decided before on the same subject
-// (@yaks/memory/earlier). The recall gets RECALL ms; a slower one is left out
-// of this prompt's context rather than holding the turn. A prompt the harness
+// (@yaks/memory/earlier). The recall includes reads that finish within
+// RECALL ms. A prompt the harness
 // wrote, a background task's notification, recalls nothing.
 //
 // `/yak:continue` is answered here, before the harness asks its model

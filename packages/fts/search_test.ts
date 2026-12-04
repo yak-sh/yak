@@ -77,6 +77,27 @@ test('a word reaches the longer word it starts', () => {
   )
 })
 
+let lifecycle = shelf()
+for (
+  let [id, title] of [
+    [5, 'Aster is being sunsetted following an acquisition'],
+    [6, 'Birch is being sunsetted following an acquisition'],
+    [7, 'Aster release notes'],
+  ] as const
+) {
+  entity(lifecycle, id, `book-${id}`)
+  lifecycle.query(insert('book', { entity: id, title, price: 1 }))
+}
+
+test('ranked text search finds alternate lifecycle wording with the named subject', () => {
+  for (let words of ['Aster end of life', 'Aster end-of-life EOL']) {
+    let matches = find(lifecycle, text, words)
+    assertEquals(matches.map((h) => h.entity), ['book-5'])
+    assert(matches[0].snippet.includes(`${OPEN}sunsetted${CLOSE}`))
+  }
+  assertEquals(find(lifecycle, text, 'Aster "end of life"'), [])
+})
+
 test('a one-letter word matches exactly unless explicitly starred', () => {
   let db = shelf()
   entity(db, 5, 'book-5')

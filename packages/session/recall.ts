@@ -3,9 +3,8 @@
 // to the agent answering them: the prompt hook (./routes.ts), and a comment
 // or letter of theirs the bus owes a session (./bus.ts), or a session is
 // started on (./start.ts). What an agent writes is answered the same way by
-// @yaks/memory/graph, keyed on what it wrote. The recall gets RECALL ms; a slower one is left
-// out rather than holding the words, and one that fails is reported and left
-// out the same way.
+// @yaks/memory/graph, keyed on what it wrote. The recall gets RECALL ms and
+// includes the reads that finish within that time. Failures are reported.
 
 import { line } from '@yaks/query'
 import { earlier } from '@yaks/memory/earlier'

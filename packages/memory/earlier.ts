@@ -17,6 +17,7 @@ import { type Built, joined, line, sub } from '@yaks/query'
 import type { Meaning } from '@yaks/host'
 import { HUMAN, human, SHORT } from '@yaks/id'
 import { minted } from '@yaks/graph'
+import { lifecycleSubject, lifecycleTerms } from '@yaks/fts/term'
 
 let part = (b: Bundle, c: string): Comp => b[c] as Comp ?? {}
 export type Earlier = { id: string; at: string; words: string }
@@ -92,16 +93,6 @@ export function ownWords(b: Bundle, person: string, name: string): Earlier[] {
   )
   let m = re.exec(body.trim())
   return m ? [{ id, at: m[1], words: m[2] }] : []
-}
-
-/** What a person said, kept and decided before on the subject of `words`:
- * a few lines by id for the agent answering them. A person the graph has no
- * name for has no attributed quotations, only their own inputs. With `wait`,
- * a recall slower than that many milliseconds answers nothing, so the words
- * go on without it rather than being held. A meaning read that fails rejects
- * it, for its caller to report. */
-export function earlier(g: Graph, options: Asked): Promise<string> {
-  return within(recalled(g, options), options.wait, '')
 }
 
 // A recall's answer, or `none` once `wait` milliseconds pass.
@@ -204,17 +195,14 @@ let nearest = async (
 /** One thing the person said before, and the row that holds it. */
 export type Said = Earlier & { from: Bundle }
 
+type Quoting = { person: string; name: string; words: string; before: string }
+
 // The first `most` different things these rows hold that the person said
 // before `before`, other than `words` itself.
 let quotes = (
   g: Graph,
   rows: Bundle[],
-  { person, name, words, before }: {
-    person: string
-    name: string
-    words: string
-    before: string
-  },
+  { person, name, words, before }: Quoting,
   most: number,
 ): Said[] => {
   let id = human(g.vocab)
@@ -235,54 +223,106 @@ let quotes = (
   return out
 }
 
-async function recalled(g: Graph, options: Asked): Promise<string> {
-  let { person, words, before, meaning } = options
-  if (!person || !words.trim() || !Number.isFinite(Date.parse(before))) {
-    return ''
-  }
-  let name = await named(g, person, options.name)
-  let own = theirs(g, { person, name, before, among: options.among })
+let keywords = (words: string): string[] => {
   let stop = new Set(
     'that this with have your from what would could should just like here there then them they been will into when about some only also really actually feel myself'
       .split(' '),
   )
-  let tokens = [
+  return [
     ...new Set(words.toLowerCase().match(/[\p{L}\p{N}_-]{4,}/gu) ?? []),
   ].filter((w) => !stop.has(w)).slice(0, 24)
-  // "going afk" or "yes" names no subject, so anything near it is a weak
-  // match: such a prompt brings nothing.
-  if (tokens.length < 2) return ''
-  // What was kept or settled is ranked beside the words, not after them, and
-  // a failure of either reaches the caller.
-  let [held, semantic] = await Promise.all([
-    decided(g, words, before, meaning, options.floor),
-    nearest(g, meaning, words, own, options.quoted ?? QUOTED),
-  ])
-  // A semantic answer needs no second whole-corpus lexical search. The
-  // fallback ranks one term at a time, avoiding a 24-way OR whose repeated
-  // policy joins held the serving thread for 55 seconds on the live corpus.
-  let lexical: Bundle[] = []
-  if (!semantic) {
-    let candidates = new Map<string, Bundle>()
-    for (let word of tokens) {
-      for (
-        let row of await g.read(
-          line`${word} (${sub(own)}) * .order=search .limit=24`,
-        )
-      ) {
-        candidates.set(row.entity.eid, row)
-      }
+}
+
+// The fallback ranks one term at a time, avoiding a broad OR over the
+// transcript. Two terms must occur in the words we can actually quote.
+let lexical = async (
+  g: Graph,
+  own: Built,
+  tokens: string[],
+  person: string,
+  name: string,
+): Promise<Bundle[]> => {
+  if (tokens.length < 2) return []
+  let candidates = new Map<string, Bundle>()
+  for (let word of tokens) {
+    for (
+      let row of await g.read(
+        line`${word} (${sub(own)}) * .order=search .limit=24`,
+      )
+    ) {
+      candidates.set(row.entity.eid, row)
     }
-    let relevance = (b: Bundle) => {
-      let text = ownWords(b, person!, name).map((q) => q.words).join(' ')
-        .toLowerCase()
-      return tokens.filter((w) => text.includes(w)).length
-    }
-    lexical = [...candidates.values()]
-      .filter((b) => relevance(b) >= Math.min(2, tokens.length))
-      .sort((a, b) => relevance(b) - relevance(a))
   }
-  let said = quotes(g, semantic ?? lexical, { person, name, words, before }, 3)
+  let relevance = (b: Bundle) => {
+    let text = ownWords(b, person, name).map((q) => q.words).join(' ')
+      .toLowerCase()
+    return tokens.filter((w) => text.includes(w)).length
+  }
+  return [...candidates.values()]
+    .filter((b) => relevance(b) >= 2)
+    .sort((a, b) => relevance(b) - relevance(a))
+}
+
+// A premise can carry a different subject than the rest of the request.
+// Require both its name and one of the lifecycle terms before ranking.
+let premise = async (
+  g: Graph,
+  own: Built,
+  subject: string,
+  source: Quoting,
+): Promise<Bundle[]> => {
+  for (let term of lifecycleTerms) {
+    let rows = await g.read(
+      line`${subject} ${term} (${sub(own)}) * .limit=4`,
+    )
+    let [found] = quotes(g, rows, source, 1)
+    if (found) return [found.from]
+  }
+  return []
+}
+
+/** What a person said, kept and decided before on the subject of `words`:
+ * a few lines by id for the agent answering them. A person the graph has no
+ * name for has no attributed quotations, only their own inputs. With `wait`,
+ * only the reads completed by the deadline are included. A meaning read that
+ * fails rejects it, for its caller to report. */
+export async function earlier(g: Graph, options: Asked): Promise<string> {
+  let { person, words, before, meaning, wait } = options
+  if (!person || !words.trim() || !Number.isFinite(Date.parse(before))) {
+    return ''
+  }
+  let tokens = keywords(words)
+  let subject = lifecycleSubject(words)
+  if (tokens.length < 2 && !subject) return ''
+  let source = { person, name: '', words, before, among: options.among }
+  let held: Bundle[] = [], related: Bundle[] = [], grounded: Bundle[] = []
+  // Start the authored premise read before the broader ranking brings in
+  // attributed quotations, memories and decisions.
+  let focused =
+    (subject
+      ? premise(g, theirs(g, source), subject, source)
+      : Promise.resolve([])).then((rows) => grounded = rows)
+  let broad = async () => {
+    let name = source.name = await named(g, person, options.name)
+    let own = theirs(g, source)
+    await Promise.all([
+      decided(g, words, before, meaning, options.floor).then((rows) => {
+        held = rows
+      }),
+      nearest(g, meaning, words, own, options.quoted ?? QUOTED)
+        .then(async (rows) =>
+          rows ??
+            ((await focused).length
+              ? []
+              : lexical(g, own, tokens, person, name))
+        )
+        .then((rows) => {
+          related = rows
+        }),
+    ])
+  }
+  await within(Promise.all([focused, broad()]), wait, undefined)
+  let said = quotes(g, [...grounded, ...related], source, 3)
   let id = human(g.vocab)
   // A memory can be one of the person's own inputs, already quoted above.
   let shown = new Set(said.map((q) => q.id))
