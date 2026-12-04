@@ -10,7 +10,9 @@ guide:
     (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table
     and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour
     (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says
-    when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json,
+    when a save failed, Conversation for a chat or log that stays at the newest line and its box whose words
+    survive a reload, useStoreEdit for an edit shown at once, sorting, reordering by drag, and a resumable
+    upload drop zone). Naming them as platform dependencies in package.json,
     a TypeScript page module, editing the app's theme and style guide, words
     from copy.json, and the visitors' book, a whole working example.
 ---
@@ -66,6 +68,26 @@ lists named parts. For example, use
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
 | Feedback                 | `Notice` beside the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                              |
 
+The parts are how a screen looks. What it does comes from `@yaks/ux`, so an app
+never writes its own scrolling, draft keeping or Enter handling:
+
+| A screen needs                                                     | Use                                                     |
+| ------------------------------------------------------------------ | ------------------------------------------------------- |
+| a form kept as a draft until the store saves it, saying why not    | `Submit` with `Fields` (the visitors' book below)       |
+| a chat or log that stays at the newest line and draws earlier ones | `Conversation` from `@yaks/ux/conversation`             |
+| a box to write in whose words survive a reload and a failed send   | `Conversation.Box`, given the page's `drafts()`         |
+| live rows from the store                                           | `useRows(app, filter)`                                  |
+| an edit shown at once, put back with the store's words if refused  | `useStoreEdit(app, eid)`                                |
+| a fold that remembers being open                                   | `Disclosure`                                            |
+| rows put in order by dragging                                      | `Order`                                                 |
+| a table sorted by a column                                         | `Sort` from `@yaks/ux/sort` over `Table`                |
+| several values picked by typing                                    | `TokenPicker` from `@yaks/ux/token-picker`              |
+| files dropped, picked or pasted, uploaded with resume              | [`bindUploads`](./files.md#uploading-files-from-a-page) |
+
+The
+[@yaks/ux behavior lookup](https://github.com/yak-sh/yak/blob/main/packages/ux/README.md#behavior-lookup)
+lists the rest.
+
 ## Packages
 
 A **kit** is a set of ready-made interface parts. yaks.app supplies two, as
@@ -76,13 +98,10 @@ version):
   its own stylesheet: `AppShell`, `IconButton`, `Card`, `Form`, `Button`,
   `Notice`, `Rows`, `Tile`, `Empty`, `Stamp`, `Meter`, `Tabs`, `Table` and more,
   and `@yaks/ui/chart` for sparklines and columns.
-- **@yaks/ux**: behaviour over those parts. `Fields` draws labelled inputs, text
-  areas, choices and checkboxes from a list of specs. `Submit` keeps what the
-  person types in a form as a **draft** in the store until the store has saved
-  it, so a half-written entry survives a reload, a second tab and another
-  device, and a failed save keeps the entry and says why. Use
-  [`bindUploads`](./files.md#uploading-files-from-a-page) for a drop zone with
-  file and folder pickers, a progress list and automatic resume.
+- **@yaks/ux**: behaviour over those parts, in the table above. A **draft** is
+  what a person has typed, kept in the store until it is saved, so a
+  half-written entry survives a reload, a second tab and another device, and a
+  failed save keeps it and says why.
 
 ## The app’s style guide
 

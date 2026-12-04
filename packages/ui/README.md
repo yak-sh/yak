@@ -19,6 +19,10 @@ guide.
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |
 | Feedback                 | `Notice` for feedback next to the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                |
 
+These are looks. What a screen does (staying at the newest line, keeping a
+draft, showing an edit at once, walking by keys) comes from
+[@yaks/ux's behavior lookup](../ux/README.md#behavior-lookup).
+
 Open `/ui` or run `yak ui` to see parts and variants. See the
 [yaks.app UI Kits guide](https://yaks.app/docs/kits.md) for the app starter.
 

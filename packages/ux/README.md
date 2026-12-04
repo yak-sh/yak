@@ -22,6 +22,31 @@ A **face** is a property's presentation at rest. A **control** changes that
 property while its `Edit` state is open. `Edit` selects both from the property's
 [vocabulary](../vocab/README.md#vocabulary) declaration.
 
+## Behavior lookup
+
+A screen takes its behavior from here the way it takes its parts from
+[@yaks/ui's component lookup](../ui/README.md#component-lookup). A behavior this
+table lacks goes into this package, where every screen and both hosts get it,
+never into the one screen that needs it first.
+
+| A screen needs                                                       | Use                                                                         |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| a value changed where it stands, Enter keeping it and Escape undoing | `Edit`, `Edit.Text`, `Text`                                                 |
+| a chat or log that stays at the newest line and draws earlier ones   | `Conversation` (`@yaks/ux/conversation`)                                    |
+| a box to write in whose words survive a reload and a failed send     | `Conversation.Box`, over the host's [drafts](../draft/README.md)            |
+| a form kept as a draft until its save is answered, saying why not    | `Submit` with `Fields`; `bindSave` (`@yaks/ux/save`) on a server-drawn page |
+| live rows from a query                                               | `useRows`                                                                   |
+| an edit shown at once, put back with the refusal's words if refused  | `useStoreEdit`                                                              |
+| a fold that remembers being open                                     | `Disclosure`, `Fold`                                                        |
+| rows put in order, or an entity moved between lists, by dragging     | `Order`, `drag`                                                             |
+| a table sorted by a column                                           | `Sort` (`@yaks/ux/sort`)                                                    |
+| several values picked by typing                                      | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
+| keys walking the page, and Escape closing the front layer            | `walk` and `keymap` (`@yaks/ux/keys`)                                       |
+| files dropped, picked or pasted, uploaded with resume                | `bindUploads` (`@yaks/ux/upload`)                                           |
+| a form's button showing the send it is waiting on                    | `@yaks/ux/sending`                                                          |
+| a sidebar opened by a sideways swipe                                 | `@yaks/ux/swipe`                                                            |
+| whole rows only, in a list too long for its space                    | `fitList` (`@yaks/ux/fit-list`)                                             |
+
 ## Use
 
 The page graph holds UX state separately from the vocabulary of the values being

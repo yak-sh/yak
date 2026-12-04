@@ -88,13 +88,15 @@ HTTP endpoints underneath, and who may read and write.
 
 Build an app's views from the platform's kits, named `"platform"` in
 `package.json`: @yaks/ui's parts (`Card`, `Form`, `Button`, `Notice`, `Rows`,
-`Empty`, `Meter`, charts) and @yaks/ux's `Fields` and `Submit`. `Submit` keeps
-what a person types in a form as a draft in the store until it is saved, on
-every device, and says when a save failed. The parts paint with the app's own
-colours and type, set in the theme's custom properties (`--bg`, `--text`,
-`--accent`, `--font`) in its stylesheet. The page is a TypeScript module that
-`app_deploy` compiles. A page that is mostly reading stays plain HTML, and keeps
-any field a person types in with `drafts().bind(field, place)` from the client.
+`Empty`, `Meter`, charts) for how they look, and @yaks/ux for what they do:
+`Submit` keeps what a person types in a form as a draft in the store until it is
+saved, on every device, and says when a save failed; `Conversation` stays at a
+chat's newest line; `useStoreEdit` shows an edit at once. The parts paint with
+the app's own colours and type, set in the theme's custom properties (`--bg`,
+`--text`, `--accent`, `--font`) in its stylesheet. The page is a TypeScript
+module that `app_deploy` compiles. A page that is mostly reading stays plain
+HTML, and keeps any field a person types in with `drafts().bind(field, place)`
+from the client.
 
 Deeper: <https://yaks.app/docs/kits.md> — the files, colours and type, words
 from `copy.json`, and the visitors' book, a whole working example.

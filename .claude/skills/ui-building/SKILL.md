@@ -9,11 +9,12 @@ description: >
 
 # Building UI
 
-Start with the
+Start with two lookups: the
 [component lookup](../../../packages/ui/README.md#component-lookup) and the
-specimens in `/ui` or `yak ui`. Use `Combobox` for autocomplete and
-`@yaks/ux/token-picker` for multiple values. For a floating panel use `Float` or
-the kit's `overlay` prop on a part such as `Choices` or `Menu`.
+specimens in `/ui` or `yak ui` for how a screen looks, and the
+[behavior lookup](../../../packages/ux/README.md#behavior-lookup) for what it
+does. For a floating panel use `Float` or the kit's `overlay` prop on a part
+such as `Choices` or `Menu`.
 
 For a hosted app's UI, start with the space's Operator (`yaks-app`) and open the
 app's `style-guide` before editing its theme or controls.
@@ -56,20 +57,33 @@ hand: curious about what renders and why, quick to reach for the profiler rather
 than a guess, happy when an update touches only what it must. @preact/signals is
 there when a value moves fast.
 
-## The kit is the shelf
+## Two shelves
 
-Start by looking at what's built. `yak ui` in a terminal, or `/ui` in a browser,
-shows every part in every variant; packages/ui/kit.ts lists them by group
-(Prose, Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a
-dropdown is `Select`, a box and its send button on one line is `Say`, and a list
-of pickable rows is `Choices`. When a screen needs a part the kit lacks, the
-part goes into a kit, where every screen and both hosts get it, rather than into
-markup styled where it's used.
+Start by looking at what's built, on both shelves.
 
-For uploads, `@yaks/ui` has `Drop`. In a browser, `bindUploads` from
-`@yaks/ux/upload` draws it over the `@yaks/client/uploads` queue. Pass its
-`image` option for an icon or photo that the person clicks, drops onto or pastes
-to replace.
+The kit is how it looks. `yak ui` in a terminal, or `/ui` in a browser, shows
+every part in every variant; packages/ui/kit.ts lists them by group (Prose,
+Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a dropdown is
+`Select`, a box and its send button on one line is `Say`, and a list of pickable
+rows is `Choices`.
+
+@yaks/ux is how it behaves, and its behavior lookup lists it. A chat or log that
+stays at the newest line is `Conversation`, the box under it that keeps its
+words through a reload is `Conversation.Box`, a form kept as a draft until its
+save is answered is `Submit`, an edit shown at once and put back if refused is
+`useStoreEdit`, a value changed in place is `Edit`, and an upload is
+`bindUploads` drawing @yaks/ui's `Drop` (its `image` option for an icon or photo
+replaced by a click, a drop or a paste).
+
+When a screen needs a part the kit lacks or a behavior @yaks/ux lacks, it goes
+into that package, where every screen and both hosts get it, rather than into
+the screen. Behavior is the easier one to miss, because it is a few lines of
+script: `pane.scrollTop = pane.scrollHeight`, a keydown listening for Enter, a
+`localStorage.setItem` per keystroke. Each looks too small to deserve a
+component, and that is how a dozen screens came to follow the newest line, send
+on Enter and keep a draft each in their own way, each with its own bugs. Jeff,
+2026-12-04: "if we're overemphasizing @yaks/ui and not also talking about (and
+building) @yaks/ux, that's probably a gap" (M-108).
 
 The pull the other way comes from packages/browse. The browsing app has parts
 from before the kits: `block` parts in its components, styled in
