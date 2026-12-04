@@ -5,6 +5,7 @@
 // manual (the `.Man` sections in #doc, the source of every page the screen
 // shows).
 
+import { layer } from '@yaks/ux/keys'
 import { arrivals, fetched, yak } from './load.js'
 import { enhance, lines, module, read, source } from './examples.js'
 import { terminal } from './term.js'
@@ -445,11 +446,17 @@ document.addEventListener('click', (e) => {
   }
 })
 
-// On the CRT, Esc leaves a README, and a key typed anywhere is typed at the
-// shell.
+// On the CRT, a README is a layer over the screen (@yaks/ux/keys): Esc leaves
+// it, even from the shell's line.
+layer($('screen'), back, {
+  opener: null,
+  shown: () => crt() && !!showing?.readme,
+  blur: false,
+})
+
+// On the CRT, a key typed anywhere is typed at the shell.
 document.addEventListener('keydown', (e) => {
   if (!crt() || !term || e.metaKey || e.ctrlKey || e.altKey) return
-  if (e.key == 'Escape') return back()
   let at = document.activeElement
   if (at?.matches('input, textarea, button, a, [contenteditable]')) return
   if (e.key.length == 1 || e.key == 'Enter') term.focus()

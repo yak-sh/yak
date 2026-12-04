@@ -10,6 +10,7 @@
 // picture says what each part is, and the chapter being read lights its part
 // up.
 import Automerge from 'automerge'
+import { layer } from '@yaks/ux/keys'
 import { apply, me, query, subscribe } from './api/client.js'
 import { checked, leafHash } from './check.js'
 import { detail } from './detail.js'
@@ -491,9 +492,11 @@ let open = async () => {
   card.addEventListener('click', (ev) => {
     if (ev.target.closest('.Detail_close')) (selected = null, draw())
   })
-  addEventListener('keydown', (ev) => {
-    if (ev.key == 'Escape' && selected) (selected = null, draw())
-  })
+  // The open card is a layer (@yaks/ux/keys): Escape closes it.
+  layer(card, () => {
+    selected = null
+    draw()
+  }, { opener: null })
 
   $('.Time_play').addEventListener('click', play)
   $('.Time_now').addEventListener('click', present)

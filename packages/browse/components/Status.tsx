@@ -32,6 +32,7 @@ import { num, slotsOf } from '../verb.ts'
 import { navigate, screenTarget } from './nav.tsx'
 import { pickLine, useDraft, useHits, useObserved } from '@yaks/ux'
 import { typing } from '@yaks/ux/keys'
+import { editKeys } from '@yaks/ux/edit-keys'
 import { spawnOf } from './Run.tsx'
 import { block, Combobox } from '@yaks/ui'
 import { Entity } from './Entity.tsx'
@@ -388,21 +389,24 @@ export let Status = () => {
     mode.value = 'normal'
   }
 
+  // Enter runs the line, Escape drops it; either closes it.
+  let runs = editKeys({
+    keep: () => {
+      let v = input.current?.value ?? ''
+      last.value = v.trim() || last.value
+      exec(v)
+      close()
+    },
+    cancel: close,
+  })
   // The field's list took its keys before these.
   let cmdKey = (e: KeyboardEvent) => {
     let v = input.current?.value ?? ''
     // shift+Enter is the textarea's own newline — spec() reads line 2 on
     // as the body, so a : line can file a task with prose attached.
     let multi = v.includes('\n')
-    if (e.key == 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      last.value = v.trim() || last.value
-      exec(v)
-      close()
-    } else if (e.key == 'Escape') {
-      e.preventDefault()
-      close()
-    } else if (e.key == 'Tab') {
+    if (runs(e)) return
+    if (e.key == 'Tab') {
       // completion is the PICKED hint's name (0 = best match)
       e.preventDefault()
       let name = hints[pick]?.[0]

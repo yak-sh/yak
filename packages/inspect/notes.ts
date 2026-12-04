@@ -26,6 +26,7 @@ import {
   useRef,
 } from 'react'
 import { Button, Composer, Notes, Section } from '@yaks/ui'
+import { editKeys } from '@yaks/ux/edit-keys'
 import type { Bundle, Io } from './host.ts'
 import { comp, count, line, named, str } from './read.ts'
 import { rows } from './rows.ts'
@@ -207,12 +208,7 @@ let Line = ({ io, eid, subject, heading }: Said) => {
       name: 'note',
       'aria-label': `note on ${heading || subject}`,
       placeholder: 'a note: what is wrong here, or could be better…',
-      onKeyDown: (ev: KeyboardEvent) => {
-        if (ev.key == 'Escape') {
-          ev.preventDefault()
-          close()
-        }
-      },
+      onKeyDown: editKeys({ cancel: close }),
     }),
     h(Composer.Send, { type: 'submit' }, 'note'),
   )

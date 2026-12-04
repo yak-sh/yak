@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@yaks/ux": "platform"
+  }
+}

@@ -43,6 +43,7 @@ import {
   useComputed,
 } from '@preact/signals'
 import { Body, Button, Dot, Rows, Tile } from '@yaks/ui'
+import { layer as front } from '@yaks/ux/keys'
 import { about } from './about.ts'
 import { experience } from './character.ts'
 import type { View } from './deals.ts'
@@ -790,10 +791,15 @@ export let hud = (
     e.innerHTML = html
   }
 
-  let hush = () => talk.hidden = true
-  addEventListener('keydown', (e) => {
-    if (e.code == 'Escape' && !talk.hidden) hush()
-  })
+  // Someone talking is a layer (@yaks/ux/keys): Escape hushes them.
+  let down: (() => void) | undefined
+  let shown = (on: boolean) => {
+    talk.hidden = !on
+    if (on) return void (down ??= front(talk, hush, { opener: null }))
+    down?.()
+    down = undefined
+  }
+  let hush = () => shown(false)
 
   return {
     layer,
@@ -808,7 +814,7 @@ export let hud = (
     toast,
     /** someone's words, or none */
     talk: (t: Talk | null, answers: Answers = {}) => {
-      talk.hidden = !t
+      shown(!!t)
       render(t && h(Fragment, {}, talkView(t, answers, hush)), talk)
     },
     get talking() {

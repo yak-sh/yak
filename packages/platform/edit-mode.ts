@@ -7,9 +7,10 @@
 // press on one lets the person type over it. What they type is their draft
 // at `copy:<key>` (@yaks/draft): kept as they type, there after a reload and
 // on their other devices, and shown in place of the page's words while edit
-// mode is on. A slot's child (`data-copy-slot`) is not typed over; it holds
-// its place in the sentence. While editing, nothing on the page acts on a
-// press: links do not go and buttons do not press.
+// mode is on. Escape, or Enter in a snippet of one line, leaves it, what was
+// typed kept (@yaks/ux/edit-keys). A slot's child (`data-copy-slot`) is not
+// typed over; it holds its place in the sentence. While editing, nothing on
+// the page acts on a press: links do not go and buttons do not press.
 //
 // A list (`data-copy-list`) is edited item by item, each of its child
 // elements an item of plain text. Enter adds an item after the one typed in,
@@ -42,6 +43,7 @@ import {
   valueAt as sourceAt,
 } from '@yaks/copy'
 import { phases } from '@yaks/timing/interaction'
+import { editKey } from '@yaks/ux/edit-keys'
 
 /** What edit mode needs of the person's drafts: the desk client.js gives
  * (`drafts()`, @yaks/draft/browser). */
@@ -500,7 +502,7 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
     if (!active.contains(e.target as Node)) return
     e.stopImmediatePropagation()
     let key = e as KeyboardEvent
-    if (e.type == 'keydown' && key.key == 'Escape') return finish()
+    if (e.type == 'keydown' && editKey(key) == 'cancel') return finish()
     let unit = unitOf(active)
     if (unit != active) {
       let item = active
@@ -535,10 +537,8 @@ export let editMode = (doc: Document, drafts: Desk, opts: Opts) => {
       return
     }
     // A snippet is a line unless it already holds more than one.
-    if (
-      e.type == 'keydown' && key.key == 'Enter' && !key.shiftKey &&
-      !own(placeAt(active)).includes('\n')
-    ) {
+    let multi = own(placeAt(active)).includes('\n')
+    if (e.type == 'keydown' && editKey(key, multi) == 'keep') {
       e.preventDefault()
       return finish()
     }

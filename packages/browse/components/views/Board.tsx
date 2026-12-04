@@ -21,6 +21,7 @@ import { spec, taskChanges } from '../../client.ts'
 import { fieldsOf, orderOf, parseQuery, windowOf } from '../../query.ts'
 import { drafts, useDraft } from '@yaks/draft/input'
 import { bundlesOf } from '../../wire.ts'
+import { editKeys } from '@yaks/ux/edit-keys'
 import { useBoardTally } from '../subscriptions.ts'
 import { answeredOf, retryOf } from '../answered.ts'
 import { block, Field } from '@yaks/ui'
@@ -133,21 +134,19 @@ export let QuickAdd = (
         placeholder='P1 .filed.domain=Eng title…'
         onInput={(ev: InputEvent) =>
           sync(ev.currentTarget as HTMLTextAreaElement)}
-        onKeyDown={(ev: KeyboardEvent) => {
-          let t = ev.currentTarget as HTMLTextAreaElement
-          if (ev.key == 'Enter' && !ev.shiftKey) {
-            ev.preventDefault()
-            let filed = file(t.value)
-            if (filed) {
-              spend(bundlesOf(filed))
-              t.value = ''
-            }
-          } else if (ev.key == 'Escape') {
-            ev.preventDefault()
+        onKeyDown={editKeys({
+          keep: (t) => {
+            let line = t as HTMLTextAreaElement
+            let filed = file(line.value)
+            if (!filed) return
+            spend(bundlesOf(filed))
+            line.value = ''
+          },
+          cancel: () => {
             spend()
             close()
-          }
-        }}
+          },
+        })}
         onBlur={close}
       />
     </>

@@ -11,6 +11,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import * as ui from '@yaks/ui'
 import { label, pickLine, reading, useDraft, useHits } from '@yaks/ux'
 import { drafts } from '@yaks/draft/input'
+import { editKeys } from '@yaks/ux/edit-keys'
 import type { Bundle } from '@yaks/graph'
 import {
   ent,
@@ -332,7 +333,8 @@ let Add = (
 }
 
 // The outline: Enter keeps the line's indent, Tab and Shift+Tab move the
-// line in and out, Escape leaves the field.
+// line in and out, Escape leaves the field, everything typed kept.
+let leave = editKeys({})
 let Outline = (
   { s, put }: { s: Sketch; put: (s: Sketch) => void },
 ) => (
@@ -345,10 +347,7 @@ let Outline = (
       put({ ...s, outline: (ev.currentTarget as HTMLTextAreaElement).value })}
     onKeyDown={(ev: KeyboardEvent) => {
       let el = ev.currentTarget as HTMLTextAreaElement
-      if (ev.key == 'Escape') {
-        ev.preventDefault()
-        return el.blur()
-      }
+      if (leave(ev)) return
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return
       let to = press(el.value, el.selectionStart ?? 0, ev.key, ev.shiftKey)
       if (!to) return

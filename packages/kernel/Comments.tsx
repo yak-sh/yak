@@ -13,6 +13,7 @@ import {
   Time,
 } from '@yaks/ui'
 import { sends } from '@yaks/ux/composer'
+import { editKeys } from '@yaks/ux/edit-keys'
 import { drafts, useDraft } from '@yaks/draft/input'
 import { commentHost } from './comment-host.ts'
 import { type Branch, branches, type CommentRow, writers } from './comments.ts'
@@ -73,6 +74,9 @@ export let composerBundles = (
 
 export let commentPlace = (eid: string, entry = false, replyTo?: string) =>
   `${eid}.${replyTo ? `reply:${replyTo}` : entry ? 'input' : 'comment'}`
+
+// Escape leaves the box, what is typed kept as the draft.
+let leave = editKeys({})
 
 export let Composer = ({
   eid,
@@ -136,10 +140,7 @@ export let Composer = ({
       post()
       return
     }
-    if (e.key == 'Escape') {
-      e.preventDefault()
-      return box.current?.blur()
-    }
+    if (leave(e)) return
     if (!options.length) return
     if (e.key == 'Tab') {
       e.preventDefault()

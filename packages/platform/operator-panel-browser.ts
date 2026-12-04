@@ -14,7 +14,7 @@ import {
   latestOffers,
 } from './operator-go-browser.ts'
 import { destination, type Go } from './operator-go.ts'
-import { overlays } from '@yaks/ui/overlays'
+import { layer } from '@yaks/ux/keys'
 import { BROWSER_ZONE } from './local-time.ts'
 import { pageDrafts } from './operator-drafts-browser.ts'
 import type { ChatMark } from './operator-replies.ts'
@@ -559,16 +559,15 @@ export let mountPanel = (
       for (let id of told.turns ?? []) void turns.visible(id, 'reply', visible)
     })
   })
-  overlays(doc)
-  globalThis.addEventListener('keydown', (event) => {
-    if (
-      event.key == 'Escape' && !event.defaultPrevented && !event.isComposing &&
-      !event.repeat
-    ) {
-      event.preventDefault()
-      post('escape')
-    }
-  }, { signal: signal.signal })
+  // The panel is a layer over its parent's page: Escape, once nothing in
+  // front of it takes it and no field holds it, asks the parent to close it.
+  signal.signal.addEventListener(
+    'abort',
+    layer(doc.documentElement, () => post('escape'), {
+      opener: null,
+      shown: () => true,
+    }),
+  )
   element('[data-panel-close]').addEventListener('click', () => post('close'))
   fold.addEventListener('toggle', async () => {
     if (!fold.open || !page || info.textContent) return

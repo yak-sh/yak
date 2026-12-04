@@ -41,7 +41,9 @@ never into the one screen that needs it first.
 | rows put in order, or an entity moved between lists, by dragging     | `Order`, `drag`                                                             |
 | a table sorted by a column                                           | `Sort` (`@yaks/ux/sort`)                                                    |
 | several values picked by typing                                      | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
+| Enter keeping and Escape cancelling in an editor of no one property  | `editKeys` (`@yaks/ux/edit-keys`)                                           |
 | keys walking the page, and Escape closing the front layer            | `walk` and `keymap` (`@yaks/ux/keys`)                                       |
+| Escape closing a layer no kit part draws (a server's, a frame's)     | `layer` (`@yaks/ux/keys`); a kit part's own `onCancel`                      |
 | files dropped, picked or pasted, uploaded with resume                | `bindUploads` (`@yaks/ux/upload`)                                           |
 | a form's button showing the send it is waiting on                    | `@yaks/ux/sending`                                                          |
 | a sidebar opened by a sideways swipe                                 | `@yaks/ux/swipe`                                                            |
@@ -132,7 +134,8 @@ try {
 | `@yaks/ux/ui`           | `kit`, `ux`: the base UX kit and `{ base: kit }`                                                                                                                                                                                |
 | `@yaks/ux/completion`   | `completion`; `typed`, `placed`, `moved`, `taken`, `dismissed`, `act`, `CAP`; controller, input and transition types                                                                                                            |
 | `@yaks/ux/anchored`     | `anchored`, `Anchored`, `AnchoredOptions`: a list in a browser that keeps its reader where they were while it changes                                                                                                           |
-| `@yaks/ux/keys`         | `walk`, `keymap`, `walkKeys`, `chord`, `land`, `items`, `front`, `typing`; `Box`, `Move`: vim's keys walking a page                                                                                                             |
+| `@yaks/ux/keys`         | `walk`, `keymap`, `walkKeys`, `chord`, `land`, `items`, `front`, `typing`, `layer`; `Box`, `Move`: vim's keys walking a page, and a layer no kit part draws                                                                     |
+| `@yaks/ux/edit-keys`    | `editKey`, `editKeys`; `Key`, `Edit`, `EditKeys`: Enter keeping and Escape cancelling what is typed                                                                                                                             |
 
 ## Kits from outside
 

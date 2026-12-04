@@ -1,8 +1,10 @@
 // The panels: the sheets that open over the glass, the map, the hero's and
 // every one after them (hud.ts lists them). One is open at a time, and opening
 // another folds it away. Its keys, Escape, a tap beside it or its close button
-// fold it away too, and Escape with nothing open opens the panel that lists
-// Escape among its keys. Each is a head, its title and whatever its owner
+// fold it away too: open, it is a layer (@yaks/ux/keys), and Escape closes the
+// front layer, unless the pointer is locked and Escape is the browser's to
+// free it. Escape with nothing open opens the panel that lists Escape among
+// its keys. Each is a head, its title and whatever its owner
 // puts beside it, over a body its owner draws into while it is open.
 //
 // A panel with tabs (`book`) is one sheet whose head is a row of tabs, each
@@ -20,6 +22,7 @@ import {
   signal,
 } from '@preact/signals'
 import { Body, Button, Head, Tabs } from '@yaks/ui'
+import { layer } from '@yaks/ux/keys'
 import { ValeKeycap } from './kit/ValeKeycap.ts'
 import { type PageState, pageState } from './page-state.ts'
 import { mark } from './tile.ts'
@@ -236,6 +239,11 @@ export let panels = (
       ),
       host,
     )
+    // Open, the sheet is a layer: Escape folds it away.
+    clean.push(layer(host, () => {
+      if (doc.pointerLockElement) return false
+      state.close(id)
+    }, { opener: null, shown: () => state.opened == id }))
     clean.push(() => {
       render(null, host)
       host.remove()
@@ -321,11 +329,6 @@ export let panels = (
       target instanceof doc.defaultView!.HTMLElement &&
       (target.matches('input, textarea') || target.isContentEditable)
     ) return
-    let open = all.find((row) => row.page.open)?.page
-    if (event.code == 'Escape' && open) {
-      event.preventDefault()
-      return open.close()
-    }
     if (busy()) return
     let hit = all.find((row) => row.keys?.includes(event.code))?.page
     if (!hit) return

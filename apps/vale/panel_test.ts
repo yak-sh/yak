@@ -8,6 +8,16 @@ import { cap, panels } from './panel.ts'
 import { pageState } from './page-state.ts'
 import { SHEETS } from './hud.ts'
 
+// A key pressed as a browser says it: its code, and the key it types.
+let press = (dom: JSDOM, code: string, options = {}) =>
+  new dom.window.KeyboardEvent('keydown', {
+    code,
+    key: code == 'Escape' ? code : code.replace(/^Key/, '').toLowerCase(),
+    bubbles: true,
+    cancelable: true,
+    ...options,
+  })
+
 let mounted = async (
   run: (glass: HTMLElement, dom: JSDOM) => void | Promise<void>,
 ) => {
@@ -146,13 +156,8 @@ test('keys, backdrop and close button preserve input, busy and pointer-lock guar
     let busy = false
     let manager = panels(glass, () => busy, state)
     let key = (code: string, options = {}) => {
-      let event = new dom.window.KeyboardEvent('keydown', {
-        code,
-        bubbles: true,
-        cancelable: true,
-        ...options,
-      })
-      dom.window.dispatchEvent(event)
+      let event = press(dom, code, options)
+      dom.window.document.body.dispatchEvent(event)
       return event.defaultPrevented
     }
     try {
@@ -209,7 +214,8 @@ test('keys, backdrop and close button preserve input, busy and pointer-lock guar
       )
       equal(map.open, false)
       map.show()
-      glass.querySelector<HTMLButtonElement>('.Panel-map .Panel_Close')!.click()
+      glass.querySelector<HTMLButtonElement>('.Panel-map .Panel_Close')!
+        .click()
       equal(map.open, false)
       manager.dispose()
       key('KeyM')
@@ -236,7 +242,9 @@ test('Mossvale tabs keep Menu last and world interactions open their own sheet',
       let pages = manager.book('hero', SHEETS.hero)
       let craft = manager.add('craft', SHEETS.craft)
       equal(glass.querySelectorAll('.Panel_Sheet').length, 2)
-      let buttons = [...glass.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+      let buttons = [
+        ...glass.querySelectorAll<HTMLButtonElement>('[role=tab]'),
+      ]
       equal(buttons.at(-1)?.getAttribute('aria-label'), 'Menu')
       for (let title of ['Crafting', 'Deals', 'Notice board', 'About']) {
         equal(
@@ -280,13 +288,9 @@ test('Mossvale tabs keep Menu last and world interactions open their own sheet',
         new dom.window.KeyboardEvent('keydown', { code: 'KeyO' }),
       )
       equal(pages.party.open, true)
-      dom.window.dispatchEvent(
-        new dom.window.KeyboardEvent('keydown', { code: 'Escape' }),
-      )
+      dom.window.document.body.dispatchEvent(press(dom, 'Escape'))
       equal(manager.open, null)
-      dom.window.dispatchEvent(
-        new dom.window.KeyboardEvent('keydown', { code: 'Escape' }),
-      )
+      dom.window.document.body.dispatchEvent(press(dom, 'Escape'))
       equal(pages.menu.open, true)
       pages.map.show()
       await tick()

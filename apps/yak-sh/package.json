@@ -27,6 +27,7 @@
     "@yaks/secrets": "platform",
     "@yaks/task": "platform",
     "@yaks/tools": "platform",
+    "@yaks/ux": "platform",
     "@yaks/vocab": "platform",
     "react": "^19.3.0",
     "@yaks/react": "platform"

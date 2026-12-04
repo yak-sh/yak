@@ -10,6 +10,7 @@ import { stringify } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import type { Ctx } from './views.ts'
 import { useTold } from './told.ts'
+import { editKeys } from '@yaks/ux/edit-keys'
 
 /** How the prompt names an entity: its short id, or its eid when it has no
  * number to type. */
@@ -59,8 +60,8 @@ let Field: FunctionComponent<
   let long = typeof value == 'string' &&
     (value.includes('\n') || value.length > 56)
   // What the field holds when the reader leaves it is what they wrote.
-  let done = (ev: Event) => {
-    let typed = (ev.currentTarget as HTMLInputElement).value
+  let done = (field: HTMLElement) => {
+    let typed = (field as HTMLInputElement).value
     write(null)
     let v = typeof value == 'number' ? Number(typed) : typed
     if (v !== value && !(typeof v == 'number' && isNaN(v))) set(v)
@@ -72,14 +73,9 @@ let Field: FunctionComponent<
     spellCheck: false,
     inputMode: typeof value == 'number' ? 'decimal' : undefined,
     onInput: (ev: Event) => write((ev.currentTarget as HTMLInputElement).value),
-    onBlur: done,
-    onKeyDown: (ev: KeyboardEvent) => {
-      if (ev.key == 'Escape') write(null)
-      if (ev.key == 'Enter' && (!long || ev.metaKey || ev.ctrlKey)) {
-        ev.preventDefault()
-        done(ev)
-      }
-    },
+    onBlur: (ev: Event) => done(ev.currentTarget as HTMLElement),
+    // Enter keeps what was typed, Escape puts the value back.
+    onKeyDown: editKeys({ multi: long, keep: done, cancel: () => write(null) }),
   })
 }
 

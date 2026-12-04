@@ -21,6 +21,7 @@ import { h, render } from 'preact'
 import { Button, Field, Turns } from '@yaks/ui'
 import { Markdown } from '@yaks/markdown'
 import { signal } from '@preact/signals'
+import { editKeys } from '@yaks/ux/edit-keys'
 import { commandField, type CommandFieldOpts } from './command-field.ts'
 import { commandLookup } from './command-lookup.ts'
 import { slashComplete } from './slash-completion.ts'
@@ -294,9 +295,10 @@ export let chatbox = (
       fields.type(place, '/', 1)
     }
   }, { signal: listeners.signal })
-  input.addEventListener('keydown', (e) => {
-    if (e.key == 'Escape' && !e.defaultPrevented) hide()
-  }, { signal: listeners.signal })
+  // Enter sends the line as its form does; Escape folds it away.
+  input.addEventListener('keydown', editKeys({ cancel: hide }), {
+    signal: listeners.signal,
+  })
   // Scrolling the log can blur the input; it must not fold the conversation.
   addEventListener('pointerdown', (e) => {
     if (

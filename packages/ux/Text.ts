@@ -2,8 +2,9 @@
  * A value typed over where it stands: `Edit.Text`. At rest it is the value's
  * text (or its inline markdown); opened, by a double-click or by whoever holds
  * its `Edit` state, the element becomes plaintext-editable in place, the same
- * face, font and box, so nothing on the page moves. Enter (a body: leaving it)
- * emits what was typed, Escape puts the value back, and what is typed is the
+ * face, font and box, so nothing on the page moves. Enter (a body: Ctrl+Enter,
+ * or leaving it) emits what was typed, Escape puts the value back
+ * (`@yaks/ux/edit-keys`), and what is typed is the
  * person's draft (the host's `drafts`) as it is typed: a remount, a reload,
  * another view or another interface types on from it, and a value with a
  * draft shows it, open, wherever it is drawn, until it is sent or put back.
@@ -15,6 +16,7 @@ import { createElement as h, type JSX, useLayoutEffect, useRef } from 'react'
 import { Edit as Span } from '@yaks/ui/parts'
 import { type Bundle, useHost } from './host.ts'
 import { emit, type OnChange } from './emit.ts'
+import { editKeys } from './edit-keys.ts'
 import { useEdit } from './live.ts'
 import { isBody } from './read.ts'
 import { source, valueOf } from './state.ts'
@@ -29,7 +31,7 @@ export type TextProps = {
   onChange?: OnChange
   /** its `Edit` state's eid, when its caller names it */
   at?: string
-  /** Enter types a new line; leaving it is what emits */
+  /** Enter types a new line; Ctrl+Enter or leaving it is what emits */
   multi?: boolean
   /** inline markdown at rest (the host's `markup`); its source typed over */
   inline?: boolean
@@ -108,18 +110,17 @@ export let Text = (
       edit.end()
     })
 
-  let key = (ev: KeyboardEvent) => {
-    let t = ev.currentTarget as HTMLElement
-    if (!t.isContentEditable) return
-    if (ev.key == 'Enter' && !multi) {
-      ev.preventDefault()
-      t.blur() // what is typed is emitted on leaving: one path
-    } else if (ev.key == 'Escape') {
-      ev.preventDefault()
+  // What is typed is emitted on leaving: one path, Enter's too.
+  let keys = editKeys({
+    multi,
+    keep: (t) => t.blur(),
+    cancel: (t) => {
       t.textContent = value
       t.blur()
-    }
-  }
+    },
+  })
+  let key = (ev: KeyboardEvent) =>
+    (ev.currentTarget as HTMLElement).isContentEditable && keys(ev)
 
   // Open and at rest are two elements: the one typed in is dropped whole
   // when it closes, so the value paints fresh however the typing left it.

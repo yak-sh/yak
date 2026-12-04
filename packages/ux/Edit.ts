@@ -31,6 +31,7 @@ import { Prop as Frame, Surround } from '@yaks/ui/parts'
 import { type Bundle, type Host, useHost } from './host.ts'
 import { emit, type OnChange } from './emit.ts'
 import { type Editing, useEdit } from './live.ts'
+import { editKeys } from './edit-keys.ts'
 import { Text } from './Text.ts'
 import { canEdit, formatProp, isBody, wellOf } from './read.ts'
 import { valueOf } from './state.ts'
@@ -133,15 +134,13 @@ let QueryEdit = (p: ControlProps) => {
       id: p.edit.place,
       initial: was,
       focus: !!p.edit.row?.open,
-      onKey: (ev: KeyboardEvent) => {
-        let el = ev.currentTarget as HTMLInputElement
-        if (ev.key == 'Enter') el.blur()
-        else if (ev.key == 'Escape') {
-          ev.preventDefault()
-          el.value = was // the blur below reads it before the repaint
+      onKey: editKeys({
+        keep: (el) => el.blur(),
+        cancel: (el) => {
+          ;(el as HTMLInputElement).value = was // read by the blur, first
           el.blur()
-        }
-      },
+        },
+      }),
       onBlur: (ev: FocusEvent) => {
         let text = (ev.currentTarget as HTMLInputElement).value.trim()
         if (text != was) return choose(host, p, text)

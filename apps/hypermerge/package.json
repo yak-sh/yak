@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@yaks/ux": "platform",
     "automerge": "0.9.2",
     "blakejs": "1.2.1",
     "bs58": "6.0.0"

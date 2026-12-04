@@ -44,7 +44,13 @@
  * @module
  */
 
-import { dismissOverlay, escapeOverlay, frontOverlay } from '@yaks/ui/overlays'
+import {
+  dismissOverlay,
+  escapeOverlay,
+  frontOverlay,
+  openOverlay,
+  type OverlayOptions,
+} from '@yaks/ui/overlays'
 
 /** Where an item sits, in its platform's units: pixels, or a terminal's
  * cells. */
@@ -261,6 +267,17 @@ export let front = (surface: Element): Element | undefined => {
   return [...top.querySelectorAll(layers)].filter(shown).at(-1)
 }
 
+/** Put up a layer that no kit part draws (one a server drew, a game's glass,
+ * a frame's whole page standing over its parent's): while it is open and
+ * `shown` (default: not `hidden`), Esc in front of everything opened before
+ * it sends it `close`, which closes it or answers false to stay. A kit part
+ * is a layer by its `onCancel` instead. Returns what takes it down. */
+export let layer = (
+  node: HTMLElement,
+  close: () => boolean | void,
+  o?: OverlayOptions,
+): () => void => openOverlay(node, close, o)
+
 let box = (n: Element): Box | undefined => {
   let r = n.getBoundingClientRect?.()
   return r && (r.width > 0 || r.height > 0) ? r : undefined
@@ -397,7 +414,9 @@ export let walk = (o: {
     if (way == 'close') {
       if (e.key == 'Escape' || !frontOverlay(surface.ownerDocument)) return
       e.preventDefault()
-      if (dismissOverlay(surface.ownerDocument) == top) put(stack.pop()?.opener)
+      if (dismissOverlay(surface.ownerDocument) == top) {
+        put(stack.pop()?.opener)
+      }
       return
     }
     if (way == 'open') {
