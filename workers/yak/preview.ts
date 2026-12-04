@@ -131,7 +131,12 @@ import {
 } from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
 import { misfit, unheard } from '@yaks/graph/errors'
-import { addressed, LOCK, type Version } from '@yaks/platform/versions'
+import {
+  addressed,
+  type Files,
+  LOCK,
+  type Version,
+} from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { unbase64 } from './bytes.ts'
 import { blobPrefix } from './blob-key.ts'
@@ -397,6 +402,29 @@ let fingerprint = async (modules: Module[], config: unknown) =>
       modules.map(async (m) => [m.name, await digest(m.bytes)]),
     ),
   ]))
+
+/**
+ * A release of a draft's files, starting from what the draft's preview built
+ * of exactly those files: its compiled pages, worker and compile cache, named
+ * by the shas already stored, so the release's compile finds them current and
+ * asks the compiler nothing. Where the preview has not finished building these
+ * files, the release starts from `files` alone and compiles as it would.
+ */
+export let fromPreview = async (
+  raw: Objects,
+  space: Pick<Space, 'store'>,
+  app: App,
+  of: AppDraft,
+  drafted: Files,
+  files: Files,
+): Promise<Files> =>
+  starting(
+    files,
+    await filesIn(
+      raw,
+      stateOf(space.store, app.eid, linkFor(app, of), drafted),
+    ),
+  )
 
 /**
  * Build one state of a draft for its link: stage its files, compile what the

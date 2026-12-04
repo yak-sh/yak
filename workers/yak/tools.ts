@@ -199,7 +199,7 @@ import {
   taken,
   vetted,
 } from '@yaks/platform/installs'
-import { unbranched, watching } from './preview.ts'
+import { fromPreview, unbranched, watching } from './preview.ts'
 import { tools as previewTools } from './preview-tools.ts'
 import { DEMO, demonstrate, ours } from './gallery-demo.ts'
 import * as shared from './shared-skill.ts'
@@ -2712,14 +2712,29 @@ export let released = async (
     // the draft read here is the one this release takes.
     // A version put back already has its index; what it no longer serves
     // of the release it replaces is kept for the pages open on that one.
+    let drafted = kept || target || over ? null : await c.time(
+      'staged',
+      () => drafting(blobs, ctx.dir, standing, taken),
+    )
     let next = kept
       ? null
       : target
       ? await releaseFiles(ctx, target)
       : over
       ? await over(await served(blobs, standing, ctx.env))
-      : (await c.time('staged', () =>
-        drafting(blobs, ctx.dir, standing, taken))).files
+      : drafted!.files
+    // A draft its preview already built releases that build rather than
+    // asking the compiler for the same files again. A draft nobody previewed
+    // or follows has no build to look for.
+    let shown = taken && (taken.previewed || (!taken.by && standing.followed))
+    let carried = (files: Files) =>
+      shown && drafted
+        ? c.time(
+          'previewed',
+          () =>
+            fromPreview(blobs, space, standing, taken!, drafted.files, files),
+        )
+        : Promise.resolve(files)
     let files = kept
       ? {
         files: r2Objects(ctx.env.BLOBS),
@@ -2741,15 +2756,15 @@ export let released = async (
       }
       : staged(
         blobs,
-        target || repair || reviewing
-          ? next!
-          : await (await import('./copy-files.ts')).releaseCopy(
+        target || repair || reviewing ? next! : await carried(
+          await (await import('./copy-files.ts')).releaseCopy(
             ctx.env,
             space,
             standing,
             next!,
             copyFeedback,
           ),
+        ),
         release,
       )
     // The fence holds both the serving pointer and the candidate's edits.
