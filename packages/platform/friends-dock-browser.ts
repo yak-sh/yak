@@ -169,6 +169,9 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let draw = () => {
     let people = listed()
     let rows = held()
+    let current = at.friend &&
+      people?.find((f) => f.person == at.friend && !f.asking)
+    if (current) at.name = current.name
     let next = root.cloneNode(false) as HTMLElement
     next.append(fragment(doc, dockView(view, people, rows, at, now())))
     morph(root, next)

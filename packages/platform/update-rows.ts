@@ -62,8 +62,8 @@ export type Update = {
   transfer?: { editor: boolean; kind?: 'domain' }
   /** A friend request or suggestion from this person (friends.ts). */
   friend?: { person: string; suggested: boolean }
-  /** A message from a friend, answered by a reply to them (friends.ts). */
-  message?: { friend: string; name: string; invite?: string }
+  /** A message from a friend or former friend (friends.ts). */
+  message?: { friend: string; name: string; invite?: string; readOnly?: true }
   choices?: Choice[]
   recommended?: string
   /** What its choices show, in the order they show it. */

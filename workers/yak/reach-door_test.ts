@@ -27,10 +27,12 @@ import {
   accountEid,
   accountOf,
   accountWords,
+  FRIEND_MESSAGES,
   FRIENDS,
   friendsOf,
   INVITE_PAGE,
   inviteOf,
+  messagesOf,
   SHARED_APPS,
   sharedOf,
   SIGNED_IN,
@@ -189,31 +191,69 @@ let rowsOf = async (who: Tab, q: string) =>
   await (await door(who, `/query?q=${encodeURIComponent(q)}`))
     .json() as Bundle[]
 
-test('a tab reads its person’s account and friends, and a friend who says yes is on it, and pending once they leave', async () => {
-  let cy = await signIn(k)
+let [removed, remover] = await Promise.all([signIn(k), signIn(k)])
+
+test('a friend who removes you leaves the friends list, and adding them sends a new request', async () => {
   let [me] = await rowsOf(ada, ACCOUNT)
   equal(accountOf([me])?.hidden, false)
   equal(me.entity.eid, accountEid(ada.person))
-  equal(await rowsOf(ada, FRIENDS), [])
+  equal(await rowsOf(removed, FRIENDS), [])
   let yes = { decided: { verdict: 'approved' } }
   await k.dir.stamp({
     entities: [
-      friendSide(ada.person, cy.person, yes),
-      friendSide(cy.person, ada.person, yes),
+      friendSide(removed.person, remover.person, yes),
+      friendSide(remover.person, removed.person, yes),
     ],
   })
-  equal(friendsOf(await rowsOf(ada, FRIENDS)).map((f) => f.person), [
-    cy.person,
+  equal(friendsOf(await rowsOf(removed, FRIENDS)).map((f) => f.person), [
+    remover.person,
   ])
-  await k.dir.stamp({
-    entities: [{
-      entity: { eid: friendSide(cy.person, ada.person).entity.eid },
-      $delete: true,
-    }],
+  let words = 'See you at lunch'
+  let send = () =>
+    wrote(remover, [{
+      entity: { eid: crypto.randomUUID() },
+      friendMessage: { to: removed.person, words },
+    }])
+  equal((await send()).status, 200)
+  await connector(k, remover.cookie).tool('friend_remove', {
+    person: removed.person,
+  })
+  equal(friendsOf(await rowsOf(removed, FRIENDS)), [])
+  equal(friendsOf(await rowsOf(remover, FRIENDS)), [])
+  for (let who of [removed, remover]) {
+    equal(messagesOf(await rowsOf(who, FRIEND_MESSAGES)).map((m) => m.words), [
+      words,
+    ])
+  }
+  equal(await rowsOf(bea, FRIEND_MESSAGES), [])
+  equal((await send()).status, 400)
+  let removedSpace = (await k.dir.own(removed.person)).eid
+  let history = updatesIn(
+    await rowsOf(removed, updateOffers(removedSpace)),
+    removedSpace,
+  )
+  equal(history.map((u) => [u.words, u.message?.readOnly]), [[words, true]])
+  let asked = await wrote(removed, [{
+    entity: { eid: crypto.randomUUID() },
+    friendAsk: { email: remover.email },
+  }])
+  equal(asked.status, 200, JSON.stringify(asked.body))
+  equal(
+    friendsOf(await rowsOf(removed, FRIENDS)).map((f) => [f.person, f.asking]),
+    [[remover.person, true]],
+  )
+  let own = (await k.dir.own(remover.person)).eid
+  equal(
+    updatesIn(await rowsOf(remover, updateOffers(own)), own)
+      .map((u) => u.friend?.person),
+    [removed.person],
+  )
+  await connector(k, remover.cookie).tool('friend_add', {
+    person: removed.person,
   })
   equal(
-    friendsOf(await rowsOf(ada, FRIENDS)).map((f) => [f.person, f.asking]),
-    [[cy.person, true]],
+    friendsOf(await rowsOf(removed, FRIENDS)).map((f) => [f.person, f.asking]),
+    [[remover.person, undefined]],
   )
 })
 

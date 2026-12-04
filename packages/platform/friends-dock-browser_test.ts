@@ -267,6 +267,25 @@ test('away and offline update the launchers, the list and an open conversation',
   }
 })
 
+test('a removed friend leaves the list while an open conversation stays readable', async () => {
+  let d = await bound(said('m1', ME, 'person-cy', 'See you at lunch'))
+  let cy = '[data-dock-friend="person-cy"]'
+  try {
+    d.toggle('open')
+    d.press(cy)
+    let [row] = friendRows(ME, [friend('cy')])
+    await d.g.mutate([{ entity: row.entity, $delete: true }])
+    await flush()
+    equal(d.lines(), ['> See you at lunch'])
+    equal(d.root.querySelector('[data-friend-message]'), null)
+    d.press('[data-dock-back]')
+    equal(d.root.querySelector(cy), null)
+    equal(d.root.querySelector('[data-dock-asking]'), null)
+  } finally {
+    d.stop()
+  }
+})
+
 test('opening a friend draws the conversation in the same call, and reads theirs once the panel shows', async () => {
   let d = await bound([
     ...said('m1', 'person-cy', ME, 'Hi Ada', 1),

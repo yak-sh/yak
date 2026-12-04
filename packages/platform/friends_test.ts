@@ -20,7 +20,7 @@ let cases: [Said, Said, Standing | null][] = [
   ['approved', 'approved', 'friend'],
   ['approved', null, 'asking'],
   ['approved', 'proposed', 'asking'],
-  ['approved', 'declined', 'asking'],
+  ['approved', 'declined', null],
   [null, 'approved', 'asked'],
   ['proposed', 'approved', 'asked'],
   ['proposed', 'proposed', 'suggested'],

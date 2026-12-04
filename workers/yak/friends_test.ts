@@ -79,7 +79,7 @@ test('unfriending ends it for both, and the other is asked nothing', async () =>
   assertEquals((await listed(cy))[ann.person], 'friend')
   await tools(ann).answer('friend_remove', { person: cy.person })
   assertEquals((await listed(ann))[cy.person], undefined)
-  assertEquals((await listed(cy))[ann.person], 'asking')
+  assertEquals((await listed(cy))[ann.person], undefined)
 })
 
 test('a suggestion friends nobody until each says yes, and becomes a request', async () => {

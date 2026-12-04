@@ -427,7 +427,7 @@ let messageCard = (
   at: At,
   u: Update,
   where: ReactNode,
-  { friend, name, invite }: NonNullable<Update['message']>,
+  { friend, name, invite, readOnly }: NonNullable<Update['message']>,
 ) =>
   h(
     Card,
@@ -440,7 +440,7 @@ let messageCard = (
     ),
     h('p', { className: 'Update_Words' }, u.words),
     invite ? h('a', { href: invite, rel: 'noreferrer' }, 'Join game') : null,
-    form(
+    readOnly ? null : form(
       at,
       [['message', friend]],
       composer({

@@ -1649,7 +1649,7 @@ friend_messages:
     doing: 'Reading your messages with friends…'
     done: 'Read your messages with friends'
   description: >-
-    The person's recent messages with their confirmed friends, newest first:
+    The person's recent messages with current and former friends, newest first:
     each with the friend, whether it was sent to them or by them, whether a
     friend's Operator wrote it, and whether they have read it.
 friend_presence:

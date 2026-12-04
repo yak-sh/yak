@@ -6,9 +6,9 @@
 // both sides are approved. A suggestion is a side the platform put forward,
 // marked `proposed{}`, which stands for nobody until its person answers it.
 //
-// Each person writes only their own side (`decide`), so nobody is friended
-// without saying so, and turning someone down or unfriending them writes
-// their own side declined, which the other person is never told.
+// Each person answers only for themselves. A decline ends the current
+// request or friendship. A new request clears the other side's old answer
+// so it waits for their consent again.
 import type { Bundle, Comp, Plugin, ReadTx, Tx } from '@yaks/graph'
 import { hook } from '@yaks/graph/plugin'
 import { Refused } from '@yaks/graph/errors'
@@ -101,7 +101,8 @@ export let standings = (
   for (let other of new Set([...mine.keys(), ...theirs.keys()])) {
     let me = mine.get(other), them = theirs.get(other)
     let said = verdictOf(me), they = verdictOf(them)
-    let standing: Standing | null = said == 'declined'
+    let standing: Standing | null = said == 'declined' ||
+        (said == 'approved' && they == 'declined')
       ? null
       : said == 'approved'
       ? they == 'approved' ? 'friend' : 'asking'
@@ -152,18 +153,30 @@ export let confirmedFriends = (read: ReadTx['read'], people: string[]) =>
       )),
   )
 
-/** The side `person` writes for a `$friend` request: their own, toward a
- * person the directory holds who is not them. */
-export let decide = (tx: Tx, { person, other, verdict }: Request) =>
-  after(tx.get([other]), ([row]): Bundle[] => {
+/** Apply a person's answer toward another person the directory holds. */
+export let decide = (tx: Tx, { person, other, verdict }: Request) => {
+  let mine = side(person, other), theirs = side(other, person)
+  return after(tx.get([other, mine, theirs]), (rows): Bundle[] => {
+    let row = rows.find((r) => r.entity.eid == other)
     if (
       !['approved', 'declined'].includes(verdict) ||
       !person || other == person || !row?.person || row.trashed
     ) {
       throw new Refused('Choose another yaks.app person to be friends with.')
     }
-    return [friendSide(person, other, { decided: { verdict } })]
+    let me = rows.find((r) => r.entity.eid == mine)
+    let them = rows.find((r) => r.entity.eid == theirs)
+    let said = verdictOf(me), they = verdictOf(them)
+    let fresh = verdict == 'approved' &&
+      (said == 'declined' || they == 'declined')
+    return [
+      friendSide(person, other, { decided: { verdict } }),
+      ...fresh && they && part(them, 'relationship')?.role == FRIEND
+        ? [{ entity: { eid: theirs }, decided: null, proposed: null }]
+        : [],
+    ]
   })
+}
 
 /** The directory's `$friend` request: the platform's own, so a request no
  * trusted door made is refused. */

@@ -49,7 +49,12 @@ export type DockView = { person: string; apex: string }
 /** Where the person is in the dock: the friend whose conversation is open,
  * if any, whether the box to ask a friend by email is open, and the message
  * a toast says just came, if any. */
-export type DockAt = { friend?: string; asking?: boolean; toast?: string }
+export type DockAt = {
+  friend?: string
+  name?: string
+  asking?: boolean
+  toast?: string
+}
 
 /** A message as the dock holds it. */
 export type Held = FriendMessage & { eid: string }
@@ -352,6 +357,7 @@ let conversation = (
   f: Befriended,
   messages: Held[],
   now: number,
+  canSend: boolean,
 ) => {
   let talk = between(messages, view.person, f.person)
   let seen = seenWords(f.seen, now)
@@ -415,37 +421,41 @@ let conversation = (
           null,
           datedRows(talk, (m, time) => line(m, view.person, f.name, time), now),
         )
-        : h(
+        : canSend
+        ? h(
           Identity.Note,
           { as: 'p', className: 'Dock_Quiet' },
           `Say hello to ${f.name}.`,
+        )
+        : null,
+    ),
+    canSend
+      ? h(
+        Dock.Foot,
+        null,
+        h(
+          Composer,
+          {
+            as: 'form',
+            'data-friend-message': f.person,
+            // Each friend's own box, so a draft never moves to another.
+            'data-key': f.person,
+          },
+          h(Composer.Field, {
+            lines: true,
+            id: 'dock-say',
+            name: 'say',
+            maxlength: 4000,
+            required: true,
+            enterkeyhint: 'send',
+            placeholder: `Message ${f.name}`,
+            'aria-label': `Message ${f.name}`,
+          }),
+          h(Composer.Send, { type: 'submit' }, 'Send'),
+          said(),
         ),
-    ),
-    h(
-      Dock.Foot,
-      null,
-      h(
-        Composer,
-        {
-          as: 'form',
-          'data-friend-message': f.person,
-          // Each friend's own box, so a draft never moves to another.
-          'data-key': f.person,
-        },
-        h(Composer.Field, {
-          lines: true,
-          id: 'dock-say',
-          name: 'say',
-          maxlength: 4000,
-          required: true,
-          enterkeyhint: 'send',
-          placeholder: `Message ${f.name}`,
-          'aria-label': `Message ${f.name}`,
-        }),
-        h(Composer.Send, { type: 'submit' }, 'Send'),
-        said(),
-      ),
-    ),
+      )
+      : null,
   ]
 }
 
@@ -458,7 +468,12 @@ export let dockView = (
   at: DockAt = {},
   now: number = Date.now(),
 ) => {
-  let open = at.friend && friends?.find((f) => f.person == at.friend)
+  let current = at.friend &&
+    friends?.find((f) => f.person == at.friend && !f.asking)
+  let open = current ||
+    (at.friend && at.name
+      ? { person: at.friend, name: at.name, shared: [] }
+      : undefined)
   let waiting = unread(messages, view.person)
   let { label, kids } = launcherParts(friends ?? [], waiting.length, true)
   let toast = at.toast && messages.find((m) => m.eid == at.toast)
@@ -473,7 +488,7 @@ export let dockView = (
         'data-dock-on': open ? open.person : '',
       },
       open
-        ? conversation(view, open, messages, now)
+        ? conversation(view, open, messages, now, !!current)
         : list(view, friends, messages, now, !!at.asking),
     ),
     from && toast

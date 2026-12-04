@@ -21,6 +21,7 @@ import { line, sub } from '@yaks/query'
 import { ordered } from '@yaks/platform/presence'
 import { canon } from './signin.ts'
 import { friendsOf, friendWhereabouts, standingsOf } from './friend-reads.ts'
+import { nameOf } from './names.ts'
 import { type Directory, directory, fetch, type Space } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import type { Who } from './session.ts'
@@ -382,7 +383,7 @@ export type Message = {
 // who sent it, with its words.
 let LIMIT = 40
 
-/** A person's messages with their confirmed friends, the newest `limit`,
+/** A person's conversation history, the newest `limit`,
  * newest first: each sent to them or by them, as `knock{target, from}` +
  * `doc{body}` rows. */
 export let messagesOf = async (
@@ -390,31 +391,32 @@ export let messagesOf = async (
   person: string,
   limit: number | null = LIMIT,
 ): Promise<Message[]> => {
-  let [rows, friends] = await Promise.all([
-    dir.read(
-      line`(.knock.target=${person}|.knock.from=${person})&.knock.from&.doc&?play_invite&?opened&?created&.order=-created.at${
-        sub(
-          limit == null ? line`` : line`&.limit=${limit}`,
-        )
-      }`,
-    ),
-    friendsOf(dir, person),
-  ])
+  let rows = await dir.read(
+    line`(.knock.target=${person}|.knock.from=${person})&.knock.from&.doc&.fields=knock.target,knock.from,doc.body,play_invite.url,opened,created.at,created.by,knock.target.doc.title,knock.target.email.address,knock.from.doc.title,knock.from.email.address&.order=-created.at${
+      sub(limit == null ? line`` : line`&.limit=${limit}`)
+    }`,
+  )
   let named = new Map(
-    friends.filter((f) => f.standing == 'friend').map((f) => [f.person, f]),
+    rows.filter((r) => !r.knock).map((r) => [
+      r.entity.eid,
+      nameOf(
+        (r.doc as { title?: string } | undefined)?.title,
+        (r.email as { address?: string } | undefined)?.address ?? '',
+      ),
+    ]),
   )
   return rows.flatMap((r): Message[] => {
-    let knock = r.knock as { target?: unknown; from?: unknown }
+    let knock = r.knock as { target?: unknown; from?: unknown } | undefined
+    if (!knock) return []
     let from = idOf(knock.from), to = idOf(knock.target)
     let outgoing = from == person
-    let friend = named.get(outgoing ? to : from)
-    if (!friend) return []
+    let friend = outgoing ? to : from
     let created = r.created as { at?: string; by?: unknown } | undefined
     let invite = (r.play_invite as { url?: string } | undefined)?.url
     return [{
       eid: r.entity.eid,
-      friend: friend.person,
-      name: friend.name,
+      friend,
+      name: named.get(friend) || 'Someone on yaks.app',
       outgoing,
       operator: !!created?.by && idOf(created.by) != from,
       words: String((r.doc as { body?: string }).body ?? ''),
@@ -506,8 +508,8 @@ export let readFriend = async (
   }, vouched(who))
 }
 
-/** A person's messages from friends, as Updates in their own space, with a
- * reply box each; reading them (`seen`) marks them read. */
+/** A person's received messages as Updates in their own space. Current
+ * friends can receive replies. Reading the updates marks them read. */
 export let messageUpdates = async (
   dir: Directory,
   space: Space,
@@ -516,9 +518,10 @@ export let messageUpdates = async (
   history = false,
 ): Promise<Update[]> => {
   if (!who.person || who.role != 'owner') return []
-  let [seats, messages] = await Promise.all([
+  let [seats, messages, standing] = await Promise.all([
     dir.seats(who.person, 'owner'),
     messagesOf(dir, who.person, history ? null : LIMIT),
+    standingsOf(dir, who.person),
   ])
   if (ownOf(seats)?.space.eid != space.eid) return []
   let incoming = messages.filter((m) => !m.outgoing)
@@ -544,6 +547,7 @@ export let messageUpdates = async (
       friend: m.friend,
       name: m.name,
       ...m.invite ? { invite: m.invite } : {},
+      ...standing.get(m.friend)?.standing == 'friend' ? {} : { readOnly: true },
     },
   }))
 }
