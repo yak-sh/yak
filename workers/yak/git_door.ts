@@ -39,6 +39,7 @@ import { held as heldGrant, ledger, narrowed } from './grants.ts'
 import { meta } from './meta.ts'
 import type { Arrived } from '@yaks/platform/routes'
 import { nobody, type Who, whoIs } from './session.ts'
+import { type Clock, clock, timed } from './timing.ts'
 
 // Who is cloning, and what they hold in this space. The password is a `yaks_`
 // grant: the one credential the platform puts in a person's own hands, minted
@@ -78,7 +79,7 @@ let cloner = async (
 
 // The app a name is in this space, as the request may see it: none where the
 // space or the app is not there, or the platform keeps no objects to serve.
-let find = (env: Env, at: string) =>
+let find = (env: Env, at: string, c: Clock) =>
 async (
   slug: string,
   req: Request,
@@ -128,12 +129,13 @@ async (
           base: app ? MAIN : undefined,
           accept: async (push) => {
             let { received } = await import('./git_receive.ts')
-            await received(
-              { env, dir, reopen, person: who.person! },
-              space,
-              app,
-              push,
-            )
+            await c.time('accept', () =>
+              received(
+                { env, dir, reopen, person: who.person!, clock: c },
+                space,
+                app,
+                push,
+              ))
           },
         },
       }
@@ -150,11 +152,17 @@ async (
  * `null` for anything else, which apps.ts then answers. The realm is what git
  * prints above its prompt, so it names the platform a person would think they
  * are signing in to rather than the space's hostname. */
-export let answer = (at: Arrived<Env>): Promise<Response | null> =>
-  at.space == null ? Promise.resolve(null) : door({
+// A push answers with where its time went (timing.ts): `accept` is the
+// release it made, and the rest of `total` is reading and unpacking the pack.
+export let answer = async (at: Arrived<Env>): Promise<Response | null> => {
+  if (at.space == null) return null
+  let c = clock()
+  let res = await door({
     realm: 'yaks.app',
-    find: find(at.env, at.space),
+    find: find(at.env, at.space, c),
     failed: bindReport((error) =>
       caught(error, { request: 'git upload-pack', space: at.space })
     ),
   })(at.req)
+  return res && at.req.method == 'POST' ? timed(res, c) : res
+}

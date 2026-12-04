@@ -1,0 +1,224 @@
+#!/usr/bin/env -S deno run -A
+// Where a `git push` of a real app spends its time, from push to live: some of
+// this repository's own apps (apps/), each pushed to the checks space's
+// repository as a new app (ship), then one edit to its module script and its
+// page pushed RUNS times (edit). The clock stops when the page answers with
+// the push's marker. Each push's `Server-Timing` (git_door.ts) says where the
+// push went: `accept` is the release, and `total` minus `accept` is reading
+// and unpacking the pack. Live minus push is propagation. One row per app is
+// appended to bench/app-pushes.jsonl (or $APP_PUSH_RECORD).
+//
+//   deno run -A bin/app-push-time.ts                 # the default apps
+//   APPS=vale RUNS=3 deno run -A bin/app-push-time.ts
+//
+// The grant is the app-deploy bench's (bin/app-deploy-time.ts): a one-hour
+// grant narrowed to the checks space, held in memory, handed to git through
+// its environment, and revoked at the end. Each app moves to recoverable
+// trash at the end.
+import { join } from '@std/path'
+import {
+  connector,
+  medians,
+  mint,
+  stages,
+  stats,
+  yak,
+} from './app-deploy-time.ts'
+
+let space = 'checks'
+let host = Deno.env.get('HOST') ?? 'yaks.app'
+let runs = Number(Deno.env.get('RUNS') ?? 2)
+// Plain files; a page on the toolkit and Preact; a toolkit site with a worker;
+// a large game on three.js and most of the toolkit.
+let apps = (Deno.env.get('APPS') ?? 'allfornothing,packing,church-website,vale')
+  .split(',')
+let root = new URL('..', import.meta.url).pathname
+let record = Deno.env.get('APP_PUSH_RECORD') ??
+  join(root, 'bench/app-pushes.jsonl')
+let tag = crypto.randomUUID().slice(0, 6)
+
+let run = async (
+  cmd: string,
+  args: string[],
+  { cwd, env }: { cwd?: string; env?: Record<string, string> } = {},
+) => {
+  let out = await new Deno.Command(cmd, {
+    args,
+    cwd,
+    env,
+    stdout: 'piped',
+    stderr: 'piped',
+  }).output()
+  let said = new TextDecoder()
+  if (!out.success) {
+    throw new Error(`${cmd} ${args[0]}: ${said.decode(out.stderr).slice(-600)}`)
+  }
+  return { out: said.decode(out.stdout), err: said.decode(out.stderr) }
+}
+
+// git reads the Basic credential from its environment, never argv.
+let gitEnv = (bearer: string) => ({
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'http.extraHeader',
+  GIT_CONFIG_VALUE_0: `Authorization: Basic ${btoa(`x:${bearer}`)}`,
+  GIT_TERMINAL_PROMPT: '0',
+})
+
+// The files git keeps of an app: its pictures and fonts are not in git
+// (apps/.gitignore), so a push from here carries its code.
+let tracked = async (name: string) =>
+  (await run('git', ['ls-files', '-z', `apps/${name}`], { cwd: root })).out
+    .split('\0').filter(Boolean)
+
+// The first module script the page loads, which an edit touches.
+let script = (html: string) =>
+  /<script[^>]*type=["']?module["']?[^>]*src=["']?\.?\/?([^"' >]+)/i.exec(html)
+    ?.[1] ?? null
+
+let url = (slug: string) => `https://${space}.${host}/${slug}/`
+
+let live = async (slug: string, marker: string, t0: number) => {
+  for (;;) {
+    let res = await fetch(url(slug), { cache: 'no-store' })
+    let body = await res.text()
+    if (res.ok && body.includes(marker)) return performance.now() - t0
+    if (performance.now() - t0 > 120_000) throw new Error(`not live: ${slug}`)
+    await new Promise((r) => setTimeout(r, 25))
+  }
+}
+
+// One push until live: its wall time, its Server-Timing, and live.
+let push = async (
+  repo: string,
+  env: Record<string, string>,
+  slug: string,
+  marker: string,
+  message: string,
+) => {
+  await run('git', ['add', '-A'], { cwd: repo })
+  await run('git', ['commit', '-qm', message], { cwd: repo })
+  let t0 = performance.now()
+  let { err } = await run('git', ['push', '-q', 'origin', 'HEAD:main'], {
+    cwd: repo,
+    env: { ...env, GIT_TRACE_CURL: '1', GIT_TRACE_CURL_NO_DATA: '1' },
+  })
+  let wall = performance.now() - t0
+  let header = [...err.matchAll(/<= Recv header: server-timing: (.*)/gi)]
+    .at(-1)?.[1] ?? null
+  return {
+    push: wall,
+    live: await live(slug, marker, t0),
+    timing: stages(header),
+  }
+}
+
+let mark = (html: string, marker: string) =>
+  html.replace(/<!--push [^>]*-->/, '') + `\n<!--push ${marker}-->\n`
+
+let measure = async (
+  call: ReturnType<typeof connector>,
+  repo: string,
+  env: Record<string, string>,
+  name: string,
+) => {
+  let slug = `push-${name}-${tag}`.slice(0, 40)
+  await call('app_new', { slug, title: `Push timing: ${name}`, space })
+  try {
+    let dir = join(repo, 'apps', slug)
+    let files = await tracked(name)
+    let bytes = 0
+    for (let path of files) {
+      let to = join(dir, path.slice(`apps/${name}/`.length))
+      await Deno.mkdir(join(to, '..'), { recursive: true })
+      await Deno.copyFile(join(root, path), to)
+      bytes += (await Deno.stat(to)).size
+    }
+    let page = join(dir, 'index.html')
+    let html = await Deno.readTextFile(page)
+    let m = `ship-${tag}`
+    await Deno.writeTextFile(page, mark(html, m))
+    let ship = await push(repo, env, slug, m, `Ship ${name} for push timing`)
+    console.log(
+      `${name}: ship push ${Math.round(ship.push)} live ${
+        Math.round(ship.live)
+      }`,
+    )
+    let entry = script(html)
+    let edits = []
+    for (let i = 0; i < runs; i++) {
+      let e = `edit${i}-${tag}`
+      if (entry) {
+        let src = join(dir, entry.replace(/\.js$/, '.ts'))
+        let at = await Deno.stat(src).then(() => src, () => join(dir, entry))
+        await Deno.writeTextFile(at, `\n// ${e}\n`, { append: true })
+      }
+      await Deno.writeTextFile(page, mark(await Deno.readTextFile(page), e))
+      let one = await push(repo, env, slug, e, `Edit ${name} for push timing`)
+      console.log(
+        `${name}: edit push ${Math.round(one.push)} live ${
+          Math.round(one.live)
+        }`,
+      )
+      edits.push(one)
+    }
+    return {
+      at: new Date().toISOString(),
+      host,
+      app: name,
+      files: files.length,
+      bytes,
+      script: entry,
+      ship: { push: Math.round(ship.push), live: Math.round(ship.live) },
+      edit: {
+        push: stats(edits.map((x) => x.push)),
+        live: stats(edits.map((x) => x.live)),
+      },
+      timing: { ship: ship.timing, edit: medians(edits.map((x) => x.timing)) },
+    }
+  } finally {
+    await call('app_delete', { app: slug, space }).catch((e) =>
+      console.error(`app_delete failed for ${space}/${slug}: ${e}`)
+    )
+  }
+}
+
+export let main = async () => {
+  let { bearer, id } = await mint()
+  let call = connector(bearer)
+  let env = gitEnv(bearer)
+  let repo = await Deno.makeTempDir({ dir: join(root, '.scratch') })
+  try {
+    let t0 = performance.now()
+    await run('git', ['clone', '-q', `https://${space}.${host}/.git`, repo], {
+      env,
+    })
+    console.log(`clone ${Math.round(performance.now() - t0)} ms`)
+    await run('git', ['config', 'user.email', 'checks@bot.yak.sh'], {
+      cwd: repo,
+    })
+    await run('git', ['config', 'user.name', 'Push timing'], { cwd: repo })
+    for (let name of apps) {
+      try {
+        let row = await measure(call, repo, env, name)
+        await Deno.writeTextFile(record, JSON.stringify(row) + '\n', {
+          append: true,
+        })
+        console.log(JSON.stringify(row.timing))
+      } catch (e) {
+        console.error(`${name}: ${e instanceof Error ? e.message : e}`)
+        // The clone's tip may be ahead of the space's main now.
+        await run('git', ['fetch', '-q', 'origin', 'main'], { cwd: repo, env })
+        await run('git', ['reset', '-q', '--hard', 'origin/main'], {
+          cwd: repo,
+        })
+      }
+    }
+  } finally {
+    await Deno.remove(repo, { recursive: true })
+    await yak('grant', '--revoke', id).catch((e) =>
+      console.error(`revoking the timing grant failed: ${e}`)
+    )
+  }
+}
+
+if (import.meta.main) await main()

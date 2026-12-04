@@ -233,14 +233,17 @@ export let received = async (
   push: Push,
 ) => {
   try {
-    await importPush(
-      objectsOf(ctx.env),
-      push.update.after,
-      push.objects,
-      push.read,
-    )
-    if (app) await stageApp(ctx, space, app, push)
-    else await releaseSpace(ctx, space, push)
+    let time = <T>(name: string, work: () => Promise<T>) =>
+      ctx.clock ? ctx.clock.time(name, work) : work()
+    await time('import', () =>
+      importPush(
+        objectsOf(ctx.env),
+        push.update.after,
+        push.objects,
+        push.read,
+      ))
+    if (app) await time('stage', () => stageApp(ctx, space, app, push))
+    else await time('release', () => releaseSpace(ctx, space, push))
   } catch (error) {
     if (error instanceof Stale) {
       throw new BadPush('a release or branch moved; pull before pushing again')

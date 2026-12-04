@@ -25,7 +25,7 @@ let mcp = `https://${host}/mcp`
 let id = 0
 
 // The saved checks connection, with any inherited sandbox bearer cleared.
-let yak = async (...args: string[]) => {
+export let yak = async (...args: string[]) => {
   let out = await new Deno.Command('yak', {
     args: ['--host', host, '--as', CHECKS_ACCOUNT, '--json', ...args],
     env: { YAKS_TOKEN: '' },
@@ -39,7 +39,7 @@ let yak = async (...args: string[]) => {
 }
 
 // The run's grant, minted once. Its token only ever sits in `grant`.
-let mint = async () => {
+export let mint = async () => {
   let said = await yak('grant', '--space', space)
   let body: string = JSON.parse(said).result?.[0]?.content?.body ?? ''
   let bearer = /^yak login (\S+)/.exec(body)?.[1]
@@ -59,7 +59,7 @@ export let stages = (header: string | null) =>
     }),
   ) as Record<string, number>
 
-let connector =
+export let connector =
   (bearer: string) => async (name: string, args: Record<string, unknown>) => {
     let res = await fetch(mcp, {
       method: 'POST',
