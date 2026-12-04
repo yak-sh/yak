@@ -8,6 +8,7 @@ import {
   PREVIEW_STEPS_HELP,
   PREVIEW_VIEW,
   PREVIEW_WAIT_HELP,
+  QUIET,
   RENDER,
   STEP,
 } from '@yaks/platform/browser-visit'
@@ -59,7 +60,7 @@ export let tools = [worded(
           description:
             `whole milliseconds to capture logs and render after DOMContentLoaded, ${
               range(wait)
-            }, default ${wait.default}. Longer waits use ${wait.maximum} ms.`,
+            }. Longer waits use ${wait.maximum} ms. Omitted, the capture comes once the page has loaded nothing for ${QUIET} ms, within ${wait.default} ms.`,
         },
         screenshot: {
           type: 'boolean',
@@ -123,6 +124,7 @@ export let tools = [worded(
       heightMax: String(height.maximum),
       captureRange: range(wait),
       captureDefault: String(wait.default),
+      quiet: String(QUIET),
       captureMax: String(wait.maximum),
       wait: PREVIEW_WAIT_HELP,
       render: seconds(RENDER),

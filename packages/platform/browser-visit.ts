@@ -53,7 +53,9 @@ export { SCROLL_BUDGET } from './browser-scroll.ts'
 
 /** A window: its size, how long to wait after loading, whether it is a
  * phone's (touch events, a mobile viewport), and whether the system asks for
- * the dark theme. `cpu` slows the processor by that factor and `network`
+ * the dark theme. `settle` makes that wait the most it may take: it ends once
+ * nothing the page draws or runs with has loaded for {@link QUIET} ms.
+ * `cpu` slows the processor by that factor and `network`
  * holds the connection to a mobile one (`NETWORKS`), as a slower phone
  * opens the page; `cold` opens it with no cache, service worker or stored
  * data from an earlier visit, as a first open does. `trace` records what
@@ -64,6 +66,7 @@ export type View = {
   width: number
   height: number
   wait: number
+  settle?: boolean
   touch?: boolean
   dark?: boolean
   cpu?: number
@@ -728,6 +731,71 @@ let skipped = (steps: Step[], at: number) =>
     }) was not run.`
   ).join('\n')
 
+// What a page draws and runs with. Its icon, manifest, pings and sockets
+// change nothing a capture shows.
+let DRAWN = new Set([
+  'document',
+  'stylesheet',
+  'script',
+  'font',
+  'image',
+  'media',
+  'fetch',
+  'xhr',
+])
+
+/** How long a settling wait goes with nothing the page draws loading before
+ * it ends: room for the script a response ran to ask for what comes next. */
+export let QUIET = 200
+
+/** A settling wait of at most `most` ms, answering how long it took. */
+type Settle = (most: number, signal: AbortSignal) => Promise<number>
+
+// Heard from before the page loads, so the requests of its load count. The
+// wait lasts QUIET at least, from its start or the last request that ended.
+let settling = (page: Page, time: Clock): Settle => {
+  let open = new Set<PageRequest>()
+  let last = time.now()
+  let moved = () => {}
+  let heard = () => {
+    last = time.now()
+    moved()
+  }
+  page.on('request', (asked) => {
+    if (!DRAWN.has(asked.resourceType?.() ?? '')) return
+    open.add(asked)
+    heard()
+  })
+  let ended = (asked: PageRequest) => {
+    if (open.delete(asked)) heard()
+  }
+  page.on('requestfinished', ended)
+  page.on('requestfailed', ended)
+  return (most, signal) =>
+    new Promise((done) => {
+      let start = time.now()
+      let cancel = () => {}
+      let check = () => {
+        cancel()
+        let now = time.now()
+        let quiet = open.size ? Infinity : Math.max(last, start) + QUIET
+        let end = Math.min(start + most, quiet)
+        if (now < end && !signal.aborted) {
+          cancel = time.after(end - now, check)
+          return
+        }
+        moved = () => {}
+        signal.removeEventListener('abort', check)
+        done(now - start)
+      }
+      moved = check
+      signal.addEventListener('abort', check, { once: true })
+      check()
+    })
+}
+
+// A planned wait, answering how long it took: all of `ms`, or until the page
+// settles within it.
 let pause = (
   ms: number,
   stage: string,
@@ -735,14 +803,15 @@ let pause = (
   signal: AbortSignal,
   time: Clock,
   later?: () => string,
-) => {
+  settle?: Settle,
+): Promise<number> => {
   if (ms >= left) {
     throw waitExpired(
       `${stage} asks to wait ${ms} ms, which exceeds the remaining browser visit time. Shorten the wait or split the visit.`,
       later?.(),
     )
   }
-  return sleep(ms, signal, time)
+  return settle ? settle(ms, signal) : sleep(ms, signal, time).then(() => ms)
 }
 
 let said = (step: Step) => JSON.stringify(step).slice(0, 200)
@@ -1371,6 +1440,7 @@ let loaded = async (
       })
       page.on('pageerror', error)
       page.on('error', error)
+      let settle = view.settle ? settling(page, time) : undefined
       signal.throwIfAborted()
       await page.setViewport(viewport(view))
       signal.throwIfAborted()
@@ -1439,15 +1509,20 @@ let loaded = async (
       }
       let waited = 0
       if (view.wait && !partial) {
-        waitingFor(`waiting ${view.wait} ms after the page loaded`)
-        await pause(
+        waitingFor(
+          settle
+            ? `waiting up to ${view.wait} ms for the page to settle`
+            : `waiting ${view.wait} ms after the page loaded`,
+        )
+        waited += await pause(
           view.wait,
           'The post-load wait',
           deadline - time.now(),
           signal,
           time,
+          undefined,
+          settle,
         )
-        waited += view.wait
       }
       let shots: Rendered['shots'] = []
       let evaluated: string[] = []
@@ -1494,7 +1569,7 @@ let loaded = async (
         waitingFor(`taking step ${i + 1}`)
         if ('wait' in step) {
           waitingFor(`${stage} (waiting ${step.wait} ms)`)
-          await pause(
+          waited += await pause(
             step.wait,
             at,
             deadline - time.now(),
@@ -1502,7 +1577,6 @@ let loaded = async (
             time,
             () => skipped(steps, i + 1),
           )
-          waited += step.wait
           continue
         }
         if ('open' in step) {

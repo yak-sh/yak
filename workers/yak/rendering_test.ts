@@ -20,6 +20,7 @@ import {
   MOST,
   OPEN,
   type Page,
+  QUIET,
   READ,
   RELEASE,
   RENDER,
@@ -834,6 +835,53 @@ test('a preview identifies outstanding data requests at capture', async () => {
     view,
   })
   assertEquals([result.image, result.loading], ['png-bytes', 'data'])
+})
+
+// How long a page's wait of 1000 ms took, when its load left requests of
+// these kinds open, each ending that many ms after it loaded (or never).
+let waitedOut = async (
+  settle: boolean,
+  ...open: [kind: string, ends?: number][]
+) => {
+  let p = page()
+  let time = clock()
+  let goto = p.p.goto
+  p.p.goto = async (...args) => {
+    let response = await goto(...args)
+    for (let [kind, ends] of open) {
+      let asked = {
+        resourceType: () => kind,
+        url: () => `https://x.invalid/${kind}`,
+        isNavigationRequest: () => false,
+        frame: p.p.mainFrame,
+      }
+      p.hear.get('request')?.(asked)
+      if (ends != null) {
+        time.after(ends, () => p.hear.get('requestfinished')?.(asked))
+      }
+    }
+    return response
+  }
+  let running = capture(
+    p.browsing,
+    { url: 'https://x.invalid/', view: { ...view, wait: 1000, settle } },
+    undefined,
+    time,
+  )
+  await time.advance(1000)
+  return (await running).browserTiming!.waited
+}
+
+test('a settling wait ends once what the page draws has loaded for a while', async () => {
+  assertEquals(await waitedOut(true), QUIET)
+  assertEquals(
+    await waitedOut(true, ['fetch', 300], ['image', 100]),
+    300 + QUIET,
+  )
+  assertEquals(await waitedOut(true, ['other'], ['eventsource']), QUIET)
+  assertEquals(await waitedOut(true, ['fetch', 900]), 1000)
+  assertEquals(await waitedOut(true, ['script']), 1000)
+  assertEquals(await waitedOut(false), 1000)
 })
 
 test('a slow first navigation retries before running the requested steps', async () => {

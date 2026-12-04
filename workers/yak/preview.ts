@@ -206,10 +206,12 @@ export let viewport = (args: Args) => {
     }
     return value
   }
+  // A wait asked for is waited out; the default ends once the page settles.
   return {
     width: dimension('width'),
     height: dimension('height'),
     wait: previewDelay(args.wait ?? PREVIEW_VIEW.wait.default),
+    ...args.wait == null ? { settle: true } : {},
   }
 }
 

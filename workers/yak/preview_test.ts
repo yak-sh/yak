@@ -676,13 +676,14 @@ test('a draft keeps a platform word its app held before the platform declared it
   )
 })
 
-test('preview viewport uses CSS pixels at phone and desktop widths', async () => {
+test('preview viewport uses CSS pixels at phone and desktop widths, and settles unless told how long to wait', async () => {
   equal(viewport({ width: 390, height: 844, wait: 0 }), {
     width: 390,
     height: 844,
     wait: 0,
   })
-  equal(viewport({}), { width: 1280, height: 900, wait: 1000 })
+  equal(viewport({}), { width: 1280, height: 900, wait: 1000, settle: true })
+  equal(viewport({ wait: 1000 }), { width: 1280, height: 900, wait: 1000 })
   await throws(() => viewport({ width: 0 }))
   await throws(() => viewport({ height: 3000 }))
 })

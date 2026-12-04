@@ -528,8 +528,9 @@ app_preview:
     deploying; findings are a report and never refuse a release. Automated
     checks do not prove conformance. Choose path, width (390 for a phone,
     {{widthDefault}} for desktop, default) and height (default {{heightDefault}}), each {{sizeRange}}
-    CSS pixels, and wait, {{captureRange}} milliseconds (default {{captureDefault}}).
-    Longer capture waits use {{captureMax}} ms. The
+    CSS pixels, and wait, {{captureRange}} milliseconds. Longer capture
+    waits use {{captureMax}} ms. Without a wait, the capture comes once the
+    page has loaded nothing for {{quiet}} ms, within {{captureDefault}} ms. The
     screenshot shows the window only, never more than {{heightMax}} pixels of the
     page, while the visible text is read from the whole page (its first
     2000 and last 4000 characters when longer). To see further down a
