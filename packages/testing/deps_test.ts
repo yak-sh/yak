@@ -148,6 +148,32 @@ test('a file of data holds the same whether or not a module imports it', async (
   equal(await amid.of(at('data.json')), await alone.of(at('data.json')))
 })
 
+test('a script named as an asset has the same pass key when also surveyed as a module', async () => {
+  write('asset-key/check_test.ts', "import './reader.ts'")
+  write('asset-key/reader.ts', "new URL('./script.js', import.meta.url)")
+  write('asset-key/script.js', "import './helper.js'")
+  write('asset-key/helper.js', 'export let n = 1')
+  let check = at('asset-key/check_test.ts')
+  let script = at('asset-key/script.js')
+  let helper = at('asset-key/helper.js')
+  let resolution = (wide: boolean) =>
+    deno({
+      'asset-key/check_test.ts': ['asset-key/reader.ts'],
+      'asset-key/reader.ts': [],
+      ...wide
+        ? {
+          'asset-key/script.js': ['asset-key/helper.js'],
+          'asset-key/helper.js': [],
+        }
+        : {},
+    })
+  let focused = (await survey([check], resolution(false)))!
+  let wide = (await survey([check, script], resolution(true)))!
+  equal(await key(focused, '', check), await key(wide, '', check))
+  ok(wide.reaches([check], [script]))
+  ok(wide.reaches([script], [helper]))
+})
+
 test('a survey keeping what files held reads a file again only once its status changes', async () => {
   let store = at('k/facts.json')
   let of = async () =>

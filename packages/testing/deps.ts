@@ -600,8 +600,8 @@ export let survey = async (
     if (!facts.has(path)) facts.set(path, look(path))
     return facts.get(path)!
   }
-  let named0 = (await Promise.all(paths.map(fact))).flatMap((f) => f.names)
-  let roots = [...new Set([...paths, ...named0].filter(code))]
+  await Promise.all(paths.map(fact))
+  let roots = [...new Set(paths.filter(code))]
   let found = roots.length
     ? await info(roots, async (p) => (await fact(p)).imports)
     : { modules: [], redirects: {} }
@@ -632,23 +632,20 @@ export let survey = async (
           : []
       )
     )
-    let beside: string[] = []
+    // A literal file reference depends on the named bytes. Keep this edge
+    // even when another root imports that same file as a module.
     for (let n of names) {
-      if (modules.has(url(n))) beside.push(url(n))
-      else {
-        beside.push(n)
-        own.set(n, `${n} ${(await fact(n)).digest}`)
-        next.set(n, [])
-      }
+      own.set(n, `${n} ${(await fact(n)).digest}`)
+      next.set(n, [])
     }
-    next.set(m.specifier, [...deps.map((d) => d.to), ...beside])
+    next.set(m.specifier, [...deps.map((d) => d.to), ...names])
     runtime.set(m.specifier, [
       ...deps.flatMap((d) => d.typed ? [] : [d.to]),
-      ...beside,
+      ...names,
     ])
     still.set(m.specifier, [
       ...deps.flatMap((d) => d.asked || d.typed ? [] : [d.to]),
-      ...beside,
+      ...names,
     ])
   }
   for (let m of found.modules) {
