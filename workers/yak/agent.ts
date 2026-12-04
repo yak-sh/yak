@@ -556,7 +556,10 @@ let held = (
     } catch (e) {
       let location = at && `${at.space.slug}/${at.app.slug}`
       let hint = await queryRefusal(e, one, location)
-      if (e instanceof Error && e.name == 'Unknown' && 'prop' in e) {
+      if (
+        hint?.corrections !== false && e instanceof Error &&
+        e.name == 'Unknown' && 'prop' in e
+      ) {
         let path = e.prop
         if (
           typeof path == 'string' &&

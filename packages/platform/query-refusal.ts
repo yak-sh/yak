@@ -6,7 +6,7 @@ import { appList, PLATFORM_STORE } from './names.ts'
 
 export let QUERY_GUIDE = '/docs/querying'
 
-type Advice = { message: string; code?: string }
+type Advice = { message: string; code?: string; corrections?: false }
 let advise = (message: string): Advice => ({ message })
 
 /** Common paths whose intended property lives in the platform's vocabulary. */
@@ -44,6 +44,15 @@ export let queryProperty = (
       alongside: 'ref',
       message:
         'Use .ref&.updated.at for a ref’s update time, or .ref&.updated.by for who updated it.',
+    }
+  }
+  if (path == 'space.title' && at == PLATFORM_STORE) {
+    return {
+      path: ['doc', 'title'],
+      alongside: 'space',
+      message:
+        'A space’s display title is doc.title on the same entity as space. ' +
+        'Use .space&.fields=space.slug,doc.title to read titles and slugs.',
     }
   }
   if (path == 'face.subject' && vocab.prop('identified', 'person')) {
@@ -103,6 +112,30 @@ export let queryRefusal = async (
   let explain = (message: string): Advice => ({ message, code: error.name })
   let word = /(?:^|: )unknown prop: \.(\w+)(?= |$)/.exec(message)?.[1]
   let space = at?.split('/')[0]
+  if (
+    !page &&
+    (word == 'chat' || /^\.chat is a property,/.test(message)) &&
+    testsPresence(line, 'chat') && !testsPresence(line, 'integration')
+  ) {
+    return {
+      ...explain(
+        'Use operator_read(space: "<space slug>") to list recent Operator conversations. ' +
+          'In that space’s Operator, use graph_query with self: true and q: ".entry&?content" for conversation entries, ' +
+          'or q: ".chat_message&?doc" for messages from connected chat rooms.',
+      ),
+      corrections: false,
+    }
+  }
+  if (word == 'expand') {
+    let fields = at == PLATFORM_STORE
+      ? '.member&.fields=member.space.space.slug'
+      : '.doc&.fields=doc.title'
+    return explain(
+      'Use .fields= to return selected properties, including paths through references. ' +
+        `For example, send q: "${fields}". ` +
+        'Use * to return every component on each matching row.',
+    )
+  }
   if (
     at == PLATFORM_STORE &&
     (word == 'name' || /^\.name is a property, not a component/.test(message))
@@ -240,9 +273,8 @@ export let queryRefusal = async (
       )
   if (at == PLATFORM_STORE && (tombstone || trash)) {
     return advise(
-      (property ? `${message}. ` : '') +
-        `Apps in the trash carry trashed{at, by} alongside app. In ${PLATFORM_STORE} ` +
-        `send q: '${trashQuery}'. To list trash in your own spaces, ${trashList()}`,
+      `${trashList()} For a directory-wide query in ${PLATFORM_STORE}, ` +
+        `send q: '${trashQuery}'. Apps in the trash carry trashed{at, by} alongside app.`,
     )
   }
   if (trash) return advise(trashList(space))

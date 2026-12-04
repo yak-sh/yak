@@ -18,6 +18,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
       op: 'write',
       content: vocabFile({
         check: { note: txt, id: txt },
+        chat: { text: txt },
         genealogy: { title: txt },
         source_work: { title: txt },
         wedding_photo: {
@@ -87,6 +88,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
       assertStringIncludes(error.message, 'https://yaks.app/docs/querying')
     }
     let query = (q: string) => agent.tool('graph_query', { app: 'checks', q })
+    assertEquals(JSON.parse(await query('.chat&.count')), { count: 0 })
     assertEquals(
       JSON.parse(await query('.check&.select=check.note')),
       JSON.parse(await query('.check&.fields=check.note')),
@@ -121,6 +123,53 @@ test('graph_query refusals in a checks app speak its words', async () => {
     )
     let admin = connector(k, k.owner.cookie)
     let app = 'yak/platform'
+    let directory = (q: string) => admin.tool('graph_query', { app, q })
+    let chat = await assertRejects(
+      () => directory('.chat .limit=1'),
+      Error,
+      'operator_read',
+    )
+    assertStringIncludes(chat.message, 'self: true and q: ".entry&?content"')
+    assertStringIncludes(chat.message, '.chat_message&?doc')
+    assertEquals(chat.message.includes('.integration.chat'), false)
+    assertEquals(
+      Array.isArray(JSON.parse(await directory('.integration.chat'))),
+      true,
+    )
+
+    let expand = await assertRejects(
+      () => directory('.member .expand=member.space'),
+      Error,
+      '.fields=',
+    )
+    let fields = /send q: ("[^"]+")/.exec(expand.message)![1]
+    assertEquals(
+      Array.isArray(JSON.parse(await directory(JSON.parse(fields)))),
+      true,
+    )
+
+    let spaceTitle = await assertRejects(
+      () => directory('.space .fields=space.slug,space.title'),
+      Error,
+      'A space’s display title is doc.title',
+    )
+    let spaceRetry = /Try q: ("[^"]+")/.exec(spaceTitle.message)![1]
+    let spaces = JSON.parse(await directory(JSON.parse(spaceRetry)))
+    assertEquals(
+      spaces.some((row: { space: { slug: string }; doc?: { title: string } }) =>
+        row.space.slug == 'yak' && !!row.doc?.title
+      ),
+      true,
+    )
+
+    let trash = await assertRejects(
+      () => directory('.app.trashed'),
+      Error,
+      'app_list() lists retained apps',
+    )
+    assertStringIncludes(trash.message, "app_restore(app: '<eid>')")
+    let trashRetry = /send q: '([^']+)'/.exec(trash.message)![1]
+    assertEquals(Array.isArray(JSON.parse(await directory(trashRetry))), true)
     for (
       let [query, fix] of [
         ['.app&.version .limit=1', '.app&.app.version&.limit=1'],
