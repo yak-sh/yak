@@ -280,9 +280,10 @@
   display: none;
 }
 
-/* A list whose place is held before its rows arrive, as tall as a handful
-   of them, so what loads into it moves nothing after it. */
+/* A list whose place is held before its rows arrive, as tall as a note and
+   five rows of a name, a line under it and a press, so what loads into it
+   moves nothing after it. */
 .Rows-held {
-  min-height: calc(6 * var(--tap));
+  min-height: calc(2rem + 5 * 3.5rem);
   align-content: start;
 }
