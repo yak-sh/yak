@@ -124,7 +124,7 @@ export let compositionAnatomy = (
     let key = `${owner}/${name}`
     let had = facets.get(key)
     if (had) return had
-    let configured = packages.filter((p) => p.name == owner)
+    let configured = byPackage.get(owner) ?? []
     let allowed = !configured.length ||
       configured.some((p) => p.facets === undefined || p.facets.includes(name))
     let selected = allowed && (
