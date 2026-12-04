@@ -11,7 +11,7 @@ import {
   streamed,
   WIRE,
 } from '@yaks/platform/browser-wire'
-import { clock, equal, test, throws } from '@yaks/testing'
+import { clock, equal, test } from '@yaks/testing'
 import type { Browse } from './api.ts'
 import { documentAt, mockupAt } from './browse-files.ts'
 import { visit } from './browse.ts'
