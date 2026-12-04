@@ -127,8 +127,8 @@ let restoring = restore.subs.restore([
   { sink: restore.sink, id: 'survivor', query: '.book' },
 ])
 restore.subs.close(restore.sink, 'cancelled')
-test('restored watches have separate cancellation ownership', async () => {
-  equal(restore.signals.map((s) => s.aborted), [true, false])
+test('restored watches share one read that the last of them owns', async () => {
+  equal(restore.signals.map((s) => s.aborted), [false])
   restore.release()
   await restoring
   equal(restore.frames.map((f) => f.id), ['survivor'])

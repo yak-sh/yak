@@ -291,6 +291,30 @@ export let personal = (
       })
     })
   }
+  // What a reader is not shown of an entity it sees: another person's own
+  // aspect, and what is withheld below its floor. The entity's archetype
+  // would name them, so it goes with them.
+  let conceal = (
+    b: Bundle,
+    opts: ReadOpts,
+    aside: string[],
+    row?: Bundle,
+  ): Bundle => {
+    let kept = [
+      ...entries.flatMap(([name, by]) =>
+        by == 'entity' && b.entity.eid != opts.person ? [name] : []
+      ),
+      ...aside,
+    ]
+    if (!kept.some((name) => Object.hasOwn(b, name) || row?.[name])) return b
+    let out = { ...b }
+    for (let name of kept) delete out[name]
+    if (kept.some((name) => row?.[name] || b[name])) {
+      out.entity = { ...out.entity }
+      delete out.entity.archetype
+    }
+    return out
+  }
   return {
     name: '@yaks/member/personal',
     admission: () => true,
@@ -391,8 +415,15 @@ export let personal = (
     // rehearsal's batch was rolled back, so what it created is in no row, yet
     // its references to that are the ids it would have written.
     answer: ({ opts, tx, screened }, bundles) => {
-      if (!caller(opts) || !bundles.length || screened) return bundles
+      if (!caller(opts) || !bundles.length) return bundles
       let hidden = unseen(opts), aside = withheld(opts)
+      // A screened answer's rows hold none of what is kept from this reader.
+      // A subscription's coverage names its components all the same.
+      if (screened) {
+        return entries.length || aside.length
+          ? bundles.map((b) => conceal(b, opts, aside))
+          : bundles
+      }
       if (
         !entries.length && !inherited.length && !hidden.length && !aside.length
       ) return bundles
@@ -428,19 +459,7 @@ export let personal = (
                   foreign(source, opts)
               })
             ) return []
-            let out = { ...b }
-            let drop = (name: string) => {
-              delete out[name]
-              if (row?.[name] || b[name]) {
-                out.entity = { ...out.entity }
-                delete out.entity.archetype
-              }
-            }
-            for (let [name, by] of entries) {
-              if (by == 'entity' && b.entity.eid != opts.person) drop(name)
-            }
-            for (let name of aside) drop(name)
-            return [out]
+            return [conceal(b, opts, aside, row)]
           })
           if (!entityOwned.length && !inherited.length && !hidden.length) {
             return visible

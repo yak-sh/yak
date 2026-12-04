@@ -650,9 +650,17 @@ export let reader = (opts: {
       (q) =>
         continuing(
           readStored(q, readOpts, !!readOpts?.native || q !== query),
-          // Whole bundles the store read under this read's scopes.
+          // Rows the store read under this read's scopes, whole or projected
+          // onto their own entity's fields. A path through a reference reads
+          // another entity's fields, which a scope's hooks still screen.
           (rows) =>
-            answer(rows, readOpts, undefined, false, !projection(vocab, q)),
+            answer(
+              rows,
+              readOpts,
+              undefined,
+              false,
+              !projection(vocab, q)?.reaches.length,
+            ),
         ),
     )
   }

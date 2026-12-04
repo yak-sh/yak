@@ -286,8 +286,11 @@ export type Tool<R = Bundle[]> = {
 }
 
 /** A read hook's caller options and committed storage, outside a transaction.
- * `screened`: the bundles have already passed `opts.visibility`, including
- * every scope, in storage or when reading retained snapshots. */
+ * `screened`: the bundles' entities have already passed `opts.visibility`,
+ * including every scope, in storage or when reading retained snapshots. A
+ * subscription's coverage comes screened with the rows it covers, naming
+ * components rather than holding them, so a hook still drops what its scope
+ * keeps from this reader. */
 export type ReadContext = {
   opts: ReadOpts
   tx: ReadTx

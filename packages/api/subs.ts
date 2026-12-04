@@ -341,9 +341,12 @@ type Sub = {
 // of a watch and asks for it again (a map walked back across, a reload) is
 // answered from memory. Answers hold at most HELD rows; closed ones KEPT rows
 // between them, and KEEP answers however few rows each holds (an empty answer
-// still holds its subscription), the longest unasked let go first.
+// still holds its subscription), the longest unasked let go first. The
+// answers read for openings until the next commit hold OPENED rows between
+// them: a page's whole set of watches on a large app store (peterson/ancestry's
+// 22 listings and their neighbours, about 40,000 rows).
 type Shared = { key: string; rows: Map<Eid, Bundle>; users: Set<Sub> }
-const HELD = 512, KEPT = 8192, KEEP = 256
+const HELD = 512, KEPT = 8192, KEEP = 256, OPENED = 32_768
 
 // Membership and projection use storage's vocabulary; delivery uses the caller's.
 // A subscriber's line is its own whole query (@yaks/query `whole`).
@@ -610,6 +613,8 @@ export let subscriptions = (graph: Graph, opts: {
   let rev = now()
   let advance = () => {
     rev = Math.max(rev + 1, now())
+    opened.clear()
+    aims.clear()
   }
   let revision = opts.revision?.()
   let knownRevision = after(revision, (value) => {
@@ -836,6 +841,8 @@ export let subscriptions = (graph: Graph, opts: {
     )
   let relays = new Map<Sink, { bundles: Bundle[]; done: Promise<void> }>()
   let shared = new Map<string, Shared>()
+  let opened = new Map<string, { joint: Joint<Projected>; rows: number }>()
+  let aims = new Map<string, Query | Promise<Query>>()
   // Moving peer predicates can ask the same stored question. Keep that
   // answer across watches, including empty answers, until a commit moves it.
   let durableCandidates = new Map<string, {
@@ -969,6 +976,13 @@ export let subscriptions = (graph: Graph, opts: {
     let riders = new Set<Eid>()
     let patchOpts = { ...readOpts, patch: true }
     let waiting: Promise<void> | undefined
+    // A stored subscription's own rows were read under this reader's scopes,
+    // by its query or by the routing that screens a commit's rows for its
+    // network (`routeAll`), so a scope's hooks pass them as screened, and the
+    // coverage naming those same entities with them. What peers relay, what
+    // a raw feed carries and what a view assembles were not.
+    let screened = (key: 'bundles' | 'peers' | 'relay') =>
+      key == 'bundles' && !raw && !!sub && !sub.view && !sub.peer
     let send = (frame: Frame) => {
       let rewritten: Frame = { ...frame }
       return after(
@@ -979,6 +993,7 @@ export let subscriptions = (graph: Graph, opts: {
             graph.answer(
               published(graph.vocab, bundles),
               key == 'relay' || raw && key == 'bundles' ? patchOpts : readOpts,
+              screened(key),
             ),
             (out) => {
               rewritten[key] = raw && key == 'bundles'
@@ -995,7 +1010,10 @@ export let subscriptions = (graph: Graph, opts: {
               let whole = Object.keys(coverage).filter((eid) =>
                 coverage[eid] === true
               )
-              return after(graph.get(whole, undefined, readOpts), (held) => {
+              let got = whole.length
+                ? graph.get(whole, undefined, readOpts)
+                : []
+              return after(got, (held) => {
                 let rows: Bundle[] = Object.entries(coverage).flatMap(
                   ([eid, scope]) => {
                     if (scope === true) {
@@ -1017,7 +1035,11 @@ export let subscriptions = (graph: Graph, opts: {
                   },
                 )
                 return after(
-                  graph.answer(published(graph.vocab, rows), readOpts),
+                  graph.answer(
+                    published(graph.vocab, rows),
+                    readOpts,
+                    key == 'coverage' && screened('bundles'),
+                  ),
                   (out) => {
                     rewritten[key] = Object.fromEntries(
                       out.map((
@@ -1260,6 +1282,67 @@ export let subscriptions = (graph: Graph, opts: {
     if (work.length) return Promise.all(work).then(() => {})
   }
 
+  // What an opening read, shared by every opening of the same query under the
+  // same options while the store and its words stand as they were: the
+  // sockets of one reader restoring the same watches on a wake, and the
+  // pages that open them one message at a time, read each answer once.
+  // A commit lets them all go (`advance`), and an answer joined while its read
+  // is still running is cancelled only once every opening joined has let go.
+  // Settled answers are kept up to OPENED rows between them. A registry that
+  // learns of commits from the store's token may not have heard of one yet,
+  // so it keeps none past its read.
+  let opening = (sub: Sub, read: (signal: AbortSignal) => Answer): Answer => {
+    let key = keyOf(sub)
+    let held = opened.get(key)
+    if (held && !held.joint.cancelled.aborted) {
+      opened.delete(key)
+      opened.set(key, held)
+    } else {
+      let joint = jointly(read)
+      let entry = held = { joint, rows: 0 }
+      opened.set(key, entry)
+      let release = () => {
+        if (opened.get(key) === entry) opened.delete(key)
+      }
+      let keep = (answer: Projected) => {
+        if (opts.revision) return release()
+        entry.rows = answer.found.length + answer.reached.length
+        let rows = 0
+        for (let o of opened.values()) rows += o.rows
+        // Past the bound, the latest asked before this one go first: openings
+        // that come round in the same order again (each socket's page asking
+        // its watches in turn) find the earlier answers still here, and the
+        // one just read is kept for the openings asking it next.
+        for (let [k, o] of [...opened].reverse()) {
+          if (rows <= OPENED) break
+          if (o === entry) continue
+          opened.delete(k)
+          rows -= o.rows
+        }
+      }
+      if (isPromise(joint.value)) joint.value.then(keep, release)
+      else keep(joint.value)
+    }
+    held.joint.share(sub.abort?.signal)
+    return held.joint.value
+  }
+
+  // The query an opening asks once the graph has said what its words name
+  // (an `.after` anchor, a reader's rewrites), the same for every opening of
+  // it under the same options until a commit (`advance`), as `opening` keeps
+  // its answer.
+  let aimed = (sub: Sub, ask: () => Query | Promise<Query>) => {
+    if (opts.revision) return ask()
+    let key = keyOf(sub)
+    let held = aims.get(key)
+    if (!held) {
+      if (aims.size >= KEEP) aims.delete(aims.keys().next().value!)
+      aims.set(key, held = ask())
+      if (isPromise(held)) held.catch(() => aims.delete(key))
+    }
+    return held
+  }
+
   // Only completed answers are shared: pending work still belongs to the
   // opening that may cancel it.
   let cache = <T>(
@@ -1304,7 +1387,6 @@ export let subscriptions = (graph: Graph, opts: {
     id: string,
     query: Ask,
     readOpts?: ReadOpts,
-    rows?: Map<string, Answer>,
     answers?: Map<string, Reduced | Promise<Reduced>>,
     deferStatic = false,
     reset = false,
@@ -1374,12 +1456,10 @@ export let subscriptions = (graph: Graph, opts: {
           sub.send = (frame) =>
             held.get(sink)?.get(id) === sub ? deliver(frame) : undefined
           if (sub.agg) return tell(sub, true, answers)
-          let key = JSON.stringify([line, readOpts])
-          let loaded = rows?.get(key)
-          if (!loaded) {
-            loaded = viewed(view, readOpts)
-            cache(rows, key, loaded)
-          }
+          let loaded = opening(
+            sub,
+            (signal) => viewed(view, { ...readOpts, signal }),
+          )
           return after(loaded, (answer) =>
             initial(sub, answer, (answer) => {
               for (let b of answer.found) sub.members.add(b.entity.eid)
@@ -1395,7 +1475,7 @@ export let subscriptions = (graph: Graph, opts: {
         return after(
           graph.rewrites(readOpts) ||
             parsed.clauses.some((c) => c.kind == 'after')
-            ? graph.ask(line, readOpts)
+            ? aimed(sub, () => graph.ask(line, readOpts))
             : line,
           (q) => {
             let ast = typeof q == 'string' ? parsed : q
@@ -1431,15 +1511,12 @@ export let subscriptions = (graph: Graph, opts: {
                 'a projection through a reference is not read over relayed values',
               )
             }
-            let key = readOpts ? JSON.stringify([line, readOpts]) : line
             let share = shared.get(keyOf(sub))
             let loaded = share
               ? answered([...share.rows.values()])
-              : rows?.get(key)
-            if (!loaded) {
-              loaded = sub.peer ? after(read(sub), answered) : ask(sub, line)
-              cache(rows, key, loaded)
-            }
+              : sub.peer
+              ? after(read(sub), answered)
+              : opening(sub, (signal) => ask(sub, line, signal))
             return after(loaded, (answer) =>
               initial(sub, answer, (answer) => {
                 let bundles = answer.found
@@ -2646,12 +2723,11 @@ export let subscriptions = (graph: Graph, opts: {
     peerRows.clear()
     backlinks.clear()
     durableCandidates.clear()
-    let rows = new Map<string, Answer>()
     let answers = new Map<string, Reduced | Promise<Reduced>>()
     return after(
       parallel(
         all().filter((s) => !s.raw),
-        (s) => open(s.sink, s.id, s.query, s.opts, rows, answers, false, true),
+        (s) => open(s.sink, s.id, s.query, s.opts, answers, false, true),
       ),
       () => {},
     )
@@ -2686,7 +2762,6 @@ export let subscriptions = (graph: Graph, opts: {
             query,
             names.opts(sub.opts),
             undefined,
-            undefined,
             false,
             true,
           )
@@ -2705,9 +2780,9 @@ export let subscriptions = (graph: Graph, opts: {
     if (isPromise(out)) out.catch((err) => fault(err, 'subscription revision'))
   }
 
-  let reopen = (sub: Sub, rows?: Map<string, Answer>) => {
+  let reopen = (sub: Sub) => {
     if (sub.deferred && held.get(sub.sink)?.get(sub.id) === sub) {
-      return open(sub.sink, sub.id, sub.query, sub.opts, rows)
+      return open(sub.sink, sub.id, sub.query, sub.opts)
     }
   }
   let resuming: Promise<void> | undefined
@@ -2717,20 +2792,13 @@ export let subscriptions = (graph: Graph, opts: {
     let turn = opts.yieldRecovery
     if (!turn || !deferred.length) return parallel(deferred, (s) => reopen(s))
     return resuming = (async () => {
-      // Restore equal queries under the same reader together. Keep just
-      // that answer between turns, and let a commit or reset invalidate it.
-      // Registries with an external revision source may miss intervening
-      // commits, so only their own reads establish a snapshot.
-      let groups = groupBy(deferred, (s) => opts.revision ? s : keyOf(s))
+      // Restore equal queries under the same reader together, so each
+      // after the first is answered from the one it read (`opening`).
+      let groups = groupBy(deferred, keyOf)
       for (let group of groups.values()) {
-        let rows = new Map<string, Answer>()
-        let at = rev, words = graph.vocab
         for (let sub of group) {
           await turn()
-          if (at != rev || words != graph.vocab) rows.clear()
-          at = rev
-          words = graph.vocab
-          await reopen(sub, rows)
+          await reopen(sub)
         }
       }
     })().finally(() => resuming = undefined)
@@ -2787,12 +2855,11 @@ export let subscriptions = (graph: Graph, opts: {
       ending.signal.throwIfAborted()
       flushPeers()
       checking()
-      let rows = new Map<string, Answer>()
       let answers = new Map<string, Reduced | Promise<Reduced>>()
       return parallel(
         openings,
         ({ sink, id, query, opts }) =>
-          open(sink, id, query, opts, rows, answers, deferStatic),
+          open(sink, id, query, opts, answers, deferStatic),
       )
     },
     resume,
