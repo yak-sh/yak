@@ -53,6 +53,18 @@ set -eu
 set -o pipefail
 export PATH="${PATH:+$PATH:}$HOME/.deno/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin"
 
+die() {
+  echo "backup: $*" >&2
+  exit 1
+}
+
+# A usage error belongs to the command line. Validate before starting the
+# supervisor so its reports are about scheduled backups that could not run.
+case "$#:${1-}" in
+  0:|2:restore|3:restore) ;;
+  *) die "usage: bin/backup [restore <new dir> [night | trash/night]]" ;;
+esac
+
 # Bounded, or it is not a backup but an outage: a run that outlives the night
 # stacks the next on top of it. So the whole run re-execs under a supervisor
 # (bin/backup-run.ts) that kills it at YAK_BACKUP_TIMEOUT, an hour unless set
@@ -83,10 +95,6 @@ lap() {
   now=$(date +%s)
   say "$* $(( now - ${mark:-$now} ))s"
   mark=$now
-}
-die() {
-  echo "backup: $*" >&2
-  exit 1
 }
 # Plain output regardless of any ~/.sqliterc. A lock is waited out, not
 # failed on: the server holds one while it starts.
@@ -209,7 +217,6 @@ snapshot() {
 }
 
 restore() {
-  [ $# -ge 1 ] || die "usage: bin/backup restore <new dir> [night | trash/night]"
   into=$1
   from="$remote/snapshots"
   choice=${2:-}
@@ -356,14 +363,12 @@ backup() {
 }
 
 main() {
-  case "${1:-}" in
-    restore)
-      shift
-      restore "$@"
-      ;;
-    '') backup ;;
-    *) die "usage: bin/backup [restore <new dir> [night | trash/night]]" ;;
-  esac
+  if [ "$#" -eq 0 ]; then
+    backup
+  else
+    shift
+    restore "$@"
+  fi
 }
 
 # One line, read whole before main starts. sh reads a script as it runs, so a
