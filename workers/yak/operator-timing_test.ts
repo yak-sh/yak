@@ -7,6 +7,8 @@ import { operatorMemory } from './operator-testing.ts'
 import { operating } from './operator.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { drain } from './operator-store.ts'
+import { waitedSince } from './operator-timing.ts'
+import { elapsed, type Tally, tallying, traced } from './lib/hops.ts'
 
 let owner = crypto.randomUUID()
 let rows: Bundle[] = []
@@ -70,3 +72,26 @@ test('the Operator associates context, model requests, tools and completion with
     ['warm', 1400, 400],
   ])
 })
+
+test('a tool names the waits it made, and what its longest of each asked', async () => {
+  let tally: Tally = new Map()
+  traced(tally)
+  let stages = await tallying(tally, async () => {
+    await elapsed('directory_wait', () => pause(2), 'before the tool')
+    let at = Date.now()
+    await elapsed(
+      'store_wait',
+      () => pause(20),
+      'peterson/ancestry /query?q=.a,.b',
+    )
+    await elapsed('store_wait', () => Promise.resolve(), 'quick')
+    return waitedSince(at)
+  })
+  ok(
+    /^store_wait;dur=(\d+);desc="peterson\/ancestry \/query\?q=\.a \.b"$/
+      .test(stages ?? ''),
+    String(stages),
+  )
+})
+
+let pause = (ms: number) => new Promise((done) => setTimeout(done, ms))

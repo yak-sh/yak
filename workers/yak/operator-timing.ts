@@ -9,7 +9,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
 import { background, caught } from './defects.ts'
 import type { Env } from './env.ts'
-import { ambient, since, type Tally } from './lib/hops.ts'
+import { ambient, since, spansOf, type Tally } from './lib/hops.ts'
 
 export let recording = (env: Env) =>
   !!env.ERRORS && env.ENVIRONMENT != 'staging'
@@ -36,6 +36,35 @@ export let stagedFor = (call: string) => {
   staged.delete(call)
   return stages
 }
+
+/** The waits a tool run that began at `at` made on its step's tally
+ * (lib/hops.ts `elapsed`), as its turn part's stages: each wait's total, and
+ * what the longest of them asked. A run in this Worker reports no
+ * Server-Timing, so these are what say where a slow one's time went. */
+export let waitedSince = (
+  at: number,
+  tally = ambient(),
+): string | undefined => {
+  let ms = tally && since(tally)
+  if (!tally || ms == null) return
+  let begun = Date.now() - ms
+  let waits = new Map<string, { ms: number; most: number; what?: string }>()
+  for (let [name, from, took, what] of spansOf(tally)) {
+    if (begun + from < at) continue
+    let wait = waits.get(name) ?? { ms: 0, most: -1 }
+    wait.ms += took
+    if (took > wait.most) Object.assign(wait, { most: took, what })
+    waits.set(name, wait)
+  }
+  return stagesOf(
+    [...waits].map(([name, { ms, what }]) =>
+      `${name};dur=${ms}${what ? `;desc="${described(what)}"` : ''}`
+    ).join(', '),
+  )
+}
+
+// A description stays inside its entry: stagesOf splits on commas.
+let described = (what: string) => what.replace(/[",\\]/g, ' ').slice(0, 120)
 
 export let recordTurn = (env: Env, turn: Turn, ...parts: Part[]) => {
   if (!recording(env)) return

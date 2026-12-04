@@ -9,6 +9,7 @@ import {
   toolStaged,
   turnAt,
   turnEnded,
+  waitedSince,
 } from './operator-timing.ts'
 import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from './operator-recall.ts'
@@ -3621,7 +3622,9 @@ export let operating = (
           modelStarting(turns, work.at + work.ms)
         }
         // A step shared by several turns reports its tool's stages to each.
-        let stages = work.phase == 'context' ? undefined : stagedFor(work.call)
+        let stages = work.phase == 'context'
+          ? undefined
+          : stagedFor(work.call) ?? waitedSince(work.at)
         for (let turn of turns) {
           recordTurn(
             env,
