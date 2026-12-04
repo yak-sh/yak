@@ -244,8 +244,7 @@ test('the files with a line: a picture as itself, any other file as its kind, na
     remove: { 'data-drop-remove': 0 },
   })
   let text = held.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
-  equal(text, 'PDF notes.pdf 2.4 MB ✕')
-  equal(held.includes('aria-label="Remove notes.pdf"'), true)
+  equal(text, 'PDF notes.pdf 2.4 MB Remove notes.pdf')
   equal(
     drawn({ name: 'a.svg', mime: 'image/svg+xml' }).includes('<img'),
     false,

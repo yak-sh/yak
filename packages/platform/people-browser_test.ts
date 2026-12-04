@@ -156,6 +156,10 @@ test('a refused invitation says why, and keeps what was typed', async () => {
   )
 })
 
+// The recipients chosen, each a pill whose cross says whom it takes back.
+let chosen = (at: Element) =>
+  [...at.querySelectorAll('.Pills_Item button')].map((b) => b.textContent)
+
 test('a named recipient and an email are invited together with the chosen role', async () => {
   let at = bound(watched({ friends: ['fay'] }))
   let form = at.root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
@@ -170,14 +174,14 @@ test('a named recipient and an email are invited together with the chosen role',
   equal(option.textContent, 'fay')
   option.dispatchEvent(new at.window.Event('click', { bubbles: true }))
   await flush()
-  equal(!!form.querySelector('[aria-label="Remove fay"]'), true)
+  equal(chosen(form), ['Remove fay'])
   await type('bo@example.com')
   await press(at, form)
   equal(at.g.wrote.map(([b]) => b.memberAdd), [
     { space: SPACE.eid, friend: 'person-fay', role: 'editor' },
     { space: SPACE.eid, email: 'bo@example.com', role: 'editor' },
   ])
-  equal(form.querySelector('[aria-label="Remove fay"]'), null)
+  equal(chosen(form), [])
 })
 
 test('recipient suggestions rank name, handle and email', async () => {
@@ -213,7 +217,7 @@ test('recipient suggestions rank name, handle and email', async () => {
   )
   await flush()
   equal(options(), [])
-  equal(at.root.querySelector('.Chip')?.textContent, 'Riley Morgan×')
+  equal(chosen(at.root), ['Remove Riley Morgan'])
   equal(field.value, '')
   equal(at.g.wrote, [])
 })

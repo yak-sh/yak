@@ -202,9 +202,10 @@ test('an owner invites a friend by picking them, never typing their email', asyn
     fire(choice, 'click')
     assertEquals(field.value, '')
     let form = root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
+    // A chosen friend is a pill, its cross saying whom it takes back.
     assertEquals(
-      form.querySelector('.Chip')?.textContent,
-      choice.querySelector('.Choices_Text')?.textContent + '×',
+      form.querySelector('.Pills_Item button')?.textContent,
+      'Remove ' + choice.querySelector('.Choices_Text')?.textContent,
     )
     for (let option of form.querySelectorAll('[name=app] option')) {
       option.toggleAttribute('selected', option.getAttribute('value') == 'gift')
