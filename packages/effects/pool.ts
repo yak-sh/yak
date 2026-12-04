@@ -1314,12 +1314,13 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       ? gt(`${EFFECT}.next`, relative('now'))
       : present(`${EFFECT}.next`)
     if (other.length) {
-      let [due] = await g.read(
+      let [due] = await g.rows(
         except(
           and(
             ...ready(other, { singleOwner: opts.singleOwner, owner: me })
               .clauses,
             window(1),
+            fields('entity.eid'),
           ),
           live,
         ),
@@ -1327,7 +1328,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       )
       if (due) return now
       if (other.length > 1) {
-        let [scheduled] = await g.read(
+        let [scheduled] = await g.rows(
           and(
             eq(`${EFFECT}.state`, 'pending'),
             eq(`${EFFECT}.handler`, list(...other)),
@@ -1341,7 +1342,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       }
     }
     for (let name of other) {
-      let [run] = await g.read(
+      let [run] = await g.rows(
         and(
           eq(`${EFFECT}.state`, 'pending'),
           eq(`${EFFECT}.handler`, name),
@@ -1352,7 +1353,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         ),
         { unordered: true, now },
       )
-      let next = Date.parse(String((run?.[EFFECT] as Comp | undefined)?.next))
+      let next = Date.parse(String(run?.[`${EFFECT}.next`]))
       if (next < at) at = next
     }
     return Number.isFinite(at) ? Math.max(now, at) : null
