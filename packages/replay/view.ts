@@ -83,8 +83,11 @@ let draw = async (at: HTMLElement) => {
   )
   for (let box of [replayer.wrapper, frame, stage.firstElementChild]) {
     if (box instanceof HTMLElement) {
+      // The player centres its frame and scales it to fit; here it stands at
+      // the corner, whole, under the clicks.
       box.style.height = `${page}px`
       box.style.transform = 'none'
+      box.style.top = box.style.left = '0'
     }
   }
   frame.setAttribute('height', String(page))
@@ -111,6 +114,8 @@ let each = (selector: string, f: (at: HTMLElement) => Promise<void>) =>
   document.querySelectorAll<HTMLElement>(selector).forEach((at) => {
     if (drawn.has(at)) return
     drawn.add(at)
+    // rrweb-player floats its player: each element holds its own.
+    at.style.display = 'flow-root'
     f(at).catch((e) => {
       say(at, 'This recording could not be shown.')
       throw e
