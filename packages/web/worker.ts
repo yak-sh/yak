@@ -24,10 +24,13 @@
  *
  * - Where the browser routes requests itself (Chromium's static routing), a
  *   page opened while the worker is stopped is answered from the kept
- *   pictures without starting it, which took 300 ms of a desktop open. The
- *   paths that forget always come to the worker, and every open while it runs.
- * - A page the site sends names the build that drew it (`BUILD_HEADER`). Once
- *   the worker sees a build, it drops every picture another build drew and
+ *   pictures without starting it, which took 300 ms of a desktop open, and
+ *   its bootstrap's same-origin request goes to the network without waiting
+ *   for it to start, which took 1.4 s of another. The paths that forget
+ *   always come to the worker, and every open while it runs.
+ * - A page the site sends names the build that drew it (`BUILD_HEADER`), and a
+ *   bootstrap that asked for its page without the worker says it (`LEARN`).
+ *   Once the worker sees a build, it drops every picture another build drew and
  *   keeps none from one, so an open never waits on a check: only the first open
  *   after a release can draw the previous build's picture, which its page
  *   replaces as always.
@@ -48,6 +51,7 @@ import {
   FRESH,
   FRESH_URL,
   FRESH_WAIT,
+  LEARN,
   NETWORK,
   picture,
 } from './picture.ts'
@@ -206,7 +210,8 @@ export type FetchLike = {
 }
 
 /** A route the browser takes a request by without the worker
- * (`InstallEvent.addRoutes`): to the worker's own fetch handler, or to a cache. */
+ * (`InstallEvent.addRoutes`): to the worker's own fetch handler, the
+ * network, or a cache. */
 export type Route = {
   condition: {
     urlPattern?: { pathname: string }
@@ -215,7 +220,7 @@ export type Route = {
     requestMethod?: string
     runningStatus?: 'running' | 'not-running'
   }
-  source: 'fetch-event' | { cacheName: string }
+  source: 'fetch-event' | 'network' | { cacheName: string }
 }
 
 /** An install event, as far as this worker reads it. */
@@ -225,7 +230,8 @@ export type InstallLike = {
 }
 
 /** The routes a stopped worker's opens take: the paths that forget to the
- * worker, then a page opened from its picture, if it has one.
+ * worker, then a page opened from its picture, if it has one, and a
+ * same-origin request, its bootstrap's, to the network.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -234,6 +240,10 @@ export type InstallLike = {
  *   {
  *     condition: { requestMode: 'navigate', requestDestination: 'document', requestMethod: 'GET', runningStatus: 'not-running' },
  *     source: { cacheName: 'yak-pages' },
+ *   },
+ *   {
+ *     condition: { requestMode: 'same-origin', requestMethod: 'GET', runningStatus: 'not-running' },
+ *     source: 'network',
  *   },
  * ])
  * ```
@@ -252,6 +262,14 @@ export let routes = (forget: string[], shellOnly: string[] = []): Route[] => [
       runningStatus: 'not-running',
     },
     source: { cacheName: PAGES },
+  },
+  {
+    condition: {
+      requestMode: 'same-origin',
+      requestMethod: 'GET',
+      runningStatus: 'not-running',
+    },
+    source: 'network',
   },
 ]
 
@@ -388,8 +406,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
   // A page's answer names the build that drew it: the first of a new one
   // drops the pictures any other drew, before a browser can open one
   // without the worker.
-  let learn = async (res: Response) => {
-    let build = res.headers.get(BUILD_HEADER)
+  let learn = async (build: string | null) => {
     if (!pictures || !build) return
     let pages = await caches.open(PAGES)
     if (await built(pages) == build) return
@@ -404,11 +421,13 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       ),
     )
   }
+  let taught = (build: string | null) =>
+    learn(build).catch((error) =>
+      tell(error, "The worker could not learn its site's build")
+    )
   let hear = (e: FetchLike, answer: Promise<Response>) =>
     e.waitUntil(
-      answer.then(learn, () => {}).catch((error) =>
-        tell(error, "The worker could not learn its site's build")
-      ),
+      answer.then((res) => taught(res.headers.get(BUILD_HEADER)), () => {}),
     )
   let keep = async (
     { keep: url, html, shell, at, since, build }: Snapshot,
@@ -587,7 +606,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       signal: AbortSignal.timeout(PUSHED),
     })
     let html = (now.headers.get('content-type') ?? '').includes('text/html')
-    await learn(now)
+    await learn(now.headers.get(BUILD_HEADER))
     if (!now.ok || !html || (now.url && pageKey(now.url) != key)) return
     await keep({
       keep: key,
@@ -671,6 +690,8 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       asked.delete(keyOf(failed))
       return e.ports?.[0]?.postMessage(true)
     }
+    let build = (e.data as { [LEARN]?: unknown } | null)?.[LEARN]
+    if (typeof build == 'string') return e.waitUntil(taught(build))
     if (
       typeof said?.keep == 'string' && typeof said.html == 'string' &&
       (said.shell == null || typeof said.shell == 'string') &&

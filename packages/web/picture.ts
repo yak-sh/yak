@@ -69,6 +69,11 @@ export let FRESH_URL = 'x-yak-fresh-url'
  * page come from the network (`@yaks/web/worker`). */
 export let NETWORK = 'network'
 
+/** What a picture's bootstrap sends its worker with the build of the page it
+ * got, which a worker that never saw the request learns from
+ * (`@yaks/web/worker`). */
+export let LEARN = 'built'
+
 /** When to show that a picture is waiting on a slow page, and how long the
  * page written over it may take to finish parsing. */
 export let LATE = 6_000
@@ -159,12 +164,22 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
     if (said) said.textContent = 'Offline. This is how it looked at ' +
       at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'
   }
+  // A same-origin request goes past a stopped worker to the network (the
+  // routes of @yaks/web/worker). The browser drew this picture from the
+  // cache without the worker, so the worker holds no request for it, and
+  // starting it can take longer than the page. It is woken meanwhile for the
+  // files the page asks for next, and told the build the page came from.
+  let worker = navigator.serviceWorker?.controller
+  try { worker?.postMessage({}) } catch {}
   fetch(location.href, {
+    mode: 'same-origin',
     credentials: 'same-origin',
     cache: 'no-store',
     headers: { accept: 'text/html', '${FRESH}': '1' },
   }).then((r) => {
     step('read')
+    let build = r.headers.get('${BUILD_HEADER}')
+    try { if (build) worker?.postMessage({ '${LEARN}': build }) } catch {}
     let wait = r.headers.get('${FRESH_WAIT}')
     // The server's own time on it, beside the wait: the gateway's or the
     // front's, whichever held it longer (Server-Timing).

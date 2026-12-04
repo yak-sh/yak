@@ -171,6 +171,14 @@ let worker = (
     })
     return heard
   }
+  // What a bootstrap that asked the network itself tells its worker.
+  let told = async (data: unknown) => {
+    hear.get('message')!({
+      data,
+      waitUntil: (p: Promise<unknown>) => void waiting.push(p),
+    })
+    await settled()
+  }
   let push = async (pushed: unknown) => {
     hear.get('push')!({
       data: { json: () => pushed },
@@ -191,6 +199,7 @@ let worker = (
     open,
     leave,
     failed,
+    told,
     push,
     stores,
     databases: () => databases,
@@ -232,14 +241,23 @@ test("a picture draws without waiting on its build, and a new build's page drops
   equal((await w.open(path))?.includes('this build'), true)
 })
 
-test('a picture opened without the worker teaches it the build when its bootstrap asks for the page', async () => {
-  let w = worker()
-  await w.leave('/checks', page('as last seen'), Date.now(), undefined, 'v1')
-  w.site.set('/checks', () => Promise.resolve(built('now', 'v2')))
-  equal(await w.ask('/checks', { fresh: true }), page('now'))
-  await w.settled()
-  w.site.set('/checks', page('network'))
-  equal(await w.open('/checks'), page('network'))
+test('a picture opened without the worker teaches it the build its bootstrap got, through the worker or past it', async () => {
+  for (
+    let teach of [
+      async (w: ReturnType<typeof worker>) => {
+        w.site.set('/checks', () => Promise.resolve(built('now', 'v2')))
+        equal(await w.ask('/checks', { fresh: true }), page('now'))
+        await w.settled()
+      },
+      (w: ReturnType<typeof worker>) => w.told({ built: 'v2' }),
+    ]
+  ) {
+    let w = worker()
+    await w.leave('/checks', page('as last seen'), Date.now(), undefined, 'v1')
+    await teach(w)
+    w.site.set('/checks', page('network'))
+    equal(await w.open('/checks'), page('network'))
+  }
 })
 
 test('a page left is drawn again at once as a kept picture, and its bootstrap gets the page as it is now', async () => {

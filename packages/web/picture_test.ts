@@ -1,6 +1,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { FRESH_URL, picture } from './picture.ts'
+import { BUILD_HEADER, FRESH_URL, LEARN, picture } from './picture.ts'
 
 // The bootstrap of a picture (or a shell), run over a window that answers
 // its fetch with `answer`: what it wrote over the picture, what it told the
@@ -17,7 +17,13 @@ let opened = (
     { door: '/api/report', shell: o.shell, live: o.live },
   )
   let boot = /<script>([\s\S]*?)<\/script>/.exec(html)![1]
-  let said = { written: '', told: [] as string[], network: [] as string[] }
+  let said = {
+    written: '',
+    told: [] as string[],
+    network: [] as string[],
+    worker: [] as unknown[],
+    modes: [] as (RequestMode | undefined)[],
+  }
   let reloads = 0
   let redirects: string[] = []
   let timers: (() => void)[] = []
@@ -47,9 +53,10 @@ let opened = (
     },
     serviceWorker: {
       controller: {
-        postMessage: (m: { network: string }, [port]: MessagePort[]) => {
+        postMessage: (m: { network?: string }, ports?: MessagePort[]) => {
+          if (m.network == null) return void said.worker.push(m)
           said.network.push(m.network)
-          port.postMessage(true)
+          ports![0].postMessage(true)
         },
       },
     },
@@ -62,8 +69,11 @@ let opened = (
     reload: () => void reloads++,
     replace: (to: string) => void redirects.push(to),
   }
-  let fetch = (at: string) =>
-    at == location.href ? answer() : Promise.resolve(o.file ?? new Response(''))
+  let fetch = (at: string, init?: RequestInit) => {
+    if (at != location.href) return Promise.resolve(o.file ?? new Response(''))
+    said.modes.push(init?.mode)
+    return answer()
+  }
   new Function(
     'document',
     'navigator',
@@ -99,6 +109,13 @@ let opened = (
   }
 }
 
+// What a picture told the tracker and its worker, and wrote.
+let told = ({ said }: ReturnType<typeof opened>) => ({
+  written: said.written,
+  told: said.told,
+  network: said.network,
+})
+
 let html = (body: string, status = 200) => () =>
   Promise.resolve(
     new Response(body, {
@@ -118,10 +135,26 @@ test('a picture is written over by its page as it is now, and loads nothing agai
   ])
 })
 
+test('a picture asks for its page past a stopped worker, wakes it, and tells it the build', async () => {
+  let o = opened(() =>
+    Promise.resolve(
+      new Response('<p>now</p>', {
+        headers: { 'content-type': 'text/html', [BUILD_HEADER]: 'v2' },
+      }),
+    )
+  )
+  await o.settle()
+  assertEquals([o.said.modes, o.said.worker, o.said.written], [
+    ['same-origin'],
+    [{}, { [LEARN]: 'v2' }],
+    '<p>now</p>',
+  ])
+})
+
 test('a picture whose page answers as no page tells why and loads once from the network', async () => {
   let o = opened(html('down', 503))
   await o.settle()
-  assertEquals(o.said, {
+  assertEquals(told(o), {
     written: '',
     told: ['A kept picture fell back to the network: answered 503'],
     network: ['https://yaks.app/manage/chat'],
@@ -167,7 +200,7 @@ test('a missing fresh stylesheet keeps the picture until the fallback navigation
     { file: new Response('gone', { status: 404 }) },
   )
   await o.settle()
-  assertEquals(o.said, {
+  assertEquals(told(o), {
     written: '',
     told: [
       'A kept picture fell back to the network: threw A file the page needs answered 404 at /_yak/release.css',
