@@ -423,6 +423,7 @@ import {
   type Files,
   indented,
   KEEP,
+  LOCK,
   noFile,
   noted,
   own,
@@ -1874,6 +1875,12 @@ let published = async (
         : {}
       let decode = (bytes: Uint8Array | null) =>
         bytes && new TextDecoder().decode(bytes)
+      // A push carries no lock, which the compile kept in the release it
+      // made: the serving release's goes on in this one.
+      let lock = !files.manifest()[LOCK] && standing.source
+        ? await blobs.read(`${standing.source}/${LOCK}`)
+        : null
+      if (lock) await blobs.put(prefix + LOCK, lock)
       return await hashedModules(
         ctx.env,
         files.manifest(),
