@@ -187,7 +187,9 @@ export let whoIs = async (
     role,
     until: claims.exp,
     via: instrumentEid(claims.via ?? `session:${sha256(token)}`),
-    session: browsers.sessionId(claims),
+    // Render sign-ins are deliberately rowless. A derived session ID on
+    // their page token would require a browser session the render never made.
+    session: claims.render ? claims.session : browsers.sessionId(claims),
   }
 }
 

@@ -281,8 +281,20 @@ test('a sign-in lent to one render serves its person and never becomes a session
     Response.json(
       await whoIs(req, ENV, () => Promise.resolve('owner'), 'garden'),
     ))
-  assertEquals((await served.json()).person, person)
+  let who = await served.json()
+  assertEquals(who.person, person)
   assertEquals(served.headers.get('set-cookie'), null)
+  let store = 'garden/flowers'
+  let token = await paging(
+    SECRET,
+    store,
+    crypto.randomUUID(),
+    person,
+    who.until,
+    who.via,
+    who.session,
+  )
+  assertEquals((await paged(token, ENV, store))?.person, person)
   let renewed = await slid(req, ENV, new Response('ok'))
   assertEquals(renewed.headers.get('set-cookie'), null)
   assertEquals(await browsers(ENV, person), [])
