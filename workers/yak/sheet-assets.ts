@@ -84,6 +84,7 @@ export let WORN = [
   'SideNav',
   'Contents',
   'Check',
+  'Pills',
   'Catalog',
   'Gallery',
   'Cards',

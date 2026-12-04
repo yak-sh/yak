@@ -8,7 +8,10 @@
  * here (JSON Schema's `readOnly`) is `Form.Value`, its words where a control
  * would be, under a label that is no `label` for: `Form.Value-none` says
  * there is none. `Form.Trap` holds a field people never see, which only a
- * bot fills in. What sending does is the caller's.
+ * bot fills in. A few choices are `Pills` in a `Form.Field as='fieldset'`
+ * under a `Form.Label as='legend'`. A `More` in `Form.Actions` (a note to
+ * add) takes the row beside the button that sends, and the whole row once
+ * opened. What sending does is the caller's.
  *
  * @module
  */
@@ -19,6 +22,8 @@ import { block, type Part, type Props } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { drawNativeInput, Field } from './Field.ts'
+import { More } from './More.ts'
+import { Pills } from './Pills.ts'
 
 let tags = {
   Field: 'div',
@@ -92,7 +97,8 @@ export let sheet = (c: Colors): Sheet => ({
 let { Label, Optional, Hint, Value, Line, Actions } = Form
 
 /** A form of two fields, one optional and one on a line with its button, and
- * a value the form shows but does not change. */
+ * a value the form shows but does not change; and a choice of pills with a
+ * note folded beside its send. */
 export let specimens = (): Specimen[] => [
   [
     'Form, Field, Label, Optional, Hint, Line, Actions',
@@ -151,6 +157,56 @@ export let specimens = (): Specimen[] => [
         ),
       ),
       h(Actions, {}, h(Button, { type: 'submit', mod: 'go' }, 'Save key')),
+    ),
+  ],
+  [
+    'Form, Field as fieldset, Pills, Actions holding More',
+    h(
+      Form,
+      { onSubmit: (e: Event) => e.preventDefault() },
+      h(
+        Form.Field,
+        { as: 'fieldset' },
+        h(Label, { as: 'legend' }, 'Role'),
+        h(
+          Pills,
+          {},
+          ['Editor', 'Viewer', 'Owner'].map((role, i) =>
+            h(
+              Pills.Item,
+              { key: role },
+              h(Pills.Input, {
+                type: 'radio',
+                name: 'form-role',
+                value: role,
+                defaultChecked: !i,
+              }),
+              role,
+            )
+          ),
+        ),
+        h(Hint, {}, 'Uses and changes every app.'),
+      ),
+      h(
+        Actions,
+        {},
+        h(
+          More,
+          {},
+          h(More.Summary, {}, 'Add a note'),
+          h(
+            More.Body,
+            {},
+            h(Field, {
+              lines: true,
+              'aria-label': 'A note',
+              placeholder: 'Tell them why…',
+              value: '',
+            }),
+          ),
+        ),
+        h(Button, { type: 'submit', mod: 'go' }, 'Send invitation'),
+      ),
     ),
   ],
 ]

@@ -73,3 +73,16 @@
 .Form > .Button {
   justify-self: start;
 }
+
+/* A fold beside what sends the form (a note to add) takes the row's room,
+   so the button sits at the far end of the fields' width; opened, the fold
+   takes the whole row and the button wraps under it. */
+.Form_Actions:has(> .More) {
+  max-width: 34rem;
+}
+.Form_Actions > .More {
+  flex: 1 1 auto;
+}
+.Form_Actions > .More[open] {
+  flex-basis: 100%;
+}

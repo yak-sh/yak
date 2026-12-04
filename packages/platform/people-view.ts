@@ -21,7 +21,7 @@ import {
 } from 'react'
 import { sendable } from '@yaks/mail/addr'
 import { type Token, TokenPicker } from '@yaks/ux/token-picker'
-import { Badge, Check, Select, Stack } from '@yaks/ui/parts'
+import { Badge, More, Pills, Select, Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
@@ -115,12 +115,6 @@ export let peopleRows = (view: PeopleView, rows: Watched): PeopleRows => ({
 
 let named = (s: { slug: string; title?: string }) => s.title || s.slug
 
-// A label for what may be left empty.
-let optional = (label: Kids) => [
-  typeof label == 'string' ? `${label} ` : label,
-  h(Form.Optional, null, '(optional)'),
-]
-
 // A form's hidden field, only when there is something to carry.
 let hidden = (name: string, value?: string | null) =>
   value ? h(Form.Hidden, { name, value }) : null
@@ -153,37 +147,101 @@ export type SendInvites = (
 let typed = (text: string): Token | undefined =>
   sendable(text) ? { value: text, label: text } : undefined
 
-let defaults = [
+// A role someone may be given, and what it lets them do, in a line.
+type RoleOffer = { name: string; title: string; body?: string }
+
+let defaults: RoleOffer[] = [
   { name: 'editor', title: 'Editor', body: 'Read and edit all app rows.' },
   { name: 'viewer', title: 'Viewer', body: 'Read all app rows.' },
   { name: 'owner', title: 'Owner', body: 'Manage app data and access.' },
 ]
 
+// What a seat in the whole space lets someone do, by role.
+let seats = (space: string): RoleOffer[] => [
+  {
+    name: 'editor',
+    title: 'Editor',
+    body: `Uses and changes every app in ${space}.`,
+  },
+  {
+    name: 'viewer',
+    title: 'Viewer',
+    body: `Sees every app in ${space} and changes nothing.`,
+  },
+  {
+    name: 'owner',
+    title: 'Owner',
+    body: `Changes every app in ${space} and manages its billing, ` +
+      'connections and people.',
+  },
+]
+
+// Roles as pills under their legend, and under them what the chosen ones
+// let someone do: one role of the whole space, or any of an app's (`many`).
+let RolePills = ({ id, legend, name, offers, chosen, many, children }: {
+  id: string
+  legend: string
+  name: string
+  offers: RoleOffer[]
+  chosen: string[]
+  many?: boolean
+  children?: Kids
+}) => {
+  let [picked, pick] = useState(chosen)
+  let toggle = (role: string, on: boolean) =>
+    pick((was) =>
+      !many ? [role] : on ? [...was, role] : was.filter((r) => r != role)
+    )
+  let said = offers.filter((o) => o.body && picked.includes(o.name))
+  return h(
+    Form.Field,
+    { as: 'fieldset' },
+    h(Form.Label, { as: 'legend' }, legend),
+    children,
+    h(
+      Pills,
+      null,
+      offers.map((o) =>
+        h(
+          Pills.Item,
+          { key: o.name },
+          h(Pills.Input, {
+            type: many ? 'checkbox' : 'radio',
+            name,
+            id: `${id}-${o.name}`,
+            value: o.name,
+            defaultChecked: chosen.includes(o.name),
+            onChange: (e: { currentTarget: HTMLInputElement }) =>
+              toggle(o.name, e.currentTarget.checked),
+          }),
+          o.title,
+        )
+      ),
+    ),
+    said.length
+      ? h(
+        Form.Hint,
+        { 'aria-live': 'polite' },
+        said.map((o) => many ? `${o.title}: ${o.body}` : o.body).join(' '),
+      )
+      : null,
+  )
+}
+
+// An app's roles, its own before the defaults, any of them chosen.
 let roleChecks = (app: PeopleApp, id: string, selected: string[]) =>
   h(
-    'fieldset',
-    { className: 'Form_Field' },
-    h('legend', { className: 'Form_Label' }, `Roles in ${named(app)}`),
+    RolePills,
+    {
+      key: `${id}-${app.eid}`,
+      id,
+      legend: `Roles in ${named(app)}`,
+      name: 'roles',
+      offers: [...app.roles ?? [], ...defaults],
+      chosen: selected,
+      many: true,
+    },
     hidden('app-roles', '1'),
-    [...app.roles ?? [], ...defaults].map((role) =>
-      h(
-        Check,
-        { key: role.name, for: `${id}-${role.name}` },
-        h(Check.Input, {
-          name: 'roles',
-          id: `${id}-${role.name}`,
-          value: role.name,
-          type: 'checkbox',
-          defaultChecked: selected.includes(role.name),
-        }),
-        h(
-          'span',
-          null,
-          role.title,
-          role.body ? h(Check.Note, null, role.body) : null,
-        ),
-      )
-    ),
   )
 
 // Inviting someone (member_add): a friend or their address, the whole space
@@ -255,7 +313,7 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
       ),
       labeled(
         'invite-app',
-        'Invite them to',
+        'Invite to',
         h(
           Select,
           {
@@ -269,7 +327,9 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
             option(a.slug, a.title || a.slug, a.slug == draft.app)
           ),
         ),
-        'Whole-space invitations include every app, the Operator, and Tasks. Single-app invitations open only the selected app.',
+        choosing
+          ? `Only ${named(choosing)}.`
+          : 'Every app, the Operator and Tasks.',
       ),
       choosing
         ? roleChecks(
@@ -277,34 +337,35 @@ let Inviting = memo(({ at, friends, apps, sendInvites }: {
           `invite-${choosing.eid}`,
           draft.roles?.split(',') ?? ['editor'],
         )
-        : labeled(
-          'invite-role',
-          'Role',
-          h(
-            Select,
-            { id: 'invite-role', name: 'role' },
-            option('editor', 'Editor', !draft.role || draft.role == 'editor'),
-            option('viewer', 'Viewer', draft.role == 'viewer'),
-            option('owner', 'Owner', draft.role == 'owner'),
-          ),
-          'Owners of the whole space can also manage billing, connections, and people.',
-        ),
-      labeled(
-        'invite-note',
-        optional('A note for the email'),
-        h(Field, {
-          lines: true,
-          id: 'invite-note',
-          placeholder: 'Tell them why you’re inviting them…',
-          name: 'note',
-          defaultValue: draft.note,
-          rows: 2,
-          maxlength: 500,
+        : h(RolePills, {
+          key: 'space',
+          id: 'invite-role',
+          legend: 'Role',
+          name: 'role',
+          offers: seats(named(at.space)),
+          chosen: [draft.role || 'editor'],
         }),
-      ),
       h(
         Form.Actions,
         null,
+        h(
+          More,
+          { open: !!draft.note },
+          h(More.Summary, null, 'Add a note'),
+          h(
+            More.Body,
+            null,
+            h(Field, {
+              lines: true,
+              id: 'invite-note',
+              'aria-label': 'A note for the email',
+              placeholder: 'Tell them why you’re inviting them…',
+              name: 'note',
+              defaultValue: draft.note,
+              maxlength: 500,
+            }),
+          ),
+        ),
         h(
           Button,
           { mod: 'go', type: 'submit', disabled: busy },

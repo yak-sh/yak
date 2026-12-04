@@ -61,7 +61,13 @@ test('the People page lists members and app guests with their available actions'
 test('an invitation may name a friend, or an address, and one app', () => {
   let { root } = page(watched({ friends: ['fay'] }))
   equal(root.querySelector('[name=friend]'), null)
-  equal(root.querySelector('label[for=invite-role]')?.textContent, 'Role')
+  equal(root.querySelector('legend')?.textContent, 'Role')
+  equal(
+    [...root.querySelectorAll('[name=role]')].map((
+      r,
+    ) => [r.getAttribute('value'), r.hasAttribute('checked')]),
+    [['editor', true], ['viewer', false], ['owner', false]],
+  )
   equal(root.querySelector('[role=combobox]')?.getAttribute('name'), 'invite')
   equal(
     [...root.querySelectorAll('[name=app] option')].map((o) => o.textContent),

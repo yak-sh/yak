@@ -71,8 +71,10 @@ export let bindPeople = (
         ]
           .map((input) => input.value).join(',')
       }
-      return (form.querySelector<HTMLInputElement>(`[name=${name}]`)?.value ??
-        '').trim()
+      // A radio's value is the checked one's.
+      return (form.querySelector<HTMLInputElement>(
+        `[name=${name}]:not([type=radio]), [name=${name}]:checked`,
+      )?.value ?? '').trim()
     })
   let sendInvites: SendInvites = async (form, tokens) => {
     let accepted = new Set<string>()

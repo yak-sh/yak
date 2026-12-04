@@ -32,6 +32,7 @@ import * as catalog from './Catalog.ts'
 import * as cards from './Cards.ts'
 import * as chart from './Chart.ts'
 import * as check from './Check.ts'
+import * as pills from './Pills.ts'
 import * as chip from './Chip.ts'
 import * as chips from './Chips.ts'
 import * as choices from './Choices.ts'
@@ -149,6 +150,7 @@ let modules = {
     Select: select,
     At: at,
     Check: check,
+    Pills: pills,
     Form: form,
     Drop: drop,
     Notice: notice,

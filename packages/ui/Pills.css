@@ -1,0 +1,51 @@
+/* A row of pills, wrapping, a half gap apart. Each pill is a flat surface
+   rounded at its ends, the label of an input kept unseen for the keyboard
+   and the form; the chosen one is lit in the accent, its edge too, and the
+   focused one ringed. */
+.Pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--half-gap);
+  min-width: 0;
+}
+.Pills_Item {
+  display: inline-flex;
+  align-items: center;
+  min-height: max(var(--control-height, 2.25rem), var(--tap, 0px));
+  padding: 0 0.9em;
+  border-radius: 999px;
+  background: var(--card-fill, var(--card));
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-user-select: none; /* pressed, not read */
+  user-select: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .Pills_Item:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+}
+.Pills_Item-on,
+.Pills_Item:has(> .Pills_Input:checked) {
+  --edge-color: var(--accent);
+  --pencil: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+.Pills_Input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.Pills_Item:has(> .Pills_Input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.Pills_Item:has(> .Pills_Input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
