@@ -241,8 +241,32 @@ test('offline, a picture stays and says when it was taken, and a shell, with not
   assertEquals(kept.status.textContent.startsWith('Offline.'), true)
   let shell = opened(gone, { shell: true, offline: true })
   await shell.settle()
-  assertEquals(shell.said.told, [
-    'A kept shell fell back to the network: offline',
-  ])
-  assertEquals(shell.reloads(), 1)
+  assertEquals([shell.said.told, shell.reloads()], [[], 1])
+})
+
+// A body that breaks off as it is read, as a phone's dropped connection does.
+let dropped = () =>
+  new Response(
+    new ReadableStream({ pull: (c) => c.error(new TypeError('Load failed')) }),
+    { headers: { 'content-type': 'text/html' } },
+  )
+
+test('a request that gets no answer loads the page from the network once, and is no failure', async () => {
+  let page = '<head><link rel="stylesheet" href="/_yak/release.css"></head>'
+  for (
+    let [why, answer, file] of [
+      ['request', () => Promise.reject(new TypeError('Load failed'))],
+      ['body', () => Promise.resolve(dropped())],
+      ['file', html(page), dropped()],
+    ] as const
+  ) {
+    let o = opened(answer, { file })
+    await o.settle()
+    assertEquals([why, o.said.written, o.said.told, o.reloads()], [
+      why,
+      '',
+      [],
+      1,
+    ])
+  }
 })

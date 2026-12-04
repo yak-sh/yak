@@ -92,9 +92,12 @@ export type Boot = {
 // The bootstrap, written as the script it runs, since a bundler's helpers
 // would not come along with a function's own text. It asks for the page as
 // it is now, and writes it over the picture once both are in. A picture
-// that cannot be had offline stays, marked as kept. Any other way it cannot
-// be replaced (an answer that is no page, a throw, a shell offline) reports
-// why and loads the page from the network, once. While the original request
+// that cannot be had offline stays, marked as kept. A request that got no
+// answer (Safari's "Load failed" when a phone's connection drops or the
+// person leaves) is no failure of ours, as for any of a page's fetches
+// (@yaks/tracker/page): the page loads from the network once, unreported.
+// Any other way it cannot be replaced (an answer that is no page, a throw)
+// reports why and loads the page from the network, once. While the original request
 // is still running, the person can keep waiting or ask to reload.
 let boot = ({ opening, door, live = false }: Boot = {}) =>
   `(() => {
@@ -155,7 +158,7 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
     said.replaceChildren('This is taking longer than usual. ', again)
   }, ${LATE})
   let offline = () => {
-    if (shell) return network('offline')
+    if (shell) return network()
     settled = true
     clearTimeout(late)
     opened?.offline()
@@ -164,6 +167,7 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
     if (said) said.textContent = 'Offline. This is how it looked at ' +
       at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'
   }
+  let lost = () => navigator.onLine === false ? offline() : network()
   // A same-origin request goes past a stopped worker to the network (the
   // routes of @yaks/web/worker). The browser drew this picture from the
   // cache without the worker, so the worker holds no request for it, and
@@ -229,14 +233,16 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
         .filter(Boolean)
         .map((at) => new URL(at, url || location.href))
         .filter((at) => at.origin == location.origin)
-      await Promise.all(held.map(async (at) => {
-        let file = await fetch(at.href)
+      let had = await Promise.all(held.map(async (at) => {
+        let file = await fetch(at.href).catch(() => null)
+        if (!file) return false
         if (!file.ok) {
           await file.body?.cancel()
           throw new Error('A file the page needs answered ' + file.status + ' at ' + at.pathname)
         }
-        await file.blob()
+        return file.blob().then(() => true, () => false)
       }))
+      if (had.includes(false)) return lost()
       if (settled) return
       ${
     live ? '' : `if (url && url != location.href) {
@@ -268,11 +274,8 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
         tell('written page still loading after ${WRITTEN} ms')
         reload()
       }, ${WRITTEN})
-    })
-  }, (e) => {
-    if (navigator.onLine === false) offline()
-    else network('request failed: ' + ((e && e.message) || e))
-  }).catch((e) => network('threw ' + ((e && e.message) || e)))
+    }, lost)
+  }, lost).catch((e) => network('threw ' + ((e && e.message) || e)))
 })()`
 export let BOOT: string = boot()
 
