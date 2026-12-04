@@ -260,6 +260,7 @@ import {
 } from './erase.ts'
 import {
   apex,
+  APEX_WAYS,
   customOf,
   HOST,
   provision,
@@ -603,13 +604,7 @@ let HOSTNAME = str(
 // CNAME. This is the step a non-technical person gives up at, so the answer
 // they need is in the answer they already have, not a page away.
 let apexHelp = (env: Env) =>
-  'This is the apex — the bare domain, with nothing in front of it — and ' +
-  'DNS does not allow a CNAME there. Three ways through, best first: move ' +
-  "the domain's DNS to Cloudflare (free, and its CNAME flattening makes the " +
-  "apex work), or use the registrar's own ALIAS/ANAME record type with the " +
-  'same value (Porkbun has one; GoDaddy, Namecheap, Squarespace and Hover ' +
-  'do not), or attach www.<domain> instead and redirect the apex to it. ' +
-  'Call guide with page domains, which walks through each ' +
+  `${APEX_WAYS} Call guide with page domains, which walks through each ` +
   `(${hostUrl(env, '/docs/domains.md')}).\n\n`
 
 // What an app lets someone who is not a member do with its data (T-32504).
@@ -1130,7 +1125,9 @@ let operatorsOut = (spaces: Space[]) =>
 // model that pastes `https://herbusiness.com/` means the hostname in it, and
 // refusing that would only teach it to guess again. A trailing dot is the
 // same name, and the store keeps one spelling.
-let hostname = (v: unknown) => {
+/** A hostname as a person typed it (a scheme, a path or a trailing dot
+ * taken off), or a refusal saying what one looks like. */
+export let hostname = (v: unknown) => {
   let s = text(v, 'hostname').trim().toLowerCase()
     .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
     .replace(/[/?#].*$/, '')

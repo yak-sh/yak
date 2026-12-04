@@ -1,14 +1,17 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
-import { bindSpace } from './space-pages-browser.ts'
+import { FakeTime } from '@std/testing/time'
+import { bindSpace, CHECKS } from './space-pages-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
   binnedRows,
   domainOffers,
+  domainRows,
   offerRows,
   settingsEid,
   settingsRow,
+  spaceDomains,
   spaceSettings,
   spaceTrash,
 } from './space-pages.ts'
@@ -224,6 +227,113 @@ test('a domain pointed or offered is written as its act, and what it came to sai
     'Offered to oak.',
     'Offered to oak.',
   ])
+})
+
+test('a domain already owned is attached to the app picked, and what it came to said', async () => {
+  let { root, g, submit } = bound({
+    on: 'domains',
+    rows: held({
+      apps: [{ eid: 'app-recipes', slug: 'recipes', title: 'Recipes' }],
+    }),
+    answer: said('oak.test is attached.'),
+  })
+  let form = root.querySelector('[data-domain-attach]')!
+  form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value =
+    ' Oak.test '
+  submit(form)
+  await tick()
+  equal(acts(g), [[{
+    attachDomain: {
+      space: SPACE,
+      name: 'Oak.test',
+      destination: 'app-recipes',
+    },
+  }]])
+  equal(shown(root, '[data-domain-message]'), ['oak.test is attached.'])
+  equal(form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value, '')
+})
+
+test('a domain attachment the door refuses is said where Attach was pressed', async () => {
+  let { root, submit } = bound({
+    on: 'domains',
+    answer: refused('oak.yaks.app is on yaks.app, which is ours.'),
+  })
+  let form = root.querySelector('[data-domain-attach]')!
+  form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value =
+    'oak.yaks.app'
+  submit(form)
+  await tick()
+  equal(shown(root, '[data-domain-message]'), [
+    'oak.yaks.app is on yaks.app, which is ours.',
+  ])
+})
+
+test('without the Plus plan, attaching a domain says so instead of asking for one', () => {
+  let { root } = bound({
+    on: 'domains',
+    rows: held({ s: settings({ included: false }) }),
+  })
+  equal(root.querySelector('[data-domain-attach]'), null)
+  equal(
+    root.querySelector('#domain-attach')!.textContent!.includes('Plus plan'),
+    true,
+  )
+})
+
+let pending = domain({
+  name: 'oak.test',
+  stage: 'pending',
+  records: [
+    { type: 'CNAME', name: 'oak.test', value: 'origin.saas.yaks.app' },
+    { type: 'TXT', name: '_cf.oak.test', value: 'token', arrived: true },
+  ],
+})
+
+test('a domain setting up lists each record to add, its name and value each copied', () => {
+  let { root } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
+  let records = root.querySelector('[data-domain-records]')!
+  equal(
+    [...records.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
+    ['oak.test', 'origin.saas.yaks.app', '_cf.oak.test', 'token'],
+  )
+  equal(
+    [...records.querySelectorAll<HTMLElement>('.Copy_Go')].every((b) =>
+      !b.hidden
+    ),
+    true,
+  )
+  equal(records.textContent!.includes('Not found yet'), true)
+  equal(records.textContent!.includes('Found'), true)
+})
+
+test('a domain stuck says what is wrong in a sentence', () => {
+  let { root } = bound({
+    on: 'domains',
+    rows: held({
+      domains: [{
+        ...pending,
+        stage: 'error',
+        problem: 'Cloudflare will not serve this hostname.',
+      }],
+    }),
+  })
+  equal(
+    root.querySelector('[data-domain-stage=error]')!.textContent,
+    'Cloudflare will not serve this hostname. Check that the records below match exactly.',
+  )
+})
+
+test('while a domain sets up the page asks how far it has come, and stops once it serves', async () => {
+  using time = new FakeTime()
+  let { g } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
+  await time.tickAsync(CHECKS)
+  equal(acts(g), [[{ checkDomain: { space: SPACE } }]])
+  g.set(
+    spaceDomains(SPACE),
+    domainRows(SPACE, [{ ...pending, stage: 'active', records: undefined }]),
+  )
+  await time.tickAsync(CHECKS * 3)
+  equal(acts(g).length, 1)
 })
 
 test('a search watches the registrar’s offers for what was typed', () => {

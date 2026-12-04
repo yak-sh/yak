@@ -130,6 +130,34 @@
         "canTransfer": {
           "$id": "urn:uuid:a09a2bc3-e500-4df0-84b5-4bcb053e2ae7",
           "type": "boolean"
+        },
+        "stage": {
+          "$id": "urn:uuid:4dd76473-bbb6-49cd-990c-3676ab80599e",
+          "type": "string",
+          "enum": [
+            "active",
+            "pending",
+            "error"
+          ]
+        },
+        "ownership": {
+          "$id": "urn:uuid:022fd34c-60e1-4433-a310-a22d0df2ebca",
+          "type": "string"
+        },
+        "records": {
+          "$id": "urn:uuid:efa14094-742b-48c3-8b27-9707e9f41d9a",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "problem": {
+          "$id": "urn:uuid:81ff131d-5f12-4c68-b6cc-c100bfb1d214",
+          "type": "string"
+        },
+        "hint": {
+          "$id": "urn:uuid:339717cb-eeb8-45d4-a509-b373bc888715",
+          "type": "string"
         }
       },
       "required": [
@@ -307,6 +335,51 @@
         "space",
         "name",
         "to"
+      ]
+    },
+    "attachDomain": {
+      "$id": "urn:uuid:5f7c8ef7-3908-4e80-a7f7-4e4a539050dc",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:bc8269f6-a42b-44d4-b295-aceba708319a",
+          "type": "string"
+        },
+        "said": {
+          "$id": "urn:uuid:b532d982-4260-4d22-8ce3-c3783abd43fc",
+          "type": "string"
+        },
+        "name": {
+          "$id": "urn:uuid:ec538c3b-0281-4b00-b499-986b4a4d1a66",
+          "type": "string"
+        },
+        "destination": {
+          "$id": "urn:uuid:205fa6a7-0a63-46c0-88b6-adfab365684c",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space",
+        "name"
+      ]
+    },
+    "checkDomain": {
+      "$id": "urn:uuid:184976ca-fac2-41da-9cdd-e4723400c431",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:61ffd00b-dc6c-4338-bcbe-c75783512a47",
+          "type": "string"
+        },
+        "said": {
+          "$id": "urn:uuid:4ead07d9-564e-4a9d-9c59-ab9f042c18e7",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space"
       ]
     }
   }

@@ -1,4 +1,4 @@
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import { heading } from '@yaks/ui/Card'
 import {
   Button,
@@ -7,9 +7,11 @@ import {
   Form,
   More,
   Notice,
+  Pairs,
   Rows,
   Select,
 } from '@yaks/ui/parts'
+import { copyable } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from './price.ts'
 import { managePath } from './routes.ts'
@@ -26,6 +28,25 @@ export type Domain = {
   status?: string
   canPoint?: boolean
   canTransfer?: boolean
+  /** How far its setup has come: serving, waiting on a step, or stuck. */
+  stage?: 'active' | 'pending' | 'error'
+  ownership?: string
+  /** The DNS records left to add where its DNS is managed, until it serves
+   * and its mail flows. */
+  records?: DnsRecord[]
+  /** What is wrong, in a sentence, while it is stuck. */
+  problem?: string
+  /** What to do at a bare domain, where DNS allows no CNAME. */
+  hint?: string
+}
+
+/** One DNS record to add, and whether it has arrived. */
+export type DnsRecord = {
+  type: string
+  name: string
+  value: string
+  priority?: number
+  arrived?: boolean
 }
 
 export type DomainOffer = {
@@ -43,8 +64,8 @@ export type DomainApp = { eid: string; title: string; slug: string }
 export type Note = { words: string; refused?: boolean }
 
 /** What came of each press, by the form it was in: `point:<name>`,
- * `transfer:<name>`, `choose:<name>`, and `search` for the search and its
- * checkouts. */
+ * `transfer:<name>`, `choose:<name>`, `attach` for attaching a domain
+ * already owned, and `search` for the search and its checkouts. */
 export type Notes = Record<string, Note>
 
 // Where a form says what came of it: hidden until something did.
@@ -162,6 +183,47 @@ let transfer = (path: string, name: string, note?: Note) =>
     ),
   )
 
+let pair = (key: string, value: ReactNode) =>
+  h(Pairs.Row, null, h(Pairs.Key, null, key), h(Pairs.Value, null, value))
+
+// Each record to add, its name and value copied apart, since a registrar
+// asks for them in separate boxes.
+let dnsRecords = (all: DnsRecord[]) =>
+  h(
+    'div',
+    { 'data-domain-records': '' },
+    all.map((r) =>
+      h(
+        Pairs,
+        { key: `${r.type} ${r.name} ${r.value}` },
+        pair(
+          'Type',
+          r.priority == null ? r.type : `${r.type} · priority ${r.priority}`,
+        ),
+        pair('Name', copyable(r.name, `the ${r.type} record’s name`)),
+        pair('Value', copyable(r.value, `the ${r.type} record’s value`)),
+        pair('Status', r.arrived ? 'Found' : 'Not found yet'),
+      )
+    ),
+  )
+
+// Where a domain's setup stands, until it serves: what is wrong when
+// something is, and the records left to add.
+let setup = (domain: Domain) => [
+  domain.stage == 'pending' && h(
+    Rows.Meta,
+    { 'data-domain-stage': 'pending' },
+    'Setting up. Add the records below where this domain’s DNS is managed; this updates as each arrives. DNS usually takes minutes and can take a day.',
+  ),
+  domain.problem && h(
+    Notice,
+    { mod: 'negative', 'data-domain-stage': 'error' },
+    `${domain.problem} Check that the records below match exactly.`,
+  ),
+  domain.hint && h(Rows.Meta, null, domain.hint),
+  domain.records?.length && dnsRecords(domain.records),
+]
+
 export let ownedDomain = (
   path: string,
   domain: Domain,
@@ -187,9 +249,11 @@ export let ownedDomain = (
         null,
         domain.status || destination,
       ),
+      domain.ownership && h(Rows.Meta, null, `Ownership · ${domain.ownership}`),
       domain.dns && h(Rows.Meta, null, `DNS · ${domain.dns}`),
       domain.certificate &&
         h(Rows.Meta, null, `Certificate · ${domain.certificate}`),
+      ...setup(domain),
       domain.renewal && h(Rows.Meta, null, domain.renewal),
       domain.chosen && h(Rows.Meta, null, 'Included domain'),
       domain.canChoose && h(
@@ -277,6 +341,72 @@ export type DomainPage = {
   notes?: Notes
 }
 
+// A domain bought elsewhere, attached to an app here: its name and the app,
+// then the records to add, which its row under Your domains lists.
+let attachCard = (
+  space: string,
+  apps: DomainApp[],
+  page: DomainPage,
+  first = apps[0]?.eid ?? 'space',
+) =>
+  h(
+    Card,
+    { id: 'domain-attach' },
+    heading('Use a domain you already own'),
+    h(
+      Card.Sub,
+      null,
+      'Keep it at the registrar you bought it from, and add the DNS records shown here.',
+    ),
+    page.canBuy
+      ? h(
+        Form,
+        {
+          method: 'post',
+          action: managePath('domains', space),
+          'data-domain-attach': '',
+        },
+        h(
+          Form.Field,
+          null,
+          h(Form.Label, { for: 'attach-domain' }, 'Domain'),
+          h(Field, {
+            id: 'attach-domain',
+            name: 'attach_domain',
+            placeholder: 'e.g. oakmeadow.com or www.oakmeadow.com',
+            autocomplete: 'off',
+            maxLength: 253,
+            spellcheck: false,
+            required: true,
+          }),
+        ),
+        h(
+          Form.Field,
+          null,
+          h(Form.Label, { for: 'attach-app' }, 'Opens'),
+          h(
+            Form.Line,
+            null,
+            h(
+              Select,
+              { id: 'attach-app', name: 'destination' },
+              apps.map((a) => option(a.eid, a.title || a.slug, first)),
+              option('space', 'This space, with every app', first),
+            ),
+            h(Button, { type: 'submit', mod: 'go' }, 'Attach'),
+          ),
+        ),
+        noted(page.notes?.attach, 'data-domain-message'),
+      )
+      : h(
+        Notice,
+        null,
+        'Using a domain you own comes with the Plus plan. ',
+        h('a', { href: managePath('billing', space) }, 'Compare plans'),
+        '.',
+      ),
+  )
+
 export let domainsPage = (
   space: string,
   apps: DomainApp[],
@@ -310,6 +440,7 @@ export let domainsPage = (
         )
         : h(Card.Sub, null, 'This space has no domains yet.'),
     ),
+    attachCard(space, apps, page),
     h(
       Card,
       { id: 'domain-search' },

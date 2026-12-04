@@ -9,7 +9,10 @@
  * through the graph like any other change),
  * Restore writes `restoreBinned`, and a domain's Save, Make included domain
  * and Offer transfer write `pointDomain`, `chooseDomain` and `offerDomain`,
- * each saying what it came to where it was pressed. A search watches the
+ * each saying what it came to where it was pressed. Attach writes
+ * `attachDomain` for a domain the person already owns; while any domain is
+ * still setting up, the page asks how far it has come (`checkDomain`) every
+ * `CHECKS`, and its records and status move as it does. A search watches the
  * registrar's offers for what was typed (`domainOffers`); Buy and Renew go to
  * the payment provider's checkout.
  *
@@ -23,6 +26,7 @@ import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
+import { copying, shown } from '@yaks/ui/copy-browser'
 import { result } from '@yaks/ui/interaction'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { rebaseSave } from '@yaks/ux/save'
@@ -34,6 +38,7 @@ import { managePath } from './routes.ts'
 import { sideApps, sideWords } from './side-rows.ts'
 import {
   domainOffers,
+  domainsOf,
   settingsEid,
   settingsOf,
   type SettingsWrite,
@@ -121,6 +126,9 @@ let valuesOf = (form: HTMLFormElement): Record<string, string> => {
 /** How long typing rests before a search asks the registrar. */
 export let RESTS = 325
 
+/** How often the page asks how far a domain setting up has come. */
+export let CHECKS = 10_000
+
 /** Send `form` to its own address as the page's script, answered in JSON. */
 export let sendForm = (form: HTMLFormElement): Promise<Response> =>
   fetch(form.action, {
@@ -169,6 +177,34 @@ export let bindSpace = (
     for (let form of root.querySelectorAll<SavingForm>('form[data-save]')) {
       form[SAVE_THROUGH] = save
     }
+    shown(root)
+    waits()
+  }
+  // While a domain is setting up, ask how far it has come; it answers in the
+  // domains' rows, which draw the page again.
+  let checks: ReturnType<typeof setInterval> | undefined
+  let asking = false
+  let check = async () => {
+    if (asking || doc.visibilityState == 'hidden') return
+    asking = true
+    try {
+      await graph.mutate(
+        [{ entity: { eid: mint() }, checkDomain: { space } }],
+        {
+          optimistic: false,
+        },
+      )
+    } catch {
+      // Refused or unreached, the rows keep saying where it stood, and the
+      // next check asks again. The door reports what it did not expect.
+    }
+    asking = false
+  }
+  let waits = () => {
+    let setting = domainsOf(watches.page?.value ?? [])
+      .some((d) => d.stage == 'pending' || d.stage == 'error')
+    if (setting && !checks) checks = setInterval(check, CHECKS)
+    if (!setting && checks) checks = void clearInterval(checks)
   }
   let say = (key: string, words: string, refused = false) => {
     state.notes = { ...state.notes, [key]: { words, refused } }
@@ -256,6 +292,10 @@ export let bindSpace = (
       e.preventDefault()
       return await buy(form, e)
     }
+    if (form.matches('[data-domain-attach]')) {
+      e.preventDefault()
+      return await attach(form, e)
+    }
     let fields = valuesOf(form)
     let mine = DOMAIN_WRITES.find(([field]) => field in fields)
     if (!mine) return
@@ -322,6 +362,28 @@ export let bindSpace = (
       say('logo', no, true)
     }
   }
+  // A domain already owned, attached to the app picked; it arrives under
+  // Your domains with the records to add.
+  let attach = async (form: HTMLFormElement, e: Event) => {
+    let { attach_domain: name = '', destination = '' } = valuesOf(form)
+    let pressed = result(doc, e)
+    let began = performance.now()
+    let button = form.querySelector<HTMLButtonElement>('button[type=submit]')!
+    button.disabled = true
+    unsay('attach')
+    say('attach', 'Attaching…')
+    try {
+      await act('attach', {
+        entity: { eid: mint() },
+        attachDomain: { space, name: name.trim(), destination },
+      }, 'attachDomain')
+      form.querySelector<HTMLInputElement>('[name=attach_domain]')!.value = ''
+    } catch (error) {
+      say('attach', (error as Error).message, true)
+    }
+    button.disabled = false
+    pressed?.drawn(performance.now() - began)
+  }
   // Buy opens the payment provider's checkout, which the page leaves for.
   let buy = async (form: HTMLFormElement, e: Event) => {
     let pressed = result(doc, e)
@@ -351,10 +413,13 @@ export let bindSpace = (
   root.addEventListener('click', click)
   root.addEventListener('submit', submit)
   root.addEventListener('input', typed)
+  let uncopy = copying(root)
   if (state.query) search(state.query)
   draw()
   return () => {
     clearTimeout(timer)
+    clearInterval(checks)
+    uncopy()
     root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     root.removeEventListener('input', typed)

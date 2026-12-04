@@ -75,6 +75,7 @@ import { managePath } from '@yaks/platform/routes'
 import {
   binnedOf,
   domainOffers,
+  domainsOf,
   settingsEid as spaceEid,
   settingsOf as spaceOf,
   spaceDomains,
@@ -106,7 +107,18 @@ import { manage } from './manage.ts'
 import { PLATFORM_OBJECT } from './door.ts'
 import { KERNEL } from './meta.ts'
 import { SEAT, seatOf, SPACE } from './build-door.ts'
-import { connector, kernel, meta, pressPeople, seed, signIn } from './probe.ts'
+import {
+  connector,
+  dnsTxt,
+  domainState,
+  kernel,
+  meta,
+  onPlus,
+  pressPeople,
+  seed,
+  signIn,
+  unique,
+} from './probe.ts'
 import {
   admitted,
   admittedOf,
@@ -402,6 +414,64 @@ test('a tab reads and changes its space’s Settings, Trash and Domains through 
   equal(
     [pointed.status, pointed.body.message],
     [400, 'The domain does not belong to the selected space.'],
+  )
+})
+
+test('a tab attaches a domain its person already owns, lists the records to add, and checks it until it serves', async () => {
+  let slug = unique('oaks')
+  let oak = await seed(k, [{ slug, apps: ['recipes'] }])
+  let space = oak.eids[slug]
+  let recipes = oak.eids[`${slug}/recipes`]
+  let host = `${unique('oakmeadow')}.com`
+  let act = (word: string, fields: Record<string, string>) =>
+    wrote(oak, [{
+      entity: { eid: crypto.randomUUID() },
+      [word]: { space, ...fields },
+    }])
+  // Without the Plus plan, nothing is attached, and the page says why.
+  let free = await act('attachDomain', { name: host, destination: recipes })
+  equal(free.status, 400, JSON.stringify(free.body))
+  equal(domainsOf(await rowsOf(oak, spaceDomains(space))), [])
+  await onPlus(k, space)
+  let ours = await act('attachDomain', { name: `${slug}.yaks.app` })
+  equal(ours.status, 400, JSON.stringify(ours.body))
+  let done = await act('attachDomain', {
+    name: ` ${host.toUpperCase()} `,
+    destination: recipes,
+  })
+  equal(done.status, 200, JSON.stringify(done.body))
+  equal(
+    done.body[0].attachDomain.said,
+    `${host} is attached. Add its DNS records, listed with it under Your domains, where its DNS is managed.`,
+  )
+  let [listed] = domainsOf(done.body)
+  let challenge = (await domainState(k, host)).ownership_verification!
+  equal([listed.name, listed.destination, listed.stage], [
+    host,
+    recipes,
+    'pending',
+  ])
+  equal(
+    listed.records?.slice(0, 2).map((
+      r,
+    ) => [r.type, r.name, r.value, !!r.arrived]),
+    [
+      ['CNAME', host, 'origin.saas.yaks.app', true],
+      ['TXT', challenge.name, challenge.value, false],
+    ],
+  )
+  // Its TXT record arrives, and the page's next check sees it serve.
+  await dnsTxt(k, challenge.name, challenge.value)
+  let checked = await act('checkDomain', {})
+  equal(checked.status, 200, JSON.stringify(checked.body))
+  let [now] = domainsOf(checked.body)
+  // Serving, its web records are done with; its mail's stay until they arrive.
+  equal(now.stage, 'active')
+  equal(
+    now.records?.filter((r) =>
+      r.value == 'origin.saas.yaks.app' || r.value == challenge.value
+    ) ?? [],
+    [],
   )
 })
 

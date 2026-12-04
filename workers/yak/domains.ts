@@ -62,6 +62,7 @@ import { caught } from './defects.ts'
 import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
+import { readMail, ready } from './domain-mail.ts'
 
 export let needsHostnames = (env: Host = {}) =>
   'the platform has no Cloudflare token to attach custom hostnames with ' +
@@ -92,6 +93,17 @@ let SECOND = /^(?:co|com|net|org|edu|gov|ac|or|ne|nom|sch|ltd|plc|firm|gen)$/
 // person gives up. A hint, and said as one wherever it is printed: the agent
 // reading the answer already knows whether the person's domain has a label
 // in front of it, and this only saves it having to say so.
+/** What to do at an apex, which DNS lets hold no CNAME, best first: the
+ * page says it as it is, and domain_attach adds where the guide walks
+ * through each. */
+export let APEX_WAYS =
+  'This is the apex — the bare domain, with nothing in front of it — and ' +
+  'DNS does not allow a CNAME there. Three ways through, best first: move ' +
+  "the domain's DNS to Cloudflare (free, and its CNAME flattening makes the " +
+  "apex work), or use the registrar's own ALIAS/ANAME record type with the " +
+  'same value (Porkbun has one; GoDaddy, Namecheap, Squarespace and Hover ' +
+  'do not), or attach www.<domain> instead and redirect the apex to it.'
+
 export let apex = (host: string) => {
   let l = host.split('.')
   return l.length == 2 ||
@@ -359,17 +371,26 @@ export let mailHost = async (env: Env, host: string) => {
   return mx ? `mail.${host}` : host
 }
 
+// The ownership TXT challenge a hostname is held to: the one it was given,
+// kept even if a later Cloudflare answer omits it.
+let challenge = (row: Hostname, custom: Custom | null) =>
+  txt(row.verification)
+    ? row.verification
+    : custom?.ownership_verification ?? row.verification
+
+// Whether the hostname's ownership already stands: verified, or active from
+// before ownership was asked of anyone.
+let vouchedFor = (row: Hostname) =>
+  !!row.verified || (row.stage == 'active' && row.verification == null)
+
 // Both the connector and a visitor can advance provisioning. They use this
 // same gate, retaining Cloudflare's challenge even if a later API answer omits
 // it. Previously active hostnames keep their standing; pending old rows still
 // have to prove ownership. Receipt, challenge and stage commit together, guarded
 // against another refresh or a detach/re-attach while the DNS lookup was away.
 export let refresh = async (env: Env, row: Hostname, custom: Custom | null) => {
-  let verification = txt(row.verification)
-    ? row.verification
-    : custom?.ownership_verification ?? row.verification
-  let owned = !!row.verified ||
-    (row.stage == 'active' && row.verification == null)
+  let verification = challenge(row, custom)
+  let owned = vouchedFor(row)
   let unavailable = false
   if (!owned) {
     try {
@@ -538,18 +559,58 @@ let renewalOf = async (
 export let included = (space: Space) =>
   paid(space.tier) || !ceilings(space.tier ?? null, space)
 
-let statusOf = async (env: Env, host: Hostname) => {
+// Where a domain's setup stands, as its row on the Domains page says it:
+// each step, and until it serves, the records to add where its DNS is
+// managed, each marked once it has arrived; its mail's too, until every one
+// has. What domain_status reads out to an agent, as fields.
+let statusOf = async (
+  env: Env,
+  host: Hostname,
+): Promise<Partial<Domain>> => {
   if (host.trashed) return {}
-  let custom = await customOf(env, host.name)
-    .catch((e) => report(e, 'read domain provisioning', host.name))
+  let [custom, mail] = await Promise.all([
+    customOf(env, host.name)
+      .catch((e) => report(e, 'read domain provisioning', host.name)),
+    host.mail ? readMail(env, host.mail) : null,
+  ])
   if (!custom) {
     return { dns: 'Status unavailable', certificate: 'Status unavailable' }
   }
-  let how = steps(custom, !!host.verified)
+  let how = steps(custom, vouchedFor(host))
+  let said = (step: Step['step']) =>
+    sentence(how.find((s) => s.step == step)!.said)
+  let done = (step: Step['step']) =>
+    how.find((s) => s.step == step)!.state == 'done'
+  let stage = stageOf(how)
+  let wrong = how.find((s) => s.state == 'error')
+  let web = stage == 'active'
+    ? []
+    : records(host.name, env, challenge(host, custom)).map((r) => ({
+      ...r,
+      arrived: done(r.type == 'TXT' ? 'ownership' : 'dns'),
+    }))
+  let mailed = mail && !ready(mail) ? mail.records : []
   return {
-    dns: sentence(how.find((s) => s.step == 'dns')!.said),
-    certificate: sentence(how.find((s) => s.step == 'certificate')!.said),
+    stage,
+    ownership: said('ownership'),
+    dns: said('dns'),
+    certificate: said('certificate'),
+    ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
+    ...wrong ? { problem: sentence(wrong.said) } : {},
+    ...stage != 'active' && apex(host.name) ? { hint: APEX_WAYS } : {},
   }
+}
+
+/** Advance the setup of each domain of `space` that is not serving yet, as
+ * domain_status does: ownership checked against its TXT record, and the
+ * stage Cloudflare is at kept. What the Domains page asks while one waits. */
+export let checkDomains = async (env: Env, dir: Directory, space: Space) => {
+  let waiting = (await dir.hosts(space))
+    .filter((h) => !h.trashed && h.serves && h.stage != 'active')
+  await Promise.all(waiting.map(async (row) => {
+    let custom = await customOf(env, row.name)
+    await refresh(env, row, custom)
+  }))
 }
 
 let asDomain = async (

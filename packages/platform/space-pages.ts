@@ -6,8 +6,10 @@
  * - `spaceSettings{space, slug, title, home, byline, badge, paying, included,
  *   logo}`: the space's name and address, the app its address opens, its
  *   branding settings, its plan's domain eligibility, and its logo.
- * - `ownedDomain{space, rank, name, …}`: each domain the space holds or
- *   ordered, as its Domains page lists it (./domain-pages.ts `Domain`).
+ * - `ownedDomain{space, rank, name, …, stage, records}`: each domain the
+ *   space holds or ordered, as its Domains page lists it
+ *   (./domain-pages.ts `Domain`), with the DNS records left to add until it
+ *   serves.
  * - `binned{space, rank, item, kind, name, monthly}`: each app and phone
  *   number in its trash.
  *
@@ -23,9 +25,11 @@
  * and what it changes (`logo: null` takes the logo off), and the acts
  * `appFrontPage{space, app, home}`, `restoreBinned{space, item}`,
  * `pointDomain{space, name, destination}`,
- * `chooseDomain{space, name}` and `offerDomain{space, name, to}`. The door
- * does each as the person and answers what it came to, with `said` where a
- * sentence says it.
+ * `chooseDomain{space, name}`, `offerDomain{space, name, to}`,
+ * `attachDomain{space, name, destination}` (a domain the person already
+ * owns) and `checkDomain{space}` (how far each domain not serving yet has
+ * come, asked while one waits). The door does each as the person and
+ * answers what it came to, with `said` where a sentence says it.
  *
  * @module
  */
@@ -221,6 +225,8 @@ let WRITES = [
   'pointDomain',
   'chooseDomain',
   'offerDomain',
+  'attachDomain',
+  'checkDomain',
 ]
 
 /** The space `bundles` write to, when each is a write of one space's pages;

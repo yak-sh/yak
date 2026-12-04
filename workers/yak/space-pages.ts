@@ -32,7 +32,13 @@ import { offerDomain } from './app-transfer.ts'
 import { caught } from './defects.ts'
 import { type Directory, type Space, walkTo } from './directory.ts'
 import { chooseDomain } from './domain-renewal.ts'
-import { domainOffers, included, ownedDomains, pointDomain } from './domains.ts'
+import {
+  checkDomains,
+  domainOffers,
+  included,
+  ownedDomains,
+  pointDomain,
+} from './domains.ts'
 import type { Env } from './env.ts'
 import { restoredAddress, untrash } from './erase.ts'
 import { sentence } from './html.ts'
@@ -42,7 +48,7 @@ import { dollars } from './numbers.ts'
 import { vouched, type Who } from './session.ts'
 import { personRows } from './side.ts'
 import { admin } from './tool.ts'
-import { TOOLS } from './tools.ts'
+import { hostname, TOOLS } from './tools.ts'
 
 // The space `eid` and its owner `person`, when they own it or are the
 // platform's admin; none, and its lines are answered with nothing.
@@ -330,6 +336,49 @@ export let spaceApply = async (
       await pointDomain(env, dir, space, as, name, destination).catch(refused)
       moved.add('domains')
       done(b, 'pointDomain', 'Saved.')
+    } else if (b.attachDomain) {
+      let { name, destination = '' } = b.attachDomain as {
+        name: string
+        destination?: string
+      }
+      let host = ''
+      try {
+        host = hostname(name)
+      } catch (e) {
+        refused(e)
+      }
+      let app = destination && destination != 'space'
+        ? (await dir.apps(space)).find((a) =>
+          a.eid == destination && !a.trashed
+        )
+        : undefined
+      if (destination && destination != 'space' && !app) {
+        throw new CallError(
+          'missing',
+          'The requested app does not belong to the selected space.',
+        )
+      }
+      // The tool the person's assistant attaches with, so the page attaches
+      // one way; it answers a space whose plan has no domains in words,
+      // attaching nothing.
+      let out = await pageTool(env, dir, person)('domain_attach', {
+        space: space.slug,
+        hostname: host,
+        ...app ? { app: app.slug } : {},
+      }) as { text: string }
+      let held = await dir.hosts(space)
+      if (!held.some((h) => h.name == host && !h.trashed)) {
+        throw new CallError('not_included', sentence(out.text))
+      }
+      moved.add('domains')
+      done(
+        b,
+        'attachDomain',
+        `${host} is attached. Add its DNS records, listed with it under Your domains, where its DNS is managed.`,
+      )
+    } else if (b.checkDomain) {
+      await checkDomains(env, dir, space).catch(refused)
+      moved.add('domains')
     } else if (b.chooseDomain) {
       let { name } = b.chooseDomain as { name: string }
       await chooseDomain(dir, space, as, name).catch(refused)
