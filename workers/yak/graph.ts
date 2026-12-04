@@ -2558,6 +2558,7 @@ export class Store extends Durable {
     let directory = branch == null && name == PLATFORM_STORE
     if (directory) {
       let pending = computed(g, {
+        yieldRecovery: yielded,
         signals: (line) => movedSpace(line) != undefined,
         affects: (bundles) => {
           let changes = personChanges(bundles)

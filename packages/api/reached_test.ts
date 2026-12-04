@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 // Subscriptions over a reach: asked again whole when any member speaks, sent
 // when the answer moved, beside a graph's own registry.
-import { equal, test, tick } from '@yaks/testing'
+import { equal, test, tick, until } from '@yaks/testing'
 import type { Bundle, Reduced } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { beside, reached, watched } from './reached.ts'
@@ -133,6 +133,34 @@ test('restored quiet, a line is held unasked until resumed', async () => {
   r.subs.resume()
   await tick()
   equal(r.taken(), [{ id: 'all', bundles: [book('dune')], reset: true }])
+})
+
+test('paced recovery yields between watches and skips a closed watch', async () => {
+  let turns = Array.from({ length: 2 }, () => Promise.withResolvers<void>())
+  let frames: Frame[] = []
+  let sink = (f: Frame) => void frames.push(f)
+  let yielded = 0, batches = 0
+  let subs = reached({
+    readBatch: () => {
+      batches++
+      return () => Promise.resolve([book('dune')])
+    },
+    yieldRecovery: () => turns[yielded++].promise,
+  })
+  subs.restore(
+    ['first', 'second'].map((id) => ({ sink, id, query: '.book' })),
+    true,
+  )
+  let restored = subs.resume()
+  equal(frames, [])
+  turns[0].resolve()
+  await until(() => yielded == 2)
+  equal(frames.map((f) => f.id), ['first'])
+  subs.close(sink, 'second')
+  turns[1].resolve()
+  await restored
+  equal(frames.map((f) => f.id), ['first'])
+  equal(batches, 1)
 })
 
 test('beside a graph, a borrowed line is the reach’s and the rest the graph’s', async () => {

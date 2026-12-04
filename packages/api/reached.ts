@@ -105,6 +105,8 @@ export let reached = (
     clock?: Clock
     /** The local revision at which a derived read starts. */
     revision?: () => number
+    /** Give other requests a turn between watches recovered after wake. */
+    yieldRecovery?: () => Promise<void>
     /** Watches whose rows signal an upstream change on every refresh. */
     signals?: (line: string) => boolean
   },
@@ -177,6 +179,37 @@ export let reached = (
   }
   let joined = (work: Promise<void>[]) =>
     work.length ? Promise.all(work).then(() => {}) : undefined
+  let unasked = function* () {
+    for (let [sink, mine] of held) {
+      for (let [id, watch] of mine) {
+        if (!watch.asked) yield { sink, id, watch }
+      }
+    }
+  }
+  let resuming: Promise<void> | undefined
+  let resume = () => {
+    if (resuming) return resuming
+    let batch = reader()
+    let turn = opts.yieldRecovery
+    if (turn) {
+      let watches = [...unasked()]
+      if (!watches.length) return
+      return resuming = (async () => {
+        for (let { sink, id, watch } of watches) {
+          await turn()
+          if (!watch.asked && held.get(sink)?.get(id) === watch) {
+            await ask(sink, id, watch, batch)
+          }
+        }
+      })().finally(() => resuming = undefined)
+    }
+    let work: Promise<void>[] = []
+    for (let { sink, id, watch } of unasked()) {
+      let asked = ask(sink, id, watch, batch)
+      if (opts.renewAt) work.push(asked)
+    }
+    return joined(work)
+  }
   return {
     open: (sink, id, line, read, writer) => {
       // The subscription is registered before its read settles, so a later
@@ -193,18 +226,7 @@ export let reached = (
       }
       return joined(work)
     },
-    resume: () => {
-      let batch = reader()
-      let work: Promise<void>[] = []
-      for (let [sink, mine] of held) {
-        for (let [id, watch] of mine) {
-          if (watch.asked) continue
-          let asked = ask(sink, id, watch, batch)
-          if (opts.renewAt) work.push(asked)
-        }
-      }
-      return joined(work)
-    },
+    resume,
     watching: () => [...held.values()].some((mine) => mine.size > 0),
     close: (sink, id) => {
       let mine = held.get(sink)
