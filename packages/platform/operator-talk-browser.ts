@@ -17,6 +17,7 @@
 import type { Client, Watch } from '@yaks/client'
 import { pageGraph } from './page-graph.ts'
 import {
+  type Hearing as Caption,
   operatorTalk,
   operatorTalkWords,
   type Talk,
@@ -25,7 +26,7 @@ import {
 import { VIEW, VIEWED } from './talk-views.ts'
 
 /** What the conversation's row says. */
-export type Heard = Talk & Told & { typing: string }
+export type Heard = Talk & Told & { typing: string; captions: Caption[] }
 
 /** Where a conversation is heard: the tab's page graph, and the element it
  * is drawn in, watched only while the view that holds it shows. */
@@ -64,11 +65,18 @@ export let pageTalk = (
     } else if (!hidden && !watch) {
       watch = graph.watch(
         line,
-        after == null ? undefined : { evaluate: 'server' },
+        { evaluate: 'server' },
       )
-      off = watch.subscribe(([row]) => {
+      off = watch.subscribe((rows) => {
+        let row = rows.find((b) => b.operatorTalk)
         if (!row?.operatorTalk) return
-        for (let fn of heard) fn(row.operatorTalk as Heard)
+        let captions = rows.flatMap((b) =>
+          b.operatorHearing ? [b.operatorHearing as Caption] : []
+        )
+        let said = row.operatorTalk as Talk & Told & { typing: string }
+        for (let fn of heard) {
+          fn({ ...said, captions })
+        }
       })
     }
   }

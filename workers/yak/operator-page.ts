@@ -3376,7 +3376,7 @@ let hear = (o) => {
   talk.heard(o)
   dates(document)
   if (reading) heard.push(o.at)
-  doing(o.doing)
+  doing(o.caption ? talk.doing() : o.doing)
   keepChat()
 }
 // The conversation's row (@yaks/platform/operator-talk): answered whole as
@@ -3401,6 +3401,7 @@ let unhear = conversation.hear((told) => {
       read().catch(unread)
     }
   }
+  talk.hearing(told.captions)
   if (!told.typing) return void (replying = '')
   let mark = told.writingChat
   if (told.typing == replying || talk.task() != (mark?.root ?? told.writing) && talk.task() != told.writing) return

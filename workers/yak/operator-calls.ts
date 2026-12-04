@@ -32,6 +32,7 @@
 import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import { SLUG } from '@yaks/platform/names'
+import type { VoiceLine } from '@yaks/platform/operator-talk'
 import { refusedSpend } from '@yaks/platform/standing'
 import {
   BROWSER_VOICE,
@@ -399,7 +400,8 @@ export type Talk = Around & {
     signal?: AbortSignal,
   ) => Promise<ReadableStream<Uint8Array>>
   /** Each line spoken to the caller, or heard from them. */
-  note?: (text: string, said: boolean) => Promise<void>
+  note?: (text: string, said: boolean, key?: string) => Promise<void>
+  hearing?: Told['hearing']
   /** what is said, one after another, when a caller's turn has had no
    * answer for `wait` milliseconds */
   ack?: string[]
@@ -431,7 +433,8 @@ export type Talking = Around & {
   recent?: () => Promise<string>
   /** each line said on the call, the caller's or (`said`) the model's, for
    * their conversation, settled once it is kept there */
-  note: (text: string, said: boolean) => Promise<void>
+  note: NonNullable<Talk['note']>
+  hearing?: Talked['hearing']
   /** that someone asked for notes of the call (`TAKE_NOTES`), kept so they
    * are written once it ends */
   notes?: () => Promise<void>
@@ -750,7 +753,8 @@ export let converse = (o: Talk): Call => {
       feedback.clear()
       c.clear()
     },
-    end: ({ text }) => {
+    hearing: o.hearing,
+    end: ({ text, key }) => {
       if (!text || c.over()) return
       c.stopped()
       feedback.begin()
@@ -765,7 +769,7 @@ export let converse = (o: Talk): Call => {
           speak(ack[acks++ % ack.length], false)
         })
       }
-      let heard = o.note?.(text, false)
+      let heard = o.note?.(text, false, key)
       let requested = heard
         ? heard.catch(c.report).then(() => o.ask(text))
         : o.ask(text)
@@ -940,10 +944,10 @@ export let talking = (o: Talking): Call => {
   // the order it was said: once the response ends, or before what it asks
   // the Operator, so the caller's words come before the request made of
   // them. What it says of an answer is what the caller heard of it.
-  let lines: { text: string; said: boolean }[] = []
+  let lines: { text: string; said: boolean; key?: string }[] = []
   let kept = Promise.resolve()
   let keep = () => {
-    for (let l of lines.splice(0)) kept = o.note(l.text, l.said)
+    for (let l of lines.splice(0)) kept = o.note(l.text, l.said, l.key)
     return kept
   }
   let c = carry(
@@ -1000,15 +1004,14 @@ export let talking = (o: Talking): Call => {
       if (!asking) activity('listening')
     }
   }
-  let line = (text: string, said: boolean) => {
-    lines.push({ text, said })
-    if (said || o.activity) void keep()
+  let line = (text: string, said: boolean, key?: string) => {
+    lines.push({ text, said, key })
+    if (said || o.activity || o.hearing) void keep()
   }
   let looks = new Map((o.looks ?? []).map((l) => [l.name, l]))
   // What the caller asked, in their words, put to the Operator: its answer
   // comes through `answered`.
-  let ask = async (request: string) => {
-    let input = o.verbatim && latest ? latest : request
+  let ask = async (input: string) => {
     c.acked()
     asking = true
     let answer!: (text: string) => void
@@ -1038,9 +1041,11 @@ export let talking = (o: Talking): Call => {
       feedback.begin()
       activity('working')
     },
-    heard: (text) => {
+    hearing: o.hearing &&
+      ((text, key) => o.hearing!(text && who ? `${who}: ${text}` : text, key)),
+    heard: (text, key) => {
       latest = text
-      line(who ? `${who}: ${text}` : text, false)
+      line(who ? `${who}: ${text}` : text, false, key)
     },
     said: (text) => line(text, true),
     done: () => {
@@ -1088,7 +1093,8 @@ export let talking = (o: Talking): Call => {
             })
         }
         let { request } = JSON.parse(args) as { request?: string }
-        return { text: await ask(String(request ?? '')), from: 'the Operator' }
+        let input = o.verbatim && latest ? latest : String(request ?? '')
+        return { text: await ask(input), from: 'the Operator' }
       }, speaking !== false && name != TAKE_NOTES.name),
     delegate: (request, speaking) =>
       working(async () => ({
@@ -1377,8 +1383,10 @@ export let calling = async (
         ended,
         turns,
       }))
-      // Notes asked of it are written from every line it kept.
+      // The final words are saved before the unfinished captions are cleared.
+      for (let key of captions.keys()) hearing('', key)
       await noted
+      // Notes asked of it are written from every line it kept.
       let asked = await notesOf(operator.store, space, ticket, ticket.call)
         .catch((e) => defect(e, CALL))
       if (asked) await armed()
@@ -1388,9 +1396,37 @@ export let calling = async (
   // A talking model's call, line by line, kept in order: where it began,
   // then what was said on it.
   let noted = Promise.resolve()
+  let captions = new Map<string | undefined, VoiceLine>()
+  let notify = operator.hearing?.({ person: ticket.person }, space)
+  let hearing = (text: string, key?: string) => {
+    if (!notify) return
+    let line = captions.get(key)
+    if (!text.trim()) {
+      if (!line) return
+      captions.delete(key)
+    } else if (!line) {
+      line = {
+        line: mint(),
+        call: ticket.call,
+        via: ticket.via,
+        app: ticket.browser?.app,
+      }
+      captions.set(key, line)
+    }
+    let current = line
+    noted = noted.then(() => notify(current, text)).catch((e) =>
+      defect(e, CALL)
+    )
+  }
   let keeping = (
     text: string,
-    o: { said?: boolean; began?: boolean; notes?: boolean; heard?: boolean },
+    o: {
+      said?: boolean
+      began?: boolean
+      notes?: boolean
+      heard?: boolean
+      caption?: string
+    },
   ) => {
     let app = ticket.browser?.app
     let kept = noted.then(() =>
@@ -1407,6 +1443,15 @@ export let calling = async (
   let note = (text: string, o: Parameters<typeof keeping>[1]) => {
     keeping(text, o)
     return noted
+  }
+  let transcribed = (text: string, said: boolean, key?: string) => {
+    let caption = said ? undefined : captions.get(key)?.line
+    if (caption) captions.delete(key)
+    return note(text, {
+      said,
+      ...caption ? { caption } : {},
+      ...!said && others?.heard() ? { heard: true } : {},
+    })
   }
   let localZone = ticket.room ? undefined : async () => {
     let [{ kept }, { zoneOf }] = await Promise.all([
@@ -1505,7 +1550,8 @@ export let calling = async (
         ...around,
         ...more,
         ask: asking(setup.model, ticket.call),
-        note: (text, said) => note(text, { said }),
+        note: transcribed,
+        hearing,
         ack: ACKS,
       })
     },
@@ -1522,11 +1568,8 @@ export let calling = async (
         recent: () => recentText(glance),
         // Behind a talking model the Operator answers with the fastest model.
         ask: asking(CALL_MODELS[0], ticket.call),
-        note: (text, said) =>
-          note(text, {
-            said,
-            ...!said && others?.heard() ? { heard: true } : {},
-          }),
+        note: transcribed,
+        hearing,
         notes: () => keeping('', { notes: true }),
         tools: own,
         talk,

@@ -459,6 +459,50 @@ test('a conversation’s watch in another space is answered with nothing', async
   }
 })
 
+test('voice words stream privately, and only their own final line settles their bubble', async () => {
+  let mine = await socket(ada, operatorTalk(space, adas.root))
+  let other = await socket(bea, operatorTalk(space, beas.root))
+  let line = { call: id(), line: id(), via: 'browser' }
+  let next = { ...line, line: id() }
+  try {
+    await frames.hearing(adas.root, line, 'Move my')
+    let first = mine.at(-1)!
+    let [row] = first.bundles as Bundle[]
+    equal(row.operatorHearing, { ...line, task: adas.root, text: '' })
+    await frames.hearing(adas.root, line, 'Move my booking')
+    let tail = mine.at(-1)!
+    equal((tail.transient as { text?: string }[])[0]?.text, ' booking')
+    await frames.hearing(adas.root, next, 'And')
+    let [second] = mine.at(-1)!.bundles as Bundle[]
+    await write([{
+      entity: { eid: line.line },
+      entry: { session: adas.root },
+      notice: {},
+      channel: { name: 'browser' },
+      operator_call: { call: line.call, via: line.via },
+      content: { body: 'Move my booking, please.' },
+    }])
+    await frames.tell(adas.root, line.line)
+    let last = mine.at(-1)!
+    equal(last.gone, [row.entity.eid])
+    let [control] = last.bundles as Bundle[]
+    let step = (control.operatorTalk as Told).step
+    equal(
+      (step?.lines as Lines).entries.find((e) => e.entity.eid == line.line)
+        ?.content,
+      {
+        body: 'Move my booking, please.',
+      },
+    )
+    equal(other.length, 1)
+    await frames.hearing(adas.root, next, '')
+    equal(mine.at(-1)?.gone, [second.entity.eid])
+  } finally {
+    await door.close(mine.ws)
+    await door.close(other.ws)
+  }
+})
+
 test('the conversation’s reset recovers an app navigation that landed while its socket was away', async () => {
   let { root, line } = await conversation(ada)
   let said = (

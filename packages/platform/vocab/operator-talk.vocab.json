@@ -1,6 +1,39 @@
 {
   "$id": "urn:uuid:191c9963-c7a0-4b05-b7f5-19ac61da9b06",
   "$defs": {
+    "operatorHearing": {
+      "$id": "urn:uuid:6047d208-e7f8-43f4-9018-8c7667603222",
+      "component": true,
+      "type": "object",
+      "description": "The transient text of one voice utterance, on the Operator conversation's watch until the final line is saved.",
+      "properties": {
+        "line": {
+          "$id": "urn:uuid:0d32f7ae-1fb0-46f8-9bdc-599cbd741216",
+          "type": "string"
+        },
+        "task": {
+          "$id": "urn:uuid:21afc2ba-4e68-4f2a-a254-9c2528a5358d",
+          "type": "string"
+        },
+        "call": {
+          "$id": "urn:uuid:c46614f3-1c33-4045-9228-766efb5976bc",
+          "type": "string"
+        },
+        "via": {
+          "$id": "urn:uuid:1f61a2a2-5c47-4b54-aeef-c53cfc3f1724",
+          "type": "string"
+        },
+        "app": {
+          "$id": "urn:uuid:0b8f222a-9983-449f-a553-985c0d470efd",
+          "type": "string"
+        },
+        "text": {
+          "$id": "urn:uuid:ba9a5b0e-32e3-4d6e-b192-ba90951c8580",
+          "type": "string"
+        }
+      },
+      "required": ["line", "task", "call", "via", "text"]
+    },
     "operatorTalk": {
       "$id": "urn:uuid:c6a91ea5-60fd-43af-9bcc-6a991b09c2ce",
       "component": true,

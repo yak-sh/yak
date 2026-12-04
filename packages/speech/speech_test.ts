@@ -222,6 +222,73 @@ test('a stream sends what it heard once open, tells turns, and prices its second
   equal(told, ['start', { speaker: 0, text: 'Book it', from: 0.25, to: 1 }])
 })
 
+test('Flux revises the partial wording before finalizing the same turn', () => {
+  let s = socket()
+  let partials: [string, string | undefined][] = []
+  let finals: [string, string | undefined][] = []
+  let stream = turns({
+    provider: DEEPGRAM,
+    key: 'k1',
+    format: { encoding: 'linear16', rate: 16000 },
+    open: s.open,
+    told: {
+      hearing: (text, key) => partials.push([text, key]),
+      end: ({ text, key }) => finals.push([text, key]),
+    },
+  })
+  s.fire('open')
+  let hear = (event: string, transcript: string) =>
+    s.fire(
+      'message',
+      JSON.stringify({ type: 'TurnInfo', event, transcript, turn_index: 7 }),
+    )
+  hear('Update', 'Flash car')
+  hear('Update', 'Flash Cards')
+  equal(partials, [['Flash car', '7'], ['Flash Cards', '7']])
+  equal(finals, [])
+  hear('EndOfTurn', 'Flash Cards.')
+  equal(finals, [['Flash Cards.', '7']])
+  stream.close()
+})
+
+test('Realtime transcription keeps partials and finals associated by item', () => {
+  let s = socket()
+  let partials: [string, string | undefined][] = []
+  let finals: [string, string | undefined][] = []
+  let stream = turns({
+    provider: OPENAI,
+    key: 'k1',
+    format: { encoding: 'linear16', rate: 24000 },
+    open: s.open,
+    told: {
+      hearing: (text, key) => partials.push([text, key]),
+      end: ({ text, key }) => finals.push([text, key]),
+    },
+  })
+  s.fire('open')
+  let hear = (kind: string, item_id: string, words: object = {}) =>
+    s.fire(
+      'message',
+      JSON.stringify({
+        type: 'conversation.item.input_audio_transcription.' + kind,
+        item_id,
+        ...words,
+      }),
+    )
+  hear('delta', 'first', { delta: 'Make' })
+  hear('delta', 'second', { delta: 'Next' })
+  hear('delta', 'first', { delta: ' it' })
+  equal(partials, [['Make', 'first'], ['Next', 'second'], ['Make it', 'first']])
+  equal(finals, [])
+  hear('completed', 'second', { transcript: 'Next time.' })
+  hear('completed', 'first', { transcript: 'Make it so.' })
+  hear('delta', 'third', { delta: 'Uh' })
+  hear('failed', 'third')
+  equal(finals, [['Next time.', 'second'], ['Make it so.', 'first']])
+  equal(partials.slice(-2), [['Uh', 'third'], ['', 'third']])
+  stream.close()
+})
+
 test('a meeting’s stream tells its speakers apart, and the turns it still heard once ended', async () => {
   let s = socket()
   let told: unknown[] = []
@@ -1049,6 +1116,7 @@ test('OpenAI’s webhook says which call rang, with its headers', () => {
 test('GPT-Live is started, takes its own turns, keeps each side’s words as lines, and hands work over', async () => {
   let s = socket()
   let told: unknown[] = []
+  let partials: string[] = []
   let done = 0
   let stream = talk({
     provider: OPENAI,
@@ -1059,6 +1127,7 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
     open: s.open,
     told: {
       stopped: (ago) => told.push(`stopped ${ago}`),
+      hearing: (text) => partials.push(text),
       heard: (text) => told.push({ heard: text }),
       said: (text) => told.push({ said: text }),
       done: () => void done++,
@@ -1094,6 +1163,8 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
   stream.send(new Uint8Array(3200).fill(0xff))
   event({ type: 'session.input_transcript.delta', delta: ' Move it' })
   event({ type: 'session.input_transcript.delta', delta: ' to Friday.' })
+  equal(partials, [' Move it', ' Move it to Friday.'])
+  equal(told, [])
   event({ type: 'session.output_audio.delta', delta: '//8=' })
   event({ type: 'session.output_audio.delta', delta: 'EBA=' })
   for (
@@ -1155,6 +1226,47 @@ test('GPT-Live keeps its final reply while the caller stays quiet', async () => 
   equal(said, ['It’s ready.'])
   stream.close()
   equal(said, ['It’s ready.'])
+})
+
+test('GPT-Live settles a caller’s transcript in silence without an answer', async () => {
+  let s = socket()
+  let time = clock()
+  let partials: string[] = []
+  let finals: string[] = []
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1',
+    format: MULAW,
+    instructions: 'Listen.',
+    open: s.open,
+    time,
+    told: {
+      hearing: (text) => partials.push(text),
+      heard: (text) => finals.push(text),
+      call: () => Promise.resolve(''),
+      audio: () => {},
+    },
+  })
+  let event = (event: object) => s.fire('message', JSON.stringify(event))
+  let delta = (text: string) =>
+    event({ type: 'session.input_transcript.delta', delta: text })
+  s.fire('open')
+  event({ type: 'session.started' })
+  stream.send(new Uint8Array(8000).fill(0x10))
+  delta('Make a note')
+  stream.send(new Uint8Array(6400).fill(0xff))
+  await time.advance(300)
+  stream.send(new Uint8Array(8000).fill(0x10))
+  delta(' for Friday.')
+  await time.advance(600)
+  equal(partials, ['Make a note', 'Make a note for Friday.'])
+  equal(finals, [])
+  stream.send(new Uint8Array(6400).fill(0xff))
+  await time.advance(600)
+  equal(finals, ['Make a note for Friday.'])
+  stream.close()
+  equal(finals, ['Make a note for Friday.'])
 })
 
 test('GPT-Live opens on its first words, asked for as it starts and once it has, and hears a quiet line until it has said them and paused', () => {

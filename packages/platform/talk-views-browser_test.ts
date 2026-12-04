@@ -361,6 +361,7 @@ test('the conversation is watched only while it shows: while Updates shows, the 
         opened: 'o',
         n,
         typing: '',
+        captions: [],
       } satisfies Heard,
     }])
   equal(g.open, [line])

@@ -125,11 +125,22 @@ export type Ask = (path: string, init?: RequestInit) => Promise<Response>
  * voices a provider tells apart from 0, and is 0 throughout where it tells
  * none apart (its `speakers`); `from` and `to` are seconds into the audio,
  * where the provider says. */
-export type Turn = { speaker: number; text: string; from?: number; to?: number }
+export type Turn = {
+  speaker: number
+  text: string
+  from?: number
+  to?: number
+  key?: string
+}
 
 /** What one message on a turns stream means: the speaker started a turn,
  * turns ended (`ended`, in order), or the stream failed. */
-export type Cue = { start?: true; ended?: Turn[]; error?: string }
+export type Cue = {
+  start?: true
+  hearing?: { text: string; key?: string }
+  ended?: Turn[]
+  error?: string
+}
 
 /** What one message on a talk stream means. */
 export type Said = {
@@ -141,6 +152,8 @@ export type Said = {
   heard?: string
   /** the next of the caller's words, heard as they talk */
   hearing?: string
+  /** the provider's identity for the input utterance */
+  key?: string
   /** audio the model speaks, in the stream's format */
   audio?: Uint8Array
   /** what the model said, once said */
@@ -807,6 +820,8 @@ let stream = (
 export type Told = {
   /** they started talking: whatever is playing to them should stop */
   start?: () => void
+  /** their words so far in one utterance, empty if it was discarded */
+  hearing?: (text: string, key?: string) => void
   /** they finished a turn: what they said, who said it and when */
   end: (turn: Turn) => void
   /** the stream failed or closed before `close` was asked */
@@ -842,8 +857,10 @@ export let turns = (
     (data) => {
       let cue = read(data)
       if (cue.start) o.told.start?.()
+      if (cue.hearing) o.told.hearing?.(cue.hearing.text, cue.hearing.key)
       for (let turn of cue.ended ?? []) {
         if (turn.text) o.told.end(turn)
+        else o.told.hearing?.('', turn.key)
       }
       if (cue.error) o.told.lost?.(cue.error)
     },
@@ -888,8 +905,10 @@ export type Talked = {
   /** the caller stopped talking, `ago` seconds before now (none: now); the
    * model's answer is on its way */
   stopped?: (ago?: number) => void
+  /** the caller's words so far in one utterance, empty if discarded */
+  hearing?: (text: string, key?: string) => void
   /** what the caller said, once heard */
-  heard?: (text: string) => void
+  heard?: (text: string, key?: string) => void
   /** audio to play to the caller */
   audio: (bytes: Uint8Array) => void
   /** what the model said, once said */
@@ -1321,6 +1340,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
   // What the caller has said since they started talking, whether it stopped
   // the model, and whether the response it stopped is still sending audio.
   let hearing = '', over = false, hushed = false
+  let partials = new Map<string, string>()
   // Whether the caller's turn ended, whether they spoke since it last did,
   // and for how many seconds their audio has been quiet. `heard` is their
   // words last heard; `unheard`, that the turn's are still to come.
@@ -1387,7 +1407,15 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
           over = ended = unanswered = false
         }
         // Their words still heard once their turn ended are its own.
-        if (said.hearing) hearing += said.hearing
+        if (said.hearing) {
+          hearing += said.hearing
+          let text = hearing
+          if (o.told.hearing && said.key) {
+            text = (partials.get(said.key) ?? '') + said.hearing
+            partials.set(said.key, text)
+          }
+          o.told.hearing?.(text, said.key)
+        }
         if (said.hearing && !ended && !over && meant(hearing) >= OVER) {
           over = true
           if (busy) s.send(t.cancel), hushed = true
@@ -1396,7 +1424,9 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
         }
         if (said.stopped) end()
         if (said.heard != undefined) {
-          if (said.heard) o.told.heard?.(said.heard)
+          if (said.key) partials.delete(said.key)
+          if (said.heard) o.told.heard?.(said.heard, said.key)
+          else o.told.hearing?.('', said.key)
           heard = said.heard, unheard = false
           if (listening() && o.addressed?.(heard)) called = true
           if (pending && open(heard)) withdraw(), unanswered = true
@@ -1547,12 +1577,20 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // What the model is asked to say while the caller talks, sent once they
   // are `QUIET`: appended over their words, it can go unsaid.
   let talking = false, unsaid: string[] = []
+  let cancelHeard: (() => void) | undefined
   let cancelSaid: (() => void) | undefined
   let time = o.time ?? system
   let heard = () => {
+    cancelHeard?.()
+    cancelHeard = undefined
     let text = hearing.trim()
     hearing = ''
     if (text) o.told.heard?.(text), asked += ' ' + text, latest = text
+  }
+  let heardPause = () => {
+    if (!hearing || quiet < QUIET) return
+    cancelHeard?.()
+    cancelHeard = time.after(PAUSED * 1000, heard)
   }
   let said = () => {
     cancelSaid?.()
@@ -1597,13 +1635,15 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         if (x.hearing) {
           said()
           hearing += x.hearing
+          o.told.hearing?.(hearing)
+          heardPause()
           if (spoke && !interrupted && meant(hearing) >= OVER) {
             interrupted = true
             o.told.over?.()
           }
         }
         if (x.saying) {
-          heard()
+          if (quiet >= QUIET) heard()
           saying += x.saying
           spokenPause()
         }
@@ -1643,6 +1683,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
           heard(), said()
           let request = asked.trim()
           asked = ''
+          if (!request) continue
           Promise.resolve(
             o.told.delegate?.(
               request,
@@ -1662,6 +1703,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       }
     },
     (reason) => {
+      heard()
       said()
       o.told.lost?.(reason)
     },
@@ -1682,9 +1724,14 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       if (opens) audio = muted(audio, format)
       send(t.audio(audio))
       if (sounds(audio, format)) {
+        cancelHeard?.()
+        cancelHeard = undefined
         if (!spoke) interrupted = false
         spoke = talking = true, quiet = 0
-      } else quiet += audio.length / perSecond(format)!
+      } else {
+        quiet += audio.length / perSecond(format)!
+        if (!cancelHeard) heardPause()
+      }
       if (talking && quiet >= QUIET) {
         talking = false
         unsaid.splice(0).forEach(send)

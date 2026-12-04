@@ -19,7 +19,7 @@ import { pageDrafts } from './operator-drafts-browser.ts'
 import type { ChatMark } from './operator-replies.ts'
 import { pageTalk } from './operator-talk-browser.ts'
 import { turnClock } from './operator-timing-browser.ts'
-import { covers, operatorTalkWords } from './operator-talk.ts'
+import { covers, type Hearing, operatorTalkWords } from './operator-talk.ts'
 import {
   type PageContext,
   pageContext,
@@ -60,6 +60,7 @@ type Talk = {
   task: () => string | undefined
   latestReply: (app: string) => string | undefined
   heard: (step: ReplyStep) => void
+  hearing: (heard: Hearing[]) => void
   read: (html: string) => string[]
   typed: (text: string, mark?: ChatMark, shown?: () => void) => void
   sent: (request: string, text: string, files: string[]) => () => void
@@ -545,6 +546,7 @@ export let mountPanel = (
       }
       if (step?.task == root) movePage(step.go)
     }
+    talk.hearing(told.captions.filter((c) => c.app == app.slug))
     let mark = told.writingChat
     if (!told.typing || !mark) return void (writing = '')
     if (mark.root != root || mark.app != app.slug || told.typing == writing) {

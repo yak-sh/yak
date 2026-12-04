@@ -68,6 +68,7 @@ import {
 } from '@yaks/session'
 import { passes } from '@yaks/session/turn'
 import { derivedEid } from '@yaks/graph/identity'
+import type { VoiceLine } from '@yaks/platform/operator-talk'
 import { short } from '@yaks/id'
 import { CALLED, channelOf, HEARD, NOTED } from './operator-view.ts'
 import { cameBy } from './operator-draw.ts'
@@ -309,9 +310,10 @@ export type Options = {
   tools?: (ctx: Ctx, files: File[]) => Tool[]
   // Told each time a session moved (a step landed, words were given), so a
   // page watching it hears at once (the Builder object's socket).
-  tell?: (session: string) => void
+  tell?: (session: string, caption?: string) => void
   // Told each piece of a reply as the model writes it, once it is stored.
   typing?: (session: string, text: string, turns?: string[]) => void
+  hearing?: (session: string, line: VoiceLine, text: string) => void
   // Told when a model's step ends, its words written (before a tool call it
   // asked for, or its answer).
   stepped?: (session: string, willCall: boolean) => void | Promise<void>
@@ -4099,7 +4101,7 @@ export let operating = (
     await g.apply([
       ...fresh ? [fresh] : [],
       {
-        entity: { eid: crypto.randomUUID() },
+        entity: { eid: o.caption ?? crypto.randomUUID() },
         entry: {
           session,
           from: o.said
@@ -4122,7 +4124,17 @@ export let operating = (
         $actor: { by: o.said ? space.eid : held.person, via: session },
       },
     ], { trusted: true })
-    options.tell?.(session)
+    options.tell?.(session, o.caption)
+  }
+
+  let captioning: NonNullable<Operator['hearing']> = (held, space) => {
+    let session: Promise<string> | undefined
+    return async (line, text) => {
+      if (options.hearing) {
+        session ??= rootAt(store, space.eid, held.person)
+        options.hearing(await session, line, text)
+      }
+    }
   }
 
   // The person's one conversation, begun where it has not been: `fresh` is
@@ -4386,6 +4398,7 @@ export let operating = (
     begunWith,
     ask,
     note,
+    hearing: captioning,
     tools,
     chats,
     choose,
@@ -4531,6 +4544,7 @@ export type Operator = {
     text: string,
     o: {
       call: string
+      caption?: string
       said?: boolean
       began?: boolean
       via?: string
@@ -4539,6 +4553,11 @@ export type Operator = {
       heard?: boolean
     },
   ) => Promise<void>
+  /** Take interim text on the same conversation watch as model output. */
+  hearing?: (
+    held: Asker,
+    space: Space,
+  ) => (line: VoiceLine, text: string) => Promise<void>
   /** The tools the person's conversation is offered, for another model
    * working for them to call through the same reach: each `run` answers in
    * words, and refuses with a CallError as a tool does. */

@@ -1036,8 +1036,13 @@ export class Builder extends Durable {
         let operator = operating(store, this.#env, {
           tools: attachmentTools(this.#env),
           browsers: this.#lent,
-          tell: (session) => {
-            void frames.tell(session).catch((e) =>
+          tell: (session, caption) => {
+            void frames.tell(session, caption).catch((e) =>
+              caught(e, { request: 'operator socket' })
+            )
+          },
+          hearing: (session, line, text) => {
+            void frames.hearing(session, line, text).catch((e) =>
               caught(e, { request: 'operator socket' })
             )
           },

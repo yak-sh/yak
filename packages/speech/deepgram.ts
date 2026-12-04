@@ -38,6 +38,7 @@ type Info = {
   type?: string
   event?: string
   transcript?: string
+  turn_index?: number
   description?: string
   audio_window_start?: number | string
   audio_window_end?: number | string
@@ -75,10 +76,14 @@ let cueOf = (data: unknown): Cue => {
   if (info.type == 'Error') return { error: String(info.description) }
   if (info.type != 'TurnInfo') return {}
   if (info.event == 'StartOfTurn') return { start: true }
+  let key = info.turn_index == null ? {} : { key: String(info.turn_index) }
+  if (info.event == 'Update' && info.transcript != null) {
+    return { hearing: { text: info.transcript, ...key } }
+  }
   if (info.event != 'EndOfTurn') return {}
   // Flux words the seconds of the stream a turn took as strings.
   let from = Number(info.audio_window_start), to = Number(info.audio_window_end)
-  let end = { speaker: 0, text: info.transcript?.trim() ?? '' }
+  let end = { speaker: 0, text: info.transcript?.trim() ?? '', ...key }
   return { ended: [isNaN(from + to) ? end : { ...end, from, to }] }
 }
 

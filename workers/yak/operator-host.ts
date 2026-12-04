@@ -38,6 +38,7 @@ import {
   type TalkWatch,
   type Told,
 } from '@yaks/platform/operator-talk'
+import type { Hearing, VoiceLine } from '@yaks/platform/operator-talk'
 import { refuse } from './tool.ts'
 import { remove } from './operator-remove.ts'
 import { draftEid } from '@yaks/draft'
@@ -1900,7 +1901,47 @@ type Watch = {
   missed: boolean
   standing?: string
   typing?: { session: string; id: string; seq: number }
+  captions: Map<string, { seq: number; text: string }>
 }
+
+type Caption = Hearing & { person: string }
+
+let captionEid = (w: Watch, line: string) =>
+  derivedEid(`operator-hearing|${w.opened}|${line}`)
+
+let captionFrame = (w: Watch, c: Hearing) => {
+  let { line, task, call, via, app, text } = c
+  let entity = captionEid(w, line)
+  let old = w.captions.get(line)
+  let seq = (old?.seq ?? -1) + 1
+  let append = old && text.startsWith(old.text)
+  w.captions.set(line, { seq, text })
+  let transient: TransientFrame = {
+    id: entity,
+    entity,
+    component: 'operatorHearing',
+    property: 'text',
+    seq,
+    op: append ? 'append' : 'begin',
+    text: append && old ? text.slice(old.text.length) : text,
+  }
+  let bundle = !old
+    ? {
+      entity: { eid: entity },
+      operatorHearing: { line, task, call, via, app, text: '' },
+    }
+    : undefined
+  return { bundle, transient }
+}
+
+let clearCaption = (w: Watch, line?: string) => {
+  if (!line || !w.captions.delete(line)) return {}
+  let ids = [captionEid(w, line)]
+  return { gone: ids, transientReset: ids }
+}
+
+let hears = (w: Watch, c: Caption) =>
+  w.person == c.person && (w.talk.task == null || w.talk.task == c.task)
 
 /**
  * The person's conversations on this Operator, as their chat pages watch
@@ -1930,6 +1971,7 @@ export let operatorFrames = (
       turns?: string[]
     }
   >()
+  let captions = new Map<string, Caption>()
   let held = new Map<Sink, Map<string, Watch>>()
   let quiet: Opening[] = []
   let all = () => [...held.values()].flatMap((m) => [...m.values()])
@@ -1992,13 +2034,14 @@ export let operatorFrames = (
     frame: Record<string, unknown>,
     session?: string,
     go?: Go[],
+    caption?: string,
   ) => {
     for (let w of watches) {
       if (!w.ready) {
         w.missed = true
         continue
       }
-      let end = ending(w, session)
+      let end = caption ? [] : ending(w, session)
       w.n++
       let onward = go?.filter((move) => !covers(w.standing, move.at))
       send(w, {
@@ -2006,6 +2049,7 @@ export let operatorFrames = (
           step: onward?.length ? { ...frame, go: onward } : frame,
         })],
         ...end.length ? { transient: end } : {},
+        ...clearCaption(w, caption),
       })
     }
   }
@@ -2026,6 +2070,7 @@ export let operatorFrames = (
       n: 0,
       ready: false,
       missed: false,
+      captions: new Map(),
     }
     mine.set(id, w)
     let current = () => held.get(sink)?.get(id) === w
@@ -2057,22 +2102,34 @@ export let operatorFrames = (
       let stands = w.missed ? undefined : standing
       let [writing] = [...replies].filter(([, r]) => r.person == w.person)
       let hearing = writing && begin(w, writing[0])
+      let heard = [...captions.values()].filter((c) => hears(w, c))
+        .map((c) => captionFrame(w, c))
       w.ready = true
       send(w, {
-        bundles: [row(w, {
-          ...stands == null ? {} : { standing: stands },
-          ...talk.after != null ? { step: { task, go } } : {},
-          ...hearing
-            ? {
-              writing: hearing.writing,
-              writingChat: hearing.writingChat,
-              turns: hearing.turns,
-            }
-            : {},
-        })],
+        bundles: [
+          row(w, {
+            ...stands == null ? {} : { standing: stands },
+            ...talk.after != null ? { step: { task, go } } : {},
+            ...hearing
+              ? {
+                writing: hearing.writing,
+                writingChat: hearing.writingChat,
+                turns: hearing.turns,
+              }
+              : {},
+          }),
+          ...heard.flatMap((c) => c.bundle ? [c.bundle] : []),
+        ],
         reset: true,
         transientReset: [eid(w)],
-        ...hearing ? { transient: hearing.transient } : {},
+        ...hearing || heard.length
+          ? {
+            transient: [
+              ...hearing ? hearing.transient : [],
+              ...heard.map((c) => c.transient),
+            ],
+          }
+          : {},
       })
     }).catch((error) => {
       caught(error, { request: 'operator conversation watch' })
@@ -2130,9 +2187,10 @@ export let operatorFrames = (
     /** the watches of conversations (operator-api.ts) */
     talks,
     /** a session's step landed */
-    tell: (session: string) =>
+    tell: (session: string, caption?: string) =>
       inOrder(async () => {
-        replies.delete(session)
+        if (caption) captions.delete(caption)
+        else replies.delete(session)
         let watches = await ownersOf(session)
         if (!watches.length) return
         let { called, opens, threaded, slug } = await place()
@@ -2153,7 +2211,40 @@ export let operatorFrames = (
         // saying where the session stands after it.
         let at = stand(session, made.seq)
         for (let frame of made.own ? [made.frame, made.own] : [made.frame]) {
-          step(watches, { ...frame.operator, at }, session, made.go)
+          step(
+            watches,
+            { ...frame.operator, at, ...caption ? { caption } : {} },
+            session,
+            made.go,
+            caption,
+          )
+        }
+      }),
+    /** The caller's recognized words, before their final line lands. */
+    hearing: (session: string, voice: VoiceLine, text: string) =>
+      inOrder(async () => {
+        let old = captions.get(voice.line)
+        if (!text.trim()) {
+          if (!old) return
+          captions.delete(voice.line)
+          for (let w of all()) {
+            if (w.captions.has(voice.line)) send(w, clearCaption(w, voice.line))
+          }
+          return
+        }
+        if (old?.text == text) return
+        let person = old?.person ?? (await ownerOf(store, session))?.person
+        if (!person) return
+        let task = old?.task ?? await keyOf(store, session)
+        let heard = { ...voice, person, task, text }
+        captions.set(voice.line, heard)
+        for (let w of all()) {
+          if (!w.ready || !hears(w, heard)) continue
+          let f = captionFrame(w, heard)
+          send(w, {
+            ...f.bundle ? { bundles: [f.bundle] } : {},
+            transient: [f.transient],
+          })
         }
       }),
     /** words of a reply written in a session, stored, until its step lands */

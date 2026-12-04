@@ -5,6 +5,8 @@
 // DOM half of a module lives in its `-browser` file.
 import { createElement as h } from 'react'
 import type { AppView } from '@yaks/platform/operator-reply-view'
+import type { Hearing } from '@yaks/platform/operator-talk'
+import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { chatApp, type ChatMark } from '@yaks/platform/operator-replies'
 import type { MarkedApp } from '@yaks/platform/routes'
 import { hydrate, render } from '@yaks/react/draw'
@@ -211,14 +213,23 @@ export let mountTalk = (
   // gives them (@yaks/session `inputOf` of the request the page chose) until
   // a step or a read brings that line, or the send fails (`sent`).
   let going: Held['lines'] = []
+  let captions: Hearing[] = []
   let sending = (talk: Held): Held => {
     let ids = new Set(talk.lines.map((l) => l.id))
     going = going.filter((line) => !ids.has(line.id))
-    if (!going.length) return talk
+    let hearing = captions.filter((c) =>
+      c.task == talk.task && !ids.has(c.line)
+    )
+      .map((c) => ({
+        id: c.line,
+        uses: [c.line],
+        ...c.app ? { chat: { app: c.app } } : {},
+      }))
+    if (!going.length && !hearing.length) return talk
     return {
       ...talk,
-      lines: [...talk.lines, ...going],
-      ...talk.now ? {} : { now: 'Sending…', pending: true },
+      lines: [...talk.lines, ...going, ...hearing],
+      ...talk.now || !going.length ? {} : { now: 'Sending…', pending: true },
     }
   }
   let tree = ({ beside, ...talk }: Held) =>
@@ -379,20 +390,53 @@ export let mountTalk = (
     from: () => held?.from,
     /** a step's frame (operator-view.ts `frame`) */
     heard: (
-      o: { task: string; lines?: Lines; now?: string; doing?: string },
+      o: {
+        task: string
+        lines?: Lines
+        now?: string
+        doing?: string
+        caption?: string
+      },
     ) => {
       if (!held || o.task != held.task || !o.lines) return
-      typing = false
+      typing = !!o.caption && typing
       let next = heard(held, o.lines)
       let written = typingAt(held.task)
       held = {
         ...next,
-        lines: next.lines.filter((l) => l.id != written),
-        now: o.now ?? '',
-        pending: !!o.now,
-        ...o.doing ? { doing: o.doing } : {},
+        ...typing ? {} : {
+          lines: next.lines.filter((l) => l.id != written),
+          now: o.now ?? '',
+          pending: !!o.now,
+          ...o.doing ? { doing: o.doing } : {},
+        },
       }
       put(o.lines.entries, () => draw())
+    },
+    /** The caller's words so far, using the final line's id in the transcript. */
+    hearing: (heard: Hearing[]) => {
+      if (!held) return
+      let next = heard.filter((c) => c.task == held?.task && c.text.trim())
+      let was = new Map(captions.map((c) => [c.line, c.text]))
+      if (
+        next.length == captions.length &&
+        next.every((c) => was.get(c.line) == c.text)
+      ) return
+      captions = next
+      let lines = new Set(held.lines.map((l) => l.id))
+      put(
+        next.filter((c) => !lines.has(c.line) && was.get(c.line) != c.text).map(
+          (c) => ({
+            entity: { eid: c.line },
+            entry: { session: c.task },
+            notice: {},
+            operator_call: { call: c.call, via: c.via, app: c.app },
+            channel: { name: c.via == BROWSER_VOICE ? BROWSER_VOICE : 'voice' },
+            content: { body: c.text },
+          }),
+        ),
+        () => draw(),
+      )
     },
     /** a reply's words as written so far, until the step lands */
     typed: (text: string, chat?: ChatMark, shown?: () => void) => {

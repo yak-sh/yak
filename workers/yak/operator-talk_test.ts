@@ -142,6 +142,37 @@ test("a step's lines are drawn from the entries its frame sends, as the server d
   equal(p.talk.working(), false)
 })
 
+test('recognized voice text updates one caller bubble and the final line takes its place', () => {
+  using p = page([asked])
+  let c = {
+    line: 'voice-input',
+    task: 'task-1',
+    call: 'voice',
+    via: 'browser',
+    text: 'Move my',
+  }
+  let bubble = () => p.box.querySelector('#row-voice-input .Transcript_Bubble')
+  p.talk.hearing([c])
+  equal(bubble()?.textContent, 'Move my')
+  let provisional = p.box.querySelector('#row-voice-input')
+  p.talk.hearing([{ ...c, text: 'Move my booking' }])
+  equal(bubble()?.textContent, 'Move my booking')
+  let final = entry(c.line, 2, {
+    operator_call: { call: c.call, via: c.via },
+    content: { body: 'Move my booking, please.' },
+    channel: { name: 'browser' },
+    notice: {},
+  })
+  p.talk.heard({
+    ...frame('task-1', [asked, final], names, 1).operator,
+    caption: c.line,
+  })
+  p.talk.hearing([])
+  equal(bubble()?.textContent, 'Move my booking, please.')
+  equal(p.box.querySelectorAll('#row-voice-input').length, 1)
+  equal(p.box.querySelector('#row-voice-input') === provisional, true)
+})
+
 test('a tool in flight stays in the activity slot until its result joins the earlier step', () => {
   using p = page([asked, call, result])
   let again = entry('again', 4, {

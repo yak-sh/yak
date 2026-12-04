@@ -824,6 +824,20 @@ test('browser voice carries audio and the shared tool turn, and keeps the final 
   equal(c.done[0].ended, 'stop')
 })
 
+test('GPT-Live delegates all of a browser voice request even when its transcript has several lines', async () => {
+  let time = clock()
+  let c = talkingCall(false, { time, verbatim: true }, browserLine)
+  c.told().heard?.('Rename Card Box to Flash Cards')
+  c.told().heard?.('now.')
+  let answer = c.told().delegate!('Rename Card Box to Flash Cards now.')
+  await time.advance(0)
+  equal(c.asked, ['Rename Card Box to Flash Cards now.'])
+  c.call.answered('Renamed.')
+  equal(replyText(await answer), 'Renamed.')
+  c.frame('end')
+  await c.call.ended
+})
+
 test('voice tool work waits for the acknowledgement audio and a longer turn plays progress before its result', async () => {
   let time = clock()
   let audio: ReadableStreamDefaultController<Uint8Array>[] = []

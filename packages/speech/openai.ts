@@ -152,14 +152,35 @@ let parsed = (data: unknown): Event => {
  * )
  * ```
  */
-let cueOf = (data: unknown): Cue => {
-  let e = parsed(data)
-  if (e.type == 'input_audio_buffer.speech_started') return { start: true }
-  if (e.type == 'conversation.item.input_audio_transcription.completed') {
-    return { ended: [{ speaker: 0, text: e.transcript?.trim() ?? '' }] }
+let listening = () => {
+  let partials = new Map<string, string>()
+  return (data: unknown): Cue => {
+    let e = parsed(data)
+    let key = e.item_id ?? ''
+    if (e.type == 'input_audio_buffer.speech_started') return { start: true }
+    if (
+      e.type == 'conversation.item.input_audio_transcription.delta' && e.delta
+    ) {
+      let text = (partials.get(key) ?? '') + e.delta
+      partials.set(key, text)
+      return { hearing: { text, ...key ? { key } : {} } }
+    }
+    if (
+      e.type == 'conversation.item.input_audio_transcription.completed' ||
+      e.type == 'conversation.item.input_audio_transcription.failed'
+    ) {
+      partials.delete(key)
+      return {
+        ended: [{
+          speaker: 0,
+          text: e.transcript?.trim() ?? '',
+          ...key ? { key } : {},
+        }],
+      }
+    }
+    if (e.type == 'error') return { error: String(e.error?.message) }
+    return {}
   }
-  if (e.type == 'error') return { error: String(e.error?.message) }
-  return {}
 }
 
 // The quickest turns: a speaker's turn ends after this much silence.
@@ -220,7 +241,7 @@ export let OPENAI: Provider = {
         type: 'input_audio_buffer.append',
         audio: base64(bytes),
       }),
-    reader: () => cueOf,
+    reader: listening,
   }],
   speak: {
     voice: 'cedar',
@@ -279,7 +300,7 @@ export let OPENAI: Provider = {
           said.push({ stopped: true })
           break
         case 'conversation.item.input_audio_transcription.completed': {
-          said.push({ heard: e.transcript?.trim() ?? '' })
+          said.push({ heard: e.transcript?.trim() ?? '', key: e.item_id })
           let seconds = e.usage?.seconds
           if (e.usage?.type == 'duration' && seconds && seconds > 0) {
             said.push({ spent: seconds / 60 * TRANSCRIBE_MINUTE })
@@ -288,10 +309,10 @@ export let OPENAI: Provider = {
         }
         // Words not heard are none.
         case 'conversation.item.input_audio_transcription.failed':
-          said.push({ heard: '' })
+          said.push({ heard: '', key: e.item_id })
           break
         case 'conversation.item.input_audio_transcription.delta':
-          if (e.delta) said.push({ hearing: e.delta })
+          if (e.delta) said.push({ hearing: e.delta, key: e.item_id })
           break
         // What a response says before its answer is an item of its own.
         case 'response.output_item.added':

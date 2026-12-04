@@ -39,6 +39,16 @@ export type Talk = { space: string; task?: string }
 /** The conversation and the transcript position already rendered by the tab. */
 export type TalkWatch = Talk & { after?: string }
 
+/** One utterance streamed in the conversation. Its `line` is also the id
+ * of its final transcript entry. */
+export type VoiceLine = {
+  line: string
+  call: string
+  via: string
+  app?: string
+}
+export type Hearing = VoiceLine & { task: string; text: string }
+
 /** The line of `person`'s conversation `task` with the Operator of the space
  * `space`, or of none (a new chat). `after` is the tab's rendered standing. */
 export let operatorTalk = (
