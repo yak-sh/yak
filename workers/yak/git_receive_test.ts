@@ -70,7 +70,11 @@ let send = async (
       ...authenticated ? { cookie } : {},
     },
   })
-  return { status: response.status, text: await response.text() }
+  return {
+    status: response.status,
+    text: await response.text(),
+    timing: response.headers.get('server-timing') ?? '',
+  }
 }
 
 let make = () => {
@@ -400,6 +404,9 @@ test('one space push releases changed apps at each incoming SHA and preserves th
   assertStringIncludes(pages[0], '<h1>east three</h1>')
   assertStringIncludes(pages[1], '<h1>west two</h1>')
   assertEquals(oldSpace == sourceSpace, false)
+  // Both apps were live, so each release is moved by the push's record
+  // alone, with no fence written before it.
+  assertEquals(/\bfence;/.test(spacePush.timing), false)
 })
 
 test('a refused space push keeps the branch and both serving versions', () => {

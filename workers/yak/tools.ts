@@ -1753,7 +1753,7 @@ let published = async (
   who: Who,
   store: Door,
   release: string,
-  fence: string,
+  fence: string | null,
   files: Awaited<ReturnType<typeof staged>>,
   target?: Version,
   reload?: Reload,
@@ -2706,12 +2706,25 @@ export let released = async (
   // the reacquire just read is the first look: one with no fence on it is
   // taken as it stands.
   let looked = !!ctx.reopen
-  let standing: App, fence: string
+  let standing: App, fence: string | null
   if (deferred?.fence) {
     standing = app
     fence = deferred.fence
     if (standing.fence != fence) {
       throw refuse('conflict', 'the release hold moved; retry')
+    }
+  } else if (deferred && app.version) {
+    // A push to a live app takes no fence: it holds no draft, plants its
+    // words in a candidate store of their own, and its record moves the app
+    // row only as the push read it (versions.ts `releaseRecord`), so a
+    // release that went first refuses it rather than being overwritten.
+    // What it saves is a directory write on the way to live (D-499).
+    standing = app.fence
+      ? await waiting(ctx.dir, space, app, who, undefined, patience)
+      : app
+    fence = null
+    if (expectedVersion != null && standing.version != expectedVersion) {
+      throw refuse('stale', `v${expectedVersion} is no longer live`)
     }
   } else {for (;;) {
       standing = looked && !app.fence
@@ -2929,12 +2942,15 @@ export let released = async (
     )
     released = true
     if (deferred) {
-      deferred.cleanup(fence, () => unfenced(ctx.dir, standing, fence, who))
+      let held = fence
+      if (held) {
+        deferred.cleanup(held, () => unfenced(ctx.dir, standing, held, who))
+      }
     } else if (purged) await c.time('purge', () => purged)
     else background(purgePages(false))
     return out
   } finally {
-    if (!released) await unfenced(ctx.dir, standing, fence, who)
+    if (!released && fence) await unfenced(ctx.dir, standing, fence, who)
   }
 }
 
