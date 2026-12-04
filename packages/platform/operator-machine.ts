@@ -25,8 +25,10 @@ export const MACHINE_ONLY = 'machine-only'
 export let onMachine = (provider: unknown): boolean =>
   provider == MACHINE || provider == MACHINE_ONLY
 
-/** What a machine is asked for: a model for each provider it lends. */
-export type Lends = { model: string }[]
+/** What a machine is asked for: a model for each provider it lends, and the
+ * window, in tokens, the machine serves it with (`model.context`), which
+ * nothing on this side can list, since the machine answers only steps. */
+export type Lends = { model: string; context?: number }[]
 
 /** One way to answer a step: a model, the name it is asked under, and whether
  * the space pays for it (a hosted model) rather than the machine's owner. */

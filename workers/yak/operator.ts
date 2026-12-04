@@ -83,6 +83,7 @@ import {
   onward,
   type Price,
   type Request as Step,
+  windows,
 } from '@yaks/model'
 import { forwarding } from '@yaks/model/step'
 import { overloaded } from '@yaks/durable-object/resets'
@@ -2084,6 +2085,12 @@ export let operating = (
     let channel = said && cameBy(said).name
     return !!work?.occurrence || UNASKED.has(String(channel ?? ''))
   }
+  // The windows a machine serves its models with (config.ts
+  // `agents.machine`), which the machine, answering only steps, never lists.
+  let sized = agents.machine.map(({ model, context }) => ({
+    name: model,
+    context,
+  }))
   let machine = (only = false): Model => async (req) => {
     let session = only
       ? (await payerOf(store, req.call)).paying?.session
@@ -2095,6 +2102,10 @@ export let operating = (
         'No machine serves the person this conversation is with',
       )
     }
+    // Its model's row takes that window, so the conversation's next step
+    // compacts at half of it rather than half the window a row without one
+    // is given.
+    await windows(g, sized)
     return forwarding({ fetch })(req)
   }
   let implementations: Record<string, Model> = {

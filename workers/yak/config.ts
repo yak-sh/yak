@@ -16,6 +16,7 @@ import {
   toolFacets,
 } from '@yaks/platform/config'
 import { beside } from '@yaks/platform/facets'
+import type { Lends } from '@yaks/platform/operator-machine'
 import { memoryDoc } from '@yaks/memory/vocab'
 
 export let directoryConfig: Config = {
@@ -511,7 +512,7 @@ export let operatorProviders: Config = supplied('OPENAI_OPERATOR_API_KEY', true)
  * asks that machine for instead. */
 export let agents: {
   operator: { provider: string; model: string }[]
-  machine: { model: string }[]
+  machine: Lends
 } = {
   operator: [
     { provider: 'openai', model: 'gpt-6.2-sol' },
@@ -521,8 +522,11 @@ export let agents: {
   // What an Operator asks its person's own machine for, where they chose it
   // (operator-machine.ts): a model for each provider a machine lends, by the
   // model's own name, in the order asked. The machine says which of its
-  // providers answers each.
-  machine: [{ model: 'gpt-6-sol' }],
+  // providers answers each. Each window is the one the machine's provider
+  // lists for it (Codex, on a ChatGPT plan, serves gpt-6-sol 272,000 tokens):
+  // without it the conversation compacts at half the 128,000 a model with
+  // no window is given, a 30 s summary every dozen steps.
+  machine: [{ model: 'gpt-6-sol', context: 272_000 }],
 }
 
 /** What the Operator makes pictures with (operator-images.ts): a provider

@@ -5,8 +5,8 @@ import { assertEquals } from '@std/assert'
 import { graph, identityEid } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { modelDoc } from '@yaks/model'
-import { windows } from './runs.ts'
+import { modelDoc } from './vocab.ts'
+import { windows } from './windows.ts'
 
 // Two model rows, one with a window of its own.
 let models = loadVocab([modelDoc])

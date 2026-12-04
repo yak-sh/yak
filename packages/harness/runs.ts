@@ -24,7 +24,7 @@ import { edgeEid } from '@yaks/edge'
 import { BEST, type Runs } from '@yaks/graph/tools'
 import type { Host } from '@yaks/host'
 
-import { MODEL, PROVIDER } from '@yaks/model'
+import { MODEL, PROVIDER, windows } from '@yaks/model'
 import {
   absent,
   and,
@@ -217,30 +217,7 @@ let text = (call: Bundle, body: string): Bundle => ({
   output: { source: call.entity.eid },
 })
 
-import type { Listed } from '@yaks/model'
 export type { Listed } from '@yaks/model'
-
-/** Give each listed model's row the window its catalog says, where the row
- * has none of its own: a window set by hand stands. Answers each listed
- * model with the window its row now has. */
-export let windows = async (
-  graph: Graph,
-  models: Listed[],
-): Promise<Listed[]> => {
-  let eids = models.map((m) => identityEid(MODEL, [m.name]))
-  let rows = new Map(
-    (await graph.get(eids, [MODEL])).map((b) => [b.entity.eid, b[MODEL]]),
-  )
-  let own = (i: number) =>
-    Number((rows.get(eids[i]) as Comp | undefined)?.context) || undefined
-  let filled = models.flatMap((m, i) =>
-    rows.get(eids[i]) && !own(i) && m.context
-      ? [{ entity: { eid: eids[i] }, [MODEL]: { context: m.context } }]
-      : []
-  )
-  if (filled.length) await graph.apply(filled, { trusted: true })
-  return models.map((m, i) => ({ name: m.name, context: own(i) ?? m.context }))
-}
 
 // The sessions not over, the ones a caller most likely means: a graph holds
 // tens of thousands of finished ones, more than one answer may hold. The mark
