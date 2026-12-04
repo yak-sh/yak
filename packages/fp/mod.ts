@@ -240,6 +240,38 @@ export let lanes =
     return null
   }
 
+/// firstFound([1, 2, 3, 4], (n) => Promise.resolve(n > 2 ? n * 10 : null)) ~> 30
+/// firstFound([], () => Promise.resolve(1)) ~> null
+/// let asked: number[] = []
+/// let look = (n: number) => (asked.push(n), Promise.resolve(n == 4 ? 'd' : null))
+/// firstFound([1, 2, 3, 4, 5, 6, 7, 8], look) ~> 'd'
+/// asked -> [1, 2, 3, 4, 5, 6, 7]
+/**
+ * What `find` answers for the first of `items`, in order, that it answers
+ * anything for, else null. It looks in batches that double up to `most`, each
+ * batch at once: one look when the first item has it, and a long run of
+ * misses costs a few round trips rather than one per item.
+ */
+export let firstFound = async <T, R>(
+  items: Iterable<T>,
+  find: (item: T) => Promise<R | null>,
+  most = 8,
+): Promise<R | null> => {
+  let batch: T[] = [], size = 1
+  let look = async () => {
+    let found = (await Promise.all(batch.map(find))).find((r) => r != null)
+    batch = []
+    size = Math.min(size * 2, most)
+    return found ?? null
+  }
+  for (let item of items) {
+    if (batch.push(item) < size) continue
+    let found = await look()
+    if (found != null) return found
+  }
+  return batch.length ? await look() : null
+}
+
 let step = (x: unknown, f: Fn): unknown => after(x, (v) => v == null ? v : f(v))
 
 /// pipe(inc, inc)(2) -> 4

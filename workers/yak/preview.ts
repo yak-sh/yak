@@ -80,7 +80,7 @@ import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
 import { onHold } from './model-spend.ts'
 import { ModelError } from '@yaks/model'
-import { system } from '@yaks/fp'
+import { firstFound, system } from '@yaks/fp'
 import { BucketUnavailable } from '@yaks/blob'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
@@ -871,6 +871,9 @@ let following = async (
 // The last plan a page could have loaded. Writes can arrive before a page
 // asks for their state, so walk past those unbuilt states to the last built
 // one. Undoing the draft's writes ends at the serving release's source files.
+// Each state is a read of its index, so they are looked for several at once
+// (`firstFound`): a write is told after it lands, and a draft written many
+// times since its last build would otherwise wait a round trip per write.
 let reached = async (
   env: Env,
   space: Space,
@@ -881,16 +884,14 @@ let reached = async (
   if (!before) return news
   let raw = r2RawObjects(env.BLOBS)
   let plan = async () => {
-    for (let files of undone(before.files, newest(before.rows))) {
-      let index = await filesIn(
-        raw,
-        stateOf(space.store, app.eid, news.link, files),
+    let index = await firstFound(
+      undone(before.files, newest(before.rows)),
+      (files) => filesIn(raw, stateOf(space.store, app.eid, news.link, files)),
+    )
+    if (index) {
+      return pageInputs((path) =>
+        index[path] ? raw.read(addressed(index[path])) : Promise.resolve(null)
       )
-      if (index) {
-        return pageInputs((path) =>
-          index[path] ? raw.read(addressed(index[path])) : Promise.resolve(null)
-        )
-      }
     }
     return app.source
       ? pageInputs((path) => before.view.read(`${app.source}/${path}`))
