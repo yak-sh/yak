@@ -4,8 +4,8 @@
 // since is the rule's. Until none is left, the store is read by the
 // declarations themselves, never by a privacy it lacks: the store finds that
 // out for itself (@yaks/member personal.ts `stored`), so nothing here says the
-// pass is done. Each set of declarations is a rule of its own, named by their
-// hash, so a deploy that changes them owes the pass again.
+// pass is done. Each set of declarations is named by its hash, so a deploy
+// that changes them owes the pass again.
 import { line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
 import { declarationsOf, type Personal, privacy } from '@yaks/member'
@@ -20,10 +20,10 @@ let member = appConfig.plugins!.find((p) => used(p) == '@yaks/member')!
 let options = given(member) as { personal?: Personal; through?: Personal }
 
 /** The mark every privacy pass is named under, before its hash. */
-export let PRIVACY_MARK = 'yak/store/privacy/1'
+export let PRIVACY_MARK = 'yak/store/privacy/2'
 
-/** The passes for this vocabulary's declarations, one for each line its
- * stale entities are found by, so each batch is read from an index. They run
+/** The passes for this vocabulary's declarations, grouped into bounded reads
+ * that seek each source index. They run
  * in every app store: copies of the production stores proved that each
  * reader sees by the privacy the pass writes what the declarations showed
  * them (T-156154). */

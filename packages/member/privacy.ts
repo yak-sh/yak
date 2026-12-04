@@ -87,7 +87,7 @@ export type Privacy = {
     get: (eids: string[], comps: string[]) => Maybe<Bundle[]>,
     eids: string[],
   ) => Maybe<Bundle[]>
-  /** The lines stale entities are found by. */
+  /** Bounded disjunctions that find stale entities, one seek per arm. */
   stale: Built[]
   /** Whether a store holds no stale entity. */
   current: (read: Read) => Maybe<boolean>
@@ -222,16 +222,16 @@ export let privacy = (declared: Declared): Privacy => {
   /** The entities whose privacy is missing or was reckoned under other
    * declarations, as lines a store answers from an index each: what a pass
    * writes, and what a store must hold none of to be read by its privacy. */
-  let stale = [
+  let stale = fifties([
     ...bearing.map((c) => line`.${c}&!${PRIVACY}`),
     line`.${PRIVACY}.hash<${hash}`,
     line`.${PRIVACY}.hash>${hash}`,
-  ]
+  ]).map((group) => line`(${sub(joined(group, '|'))})`)
 
   // Ask for any stale identity. Ordering the matches or fetching their
   // components does extra work before the first scoped read.
-  let outstanding = fifties(stale).map((group) =>
-    line`(${sub(joined(group, '|'))})&.limit=1&.fields=entity.eid`
+  let outstanding = stale.map((group) =>
+    line`${sub(group)}&.limit=1&.fields=entity.eid`
   )
 
   /** Whether a store, read through `read`, holds no entity whose privacy is
