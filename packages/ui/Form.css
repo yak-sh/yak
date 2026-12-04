@@ -52,7 +52,7 @@
   overflow-wrap: anywhere;
 }
 .Form_Value-none {
-  color: var(--dim);
+  color: var(--muted);
 }
 /* A field people never see, which only a bot fills in: off the page and
    taking no room in it. */

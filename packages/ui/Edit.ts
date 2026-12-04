@@ -46,7 +46,7 @@ export let specimens = (): Specimen[] => [
     'Edit, a choice',
     h(
       Select,
-      { value: 'open' },
+      { value: 'open', 'aria-label': 'Status' },
       ['—', 'open', 'done'].map((v) => h(Edit.Option, { value: v }, v)),
     ),
   ],
@@ -54,7 +54,7 @@ export let specimens = (): Specimen[] => [
     'Edit-fit',
     h(
       Select,
-      { mod: 'fit', value: '' },
+      { mod: 'fit', value: '', 'aria-label': 'Add a component' },
       h(Edit.Option, { value: '' }, '+ component'),
     ),
   ],

@@ -63,6 +63,9 @@ export let sheet = (c: Colors): Sheet => ({
   ErrorNotice_Dismiss: { hidden: true },
 })
 
+// As wide as a dialog's line, so a notice beside it wraps as it would there.
+let wide = { inlineSize: '20rem', maxInlineSize: '100%' }
+
 export let specimens = (): Specimen[] => [[
   'Page error banner',
   h(ErrorNotice, null, 'People could not load. Refresh the page to try again.'),
@@ -101,7 +104,9 @@ export let specimens = (): Specimen[] => [[
   'Error beside an action',
   h(
     'div',
-    { style: { paddingBlockEnd: '5rem' } },
+    {
+      style: { ...wide, paddingBlockEnd: 'calc(4lh + var(--gap))' },
+    },
     h('span', null, 'Send invitation'),
     h(
       ErrorNotice.Slot,
@@ -113,7 +118,7 @@ export let specimens = (): Specimen[] => [[
   'Error at the foot of a dialog',
   h(
     Form,
-    null,
+    { style: wide },
     h(Form.Actions, null, h(Button, { type: 'button' }, 'Save')),
     h(
       ErrorNotice.Slot,

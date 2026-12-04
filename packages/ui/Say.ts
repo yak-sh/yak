@@ -44,7 +44,7 @@ export let specimens = (): Specimen[] => [
       {},
       h(
         'select',
-        { className: 'Edit Edit-fit' },
+        { className: 'Edit Edit-fit', 'aria-label': 'Edge' },
         h('option', { value: 'requires' }, 'requires'),
       ),
       h(Field, { value: '', placeholder: 'to (an id: T-12)' }),

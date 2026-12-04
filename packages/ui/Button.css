@@ -65,16 +65,15 @@
     opacity: 0.5;
     cursor: default;
   }
-  /* sent, and waiting on its answer */
+  /* sent, and waiting on its answer: its words say so, at full ink */
   &[aria-busy='true'] {
-    opacity: 0.6;
     cursor: progress;
     pointer-events: none;
   }
   :where([data-yak-kit]) &[aria-pressed='true'] {
     --button-line: var(--accent);
     --button-fill: color-mix(in srgb, var(--accent) 15%, var(--bg));
-    --button-ink: var(--accent);
+    --button-ink: var(--text);
   }
   :where(.KitGuide) &[data-example='hover'] {
     --button-fill: var(--soft);

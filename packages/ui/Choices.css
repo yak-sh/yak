@@ -1,7 +1,7 @@
 /* A list of choices: a raised box of rows, each a word in the code face and a
    muted note after it, the picked one lit. Where it floats is its host's. */
 .Choices {
-  min-width: min(18rem, 80vw);
+  min-width: min(18rem, 80vw, 100%);
   display: flex;
   flex-direction: column;
   background: var(--card);

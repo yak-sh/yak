@@ -85,15 +85,12 @@
   order: 0;
   justify-self: stretch;
 }
-.Save:where(:not(.Save-inline, .Save-sample)):has(> .ErrorNotice):not(:has(> .Save_Actions)) {
+.Save:where(:not(.Save-inline)):has(> .ErrorNotice):not(:has(> .Save_Actions)) {
   width: min(26rem, calc(100% - 2 * var(--gap)));
 }
 /* A save that worked says so, then fades before the bar goes. */
 .Save-done {
   animation: Save-fade 2.5s ease-in forwards;
-}
-.Save-done .Save_Count {
-  color: var(--positive, var(--text));
 }
 @keyframes Save-fade {
   60% {
