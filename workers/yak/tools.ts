@@ -1897,6 +1897,7 @@ let published = async (
           imports: before[IMPORTS]?.imports ?? {},
           subpaths: before[IMPORTS]?.subpaths ?? [],
           basis: before[IMPORTS]?.basis ?? '',
+          graph: before[IMPORTS]?.graph ?? {},
         },
       )
     })

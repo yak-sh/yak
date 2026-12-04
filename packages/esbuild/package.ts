@@ -19,12 +19,15 @@ import { COMPILER, Unexported } from './file.ts'
 import { packageOf } from './graph.ts'
 
 /** A compiled package: each export entry's specifier and the module it is,
- * every module by its file name (`<name>.js`, kept and served as is), and
- * the bare specifiers its modules import, which a page's map resolves. */
+ * every module by its file name (`<name>.js`, kept and served as is), the
+ * bare specifiers its modules import, which a page's map resolves, and what
+ * each module imports statically (`links`): the package's other modules by
+ * file name (`./<name>.js`), and bare specifiers, which a page preloads. */
 export type Compiled = {
   entries: Record<string, string>
   modules: Record<string, string>
   imports: string[]
+  links: Record<string, string[]>
 }
 
 let hex = (bytes: ArrayBuffer) =>
@@ -198,13 +201,28 @@ export let packageModules = async (
   )
   let modules: Record<string, string> = {}
   let imports = new Set<string>()
+  let links: Record<string, string[]> = {}
   for (let [file, code] of Object.entries(built.files)) {
     if (!file.endsWith('.js')) {
       modules[names[file]] = code
       continue
     }
     modules[names[file]] = linked(code, names)
-    for (let { n } of parse(code)[0]) if (n && packageOf(n)) imports.add(n)
+    let statics = new Set<string>()
+    for (let { n, d } of parse(code)[0]) {
+      if (!n) continue
+      let bare = packageOf(n)
+      if (bare) imports.add(n)
+      // -1 is a static import; a dynamic one loads only when it runs.
+      if (d != -1) continue
+      let to = bare
+        ? n
+        : n.startsWith('./') && names[n.slice(2)]
+        ? `./${names[n.slice(2)]}`
+        : undefined
+      if (to) statics.add(to)
+    }
+    links[names[file]] = [...statics].sort()
   }
   return {
     entries: Object.fromEntries(
@@ -212,6 +230,7 @@ export let packageModules = async (
     ),
     modules,
     imports: [...imports].sort(),
+    links,
   }
 }
 

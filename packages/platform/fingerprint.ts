@@ -31,6 +31,9 @@ export type Asset = {
   subpaths?: string[]
   /** At `IMPORTS`: the packages and aliases the map was made of. */
   basis?: string
+  /** At `IMPORTS`: what each module imports statically, which a page
+   * preloads: each script by `./<path>`, each package module by address. */
+  graph?: Record<string, string[]>
 }
 export type Assets = Record<string, Asset>
 

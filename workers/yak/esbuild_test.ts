@@ -1430,6 +1430,7 @@ test('a package version compiles once for the platform and is served immutable f
             entries: { kit: entry },
             modules: { [entry]: "import 'preact'; export let kit = 1" },
             imports: ['preact'],
+            links: { [entry]: ['preact'] },
             tarballs: {},
           })
       ),
@@ -1502,6 +1503,7 @@ test("a page's map names each package file its packages' modules import, each co
           entries: { [subpath ?? name]: file },
           modules: { [file]: 'export {}' },
           imports,
+          links: { [file]: imports },
           tarballs: {},
         })
       },
@@ -1553,6 +1555,15 @@ test("a page's map names each package file its packages' modules import, each co
     'ui',
   ])
   assertEquals(hashed!.subpaths, ['lucide/icons/plus.js', 'lucide/icons/x.js'])
+  // What a page preloads: main.ts, then ui's module, then lucide's files.
+  let at = (spec: string) => hashed.imports[spec]
+  assertEquals(hashed.graph, {
+    './main.ts': ['ui'],
+    [at('ui')]: ['lucide/icons/plus.js'],
+    [at('lucide/icons/plus.js')]: ['lucide/icons/x.js'],
+    [at('lucide/icons/x.js')]: ['lucide'],
+    [at('lucide')]: [],
+  })
   // The next release, of the same packages, takes that map as it stands.
   let next = await release("import { kit } from 'ui'\nlet n = 1", hashed)
   assertEquals([jobs, next.imports], [[], hashed.imports])
@@ -1582,6 +1593,8 @@ test('a space trying modules releases each script as its own, named in the page 
   assert(/^\/cookbook\/main\.ts\?v=[a-f0-9]{64}$/.test(main), main)
   assert(/^\/cookbook\/lib\/n\.ts\?v=[a-f0-9]{64}$/.test(lib), lib)
   assertStringIncludes(page, `src="${main}"`)
+  // What main.ts imports is asked for beside it, not after it arrives.
+  assertStringIncludes(page, `<link rel="modulepreload" href="${lib}">`)
   // A module answers at its own path, its imports as written.
   let got = await s.response(lib.slice('/cookbook/'.length))
   assertEquals(

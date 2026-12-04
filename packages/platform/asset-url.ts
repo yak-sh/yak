@@ -278,7 +278,76 @@ let imported = (
   return imports
 }
 
+/** Every module `from` reaches by static imports in a release's module
+ * graph (fingerprint.ts `Asset.graph`), `from` among them: a script by
+ * `./<path>`, a package module by its address, and a bare specifier
+ * followed to where `imports` maps it. One the map does not resolve is
+ * left out.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   reached(
+ *     { './a.ts': ['./b.ts', 'p'], './b.ts': ['./a.ts'], 'https://y/p.js': ['https://y/c.js', 'q'] },
+ *     { p: 'https://y/p.js' },
+ *     ['./a.ts'],
+ *   ),
+ *   ['./a.ts', './b.ts', 'https://y/p.js', 'https://y/c.js'],
+ * )
+ * ```
+ */
+export let reached = (
+  graph: Readonly<Record<string, readonly string[]>>,
+  imports: Readonly<Record<string, string>>,
+  from: readonly string[],
+): string[] => {
+  let seen = new Set<string>()
+  let visit = (node: string) => {
+    let at = node.startsWith('./') || node.includes('://')
+      ? node
+      : imports[node]
+    if (!at || seen.has(at)) return
+    seen.add(at)
+    for (let next of graph[at] ?? []) visit(next)
+  }
+  for (let node of from) visit(node)
+  return [...seen]
+}
+
 let mapJson = (map: unknown) => JSON.stringify(map).replaceAll('<', '\\u003c')
+
+// Each module a page's module scripts reach in its release's graph
+// (`reached`), as a modulepreload, so the browser asks for all of them beside
+// the first rather than one round of imports at a time. The scripts
+// themselves the page already asks for.
+let reaches = (
+  html: string,
+  mount: string,
+  bare: string,
+  reserved: (path: string) => boolean,
+  base: string,
+  assets: Assets,
+  imports: Record<string, string>,
+) => {
+  let graph = assets[IMPORTS]?.graph
+  if (!graph) return ''
+  let roots = [...html.matchAll(SCRIPT)].flatMap(([, attrs]) => {
+    let src = typeOf(attrs) == 'module' && attrOf(attrs, 'src')
+    let path = src && localAsset(src, mount, bare, reserved, base)?.path
+    let at = path && decodeURIComponent(path)
+    return at && assets[at]?.module ? [`./${at}`] : []
+  })
+  return reached(graph, imports, roots).flatMap((node) => {
+    if (roots.includes(node)) return []
+    let module = node.startsWith('./') && assets[node.slice(2)]?.module
+    let href = !node.startsWith('./')
+      ? node
+      : module
+      ? `${mount}${encoded(node.slice(2))}?v=${module}`
+      : null
+    return href ? [`<link rel="modulepreload" href="${esc(href)}">`] : []
+  }).join('')
+}
 
 /** Keep a page's local modules with its release: an import map's local
  * targets and scopes move to it, and what the page's scripts import by
@@ -310,10 +379,11 @@ export let assetMaps = (
     assets,
   )
   let named = imports[`${mount}api/client.js`]
+  let ahead = reaches(html, mount, bare, reserved, base, assets, imports)
   let preload = (map: Record<string, unknown>) =>
-    named && map[`${mount}api/client.js`] == named
+    (named && map[`${mount}api/client.js`] == named
       ? `<link rel="modulepreload" href="${named}">`
-      : ''
+      : '') + ahead
   let merged = false
   let move = (url: string) =>
     mapUrl(url, mount, bare, release, reserved, base, assets)

@@ -93,6 +93,7 @@ test('a package version compiles once, and its record is written after its modul
       entries: { kit: `${'a'.repeat(64)}.js` },
       modules: { [`${'a'.repeat(64)}.js`]: 'export let kit = 1' },
       imports: [],
+      links: {},
     }))
   let { entries } = await keptPackage(store, 'kit@1.0.0', compile)
   assertEquals(

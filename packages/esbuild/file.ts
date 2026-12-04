@@ -196,16 +196,18 @@ export class Unexported extends Error {
 }
 
 /** What is kept of a package's compile: each entry's specifier and its
- * module file, and the bare specifiers its modules import. */
+ * module file, the bare specifiers its modules import, and what each module
+ * imports statically (@yaks/esbuild/package `Compiled`). */
 export type KeptPackage = {
   entries: Record<string, string>
   imports: string[]
+  links: Record<string, string[]>
 }
 
 /** A package version's entries and imports, compiled once for the platform:
  * read from its record in `store`, or compiled, every module kept, and then
  * the record, so a record names only modules that are there. A record from
- * before it said its imports is compiled again. */
+ * before it said its imports and links is compiled again. */
 export let keptPackage = async (
   store: Kept,
   key: string,
@@ -215,8 +217,8 @@ export let keptPackage = async (
   let record = `${prefix}${await packageName(key)}.json`
   let held = await store.read(record)
   let was = held && JSON.parse(new TextDecoder().decode(held))
-  if (was?.entries && was.imports) return was
-  let { entries, modules, imports } = await compile()
+  if (was?.entries && was.imports && was.links) return was
+  let { entries, modules, imports, links } = await compile()
   let queue = Object.entries(modules)
   let work = async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
@@ -224,7 +226,7 @@ export let keptPackage = async (
     }
   }
   await Promise.all(Array.from({ length: 6 }, work))
-  let kept = { entries, imports }
+  let kept = { entries, imports, links }
   await store.put(record, new TextEncoder().encode(JSON.stringify(kept)))
   return kept
 }
@@ -271,7 +273,7 @@ export let servedModule = async (
  * import { assertEquals } from '@std/assert'
  * assertEquals(
  *   bareMap(
- *     [{ entries: { preact: 'a.js', 'preact/compat': 'b.js' }, imports: [] }],
+ *     [{ entries: { preact: 'a.js', 'preact/compat': 'b.js' } }],
  *     { react: 'preact/compat', 'react-dom': 'preact/compat', x: 'gone' },
  *     'https://yaks.app',
  *   ),
@@ -285,7 +287,7 @@ export let servedModule = async (
  * ```
  */
 export let bareMap = (
-  packages: KeptPackage[],
+  packages: Pick<KeptPackage, 'entries'>[],
   aliases: Readonly<Record<string, string>> = {},
   origin: string,
 ): Record<string, string> => {
@@ -300,3 +302,73 @@ export let bareMap = (
   }
   return map
 }
+
+// Each static import a script writes: `import … from 'x'`, `export … from
+// 'x'` and `import 'x'`. Never `import type`, which compiles to nothing, or
+// `import('x')`, which loads only when it runs.
+let STATIC =
+  /(?:^|[;\n}])\s*(?:import|export)\s+(?!type\s)(?:[^'"();]*?\bfrom\s*)?(['"])([^'"\n]+)\1/g
+
+/** What an app's script at `path` imports statically, as a release's module
+ * graph names it: another of the app's `scripts` as `./<path>` from the
+ * app's root, and a bare specifier as written. An address that is none of
+ * the app's scripts is left out.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   scriptLinks(
+ *     'ui/main.ts',
+ *     "import { a } from '../lib/a.ts'\nimport type { T } from './t.ts'\n" +
+ *       "export * from 'preact'\nlet later = () => import('./late.ts')",
+ *     new Set(['lib/a.ts', 'ui/t.ts', 'ui/late.ts']),
+ *   ),
+ *   ['./lib/a.ts', 'preact'],
+ * )
+ * ```
+ */
+export let scriptLinks = (
+  path: string,
+  text: string,
+  scripts: ReadonlySet<string>,
+): string[] => {
+  let out = new Set<string>()
+  for (let [, , spec] of text.matchAll(STATIC)) {
+    if (!/^\.\.?\//.test(spec)) {
+      if (!spec.startsWith('/') && !spec.includes(':')) out.add(spec)
+      continue
+    }
+    let to = decodeURIComponent(
+      new URL(spec, `https://app.invalid/${path}`).pathname.slice(1),
+    )
+    if (scripts.has(to)) out.add(`./${to}`)
+  }
+  return [...out]
+}
+
+/** Each kept module of `packages` by its address under `origin`, and what it
+ * imports statically: the package's other modules by their addresses, and
+ * bare specifiers as written (@yaks/esbuild/package `Compiled`).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   packageLinks([{ links: { 'a.js': ['./b.js', 'preact'] } }], 'https://y'),
+ *   { 'https://y/__m/a.js': ['https://y/__m/b.js', 'preact'] },
+ * )
+ * ```
+ */
+export let packageLinks = (
+  packages: Pick<KeptPackage, 'links'>[],
+  origin: string,
+): Record<string, string[]> =>
+  Object.fromEntries(
+    packages.flatMap(({ links }) =>
+      Object.entries(links).map(([file, to]) => [
+        `${origin}${MODULES_AT}${file}`,
+        to.map((t) =>
+          t.startsWith('./') ? `${origin}${MODULES_AT}${t.slice(2)}` : t
+        ),
+      ])
+    ),
+  )

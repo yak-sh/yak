@@ -43,6 +43,8 @@ import {
   type KeptPackage,
   keptPackage,
   packageKey,
+  packageLinks,
+  scriptLinks,
   type Source,
   Unexported,
 } from '@yaks/esbuild/file'
@@ -61,6 +63,7 @@ import { BUILT, type Files, LOCK, own } from '@yaks/platform/versions'
 import { script } from '@yaks/platform/files'
 import { digest } from '@yaks/graph/sha256'
 import { type Config, sourceOf } from './wrangler_app.ts'
+import { reached } from '@yaks/platform/asset-url'
 import { url } from '@yaks/platform/host'
 import { fillable, noted, valid as sharedPath } from './shared.ts'
 import { maker, RECORD, used } from './toolkit.ts'
@@ -511,6 +514,10 @@ export type Hashed = {
   /** What the map was made of: each package by its key, and the renderer's
    * aliases. A release made of the same takes the map of the one before. */
   basis: string
+  /** What each module imports statically, which a page preloads: each
+   * script by `./<path>` (`scriptLinks`), and each package module by its
+   * address (`packageLinks`). */
+  graph: Record<string, string[]>
 }
 
 /** Compile `files`' scripts one at a time, each once for the platform, read
@@ -583,25 +590,62 @@ export let hashedModules = async (
       .map(async (path) => [path, (await text(path))!] as const),
   )
   let wanted = bareIn(Object.fromEntries(fresh))
+  // Each script's static imports: those the release before read, where
+  // the script is the same at the same path, and the rest read now.
+  let texts = new Map(fresh)
+  let all = new Set(scripts)
+  let ownGraph = Object.fromEntries(
+    await Promise.all(scripts.map(async (path) => {
+      let was = previous?.graph?.[`./${path}`]
+      return [
+        `./${path}`,
+        was && previous!.modules[path] == named.get(path) ? was : scriptLinks(
+          path,
+          texts.get(path) ?? (await text(path))!,
+          all,
+        ),
+      ] as const
+    })),
+  )
+  // The release keeps the graph its scripts reach, every module in it with
+  // its own entry, a leaf's empty, so one missing was never reached.
+  let reach = (graph: Record<string, string[]>, imports: Hashed['imports']) =>
+    reached(graph, imports, Object.keys(ownGraph))
   if (standing && [...wanted].every((spec) => spec in standing.imports)) {
-    return { ...standing, modules: Object.fromEntries(named) }
+    let graph = { ...packagesOf(standing.graph), ...ownGraph }
+    let nodes = reach(graph, standing.imports)
+    if (nodes.every((node) => graph[node])) {
+      return {
+        ...standing,
+        modules: Object.fromEntries(named),
+        graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
+      }
+    }
   }
   let kept = await (keeping ?? keep())
   let subpaths = await subpathsOf(env, packages, kept, [
     ...wanted,
     ...previous?.subpaths ?? [],
   ])
+  let compiled = [...kept, ...subpaths.map(([, got]) => got)]
+  let imports = bareMap(compiled, setup.aliases, url(env))
+  let graph = { ...packageLinks(compiled, url(env)), ...ownGraph }
   return {
     modules: Object.fromEntries(named),
-    imports: bareMap(
-      [...kept, ...subpaths.map(([, got]) => got)],
-      setup.aliases,
-      url(env),
-    ),
+    imports,
     subpaths: subpaths.map(([spec]) => spec),
     basis,
+    graph: Object.fromEntries(
+      reach(graph, imports).map((node) => [node, graph[node] ?? []]),
+    ),
   }
 }
+
+// A graph's package modules, which are keyed by address, not `./<path>`.
+let packagesOf = (graph: Record<string, string[]> = {}) =>
+  Object.fromEntries(
+    Object.entries(graph).filter(([key]) => !key.startsWith('./')),
+  )
 
 /** TypeScript and JSX read as JavaScript by yak-esbuild, over the binding.
  * sucrase is in that Worker's upload rather than this one's, where every

@@ -35,7 +35,11 @@ let kit = installed({
 })
 
 test('each export is a module, and what they share is one chunk they import by its kept name', async () => {
-  let { entries, modules } = await packageModules(kit, 'kit', 'npm:kit@1.0.0')
+  let { entries, modules, links } = await packageModules(
+    kit,
+    'kit',
+    'npm:kit@1.0.0',
+  )
   assertEquals(Object.keys(entries), ['kit', 'kit/button'])
   let chunks = Object.keys(modules).filter((name) =>
     !Object.values(entries).includes(name)
@@ -47,6 +51,8 @@ test('each export is a module, and what they share is one chunk they import by i
     `./${chunks[0]}`,
     'kit',
   ])
+  // What each module imports statically, which a page preloads.
+  assertEquals(links[entries['kit/button']], [`./${chunks[0]}`, 'kit'])
 })
 
 test("a package's modules are named by its key, so another version is another name", async () => {
