@@ -271,11 +271,13 @@ test('a preview names the invalid wait and its range', async () => {
       [{ steps: [{ wait: 1.5 }] }, 'steps[0].wait', 1.5],
     ] as const
   ) {
-    await assertRejects(
+    let error = await assertRejects(
       () => agent.answer('app_preview', { space, app: 'shut', ...args }),
       Error,
-      `${field} takes 0–3000 ms in whole numbers. You sent ${wait}.`,
+      `${field} takes 0–3000 ms in whole numbers.`,
     )
+    assertStringIncludes(error.message, `You sent ${wait}.`)
+    assertStringIncludes(error.message, 'Longer waits are capped at 3000 ms.')
   }
 })
 

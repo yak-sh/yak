@@ -317,8 +317,10 @@ export let notMember = async (
   seats?: Seat[],
   write: boolean | 'owner' = false,
   target?: string,
+  fileAdvice = false,
 ) => {
-  let choices = target && !ctx.who?.space && !ctx.who?.spaceEid
+  let broad = !ctx.who?.space && !ctx.who?.spaceEid
+  let choices = target && broad
     ? (await ctx.dir.reachable(ctx.person)).filter((
       { space: other, app, role },
     ) =>
@@ -330,15 +332,22 @@ export let notMember = async (
       JSON.stringify({ space: space.slug, app: app.slug })
     )
     : []
+  let read = fileAdvice && broad && await admin(ctx)
+    ? `This call lists the app’s files for a platform admin.\napp_files ${
+      JSON.stringify({ space: space.slug, app: target, op: 'list' })
+    }\n`
+    : ''
   return new CallError(
     'access',
     `not a member of ${space.slug}.`,
-    (choices.length
-      ? `Retry with ${choices.sort().join(' or ')} as the target. `
-      : '') +
+    read +
+      (choices.length
+        ? `Retry with ${choices.sort().join(' or ')} as the target. `
+        : '') +
       `${await yours(
         ctx,
         seats,
+        fileAdvice,
       )} To get access to ${space.slug}, ask an owner to invite you with member_add ` +
       JSON.stringify({
         space: space.slug,
@@ -353,15 +362,22 @@ export let notMember = async (
 let yours = async (
   ctx: Pick<Ctx, 'dir' | 'person'>,
   seats?: Seat[],
-  direct = false,
+  active = false,
 ) => {
   let mine = seats ?? (ctx.person ? await ctx.dir.seats(ctx.person) : [])
+  let names = listed(
+    mine.filter(({ space }) => !active || !space.trashed)
+      .map(({ space }) => space.slug),
+  )
+  if (active && names) {
+    return `Your spaces are ${names}. Pass one as space, or call ${appList()} to see their apps.`
+  }
+  if (names) {
+    return `call ${appList()} without arguments to list all your spaces, or pass one of your space slugs as space. ` +
+      `Your spaces are ${names}.`
+  }
   return mine.length
-    ? (direct
-      ? ''
-      : `call ${appList()} without arguments to list all your spaces, or pass one of your space slugs as space. `) +
-      `Your spaces are ${listed(mine.map((s) => s.space.slug))}.` +
-      (direct ? ' Pass one of these slugs as space.' : '')
+    ? `Your spaces are in the trash. Call ${appList()} to see them.`
     : `you are a member of no space yet. Call ${appList()} to open your own space, ` +
       'sign up at ' +
       "https://yaks.app, or accept an invitation to someone's space."
@@ -819,6 +835,7 @@ let callerIn = async (
   app?: App | null,
   appGrant?: () => Promise<string[] | undefined>,
   target?: string,
+  fileAdvice = false,
 ) => {
   if (
     ctx.who?.spaceEid
@@ -861,6 +878,7 @@ let callerIn = async (
       undefined,
       write,
       target,
+      fileAdvice,
     )
   }
   if (
@@ -894,18 +912,26 @@ export let spaceRestoreHint = (slug: string, canRestore: boolean) =>
 // what nothing will serve or relaying a sleeping store's 404. Only the
 // trash's own doors reach past this: app_delete and app_restore for an app
 // (`inBin`), space_delete and space_restore for a space (`spaceBin`).
-let awake = async (ctx: Ctx, space: Space, who: Who, app?: App) => {
+let awake = async (
+  ctx: Ctx,
+  space: Space,
+  who: Who,
+  app?: App,
+  preview = false,
+) => {
   if (space.trashed) {
     // Administrative app access can stand in for an owner seat on the app
     // call. A space restore uses the role from the caller's space scope.
     let role = who.administrative
       ? await ctx.dir.role(space, ctx.person)
       : who.role
-    throw refuse(
+    let hint = preview && role != 'owner'
+      ? `ask an owner to call space_restore(space: '${space.slug}'), then retry app_preview`
+      : spaceRestoreHint(space.slug, role == 'owner')
+    throw new CallError(
       'conflict',
-      `${space.slug} is in the trash — ${
-        spaceRestoreHint(space.slug, role == 'owner')
-      }`,
+      `${space.slug} is in the trash — ${hint}`,
+      preview && role == 'owner' ? 'Then retry app_preview.' : undefined,
     )
   }
   if (app?.trashed) {
@@ -1082,6 +1108,7 @@ export let inAppFiles = (
 export let inPreviewApp = (ctx: Ctx, args: Args, write: boolean) =>
   reached(ctx, args, write, false, false, false, undefined, {
     allowMissing: false,
+    preview: true,
   })
 
 /** The app's data is open to its guests too. */
@@ -1123,7 +1150,7 @@ function reached(
   trash: boolean,
   rows: boolean,
   advice: 'first-deploy' | undefined,
-  files: { allowMissing: false },
+  files: { allowMissing: false; preview?: true },
 ): Promise<AppTarget>
 function reached(
   ctx: Ctx,
@@ -1143,7 +1170,7 @@ async function reached(
   trash: boolean,
   rows = false,
   advice?: 'first-deploy',
-  files?: { allowMissing: boolean },
+  files?: { allowMissing: boolean; preview?: true },
 ) {
   let selectedSpace: Space | undefined
   let selectedApp: App | undefined
@@ -1202,7 +1229,11 @@ async function reached(
               )
           : undefined,
         slug,
+        !!files,
       )
+      if (files?.preview && space.trashed) {
+        await awake(scope, space, who, undefined, true)
+      }
       if (refused) throw refused
       if (!app || app.space != space.eid) {
         if (files?.allowMissing) await awake(scope, space, who)

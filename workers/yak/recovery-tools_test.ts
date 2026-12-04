@@ -197,6 +197,37 @@ for (
   })
 }
 
+test('preview and file writes point only platform admins to cross-space file reads', async () => {
+  let admin = connector(k, k.owner.cookie)
+  let at = { space: other, app: 'shelf' }
+  for (
+    let [name, args] of [
+      ['app_preview', { screenshot: false, released: true }],
+      ['app_files', { op: 'write', path: 'index.html', content: 'changed' }],
+    ] as const
+  ) {
+    let refused = (caller: typeof admin) =>
+      throws(
+        () => caller.tool(name, { ...at, ...args }),
+        `not a member of ${other}`,
+      ) as Promise<Error>
+    let ordinary = await refused(editor)
+    let spaces = /Your spaces are ([^.]+)/.exec(ordinary.message)?.[1]
+    ok(spaces?.split(', ').includes(space), ordinary.message)
+    ok(!ordinary.message.includes('op":"list'), ordinary.message)
+    let privileged = await refused(admin)
+    let [, input] = /^app_files (\{.*\})$/m
+      .exec(privileged.message) ?? []
+    ok(input, privileged.message)
+    let listed = await admin.answer('app_files', JSON.parse(input))
+    ok(
+      (listed.value?.files as { path: string }[]).some((file) =>
+        file.path == 'index.html'
+      ),
+    )
+  }
+})
+
 test('a missing name in a space with only trashed apps points to its trash', async () => {
   let { message } = await throws(
     () => owner.tool('store_inspect', { space, app: 'note' }),

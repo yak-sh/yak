@@ -818,6 +818,7 @@ test(
       for (
         let [name, args] of [
           ['app_files', { ...at, files: [{ path: 'b.html', content: 'b' }] }],
+          ['app_preview', { ...at, app: 'missing', screenshot: false }],
           ['app_deploy', at],
           ['app_restore', at],
           ['app_new', { space: binspace50, slug: 'more', title: 'More' }],
@@ -841,6 +842,14 @@ test(
         assertNotMatch(error.message, /space_restore/)
         await assertRejects(() => restore(caller), Error, 'not an owner')
       }
+      let preview = await assertRejects(
+        () => editor.tool('app_preview', { ...at, screenshot: false }),
+        Error,
+      )
+      assertStringIncludes(
+        preview.message,
+        `ask an owner to call space_restore(space: '${binspace50}')`,
+      )
       assertEquals(await k.dir.role(space, colleague.person), 'editor')
       assertEquals(await k.dir.role(space, them.person), 'owner')
 

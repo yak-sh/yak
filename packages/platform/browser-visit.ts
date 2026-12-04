@@ -143,9 +143,9 @@ export let PREVIEW_WAIT_EXAMPLE = 500
 let waitRange = `${PREVIEW_WAIT.minimum}–${PREVIEW_WAIT.maximum} ms`
 export let PREVIEW_WAIT_RANGE =
   `A wait step takes ${waitRange} in whole numbers.`
+let capped = `Longer waits are capped at ${PREVIEW_WAIT.maximum} ms.`
 export let PREVIEW_WAIT_HELP = PREVIEW_WAIT_RANGE +
-  ` Longer waits use ${PREVIEW_WAIT.maximum} ms.` +
-  ` For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
+  ` ${capped} For example, {"wait": ${PREVIEW_WAIT_EXAMPLE}} pauses for half a second.`
 export let PREVIEW_STEPS_HELP = `steps takes 0–${PREVIEW_STEPS} actions.`
 
 /** A preview's capture delay and wait steps use the same bounds. */
@@ -158,9 +158,8 @@ export let previewDelay = (value: unknown, at = 'wait'): number => {
   }
   throw new CallError(
     'arguments',
-    `${at} takes ${waitRange} in whole numbers. You sent ${
-      String(JSON.stringify(value)).slice(0, 200)
-    }.`,
+    `${at} takes ${waitRange} in whole numbers.`,
+    `You sent ${String(JSON.stringify(value)).slice(0, 200)}. ${capped}`,
   )
 }
 
@@ -170,11 +169,12 @@ export let previewSteps = (value: unknown): Step[] => {
   let refused = (sent: unknown, at = 'steps') =>
     new CallError(
       'arguments',
-      PREVIEW_STEPS_HELP + ' Each step takes {tap: selector}, ' +
+      `Invalid action in ${at}.`,
+      `Received ${String(JSON.stringify(sent)).slice(0, 200)} for ${at}. ` +
+        PREVIEW_STEPS_HELP + ' Each step takes {tap: selector}, ' +
         '{type: text, into?: selector}, {press: key}, ' +
         '{history: "back" | "forward"}, or {wait: milliseconds}. ' +
         PREVIEW_WAIT_HELP,
-      `Received ${String(JSON.stringify(sent)).slice(0, 200)} for ${at}.`,
     )
   if (!Array.isArray(value)) throw refused(value)
   if (value.length > PREVIEW_STEPS) {

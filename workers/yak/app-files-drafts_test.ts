@@ -752,3 +752,15 @@ test('a missing file in a long live list gets the count and nearby whole paths',
     ok(message.length < 500)
   }
 })
+
+test('a missing style guide source points to the generated page in the same tree', async () => {
+  let { message } = await throws(() =>
+    run('app_files', {
+      app: crowded,
+      draft: 'new',
+      op: 'read',
+      path: 'style-guide.html',
+    }), 'no file style-guide.html in live v1') as Error
+  let preview = await run('app_preview', recovery(message, 'app_preview'))
+  ok(preview.text.includes(`/${crowded}/style-guide/`), preview.text)
+})

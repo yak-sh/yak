@@ -431,6 +431,7 @@ import {
   whatChanged,
   withBuild,
 } from '@yaks/platform/versions'
+import { styleGuideRead } from '@yaks/platform/app-style-guide'
 import { atTree, held as gitDirectory, importReleases } from './gitobj.ts'
 import { digest } from '@yaks/graph/sha256'
 import {
@@ -5558,7 +5559,17 @@ let OURS: Row[] = [
               paths,
             )
             : []
-          let next = pages.length
+          let guide = styleGuideRead('GET', `/${path}`)
+          let next = guide
+            ? 'This call opens the app’s style guide, which can be generated from its styles.\napp_preview ' +
+              JSON.stringify({
+                space: space.slug,
+                app: app.slug,
+                path: 'style-guide/',
+                draft: d.of?.eid ?? null,
+                screenshot: false,
+              }) + '\n'
+            : pages.length
             ? `Read ${pages.slice(0, 5).join(', ')} for an existing page.\n`
             : draft == NEW && !paths.length
             ? 'A write opens the new draft and saves its first file.\n'
@@ -5571,9 +5582,10 @@ let OURS: Row[] = [
             path,
             content: '<file text>',
           }
-          throw refuse(
+          throw new CallError(
             'missing',
-            `${next}${missing(d, path)}\nTo create it, call app_files with ${
+            missing(d, path),
+            `${next}To create it, call app_files with ${
               JSON.stringify(create)
             }.`,
           )
