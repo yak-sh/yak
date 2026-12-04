@@ -72,6 +72,18 @@ export type Answer = {
   /** the cell's top-level names whose values could not be kept */
   dropped?: string[]
 }
+/** A nested call as an execution's `timed` hears it: its id, its tool, and
+ * when its tool's run began and how long it took, on the execution's clock. */
+export type Called = { id: string; name: string; at: number; ms: number }
+/** Hears where an execution's time went. */
+export type Timed = {
+  /** A stage of the execution, in milliseconds: `compile` (its script read
+   * into modules), `reach` (finding the runner each nested call reaches)
+   * and `calls` (the time at least one nested call was running). */
+  stage(name: string, ms: number): void
+  /** Each nested call that reached its tool, once its run ends. */
+  call(call: Called): void
+}
 /** The host admits reads of results kept by its model-facing harness. */
 export type Kept = {
   keep(value: unknown, source: Bundle): Promise<unknown>
@@ -137,6 +149,8 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
    * vouch for, by the rule its direct calls take: its receipt says `heard`,
    * and so does the execution's answer, as a direct call's result would */
   hears?: (tool: Tool, answer: Bundle[]) => Promise<boolean>
+  /** hears where the execution's time went */
+  timed?: Timed
 }
 let said = (r: Result) => r.content.map((c) => c.text).join('\n').slice(0, 1024)
 
@@ -159,6 +173,25 @@ export let execute = async (
     files,
   } = opts
   let repl = opts.repl ? { repl: opts.repl } : {}
+  let now = () => clock.now()
+  // The time spent finding nested calls' runners, and the time any nested
+  // call was running: parallel calls overlap, so it is the span they cover.
+  let reaching = 0, running = 0, busy = 0, since = 0
+  let timedRun = async <T>(
+    id: string,
+    name: string,
+    work: () => Promise<T>,
+  ) => {
+    let at = now()
+    if (!busy++) since = at
+    try {
+      return await work()
+    } finally {
+      let end = now()
+      if (!--busy) running += end - since
+      opts.timed?.call({ id, name, at, ms: end - at })
+    }
+  }
   if (
     script.length > LIMITS.scriptBytes || bytes(script) > LIMITS.scriptBytes
   ) {
@@ -272,7 +305,9 @@ export let execute = async (
       receipt = made
       calls.push(made)
       work = (async (): Promise<Result> => {
+        let reached = now()
         let live = await current(app)
+        reaching += now() - reached
         if (!active) throw new CallError('expired', 'execution has ended')
         let admitted = live.admit(nested(id, name, input))
         if (!admitted || admitted.tool.name != name) {
@@ -281,7 +316,7 @@ export let execute = async (
         await admitted.ensure()
         await opts.beforeCall?.(set, admitted.tool)
         if (!active) throw new CallError('expired', 'execution has ended')
-        let landed = await admitted.call()
+        let landed = await timedRun(id, name, () => admitted.call())
         let answer = answerOf(landed, id)
         let failed = faulted(landed, id)
         let result: Result = {
@@ -329,6 +364,7 @@ export let execute = async (
       reject(new CallError('timeout', timedOut(limits.wallMs)))
     })
   })
+  let compiling = now()
   try {
     let text = await Promise.race([
       (async () =>
@@ -342,6 +378,7 @@ export let execute = async (
         }))()
         .then((modules) => opts.repl ? described(modules) : modules)
         .then((modules) => {
+          opts.timed?.stage('compile', now() - compiling)
           controller.signal.throwIfAborted()
           return evaluate(modules, {
             call: (set, name, args) => call(set, name, args),
@@ -380,6 +417,9 @@ export let execute = async (
     active = false
     controller.abort()
     cancel()
+    if (busy) running += now() - since
+    opts.timed?.stage('reach', reaching)
+    opts.timed?.stage('calls', running)
   }
 }
 

@@ -49,6 +49,7 @@ import type { Spend } from './sandbox.ts'
 import type { OperatorScope } from './outlast.ts'
 import { type Caller, titling, vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
+import type { Called } from '@yaks/code-mode'
 import { wrote } from './lib/hops.ts'
 import { allows, type Need } from './operator-route.ts'
 
@@ -128,6 +129,9 @@ export type Ctx = {
   // (agent.ts `running`): the Operator puts them on the call's turn part
   // (operator-timing.ts), so a slow tool's trace says where its time went.
   staged?: (call: string, stages: string) => void
+  // Where a code_mode run hands the nested calls its script made: the
+  // Operator records each as a turn part of its own, on its tool's budget.
+  called?: (call: string, nested: Called[]) => void
   // Set by a door whose callers give up on a call after about a minute
   // (mcp.ts): a tool that `outlasts` runs in an object that finishes it after
   // this call has answered (outlast.ts).

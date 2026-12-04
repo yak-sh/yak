@@ -10,6 +10,7 @@ import type { Model, Reply } from '@yaks/model'
 import { background, caught } from './defects.ts'
 import type { Env } from './env.ts'
 import { ambient, since, spansOf, type Tally } from './lib/hops.ts'
+import type { Called } from '@yaks/code-mode'
 
 export let recording = (env: Env) =>
   !!env.ERRORS && env.ENVIRONMENT != 'staging'
@@ -35,6 +36,37 @@ export let stagedFor = (call: string) => {
   let stages = staged.get(call)
   staged.delete(call)
   return stages
+}
+
+// The nested calls each code_mode run made (agent-code.ts), by its call,
+// until the turn part for that call takes them (`calledFor`), as `staged`.
+let called = new Map<string, Called[]>()
+
+export let toolCalled = (call: string, nested: Called[]) => {
+  called.delete(call)
+  called.set(call, nested)
+  for (let old of called.keys()) {
+    if (called.size <= STAGED) break
+    called.delete(old)
+  }
+}
+
+/** The nested calls a run made, as turn parts of their own: each on its
+ * tool's budget, with the stages its run named. */
+export let calledFor = (call: string): Part[] => {
+  let nested = called.get(call) ?? []
+  called.delete(call)
+  return nested.map(({ id, name, at, ms }) => {
+    let stages = stagedFor(id)
+    return {
+      phase: 'tool',
+      name,
+      at,
+      ms,
+      key: `tool|${id}|${at}`,
+      ...stages ? { stages } : {},
+    }
+  })
 }
 
 /** The waits a tool run that began at `at` made on its step's tally

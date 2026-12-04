@@ -124,6 +124,27 @@ test('code mode compiles TS, preserves identity, records calls and validates eac
   equal(echoed.length, 1)
 })
 
+test('an execution says where its time went: its stages, and each nested call', async () => {
+  let stages: string[] = []
+  let called: string[] = []
+  let out = await execute(
+    'return await Promise.all(["a", "b"].map((text) => tools.yaks.echo({text})))',
+    one.catalog,
+    one.run,
+    one.asked,
+    evaluate,
+    strip,
+    {
+      timed: {
+        stage: (name, ms) => ms >= 0 && stages.push(name),
+        call: ({ id, name, ms }) => ms >= 0 && called.push(`${name} ${id}`),
+      },
+    },
+  )
+  equal(stages, ['compile', 'reach', 'calls'])
+  equal(called.sort(), out.calls.map((c) => `echo ${c.id}`).sort())
+})
+
 test('a script that names browser launches on the lent binding, and its browsers close when the run ends', async () => {
   let closed = 0
   let state = globalThis as { closedBrowsers?: () => void }

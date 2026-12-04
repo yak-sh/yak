@@ -30,7 +30,8 @@ import { connectedTools } from './connected-mcp.ts'
 import { admitted, hearing } from './refusals.ts'
 import { reporter } from './defects.ts'
 import { opened, operatorOf, ran } from './repl.ts'
-import type { Answer } from '@yaks/code-mode'
+import type { Answer, Called, Timed } from '@yaks/code-mode'
+import { clock } from './timing.ts'
 import { sharing } from './lib/shared.ts'
 import { url } from '@yaks/platform/host'
 import { type Env, hasScriptBrowser } from './env.ts'
@@ -93,7 +94,7 @@ export let coded = <T extends Options>(
   let unavailable = () => {
     throw refuse('unavailable', 'code mode is unavailable on this kernel')
   }
-  let offered = async (args: Args, call: string) => {
+  let offered = async (args: Args, call: string, timed?: Timed) => {
     apart(args)
     let { app, space, draft } = args
     let files = {
@@ -181,6 +182,7 @@ export let coded = <T extends Options>(
         kept: resultStore(ctx, args, local),
         hears: opts.hears,
         ...repl ? { repl: repl.eid } : {},
+        ...timed ? { timed } : {},
       },
     )
     if (!repl || args.script === undefined) return tool
@@ -277,12 +279,31 @@ export let coded = <T extends Options>(
           ctx.env.CLOCK,
         )
       }
-      if (typeof remote == 'function') {
-        let catalog = scripts()
-        remoteTools = await remote()
-        catalog.replace('mcp', remoteTools)
+      // Where the run's time went, on the door's stopwatch, or on one lent
+      // for the Operator's turn part (agent.ts `running`): a slow script
+      // says whether it was the compile, the nested calls or finding them.
+      let lent = !ctx.clock && ctx.staged ? clock() : undefined
+      let watch = ctx.clock ?? lent
+      let nested: Called[] = []
+      let timed: Timed | undefined = watch && {
+        stage: (name, ms) => watch.include(`${name};dur=${ms}`),
+        call: (c) => nested.push(c),
       }
-      return (await offered(args, call.entity.eid)).run(call, graph)
+      try {
+        let open = async () => {
+          if (typeof remote == 'function') {
+            let catalog = scripts()
+            remoteTools = await remote()
+            catalog.replace('mcp', remoteTools)
+          }
+          return await offered(args, call.entity.eid, timed)
+        }
+        let tool = await (watch ? watch.time('open', open) : open())
+        return await tool.run(call, graph)
+      } finally {
+        if (lent) ctx.staged?.(call.entity.eid, lent.stages())
+        if (nested.length) ctx.called?.(call.entity.eid, nested)
+      }
     },
   }
   let scripts = () =>

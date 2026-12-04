@@ -7,7 +7,12 @@ import { operatorMemory } from './operator-testing.ts'
 import { operating } from './operator.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { drain } from './operator-store.ts'
-import { waitedSince } from './operator-timing.ts'
+import {
+  calledFor,
+  toolCalled,
+  toolStaged,
+  waitedSince,
+} from './operator-timing.ts'
 import { elapsed, type Tally, tallying, traced } from './lib/hops.ts'
 
 let owner = crypto.randomUUID()
@@ -92,6 +97,21 @@ test('a tool names the waits it made, and what its longest of each asked', async
       .test(stages ?? ''),
     String(stages),
   )
+})
+
+test("a script's nested calls are turn parts of their own, with their stages", () => {
+  let [script, nested] = [crypto.randomUUID(), crypto.randomUUID()]
+  toolStaged(nested, 'tool_compile;dur=900, tool_hops;dur=0')
+  toolCalled(script, [{ id: nested, name: 'app_files', at: 5, ms: 1200 }])
+  equal(calledFor(script), [{
+    phase: 'tool',
+    name: 'app_files',
+    at: 5,
+    ms: 1200,
+    key: `tool|${nested}|5`,
+    stages: 'compile;dur=900',
+  }])
+  equal(calledFor(script), [])
 })
 
 let pause = (ms: number) => new Promise((done) => setTimeout(done, ms))

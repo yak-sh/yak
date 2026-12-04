@@ -42,9 +42,14 @@ export let stagesOf = (header: string): string | undefined =>
  * budget does not count it. */
 export let WAITED = 'waited'
 
-let waitedOf = (stages = ''): number => {
-  let entry = stages.split(/,\s*/).find((e) => e.startsWith(`${WAITED};`))
-  return Number(/;dur=([\d.]+)/.exec(entry ?? '')?.[1] ?? 0)
+/** The stage a tool reports for the time the tools it called were running,
+ * such as a code_mode script's nested calls: each is a turn part of its own,
+ * on its own budget, so the caller's budget does not count them. */
+export let CALLED = 'calls'
+
+let stageOf = (stages = '', name: string): number => {
+  let entry = stages.split(/,\s*/).find((e) => e.startsWith(`${name};`))
+  return Math.round(Number(/;dur=([\d.]+)/.exec(entry ?? '')?.[1] ?? 0))
 }
 
 export let turnRows = (
@@ -62,17 +67,21 @@ export let turnRows = (
     ...commit ? { commit } : {},
     ...budget == null ? {} : { budget },
   }, key)
-  let waited = Math.round(waitedOf(part.stages))
+  let waited = stageOf(part.stages, WAITED)
+  let called = stageOf(part.stages, CALLED)
   let ms = Math.round(part.ms)
-  if (budget == null || ms - waited <= budget) return [row]
+  if (budget == null || ms - waited - called <= budget) return [row]
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
+  let asides = [
+    waited && `${waited} ms of waits it was asked for`,
+    called && `${called} ms in the tools it called`,
+  ].filter(Boolean)
+  let beside = asides.length ? `, beside ${asides.join(' and ')}` : ''
   return [
     row,
     ...capture({
       name: 'Slow turn',
-      message: `${name} took ${ms} ms (budget ${budget} ms${
-        waited ? `, beside ${waited} ms of waits it was asked for` : ''
-      })`,
+      message: `${name} took ${ms} ms (budget ${budget} ms${beside})`,
     }, {
       sink: () => {},
       environment: 'production',
@@ -93,6 +102,7 @@ export let turnRows = (
         ms: part.ms,
         budget,
         ...waited ? { waited } : {},
+        ...called ? { called } : {},
         ...part.stages ? { stages: part.stages } : {},
       },
     }),

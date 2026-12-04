@@ -31,6 +31,15 @@ let parts = [
     key: 'tool|asked-waits',
     stages: stagesOf('tool_browser_page;dur=17000, tool_waited;dur=12000'),
   }),
+  // Over budget only by the tools its script called, each a part of its own.
+  turnRows(turn, {
+    at,
+    phase: 'tool',
+    ms: 7500,
+    name: 'code_mode',
+    key: 'tool|nested-calls',
+    stages: 'compile;dur=300, reach;dur=400, calls;dur=6200',
+  }),
   turnRows(turn, {
     at,
     phase: 'model',
@@ -62,7 +71,7 @@ await tracker.drain()
 
 test('turn parts can be read as one trace and only over-budget parts file bugs', async () => {
   let rows = await tracker.graph.read(line`.turn_part.turn=${turn.turn} *`)
-  equal(rows.length, 6)
+  equal(rows.length, 7)
   let model = rows.find((row) => (row.turn_part as Comp).phase == 'model')!
   equal((model.turn_part as Comp).cached, 1000)
   let bugs = await tracker.bugs()
@@ -106,5 +115,19 @@ test('a slow step several turns share is one occurrence, its waits aside', () =>
   equal(
     (errors[0].error as Comp).message,
     'Slow turn: tool app_preview took 30000 ms (budget 12000 ms, beside 9000 ms of waits it was asked for)',
+  )
+})
+
+test('a script slow beyond the tools it called names both asides', () => {
+  let [, error] = turnRows({ turn: turn.turn }, {
+    at,
+    phase: 'tool',
+    ms: 9000,
+    name: 'code_mode',
+    stages: 'compile;dur=4000, waited;dur=1000, calls;dur=2500',
+  })
+  equal(
+    (error.error as Comp).message,
+    'Slow turn: tool code_mode took 9000 ms (budget 2000 ms, beside 1000 ms of waits it was asked for and 2500 ms in the tools it called)',
   )
 })

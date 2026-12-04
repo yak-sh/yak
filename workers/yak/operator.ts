@@ -1,11 +1,13 @@
 import { goTo } from '@yaks/platform/operator-go-tool'
 import {
+  calledFor,
   measuredModel,
   modelStarting,
   partOf,
   recording,
   recordTurn,
   stagedFor,
+  toolCalled,
   toolStaged,
   turnAt,
   turnEnded,
@@ -417,7 +419,7 @@ let opened = (
     who,
     operatorScope: { space: eid, administrative: held.administrative, local },
     remote: true,
-    ...recording(env) ? { staged: toolStaged } : {},
+    ...recording(env) ? { staged: toolStaged, called: toolCalled } : {},
   }
   let ctx = Promise.all([space, reach]).then((
     [space, { role, pa, beyond }],
@@ -3627,7 +3629,9 @@ export let operating = (
           stagedFor(work.call),
           waitedSince(work.at),
         ].filter(Boolean).join(', ') || undefined
+        let nested = work.phase == 'context' ? [] : calledFor(work.call)
         for (let turn of turns) {
+          if (nested.length) recordTurn(env, turn, ...nested)
           recordTurn(
             env,
             turn,
