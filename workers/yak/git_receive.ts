@@ -33,10 +33,11 @@ import {
 import { recordPush } from './versions.ts'
 import { ownBy } from './written.ts'
 import { caught } from './defects.ts'
+import { waiting } from './lib/waits.ts'
 
 // A stage of the push on the request's clock (git_door.ts), where it has one.
 let timing = (ctx: Ctx) => <T>(name: string, work: () => Promise<T>) =>
-  ctx.clock ? ctx.clock.time(name, work) : work()
+  ctx.clock ? ctx.clock.time(name, () => waiting('git ' + name, work)) : work()
 
 let refusing = async <T>(app: string, work: () => Promise<T>): Promise<T> => {
   try {
@@ -66,6 +67,7 @@ let stageApp = async (
   space: Space,
   app: App,
   { update }: Push,
+  incoming: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
 ) => {
   let { app: standing, who } = await reacquire(ctx, space, app)
   let { bytes } = objectsOf(ctx.env)
@@ -77,7 +79,7 @@ let stageApp = async (
       standing!,
       who,
       files,
-      bytes.get,
+      (sha) => incoming.get(sha) ?? bytes.get(sha, 'blob'),
       {
         commit: update.after,
         ref: advancing(app.eid, DRAFT, update.before, update.after),
@@ -97,6 +99,7 @@ let releaseSpace = async (
   ctx: Ctx,
   space: Space,
   { update, objects, read }: Push,
+  incoming: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
 ) => {
   let time = timing(ctx)
   await time('reacquire', () => reacquire(ctx, space))
@@ -179,7 +182,7 @@ let releaseSpace = async (
               standing,
               at.who,
               files,
-              storage.bytes.get,
+              (sha) => incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
               { commit: split.oid },
               { opens: commit.oid },
             ))
@@ -195,6 +198,7 @@ let releaseSpace = async (
           let final = i == staged.length - 1
           let deferred: DeferredRelease = {
             sourceCommit,
+            incoming,
             fence,
             final,
             previous: plans.at(-1)?.release,
@@ -249,15 +253,16 @@ export let received = async (
 ) => {
   try {
     let time = timing(ctx)
-    await time('import', () =>
+    let incoming = await time('import', () =>
       importPush(
         objectsOf(ctx.env),
         push.update.after,
         push.objects,
         push.kind,
       ))
-    if (app) await time('stage', () => stageApp(ctx, space, app, push))
-    else await time('release', () => releaseSpace(ctx, space, push))
+    if (app) {
+      await time('stage', () => stageApp(ctx, space, app, push, incoming))
+    } else await time('release', () => releaseSpace(ctx, space, push, incoming))
   } catch (error) {
     if (error instanceof Stale) {
       throw new BadPush('a release or branch moved; pull before pushing again')

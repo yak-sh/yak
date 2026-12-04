@@ -884,13 +884,18 @@ export let modifying = async <T>(
       // The bytes go to the bucket while the draft's commit is made over them
       // in hand (gitobj.ts `draftCommit`), which publishes nothing naming them
       // before they land.
-      let sending = todo.filter((c) => c.bytes && c.sha && !stored.has(c.sha))
-      let kept = Promise.all(sending.map(async (c) => {
-        await raw.put(addressed(c.sha!), c.bytes!)
-        stored.add(c.sha!)
-      }))
+      let held = new Map(
+        todo.flatMap((c) =>
+          c.bytes && c.sha && !stored.has(c.sha)
+            ? [[c.sha, c.bytes]] as const
+            : []
+        ),
+      )
+      let kept = lanes(LANES)([...held], async ([sha, bytes]) => {
+        await raw.put(addressed(sha), bytes)
+        stored.add(sha)
+      })
       kept.catch(() => {})
-      let held = new Map(sending.map((c) => [c.sha!, c.bytes!]))
       let fresh = !into
       let via = who.agent && who.via ? who.via : null
       let d: AppDraft = into ?? {

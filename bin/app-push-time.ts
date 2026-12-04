@@ -37,6 +37,26 @@ let record = Deno.env.get('APP_PUSH_RECORD') ??
   join(root, 'bench/app-pushes.jsonl')
 let tag = crypto.randomUUID().slice(0, 6)
 
+let pushTiming = (trace: string) =>
+  stages(
+    [...trace.matchAll(/<= Recv header: server-timing: (.*)/gi)]
+      .at(-1)?.[1] ?? null,
+  )
+
+class CommandFailed extends Error {
+  constructor(cmd: string, arg: string, stderr: string) {
+    super(
+      `${cmd} ${arg}: ${
+        stderr.split('\n').filter((l) => !/^\d\d:/.test(l)).join(' ').slice(
+          -600,
+        )
+      }`,
+    )
+    this.timing = pushTiming(stderr)
+  }
+  timing: ReturnType<typeof stages>
+}
+
 let run = async (
   cmd: string,
   args: string[],
@@ -51,7 +71,7 @@ let run = async (
   }).output()
   let said = new TextDecoder()
   if (!out.success) {
-    throw new Error(`${cmd} ${args[0]}: ${said.decode(out.stderr).slice(-600)}`)
+    throw new CommandFailed(cmd, args[0], said.decode(out.stderr))
   }
   return { out: said.decode(out.stdout), err: said.decode(out.stderr) }
 }
@@ -103,12 +123,10 @@ let push = async (
     env: { ...env, GIT_TRACE_CURL: '1', GIT_TRACE_CURL_NO_DATA: '1' },
   })
   let wall = performance.now() - t0
-  let header = [...err.matchAll(/<= Recv header: server-timing: (.*)/gi)]
-    .at(-1)?.[1] ?? null
   return {
     push: wall,
     live: await live(slug, marker, t0),
-    timing: stages(header),
+    timing: pushTiming(err),
   }
 }
 
@@ -217,6 +235,7 @@ export let main = async () => {
           app: name,
           error,
           after: Math.round(performance.now() - began),
+          ...e instanceof CommandFailed ? { timing: e.timing } : {},
         }
         await Deno.writeTextFile(record, JSON.stringify(failed) + '\n', {
           append: true,

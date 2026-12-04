@@ -14,6 +14,7 @@ type Scope = {
   end: number
   pending: Map<object, { name: string; at: number; what?: string }>
   waited: Map<string, number>
+  timing?: () => string
 }
 let here = new AsyncLocalStorage<Scope>()
 
@@ -52,7 +53,12 @@ let stands = ({ time, pending, waited }: Scope) => ({
 export let watching = (
   run: (signal: AbortSignal) => Promise<Response>,
   ms: number,
-  expired: (elapsed: number, waits: Wait[], waited: Wait[]) => Response,
+  expired: (
+    elapsed: number,
+    waits: Wait[],
+    waited: Wait[],
+    timing?: string,
+  ) => Response,
   time: Clock = system,
 ): Promise<Response> => {
   let scope: Scope = {
@@ -64,8 +70,14 @@ export let watching = (
   return here.run(scope, () =>
     answerBy(run, ms, (elapsed) => {
       let { waits, waited } = stands(scope)
-      return expired(elapsed, waits, waited)
+      return expired(elapsed, waits, waited, scope.timing?.())
     }, time))
+}
+
+/** Supply the response timing even when the request is still running. */
+export let timeouts = (timing: () => string) => {
+  let scope = here.getStore()
+  if (scope) scope.timing = timing
 }
 
 /** The waits of the work running now, read when asked: for a handler that

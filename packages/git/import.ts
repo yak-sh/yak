@@ -1,4 +1,5 @@
 import { lanes } from '@yaks/fp'
+import { sha256 } from '@yaks/graph/sha256'
 import { commitParts } from './commit.ts'
 import { names } from './index.ts'
 import { type Kind, type Oids } from './oid.ts'
@@ -42,14 +43,14 @@ let links = (obj: Obj): [string, Kind][] => {
 }
 
 /** Keep the new objects reachable from the pushed tip, bottom up. `kind`
- * says what each repository-local object is that a link the incoming pack
- * omitted names, and nothing for one the repository may not name. */
+ * checks repository-local objects the pack omitted. Returns incoming files
+ * by their content address for callers that also publish the snapshot. */
 export let importPush = async (
   repo: Pick<Repo, 'objects' | 'bytes'>,
   tip: string,
   pushed: Map<string, Obj>,
   kind: (id: string) => Promise<Kind | undefined>,
-): Promise<void> => {
+): Promise<Map<string, Uint8Array<ArrayBuffer>>> => {
   let done = new Map<string, Kind>()
   let seen = new Set<string>()
   let ordered: string[] = []
@@ -93,7 +94,19 @@ export let importPush = async (
   let known = await names(repo.objects, [...retained.keys()])
   let ids = new Map<string, Oids>()
   for (let [id, oid256] of known) ids.set(id, { oid: id, oid256 })
+  let files = new Map<string, Uint8Array<ArrayBuffer>>()
   await preparing(repo, async (git) => {
-    for (let id of ordered) ids.set(id, await git.receive(pushed.get(id)!, ids))
+    for (let id of ordered) {
+      let object = pushed.get(id)!
+      ids.set(id, await git.receive(object, ids))
+      let { type, bytes } = object
+      if (type == 'blob') {
+        let body = bytes.buffer instanceof ArrayBuffer
+          ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+          : Uint8Array.from(bytes)
+        files.set(sha256(body), body)
+      }
+    }
   })
+  return files
 }

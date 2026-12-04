@@ -3,6 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { apart, elapsed, tallying } from './lib/hops.ts'
 import { entry } from './defects-runtime.ts'
 import { TIME_LEFT } from '@yaks/workerd/fetch'
+import { timeouts } from './lib/waits.ts'
 
 let fixture = () => {
   let rows: Bundle[][] = [], time = clock()
@@ -83,6 +84,25 @@ test('a request answers a moment before its caller stops waiting', async () => {
     '[{"name":"vault_wait","ms":39000}]',
   )
   vault.resolve(new Response('late'))
+})
+
+test('a stalled push includes its timing in the 504 and the tracker report', async () => {
+  let f = fixture(), draft = Promise.withResolvers<Response>()
+  let timing = 'import;dur=1438, tree;dur=120'
+  let result = f.run('https://yaks.app/.git/git-receive-pack', () => {
+    timeouts(() => timing)
+    return draft.promise
+  })
+  await f.time.advance(50_000)
+  let answer = await result
+  equal(answer.status, 504)
+  equal(answer.headers.get('server-timing'), timing)
+  let [issue] = f.rows[0]
+  equal(
+    (issue.error as { tags: Record<string, string> }).tags.server_timing,
+    timing,
+  )
+  draft.resolve(new Response('late'))
 })
 
 test('interleaved requests keep their waits apart and ignore detached work', async () => {

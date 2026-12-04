@@ -40,6 +40,7 @@ import { meta } from './meta.ts'
 import type { Arrived } from '@yaks/platform/routes'
 import { nobody, type Who, whoIs } from './session.ts'
 import { type Clock, clock, timed } from './timing.ts'
+import { timeouts, waiting } from './lib/waits.ts'
 
 // Who is cloning, and what they hold in this space. The password is a `yaks_`
 // grant: the one credential the platform puts in a person's own hands, minted
@@ -131,12 +132,13 @@ async (
           accept: async (push) => {
             let { received } = await import('./git_receive.ts')
             await c.time('accept', () =>
-              received(
-                { env, dir, reopen, person: who.person!, clock: c },
-                space,
-                app,
-                push,
-              ))
+              waiting('git accept', () =>
+                received(
+                  { env, dir, reopen, person: who.person!, clock: c },
+                  space,
+                  app,
+                  push,
+                )))
           },
         },
       }
@@ -158,12 +160,28 @@ async (
 export let answer = async (at: Arrived<Env>): Promise<Response | null> => {
   if (at.space == null) return null
   let c = clock()
-  let res = await door({
+  let receiving = at.req.method == 'POST' && at.path.endsWith('/' + RECEIVE)
+  if (receiving) timeouts(c.header)
+  let serve = door({
     realm: 'yaks.app',
     find: find(at.env, at.space, c),
     failed: bindReport((error) =>
       caught(error, { request: 'git upload-pack', space: at.space })
     ),
-  })(at.req)
+  })
+  let res = await c.counting(async () => {
+    try {
+      return await serve(at.req)
+    } catch (error) {
+      if (receiving) {
+        caught(error, {
+          request: 'git receive-pack',
+          space: at.space,
+          server_timing: c.header(),
+        })
+      }
+      throw error
+    }
+  })
   return res && at.req.method == 'POST' ? timed(res, c) : res
 }

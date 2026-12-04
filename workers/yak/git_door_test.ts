@@ -450,7 +450,14 @@ test('a space push writes only its new objects and clones and fetches see them',
     if (key.endsWith('/pack')) packWrites.push(key)
     return put(key, body)
   }
-  let after = await pushPage(env, token, before, '<h1>second</h1>', 'recipes')
+  let page = '<h1>second</h1>'
+  let sha = await digest(page)
+  let after = await pushPage(env, token, before, page, 'recipes')
+  assertEquals(objectReads.filter((key) => key.endsWith(sha)), [])
+  // The push reused its own bytes, but a new request still has them pinned.
+  let pin = await get('sha/' + sha)
+  assert(pin)
+  assertEquals(new TextDecoder().decode(await pin.arrayBuffer()), page)
   await p.settled()
   assertEquals(await tip(), after)
   assertEquals(await packHead(env, space), after)

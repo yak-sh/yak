@@ -1733,6 +1733,7 @@ type Released = {
 
 export type DeferredRelease = {
   sourceCommit: string
+  incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>
   previous?: ReleaseRecord
   fence?: string
   final?: boolean
@@ -2752,6 +2753,7 @@ export let released = async (
           ),
         ),
         release,
+        deferred?.incoming,
       )
     // The fence holds both the serving pointer and the candidate's edits.
     // Inspect losses before compiling, planting a schema or deploying a worker.

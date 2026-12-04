@@ -92,12 +92,13 @@ export let observed = <T>(
         ),
       ) as Promise<Response>,
     limit,
-    (ms, waits, waited) =>
+    (ms, waits, waited, timing) =>
       invoke(() => {
         let tags = {
           elapsed_ms: String(ms),
           waiting: tagged(waits, 'handler'),
           waited: tagged(waited, 'none'),
+          server_timing: timing,
         }
         // A request that stands only on an app's store met that store
         // stalled: the store's bug, filed with every other door that waited
@@ -113,7 +114,9 @@ export let observed = <T>(
             fault: 'request timeout',
           })
         }
-        return timedOut(http)
+        let response = timedOut(http)
+        if (timing) response.headers.set('server-timing', timing)
+        return response
       }),
     env.CLOCK,
   ).catch((error) => {

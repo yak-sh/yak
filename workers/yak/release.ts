@@ -1,7 +1,14 @@
 // A release names immutable bytes already stored: its index maps each path to
 // the bytes' content address (@yaks/platform/versions `addressed`), and a deploy writes
 // that index, beside what its compile made, before the app row selects it.
-import { gathered, type Objects, prefixed, type Put, stored } from '@yaks/blob'
+import {
+  gathered,
+  type Objects,
+  openedOf,
+  prefixed,
+  type Put,
+  stored,
+} from '@yaks/blob'
 import { lanes } from '@yaks/fp'
 import { digest } from '@yaks/graph/sha256'
 import {
@@ -475,11 +482,34 @@ export let viewOf = (
  * the texts it carries read beside each other (`packed`), and the app row
  * selects it later still, in `record`.
  */
-export let staged = (raw: Objects, from: Files, prefix: string) => {
+export let staged = (
+  raw: Objects,
+  from: Files,
+  prefix: string,
+  incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+) => {
+  let reader = raw
+  if (incoming?.size) {
+    let held = (key: string) =>
+      key.startsWith(SHA) ? incoming.get(key.slice(SHA.length)) : undefined
+    // The draft already pinned these bytes. The compiler and release index
+    // can read the same content from the push without reopening each pin.
+    reader = {
+      ...raw,
+      read: async (key) => held(key) ?? await raw.read(key),
+      get: async (key) => held(key) ?? await raw.get(key),
+      open: async (key) => {
+        let bytes = held(key)
+        return bytes
+          ? openedOf(bytes, key.slice(SHA.length))
+          : await raw.open(key)
+      },
+    }
+  }
   let files: Files = { ...from }
   // A put at the content address is the whole write: bytes already there are
   // these bytes, so one call, never a look first.
-  let view = viewOf(raw, prefix, files, async (path, bytes) => {
+  let view = viewOf(reader, prefix, files, async (path, bytes) => {
     files[path] = (await stored(prefixed(raw, SHA), bytes)).sha
   }, (path) => void delete files[path])
   let manifest = (): Files =>
@@ -492,10 +522,10 @@ export let staged = (raw: Objects, from: Files, prefix: string) => {
     texts?: Record<string, string>,
   ): Promise<{ files: Files; index: Index | null }> => {
     let prior = previous ? await atRelease(raw, previous) : null
-    let assets = await withAssets(raw, files, config, prior)
+    let assets = await withAssets(reader, files, config, prior)
     let index = await checkedIndex(
-      raw,
-      await packed(raw, assets.index, prior, texts),
+      reader,
+      await packed(reader, assets.index, prior, texts),
       prior,
       assets.scans,
     )
