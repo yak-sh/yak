@@ -36,6 +36,8 @@ let latest = (...times: unknown[]) =>
     null,
   )
 let used = (r?: Bundle) => part(r, 'used')?.at
+let signedIn = (r?: Bundle) => part(r, 'signed_in')?.at
+let orderAt = (r: Bundle) => part(r, 'directory_order')?.at
 let ordered = (row: Bundle, kind: string, test: boolean, at: string | null) => {
   let order = part(row, 'directory_order')
   let visible = test ? null : kind
@@ -76,30 +78,182 @@ let PARTS = [
   'referral',
   'directory_order',
 ]
+let ACTIVITY = ['used', 'signed_in', 'app', 'space']
+let STRUCTURE = PARTS.filter((name) => !ACTIVITY.includes(name))
 
 // Rows as they stand, with what this pass has `made` folded in: a pass reads
 // its own patches back no sooner than the write commits, so a space it marks
 // test, or moves in its listing, reads so to its apps, owners and invites
 // only through `made`.
-let readBy = (tx: Tx, eids: string[], comps: string[], made: Bundle[] = []) =>
-  eids.length
-    ? after(
-      tx.get(eids, comps),
-      (rows) =>
-        rows.map((r) =>
-          made.filter((m) => id(m) == id(r)).reduce((row, m) => {
-            let next = { ...row }
-            for (let name of comps) {
-              if (m[name] === null) delete next[name]
-              else if (m[name]) {
-                next[name] = { ...part(row, name), ...part(m, name) }
-              }
+let readBy = (tx: Tx, eids: string[], comps: string[], made: Bundle[] = []) => {
+  if (!eids.length) return []
+  let found = tx.get(eids, comps)
+  if (!made.length) return found
+  return after(
+    found,
+    (rows) =>
+      rows.map((r) =>
+        made.filter((m) => id(m) == id(r)).reduce((row, m) => {
+          let next = { ...row }
+          for (let name of comps) {
+            if (m[name] === null) delete next[name]
+            else if (m[name]) {
+              next[name] = { ...part(row, name), ...part(m, name) }
             }
-            return next
-          }, r)
+          }
+          return next
+        }, r)
+      ),
+  )
+}
+
+type Times = Map<string, string | null>
+let advance = (times: Times, eid: string, at: unknown) =>
+  times.set(eid, latest(times.get(eid), at))
+let activityOf = (row: Bundle) =>
+  latest(used(row), row.person ? signedIn(row) : null)
+let indexed = (row: Bundle, kind: string) =>
+  !ordered(row, kind, !!row.test, latest(orderAt(row)))
+let KINDS = ['person', 'space', 'app']
+
+// The maximum of unchanged sources and an advancing source can only advance.
+// Rebuild from the sources when a timestamp falls or a listing needs seeding.
+let advances = (before: Map<string, Bundle | undefined>, rows: Bundle[]) => {
+  let spaces: Times = new Map(), people = new Map<string, Bundle>()
+  let apps: Bundle[] = []
+  if (before.size != rows.length) return
+  for (let row of rows) {
+    let eid = id(row), was = before.get(eid)
+    if (!was || row.member || row.referral) return
+    let kinds = KINDS.filter((kind) => row[kind])
+    if (
+      kinds.length > 1 || KINDS.some((kind) => !!row[kind] != !!was[kind])
+    ) return
+    let [kind] = kinds
+    if (!kind) continue
+    let at = activityOf(row), prior = activityOf(was)
+    if (
+      !indexed(row, kind) ||
+      prior && prior > (at ?? '') ||
+      prior && prior > (latest(orderAt(row)) ?? '')
+    ) return
+    if (row.person) {
+      if (testOf(row) != !!row.test) return
+      people.set(eid, row)
+    }
+    if (row.space) {
+      if (
+        platformSpace(part(row, 'space')) !=
+          platformSpace(part(was, 'space'))
+      ) return
+      advance(spaces, eid, at)
+    }
+    if (row.app) {
+      let space = ref(row, 'app', 'space')
+      if (!space || space != ref(was, 'app', 'space')) return
+      advance(spaces, space, row.trashed ? null : at)
+      apps.push(row)
+    }
+  }
+  return { spaces, people, apps }
+}
+
+let advanceOrder = (row: Bundle, kind: string, at: unknown) =>
+  patch(row, {
+    directory_order: ordered(row, kind, !!row.test, latest(orderAt(row), at)),
+  })
+
+let advancePeople = (
+  tx: Tx,
+  people: Map<string, Bundle>,
+  owners: Times,
+) =>
+  after(
+    readBy(tx, [...owners.keys()].filter((eid) => !people.has(eid)), [
+      'person',
+      'test',
+      'directory_order',
+    ]),
+    (rows) => {
+      let accounts = rows.filter((r) => r.person)
+      if (accounts.some((r) => !indexed(r, 'person'))) return
+      return [
+        ...accounts.flatMap((r) =>
+          advanceOrder(r, 'person', owners.get(id(r)))
         ),
-    )
-    : []
+        ...[...people.values()].flatMap((r) =>
+          advanceOrder(r, 'person', latest(activityOf(r), owners.get(id(r))))
+        ),
+      ]
+    },
+  )
+
+let advanceActivity = (
+  tx: Tx,
+  { spaces, people, apps }: NonNullable<ReturnType<typeof advances>>,
+) =>
+  after(
+    readBy(tx, [...spaces.keys()], [
+      'space',
+      'test',
+      'directory_order',
+      'holds',
+    ]),
+    (rows) => {
+      let by = byId(rows)
+      if (
+        rows.length != spaces.size || rows.some((r) =>
+          !r.space || !indexed(r, 'space') ||
+          typeof part(r, 'holds')?.apps != 'number'
+        ) ||
+        apps.some((r) => !!r.test != !!by.get(ref(r, 'app', 'space'))?.test)
+      ) return
+      let made = rows.flatMap((r) =>
+        advanceOrder(r, 'space', spaces.get(id(r)))
+      )
+      let moved = made.map(id).filter((eid) =>
+        !platformSpace(part(by.get(eid), 'space'))
+      )
+      return after(
+        moved.length
+          ? tx.read(line`.member.space=${moved}&.member.role=owner`, {}, [
+            'member',
+          ])
+          : [],
+        (seats) => {
+          let owners: Times = new Map()
+          for (let seat of seats) {
+            let person = ref(seat, 'member', 'person')
+            if (person) {
+              advance(
+                owners,
+                person,
+                spaces.get(ref(seat, 'member', 'space')),
+              )
+            }
+          }
+          return after(
+            advancePeople(tx, people, owners),
+            (accounts) =>
+              accounts && [
+                ...made,
+                ...accounts,
+                ...apps.flatMap((r) =>
+                  patch(r, {
+                    directory_order: ordered(
+                      r,
+                      'app',
+                      !!r.test,
+                      latest(used(r)),
+                    ),
+                  })
+                ),
+              ],
+          )
+        },
+      )
+    },
+  )
 
 let changed = (
   tx: Tx,
@@ -250,7 +404,7 @@ let indexPeople = (tx: Tx, people: string[], made: Bundle[]) =>
                 let test = testOf(r)
                 let at = latest(
                   used(r),
-                  part(r, 'signed_in')?.at,
+                  signedIn(r),
                   ...spaces.filter((s) => !platformSpace(part(s, 'space')))
                     .map((s) => part(s, 'directory_order')?.at),
                 )
@@ -337,6 +491,7 @@ export let directoryIndex = (): Plugin => ({
   name: 'directory-index',
   track: (tx) => {
     let before = new Map<string, Bundle | undefined>()
+    let structure = false
     let see = (eids: string[]) => {
       let fresh = unique(eids).filter((eid) => !before.has(eid))
       return after(readBy(tx, fresh, PARTS), (rows) => {
@@ -347,29 +502,46 @@ export let directoryIndex = (): Plugin => ({
     return {
       tx: {
         ...tx,
-        patch: (rows) =>
-          after(
-            see(rows.filter((r) => writes(r, PARTS)).map(id)),
+        patch: (rows) => {
+          let touched = rows.filter((r) => writes(r, PARTS))
+          structure ||= rows.some((r) => r.holds !== undefined) ||
+            touched.some((r) => writes(r, STRUCTURE))
+          return after(
+            see(touched.map(id)),
             () => tx.patch(rows),
-          ),
-        remove: (rows) =>
-          after(see(rows.map((r) => r.eid)), () => tx.remove(rows)),
+          )
+        },
+        remove: (rows) => {
+          structure ||= rows.length > 0
+          return after(see(rows.map((r) => r.eid)), () => tx.remove(rows))
+        },
       },
       flush: (bundles) => {
         if (!before.size) return bundles
         let was = before
+        let reconcile = structure
         before = new Map()
+        structure = false
         return after(tx.get([...was.keys()], PARTS), (rows) => {
-          let made: Bundle[] = []
+          let activity = reconcile ? undefined : advances(was, rows)
           return after(
-            changed(tx, was, rows, made),
-            () =>
-              made.length
-                ? after(tx.patch(made), () => [
-                  ...bundles,
-                  ...made.map((r) => ({ ...r, $quiet: true })),
-                ])
-                : bundles,
+            activity && advanceActivity(tx, activity),
+            (increment) => {
+              let rebuild = () => {
+                let made: Bundle[] = []
+                return after(changed(tx, was, rows, made), () => made)
+              }
+              return after(
+                increment ?? rebuild(),
+                (made) =>
+                  made.length
+                    ? after(tx.patch(made), () => [
+                      ...bundles,
+                      ...made.map((r) => ({ ...r, $quiet: true })),
+                    ])
+                    : bundles,
+              )
+            },
           )
         })
       },

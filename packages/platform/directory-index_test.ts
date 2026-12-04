@@ -148,6 +148,102 @@ test("a use marks a space's apps and owners in the pass that marks the space", a
   ])
 })
 
+let activity = (size: number) => {
+  let { g, store, steps } = fixture()
+  let [lab, shop, notes, chair, probe] = Array.from({ length: 5 }, mint)
+  let first = '2026-11-27T12:00:00Z', earlier = '2026-11-26T00:00:00Z'
+  let order = (kind: string, at: string) => ({ kind, visible_kind: kind, at })
+  seed(store, [
+    {
+      entity: { eid: lab },
+      space: { slug: 'lab' },
+      holds: { apps: size + 1 },
+      directory_order: order('space', first),
+    },
+    {
+      entity: { eid: shop },
+      space: { slug: 'shop' },
+      holds: { apps: 0 },
+      used: { at: earlier },
+      directory_order: order('space', earlier),
+    },
+    {
+      entity: { eid: notes },
+      app: { space: lab, slug: 'notes' },
+      used: { at: first },
+      directory_order: order('app', first),
+    },
+    {
+      entity: { eid: chair },
+      member: { space: lab, person: probe, role: 'owner' },
+    },
+    {
+      entity: { eid: probe },
+      person: {},
+      directory_order: order('person', first),
+    },
+    ...Array.from({ length: size }, (_, i) => ({
+      entity: { eid: mint() },
+      app: { space: lab, slug: `sibling-${i}` },
+      used: { at: earlier },
+      directory_order: order('app', earlier),
+    })),
+  ])
+  let write = (...rows: Bundle[]) => g.apply(rows, { trusted: true })
+  let listing = () => g.get([lab, notes, probe], ['directory_order', 'holds'])
+  return { g, shop, notes, probe, write, listing, steps, earlier, order }
+}
+
+let small = activity(1), large = activity(160)
+let newer = '2026-11-28T12:00:00Z'
+test('app activity advances its space and owner without reading sibling apps', async () => {
+  let use = async (f: typeof small) => {
+    let start = f.steps()
+    await f.write(
+      { entity: { eid: f.notes }, used: { at: newer } },
+      { entity: { eid: f.probe }, signed_in: { at: f.earlier } },
+    )
+    return f.steps() - start
+  }
+  let few = await use(small), many = await use(large)
+  ok(many < few + 500, `${few} steps with one sibling, ${many} with 160`)
+  let rows = await large.listing()
+  equal(rows.map((r) => r.directory_order), [
+    large.order('space', newer),
+    large.order('app', newer),
+    large.order('person', newer),
+  ])
+  equal(rows[0].holds, { apps: 161 })
+})
+
+let correction = activity(1)
+test('retracting the latest app use restores the maximum of the remaining sources', async () => {
+  let { write, notes, listing, earlier, order } = correction
+  await write({ entity: { eid: notes }, used: null })
+  equal((await listing()).map((r) => r.directory_order), [
+    order('space', earlier),
+    { kind: 'app', visible_kind: 'app' },
+    order('person', earlier),
+  ])
+})
+
+let mixed = activity(1)
+test('a move and use in one write refresh both spaces and the former owner', async () => {
+  let { g, write, notes, shop, listing, earlier, order } = mixed
+  await write(
+    { entity: { eid: notes }, app: { space: shop }, used: { at: newer } },
+  )
+  let rows = await listing()
+  equal(rows.map((r) => r.directory_order), [
+    order('space', earlier),
+    order('app', newer),
+    order('person', earlier),
+  ])
+  let [destination] = await g.get([shop], ['holds', 'directory_order'])
+  equal([rows[0].holds, destination.holds], [{ apps: 1 }, { apps: 1 }])
+  equal(destination.directory_order, order('space', newer))
+})
+
 let users: Bundle[] = [
   ADMIN,
   DEMO,
