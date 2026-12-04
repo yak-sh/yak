@@ -16,6 +16,7 @@ import {
   vouchOf,
 } from '@yaks/platform/app-authority'
 import { appAbout, directory, type Row } from './directory.ts'
+import { STATIC_QUERY } from './door.ts'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
 
 type Word = 'name' | 'app' | 'space' | 'access' | 'mail' | 'phone' | 'policy'
@@ -151,10 +152,14 @@ export let servingAuthority = (host: Host) => {
         )
       }`
       : definitionAt
-    let q = line`${sub(live)}${sub(seat)}${sub(visit)}`
+    // Select the authority fields without loading release or offer metadata.
+    let q = line`(${sub(live)}${sub(seat)}${
+      sub(visit)
+    })&.fields=app.space,app.access,published.name,demo.store,member.space,member.role,grant.access,visit.store,visit.adopted,trashed`
     let signal = req.method === 'GET' ? req.signal : undefined
     let answer = await host.transport().fetch(
       new Request(`http://directory/query?q=${encodeURIComponent(q)}`, {
+        headers: { [STATIC_QUERY]: '1' },
         signal,
       }),
     )

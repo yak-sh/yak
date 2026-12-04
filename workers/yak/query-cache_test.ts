@@ -1,4 +1,5 @@
 import { equal, test } from '@yaks/testing'
+import { SENT } from './door.ts'
 import { queryCache } from './query-cache.ts'
 
 test('a query reuses bytes until the data changes, preserving its headers', async () => {
@@ -26,7 +27,7 @@ test('a query reuses bytes until the data changes, preserving its headers', asyn
 })
 
 test('callers and query parameters have independent answers', async () => {
-  let reads = 0
+  let reads = 0, sent = 0
   let query = queryCache(() => 0, (request) => {
     reads++
     return Promise.resolve(Response.json({
@@ -40,6 +41,7 @@ test('callers and query parameters have independent answers', async () => {
         headers: {
           'x-yak-person': person,
           'idempotency-key': crypto.randomUUID(),
+          [SENT]: String(sent++),
         },
       }),
     ).then((r) => r.json())

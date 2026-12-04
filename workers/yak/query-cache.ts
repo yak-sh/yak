@@ -1,3 +1,5 @@
+import { SENT } from './door.ts'
+
 /** A read's bytes belong to its caller and the data revision that answered it. */
 export let queryCache = (
   revision: () => unknown,
@@ -11,8 +13,10 @@ export let queryCache = (
       answers.clear()
       version = now
     }
+    // The door stamps a new send time on every trip. It describes the trip,
+    // while the other headers may select a different answer.
     let headers = [...request.headers].filter(([key]) =>
-      key != 'idempotency-key'
+      key != SENT && key != 'idempotency-key'
     )
     let key = JSON.stringify([request.method, request.url, headers])
     let hit = answers.get(key)
