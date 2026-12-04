@@ -5,24 +5,32 @@ import { EntityPopup } from '@yaks/ux/entity-popup'
 import { closeIcon } from '@yaks/ui/modal-head'
 
 export let panelStyles: string = `
-body.OperatorPanel { margin: 0; padding: 0; height: 100dvh; }
-.OperatorPanel_Main { height: 100%; min-height: 0; }
+body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
+.OperatorPanel_Main { height: 100%; min-height: 0; max-width: none; padding: 0; text-align: start; }
 .OperatorPanel_Chat { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.OperatorPanel_Chat { --panel-gutter: 1rem; }
 .OperatorPanel_Header {
   flex: none;
   border-bottom: 1px solid var(--line);
-  padding: .625rem .75rem;
+  padding: .5rem .5rem .5rem var(--panel-gutter);
 }
 .OperatorPanel_App { flex-basis: 100%; }
-.OperatorPanel_History { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.OperatorPanel_Empty { padding: 1rem; }
-.OperatorPanel_Write { flex: none; padding: 0 .625rem max(.625rem, env(safe-area-inset-bottom)); }
+.OperatorPanel_History {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .75rem var(--panel-gutter);
+}
+.OperatorPanel_Empty { margin: 0; }
+.OperatorPanel_Write { flex: none; padding-bottom: env(safe-area-inset-bottom); }
+.OperatorPanel_Write > :not([data-ask]) { margin-inline: var(--panel-gutter); }
 .OperatorPanel_Context {
   display: flex;
   align-items: center;
   max-width: 100%;
   gap: .25rem;
-  padding: 0 .25rem 1.25rem;
+  padding-bottom: 1.25rem;
 }
 .OperatorPanel_Context[hidden] { display: none; }
 .OperatorPanel_PageTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
@@ -32,9 +40,12 @@ body.OperatorPanel { margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Preview { max-width: 100%; margin-block-end: .25rem; border-radius: .5rem; }
 .OperatorPanel_Preview[hidden] { display: none; }
 .OperatorPanel_Problem { padding: 1rem; }
+.OperatorPanel_History > .OperatorPanel_Problem { padding: 0; }
 .OperatorPanel_Problem[hidden] { display: none; }
 .OperatorPanel_Actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.OperatorPanel .Transcript_Meta-actions > .Menu_Trigger { display: none; }
+/* The panel has no entry menu, so its lines keep no room for one. */
+.OperatorPanel .Transcript_Meta-actions { display: none; }
+.OperatorPanel .Transcript_Entry-actions { padding-inline-end: 0; }
 `
 
 export let panelProblem = (signIn: boolean, chat?: string) =>
