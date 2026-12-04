@@ -139,6 +139,13 @@ export let archiveScripts = async (
   return count
 }
 
+// A promise started now and awaited later: its failure reaches the step that
+// awaits it, rather than ending the process as an unhandled rejection first.
+let early = <T>(promise: Promise<T>) => {
+  promise.catch(() => {})
+  return promise
+}
+
 // A prerequisite made, and what making it took.
 let timed = async <T>(name: string, make: () => Promise<T>) => {
   let started = performance.now()
@@ -1815,10 +1822,12 @@ if (import.meta.main) {
   let readied = made.dependencies.then(() => {
     // Choose after pnpm has installed: a cold checkout has this pin now too.
   })
-  let owners = readied.then(() => servingOwners(argv))
-  let mode = guarded
-    ? owners.then((owners) => owners.Store ? [] : updateMode(argv))
-    : Promise.resolve([])
+  let owners = early(readied.then(() => servingOwners(argv)))
+  let mode = early(
+    guarded
+      ? owners.then((owners) => owners.Store ? [] : updateMode(argv))
+      : Promise.resolve([]),
+  )
   let inspected = inspect()
   let uploads = new Map(
     siblings(argv).map((args) => {

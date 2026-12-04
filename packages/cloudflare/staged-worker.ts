@@ -14,7 +14,8 @@ export let workers = (account: string, headers: HeadersInit) => {
     return await answered(
       await resent(
         accountUrl({ CF_ACCOUNT: account }, '/workers' + path),
-        { method, headers: request, body, signal: AbortSignal.timeout(30_000) },
+        { method, headers: request, body },
+        { timeout: 30_000 },
       ),
     ) as T
   }

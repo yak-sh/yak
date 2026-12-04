@@ -96,3 +96,33 @@ test('a replayable archive PUT recovers after the first four Cloudflare replies 
     globalThis.fetch = was
   }
 })
+
+test('a send left unanswered past its timeout is sent again, as a dropped connection is', async () => {
+  let was = globalThis.fetch
+  let sends = 0
+  // The first two sends never answer; each ends only when its signal does.
+  globalThis.fetch = (_url, init) => {
+    sends++
+    if (sends > 2) return Promise.resolve(Response.json({ success: true }))
+    return new Promise((_, reject) =>
+      init!.signal!.addEventListener(
+        'abort',
+        () => reject(init!.signal!.reason),
+      )
+    )
+  }
+  try {
+    let quick = () => Promise.resolve()
+    let got = await resent('https://api.cloudflare.test/x', {}, {
+      timeout: 1,
+    }, quick)
+    assertEquals([sends, got.status], [3, 200])
+    sends = -10
+    let failed = await resent('https://api.cloudflare.test/x', {}, {
+      timeout: 1,
+    }, quick).catch((e: Error) => e.name)
+    assertEquals([sends, failed], [-5, 'Unavailable'])
+  } finally {
+    globalThis.fetch = was
+  }
+})

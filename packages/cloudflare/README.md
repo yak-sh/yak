@@ -12,13 +12,14 @@ repository's.
 ## Exports
 
 - `./api`: `accountUrl({CF_ACCOUNT, WORKERS_API?}, path)` names a path under the
-  account; `resent(url, init, {idempotent?}, wait?)` is `fetch` that sends an
-  idempotent call again when Cloudflare fails it on its own side (a 5xx, a 429
-  whose Retry-After a resend rides out, or a dropped connection), with up to
-  14.5 seconds of waiting for a 5xx or dropped connection and up to three
-  resends for a 429. `failure(status, message)` throws `Unavailable` for
-  Cloudflare's own failure and an `Error` for a refusal; `passing(status)` tells
-  the two apart. An `Unavailable` is an outage, not a broken call.
+  account; `resent(url, init, {idempotent?, timeout?}, wait?)` is `fetch` that
+  sends an idempotent call again when Cloudflare fails it on its own side (a
+  5xx, a 429 whose Retry-After a resend rides out, or a dropped connection,
+  which a send unanswered within `timeout` counts as), with up to 14.5 seconds
+  of waiting for a 5xx or dropped connection and up to three resends for a 429.
+  `failure(status, message)` throws `Unavailable` for Cloudflare's own failure
+  and an `Error` for a refusal; `passing(status)` tells the two apart. An
+  `Unavailable` is an outage, not a broken call.
 - `./registrar`: Cloudflare Registrar on the account, as @yaks/domains asks for
   a registry (`registry({CF_ACCOUNT, WORKERS_API?, token})`): `search`, `check`
   (price and whether a name can be registered now, in cents), `register` (sent

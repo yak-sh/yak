@@ -77,7 +77,9 @@ let paced = (r: Response) => {
 /** `fetch`, where an idempotent call that Cloudflare fails on its own side
  * (a passing status, or a connection that dropped) is sent again after each
  * pause. A POST its caller says only reads (an analytics
- * query) is `idempotent` too. A 429 asks for a slower pace: it is sent again
+ * query) is `idempotent` too. With a `timeout`, each send has that long to be
+ * answered, and one that is not counts as a dropped connection; the caller's
+ * own `signal` still stops every send. A 429 asks for a slower pace: it is sent again
  * only after the Retry-After it names, and only when that is no longer than
  * the longest pause; Cloudflare's API blocks a token that went over its limit
  * for five minutes and names no wait on GraphQL, and a resend inside the
@@ -87,15 +89,22 @@ let paced = (r: Response) => {
 export let resent = async (
   url: string,
   init: RequestInit = {},
-  { idempotent = IDEMPOTENT.includes((init.method ?? 'GET').toUpperCase()) } =
-    {},
+  {
+    idempotent = IDEMPOTENT.includes((init.method ?? 'GET').toUpperCase()),
+    timeout,
+  }: { idempotent?: boolean; timeout?: number } = {},
   wait: (ms: number) => Promise<void> = sleep,
 ): Promise<Response> => {
   let again = idempotent && !(init.body instanceof ReadableStream)
+  let signal = (own?: AbortSignal | null) => {
+    if (timeout == null) return own
+    let timer = AbortSignal.timeout(timeout)
+    return own ? AbortSignal.any([own, timer]) : timer
+  }
   for (let sent = 0;; sent++) {
     let pause = again ? PAUSES[sent] : undefined
     try {
-      let r = await fetch(url, init)
+      let r = await fetch(url, { ...init, signal: signal(init.signal) })
       if (r.status == 429 && pause != null) {
         pause = sent < RATE_LIMIT_RESENDS ? paced(r) : undefined
       }
