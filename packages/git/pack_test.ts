@@ -75,6 +75,21 @@ test('the objects are named once, commits before trees before blobs', async () =
   ])
 })
 
+test('a reader asks the index for an object once', async () => {
+  let { g, bytes } = await deploy()
+  let asked = 0
+  let from = objects({ read: (q) => (asked++, g.read(q)) }, bytes)
+  let links = [...(await from.catalog!(ONE_OID)).keys()]
+  let packs = async () =>
+    (await unpack(
+      await all(from.packObjects(links)),
+      () => Promise.resolve(undefined),
+    )).size
+  assertEquals(await packs(), 5)
+  let once = asked
+  assertEquals([await packs(), asked], [5, once])
+})
+
 test('a clone reads blob bodies as streams from the object store', async () => {
   let { g, bytes } = await deploy()
   let files = new Map([[file(bytes, HELLO), HELLO], [file(bytes, X), X]])

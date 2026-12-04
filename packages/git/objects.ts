@@ -98,6 +98,9 @@ let BITE = 100
 
 let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
 
+/** Where an object's bytes are kept, what it is and how big. */
+type Indexed = { sha: string; type: Kind; size: number }
+
 /** An object reader over a graph that carries this package's components and
  * the @yaks/blob store that holds the bytes — the same pair the index writes
  * to. */
@@ -120,12 +123,23 @@ export let objects = (
     return out
   }
 
+  // Each object's index row, as this reader has read it: an object's id names
+  // its content, so its row never changes, and a walk that reads an object
+  // to follow its links leaves the row for the pack that carries it.
+  let known = new Map<string, Indexed>()
+
   // The type of each of these objects — and, by absence, which we never had.
-  let kinds = async (oids: string[]): Promise<Map<string, Kind>> =>
-    new Map(
-      (await some((l) => line`.${GITOBJ}&.entity.eid=${l}`, oids))
+  let kinds = async (oids: string[]): Promise<Map<string, Kind>> => {
+    let unread = oids.filter((oid) => !known.has(oid))
+    let read = new Map(
+      (await some((l) => line`.${GITOBJ}&.entity.eid=${l}`, unread))
         .map((r) => [r.entity.eid, comp(r, GITOBJ).type as Kind]),
     )
+    return new Map(oids.flatMap((oid) => {
+      let type = known.get(oid)?.type ?? read.get(oid)
+      return type ? [[oid, type]] : []
+    }))
+  }
 
   let ancestors = async (tip: string): Promise<string[]> => {
     let rows = await g.read(line`.gitobj&.parent<-${tip}&.limit=${WALK_LIMIT}`)
@@ -153,19 +167,24 @@ export let objects = (
       // those — so a read that asked only for `.gitobj` came back with rows
       // that did not include where the bytes were, and every object was
       // reported missing.
-      let rows = new Map(
-        (await some((l) => line`.${GITOBJ}&?${BLOB}&.entity.eid=${l}`, bite))
-          .map((r) => [r.entity.eid, r]),
-      )
-      yield bite.map((oid) => {
-        let row = rows.get(oid)
-        if (!row) throw new Error(`git: no object ${oid}`)
+      let unread = bite.filter((oid) => !known.has(oid))
+      for (
+        let row of await some(
+          (l) => line`.${GITOBJ}&?${BLOB}&.entity.eid=${l}`,
+          unread,
+        )
+      ) {
         let { type, size } = comp(row, GITOBJ)
-        return {
+        known.set(row.entity.eid, {
           sha: String(comp(row, BLOB).sha),
           type: type as Kind,
           size: Number(size),
-        }
+        })
+      }
+      yield bite.map((oid) => {
+        let row = known.get(oid)
+        if (!row) throw new Error(`git: no object ${oid}`)
+        return row
       })
     }
   }
