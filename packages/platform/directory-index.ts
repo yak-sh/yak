@@ -57,12 +57,9 @@ let patch = (row: Bundle, words: Record<string, Comp | null | undefined>) =>
     }]
     : []
 
-let write = (tx: Tx, made: Bundle[], rows: Bundle[]) =>
-  rows.length
-    ? after(tx.patch(rows), () => {
-      made.push(...rows.map((r) => ({ ...r, $quiet: true })))
-    })
-    : undefined
+let write = (made: Bundle[], rows: Bundle[]): void => {
+  made.push(...rows)
+}
 
 let PARTS = [
   'person',
@@ -211,7 +208,6 @@ let indexSpaces = (tx: Tx, spaces: string[], made: Bundle[]) =>
                       }
                       return after(
                         write(
-                          tx,
                           made,
                           patch(r, {
                             test: marked(r, test),
@@ -259,7 +255,6 @@ let indexPeople = (tx: Tx, people: string[], made: Bundle[]) =>
                     .map((s) => part(s, 'directory_order')?.at),
                 )
                 return write(
-                  tx,
                   made,
                   patch(r, {
                     test: marked(r, test),
@@ -285,7 +280,6 @@ let indexApps = (tx: Tx, apps: string[], made: Bundle[]) =>
         (spaces) => {
           let by = byId(spaces)
           return write(
-            tx,
             made,
             rows.filter((r) => r.app).flatMap((r) => {
               let space = by.get(ref(r, 'app', 'space'))
@@ -321,7 +315,6 @@ let indexInvites = (tx: Tx, own: Bundle[], moved: string[], made: Bundle[]) =>
         (people) => {
           let by = byId(people)
           return write(
-            tx,
             made,
             rows.flatMap((r) =>
               patch(r, {
@@ -370,7 +363,13 @@ export let directoryIndex = (): Plugin => ({
           let made: Bundle[] = []
           return after(
             changed(tx, was, rows, made),
-            () => [...bundles, ...made],
+            () =>
+              made.length
+                ? after(tx.patch(made), () => [
+                  ...bundles,
+                  ...made.map((r) => ({ ...r, $quiet: true })),
+                ])
+                : bundles,
           )
         })
       },
