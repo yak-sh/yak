@@ -97,6 +97,9 @@ test('a right-click opens the item’s menu at the pointer, the first item focus
   equal(state(), { shown: true, focused: 'Open', at: ['700px', '550px'] })
   // A right-click within the menu is not the browser's either.
   equal(send($('[role=menuitem]'), 'contextmenu'), true)
+  // The row cannot hold the focus; closing gives it to the row's link.
+  send($('[role=menuitem]'), 'keydown', { key: 'Tab' })
+  equal(state().focused, 'Recipes')
 })
 
 test('a right-click in a field is the browser’s', () => {

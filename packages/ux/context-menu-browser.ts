@@ -31,6 +31,15 @@ let near = (target: EventTarget | null, sel: string) => {
   return (el?.closest ? el.closest(sel) : null) as HTMLElement | null
 }
 
+// What can hold the focus: the item, else the first thing in it that can,
+// such as its link, which the focus goes back to when its menu closes.
+let FOCUSABLE =
+  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+let focusable = (item: HTMLElement) =>
+  item.matches(FOCUSABLE)
+    ? item
+    : item.querySelector<HTMLElement>(FOCUSABLE) ?? item
+
 let open = (menu: HTMLElement) => menu.matches(':popover-open')
 
 // Hand `link` to the share sheet, or put it on the clipboard where there is
@@ -115,9 +124,9 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     let keyed = !e.clientX && !e.clientY
     show(
       at.menu,
-      at.item.contains(doc.activeElement)
+      at.item.contains(doc.activeElement) && doc.activeElement != doc.body
         ? doc.activeElement as HTMLElement
-        : at.item,
+        : focusable(at.item),
       keyed ? atItem(at.item) : { x: e.clientX, y: e.clientY },
     )
   })
@@ -134,7 +143,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
       y,
       cancel: after(HOLD, () => {
         swallow = true
-        show(at.menu, at.item, { x, y })
+        show(at.menu, focusable(at.item), { x, y })
       }),
     }
   })
