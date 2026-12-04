@@ -2065,6 +2065,12 @@ let byApp = <R extends Row, T>(
   return out
 }
 
+/** The app among `apps`, not in the trash, that `slug` is an address it has
+ * left (directory `former`). */
+export let leftBy = (apps: App[], slug: string): App | null =>
+  apps.find((a) => !a.trashed && a.slug != slug && a.slugs.includes(slug)) ??
+    null
+
 let draftRowsByApp = (rows: Row[]) =>
   byApp(rows, (row) => row.app_draft?.app, appDraftOf)
 
@@ -3755,12 +3761,15 @@ export let directoryRows = (rows: {
       return trash.length == 1 ? trash[0] : null
     },
     binned: (space: Space, name: string) => self.findApp(space, name, true),
+    // `apps`, where the caller has already read the space's, answers which
+    // app left `slug` without asking again.
     claimApp: async (
       space: Space,
       slug: string,
       by?: string,
+      apps?: App[],
     ): Promise<Bundle[]> => {
-      let was = await self.former(space, slug)
+      let was = apps ? leftBy(apps, slug) : await self.former(space, slug)
       return was && was.eid != by
         ? [{
           entity: { eid: was.eid },
@@ -3795,9 +3804,7 @@ export let directoryRows = (rows: {
           sub(ABOUT)
         }`,
       )
-      let app = matches.map(appOf)
-        .find((a) => !a.trashed && a.slug != slug && a.slugs.includes(slug))
-      return app ?? null
+      return leftBy(matches.map(appOf), slug)
     },
     departedApps: async (space: Space) => {
       let receipts = await query(

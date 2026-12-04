@@ -177,6 +177,18 @@ export type Opened = {
   ) => Promise<ReadableStream<Uint8Array>>
 }
 
+/** Bytes in hand, opened the way a stored object is. */
+export let openedOf = (bytes: Uint8Array, version = ''): Opened => ({
+  size: bytes.length,
+  version,
+  read: ({ from, to } = { from: 0, to: bytes.length - 1 }) =>
+    Promise.resolve(
+      new Blob([bytes.slice(from, to + 1)]).stream() as ReadableStream<
+        Uint8Array
+      >,
+    ),
+})
+
 /** View a bounded span of an opened object as a file in its own right. */
 export let sliceOf = (
   object: Opened | null | undefined,

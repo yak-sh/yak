@@ -23,7 +23,7 @@ import {
   storedPacks,
   type Writes,
 } from '@yaks/git'
-import type { Child, Kind, Oids } from '@yaks/git'
+import type { Child, InHand, Kind, Oids } from '@yaks/git'
 import type { Bundle, Eid } from '@yaks/graph/bundle'
 import { identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
@@ -512,7 +512,9 @@ export let spaceCommit = async (
 
 export { refMoved as spaceMoved }
 
-/** Drafts keep source files in commits without advancing the release ref. */
+/** Drafts keep source files in commits without advancing the release ref.
+ * The bytes a write sends are `had` in hand, so its commit is made while they
+ * are still on their way to the bucket. */
 export let draftCommit = async (
   env: Bound,
   draft: string,
@@ -520,16 +522,22 @@ export let draftCommit = async (
   at: string,
   parent: string | null,
   before: Record<string, string>,
+  had?: InHand,
 ) => {
   files = code(files)
-  let { commit, tree } = await prepareCommit(objectsOf(env), {
-    files,
-    author: { ...COMMITTER, at },
-    committer: { ...COMMITTER, at },
-    message: 'Edit app draft',
-    headers: { 'yak-draft': draft },
-    was: () => code(before),
-  }, parent)
+  let { commit, tree } = await prepareCommit(
+    objectsOf(env),
+    {
+      files,
+      author: { ...COMMITTER, at },
+      committer: { ...COMMITTER, at },
+      message: 'Edit app draft',
+      headers: { 'yak-draft': draft },
+      was: () => code(before),
+    },
+    parent,
+    had,
+  )
   remember(env, commit.oid, files)
   remember(env, tree.oid, files)
   return { sha: commit.oid }

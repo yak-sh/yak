@@ -21,7 +21,7 @@
 // the same objects. What it must not do twice is append — hence `beside`,
 // where the caller writes the rows it has already checked are not there.
 
-import type { Blobs } from '@yaks/blob'
+import { type Blobs, openedOf } from '@yaks/blob'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
@@ -174,17 +174,54 @@ export let commitOnto = async (
   return commit
 }
 
+/** Bytes a batch's caller already has ({@link preparing}): `held` by their
+ * SHA-256, and `kept` once the caller's own puts of them have landed. */
+export type InHand = {
+  held?: ReadonlyMap<string, Uint8Array>
+  kept?: Promise<unknown>
+}
+
 /** Build several objects with batched graph writes. Their bodies are kept
- * before a batch can publish pointers to them. */
+ * before a batch can publish pointers to them. A blob named over `held` bytes
+ * is hashed from them, never read back from the store, and nothing is
+ * published before `kept` has landed, so the caller's puts and the batch's
+ * work go on at once. */
 export let preparing = async <T>(
   repo: Pick<Repo, 'objects' | 'bytes'>,
   build: (git: ReturnType<typeof index>) => Promise<T>,
+  { held, kept }: InHand = {},
 ): Promise<T> => {
-  let git = index(repo.objects, repo.bytes, true)
+  let { objects, bytes } = repo
+  let git = index(
+    kept
+      ? {
+        read: objects.read,
+        apply: async (rows) => (await kept, objects.apply(rows)),
+      }
+      : objects,
+    held?.size ? inHand(bytes, held) : bytes,
+    true,
+  )
   let result = await build(git)
   await git.flush()
   return result
 }
+
+// A byte store that answers `held` from memory.
+let inHand = (
+  bytes: Blobs,
+  held: ReadonlyMap<string, Uint8Array>,
+): Blobs => ({
+  ...bytes,
+  has: (sha) => held.has(sha) || bytes.has(sha),
+  get: (sha) => held.get(sha) ?? bytes.get(sha),
+  ...bytes.open && {
+    open: (sha) => {
+      let body = held.get(sha)
+      return body ? Promise.resolve(openedOf(body)) : bytes.open!(sha)
+    },
+  },
+})
 
 /** Write immutable objects before the caller's transaction moves its refs. */
 export let prepareCommit = (
@@ -194,6 +231,7 @@ export let prepareCommit = (
     'files' | 'author' | 'committer' | 'message' | 'headers' | 'was'
   >,
   at: string | null,
+  had?: InHand,
 ): Promise<{ commit: Oids; tree: Oids }> =>
   preparing(repo, async (git) => {
     let parent = at ? await named(repo.objects, at) : null
@@ -211,4 +249,4 @@ export let prepareCommit = (
       headers: l.headers,
     })
     return { commit, tree }
-  })
+  }, had)

@@ -3,13 +3,14 @@
 // the same step reached through the plugin, where a release row is what wakes
 // it. Constants: ./testing.ts.
 
+import { address, encode } from '@yaks/blob'
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import type { Bundle, Comp } from '@yaks/graph'
 import { CORE_URI, type VocabDoc } from '@yaks/vocab'
 import { commits } from './plugin.ts'
-import { commitOnto, refAt, type Repo } from './refs.ts'
+import { commitOnto, prepareCommit, refAt, type Repo } from './refs.ts'
 import { refEid } from './comp.ts'
 import { MAIN } from './http.ts'
 import { AUTHOR, COMMITTER, file, fixture, HELLO, X } from './testing.ts'
@@ -126,4 +127,42 @@ test('the plugin commits a release, and commits it once', async () => {
   assertEquals(await refAt(g, APP), head)
   assertEquals((await g.read('.made')).length, 1)
   assert(seen.length > 1, 'the second write reached the plugin')
+})
+
+test('a commit over bytes in hand reads none back and publishes once they land', async () => {
+  let { g, bytes } = fixture()
+  let body = encode(HELLO)
+  let sha = address(HELLO)
+  let order: string[] = []
+  let land = () => {}
+  let kept = new Promise<void>((done) => land = done).then(() => {
+    bytes.put(sha, body)
+    order.push('kept')
+  })
+  let objects = {
+    read: g.read,
+    apply: (rows: Bundle[]) => (order.push('apply'), g.apply(rows)),
+  } as typeof g
+  let l = { files: { 'a.txt': sha }, author: AUTHOR, committer: COMMITTER }
+  let made = prepareCommit(
+    { objects, bytes },
+    { ...l, message: 'one\n' },
+    null,
+    { held: new Map([[sha, body]]), kept },
+  )
+  await new Promise((tick) => setTimeout(tick, 10))
+  assertEquals(order, [])
+  land()
+  let { commit } = await made
+  assertEquals(order, ['kept', 'apply'])
+  assertEquals(bytes.reads(), 0)
+
+  // The same commit as one made over bytes the store already held.
+  let other = fixture()
+  file(other.bytes, HELLO)
+  let stored = await prepareCommit({ objects: other.g, bytes: other.bytes }, {
+    ...l,
+    message: 'one\n',
+  }, null)
+  assertEquals(commit, stored.commit)
 })

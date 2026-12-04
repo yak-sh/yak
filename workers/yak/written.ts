@@ -876,17 +876,19 @@ export let modifying = async <T>(
         (c.sha ?? null) != (draft.files[c.path] ?? null)
       )
       let already = last.filter((c) => !todo.includes(c)).map((c) => c.path)
-      await Promise.all(
-        todo.filter((c) => c.bytes && c.sha && !stored.has(c.sha)).map(
-          async (c) => {
-            await raw.put(addressed(c.sha!), c.bytes!)
-            stored.add(c.sha!)
-          },
-        ),
-      )
       if (!todo.length && !git?.commit) {
         return { value, wrote: [], already, draft: into?.eid ?? null, drafts }
       }
+      // The bytes go to the bucket while the draft's commit is made over them
+      // in hand (gitobj.ts `draftCommit`), which publishes nothing naming them
+      // before they land.
+      let sending = todo.filter((c) => c.bytes && c.sha && !stored.has(c.sha))
+      let kept = Promise.all(sending.map(async (c) => {
+        await raw.put(addressed(c.sha!), c.bytes!)
+        stored.add(c.sha!)
+      }))
+      kept.catch(() => {})
+      let held = new Map(sending.map((c) => [c.sha!, c.bytes!]))
       let fresh = !into
       let via = who.agent && who.via ? who.via : null
       let d: AppDraft = into ?? {
@@ -929,16 +931,18 @@ export let modifying = async <T>(
       }
       let pointer = unpointed(d)
       let openingRow = opening(row, d, fresh)
-      let commit = git?.commit
-        ? { sha: git.commit }
-        : dir.git && await draftCommit(
+      let [, commit] = await Promise.all([
+        kept,
+        git?.commit ? { sha: git.commit } : dir.git && draftCommit(
           dir.git,
           id,
           applied(draft.files, todo),
           at,
           d.commit ?? row.commit ?? null,
           draft.committed ?? draft.files,
-        )
+          { held, kept },
+        ),
+      ])
       await dir.stamp({
         entities: [
           ...git?.ref ? [git.ref] : [],

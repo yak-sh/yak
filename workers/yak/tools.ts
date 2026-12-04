@@ -3311,21 +3311,26 @@ let occupiedAt = async (ctx: Ctx, space: Space, app: App, slug: string) =>
   refuse('conflict', occupied(ctx, space, app, await vacancy(ctx, space, slug)))
 
 // Taking an address supersedes redirects and any legacy trash reservation.
+// `apps`, where the caller has already read the space's, answers who holds
+// the address without asking the directory again.
 let taking = async (
   ctx: Ctx,
   space: Space,
   slug: string,
   who: Who,
   by?: string,
+  apps?: App[],
 ) => {
-  let taken = await ctx.dir.app(space, slug)
+  let taken = apps
+    ? apps.find((a) => a.slug == slug) ?? null
+    : await ctx.dir.app(space, slug)
   if (taken && taken.eid != by) {
     if (!taken.trashed) {
       throw await occupiedAt(ctx, space, taken, slug)
     }
     await trash(ctx.env, ctx.dir, space, taken, who)
   }
-  return ctx.dir.claimApp(space, slug, by)
+  return ctx.dir.claimApp(space, slug, by, apps)
 }
 
 /**
@@ -5118,7 +5123,7 @@ let OURS: Row[] = [
         throw refuse('limit', atCeiling(space, 'apps', ctx.env))
       }
       warmed(ctx.env, row)
-      let claims = await taking(ctx, space, s, who)
+      let claims = await taking(ctx, space, s, who, undefined, had)
       let entities: Bundle[] = [...claims, row]
       let applied = await ctx.dir.apply({ entities }, vouched(maker.who))
       let eid = applied.find((row) => row.app)?.entity.eid
