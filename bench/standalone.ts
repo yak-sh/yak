@@ -2,7 +2,7 @@
  * Each suite declares its own baseline path and retains its timed boundaries. */
 import { type CollectedSuite, host, type Samples } from '@yaks/benchmark'
 import { type DenoReport, extract } from '@yaks/benchmark/deno'
-import { RELAY_ENTITIES } from './names.ts'
+import { KERNEL_WRITES, RELAY_ENTITIES } from './names.ts'
 import { PERSON_COMMANDS } from './person-commands.ts'
 import { HOOK_WAITS } from './hook-waits.ts'
 import { OPERATION_COMMANDS } from './operation-commands.ts'
@@ -141,6 +141,7 @@ export let standalone: Registration[] = [
       ['first', 'warm'].map((phase) => `${mode}/${phase}`)
     ),
   ),
+  measured('kernel-writes', 'bench/kernel-writes.ts', [...KERNEL_WRITES]),
   measured('harness-switch', 'packages/harness/switch_bench.ts', [
     'switch',
   ]),

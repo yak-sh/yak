@@ -115,12 +115,12 @@ deno task bench:ratchet client-frame
 
 The suites are `client-frame`, `client-rules`, `harness-startup`,
 `harness-steps`, `harness-streaming`, `harness-worker`, `harness-window`,
-`harness-switch`, `graph-activity`, `session-status`, `web-client`, and
-`relay-admission`. Each writes `bench/<suite>.results.json` and checks
-`bench/<suite>.baseline.json` (`harness-steps` shares its reference at
-`packages/harness/steps.baseline.json` with the live overhead observer). A suite
-without a banked baseline can run; a check refuses until its baseline has been
-explicitly accepted; review and commit its baseline.
+`harness-switch`, `graph-activity`, `session-status`, `web-client`,
+`kernel-writes` and `relay-admission`. Each writes `bench/<suite>.results.json`
+and checks `bench/<suite>.baseline.json` (`harness-steps` shares its reference
+at `packages/harness/steps.baseline.json` with the live overhead observer). A
+suite without a banked baseline can run; a check refuses until its baseline has
+been explicitly accepted; review and commit its baseline.
 
 `harness-steps` measures native session overhead with an instantly answered
 scripted model on an isolated in-memory harness graph. `no-tools` is one
@@ -138,6 +138,18 @@ cleanup are untimed. Every round verifies the final reply, exact
 model/tool/result counts, async calls, progress entries, and retained
 input/results. No managed runs, live database, database copy or external model
 is used.
+
+`kernel-writes` times a person's writes through the yaks.app kernel in memory
+(workers/yak/probe.ts `fresh`): sign-in, `app_new`, `app_files` of a one-word
+vocab, `app_deploy`, `graph_apply` and `graph_query`, each through the MCP door,
+with the SQLite statements each ran. `--direct` prints medians with the time
+spent in SQLite; `PROFILE=<call>` writes CPU profiles of that call and
+`SQLTOP=<call>` lists its costliest statements:
+
+```sh
+deno run -A bench/kernel-writes.ts --direct 12
+PROFILE=app_deploy deno run -A bench/kernel-writes.ts --direct 12
+```
 
 Run through the ratchet without banking a baseline:
 
