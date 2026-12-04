@@ -162,12 +162,14 @@
 .Transcript_Status:empty {
   display: none;
 }
+/* What is under way below the lines: a line's room is kept for it, so a
+   status coming and going moves nothing, and what is taller (a working
+   helper's card) grows it, scrolling with the conversation rather than in a
+   box of its own. */
 .Transcript_Activity {
-  block-size: 3.5rem;
-  contain: layout size;
+  min-block-size: 3.5rem;
   flex: none;
   min-inline-size: 0;
-  overflow: auto;
   overflow-anchor: none;
 }
 .Transcript_Activity .Transcript_Status {
