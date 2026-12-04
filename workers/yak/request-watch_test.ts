@@ -47,6 +47,22 @@ test('an unanswered connector request returns a timeout and reports its pending 
   equal(f.time.pending(), 0)
 })
 
+test('a request standing only on a stalled store files under the store timeout', async () => {
+  let f = fixture(), store = Promise.withResolvers<Response>()
+  let result = f.run(
+    'https://peterson.yaks.app/ancestry/api/ws',
+    () => elapsed('store_wait', () => store.promise, 'peterson/ancestry /ws'),
+  )
+  await f.time.advance(50_000)
+  equal((await result).status, 504)
+  let { fault, tags } = f.rows[0][0].error as {
+    fault: string
+    tags: Record<string, string>
+  }
+  equal([fault, tags.store], ['store graph timeout', 'peterson/ancestry'])
+  store.resolve(new Response('late'))
+})
+
 test('interleaved requests keep their waits apart and ignore detached work', async () => {
   let f = fixture(),
     first = Promise.withResolvers<Response>(),

@@ -5,7 +5,7 @@ import { caught, defect, within } from './defects.ts'
 import { instrument as tracked } from '@yaks/tracker/instrument'
 import { disconnected, origin } from '@yaks/tracker/report'
 import type { Env } from './env.ts'
-import { PLATFORM_OBJECT } from './door.ts'
+import { PLATFORM_OBJECT, stalledOn, STORE_TIMEOUT } from './door.ts'
 import { learn, restarting } from './running.ts'
 import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
@@ -85,11 +85,25 @@ export let observed = <T>(
     limit,
     (ms, waits, waited) =>
       invoke(() => {
-        defect(Error('The request reached its response deadline'), {
+        let tags = {
           elapsed_ms: String(ms),
           waiting: tagged(waits, 'handler'),
           waited: tagged(waited, 'none'),
-        }, { fault: 'request timeout' })
+        }
+        // A request that stands only on an app's store met that store
+        // stalled: the store's bug, filed with every other door that waited
+        // on it, so this one keeps only stalls in the request's own work.
+        let store = stalledOn(waits)
+        if (store) {
+          defect(Error('The Store did not answer the request in time'), {
+            ...tags,
+            store,
+          }, { fault: STORE_TIMEOUT })
+        } else {
+          defect(Error('The request reached its response deadline'), tags, {
+            fault: 'request timeout',
+          })
+        }
         return timedOut(http)
       }),
     env.CLOCK,
