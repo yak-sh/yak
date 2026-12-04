@@ -501,13 +501,16 @@ export let hashing = (env: Env, space: Pick<Space, 'slug'>): boolean =>
 
 /** A release's scripts as modules of their own (D-499): each script's
  * compiled module name, by its path from the app's root, and what its pages'
- * map names for bare specifiers. `subpaths` are the pattern exports its
- * scripts import, carried to the next release, which reads only the scripts
- * no release before compiled. */
+ * map names for bare specifiers. `subpaths` are the specifiers no package
+ * export names that its modules import (`subpathsOf`), carried to the next
+ * release, which reads only the scripts no release before compiled. */
 export type Hashed = {
   modules: Record<string, string>
   imports: Record<string, string>
   subpaths: string[]
+  /** What the map was made of: each package by its key, and the renderer's
+   * aliases. A release made of the same takes the map of the one before. */
+  basis: string
 }
 
 /** Compile `files`' scripts one at a time, each once for the platform, read
@@ -544,14 +547,21 @@ export let hashedModules = async (
       [name, version, catalog[name]] as Pinned
     ),
   ]
+  let basis = JSON.stringify([
+    packages.map(([name, version]) => packageKey(name, version)).sort(),
+    setup.aliases,
+  ])
+  let standing = previous?.basis == basis ? previous : null
+  let keep = () =>
+    Promise.all(
+      packages.map(([name, version, toolkit]) =>
+        packageEntries(env, name, version, toolkit)
+      ),
+    )
   // Each package's record is read while the app's own scripts compile: it
-  // depends on none of them.
-  let keeping = Promise.all(
-    packages.map(([name, version, toolkit]) =>
-      packageEntries(env, name, version, toolkit)
-    ),
-  )
-  keeping.catch(() => {})
+  // depends on none of them. Packages the release before mapped need none.
+  let keeping = standing ? null : keep()
+  keeping?.catch(() => {})
   let scripts = own(Object.keys(files)).filter((path) =>
     script.test(path) && !path.startsWith('node_modules/')
   )
@@ -566,15 +576,17 @@ export let hashedModules = async (
     { jsxImportSource: setup.jsxImportSource },
     known,
   )
-  let [fresh, kept] = await Promise.all([
-    Promise.all(
-      scripts.filter((path) => !known.has(named.get(path)!))
-        .map(async (path) => [path, (await text(path))!] as const),
-    ),
-    keeping,
-  ])
+  let fresh = await Promise.all(
+    scripts.filter((path) => !known.has(named.get(path)!))
+      .map(async (path) => [path, (await text(path))!] as const),
+  )
+  let wanted = bareIn(Object.fromEntries(fresh))
+  if (standing && [...wanted].every((spec) => spec in standing.imports)) {
+    return { ...standing, modules: Object.fromEntries(named) }
+  }
+  let kept = await (keeping ?? keep())
   let subpaths = await subpathsOf(env, packages, kept, [
-    ...bareIn(Object.fromEntries(fresh)),
+    ...wanted,
     ...previous?.subpaths ?? [],
   ])
   return {
@@ -585,6 +597,7 @@ export let hashedModules = async (
       url(env),
     ),
     subpaths: subpaths.map(([spec]) => spec),
+    basis,
   }
 }
 

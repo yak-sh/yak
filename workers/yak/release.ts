@@ -317,14 +317,15 @@ let withAssets = async (
   // What the pages' maps name for bare specifiers, a file of the release's
   // own that no address serves.
   if (hashed) {
-    let { imports, subpaths } = hashed
-    files[IMPORTS] = await write(JSON.stringify({ imports, subpaths }))
+    let { imports, subpaths, basis } = hashed
+    files[IMPORTS] = await write(JSON.stringify({ imports, subpaths, basis }))
     assets[IMPORTS] = {
       sha: files[IMPORTS],
       original: files[IMPORTS],
       type: 'application/importmap+json',
       imports,
       subpaths,
+      basis,
     }
   }
   let folder = rootOf('', config)

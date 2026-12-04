@@ -26,8 +26,11 @@ export type Asset = {
   module?: string
   /** At `IMPORTS`: what a page's import map names for bare specifiers. */
   imports?: Record<string, string>
-  /** At `IMPORTS`: the pattern exports the release's scripts import. */
+  /** At `IMPORTS`: the specifiers no package export names that the
+   * release's modules import, each compiled alone. */
   subpaths?: string[]
+  /** At `IMPORTS`: the packages and aliases the map was made of. */
+  basis?: string
 }
 export type Assets = Record<string, Asset>
 

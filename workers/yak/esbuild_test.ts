@@ -30,6 +30,7 @@ import * as apps from './apps.ts'
 import {
   bareIn,
   compiledModules,
+  type Hashed,
   hashedModules,
   packageEntries,
   writeResources,
@@ -1465,11 +1466,14 @@ test("a page's map names each package file its packages' modules import, each co
     lucide: { entries: 'b', imports: [] },
     'lucide/icons/plus.js': { entries: 'c', imports: ['lucide/icons/x.js'] },
     'lucide/icons/x.js': { entries: 'd', imports: ['lucide'] },
+    'lucide/icons/y.js': { entries: 'e', imports: [] },
   }
+  let jobs: string[] = []
   let p = platform('a probe secret', {
     ESBUILD: {
       fetch: async (req: Request) => {
         let { name, subpath } = (await req.json()).package
+        jobs.push(subpath ?? name)
         let { entries, imports } = made[subpath ?? name]
         let file = `${entries.repeat(64)}.js`
         return Response.json({
@@ -1495,18 +1499,24 @@ test("a page's map names each package file its packages' modules import, each co
     }),
     'main.ts': "import { kit } from 'ui'",
   }
-  let files = Object.fromEntries(
-    await Promise.all(
-      Object.entries(texts).map(async ([path, text]) =>
-        [path, await digest(text)] as const
+  let release = async (main: string, previous: Hashed | null = null) => {
+    texts['main.ts'] = main
+    let files = Object.fromEntries(
+      await Promise.all(
+        Object.entries(texts).map(async ([path, text]) =>
+          [path, await digest(text)] as const
+        ),
       ),
-    ),
-  )
-  let hashed = await hashedModules(
-    p.env,
-    files,
-    (path) => Promise.resolve(texts[path] ?? null),
-  )
+    )
+    jobs = []
+    return (await hashedModules(
+      p.env,
+      files,
+      (path) => Promise.resolve(texts[path] ?? null),
+      previous,
+    ))!
+  }
+  let hashed = await release(texts['main.ts'])
   assertEquals(Object.keys(hashed!.imports).sort(), [
     'lucide',
     'lucide/icons/plus.js',
@@ -1514,6 +1524,13 @@ test("a page's map names each package file its packages' modules import, each co
     'ui',
   ])
   assertEquals(hashed!.subpaths, ['lucide/icons/plus.js', 'lucide/icons/x.js'])
+  // The next release, of the same packages, takes that map as it stands.
+  let next = await release("import { kit } from 'ui'\nlet n = 1", hashed)
+  assertEquals([jobs, next.imports], [[], hashed.imports])
+  // One importing a specifier no module did before compiles it.
+  let more = await release("import 'lucide/icons/y.js'", next)
+  assertEquals(jobs.filter((job) => job.includes('/')), ['lucide/icons/y.js'])
+  assertEquals(more.subpaths.length, 3)
 })
 
 test('a space trying modules releases each script as its own, named in the page map', async () => {

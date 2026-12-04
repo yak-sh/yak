@@ -1893,8 +1893,9 @@ let published = async (
               a.module ? [[path, a.module]] : []
             ),
           ),
-          imports: {},
+          imports: before[IMPORTS]?.imports ?? {},
           subpaths: before[IMPORTS]?.subpaths ?? [],
+          basis: before[IMPORTS]?.basis ?? '',
         },
       )
     })
