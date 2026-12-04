@@ -2628,8 +2628,10 @@ export let released = async (
     keep?: boolean
     /** The draft this release is made of (written.ts `releasing`), which it
      * closes; none releases the live files again. A release of other files
-     * (`target`, `over`, `files`) takes none, and leaves every draft open. */
-    draft?: AppDraft | null
+     * (`target`, `over`, `files`) takes none, and leaves every draft open.
+     * A caller still reading which it is hands the read, which goes on
+     * beside the reacquire. */
+    draft?: AppDraft | null | Promise<AppDraft | null>
     /** The files to release, pinned already, in place of a draft's: a space
      * push releases what it carried with no draft between (`pinnedGit`). */
     files?: Files
@@ -2657,7 +2659,7 @@ export let released = async (
     who = current.who
     store = current.store!
   }
-  let taken = target || over || keep || pushed ? null : asked
+  let taken = target || over || keep || pushed ? null : await asked
   // Releases of one app take turns: each waits for the fence before it, and
   // one that took the fence or committed between this read and the take
   // moves the row, so the take reads it again and waits behind it. The row
@@ -6558,17 +6560,6 @@ let OURS: Row[] = [
         ? undefined
         : releaseMessage(args.message, 'message')
       paused(ctx, space)
-      let drafts = await draftsOf(ctx.dir, app)
-      if (
-        named && named != NEW && !drafts.some((draft) => draft.eid == named)
-      ) {
-        throw deployDraftRefusal(
-          app,
-          named,
-          drafts,
-          await ctx.dir.draftRelease(app, named),
-        )
-      }
       let retry = (draft: string) =>
         `app_deploy ${
           JSON.stringify({
@@ -6582,7 +6573,22 @@ let OURS: Row[] = [
             rows: args.rows,
           })
         }`
-      let draft = releasing(app, drafts, who, retry, named, ctx.env.CLOCK)
+      // Which draft it releases is read while the release reacquires its
+      // caller (`released`), since neither waits on the other.
+      let draft = draftsOf(ctx.dir, app).then(async (drafts) => {
+        if (
+          named && named != NEW && !drafts.some((draft) => draft.eid == named)
+        ) {
+          throw deployDraftRefusal(
+            app,
+            named,
+            drafts,
+            await ctx.dir.draftRelease(app, named),
+          )
+        }
+        return releasing(app, drafts, who, retry, named, ctx.env.CLOCK)
+      })
+      draft.catch(() => {})
       let { version, said, serves, review } = await released(
         ctx,
         space,
@@ -6618,7 +6624,15 @@ let OURS: Row[] = [
       if (version == 1) {
         step(ctx.env, 'first_deploy', undefined, await stepper(ctx))
       }
-      return deployedAnswer(ctx, space, app, version, draft?.eid, said, serves)
+      return deployedAnswer(
+        ctx,
+        space,
+        app,
+        version,
+        (await draft)?.eid,
+        said,
+        serves,
+      )
     },
     recover: async (ctx, args) => {
       let call = ctx.call
