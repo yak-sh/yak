@@ -22,7 +22,7 @@
 // what building it sets up again. This file does the reading and building
 // they name: the directory, the draft's rows, R2 and the dispatch namespace.
 import { stated } from './vocab.ts'
-import { ACCEPTED } from './door.ts'
+import { ACCEPTED, stalledOn, STORE_TIMEOUT } from './door.ts'
 import { FORM } from '@yaks/forms/routes'
 import { declarationOf } from './declaration.ts'
 import {
@@ -1647,12 +1647,24 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
         if (waits.some(({ name }) => name == 'preview_prepare')) {
           return privateResponse(cors(previewWaiting(req, true)))
         }
-        caught(Error('The preview link missed its response deadline'), {
+        let tags = {
           request: 'preview link',
           elapsed_ms: String(elapsed),
           waiting: tagged(waits, 'handler'),
           waited: tagged(waited, 'none'),
-        })
+        }
+        // A link that stands only on an app's store met that store stalled,
+        // such as one the runtime has not started again after a deploy: the
+        // store's bug, filed with every other door that waited on it.
+        let store = stalledOn(waits)
+        if (store) {
+          defect(Error('The Store did not answer the preview link in time'), {
+            ...tags,
+            store,
+          }, { fault: STORE_TIMEOUT })
+        } else {
+          caught(Error('The preview link missed its response deadline'), tags)
+        }
         return privateResponse(cors(previewWaiting(req)))
       },
       env.CLOCK,

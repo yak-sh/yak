@@ -18,6 +18,7 @@ import { FRIEND_READER } from '@yaks/platform/app-authority'
 import type { Caller } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
+import type { Wait } from './lib/waits.ts'
 import { apart, elapsed, heard, hop, WAITS, writing } from './lib/hops.ts'
 import { background, caught, defect, filing } from './defects.ts'
 import { behind, refuses, settled, stamp } from './running.ts'
@@ -271,7 +272,7 @@ export let doorOf = (
     vouched(req, name, app)
     let read = req.method == 'GET' || req.method == 'HEAD'
     return metered(
-      name == PLATFORM_STORE ? 'directory_wait' : 'store_wait',
+      name == PLATFORM_STORE ? 'directory_wait' : STORE_WAIT,
       () => read ? send(req) : writing(name, () => send(req)),
       asked(name, req),
     )
@@ -340,6 +341,25 @@ let stamped = (req: Request) => (stamp(req.headers), req)
 type QueryVocab = () => Promise<Vocab>
 
 let GRAPH_WAIT = 10_000
+
+/** What a request waiting on an app's store waits as (`doorOf`), with what it
+ * asked: `<store> <path>`. */
+let STORE_WAIT = 'store_wait'
+
+/** The fault a store that did not answer in time is filed under, whichever
+ * caller waited on it: a stalled store is one bug, not one for each door
+ * that met it. */
+export let STORE_TIMEOUT = 'store graph timeout'
+
+/// stalledOn([{ name: 'store_wait', ms: 9787, what: 'peterson/ancestry /storage' }]) -> 'peterson/ancestry'
+/// stalledOn([{ name: 'preview_target', ms: 9944 }, { name: 'store_wait', ms: 580 }]) -> undefined
+/// stalledOn([]) -> undefined
+/** The store a stalled request stands on, when every wait it has pending is
+ * an app store's. */
+export let stalledOn = (waits: Wait[]): string | undefined =>
+  waits.length && waits.every(({ name }) => name == STORE_WAIT)
+    ? waits[0].what?.split(' ')[0] ?? 'unknown'
+    : undefined
 
 /** When the door sent a request to a store, in ms since the epoch. */
 export let SENT = 'x-yak-sent'
@@ -510,7 +530,7 @@ export let storeOf = (
           request: `store ${path}`,
           store: name,
           elapsed_ms: String(ms),
-        }, { fault: 'store graph timeout' })
+        }, { fault: STORE_TIMEOUT })
         if (write) {
           background(apart(() =>
             sent.then(

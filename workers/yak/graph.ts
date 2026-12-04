@@ -453,6 +453,7 @@ import {
   left,
   placed,
   STATIC_QUERY,
+  STORE_TIMEOUT,
   storeOf,
   WAKE,
   WARM,
@@ -5724,7 +5725,7 @@ export class Store extends Durable {
             waiting: tagged(waits, 'nothing'),
             waited: tagged(waited, 'none'),
           },
-          { fault: 'store graph timeout' },
+          { fault: STORE_TIMEOUT },
         )
       }),
     )
