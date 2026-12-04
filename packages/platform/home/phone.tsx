@@ -38,10 +38,12 @@ let Message = (
       {line.app && (
         // Where the phone is too small for the picture, the words open the
         // demo instead.
-        <a className='Home_AppLink' href={line.app.href}>{line.text}</a>
+        <a className='Home_AppLink' href={line.app.href} target='_self'>
+          {line.text}
+        </a>
       )}
       {line.app && (
-        <a className='Home_Shot' href={line.app.href}>
+        <a className='Home_Shot' href={line.app.href} target='_self'>
           <img
             className='Home_Image'
             src={line.app.src}

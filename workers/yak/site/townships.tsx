@@ -112,6 +112,7 @@ export let Townships = () => (
           />{' '}
           <Button
             href={SAMPLE}
+            target='_self'
             data-cta='examples'
             {...sample('townships.hello.sample')}
           />
@@ -204,6 +205,7 @@ export let Townships = () => (
             sample: (
               <a
                 href={SAMPLE}
+                target='_self'
                 data-cta='examples'
                 {...sample('townships.site.sample')}
               />

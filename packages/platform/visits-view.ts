@@ -135,8 +135,7 @@ export let appVisits = (app: MarkedApp, c: Counted, site: string) =>
         { id: `visits-${app.slug}` },
         h(Card.Link, {
           href: `${site}/${encodeURIComponent(app.slug)}/`,
-          target: '_blank',
-          rel: 'noopener',
+          target: '_self',
         }, app.title || app.slug),
       ),
       h(

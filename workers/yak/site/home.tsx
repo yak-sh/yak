@@ -124,7 +124,7 @@ export let Examples = (
         <Card as='li' className='Make_Card' data-demo={slug}>
           <Card.Head>
             <Card.Title as='h3'>
-              <Card.Link href={`https://yourname.yaks.app/${slug}/`}>
+              <Card.Link href={`${DEMO_AT}${slug}/`} target='_self'>
                 {title} <span aria-hidden='true'>↗</span>
               </Card.Link>
             </Card.Title>
@@ -196,6 +196,7 @@ let Step = ({ app, step }: { app: string; step: string }) => {
         <a
           className='Walk_Shot'
           href={`${DEMO_AT}${app}/`}
+          target='_self'
           tabIndex={-1}
           aria-hidden='true'
         >
@@ -281,6 +282,7 @@ export let Walkthrough = () => (
         <p className='Note Note-small'>
           <a
             href={`${DEMO_AT}${app}/`}
+            target='_self'
             {...text('home.walk.open', {
               app: <span {...text(`home.walk.apps.${app}.name`)} />,
               arrow: arrow('↗'),

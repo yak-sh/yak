@@ -71,8 +71,7 @@ let seeing = (space: Spot, u: Update) =>
 let opening = ({ space, apex }: At, app: Apps[number]) =>
   h('a', {
     href: `https://${space.slug}.${apex}/${app.slug}/`,
-    target: '_blank',
-    rel: 'noopener',
+    target: '_self',
   }, `Open ${app.title || app.slug}`)
 
 // Where an update leads: the chat it came from (the person's own

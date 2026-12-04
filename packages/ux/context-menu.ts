@@ -46,6 +46,7 @@ import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 export type Action = {
   label: string
   href?: string
+  /** Whether to open a new tab. Omit to use the page's link behavior. */
   tab?: boolean
   opens?: string
   copy?: string
@@ -78,7 +79,8 @@ export let actionProps = (a: Action): Record<string, unknown> =>
     ? {
       as: 'a',
       href: a.href,
-      ...a.tab ? { target: '_blank', rel: 'noopener' } : {},
+      ...a.tab === true ? { target: '_blank', rel: 'noopener' } : {},
+      ...a.tab === false ? { target: '_self' } : {},
     }
     : {
       as: 'button',

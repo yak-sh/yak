@@ -341,7 +341,7 @@ export let appCanvas = (
         away
           ? h(
             Button,
-            { href: away, target: '_blank', rel: 'noopener', 'data-open': '' },
+            { href: away, target: '_self', 'data-open': '' },
             h(Icon, { of: ExternalLink }),
             'Open',
           )

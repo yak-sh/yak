@@ -399,7 +399,7 @@ test('a failed refresh leaves the ready document available until a usable answer
 
 test('a link can warm a worker while keeping the browser in charge of opening it', async () => {
   let b = browsing({
-    '/': `<a id="app" href="https://space.y.test/box/" target="_blank"
+    '/': `<a id="app" href="https://space.y.test/box/" target="_self"
       ${WARM}="https://space.y.test/box/_web/warm">Box</a>`,
   }, '/')
   await settled()

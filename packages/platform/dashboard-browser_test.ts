@@ -123,12 +123,15 @@ test('the Dashboard draws its apps most opened first, what its agents did, its s
   equal(texts('.Dash_AppName'), ['Strides', 'Packing List', 'Roster', 'Notes'])
   equal(texts('.Dash_AppSub'), ['From the gallery', '58 opens', '41 opens', ''])
   equal(
-    [...root.querySelectorAll('.Dash_App')].map((a) => a.getAttribute('href')),
+    [...root.querySelectorAll('.Dash_App')].map((a) => [
+      a.getAttribute('href'),
+      a.getAttribute('target'),
+    ]),
     [
-      'https://ada.yaks.test/strides/',
-      'https://ada.yaks.test/packing/',
-      'https://ada.yaks.test/roster/',
-      'https://ada.yaks.test/notes/',
+      ['https://ada.yaks.test/strides/', '_self'],
+      ['https://ada.yaks.test/packing/', '_self'],
+      ['https://ada.yaks.test/roster/', '_self'],
+      ['https://ada.yaks.test/notes/', '_self'],
     ],
   )
   equal(texts('.Dash_Now'), ['Working now: fixing a break in Roster'])

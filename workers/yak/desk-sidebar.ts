@@ -112,13 +112,13 @@ export let deskSide = (
           href: `https://${host}/`,
           label: `Open ${host}`,
           icon: glyphs['external-link'],
-          external: true,
+          target: '_self',
         },
         {
           href: url(env, '/help'),
           label: 'Help',
           icon: glyphs['circle-question-mark'],
-          external: true,
+          target: '_blank',
         },
         ...readOnly ? [] : [{
           href: url(env, LOGOUT),

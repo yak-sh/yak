@@ -32,10 +32,10 @@ export let appActions = (slug: string, around: AppAround): Actions => {
   let at = `${around.at ?? ''}/${slug}`
   let errors = Number(around.errors ?? 0)
   return {
-    open: { label: 'Open', href: `${at}/`, tab: true },
+    open: { label: 'Open', href: `${at}/`, tab: false },
     edit: around.manage ? { label: 'Edit', href: around.manage } : undefined,
     data: around.editor
-      ? { label: 'Edit data', href: `${at}/_web/data`, tab: true }
+      ? { label: 'Edit data', href: `${at}/_web/data`, tab: false }
       : undefined,
     share: { label: 'Share', share: `${at}/` },
     copy: { label: 'Copy link', copy: `${at}/` },

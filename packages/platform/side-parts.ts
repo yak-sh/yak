@@ -76,7 +76,7 @@ export type Item = {
   submit?: boolean
   /** What a `submit` item's form posts besides its press. */
   fields?: Record<string, string>
-  external?: boolean
+  target?: '_self' | '_blank'
 }
 
 export type Section = {
@@ -129,15 +129,15 @@ export let link = (at: Item) => {
       title: at.label,
       [NAMES]: at.names,
       [READY]: at.ready || undefined,
-      [HOLD]: at.held != false && !(at.submit || at.external || at.app) ||
+      [HOLD]: at.held != false && !(at.submit || at.target || at.app) ||
         undefined,
       [WARM]: at.warm,
       'data-side-app': at.app ? JSON.stringify(at.app) : undefined,
       ...at.menu ? menuOf(at.menu.id) : {},
       mod: at.current && 'on',
       'aria-current': at.current ? 'page' : undefined,
-      target: at.external ? '_blank' : undefined,
-      rel: at.external ? 'noopener' : undefined,
+      target: at.target,
+      rel: at.target == '_blank' ? 'noopener' : undefined,
     },
     h(
       SideNav.Mark,

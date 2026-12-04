@@ -119,6 +119,7 @@ export let Churches = () => (
             sample: (
               <a
                 href='https://yourname.yaks.app/directory/'
+                target='_self'
                 data-cta='examples'
                 {...text('churches.built.directory.sample', {
                   arrow: <span aria-hidden='true'>↗</span>,

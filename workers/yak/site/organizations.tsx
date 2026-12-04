@@ -33,6 +33,7 @@ let PAID = ['website', 'forms', 'directory', 'calendar']
 let sample = (slug: string, key: string) => (
   <a
     href={`https://yourname.yaks.app/${slug}/`}
+    target='_self'
     data-cta='examples'
     {...text(key, { arrow: <span aria-hidden='true'>↗</span> })}
   />
