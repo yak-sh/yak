@@ -539,11 +539,21 @@ test('the app’s browser session opens its platform frame and sends into the sa
   let program = [...document.querySelectorAll('script[type=module]')].find(
     (script) => script.textContent?.includes(PANEL_MESSAGE),
   )?.textContent
-  let parent = { postMessage: () => {} }
+  let posted: string[] = []
+  let parent = { postMessage: (m: { type: string }) => posted.push(m.type) }
   let message!: (event: { source: unknown; data: unknown }) => void
+  // The page is a layer over its parent's (_overlays.js), and imports
+  // nothing else.
+  let escape!: () => void
+  let overlays = {
+    layer: (_: Element, close: () => void) => (escape = close, () => {}),
+  }
   await pageModule(program!, {
     at: frame.href,
-    read: () => Promise.reject(new Error('Unexpected recovery import')),
+    read: (url) =>
+      new URL(url).pathname.endsWith('/_overlays.js')
+        ? Promise.resolve(overlays)
+        : Promise.reject(new Error('Unexpected recovery import ' + url)),
     globals: {
       document,
       parent,
@@ -561,6 +571,8 @@ test('the app’s browser session opens its platform frame and sends into the sa
   })
   assertEquals(fallback.hasAttribute('hidden'), false)
   assertEquals(fallback.getAttribute('href'), dedicated.href)
+  escape()
+  assertEquals(posted.at(-1), 'escape')
   let request = crypto.randomUUID()
   let form = new FormData()
   let page = `https://${appHost}/township/dues`

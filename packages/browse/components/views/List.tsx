@@ -177,7 +177,7 @@ export let QueryList = (
     <Rows elRef={root} mod='ruled' aria-busy={!page.ready}>
       <Answer
         answered={answered}
-        empty='No results'
+        empty='No results.'
         loading={rows?.length ? 'Loading more…' : 'Loading…'}
         failed='The list could not load.'
         retry={retryOf(boardRead)}
