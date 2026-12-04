@@ -1282,8 +1282,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // read of the soonest in `next` order reads every run tied with it: 53,697
   // rows each time the platform tracker asked behind its backlog (2026-11-12).
   // So the question is asked first as a pass asks it, `ready`, which stops at
-  // the first run it finds. Only when none is due is each handler's soonest
-  // `next` read, along the index that holds its runs in that order.
+  // the first run it finds. If later runs exist, walk each handler's `next`
+  // index to find the earliest one without sorting all deferred runs.
   let soonest = async (g: Access, now = clock()): Promise<number | null> => {
     if (running.size + admitting >= max) return null
     let names = [
@@ -1310,6 +1310,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       at = Math.min(at, Math.max(due, expiry))
     }
     if (at <= now) return now
+    let scheduledAt = opts.singleOwner
+      ? gt(`${EFFECT}.next`, relative('now'))
+      : present(`${EFFECT}.next`)
     if (other.length) {
       let [due] = await g.read(
         except(
@@ -1323,15 +1326,26 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         { unordered: true, now },
       )
       if (due) return now
+      if (other.length > 1) {
+        let [scheduled] = await g.read(
+          and(
+            eq(`${EFFECT}.state`, 'pending'),
+            eq(`${EFFECT}.handler`, list(...other)),
+            scheduledAt,
+            window(1),
+            fields('entity.eid'),
+          ),
+          { unordered: true, now },
+        )
+        if (!scheduled) return Number.isFinite(at) ? Math.max(now, at) : null
+      }
     }
     for (let name of other) {
       let [run] = await g.read(
         and(
           eq(`${EFFECT}.state`, 'pending'),
           eq(`${EFFECT}.handler`, name),
-          opts.singleOwner
-            ? gt(`${EFFECT}.next`, relative('now'))
-            : present(`${EFFECT}.next`),
+          scheduledAt,
           order(`${EFFECT}.next`),
           window(1),
           fields(`${EFFECT}.next`),

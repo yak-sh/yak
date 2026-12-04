@@ -369,3 +369,34 @@ for (let at of [0, 60_000]) {
     assert(large.steps <= small.steps + 500, JSON.stringify({ small, large }))
   })
 }
+
+let idleCost = async (count: number) => {
+  let names = Array.from({ length: count }, (_, i) => `post_note_${i}`)
+  let vocab = loadVocab([...pooledBlog.docs, {
+    $defs: Object.fromEntries(names.map((name) => [name, {
+      effect: true,
+      created: ['post'],
+    }])),
+  }])
+  let f = fixture(true, { singleOwner: true }, vocab)
+  try {
+    await f.g.apply([{ entity: { eid: 'target' }, post: {} }])
+    let later = new Date(60_000).toISOString()
+    await f.g.apply([
+      run('failed', names[0], { state: 'failed', next: later }),
+      run('unhandled', 'post_note', { next: later }),
+    ], { trusted: true })
+    f.fx.handle(Object.fromEntries(names.map((name) => [name, () => {}])))
+    f.reset()
+    let at = await f.fx.next(f.g, 0)
+    return { at, reads: f.counts().reads }
+  } finally {
+    await f.close()
+  }
+}
+
+let few = await idleCost(2), many = await idleCost(40)
+test('an idle alarm checks the queue at the same cost with many handlers', () => {
+  assertEquals([few.at, many.at], [null, null])
+  assert(many.reads <= few.reads + 1, JSON.stringify({ few, many }))
+})
