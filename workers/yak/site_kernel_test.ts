@@ -82,9 +82,7 @@ test('a page written by hand and its preview wear the kit over its own styles, w
   let host = `${space}.yaks.app`
   let { cookie } = await seed(k, [{ slug: space, apps: [app] }])
   let agent = connector(k, cookie)
-  for (let path of ['style-guide.html', 'theme.css']) {
-    await agent.tool('app_files', { space, app, path, op: 'delete' })
-  }
+  await agent.tool('app_files', { space, app, path: 'theme.css', op: 'delete' })
   let theme = ':root { --accent: seagreen; } button { padding: 40px; }'
   for (
     let [path, content] of Object.entries({

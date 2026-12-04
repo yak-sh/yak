@@ -1,7 +1,6 @@
 import { esc } from './escape.ts'
 import { type Host, url } from './host.ts'
-import { appStyleGuide } from './app-style-guide.ts'
-import { APP_CONTROLS_CSS, APP_SPECIMENS_JS } from './routes.ts'
+import { APP_CONTROLS_CSS } from './routes.ts'
 
 export { appSpecimens } from './app-style-guide.ts'
 export { APP_CONTROLS_CSS, APP_SPECIMENS_JS } from './routes.ts'
@@ -83,7 +82,10 @@ app.start(({ path }: { path: string }) => {
 })
 `
 
-let guideFiles = (title: string, host: Host): Record<string, string> => ({
+// The style guide is no file of the app's: the platform answers
+// `./style-guide` for every app (app-style-guide.ts `guidePage`), wearing the
+// app's theme, unless the app writes a guide of its own (D-497).
+let themeFiles = (): Record<string, string> => ({
   'theme.css': `:root {
   /* Set shared color and type tokens here. */
 }
@@ -97,20 +99,15 @@ let guideFiles = (title: string, host: Host): Record<string, string> => ({
   }
 }
 `,
-  'style-guide.html': appStyleGuide(
-    title,
-    url(host, APP_CONTROLS_CSS),
-    url(host, APP_SPECIMENS_JS),
-  ),
 })
 
-/** The HTML starter, its theme, and the style guide share one draft. */
+/** The HTML starter and its theme share one draft. */
 export let plainStarter = (
   title: string,
   host: Host,
 ): Record<string, string> => ({
   'index.html': appStarter(title, host),
-  ...guideFiles(title, host),
+  ...themeFiles(),
 })
 
 /** The editable kit starter, staged together in one draft. */
@@ -119,7 +116,7 @@ export let kitStarter = (
   host: Host,
 ): Record<string, string> => ({
   'index.html': kitPage(title, host),
-  ...guideFiles(title, host),
+  ...themeFiles(),
   'main.tsx': kitModule,
   'package.json': JSON.stringify(
     {

@@ -37,7 +37,7 @@ let landed = (said: string) => {
 }
 // An app_files listing begins with file paths and hashes, followed by
 // draft status and recent release notes.
-let starterPaths = 'index.html\nstyle-guide.html\ntheme.css'
+let starterPaths = 'index.html\ntheme.css'
 
 let paths = (said: string) => {
   let lines = said.split('\n')

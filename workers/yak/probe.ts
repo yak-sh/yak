@@ -1098,11 +1098,10 @@ let ownedAll = async (
   return eids
 }
 
-// The files app_new stages beside index.html in a seeded app titled `title`:
-// its theme and its style guide.
-export let starterGuide = (title: string): Record<string, string> => {
-  let { 'index.html': _, ...guide } = plainStarter(title, {})
-  return guide
+// The files app_new stages beside index.html in a seeded app titled `title`.
+export let starterFiles = (title: string): Record<string, string> => {
+  let { 'index.html': _, ...rest } = plainStarter(title, {})
+  return rest
 }
 
 // A signed-in person with spaces and apps: they own each space (`owned`) and

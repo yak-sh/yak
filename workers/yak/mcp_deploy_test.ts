@@ -14,7 +14,7 @@ import {
   meta,
   reviewed,
   seed,
-  starterGuide,
+  starterFiles,
   txt,
   unique,
   vocabFile,
@@ -387,7 +387,7 @@ test('a deploy is a version, and one word puts it back', async () => {
       Object.entries({
         'broken.js': 'throw new Error("no")',
         'index.html': '<h1>OOPS</h1>',
-        ...starterGuide('recipes'),
+        ...starterFiles('recipes'),
       }).sort(([a], [b]) => a.localeCompare(b)).map(async ([path, text]) => ({
         path,
         sha: await digest(text),

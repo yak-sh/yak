@@ -116,19 +116,14 @@ test('the UI kit starter stages a module page and its dependencies in one draft'
   }
   let { document } = parseHTML(await read('index.html'))
   equal(document.querySelector('title')?.textContent, title)
-  let guide = parseHTML(await read('style-guide.html')).document
   for (
     let selector of [
       'link[href$="/_app-controls.css"]',
       'link[href="./theme.css"]',
     ]
-  ) {
-    let sheet = document.querySelector(selector)?.getAttribute('href')
-    ok(sheet)
-    equal(guide.querySelector(selector)?.getAttribute('href'), sheet)
-  }
-  ok(guide.querySelector('#kit-specimens'))
-  ok(guide.querySelector('script[src$="/_app-specimens.js"]'))
+  ) ok(document.querySelector(selector)?.getAttribute('href'))
+  // The style guide is the platform's, answered for every app (D-497).
+  await throws(() => read('style-guide.html'))
   let module = document.querySelector('script[type="module"]')!
   let entry = module.getAttribute('src')!.replace(/^\.\//, '')
   let source = await read(entry)

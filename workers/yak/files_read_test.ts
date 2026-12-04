@@ -5,7 +5,7 @@ import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { peruse } from './files_read.ts'
 import { FILE_BYTES } from '@yaks/code-mode'
 import { digest } from '@yaks/graph/sha256'
-import { connector, kernel, seed, starterGuide, unique } from './probe.ts'
+import { connector, kernel, seed, starterFiles, unique } from './probe.ts'
 import type { Bundle } from '@yaks/graph'
 
 let encode = (s: string) => new TextEncoder().encode(s)
@@ -91,7 +91,7 @@ let draft = await back()
 let some = await back({ paths: ['index.html', 'nope.js'] })
 let one = await back({ path: 'app.js' })
 
-let guide = starterGuide('site')
+let starter = starterFiles('site')
 let listed = (named: Record<string, string>) =>
   Promise.all(
     Object.keys(named).sort().map(async (path) => ({
@@ -102,7 +102,7 @@ let listed = (named: Record<string, string>) =>
   )
 
 test('op read with no path answers every text file of the app', async () => {
-  assertEquals(all.value?.files, await listed({ ...guide, ...files }))
+  assertEquals(all.value?.files, await listed({ ...starter, ...files }))
   assertEquals(all.value?.unread, [
     { path: 'add.wasm', why: 'binary', size: WASM.byteLength },
     { path: 'art.webp', why: 'binary', size: WEBP.byteLength },
@@ -120,7 +120,7 @@ test('op read answers the draft, edits and deletes included', async () => {
   assertEquals(
     draft.value?.files,
     await listed({
-      ...guide,
+      ...starter,
       'app.js': 'v2',
       'index.html': files['index.html'],
     }),
