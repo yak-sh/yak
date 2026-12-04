@@ -12,8 +12,10 @@
   display: inline-flex;
   align-items: center;
   min-height: max(var(--control-height, 2.25rem), var(--tap, 0px));
+  max-width: 100%;
   padding: 0 0.9em;
   border-radius: 999px;
+  overflow-wrap: anywhere; /* a long address wraps inside its pill */
   background: var(--card-fill, var(--card));
   color: var(--muted);
   cursor: pointer;
@@ -48,4 +50,78 @@
 .Pills_Item:has(> .Pills_Input:disabled) {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* Taking a pill back: a round cross at the pill's end, as quiet as its
+   words until pointed at, never raised or underlined like a press. A part
+   that sets it over a picture fills it (--remove-fill). */
+.Pills_Item:has(> .Pills_Remove) {
+  padding-inline-end: 0.2em;
+  gap: 0.15em;
+  cursor: default;
+  color: var(--text);
+}
+.Pills_Remove.IconButton {
+  --lift: 0px;
+  box-sizing: border-box;
+  width: 1.6rem;
+  height: 1.6rem;
+  min-width: max(1.6rem, var(--tap, 0px));
+  min-height: max(1.6rem, var(--tap, 0px));
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--remove-fill, none);
+  box-shadow: none;
+  color: var(--muted);
+  text-decoration: none;
+  transform: none;
+}
+.Pills_Remove.IconButton::before,
+.Pills_Remove.IconButton::after {
+  content: none;
+}
+.Pills_Remove.IconButton:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--text);
+  transform: none;
+}
+.Pills_Remove.IconButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+.Pills_Remove .Icon {
+  width: 0.95em;
+  height: 0.95em;
+}
+
+/* A field holding pills: the well a field is, its pills a little smaller,
+   then what is typed taking the rest of the line and wrapping under them
+   when it runs out. The well rings in the accent while typing in it. */
+.Pills-field {
+  box-sizing: border-box;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: var(--control-height, 2.25rem);
+  padding: 0.2rem 0.3rem;
+  border: var(--edge-width, 1px) solid var(--edge-color, var(--border));
+  border-radius: var(--radius);
+  background: var(--well, var(--surface));
+  box-shadow: var(--hollow, none);
+  filter: var(--well-filter, none);
+  cursor: text;
+}
+.Pills-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent), var(--hollow, none);
+}
+.Pills-field > .Pills_Item {
+  min-height: 1.75rem;
+  padding-inline-start: 0.7em;
+  font-size: var(--small);
+}
+.Pills-field > .Field {
+  flex: 1 1 8rem;
+  min-width: 8rem;
+  padding-inline: 0.35rem;
 }

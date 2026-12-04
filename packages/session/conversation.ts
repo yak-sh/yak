@@ -269,11 +269,7 @@ export let Filed = (
   { name, mime, href, src, size, note, remove }: Filed,
 ): ReactElement => {
   let away = remove
-    ? h(Attachments.Remove, {
-      type: 'button',
-      'aria-label': `Remove ${name}`,
-      ...remove,
-    }, '✕')
+    ? h(Attachments.Remove, { label: `Remove ${name}`, ...remove })
     : null
   return PICTURES.includes(mime ?? '')
     ? h(

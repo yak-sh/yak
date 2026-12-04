@@ -84,8 +84,7 @@
   position: absolute;
   top: .2rem;
   right: .2rem;
-  --control-height: 1.6rem;
-  --control-pad-inline: .45rem;
+  --remove-fill: var(--card);
 }
 .Attachments:empty {
   display: none;

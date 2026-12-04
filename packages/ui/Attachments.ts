@@ -3,7 +3,8 @@
  * and `Name`), linking to its original when given its `href`. A `Frame`
  * shows a file of words as it is, where it is named. `Attachments-held`
  * is files held to send, not sent yet (a message box's): small, each with its
- * `Size`, a `Note` where one is needed and a `Remove` that takes it back.
+ * `Size`, a `Note` where one is needed and a `Remove` that takes it back,
+ * the cross a pill takes back by (`Pills.Remove`).
  *
  * @module
  */
@@ -11,7 +12,7 @@ import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h } from 'react'
 import { block, el, type Part } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
-import { Button } from './Button.ts'
+import { Pills } from './Pills.ts'
 
 // A link once it is given where to; a file held has none.
 let Link = el('span', 'Attachments_Link')
@@ -43,7 +44,7 @@ export let Attachments:
       Name: 'span',
       Size: 'span',
       Note: 'span',
-      Remove: Button,
+      Remove: Pills.Remove,
       Frame: 'iframe',
     },
   )
@@ -66,7 +67,7 @@ let PICTURE =
   'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%2250%22/%3E'
 
 let remove = (name: string) =>
-  h(Attachments.Remove, { type: 'button', 'aria-label': `Remove ${name}` }, '✕')
+  h(Attachments.Remove, { label: `Remove ${name}` })
 
 /** A complete example. */
 export let specimens = (): Specimen[] => [

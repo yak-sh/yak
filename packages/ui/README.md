@@ -16,7 +16,7 @@ guide.
 | Card                     | `Card` and `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`. Use `Card.Frame` for a card whose contents define its layout.                                                          |
 | Page header or toolbar   | `Head` for an entity, `AppShell.Bar` for an app toolbar.                                                                                                                                    |
 | Button                   | `Button` or `IconButton` with a label.                                                                                                                                                      |
-| Few choices, one picked  | `Pills` in a `Form.Field as='fieldset'`, each `Pills.Item` the label of its radio (or check box).                                                                                           |
+| Few choices, one picked  | `Pills`                                                                                                                                                                                     |
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                               |
 | Text with a send button  | `Composer`: one row, `Composer.Field` (a textarea with `lines`, one line tall and growing) and `Composer.Send` at its right; icons in `Composer.Tools`. Its keys are `@yaks/ux/composer`'s. |
 | Feedback                 | `Notice` for feedback next to the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                               |

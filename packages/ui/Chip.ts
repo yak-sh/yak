@@ -58,7 +58,6 @@ export let specimens = (): Specimen[] => [
   ['Chip-ghost', h(Chip, { mod: 'ghost' }, '+ memory')],
   ['Chip-quiet', h(Chip, { mod: 'quiet' }, 'ada.yaks.app/recipes')],
   ['Chip-code', h(Chip, { mod: 'code' }, 'https://yaks.app/mcp')],
-  ['Chip-wrap', h(Chip, { mod: 'wrap' }, 'recipe-collection@example.com')],
   ['Chip-accent', h(Chip, { mod: 'accent' }, 'Helper')],
   [
     'Chip, href, Tag',

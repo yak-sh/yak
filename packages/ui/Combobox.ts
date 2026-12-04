@@ -24,7 +24,7 @@ export type Suggestion = {
 }
 
 type ListFloatProps = Omit<FloatProps, 'anchor'> & {
-  anchor: { current: HTMLInputElement | HTMLTextAreaElement | null }
+  anchor: { current: HTMLElement | null }
 }
 
 type ListProps = {
@@ -132,6 +132,9 @@ type Props = FieldProps & {
   onChoose: (value: string, index: number) => void
   onText: (text: string) => void
   elRef?: { current: HTMLInputElement | null }
+  /** what the list floats under, flush with its start and as wide: the
+   * field, unless the field sits inside a wider one (a field of pills) */
+  under?: { current: HTMLElement | null }
   active?: number
   onActive?: (index: number) => void
   onKey?: (e: KeyboardEvent<HTMLInputElement>) => void
@@ -142,8 +145,18 @@ let nativeKey = (
 ): globalThis.KeyboardEvent => 'nativeEvent' in e ? e.nativeEvent : e
 
 let Input = (
-  { id, options, onChoose, onText, elRef, active, onActive, onKey, ...props }:
-    Props,
+  {
+    id,
+    options,
+    onChoose,
+    onText,
+    elRef,
+    under,
+    active,
+    onActive,
+    onKey,
+    ...props
+  }: Props,
 ): ReactElement => {
   let uid = useId()
   let list = (id ?? uid) + '-choices'
@@ -202,7 +215,7 @@ let Input = (
     }),
     h(List, {
       id: list,
-      anchor,
+      anchor: under ?? anchor,
       options: shown,
       active: pick,
       onChoose: choose,

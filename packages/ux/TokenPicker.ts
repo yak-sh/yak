@@ -1,6 +1,21 @@
-/** A field that turns matching choices or typed values into removable tokens. @module */
-import { Button, Chip, Chips, Combobox, Stack } from '@yaks/ui/parts'
-import { createElement as h, type ReactElement, useState } from 'react'
+/**
+ * A field that holds what was chosen as pills before the words being typed
+ * (@yaks/ui's `Pills-field`): a matching choice taken, or a typed value
+ * `typed` accepts, becomes a pill, and a pill's cross, or Backspace in the
+ * empty field, takes the last one back. Pills wrap with the words, so adding
+ * one never moves the field.
+ *
+ * @module
+ */
+import { Combobox, Pills } from '@yaks/ui/parts'
+import {
+  createElement as h,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  useRef,
+  useState,
+} from 'react'
 
 export type Token = { value: string; label: string; note?: string }
 
@@ -31,6 +46,8 @@ export let TokenPicker = (
   }: Props,
 ): ReactElement => {
   let [text, setText] = useState(initial)
+  let field = useRef<HTMLInputElement>(null)
+  let well = useRef<HTMLElement>(null)
   let q = text.trim().toLocaleLowerCase()
   let free = typed(text.trim())
   let picked = new Set(tokens.map((t) => t.value))
@@ -46,39 +63,54 @@ export let TokenPicker = (
   ) {
     matches.push(free)
   }
+  let drop = (value: string) => {
+    onTokens(tokens.filter((t) => t.value != value))
+    field.current?.focus()
+  }
   return h(
-    Stack,
-    null,
-    tokens.length
-      ? h(
-        Chips,
-        { 'aria-label': 'Selected' },
-        tokens.map((token) =>
-          h(
-            Chip,
-            { key: token.value, mod: 'wrap' },
-            token.label,
-            h(Button, {
-              type: 'button',
-              mod: 'quiet',
-              'aria-label': `Remove ${token.label}`,
-              onClick: () =>
-                onTokens(tokens.filter((t) => t.value != token.value)),
-            }, '×'),
-          )
-        ),
+    Pills,
+    {
+      mod: 'field',
+      elRef: well,
+      // The well around the words is theirs to click into.
+      onClick: (e: MouseEvent<HTMLElement>) => {
+        if (e.target == e.currentTarget) field.current?.focus()
+      },
+    },
+    tokens.map((token) =>
+      h(
+        Pills.Item,
+        { key: token.value, as: 'span' },
+        token.label,
+        h(Pills.Remove, {
+          label: `Remove ${token.label}`,
+          onClick: () => drop(token.value),
+        }),
       )
-      : null,
+    ),
     h(Combobox, {
       id,
       name,
+      mod: 'bare',
+      elRef: field,
+      under: well,
       value: text,
-      placeholder,
+      placeholder: tokens.length ? '' : placeholder,
       options: matches,
       onText: setText,
       onChoose: (_value, index) => {
         onTokens([...tokens, matches[index]])
         setText('')
+      },
+      onKey: (e: KeyboardEvent<HTMLInputElement>) => {
+        let at = e.currentTarget
+        if (
+          e.key == 'Backspace' && tokens.length && !at.value &&
+          !e.altKey && !e.ctrlKey && !e.metaKey
+        ) {
+          e.preventDefault()
+          onTokens(tokens.slice(0, -1))
+        }
       },
     }),
   )
