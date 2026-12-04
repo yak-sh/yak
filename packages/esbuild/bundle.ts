@@ -34,8 +34,13 @@ export type Options = {
     importer: string,
     attributes: Record<string, string>,
   ) => string | undefined
-  /** A package import read from another of the build's files, by path. */
-  alias?: (specifier: string, importer: string) => string | undefined
+  /** A package import read from another of the build's files, by path,
+   * asked with how it is imported. */
+  alias?: (
+    specifier: string,
+    importer: string,
+    kind: esbuild.ImportKind,
+  ) => string | undefined
   /** Bare package imports redirected before external and package resolution. */
   packages?: Readonly<Record<string, string>>
   /** The package supplying automatic JSX for an app's source. */
@@ -246,7 +251,7 @@ let virtual = (
         let importer = plain(files, name)
         if (kind == 'entry-point') return found(path)
         path = packages?.[path] ?? path
-        let other = alias?.(path, importer)
+        let other = alias?.(path, importer, kind)
         if (other) return found(other)
         let url = external?.(path, importer, attributes)
         if (url) return left(url)

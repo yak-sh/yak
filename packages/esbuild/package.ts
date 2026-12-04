@@ -1,0 +1,209 @@
+// A package compiled once for the whole platform (D-499): an npm package at
+// an exact version, or a @yaks package at a published one, built into one
+// module per export entry, with the files entries share split into chunks so
+// each module the package holds has one instance whichever entries a page
+// imports. Every import of another package, and of this one by its own name,
+// stays bare as written: the import map of the page that loads it says where
+// that is. So a package's bytes never depend on the app that uses it, or on
+// the versions of what it imports, and one compile serves every app.
+//
+// Each emitted module is named for the package's key and its place in the
+// build, `compiledName`'s kind of name: a key names one package version, built
+// by one compiler, so a name is written once and never changes, and the
+// chunks an entry imports are named before any of them is written.
+import { parse } from 'es-module-lexer/js'
+import { initSync, parse as cjs } from 'cjs-module-lexer'
+import { posix } from 'node:path'
+import { bundle, type Options, packaged, type Source } from './bundle.ts'
+import { COMPILER } from './file.ts'
+import { packageOf } from './graph.ts'
+
+/** A compiled package: each export entry's specifier and the module it is,
+ * and every module by its file name (`<name>.js`, kept and served as is). */
+export type Compiled = {
+  entries: Record<string, string>
+  modules: Record<string, string>
+}
+
+let hex = (bytes: ArrayBuffer) =>
+  Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+let sha256 = async (text: string) =>
+  hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
+
+/** Each concrete browser export of an installed package, by specifier, as
+ * the file it resolves to. Every one is an entry of the same splitting build,
+ * which keeps one instance of each module whichever subpaths a page imports. */
+export let exportsOf = (
+  files: Source,
+  name: string,
+): Record<string, string> => {
+  let pkg = JSON.parse(files.read(`node_modules/${name}/package.json`)!)
+  let keys = typeof pkg.exports == 'object' && pkg.exports != null &&
+      Object.keys(pkg.exports).some((key) => key.startsWith('.'))
+    ? Object.keys(pkg.exports)
+    : ['.']
+  // Preact also exports SSR adapters whose optional renderer peer belongs to
+  // server consumers. They cannot be entries of a browser build.
+  if (name == 'preact') {
+    keys = keys.filter((key) => !key.startsWith('./compat/server'))
+  }
+  if (name == 'react-dom') {
+    keys = keys.filter((key) => !/^\.\/(?:server|static)\./.test(key))
+  }
+  let out: Record<string, string> = {}
+  for (let key of keys.sort()) {
+    // A pattern export names no one file; a page imports what it matches.
+    if (key.includes('*')) continue
+    let spec = key == '.' ? name : name + key.slice(1)
+    let path = packaged(files, spec)
+    if (path && !path.endsWith('.json')) out[spec] = path
+  }
+  return out
+}
+
+/** An ES module standing for a CommonJS file: its `module.exports` as the
+ * default, and each name CommonJS assigns, including those it forwards from
+ * the files it re-exports, by name, so `import { useState } from 'react'`
+ * links. */
+export let commonJS = (files: Source, path: string): string => {
+  initSync()
+  let names = new Set<string>()
+  let seen = new Set<string>()
+  let visit = (file: string) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    let source = files.read(file)
+    if (source == null) return
+    let { exports, reexports } = cjs(source)
+    for (let name of exports) {
+      if (name != 'default' && name != '__esModule') names.add(name)
+    }
+    for (let next of reexports) {
+      if (next.startsWith('.')) visit(posix.join(posix.dirname(file), next))
+    }
+  }
+  visit(path)
+  return [
+    `import value from ${JSON.stringify('/' + path)}`,
+    'export default value',
+    ...[...names].sort().map((name, i) =>
+      `let n${i} = value[${JSON.stringify(name)}]; export { n${i} as ${
+        JSON.stringify(name)
+      } }`
+    ),
+  ].join('\n')
+}
+
+// Whether a package file is CommonJS: `.cjs`, or JavaScript with no import
+// or export in it. TypeScript is a module.
+let isCommonJS = (files: Source, path: string) => {
+  if (path.endsWith('.cjs')) return true
+  if (!path.endsWith('.js')) return false
+  try {
+    return !parse(files.read(path) ?? '')[3]
+  } catch {
+    return false // esbuild names the syntax error
+  }
+}
+
+let SCRIPT = /\.[mc]?[jt]sx?$/
+
+// CommonJS's `require` of another package, as a module of this build: the
+// package imported bare, as an ES module would import it, which esbuild hands
+// `require` as an object. Its default is what a CommonJS package compiles to
+// (`commonJS`), its `module.exports`.
+let required = (spec: string) =>
+  [
+    `import * as m from ${JSON.stringify(spec)}`,
+    `export * from ${JSON.stringify(spec)}`,
+    'export default m.default',
+  ].join('\n')
+
+let REQUIRED = '__required/'
+let ENTRY = '__entry/'
+
+let production: Options = {
+  minify: true,
+  define: { 'process.env.NODE_ENV': '"production"' },
+}
+
+/** Compile the package `name`, installed in `files` under `node_modules/`,
+ * as `key` names it (`npm:preact@10.26.0`): its export entries, minified, for
+ * a browser. `moved` is how a module that reads `import.meta.url` finds the
+ * package's other files (./bundle.ts). Throws esbuild's failure. */
+export let packageModules = async (
+  files: Source,
+  name: string,
+  key: string,
+  { moved }: Pick<Options, 'moved'> = {},
+): Promise<Compiled> => {
+  // A stylesheet entry is a file a page links, not a module.
+  let entries = Object.fromEntries(
+    Object.entries(exportsOf(files, name)).filter(([, p]) => SCRIPT.test(p)),
+  )
+  let specs = Object.keys(entries).sort()
+  let written: Record<string, string> = {}
+  let points: Record<string, string> = {}
+  specs.forEach((spec, i) => {
+    let path = entries[spec]
+    if (isCommonJS(files, path)) {
+      path = `${ENTRY}${i}.js`
+      written[path] = commonJS(files, entries[spec])
+    }
+    points[`entry-${i}`] = path
+  })
+  let source: Source = {
+    read: (path) =>
+      written[path] ??
+        (path.startsWith(REQUIRED)
+          ? required(path.slice(REQUIRED.length, -'.js'.length))
+          : files.read(path)),
+  }
+  let built = await bundle(source, points, {
+    ...production,
+    moved,
+    alias: (spec, _, kind) =>
+      kind == 'require-call' && packageOf(spec)
+        ? `${REQUIRED}${spec}.js`
+        : undefined,
+    // Another package stays bare; so does this one by name, unless what it
+    // names is no entry, which only this build can reach.
+    external: (spec) => {
+      let of = packageOf(spec)
+      if (!of) return
+      if (of != name || spec in entries || !packaged(files, spec)) return spec
+    },
+  })
+  let names = Object.fromEntries(
+    await Promise.all(
+      Object.keys(built.files).map(async (file) => {
+        let ext = file.slice(file.lastIndexOf('.'))
+        return [file, (await sha256(`${COMPILER}\0${key}\0${file}`)) + ext]
+      }),
+    ),
+  )
+  let modules: Record<string, string> = {}
+  for (let [file, code] of Object.entries(built.files)) {
+    modules[names[file]] = file.endsWith('.js') ? linked(code, names) : code
+  }
+  return {
+    entries: Object.fromEntries(
+      specs.map((spec, i) => [spec, names[`entry-${i}.js`]]),
+    ),
+    modules,
+  }
+}
+
+// A module's imports of the build's other files, by the names they are kept
+// under.
+let linked = (code: string, names: Record<string, string>) => {
+  let out = '', at = 0
+  for (let { n, s, e, d } of parse(code)[0]) {
+    let to = n?.startsWith('./') ? names[n.slice(2)] : undefined
+    if (!to) continue
+    out += code.slice(at, s) + (d > -1 ? JSON.stringify(`./${to}`) : `./${to}`)
+    at = e
+  }
+  return out + code.slice(at)
+}

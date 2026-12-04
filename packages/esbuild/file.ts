@@ -76,6 +76,10 @@ export type Keep = {
  * app's, under one prefix, since a name is the same output in any of them. */
 export let MODULES = 'modules/'
 
+/** Where a host serves what it keeps under `MODULES`, from its one origin,
+ * so every app's pages share one cache of each. */
+export let MODULES_AT = '/__m/'
+
 /** A `Keep` over a byte store (@yaks/blob's, a bucket's), each module at
  * `MODULES` + its name + `.js`. */
 export let keptIn = (
@@ -144,4 +148,86 @@ export let compiledFiles = async (
   }
   await Promise.all(Array.from({ length: 6 }, work))
   return names
+}
+
+/** The name a package version's compile is kept under (./package.ts), from
+ * its key, `name@version`: its record of entries is `<name>.json` beside its
+ * modules.
+ *
+ * ```ts
+ * import { assertNotEquals } from '@std/assert'
+ * assertNotEquals(
+ *   await packageName('preact@10.26.0'),
+ *   await packageName('preact@10.26.1'),
+ * )
+ * ```
+ */
+export let packageName = (key: string): Promise<string> =>
+  sha256(new TextEncoder().encode(`${COMPILER}\0package\0${key}`))
+
+/** What a package version's modules are kept in: a byte store's reads and
+ * writes, by key. */
+export type Kept = {
+  read: (key: string) => Promise<Uint8Array | null>
+  put: (key: string, bytes: Uint8Array) => Promise<unknown>
+}
+
+/** A package version's entries, specifier to module file, compiled once for
+ * the platform: read from its record in `store`, or compiled, every module
+ * kept, and then the record, so a record names only modules that are there. */
+export let keptPackage = async (
+  store: Kept,
+  key: string,
+  compile: () => Promise<{
+    entries: Record<string, string>
+    modules: Record<string, string>
+  }>,
+  prefix = MODULES,
+): Promise<Record<string, string>> => {
+  let record = `${prefix}${await packageName(key)}.json`
+  let held = await store.read(record)
+  if (held) return JSON.parse(new TextDecoder().decode(held))
+  let { entries, modules } = await compile()
+  let queue = Object.entries(modules)
+  let work = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      await store.put(prefix + next[0], new TextEncoder().encode(next[1]))
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, work))
+  await store.put(record, new TextEncoder().encode(JSON.stringify(entries)))
+  return entries
+}
+
+let TYPES: Record<string, string> = {
+  js: 'text/javascript; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  json: 'application/json',
+  svg: 'image/svg+xml',
+}
+
+// A kept module's file: a name and its kind, or a package's resource under
+// its name.
+let SERVED =
+  /^[a-f0-9]{64}(?:\.(?:js|css)|\/(?:[\w@+~-][\w.@+~-]*\/)*[\w@+~-][\w.@+~-]*)$/
+
+/** A kept module, or a package's resource, at `file` under `MODULES_AT`, for
+ * every app and every page: immutable, since a name is written once, and
+ * readable from any origin. Null when nothing is kept there. */
+export let servedModule = async (
+  store: Pick<Kept, 'read'>,
+  file: string,
+  prefix = MODULES,
+): Promise<Response | null> => {
+  if (!SERVED.test(file)) return null
+  let bytes = await store.read(prefix + file)
+  if (!bytes) return null
+  return new Response(bytes as Uint8Array<ArrayBuffer>, {
+    headers: {
+      'content-type': TYPES[kindOf(file)] ?? 'text/plain; charset=utf-8',
+      'cache-control': 'public, max-age=31536000, immutable',
+      'access-control-allow-origin': '*',
+      'x-content-type-options': 'nosniff',
+    },
+  })
 }

@@ -26,11 +26,13 @@
 // for the walk that plans a compile, and for code mode's scripts.
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
-import { plan, Unplanned } from '@yaks/esbuild'
+import { pins, plan, Unplanned } from '@yaks/esbuild'
+import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
 import {
   compiledFiles,
   type FileOptions,
   keptIn,
+  keptPackage,
   type Source,
 } from '@yaks/esbuild/file'
 import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
@@ -41,7 +43,7 @@ import { prefixOf } from './files.ts'
 import { r2Objects } from './lib/objects.ts'
 import { countedSpend } from './meter.ts'
 import { refusedSpend } from '@yaks/platform/standing'
-import { caught } from './defects.ts'
+import { background, caught } from './defects.ts'
 import { Unsent } from '@yaks/host/senders'
 import { type Ctx, refuse } from './tool.ts'
 import { BUILT, type Files, LOCK, own } from '@yaks/platform/versions'
@@ -297,11 +299,6 @@ export let compileEntry = async (
   }
 }
 
-/** TypeScript and JSX read as JavaScript by yak-esbuild, over the binding.
- * sucrase is in that Worker's upload rather than this one's, where every
- * isolate compiled it at start for the few requests that strip (T-133988). A
- * source that does not parse throws its SyntaxError, which the binding
- * carries as it is; a compiler missing or out of reach refuses. */
 /** Each app file's compiled module name (@yaks/esbuild/file), compiling in
  * the compiler Worker only what the platform has not kept, and keeping it in
  * the bucket once for every app. `known` is what the release before used. */
@@ -326,6 +323,80 @@ export let compiledModules = (
   )
 }
 
+/** A package version's entries, specifier to module file under `/__m/`
+ * (@yaks/esbuild/file `keptPackage`), compiled once for the platform by the
+ * compiler's container the first time anything names it (D-499): an npm
+ * package at an exact version, or a toolkit package at its version, with
+ * its sources from a catalog. */
+export let packageEntries = (
+  env: Env,
+  name: string,
+  version: string,
+  toolkit?: Toolkit,
+): Promise<Record<string, string>> =>
+  keptPackage(r2Objects(env.BLOBS), `${name}@${version}`, async () => {
+    let r = await env.ESBUILD!.fetch(
+      new Request('https://esbuild.invalid/', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-yak-compiler-job': '1',
+        },
+        body: JSON.stringify({
+          package: { name, version, toolkit },
+          origin: url(env),
+        }),
+      }),
+    )
+    if (!r.ok) {
+      throw new Error(
+        `yak-esbuild ${r.status} compiling ${name}@${version}: ${
+          (await r.text()).slice(0, 400)
+        }`,
+      )
+    }
+    let compiled: CompiledPackage = await r.json()
+    for (let [sha256, tarball] of Object.entries(compiled.tarballs)) {
+      if (!fillable(sha256, tarball)) {
+        throw new Error(`${name}@${version} names a home ${tarball} fills`)
+      }
+    }
+    await noted(r2Objects(env.BLOBS), compiled.tarballs)
+    return compiled
+  })
+
+/** Compile each package a release's lock pins, and each toolkit package it
+ * was made of, that nobody has compiled before, behind the deploy: one at a
+ * time, since they share the compiler's container. */
+let packagesNamed = async (
+  env: Env,
+  lock: string | null,
+  record: Record<string, string>,
+) => {
+  if (!env.ESBUILD) return
+  let catalog: Record<string, Toolkit> = Object.keys(record).length
+    ? JSON.parse(await CATALOG(env))
+    : {}
+  let named: [string, string, Toolkit?][] = [
+    ...Object.entries(pins(lock)),
+    ...Object.entries(record).flatMap(([name, version]) =>
+      catalog[name]?.version == version
+        ? [[name, version, catalog[name]] as [string, string, Toolkit]]
+        : []
+    ),
+  ]
+  for (let [name, version, toolkit] of named) {
+    await packageEntries(env, name, version, toolkit).catch((e) =>
+      caught(e, { request: 'esbuild package', package: `${name}@${version}` })
+    )
+  }
+}
+
+/** TypeScript and JSX read as JavaScript by yak-esbuild, over the binding.
+ * sucrase is in that Worker's upload rather than this one's, where every
+ * isolate compiled it at start for the few requests that strip (T-133988). A
+ * source that does not parse throws its SyntaxError, which the binding
+ * carries as it is; a compiler missing or out of reach refuses. */
 export let stripping = (env: Env): Strip => async (path, source) => {
   if (!env.ESBUILD) {
     throw refuse(
@@ -626,7 +697,13 @@ export let compiled = async (
     // published release installed as it is keeps the record it came with:
     // its build is the one its publisher's toolkit made.
     !retained && used(ctx.env, current.files['package.json'] ?? null).then(
-      (record) => blobs.put(prefix + RECORD, encode(JSON.stringify(record))),
+      (record) => {
+        background(
+          packagesNamed(ctx.env, current.files[LOCK] ?? null, record)
+            .catch((e) => caught(e, { request: 'esbuild packages' })),
+        )
+        return blobs.put(prefix + RECORD, encode(JSON.stringify(record)))
+      },
     ),
     drop(
       new Set([

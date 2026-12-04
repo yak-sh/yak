@@ -15,13 +15,18 @@ import {
 } from '@std/assert'
 import type { Answer, Ask } from '@yaks/esbuild'
 import { compiled, strip } from '@yaks/esbuild/strip'
-import { type FileOptions, MODULES, sourcesOf } from '@yaks/esbuild/file'
+import {
+  type FileOptions,
+  MODULES,
+  MODULES_AT,
+  sourcesOf,
+} from '@yaks/esbuild/file'
 import { unheard } from '@yaks/graph/errors'
 import * as ui from '@yaks/ui/ui'
 import type { Catalog } from '../../packages/esbuild/platform.ts'
 import { unexported } from '../../packages/esbuild/shared.ts'
 import * as apps from './apps.ts'
-import { compiledModules, writeResources } from './esbuild.ts'
+import { compiledModules, packageEntries, writeResources } from './esbuild.ts'
 import { r2Objects } from './lib/objects.ts'
 import type { Env } from './env.ts'
 import { ADA, seeded, visit } from './serving-data-probe.ts'
@@ -1379,4 +1384,37 @@ test('an app file compiles once for the platform and is kept in the bucket', asy
   assertEquals([ran, two.get('b/other.ts')], [['a/main.ts'], name])
   let kept = await r2Objects(p.env.BLOBS).read(`${MODULES}${name}.js`)
   assertEquals(new TextDecoder().decode(kept!), 'export let n = 1')
+})
+
+test('a package version compiles once for the platform and is served immutable from /__m/', async () => {
+  let jobs: unknown[] = []
+  let entry = `${'c'.repeat(64)}.js`
+  let p = platform('a probe secret', {
+    ESBUILD: {
+      fetch: async (req: Request) => (
+        jobs.push((await req.json()).package),
+          Response.json({
+            entries: { kit: entry },
+            modules: { [entry]: "import 'preact'; export let kit = 1" },
+            tarballs: {},
+          })
+      ),
+      strip,
+      compiled,
+    },
+  } as Partial<Env>, catalog)
+  let entries = await packageEntries(p.env, 'kit', '1.0.0')
+  assertEquals(await packageEntries(p.env, 'kit', '1.0.0'), entries)
+  assertEquals(jobs, [{ name: 'kit', version: '1.0.0' }])
+  let r = await handler.fetch(
+    new Request(`https://yaks.app${MODULES_AT}${entries.kit}`),
+    p.env,
+  )
+  assertEquals(
+    [await r.text(), r.headers.get('cache-control')],
+    [
+      "import 'preact'; export let kit = 1",
+      'public, max-age=31536000, immutable',
+    ],
+  )
 })

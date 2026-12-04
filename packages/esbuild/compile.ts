@@ -33,14 +33,19 @@ import {
 } from './shared.ts'
 import { header, phase, type Report, type Timing } from './timing.ts'
 import { type Shelves, timed } from './shelf.ts'
-import { homes } from './home.ts'
+import { homes, REGISTRY } from './home.ts'
 import {
   type Catalog,
   located,
   packageFor,
   type Seed,
   seed,
+  type Toolkit,
+  urlOf,
 } from './platform.ts'
+import { packageName } from './file.ts'
+import { type Compiled, packageModules } from './package.ts'
+import { valid } from 'semver'
 export type { Catalog, Toolkit } from './platform.ts'
 export { Stopped } from './bundle.ts'
 
@@ -52,6 +57,63 @@ export type Job = {
   origin?: string
   /** The host can store and serve content-addressed browser modules. */
   shared?: boolean
+}
+
+/** What a host posts to have one package version compiled for the whole
+ * platform (D-499): an npm package at an exact version, or a toolkit
+ * package at its catalog version, with its sources. */
+export type PackageJob = {
+  package: { name: string; version: string; toolkit?: Toolkit }
+  origin: string
+}
+
+/** A package compiled for the platform, and the tarball each npm package
+ * home its modules name is filled from, by its SHA-256 (./home.ts). */
+export type CompiledPackage = Compiled & { tarballs: Record<string, string> }
+
+/** Compile one package version on its own (./package.ts): nothing it
+ * imports is installed, since every import of another package stays bare.
+ * A toolkit package's resources are kept beside its modules, under its
+ * package's name; an npm package's are served from its home on `origin`. */
+export let compilePackage = async (
+  { package: { name, version, toolkit }, origin }: PackageJob,
+  { get = fetch, shelves }: { get?: typeof fetch; shelves?: Shelves } = {},
+): Promise<CompiledPackage> => {
+  let key = `${name}@${version}`
+  let fs = new npm.Files()
+  let root = `node_modules/${name}/`
+  if (toolkit) {
+    if (toolkit.version != version) {
+      throw new Error(`${name} is at ${toolkit.version} here, not ${version}`)
+    }
+    let base = await packageName(key)
+    fs = new npm.Files(
+      Object.fromEntries(
+        Object.entries(toolkit.files).map(([path, text]) => [
+          root + path,
+          text,
+        ]),
+      ),
+    )
+    let built = await packageModules(fs, name, key, {
+      moved: (path) => urlOf(`./${base}/${path.slice(root.length)}`),
+    })
+    for (let [path, text] of Object.entries(toolkit.resources ?? {})) {
+      built.modules[`${base}/${path}`] = text
+    }
+    return { ...built, tarballs: {} }
+  }
+  if (!valid(version)) throw new Error(`${key} is not an exact version`)
+  let { warnings } = await npm.install(fs, { [name]: version }, get, REGISTRY, {
+    shelf: shelves?.packages,
+    alone: true,
+  })
+  if (fs.read(`${root}package.json`) == null) {
+    throw new Error(warnings.join('; ') || `${key} did not install`)
+  }
+  let home = homes((n) => fs.tarball(n), origin)
+  let built = await packageModules(fs, name, key, { moved: home.moved })
+  return { ...built, tarballs: home.tarballs }
 }
 
 /** The module a compiled worker is uploaded as: its source's path, as
@@ -464,7 +526,9 @@ export let serving = (
 async (req) => {
   if (req.method != 'POST') return new Response('POST a job', { status: 405 })
   let began = performance.now()
-  let { ask, catalog, origin, shared } = await req.json() as Job
+  let job = await req.json() as Job | PackageJob
+  if ('package' in job) return await packageAnswer(job, shelves)
+  let { ask, catalog, origin, shared } = job
   let parsed = performance.now() - began
   try {
     let answer = await build(ask, catalog, origin, {
@@ -491,6 +555,19 @@ async (req) => {
       return new Response(e.message, { status: REPLACED })
     }
     throw e
+  }
+}
+
+// A package job's answer: the compiled package, or what stopped it, as a
+// line, with 422.
+let packageAnswer = async (job: PackageJob, shelves?: Shelves) => {
+  try {
+    return Response.json(await compilePackage(job, { shelves }))
+  } catch (e) {
+    if (e instanceof Stopped) {
+      return new Response(e.message, { status: REPLACED })
+    }
+    return new Response(said(e).join('\n'), { status: 422 })
   }
 }
 

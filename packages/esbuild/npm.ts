@@ -335,14 +335,19 @@ let shelved = async (
  * holds (its package.json reads) is kept as it is. Answers what was installed,
  * as `name@version`, and a line for each package that could not be. A
  * release on `shelf` is installed from it without asking the registry;
- * `report` hears the wall time spent asking the registry.
+ * `report` hears the wall time spent asking the registry. `alone` installs
+ * what `want` names and nothing it needs.
  */
 export let install = async (
   fs: Files,
   want: Record<string, string>,
   get: typeof fetch = fetch,
   registry = REGISTRY,
-  { report, shelf }: { report?: (ms: number) => void; shelf?: Shelf } = {},
+  { report, shelf, alone = false }: {
+    report?: (ms: number) => void
+    shelf?: Shelf
+    alone?: boolean
+  } = {},
 ) => {
   let installed: string[] = []
   let warnings: string[] = []
@@ -448,6 +453,7 @@ export let install = async (
         }
         done.add(name)
         installed.push(`${name}@${release.version}`)
+        if (alone) return
         await Promise.all(
           Object.entries(release.dependencies ?? {}).map(([dep, r]) =>
             one(dep, r)

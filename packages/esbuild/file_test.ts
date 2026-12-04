@@ -5,6 +5,8 @@ import {
   compiledFiles,
   compiledName,
   type Keep,
+  keptPackage,
+  servedModule,
   sourcesOf,
 } from './file.ts'
 import { compiled } from './strip.ts'
@@ -68,4 +70,36 @@ test('output the release before kept is taken at its word', async () => {
     after.get('view.ts'),
     await compiledName('view.ts', await addressOf('export let b = 3')),
   )
+})
+
+let bytes = () => {
+  let held = new Map<string, Uint8Array>()
+  return {
+    held,
+    read: (key: string) => Promise.resolve(held.get(key) ?? null),
+    put: (key: string, value: Uint8Array) =>
+      Promise.resolve(void held.set(key, value)),
+  }
+}
+
+test('a package version compiles once, and its record is written after its modules', async () => {
+  let store = bytes()
+  let order: string[] = []
+  let put = store.put
+  store.put = (key, value) => (order.push(key), put(key, value))
+  let runs = 0
+  let compile = () => (runs++,
+    Promise.resolve({
+      entries: { kit: `${'a'.repeat(64)}.js` },
+      modules: { [`${'a'.repeat(64)}.js`]: 'export let kit = 1' },
+    }))
+  let entries = await keptPackage(store, 'kit@1.0.0', compile)
+  assertEquals(await keptPackage(store, 'kit@1.0.0', compile), entries)
+  assertEquals(runs, 1)
+  assertEquals(order.at(-1)?.endsWith('.json'), true)
+  let served = await servedModule(store, entries.kit)
+  assertEquals(await served?.text(), 'export let kit = 1')
+  assertEquals(served?.headers.get('access-control-allow-origin'), '*')
+  assertEquals(await servedModule(store, '../secret.js'), null)
+  assertEquals(await servedModule(store, `${'b'.repeat(64)}.js`), null)
 })

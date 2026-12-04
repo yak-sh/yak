@@ -78,6 +78,31 @@ the names the release before used, is taken without asking. `keptIn(store)` is a
 them in its bucket and compiles through its compiler Worker
 (workers/yak/esbuild.ts `compiledModules`).
 
+## A package at a time
+
+A package is compiled once for the whole platform, at one version: an npm
+package at an exact version, a toolkit package at its catalog version.
+`compilePackage({package: {name, version, toolkit?}, origin})` (`./compile`, and
+the container's server for a job that names a `package`) installs the package
+alone and builds every concrete browser export of it as an entry, the files
+entries share split into chunks, minified. Every import of another package, and
+of this one by its own name, stays bare as written, so its bytes never depend on
+an app or on the versions of what it imports: the page's import map says where
+each is. A CommonJS entry exports the names CommonJS assigns, and its `require`
+of another package is that package imported bare. Each module is named for the
+package's key and its place in the build, and its imports of the others are
+rewritten to those names. A toolkit package's resources are kept beside its
+modules, under its package's name, where its own `import.meta.url` finds them;
+an npm package's are served from its home.
+
+`keptPackage(store, key, compile)` (`./file`) answers a package version's
+entries from its record, `modules/<packageName(key)>.json`, or compiles it,
+keeps every module under `modules/`, and writes the record last.
+`servedModule(store, file)` answers a kept module or resource, immutable and
+readable from any origin; yaks.app serves them at `MODULES_AT`, `/__m/`, and
+compiles each package a deploy's lock pins, and each toolkit package it was made
+of, the first time a deploy names it (workers/yak/esbuild.ts `packageEntries`).
+
 ## The compile
 
 ```ts ignore

@@ -16,6 +16,7 @@ import {
   Stopped,
 } from './bundle.ts'
 import { type Common, common } from './common.ts'
+import { commonJS, exportsOf } from './package.ts'
 import { packageOf } from './graph.ts'
 import { homes } from './home.ts'
 import type { Files } from './npm.ts'
@@ -29,8 +30,6 @@ import {
 import { type Shelves, under } from './shelf.ts'
 import { phase, type Report } from './timing.ts'
 import { offered, used } from './used.ts'
-import { initSync, parse as cjs } from 'cjs-module-lexer'
-import { posix } from 'node:path'
 
 let singletons = [
   'preact',
@@ -118,67 +117,6 @@ let groups = (names: string[], deps: (name: string) => string[]) => {
   return out
 }
 
-// Every concrete browser export is an entry of the same splitting build.
-// This retains module identity even when consumers import different subpaths.
-let exports = (fs: Pick<Files, 'read'>, name: string) => {
-  let pkg = JSON.parse(fs.read(`node_modules/${name}/package.json`)!)
-  let keys = typeof pkg.exports == 'object' && pkg.exports != null &&
-      Object.keys(pkg.exports).some((key) => key.startsWith('.'))
-    ? Object.keys(pkg.exports)
-    : ['.']
-  // Preact also exports SSR adapters whose optional renderer peer belongs to
-  // server consumers. They cannot be entries of a browser build.
-  if (name == 'preact') {
-    keys = keys.filter((key) => !key.startsWith('./compat/server'))
-  }
-  if (name == 'react-dom') {
-    keys = keys.filter((key) => !/^\.\/(?:server|static)\./.test(key))
-  }
-  let out: Record<string, string> = {}
-  for (let key of keys.sort()) {
-    if (key.includes('*')) {
-      throw new Error(
-        `${name}: shared browser exports must name concrete paths`,
-      )
-    }
-    let spec = key == '.' ? name : name + key.slice(1)
-    let path = packaged(fs, spec)
-    if (path && !path.endsWith('.json')) out[spec] = path
-  }
-  return out
-}
-
-// React's browser entries are CommonJS. A shared ESM needs its names declared
-// statically, including those forwarded by the package's CommonJS entry.
-let commonJS = (fs: Pick<Files, 'read'>, path: string): string => {
-  initSync()
-  let names = new Set<string>()
-  let seen = new Set<string>()
-  let visit = (file: string) => {
-    if (seen.has(file)) return
-    seen.add(file)
-    let source = fs.read(file)
-    if (source == null) return
-    let { exports, reexports } = cjs(source)
-    for (let name of exports) {
-      if (name != 'default' && name != '__esModule') names.add(name)
-    }
-    for (let next of reexports) {
-      if (next.startsWith('.')) visit(posix.join(posix.dirname(file), next))
-    }
-  }
-  visit(path)
-  return [
-    `import value from ${JSON.stringify('/' + path)}`,
-    'export default value',
-    ...[...names].sort().map((name, i) =>
-      `let n${i} = value[${JSON.stringify(name)}]; export { n${i} as ${
-        JSON.stringify(name)
-      } }`
-    ),
-  ].join('\n')
-}
-
 // The module a shared npm specifier is built from: the exports of it that the
 // page's consumers use, and no more, the way a bundled copy kept only those.
 let picked = (spec: string, names: string[]) =>
@@ -264,7 +202,7 @@ let carried = async (
     let key = await digest([pages, stops, ...kit])
     return await analysis(key, (path) => fs.read(path), async (source) => {
       let kits = Object.fromEntries(
-        toolkits.map((name) => [name, Object.values(exports(source, name))]),
+        toolkits.map((name) => [name, Object.values(exportsOf(source, name))]),
       )
       let consumers = { '': pages, ...kits }
       let graph = phase(timing, 'carried')
@@ -429,7 +367,7 @@ let grouped = async (
     let picks: Record<string, string> = {}
     for (let name of group) {
       if (!npm.modules[name]) {
-        for (let [spec, file] of Object.entries(exports(fs, name))) {
+        for (let [spec, file] of Object.entries(exportsOf(fs, name))) {
           if (name == 'react' || name == 'react-dom') {
             let entry = entries[spec] = `__picked/${spec}.js`
             picks[entry] = commonJS(fs, file)

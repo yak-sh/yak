@@ -51,6 +51,7 @@ import * as support from './support-door.ts'
 import * as supportPage from './support-page.ts'
 import { POSTER_SOURCE, posterSource } from '@yaks/platform/stream-posters'
 import { r2RawObjects } from './lib/objects.ts'
+import { MODULES_AT, servedModule } from '@yaks/esbuild/file'
 import * as sweep from './sweep.ts'
 import * as tunnel from './tunnel.ts'
 import * as site from './site.ts'
@@ -98,6 +99,15 @@ let atApex = async (req: Request, env: Env, path: string) => {
   let noticed = path.match(/^\/mail\/([a-z0-9-]+)$/)
   if (noticed) {
     return (await import('./mail-receipts.ts')).receipts(req, env, noticed[1])
+  }
+  // Compiled modules and packages, every app's (@yaks/esbuild/file).
+  if (
+    path.startsWith(MODULES_AT) && (req.method == 'GET' || req.method == 'HEAD')
+  ) {
+    return await servedModule(
+      r2RawObjects(env.BLOBS),
+      path.slice(MODULES_AT.length),
+    ) ?? new Response('Not found', { status: 404 })
   }
   if (path.startsWith('/__packages/')) {
     // The canonical origin is common to every app. Files caches compiler
