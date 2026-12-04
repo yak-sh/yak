@@ -78,3 +78,23 @@ export let goPath = (
         : managePath(to.tab as Setting, space)
   }
 }
+
+/** An app's own page, where a view of that app is the app itself. */
+export type Home = { app: string; at: string }
+
+/** Where a destination opens. From inside an app's page (`home`), a view of
+ * that app is the app at its mount; every other view, and every view from
+ * the platform, is the platform's page for it. */
+export let goUrl = (
+  to: Destination,
+  space: string,
+  base: string,
+  conversation?: string,
+  phone = false,
+  home?: Home,
+): URL => {
+  if (home && to.kind == 'app' && to.app == home.app) return new URL(home.at)
+  let address = new URL(goPath(to, space, conversation), base)
+  if (phone && (to.kind == 'app' || to.kind == 'chat')) address.hash = 'app'
+  return address
+}

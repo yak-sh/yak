@@ -10,10 +10,9 @@ import {
   editing,
   goNotice,
   goOnce,
-  goUrl,
   latestOffers,
 } from './operator-go-browser.ts'
-import { destination, type Go } from './operator-go.ts'
+import { destination, type Go, goUrl } from './operator-go.ts'
 import { layer } from '@yaks/ux/keys'
 import { BROWSER_ZONE } from './local-time.ts'
 import { pageDrafts } from './operator-drafts-browser.ts'

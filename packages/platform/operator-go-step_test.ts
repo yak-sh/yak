@@ -3,7 +3,7 @@ import { mint } from '@yaks/graph'
 import { equal, test } from '@yaks/testing'
 import { toolEid } from '@yaks/tools/result'
 import { goSteps } from './operator-go-step.ts'
-import { destination, goPath } from './operator-go.ts'
+import { destination, goPath, goUrl } from './operator-go.ts'
 
 test('the first successful navigation of a turn travels on its live step', () => {
   let session = mint(), input = mint(), task = mint()
@@ -52,5 +52,34 @@ test('navigation addresses are composed from typed platform destinations', () =>
   equal(
     goPath({ kind: 'chat', app: 'recipes' }, 'club', task),
     '/club/operator?app=recipes',
+  )
+})
+
+test("a view of the app the panel sits in opens in that app; any other opens the platform's page", () => {
+  let home = { app: 'dice', at: 'https://jeff.yaks.app/dice/' }
+  let at = (to: Parameters<typeof goUrl>[0], phone = false, inApp = true) =>
+    goUrl(
+      to,
+      'jeff',
+      'https://yaks.app/',
+      undefined,
+      phone,
+      inApp ? home : undefined,
+    ).href
+  equal(
+    [
+      at({ kind: 'app', app: 'dice' }),
+      at({ kind: 'app', app: 'dice' }, true),
+      at({ kind: 'app', app: 'notes' }),
+      at({ kind: 'chat', app: 'dice' }),
+      at({ kind: 'app', app: 'dice' }, true, false),
+    ],
+    [
+      'https://jeff.yaks.app/dice/',
+      'https://jeff.yaks.app/dice/',
+      'https://yaks.app/jeff/operator?app=notes',
+      'https://yaks.app/jeff/operator?app=dice',
+      'https://yaks.app/jeff/operator?app=dice#app',
+    ],
   )
 })

@@ -182,6 +182,7 @@ svg { width: 18px; height: 18px }
         operatorCorner({
           button: chat,
           api,
+          at: new URL(at, location.href).href,
           ask,
           context,
           shade,

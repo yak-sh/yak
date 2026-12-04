@@ -1,12 +1,7 @@
 /** Offer a destination from a live Operator reply. */
 import { visit } from '@yaks/ui/navigate'
 import { openEntity } from '@yaks/ux/entity-popup-browser'
-import {
-  type Destination,
-  destination,
-  type Go,
-  goPath,
-} from './operator-go.ts'
+import { destination, type Go, goUrl } from './operator-go.ts'
 import { covers } from './operator-talk.ts'
 
 /** The page can move only while it has the person's attention. */
@@ -91,18 +86,6 @@ export let goOnce = (win: Pick<Window, 'sessionStorage'>, space: string) => {
     } catch { /* storage may be unavailable */ }
     return true
   }
-}
-
-export let goUrl = (
-  to: Destination,
-  space: string,
-  base: string,
-  conversation?: string,
-  phone = false,
-): URL => {
-  let address = new URL(goPath(to, space, conversation), base)
-  if (phone && (to.kind == 'app' || to.kind == 'chat')) address.hash = 'app'
-  return address
 }
 
 /** Follow the reply on the Operator's page, using the same navigator and

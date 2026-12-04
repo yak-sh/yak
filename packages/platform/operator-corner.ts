@@ -1,8 +1,8 @@
 /** The Operator's panel on an app page. @module */
 import { dismissOverlay, openOverlay } from '@yaks/ui/overlays'
 import { slideAddress } from '@yaks/ui/slide'
-import { attentive, editing, goUrl } from './operator-go-browser.ts'
-import { destination } from './operator-go.ts'
+import { attentive, editing } from './operator-go-browser.ts'
+import { destination, goUrl, type Home } from './operator-go.ts'
 import { managed, spaced } from './routes.ts'
 import { snapshotOf } from './operator-page-context.ts'
 import {
@@ -54,19 +54,25 @@ let css = `
 type Corner = {
   button: HTMLButtonElement
   api: string
+  /** The app's mount, absolute: a view of this app opens here, in place. */
+  at?: string
   ask: string
   context: () => PageContext
   shade: (host: HTMLElement, css: string) => ShadowRoot
 }
 
 /** The app's panel persists across document loads in the same tab. */
-export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
+export let operatorCorner = (
+  { button, api, at: mount, ask, context, shade }: Corner,
+) => {
   let doc = button.ownerDocument
   let win = doc.defaultView!
   let chat = new URL(ask)
   let platform = chat.origin
   let at = spaced(chat.pathname) ?? managed(chat.pathname)
   let space = at && 'space' in at ? at.space : undefined
+  let app = chat.searchParams.get('app')
+  let home: Home | undefined = app && mount ? { app, at: mount } : undefined
   let isEditing = editing(doc, new AbortController().signal)
   let key = 'yaks:operator-panel:' + ask
   let snapshot = snapshotOf(doc, ask)
@@ -191,8 +197,13 @@ export let operatorCorner = ({ button, api, ask, context, shade }: Corner) => {
         let chosen = event.data.chosen === true
         if (!chosen && (doc.activeElement != host || isEditing())) break
         let phone = win.matchMedia?.('(max-width: 700px)').matches
-        let address = goUrl(to, space, platform, undefined, phone)
-        win.location.assign(slideAddress(address))
+        let address = goUrl(to, space, platform, undefined, phone, home)
+        // A view of this app opens in it, and the panel stays open across
+        // the load. Already in the app, a press shows its newest release.
+        if (address.href != home?.at) win.location.assign(slideAddress(address))
+        else if (!win.location.href.startsWith(home.at)) {
+          win.location.assign(address)
+        } else if (chosen) win.location.reload()
         break
       }
       case 'renew':
