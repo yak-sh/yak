@@ -117,9 +117,11 @@ let based = async (
   repo: Pick<Repo, 'objects' | 'bytes'>,
   commit: string,
   was: NonNullable<Landing['was']>,
+  held?: Oids,
 ): Promise<Base | undefined> => {
   let files = await was(commit)
   if (!files) return
+  if (held) return { tree: held, files }
   let [row] = await repo.objects.read(
     line`.gitobj.type=commit&?${BLOB}&.entity.eid=${commit}`,
   )
@@ -223,19 +225,28 @@ let inHand = (
   },
 })
 
-/** Build a commit with the object writer the caller is already using. */
+/** A published commit and its root tree, both addressed by content. */
+export type CommitTree = { commit: Oids; tree: Oids }
+
+/** Build a commit with the object writer the caller is already using. A
+ * caller holding the published parent can supply its commit and tree IDs. */
 export let buildCommit = (
   repo: Pick<Repo, 'objects' | 'bytes'>,
   l: Pick<
     Landing,
     'files' | 'author' | 'committer' | 'message' | 'headers' | 'was'
   >,
-  at: string | null,
-): (git: ReturnType<typeof index>) => Promise<{ commit: Oids; tree: Oids }> =>
+  at: string | CommitTree | null,
+): (git: ReturnType<typeof index>) => Promise<CommitTree> =>
 async (git) => {
-  let parent = at ? await named(repo.objects, at) : null
+  let held = typeof at == 'string' ? undefined : at
+  let parent = typeof at == 'string'
+    ? await named(repo.objects, at)
+    : held?.commit
   if (at && !parent) throw new Error(`git: missing parent ${at}`)
-  let base = parent && l.was ? await based(repo, parent.oid, l.was) : undefined
+  let base = parent && l.was
+    ? await based(repo, parent.oid, l.was, held?.tree)
+    : undefined
   let tree = await git.files(l.files, base)
   let commit = await git.commit({
     tree,
@@ -252,7 +263,6 @@ async (git) => {
 export let prepareCommit = (
   repo: Parameters<typeof buildCommit>[0],
   l: Parameters<typeof buildCommit>[1],
-  at: string | null,
+  at: Parameters<typeof buildCommit>[2],
   had?: InHand,
-): Promise<{ commit: Oids; tree: Oids }> =>
-  preparing(repo, buildCommit(repo, l, at), had)
+): Promise<CommitTree> => preparing(repo, buildCommit(repo, l, at), had)

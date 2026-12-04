@@ -6,6 +6,7 @@ import { groupBy, lanes } from '@yaks/fp'
 import {
   buildCommit,
   commitParts,
+  type CommitTree,
   commitTree,
   DIR,
   type index,
@@ -307,27 +308,48 @@ export let revivedGit = (
     carried,
   )
 
-let manifests = new WeakMap<Namespace, Map<string, Record<string, string>>>()
+type Manifest = { files: Record<string, string>; root?: CommitTree }
+let manifests = new WeakMap<Namespace, Map<string, Manifest>>()
+
+let recalled = (env: Bound, sha: string) =>
+  env.STORE && manifests.get(env.STORE)?.get(sha)
 
 // Keep only path and hash metadata for recently used immutable snapshots.
-let remember = (env: Bound, sha: string, files: Record<string, string>) => {
+let remember = (
+  env: Bound,
+  sha: string,
+  files: Record<string, string>,
+  root?: CommitTree,
+) => {
   let kept = manifests.get(env.STORE!) ?? new Map()
   manifests.set(env.STORE!, kept)
-  if (Object.keys(files).length <= 2_000) kept.set(sha, files)
+  if (Object.keys(files).length <= 2_000) kept.set(sha, { files, root })
   if (kept.size > 32) kept.delete(kept.keys().next().value!)
   return files
 }
 
+let remembered = (
+  env: Bound,
+  root: CommitTree,
+  files: Record<string, string>,
+) => {
+  remember(env, root.commit.oid, files, root)
+  remember(env, root.tree.oid, files)
+}
+
+let parentAt = (env: Bound, parent: string | null) =>
+  parent ? recalled(env, parent)?.root ?? parent : null
+
 /** Read a version's source from its Git tree. */
 export let atTree = async (env: Bound, tree: string) => {
-  let held = env.STORE && manifests.get(env.STORE)?.get(tree)
+  let held = recalled(env, tree)?.files
   if (held) return held
   let { objects, bytes } = objectsOf(env)
   return remember(env, tree, await listFiles(objects, bytes, tree))
 }
 
 export let atCommit = async (env: Bound, commit: string) => {
-  let held = env.STORE && manifests.get(env.STORE)?.get(commit)
+  let held = recalled(env, commit)?.files
   if (held) return held
   let { objects, bytes } = objectsOf(env)
   return remember(
@@ -413,15 +435,12 @@ export let prepared = async (
     message: deploy.message,
     headers: { 'yak-release': deploy.eid },
     was: previous ? () => code(previous) : undefined,
-  }, parent)
+  }, parentAt(env, parent))
   let { commit, tree } = received ??
     await (batch ? build(batch.git) : preparing(storage, build))
   let firstParent = received ? received.parent : parent
   if (!received) {
-    let kept = () => {
-      remember(env, commit.oid, files)
-      remember(env, tree.oid, files)
-    }
+    let kept = () => remembered(env, { commit, tree }, files)
     if (batch) batch.published.push(kept)
     else kept()
   }
@@ -572,11 +591,10 @@ export let draftCommit = async (
       headers: { 'yak-draft': draft },
       was: () => code(before),
     },
-    parent,
+    parentAt(env, parent),
     had,
   )
-  remember(env, commit.oid, files)
-  remember(env, tree.oid, files)
+  remembered(env, { commit, tree }, files)
   return { sha: commit.oid }
 }
 
