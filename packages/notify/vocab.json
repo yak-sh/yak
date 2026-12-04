@@ -93,6 +93,11 @@
           "ref": "entity",
           "death": "keep",
           "description": "the entry it was written from, where its reader opens the conversation it came from"
+        },
+        "quiet": {
+          "$id": "urn:uuid:02ac15d2-bbd7-45d8-8a1e-6dd48a85a61c",
+          "type": "boolean",
+          "description": "whether this stays in the inbox without an alert through another channel"
         }
       },
       "description": "words emitted, not said, telling whoever its `to` names (a person, or a space or project for everyone standing in it) what happened; doc{body} holds them, and it is a thread of its own"

@@ -2350,7 +2350,7 @@ let published = async (
     // release went out; the answer says nothing that depends on either, so
     // nobody waits on them (T-124005).
     background(
-      after(() => warm(ctx.env, app.eid, release, Object.keys(pinned)))
+      after(() => warm(ctx.env, app.eid, release, Object.keys(pinned), dir))
         .then(() => {}),
     )
     background(

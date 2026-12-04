@@ -69,9 +69,10 @@ export type Telling = {
   id?: string
 }
 
-/** A notification's row. */
+/** A notification's row. A broadcast to its space stays in Updates. */
 export let notification = (
   { to, words, subject, about, by, via, from, replies, id }: Telling,
+  space?: string,
 ): Bundle => ({
   entity: {
     eid: id ? derivedEid('operator-told|' + id) : crypto.randomUUID(),
@@ -80,6 +81,7 @@ export let notification = (
     to,
     ...about ? { about } : {},
     ...from ? { from } : {},
+    ...space && to == space ? { quiet: true } : {},
   },
   doc: subject ? { title: subject, body: words } : { body: words },
   ...replies ? { reply: { to: replies } } : {},

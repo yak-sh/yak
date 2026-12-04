@@ -279,19 +279,20 @@ export let warm = async (
   eid: string,
   source: string,
   paths: string[],
+  dir: string | undefined,
   wait = WAIT,
 ) => {
   let cache = env.FILES
   if (!cache) return
   // A file's address is its path inside the served folder, and a file
   // outside that folder has none.
-  let dir = (await configOf(servedObjects(env), source)).assets?.directory
   let asked = warmed(
     dir
       ? paths.filter((p) => p.startsWith(`${dir}/`))
         .map((p) => p.slice(dir.length + 1))
       : paths,
   )
+  if (!asked.length) return
   let next = 0
   let run = async () => {
     while (next < asked.length) {
@@ -303,7 +304,9 @@ export let warm = async (
         .catch(() => {})
     }
   }
-  await Promise.all(Array.from({ length: AT_ONCE }, run))
+  await Promise.all(
+    Array.from({ length: Math.min(AT_ONCE, asked.length) }, run),
+  )
 }
 
 // The gateway calls this only after checking access and resolving the blob's

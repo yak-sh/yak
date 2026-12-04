@@ -1249,6 +1249,7 @@
         "notification",
         "decision"
       ],
+      "eligible": ".decision|!notification.quiet|.notification.quiet=false",
       "idempotent": false,
       "tries": 3,
       "description": "Tell the person what the Operator tells or asks them, the way they chose to be alerted: a notification it wrote them, or a decision assigned to them, an approval among them (operator-alerts.ts)."

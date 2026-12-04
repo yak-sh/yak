@@ -4,12 +4,13 @@ import { parseHTML } from 'linkedom'
 import type { Binding } from '@yaks/cloudflare-mail'
 import type { Item } from '@yaks/model'
 import type { Bundle, Comp } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { platform } from './directory-rows-probe.ts'
 import { directoryOf, stamp } from './directory.ts'
 import { operatorModel, operatorService } from './operator-testing.ts'
 import { operatorContext } from './operator.ts'
 import { letterFor, receive, textSigned } from './operator-channels.ts'
-import { notification, updating } from './operator-updates.ts'
+import { notification, updatesOf, updating } from './operator-updates.ts'
 import { notificationSend, routeFor } from './operator-alerts.ts'
 import { rootAt } from './operator-root.ts'
 import { chatPage, operatorAnswer, operatorBody } from './operator-page.ts'
@@ -164,6 +165,21 @@ test('an alert to a person who chose nothing and has an address is an email from
 })
 test('what everyone in a space is told, or a person wrote, is sent to nobody', () => {
   assertEquals(unsent, [[], []])
+})
+
+test('a space-wide Update appears in the inbox without owing a personal alert', async () => {
+  let words = 'A collaborator deployed Notes.'
+  let note = notification({ to: eid, words, by: crypto.randomUUID() }, eid)
+  await store.g.apply([note], { trusted: true })
+  let owed = await store.g.read(
+    line`.effect.handler=operator_alert .effect.target=${note.entity.eid}`,
+  )
+  assertEquals(owed, [])
+  let { updates } = await updatesOf(store, person, eid)
+  assertEquals(
+    updates.find((update) => update.eid == note.entity.eid)?.words,
+    words,
+  )
 })
 
 // What the Operator asks them, a question or an approval, is alerted too,

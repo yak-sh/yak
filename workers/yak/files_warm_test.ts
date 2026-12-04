@@ -13,7 +13,10 @@ let paths = ['index.html', 'a.png', 'b.png', 'c.png']
 
 // A warm over a cache that answers each address as `answer` says, and what
 // it asked, reported and read from the bucket.
-let warmed = async (answer: (req: Request) => Promise<Response>) => {
+let warmed = async (
+  answer: (req: Request) => Promise<Response>,
+  dir?: string,
+) => {
   await using scenario = platform()
   let { env, files } = scenario
   let asked: string[] = [], rows: Bundle[] = []
@@ -23,12 +26,14 @@ let warmed = async (answer: (req: Request) => Promise<Response>) => {
   env.FILES = {
     fetch: (req) => (asked.push(req.url), answer(req)),
   }
-  await warm(env, eid, source, paths, 20)
+  let released = dir
+    ? ['source.js', ...paths.map((path) => `${dir}/${path}`)]
+    : paths
+  await warm(env, eid, source, released, dir, 20)
   return {
     asked: asked.sort(),
     reported: rows.length,
-    // Of the files, not the release's config the warm reads first.
-    read: files.gets.filter((g) => !g.key.includes('/wrangler.')).length,
+    read: files.gets.length,
   }
 }
 
@@ -42,6 +47,14 @@ let hung = <T>(req: Request) =>
 
 test('a warm asks the cache for each file once', async () => {
   assertEquals(await warmed(bytes), { asked: all, reported: 0, read: 0 })
+})
+
+test('a warm uses the release’s asset directory and skips files outside it', async () => {
+  assertEquals(await warmed(bytes, 'dist'), {
+    asked: all,
+    reported: 0,
+    read: 0,
+  })
 })
 
 test('a warm leaves what the cache fails for its view', async () => {

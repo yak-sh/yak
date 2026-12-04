@@ -4564,6 +4564,36 @@ export class Store extends Durable {
     if (this.#analyze(0)) await this.#arm(this.#soon(), 'statistics')
   }
 
+  async #installAppLenses(): Promise<void> {
+    let graph = this.#graph
+    let session = sessionRows()
+    let anchored = (doc: VocabDoc, rows: Bundle[]): Bundle[] =>
+      rows.length
+        ? [{
+          entity: { eid: packageEid(doc.label!) },
+          _namespace: { name: doc.label! },
+        }, ...rows]
+        : []
+    let doc = this.#lensMove
+      ? lensDocAt(this.#name() ?? '', meant(this.#get('vocab')))
+      : null
+    let [held, lenses] = await Promise.all([
+      graph.get(session.map((row) => row.entity.eid), ['_lens']),
+      doc ? describedLenses(graph, [doc]) : [],
+    ])
+    let present = new Set(
+      held.filter((row) => row._lens).map((row) => row.entity.eid),
+    )
+    let rows = [
+      ...anchored(
+        sessionLens,
+        session.filter((row) => !present.has(row.entity.eid)),
+      ),
+      ...doc ? anchored(doc, lenses) : [],
+    ]
+    if (rows.length) await this.#asIs(rows)
+  }
+
   #installDeployment = async (
     startup: 'run' | 'queue' = 'run',
   ): Promise<void> => {
@@ -4592,33 +4622,7 @@ export class Store extends Durable {
       }
       this.#put('descriptions', JSON.stringify(this.#vocab.docs))
     }
-    if (!ownStore(this.#get('name') ?? '')) {
-      let doc = sessionLens
-      let rows = sessionRows()
-      let held = new Set(
-        (await this.#graph.read('._lens')).map((r) => r.entity.eid),
-      )
-      rows = rows.filter((r) => !held.has(r.entity.eid))
-      if (rows.length) {
-        await this.#graph.apply([{
-          entity: { eid: packageEid(doc.label!) },
-          _namespace: { name: doc.label! },
-        }, ...rows], { trusted: true })
-      }
-    }
-    if (this.#lensMove) {
-      let doc = lensDocAt(this.#name() ?? '', meant(this.#get('vocab')))
-      let rows = await describedLenses(this.#graph, [doc])
-      if (rows.length) {
-        await this.#trust([
-          {
-            entity: { eid: packageEid(doc.label!) },
-            _namespace: { name: doc.label! },
-          },
-          ...rows,
-        ], null)
-      }
-    }
+    if (!ownStore(this.#get('name') ?? '')) await this.#installAppLenses()
     // Ordinary requests record startup runs for the alarm. An explicit
     // installation and the platform's own deploy pass finish their batch.
     if (startup == 'run') await this.#effects.idle()

@@ -454,7 +454,7 @@ export class Builder extends Durable {
           if (url.pathname == '/operator/tell') {
             let { notification } = await import('./operator-updates.ts')
             let { store } = await this.#stored()
-            await store.g.apply([notification(await request.json())], {
+            await store.g.apply([notification(await request.json(), space)], {
               trusted: true,
             })
             return Response.json({ ok: true })
