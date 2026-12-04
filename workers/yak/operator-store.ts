@@ -233,30 +233,26 @@ export let operatorStore = async (
       // Tables standing before the queue's triggers were part of the schema
       // get them now, and every text they hold is owed its vector once.
       void watchEmbedding(statements(sql), meant)
-      if (!left.length) marks.set(FITTED, print)
-      // A new file holds nothing written before the rule that keeps owners,
-      // nor any wake in the Operator's old words, nor one set before a
-      // steered turn's wakes kept its mark.
-      if (born) marks.set(OWNERS, 'done')
-      if (born) marks.set(MEMORY_OWNERS, 'done')
-      if (born) marks.set(ORACLES, 'done')
-      if (born) marks.set(PROJECTS, 'done')
-      if (born) marks.set(WAKES, 'done')
-      if (born) marks.set(HEARD_WAKES, 'done')
-      // Nor anything kept before it numbered what it keeps.
-      if (born) marks.set(NUMBERED, 'done')
-      if (born) marks.set(LINES, 'done')
-      // Nor a file a tool made before its call attached it.
-      if (born) marks.set(OUTPUTS, 'done')
-      // Nor a line saying how its words came in the Operator's old word,
-      // nor one naming its own files, nor an item in a word since renamed.
-      if (born) marks.set(CHANNELS, 'done')
-      if (born) marks.set(FILES, 'done')
-      if (born) marks.set(INTAKE, 'done')
-      // Nor an ask holding the text of the instructions it sent.
-      if (born) marks.set(TOLD, 'done')
-      // Nor a call's notes held only in an Update.
-      if (born) marks.set(MADE_DOCS, 'done')
+      // A new file already stands after the moves of historical rows.
+      if (born) {
+        marks.setAll({
+          ...left.length ? {} : { [FITTED]: print },
+          [OWNERS]: 'done',
+          [MEMORY_OWNERS]: 'done',
+          [ORACLES]: 'done',
+          [PROJECTS]: 'done',
+          [WAKES]: 'done',
+          [HEARD_WAKES]: 'done',
+          [NUMBERED]: 'done',
+          [LINES]: 'done',
+          [OUTPUTS]: 'done',
+          [CHANNELS]: 'done',
+          [FILES]: 'done',
+          [INTAKE]: 'done',
+          [TOLD]: 'done',
+          [MADE_DOCS]: 'done',
+        })
+      } else if (!left.length) marks.set(FITTED, print)
     },
     // How a run ended is written while the object is stopped too, so a run
     // that finished never runs again (@yaks/durable-object `bounded`).

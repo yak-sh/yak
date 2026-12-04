@@ -14,11 +14,14 @@
 
 import {
   and,
+  call,
+  cell,
   col,
   type Driver,
   effect,
   eq,
   ge,
+  type Insert,
   lt,
   revision,
   select,
@@ -36,34 +39,57 @@ export type Meta = {
   del: (k: string) => void
 }
 
+let put: Insert = {
+  t: 'insert',
+  into: META,
+  cols: ['k', 'v'],
+  upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
+}
+
 /** Bind the key/value interface to a driver. A value read is held by the
  * driver's connection until something it cannot vouch for moves the table's
  * data (@yaks/sql `revision`: another statement writing it, a rollback, DDL,
  * another connection's commit); a write through here keeps what is held
  * current instead, so one store's bookkeeping does not send every other key
  * back to SQLite. */
-export let meta = (driver: Driver): Meta => ({
+export let meta = (driver: Driver): Meta & {
+  setAll: (values: Record<string, string>) => void
+} => ({
   get: (k) => {
     let { values } = holding(driver)
     if (!values.has(k)) values.set(k, read(driver, k))
     return values.get(k)
   },
-  set: (k, v) =>
-    keeping(driver, k, v, () =>
+  set: (k, v) => {
+    let kept = keeping(
+      driver,
+      () => effect(driver, { ...put, rows: [[val(k), val(v)]] }),
+    )
+    if (kept) changed(kept, k, v)
+  },
+  setAll: (values) => {
+    let entries = Object.entries(values)
+    if (!entries.length) return
+    let kept = keeping(driver, () =>
       effect(driver, {
-        t: 'insert',
-        into: META,
-        cols: ['k', 'v'],
-        rows: [[val(k), val(v)]],
-        upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
-      })),
-  del: (k) =>
-    keeping(driver, k, undefined, () =>
+        ...put,
+        q: select({
+          cols: [cell(0), cell(1)],
+          from: call('json_each', [val(JSON.stringify(entries))]),
+          where: and(),
+        }),
+      }))
+    if (kept) { for (let [k, v] of entries) changed(kept, k, v) }
+  },
+  del: (k) => {
+    let kept = keeping(driver, () =>
       effect(driver, {
         t: 'delete',
         from: META,
         where: eq(col('k'), val(k)),
-      })),
+      }))
+    if (kept) changed(kept, k)
+  },
 })
 
 /** One key's value as the table holds it now, read past what is held. */
@@ -119,18 +145,20 @@ export let under = (driver: Driver, prefix: string): [string, string][] => {
 // there a write lets go of what is held instead.
 let keeping = (
   driver: Driver,
-  k: string,
-  v: string | undefined,
   write: () => void,
-) => {
+): Held | undefined => {
   let kept = driver.file ? undefined : held.get(driver.connection ?? driver)
   let current = !!kept && kept.at === revision(driver, 'data', META)
   write()
   if (!kept || !current) return
   kept.at = revision(driver, 'data', META)
-  kept.values.set(k, v)
+  return kept
+}
+
+let changed = (kept: Held, key: string, value?: string) => {
+  kept.values.set(key, value)
   for (let prefix of kept.ranges.keys()) {
-    if (k.startsWith(prefix)) kept.ranges.delete(prefix)
+    if (key.startsWith(prefix)) kept.ranges.delete(prefix)
   }
 }
 
