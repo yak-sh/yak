@@ -92,6 +92,9 @@ export type Keeping = {
   pictures?: boolean
   failed?: (why: Failure) => string
   drew?: (html: string) => boolean
+  /** How long a file waits on the kept files before the network answers it,
+   * in milliseconds (`FILE_WAIT`). */
+  fileWait?: number
 }
 
 /** What a page sends its worker (./keep.ts): its address, its
@@ -282,6 +285,11 @@ export type PushLike = {
 // How long a push waits for the page it opens: a browser gives its handler
 // about half a minute.
 let PUSHED = 10_000
+
+// How long a file waits on the kept files. Safari's Cache Storage can stall
+// for minutes, and a module held that long never runs: on 28 November an
+// Operator conversation drawn just after a release never started its chat.
+let FILE_WAIT = 1_000
 
 /** Keep `scope`'s pages and files (see the module), now and as it runs. A
  * page open as the worker starts is its at once, so the page can be kept. */
@@ -631,13 +639,37 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
   let whole = (res: Response) =>
     res.ok && !res.redirected &&
     !/\bno-store\b/.test(res.headers.get('cache-control') ?? '')
+  // A file is answered from what was kept, or from the network once the
+  // kept files are slower than `fileWait`, which is told: the cache only
+  // saves the trip, so the page never waits on it.
+  let fileWait = opts.fileWait ?? FILE_WAIT
   let file = async (req: Request, event?: FetchLike) => {
-    let files = await caches.open(FILES)
-    let kept = await files.match(req, { ignoreVary: true })
+    let files = caches.open(FILES)
+    let late: ReturnType<typeof setTimeout> | undefined
+    let kept = await Promise.race([
+      files.then((files) => files.match(req, { ignoreVary: true }))
+        .catch((error) => {
+          event?.waitUntil(
+            tell(error, 'The worker could not read its kept files') ??
+              Promise.resolve(),
+          )
+          return undefined
+        }),
+      new Promise<null>((done) =>
+        late = setTimeout(() => done(null), fileWait)
+      ),
+    ]).finally(() => clearTimeout(late))
     if (kept) return kept
+    if (kept === null) {
+      let told = tell(
+        Error(`no answer in ${fileWait} ms`),
+        "The worker's kept files were too slow",
+      )
+      if (told) event?.waitUntil(told)
+    }
     let got = await scope.fetch(req)
     if (whole(got)) {
-      let saved = files.put(req, got.clone())
+      let saved = files.then((files) => files.put(req, got.clone()))
       // Cache Storage consumes the whole body. Let the browser read its
       // branch of the stream while the worker keeps the other one.
       if (event) {

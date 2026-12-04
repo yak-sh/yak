@@ -23,14 +23,17 @@ let worker = (
   files = 2,
   more: Partial<Keeping> = {},
   beforePut?: (name: string) => Promise<void>,
+  beforeMatch?: () => Promise<void>,
 ) => {
   let stores = new Map<string, Map<string, Response>>()
   let cache = (name: string): Cache => {
     let held = stores.get(name) ?? new Map<string, Response>()
     stores.set(name, held)
     return {
-      match: (r: RequestInfo | URL) =>
-        Promise.resolve(held.get(key(r))?.clone()),
+      match: async (r: RequestInfo | URL) => {
+        if (beforeMatch) await beforeMatch()
+        return held.get(key(r))?.clone()
+      },
       put: async (r: RequestInfo | URL, res: Response) => {
         if (beforePut) await beforePut(name)
         held.set(key(r), new Response(await res.arrayBuffer(), res))
@@ -439,6 +442,26 @@ test('a cold stylesheet starts streaming while its cache write is pending', asyn
   }
   w.site.clear()
   assertEquals(await w.ask(path), 'body{color:red}')
+})
+
+test('a file the kept files hold back comes from the network, and the stall is told', async () => {
+  let told: string[] = []
+  let stall = Promise.withResolvers<void>()
+  let w = worker(
+    2,
+    { broke: '/broke', fileWait: 5 },
+    undefined,
+    () => stall.promise,
+  )
+  w.site.set('/broke', (_r, init) => {
+    told.push(JSON.parse(String(init?.body)).message)
+    return Promise.resolve(new Response(null, { status: 204 }))
+  })
+  w.site.set('/_yak/talk.js', 'talk')
+  assertEquals(await w.ask('/_yak/talk.js'), 'talk')
+  equal(told, ["The worker's kept files were too slow: no answer in 5 ms"])
+  stall.resolve()
+  await w.settled()
 })
 
 test("a file is kept only as its own bytes, never a redirect's or bytes said not to be kept", async () => {
