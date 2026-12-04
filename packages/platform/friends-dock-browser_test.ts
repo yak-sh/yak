@@ -6,7 +6,7 @@ import { client, WriteRefused } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { graph as fixture } from './page-graph_fixture_test.ts'
-import { bindDock, PHONE, type Typed } from './friends-dock-browser.ts'
+import { bindDock, PHONE, start, type Typed } from './friends-dock-browser.ts'
 import { barLauncher, dock, PANEL } from './friends-dock-view.ts'
 import {
   accountWords,
@@ -440,4 +440,28 @@ test('while the panel is open a keyboard shortens it to what shows, and the newe
   ph!.keyboard(0)
   d.toggle('closed')
   equal(height(), '')
+})
+
+test('a page from a newer release runs its copy of the dock beside the one running, and one press still opens a friend', async () => {
+  let p = page()
+  let g = await held(said('m1', 'person-cy', ME, 'Hi Ada', 1))
+  let docking = () => ({
+    graph: g,
+    drafts: typed,
+    now: () => Date.parse(at(30)),
+  })
+  start(p.document, docking)
+  start(p.document, docking)
+  let panel = p.document.getElementById(PANEL)!
+  panel.dispatchEvent(
+    Object.assign(new p.window.Event('toggle'), { newState: 'open' }),
+  )
+  let cy = '[data-dock-friend="person-cy"]'
+  p.root.querySelector(cy)!.dispatchEvent(
+    new p.window.Event('click', { bubbles: true }),
+  )
+  await flush()
+  let lines = [...p.root.querySelectorAll('.Transcript_Bubble')].map(text)
+  equal(lines, ['Hi Ada'])
+  equal(p.root.querySelector('.Dock > .Dock_Launcher .Badge'), null)
 })

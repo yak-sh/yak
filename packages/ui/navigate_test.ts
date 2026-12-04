@@ -14,6 +14,7 @@ import {
   FRESH,
   GOING,
   HOLD,
+  hold,
   KEPT,
   LEAVE,
   leaving,
@@ -976,4 +977,21 @@ test('a script binds what each page brings once, and lets go when its page leave
   doc.dispatchEvent(new view.Event(PAGE))
   assertEquals(seen, ['1', '2'])
   assert(signal.aborted)
+})
+
+test('an element is bound once across copies of a script: a newer copy takes over what it can let go', () => {
+  let doc = parse(framed('apps', '<b class="x">1</b><i id="dock"></i>'))
+  let seen: string[] = []
+  arrived('.x', (e) => seen.push(`old ${e.textContent}`), doc)
+  arrived('.x', (e) => seen.push(`new ${e.textContent}`), doc)
+  let dock = doc.getElementById('dock')!
+  let bind = (copy: string) => () => {
+    seen.push(`${copy} binds`)
+    return () => seen.push(`${copy} lets go`)
+  }
+  assertEquals([
+    hold(dock, '#dock', bind('old')),
+    hold(dock, '#dock', bind('new')),
+  ], [true, true])
+  assertEquals(seen, ['old 1', 'old binds', 'old lets go', 'new binds'])
 })

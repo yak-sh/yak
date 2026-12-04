@@ -30,7 +30,7 @@ import { overlays } from '@yaks/ui/overlays'
 import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
-import { morph, PAGE } from '@yaks/ui/navigate'
+import { hold, morph, PAGE } from '@yaks/ui/navigate'
 import { fit } from '@yaks/ux/conversation'
 import { type Anchored, anchored } from '@yaks/ux/anchored'
 import { composing } from '@yaks/ux/composer'
@@ -325,10 +325,25 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   }
 }
 
-// The dock on screen bound, let go once a page without it took its place.
-let start = (doc: Document = document) => {
-  let held: { root: Element; stop: () => void } | undefined
+// What the dock draws from on a page: the tab's page graph, and the
+// person's drafts, made when first wanted.
+let onPage = (): (person: string) => Docking => {
   let drafts: Typed | undefined
+  return (person) => ({
+    graph: pageGraph([accountWords], person),
+    drafts: () => drafts ??= settingsDrafts({ scope: 'friends', by: person }),
+  })
+}
+
+/** Keep the dock on screen bound, by one copy of this script: a page from a
+ * newer release runs its copy beside this one, and the newer takes the dock
+ * over (@yaks/ui/navigate `hold`). A copy binds a dock once, and lets it go
+ * once a page without it took its place. */
+export let start = (
+  doc: Document = document,
+  docking: (person: string) => Docking = onPage(),
+) => {
+  let held: { root: Element; stop: () => void } | undefined
   let each = () => {
     if (held && !held.root.isConnected) {
       held.stop()
@@ -337,14 +352,16 @@ let start = (doc: Document = document) => {
     let root = doc.querySelector<HTMLElement>(VIEW)
     if (!root || held) return
     let { person } = JSON.parse(root.dataset.friendsDock!) as DockView
-    held = {
-      root,
-      stop: bindDock(root, {
-        graph: pageGraph([accountWords], person),
-        drafts: () =>
-          drafts ??= settingsDrafts({ scope: 'friends', by: person }),
-      }),
-    }
+    let stop = () => {}
+    held = { root, stop: () => stop() }
+    hold(root, VIEW, () => {
+      let off = bindDock(root, docking(person))
+      stop = () => {
+        stop = () => {}
+        off()
+      }
+      return () => stop()
+    })
   }
   each()
   doc.addEventListener(PAGE, each)

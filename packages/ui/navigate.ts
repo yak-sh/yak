@@ -15,7 +15,8 @@
  *
  * - A script with a `src` runs once in the document's life, the first time a
  *   page names it. One that binds elements as it loads binds what each swap
- *   brings on `yak-page` too, once an element (`arrived`).
+ *   brings on `yak-page` too, once an element (`arrived`), and once
+ *   across the copies of it pages from different releases name (`hold`).
  * - A script written into the page is the page's own: it runs after every
  *   swap that lands on its page. Before each swap the document hears
  *   `yak-leave`, and such a script takes back there what it set going (a
@@ -297,21 +298,45 @@ export let sources = (
     scripts(doc).map((s) => source(s, base)).filter((s) => s != null),
   )
 
+// What each element is bound as, and how to let it go, across every copy of
+// a script the document runs: kept on the element, so each copy sees them.
+let BOUND = Symbol.for('@yaks/ui/navigate bound')
+type Holding = { [BOUND]?: Map<string, (() => void) | void> }
+
+/**
+ * Bind `e` as `name` once, across every copy of a script its document runs.
+ * A script's file is named by its content, so a swap to a page a newer
+ * release drew runs that release's copy of it beside the one already
+ * running, over the elements the swap left in place: two bindings of one
+ * element answer each event twice and draw over each other. The newer copy
+ * takes the element over where the older answered how to let go (`bind`'s
+ * answer), and otherwise leaves it to the older. Answers whether `bind` ran.
+ */
+export let hold = (
+  e: Element,
+  name: string,
+  bind: () => (() => void) | void,
+): boolean => {
+  let held = (e as Element & Holding)[BOUND] ??= new Map()
+  if (held.has(name)) {
+    let stop = held.get(name)
+    if (!stop) return false
+    stop()
+  }
+  held.set(name, bind())
+  return true
+}
+
 /** Run `bind` over the document now and over every page a swap brings,
- * each element once: `of` selects them. For a script with a `src`, which
- * runs once. */
+ * each element once, across every copy of the script (`hold`): `of`
+ * selects them. For a script with a `src`, which runs once. */
 export let arrived = <E extends Element>(
   of: string,
   bind: (e: E) => void,
   doc: Document = document,
 ): void => {
-  let bound = new WeakSet<Element>()
   let each = () => {
-    for (let e of doc.querySelectorAll<E>(of)) {
-      if (bound.has(e)) continue
-      bound.add(e)
-      bind(e)
-    }
+    for (let e of doc.querySelectorAll<E>(of)) hold(e, of, () => void bind(e))
   }
   each()
   doc.addEventListener(PAGE, each)
