@@ -45,7 +45,7 @@ import type {
 } from '@yaks/graph'
 import { type Asker, asker, asking } from '@yaks/graph/asker'
 import { namesBetween } from '@yaks/graph'
-import { after, isPromise, over } from '@yaks/fp'
+import { after, groupBy, isPromise, over } from '@yaks/fp'
 import { during, link, parent, peek, scope, unlink } from '@yaks/trace'
 import type { TransientFrame } from '@yaks/graph'
 import { coalesced, composed, dead, formed } from '@yaks/graph/bundle'
@@ -2705,9 +2705,9 @@ export let subscriptions = (graph: Graph, opts: {
     if (isPromise(out)) out.catch((err) => fault(err, 'subscription revision'))
   }
 
-  let reopen = (sub: Sub) => {
-    if (held.get(sub.sink)?.get(sub.id) === sub) {
-      return open(sub.sink, sub.id, sub.query, sub.opts)
+  let reopen = (sub: Sub, rows?: Map<string, Answer>) => {
+    if (sub.deferred && held.get(sub.sink)?.get(sub.id) === sub) {
+      return open(sub.sink, sub.id, sub.query, sub.opts, rows)
     }
   }
   let resuming: Promise<void> | undefined
@@ -2715,11 +2715,23 @@ export let subscriptions = (graph: Graph, opts: {
     if (resuming) return resuming
     let deferred = all().filter((sub) => sub.deferred)
     let turn = opts.yieldRecovery
-    if (!turn || !deferred.length) return parallel(deferred, reopen)
+    if (!turn || !deferred.length) return parallel(deferred, (s) => reopen(s))
     return resuming = (async () => {
-      for (let sub of deferred) {
-        await turn()
-        await reopen(sub)
+      // Restore equal queries under the same reader together. Keep just
+      // that answer between turns, and let a commit or reset invalidate it.
+      // Registries with an external revision source may miss intervening
+      // commits, so only their own reads establish a snapshot.
+      let groups = groupBy(deferred, (s) => opts.revision ? s : keyOf(s))
+      for (let group of groups.values()) {
+        let rows = new Map<string, Answer>()
+        let at = rev, words = graph.vocab
+        for (let sub of group) {
+          await turn()
+          if (at != rev || words != graph.vocab) rows.clear()
+          at = rev
+          words = graph.vocab
+          await reopen(sub, rows)
+        }
       }
     })().finally(() => resuming = undefined)
   }

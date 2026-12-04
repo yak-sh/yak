@@ -168,6 +168,78 @@ test('inherited snapshots yield between reads and skip watches closed in between
   subs.stop()
 })
 
+test('inherited snapshots share a completed read within the same reader scope', async () => {
+  let graph = shopGraph()
+  graph.apply([
+    { entity: { eid: 'one' }, book: { price: 1 } },
+    { entity: { eid: 'two' }, book: { price: 2 } },
+  ])
+  let reads: (string | null | undefined)[] = []
+  let subs = subscriptions({
+    ...graph,
+    read: async (q, opts) => {
+      reads.push(opts?.person)
+      return (await graph.read(q, opts)).filter((row) =>
+        row.entity.eid == opts?.person
+      )
+    },
+  }, { yieldRecovery: () => Promise.resolve() })
+  let frames = new Map<string, string[]>()
+  let sink = (frame: Frame) => {
+    frames.set(frame.id, (frame.bundles ?? []).map((b) => b.entity.eid))
+  }
+  let query = '.book&.fields=book.price'
+  try {
+    await subs.restore([
+      { sink, id: 'one', query, opts: { person: 'one' } },
+      { sink, id: 'two', query, opts: { person: 'two' } },
+      {
+        sink: (frame) => sink(frame),
+        id: 'other tab',
+        query,
+        opts: { person: 'one' },
+      },
+    ], true)
+    await subs.resume!()
+    equal(reads, ['one', 'two'])
+    equal(Object.fromEntries(frames), {
+      one: ['one'],
+      'other tab': ['one'],
+      two: ['two'],
+    })
+  } finally {
+    subs.stop()
+  }
+})
+
+test('a commit between inherited reads refreshes the waiting watch', async () => {
+  let graph = shopGraph()
+  graph.apply([{ entity: { eid: 'one' }, book: { price: 1 } }])
+  let turns = 0
+  let frames: Frame[] = []
+  let subs = subscriptions(graph, {
+    yieldRecovery: async () => {
+      if (++turns == 2) {
+        await graph.apply([{ entity: { eid: 'one' }, book: { price: 2 } }])
+      }
+    },
+  })
+  let sink = (frame: Frame) => void frames.push(frame)
+  try {
+    await subs.restore([
+      { sink, id: 'first', query: '.book' },
+      { sink, id: 'second', query: '.book' },
+    ], true)
+    await subs.resume!()
+    equal(
+      frames.filter((f) => f.id == 'second').map((f) => f.bundles?.[0].book),
+      [{ price: 2 }],
+    )
+  } finally {
+    subs.stop()
+  }
+})
+
 let interrupted = fixture()
 let started = Promise.withResolvers<void>()
 let abort = new AbortController()
