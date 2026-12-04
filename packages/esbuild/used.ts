@@ -50,20 +50,40 @@ export let standIn = (path: string, names: string[], i: number): string => {
 let points = (paths: string[]) =>
   Object.fromEntries(paths.map((path, i) => [`entry-${i}`, path]))
 
-/** The exports of each shared specifier (`entries`, by the file it names)
- * that `files`, every consumer's entries, use once built with `options`. */
-export let used = async (
+/** Every export of each shared specifier (`entries`, by the file it
+ * names). */
+export let offered = async (
   fs: Source,
-  files: string[],
   entries: Record<string, string>,
-  options: Options,
 ): Promise<Record<string, string[]>> => {
   let specs = Object.keys(entries).sort()
   if (!specs.length) return {}
   let { exports } = await bundle(fs, points(specs.map((s) => entries[s])), {
     graph: true,
   })
-  let names = specs.map((_, i) => exports![`entry-${i}.js`])
+  return Object.fromEntries(
+    specs.map((spec, i) => [spec, exports![`entry-${i}.js`]]),
+  )
+}
+
+/** The exports of each shared specifier (`entries`, by the file it names)
+ * that `files`, every consumer's entries, use once built with `options`.
+ * Each entry is built apart, so what files use together is the union of what
+ * each part of them uses; `all` is what {@link offered} answered, when the
+ * caller has it. */
+export let used = async (
+  fs: Source,
+  files: string[],
+  entries: Record<string, string>,
+  options: Options,
+  all?: Record<string, string[]>,
+  outside: Set<string> = new Set(),
+): Promise<Record<string, string[]>> => {
+  let specs = Object.keys(entries).sort()
+  if (!specs.length) return {}
+  all ??= await offered(fs, entries)
+  let names = specs.map((spec) => all[spec])
+  if (!files.length) return Object.fromEntries(specs.map((spec) => [spec, []]))
   let stands: Record<string, string> = Object.fromEntries(
     specs.map((spec, i) => [
       `__used/${i}.js`,
@@ -75,6 +95,7 @@ export let used = async (
     points(files),
     {
       ...options,
+      external: (spec) => outside.has(packageOf(spec) ?? '') ? spec : undefined,
       alias: (spec, importer) => {
         let i = specs.indexOf(spec)
         return i < 0 || packageOf(spec) == owner(importer)

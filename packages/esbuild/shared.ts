@@ -7,7 +7,14 @@
 // under a byte budget across compiler jobs.
 import { analysisCache } from './analysis.ts'
 import { parse } from 'es-module-lexer/js'
-import { bundle, type Options, packaged, Stopped } from './bundle.ts'
+import {
+  bundle,
+  type Input,
+  type Options,
+  packaged,
+  type Source,
+  Stopped,
+} from './bundle.ts'
 import { type Common, common } from './common.ts'
 import { packageOf } from './graph.ts'
 import { homes } from './home.ts'
@@ -21,7 +28,7 @@ import {
 } from './platform.ts'
 import { type Shelves, under } from './shelf.ts'
 import { phase, type Report } from './timing.ts'
-import { used } from './used.ts'
+import { offered, used } from './used.ts'
 import { initSync, parse as cjs } from 'cjs-module-lexer'
 import { posix } from 'node:path'
 
@@ -190,10 +197,21 @@ type Carried = {
 
 let analysis = analysisCache<Carried>(4 << 20, digest)
 
+// The toolkit's half of the analysis, kept apart from the pages': a page edit
+// reads the pages again, and the toolkit's hundreds of entries not at all. Its
+// module graph, and of each shared specifier every export and the ones the
+// toolkit's entries use.
+let kitGraphs = analysisCache<Record<string, Input>>(16 << 20, digest)
+let kitUses = analysisCache<{
+  all: Record<string, string[]>
+  used: Record<string, string[]>
+}>(4 << 20, digest)
+
 // What the pages share beyond the packages already shared, read from one
 // build of every consumer's entries. Only a toolkit package depending on an
 // npm package can carry one beside the pages, so the build runs only then. A
 // build that fails shares nothing more: the failing entry's own build says why.
+// The pages' half is built again when they change; the toolkit's is kept.
 let carried = async (
   fs: Files,
   pages: string[],
@@ -215,57 +233,100 @@ let carried = async (
     )
   )
   if (!npm) return { modules: {}, uses: {} }
-  let key = await digest([
-    pages,
-    stops,
+  let kit = [
     toolkits.map((name) => [name, catalog[name].dependencies]),
     options,
-  ])
+  ]
+  let shelf = shelves && under(shelves.builds, 'analysis')
+  let graphOf = (
+    source: Source,
+    files: string[],
+    outside = new Set<string>(),
+  ) =>
+    bundle(
+      source,
+      Object.fromEntries(files.map((path, i) => [`entry-${i}`, path])),
+      {
+        ...options,
+        minify: false,
+        graph: true,
+        external: (spec) =>
+          outside.has(packageOf(spec) ?? '') ? spec : undefined,
+      },
+    ).then((built) => built.inputs!)
   try {
+    let key = await digest([pages, stops, ...kit])
     return await analysis(key, (path) => fs.read(path), async (source) => {
-      let consumers = {
-        '': pages,
-        ...Object.fromEntries(
-          toolkits.map((name) => [name, Object.values(exports(source, name))]),
-        ),
-      }
-      let files = [...new Set(Object.values(consumers).flat())]
+      let kits = Object.fromEntries(
+        toolkits.map((name) => [name, Object.values(exports(source, name))]),
+      )
+      let consumers = { '': pages, ...kits }
+      let files = [...new Set(Object.values(kits).flat())]
       let graph = phase(timing, 'carried')
+      let found: Common
       try {
-        let { inputs } = await bundle(
-          source,
-          Object.fromEntries(files.map((path, i) => [`entry-${i}`, path])),
-          { ...options, minify: false, graph: true },
+        let [kitGraph, pageGraph] = await Promise.all([
+          kitGraphs(
+            await digest(['graph', ...kit]),
+            source.read,
+            (kept) => graphOf(kept, files),
+            { shelf },
+          ),
+          graphOf(source, pages, new Set(toolkits)),
+        ])
+        found = common(
+          { ...kitGraph, ...pageGraph },
+          consumers,
+          new Set(stops),
         )
-        let { entries, uses } = common(inputs!, consumers, new Set(stops))
-        graph()
-        let trimmed = phase(timing, 'used')
-        let names
-        try {
-          names = await used(
-            source,
-            files,
-            Object.assign({}, ...Object.values(entries)),
-            options,
-          )
-        } finally {
-          trimmed()
-        }
-        let modules = Object.fromEntries(
-          Object.entries(entries).map(([name, specs]) => [
-            name,
-            Object.fromEntries(
-              Object.keys(specs).map((
-                spec,
-              ) => [spec, picked(spec, names[spec])]),
-            ),
-          ]),
-        )
-        return { modules, uses }
       } finally {
         graph()
       }
-    }, { shelf: shelves && under(shelves.builds, 'analysis') })
+      let trimmed = phase(timing, 'used')
+      let names: Record<string, string[]>
+      try {
+        let specs: Record<string, string> = Object.assign(
+          {},
+          ...Object.values(found.entries),
+        )
+        let kitUse = await kitUses(
+          await digest(['used', specs, ...kit]),
+          source.read,
+          async (kept) => {
+            let all = await offered(kept, specs)
+            return { all, used: await used(kept, files, specs, options, all) }
+          },
+          { shelf },
+        )
+        let paged = await used(
+          source,
+          pages,
+          specs,
+          options,
+          kitUse.all,
+          new Set(toolkits),
+        )
+        names = Object.fromEntries(
+          Object.keys(specs).map((spec) => [
+            spec,
+            kitUse.all[spec].filter((name) =>
+              kitUse.used[spec].includes(name) || paged[spec].includes(name)
+            ),
+          ]),
+        )
+      } finally {
+        trimmed()
+      }
+      let modules = Object.fromEntries(
+        Object.entries(found.entries).map(([name, specs]) => [
+          name,
+          Object.fromEntries(
+            Object.keys(specs).map((spec) => [spec, picked(spec, names[spec])]),
+          ),
+        ]),
+      )
+      return { modules, uses: found.uses }
+    }, { shelf })
   } catch (e) {
     if (e instanceof Stopped) throw e
     return { modules: {}, uses: {} }
@@ -553,6 +614,8 @@ export let forget = (): void => {
   held.clear()
   bytes = 0
   analysis.clear()
+  kitGraphs.clear()
+  kitUses.clear()
   outputs.clear()
 }
 

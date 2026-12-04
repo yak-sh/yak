@@ -29,7 +29,8 @@ let tiny = (body = 'n * 2') => ({
   tiny: {
     '1.0.0': {
       'package.json': JSON.stringify({ type: 'module', exports: './index.js' }),
-      'index.js': `export let twice = (n) => ${body}`,
+      'index.js': `export let twice = (n) => ${body}\n` +
+        'export let thrice = (n) => n + n + n',
     },
   },
 })
@@ -117,4 +118,30 @@ test('a shelf that fails is left alone for a minute, and a missing key is no fai
     'GET http://shelf/a',
     'PUT http://shelf/b',
   ])
+})
+
+test('a page edited in a warm container compiles as it would in a cold one', async () => {
+  let npm = registry(tiny())
+  let options = { get: npm.get }
+  let edited = {
+    ...ask,
+    files: {
+      ...ask.files,
+      'main.ts':
+        "import { kit } from '@yaks/kit'\nimport { thrice } from 'tiny'\n" +
+        'console.log(thrice(kit))',
+    },
+  }
+  forget()
+  await compile(ask, catalog, 'https://yaks.test', options)
+  let warm = await compile(edited, catalog, 'https://yaks.test', options)
+  forget()
+  let cold = await compile(edited, catalog, 'https://yaks.test', options)
+  equal(warm, cold)
+  // The shared tiny carries what the toolkit uses and what the page now does.
+  ok(
+    Object.values(warm.shared!).some((text) =>
+      /twice.*thrice|thrice.*twice/s.test(text)
+    ),
+  )
 })
