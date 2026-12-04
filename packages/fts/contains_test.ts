@@ -5,7 +5,16 @@ import '../sqlite/sqlitepath.ts'
 import { Database } from '@yaks/sqlite/testing'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
-import { col, compile, type Driver, eq, insert, render, val } from '@yaks/sql'
+import {
+  catalogue,
+  col,
+  compile,
+  type Driver,
+  eq,
+  insert,
+  render,
+  val,
+} from '@yaks/sql'
 import { parse } from '@yaks/query'
 import { driver } from '../sqlite/native.ts'
 import { storage } from '../sqlite/mod.ts'
@@ -203,10 +212,14 @@ let made = (db: Driver) => {
 }
 
 let tailed = long()
+let tails = (db: Driver) =>
+  catalogue(db).filter((o) => /_trigram_(tail|piece)/.test(o.name))
 
 test('a long text is read whole until its pieces are made, then only what they hold', () => {
   let { db, reads } = tailed
+  equal(tails(db), [])
   equal(reads('basilisk'), [2])
+  equal(reads('wyvern'), [2])
   equal(made(db), 3)
   equal(made(db), 0)
   equal(
@@ -214,6 +227,11 @@ test('a long text is read whole until its pieces are made, then only what they h
       .map(reads),
     [[], [1], [2], [2], [2], [2]],
   )
+  let before = tails(db)
+  ok(before.length > 0)
+  equal(adopt(db, fields, {}, { heal: false }).recut, [])
+  equal(tails(db), before)
+  equal(reads('basilisk'), [])
 })
 
 test('a tail index that drifted is emptied, its texts owed again', () => {
@@ -242,6 +260,11 @@ test('a long text that changes is owed its pieces again, and one that goes takes
   equal([reads('basilisk'), reads('chimera')], [[], [2]])
   db.query({ t: 'delete', from: 'note', where: eq(col('entity'), val(2)) })
   equal([reads('chimera'), made(db)], [[], 0])
+  // An eager install leaves the same empty tail for a store of short texts.
+  ok(tails(db).length > 0)
+  equal(adopt(db, fields, {}, { heal: false }).recut, [])
+  equal(tails(db), [])
+  equal([reads('hydra'), made(db)], [[1], 0])
 })
 
 test('a file not holding the index yet reads every value', () => {

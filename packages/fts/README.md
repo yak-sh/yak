@@ -80,17 +80,18 @@ and a longer text carries one more trigram (`PAST`).
 The rest of a longer text goes in its **tail index**, `<comp>_trigram_tail`, in
 pieces of `CUT`, each starting `SPAN - 1` (1,023) characters before the one
 before it ends, so any run of `SPAN` characters lies whole in the first `CUT` or
-in one piece. Nothing makes a piece inside a write: `pieces(db, fields)` makes
-the next one owed, a window of about 190 ms in a unit of its own, and the text's
-last with a done row (`DONE`). Until then the text is **owed**, and a test reads
-it whole. The box runs it as a @yaks/sqlite `Chore` of the process that works
-off owed schema work; a store with nobody to run it keeps every longer text
-owed. The tail index reads each piece out of its text through
-`<comp>_trigram_tail_text`, a view over the table of the pieces it holds,
-`<comp>_trigram_piece`, whose ids are `entity * PIECES + i`, the done row at
-`i = 0`. A text that changes or goes takes its pieces with it, and is owed
-again. `heal` empties a tail index that drifted from its piece table, or whose
-substring index it rebuilt, and `adopt` one whose objects changed.
+in one piece. The first `pieces(db, fields)` pass with a piece to make creates
+the tail index in the same unit. Each pass makes one piece, a window of about
+190 ms, and the last piece gets a done row (`DONE`). Until then the text is
+**owed**, and a test reads it whole. The box runs this as an @yaks/sqlite
+`Chore`. In stores without that process, longer texts stay owed. The tail index
+reads each piece out of its text through `<comp>_trigram_tail_text`, a view over
+the table of the pieces it holds, `<comp>_trigram_piece`, whose ids are
+`entity * PIECES + i`, the done row at `i = 0`. A text that changes or goes
+takes its pieces with it, and is owed again. `heal` empties a tail index that
+drifted from its piece table or whose head index it rebuilt. `adopt` keeps
+populated, compatible tails and drops empty or stale ones, which the next
+`pieces` pass recreates when needed.
 
 The `search` extension answers @yaks/sql's `contains` hook from both: the texts
 holding up to `GRAMS` (8) of the trigrams of the needle's first `SPAN`

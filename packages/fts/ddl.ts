@@ -72,10 +72,13 @@ import {
   catalogue,
   col,
   count,
+  type CreateTable,
   type CreateTrigger,
   type CreateView,
+  type CreateVirtual,
   type Derived,
   type Driver,
+  type Drop,
   eq,
   erect,
   exists,
@@ -182,9 +185,12 @@ let pieceOf = (entity: Expr): Expr =>
 
 // A substring index's tail index: its piece table, the view reading each
 // piece out of its text, the index, and the triggers that drop a text's
-// pieces when it changes or goes. Nothing makes a piece inside a write:
-// `pieces` makes them a window at a time, and the text is owed until then.
-let tail = (ix: Index, derived: Derived): Stmt[] => {
+// pieces when it changes or goes. The first window of `pieces` raises the
+// tail index, so a write of short text pays only for the head index.
+let tail = (
+  ix: Index,
+  derived: Derived,
+): (CreateTable | CreateView | CreateVirtual | CreateTrigger)[] => {
   let { comp, props } = ix, columns = columnsOf(ix)
   let fts = tailOf(ix), list = piecesOf(ix)
   let text = (p: string, row?: string, column = field(p)) =>
@@ -283,7 +289,7 @@ let holds = (db: Driver, name: string): boolean =>
  * first {@link CUT} of, and its done row with its last: one window of the
  * work a long text's write leaves, about 190 ms for a piece. Run it in a
  * unit of its own, as @yaks/sqlite's owed work does (`Chore`). False when
- * every text's pieces are made, or the file holds no tail index yet.
+ * no standing head index holds text that still owes pieces.
  */
 export let pieces = (
   db: Driver,
@@ -291,29 +297,37 @@ export let pieces = (
   derived: Derived = {},
 ): boolean => {
   for (let ix of standing(db, fields)) {
-    if (!ix.trigram || !holds(db, tailOf(ix))) continue
+    if (!ix.trigram || !holds(db, tableOf(ix))) continue
     let head = tableOf(ix), fts = tailOf(ix), list = piecesOf(ix)
+    let raised = holds(db, fts)
     let [owed] = db.query(select({
       cols: [as(col('rowid'), 'entity')],
       from: table(head),
       where: and(
         op('match', col(head), val(`"${PAST}"`)),
-        not(exists(select({
-          cols: [lit(1)],
-          from: table(list),
-          where: eq(col('id'), op('*', col('rowid', head), lit(PIECES))),
-        }))),
+        ...raised
+          ? [
+            not(exists(select({
+              cols: [lit(1)],
+              from: table(list),
+              where: eq(col('id'), op('*', col('rowid', head), lit(PIECES))),
+            }))),
+          ]
+          : [],
       ),
       order: [col('rowid')],
       limit: lit(1),
     }))
     if (!owed) continue
     let at = Number(owed.entity) * PIECES
-    let [{ last }] = db.query(select({
-      cols: [as(fn('max', col('id')), 'last')],
-      from: table(list),
-      where: pieceOf(val(Number(owed.entity))),
-    }))
+    let last = raised
+      ? db.query(select({
+        cols: [as(fn('max', col('id')), 'last')],
+        from: table(list),
+        where: pieceOf(val(Number(owed.entity))),
+      }))[0].last
+      : null
+    if (!raised) erect(db, tail(ix, derived))
     let i = last == null ? 1 : Number(last) - at + 1
     let [{ size }] = db.query(select({
       cols: [as(
@@ -512,7 +526,7 @@ let view = (ix: Index, derived: Derived): CreateView => {
   }
 }
 
-// The whole search schema for a set of fields, as statements in the order they
+// The search schema installed on write, as statements in the order they
 // must run: per index, its text view where one is needed, then the index and
 // its triggers. Run them after the component tables exist — an
 // external-content index names the table it mirrors. `derived` is the store's
@@ -534,10 +548,7 @@ export let schema = (
       )
     }
   }
-  return indexes(fields, vocab).flatMap((ix) => [
-    ...index(ix, derived),
-    ...ix.trigram ? tail(ix, derived) : [],
-  ])
+  return indexes(fields, vocab).flatMap((ix) => index(ix, derived))
 }
 
 /**
@@ -735,6 +746,43 @@ let body = (sql: string, name: string): string => {
   return sql.slice(sql.indexOf(at) + at.length).trim()
 }
 
+// Keep populated tails whose definitions still match. Empty tails from an
+// eager install and tails that need refilling can wait for the next window.
+let fitTail = (
+  db: Driver,
+  before: ReturnType<typeof catalogue>,
+  ix: Index,
+  derived: Derived,
+  rebuild: boolean,
+): void => {
+  let fts = tailOf(ix), list = piecesOf(ix)
+  if (!before.some(({ name }) => name == list || name.startsWith(fts))) return
+  let objects = tail(ix, derived).map((stmt) => {
+    let kind: Drop['kind'] = stmt.t == 'create view'
+      ? 'view'
+      : stmt.t == 'create trigger'
+      ? 'trigger'
+      : 'table'
+    return { stmt, kind, name: stmt.name, sql: stored(before, kind, stmt.name) }
+  })
+  if (!objects.some(({ sql }) => sql != null)) return
+  let intact = !rebuild && objects.every(({ stmt, name, sql }) =>
+    sql != null &&
+    body(sql, name) ==
+      body(render(stmt, undefined, undefined, db.stored?.v).sql, name)
+  )
+  if (
+    intact && db.query(select({
+      cols: [lit(1)],
+      from: table(list),
+      limit: lit(1),
+    })).length
+  ) return
+  for (let { kind, name, sql } of objects.reverse()) {
+    if (sql != null) db.query({ t: 'drop', kind, name, ifExists: true })
+  }
+}
+
 // The names of any triggers that write into an index other than this package's
 // own.
 let strays = (schema: ReturnType<typeof catalogue>, ix: Index): string[] => {
@@ -841,7 +889,6 @@ export let adopt = (
   let planned: {
     ix: Index
     mine: Stmt[]
-    rest: Stmt[]
     rebuild: boolean
     cursor?: Expr
   }[] = []
@@ -880,24 +927,8 @@ export let adopt = (
     }
     if (!same) gone('table', fts)
     let rebuild = !same || opts.heal === false && changed
-    // A tail index any of whose objects differs from what it would be made
-    // as is made again, empty: its pieces are made again in their windows.
-    let rest = ix.trigram ? tail(ix, derived) : []
-    let made = (s: Stmt) => 'name' in s ? s.name : ''
-    let kindOf = (s: Stmt) =>
-      s.t == 'create view'
-        ? 'view'
-        : s.t == 'create trigger'
-        ? 'trigger'
-        : 'table'
-    let stale = rest.some((s) => {
-      let had = stored(before, kindOf(s), made(s))
-      return had != null && body(had, made(s)) != body(written(s), made(s))
-    })
-    if (stale) {
-      for (let s of [...rest].reverse()) gone(kindOf(s), made(s))
-    }
-    planned.push({ ix, mine, rest, rebuild })
+    if (ix.trigram) fitTail(db, before, ix, derived, rebuild)
+    planned.push({ ix, mine, rebuild })
   }
   // Size every fill against its content view before installing any indexes.
   // Raising each index separately would invalidate the catalogue for the next
@@ -917,13 +948,11 @@ export let adopt = (
     // Filled in windows: an emptied index, and triggers behind the cursor.
     if (plan.cursor) plan.mine = behind(db, plan.ix, derived, plan.cursor)
   }
-  erect(db, planned.flatMap(({ mine, rest }) => [...mine, ...rest]))
+  erect(db, planned.flatMap(({ mine }) => mine))
   for (let { ix, rebuild, cursor } of planned) {
     if (!rebuild) continue
     let fts = tableOf(ix)
     if (!cursor) db.query(command(fts, 'rebuild'))
-    // Its tail index's pieces were checked against the index as it was.
-    if (ix.trigram) forget(db, ix)
     recut.push(fts)
   }
   let healed = opts.heal === false ? [] : heal(db, fields, { ...opts, derived })

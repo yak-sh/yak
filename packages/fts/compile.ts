@@ -326,8 +326,8 @@ export let search = (
     // ones longer than CUT whose pieces are still owed (`PAST` without
     // `DONE`), and whether there are at most FEW_TEXTS of them. A needle's
     // first SPAN characters lie whole in the first CUT or in one piece, so
-    // its trigrams are those characters'. A file without the tail index
-    // (an older writer's) holds the marker, and every longer text with it.
+    // its trigrams are those characters'. Until the tail index stands,
+    // the marker alone identifies every longer text.
     //
     // More than FEW_TEXTS of them, the texts a word index finds holding the
     // needle's whole words in order (`phrased`) take their place where those

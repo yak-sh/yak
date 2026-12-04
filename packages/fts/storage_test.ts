@@ -15,8 +15,8 @@ test('storage composes FTS explicitly for document and non-document prose', () =
         component: true,
         type: 'object',
         properties: {
-          title: { type: 'string', search: true },
-          body: { type: 'string', search: true },
+          title: { type: 'string', search: true, contains: 'property' },
+          body: { type: 'string', search: true, contains: true },
         },
       },
       review: {
@@ -28,10 +28,10 @@ test('storage composes FTS explicitly for document and non-document prose', () =
   })
   let db = open(':memory:')
   using _close = { [Symbol.dispose]: () => db.close() }
-  let text = fields(vocab)
+  let text = indexed(vocab)
   let indexes = schema(text)
   let store = storage(db, vocab, {
-    extend: [search(text)],
+    extend: [search(text, db)],
     over: () => indexes,
   })
   store.install()
@@ -52,6 +52,13 @@ test('storage composes FTS explicitly for document and non-document prose', () =
   assertEquals(found('mug'), ['a'])
   assertEquals(found('ceramic'), ['a', 'b'])
   assertEquals(found('ceramic .review'), ['b'])
+  assertEquals(found('.doc.title~=mug'), ['a'])
+  assertEquals(found('.doc.title~=ramic'), [])
+  assertEquals(found('.doc.body~=ramic'), ['a'])
+  assertEquals(
+    objects(db).filter((o) => /_trigram_(tail|piece)/.test(String(o.name))),
+    [],
+  )
   store.tx((tx) => {
     tx.patch([{ entity: { eid: 'a' }, doc: { body: 'smooth enamel' } }])
     assertEquals(tx.read('enamel').map((b) => b.entity.eid), ['a'])
@@ -59,6 +66,8 @@ test('storage composes FTS explicitly for document and non-document prose', () =
   })
   assertEquals(found('ceramic'), [])
   assertEquals(found('enamel'), ['a'])
+  assertEquals(found('.doc.body~=ramic'), [])
+  assertEquals(found('.doc.body~=namel'), ['a'])
   assert(!store.ddl().some((s) => render(s).sql.includes('fts5')))
 })
 
