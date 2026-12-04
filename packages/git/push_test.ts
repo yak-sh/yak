@@ -2,11 +2,12 @@ import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { commitBody } from './commit.ts'
 import { MAIN } from './http.ts'
-import { bin, concat, oid } from './oid.ts'
+import { bin, concat, type Kind, oid } from './oid.ts'
 import { deflate, entry, head, type Obj } from './pack.ts'
 import { mark, pkt } from './pkt.ts'
 import { receivePack } from './push.ts'
 import { sha1 } from './sha1.ts'
+import { DIR, FILE, sorted, treeBody } from './tree.ts'
 import { unpack } from './unpack.ts'
 
 let encode = (s: string) => new TextEncoder().encode(s)
@@ -97,4 +98,125 @@ test('receive-pack reports the guarded update the client offered', async () => {
   )
   assertStringIncludes(await result.text(), `ok ${MAIN}`)
   assertEquals(visited, { before, after, name: MAIN })
+})
+
+// A space-shaped repository: a root tree holding `apps/`, which holds two
+// apps. A push that changes one app carries its tree, `apps/` and the root,
+// and names the other app's tree without carrying it.
+let tree = (entries: { name: string; mode: string; oid: string }[]) =>
+  treeBody(sorted(entries))
+let blobOf = async (text: string) => {
+  let bytes = encode(text)
+  return { bytes, oid: await oid('blob', bytes) }
+}
+let treeObj = async (
+  entries: { name: string; mode: string; oid: string }[],
+) => {
+  let bytes = tree(entries)
+  return { bytes, oid: await oid('tree', bytes) }
+}
+let space = async (page: string, also?: string) => {
+  let a = await blobOf(page)
+  let b = await blobOf('other app')
+  let appA = await treeObj([{ name: 'index.html', mode: FILE, oid: a.oid }])
+  let appB = await treeObj([{ name: 'index.html', mode: FILE, oid: b.oid }])
+  let apps = await treeObj([
+    { name: 'a', mode: DIR, oid: appA.oid },
+    { name: 'b', mode: DIR, oid: also ?? appB.oid },
+  ])
+  let root = await treeObj([{ name: 'apps', mode: DIR, oid: apps.oid }])
+  return { a, b, appA, appB, apps, root }
+}
+let commitOf = async (tree: string, parents: string[]) => {
+  let bytes = commitBody({
+    tree,
+    parents,
+    author,
+    committer: author,
+    message: 'm',
+  })
+  return { bytes, oid: await oid('commit', bytes) }
+}
+let packOf = async (objects: { type: Kind; bytes: Uint8Array }[]) =>
+  packed(
+    await Promise.all(objects.map(async ({ type, bytes }) =>
+      concat([entry(type, bytes.length), await deflate(bytes)])
+    )),
+    objects.length,
+  )
+
+let receiving = async (named?: string) => {
+  let was = await space('one')
+  let tip = await commitOf(was.root.oid, [])
+  let now = await space('two', named)
+  let next = await commitOf(now.root.oid, [tip.oid])
+  let stored = new Map<string, Obj>([
+    [tip.oid, { type: 'commit', bytes: tip.bytes }],
+    ...[was.root, was.apps, was.appA, was.appB].map((t) =>
+      [t.oid, { type: 'tree', bytes: t.bytes }] as [string, Obj]
+    ),
+    ...[was.a, was.b].map((b) =>
+      [b.oid, { type: 'blob', bytes: b.bytes }] as [string, Obj]
+    ),
+  ])
+  let walked: string[] = []
+  let read: string[] = []
+  let accepted: Kind[] = []
+  let result = await receivePack(
+    new Request('https://example.org/.git/git-receive-pack', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-git-receive-pack-request' },
+      body: concat([
+        pkt(`${tip.oid} ${next.oid} ${MAIN}\0report-status\n`),
+        mark(0),
+        await packOf([
+          { type: 'commit', bytes: next.bytes },
+          { type: 'tree', bytes: now.root.bytes },
+          { type: 'tree', bytes: now.apps.bytes },
+          { type: 'tree', bytes: now.appA.bytes },
+          { type: 'blob', bytes: now.a.bytes },
+        ]),
+      ]),
+    }),
+    { list: () => Promise.resolve([{ name: MAIN, oid: tip.oid }]) },
+    {
+      read: async function* (ids) {
+        for (let id of ids) {
+          read.push(id)
+          let object = stored.get(id)
+          if (!object) throw new Error(`git: no object ${id}`)
+          yield object
+        }
+      },
+      snapshots: () => (walked.push('snapshots'), Promise.resolve([])),
+      reach: () => (walked.push('reach'), Promise.resolve([tip.oid])),
+      pack: () => Promise.resolve(new ReadableStream()),
+    },
+    {
+      branch: MAIN,
+      accept: async ({ kind }) => {
+        accepted.push((await kind(now.appB.oid))!)
+        if (named) accepted.push((await kind(named))!)
+      },
+    },
+  )
+  return { text: await result.text(), walked, read, accepted, was, tip }
+}
+
+test('receive-pack proves an unchanged subtree from the tree it replaced', async () => {
+  let { text, walked, read, accepted, was, tip } = await receiving()
+  assertStringIncludes(text, `ok ${MAIN}`)
+  assertEquals(walked, [])
+  assertEquals(accepted, ['tree'])
+  assertEquals(
+    read.sort(),
+    [tip.oid, was.root.oid, was.apps.oid, was.appA.oid].sort(),
+  )
+})
+
+test('receive-pack names no object its refs never reached', async () => {
+  let stranger = (await blobOf('somebody else')).oid
+  let { walked, accepted } = await receiving(stranger)
+  assertEquals(walked, ['snapshots', 'reach'])
+  assertEquals(accepted, ['tree', undefined])
 })

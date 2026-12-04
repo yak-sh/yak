@@ -1,7 +1,9 @@
 import { holding } from '@yaks/blob'
 import { commitParts } from './commit.ts'
 import { concat } from './oid.ts'
+import type { Kind } from './oid.ts'
 import type { Obj } from './pack.ts'
+import { DIR, type Entry, treeEntries } from './tree.ts'
 import type { Objects } from './objects.ts'
 import { RECEIVE, type Ref, type Refs } from './http.ts'
 import { FLUSH, mark, pkt, read as packets } from './pkt.ts'
@@ -14,11 +16,16 @@ export type Push = {
   update: Update
   objects: Map<string, Obj>
   read: ReadObject
+  /** what an object is, answered without reading it where a pushed or
+   * replaced tree names it */
+  kind: (id: string) => Promise<Kind | undefined>
 }
 export type Receiver = {
   branch: string
   base?: string
   accept: (push: Push) => Promise<void>
+  /** a stage of receiving, on the host's clock */
+  time?: <T>(stage: string, work: () => Promise<T>) => Promise<T>
 }
 
 let text = new TextDecoder()
@@ -41,7 +48,9 @@ export let advertiseReceive = async (refs: Refs): Promise<Response> => {
       ...listed.map(({ name, oid }, i) =>
         pkt(
           `${oid} ${name}${
-            i ? '' : '\0report-status ofs-delta object-format=sha1 agent=yaks'
+            i
+              ? ''
+              : '\0report-status ofs-delta no-thin object-format=sha1 agent=yaks'
           }\n`,
         )
       ),
@@ -92,20 +101,125 @@ let result = (updates: Update[], reason = '', unpacked = 'ok') => {
   )
 }
 
-let retained = (refs: Ref[], objects: Objects): ReadObject => {
+// What a push may name without carrying: an object the repository holds
+// that its refs reach, so a push can't borrow an object of somebody else's
+// repository from the store every repository shares. Nearly every such object
+// sits where it was, in the tree the push's own tree replaced at the same
+// path, so those trees are read first, a level at a time, and their entries
+// are the proof (`beside`). Only an object found nowhere near is looked for
+// in the tips' whole snapshots, then in their history. Each object is read
+// once, however many times it is asked for.
+let retained = (
+  refs: Ref[],
+  objects: Objects,
+  pushed: () => Map<string, Obj> | undefined,
+) => {
   let accessible: Promise<Set<string>> | undefined
   let snapshots: Promise<Set<string>> | undefined
+  let near: Promise<Map<string, Kind>> | undefined
+  let got = new Map<string, Promise<Obj | undefined>>()
   let roots = new Set(refs.map((r) => r.oid))
-  return async (id) => {
-    if (!roots.has(id)) {
-      snapshots ??= objects.snapshots?.([...roots]).then((ids) => new Set(ids))
-      if (!(await snapshots)?.has(id)) {
-        accessible ??= objects.reach([...roots]).then((ids) => new Set(ids))
-        if (!(await accessible).has(id)) return
+  let load = (id: string) => {
+    let one = got.get(id)
+    if (!one) {
+      one = (async () => {
+        for await (let object of objects.read([id])) return object
+      })()
+      got.set(id, one)
+    }
+    return one
+  }
+  let nearby = () => {
+    let all = pushed()
+    if (!all) return undefined
+    return near ??= beside(all, roots, (ids) => Promise.all(ids.map(load)))
+  }
+  let proven = async (id: string) => {
+    if (roots.has(id) || (await nearby())?.has(id)) return true
+    snapshots ??= objects.snapshots?.([...roots]).then((ids) => new Set(ids))
+    if ((await snapshots)?.has(id)) return true
+    accessible ??= objects.reach([...roots]).then((ids) => new Set(ids))
+    return (await accessible).has(id)
+  }
+  let read: ReadObject = async (id) => {
+    if (await proven(id)) return await load(id)
+  }
+  // What an object is, from the tree that names it where one does, without
+  // reading the object.
+  let kind = async (id: string): Promise<Kind | undefined> =>
+    (await nearby())?.get(id) ?? (await read(id))?.type
+  return { read, kind }
+}
+
+// Every object named by a tree a push replaced, and what each is: the trees of
+// the pushed commits' parents the refs reach, and below them each tree the
+// push replaced with one of its own at the same name.
+let beside = async (
+  pushed: Map<string, Obj>,
+  roots: Set<string>,
+  load: (ids: string[]) => Promise<(Obj | undefined)[]>,
+): Promise<Map<string, Kind>> => {
+  let near = new Map<string, Kind>()
+  let parts = (obj: Obj) => {
+    try {
+      return commitParts(obj.bytes)
+    } catch {
+      throw new BadPush('invalid commit body')
+    }
+  }
+  let commits = [...pushed.values()].filter((o) => o.type == 'commit')
+    .map(parts)
+  let outside = [
+    ...new Set(
+      commits.flatMap((c) => c.parents).filter((p) =>
+        !pushed.has(p) && roots.has(p)
+      ),
+    ),
+  ]
+  let held = new Map<string, Obj | undefined>()
+  let fetched = async (ids: string[]) => {
+    let wanted = [...new Set(ids)].filter((id) =>
+      !pushed.has(id) && !held.has(id)
+    )
+    let found = await load(wanted)
+    wanted.forEach((id, i) => held.set(id, found[i]))
+  }
+  let get = (id: string) => pushed.get(id) ?? held.get(id)
+  await fetched(outside)
+  let pairs: [string, string][] = []
+  for (let { tree, parents } of commits) {
+    for (let parent of parents) {
+      let body = get(parent)
+      if (body?.type != 'commit') continue
+      let was = parts(body).tree
+      near.set(was, 'tree')
+      pairs.push([tree, was])
+    }
+  }
+  while (pairs.length) {
+    await fetched(pairs.map(([, was]) => was))
+    let next: [string, string][] = []
+    for (let [now, was] of pairs) {
+      let old = get(was)
+      if (old?.type != 'tree') continue
+      let byName = new Map<string, Entry>()
+      for (let entry of treeEntries(old.bytes)) {
+        near.set(entry.oid, entry.mode == DIR ? 'tree' : 'blob')
+        byName.set(entry.name, entry)
+      }
+      let fresh = pushed.get(now)
+      if (fresh?.type != 'tree' || now == was) continue
+      for (let entry of treeEntries(fresh.bytes)) {
+        let prior = byName.get(entry.name)
+        if (
+          entry.mode == DIR && prior?.mode == DIR && prior.oid != entry.oid &&
+          pushed.has(entry.oid)
+        ) next.push([entry.oid, prior.oid])
       }
     }
-    for await (let object of objects.read([id])) return object
+    pairs = next
   }
+  return near
 }
 
 let advances = async (update: Update, read: ReadObject) => {
@@ -179,19 +293,27 @@ export let receivePack = async (
       throw new BadPush('branch moved; pull before pushing again')
     }
     if (update.before == update.after) return result(updates)
-    let existing = retained(listed, objects)
+    let time = receiver.time ?? ((_, work) => work())
+    let pushed: Map<string, Obj> | undefined
+    let existing = retained(listed, objects, () => pushed)
     phase = 'unpack'
-    let pushed = pack.length
-      ? await unpack(pack, existing)
+    pushed = pack.length
+      ? await time('unpack', () => unpack(pack, existing.read))
       : new Map<string, Obj>()
-    let read: ReadObject = async (oid) => pushed.get(oid) ?? await existing(oid)
+    let held = pushed
+    let read: ReadObject = async (oid) =>
+      held.get(oid) ?? await existing.read(oid)
+    let kind = async (oid: string) =>
+      held.get(oid)?.type ?? await existing.kind(oid)
     phase = 'ref'
-    await advances(update, read)
-    let base = listed.find((r) => r.name == receiver.base)?.oid
-    if (base && base != update.before) {
-      await advances({ ...update, before: base }, read)
-    }
-    await receiver.accept({ update, objects: pushed, read })
+    await time('advances', async () => {
+      await advances(update, read)
+      let base = listed.find((r) => r.name == receiver.base)?.oid
+      if (base && base != update.before) {
+        await advances({ ...update, before: base }, read)
+      }
+    })
+    await receiver.accept({ update, objects: held, read, kind })
     return result(updates)
   } catch (e) {
     if (!(e instanceof BadPush)) throw e

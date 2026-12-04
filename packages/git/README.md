@@ -541,10 +541,15 @@ back as a refusal, so the exit code tells you whether anything landed.
 
 The HTTP door advertises receive-pack when the host supplies a receiver.
 Receive-pack accepts an update to the receiver’s branch, checks its old tip and
-ancestry, and unpacks whole objects, offset deltas and thin reference deltas.
-Existing objects used by a push must be reachable from the repository’s refs.
-The host can keep the original objects with `importPush` and update its ref with
-`advancing` in the same directory transaction as its own changes.
+ancestry, and unpacks whole objects, offset deltas and thin reference deltas. It
+advertises `no-thin`, so a client carries every delta base in its pack. Existing
+objects used by a push must be reachable from the repository’s refs. Each is
+proven first from the trees the push replaced, read a level at a time along the
+paths it changed; only an object found nowhere near them is looked for in the
+tips' whole snapshots, then their history. `kind` says what such an object is
+from the tree that names it, without reading it. The host can keep the original
+objects with `importPush` and update its ref with `advancing` in the same
+directory transaction as its own changes.
 
 The receive endpoint accepts requests up to 24 MiB and bounds expanded pack data
 to 48 MiB. It uses `node:zlib` to decode Git’s zlib streams. Clone and the

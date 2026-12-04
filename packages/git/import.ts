@@ -5,7 +5,7 @@ import { type Kind, type Oids } from './oid.ts'
 import type { Obj } from './pack.ts'
 import { preparing, type Repo } from './refs.ts'
 import { DIR, treeEntries } from './tree.ts'
-import { BadPush, type ReadObject } from './unpack.ts'
+import { BadPush } from './unpack.ts'
 
 let links = (obj: Obj): [string, Kind][] => {
   try {
@@ -41,13 +41,14 @@ let links = (obj: Obj): [string, Kind][] => {
   }
 }
 
-/** Keep the new objects reachable from the pushed tip, bottom up. The reader
- * supplies repository-local objects for links the incoming pack omitted. */
+/** Keep the new objects reachable from the pushed tip, bottom up. `kind`
+ * says what each repository-local object is that a link the incoming pack
+ * omitted names, and nothing for one the repository may not name. */
 export let importPush = async (
   repo: Pick<Repo, 'objects' | 'bytes'>,
   tip: string,
   pushed: Map<string, Obj>,
-  read: ReadObject,
+  kind: (id: string) => Promise<Kind | undefined>,
 ): Promise<void> => {
   let done = new Map<string, Kind>()
   let seen = new Set<string>()
@@ -85,7 +86,7 @@ export let importPush = async (
     for (let [oid, type] of links(object).reverse()) stack.push({ oid, type })
   }
   await lanes(6)([...retained], async ([id, type]) => {
-    if ((await read(id))?.type != type) {
+    if (await kind(id) != type) {
       throw new BadPush(`missing ${type} ${id}`)
     }
   })

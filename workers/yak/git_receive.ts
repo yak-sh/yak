@@ -254,7 +254,7 @@ export let received = async (
         objectsOf(ctx.env),
         push.update.after,
         push.objects,
-        push.read,
+        push.kind,
       ))
     if (app) await time('stage', () => stageApp(ctx, space, app, push))
     else await time('release', () => releaseSpace(ctx, space, push))

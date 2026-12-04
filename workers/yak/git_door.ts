@@ -127,6 +127,7 @@ async (
         receive: {
           branch: app ? DRAFT : MAIN,
           base: app ? MAIN : undefined,
+          time: (stage, work) => c.time(stage, work),
           accept: async (push) => {
             let { received } = await import('./git_receive.ts')
             await c.time('accept', () =>
