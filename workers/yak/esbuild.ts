@@ -365,12 +365,10 @@ export let writeResources = async (
       )
     }
   }
-  await Promise.all(
-    Object.entries({ ...answer.pages, ...answer.assets }).map(([path, code]) =>
-      blobs.put(prefix + BUILT + path, encode(code))
-    ),
-  )
   await Promise.all([
+    ...Object.entries({ ...answer.pages, ...answer.assets }).map((
+      [path, code],
+    ) => blobs.put(prefix + BUILT + path, encode(code))),
     keepShared(blobs, answer.shared ?? {}),
     noted(blobs, answer.tarballs ?? {}),
   ])
@@ -556,9 +554,6 @@ export let compiled = async (
     : oldWorker && old?.worker?.main
     ? { main: old.worker.main, bytes: oldWorker }
     : null
-  if (answer.worker) {
-    await blobs.put(prefix + MODULE, encode(answer.worker.code))
-  }
   let reused = [
     ...ask.worker && !pending.worker ? [ask.worker.entry] : [],
     ...ask.pages.filter((page) => !pending.pages.includes(page)),
@@ -572,13 +567,15 @@ export let compiled = async (
     ...answer.notes,
   ]
   let lock = answer.lock
-  if (lock != null) {
+  let locking = async (lock: string) => {
     let was = await read(LOCK)
     if (!was || new TextDecoder().decode(was) != lock) {
       // Into the release being made, by its bytes: the version it lands in
       // keeps the lock it replaced (written.ts).
       await blobs.put(prefix + LOCK, encode(lock))
     }
+  }
+  if (lock != null) {
     lines.push(
       `${LOCK} pins ${answer.installed.join(', ') || 'nothing'}; the next ` +
         'deploy installs the same versions',
@@ -588,9 +585,28 @@ export let compiled = async (
     ...ask,
     files: { ...ask.files, [LOCK]: answer.lock },
   }
-  let final = current == ask
-    ? hashes
-    : await fingerprints(current, inputs, compiler)
+  // What the compile left is written at once, the cache that names it last:
+  // a cache never names a worker or pages this compile failed to keep.
+  let [final] = await Promise.all([
+    current == ask ? hashes : fingerprints(current, inputs, compiler),
+    answer.worker && blobs.put(prefix + MODULE, encode(answer.worker.code)),
+    lock != null && locking(lock),
+    // What it was made of, read wherever the release serves (toolkit.ts). A
+    // published release installed as it is keeps the record it came with:
+    // its build is the one its publisher's toolkit made.
+    !retained && used(ctx.env, current.files['package.json'] ?? null).then(
+      (record) => blobs.put(prefix + RECORD, encode(JSON.stringify(record))),
+    ),
+    drop(
+      new Set([
+        CACHE,
+        RECORD,
+        ...(ask.worker ? [MODULE] : []),
+        ...ask.pages.map((page) => BUILT + page),
+        ...assets.map((path) => BUILT + path),
+      ]),
+    ),
+  ])
   let cache: Cache = {
     compiler,
     worker: final.worker && builtWorker
@@ -608,26 +624,6 @@ export let compiled = async (
     served,
   }
   await blobs.put(prefix + CACHE, encode(JSON.stringify(cache)))
-  // What it was made of, read wherever the release serves (toolkit.ts). A
-  // published release installed as it is keeps the record it came with: its
-  // build is the one its publisher's toolkit made.
-  if (!retained) {
-    await blobs.put(
-      prefix + RECORD,
-      encode(JSON.stringify(
-        await used(ctx.env, current.files['package.json'] ?? null),
-      )),
-    )
-  }
-  await drop(
-    new Set([
-      CACHE,
-      RECORD,
-      ...(ask.worker ? [MODULE] : []),
-      ...ask.pages.map((page) => BUILT + page),
-      ...assets.map((path) => BUILT + path),
-    ]),
-  )
   keeping?.('compiler_keep')
   if (!ask.worker) return { lines }
   if (!builtWorker) throw new Error('missing compiled worker')
