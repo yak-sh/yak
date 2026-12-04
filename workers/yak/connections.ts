@@ -84,6 +84,7 @@ import {
   integrationEid,
   keyed,
   kind,
+  kinds,
   known,
   knownAll,
   knownIn,
@@ -768,7 +769,8 @@ export let connectionsOf = async (
     if (at.catalog == false) {
       return [{
         q: '',
-        groups: [],
+        featured: [],
+        kinds: [],
         found: [],
         matched: 0,
       }, []]
@@ -787,7 +789,8 @@ export let connectionsOf = async (
     let found = q ? find(can, q) : []
     return [{
       q,
-      groups: q ? [] : catalogGroups(can),
+      featured: can.filter((o) => o.featured).map(catalogEntry),
+      kinds: kinds(can).map((name) => ({ name, label: kind(name) })),
       found: found.slice(0, SHOWN).map(catalogEntry),
       matched: found.length,
     }, can]
@@ -1011,26 +1014,6 @@ export let connectionsRow = async (
     deferSettlement: !q.has('detail'),
   })
   return pageRow(space.eid, ask, readOnly ? inspected(c) : c)
-}
-
-// A service appears once, under its primary category.
-let catalogGroups = (offers: Offer[]): Catalog['groups'] => {
-  let groups = new Map<string, Catalog['groups'][number]>()
-  for (let o of offers) {
-    let category = o.categories[0] ?? ''
-    let group = groups.get(category)
-    if (!group) {
-      groups.set(
-        category,
-        group = {
-          label: category ? kind(category) : 'Other',
-          entries: [],
-        },
-      )
-    }
-    group.entries.push(catalogEntry(o))
-  }
-  return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label))
 }
 
 let catalogEntry = (o: Offer): CatalogEntry => ({

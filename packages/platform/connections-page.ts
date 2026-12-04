@@ -190,7 +190,11 @@ export type CatalogEntry = Pick<
 export type Catalog = {
   /** what the page was asked to find (`?q=`) */
   q: string
-  groups: { label: string; entries: CatalogEntry[] }[]
+  /** what the platform features, shown before anyone searches */
+  featured: CatalogEntry[]
+  /** the kinds of service it holds, the most common first; each opens the
+   * services of its kind */
+  kinds: { name: string; label: string }[]
   /** what the search found, best first, at most `SHOWN` */
   found: CatalogEntry[]
   /** how many it found in all */

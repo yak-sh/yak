@@ -26,6 +26,8 @@ import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Cards } from '@yaks/ui/Cards'
 import { Check } from '@yaks/ui/Check'
+import { Chip } from '@yaks/ui/Chip'
+import { Chips } from '@yaks/ui/Chips'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
@@ -1636,7 +1638,8 @@ export let connectionsView = (
       )
     ),
   ]
-  // The available services, grouped on the page and searchable by name or category.
+  // The catalog: a search box over every service, what it found or the
+  // featured ones, and the categories to look through.
   let cat = c.catalog
   let tile = (i: CatalogEntry) =>
     card(env, i, i.tagline, opening(action, i.name))
@@ -1668,6 +1671,12 @@ export let connectionsView = (
       h(Button, { type: 'submit' }, 'Search'),
     ),
   )
+  // A category opens the services of its kind, as a search for it.
+  let browse = (k: { name: string; label: string }) => {
+    let to = new URL(action, context)
+    to.searchParams.set('q', k.name)
+    return h(Chip, { key: k.name, href: pathOf(to) }, k.label)
+  }
   let found = cat && cat.q != q
     ? h(Loading, { as: 'p', state: 'connection-search' }, 'Searching…')
     : cat?.q
@@ -1690,9 +1699,13 @@ export let connectionsView = (
       grid(cat.found.map(tile)),
     ]
     : cat
-    ? cat.groups.map(({ label, entries }) =>
-      group(label, grid(entries.map(tile)))
-    )
+    ? [
+      group('Featured', grid(cat.featured.map(tile))),
+      group(
+        'Categories',
+        cat.kinds.length ? h(Chips, null, cat.kinds.map(browse)) : null,
+      ),
+    ]
     : null
   // The selected service says which space it goes to, in the space switcher
   // that offers the others.

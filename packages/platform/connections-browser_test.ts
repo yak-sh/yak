@@ -163,7 +163,7 @@ test('the hash opens what the row holds at once, and asks the server for the res
   equal(b.shownBody(), 'Connect HubSpot')
 })
 
-test('the catalog shows an unfeatured service before any dialog opens', () => {
+test('the catalog shows what is featured and the categories before any dialog opens', () => {
   let hubspot = offered('hubspot')
   let { root, asked, click, shownBody } = bound({
     seeded: true,
@@ -171,15 +171,20 @@ test('the catalog shows an unfeatured service before any dialog opens', () => {
       list: [],
       catalog: {
         q: '',
-        groups: [{ label: 'CRM', entries: [hubspot.face] }],
+        featured: [hubspot.face],
+        kinds: [{ name: 'crm', label: 'CRM' }],
         found: [],
         matched: 0,
       },
     }),
   })
   equal([shownBody(), asked.length], [null, 1])
+  let crm = root.querySelector<HTMLAnchorElement>('#find a.Chip')!
+  equal([crm.textContent, crm.getAttribute('href')!.endsWith('?q=crm')], [
+    'CRM',
+    true,
+  ])
   let tile = root.querySelector('#find a[href$="#hubspot"]')!
-  equal(!!tile, true)
   equal(tile.querySelector('button, form'), null)
   click(tile)
   equal(shownBody(), 'Connection details')

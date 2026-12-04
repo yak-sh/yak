@@ -996,7 +996,8 @@ test('connections: a built integration is offered by its face, and a site is lin
         built: asked ? [] : [cal],
         catalog: {
           q: '',
-          groups: [{ label: 'Calendars', entries: [cal.face] }],
+          featured: [cal.face],
+          kinds: [],
           found: [],
           matched: 0,
         },
@@ -1077,7 +1078,8 @@ test('a service detail URL is a server-open modal with its pitch, access, provid
     let catalog = {
       q: 'calendar',
       found: [],
-      groups: [],
+      featured: [],
+      kinds: [],
       matched: 0,
     }
     let html = await desk({
