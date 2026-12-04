@@ -34,7 +34,12 @@ import {
   TAKE,
 } from '@yaks/ux/conversation'
 import { State } from '@yaks/ui/parts'
-import { drawLines, type Lines, put } from './operator-draw.ts'
+import {
+  drawLines,
+  type Line as Drawn,
+  type Lines,
+  put,
+} from './operator-draw.ts'
 
 /** A line as the page holds it: the entries it reads once a step has sent
  * it (`uses`), else as the server drew it (`html`); and whether it is the
@@ -74,10 +79,20 @@ export type Held = {
   beside: Beside
 }
 
+/** A line of the conversation, and what it is when it is not the Operator's
+ * words to the person: a step, a notice, their own words or a helper's row
+ * (operator-draw.ts `Line`). */
+export type TalkLine = Line & { is?: Drawn['is'] }
+
+/** Whether a line arriving below a reader who scrolled up is news to them:
+ * only what the Operator wrote to them, never a step it took or anything
+ * else that lands folded. */
+export let news = (line: TalkLine): boolean => line.is == null
+
 /** What the conversation is drawn with, on the server and on the page. */
 export type TalkProps = {
   task: string
-  lines: Line[]
+  lines: TalkLine[]
   now: string
   pending: boolean
   doing?: string
@@ -151,6 +166,7 @@ export let Talk = (
       }
       : {},
     lines,
+    news,
     earlier,
     more,
     now: now

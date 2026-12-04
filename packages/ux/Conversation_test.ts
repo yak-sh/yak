@@ -45,7 +45,12 @@ let lines = (n: number, from = 0): Line[] =>
 // panned up under it, `quiet` without telling the visual viewport, as iOS
 // at times does not. `type` and `leave` move into its field and out, and
 // `lift` lifts a finger.
-let page = (hash = '', given = lines(3), reduced = false) => {
+let page = (
+  hash = '',
+  given = lines(3),
+  reduced = false,
+  news?: (line: Line) => boolean,
+) => {
   let { document, window, Event } = parseHTML(
     '<html><body><main id="pane"><div id="talk"></div></main>' +
       '<textarea id="field"></textarea>' +
@@ -156,6 +161,7 @@ let page = (hash = '', given = lines(3), reduced = false) => {
         lines: given,
         now,
         pane: () => pane,
+        news,
       }),
       root,
     )
@@ -298,6 +304,17 @@ test('readers keep their rows and get a new message pill beyond the history wind
   equal(jump().textContent, 'New message')
   p.press(jump())
   equal([p.newest(), jump()], [true, null])
+})
+
+test('only the lines its owner counts as news say a new message to a reader scrolled up', () => {
+  let step = (id: string) => ({ id, node: h('p', {}, 'Read a file') })
+  using p = page('', lines(TAKE), false, (l) => !l.id.startsWith('step'))
+  p.scroll(p.pane.scrollTop - 60)
+  let jump = () => p.root.querySelector('.Transcript_Newest')!
+  p.draw([...lines(TAKE), step('step1'), step('step2')])
+  equal(jump().textContent, 'Newest')
+  p.draw([...lines(TAKE), step('step1'), step('step2'), ...lines(1, TAKE)])
+  equal(jump().textContent, 'New message')
 })
 
 test('messages follow instantly when the reader prefers reduced motion', () => {

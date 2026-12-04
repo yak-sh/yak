@@ -4,7 +4,7 @@ import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { anchored } from './anchored.ts'
 
-let pane = (edge: 'start' | 'end') => {
+let pane = (edge: 'start' | 'end', counts?: (row: Element) => boolean) => {
   let { document, Event } = parseHTML(
     '<html><body><main id="pane"><ul id="list"></ul></main></body></html>',
   )
@@ -31,7 +31,7 @@ let pane = (edge: 'start' | 'end') => {
     }))
   }
   put(['a', 'b', 'c', 'd', 'e'])
-  let held = anchored(pane, { content: list, rows, edge })
+  let held = anchored(pane, { content: list, rows, edge, counts })
   return {
     // A redraw, then the change heard, as a MutationObserver hears it.
     put: (ids: string[]) => (put(ids), held.hold()),
@@ -66,4 +66,17 @@ test('a list whose newest come at its end follows it until its reader leaves', (
   equal([p.top(), p.held.follows()], [220, false])
   p.held.newest()
   equal([p.top(), p.held.follows()], [500, true])
+})
+
+test('items arriving at the edge its reader left are unseen when they count, until the reader is back', () => {
+  let p = pane('end', (row) => !row.id.startsWith('step'))
+  p.scroll(100)
+  p.put(['z', 'a', 'b', 'c', 'd', 'e', 'step1'])
+  equal(p.held.unseen(), false)
+  p.put(['z', 'a', 'b', 'c', 'd', 'e', 'step1', 'f'])
+  equal(p.held.unseen(), true)
+  p.held.newest()
+  equal(p.held.unseen(), false)
+  p.put(['z', 'a', 'b', 'c', 'd', 'e', 'step1', 'f', 'g'])
+  equal(p.held.unseen(), false)
 })

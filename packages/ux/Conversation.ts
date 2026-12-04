@@ -140,6 +140,10 @@ export type ConversationProps = {
   more?: boolean
   /** what scrolls it: the nearest scrolling place around it, or the page */
   pane?: () => HTMLElement | null
+  /** whether a line arriving below a reader away from the newest is news to
+   * them, which the way back to the newest says ("New message"): every line,
+   * unless told */
+  news?: (line: Line) => boolean
   [attribute: string]: unknown
 }
 
@@ -332,6 +336,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     earlier,
     more,
     pane,
+    news,
     ...rest
   }: ConversationProps,
 ): JSX.Element => {
@@ -372,6 +377,8 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     onChange,
     state,
     kept,
+    lines,
+    news,
     away,
     pane: null as HTMLElement | null,
     list: null as Anchored | null,
@@ -381,7 +388,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     asked: 0,
     older: () => {},
   })
-  at.current = { ...at.current, e, onChange, state, kept }
+  at.current = { ...at.current, e, onChange, state, kept, lines, news }
   let fromServer = (target: Element) => {
     // A grouped line can hold rows of its own, including a sub-thread.
     let row = target.closest?.('.Transcript_Row')
@@ -454,6 +461,12 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       rows: () => rowsOf(el),
       follow: !at.current.away,
       onFollow: (follow) => say(!follow),
+      counts: (row) => {
+        let { lines, news } = at.current
+        let line = lines.find((l) => `row-${l.id}` == row.id)
+        return !!line && (news?.(line) ?? true)
+      },
+      onUnseen: setUnread,
       idle: () => unseen() || !!covered(),
     })
     at.current.list = list
@@ -564,11 +577,9 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     let returning = at.current.away && !away
     at.current.away = away
     if (away) {
-      if (arrived) setUnread(true)
       if (at.current.list?.follows()) at.current.list.read(false)
       at.current.list?.hold()
     } else {
-      if (unread) setUnread(false)
       if (arrived || returning) newest(arrived)
       else at.current.list?.hold()
     }

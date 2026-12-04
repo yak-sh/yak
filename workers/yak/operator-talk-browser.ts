@@ -201,7 +201,12 @@ export let mountTalk = (
         lines: [{ id: line.id, uses: line.uses, of: line.of, chat }],
         entries: line.uses.flatMap((eid) => front.ent(eid) ?? []),
       })
-      return { ...props, at: drawn?.at ?? at, node: drawn?.node ?? null }
+      return {
+        ...props,
+        at: drawn?.at ?? at,
+        node: drawn?.node ?? null,
+        ...drawn?.is ? { is: drawn.is } : {},
+      }
     })
   // The person's words this page sent, drawn at once as the line the store
   // gives them (@yaks/session `inputOf` of the request the page chose) until

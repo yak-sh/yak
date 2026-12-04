@@ -6,7 +6,10 @@
  * below all leave the item they were reading where it was on the screen. A
  * reader at the end follows it, and stays at it as items arrive and a reply
  * grows, until they scroll up from it. A list whose newest come at its top
- * (`edge: 'start'`) is followed at its top the same way.
+ * (`edge: 'start'`) is followed at its top the same way. Items that arrive at
+ * the edge while the reader is away from it are unseen until they come back
+ * to it, those the owner says count (`counts`): a conversation counts the
+ * words written to its reader, not the steps taken meanwhile.
  *
  * It watches what the list holds (`content`) and the place that scrolls it
  * (`pane`), and puts the reader back after every change, before it is
@@ -41,6 +44,12 @@ export type AnchoredOptions = {
   follow?: boolean
   /** Told when the reader comes to the edge, or leaves it. */
   onFollow?: (follow: boolean) => void
+  /** Whether an item arriving at the edge the reader is away from is one
+   * they haven't seen: every one, unless told. */
+  counts?: (row: Element) => boolean
+  /** Told when an item that counts arrives at the edge the reader is away
+   * from, and when they come back to it. */
+  onUnseen?: (unseen: boolean) => void
   /** While true it neither moves the reader nor reads where they are: the
    * list is hidden, or something is shown over it. */
   idle?: () => boolean
@@ -59,6 +68,9 @@ export type Anchored = {
   hold: () => void
   /** Whether the reader follows the edge. */
   follows: () => boolean
+  /** Whether an item that counts arrived at the edge since the reader left
+   * it. */
+  unseen: () => boolean
   /** Let the reader go. */
   stop: () => void
 }
@@ -84,6 +96,7 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
   let y = pane.scrollTop
   // Sliding to the edge: the end it slides to moves as the list grows.
   let sliding = false
+  let unseen = false
   let idle = () => o.idle?.() ?? false
   let key = o.key ?? ((row: Element) => row.id)
   let start = o.edge == 'start'
@@ -104,8 +117,33 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     }
     return boxes
   }
+  let see = (now: boolean) => {
+    if (now == unseen) return
+    unseen = now
+    o.onUnseen?.(now)
+  }
+  // The list's ids are now `now`: any that came at the edge while the reader
+  // was away from it, past the ids they knew, may be unseen.
+  let known = (now: string[]) => {
+    let was = new Set(ids)
+    let had = (id: string) => was.has(id)
+    let first = start ? now.findLastIndex(had) : now.findIndex(had)
+    let came = new Set(
+      first < 0
+        ? []
+        : now.filter((id, i) => !had(id) && (start ? i < first : i > first)),
+    )
+    ids = now
+    if (state.follow || unseen || !came.size) return
+    let counts = o.counts ?? (() => true)
+    for (let el of o.rows()) {
+      let id = key(el)
+      if (id && came.has(id) && counts(el)) return see(true)
+    }
+  }
   let follow = (now: boolean) => {
     if (!now) sliding = false
+    else see(false)
     if (now == state.follow) return
     state.follow = now
     o.onFollow?.(now)
@@ -113,7 +151,7 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
   let read = () => {
     let boxes = laid()
     state.anchor = anchorAt(boxes)
-    ids = boxes.map((b) => b.id)
+    known(boxes.map((b) => b.id))
     y = pane.scrollTop
   }
   let toEdge = (slide: boolean) => {
@@ -134,7 +172,7 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     let boxes = laid()
     let now = boxes.map((b) => b.id)
     state.anchor = rekey(state.anchor, ids, now)
-    ids = now
+    known(now)
     let by = state.anchor && topOf(state.anchor, boxes)
     if (by && Math.abs(by) >= 1) pane.scrollTop += by
     y = pane.scrollTop
@@ -182,6 +220,7 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     },
     hold,
     follows: () => state.follow,
+    unseen: () => unseen,
     stop: () => {
       heard.removeEventListener('scroll', scrolled)
       win?.removeEventListener('resize', hold)

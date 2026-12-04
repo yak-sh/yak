@@ -655,12 +655,13 @@ export let talk = (
       seen.ids,
       h(Talk, {
         task: eid,
-        lines: drawn.map(({ id, node, of, at, live, tone }) => ({
+        lines: drawn.map(({ id, node, of, at, live, tone, is }) => ({
           id,
           node,
           of,
           at,
           transient: live || tone == 'on',
+          ...is ? { is } : {},
         })),
         now: working,
         pending: !!working,
