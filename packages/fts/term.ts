@@ -135,18 +135,23 @@ export let grammed = (needle: string, most = GRAMS): string | null => {
 
 // An ASCII `~=` needle as a phrase of a word index: its whole words in order,
 // as FTS5's default tokenizer splits them (runs of letters and digits), less a
-// first or last one it may have cut from a longer word. A text holding the
-// needle holds those words one after another, so a word index that keeps where
-// each word stands finds every such text, and few others. Null for a needle
-// with no whole word inside it.
+// first one it may have cut from the end of a longer word. A last one it may
+// have cut is the start of its word, and stays as the phrase's prefix token. A
+// text holding the needle holds those words one after another, so a word index
+// that keeps where each word stands finds every such text, and few others:
+// dropping the last word as well left `unless Jeff explicitly` the phrase
+// "jeff", which more than 4,000 transcript texts hold, and the read walked the
+// box's 17 million entities (bug fe86c295); "jeff explicitly" * is in 31. Null
+// for a needle with no word inside it but one it may have cut from its start.
 ///
-/// phrased('apps shows the new button') -> '"shows the new"'
-/// phrased(' the new') -> '"the"'
+/// phrased('apps shows the new button') -> '"shows the new button" *'
+/// phrased(' the new') -> '"the new" *'
 /// phrased('on-the hoard.') -> '"the hoard"'
+/// phrased(' wyrm') -> '"wyrm" *'
 /// phrased('wyrmling') -> null
 export let phrased = (needle: string): string | null => {
-  let words = needle.match(/[a-z0-9]+/gi) ?? []
-  let from = Number(/^[a-z0-9]/i.test(needle))
-  let to = words.length - Number(/[a-z0-9]$/i.test(needle))
-  return from < to ? `"${words.slice(from, to).join(' ')}"` : null
+  let words = (needle.match(/[a-z0-9]+/gi) ?? [])
+    .slice(Number(/^[a-z0-9]/i.test(needle)))
+  let cut = /[a-z0-9]$/i.test(needle) ? ' *' : ''
+  return words.length ? `"${words.join(' ')}"${cut}` : null
 }

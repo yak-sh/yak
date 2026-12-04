@@ -336,7 +336,8 @@ export let search = (
     // phrase of common words is in every long text's trigrams, and few of
     // their words: `.entry & .content.body~="apps shows the new button"`
     // found 18,841 texts holding 1.1 GB, and walked the box's every entity
-    // to test them, 11 s (bug 14fa2b99); "shows the new" is in 117.
+    // to test them, 11 s (bug 14fa2b99); "shows the new" is in 117, and
+    // "shows the new button" * fewer still.
     contains: (comp, prop, needle, within = []) => {
       // SQLite's trigram tokenizer and Unicode lowercasing can disagree.
       // Only use its candidates for the ASCII LIKE path.

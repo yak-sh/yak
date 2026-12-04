@@ -275,11 +275,11 @@ test('an indexed property still finds Unicode matches the tokenizer can miss', (
   )
 })
 
-test('a needle whose trigrams more texts hold reads the texts its words are in, in order', () => {
-  // An entry's note is found by its words (`search`) and its substrings. Each
-  // decoy entry holds every trigram of "sat on the hoard" and its words, but
-  // never "on" and "the" one after the other; a note on no entry holds the
-  // phrase.
+// Entries whose notes are found by their words (`search`) and their
+// substrings: two that hold "sat on the hoard", the second on no entry, and
+// more than FEW_TEXTS decoy entries, each `decoy(i)`. What a read finds, and
+// how many texts it tested.
+let hoards = (decoy: (i: number) => string) => {
   let vocab = loadVocab([{
     $defs: {
       entity: { component: true },
@@ -291,14 +291,10 @@ test('a needle whose trigrams more texts hold reads the texts its words are in, 
       tombstone: { component: true },
     },
   }])
-  let decoys = FEW_TEXTS + 100
   let texts = [
     'a wyrm sat on the hoard',
     'a drake sat on the hoard',
-    ...Array.from(
-      { length: decoys },
-      (_, i) => `${i}: sat on a hoard, then the hoard on it`,
-    ),
+    ...Array.from({ length: FEW_TEXTS + 100 }, (_, i) => decoy(i)),
   ]
   let db = new Database(':memory:'), d = driver(db)
   let store = storage(d, vocab)
@@ -320,7 +316,7 @@ test('a needle whose trigrams more texts hold reads the texts its words are in, 
     let needle = pattern.slice(1, -1).replace(/\\(.)/g, '$1')
     return Number(value.toLowerCase().includes(needle.toLowerCase()))
   })
-  let read = (q: string) => {
+  return (q: string) => {
     tested = 0
     let s = render(
       compile(parse(q), vocab, { extend: [search(fields, d)] }),
@@ -328,6 +324,13 @@ test('a needle whose trigrams more texts hold reads the texts its words are in, 
     let eids = db.prepare(s.sql).all(...s.params).map((r) => String(r.eid))
     return { eids, tested }
   }
+}
+
+test('a needle whose trigrams more texts hold reads the texts its words are in, in order', () => {
+  // Each decoy holds every trigram of "sat on the hoard" and its words, but
+  // never "on" and "the" one after the other.
+  let decoys = FEW_TEXTS + 100
+  let read = hoards((i) => `${i}: sat on a hoard, then the hoard on it`)
   // Only entries are in the word index, so only a read of entries asks it.
   equal(read('.entry & .note.text~="sat on the hoard"'), {
     eids: ['n1'],
@@ -336,4 +339,14 @@ test('a needle whose trigrams more texts hold reads the texts its words are in, 
   let { eids, tested: n } = read('.note.text~="sat on the hoard"')
   equal(eids.sort(), ['n1', 'n2'])
   ok(n > decoys, `${n} texts tested`)
+})
+
+test('a needle that ends inside a word reads the texts its words begin', () => {
+  // Each decoy holds "on the" and every trigram of "on the hoa", never
+  // "on the hoa" itself: the word the needle cuts still narrows its texts.
+  let read = hoards((i) => `${i}: sat on the ice, the hoarder`)
+  equal(read('.entry & .note.text~="t on the hoa"'), {
+    eids: ['n1'],
+    tested: 1,
+  })
 })
