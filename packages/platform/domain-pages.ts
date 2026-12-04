@@ -1,4 +1,4 @@
-import { createElement as h, type ReactNode } from 'react'
+import { createElement as h, Fragment, type ReactNode } from 'react'
 import { heading } from '@yaks/ui/Card'
 import {
   Button,
@@ -10,6 +10,7 @@ import {
   Pairs,
   Rows,
   Select,
+  Stack,
 } from '@yaks/ui/parts'
 import { copyable } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
@@ -184,13 +185,13 @@ let transfer = (path: string, name: string, note?: Note) =>
   )
 
 let pair = (key: string, value: ReactNode) =>
-  h(Pairs.Row, null, h(Pairs.Key, null, key), h(Pairs.Value, null, value))
+  h(Fragment, null, h(Pairs.Key, null, key), h(Pairs.Value, null, value))
 
 // Each record to add, its name and value copied apart, since a registrar
 // asks for them in separate boxes.
 let dnsRecords = (all: DnsRecord[]) =>
   h(
-    'div',
+    Stack,
     { 'data-domain-records': '' },
     all.map((r) =>
       h(
