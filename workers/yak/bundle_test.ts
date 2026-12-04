@@ -5,7 +5,8 @@ import { assertEquals } from '@std/assert'
 import { build, stop } from 'esbuild'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { lacking, options } from './bundle.ts'
+import { carried, lacking, options } from './bundle.ts'
+import { drawingAt } from './docs.ts'
 
 cleanup(stop)
 
@@ -54,5 +55,16 @@ test("@yaks/ui's root loads in the Worker's bundle", async () => {
     assertEquals(typeof ui.themes.linen.css, 'function')
   } finally {
     URL.revokeObjectURL(at)
+  }
+})
+
+test('Site carries each drawing the build wrote, by its page', async () => {
+  let dir = await Deno.makeTempDir()
+  try {
+    await Deno.mkdir(join(dir, '_docs/docs'), { recursive: true })
+    await Deno.writeTextFile(join(dir, drawingAt('/docs/copy')), '{"a":1}')
+    assertEquals(await carried(dir), { '/docs/copy': '{"a":1}' })
+  } finally {
+    await Deno.remove(dir, { recursive: true })
   }
 })

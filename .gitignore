@@ -61,16 +61,20 @@ node_modules
 /workers/yak/public/_ui.css
 /workers/yak/public/_guide.*.css
 /workers/yak/public/_ui/
-/workers/yak/public/_docs/
+/workers/yak/public/_*.css
 
-# The site's own pages, drawn from the kit's parts (workers/yak/site/).
+# The site's own pages, drawn from the kit's parts (workers/yak/site/), and
+# the documentation's (workers/yak/docs.ts `DRAWINGS`).
 /workers/yak/public/*.html
+/workers/yak/public/_docs/
 
 # Every browser script the deploy builds (workers/yak/assets.ts).
 /workers/yak/public/_*.js
 /workers/yak/public/badge.js
 /workers/yak/public/edit.js
 /workers/yak/public/push.js
+/workers/yak/public/release.js
+/workers/yak/public/voice.js
 /workers/yak/public/worker.js
 
 # Temporary standalone platform compiler configs.

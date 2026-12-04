@@ -129,6 +129,23 @@ export let options = (
   },
 })
 
+/** The documentation's drawings the build wrote into `publicDir` (docs.ts
+ * `DRAWINGS`), each by its page's path, for Site to carry in its own code:
+ * a colo's first read of a deploy's file waits 100-460 ms, and a page not yet
+ * kept there would wait on it. */
+export let carried = async (publicDir: string) => {
+  let { DRAWINGS, drawingAt } = await import('./docs.ts')
+  let out: Record<string, string> = {}
+  for (let path of DRAWINGS) {
+    try {
+      out[path] = io.readTextFileSync(join(publicDir, drawingAt(path)))
+    } catch (error) {
+      if (!io.isNotFound(error)) throw error
+    }
+  }
+  return out
+}
+
 /** The query Worker has one entry and no asset manifest. A single module
  * lets esbuild discard unused exports across its shared app-serving code. */
 export let bundleServing = async (
@@ -139,13 +156,19 @@ export let bundleServing = async (
 ) => {
   try {
     let publicDir = join(root, 'public')
-    let names = entry == 'public-serving' ? planned(publicDir).names : {}
+    let site = entry == 'public-serving'
+    let names = site ? planned(publicDir).names : {}
+    let base = options(
+      root,
+      names,
+      site ? scriptImports(publicDir, names) : {},
+    )
     let result = await build({
-      ...options(
-        root,
-        names,
-        entry == 'public-serving' ? scriptImports(publicDir, names) : {},
-      ),
+      ...base,
+      define: {
+        ...base.define,
+        ...site && { YAK_DOCS: JSON.stringify(await carried(publicDir)) },
+      },
       entryPoints: [`${entry}/index.ts`],
       splitting: entry == 'public-serving',
       outdir: output,

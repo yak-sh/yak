@@ -348,13 +348,22 @@ export let drawn = async (path: string, read: Read) => {
   return JSON.stringify(page)
 }
 
+declare const YAK_DOCS: Record<string, string> | undefined
+
+// The drawings Site carries in its own code (bundle.ts `carried`), by path.
+// Reading one from the deploy's files is a colo's first read of that file,
+// which waits 100-460 ms; the kernel, which carries none, still reads it.
+let CARRIED: Record<string, string> = typeof YAK_DOCS == 'undefined'
+  ? {}
+  : YAK_DOCS
+
 // The page at `path` as the build drew it, else drawn now: a run without the
 // build's files (a test, `wrangler dev`) draws each page as it is asked.
 let built = async (
   env: Pick<Env, 'ASSETS' | 'APEX'>,
   path: string,
 ): Promise<Drawing | null> => {
-  let file = await served(env)(drawingAt(path))
+  let file = CARRIED[path] ?? await served(env)(drawingAt(path))
   if (file == null) return draw(served(env), env, path)
   let page = JSON.parse(file) as Drawing
   return { ...page, main: hosted(page.main, env) }
