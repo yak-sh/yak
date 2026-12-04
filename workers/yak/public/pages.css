@@ -1843,6 +1843,9 @@
     font-size: var(--small);
     cursor: pointer;
   }
+  .Dock_Add {
+    justify-self: start;
+  }
   .Dock_Ask {
     display: grid;
     gap: .35rem;

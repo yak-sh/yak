@@ -77,6 +77,11 @@
           "$id": "urn:uuid:68156b6b-bed7-455d-97f7-0a16978f0c32",
           "type": "string"
         },
+        "asking": {
+          "$id": "urn:uuid:bc21f21b-685e-4f84-9410-7b38cbdae71a",
+          "type": "boolean",
+          "description": "the person asked them to be friends, and they have not said yes yet"
+        },
         "seen": {
           "$id": "urn:uuid:66bdbbef-a27e-46c3-9d74-d6875ab514f2",
           "type": "object",

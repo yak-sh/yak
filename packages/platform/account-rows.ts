@@ -98,12 +98,15 @@ export type Seen = {
   apps: { slug: string; title: string; space: string }[]
 }
 
-/** A confirmed friend as the Friends page lists them. */
+/** A friend as the Friends page lists them, or someone the person asked
+ * to be one, waiting on their yes (`asking`). */
 export type Befriended = {
   person: string
   name: string
   seen?: Seen
   shared: Shared[]
+  /** The person asked them to be friends, and they have not said yes. */
+  asking?: true
 }
 
 /** One message between the person and a friend: who it is from and to,
@@ -131,7 +134,8 @@ export let accountRow = (person: string, account: Account): Bundle => ({
   account,
 })
 
-/** `person`'s friends as rows, `friends` in their page's order. */
+/** `person`'s friends, and those they asked, as rows, `friends` in their
+ * page's order. */
 export let friendRows = (person: string, friends: Befriended[]): Bundle[] =>
   friends.map((f, rank) => ({
     entity: { eid: derivedEid(`befriended|${person}|${f.person}`) },
@@ -159,7 +163,8 @@ export let signedInOf = (rows: Bundle[]): (SignedIn & { eid: string })[] =>
     r.signedIn ? [{ eid: r.entity.eid, ...r.signedIn as SignedIn }] : []
   )
 
-/** The friends `rows` hold, in their page's order. */
+/** The friends `rows` hold, and those asked (`asking`), in their page's
+ * order. */
 export let friendsOf = (rows: Bundle[]): Befriended[] =>
   rows.flatMap((r) =>
     r.befriended ? [r.befriended as Befriended & { rank: number }] : []

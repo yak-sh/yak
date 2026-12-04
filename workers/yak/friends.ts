@@ -100,18 +100,18 @@ let presenceOf = async (
   }
 }
 
-/** `person`'s confirmed friends for their Friends page, online first, then
+/** `person`'s friends for their Friends page, online first, then
  * the most recently active (@yaks/platform/presence `ordered`), each with
  * the apps of `shared` (everything others let them into) that live in a
- * space the friend owns. */
+ * space the friend owns; and after them, those the person asked, waiting
+ * on their yes (`asking`). */
 export let friendList = async (
   dir: Directory,
   person: string,
   shared: Shared[],
 ): Promise<Befriended[]> => {
-  let mine = (await friendsOf(dir, person)).filter((f) =>
-    f.standing == 'friend'
-  )
+  let all = await friendsOf(dir, person)
+  let mine = all.filter((f) => f.standing == 'friend')
   let [seen, owned] = await Promise.all([
     presencesOf(dir, person, mine.map((f) => f.person)),
     shared.length
@@ -127,7 +127,13 @@ export let friendList = async (
       shared: shared.filter((a) => theirs.has(a.space)),
     }
   })
-  return ordered(listed, (f) => f.seen)
+  let asked = all.filter((f) => f.standing == 'asking').map((f) => ({
+    person: f.person,
+    name: f.name,
+    shared: [],
+    asking: true as const,
+  }))
+  return [...ordered(listed, (f) => f.seen), ...asked]
 }
 
 // A person's own space among their owner seats, as `dir.own` chooses it

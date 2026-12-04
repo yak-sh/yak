@@ -2,7 +2,8 @@
 // (@yaks/platform/account-rows), done here as the person: their account's
 // name, whether friends see when they are online and the space `/manage`
 // opens first, a browser signed out, a message to a friend or one read, and a
-// friend asked by their sign-in email. The page shows each at once and this
+// friend asked by their sign-in email, answered with the friends now
+// listed, the one asked among them. The page shows each at once and this
 // answers what it came to, or refuses it, which takes it back off the page. A
 // message is sent as the one the page names (friends.ts `sendFriend`), the
 // way the assistant's friend_message sends it, and an ask is the tool the
@@ -13,6 +14,7 @@ import {
   ACCOUNT,
   accountEid,
   type AccountWrite,
+  FRIENDS,
 } from '@yaks/platform/account-rows'
 import { CallError } from '@yaks/tools/errors'
 import { browsers, end, endAll } from './browser-sessions.ts'
@@ -84,7 +86,7 @@ export let accountApply = async (
       await tool('friend_add', {
         email: (b.friendAsk as { email: string }).email,
       })
-      answered.push(b)
+      answered.push(b, ...await personRows(dir, person, FRIENDS, env))
     }
   }
   return answered

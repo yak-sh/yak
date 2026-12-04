@@ -177,7 +177,7 @@ let rowsOf = async (who: Tab, q: string) =>
   await (await door(who, `/query?q=${encodeURIComponent(q)}`))
     .json() as Bundle[]
 
-test('a tab reads its person’s account and friends, and a friend who says yes or leaves is on it', async () => {
+test('a tab reads its person’s account and friends, and a friend who says yes is on it, and pending once they leave', async () => {
   let cy = await signIn(k)
   let [me] = await rowsOf(ada, ACCOUNT)
   equal(accountOf([me])?.hidden, false)
@@ -199,7 +199,35 @@ test('a tab reads its person’s account and friends, and a friend who says yes 
       $delete: true,
     }],
   })
-  equal(await rowsOf(ada, FRIENDS), [])
+  equal(
+    friendsOf(await rowsOf(ada, FRIENDS)).map((f) => [f.person, f.asking]),
+    [[cy.person, true]],
+  )
+})
+
+test('a friend asked from a tab is on its friends line at once, pending until they say yes', async () => {
+  let di = await signIn(k)
+  let email = `${crypto.randomUUID()}@${k.host}`
+  let asked = await signIn(k, email)
+  let { status, body } = await wrote(di, [{
+    entity: { eid: crypto.randomUUID() },
+    friendAsk: { email },
+  }])
+  equal(status, 200)
+  let pending = [{ person: asked.person, asking: true as const }]
+  let shown = (rows: Bundle[]) =>
+    friendsOf(rows).map((f) => ({ person: f.person, asking: f.asking }))
+  equal(shown(body as Bundle[]), pending)
+  equal(shown(await rowsOf(di, FRIENDS)), pending)
+  await k.dir.stamp({
+    entities: [
+      friendSide(asked.person, di.person, { decided: { verdict: 'approved' } }),
+    ],
+  })
+  equal(shown(await rowsOf(di, FRIENDS)), [{
+    person: asked.person,
+    asking: undefined,
+  }])
 })
 
 // The Operator of the space `space` tells `to` of something, in their

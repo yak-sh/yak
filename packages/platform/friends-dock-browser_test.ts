@@ -309,6 +309,45 @@ test('one press on a friend whose messages wait opens their conversation, which 
   equal(d.root.querySelector(`${cy} .Badge`), null)
 })
 
+test('a friend is asked from a press at the top of the list, which opens the box their email goes in', async () => {
+  let d = await bound()
+  d.toggle('open')
+  let body = () => [...d.root.querySelector('.Dock_Body')!.children]
+  equal(body()[0].matches('[data-dock-ask]'), true)
+  equal(d.root.querySelector('[data-friend-ask]'), null)
+  d.press('[data-dock-ask]')
+  equal(body()[1].matches('[data-friend-ask]'), true)
+  equal(body()[2].matches('.Dock_Friends'), true)
+  let asked = d.g.watch('.friendAsk')
+  let form = d.root.querySelector<HTMLFormElement>('[data-friend-ask]')!
+  form.querySelector('input')!.value = 'cy@example.com'
+  form.dispatchEvent(
+    new d.window.Event('submit', { bubbles: true, cancelable: true }),
+  )
+  await flush()
+  equal(asked.value.map((r) => r.friendAsk), [{ email: 'cy@example.com' }])
+  equal(d.root.querySelector('[data-friend-ask]'), null)
+  d.press('[data-dock-ask]')
+  equal(!!d.root.querySelector('[data-friend-ask]'), true)
+  d.press('[data-dock-ask]')
+  equal(d.root.querySelector('[data-friend-ask]'), null)
+})
+
+test('someone asked is listed after the friends, pending until they accept, with nothing to press', async () => {
+  let d = await bound()
+  await d.g.mutate(friendRows(ME, [...FRIENDS_NOW, {
+    ...friend('di'),
+    asking: true,
+  }]))
+  await flush()
+  d.toggle('open')
+  equal(text(d.root.querySelector('.Dock_Title')), '1 of 2 online')
+  let di = d.root.querySelector('[data-dock-asking="person-di"]')!
+  equal(text(di.querySelector('.Identity_Note')), 'Pending until they accept')
+  equal(di.localName == 'button', false)
+  equal(d.root.querySelector('[data-dock-friend="person-di"]'), null)
+})
+
 test('a message shows as sent at once, its draft spent, and a refusal puts the words back', async () => {
   let d = await bound()
   d.toggle('open')

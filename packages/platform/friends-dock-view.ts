@@ -4,7 +4,8 @@
  * who is online and how many messages wait, and the panel it opens over the
  * page. The panel lists each friend, online first, with their last message
  * or when they were last on; pressed, a friend's conversation opens in its
- * place, with a box to write in; and a friend is asked by their email.
+ * place, with a box to write in; and a friend is asked by their email, in
+ * a box the press at the top of the list opens.
  *
  * It is drawn again from the tab's page graph each time a row moves or the
  * person moves in it (./friends-dock-browser.ts), from what the tab holds,
@@ -31,6 +32,8 @@ import { Transcript } from '@yaks/ui/Transcript'
 // @ts-types="@yaks/ui/lucide"
 import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 // @ts-types="@yaks/ui/lucide"
+import UserPlus from 'lucide/dist/esm/icons/user-plus.mjs'
+// @ts-types="@yaks/ui/lucide"
 import Users from 'lucide/dist/esm/icons/users.mjs'
 import type { Befriended, FriendMessage } from './account-rows.ts'
 import { appTile } from './app-tile.ts'
@@ -42,8 +45,9 @@ import { possessive } from '@yaks/text'
 export type DockView = { person: string; apex: string }
 
 /** Where the person is in the dock: the friend whose conversation is open,
- * if any, and the message a toast says just came, if any. */
-export type DockAt = { friend?: string; toast?: string }
+ * if any, whether the box to ask a friend by email is open, and the message
+ * a toast says just came, if any. */
+export type DockAt = { friend?: string; asking?: boolean; toast?: string }
 
 /** A message as the dock holds it. */
 export type Held = FriendMessage & { eid: string }
@@ -171,8 +175,26 @@ let face = (f: Befriended) => {
 }
 
 // One friend in the list: their face, their name, their last message or
-// when they were last on, and how many of theirs wait.
+// when they were last on, and how many of theirs wait. Someone asked is
+// listed as waiting on their yes, with nothing to press until they say it.
 let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
+  if (f.asking) {
+    return h(
+      Rows.Item,
+      { as: 'li', 'data-key': f.person },
+      h(
+        Identity,
+        { className: 'Dock_Friend', 'data-dock-asking': f.person },
+        face(f),
+        h(
+          Identity.Text,
+          null,
+          h(Identity.Name, null, f.name),
+          h(Identity.Note, null, 'Pending until they accept'),
+        ),
+      ),
+    )
+  }
   let last = mine.at(-1)
   let waiting = unread(mine, me).length
   let note = last
@@ -203,27 +225,44 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
   )
 }
 
-let asking = () =>
+// Asking someone to be a friend: a press at the top of the list, which
+// opens the box their email goes in under it while `open`.
+let asking = (open: boolean) => [
   h(
-    Form,
-    { className: 'Dock_Ask', 'data-friend-ask': '' },
-    h(Form.Label, { for: 'dock-friend-email' }, 'Add a friend'),
-    h(
-      Composer,
-      null,
-      h(Composer.Field, {
-        id: 'dock-friend-email',
-        name: 'email',
-        type: 'email',
-        required: true,
-        autocomplete: 'off',
-        spellcheck: 'false',
-        placeholder: 'Their yaks.app email',
-      }),
-      h(Composer.Send, { type: 'submit' }, 'Ask'),
-    ),
-    said(),
-  )
+    Button,
+    {
+      type: 'button',
+      className: 'Dock_Add',
+      'data-dock-ask': '',
+      'aria-expanded': String(open),
+      'aria-controls': open ? 'dock-friend-ask' : undefined,
+    },
+    glyph(UserPlus),
+    'Add a friend',
+  ),
+  open
+    ? h(
+      Form,
+      { id: 'dock-friend-ask', className: 'Dock_Ask', 'data-friend-ask': '' },
+      h(
+        Composer,
+        null,
+        h(Composer.Field, {
+          id: 'dock-friend-email',
+          name: 'email',
+          type: 'email',
+          required: true,
+          autocomplete: 'off',
+          spellcheck: 'false',
+          placeholder: 'Their yaks.app email',
+          'aria-label': 'Their yaks.app email',
+        }),
+        h(Composer.Send, { type: 'submit' }, 'Add'),
+      ),
+      said(),
+    )
+    : null,
+]
 
 // Every friend, online first, with what each last said; while the rows are
 // not in yet, that they are coming.
@@ -232,17 +271,19 @@ let list = (
   friends: Befriended[] | undefined,
   messages: Held[],
   now: number,
+  ask: boolean,
 ) => {
-  let here = friends?.filter((f) => online(f.seen)).length ?? 0
+  let mates = friends?.filter((f) => !f.asking) ?? []
+  let here = mates.filter((f) => online(f.seen)).length
   return [
     h(Modal.Head, {
       as: Dock.Head,
       title: 'Friends',
-      subtitle: friends?.length
+      subtitle: mates.length
         ? h(
           Identity.Note,
           { className: 'Dock_Title' },
-          `${here} of ${friends.length} online`,
+          `${here} of ${mates.length} online`,
         )
         : null,
       close,
@@ -250,6 +291,7 @@ let list = (
     h(
       Dock.Body,
       null,
+      asking(ask),
       !friends ? h(Loading, null, 'Finding your friends…') : friends.length
         ? h(
           Rows,
@@ -272,7 +314,6 @@ let list = (
           ),
         ),
     ),
-    h(Dock.Foot, null, asking()),
   ]
 }
 
@@ -440,7 +481,7 @@ export let dockView = (
       },
       open
         ? conversation(view, open, messages, now)
-        : list(view, friends, messages, now),
+        : list(view, friends, messages, now, !!at.asking),
     ),
     from && toast
       ? h(

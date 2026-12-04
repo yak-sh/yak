@@ -213,12 +213,24 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
+  // The box to ask a friend by email, opened or closed, and its field
+  // ready to type in once open.
+  let ask = () => {
+    at = { ...at, asking: !at.asking }
+    draw()
+    if (at.asking) {
+      root.querySelector<HTMLInputElement>('[data-friend-ask] [name=email]')
+        ?.focus()
+    }
+  }
+
   let click = (e: Event) => {
     let hit = (e.target as Element).closest?.(
-      '[data-dock-friend], [data-dock-back]',
+      '[data-dock-friend], [data-dock-back], [data-dock-ask]',
     ) as HTMLElement | null
     if (!hit || !root.contains(hit)) return
-    open(hit.dataset.dockFriend)
+    if (hit.hasAttribute('data-dock-ask')) ask()
+    else open(hit.dataset.dockFriend)
   }
 
   let submit = async (e: Event) => {
@@ -239,8 +251,9 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
           entity: { eid: mint() },
           friendAsk: { email: words },
         }])
-        input.value = ''
-        tell(form, 'Asked. They’ll see it in their Updates.')
+        // The list now holds them, pending until they accept.
+        at = { ...at, asking: false }
+        draw()
       } catch (error) {
         tell(form, refusal(error, 'That could not be sent. Try again.'), true)
       }
