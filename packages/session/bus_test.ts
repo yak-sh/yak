@@ -86,12 +86,15 @@ let scene = <T>(run: () => Promise<T>): Promise<() => T> =>
   run().then((seen) => () => seen, (error) => () => {
     throw error
   })
+// A comment a person wrote: the bus hears people, never agents.
+let human = { created: { by: 'owner' } }
 let fresh = async (
   store: Storage = memory(),
   woke?: (eid: string) => void,
 ) => {
   let g = bare(store, woke)
   await g.apply([
+    { entity: { eid: 'owner' }, person: {}, doc: { title: 'Owner' } },
     { entity: { eid: 'native' }, session: { id: 'native' } },
     { entity: { eid: 'outside' }, session: { id: 'outside' } },
     {
@@ -109,6 +112,7 @@ let fresh = async (
       entity: { eid: 'note' },
       comment: { target: 'page' },
       doc: { body: 'please check' },
+      ...human,
     },
     {
       entity: { eid: 'knock' },
@@ -134,7 +138,7 @@ test('native bus delivery appends input and marks the item once', async () => {
   assertEquals(
     entries.slice(1).map((e) => (e.content as { body: string }).body).sort(),
     [
-      'comment #note on #page: please check',
+      'comment #note on #page from #owner: please check',
       'knock #knock at #native: child finished',
     ],
   )
@@ -507,6 +511,7 @@ test('a comment at a session itself is never fed; an outside session hears every
       entity: { eid: 'direct' },
       comment: { target: 'outside' },
       doc: { body: 'direct words' },
+      ...human,
     },
     {
       entity: { eid: 'task' },
@@ -517,6 +522,7 @@ test('a comment at a session itself is never fed; an outside session hears every
       entity: { eid: 'claimed-note' },
       comment: { target: 'task' },
       doc: { body: 'claimed words' },
+      ...human,
     },
   ], { trusted: true })
   let first = await reply({ graph: g }, {
@@ -530,6 +536,7 @@ test('a comment at a session itself is never fed; an outside session hears every
     entity: { eid: 'at-native' },
     comment: { target: 'native' },
     doc: { body: 'direct words' },
+    ...human,
   }], { trusted: true })
   await feed(g)
   assertEquals((await g.get(['at-native']))[0].notified != null, false)
@@ -539,7 +546,6 @@ test('a comment at a session itself is never fed; an outside session hears every
 let holding = async (store: Storage, via?: string) => {
   let g = await fresh(store)
   await g.apply([
-    { entity: { eid: 'owner' }, doc: { title: 'Owner' } },
     { entity: { eid: 'agent' }, session: { id: 'agent' } },
     {
       entity: { eid: 'held' },
@@ -595,6 +601,7 @@ test('a process-backed harness claim still hears comments with a using entry', a
       entity: { eid: 'outside-note' },
       comment: { target: 'outside-task' },
       doc: { body: 'person reply' },
+      ...human,
     },
   ], { trusted: true })
   let lines = await reply({ graph: g }, {
@@ -635,7 +642,7 @@ for (
     let g = await fresh(store())
     await g.apply([
       { entity: { eid: 'gone' }, session: { id: 'gone' } },
-      { entity: { eid: 'person' }, doc: { title: 'Person' } },
+      { entity: { eid: 'person' }, person: {}, doc: { title: 'Person' } },
       { entity: { eid: 'project' }, doc: { title: 'Project' } },
     ], { trusted: true })
     for (let by of ['outside', 'native', 'gone']) await correspond(g, by)
@@ -777,7 +784,9 @@ test('project-held news waits for a native turn, but addressed news never waits'
   ])
 })
 
-// A decision and an assigned task are correspondence even without a claim.
+// A decision and an assigned record are correspondence even without a claim.
+// Neither is a task: a person's comment on an open task is the task's to take
+// up (`taken`), not its creator's.
 // Seed each private graph before timing the delivery, through real provenance.
 let question = {
   question: 'May the probe proceed?',
@@ -798,7 +807,7 @@ let createdThread = async (
     { entity: { eid: 'elsewhere' }, project: {} },
     { entity: { eid: 'operator' }, persona: { home: 'p' } },
     { entity: { eid: 'stranger' }, persona: { home: 'elsewhere' } },
-    { entity: { eid: 'owner' }, doc: { title: 'Owner' } },
+    { entity: { eid: 'owner' }, person: {}, doc: { title: 'Owner' } },
     { entity: { eid: 'agent' }, session: { id: 'agent' } },
     {
       entity: { eid: 'creator' },
@@ -831,7 +840,6 @@ let createdThread = async (
   await g.apply([
     {
       entity: { eid: 'decision' },
-      task: {},
       decision: question,
       filed: { project: 'p', assignee: 'owner' },
       ...mode == 'claimed' ? { claim: { session: 'creator' } } : {},
@@ -839,7 +847,7 @@ let createdThread = async (
     },
     {
       entity: { eid: 'assigned' },
-      task: {},
+      doc: { title: 'Assigned' },
       filed: { project: 'p', assignee: 'owner' },
       $actor: { by: 'creator', via: 'creator' },
     },
