@@ -79,7 +79,11 @@ export type Sample = {
 }
 
 export type Observe = (sample: Sample) => void
-export type Measure = (rowsRead?: number, rowsWritten?: number) => void
+export type Measure = (
+  rowsRead?: number,
+  rowsWritten?: number,
+  shape?: () => string,
+) => void
 
 /**
  * The synchronous SQLite handle of a Durable Object — the shape of
@@ -223,18 +227,22 @@ export let driver = (
         if (cursor?.rowsRead != null) counts.rowsRead = cursor.rowsRead
         if (cursor?.rowsWritten != null) counts.rowsWritten = cursor.rowsWritten
       }
+      let rowsRead = cursor?.rowsRead, rowsWritten = cursor?.rowsWritten
+      let shaped = rowsRead != null && rowsWritten != null
+        ? () => shape(rendered, SHOWN)
+        : undefined
       try {
-        measure?.(cursor?.rowsRead, cursor?.rowsWritten)
+        measure?.(rowsRead, rowsWritten, shaped)
       } catch (e) {
         if (!reported) console.error('statement meter failed', e)
         reported = true
       }
       // A statement that failed still read what it read.
-      if (cursor?.rowsRead != null && cursor.rowsWritten != null) {
+      if (shaped) {
         bound.count({
-          shape: () => shape(rendered),
-          rowsRead: cursor.rowsRead,
-          rowsWritten: cursor.rowsWritten,
+          shape: shaped,
+          rowsRead: rowsRead!,
+          rowsWritten: rowsWritten!,
           returned,
           matched,
         })

@@ -308,13 +308,19 @@ import {
   type Context,
   context,
   during,
+  type Event,
   installContext,
   outcome,
   peek,
   record,
   shareChannel,
 } from '@yaks/trace'
-import { type RequestState, sampleRequest, selectRequest } from '@yaks/timing'
+import {
+  type RequestState,
+  sampleRequest,
+  selectedRequest,
+  selectRequest,
+} from '@yaks/timing'
 import {
   phases,
   physical as inspected,
@@ -999,6 +1005,13 @@ installContext({
   run: (ctx, work) => traceContext.run(ctx, work),
 })
 
+type TraceRows = {
+  statements: number
+  rowsRead: number
+  rowsWritten: number
+  largest?: { rowsRead: number; rowsWritten: number; sql: string }
+}
+
 // A directory write that changes nothing an authorization reads raises no
 // serving fence. Each word says whether it does where it is declared, with
 // the `fence` keyword (@yaks/platform/fence): a use receipt (used.ts), a
@@ -1090,12 +1103,37 @@ export class Store extends Durable {
   #traceNext = 0
   #traceRate = 0
   #traceQuota: RequestState = new Map()
+  #traceRows = new AsyncLocalStorage<TraceRows>()
   #time: Time
   #now = () => this.#time.now?.() ?? Date.now()
-  #measure = (rowsRead?: number, rowsWritten?: number) => {
+  #measure = (
+    rowsRead?: number,
+    rowsWritten?: number,
+    shape?: () => string,
+  ) => {
     hop('stmts')
     if (rowsRead != null) hop('rows', rowsRead)
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
+    let counted = this.#traceRows.getStore()
+    if (counted) {
+      counted.statements++
+      counted.rowsRead += rowsRead ?? 0
+      counted.rowsWritten += rowsWritten ?? 0
+      let rows = Math.max(rowsRead ?? 0, rowsWritten ?? 0)
+      if (
+        shape && rows > Math.max(
+            512,
+            counted.largest?.rowsRead ?? 0,
+            counted.largest?.rowsWritten ?? 0,
+          )
+      ) {
+        counted.largest = {
+          rowsRead: rowsRead ?? 0,
+          rowsWritten: rowsWritten ?? 0,
+          sql: shape(),
+        }
+      }
+    }
   }
   #people = new Map<string, string | null>()
   #live!: ReturnType<typeof sockets>
@@ -3967,18 +4005,67 @@ export class Store extends Durable {
     let control = request && new URL(request.url).pathname == '/trace'
     let requested = !control && this.#traceNext > 0
     if (requested) this.#traceNext--
-    let origin = this.#now() - performance.now()
-    let captured = await record(this, () =>
-      during(
-        peek(this)!.begin({ kind: 'request', name, package: 'workers/yak' }),
-        async () => {
-          try {
-            return { ok: true as const, value: await run() }
-          } catch (error) {
-            return { ok: false as const, error }
-          }
-        },
-      ), { history: false })
+    let random = this.#traceRate ? Math.random() : 0
+    let sample = { requested, rate: this.#traceRate, random }
+    let detailed = peek(this) || peek() || !control && selectedRequest({
+          ...sample,
+          rowsRead: 0,
+          rowsWritten: 0,
+        })
+    if (control && !detailed) return run()
+    let start = performance.now()
+    let origin = this.#now() - start
+    let resolve = async () => {
+      try {
+        return { ok: true as const, value: await run() }
+      } catch (error) {
+        return { ok: false as const, error }
+      }
+    }
+    let activity = { kind: 'request' as const, name, package: 'workers/yak' }
+    let meter: TraceRows = {
+      statements: 0,
+      rowsRead: 0,
+      rowsWritten: 0,
+    }
+    let captured = detailed
+      ? await record(this, () => during(peek(this)!.begin(activity), resolve), {
+        history: false,
+      })
+      : {
+        result: await this.#traceRows.run(meter, resolve),
+        spans: [] as Event[],
+      }
+    if (!detailed && !selectedRequest(meter)) {
+      if (!captured.result.ok) throw captured.result.error
+      return captured.result.value
+    }
+    if (!detailed) {
+      let time = performance.now()
+      let { largest, ...counts } = meter
+      captured.spans.push({
+        ...activity,
+        id: 'request',
+        stage: 'end',
+        start,
+        time,
+        duration: time - start,
+        counts,
+      })
+      if (largest) {
+        let { sql, ...counts } = largest
+        captured.spans.push({
+          id: 'sql',
+          parent: 'request',
+          kind: 'sql',
+          name: 'largest statement',
+          stage: 'end',
+          time,
+          sql,
+          counts: { ...counts, statements: 1 },
+        })
+      }
+    }
     let root = captured.spans[0]
     if (root) {
       let result = captured.result
@@ -4005,9 +4092,7 @@ export class Store extends Durable {
         now: this.#now(),
         rowsRead,
         rowsWritten,
-        requested,
-        rate: this.#traceRate,
-        random: Math.random(),
+        ...sample,
       }, this.#traceQuota)
       : undefined
     if (selected) this.#traceQuota = selected.state
