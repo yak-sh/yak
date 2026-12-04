@@ -27,6 +27,7 @@ import {
   RELEASE,
   RENDER,
   type Session,
+  STEP,
 } from '@yaks/platform/browser-visit'
 import { render, seen } from './browser.ts'
 import { actions } from './browser/testing.ts'
@@ -466,6 +467,36 @@ test('an eval step says what its expression came to in the page, or what it thre
     audit: false,
   })
   assertEquals(got.evaluated, ['"Checks"', 'error: Error: boom'])
+})
+
+test('an eval that never settles says so on its line, and the visit goes on', async () => {
+  let time = clock()
+  let asked = Promise.withResolvers<void>()
+  let p = page({
+    main: (e) => {
+      if (e != 'forever') return e == 'document.title' ? 'Checks' : axe(e)
+      asked.resolve()
+      return new Promise(() => {})
+    },
+  })
+  let visit = capture(
+    p.browsing,
+    {
+      url: 'https://yaks.app/checks',
+      view,
+      steps: [{ eval: 'forever' }, { eval: 'document.title' }],
+      audit: false,
+    },
+    undefined,
+    time,
+  )
+  await asked.promise
+  await time.advance(STEP)
+  let got = await visit
+  assertEquals(got.evaluated, [
+    `error: did not settle within ${STEP / 1000} seconds`,
+    '"Checks"',
+  ])
 })
 
 test('a page brought from a checkout answers its first load, and the site the rest', async () => {

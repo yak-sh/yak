@@ -626,15 +626,30 @@ let message = (error: unknown) => {
 }
 
 // What `expression` came to in the page's own world, as JSON, or the error
-// it threw.
-let evaluate = async (page: Page, expression: string) => {
+// it threw. The expression is the caller's: one that does not settle within
+// `ms` (a promise nothing resolves, a page that never answers) says so on its
+// line, and the visit goes on.
+let evaluate = async (
+  page: Page,
+  expression: string,
+  time: Clock,
+  ms: number,
+) => {
   let cdp = await page.createCDPSession()
-  let { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
+  let cancel = () => {}
+  let late = new Promise<undefined>((done) => {
+    cancel = time.after(ms, () => done(undefined))
+  })
+  let sent = cdp.send('Runtime.evaluate', {
     expression,
     awaitPromise: true,
     returnByValue: true,
     userGesture: true,
   })
+  sent.catch(() => {})
+  let answer = await Promise.race([sent, late]).finally(cancel)
+  if (!answer) return `error: did not settle within ${ms / 1000} seconds`
+  let { result, exceptionDetails } = answer
   if (exceptionDetails) {
     return `error: ${
       exceptionDetails.exception?.description?.split('\n')[0] ??
@@ -1687,7 +1702,7 @@ let loaded = async (
         if ('eval' in step) {
           waitingFor(`taking step ${i + 1} (evaluating)`)
           try {
-            evaluated.push(await evaluate(page, step.eval))
+            evaluated.push(await evaluate(page, step.eval, time, STEP))
           } catch (e) {
             if (interruption(e) != 'document') throw e
             evaluated.push(`error: ${(e as Error).message}`)
