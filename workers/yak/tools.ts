@@ -2070,19 +2070,20 @@ let published = async (
     let whole: VocabDoc = { ...was, $defs: defs }
     let release = crypto.randomUUID()
     await answer(appStore(ctx.env.STORE, space, home, ctx.env), '/vocab')
-    await answer(
-      draftStore(ctx.env.STORE, space, home, release),
-      '/vocab',
-      {
-        method: 'POST',
-        body: JSON.stringify(whole),
-      },
-      vouched(who),
+    let candidate = draftStore(ctx.env.STORE, space, home, release)
+    let accepted = JSON.parse(
+      await answer(
+        candidate,
+        '/vocab',
+        {
+          method: 'POST',
+          body: JSON.stringify(whole),
+        },
+        vouched(who),
+      ),
     )
     await keepDeclaration(ctx.env, space, home, release, {
-      vocab: JSON.parse(
-        await answer(draftStore(ctx.env.STORE, space, home, release), '/vocab'),
-      ),
+      vocab: accepted.vocab ?? JSON.parse(await answer(candidate, '/vocab')),
       tools: (await declarationOf(ctx.env, space, home)).tools,
     })
     staged.push({ app: home, release })
@@ -2111,12 +2112,9 @@ let published = async (
     },
     vouched(who),
   )
-  // The words the candidate accepted, read once for the tools below and the
-  // declaration this release keeps: nothing after this changes them.
-  let [taken, borrowed] = await Promise.all([
-    answer(draft, '/vocab'),
-    answer(draft, '/uses'),
-  ])
+  // The candidate returned its fitted document. A Store from the previous
+  // Worker version still answers it at its read door.
+  let taken = mine.vocab ?? JSON.parse(await answer(draft, '/vocab'))
   vocabTook('vocab')
   // And the app's own commands (T-32685, T-38021): the manifest's `$defs`
   // entries marked `"tool": true`, read after the components, since a tool may
@@ -2149,11 +2147,11 @@ let published = async (
   // A tool is checked against the names, so the names are all this reads: the
   // core every app's store plants, the app's own, the ones its dependencies
   // lend, and the ones it borrows.
-  let accepting = appDoc(JSON.parse(taken))
+  let accepting = appDoc(taken)
   let words = [
     ...componentsOf(coreDocs()),
     ...componentsOf([accepting, ...lentDocs(accepting)]),
-    ...Object.keys(JSON.parse(borrowed)),
+    ...Object.keys(uses),
   ]
   // And the two tools every kind this app declares is worth
   // (@yaks/platform/app-commands), beside whatever the manifest said: an app
@@ -2175,7 +2173,7 @@ let published = async (
     'declare',
     () =>
       keepDeclaration(ctx.env, space, app, pointer, {
-        vocab: JSON.parse(taken),
+        vocab: taken,
         tools: checked,
       }),
   )

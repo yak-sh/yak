@@ -8001,6 +8001,7 @@ export class Store extends Durable {
           // `/vocab` is what it homes, which is how a deploy across a space
           // knows whose a component is (reach.ts, T-32700).
           comps: Object.keys(doc.$defs ?? {}),
+          vocab: doc,
           dropped,
           added,
           kept,
