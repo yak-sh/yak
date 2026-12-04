@@ -2915,8 +2915,9 @@ let draftClient = {
 let drafts = browserDrafts(draftClient, '${space.eid}:operator', { by: '${who.person}', report: failure('The draft could not sync. A copy is kept on this device.'), line: page.line, writer: crypto.randomUUID() })
 signal.addEventListener('abort', unheard, { once: true })
 // The box (operator-box.ts), mounted over what the server drew: what is sent
-// goes to this page's door, and Stop to its \`?stop=1\`; Newest, over it, takes
-// the reader back to the newest line.
+// goes to this page's door, and Stop to its \`?stop=1\`. It sits over the foot
+// of the pane the conversation scrolls in, so the conversation's Newest stands
+// above it (\`--transcript-foot\`, @yaks/ui Transcript).
 let given = ${script(boxOf)}
 let selected = document.querySelector('[data-canvas-view]')?.dataset.canvasView
 let selectedApp = selected && JSON.parse(selected).app || undefined
@@ -2942,6 +2943,10 @@ boxed = given && mountAsk({
   onStop: (b) => stop(b),
 })
 if (selection) field.setSelectionRange(...selection)
+let sticky = askRoot?.querySelector('.Talk_Box')
+let foot = sticky && new ResizeObserver(() => askRoot.closest('[data-talk-view]').style.setProperty('--transcript-foot', sticky.offsetHeight + 'px'))
+foot?.observe(sticky)
+signal.addEventListener('abort', () => foot?.disconnect(), { once: true })
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
   boxed?.about(e.detail)
   selectedApp = e.detail.app

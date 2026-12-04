@@ -177,11 +177,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Back to the newest entry, held just above the foot of what scrolls (the
-   box under it) while the reader is scrolled up from it. */
+/* Back to the newest entry, held just above the foot of what scrolls while
+   the reader is scrolled up from it, and above what a page keeps over that
+   foot (a message box sticky there), as tall as `--transcript-foot`. */
 .Transcript_Jump {
   position: sticky;
-  inset-block-end: .5rem;
+  inset-block-end: calc(var(--transcript-foot, 0px) + .5rem);
   z-index: 1;
   display: flex;
   align-items: end;
