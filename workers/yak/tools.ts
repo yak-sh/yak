@@ -2056,7 +2056,8 @@ let published = async (
   // holds, and this release names that declaration again, copied under its
   // own name as a save copies it (save.ts). Each declaration keeps the digest
   // of what its release told the store, so the same is what was sent, not
-  // what came back; a declaration without one is planted again.
+  // what came back; a declaration without one is planted again, as is one
+  // whose store kept words the manifest no longer names.
   let told = await digest(JSON.stringify([split.mine, accepted, uses]))
   let standingWords = !target && !repair && !willSeed &&
       standing.declaration && !Object.keys(split.grows).length &&
@@ -2188,7 +2189,9 @@ let published = async (
       keepDeclaration(ctx.env, space, app, pointer, {
         vocab: taken,
         tools: checked,
-        told,
+        // Words the store kept that the manifest stopped naming are dropped
+        // once their rows go, which only a release that plants again finds.
+        ...retained.length ? {} : { told },
       }),
   )
   declare.catch(() => {})
