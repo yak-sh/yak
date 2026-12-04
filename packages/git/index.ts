@@ -313,7 +313,11 @@ export let index = (
   let known = new Set<string>()
   let held = 0
   // Find the objects already stored with one graph read. Only new objects
-  // need uploads, and their bodies must land before the graph names them.
+  // need uploads, and their bodies must land before the graph names them. A
+  // release's batch (its app's tree and commit, its space's two trees and
+  // commit) is a put or two each, all sent at once: a Worker holds those past
+  // its six open connections until one closes, so more lanes cost nothing,
+  // where three made a second round of puts behind the first.
   let publish = async () => {
     let batch = [...pending.values()]
     let checks = batch.filter((p) => p.check).map((p) => p.oid)
@@ -323,7 +327,7 @@ export let index = (
     let exists = new Set(found.map((b) => b.entity.eid))
     let fresh = batch.filter((p) => !exists.has(p.oid))
     let saved = new Map<string, Bundle[]>()
-    await lanes(3)(fresh, async (p) => {
+    await lanes(6)(fresh, async (p) => {
       saved.set(p.oid, await p.save())
     })
     let written = fresh.flatMap((p) => saved.get(p.oid)!)

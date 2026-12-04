@@ -86,7 +86,8 @@ import { Unavailable } from '@yaks/cloudflare/api'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 import { mint } from '@yaks/graph/identity'
-import { filesIn, staged } from './release.ts'
+import { atRelease, filesIn, filesOf, staged } from './release.ts'
+import type { Index } from '@yaks/platform/release-index'
 import { loaded, pinned } from './seed.ts'
 import {
   admits,
@@ -413,7 +414,8 @@ let fingerprint = async (modules: Module[], config: unknown) =>
  * lock, named by the shas already stored, so the release's compile finds them
  * current and asks the compiler nothing. Where the preview has not finished
  * building these files, the release starts from `files` alone and compiles as
- * it would.
+ * it would. `built` is the preview state's index, whose texts and checks of
+ * the same bytes the release takes (release.ts `staged`).
  */
 export let fromPreview = async (
   raw: Objects,
@@ -422,15 +424,13 @@ export let fromPreview = async (
   of: AppDraft,
   drafted: Files,
   files: Files,
-): Promise<Files> =>
-  starting(
-    files,
-    await filesIn(
-      raw,
-      stateOf(space.store, app.eid, linkFor(app, of), drafted),
-    ),
-    drafted,
+): Promise<{ files: Files; built: Index | null }> => {
+  let built = await atRelease(
+    raw,
+    stateOf(space.store, app.eid, linkFor(app, of), drafted),
   )
+  return { files: starting(files, built && filesOf(built), drafted), built }
+}
 
 /**
  * Build one state of a draft for its link: stage its files, compile what the

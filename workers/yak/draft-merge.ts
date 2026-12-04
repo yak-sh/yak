@@ -36,6 +36,7 @@ import { builderOf, SPACE } from './build-door.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { acting, vouched, type Who } from './session.ts'
 import type { AppDraft } from './written.ts'
+import { background, caught } from './defects.ts'
 
 /** Which rows a release merges (app_deploy `rows`): none, the default, or
  * all its draft's preview wrote. */
@@ -295,8 +296,9 @@ export let draftReleased = async (
 /**
  * Draft `draft`'s branch kept out of the live rows by a release of it as
  * `version` that did not ask for them: its row (`draft_rows`) names the
- * branch and how many rows the preview wrote there. A branch that wrote
- * nothing is dropped, and nothing is kept. Answers that count.
+ * branch and how many rows the preview wrote there, `counted` (a caller that
+ * began counting already passes it). A branch that wrote nothing is dropped
+ * behind the answer, and nothing is kept. Answers that count.
  */
 export let draftKept = async (
   env: Env,
@@ -306,11 +308,16 @@ export let draftKept = async (
   draft: Branched,
   version: number,
   caller: Who,
+  counted?: Promise<number>,
 ): Promise<number> => {
   let store = appStore(env.STORE, space, app, env)
-  let rows = await rowsOn(store, draft.branch)
+  let rows = await (counted ?? rowsOn(store, draft.branch))
   if (!rows) {
-    await dropBranch(store, draft.branch)
+    background(
+      dropBranch(store, draft.branch).catch((e) =>
+        caught(e, { request: 'drop branch', space: space.slug, app: app.slug })
+      ),
+    )
     return 0
   }
   await dir.stamp({

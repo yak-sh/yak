@@ -17,6 +17,7 @@ import { r2RawObjects } from './lib/objects.ts'
 import { holding } from './written.ts'
 import type { App, Directory } from './directory.ts'
 import { addressed, BUILT } from '@yaks/platform/versions'
+import { META } from '@yaks/platform/release-index'
 import { digest } from '@yaks/graph/sha256'
 import { within } from './defects.ts'
 
@@ -107,6 +108,35 @@ test('a release names the shas it is made of, and copies none', async () => {
     await served.list(`${next}/`),
     [`${next}/esbuild/keep.js`, `${next}/index.html`, `${next}/keep.js`],
   )
+})
+
+// A release made of a preview's build writes only what it adds and its index:
+// bytes it already names are not put again, and none it holds or wrote are
+// read back to be checked or packed (bug ba8e874b).
+test('a release of a built state asks the bucket only to keep what is new', async () => {
+  let { files } = memory()
+  await files.put(addressed(PAGE), page)
+  await files.put(addressed(KEPT), kept)
+  let made = { 'index.html': PAGE, 'esbuild/keep.js': KEPT }
+  let built = staged(files, made, 'alice/.releases/app/built')
+  let { index } = await built.finish()
+  let asked: string[] = []
+  let counted = Object.fromEntries(
+    Object.entries(files).map(([name, call]) => [
+      name,
+      (key: string, ...rest: unknown[]) => (
+        asked.push(`${name} ${key}`),
+          (call as (...a: unknown[]) => unknown)(key, ...rest)
+      ),
+    ]),
+  ) as Objects
+  let next = 'alice/.releases/app/next'
+  let stage = staged(counted, made, next, undefined, index)
+  await stage.files.put(`${next}/esbuild/keep.js`, kept)
+  await stage.files.put(`${next}/esbuild/new.js`, bytes('compiled'))
+  await stage.finish()
+  let added = addressed(await digest(bytes('compiled')))
+  assertEquals(asked, [`put ${added}`, `put ${next}${META}`])
 })
 
 // An erasure counts an app's files, then sweeps its release. One that died

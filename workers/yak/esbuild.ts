@@ -478,8 +478,7 @@ export let writeResources = async (
 /**
  * Compile what this release of the app needs compiled, refusing the release
  * when it cannot be. `config` is the app's parsed wrangler config, and `keys`
- * every key under the app, from its root. `meanwhile` starts what the caller
- * reads beside the compiler's round trip, once nothing before it has refused.
+ * every key under the app, from its root.
  */
 export let compiled = async (
   ctx: Ctx,
@@ -490,7 +489,6 @@ export let compiled = async (
   files = r2Objects(ctx.env.BLOBS),
   manifest: () => Files | null = () => null,
   retained = false,
-  meanwhile: () => void = () => {},
   payer: Payer = 'space',
 ): Promise<Compiled> => {
   let blobs = files
@@ -605,7 +603,6 @@ export let compiled = async (
         `This release needs to compile ${named(pending)}. ${no}`,
       )
     }
-    meanwhile()
     let began = Date.now()
     try {
       let asking = ctx.clock?.since()

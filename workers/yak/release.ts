@@ -7,7 +7,7 @@ import {
   openedOf,
   prefixed,
   type Put,
-  stored,
+  stage,
 } from '@yaks/blob'
 import { lanes } from '@yaks/fp'
 import { digest } from '@yaks/graph/sha256'
@@ -474,19 +474,36 @@ export let viewOf = (
   }
 }
 
+// The entries of `index` whose bytes an earlier index already names, with
+// what that one knows of them: their text, and that they were checked.
+let alike = (index: Index, earlier: (Index | null)[]): Index => {
+  let known = new Map<string, File>()
+  for (let file of earlier.flatMap((one) => Object.values(one ?? {}))) {
+    known.set(file.key, { ...known.get(file.key), ...file })
+  }
+  return Object.fromEntries(
+    Object.entries(index).flatMap(([path, { key }]) =>
+      known.has(key) ? [[path, known.get(key)!]] : []
+    ),
+  )
+}
+
 /**
  * A release in the making: the files `from` names, read under `prefix`, with
  * what its compile writes there pinned by their bytes and added, and what it
  * drops taken out. Nothing is read or copied to make it: every file it starts
  * with is a sha already stored. Only `finish` makes its index visible, with
  * the texts it carries read beside each other (`packed`), and the app row
- * selects it later still, in `record`.
+ * selects it later still, in `record`. `built` is an index this one carries
+ * files of (the draft's preview state, preview.ts `fromPreview`): what it
+ * knows of the same bytes, their text and their check, is not read again.
  */
 export let staged = (
   raw: Objects,
   from: Files,
   prefix: string,
   incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+  built: Index | null = null,
 ) => {
   let reader = raw
   if (incoming?.size) {
@@ -508,9 +525,23 @@ export let staged = (
   }
   let files: Files = { ...from }
   // A put at the content address is the whole write: bytes already there are
-  // these bytes, so one call, never a look first.
+  // these bytes, so one call, never a look first, and none for bytes this
+  // release already names, all of them stored. Bytes in hand are checked as
+  // they are written, so the index never reads them back to check.
+  let kept = new Set(Object.values(from))
+  let scans = new Map<string, Promise<number | null>>()
   let view = viewOf(reader, prefix, files, async (path, bytes) => {
-    files[path] = (await stored(prefixed(raw, SHA), bytes)).sha
+    let { sha, keep, drop } = await stage(prefixed(raw, SHA), bytes)
+    try {
+      if (!kept.has(sha)) await keep()
+    } finally {
+      await drop()
+    }
+    kept.add(sha)
+    if (bytes instanceof Uint8Array) {
+      scans.set(addressed(sha), conflictLine([new TextDecoder().decode(bytes)]))
+    }
+    files[path] = sha
   }, (path) => void delete files[path])
   let manifest = (): Files =>
     Object.fromEntries(
@@ -523,11 +554,12 @@ export let staged = (
   ): Promise<{ files: Files; index: Index | null }> => {
     let prior = previous ? await atRelease(raw, previous) : null
     let assets = await withAssets(reader, files, config, prior)
+    let seen = alike(assets.index, [prior, built])
     let index = await checkedIndex(
       reader,
-      await packed(reader, assets.index, prior, texts),
-      prior,
-      assets.scans,
+      await packed(reader, assets.index, seen, texts),
+      seen,
+      new Map([...scans, ...assets.scans]),
     )
     await Promise.all([
       written(raw, prefix, index),

@@ -445,13 +445,13 @@ export let prepared = async (
 ) => {
   let storage = objectsOf(env)
   // Where the app is placed names only its rows, so its two reads go on
-  // while the commit is made, which waits on its author alone.
+  // while the commit is made, and so does its author's, which only the
+  // commit itself waits for.
   let placing = placed(dir, env, deploy.app)
   placing.catch(() => {})
-  let [writtenBy, candidate] = await Promise.all([
-    author(dir, deploy),
-    source ? receivedCommit(storage, source) : null,
-  ])
+  let writing = author(dir, deploy)
+  writing.catch(() => {})
+  let candidate = source ? await receivedCommit(storage, source) : null
   let files = code(deploy.files)
   let received = candidate && (exact ||
       same(files, await atTree(env, candidate.tree.oid)) &&
@@ -460,7 +460,7 @@ export let prepared = async (
     : null
   let build = buildCommit(storage, {
     files,
-    author: writtenBy,
+    author: writing,
     committer: { ...COMMITTER, at: deploy.at },
     message: deploy.message,
     headers: { 'yak-release': deploy.eid },
@@ -481,7 +481,7 @@ export let prepared = async (
     at,
     app: deploy.app,
     release: deploy.eid,
-    author: writtenBy,
+    author: await writing,
     message: deploy.message,
     sha: commit.oid,
     tree,

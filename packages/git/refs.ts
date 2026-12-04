@@ -230,13 +230,14 @@ let inHand = (
 export type CommitTree = { commit: Oids; tree: Oids }
 
 /** Build a commit with the object writer the caller is already using. A
- * caller holding the published parent can supply its commit and tree IDs. */
+ * caller holding the published parent can supply its commit and tree IDs,
+ * and one still reading who made the change hands its author as a promise:
+ * the tree is made meanwhile, and only the commit waits for it. */
 export let buildCommit = (
   repo: Pick<Repo, 'objects' | 'bytes'>,
-  l: Pick<
-    Landing,
-    'files' | 'author' | 'committer' | 'message' | 'headers' | 'was'
-  >,
+  l:
+    & Pick<Landing, 'files' | 'committer' | 'message' | 'headers' | 'was'>
+    & { author: Landing['author'] | Promise<Landing['author']> },
   at: string | CommitTree | null,
 ): (git: ReturnType<typeof index>) => Promise<CommitTree> =>
 async (git) => {
@@ -247,12 +248,16 @@ async (git) => {
   let base = oid && l.was
     ? await based(repo, oid, l.was, held?.tree)
     : undefined
-  let [parent, tree] = await Promise.all([naming, git.files(l.files, base)])
+  let [parent, tree, author] = await Promise.all([
+    naming,
+    git.files(l.files, base),
+    l.author,
+  ])
   if (at && !parent) throw new Error(`git: missing parent ${at}`)
   let commit = await git.commit({
     tree,
     parents: parent ? [parent] : [],
-    author: l.author,
+    author,
     committer: l.committer,
     message: l.message,
     headers: l.headers,

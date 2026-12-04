@@ -1812,19 +1812,14 @@ let published = async (
   // And the serving release's words, read before the next one is prepared,
   // which also gives a store first reached during a deploy the declaration
   // to keep on failure, and its uses beside it, for what this release stops
-  // borrowing below. They wake the app store, which a compile refused before
-  // the compiler is asked never needs: they go beside the compiler's round
-  // trip, or once nothing needs compiling.
-  let servingWords: Promise<[string, string]> | undefined
-  let readServing = () => {
-    servingWords ??= Promise.all([
-      answer(store, '/vocab'),
-      answer(store, '/uses'),
-    ])
-    servingWords.catch(() => {})
-    return servingWords
-  }
-  if (kept) readServing()
+  // borrowing below. Most releases ask the compiler nothing (a draft its
+  // preview built, a page edited), so they go now, beside everything else
+  // read here, rather than wait for a compile to say so.
+  let servingWords = Promise.all([
+    answer(store, '/vocab'),
+    answer(store, '/uses'),
+  ])
+  servingWords.catch(() => {})
   let parsed = await c.time('configured', () => configured(bytesAt))
   // Every key under the app, listed once for the compile and the seed. The
   // release index also records any package-lock.json the compile writes.
@@ -1880,7 +1875,6 @@ let published = async (
         blobs,
         files.manifest,
         preserve,
-        readServing,
         recompile ? 'platform' : 'space',
       ),
   )
@@ -1904,7 +1898,7 @@ let published = async (
   let [
     [head, { file: vocabFile, source, pkg }],
     [stored, serving],
-  ] = await c.time('serving', () => Promise.all([early, readServing()]))
+  ] = await c.time('serving', () => Promise.all([early, servingWords]))
   let version = target?.version ?? head.newest + 1
   // And what its declaration is called. A rollback selects a version again,
   // so it declares under a name of its own: a declaration once written is
@@ -2339,7 +2333,23 @@ let published = async (
       releaseEid,
     },
   ]
+  // What the draft's preview wrote on its branch merges into the live rows
+  // now that the release is live where the release asked for them (rows:
+  // all), written as this caller's act, a property both changed waiting for
+  // the person's pick; otherwise they stay on the branch until merged or
+  // discarded (draft-merge.ts).
+  let branched = closing?.branch != null
+    ? { ...closing, branch: closing.branch }
+    : null
   let finish = async (): Promise<Released> => {
+    // The rows a kept branch holds are counted beside the reacquire below: a
+    // read, acted on only once the caller stands again.
+    let counted = branched && rows != 'all'
+      ? import('./draft-merge.ts').then(({ rowsOn }) =>
+        rowsOn(appStore(ctx.env.STORE, space, app, ctx.env), branched.branch)
+      )
+      : undefined
+    counted?.catch(() => {})
     // Recording the release changed the directory epoch. Replace the app,
     // caller and Store door together before any protected follow-up work.
     if (ctx.reopen) {
@@ -2408,14 +2418,6 @@ let published = async (
         }),
       )
     }
-    // What the draft's preview wrote on its branch merges into the live rows
-    // now that the release is live where the release asked for them (rows:
-    // all), written as this caller's act, a property both changed waiting for
-    // the person's pick; otherwise they stay on the branch until merged or
-    // discarded (draft-merge.ts).
-    let branched = closing?.branch != null
-      ? { ...closing, branch: closing.branch }
-      : null
     let live = { ...app, version, declaration: pointer }
     let merging = branched && rows == 'all'
       ? await after(async () => {
@@ -2434,6 +2436,7 @@ let published = async (
           branched,
           version,
           who,
+          counted,
         )
       })
       : undefined
@@ -2776,7 +2779,20 @@ export let released = async (
           () =>
             fromPreview(blobs, space, standing, taken!, drafted.files, files),
         )
-        : Promise.resolve(files)
+        : Promise.resolve({ files, built: null })
+    let start = kept
+      ? null
+      : target || repair || reviewing
+      ? { files: next!, built: null }
+      : await carried(
+        await (await import('./copy-files.ts')).releaseCopy(
+          ctx.env,
+          space,
+          standing,
+          next!,
+          copyFeedback,
+        ),
+      )
     let files = kept
       ? {
         files: r2Objects(ctx.env.BLOBS),
@@ -2796,20 +2812,7 @@ export let released = async (
           }
         },
       }
-      : staged(
-        blobs,
-        target || repair || reviewing ? next! : await carried(
-          await (await import('./copy-files.ts')).releaseCopy(
-            ctx.env,
-            space,
-            standing,
-            next!,
-            copyFeedback,
-          ),
-        ),
-        release,
-        deferred?.incoming,
-      )
+      : staged(blobs, start!.files, release, deferred?.incoming, start!.built)
     // The fence holds both the serving pointer and the candidate's edits.
     // Inspect losses before compiling, planting a schema or deploying a worker.
     if (reviewing && base != null) {
