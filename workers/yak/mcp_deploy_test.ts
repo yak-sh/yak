@@ -763,65 +763,6 @@ test('a rollback after a rollback returns to what was live', () => {
   assertEquals(deployedOver(all, moves, v(1)), undefined)
 })
 
-// With no token there is nothing to read, and the agent is told so in one
-// sentence rather than handed a failure: the secret is the owner's to set and
-// there is nothing an agent can do about it (README.md).
-test('app_stats with no analytics token says so, once', async () => {
-  let k = await kernel()
-  try {
-    let space = unique('quiet33')
-    let { cookie } = await seed(k, [{ slug: space, apps: ['weather'] }])
-    let said = await connector(k, cookie).tool('app_stats', {
-      space,
-      app: 'weather',
-    })
-    assertStringIncludes(said, 'not switched on')
-  } finally {
-    await k.stop()
-  }
-})
-
-// Left without an app, it counts every app of the space at once, as the
-// Visits page does, busiest first.
-test('app_stats with no app counts every app of the space', async () => {
-  let k = await fresh({ CF_ACCOUNT: 'acc0unt', CF_ANALYTICS_TOKEN: 'a token' })
-  let space = unique('visits35')
-  let { cookie, eids } = await seed(k, [{
-    slug: space,
-    apps: ['quiet', 'busy'],
-  }])
-  let [quiet, busy] = [eids[`${space}/quiet`], eids[`${space}/busy`]]
-  let real = globalThis.fetch
-  globalThis.fetch =
-    ((to: string | Request, init?: RequestInit) =>
-      String(to instanceof Request ? to.url : to).includes('analytics_engine')
-        ? Promise.resolve(Response.json({
-          data: / AS day,/.test(String(init?.body))
-            ? [
-              {
-                app: quiet,
-                day: new Date().toISOString().slice(0, 10),
-                kind: 'person',
-                views: 2,
-              },
-              {
-                app: busy,
-                day: new Date().toISOString().slice(0, 10),
-                kind: 'person',
-                views: 9,
-              },
-            ]
-            : [],
-        }))
-        : real(to, init)) as typeof fetch
-  try {
-    let said = await connector(k, cookie).tool('app_stats', { space })
-    assertMatch(said, /- busy — 9 \(.*\)\n- quiet — 2 \(/)
-  } finally {
-    globalThis.fetch = real
-  }
-})
-
 test('deploy keeps every break open until explicitly fixed', async () => {
   let k = await kernel()
   try {

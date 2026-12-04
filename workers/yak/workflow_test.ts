@@ -13,7 +13,7 @@ import { agentToolEid } from '@yaks/builders/agent'
 import { parseTools } from '@yaks/tools/declared'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Dispatch } from './door.ts'
-import { appStore, storeName } from './directory.ts'
+import { appStore } from './directory.ts'
 import { appArrived } from './app-texts.ts'
 import { ADA, ADA_OWNS, platform, seeded } from './serving-probe.ts'
 import { SPACE } from './build-door.ts'
@@ -82,15 +82,12 @@ let workflow = async (
     }, ADA_OWNS)
     assertEquals(res.status, 200, await res.text())
   }
-  let rows = async (q: string): Promise<Bundle[]> => {
-    await p.object(storeName(space, app)).alarm()
-    await p.settled()
-    return await (await store(
+  let rows = async (q: string): Promise<Bundle[]> =>
+    (await store(
       `/query?q=${encodeURIComponent(q)}`,
       {},
       ADA_OWNS,
     )).json()
-  }
   await send('/tools', parseTools(words, ['doc']))
   // Each step builds as soon as what it reads exists (`immediate`).
   let eids = new Map(steps.map((s) => [s.slot, crypto.randomUUID()]))
@@ -187,8 +184,8 @@ test('a five-step chain of builders runs to its end', async () => {
 test('steps that require none of each other run at once', async () => {
   // Three steps read the first; each waits until all three are running, so
   // they finish together only when they started together.
-  let wide = 3, running = 0, most = 0
-  let all = Promise.withResolvers<void>()
+  let wide = 3, running = 0
+  let release = Promise.withResolvers<void>()
   await using w = await workflow(
     [
       { slot: 'first' },
@@ -199,21 +196,20 @@ test('steps that require none of each other run at once', async () => {
     ],
     async (slot, body) => {
       if (slot == 'first') return body
-      most = Math.max(most, ++running)
-      if (running == wide) all.resolve()
-      await Promise.race([
-        all.promise,
-        new Promise((go) => setTimeout(go, 1000)),
-      ])
-      running--
+      running++
+      await release.promise
       return `${body} ${slot}`
     },
   )
-  await w.text('msg-1', 'go')
+  try {
+    await w.text('msg-1', 'go')
+    await until(() => running == wide, { label: 'all three parallel steps' })
+  } finally {
+    release.resolve()
+  }
   for (let i = 0; i < wide; i++) {
     assertEquals(await w.takes(`side${i}`, 1), [`go side${i}`])
   }
-  assertEquals(most, wide)
 })
 
 // A person's step: the first step asks whoever set the workflow up with a
@@ -268,7 +264,10 @@ for (let from of ['Updates', 'the app']) {
     let [row] = await w.rows(`.entity.eid=${asked.app.entity.eid}&.decided`)
     let { choice, by } = row.decided as Comp
     assertEquals([choice, by], ['Reply', ADA])
-    let copies = await w.questions()
+    let copies = await until(async () => {
+      let found = await w.questions()
+      return found[0]?.decided ? found : undefined
+    }, { label: 'the decision in Updates' })
     assertEquals(copies.map((copy) => copy.entity.eid), [asked.question.eid])
     assertEquals(copies[0].decided, row.decided)
     let { updates } = await w.updating()
@@ -307,7 +306,6 @@ test("a step the person's own agent takes waits for it, and its answer carries t
     binding: { entities: string[]; vars: Vars }
   }
   let [step] = await until(async () => {
-    await w.rows('.agent_step')
     let { steps } = await w.call('step_list') as { steps: Waiting[] }
     return steps.length ? steps : null
   }, { label: 'the step in step_list' })

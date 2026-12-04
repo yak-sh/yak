@@ -43,7 +43,6 @@ test('a page reports its own breaks, and the agent hears', async () => {
   let k = await kernel()
   try {
     let { cookie } = await seed(k, [{ slug: jeff59, apps: ['recipes'] }])
-    let files = client(k, `${jeff59}.yaks.app`, 'recipes', cookie)
     let agent = connector(k, cookie)
     let app = { space: jeff59, app: 'recipes' }
     let report = (body: unknown, type = 'application/json') =>
@@ -55,11 +54,21 @@ test('a page reports its own breaks, and the agent hears', async () => {
 
     // Every page the kernel serves carries the reporter, wherever it fits,
     // and every response says where the browser should send what it notices.
-    await files.put(
-      '/index.html',
-      '<!doctype html><html><head><title>R</title>' +
-        '</head><body><script>boom()</script></body></html>',
-    )
+    await agent.tool('app_files', {
+      ...app,
+      files: [
+        {
+          path: 'index.html',
+          content: '<!doctype html><html><head><title>R</title>' +
+            '</head><body><script>boom()</script></body></html>',
+        },
+        { path: 'bare.html', content: '<!doctype html><h1>bare</h1>' },
+        {
+          path: 'thrown.html',
+          content: '<h1>thrown</h1><script>boom()</script>',
+        },
+      ],
+    })
     await agent.tool('app_deploy', app)
     let page = await k.at(`${jeff59}.yaks.app`, '/recipes/')
     let html = await page.text()
@@ -74,20 +83,17 @@ test('a page reports its own breaks, and the agent hears', async () => {
     assertMatch(page.headers.get('nel') ?? '', /"report_to":"yak"/)
 
     // A page with no head and no body still gets it.
-    await files.put('/bare.html', '<!doctype html><h1>bare</h1>')
-    await agent.tool('app_deploy', app)
     assertMatch(
       await (await k.at(`${jeff59}.yaks.app`, '/recipes/bare')).text(),
       /<h1>bare<\/h1>[\s\S]*data-yak-at/,
     )
     // And with neither tag, it comes ahead of the page's own first script,
     // so a throw there is heard.
-    await files.put('/thrown.html', '<h1>thrown</h1><script>boom()</script>')
-    await agent.tool('app_deploy', app)
-    assertMatch(
-      await (await k.at(`${jeff59}.yaks.app`, '/recipes/thrown')).text(),
-      /<h1>thrown<\/h1><script data-yak-at[\s\S]*<script>boom\(\)<\/script>/,
-    )
+    let thrown = await (await k.at(`${jeff59}.yaks.app`, '/recipes/thrown'))
+      .text()
+    let scripts = [...parseHTML(thrown).document.querySelectorAll('script')]
+    assertEquals(scripts[0].dataset.yakAt, '/recipes/')
+    assert(scripts.slice(1).some((script) => script.textContent == 'boom()'))
 
     // What the injected script posts, and what the browser posts on its own.
     assertEquals(
