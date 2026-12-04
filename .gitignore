@@ -61,6 +61,7 @@ node_modules
 /workers/yak/public/_ui.css
 /workers/yak/public/_guide.*.css
 /workers/yak/public/_ui/
+/workers/yak/public/_docs/
 
 # The site's own pages, drawn from the kit's parts (workers/yak/site/).
 /workers/yak/public/*.html

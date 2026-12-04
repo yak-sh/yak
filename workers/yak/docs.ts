@@ -9,9 +9,9 @@
 // markdown at `/docs/<slug>.md`, and the map at `/docs` and `/docs.md`. The
 // markdown IS the page: public/docs.md and public/docs/<slug>.md, which the
 // assets binding serves as files at the `.md` addresses, and this file renders
-// at the addresses without them. Nothing is generated ahead of time and no
-// HTML is written beside the markdown, so a guide edit is a documentation
-// edit.
+// at the addresses without them. No HTML is written beside the markdown, so a
+// guide edit is a documentation edit: the deploy's build draws each page from
+// it (`DRAWINGS`, assets.ts `drawn`), into a file of the build's own.
 //
 // The technical page (public/docs/technical.md) is drawn from its own markdown
 // like any other. The guide does not OFFER it — it answers a person asking
@@ -33,7 +33,8 @@ import type { Env } from './env.ts'
 import { type Page, PAGES } from './guide.ts'
 import { apex, type Host, hosted, url } from '@yaks/platform/host'
 import { publicPage } from '@yaks/platform/kept'
-import { drawn, head } from './shell.ts'
+import { drawn as drawnPage, head } from './shell.ts'
+import { markup } from './html.ts'
 import { asset } from './sheets.ts'
 
 export let PATH = '/docs'
@@ -237,25 +238,32 @@ let onPage = (md: Md, tokens: Token[]) => {
   })
 }
 
+/** A page of the documentation as its markdown draws it: its title, its
+ * `main`, and whether that lists the page's own sections (`onPage`), which the
+ * script lighting them is loaded for. Parsing and rendering the markdown is
+ * the whole cost of a page, and none of it is the host's but the addresses,
+ * which `hosted` swaps after, so the build draws each page once (`DRAWINGS`)
+ * and a request only wears it (`worn`). */
+export type Drawing = { title: string; main: string; listed: boolean }
+
 // One documentation page, drawn. `lead` is the document's own heading, kept
 // first so the page has exactly one h1; anything handed in as `under` sits
 // between it and the rest of the document. A page outside the documentation
 // passes no `slug`, and wears no sidebar.
-let page = (
+let drawing = (
   md: Md,
   env: Host,
-  at: string,
   title: string,
-  description: string,
   tokens: Token[],
   under: ReactNode = null,
   slug?: string,
-) => {
+): Drawing => {
   let lead = tokens.findIndex((t) => t.type == 'heading' && t.depth == 1)
   let listed = onPage(md, tokens)
-  return drawn(
-    head(env, title, description, at) + (listed ? lights(env) : ''),
-    h(
+  return {
+    title,
+    listed: !!listed,
+    main: markup(h(
       'main',
       { className: 'Page' },
       slug == null ? null : side(slug),
@@ -267,22 +275,100 @@ let page = (
         under,
         said(md, env, tokens.slice(lead + 1)),
       ),
-    ),
-    { body: 'Docs' },
-  )
+    )),
+  }
 }
 
-// The markdown, as the site serves it: one fetch of the same file the `.md`
-// address answers with, rewritten for this deployment's own host the way every
-// other text asset is (index.ts). A page's frontmatter is the row the
-// connector lists it by (gen.ts), not part of the document, so it comes off.
-let source = async (
-  env: Pick<Env, 'ASSETS' | 'APEX' | 'CF_VERSION_METADATA'>,
-  path: string,
-) => {
-  let got = await env.ASSETS.fetch(new Request(url(env, path)))
-  return got.ok ? hosted(front(await got.text(), path).body, env) : null
+/** Where a markdown file's text comes from: the deploy's files when a page
+ * is asked for, public/ when the build draws it. Null for no such file. */
+type Read = (file: string) => Promise<string | null>
+
+// The markdown, as the site serves it: the same file the `.md` address
+// answers with, rewritten for this deployment's own host the way every other
+// text asset is (index.ts). A page's frontmatter is the row the connector
+// lists it by (gen.ts), not part of the document, so it comes off.
+let source = async (read: Read, env: Host, file: string) => {
+  let text = await read(file)
+  return text == null ? null : hosted(front(text, file).body, env)
 }
+
+// The deploy's own files, through the assets binding.
+let served = (env: Pick<Env, 'ASSETS' | 'APEX'>): Read => async (file) => {
+  let got = await env.ASSETS.fetch(new Request(url(env, file)))
+  if (got.ok) return got.text()
+  await got.body?.cancel()
+  return null
+}
+
+// The slug of a subject page at `path`, '' for the map, undefined for no
+// page of the documentation.
+let slugOf = (path: string) => {
+  if (path == PATH) return ''
+  let slug = path.startsWith(`${PATH}/`) ? path.slice(PATH.length + 1) : ''
+  return CONTENTS.some((p) => p.slug == slug) ? slug : undefined
+}
+
+// The page at `path`, drawn from its markdown: the map, a subject, or the
+// agent's page. Null where there is no such page or no markdown behind it.
+let draw = async (
+  read: Read,
+  env: Host,
+  path: string,
+): Promise<Drawing | null> => {
+  let slug = path == AGENT.path ? undefined : slugOf(path)
+  if (slug == null && path != AGENT.path) return null
+  let text = await source(
+    read,
+    env,
+    slug == null ? `${AGENT.path}.md` : slug ? `/docs/${slug}.md` : '/docs.md',
+  )
+  if (text == null) return null
+  let md = await marked()
+  let tokens = md.parse(linked(text), { breaks: false })
+  if (slug == null) return drawing(md, env, AGENT.title, tokens)
+  if (!slug) return drawing(md, env, DOCS.title, tokens, map(), '')
+  let row = CONTENTS.find((p) => p.slug == slug)!
+  let title = `${titled(tokens) || row.title} · yaks.app`
+  return drawing(md, env, title, tokens, back, slug)
+}
+
+/** Every page the build draws: the map, each subject, and the agent's page. */
+export let DRAWINGS = [PATH, ...CONTENTS.map((p) => pathOf(p.slug)), AGENT.path]
+
+/** Where the build keeps the drawing of the page at `path`, among the
+ * deploy's files. */
+export let drawingAt = (path: string) => `/_docs${path}.json`
+
+/** The drawing of the page at `path` as the build keeps it, from the markdown
+ * `read` gives. It is drawn for yaks.app; a deployment at another apex has
+ * its addresses swapped as it is worn. */
+export let drawn = async (path: string, read: Read) => {
+  let page = await draw(read, {}, path)
+  if (!page) throw new Error(`no markdown draws ${path}`)
+  return JSON.stringify(page)
+}
+
+// The page at `path` as the build drew it, else drawn now: a run without the
+// build's files (a test, `wrangler dev`) draws each page as it is asked.
+let built = async (
+  env: Pick<Env, 'ASSETS' | 'APEX'>,
+  path: string,
+): Promise<Drawing | null> => {
+  let file = await served(env)(drawingAt(path))
+  if (file == null) return draw(served(env), env, path)
+  let page = JSON.parse(file) as Drawing
+  return { ...page, main: hosted(page.main, env) }
+}
+
+// A drawing worn as a page of this deployment: its head, its canonical
+// address, the site's header and foot around its `main`.
+let worn = (env: Host, path: string, description: string, page: Drawing) =>
+  drawnPage(
+    head(env, page.title, description, url(env, path)) +
+      (page.listed ? lights(env) : ''),
+    page.main,
+    { body: 'Docs' },
+  )
 
 // Where the documentation used to live (T-37793). The move is a move, so the
 // old addresses redirect rather than answer: a `.md` under /guide is the same
@@ -308,24 +394,6 @@ export let answer = async (
     return Response.redirect(to, 301)
   }
   if (req.method != 'GET' && req.method != 'HEAD') return null
-  if (path == PATH) {
-    return await publicPage(req, env, path, async () => {
-      let text = await source(env, '/docs.md')
-      if (!text) return null
-      let md = await marked()
-      let tokens = md.parse(linked(text), { breaks: false })
-      return page(
-        md,
-        env,
-        url(env, PATH),
-        DOCS.title,
-        DOCS.description,
-        tokens,
-        map(),
-        '',
-      )
-    })
-  }
   if (path == AGENT.path) {
     let raw = !(req.headers.get('accept') ?? '').includes('text/html')
     return await publicPage(
@@ -333,21 +401,18 @@ export let answer = async (
       env,
       path,
       async () => {
-        let text = await source(env, `${AGENT.path}.md`)
-        if (!text) return null
-        let drawn = raw ? null : await marked()
-        let said = drawn
-          ? page(
-            drawn,
-            env,
-            url(env, AGENT.path),
-            AGENT.title,
-            AGENT.description,
-            drawn.parse(linked(text), { breaks: false }),
-          )
-          : new Response(text, {
+        let said: Response
+        if (raw) {
+          let text = await source(served(env), env, `${AGENT.path}.md`)
+          if (text == null) return null
+          said = new Response(text, {
             headers: { 'content-type': 'text/markdown; charset=utf-8' },
           })
+        } else {
+          let page = await built(env, path)
+          if (!page) return null
+          said = worn(env, path, AGENT.description, page)
+        }
         said.headers.set('vary', 'accept')
         return said
       },
@@ -355,23 +420,13 @@ export let answer = async (
       raw ? 'md' : '',
     )
   }
-  let slug = path.startsWith(`${PATH}/`) ? path.slice(PATH.length + 1) : ''
-  let row = CONTENTS.find((p) => p.slug == slug)
-  if (!row) return null
+  let slug = slugOf(path)
+  if (slug == null) return null
+  let description = slug
+    ? CONTENTS.find((p) => p.slug == slug)!.description
+    : DOCS.description
   return await publicPage(req, env, path, async () => {
-    let text = await source(env, `/docs/${slug}.md`)
-    if (!text) return null
-    let md = await marked()
-    let tokens = md.parse(linked(text), { breaks: false })
-    return page(
-      md,
-      env,
-      url(env, pathOf(slug)),
-      `${titled(tokens) || row.title} · yaks.app`,
-      row.description,
-      tokens,
-      back,
-      slug,
-    )
+    let page = await built(env, path)
+    return page && worn(env, path, description, page)
   })
 }

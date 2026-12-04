@@ -7,8 +7,9 @@
 // replica. Feature modules load when the app uses them. The browser modules of packages and of
 // this Worker the platform's pages load, each with all it imports. The
 // Operator chat page's words (`_words.js`, operator-words.ts). The site's own
-// pages (site/mod.ts). And the kit's share of the look (sheet-assets.ts
-// `kit`), with what it points at under `_ui/`. Those last three are drawn
+// pages (site/mod.ts) and the documentation's (docs.ts `DRAWINGS`). And the
+// kit's share of the look (sheet-assets.ts `kit`), with what it points at
+// under `_ui/`. Those last three are drawn
 // (`drawn`), from modules loaded only to draw them, so what only names the
 // files by their bytes loads none.
 //
@@ -376,14 +377,16 @@ export let scriptImports = (
 }
 
 /** What the build draws: the Operator store's words as its chat page's
- * graph holds them, the site's pages, the kit's sheet, and the puppeteer a
- * script's browser runs. */
+ * graph holds them, the site's pages, the documentation's (docs.ts
+ * `DRAWINGS`), the kit's sheet, and the puppeteer a script's browser runs. */
 export let drawn = async (): Promise<Asset[]> => {
-  let [{ page, PAGES }, { operatorVocab }, sheet] = await Promise.all([
+  let [{ page, PAGES }, { operatorVocab }, sheet, docs] = await Promise.all([
     import('./site/mod.ts'),
     import('./operator-store.ts'),
     kit(),
+    import('./docs.ts'),
   ])
+  let markdown = (file: string) => Deno.readTextFile(here(`./public${file}`))
   return [
     {
       name: '_words.js',
@@ -391,6 +394,10 @@ export let drawn = async (): Promise<Asset[]> => {
         `export default ${JSON.stringify(pageDocs(operatorVocab.docs))}\n`,
     },
     ...Object.keys(PAGES).map((name) => ({ name, body: () => page(name) })),
+    ...docs.DRAWINGS.map((path) => ({
+      name: docs.drawingAt(path).slice(1),
+      body: () => docs.drawn(path, markdown),
+    })),
     {
       name: '_puppeteer.js',
       body: async () => (await import('./puppeteer-asset.ts')).puppeteer(),
@@ -402,6 +409,9 @@ export let drawn = async (): Promise<Asset[]> => {
 /** Write every file into `to`, leaving none of an earlier build's names or
  * kit behind. */
 export let build = async (to = here('./public/').pathname) =>
-  write(to, [...ASSETS, ...await drawn()], { fresh: ['_ui'], sheet: halved })
+  write(to, [...ASSETS, ...await drawn()], {
+    fresh: ['_ui', '_docs'],
+    sheet: halved,
+  })
 
 if (import.meta.main) await build()

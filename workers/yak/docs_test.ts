@@ -8,7 +8,16 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { headings, parse } from '@yaks/markdown'
 import { front } from '@yaks/yaml'
 import { parseHTML } from 'linkedom'
-import { AGENT, answer, CONTENTS, DOCS, PATH, pathOf } from './docs.ts'
+import {
+  AGENT,
+  answer,
+  CONTENTS,
+  DOCS,
+  drawingAt,
+  drawn,
+  PATH,
+  pathOf,
+} from './docs.ts'
 import { claudeAdd } from '@yaks/platform/agent-guide'
 import type { Env } from './env.ts'
 import { PAGES } from './guide.ts'
@@ -285,5 +294,48 @@ test('the drawn pages stop where the files start', async () => {
       null,
       path,
     )
+  }
+})
+
+// The build's drawings (assets.ts `drawn`), from the same markdown: one of
+// each kind, the map, a subject and the agent's page.
+let kinds = [PATH, pathOf('copy'), AGENT.path]
+let markdown = (file: string) =>
+  Deno.readTextFile(new URL(`./public${file}`, import.meta.url))
+let drawings = new Map(
+  await Promise.all(
+    kinds.map(async (p) => [drawingAt(p), await drawn(p, markdown)] as const),
+  ),
+)
+let built = (APEX?: string) => {
+  let files = site()
+  return {
+    APEX,
+    ASSETS: {
+      fetch: (req: Request) => {
+        let file = drawings.get(new URL(req.url).pathname)
+        return file ? new Response(file) : files.ASSETS.fetch(req)
+      },
+    },
+  } as unknown as Env
+}
+
+test('a page the build drew is the page its markdown draws, at any apex', async () => {
+  for (let APEX of [undefined, 'yaks.fyi']) {
+    for (let path of kinds) {
+      let at = (env: Env) =>
+        answer(
+          new Request(`https://yaks.app${path}`, {
+            headers: { accept: 'text/html' },
+          }),
+          env,
+          path,
+        ).then((r) => r!.text())
+      assertEquals(
+        await at(built(APEX)),
+        await at({ ...site(), APEX } as Env),
+        `${APEX} ${path}`,
+      )
+    }
   }
 })

@@ -76,16 +76,16 @@ export let html = (body: string, status = 200) =>
   })
 
 /** A drawn page: its `head` and what the page adds to it, then the site's
- * header, the page's `main` (a tree, rendered here) and the footer. `body`
- * is the body's own class, where the page has one. */
+ * header, the page's `main` (a tree, rendered here, or its markup) and the
+ * footer. `body` is the body's own class, where the page has one. */
 export let drawn = <P>(
   heads: string,
-  main: ReactElement<P>,
+  main: ReactElement<P> | string,
   { status = 200, body = '' } = {},
 ) =>
   html(
     `${heads}\n</head>\n<body${body ? ` class="${body}"` : ''}>\n${top}\n${
-      markup(main)
+      typeof main == 'string' ? main : markup(main)
     }\n${foot}\n</body>\n</html>`,
     status,
   )
