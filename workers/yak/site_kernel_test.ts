@@ -192,6 +192,7 @@ test('public Site serves the same fallback guide when it keeps a release page', 
       alias: (_req, _app, _at, _path, page) => Promise.resolve(page),
       asset: () => Promise.resolve(null),
       refresh: () => {},
+      module: () => Promise.resolve(new Response(null, { status: 404 })),
     }),
   } satisfies Site
   let req = new Request(pageAt('ada.yaks.app', '/boxes/style-guide', null))

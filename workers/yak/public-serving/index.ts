@@ -42,6 +42,7 @@ import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { passSite } from '@yaks/platform/public-site-choice'
 import { publicPage, type Site as Serving } from '@yaks/platform/public-site'
 import { fileRequest, releaseFile } from '@yaks/platform/release-file'
+import { servedModule } from '@yaks/esbuild/file'
 import { releasedAlias } from '@yaks/platform/release-asset'
 import { type Region } from '@yaks/platform/regional-route'
 import {
@@ -300,6 +301,9 @@ let fileHost = (
         path,
         page,
       ),
+    module: async (name) =>
+      await servedModule(raw, `${name}.js`) ??
+        new Response('not found', { status: 404 }),
     refresh: (_space, app) => {
       if (!app.source) return
       let seen = warmed.get(legacy) ?? new Map<string, number>()

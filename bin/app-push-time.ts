@@ -15,7 +15,7 @@
 // The grant is the app-deploy bench's (bin/app-deploy-time.ts): a one-hour
 // grant narrowed to the checks space, held in memory, handed to git through
 // its environment, and revoked at the end. Each app moves to recoverable
-// trash at the end.
+// trash at the end, unless KEEP is set.
 import { join } from '@std/path'
 import { VOCABS } from '@yaks/platform/names'
 import { read } from '@yaks/yaml'
@@ -31,6 +31,8 @@ import {
 let space = 'checks'
 let host = Deno.env.get('HOST') ?? 'yaks.app'
 let runs = Number(Deno.env.get('RUNS') ?? 2)
+// KEEP=1 leaves each app live, its address printed, to look at after.
+let keep = !!Deno.env.get('KEEP')
 // Plain files; a page on the toolkit and Preact; a toolkit site with a worker;
 // a large game on three.js and most of the toolkit.
 let apps = (Deno.env.get('APPS') ?? 'allfornothing,packing,church-website,vale')
@@ -221,9 +223,12 @@ let measure = async (
       heaviest: edits.at(-1)?.heaviest ?? ship.heaviest,
     }
   } finally {
-    await call('app_delete', { app: slug, space }).catch((e) =>
-      console.error(`app_delete failed for ${space}/${slug}: ${e}`)
-    )
+    if (keep) console.log(`kept ${url(slug)}`)
+    else {
+      await call('app_delete', { app: slug, space }).catch((e) =>
+        console.error(`app_delete failed for ${space}/${slug}: ${e}`)
+      )
+    }
   }
 }
 

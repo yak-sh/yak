@@ -81,6 +81,8 @@ export type Site = Host & {
       page: Response,
     ): Promise<Response>
     refresh(space: Space, app: App): void
+    /** A compiled module by its name (@yaks/esbuild/file). */
+    module(name: string): Promise<Response>
   }
 }
 
@@ -215,6 +217,7 @@ export let publicPage = async (
       manifest: (got) => paintedManifest(req, got, app),
       iconCache: () => Promise.resolve(fileCache(app)),
       refresh: () => serving.refresh(space, app),
+      module: (name) => serving.module(name),
       weave: (original, base, tags, words) =>
         weavePage(
           serving.host,

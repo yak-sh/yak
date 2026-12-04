@@ -1,7 +1,7 @@
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
-import { appTag, pageAt, TAGS } from './kept.ts'
+import { appTag, BROWSER, pageAt, TAGS } from './kept.ts'
 import { passSite, preferSite } from './public-site-choice.ts'
 import { publicPage, type Site } from './public-site.ts'
 import { VERSION } from './release-file.ts'
@@ -28,6 +28,7 @@ test('public Site asks the route before sharing current release bytes', async ()
     store: 'ada/boxes.handle',
   }
   let asked: string[] = []
+  let compiled = 'a'.repeat(64)
   let site = {
     directory: () => ({
       formerly: () => Promise.resolve(null),
@@ -49,6 +50,12 @@ test('public Site asks the route before sharing current release bytes', async ()
       asset: () => Promise.resolve(null),
       alias: (_req, _app, _at, _path, page) => Promise.resolve(page),
       refresh: () => {},
+      module: (name) =>
+        Promise.resolve(
+          name == compiled
+            ? new Response('export let view = 1')
+            : new Response(null, { status: 404 }),
+        ),
     }),
   } satisfies Site
   let clock = {
@@ -59,6 +66,25 @@ test('public Site asks the route before sharing current release bytes', async ()
   assertEquals(await page?.text(), 'body { color: red }')
   assertStringIncludes(page?.headers.get(TAGS) ?? '', appTag(app.eid))
   assertEquals(asked, [app.source + '/style.css'])
+
+  // A script named by its compiled module is that module, kept for good.
+  let script = (name: string) =>
+    publicPage(
+      new Request(
+        pageAt('ada.yaks.app', '/boxes/view.ts', null, undefined, `?v=${name}`),
+      ),
+      site,
+      clock,
+    )
+  let module = await script(compiled)
+  assertEquals(await module?.text(), 'export let view = 1')
+  assertEquals(
+    module?.headers.get('content-type'),
+    'text/javascript; charset=utf-8',
+  )
+  assertStringIncludes(module?.headers.get(BROWSER) ?? '', 'immutable')
+  assertEquals((await script('f'.repeat(64)))?.status, 404)
+  assertEquals(asked.length, 1)
 
   for (
     let [access, worker, fence] of [
