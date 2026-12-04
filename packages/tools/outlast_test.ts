@@ -210,6 +210,19 @@ test('a call past patience is still running; the next joins it and hears how it 
   equal([r.begun(), keep.held.size], [1, 0])
 })
 
+test('calls are idle only once nothing runs and no handle is held', async () => {
+  let { c, call } = calls(memory(), 50)
+  let r = runs()
+  equal(call.idle(), true)
+  let first = call(r.run, 20)
+  await c.advance(20)
+  await first
+  equal(call.idle(), false)
+  r.end(body('deployed v42'))
+  await c.advance(0)
+  equal(call.idle(), true)
+})
+
 test('an answer nobody heard goes to the next call, once, then calls run again', async () => {
   let { c, call } = calls(memory(), 10)
   let r = runs()

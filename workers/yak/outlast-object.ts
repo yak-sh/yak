@@ -25,6 +25,7 @@ import {
   type Calls,
   type Ended,
   type Heard,
+  type Keep,
   KEPT,
   type KeptRun,
   outlasting,
@@ -161,9 +162,13 @@ let vocab = loadVocab([
 
 type Replay = { object: string; asked: Asked }
 
-/** The invocation host keeps issued handles in a private graph. */
+/** The invocation host keeps issued handles in a private graph. It is one
+ * per caller, tool and target (outlast-home.ts `homeOf`), and each run key
+ * it is asked under (`object`, the caller's arguments) has calls of its own:
+ * the run they join, and the answer of one nobody heard. */
 export class Outlast extends Durable {
-  #once: Calls<Replay>
+  #runs = new Map<string, Calls<Replay>>()
+  #calls: (object: string) => Calls<Replay>
   #receipts: ReturnType<typeof receipting>
   #env: Env
   #preview: ReturnType<typeof job<PreviewWork, PreparedPreview>> | undefined
@@ -189,10 +194,28 @@ export class Outlast extends Durable {
       (at) => this.clock.arm(at),
       time,
     )
-    this.#once = outlasting(this.keys, results, {
-      ...time,
-      report: (e) => caught(e, { request: 'keep tool result' }),
-    })
+    // A call that names no run key (`call` from a door before keys shared an
+    // object, to the object it named for one) reads where that object kept
+    // its unheard answer.
+    let kept = (object: string): Keep =>
+      !object ? this.keys : {
+        get: (key) => this.keys.get(`${object}:${key}`),
+        put: (key, value) => this.keys.put(`${object}:${key}`, value),
+        delete: (key) => this.keys.delete(`${object}:${key}`),
+      }
+    this.#calls = (object) => {
+      let calls = this.#runs.get(object)
+      if (calls) return calls
+      for (let [key, idle] of this.#runs) {
+        if (idle.idle()) this.#runs.delete(key)
+      }
+      calls = outlasting(kept(object), results, {
+        ...time,
+        report: (e) => caught(e, { request: 'keep tool result' }),
+      })
+      this.#runs.set(object, calls)
+      return calls
+    }
     this.#receipts = receipting(
       runResults<Receipt>(g, (at) => this.clock.arm(at), time),
       (e) => caught(e, { request: 'keep outlast receipt' }),
@@ -241,8 +264,11 @@ export class Outlast extends Durable {
           key,
           (attempt) => this.#invoke(object, asked, attempt, entered),
           (handle) =>
-            this.#once.recover(handle, asked.patience, (replay, changed) =>
-              this.#resume(replay, asked.who, changed)),
+            this.#calls(object).recover(
+              handle,
+              asked.patience,
+              (replay, changed) => this.#resume(replay, asked.who, changed),
+            ),
         ),
     )
   }
@@ -274,16 +300,21 @@ export class Outlast extends Durable {
   ) {
     let replay = { object, asked }
     if (asked.tool == 'code_mode') {
-      return this.#once(this.#script(replay), asked.patience, replay, before)
+      return this.#calls(object)(
+        this.#script(replay),
+        asked.patience,
+        replay,
+        before,
+      )
     }
     let tool = toolNamed(asked.tool)
     let run: Run = (doing) => ran(this.#env, asked, doing, { entered })
     let mode = replaying(tool)
     if (mode == 'repeat') {
-      return this.#once(run, asked.patience, replay)
+      return this.#calls(object)(run, asked.patience, replay)
     }
     if (mode == 'preparation') {
-      return this.#once(
+      return this.#calls(object)(
         (doing, beforeEffect) =>
           ran(this.#env, asked, doing, { beforeEffect, entered }),
         asked.patience,
@@ -293,7 +324,7 @@ export class Outlast extends Durable {
     }
     // Identical arguments can join an older run. Reserve this request
     // before joining, so a lost reply cannot turn it into a fresh action.
-    return this.#once(run, asked.patience, undefined, before)
+    return this.#calls(object)(run, asked.patience, undefined, before)
   }
 
   #resume(
@@ -318,18 +349,21 @@ export class Outlast extends Durable {
     }
   }
 
-  call(asked: Asked): Promise<Heard> {
+  /** A pickup of the run `object` keys, or a run of the tool there; a door
+   * that names no key asks the calls of an object named for one run. */
+  call(asked: Asked, object = ''): Promise<Heard> {
+    let calls = this.#calls(object)
     return this.enter(
       'call',
       () =>
         asked.pickup
-          ? this.#once.read(
+          ? calls.read(
             asked.pickup,
             asked.patience,
             asked.run,
             (replay, changed) => this.#resume(replay, asked.who, changed),
           )
-          : this.#once((doing) => ran(this.#env, asked, doing), asked.patience),
+          : calls((doing) => ran(this.#env, asked, doing), asked.patience),
     )
   }
 }

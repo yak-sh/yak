@@ -255,6 +255,9 @@ export type Calls<Replay = never> = {
     wait?: number,
     resume?: Resume<Replay>,
   ): Promise<Heard | undefined>
+  /** Nothing running and no run's handle held: forgetting these calls loses
+   * nothing their storage does not keep. */
+  idle(): boolean
 }
 
 /** One key's calls share a run, each waiting up to `patience`. The run
@@ -543,5 +546,6 @@ export let outlasting = <Replay = never>(
     let { late: _, ...heard } = picked
     return heard
   }
-  return Object.assign(ask, { read, recover })
+  let idle = () => !job && handles.size == 0
+  return Object.assign(ask, { read, recover, idle })
 }

@@ -262,8 +262,8 @@ export type Tool = {
   input: Shape
   // A tool that may take longer than a client waits for a call names the run
   // it joins ({@link runOf}): a door that lets calls outlast it (Ctx
-  // `outlast`) runs this one in the object for that key, one per caller
-  // (outlast.ts).
+  // `outlast`) runs this one as that key's run, in the caller's object for
+  // the tool and target (outlast.ts).
   outlasts?: (
     args: Args,
     ctx: Ctx,

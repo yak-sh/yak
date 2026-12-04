@@ -71,7 +71,7 @@ let outlasts = (
       }
       let object = objects.get(name)!
       return {
-        call: (asked) => object.call(asked),
+        call: (asked, key) => object.call(asked, key),
         invokeOperator: (target, key, asked) =>
           object.invokeOperator(target, key, asked),
         effect: (attempt) => object.effect(attempt),
@@ -526,7 +526,7 @@ test('a draft preview handle opens its page again after a restart cuts the brows
   }
 })
 
-test('app_deploy through the door runs in its object, one per arguments, and answers its release', async () => {
+test('app_deploy through the door runs in its caller’s object, each set of arguments a run of its own, and answers its release', async () => {
   let keys: string[] = []
   let k = await fresh({}, (env) => outlasts(env, (key) => keys.push(key)))
   try {
@@ -549,10 +549,11 @@ test('app_deploy through the door runs in its object, one per arguments, and ans
       await release('<h1>Two</h1>', { message: 'Two' }),
       `deployed ${space}/site v2`,
     )
-    // Each write's preview build has an object of its own beside these.
+    // Both runs were kept in the caller's one app_deploy object, so the
+    // second found it made.
     let deploys = keys.filter((key) => key.includes('|app_deploy|'))
     assertEquals(deploys.length, 2)
-    assertEquals(deploys[0] == deploys[1], false)
+    assertEquals(deploys[0], deploys[1])
   } finally {
     await k.stop()
   }

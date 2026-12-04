@@ -8,6 +8,7 @@ import type { Deferred } from '@yaks/workerd'
 import type { Caller } from '@yaks/egress'
 import { type Env, hasScriptBrowser } from '../env.ts'
 import type { ScriptAttempt } from '../outlast.ts'
+import { homeOf } from '../outlast-home.ts'
 import { entered, shelved } from './object-runtime.ts'
 
 // What a script's Worker is lent (code-runtime.ts `Lend`), the same for a
@@ -88,7 +89,7 @@ export let scriptClasses = (): Record<string, Deferred> => ({
       fetch: async (req: Request) => {
         if (attempt) {
           let objects = env.OUTLAST!
-          await objects.get(objects.idFromName(attempt.object)).effect(
+          await objects.get(objects.idFromName(homeOf(attempt.object))).effect(
             attempt.id,
           )
         }

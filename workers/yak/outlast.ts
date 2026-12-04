@@ -5,9 +5,10 @@
 // after it was asked, to a caller that had heard a timeout. A Worker cannot
 // finish work after it answers (`waitUntil` lends 30 s), so a tool that may
 // take longer than its caller waits (tools.ts `outlasts`) runs in a Durable
-// Object, one per caller, tool and arguments (index.ts `Outlast`), where pending
-// I/O keeps the object up until the work ends (wrangler.toml
-// `durable_object_io_tasks_prevent_eviction`).
+// Object, one per caller, tool and target (index.ts `Outlast`, outlast-home.ts),
+// where pending I/O keeps the object up until the work ends (wrangler.toml
+// `durable_object_io_tasks_prevent_eviction`). Each set of arguments is a run
+// of its own inside it.
 //
 // The door waits {@link PATIENCE} for it, and within that the answer is the
 // tool's own. Past it, the answer says the call is still running, and what it
@@ -26,6 +27,7 @@ import type { Caller } from './session.ts'
 import { reported } from './defects.ts'
 import { opened, seal } from './lib/token.ts'
 import { left } from './lib/waits.ts'
+import { homeOf } from './outlast-home.ts'
 
 export type OperatorScope = {
   space: string
@@ -49,7 +51,7 @@ export type Asked = {
 }
 
 type ToolRun = {
-  call(asked: Asked): Promise<Heard>
+  call(asked: Asked, object?: string): Promise<Heard>
   invoke(object: string, key: string, asked: Asked): Promise<Heard>
   invokeOperator(object: string, key: string, asked: Asked): Promise<Heard>
 }
@@ -83,7 +85,7 @@ let heardFrom = async (
   time: Clock,
   marks: string[],
 ): Promise<Heard> => {
-  let id = objects.idFromName(object)
+  let id = objects.idFromName(homeOf(object))
   let start = time.now()
   let patience = asked.patience ?? PATIENCE
   let next = () => ({
@@ -105,7 +107,7 @@ let heardFrom = async (
   let key = mint()
   let invoking = () =>
     send((stub) => {
-      if (asked.pickup) return stub.call(next())
+      if (asked.pickup) return stub.call(next(), object)
       // An older object ignores the Operator scope on the connector endpoint.
       if (asked.operator) return stub.invokeOperator(object, key, next())
       return stub.invoke(object, key, next())
@@ -129,7 +131,7 @@ let heardFrom = async (
       error.message !=
         'The RPC receiver does not implement the method "invoke".'
     ) throw error
-    return await send((stub) => stub.call(next()))
+    return await send((stub) => stub.call(next(), object))
   } finally {
     marks.push(`outlast_rpc;dur=${time.now() - start}`)
     // Like hops in Server-Timing, sends is a count, not a duration.
