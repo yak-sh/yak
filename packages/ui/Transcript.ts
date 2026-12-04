@@ -125,7 +125,7 @@ export let ChannelBadge: FunctionComponent<{
 }> = ({ of, label }) =>
   h(
     Transcript.Via,
-    { role: 'img', tabindex: 0, 'data-tip': label, 'aria-label': label },
+    { role: 'img', tabIndex: 0, 'data-tip': label, 'aria-label': label },
     h(Icon, { of }),
   )
 

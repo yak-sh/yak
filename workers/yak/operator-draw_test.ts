@@ -321,7 +321,9 @@ test('a room words came from is one line before them, drawn again alike from wha
   assertEquals(again.map((l) => l.id), [roomLine('barn'), 'said'])
   let message = parseHTML(renderToString(h(Fragment, null, again[1].node)))
     .document
-  let badge = message.querySelector('.Transcript_Meta .Transcript_Via')!
+  let badge = message.querySelector(
+    '.Transcript_Bubble > .Transcript_Via:first-child',
+  )!
   assertEquals(badge.getAttribute('data-tip'), 'By Discord · barn')
   assertEquals(badge.getAttribute('tabindex'), '0')
   assertEquals(badge.getAttribute('aria-label'), 'By Discord · barn')

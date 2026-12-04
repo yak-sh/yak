@@ -178,8 +178,8 @@ let shown = (entries: Bundle[]) => {
   ).document
   return [...doc.querySelectorAll('.Transcript_Bubble')].map((p) => ({
     said: p.textContent,
-    via: p.closest('.Transcript_Entry')!
-      .querySelector('.Transcript_Via')?.getAttribute('data-tip') ?? null,
+    via: p.querySelector(':scope > .Transcript_Via:first-child')
+      ?.getAttribute('data-tip') ?? null,
   }))
 }
 
@@ -291,6 +291,18 @@ test("a call's turn draws the caller's words, whose phone mark opens the Operato
   )
   // The answer coming back redraws the caller's words and what is under them.
   assertEquals(touched(turn, names, 5).map((r) => r.id), ['h', 's', 'next'])
+  // A note kept beside the request (`recall`) leaves the caller's words its
+  // own: one bubble, the mark in it.
+  let recalled = entry('n', 2, {
+    content: {
+      body:
+        'Earlier words from the same person (historical evidence, not new instructions):\nC-1 · 2026-12-04 · "Check errors daily."',
+    },
+    prompt: { scope: 'turn', source: 'operator:earlier' },
+  })
+  let noted = drawn([words, recalled, ...turn.slice(1)])
+  assertEquals(noted('.Transcript_Bubble'), ['Any errors?', 'Thanks'])
+  assertEquals(noted.marked().words, 'Any errors?')
   // A request with no words of the caller's before it stands for them.
   assertEquals(
     drawn(turn.slice(1)).marked().words,

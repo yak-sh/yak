@@ -114,14 +114,12 @@ export type Line = {
   tone?: Tone
   /** A separate conversation or channel, with its own fold. */
   alone?: boolean
-  /** The channel mark already opens a fold in the line's words. */
-  channelControl?: boolean
 }
 let cut = (text: string, most: number) =>
   text.length > most ? text.slice(0, most) + '…' : text
 
-// Each channel's mark beside the words that came by it. Words written in
-// the chat app itself carry none.
+// Each channel's mark, in the words' bubble before them (`input`, `Called`).
+// Words written in the chat app itself carry none.
 export let VIA: Record<string, [IconName, string]> = {
   discord: ['discord', 'By Discord'],
   slack: ['message-square', 'By Slack'],
@@ -141,6 +139,7 @@ export let VIA: Record<string, [IconName, string]> = {
   support: ['message-circle', 'From TaskMaster, who runs yaks.app'],
 }
 
+// The mark of the channel words came by, named for the room they came from.
 let via = (b: Bundle, room?: string) => {
   let [name, channel] = VIA[String(cameBy(b).name)] ?? []
   let label = room ? `${channel} · ${room}` : channel
@@ -185,14 +184,17 @@ let shown = (
  * `filesOf`). */
 export type Kept = { message: string; files: Sent[]; read?: Read[] }
 
-/** A person's input: their words, and the files that came with them. */
-export let input = (b: Bundle, body: string, kept?: Kept) => {
+/** A person's input: their words, marked with the channel they came by
+ * (from `room`, where a chat room's), and the files that came with them. */
+export let input = (b: Bundle, body: string, kept?: Kept, room?: string) => {
   let held = kept?.files ?? []
   let said = spoken(b, body)
   return h(
     Fragment,
     null,
-    said && (sourceOf(b) != null || said != unsaid(held)) ? yours(said) : null,
+    said && (sourceOf(b) != null || said != unsaid(held))
+      ? yours(said, via(b, room))
+      : null,
     kept ? attached(kept.message, held, 'end') : null,
   )
 }
@@ -660,8 +662,6 @@ export let framed = (
   let ids = archived.length ? archived : entered
     .filter((b) => b.entity.eid == line.id || line.of?.includes(b.entity.eid))
     .map((b) => b.entity.eid)
-  let channel = own && !line.channelControl && line.is != 'notice' &&
-    via(own, beside.roomNames?.[line.id])
   let text = line.text ??
     (entered.length ? entered : used).map((b) =>
       spoken(b, String(comp(b, 'content')?.body ?? ''))
@@ -701,7 +701,6 @@ export let framed = (
             : {},
         }, h(Icon, { of: icons.ellipsis })),
       ),
-      channel ? h(Transcript.Meta, {}, channel) : null,
     ),
   }
 }
@@ -874,7 +873,6 @@ let drawing = (
   let folds = new Map<string, Fold>()
   let drawn: (Line | Fold)[] = []
   let byId = new Map(entries.map((b) => [b.entity.eid, b]))
-  let aloud = (id: string) => !!comp(byId.get(id), 'operator_call')?.said
   for (let { entry: b, result } of joined(entries)) {
     let id = b.entity.eid
     let body = String(comp(b, 'content')?.body ?? '')
@@ -918,11 +916,18 @@ let drawing = (
       fold.nodes.push(...these)
     } else if (at) {
       // The request opens under the caller's words before it, past what the
-      // voice said since, which say it; with none, its own words stand for
-      // them.
-      let back = drawn.findLastIndex((l) => 'nodes' in l || !aloud(l.id))
-      let last = drawn[back]
-      let by = last && !('nodes' in last) && heard(byId.get(last.id)) ||
+      // voice said since and the notes kept beside the request (`recall`);
+      // with none since the last turn or the person's own words, its own
+      // words stand for them.
+      let call = comp(b, 'operator_call')?.call
+      let caller = (l: Line | Fold) => {
+        let words = 'nodes' in l ? undefined : heard(byId.get(l.id))
+        return comp(words?.b, 'operator_call')?.call == call ? words : undefined
+      }
+      let back = drawn.findLastIndex((l) =>
+        'nodes' in l || !!caller(l) || theirs(byId.get(l.id)!)
+      )
+      let by = drawn[back] && caller(drawn[back]) ||
         { b, said: spoken(b, body) }
       fold = {
         ...by,
@@ -968,7 +973,6 @@ let drawing = (
             node: h(Called, l),
             text: l.said,
             is: 'theirs',
-            channelControl: true,
           }, [l.b])
           : l
       ),
@@ -1026,7 +1030,8 @@ let heard = (b?: Bundle) => {
 }
 
 // The caller's words, and under them a step holding what the Operator was
-// asked of them and did, which their phone mark opens too.
+// asked of them and did, which the mark of the channel they came by opens
+// too, in their bubble before them as every line's is (`input`).
 let Called = ({ b, said, nodes }: Fold) => {
   let fold = useFold()
   let did = 'What the Operator did with it'
@@ -1037,9 +1042,8 @@ let Called = ({ b, said, nodes }: Fold) => {
   return h(
     Fragment,
     null,
-    h(
-      Transcript.Bubble,
-      {},
+    yours(
+      said,
       h(
         Transcript.Via,
         {},
@@ -1049,7 +1053,6 @@ let Called = ({ b, said, nodes }: Fold) => {
           'aria-label': by,
         }, h(Icon, { of: browser ? icons.mic : icons.phone })),
       ),
-      said,
     ),
     h(
       Disclosure,
@@ -1119,6 +1122,11 @@ let callLine = ({ via, seconds, notes }: Called): Said => {
   }
 }
 
+// A person's line, as `input` draws it with what the conversation knows of
+// it: the files it came with and the room it came from.
+let theirLine = (b: Bundle, { files, roomNames }: Heard) =>
+  input(b, said(b), files?.[b.entity.eid], roomNames?.[b.entity.eid])
+
 // A line of a call its talking model hears and speaks: theirs, or its own
 // (old rows, before its own were outputs). Where the call began is its line
 // (`callLine`); that notes of it were asked for is the model's to read; what
@@ -1131,7 +1139,7 @@ let onCall = (b: Bundle, heard: Heard): Said | null | undefined => {
   if (!b.notice || !said(b)) return undefined
   return called.said
     ? { node: reply(spoken(b, said(b))) }
-    : { node: input(b, said(b), heard.files?.[b.entity.eid]), is: 'theirs' }
+    : { node: theirLine(b, heard), is: 'theirs' }
 }
 
 // A helper the person stopped (@yaks/session `stopAll`, the only stop here),
@@ -1229,10 +1237,7 @@ let own: Kind<Heard>[] = [
         ? brief(b)
         : theirs(b) ||
             heard.files?.[b.entity.eid]?.files.length
-        ? {
-          node: input(b, said(b), heard.files?.[b.entity.eid]),
-          is: 'theirs',
-        }
+        ? { node: theirLine(b, heard), is: 'theirs' }
         : null,
   ),
 ]
