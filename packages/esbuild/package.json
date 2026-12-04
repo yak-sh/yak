@@ -8,6 +8,7 @@
     "./compile": "./compile.ts",
     "./unpack": "./unpack.ts",
     "./strip": "./strip.ts",
+    "./file": "./file.ts",
     "./dependencies": "./dependencies.ts"
   },
   "license": "Apache-2.0",

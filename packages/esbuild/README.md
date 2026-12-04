@@ -15,10 +15,13 @@ deciding does not:
   handed every file it reads and holds no binding and no secret.
 
 And `./strip`, sucrase reading TypeScript and JSX as JavaScript for the walk,
-which a host whose upload cannot carry sucrase reaches elsewhere (yaks.app's
-kernel asks its compiler Worker); `./unpack`, the host's when it fills an npm
-package's home (below); and `./dependencies`, `dependencies` and `Unplanned`
-alone, for a host that reads an app's package.json without walking its modules.
+and `compiled`, one module as a browser runs it, which a host whose upload
+cannot carry sucrase reaches elsewhere (yaks.app's kernel asks its compiler
+Worker); `./file`, the name a compiled module is kept under and `compiledFiles`,
+which compiles only what nobody kept (below); `./unpack`, the host's when it
+fills an npm package's home (below); and `./dependencies`, `dependencies` and
+`Unplanned` alone, for a host that reads an app's package.json without walking
+its modules.
 
 An **ask** (`Ask`) is what a compile is handed: the text of every file it reads,
 and the entries to build. An **answer** (`Answer`) is what it returns: one
@@ -53,6 +56,24 @@ module per entry, the lock, and any errors, each a line an agent can act on.
 - `compile(ask, catalog, origin)`, from `./compile`, builds what an ask names
   and answers. It never throws for the app's own mistakes, which are the
   answer's `errors`.
+
+## A file at a time
+
+`compiled(path, source, {jsxImportSource})` (`./strip`) is one module as a
+browser runs it: TypeScript and JSX stripped, its imports as written, its lines
+where they were, so a stack trace names the source line. Automatic JSX comes
+from `jsxImportSource`, classic `React.createElement` without one. It does not
+minify: the lines are what a trace reads, and HTTP compression takes most of the
+whitespace.
+
+`compiledName(path, source, options)` (`./file`) names the output: the digest of
+the compiler's version (`COMPILER`), the file's kind, the options and the
+source. The same source compiles to the same name in any app at any path, so a
+host keeps each output once for everyone.
+`compiledFiles(files, keep, compile,
+{known})` names every file and compiles
+only output `keep` lacks; `known`, the names the release before used, is taken
+without asking.
 
 ## The compile
 

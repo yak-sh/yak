@@ -14,9 +14,11 @@
 // Worker with no container woken: the kernel's module walk and code mode
 // call `strip` over the binding, so sucrase is in this upload and not the
 // kernel's, whose every isolate compiles all it uploads (../esbuild.ts
-// `stripping`, T-133988).
+// `stripping`, T-133988), and compiles a module on its own the same way
+// (`compiled`, D-499).
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
-import { strip } from '@yaks/esbuild/strip'
+import { compiled, strip } from '@yaks/esbuild/strip'
+import type { FileOptions } from '@yaks/esbuild/file'
 import { forwarded } from '../../../packages/esbuild/forward.ts'
 import { compiler } from '../../../packages/esbuild/container.ts'
 import { shelf, shelving } from './shelf.ts'
@@ -75,5 +77,11 @@ export default class extends WorkerEntrypoint {
 
   strip(path: string, source: string): string | Promise<string> {
     return strip(path, source)
+  }
+
+  // One module compiled on its own for the browser (@yaks/esbuild/file), for
+  // a host that keeps the output under its name.
+  compiled(path: string, source: string, options: FileOptions): string {
+    return compiled(path, source, options)
   }
 }
