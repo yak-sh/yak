@@ -103,7 +103,7 @@ let native = [
     using: {},
   },
   { entity: { eid: 'agent' }, session: { id: 'agent' } },
-  { entity: { eid: 'person' }, doc: { title: 'Person' } },
+  { entity: { eid: 'person' }, person: {}, doc: { title: 'Person' } },
 ]
 
 test('the bus reads nothing while the graph is quiet and says what is written at once', async () => {
@@ -111,7 +111,7 @@ test('the bus reads nothing while the graph is quiet and says what is written at
     ...native,
     {
       entity: { eid: 'mine' },
-      task: {},
+      doc: {},
       $actor: { by: 'native', via: 'native' },
     },
     { entity: { eid: 'knock' }, knock: { target: 'native' } },
@@ -299,15 +299,15 @@ test('the hook door reads what its session is owed and what was written since, n
   let d = await door([
     { entity: { eid: 'outside' }, session: { id: 'outside' } },
     { entity: { eid: 'agent' }, session: { id: 'agent' } },
-    { entity: { eid: 'person' }, doc: { title: 'Person' } },
+    { entity: { eid: 'person' }, person: {}, doc: { title: 'Person' } },
     {
       entity: { eid: 'mine' },
-      task: {},
+      doc: {},
       $actor: { by: 'outside', via: 'outside' },
     },
     {
       entity: { eid: 'theirs' },
-      task: {},
+      doc: {},
       $actor: { by: 'agent', via: 'agent' },
     },
     { ...human('first', 'mine'), $actor: { by: 'person', via: 'person' } },
@@ -329,10 +329,10 @@ test('the hook door reads what its session is owed and what was written since, n
 test('at the end of a turn, what is owed blocks the stop as its reason, and then the turn may end', async () => {
   let d = await door([
     { entity: { eid: 'outside' }, session: { id: 'outside' } },
-    { entity: { eid: 'person' }, doc: { title: 'Person' } },
+    { entity: { eid: 'person' }, person: {}, doc: { title: 'Person' } },
     {
       entity: { eid: 'mine' },
-      task: {},
+      doc: {},
       $actor: { by: 'outside', via: 'outside' },
     },
   ])
