@@ -20,7 +20,7 @@ import type { Clock } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
 import type { Wait } from './lib/waits.ts'
 import { apart, elapsed, heard, hop, WAITS, writing } from './lib/hops.ts'
-import { background, caught, defect, filing } from './defects.ts'
+import { background, caught, defect, filing, reported } from './defects.ts'
 import { behind, refuses, settled, stamp } from './running.ts'
 import { confirmedRefusal } from './query-line.ts'
 import { borrows } from '@yaks/reach'
@@ -556,7 +556,7 @@ export let storeOf = (
       clock,
     )
   }
-  return resending(doorOf(open, name, app), {
+  return relaying(resending(doorOf(open, name, app), {
     report: (e, path) =>
       defect(e, { request: `store ${path.split('?')[0]}`, store: name }),
     // Report a store still behind under the word it refused. A resend the
@@ -579,5 +579,36 @@ export let storeOf = (
       return answer
     },
     wait,
-  })
+  }))
 }
+
+/** A store's answer it filed where it failed (@yaks/api `FILED`) is that one
+ * occurrence: whatever a caller's reader throws on it relays it, and no
+ * caller's catch files it again (defects.ts `reported`, meta.ts `answered`). */
+let relaying = (door: Door): Door =>
+  Object.assign(
+    (...args: Parameters<Door>) => door(...args),
+    {
+      consume: <T>(
+        path: string,
+        read: (response: Response) => T | Promise<T>,
+        init?: RequestInit | Request,
+        headers?: Record<string, string>,
+        options?: Call,
+      ) =>
+        door.consume(
+          path,
+          async (answer) => {
+            try {
+              return await read(answer)
+            } catch (error) {
+              if (answer.headers.has(FILED)) reported(error)
+              throw error
+            }
+          },
+          init,
+          headers,
+          options,
+        ),
+    },
+  )

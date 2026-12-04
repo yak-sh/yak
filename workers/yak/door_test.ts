@@ -20,12 +20,45 @@ import { retry as retryWrite } from './write-log.ts'
 import { counts, tallying } from './lib/hops.ts'
 import { directory } from './directory.ts'
 import { EPOCH } from './directory-copy.ts'
+import { caught, within } from './defects.ts'
+import { FILED } from '@yaks/api/refuse'
+import type { Bundle } from '@yaks/graph'
 
 // Every store door here sends again without pausing.
 let storeOf = (answers: Answer[], name = 'jeff') => {
   let ns = namespace(answers)
   return { ns, store: door(ns, name, undefined, () => Promise.resolve()) }
 }
+
+// A caller that throws its own error on a store's 504 and catches it, as the
+// People page reads each app's role definitions (directory.ts `appRoleRows`).
+let rethrown = async (filed: boolean) => {
+  let reports: Bundle[] = []
+  let time = clock()
+  let env = {
+    ERRORS: {
+      send: (rows: Bundle[]) => (reports.push(...rows), Promise.resolve()),
+    },
+  }
+  let { store } = storeOf([
+    new Response('{}', { status: 504, headers: filed ? { [FILED]: '1' } : {} }),
+  ])
+  await within(env, {}, async () => {
+    try {
+      await store.consume('/query', (r) => {
+        throw new Error(`Role definitions: ${r.status}`)
+      })
+    } catch (error) {
+      caught(error, { request: 'People role definitions' })
+    }
+  }, time)
+  await time.advance(10_000)
+  return reports.filter((row) => row.exception).length
+}
+
+test('an error thrown on an answer the store filed is not filed again', async () => {
+  assertEquals([await rethrown(true), await rethrown(false)], [0, 1])
+})
 
 test('a request sums statement counts from each store response', async () => {
   let tally = new Map<string, number>()
