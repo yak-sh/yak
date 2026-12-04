@@ -20,8 +20,20 @@ export type Asset = {
   public?: true
   /** Local paths consulted when rewriting a stylesheet or module. */
   links?: string[]
+  /** The compiled module a script loads as (@yaks/esbuild/file), at its own
+   * path, its imports as written: a script that has one is never
+   * rewritten. */
+  module?: string
+  /** At `IMPORTS`: what a page's import map names for bare specifiers. */
+  imports?: Record<string, string>
+  /** At `IMPORTS`: the pattern exports the release's scripts import. */
+  subpaths?: string[]
 }
 export type Assets = Record<string, Asset>
+
+/** Where a release's assets say what its pages' import maps name for bare
+ * specifiers (`Asset.imports`): a release's own file, never served. */
+export let IMPORTS = BUILT + 'imports.json'
 
 export let encoded = (path: string) =>
   path.split('/').map(encodeURIComponent).join('/')
@@ -51,7 +63,11 @@ export let publicPath = (config: Serving, path: string): boolean =>
 
 // The serving folder and compiled output use the same paths as the files
 // door. The configured worker and the platform's private files stay inside.
-let browserFiles = (files: Files, config: Serving) => {
+let browserFiles = (
+  files: Files,
+  config: Serving,
+  modules: Record<string, string> = {},
+) => {
   let root = rootOf('', config).slice(1)
   let folder = root ? root + '/' : ''
   let keys = new Map<string, Asset>()
@@ -66,8 +82,9 @@ let browserFiles = (files: Files, config: Serving) => {
       shadowed || key == (config.main ?? WORKER) || inside('/' + path) ||
       path.startsWith('api/') || decoded('/' + encoded(path)) == null
     ) continue
+    let module = !resource && script.test(path) ? modules[key] : undefined
     let built = !resource && script.test(path) && files[BUILT + key]
-    let type = mimeOf(built ? 'compiled.js' : path)
+    let type = mimeOf(built || module ? 'compiled.js' : path)
     if (type.startsWith('text/html')) continue
     let original = built || sha
     let open = publicPath(config, path)
@@ -76,13 +93,14 @@ let browserFiles = (files: Files, config: Serving) => {
       original,
       type,
       ...open ? { public: true } : {},
+      ...module ? { module } : {},
     })
   }
   return keys
 }
 
 let rewritten = (asset: Asset): boolean =>
-  asset.type.startsWith('text/css') || moduleAsset(asset)
+  asset.type.startsWith('text/css') || moduleAsset(asset) && !asset.module
 
 /** Files whose stored content address also names the browser's bytes. */
 export let plainAssets = (files: Files, config: Serving): Assets =>
@@ -132,7 +150,9 @@ let scriptUrls = (code: string, refs: Link[], move: (ref: string) => string) =>
   }, code)
 
 /** Name the browser's files bottom-up. Only CSS and JS need to be read.
- * Cycles and scripts that resolve paths at runtime keep the release tree. */
+ * Cycles and scripts that resolve paths at runtime keep the release tree.
+ * A script `modules` names, by its path from the app's root, is that
+ * compiled module, its imports as written, and is not read. */
 // How many reads go ahead of the walk: as many as a Worker keeps open at once.
 let AHEAD = 6
 
@@ -142,8 +162,9 @@ export let fingerprints = async (
   read: (sha: string) => Promise<string | null>,
   write: (text: string) => Promise<string>,
   previous: Assets = {},
+  modules: Record<string, string> = {},
 ): Promise<Assets> => {
-  let candidates = browserFiles(files, config)
+  let candidates = browserFiles(files, config, modules)
   let unchanged = (path: string, file: Asset) => {
     let prior = Object.hasOwn(previous, path) ? previous[path] : undefined
     return prior?.original == file.original && prior.type == file.type

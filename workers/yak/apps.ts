@@ -238,6 +238,7 @@ import {
   immutable,
   keepable,
   loadsAsset,
+  moduleAt,
   NAMED_CLIENT,
   passed,
   publicRead,
@@ -968,6 +969,7 @@ let asset = (
   return appFile(req, path, at, c, {
     cache: keeping(app),
     fromWorker: bearing(req),
+    module: (name) => files.door(env).fetch(new Request(moduleAt(name))),
     rooted: !!app.rooted,
     shared: sharedFiles(app),
     read: (name, range, method, asset) =>

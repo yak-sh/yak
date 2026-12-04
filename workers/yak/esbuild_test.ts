@@ -14,7 +14,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import type { Answer, Ask } from '@yaks/esbuild'
-import { compiled, strip } from '@yaks/esbuild/strip'
+import { compiled, compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import {
   type FileOptions,
   MODULES,
@@ -66,6 +66,7 @@ let catalog: Catalog = {
 let scenario = async (
   compile: (ask: Ask) => Partial<Answer> | Response = () => ({}),
   compiler = true,
+  vars: Partial<Env> = {},
 ) => {
   let asks: Ask[] = []
   let ESBUILD = {
@@ -92,11 +93,13 @@ let scenario = async (
       })
     },
     strip,
+    compiled: compiledFile,
   }
   let p = platform('a probe secret', {
     CF_ACCOUNT: 'acct',
     CF_WORKERS_TOKEN: 'a-token',
     ...(compiler ? { ESBUILD } : {}),
+    ...vars,
   } as Partial<Env>, catalog)
   let { dir } = await seeded(p.env, 'public', p.dir)
   let ctx = { env: p.env, dir, person: ADA } as Ctx
@@ -1450,5 +1453,37 @@ test("a deploy's bare imports are what its scripts import, and a subpath no expo
   await assertRejects(
     () => packageEntries(p.env, 'three', '1.0.0', undefined, 'three/x.js'),
     Unexported,
+  )
+})
+
+test('a space trying modules releases each script as its own, named in the page map', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts': "import { n } from './lib/n.ts'\nlet m: number = n",
+    'lib/n.ts': 'export let n: number = 1',
+  })
+  await s.tool('app_deploy')
+  // No container: each script compiled on its own.
+  assertEquals(s.asks, [])
+  let page = await (await s.response('')).text()
+  let map = JSON.parse(
+    /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+  ).imports
+  let main = map['/cookbook/main.ts'], lib = map['/cookbook/lib/n.ts']
+  assert(/^\/cookbook\/main\.ts\?v=[a-f0-9]{64}$/.test(main), main)
+  assert(/^\/cookbook\/lib\/n\.ts\?v=[a-f0-9]{64}$/.test(lib), lib)
+  assertStringIncludes(page, `src="${main}"`)
+  // A module answers at its own path, its imports as written.
+  let got = await s.response(lib.slice('/cookbook/'.length))
+  assertEquals(
+    [got.headers.get('content-type'), await got.text()],
+    ['text/javascript; charset=utf-8', 'export let n = 1'],
+  )
+  assertStringIncludes(
+    await (await s.response(main.slice('/cookbook/'.length))).text(),
+    "from './lib/n.ts'",
   )
 })

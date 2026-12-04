@@ -184,6 +184,14 @@ export let fileAt = (
 export let blobAt = (eid: string, sha: string): string =>
   generation(`https://files.invalid/blob/${eid}/${sha}`)
 
+/** Where Files keeps a compiled module (@yaks/esbuild/file), by its name:
+ * the same bytes for every app that holds its source, so no app is in the
+ * key. The gateway checks access to the app that asked before it asks.
+ */
+/// moduleAt('ab') -> 'https://files.invalid/modules/ab.js?g=4'
+export let moduleAt = (name: string): string =>
+  generation(`https://files.invalid/modules/${name}.js`)
+
 /** Where Files keeps an object the platform keeps about an app under a name
  * written once, such as a release's declaration. Where in the bucket it lives
  * is told beside the key, as a blob's is. */

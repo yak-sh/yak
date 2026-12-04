@@ -72,7 +72,8 @@ import type { Rows } from './draft-merge.ts'
 import { configured, deployWorker } from './deploy_worker.ts'
 import { retirementLetter } from './durable-retirement.ts'
 import { type Config, sourceOf } from './wrangler_app.ts'
-import { compiled } from './esbuild.ts'
+import { compiled, hashedModules, hashing } from './esbuild.ts'
+import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { bindingLines, bindings, boundOf } from './bindings.ts'
 import {
   bodyOf,
@@ -1862,8 +1863,34 @@ let published = async (
         platformPath,
       ))
   broken.catch(() => {})
+  // A space trying modules of their own (D-499) releases each script as one,
+  // and packages from /__m/, without the compiler's container, when its lock
+  // pins every package it names and it has no worker to bundle.
+  let hashed = kept || scripted || !hashing(ctx.env, space)
+    ? null
+    : await c.time('modules', async () => {
+      let before = standing.source
+        ? await assetsIn(blobs, standing.source).catch(() => ({} as Assets))
+        : {}
+      let decode = (bytes: Uint8Array | null) =>
+        bytes && new TextDecoder().decode(bytes)
+      return await hashedModules(
+        ctx.env,
+        files.manifest(),
+        async (path) => decode(await bytesAt(path)),
+        {
+          modules: Object.fromEntries(
+            Object.entries(before).flatMap(([path, a]) =>
+              a.module ? [[path, a.module]] : []
+            ),
+          ),
+          imports: {},
+          subpaths: before[IMPORTS]?.subpaths ?? [],
+        },
+      )
+    })
   // Compile in the private release candidate. A failure leaves serving alone.
-  let made = kept ? { lines: [] } : await c.time(
+  let made = kept || hashed ? { lines: [] } : await c.time(
     'compile',
     () =>
       compiled(
@@ -1892,7 +1919,13 @@ let published = async (
   // serves are kept for the pages open on it (release.ts `departed`).
   let snapshot = c.time(
     'snapshot',
-    () => files.finish(parsed.config, standing.source),
+    () =>
+      files.finish(
+        parsed.config,
+        standing.source,
+        undefined,
+        hashed ?? undefined,
+      ),
   )
   snapshot.catch(() => {})
   let [

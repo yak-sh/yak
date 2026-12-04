@@ -39,3 +39,4 @@ export {
 } from './plan.ts'
 export { homeOf, REGISTRY, type Tarball } from './home.ts'
 export { type Pins, pins } from './lock.ts'
+export { type Catalog, seed } from './platform.ts'

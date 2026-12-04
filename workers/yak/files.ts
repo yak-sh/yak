@@ -14,6 +14,7 @@ import { type Clock, clock, timed } from './timing.ts'
 // gateway and the named Files entrypoint use the same local cache.
 import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
 import { filesIn } from './release.ts'
+import { servedModule } from '@yaks/esbuild/file'
 import { rangedOpen, type Representation } from '@yaks/blob'
 import { servable } from '@yaks/blob/upload'
 import {
@@ -624,6 +625,12 @@ let fileFetch = (req: Request, env: Env, c: Clock): Promise<Response> => {
   }
   if (url.pathname.startsWith('/blob/')) return blob(req, env, url.pathname)
   if (url.pathname.startsWith('/kept/')) return kept(req, env, url.pathname)
+  if (url.pathname.startsWith('/modules/')) {
+    return servedModule(
+      r2RawObjects(env.BLOBS),
+      url.pathname.slice('/modules/'.length),
+    ).then((r) => r ?? new Response('not found', { status: 404 }))
+  }
   if (url.pathname.startsWith('/servable/')) {
     return serves(req, env, url.pathname)
   }

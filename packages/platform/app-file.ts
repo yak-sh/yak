@@ -39,7 +39,20 @@ type PageFiles = {
   guide?: { title: string; address: string; read: ReadPartial }
   sandbox?: () => Promise<string>
   openPage?: () => void
+  /** A compiled module by its name (@yaks/esbuild/file), for a script asked
+   * for at its path with `?v=` naming it. */
+  module?: (name: string) => Promise<Response>
 }
+
+// A compiled module's name, as `?v=` names it at its source's path.
+let MODULE = /^[a-f0-9]{64}$/
+
+/** The address a script is loaded at as the compiled module `name`: its
+ * own path, so the imports it was written with resolve beside it, and the
+ * name in its query, which no other version of it shares. */
+/// moduleAddress('/app/view.ts', 'ab') -> '/app/view.ts?v=ab'
+export let moduleAddress = (path: string, name: string): string =>
+  `${path}?v=${name}`
 
 export let pageTag = async (page: string) =>
   `W/"${(await digest(page)).slice(0, 32)}"`
@@ -165,10 +178,31 @@ export let appFile = async (
     guide,
     sandbox,
     openPage,
+    module,
   }: PageFiles,
 ) => {
   let decoded = decodedPath(path)
   if (decoded == null || fence.inside(decoded)) return missing()
+  let named = new URL(req.url).searchParams.get('v') ?? ''
+  if (
+    module && MODULE.test(named) && fence.script.test(decoded) &&
+    (req.method == 'GET' || req.method == 'HEAD')
+  ) {
+    let got = await c.time('module', () => module(named))
+    if (got.status != 200) {
+      await got.body?.cancel()
+      return missing()
+    }
+    return new Response(req.method == 'HEAD' ? null : got.body, {
+      headers: {
+        'content-type': 'text/javascript; charset=utf-8',
+        'cache-control': shared
+          ? 'public, max-age=31536000, immutable'
+          : 'private, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+      },
+    })
+  }
   // Asked beside the page's bytes, not before them: no page waits on it.
   let gone = fence.page(path) ? redirected(req, read, cache, decoded, at) : null
   gone?.catch(() => {})

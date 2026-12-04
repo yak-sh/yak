@@ -15,9 +15,11 @@ import {
   type Asset,
   type Assets,
   fingerprints,
+  IMPORTS,
   PACKAGES,
   plainAssets,
 } from '@yaks/platform/fingerprint'
+import type { Hashed } from './esbuild.ts'
 import { rootOf, type Serving, serving } from '@yaks/platform/files'
 import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
 import { elapsed } from './lib/hops.ts'
@@ -288,6 +290,7 @@ let withAssets = async (
   files: Files,
   config: Serving,
   previous: Index | null,
+  hashed?: Hashed,
 ) => {
   let prior = previous ? assetsOf(previous) : {}
   let pinned = new Set(Object.values(prior).map(({ sha }) => sha))
@@ -303,7 +306,27 @@ let withAssets = async (
     if (!pinned.has(sha)) await raw.put(addressed(sha), bytes)
     return sha
   }
-  let assets = await fingerprints(files, config, read, write, prior)
+  let assets = await fingerprints(
+    files,
+    config,
+    read,
+    write,
+    prior,
+    hashed?.modules,
+  )
+  // What the pages' maps name for bare specifiers, a file of the release's
+  // own that no address serves.
+  if (hashed) {
+    let { imports, subpaths } = hashed
+    files[IMPORTS] = await write(JSON.stringify({ imports, subpaths }))
+    assets[IMPORTS] = {
+      sha: files[IMPORTS],
+      original: files[IMPORTS],
+      type: 'application/importmap+json',
+      imports,
+      subpaths,
+    }
+  }
   let folder = rootOf('', config)
   let index: Index = Object.fromEntries(
     Object.entries(files).map((
@@ -311,10 +334,10 @@ let withAssets = async (
     ) => [path, { key: addressed(sha), sha }]),
   )
   for (let [path, asset] of Object.entries(assets)) {
-    let key =
-      path.startsWith('__packages/') && Object.hasOwn(files, BUILT + path)
-        ? BUILT + path
-        : `${folder}/${path}`.slice(1)
+    let key = path == IMPORTS ||
+        path.startsWith('__packages/') && Object.hasOwn(files, BUILT + path)
+      ? path.startsWith('__packages/') ? BUILT + path : path
+      : `${folder}/${path}`.slice(1)
     index[key].asset = { ...asset, path }
   }
   return { index, scans }
@@ -551,9 +574,10 @@ export let staged = (
     config: Serving = {},
     previous?: string | null,
     texts?: Record<string, string>,
+    hashed?: Hashed,
   ): Promise<{ files: Files; index: Index | null }> => {
     let prior = previous ? await atRelease(raw, previous) : null
-    let assets = await withAssets(reader, files, config, prior)
+    let assets = await withAssets(reader, files, config, prior, hashed)
     let seen = alike(assets.index, [prior, built])
     let index = await checkedIndex(
       reader,

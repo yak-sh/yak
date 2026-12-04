@@ -1,7 +1,7 @@
 // A release's browser address: local static references in its page and the
 // versioned path that resolves them belong to the same mount. Which release
 // an address names is @yaks/platform/versions' (`releaseId`, `assetPath`).
-import type { Assets } from './fingerprint.ts'
+import { type Assets, encoded, IMPORTS } from './fingerprint.ts'
 import { esc } from './escape.ts'
 import { installFile } from './install-icons.ts'
 import type { LinkRewriter } from './page-links.ts'
@@ -59,7 +59,13 @@ let versioned = (
   assets: Assets = {},
 ) => {
   let { path, url } = found
-  let sha = Object.hasOwn(assets, decoded(path)) && assets[decoded(path)].sha
+  let asset = Object.hasOwn(assets, decoded(path)) && assets[decoded(path)]
+  // A compiled module loads at its own path, so what it imports as written
+  // resolves beside it, and the page's map names each (`imported`).
+  if (asset && asset.module) {
+    return `${mount}${path}?v=${asset.module}${url.hash}`
+  }
+  let sha = asset && asset.sha
   return `${mount}api/assets/${sha || release}/${path}${url.search}${url.hash}`
 }
 
@@ -248,6 +254,17 @@ let imported = (
       )
       if (next == ref) continue
       imports[resolved(ref, base)] = next
+    }
+  }
+  // A release of compiled modules: each at its own path, named, and every
+  // bare specifier its modules import at its package's module.
+  for (let [path, asset] of Object.entries(assets)) {
+    if (path == IMPORTS) Object.assign(imports, asset.imports)
+    else if (asset.module) {
+      modules = true
+      imports[`${mount}${encoded(path)}`] = `${mount}${
+        encoded(path)
+      }?v=${asset.module}`
     }
   }
   if (modules) {

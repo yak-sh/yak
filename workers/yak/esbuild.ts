@@ -26,9 +26,17 @@
 // for the walk that plans a compile, and for code mode's scripts.
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
-import { packageOf, pins, plan, Unplanned } from '@yaks/esbuild'
+import {
+  type Catalog,
+  packageOf,
+  pins,
+  plan,
+  seed,
+  Unplanned,
+} from '@yaks/esbuild'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
 import {
+  bareMap,
   compiledFiles,
   type FileOptions,
   keptIn,
@@ -50,6 +58,7 @@ import { background, caught } from './defects.ts'
 import { Unsent } from '@yaks/host/senders'
 import { type Ctx, refuse } from './tool.ts'
 import { BUILT, type Files, LOCK, own } from '@yaks/platform/versions'
+import { script } from '@yaks/platform/files'
 import { digest } from '@yaks/graph/sha256'
 import { type Config, sourceOf } from './wrangler_app.ts'
 import { url } from '@yaks/platform/host'
@@ -428,6 +437,115 @@ let packagesNamed = async (
         e instanceof Unexported ? undefined : caught(e, { ...tags, spec })
       )
     }
+  }
+}
+
+// The catalog as data, once per isolate, as its text is (`CATALOG`).
+let catalogsRead = new WeakMap<Env['ASSETS'], Catalog>()
+let catalogOf = (env: Env): Promise<Catalog> =>
+  sharing(catalogsRead, env.ASSETS, async () => JSON.parse(await CATALOG(env)))
+
+/** Whether `space`'s apps release their scripts as modules of their own
+ * (`HASHED_MODULES_SPACES`). */
+export let hashing = (env: Env, space: Pick<Space, 'slug'>): boolean =>
+  (env.HASHED_MODULES_SPACES ?? '').split(',').map((s) => s.trim())
+    .includes(space.slug)
+
+/** A release's scripts as modules of their own (D-499): each script's
+ * compiled module name, by its path from the app's root, and what its pages'
+ * map names for bare specifiers. `subpaths` are the pattern exports its
+ * scripts import, carried to the next release, which reads only the scripts
+ * no release before compiled. */
+export type Hashed = {
+  modules: Record<string, string>
+  imports: Record<string, string>
+  subpaths: string[]
+}
+
+/** Compile `files`' scripts one at a time, each once for the platform, read
+ * by path with `read`, and
+ * the packages its lock pins and the toolkit packages it names, each once
+ * for the platform. `previous` is what the release before kept, whose
+ * modules are taken at their word. Null when the lock does not pin every
+ * package the app names: the compiler's container installs them first. */
+export let hashedModules = async (
+  env: Env,
+  files: Files,
+  read: (path: string) => Promise<string | null>,
+  previous: Hashed | null = null,
+): Promise<Hashed | null> => {
+  let text = async (path: string) => {
+    if (!Object.hasOwn(files, path)) return null
+    let got = await read(path)
+    if (got == null) throw new Error(`release bytes of ${path} are missing`)
+    return got
+  }
+  let [pkg, lock, catalog] = await Promise.all([
+    text('package.json'),
+    text(LOCK),
+    catalogOf(env),
+  ])
+  let setup = seed(pkg == null ? {} : { 'package.json': pkg }, catalog)
+  let pinned = pins(lock)
+  if (Object.keys(setup.dependencies).some((name) => !pinned[name])) {
+    return null
+  }
+  let scripts = own(Object.keys(files)).filter((path) =>
+    script.test(path) && !path.startsWith('node_modules/')
+  )
+  let known = new Set(Object.values(previous?.modules ?? {}))
+  let named = await compiledModules(
+    env,
+    scripts.map((path) => ({
+      path,
+      address: files[path],
+      read: async () => (await text(path))!,
+    })),
+    { jsxImportSource: setup.jsxImportSource },
+    known,
+  )
+  let fresh = await Promise.all(
+    scripts.filter((path) => !known.has(named.get(path)!))
+      .map(async (path) => [path, (await text(path))!] as const),
+  )
+  let packages: [string, string, Toolkit?][] = [
+    ...Object.entries(pinned),
+    ...Object.entries(setup.platform).map(([name, version]) =>
+      [name, version, catalog[name]] as [string, string, Toolkit]
+    ),
+  ]
+  let kept = await Promise.all(
+    packages.map(([name, version, toolkit]) =>
+      packageEntries(env, name, version, toolkit)
+    ),
+  )
+  let wanted = new Set([
+    ...bareIn(Object.fromEntries(fresh)),
+    ...previous?.subpaths ?? [],
+  ])
+  let subpaths = (await Promise.all(
+    [...wanted].map(async (spec) => {
+      let at = packages.findIndex(([name]) => name == packageOf(spec))
+      if (at < 0 || spec in kept[at].entries) return []
+      let [name, version, toolkit] = packages[at]
+      try {
+        return [
+          [spec, await packageEntries(env, name, version, toolkit, spec)],
+        ] as const
+      } catch (e) {
+        if (e instanceof Unexported) return []
+        throw e
+      }
+    }),
+  )).flat()
+  return {
+    modules: Object.fromEntries(named),
+    imports: bareMap(
+      [...kept, ...subpaths.map(([, got]) => got)],
+      setup.aliases,
+      url(env),
+    ),
+    subpaths: subpaths.map(([spec]) => spec).sort(),
   }
 }
 

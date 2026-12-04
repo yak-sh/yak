@@ -261,3 +261,42 @@ export let servedModule = async (
     },
   })
 }
+
+/** What a page's import map names for the bare specifiers its modules
+ * import: each entry of each package an app's release uses (`packages`, as
+ * `keptPackage` keeps them), at `origin` + `MODULES_AT`, and each alias its
+ * renderer gives (`react` for `preact/compat`) at its target's address.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   bareMap(
+ *     [{ entries: { preact: 'a.js', 'preact/compat': 'b.js' }, imports: [] }],
+ *     { react: 'preact/compat', 'react-dom': 'preact/compat', x: 'gone' },
+ *     'https://yaks.app',
+ *   ),
+ *   {
+ *     preact: 'https://yaks.app/__m/a.js',
+ *     'preact/compat': 'https://yaks.app/__m/b.js',
+ *     react: 'https://yaks.app/__m/b.js',
+ *     'react-dom': 'https://yaks.app/__m/b.js',
+ *   },
+ * )
+ * ```
+ */
+export let bareMap = (
+  packages: KeptPackage[],
+  aliases: Readonly<Record<string, string>> = {},
+  origin: string,
+): Record<string, string> => {
+  let map: Record<string, string> = {}
+  for (let { entries } of packages) {
+    for (let [spec, file] of Object.entries(entries)) {
+      map[spec] = `${origin}${MODULES_AT}${file}`
+    }
+  }
+  for (let [spec, to] of Object.entries(aliases)) {
+    if (map[to] && !map[spec]) map[spec] = map[to]
+  }
+  return map
+}
