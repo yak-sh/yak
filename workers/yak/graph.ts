@@ -299,7 +299,6 @@ import {
   semantic,
   type Sleeper,
   sleeper,
-  watch as watchEmbedding,
 } from '@yaks/embedding'
 import { after, type Clock, isPromise, sleep, system, together } from '@yaks/fp'
 import { AsyncLocalStorage } from 'node:async_hooks'
@@ -4573,13 +4572,9 @@ export class Store extends Durable {
   #installDeployment = async (
     startup: 'run' | 'queue' = 'run',
   ): Promise<void> => {
-    // A deploy's schema is the store's to take whatever it costs: its index
-    // builds and a spine's move write a row per entity, once, so it never
-    // stops the writes of the people the store serves and is never told as a
-    // runaway (@yaks/durable-object `take`).
-    this.ceiling.take(() => this.#graph.storage.install())
+    // The binding has already fitted the schema and its embedding triggers.
+    // The deployment pass supplies the rows and queues work over that schema.
     this.#unanalyzed = null
-    await watchEmbedding(statements(this.#sql), this.#texts.fields)
     // A deploy is where the model can change: where a stored vector was made
     // by another, every text owes its vector again (`#vectors` below).
     let model = this.#embedder()
