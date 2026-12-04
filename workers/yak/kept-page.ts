@@ -16,7 +16,6 @@ import {
   LISTING,
   listingAt,
   pageAt,
-  PICTURES,
   publicRead,
   type Said,
   scope,
@@ -30,7 +29,7 @@ import {
 import type { Fetcher } from './env.ts'
 import { PATHS } from './variant.ts'
 import { COOKIE, HOST_COOKIE } from '@yaks/platform/cookie'
-import { signInAt } from '@yaks/platform/routes'
+import { PICTURES, signInAt } from '@yaks/platform/routes'
 import { claimed, SPACE } from './site-data.ts'
 
 // A deploy probe picks a version at the gateway; a miss is served by Site at

@@ -98,7 +98,7 @@ import {
   walking,
   walkthroughAt,
 } from './walkthrough.ts'
-import { PICTURES } from '@yaks/platform/kept'
+import { PICTURES } from '@yaks/platform/routes'
 import { opens } from '@yaks/platform/visits'
 import type { Args, Ctx, Out } from './tool.ts'
 

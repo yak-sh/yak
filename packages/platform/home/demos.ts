@@ -1,3 +1,6 @@
+import { url } from '../host.ts'
+import { PICTURES } from '../routes.ts'
+
 type Link = { label: string; href: string }
 type Shot = { src: string; width: number; height: number }
 export type Line = {
@@ -9,7 +12,10 @@ export type Line = {
 }
 export type Demo = { slug: string; name: string; turn: Line[][] }
 
-export const SHOT = '/gallery/image/'
+/** Where the demos' pictures are: the demo space's apps are yaks.app's, so
+ * their pictures are on its apex wherever the page is served, as `DEMO_AT`
+ * is. */
+export const SHOT = url({}, PICTURES)
 export const DEMO_AT = 'https://yourname.yaks.app/'
 export const you = (text: string): Line => ({
   who: 'you',

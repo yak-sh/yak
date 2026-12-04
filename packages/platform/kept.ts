@@ -775,9 +775,6 @@ export let kept = async (
 
 // ── The apex's listings, at Site ───────────────────────────────────────────
 
-/** Where the gallery serves pictures whose visibility follows an app. */
-export let PICTURES = '/gallery/image/'
-
 /** Where Site keeps one of the apex's own pages. The hostname is a
  * placeholder for a service binding; the apex is in the path because the
  * cache keys by path and entrypoint. The generation skips entries stored
