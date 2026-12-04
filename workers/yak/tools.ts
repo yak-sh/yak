@@ -1801,8 +1801,11 @@ let published = async (
   // A compile that refuses is the answer; these are read again by nobody.
   early.catch(() => {})
   // And what the words and the worker below read that nothing before them
-  // changes: every app's words in the space, and this app's bindings.
-  let homing = homesIn(ctx, space, app.slug, app)
+  // changes: every app's words in the space, and this app's bindings. Its own
+  // words are the serving release's, read from `standing`: `app` pairs this
+  // release's source with the serving declaration, kept under the serving
+  // source, and an app trashed while this runs is read as given.
+  let homing = homesIn(ctx, space, app.slug, standing)
   homing.catch(() => {})
   let bound = kept ? undefined : bindings(ctx.env, app)
   bound?.catch(() => {})

@@ -495,6 +495,26 @@ test('a release made again where it stands lists as released again, not a move',
   assertEquals(list.includes('moved undeployed → v1'), true)
 })
 
+test('a release made again while its app goes to the trash reads the serving words', async () => {
+  await using scenario = platform('remade-into-trash')
+  let f = await fixture(scenario.env, scenario.dir)
+  await f.write('one')
+  await call(f.ctx, 'app_deploy', f.args)
+  let space = (await f.dir.space('ada'))!
+  let app = (await f.dir.app(space, 'recipes'))!
+  // The trash lands once the remake has found the app serving.
+  let trashed = { at: new Date().toISOString(), by: ADA }
+  let dir: Directory = {
+    ...f.dir,
+    apps: async (s) =>
+      (await f.dir.apps(s)).map((a) =>
+        a.eid == app.eid ? { ...a, trashed } : a
+      ),
+  }
+  await recompileRelease({ ...f.ctx, dir }, space, app)
+  assertEquals((await f.dir.app(space, 'recipes'))!.version, 1)
+})
+
 test('rollback admits a kept declaration again without changing its version or files', () => {
   assertEquals(restored.after, restored.before)
   assertEquals(restored.restoredWords, restored.words)
