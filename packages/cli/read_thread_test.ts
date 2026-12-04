@@ -3,6 +3,7 @@ import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertRejects } from '@std/assert'
 import { readThread } from './read_thread.ts'
+import type { Spent } from './stall.ts'
 import { readActivity } from './read_activity.ts'
 import { type Asker, asking } from '@yaks/graph/asker'
 
@@ -240,8 +241,9 @@ test('a cancelled read past its grace gives up its worker', async () => {
 
 // One read, `.memory.scope="secret"`, on a reader whose timers fire when its
 // clock passes them, asked for `who` when given. Each step is `<ms>` (the
-// clock moves there and the checks due run), `<ms> <cpu> <wait>` (the same,
-// with what the worker's thread has spent by then, in s), `answer`, or
+// clock moves there and the checks due run), `<ms> <cpu> <wait> [<MB>]` (the
+// same, with what the worker's thread has spent by then, in s, and what
+// storage has read for it), `answer`, or
 // `start`: a worker made `starting` starts then. Says what was told, and who
 // asked when someone did.
 let watched = (...steps: string[]) => watching(undefined, steps)
@@ -251,20 +253,27 @@ let watching = async (
   {
     starting = false,
     starved = () => {},
+    diskStarved = () => {},
     waitState,
+    reading = false,
   }: {
     starting?: boolean
     starved?: (evidence: string) => void
+    diskStarved?: (evidence: string) => void
     waitState?: string
+    /** the platform says what storage read for the worker */
+    reading?: boolean
   } = {},
 ) => {
   let { workers, restore } = fakes({ starting })
-  let clock = 0, spent = { cpu: 0, wait: 0 }
+  let clock = 0,
+    spent: Spent = { cpu: 0, wait: 0, ...reading ? { read: 0 } : {} }
   let due: { at: number; fn: () => void }[] = []
   let reader = readThread('unused.json', {
     now: () => clock,
     measure: () => ({ ...spent }),
     starved,
+    diskStarved,
     observe: (_thread, log) => {
       if (waitState) log.add({ at: clock, state: waitState })
       return () => {}
@@ -306,9 +315,12 @@ let watching = async (
         long.catch(() => {})
         continue
       }
-      let [ms, cpu, wait] = step.split(' ').map(Number)
+      let [ms, cpu, wait, mb] = step.split(' ').map(Number)
       clock = ms
-      if (wait != null) spent = { cpu: cpu * 1000, wait: wait * 1000 }
+      if (wait != null) {
+        spent = { cpu: cpu * 1000, wait: wait * 1000 }
+        if (mb != null) spent.read = mb * 1e6
+      }
       for (let timer of due.filter((t) => t.at <= clock)) {
         due = due.filter((t) => t !== timer)
         timer.fn()
@@ -371,6 +383,23 @@ test('a CPU-delayed read below its own deadline reports the scheduler delay', as
   assertEquals(reports, [])
   assertEquals(waits.length, 1)
   assertMatch(waits[0], /waited 5\.0 s for one.*; worker operation: /)
+})
+
+// A cheap read held on a disk others kept busy is the box's, told once per
+// incident; one that reads at the disk's speed is its own query's.
+test('a read blocked on a busy disk is told as the box, not as slow', async () => {
+  let disk: string[] = []
+  let held = (mb: string) =>
+    watching(undefined, ['1000 0.1 0 0', `11000 0.2 0 ${mb}`, '12000'], {
+      waitState: 'D/folio_wait_bit_common',
+      reading: true,
+      diskStarved: (evidence) => void disk.push(evidence),
+    })
+  assertEquals(await held('0.1'), [])
+  assertEquals(disk.length, 1)
+  assertMatch(disk[0], /had the disk read 0\.1 MB.*D\/folio_wait_bit_common/s)
+  assertMatch((await held('400'))[0], /^a read has run 10 s/)
+  assertEquals(disk.length, 1)
 })
 
 // A read given to a worker still starting (loading its modules, composing its

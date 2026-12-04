@@ -1,5 +1,10 @@
 import { equal, ok, test } from '@yaks/testing'
-import { cpuConsumers, cpuWatch } from './cpu_starvation.ts'
+import {
+  cpuConsumers,
+  cpuKind,
+  diskConsumers,
+  starvationWatch,
+} from './starvation.ts'
 
 test('CPU attribution ranks the units that used CPU during the sample', () => {
   equal(
@@ -10,6 +15,18 @@ test('CPU attribution ranks the units that used CPU during the sample', () => {
       1000,
     ),
     'Top local cgroups over the next 1.0 s: yak-web@new.service (1.00 CPU s), yak-work@old.service (0.50 CPU s)',
+  )
+})
+
+test('disk attribution ranks the units that moved the most bytes', () => {
+  equal(
+    diskConsumers(
+      ['/a/yak-work@old.service', '/a/tmux-spawn-1.scope', '/b/idle.scope'],
+      [5e9, 1e9, 7e6],
+      [5.0021e9, 1.0804e9, 7e6],
+      1000,
+    ),
+    'Top local units by disk over the next 1.0 s: tmux-spawn-1.scope (80.4 MB), yak-work@old.service (2.1 MB)',
   )
 })
 
@@ -24,7 +41,8 @@ test('waiting readers share one CPU incident report with the top consumer', asyn
     },
     sample: () => Promise.resolve('yak-work@replacement.service (1.00 CPU s)'),
   }
-  let first = cpuWatch(options), second = cpuWatch(options)
+  let first = starvationWatch(cpuKind, options)
+  let second = starvationWatch(cpuKind, options)
   let reports: Error[] = []
   let report = (error: Error) => void reports.push(error)
   await Promise.all([

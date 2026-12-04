@@ -22,8 +22,8 @@ import type { Search } from '@yaks/graph/tools'
 import { type Asker, asker } from '@yaks/graph/asker'
 import type { Meaning, MeaningHit } from '@yaks/host'
 import { type Context, context, type Event, forward } from '@yaks/trace'
-import { how, own, since, type Spent, spent } from './stall.ts'
-import { cpuStarvation } from './cpu_starvation.ts'
+import { how, off, own, since, type Spent, spent } from './stall.ts'
+import { cpuStarvation, diskStarvation } from './starvation.ts'
 import { readActivity } from './read_activity.ts'
 import { waitLog, waits, watchWait } from './stall_wait.ts'
 import { type Found, searching } from './searching.ts'
@@ -119,8 +119,9 @@ let shut = (said: string, call: Call, by = asker()): Error =>
  * has started: a read given to a worker still loading its modules and
  * composing its graph waits on the start, as a queued read waits on its lane,
  * and a start the disk held is not the query's. Its own time is its wall
- * clock less what the box kept its worker waiting for a CPU (./stall.ts), so
- * a busy box makes no read slow. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
+ * clock less what the box kept its worker waiting for a CPU (./stall.ts), and
+ * less the time it was blocked on a disk others kept busy, so a busy box makes
+ * no read slow: each is told once per box incident (./starvation.ts). One the worker cuts off past its budget (@yaks/sqlite/budget) is a
  * refusal its caller hears, not a failure. */
 export let readThread = (
   config: string,
@@ -131,6 +132,7 @@ export let readThread = (
     now = Date.now,
     measure = spent,
     starved = cpuStarvation,
+    diskStarved = diskStarvation,
     observe = watchWait,
   }: {
     grace?: number
@@ -142,6 +144,7 @@ export let readThread = (
     /** what a worker's thread has spent, by where it is */
     measure?: (thread: string) => Spent | undefined
     starved?: (evidence: string, report: (error: Error) => void) => void
+    diskStarved?: (evidence: string, report: (error: Error) => void) => void
     observe?: typeof watchWait
   } = {},
 ): Reader & {
@@ -166,6 +169,7 @@ export let readThread = (
     sent?: number
     spent?: Spent
     starved?: boolean
+    diskStarved?: boolean
     waitLog?: ReturnType<typeof waitLog>
   }
   type Lane = {
@@ -293,6 +297,23 @@ export let readThread = (
       ),
       waiting.length ? `${waiting.length} reads waited behind it` : '',
     ].filter(Boolean).join('; ')
+  // The ms the disk held a read: all the time its worker was blocked, when
+  // most of its sampled waits were uninterruptible (D: the disk, or memory
+  // paged back in) and storage read it under 1 MB a second of them. A query
+  // that reads much reads at the disk's speed; one that waits seconds on a
+  // few pages waited behind others' use of the disk.
+  let diskHeld = (job: Job, ran: number, s?: Spent): number => {
+    if (s?.read == undefined || !job.waitLog) return 0
+    let samples = job.waitLog.read().filter((w) =>
+      w.at >= job.sent! && w.at <= job.sent! + ran
+    )
+    let stuck = samples.filter((w) => w.state.startsWith('D/')).length
+    let blocked = off(ran, s)
+    return samples.length && stuck * 2 >= samples.length &&
+        s.read < blocked * 1000
+      ? blocked
+      : 0
+  }
   // A timer can run first in the very turn the main thread comes free, with
   // the answer already waiting behind it, so no first look tells: a second
   // one follows a turn later (./stall.ts tells of what held the thread).
@@ -302,13 +323,18 @@ export let readThread = (
     let again = (ms: number) =>
       void (lane.long = timer(check(lane, job, at + ms, true), ms))
     let ran = at - job.sent!, s = since(job.spent, spentBy(lane))
-    let left = slow - own(ran, s)
+    let held = diskHeld(job, ran, s)
+    let left = slow - own(ran, s) + held
     if (left > 0 && (s?.wait ?? 0) >= 1000 && !job.starved) {
       job.starved = true
       starved(
         `${how('a read worker', ran, s)}; ${doing(lane)}`,
         (error) => told(error),
       )
+    }
+    if (left > 0 && held >= 1000 && !job.diskStarved) {
+      job.diskStarved = true
+      diskStarved(waited(lane, job, ran, s), (error) => told(error))
     }
     if (!looked || at - due >= 1000 || left > 0) {
       return again(Math.max(1000, left))

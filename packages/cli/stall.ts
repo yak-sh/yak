@@ -8,8 +8,19 @@ import * as disk from '@yaks/file/io'
 // by its own time reports what the code did, never how busy the box was.
 
 /** What a thread has spent since it started, in ms: on a CPU, and waiting
- * for one. */
-export type Spent = { cpu: number; wait: number }
+ * for one; and the bytes it had storage read for it (page cache hits left
+ * out), where the platform says. */
+export type Spent = { cpu: number; wait: number; read?: number }
+
+let readBytes = (thread: string): number | undefined => {
+  try {
+    let text = disk.readTextFileSync(`/proc/${thread}/io`)
+    let bytes = Number(/^read_bytes: (\d+)$/m.exec(text)?.[1])
+    return Number.isFinite(bytes) ? bytes : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** What `thread` (a path under /proc: `thread-self`, or `<pid>/task/<tid>`)
  * has spent; undefined where the platform does not say. */
@@ -17,9 +28,13 @@ export let spent = (thread: string): Spent | undefined => {
   try {
     let [cpu, wait] = disk.readTextFileSync(`/proc/${thread}/schedstat`)
       .split(' ').map(Number)
-    return Number.isFinite(wait)
-      ? { cpu: cpu / 1e6, wait: wait / 1e6 }
-      : undefined
+    if (!Number.isFinite(wait)) return undefined
+    let read = readBytes(thread)
+    return {
+      cpu: cpu / 1e6,
+      wait: wait / 1e6,
+      ...read == undefined ? {} : { read },
+    }
   } catch {
     return undefined
   }
@@ -36,10 +51,19 @@ export let thread = (): string | undefined => {
 }
 
 /// since({ cpu: 1, wait: 2 }, { cpu: 4, wait: 7 }) -> { cpu: 3, wait: 5 }
+/// since({ cpu: 1, wait: 2, read: 10 }, { cpu: 4, wait: 7, read: 30 }) -> { cpu: 3, wait: 5, read: 20 }
 /// since(undefined, { cpu: 4, wait: 7 }) -> undefined
 /** What was spent between two readings of one thread. */
 export let since = (a?: Spent, b?: Spent): Spent | undefined =>
-  a && b ? { cpu: b.cpu - a.cpu, wait: b.wait - a.wait } : undefined
+  a && b
+    ? {
+      cpu: b.cpu - a.cpu,
+      wait: b.wait - a.wait,
+      ...a.read != undefined && b.read != undefined
+        ? { read: b.read - a.read }
+        : {},
+    }
+    : undefined
 
 /// own(10_000, { cpu: 2000, wait: 7000 }) -> 3000
 /// own(10_000, undefined) -> 10_000
@@ -50,16 +74,23 @@ export let own = (ms: number, s?: Spent): number => ms - (s?.wait ?? 0)
 let secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
 /// how('its worker', 10_000, { cpu: 1500, wait: 7000 }) -> 'in 10.0 s its worker ran 1.5 s on a CPU, waited 7.0 s for one and was off one 1.5 s'
+/// how('its worker', 10_000, { cpu: 500, wait: 0, read: 81920 }) -> 'in 10.0 s its worker ran 0.5 s on a CPU, waited 0.0 s for one and was off one 9.5 s, and had the disk read 0.1 MB'
 /// how('its worker', 10_000) -> 'the platform does not say how its worker spent 10.0 s'
 /** How `who` spent `ms` of wall clock. Time off a CPU not waiting for one is
  * a call that blocked it: a lock, the disk, memory paged back in. */
 export let how = (who: string, ms: number, s?: Spent): string =>
   s
     ? `in ${secs(ms)} ${who} ran ${secs(s.cpu)} on a CPU, waited ` +
-      `${secs(s.wait)} for one and was off one ${
-        secs(Math.max(0, ms - s.cpu - s.wait))
-      }`
+      `${secs(s.wait)} for one and was off one ${secs(off(ms, s))}` +
+      (s.read == undefined
+        ? ''
+        : `, and had the disk read ${(s.read / 1e6).toFixed(1)} MB`)
     : `the platform does not say how ${who} spent ${secs(ms)}`
+
+/// off(10_000, { cpu: 1500, wait: 7000 }) -> 1500
+/** The ms of `ms` a thread spent off a CPU, not waiting for one: blocked. */
+export let off = (ms: number, s: Spent): number =>
+  Math.max(0, ms - s.cpu - s.wait)
 
 /** Watches this thread's event loop with a tick every `every` ms. A tick that
  * comes `after` ms late or more of its own time means the thread was held by
