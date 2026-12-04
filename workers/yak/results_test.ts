@@ -155,13 +155,35 @@ test('a jq subtraction refusal names the null operand in a slice', async () => {
   equal(result.values, [[]])
 })
 
+test('a kept result reports jq syntax locations and gives a working filter', async () => {
+  for (
+    let [query, location] of [
+      ['.result |\n select("x)', 'line 2, column 9'],
+      ['.result ]', 'line 1, column 9'],
+    ]
+  ) {
+    let error = await assertRejects(
+      () => queryResult(g, summary.id, query, source, person),
+      CallError,
+    )
+    equal(error.code, 'arguments')
+    ok(error.message.includes(location), error.message)
+    let retry = JSON.parse(/Try (\{[^}]+\})/.exec(error.message)![1])
+    equal(
+      await queryResult(g, summary.id, retry.query, source, person),
+      { values: [data.slice(0, 3)] },
+    )
+  }
+})
+
 test('a private result query names the recovery for a missing result or a different caller', async () => {
   let withReader = (id: string, reader: string) =>
     assertRejects(() => queryResult(g, id, '.', source, reader), CallError)
   let missing = await withReader(crypto.randomUUID(), person)
   equal(missing.code, 'missing')
   ok(missing.message.includes('run the original query again'))
-  ok(missing.message.includes('result_query({space, app, id'))
+  ok(missing.message.includes('Call result_query with id, query: "."'))
+  ok(missing.message.includes('scope: "catalogue"'))
   let denied = await withReader(summary.id, crypto.randomUUID())
   equal(denied.code, 'access')
   ok(denied.message.includes('session that made it'))

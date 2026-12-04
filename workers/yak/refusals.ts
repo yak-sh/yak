@@ -59,6 +59,7 @@ let CALLS = 3
 // What a value in a refusal's words looks like, each said as what it is: an
 // address, a link, an id or key, a number, or something quoted at length.
 let VALUES: [RegExp, string][] = [
+  [/^App not found in space [\w-]+\./, 'App not found in the selected space.'],
   [/\bhttps?:\/\/\S+/g, '<url>'],
   [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>'],
   [

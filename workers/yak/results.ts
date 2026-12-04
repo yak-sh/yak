@@ -47,18 +47,15 @@ export let keepResult = async (
  *
  * ```ts
  * missingResult('the space acme').message
- * // 'That kept result is not in the space acme. Read it in the scope its summary names: result_query({space, app, id, query: "."}) with its space and app, or result_query({scope: "catalogue", id, query: "."}) when it says catalogue. In code_mode, results.read(id) reads only the space code_mode runs in; call result_query there the same way. If its summary names this scope, run the original query again.'
+ * // 'That kept result is not in the space acme. Call result_query with id, query: ".", and the space and app from its summary (or scope: "catalogue"). If the scope already matches, run the original query again.'
  * ```
  */
 export let missingResult = (where = 'this scope') =>
   refuse(
     'missing',
-    `That kept result is not in ${where}. Read it in the scope its summary ` +
-      'names: result_query({space, app, id, query: "."}) with its space and ' +
-      'app, or result_query({scope: "catalogue", id, query: "."}) when it ' +
-      'says catalogue. In code_mode, results.read(id) reads only the space ' +
-      'code_mode runs in; call result_query there the same way. If its ' +
-      'summary names this scope, run the original query again.',
+    `That kept result is not in ${where}. Call result_query with id, query: ".", ` +
+      'and the space and app from its summary (or scope: "catalogue"). ' +
+      'If the scope already matches, run the original query again.',
   )
 
 export let readResult = async (

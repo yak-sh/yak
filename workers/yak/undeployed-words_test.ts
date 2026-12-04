@@ -16,6 +16,21 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       op: 'write',
       content: vocabFile({ thanks_contact: { name: txt } }),
     })
+    let read = (q: string, scoped = true) =>
+      agent.tool('graph_query', { ...scoped ? { app: 'guestbook' } : {}, q })
+    for (let scoped of [true, false]) {
+      let error = await assertRejects(
+        () => read('.thanks_contact', scoped),
+        Error,
+        ".thanks_contact is declared in the draft's vocab.json",
+      )
+      if (!error.message.includes('Release it with app_deploy')) throw error
+    }
+    await assertRejects(
+      () => read('.thanks_card'),
+      Error,
+      ".thanks_card is missing from the draft's vocab.json. Read the draft with app_files",
+    )
     let write = (comp: string) =>
       agent.tool('graph_apply', {
         app: 'guestbook',
@@ -29,6 +44,7 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
     )
     await agent.tool('app_deploy', { app: 'guestbook' })
     await write('thanks_contact')
+    await read('.thanks_contact')
     await assertRejects(
       () => write('thanks_card'),
       Error,

@@ -49,6 +49,8 @@ import { conjoin, parse, stringify, whole } from '@yaks/query'
 import { corrections } from '@yaks/query/corrections'
 import { addressed, wordish } from '@yaks/alias'
 import { edges } from '@yaks/edge'
+import { gathered } from '@yaks/blob'
+import { writes } from '@yaks/member'
 import { SHORT } from '@yaks/id'
 import { starting } from '@yaks/id/graph'
 import { barred, openly } from './anon.ts'
@@ -100,6 +102,9 @@ import { AIM, NARROW, pageFor, UNDO } from './guide.ts'
 import { caught } from './defects.ts'
 import { outlasted } from './outlast.ts'
 import { attachmentCore } from './attachment-core.ts'
+import { manifest, VOCABS } from '@yaks/platform/manifest'
+import { r2RawObjects } from './lib/objects.ts'
+import { drafting, draftsOf, guessed } from './written.ts'
 
 // Keep the declared JSON Schema whole; converting through a partial Zod
 // vocabulary lost unions, integer types and constraints before tools/list.
@@ -509,6 +514,53 @@ let unreduced = (value: Reduced): Row[] =>
     ? Object.entries(value.tally).map(([v, n]) => ({ value: v, n }))
     : value.distinct.map((v) => ({ value: v }))
 
+// Check the draft selected for this editor only after a live query refuses it.
+let draftWord = async (ctx: Ctx, target: Reach, word: string) => {
+  let { app, who } = target
+  let draft = await guessed(ctx.dir, app, await draftsOf(ctx.dir, app), who)
+  if (!draft) return
+  let { files, root, view } = await drafting(
+    r2RawObjects(ctx.env.BLOBS),
+    ctx.dir,
+    app,
+    draft,
+  )
+  let path = VOCABS.find((name) => Object.hasOwn(files, name))
+  if (!path) return
+  let targetArgs = { app: at(target), draft: draft.eid }
+  let inspect = `Read the draft with app_files ${
+    JSON.stringify({
+      ...targetArgs,
+      op: 'read',
+      path,
+    })
+  }.`
+  let source = await view.open(`${root}/${path}`)
+  if (!source || source.size > 1_048_576) {
+    return `.${word} is missing from the live vocabulary. ${inspect}`
+  }
+  let bytes = await gathered({ stream: await source.read(), size: source.size })
+  try {
+    let doc = manifest(new TextDecoder().decode(bytes), path)
+    let def = Object.hasOwn(doc.$defs ?? {}, word)
+      ? doc.$defs?.[word]
+      : undefined
+    if (
+      def && def.tool !== true && def.lens !== true && def.effect !== true ||
+      Object.hasOwn(doc.kinds ?? {}, word)
+    ) {
+      return `.${word} is declared in the draft's ${path}. ` +
+        `Release it with app_deploy ${
+          JSON.stringify(targetArgs)
+        }, then retry the query.`
+    }
+  } catch (error) {
+    if (!(error instanceof CallError)) throw error
+    return `The draft's ${path} could not be parsed. ${inspect}`
+  }
+  return `.${word} is missing from the draft's ${path}. ${inspect}`
+}
+
 // The one read `graph_show` makes, and the only reason this Graph carries a
 // storage at all: these eids, whole, out of every store that holds a piece of
 // one (@yaks/reach `composed`).
@@ -556,6 +608,32 @@ let held = (
     } catch (e) {
       let location = at && `${at.space.slug}/${at.app.slug}`
       let hint = await queryRefusal(e, one, location)
+      let word = e instanceof Error && e.name == 'Unknown' &&
+        /^unknown prop: \.(\w+)(?= |$)/.exec(e.message)?.[1]
+      if (!hint && word) {
+        let drafts = where.filter(({ app, who }) =>
+          !app.version && !who.guest && writes(who.role)
+        )
+        if (drafts.length == 1) {
+          let detail = await draftWord(ctx, drafts[0], word).catch((error) => {
+            caught(error, { request: 'read draft vocabulary' })
+          })
+          if (detail) {
+            throw new CallError(
+              'Unknown',
+              'The app has no deployed vocabulary for this query.',
+              detail,
+            )
+          }
+        }
+        if (drafts.length > 1) {
+          throw new CallError(
+            'Unknown',
+            'The query word is absent from live vocabulary.',
+            `If .${word} is in a draft, pass its app as "space/app" to check the draft vocabulary.`,
+          )
+        }
+      }
       if (
         hint?.corrections !== false && e instanceof Error &&
         e.name == 'Unknown' && 'prop' in e

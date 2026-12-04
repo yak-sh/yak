@@ -83,6 +83,7 @@ test('an unknown tool suggests listed names and is kept as one occurrence', asyn
 
 test('a refusal inside a space keeps the space and never reaches the tracker', async () => {
   equal(missing.isError, true)
+  ok(missing.content[0].text.startsWith(`App not found in space ${space}.`))
   ok(missing.content[0].text.includes('Active apps (closest first): notes.'))
   let rows = (await heard('app_files')).filter((r) =>
     r.tool_refusal.space == them.eids[space] && r.refusal.code == 'missing'

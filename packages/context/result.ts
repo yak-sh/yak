@@ -2,6 +2,7 @@
 import {
   LexError,
   parse,
+  ParseError,
   run,
   RuntimeError,
   type Value,
@@ -127,6 +128,24 @@ let caseHint = (value: Value, error: RuntimeError) => {
 }
 
 let jqFailure = (error: Error, filter: string, value: Value): Error => {
+  if (
+    error instanceof ParseError || error instanceof LexError &&
+      !BAD_ESCAPE.test(error.message)
+  ) {
+    let before = filter.slice(0, error.span.start).split('\n')
+    let path = rows(value)?.path
+    let query = path ? `${path}[:3]` : '.'
+    return new Error(
+      `jq syntax error at line ${before.length}, column ${
+        before.at(-1)!.length + 1
+      }: ` +
+        `${error.message}. ` +
+        (error.message == 'Unterminated string literal'
+          ? 'Close the string with a double quote. '
+          : '') +
+        `Try ${JSON.stringify({ query })}. Input root is ${root(value)}.`,
+    )
+  }
   let said = 'jq query failed: ' + error.message + '. Input root is ' +
     root(value) + '.'
   if (error instanceof LexError && BAD_ESCAPE.test(error.message)) {
