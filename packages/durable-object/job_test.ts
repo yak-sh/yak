@@ -76,3 +76,35 @@ test('an exhausted retry keeps its reason for the next reader', async () => {
   let replacement = preview()
   equal(await replacement.ask('draft', 0), { failed: 'compiler unavailable' })
 })
+
+test('a caller that waits runs the job before the alarm rings, and a ring joins that run', async () => {
+  let time = clock()
+  let alarms: number[] = []
+  let arm = (at: number) => Promise.resolve(void alarms.push(at))
+  let calls: string[] = []
+  let built = Promise.withResolvers<{ built: string }>()
+  let preview = job<string, Outcome>(
+    kept(),
+    'job',
+    arm,
+    (input) => {
+      calls.push(input)
+      return built.promise
+    },
+    failed,
+    () => undefined,
+    { time, keep: 5000 },
+  )
+  let asked = preview.ask('draft', 1000)
+  await time.advance(0)
+  equal(calls, ['draft'])
+  let rang = preview.work()
+  built.resolve({ built: 'draft' })
+  await time.advance(1000)
+  equal([await asked, await rang, calls, alarms], [
+    { built: 'draft' },
+    5000,
+    ['draft'],
+    [0],
+  ])
+})

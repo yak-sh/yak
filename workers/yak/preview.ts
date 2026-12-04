@@ -692,13 +692,15 @@ let prepare = async (
       evicted,
       jittered(time),
     )
+  // The first ask waits, so the job runs in it rather than when the object's
+  // alarm rings (@yaks/durable-object `job`); a deadline already passed only
+  // starts the job.
+  let wait = () =>
+    deadline == null ? 30_000 : Math.max(0, deadline - time.now())
   let asking = ctx.clock?.since()
-  let out = await ask(0)
-  while (!out) {
-    let wait = deadline == null ? 30_000 : Math.max(0, deadline - time.now())
-    if (!wait) return null
-    out = await waiting('preview_prepare', () => ask(wait))
-    if (deadline != null) break
+  let out = await waiting('preview_prepare', () => ask(wait()))
+  while (!out && deadline == null) {
+    out = await waiting('preview_prepare', () => ask(wait()))
   }
   asking?.('branch' in work ? 'preview_branch_job' : 'preview_files_job')
   ctx.clock?.include(out?.timing ?? null)

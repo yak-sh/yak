@@ -1,5 +1,6 @@
-/** A single, replayable job owned by an object's alarm. @module */
-import { type Clock, system, waitFor } from '@yaks/fp'
+/** A single, replayable job: run by a caller that waits for it, and by its
+ * object's alarm, which takes it up after an interruption. @module */
+import { type Clock, resolvers, system, waitFor } from '@yaks/fp'
 import type { Kv } from './ceiling.ts'
 
 type Pending<I> = { input: I; attempts: number; next: number; reason?: string }
@@ -34,7 +35,7 @@ export let job = <I, O extends object>(
     return expires
   }
 
-  let work = async () => {
+  let attempt = async () => {
     let state = current
     if (!state) return null
     if ('answer' in state) {
@@ -69,6 +70,14 @@ export let job = <I, O extends object>(
     return finish(answer)
   }
 
+  // One run at a time in this instance: the alarm ringing while a waiting
+  // caller runs the job joins that run rather than starting a second.
+  let running: Promise<number | null> | undefined
+  let work = () =>
+    running ??= attempt().finally(() => {
+      running = undefined
+    })
+
   let result = () => current && 'answer' in current ? current.answer : undefined
 
   let ask = async (input: I, wait: number): Promise<O | null> => {
@@ -79,7 +88,15 @@ export let job = <I, O extends object>(
       if (!current) save({ input, attempts: 0, next: time.now() })
     }
     if (!wait) return result() ?? null
-    return await waitFor(result, wait, { clock: time, beat: 250 })
+    // A caller that waits runs what is due itself, rather than waiting for
+    // the alarm to ring: the alarm stays armed, to take the job up if this
+    // instance is cut off, and to run a retry once its delay has passed.
+    let until = time.now() + wait
+    let { promise: lapsed, resolve } = resolvers<void>()
+    let cancel = time.after(wait, resolve)
+    await Promise.race([work(), lapsed]).finally(cancel)
+    let left = Math.max(0, until - time.now())
+    return result() ?? await waitFor(result, left, { clock: time, beat: 250 })
   }
 
   return { ask, work }
