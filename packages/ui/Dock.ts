@@ -89,6 +89,11 @@ export let specimens = (): Specimen[] => [[
         h(Button, { mod: 'quiet' }, 'Close'),
       ),
       h(Dock.Body, null, 'Ann, online now'),
+      h(
+        Dock.Foot,
+        null,
+        h(Field, { placeholder: 'Write to Ann…', 'aria-label': 'Message' }),
+      ),
     ),
     h(
       Dock.Launcher,
