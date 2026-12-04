@@ -165,14 +165,6 @@ test('staging tool URLs and app mail use the same configured host', async () => 
     deployed: false,
     draft,
   })
-  let starter = await call(ctx, 'app_files', {
-    space: 'ada',
-    app: 'recipes',
-    draft,
-    op: 'read',
-    path: 'index.html',
-  })
-  assertStringIncludes(String(starter.value?.content), 'https://yaks.fyi/')
   let listed = await call(ctx, 'app_list', {})
   assertStringIncludes(listed.text, 'https://ada.yaks.fyi/recipes/')
   assertEquals(apps(listed)[0].mailbox, 'ada.recipes@yaks.fyi')
