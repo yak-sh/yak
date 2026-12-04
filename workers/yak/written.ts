@@ -818,7 +818,7 @@ export let modifying = async <T>(
   ) => Promise<{ changes: Change[]; value: T }>,
   tell: Tell,
   asked?: DraftTarget,
-  now = () => new Date().toISOString(),
+  time: Clock = system,
   git?: GitEdit,
 ): Promise<{
   value: T
@@ -854,7 +854,15 @@ export let modifying = async <T>(
     row = standing
     let drafts = await marked(dir, row, withLegacy(row, rows))
     let into = await selecting(dir, row, drafts, who, asked)
-    row = await waiting(dir, space, row, who, into?.eid ?? null)
+    row = await waiting(
+      dir,
+      space,
+      row,
+      who,
+      into?.eid ?? null,
+      undefined,
+      time,
+    )
     // A release completed while waiting. Select again from the open drafts
     // before treating an unchanged write as a success.
     if (row.version != standing.version) continue
@@ -904,7 +912,7 @@ export let modifying = async <T>(
         let at = Date.parse(w.at ?? '')
         return Number.isFinite(at) ? Math.max(last, at) : last
       }, -Infinity)
-      let at = new Date(Math.max(Date.parse(now()), lastAt + 1)).toISOString()
+      let at = new Date(Math.max(time.now(), lastAt + 1)).toISOString()
       if (fresh || d.legacy) {
         d = {
           ...d,

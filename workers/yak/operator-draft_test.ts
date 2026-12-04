@@ -10,7 +10,7 @@ import { parseHTML } from 'linkedom'
 import * as yaml from 'yaml'
 import type { Stash } from '@yaks/draft'
 import { directoryOf } from './directory.ts'
-import { platform } from './testing.ts'
+import { platform } from './directory-probe.ts'
 import {
   type Beside,
   chatPage,

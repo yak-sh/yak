@@ -15,6 +15,7 @@ import { advancing, DRAFT, MAIN } from '@yaks/git'
 import { mint } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { Stale } from '@yaks/graph/errors'
+import { type Clock, sleep, system } from '@yaks/fp'
 import type { App, Directory, Space } from './directory.ts'
 import type { Reload } from '@yaks/platform'
 import type { Join } from '@yaks/platform/manifest'
@@ -116,15 +117,16 @@ export let waiting = async (
   who: Who,
   draft?: string | null,
   patience = 30_000,
+  time: Clock = system,
 ) => {
-  let until = Date.now() + patience
+  let until = time.now() + patience
   for (let n = 0;; n++) {
     // The release lifting the fence is another request's write.
     if (n) dir.reread()
     let row = await latest(dir, space, app)
     if (!row.fence || !holds(row.fence, draft)) return row
     let started = Number(row.fence.split(':')[0])
-    if (Date.now() - started > ABANDONED) {
+    if (time.now() - started > ABANDONED) {
       try {
         await dir.stamp({
           entities: [{
@@ -135,7 +137,7 @@ export let waiting = async (
         }, vouched(who))
       } catch { /* another request moved the fence */ }
     }
-    if (Date.now() > until) {
+    if (time.now() > until) {
       throw new CallError(
         'conflict',
         `A release is in progress for ${space.slug}/${app.slug}.`,
@@ -148,7 +150,7 @@ export let waiting = async (
             : 'After the release, retry the edit with the same draft if it is still open, or set draft to "new" to apply the edit to a new draft.'),
       )
     }
-    await new Promise((done) => setTimeout(done, 250))
+    await sleep(250, undefined, time)
   }
 }
 

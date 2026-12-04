@@ -3785,7 +3785,12 @@ export let directoryRows = (rows: {
     // is the app of this space that still answers to the address asked for —
     // a move to follow (T-32576: a rename used to strand every open page).
     former: async (space: Space, slug: string) => {
-      let app = (await self.apps(space))
+      let matches = await query(
+        line`.app.space=${space.eid}&(.former.slug=${slug}|.former.slugs~=${slug})&${
+          sub(ABOUT)
+        }`,
+      )
+      let app = matches.map(appOf)
         .find((a) => !a.trashed && a.slug != slug && a.slugs.includes(slug))
       return app ?? null
     },

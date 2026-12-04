@@ -151,6 +151,34 @@ let an: App = {
   theme: null,
 }
 
+test('a former address reads matching history and redirects only on a whole slug', async () => {
+  let vocab = platformVocab()
+  let app = (eid: string, history: string[]) => ({
+    entity: { eid },
+    app: { slug: eid, space: space.eid, version: 1, access: 'public' },
+    former: dirPart.addresses(history),
+  })
+  let held = [
+    app('recipes', ['first', 'old']),
+    app('pantry', ['pantry', 'older']),
+    app('stock', ['stock']),
+  ]
+  let read: string[][] = []
+  let dir = directory({
+    fetch: (request: Request) => {
+      let q = new URL(request.url).searchParams.get('q') ?? ''
+      let found = matcher(q, vocab)(held)
+      read.push(found.map((row) => row.entity.eid))
+      return Promise.resolve(rows(found))
+    },
+  })
+  assertEquals((await dir.former(space, 'first'))?.eid, 'recipes')
+  assertEquals((await dir.former(space, 'old'))?.eid, 'recipes')
+  assertEquals(await dir.former(space, 'ol'), null)
+  assertEquals(await dir.former(space, 'stock'), null)
+  assert(read.every((found) => found.length < held.length))
+})
+
 test('release assets belong to deployed and remade sources of their own app', async () => {
   let source = 'jeff.1f7c3e/.releases/a1/'
   let vocab = platformVocab()

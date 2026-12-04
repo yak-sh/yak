@@ -5,8 +5,8 @@ import { parseTools } from '@yaks/tools/declared'
 import type { VocabDoc } from '@yaks/vocab'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
-import { directory } from './directory.ts'
-import * as dirPart from './directory.ts'
+import { platform } from './directory-probe.ts'
+import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
 import { monthOf } from '@yaks/platform/meter'
 import { embeds, preparedPlatform } from './testing.ts'
@@ -32,6 +32,7 @@ export let vale = async (
     models = 0,
     env = {} as Partial<Env>,
     deploy = true,
+    dormancy = false,
   } = {},
 ) => {
   let asked: Asked[] = []
@@ -43,7 +44,7 @@ export let vale = async (
     },
     gateway: () => ({ getUrl: () => Promise.resolve('') }),
   })
-  let p = preparedPlatform(
+  let p = (dormancy ? preparedPlatform : platform)(
     'a probe secret',
     {
       AI,
@@ -58,7 +59,7 @@ export let vale = async (
       ...env,
     } as Partial<Env>,
   )
-  let dir = directory({ fetch: (r) => dirPart.fetch(r, p.env) })
+  let dir = directoryOf(p.env.STORE)
   await dir.stamp({
     entities: [
       { entity: { eid: ADA }, person: {} },

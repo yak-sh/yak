@@ -9,6 +9,7 @@
 import { line as q } from '@yaks/query'
 import { assert, assertAlmostEquals, assertEquals } from '@std/assert'
 import { begin, connect, need } from '@yaks/connections'
+import { install, seeds } from '@yaks/connections/integrations'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
 import type { Bundle, Comp } from '@yaks/graph'
@@ -77,7 +78,7 @@ let SEED = 'bytedance-seed/seed-audio-1-0'
 // with 12.5 cents left, a builder's `call` in its store, and the hosted
 // executor running each submission in this process: `dispatched` holds what
 // it was handed, `workflows` its runs.
-let hosted = async () => {
+let hosted = async (dormancy = false) => {
   let dispatched: Inference[] = []
   let workflows: Promise<unknown>[] = []
   let key = 'probe-openrouter-key'
@@ -85,6 +86,7 @@ let hosted = async () => {
   let v = await vale(() => ({ response: 'workers-only' }), {
     env: { VAULT: d1() as unknown as D1Like, VAULT_KEY: vaultKey },
     models: MONTH - 0.125,
+    dormancy,
   })
   v.env.MODEL_RECEIPTS = v.env.BLOBS
   let executorEnv: ExecutorEnv = {
@@ -122,6 +124,11 @@ let hosted = async () => {
   }
   let c = ctxOf(v.env, { person: ADA, role: 'owner' })
   let space = (await v.dir.space('ada'))!
+  let integrations = await install(
+    c.graph.read,
+    seeds().filter((integration) => integration.name == 'openrouter'),
+  )
+  if (integrations.length) await v.dir.stamp({ entities: integrations })
   let [connection] = await c.graph.apply(
     await need(c.graph.read, {
       owner: space.eid,
@@ -162,7 +169,7 @@ let hosted = async () => {
 
 // Built when the file loads, so the case times its asks and not a platform's
 // start; the case closes it, paying for what its asks leave running.
-let openRouter = await hosted()
+let openRouter = await hosted(true)
 
 test('an existing OpenRouter receipt delivers audio and settles once without generation', async () => {
   let { v, key, space, build, call, dispatched, workflows, quiet } = openRouter

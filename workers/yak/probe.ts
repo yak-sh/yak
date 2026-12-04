@@ -5,7 +5,7 @@ import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
 import { apex } from '@yaks/platform/host'
 import { plainStarter } from '@yaks/platform/app-starter'
 import { challenge } from '@yaks/oauth'
-import { cleanup, clock, kept } from '@yaks/testing'
+import { afterAll, cleanup, clock } from '@yaks/testing'
 import { COOKIE, sign, verify } from './lib/token.ts'
 import { unsealed } from './invite.ts'
 import type { Custom } from './domains.ts'
@@ -31,6 +31,8 @@ import { delivered, fakeSub } from '@yaks/stripe/testing'
 import { domainsApi } from '../../packages/resend/testing.ts'
 import { Ajv } from 'ajv'
 import { run as jq } from '@gabrielbryk/jq-ts'
+import type { Checkpoint } from '../../packages/durable-object/testing.ts'
+import { PLATFORM_OBJECT } from './door.ts'
 
 type Log = {
   mail: Map<string, Letter[]>
@@ -305,10 +307,17 @@ export let vars = (secret: string, cloudflare: string) => ({
 })
 
 // The kernel's handler and graph bindings share the caller's process.
+type SignedDirectory = {
+  secret: string
+  owner: Person
+  directory: Checkpoint
+}
+
 let boot = async (
   bindings: Vars = {},
   prepare?: (env: Env) => void,
   load?: Load,
+  signed?: SignedDirectory,
 ) => {
   let [
     { handler, email },
@@ -320,15 +329,16 @@ let boot = async (
       import('./testing.ts'),
       import('./defects.ts'),
     ])
-  let secret = crypto.randomUUID()
+  let secret = signed?.secret ?? crypto.randomUUID()
   let log = crypto.randomUUID()
   let cf = cloudflare(log, bindings.REGISTRAR_EXPIRY as string | undefined)
   let domains = domainsApi('a-token')
   let views = dataset()
   let model = ai([]) as Env['AI']
   let prepared = (env: Env) =>
-    !load && !env.CLOCK && env.AI == model &&
-    env.CF_VERSION_METADATA?.id == PROBE_DEPLOY
+    signed?.directory ??
+      (!load && !env.CLOCK && env.AI == model &&
+        env.CF_VERSION_METADATA?.id == PROBE_DEPLOY)
   let p = lasting(
     secret,
     {
@@ -402,16 +412,21 @@ let boot = async (
   let closed: Promise<void> | undefined
   let close = () =>
     closed ??= (async () => {
-      await service.stop()
-      await p[Symbol.asyncDispose]()
-      await cf.stop()
+      try {
+        await service.stop()
+        await p[Symbol.asyncDispose]()
+      } finally {
+        await cf.stop()
+      }
     })()
   let door = driven(service.url, secret, log, apex(), cf.url)
   let deliveries = () => drained(held)
   try {
+    let owner = signed?.owner ??
+      await signIn({ ...door, deliveries }, `owner@${apex()}`)
     return {
       ...door,
-      owner: await signIn({ ...door, deliveries }, `owner@${apex()}`),
+      owner,
       account: account(p.env, door.host),
       dir: directoryOf(p.env.STORE, p.env),
       mailDomains: domains,
@@ -423,6 +438,14 @@ let boot = async (
       ceiling: (store: string) => bounded(p.states.get(store)!.storage),
       deliveries,
       close,
+      checkpoint: async (): Promise<SignedDirectory> => {
+        await settled()
+        return {
+          secret,
+          owner,
+          directory: p.states.get(PLATFORM_OBJECT)!.storage.checkpoint(),
+        }
+      },
     }
   } catch (e) {
     await close()
@@ -448,24 +471,31 @@ export let recording = () => {
   return { purged, PURGER, held }
 }
 
-// The kernel the runner's files share, started by the first of their tests
-// that asks for one. Booting it (its platform store, the owner's sign-in) is
-// most of what a small file costs, so it serves every file after, and ends
-// once the runtime needs its memory back (@yaks/testing `kept`): it holds
-// every store any file made. Files keep apart on it through their own people,
-// spaces and hostnames.
+// The run's deployed directory and signed-in owner come from one boot.
+// A file opens its own copy with private stores and bindings, which it
+// releases together when its last test finishes.
+let signed: SignedDirectory | undefined
 let shared: ReturnType<typeof boot> | undefined
 
-/** The in-memory kernel shared by the runner's files. */
+/** The in-memory kernel shared by a test file. */
 export let kernel = async (): Promise<Kernel> => {
   if (!shared) {
-    let mine = shared = boot()
-    kept(async () => {
+    let mine = shared = (async () => {
+      let k = await boot({}, undefined, undefined, signed)
+      try {
+        signed ??= await k.checkpoint()
+        return k
+      } catch (error) {
+        await k.close()
+        throw error
+      }
+    })()
+    afterAll(async () => {
       if (shared == mine) shared = undefined
       await (await mine).close()
     })
   }
-  let { close: _, ...k } = await shared
+  let { close: _, checkpoint: _checkpoint, ...k } = await shared
   return owning(k)
 }
 
@@ -480,7 +510,11 @@ export let fresh = async (
   prepare?: (env: Env) => void,
   load?: Load,
 ): Promise<Kernel> => {
-  let { close, ...k } = await boot(bindings, prepare, load)
+  let { close, checkpoint: _checkpoint, ...k } = await boot(
+    bindings,
+    prepare,
+    load,
+  )
   cleanup(close)
   return owning(k, close)
 }

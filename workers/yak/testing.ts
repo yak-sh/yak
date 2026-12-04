@@ -378,14 +378,25 @@ export let lasting = (
   secret: string,
   vars: Partial<Env> = {},
   load?: Load,
-  prepared: boolean | ((env: Env) => boolean) = false,
+  prepared: boolean | ((env: Env) => boolean | Checkpoint) = false,
 ) => {
   let stores: ReturnType<typeof state>[] = []
-  let ownedState = (name?: string, open?: Checkpoint) => {
-    let ctx = state(name ?? '', open ?? (name !== undefined))
+  let retained = new Set<Promise<unknown>>()
+  let ownState = (ctx: ReturnType<typeof state>) => {
+    if (stores.includes(ctx)) return ctx
     stores.push(ctx)
+    let wait = ctx.waitUntil
+    ctx.waitUntil = (work) => {
+      wait(work)
+      retained.add(work)
+      let done = () => retained.delete(work)
+      void work.then(done, done)
+    }
+    for (let work of ctx.pending) ctx.waitUntil(work)
     return ctx
   }
+  let ownedState = (name?: string, open?: Checkpoint) =>
+    ownState(state(name ?? '', open ?? (name !== undefined)))
   let objects = new Map<string, Store>()
   let initialized: Promise<void> | undefined
   let sockets = new Map<string, Wire[]>()
@@ -399,7 +410,7 @@ export let lasting = (
   let states = new Map<string, ReturnType<typeof state>>()
   // The runtime indexes armed alarms. Idle objects need no storage read on
   // every clock tick, even when a shared kernel has opened many of them.
-  let armed = new Set<string>()
+  let armed = new Map<string, number>()
   // Each armed object's own alarm, by the name its state is kept under.
   let alarms = new Map<string, () => Promise<void>>()
   // The clock the objects read (env.CLOCK, which a test may set as it
@@ -444,7 +455,7 @@ export let lasting = (
     let deleteAlarm = ctx.storage.deleteAlarm.bind(ctx.storage)
     ctx.storage.setAlarm = async (...args) => {
       await setAlarm(...args)
-      armed.add(name)
+      armed.set(name, +args[0])
       schedule(name, +args[0])
     }
     ctx.storage.deleteAlarm = async () => {
@@ -462,7 +473,7 @@ export let lasting = (
     ctx: ReturnType<typeof state>,
     make: () => Store,
   ) => {
-    if (!stores.includes(ctx)) stores.push(ctx)
+    ownState(ctx)
     alarmed(name, ctx, () => objects.get(name)!.alarm())
     let store = make()
     sockets.set(name, ctx.live)
@@ -489,15 +500,18 @@ export let lasting = (
   }
   let initialize = async () => {
     let version = env.CF_VERSION_METADATA?.id
+    let ready = typeof prepared == 'function' ? prepared(env) : prepared
     if (
-      !(typeof prepared == 'function' ? prepared(env) : prepared) ||
+      !ready ||
       (version != null && version != PROBE_DEPLOY) ||
       objects.has(PLATFORM_OBJECT)
     ) {
       await deployDirectory(object(PLATFORM_OBJECT))
       return
     }
-    let open = await seededDirectory(version)
+    let open = typeof ready == 'function'
+      ? ready
+      : await seededDirectory(version)
     if (objects.has(PLATFORM_OBJECT)) {
       await deployDirectory(object(PLATFORM_OBJECT))
       return
@@ -571,18 +585,18 @@ export let lasting = (
   let ring = async (): Promise<void> => {
     if (disposed) return
     if (failed.length) throw failed.shift()
-    await Promise.all(
-      [...armed].filter((name) => !ringing.has(name)).map(async (name) => {
-        let at = await states.get(name)!.storage.getAlarm()
-        if (at != null && at <= time.now()) await event(() => deliver(name))
-      }),
-    )
+    let now = time.now()
+    let due: Promise<void>[] = []
+    for (let [name, at] of armed) {
+      if (at <= now && !ringing.has(name)) due.push(event(() => deliver(name)))
+    }
+    await Promise.all(due)
   }
   // Every store's waitUntil work, and the alarm deliveries under way: what a
   // write leaves running after it answers, such as the effects it owed.
   let pending = () => [
     ...ringing.values(),
-    ...stores.flatMap((ctx) => [...ctx.pending]),
+    ...retained,
   ]
   // Until nothing is left running, including work that work started.
   let settled = async () => {
@@ -590,11 +604,8 @@ export let lasting = (
       await ring()
       let work = pending()
       if (!work.length) {
-        let due = await Promise.all([...armed].map(async (name) => {
-          let at = await states.get(name)!.storage.getAlarm()
-          return at != null && at <= time.now()
-        }))
-        if (!due.some(Boolean)) return
+        let now = time.now()
+        if (![...armed.values()].some((at) => at <= now)) return
       }
       await Promise.allSettled(work)
     }
@@ -634,6 +645,7 @@ export let lasting = (
       for (let name of timers.keys()) cancel(name)
       for (let ctx of stores) ctx.storage[Symbol.dispose]()
       stores.length = 0
+      retained.clear()
       for (let held of [objects, sockets, recovery, states, armed, alarms]) {
         held.clear()
       }

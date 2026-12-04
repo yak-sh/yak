@@ -2,7 +2,7 @@
 // commits the same bundles through the real RAM transaction and $was guard;
 // the bucket holds actual bytes. Connector wording and access live with the
 // app_files tests in mcp_deploy_test.ts and files_read_test.ts.
-import { clock, test } from '@yaks/testing'
+import { clock, test, until } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
 import { guard } from '@yaks/graph/guard'
@@ -264,7 +264,7 @@ let made = () => {
       act,
       (news) => Promise.resolve(void heard.push(news)),
       asked,
-      () => new Date(time.now() + skew).toISOString(),
+      { ...time, now: () => time.now() + skew },
     )
   let write = (sent: Record<string, string>, who = WHO, asked?: Asked) =>
     edit(
@@ -486,14 +486,18 @@ test('a file deleted comes back, and a delete sent again says so', async () => {
 let fencedWrite = made()
 await fencedWrite.write({ 'a.txt': 'one' })
 test('a write into the draft a release took goes ahead once another request lifts its fence', async () => {
-  let { write, read, fence, drafts } = fencedWrite
+  let { write, read, fence, drafts, time } = fencedWrite
   let [taken] = await drafts()
-  fence(`${Date.now()}:release:${taken.eid}`)
+  fence(`${time.now()}:release:${taken.eid}`)
   let done = false
   let wrote = write({ 'a.txt': 'two' }).finally(() => done = true)
-  await new Promise((done) => setTimeout(done, 100))
-  assert(!done, 'the write waits on the release')
-  fence(null)
+  try {
+    await until(() => time.pending() || done)
+    assert(!done, 'the write waits on the release')
+  } finally {
+    fence(null)
+    await time.advance(250)
+  }
   assertEquals((await wrote).wrote, ['a.txt'])
   assertEquals(await read('a.txt'), 'two')
 })
@@ -501,9 +505,9 @@ test('a write into the draft a release took goes ahead once another request lift
 let otherRelease = made()
 await otherRelease.write({ 'a.txt': 'one' })
 test('a write goes ahead while a release of another draft, or of no draft, holds its fence', async () => {
-  let { write, read, fence } = otherRelease
+  let { write, read, fence, time } = otherRelease
   for (let [held, text] of [['release:another', 'two'], ['release', 'one']]) {
-    fence(`${Date.now()}:${held}`)
+    fence(`${time.now()}:${held}`)
     assertEquals((await write({ 'a.txt': text })).wrote, ['a.txt'])
     assertEquals(await read('a.txt'), text)
   }

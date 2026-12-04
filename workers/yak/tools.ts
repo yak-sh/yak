@@ -5099,16 +5099,16 @@ let OURS: Row[] = [
       // is the front page, the space's bare hostname lists the apps its
       // visitor may open; which app opens there is a choice, and arrival
       // order is not a choice anyone made. Said in the answer, because
-      // nothing else tells a person the front page is theirs to set. Both
-      // are asked at once, as one trip.
+      // nothing else tells a person the front page is theirs to set. The
+      // active roster already carries the front page.
       // Who made it (M-31958): an agent's row is written beside the reads.
       let maker = acting(who)
-      let [had, front] = await Promise.all([
+      let [had] = await Promise.all([
         ctx.dir.apps(space),
-        ctx.dir.home(space),
         maker.rows.length && ctx.dir.stamp({ entities: maker.rows }),
       ])
       let apps = had.filter((a) => !a.trashed)
+      let front = apps.find((app) => app.home)
       let existing = apps.find((a) => a.slug == s)
       if (existing) throw await occupiedAt(ctx, space, existing, s)
       // The app in the trash this address last served, said in the answer:
