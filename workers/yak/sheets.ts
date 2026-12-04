@@ -20,6 +20,8 @@ import { intoHead } from '@yaks/platform/woven'
 import { openingHead } from '@yaks/web/opening'
 import { releaseRecovery } from '@yaks/web/release-recovery'
 import { importMap } from './page-imports.ts'
+import { DOOR } from '@yaks/replay/privacy'
+import { esc } from './html.ts'
 
 /** What the page scripts `names` import, preloaded (assets.ts
  * `scriptImports`): a phone fetches it beside the scripts, instead of
@@ -59,6 +61,33 @@ export let interaction = (env: Host, names = NAMES, base?: string) =>
     asset(env, '_interaction.js', names, base)
   }" data-yak-interaction="${
     base ? base + DATA_TIMING : INTERACTION_PATH
+  }"></script>`
+
+/** What yaks.app's pages record for replay (@yaks/replay), and what they
+ * never do: text is shown only in the site's public pages (sheets.ts
+ * `sheeted`) and what a page marks `data-replay-show`, a conversation with an
+ * Operator is an empty box, and the admin's pages are not recorded. */
+export let REPLAY = {
+  show: '[data-site-home], [data-replay-show]',
+  block: '[data-conversation]',
+  skip: ['/admin'],
+}
+
+/** The share of tabs recorded. Every one, while there are this few. */
+export let RATE = 1
+
+/** The tag that decides whether a page is recorded for replay, and loads the
+ * recorder once it is (@yaks/replay/start). */
+export let replay = (env: Host, names = NAMES) =>
+  `<script type="module" src="${
+    asset(env, '_replay.js', names)
+  }" data-yak-replay="${
+    esc(JSON.stringify({
+      ...REPLAY,
+      to: DOOR,
+      record: asset(env, '_replay-record.js', names),
+      rate: RATE,
+    }))
   }"></script>`
 
 // The face nearly every page's text is in, asked for before the sheet is parsed.
@@ -119,7 +148,7 @@ export let links = (
   })
   return `${opens}${base ? '' : releaseRecovery()}${reported ? '' : reporter}${
     reported ? '' : `<script data-yak-open="${timed}">${openScript()}</script>`
-  }${interaction(env, names, base)}
+  }${interaction(env, names, base)}${base ? '' : replay(env, names)}
 ${icon}
 <link rel="preload" href="${at(FONT)}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${at(sheet)}">`

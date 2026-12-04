@@ -203,6 +203,11 @@ export let directoryConfig: Config = {
     'yak/trash',
     'yak/meter',
     'yak/refusals',
+    // Page views of yaks.app's own pages recorded for replay, one row a
+    // view and a click (@yaks/replay), forgotten 90 days on by the daily
+    // `yak-replays` wake (replay-effects.ts).
+    { use: '@yaks/replay', facets: ['vocab'] },
+    { use: 'yak/replays', facets: ['effects'] },
     'yak/outreach',
     'yak/domains',
     'yak/pages',
@@ -695,6 +700,7 @@ export let domains = beside({
   },
   'yak/trash': { effects: './facets/trash-effects.ts' },
   'yak/refusals': { effects: './facets/refusals-effects.ts' },
+  'yak/replays': { effects: './facets/replay-effects.ts' },
   'yak/outreach': { effects: './facets/outreach-effects.ts' },
   'yak/domains': {
     vocab: '@yaks/domains/vocab',

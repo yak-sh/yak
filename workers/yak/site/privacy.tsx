@@ -19,7 +19,7 @@ export let Privacy = () => (
     copy='privacy'
     path='/privacy'
   >
-    <Top at='privacy.top' updated='2026-11-15T00:00:00Z' />
+    <Top at='privacy.top' updated='2026-12-04T00:00:00Z' />
     <Section at='privacy.about' says={{ questions: { mail } }}>
       <Postal at='privacy.about.address' />
     </Section>
@@ -37,6 +37,7 @@ export let Privacy = () => (
           mobile: {},
           errors: {},
           counts: {},
+          recordings: {},
           builder: {},
           feedback: { mail },
         }).map(([item, slots]) => (
@@ -89,11 +90,17 @@ export let Privacy = () => (
       }}
     />
     <Section at='privacy.email' says={{ sending: {}, apps: {} }} />
-    <Section at='privacy.analytics' says={{ none: {} }} />
+    <Section at='privacy.analytics' says={{ none: {}, replay: {} }} />
     <Section at='privacy.seen' says={{ setting: {}, assistant: {} }} />
     <Section
       at='privacy.retention'
-      says={{ account: {}, apps: {}, spaces: {}, closing: {} }}
+      says={{
+        account: {},
+        apps: {},
+        spaces: {},
+        closing: {},
+        recordings: {},
+      }}
     />
     <Section at='privacy.rights' says={{ ask: { mail } }} />
     <Section at='privacy.children' says={{ under: {} }} />

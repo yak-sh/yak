@@ -60,6 +60,13 @@ export let schedules: Wake[] = [{
   },
   sweep: { kind: 'refusals' },
 }, {
+  entity: { eid: 'yak-replays' },
+  wake: {
+    every: '@daily',
+    note: 'Forget page views recorded for replay 90 days ago',
+  },
+  sweep: { kind: 'replays' },
+}, {
   // Trials of the Plus plan begun, paused, resumed and written about
   // (trial.ts, D-476): nothing until `TRIALS` says when they began.
   entity: { eid: 'yak-plan-trial' },

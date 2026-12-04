@@ -146,6 +146,19 @@ import {
   type MarkedApp,
 } from '@yaks/platform/routes'
 import { lookingAhead, NAMES } from '@yaks/ui/navigate'
+import {
+  eventsOf,
+  heat,
+  lasted,
+  reached,
+  recent,
+  type Screen,
+  screenOf,
+  session as sessionViews,
+  sessionsOf,
+  type View,
+} from '@yaks/replay'
+import { keepingOf } from './replays.ts'
 import { admin } from './tool.ts'
 import { adminWho } from './asking.ts'
 import { browsingAdmin } from './browse.ts'
@@ -1157,6 +1170,7 @@ let desk = (
     | 'invites'
     | 'builds'
     | 'letters'
+    | 'replays'
     | null,
   body: ReactNode,
   kicker: ReactNode = null,
@@ -1235,6 +1249,7 @@ let desk = (
       d.counts.builds,
     ),
     link('letters', `${PATH}/letters`, 'mail', 'Letters'),
+    link('replays', REPLAYS, 'eye', 'Replays'),
   ]
   return shell(
     d.env,
@@ -1887,6 +1902,177 @@ let way = (f: Funnel): [string, string][] => {
   ]
 }
 
+// yaks.app's own pages recorded for replay (replays.ts, @yaks/replay):
+// each page's views over the last 30 days with its heatmaps, a phone's and a
+// wider window's, then each browser tab's page views, newest first, each
+// opening on its player.
+let REPLAYS = `${PATH}/replays`
+let REPLAY_DAYS = 30
+let replaySince = () => new Date(Date.now() - REPLAY_DAYS * 86_400_000)
+let heatHref = (path: string, on: Screen) =>
+  `${REPLAYS}/heatmap?path=${encodeURIComponent(path)}&on=${on}`
+let eventsHref = (session: string, view?: string) =>
+  `${REPLAYS}/events?session=${session}${view ? `&view=${view}` : ''}`
+let seconds = (ms: number) =>
+  ms < 60_000
+    ? `${Math.round(ms / 1000)} s`
+    : `${Math.floor(ms / 60_000)} min ${Math.round(ms % 60_000 / 1000)} s`
+let when = (at: string) => `${day(at)} ${at.slice(11, 16)} UTC`
+
+let replaysPage = async (d: Reading, env: Env) => {
+  let views = await recent(keepingOf(env).rows, replaySince(), 2000)
+  let pages = Object.entries(Object.groupBy(views, (v) => v.path))
+    .map(([path, all]) => [path, all!.length] as const)
+    .toSorted((a, b) => b[1] - a[1])
+  let sessions = sessionsOf(views)
+  let body = views.length
+    ? h(
+      Fragment,
+      null,
+      h(Group, null, `Pages, last ${REPLAY_DAYS} days`),
+      h(
+        'ul',
+        null,
+        pages.map(([path, n]) =>
+          h(
+            'li',
+            { key: path },
+            h('code', null, path),
+            ` · ${n} ${n == 1 ? 'view' : 'views'} · heatmap: `,
+            h('a', { href: heatHref(path, 'desktop') }, 'desktop'),
+            ' · ',
+            h('a', { href: heatHref(path, 'phone') }, 'phone'),
+          )
+        ),
+      ),
+      h(Group, null, 'Sessions'),
+      h(
+        'ul',
+        null,
+        sessions.slice(0, 200).map((s) =>
+          h(
+            'li',
+            { key: s.session },
+            h('a', { href: `${REPLAYS}/${s.session}` }, when(s.views[0].at)),
+            ` · ${s.views.map((v) => v.path).join(' → ')} · ${
+              seconds(lasted(s))
+            } · ${s.views[0].width} px wide`,
+          )
+        ),
+      ),
+    )
+    : empty(`No page has been recorded in the last ${REPLAY_DAYS} days`)
+  return desk(d, 'Replays', 'replays', body)
+}
+
+// One browser tab's page views, played back in one player.
+let sessionPage = async (d: Reading, env: Env, id: string) => {
+  let views = UUID.test(id) ? await sessionViews(keepingOf(env).rows, id) : []
+  if (!views.length) {
+    return desk(
+      d,
+      'Replays',
+      'replays',
+      empty('No session has that id'),
+      null,
+      404,
+    )
+  }
+  let [first] = views
+  return desk(
+    d,
+    `Session of ${when(first.at)}`,
+    'replays',
+    h(
+      Fragment,
+      null,
+      facts([
+        ['Pages', views.map((v) => v.path).join(' → ')],
+        ['Lasted', seconds(lasted({ session: id, views }))],
+        ['Window', `${first.width} × ${first.height}`],
+        [
+          'Scrolled',
+          views.map((v) => `${Math.round(v.depth * 100)}%`).join(', '),
+        ],
+      ]),
+      h('div', {
+        'data-replay-player': '',
+        'data-replay-events': eventsHref(id),
+      }),
+    ),
+  )
+}
+
+// A page's clicks over the newest recording of it in that kind of window,
+// and how far down its views scrolled.
+let heatPage = async (
+  d: Reading,
+  env: Env,
+  path: string,
+  on: Screen,
+) => {
+  let { views, spots } = await heat(keepingOf(env).rows, path, replaySince())
+  let mine = views.filter((v) => screenOf(v.width) == on)
+  let clicks = spots.filter((s) => screenOf(s.width) == on)
+  let [newest] = mine
+  let other: Screen = on == 'phone' ? 'desktop' : 'phone'
+  return desk(
+    d,
+    `Heatmap of ${path}`,
+    'replays',
+    h(
+      Fragment,
+      null,
+      h(
+        'div',
+        { className: 'Directory_Bar' },
+        h('nav', { 'aria-label': 'Window' }, [
+          h('a', {
+            key: 'on',
+            href: heatHref(path, on),
+            'aria-current': 'page',
+          }, on),
+          ' · ',
+          h('a', { key: 'other', href: heatHref(path, other) }, other),
+        ]),
+      ),
+      facts([
+        [`Views, last ${REPLAY_DAYS} days`, String(mine.length)],
+        ['Clicks', String(clicks.length)],
+        ...reached(mine).map((r): [string, string] => [
+          `Saw ${Math.round(r.share * 100)}% of the page`,
+          `${Math.round(r.of * 100)}% of views`,
+        ]),
+      ]),
+      newest
+        ? h('div', {
+          'data-replay-heat': '',
+          'data-replay-events': eventsHref(newest.session, newest.view),
+          'data-replay-spots': JSON.stringify(
+            clicks.map(({ x, y, width }) => ({ x, y, width })),
+          ),
+        })
+        : empty(`No ${on} view of ${path} has been recorded`),
+    ),
+  )
+}
+
+// A session's events, or one page view's, as the player reads them.
+let replayEvents = async (env: Env, asked: URL) => {
+  let id = asked.searchParams.get('session') ?? ''
+  let view = asked.searchParams.get('view')
+  if (!UUID.test(id)) return lost(env)
+  let { rows, objects } = keepingOf(env)
+  let views: Pick<View, 'session' | 'view'>[] = view
+    ? (UUID.test(view) ? [{ session: id, view }] : [])
+    : await sessionViews(rows, id)
+  let events = (await Promise.all(views.map((v) => eventsOf(objects, v))))
+    .flat()
+  return Response.json(events, {
+    headers: { 'cache-control': 'private, no-store' },
+  })
+}
+
 // The windows the funnel is read over, in days.
 let WINDOWS = [1, 7, 30, 90]
 
@@ -2336,6 +2522,7 @@ export let answer = async (
     return inspectConnections(asked, env, dir, by)
   }
   let rest = path.slice(PATH.length + 1) || 'people'
+  if (rest == 'replays/events') return replayEvents(env, asked)
   let tests = asked.searchParams.has('tests')
   let q = asked.searchParams.get('q') ?? ''
   let after = asked.searchParams.get('after') ?? ''
@@ -2414,6 +2601,17 @@ export let answer = async (
     return await visitsPage(d, dir, env, asked.searchParams.has('bots'))
   }
   if (rest == 'letters') return lettersPage(d, await dir.trials())
+  if (rest == 'replays') return await replaysPage(d, env)
+  if (rest == 'replays/heatmap') {
+    let at = asked.searchParams.get('path') ?? '/'
+    let on: Screen = asked.searchParams.get('on') == 'phone'
+      ? 'phone'
+      : 'desktop'
+    return await heatPage(d, env, at.startsWith('/') ? at : '/', on)
+  }
+  if (rest.startsWith('replays/')) {
+    return await sessionPage(d, env, rest.slice('replays/'.length))
+  }
   if (rest.startsWith('letters/')) {
     let trial = rest.slice('letters/'.length)
     let [row] = (await dir.trials()).filter((r) => r.entity.eid == trial)

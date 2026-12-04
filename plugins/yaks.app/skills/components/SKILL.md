@@ -869,51 +869,51 @@ The complete list of reserved names:
     face_name_suggestion face_note face_recognition face_rejection
     face_review face_scan_request face_scan_work faces_set_aside failed
     favorite featured fee feed feedback fetch file file_retirement filed
-    finding fired form form_guest form_held form_mail form_phone form_post
-    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
-    fundraiser_confirmed fundraiser_offer fundraiser_page
-    fundraiser_published fundraiser_purchase fundraiser_released
-    fundraiser_revision gallery geocode gift git_backfill gitobj
-    gmail_cursor gmail_mailbox gmail_poll grant grants_listed handoff_spent
-    heard heard_turn hearing held history_pruned holds home hook hostname
-    identified image inference install installed integration
-    integration_install interrupted invite inviting key keyword_replies
-    knock last_deploy lease lent lines located made mail mail_answered
-    mail_dismissed mail_domain mail_post mail_task mcp_list mcp_server
-    member memory mentions metadata metadata_extract meter miss model
-    model_estimate model_reservation model_result newcomer newcomer_builds
-    notice notice_confirmed notice_letter notice_posted notice_subscription
-    notified notify_deaths notify_trash oauth_grant occupancy occurrence
-    offer openai opened openrouter operator operator_alerts operator_credit
-    operator_reach order output output_of outreach_batch outreach_letter
-    outreach_read outreach_trial outreach_write outreach_written own_number
-    page_purge parent pending pending_upload pending_upload_failed person
-    person_name persona phone phone_line phone_login phone_release
-    phone_slow photo_copy photo_indexed photo_scanned photo_signature plan
-    play_invite portrait preview price pro_grant process product project
-    proposed provider provisional public_file published purge_pages
-    push_subscription quarantined question questions rating read reads
-    recalled recipient reconnecting ref referenced refund_failed
-    refund_request refund_retry refund_sale refund_sent refusal
-    refusal_report register_domain register_writes registration relationship
-    release_remake release_view renew_domain_order renew_domains
-    renew_transferred_domain report report_refusals repository
-    representation requires restored result retired revision
-    role_free_spaces rtc rtc_lapse runtime sale_access sale_artifact
-    satisfies screen screenshot secret seeded seller sender sending serves
-    service_checkout service_quote session session_access session_input
-    session_result session_resume session_run sessions_ended sfu shared
-    shell signed_in signin signin_miss skill sms_consent space space_logo
-    speech_hear spend staged standing_link started starter step step_due
-    step_fire step_run stop stream_item submitted subscribed subscription
-    supersedes supervises support support_contract support_contract_billing
-    support_contract_pending support_contract_time sweep switched task test
-    text text_post theme told tool tool_refusal topic trashed tree_entry
-    trend tunnel tunnel_trashed typed unchecked untrashed updated upstream
-    usage uses using verified visit visitor_build visitor_calls
-    visitor_share volume wait waitlisted wake wake_run wants watch web
-    whereabouts withdrawn work_review_send work_spend worked workflow
-    workflow_case workspace worktree write written yaks_account
+    finding fired forget_replays form form_guest form_held form_mail
+    form_phone form_post former forms free_ai_budget free_spaces
+    friend_invite fund fund_receipt fundraiser_confirmed fundraiser_offer
+    fundraiser_page fundraiser_published fundraiser_purchase
+    fundraiser_released fundraiser_revision gallery geocode gift
+    git_backfill gitobj gmail_cursor gmail_mailbox gmail_poll grant
+    grants_listed handoff_spent heard heard_turn hearing held history_pruned
+    holds home hook hostname identified image inference install installed
+    integration integration_install interrupted invite inviting key
+    keyword_replies knock last_deploy lease lent lines located made mail
+    mail_answered mail_dismissed mail_domain mail_post mail_task mcp_list
+    mcp_server member memory mentions metadata metadata_extract meter miss
+    model model_estimate model_reservation model_result newcomer
+    newcomer_builds notice notice_confirmed notice_letter notice_posted
+    notice_subscription notified notify_deaths notify_trash oauth_grant
+    occupancy occurrence offer openai opened openrouter operator
+    operator_alerts operator_credit operator_reach order output output_of
+    outreach_batch outreach_letter outreach_read outreach_trial
+    outreach_write outreach_written own_number page_purge parent pending
+    pending_upload pending_upload_failed person person_name persona phone
+    phone_line phone_login phone_release phone_slow photo_copy photo_indexed
+    photo_scanned photo_signature plan play_invite portrait preview price
+    pro_grant process product project proposed provider provisional
+    public_file published purge_pages push_subscription quarantined question
+    questions rating read reads recalled recipient reconnecting ref
+    referenced refund_failed refund_request refund_retry refund_sale
+    refund_sent refusal refusal_report register_domain register_writes
+    registration relationship release_remake release_view renew_domain_order
+    renew_domains renew_transferred_domain replay replay_click report
+    report_refusals repository representation requires restored result
+    retired revision role_free_spaces rtc rtc_lapse runtime sale_access
+    sale_artifact satisfies screen screenshot secret seeded seller sender
+    sending serves service_checkout service_quote session session_access
+    session_input session_result session_resume session_run sessions_ended
+    sfu shared shell signed_in signin signin_miss skill sms_consent space
+    space_logo speech_hear spend staged standing_link started starter step
+    step_due step_fire step_run stop stream_item submitted subscribed
+    subscription supersedes supervises support support_contract
+    support_contract_billing support_contract_pending support_contract_time
+    sweep switched task test text text_post theme told tool tool_refusal
+    topic trashed tree_entry trend tunnel tunnel_trashed typed unchecked
+    untrashed updated upstream usage uses using verified visit visitor_build
+    visitor_calls visitor_share volume wait waitlisted wake wake_run wants
+    watch web whereabouts withdrawn work_review_send work_spend worked
+    workflow workflow_case workspace worktree write written yaks_account
 
 A reserved name listed under Platform components above is in your store already,
 and the refusal names its properties: when it means what you meant, such as

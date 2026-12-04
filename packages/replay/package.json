@@ -1,0 +1,51 @@
+{
+  "name": "@yaks/replay",
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {
+    ".": "./mod.ts",
+    "./start": "./start.ts",
+    "./record": "./record.ts",
+    "./assets": "./assets.ts",
+    "./view": "./view.ts",
+    "./vocab": "./vocab.ts",
+    "./privacy": "./privacy.ts"
+  },
+  "runs": {
+    ".": [
+      "browser"
+    ],
+    "./start": [
+      "browser"
+    ],
+    "./record": [
+      "browser"
+    ],
+    "./view": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./privacy": [
+      "browser"
+    ]
+  },
+  "license": "Apache-2.0",
+  "description": "Session replay and heatmaps for a site's own pages: an rrweb recorder that masks what people type and blocks what they mark private, honors Do Not Track and sends its events in chunks; the chunk a door admits, kept as blobs beside one row per page view and one per click; and the viewer that plays a session and draws a page's clicks and scroll depth.",
+  "dependencies": {
+    "@rrweb/record": "2.3.1",
+    "@rrweb/types": "2.3.1",
+    "@yaks/blob": "0.2.30",
+    "@yaks/graph": "0.2.33",
+    "@yaks/query": "0.2.32",
+    "@yaks/vocab": "0.2.32",
+    "rrweb-player": "2.3.1"
+  },
+  "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/testing": "0.2.30",
+    "linkedom": "^0.18.12",
+    "@yaks/ram": "0.2.24"
+  }
+}

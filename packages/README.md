@@ -561,6 +561,12 @@ grouped approximately by function, **not** by dependency order.
   streams the room's audio both ways over a WebSocket as a phone call's is.
 - **[@yaks/slack](./slack)** — Slack for @yaks/chat. Verifies Events API
   callbacks and posts threaded replies with a workspace's bot token.
+- **[@yaks/replay](./replay)** — Session replay and heatmaps for a site's own
+  pages: an rrweb recorder that masks what people type and what their pages say
+  outside the site's public parts, a door keeping each chunk as a blob beside
+  `replay{view, session, path, at, until, width, height, page, depth}` and
+  `replay_click{view, n, path, x, y, width, at}` rows, and a viewer that plays a
+  session and draws a page's clicks.
 - **[@yaks/push](./push)** — Web Push: a browser's subscription as
   `push_subscription{person, endpoint, p256dh, auth}`, and `push()`, which
   encrypts a message for that browser (RFC 8291) and signs it with the site's

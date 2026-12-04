@@ -1316,6 +1316,10 @@
         "lead": "Page counts for your app.",
         "item": "%{lead} So you can see whether anyone is reading your app, we count each page it serves: which page, which country the request came from, which site linked to it, and whether the visitor was a person's browser, a search crawler or an AI assistant. We keep only the counts. They contain no address, name, cookie or user agent string, so they can't identify or track a visitor. We keep them for about three months, and only the app's own members can see them."
       },
+      "recordings": {
+        "lead": "Recordings of our own pages.",
+        "item": "%{lead} Where you click and scroll on yaks.app's own pages, without anything you type. The Analytics section below says exactly what a recording keeps."
+      },
       "builder": {
         "lead": "What you say to our builder.",
         "item": "%{lead} If you have us build an app for you instead of using your own assistant, what you type goes to a model that reads and answers it. We keep the conversation with your space so you can continue it later."
@@ -1367,7 +1371,8 @@
     },
     "analytics": {
       "title": "Analytics",
-      "none": "No advertising or analytics code runs on our pages. We count the steps people take from the home page to signing up, with the site and campaign that sent them but not who took them, and Cloudflare gives us the ordinary request counts any host sees. What Meta is told about visits its ads brought is above."
+      "none": "No advertising code and no other company's analytics code runs on our pages. We count the steps people take from the home page to signing up, with the site and campaign that sent them but not who took them, and Cloudflare gives us the ordinary request counts any host sees. What Meta is told about visits its ads brought is above.",
+      "replay": "Our own pages also record how they are used, so we can see where they confuse people: where you click, how far you scroll and how the page changes, which we can play back and add up into a map of where people click. A recording never holds what you type: every field is hidden, and so is anything you write in the page. On the pages that show your own things, such as your spaces, apps, connections and conversations with your Operator, all of the text is hidden, and your conversations are left out entirely. A recording belongs to the browser tab that made it, never to your account, your name or your address. We keep it for 90 days and then delete it, and we send it to nobody. If your browser asks sites not to track you (Do Not Track or Global Privacy Control), nothing is recorded. The apps people build on yaks.app are never recorded."
     },
     "seen": {
       "title": "Who can see your content",
@@ -1379,7 +1384,8 @@
       "account": "We keep your information for as long as you have an account.",
       "apps": "When you delete an app, it goes to the trash. It stops responding at its address immediately, and we keep its data and files for 30 days so you can restore it. After 30 days we erase its data, its files and everything else belonging to it, and this can't be undone. If you ask us to erase it immediately instead, we erase it right away and keep nothing.",
       "spaces": "You can close a space by asking your assistant to delete it and confirming the link we email you, or by deleting it yourself while signed in. The same 30 days apply to the whole space. It stops responding at all of its addresses immediately, and we keep its apps, their saved data and files, and your conversation with our builder for 30 days so you can restore it. We also hold the space's address for you during those 30 days. After that, we erase everything and the address becomes available to others. If you ask for the space to be erased immediately instead, your assistant emails you a link for that too, and we erase it right away.",
-      "closing": "If you ask us to close your account, we remove everything else, including our record of you. Backups and server records expire on their own in the following weeks."
+      "closing": "If you ask us to close your account, we remove everything else, including our record of you. Backups and server records expire on their own in the following weeks.",
+      "recordings": "We delete a recording of our pages 90 days after it was made."
     },
     "rights": {
       "title": "Your rights",
@@ -1416,6 +1422,10 @@
     "other": {
       "title": "Other cookies",
       "text": "We don't set third-party cookies, and no ad network's code runs on our pages. Cloudflare, which hosts yaks.app, may set its own cookie to tell people from bots. That cookie is a security measure and isn't used to build a profile of you. Our %{privacy} has more about what we collect."
+    },
+    "replay": {
+      "title": "Recording a tab",
+      "text": "While a tab on yaks.app is open, our pages keep %{key} in its session storage: a random identifier for the tab, so the pages it records are played back together (the %{privacy} says what a recording keeps). It goes when the tab closes, and it is never put in a cookie or tied to your account."
     },
     "apps": {
       "title": "Apps on yaks.app",

@@ -43,6 +43,7 @@ import { INVITED } from '@yaks/platform/names'
 import { START } from './newcomer.ts'
 import * as pageReport from './page-report.ts'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
+import { DOOR as REPLAY } from '@yaks/replay/privacy'
 import { releaseAsset, releaseScript } from '@yaks/web/release-assets'
 import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
@@ -273,6 +274,8 @@ let atApex = async (req: Request, env: Env, path: string) => {
   if (path == funnel.CLICKED) return funnel.clicked(req, env)
   // A home page's visit, counted by its script (funnel.ts `loaded`).
   if (path == funnel.LOADED) return funnel.loaded(req, env)
+  // A page's recording for replay (replays.ts), loaded when one arrives.
+  if (path == REPLAY) return (await import('./replays.ts')).door(req, env)
   // The funnel as data for the box's admin_funnel tool (admin.ts
   // `funnelDoor`), the owner's door, before the connector for the same reason.
   if (path == '/api/funnel') {

@@ -147,9 +147,11 @@ export let askEmail = (at: {
       Form,
       { method: 'post', action: '/login' },
       carried(at.q ?? null, at.back),
+      // The same words for everybody, so a replay shows them
+      // (@yaks/replay, sheets.ts `REPLAY`).
       h(
         'p',
-        null,
+        { 'data-replay-show': '' },
         at.who ? `${at.who} would like to use your apps. ` : '',
         `Enter your ${
           at.texts ? 'email or mobile number' : 'email'
@@ -319,7 +321,7 @@ export let askCode = (at: {
       carried(q, back),
       h(
         'p',
-        null,
+        { 'data-replay-show': '' },
         q
           ? 'Enter the code to finish connecting your assistant.'
           : back

@@ -29,6 +29,7 @@ import {
   homeStyle,
   skyScript,
 } from '@yaks/platform/home/assets'
+import { playerStyle } from '@yaks/replay/assets'
 import { kit } from './sheet-assets.ts'
 import { SHEETS } from './ui-guide.ts'
 import { pageDocs } from './operator-words.ts'
@@ -310,6 +311,13 @@ export let ASSETS: Asset[] = [
     named: true,
   },
   { name: '_install.js', bundle: of('@yaks/platform/install-browser') },
+  // Session replay (@yaks/replay): the gate every platform page loads
+  // (sheets.ts `replay`), the recorder it loads for a tab it records, and
+  // the admin's player and heatmap with the player's sheet.
+  { name: '_replay.js', bundle: of('@yaks/replay/start'), named: true },
+  { name: '_replay-record.js', bundle: of('@yaks/replay/record'), named: true },
+  { name: '_replay-view.js', bundle: of('@yaks/replay/view'), named: true },
+  { name: '_replay-view.css', file: playerStyle, named: true },
   { name: '_home.css', file: homeStyle, named: true },
   { name: '_home.js', bundle: homeScript, named: true },
   ...homeFigures,

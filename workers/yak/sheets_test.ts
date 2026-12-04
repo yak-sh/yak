@@ -223,6 +223,7 @@ test('sheets: a static page names every file of the site it fetches by its bytes
           'idle.js',
           'cta.js',
           '_interaction.js',
+          '_replay.js',
         ])
         .map((name) => `https://yaks.app/${names[name]}`),
       'nothing.js',

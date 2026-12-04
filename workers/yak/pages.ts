@@ -299,6 +299,11 @@ ${
       ? `<script type="module" src="${module('chart.js')}"></script>`
       : ''
   }${
+    // A recording played back, or a page's heatmap (@yaks/replay/view).
+    /data-replay-(player|heat)/.test(main)
+      ? `<link rel="stylesheet" href="${file('_replay-view.css')}">
+<script type="module" src="${module('_replay-view.js')}"></script>`
+      : ''}${
     main.includes('data-contents')
       ? `<script type="module" src="${module('_contents.js')}"></script>`
       : ''

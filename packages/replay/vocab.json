@@ -1,0 +1,127 @@
+{
+  "$id": "urn:uuid:22c9b495-618d-472f-b9ee-c574e4393380",
+  "$vocabulary": {
+    "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/id": true
+  },
+  "title": "replay",
+  "$defs": {
+    "replay": {
+      "$id": "urn:uuid:5c3608d7-f308-4c0c-baf2-b12feff018dd",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "identity": ["view"],
+      "description": "one page view a site recorded for replay: where and when, the window it was seen in and how far down it was scrolled. Its events are blobs under `replay/<session>/<view>/`, and it names no person. Deleted with its blobs and clicks 90 days after it began",
+      "properties": {
+        "view": {
+          "$id": "urn:uuid:35c538d7-1f35-470d-9f79-8e651884e560",
+          "type": "string",
+          "description": "the page view's own id, which its recorder made as the page opened"
+        },
+        "session": {
+          "$id": "urn:uuid:829ee7fd-3f33-47b7-97a3-ef5eb6397eeb",
+          "type": "string",
+          "index": true,
+          "description": "the id one browser tab kept across the page views it recorded, and nothing more lasting"
+        },
+        "path": {
+          "$id": "urn:uuid:b914ce16-c2c2-4c7c-a04f-8ba9f7575046",
+          "type": "string",
+          "index": true,
+          "description": "the page's path, without its query"
+        },
+        "at": {
+          "$id": "urn:uuid:b5ee8541-074f-445e-9622-ffe421e23b15",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "description": "when the page view began"
+        },
+        "until": {
+          "$id": "urn:uuid:4aa225c1-8aa1-4c6e-8792-7dc3149ba4d0",
+          "type": "string",
+          "format": "date-time",
+          "description": "the latest event heard from it"
+        },
+        "width": {
+          "$id": "urn:uuid:9cdecc4f-5f2a-46e7-889a-b00885beccf2",
+          "type": "integer",
+          "description": "the window's width, in CSS pixels"
+        },
+        "height": {
+          "$id": "urn:uuid:fae8cca3-a43a-459a-a367-cbacb2ef945b",
+          "type": "integer",
+          "description": "the window's height, in CSS pixels"
+        },
+        "page": {
+          "$id": "urn:uuid:5421194c-46f4-4b92-9b70-f3aaaf689a30",
+          "type": "integer",
+          "description": "the page's whole height, in CSS pixels, as last measured"
+        },
+        "depth": {
+          "$id": "urn:uuid:be2e6a94-655b-4ac1-8134-1df2f4acad99",
+          "type": "number",
+          "description": "the furthest share of the page's height that was on screen, from 0 to 1"
+        }
+      }
+    },
+    "replay_click": {
+      "$id": "urn:uuid:62f94c77-282e-4b49-beaf-fcd5b5e24cb4",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "identity": ["view", "n"],
+      "description": "one click or tap in a recorded page view, at the page's coordinates, for its heatmap",
+      "properties": {
+        "view": {
+          "$id": "urn:uuid:32321dba-6383-4196-afeb-1bb792b59b06",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "the `replay` row of the page view it was in"
+        },
+        "n": {
+          "$id": "urn:uuid:02c220b7-1935-4430-bc4c-09ee21675ddc",
+          "type": "integer",
+          "description": "its place among the page view's clicks, from 0"
+        },
+        "path": {
+          "$id": "urn:uuid:0a72c321-5689-4225-86df-425fac3aa2ac",
+          "type": "string",
+          "index": true,
+          "description": "the page's path, without its query"
+        },
+        "x": {
+          "$id": "urn:uuid:43f0c30b-1f25-4f70-bfb0-ecce1c2a81e2",
+          "type": "integer",
+          "description": "how far from the page's left edge, in CSS pixels"
+        },
+        "y": {
+          "$id": "urn:uuid:89ebe1b6-ba03-40e3-9ffc-568b0bf1d926",
+          "type": "integer",
+          "description": "how far from the page's top, in CSS pixels"
+        },
+        "width": {
+          "$id": "urn:uuid:ed8a75b3-5079-4c29-9982-7d4f60c08bfd",
+          "type": "integer",
+          "description": "the window's width when it was clicked"
+        },
+        "at": {
+          "$id": "urn:uuid:369e5f68-ce92-429c-9f8d-209f76da8d37",
+          "type": "string",
+          "format": "date-time",
+          "index": true,
+          "description": "when its page view began"
+        }
+      }
+    },
+    "forget_replays": {
+      "effect": true,
+      "created": ["fired"],
+      "changed": ["fired"],
+      "target": ".sweep.kind=replays",
+      "description": "delete the page views recorded for replay that began 90 days before the wake fired, with their clicks and their events' blobs"
+    }
+  }
+}
