@@ -4,6 +4,7 @@ import { assertRejects, assertThrows } from '@std/assert'
 import { during, installContext, peek, record } from '@yaks/trace'
 import {
   and,
+  catalogue,
   col,
   effect,
   eq,
@@ -308,4 +309,30 @@ test('a write counts its affected rows and returns none, and a failed transactio
   equal(counts, [1, 0, 1, 1, 0, 1, 0, 1, 1])
   equal(sql.query(select({ from: table('item') })), [])
   equal(sql.query(select({ from: table('audit') })).length, 3)
+})
+
+test('a transaction that rolls back takes back the schema its first statements saw', () => {
+  using storage = durable()
+  let made = driver(storage)
+  made.query({
+    t: 'create table',
+    name: 'item',
+    cols: [{ name: 'id', type: 'integer', pk: true }],
+  })
+  // A store's fresh driver, whose first act is a transaction that alters a
+  // table, reads the catalogue inside it and rolls back.
+  let sql = driver(storage)
+  let item = () => catalogue(sql).find((o) => o.name == 'item')?.sql ?? ''
+  assertThrows(() =>
+    sql.tx!(() => {
+      sql.query({
+        t: 'alter table',
+        table: 'item',
+        add: { name: 'mood', type: 'real' },
+      })
+      ok(item().includes('mood'))
+      throw new Error('rollback')
+    })
+  )
+  ok(!item().includes('mood'), item())
 })

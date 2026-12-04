@@ -49,17 +49,7 @@ let wrapped = new WeakSet<Driver>()
 // another connection's commit, a loaded library, a template, and DDL.
 type Scope = 'schema' | 'catalog' | 'data' | 'descriptors' | 'outside'
 
-/** A monotonic invalidation token, not a stored row or catalog fingerprint.
- * With `named`, the `data` token of that one table: it moves when a statement
- * names the table as the one it writes, and with whatever moves data without
- * naming a table (a rollback, an `alter` or `drop`, another connection's
- * commit); making a table, index, trigger or view leaves it. A table
- * written only by triggers on others never moves its own token. */
-export function revision(
-  driver: Driver,
-  scope: Scope,
-  named?: string,
-): number {
+let stateOf = (driver: Driver): State => {
   let at = driver.connection ?? driver
   let state = held.get(at)
   if (!state) {
@@ -76,124 +66,148 @@ export function revision(
     }
     held.set(at, state)
   }
-  if (!wrapped.has(driver)) {
-    wrapped.add(driver)
-    let current = state
-    let invalidate = () => {
-      current.schema++
-      current.catalog++
-      current.data++
-      current.descriptors++
-      current.outside++
-      current.wrote++
+  return state
+}
+
+/** `driver`, its statements and transactions told to the revision of its
+ * connection from now on. {@link revision} tracks a driver the first time it
+ * is asked of it, which is too late for a transaction already open through
+ * `Driver.tx`: its rollback would never be told, and every snapshot taken
+ * inside it would outlive it. So a driver whose transactions are not SQL
+ * statements (a Durable Object's) is tracked as it is made. */
+export let tracked = <D extends Driver>(driver: D): D => {
+  let current = stateOf(driver)
+  if (wrapped.has(driver)) return driver
+  wrapped.add(driver)
+  let invalidate = () => {
+    current.schema++
+    current.catalog++
+    current.data++
+    current.descriptors++
+    current.outside++
+    current.wrote++
+  }
+  // Making a table, index, trigger or view moves no table's rows, so the
+  // token of a table named moves only where the statement names it.
+  let created = () => {
+    current.schema++
+    current.catalog++
+    current.data++
+    current.descriptors++
+    current.outside++
+  }
+  let undo = (at: Tokens) => {
+    if (current.schema != at.schema) current.schema++
+    if (current.catalog != at.catalog) current.catalog++
+    if (current.data != at.data) current.data++, current.wrote++
+    if (current.descriptors != at.descriptors) current.descriptors++
+  }
+  let wrote = (name: string) =>
+    current.tables.set(name, (current.tables.get(name) ?? 0) + 1)
+  let observe = (s: Stmt): void => {
+    // A raw statement is SQL this package wrote: a rendered one keeps the
+    // statement it came from, and one without is a query the compiler
+    // lowered to text (the death cascade's closure), which moves nothing.
+    if (s.t == 'raw') {
+      if (s.origin) observe(s.origin)
+      return
     }
-    // Making a table, index, trigger or view moves no table's rows, so the
-    // token of a table named moves only where the statement names it.
-    let created = () => {
-      current.schema++
-      current.catalog++
-      current.data++
-      current.descriptors++
-      current.outside++
+    if (s.t == 'insert' || s.t == 'update' || s.t == 'delete') current.data++
+    if (s.t == 'insert') wrote(s.into)
+    else if (s.t == 'update') wrote(s.table)
+    else if (s.t == 'delete') wrote(s.from)
+    if (
+      s.t == 'insert' && s.into == 'archetype' ||
+      s.t == 'update' && s.table == 'archetype' ||
+      s.t == 'delete' && (s.from == 'archetype' || s.from == 'entity')
+    ) current.descriptors++
+    let { scopes } = current
+    if (s.t == 'begin' || s.t == 'savepoint') {
+      let { schema, catalog, data, descriptors } = current
+      scopes.push({
+        schema,
+        catalog,
+        data,
+        descriptors,
+        name: s.t == 'savepoint' ? s.name : undefined,
+      })
+    } else if (s.t == 'rollback') {
+      let at = s.to ? scopes.findLastIndex((v) => v.name == s.to) : 0
+      let was = scopes[at]
+      if (was) undo(was)
+      else invalidate()
+      scopes.splice(s.to ? at + 1 : 0)
+    } else if (s.t == 'commit') scopes.length = 0
+    else if (s.t == 'release') {
+      let at = scopes.findLastIndex((v) => v.name == s.name)
+      if (at >= 0) scopes.splice(at)
+    } else if (s.t.startsWith('create ')) created()
+    else if (s.t == 'alter table' || s.t == 'drop') invalidate()
+    else if (
+      s.t == 'insert' && s.into == 'archetype' ||
+      s.t == 'delete' && (s.from == 'archetype' || s.from == 'entity') ||
+      s.t == 'update' && (s.table == 'archetype' || s.table == 'entity') ||
+      s.t == 'insert' && s.into == 'entity'
+    ) current.catalog++
+    // A transaction's snapshot ends with it, and `begin` always opens one.
+    if (!scopes.length || s.t == 'begin') {
+      current.seen.schema = current.seen.data = false
     }
-    let undo = (at: Tokens) => {
-      if (current.schema != at.schema) current.schema++
-      if (current.catalog != at.catalog) current.catalog++
-      if (current.data != at.data) current.data++, current.wrote++
-      if (current.descriptors != at.descriptors) current.descriptors++
-    }
-    let wrote = (name: string) =>
-      current.tables.set(name, (current.tables.get(name) ?? 0) + 1)
-    let observe = (s: Stmt): void => {
-      // A raw statement is SQL this package wrote: a rendered one keeps the
-      // statement it came from, and one without is a query the compiler
-      // lowered to text (the death cascade's closure), which moves nothing.
-      if (s.t == 'raw') {
-        if (s.origin) observe(s.origin)
-        return
-      }
-      if (s.t == 'insert' || s.t == 'update' || s.t == 'delete') current.data++
-      if (s.t == 'insert') wrote(s.into)
-      else if (s.t == 'update') wrote(s.table)
-      else if (s.t == 'delete') wrote(s.from)
-      if (
-        s.t == 'insert' && s.into == 'archetype' ||
-        s.t == 'update' && s.table == 'archetype' ||
-        s.t == 'delete' && (s.from == 'archetype' || s.from == 'entity')
-      ) current.descriptors++
-      let { scopes } = current
-      if (s.t == 'begin' || s.t == 'savepoint') {
-        let { schema, catalog, data, descriptors } = current
-        scopes.push({
-          schema,
-          catalog,
-          data,
-          descriptors,
-          name: s.t == 'savepoint' ? s.name : undefined,
-        })
-      } else if (s.t == 'rollback') {
-        let at = s.to ? scopes.findLastIndex((v) => v.name == s.to) : 0
-        let was = scopes[at]
-        if (was) undo(was)
-        else invalidate()
-        scopes.splice(s.to ? at + 1 : 0)
-      } else if (s.t == 'commit') scopes.length = 0
-      else if (s.t == 'release') {
-        let at = scopes.findLastIndex((v) => v.name == s.name)
-        if (at >= 0) scopes.splice(at)
-      } else if (s.t.startsWith('create ')) created()
-      else if (s.t == 'alter table' || s.t == 'drop') invalidate()
-      else if (
-        s.t == 'insert' && s.into == 'archetype' ||
-        s.t == 'delete' && (s.from == 'archetype' || s.from == 'entity') ||
-        s.t == 'update' && (s.table == 'archetype' || s.table == 'entity') ||
-        s.t == 'insert' && s.into == 'entity'
-      ) current.catalog++
-      // A transaction's snapshot ends with it, and `begin` always opens one.
-      if (!scopes.length || s.t == 'begin') {
-        current.seen.schema = current.seen.data = false
-      }
-    }
-    let query = driver.query.bind(driver)
-    driver.query = (s) => {
+  }
+  let query = driver.query.bind(driver)
+  driver.query = (s) => {
+    observe(s)
+    return query(s)
+  }
+  if (driver.run) {
+    let run = driver.run.bind(driver)
+    driver.run = (s) => {
       observe(s)
-      return query(s)
+      return run(s)
     }
-    if (driver.run) {
-      let run = driver.run.bind(driver)
-      driver.run = (s) => {
-        observe(s)
-        return run(s)
-      }
-    }
-    if (driver.tx) {
-      let tx = driver.tx.bind(driver)
-      driver.tx = (body) => {
-        let was = { ...current }
-        try {
-          return tx(body)
-        } catch (error) {
-          undo(was)
-          throw error
-        }
-      }
-    }
-    if (driver.extension) {
-      let extension = driver.extension.bind(driver)
-      driver.extension = (path) => {
-        // Loading a library can create its metadata tables outside query/run.
-        invalidate()
-        extension(path)
-      }
-    }
-    if (driver.template) {
-      let template = driver.template.bind(driver)
-      driver.template = (key, make) => {
-        invalidate()
-        template(key, make)
+  }
+  if (driver.tx) {
+    let tx = driver.tx.bind(driver)
+    driver.tx = (body) => {
+      let was = { ...current }
+      try {
+        return tx(body)
+      } catch (error) {
+        undo(was)
+        throw error
       }
     }
   }
+  if (driver.extension) {
+    let extension = driver.extension.bind(driver)
+    driver.extension = (path) => {
+      // Loading a library can create its metadata tables outside query/run.
+      invalidate()
+      extension(path)
+    }
+  }
+  if (driver.template) {
+    let template = driver.template.bind(driver)
+    driver.template = (key, make) => {
+      invalidate()
+      template(key, make)
+    }
+  }
+  return driver
+}
+
+/** A monotonic invalidation token, not a stored row or catalog fingerprint.
+ * With `named`, the `data` token of that one table: it moves when a statement
+ * names the table as the one it writes, and with whatever moves data without
+ * naming a table (a rollback, an `alter` or `drop`, another connection's
+ * commit); making a table, index, trigger or view leaves it. A table
+ * written only by triggers on others never moves its own token. */
+export function revision(
+  driver: Driver,
+  scope: Scope,
+  named?: string,
+): number {
+  let state = stateOf(tracked(driver))
   if (driver.file) {
     let inside = state.scopes.length > 0
     let schema = !(inside && state.seen.schema)

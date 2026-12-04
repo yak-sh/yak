@@ -202,3 +202,23 @@ test('a release whose preview wrote nothing keeps no branch', async () => {
   ok(!(await branches()).includes(branch))
   equal(await dir.draftRows(app, draft), null)
 })
+
+test('a release whose draft added a property gives the live rows its column', async () => {
+  await run('app_files', {
+    app: 'notes',
+    path: 'vocab.json',
+    content: JSON.stringify({
+      $defs: {
+        note: {
+          properties: { text: { type: 'string' }, mood: { type: 'number' } },
+        },
+      },
+    }),
+  })
+  let e = crypto.randomUUID()
+  await drafted('Six', [{ entity: { eid: e }, note: { text: 'six', mood: 3 } }])
+  await release()
+  equal((await texts())[e], undefined)
+  await liveWrite([{ entity: { eid: d }, note: { text: 'calm', mood: 1 } }])
+  equal((await texts())[d], 'calm')
+})

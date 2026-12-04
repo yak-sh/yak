@@ -331,8 +331,10 @@ export let reshapeSlots = (read: Read, write: Write) => {
 // did not change (for example, a component removed by an earlier release, the
 // journal an app store no longer keeps, or a component's table made by its
 // first write rather than here, @yaks/sqlite `raise`, which code that made
-// every table here must find a store still owes it).
-export let INSTALL = 6
+// every table here must find a store still owes it, or a pass an earlier
+// release recorded over columns it never added: a candidate's rolled-back
+// schema read back from the catalogue, @yaks/sql `tracked`).
+export let INSTALL = 7
 
 /** What one schema pass is asked for: a store's words and the schema they
  * compose ({@link Shape}). */

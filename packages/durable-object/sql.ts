@@ -32,6 +32,7 @@ import {
   shape,
   statement,
   type Stmt,
+  tracked,
   VARIABLES,
   writing,
 } from '@yaks/sql'
@@ -268,7 +269,11 @@ export let driver = (
     )
   }
   query({ t: 'pragma', name: 'foreign_keys', value: 'on' })
-  return {
+  // Its transactions are the runtime's, not statements, so the revision every
+  // snapshot is held at must hear them from the first one (@yaks/sql
+  // `tracked`): a store's first act after a wake can be a transaction that
+  // rolls back, and a snapshot taken inside it must not outlive it.
+  return tracked({
     query,
     run: (s) => {
       query(s)
@@ -288,7 +293,7 @@ export let driver = (
       : { bytes: () => durable.sql.databaseSize! },
     // Every driver over one object's storage is one connection.
     connection: durable,
-  }
+  })
 }
 
 /**
