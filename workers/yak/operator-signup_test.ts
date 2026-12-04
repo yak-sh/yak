@@ -252,6 +252,8 @@ await dir.apply({
         version: 1,
         access: 'private',
       },
+      // Its store holds a form (@yaks/forms `form_held`).
+      forms: {},
     },
   ],
 }, { 'x-yak-person': member, 'x-yak-role': 'owner' })

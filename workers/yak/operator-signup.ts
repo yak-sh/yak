@@ -81,7 +81,10 @@ export let signupTools = (
   let ask = async (op: string, args: Record<string, unknown>) => {
     let target = { app: args.app, space: space.slug }
     apart(target)
-    let all = (await apps()).filter((a) => !a.trashed && a.version != null)
+    // Only an app whose store holds a form can answer; any other is not woken.
+    let all = (await apps()).filter((a) =>
+      a.forms && !a.trashed && a.version != null
+    )
     let selected = target.app
       ? all.filter((a) => a.eid == target.app || a.slug == target.app)
       : all
