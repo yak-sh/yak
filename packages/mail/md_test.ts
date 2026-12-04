@@ -101,3 +101,10 @@ test('an image on its own line, only from an absolute http(s) address', () => {
   )
   assertEquals(html('![x](javascript:alert)'), '<p>!x</p>')
 })
+
+test('an address written bare keeps every character', () => {
+  // A base64url seal can hold `-_x_-`, which outside an address is emphasis.
+  let url = 'https://yaks.app/invite?t=eyJ9.qAb-_xxhOAqlf_-Wc'
+  assertEquals(text(`Accept:\n\n${url}`), `Accept:\n\n${url}`)
+  assertEquals(html(url), `<p>${url}</p>`)
+})
