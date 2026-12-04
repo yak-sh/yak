@@ -102,6 +102,12 @@ img.Identity_Avatar {
   object-fit: cover;
 }
 
+.Identity_Avatar-small {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: .35rem;
+  font-size: .8rem;
+}
 .Identity_Avatar-large {
   width: 4rem;
   height: 4rem;

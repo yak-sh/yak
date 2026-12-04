@@ -29,6 +29,7 @@ import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
 import { closeStyle, iconStyle } from '@yaks/ui/modal-head'
 import { Rows } from '@yaks/ui/Rows'
+import { SideNav } from '@yaks/ui/SideNav'
 import { Transcript } from '@yaks/ui/Transcript'
 // @ts-types="@yaks/ui/lucide"
 import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
@@ -158,11 +159,12 @@ export let barLauncher = (
 
 let close = { popovertarget: PANEL, popovertargetaction: 'hide' }
 
-let face = (f: Befriended) => {
+// A friend's initial, wearing their presence: `small` in a row of the list.
+let face = (f: Befriended, mod?: 'small') => {
   let activity = activityOf(f.seen)
   return h(
     Identity.Avatar,
-    { className: 'Friend_Avatar', person: f.person },
+    { mod, className: 'Friend_Avatar', person: f.person },
     initial(f.name),
     activity
       ? h(Dot, {
@@ -175,54 +177,36 @@ let face = (f: Befriended) => {
   )
 }
 
-// One friend in the list: their face, their name, their last message or
-// when they were last on, and how many of theirs wait. Someone asked is
-// listed as waiting on their yes, with nothing to press until they say it.
+// One friend in the list, a row as the sidebar's links are: their face,
+// their name, their last message or when they were last on, and how many of
+// theirs wait. Someone asked is listed as waiting on their yes, with nothing
+// to press until they say it.
 let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
-  if (f.asking) {
-    return h(
-      Rows.Item,
-      { as: 'li', 'data-key': f.person },
-      h(
-        Identity,
-        { className: 'Dock_Friend', 'data-dock-asking': f.person },
-        face(f),
-        h(
-          Identity.Text,
-          null,
-          h(Identity.Name, null, f.name),
-          h(Identity.Note, null, 'Pending until they accept'),
-        ),
-      ),
-    )
-  }
   let last = mine.at(-1)
-  let waiting = unread(mine, me).length
-  let note = last
+  let waiting = f.asking ? 0 : unread(mine, me).length
+  let note = f.asking
+    ? 'Pending until they accept'
+    : last
     ? `${last.from == me ? 'You: ' : ''}${last.words}`
     : seenWords(f.seen, now)
   return h(
-    Rows.Item,
-    { as: 'li', 'data-key': f.person },
+    SideNav.Link,
+    {
+      key: f.person,
+      'data-key': f.person,
+      className: 'Dock_Friend',
+      ...(f.asking
+        ? { as: 'div', 'data-dock-asking': f.person }
+        : { as: 'button', type: 'button', 'data-dock-friend': f.person }),
+    },
+    h(SideNav.Mark, null, face(f, 'small')),
     h(
-      Identity,
-      {
-        as: 'button',
-        type: 'button',
-        className: 'Dock_Friend',
-        'data-dock-friend': f.person,
-      },
-      face(f),
-      h(
-        Identity.Text,
-        null,
-        h(Identity.Name, null, f.name),
-        note ? h(Identity.Note, null, note) : null,
-      ),
-      waiting
-        ? h(Identity.Action, null, h(Badge, null, String(waiting)))
-        : null,
+      SideNav.Label,
+      null,
+      f.name,
+      note ? h(SideNav.Note, null, note) : null,
     ),
+    waiting ? h(Badge, null, String(waiting)) : null,
   )
 }
 
@@ -298,8 +282,13 @@ let list = (
       ask ? asking() : null,
       !friends ? h(Loading, null, 'Finding your friends…') : friends.length
         ? h(
-          Rows,
-          { as: 'ul', className: 'Dock_Friends' },
+          SideNav,
+          {
+            as: 'div',
+            mod: ['alone', 'column'],
+            className: 'Dock_Friends',
+            'aria-label': 'Friends',
+          },
           friends.map((f) =>
             friendRow(
               f,

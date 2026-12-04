@@ -1759,7 +1759,6 @@
       display: flex;
     }
     .Sidebar .Sidebar_Nav {
-      display: grid;
       margin-right: 0;
     }
     .Sidebar_Scroll {
@@ -1824,39 +1823,18 @@
 }
 
 /* Friends over every page (@yaks/platform/friends-dock-view): each friend a
-   row pressed to open their conversation, their initial wearing a green dot
+   row as the sidebar's links are (@yaks/ui SideNav), pressed to open their
+   conversation, their initial wearing a green dot
    while they are online and their unread count at the right; a conversation
    of bubbles, theirs at the left; and a line to write on, its button beside
    it. */
 @layer sections {
-  .Dock_Friends {
-    gap: 0;
-  }
-  .Dock_Friend {
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
-    width: 100%;
-    margin: 0;
-    padding: .5rem;
-    border: 0;
-    border-radius: calc(var(--radius) * 2);
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .Dock_Friend:hover {
-      background: var(--surface);
-    }
+  .Dock_Friend > .Badge {
+    margin-left: auto;
   }
   .Dock_Friend[data-dock-asking] {
     background: none;
     cursor: default;
-  }
-  .Dock_Friend:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
   }
   .Dock_Who {
     padding: 0;
@@ -1882,9 +1860,9 @@
   }
   .Friend_Dot {
     position: absolute;
-    right: -.3rem;
-    bottom: -.3rem;
-    font-size: .95rem;
+    right: -.25rem;
+    bottom: -.25rem;
+    font-size: .75rem;
     box-shadow: 0 0 0 .15rem var(--card);
   }
 }

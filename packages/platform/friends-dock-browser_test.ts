@@ -206,7 +206,9 @@ test('the launcher says who is online and how many messages wait, in the corner 
   equal(bar.getAttribute('aria-label'), 'Friends: 1 unread, 1 active')
   equal(!!bar.querySelector('.Dock_Here.Dot-positive'), true)
   equal(
-    [...d.root.querySelectorAll('[data-dock-friend] .Identity_Name')].map(text),
+    [...d.root.querySelectorAll('[data-dock-friend] .SideNav_Label')].map((l) =>
+      l.firstChild?.textContent
+    ),
     ['bo', 'cy'],
   )
 })
@@ -350,7 +352,7 @@ test('someone asked is listed after the friends, pending until they accept, with
     '1 of 2 online',
   )
   let di = d.root.querySelector('[data-dock-asking="person-di"]')!
-  equal(text(di.querySelector('.Identity_Note')), 'Pending until they accept')
+  equal(text(di.querySelector('.SideNav_Note')), 'Pending until they accept')
   equal(di.localName == 'button', false)
   equal(d.root.querySelector('[data-dock-friend="person-di"]'), null)
 })

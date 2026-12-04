@@ -86,7 +86,7 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Avatar tones',
+    'Avatar tones, Avatar-small',
     h(
       'div',
       { style: { display: 'flex', flexWrap: 'wrap', gap: '.5rem' } },
@@ -94,6 +94,7 @@ export let specimens = (): Specimen[] => [
         h(Identity.Avatar, { key: mod, mod }, String.fromCharCode(65 + i))
       ),
       h(Identity.Avatar, { mod: 'plain' }, '+'),
+      h(Identity.Avatar, { mod: 'small', person: 'ada' }, 'A'),
     ),
   ],
 ]

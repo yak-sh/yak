@@ -199,7 +199,7 @@ export let section = (at: Section, collapsed: boolean) =>
         SideNav,
         {
           className: 'Sidebar_Nav',
-          mod: collapsed && 'rail',
+          mod: ['column', collapsed && 'rail'],
           'data-fit-list': at.fit ? '' : undefined,
           'aria-labelledby': at.heading ? at.id : undefined,
           'aria-label': at.heading ? undefined : at.label,

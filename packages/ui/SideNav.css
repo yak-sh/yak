@@ -1,10 +1,12 @@
 /* A side navigation: links one to a line, quiet until under the pointer,
    the page you are on lit as a tab is. A rule parts groups of links. With
-   no room beside the page the column becomes a row that wraps. */
+   no room beside the page the column becomes a row that wraps, unless it
+   is a column (`SideNav-column`) at every width. */
 .SideNav {
   display: grid;
   align-content: start;
   gap: 2px;
+  grid-template-columns: minmax(0, 1fr); /* a link no wider than the column */
 }
 .SideNav_Link {
   display: flex;
@@ -35,6 +37,31 @@
   place-items: center;
   width: 1.5rem;
 }
+.SideNav_Link:where(button) {
+  width: 100%;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* A link's words may shrink, so a line under them is cut, not the row. */
+.SideNav_Label {
+  min-width: 0;
+}
+.SideNav_Label:has(> .SideNav_Note) {
+  line-height: 1.25;
+}
+/* A line under a link's words, quieter: when someone was last on, what
+   they last said. */
+.SideNav_Note {
+  display: block;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fine, var(--small));
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .SideNav_Link-on {
   color: var(--text);
   background: var(--soft);
@@ -47,7 +74,7 @@
   border-top: 1px solid var(--border);
 }
 @media (max-width: 700px) {
-  .SideNav {
+  .SideNav:not(.SideNav-column) {
     display: flex;
     flex-wrap: wrap;
   }

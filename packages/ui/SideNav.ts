@@ -8,7 +8,11 @@
  * is the column collapsed to its icons: each label is still the link's
  * accessible text, only not shown, and the caller gives each link its label
  * as a `title` too, its tooltip. Where there is no room beside the page (a
- * phone) the column is a row that wraps, its words shown, rail or not.
+ * phone) the column is a row that wraps, its words shown, rail or not;
+ * `SideNav-column` stays a column at every width. The same links make a
+ * list of people or things pressed to open them (yaks.app's friends, a
+ * space's members): a person's `Identity.Avatar` `small` in the mark, and
+ * under the words a `SideNav.Note`, a quieter line cut to fit.
  * `SideNav.Edge` holds a whole sidebar when its edge must run past the
  * links; its navs share that edge. `SideNav-alone` leans against no panel,
  * such as links in a card: no edge, and its current link a closed box.
@@ -26,15 +30,23 @@ import users from 'lucide/dist/esm/icons/users.mjs'
 import receipt from 'lucide/dist/esm/icons/receipt.mjs'
 import { block, type Part } from './el.ts'
 import { Icon } from './Icon.ts'
+import { Identity } from './Identity.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** A side navigation. */
 export let SideNav:
   & Part
-  & Record<'Link' | 'Mark' | 'Label' | 'Rule' | 'Edge', Part> = block(
+  & Record<'Link' | 'Mark' | 'Label' | 'Note' | 'Rule' | 'Edge', Part> = block(
     'nav',
     'SideNav',
-    { Link: 'a', Mark: 'span', Label: 'span', Rule: 'hr', Edge: 'aside' },
+    {
+      Link: 'a',
+      Mark: 'span',
+      Label: 'span',
+      Note: 'span',
+      Rule: 'hr',
+      Edge: 'aside',
+    },
   )
 
 /** Mark the current link across the navigation groups in `side`. */
@@ -58,10 +70,11 @@ export let sheet = (c: Colors): Sheet => ({
   SideNav_Link: { block: true, fg: c.muted },
   'SideNav_Link-hover': { fg: c.text },
   'SideNav_Link-on': { fg: c.text, bold: true },
+  SideNav_Note: { block: true, fg: c.muted },
   SideNav_Rule: { fg: c.border2 },
 })
 
-let { Link, Mark, Label, Rule, Edge } = SideNav
+let { Link, Mark, Label, Note, Rule, Edge } = SideNav
 
 // An app's picture as a link leads with one: a filled square wider than a
 // line glyph, which its mark holds to the glyphs' width.
@@ -126,6 +139,28 @@ export let specimens = (): Specimen[] => [
           { href: '#SideNav' },
           h(Mark, {}, h(Icon, { of: icon })),
           h(Label, null, label),
+        )
+      ),
+    ),
+  ],
+  [
+    'SideNav-column, Note',
+    h(
+      SideNav,
+      { as: 'div', mod: ['alone', 'column'], 'aria-label': 'Friends' },
+      ...([
+        ['Ada Lovelace', 'Active 2 minutes ago'],
+        ['Grace Hopper', 'You: see you at the mill tomorrow, bring the maps'],
+      ] as const).map(([name, note], i) =>
+        h(
+          Link,
+          { as: 'button', type: 'button', mod: i == 0 && 'hover' },
+          h(
+            Mark,
+            {},
+            h(Identity.Avatar, { mod: 'small', person: name }, name[0]),
+          ),
+          h(Label, null, name, h(Note, null, note)),
         )
       ),
     ),
