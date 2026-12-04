@@ -108,9 +108,10 @@ export let specimens = (): Specimen[] => [
   ['More, open, Body', fold(true)],
   [
     'More-row',
+    // a list of rows takes the width it is given, as a pane's
     h(
       Rows,
-      null,
+      { style: { width: '22rem', maxWidth: '100%' } },
       row(
         ['check', 'positive'],
         'Fixed the website: the module script loads again after a release.',
