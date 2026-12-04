@@ -371,6 +371,16 @@ export type Browser = {
   newPage(): Promise<Page>
 }
 
+/** Where a preview's time went, rendered or refused; `waited` is the part
+ * of `page` spent in the waits the visit asked for: its own waits, and a
+ * step's whole wait for an element that never showed. */
+export type BrowserTiming = {
+  opening: number
+  page: number
+  diagnostics: number
+  waited: number
+}
+
 /** A rendered page, and the browser time it took. */
 export type Rendered = {
   image: string
@@ -393,14 +403,7 @@ export type Rendered = {
   status: number
   /** The document or one of its data requests was still loading at capture. */
   loading?: 'document' | 'data'
-  /** Where a preview's time went; `waited` is the part of `page` spent in
-   * the waits the visit asked for. */
-  browserTiming?: {
-    opening: number
-    page: number
-    diagnostics: number
-    waited: number
-  }
+  browserTiming?: BrowserTiming
   /** The accessibility check, unless the visit asked for none. */
   accessibility?: Checked
   /** How long the page took to load, and each move a step made in place
@@ -590,6 +593,7 @@ let TIMELINE = `(async () => {
 export type Fault = { failed: string; stack?: string; timeout?: boolean }
 export type Failed = Fault & {
   duration: number
+  browserTiming?: BrowserTiming
   refusal?: string
   /** When `failed` includes caller-only detail, the first part for reporting. */
   refusalSummary?: string
@@ -1299,8 +1303,6 @@ type Loaded =
   & {
     page: Page
     traced?: Timing[]
-    /** The milliseconds spent in the visit's own waits. */
-    waited: number
   }
 
 class BrowserClosed extends Error {
@@ -1403,6 +1405,8 @@ let loaded = async (
   ms: number,
   time: Clock,
   report: (error: unknown) => void,
+  /** Hears each wait the visit asked for, in ms, as it ends. */
+  waited: (ms: number) => void,
   screens?: Screens,
   files?: MockupAssets,
 ): Promise<Loaded> => {
@@ -1545,21 +1549,22 @@ let loaded = async (
         }
         signal.throwIfAborted()
       }
-      let waited = 0
       if (view.wait && !partial) {
         waitingFor(
           settle
             ? `waiting up to ${view.wait} ms for the page to settle`
             : `waiting ${view.wait} ms after the page loaded`,
         )
-        waited += await pause(
-          view.wait,
-          'The post-load wait',
-          deadline - time.now(),
-          signal,
-          time,
-          undefined,
-          settle,
+        waited(
+          await pause(
+            view.wait,
+            'The post-load wait',
+            deadline - time.now(),
+            signal,
+            time,
+            undefined,
+            settle,
+          ),
         )
       }
       let shots: Rendered['shots'] = []
@@ -1607,13 +1612,15 @@ let loaded = async (
         waitingFor(`taking step ${i + 1}`)
         if ('wait' in step) {
           waitingFor(`${stage} (waiting ${step.wait} ms)`)
-          waited += await pause(
-            step.wait,
-            at,
-            deadline - time.now(),
-            signal,
-            time,
-            () => skipped(steps, i + 1),
+          waited(
+            await pause(
+              step.wait,
+              at,
+              deadline - time.now(),
+              signal,
+              time,
+              () => skipped(steps, i + 1),
+            ),
           )
           continue
         }
@@ -1728,7 +1735,6 @@ let loaded = async (
       }
       return {
         page,
-        waited,
         image: screens ? '' : image,
         shots,
         console,
@@ -1785,7 +1791,9 @@ let loaded = async (
       finding &&
       (e instanceof BrowserTimeout || e instanceof ElementWaitExpired)
     ) {
-      throw await missing(finding, Math.min(deadline, time.now()), time, report)
+      let ended = Math.min(deadline, time.now())
+      waited(Math.min(FIND, ended - finding.since))
+      throw await missing(finding, ended, time, report)
     }
     if (openingDocument && e instanceof BrowserTimeout) {
       throw new NavigationTimeout(
@@ -1800,7 +1808,10 @@ let loaded = async (
 export let capture = async (
   browsing: Browsing,
   visit: Visit,
-  used: (duration: number) => Promise<void> = () => Promise.resolve(),
+  /** Charged the browser time the visit held, and told a preview's
+   * {@link BrowserTiming}, whether it rendered or failed. */
+  used: (duration: number, timing?: BrowserTiming) => Promise<void> = () =>
+    Promise.resolve(),
   time: Clock = system,
   {
     hold = () => {},
@@ -1839,16 +1850,16 @@ export let capture = async (
       browserTiming.opening += time.now() - began
       let pageAt = time.now()
       await screens?.reset()
-      let { page, traced = [], waited, ...shot } = await loaded(
+      let { page, traced = [], ...shot } = await loaded(
         browser,
         visit,
         Math.min(render, left()),
         time,
         report,
+        (ms) => browserTiming.waited += ms,
         screens,
         files,
       ).finally(() => browserTiming.page += time.now() - pageAt)
-      browserTiming.waited += waited
       let readingAt = time.now()
       screens?.progress("reading the page's text and timings")
       let read = await checked(
@@ -1902,7 +1913,7 @@ export let capture = async (
     throw e
   } finally {
     duration = Math.max(0, time.now() - start)
-    await used(duration)
+    await used(duration, preview ? browserTiming : undefined)
   }
   return { ...result, duration, ...preview ? { browserTiming } : {} }
 }
@@ -1959,6 +1970,7 @@ let run = async (
   screens?: Screens,
 ): Promise<Reply> => {
   let duration = 0
+  let timing: BrowserTiming | undefined
   let faults: Fault[] = []
   let report = (e: unknown) => faults.push(failure(e))
   let result: Rendered | Failed
@@ -1967,8 +1979,9 @@ let run = async (
     result = await capture(
       browsing,
       visit,
-      (ms) => {
+      (ms, held) => {
         duration = ms
+        timing = held
         return Promise.resolve()
       },
       time,
@@ -1981,8 +1994,9 @@ let run = async (
         refusal: e.code,
         ...e.detail ? { refusalSummary: e.summary } : {},
         duration,
+        ...timing ? { browserTiming: timing } : {},
       }
-      : { ...failure(e), duration }
+      : { ...failure(e), duration, ...timing ? { browserTiming: timing } : {} }
   }
   return { ...result, ...faults.length ? { faults } : {} }
 }

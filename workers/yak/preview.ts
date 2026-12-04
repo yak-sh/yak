@@ -1163,10 +1163,21 @@ let rendering = async (
           if (live && visit.steps?.some((step) => !('wait' in step))) {
             await ctx.beforeEffect?.()
           }
-          return await render(ctx.env, visit, (duration) => {
-            spent(browserDollars(duration))
-            return Promise.resolve()
-          }, { space: space.slug, app: app.slug })
+          return await render(
+            ctx.env,
+            visit,
+            (duration) => {
+              spent(browserDollars(duration))
+              return Promise.resolve()
+            },
+            { space: space.slug, app: app.slug },
+            // A refused visit says where its time went too: a step that
+            // waited out its element is the browser's longest stage.
+            ({ opening, page, diagnostics, waited }) =>
+              ctx.clock?.include(
+                `browser_opening;dur=${opening}, browser_page;dur=${page}, browser_diagnostics;dur=${diagnostics}, ${WAITED};dur=${waited}`,
+              ),
+          )
         },
       ),
     { source: 'browser', person: ctx.person },
@@ -1177,12 +1188,6 @@ let rendering = async (
   })
   let { image, text, shots: _, ...diagnostics } = rendered
   let scroll = diagnostics.scroll
-  if (rendered.browserTiming) {
-    let { opening, page, diagnostics, waited } = rendered.browserTiming
-    ctx.clock?.include(
-      `browser_opening;dur=${opening}, browser_page;dur=${page}, browser_diagnostics;dur=${diagnostics}, ${WAITED};dur=${waited}`,
-    )
-  }
   return {
     png: image,
     cost: browserDollars(rendered.duration),

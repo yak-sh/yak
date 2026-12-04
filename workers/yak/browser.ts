@@ -11,6 +11,7 @@ import {
   BROWSE_REPLY,
   type BrowseFrame,
   BrowserTimeout,
+  type BrowserTiming,
   type BrowseVisit,
   type Fault,
   previewReply,
@@ -49,7 +50,8 @@ let answered = async (r: Response) => {
 
 /**
  * What yak-browser saw of a visit, charged through `used` the browser time it
- * held, failing or not; the time this waited when it could not say. An
+ * held, failing or not; the time this waited when it could not say. A
+ * preview's `timed` hears where that time went, refused or not. An
  * accessibility check that failed stays the visit's own result and is reported
  * here, for the tracker to hear, tagged with `where` the visit was of.
  */
@@ -58,6 +60,7 @@ export let seen = async (
   visit: Visit,
   used: (duration: number) => Promise<void> = () => Promise.resolve(),
   where: Record<string, string> = {},
+  timed?: (timing: BrowserTiming) => void,
 ): Promise<Rendered> => {
   if (!env.BROWSER) {
     throw new Error('Cloudflare Browser Rendering is not configured')
@@ -88,6 +91,7 @@ export let seen = async (
     await used(said?.duration ?? Math.max(0, time.now() - start))
   }
   report(said, where)
+  if (said.browserTiming) timed?.(said.browserTiming)
   let { faults: _faults, ...reply } = said
   if ('failed' in reply) {
     if (reply.refusal) {
@@ -221,8 +225,9 @@ export let render = async (
   visit: Visit,
   used?: (duration: number) => Promise<void>,
   where?: Record<string, string>,
+  timed?: (timing: BrowserTiming) => void,
 ): Promise<Rendered & { accessibility: Checked }> => {
-  let said = await seen(env, { ...visit, audit: true }, used, where)
+  let said = await seen(env, { ...visit, audit: true }, used, where, timed)
   let { accessibility } = said
   if (!accessibility) throw new Error('yak-browser ran no accessibility check')
   return { ...said, accessibility }

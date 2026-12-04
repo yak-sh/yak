@@ -11,11 +11,13 @@ import {
   BROWSE_REPLY,
   type Browser,
   BrowserTimeout,
+  type BrowserTiming,
   type Browsing,
   capture,
   CHECK,
   CONNECT,
   type Cookie,
+  FIND,
   type Message,
   MOST,
   OPEN,
@@ -1783,6 +1785,35 @@ for (
     assertEquals(waiting?.aborted, true)
   })
 }
+
+// A step that waits out its element is the caller's wait, and the preview it
+// ends says where its time went all the same (T-5232).
+test('a refused preview says where its time went, a step waiting out its element among its waits', async () => {
+  let p = page()
+  let time = clock()
+  p.p.goto = () => time.advance(700).then(() => ({ status: () => 200 }))
+  p.p.waitForSelector = (_, { timeout }) =>
+    time.advance(timeout).then(() => null)
+  let timing: BrowserTiming | undefined
+  await assertRejects(
+    () =>
+      render(
+        bound(p.browsing, time),
+        { url: 'https://x.invalid/', view, steps: [{ tap: '#gone' }] },
+        undefined,
+        undefined,
+        (t) => timing = t,
+      ),
+    Error,
+    'Step 1 waited 5 s',
+  )
+  assertEquals(timing, {
+    opening: 0,
+    page: 700 + FIND,
+    diagnostics: 0,
+    waited: FIND,
+  })
+})
 
 test('a preview blocked on app data names the failed request in the selector refusal', async () => {
   let p = page({ world: () => 'Opening the archive…' })
