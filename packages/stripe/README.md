@@ -37,6 +37,41 @@ tier's price ids it no longer sells but whose subscriptions are still on it, and
 }
 ```
 
+## Key permissions
+
+Each key is a restricted key, and Stripe refuses a call its key has no
+permission for (`more_permissions_required`). This is every resource the package
+calls, so a key made from this list is refused nothing. A call added to the
+package adds its resource here.
+
+`key`, on the platform's own account:
+
+| resource            | access | for                                                      |
+| ------------------- | ------ | -------------------------------------------------------- |
+| Customers           | Write  | a plan's payer (./plans.ts)                              |
+| Subscriptions       | Write  | a plan's term, and a house sale's renewing term          |
+| Invoices            | Read   | how far a term is paid (./shop-term.ts)                  |
+| Checkout Sessions   | Write  | buying a plan, and a house sale                          |
+| Customer portal     | Write  | a payer's portal and its configuration                   |
+| Charges and Refunds | Write  | a house sale's refund, and the charge a dispute is about |
+| Application Fees    | Write  | refunding the fee in proportion (`refundFee`)            |
+| Accounts            | Write  | a seller's connected account (./shops.ts)                |
+| Account Links       | Write  | a seller's onboarding link                               |
+
+`key`, on connected accounts (Stripe's Connect column):
+
+| resource            | access | for                                                  |
+| ------------------- | ------ | ---------------------------------------------------- |
+| Checkout Sessions   | Write  | a seller's sale                                      |
+| Customer portal     | Write  | a buyer's portal and its configuration               |
+| Subscriptions       | Write  | a buyer's term, read and cancelled (./shop-term.ts)  |
+| Invoices            | Read   | how far a buyer's term is paid                       |
+| Charges and Refunds | Write  | a seller's refund, and the charge a dispute is about |
+
+`walletKey` needs Payment Method Domains Write on connected accounts, and
+`invoiceKey` needs Products, Invoices and Invoice Items Write on the platform's
+own account (./invoices.ts).
+
 ## Plans
 
 `plans(options)` (`@yaks/stripe/plans`) sells a party its plan. A payer is a
