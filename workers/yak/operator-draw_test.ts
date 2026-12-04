@@ -76,6 +76,27 @@ test('entry actions copy the person’s displayed words and preserve reply Markd
   )
 })
 
+test('a saved voice reply reads as prose in the transcript', () => {
+  let body =
+    'Hi, Elihu here. How can I help? [clear throat]The gospel chapters are live with notes and echoes.Card Box now uses FSRS scheduling and shares packs.'
+  let entries = [entry('voice', 1, {
+    content: { body },
+    notice: {},
+    operator_call: { call: 'v', via: 'browser', said: true },
+  })]
+  let [row] = rows(entries, namer({}))
+  let { document } = parseHTML(`<main>${row.html}</main>`)
+  let prose =
+    'Hi, Elihu here. How can I help? The gospel chapters are live with notes and echoes. Card Box now uses FSRS scheduling and shares packs.'
+  assertEquals(document.querySelector('.Transcript_Reply')?.textContent, prose)
+  assertEquals(
+    document.querySelector('[data-entry-text]')?.getAttribute(
+      'data-entry-text',
+    ),
+    prose,
+  )
+})
+
 let conversation = [
   entry('in', 1, { content: { body: 'Make me a notes app' } }),
   entry('fork', 2, {

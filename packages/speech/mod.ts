@@ -65,6 +65,14 @@ export type Speeds = { min: number; max: number }
 export let paced = ({ min, max }: Speeds, speed = 1): number =>
   Math.min(max, Math.max(min, speed))
 
+/** A spoken line as prose. Apply after assembling transcript fragments,
+ * which can split words and directions as well as sentences. */
+export let spokenProse = (text: string): string =>
+  text.replace(
+    /(?:[ \t]*\[[^[\]\r\n]+\])+[ \t]*([,.;:!?])?/g,
+    (_, punctuation) => punctuation ?? ' ',
+  ).replace(/((?:[\p{L}\p{N}]{2}\.|[!?])["”’]?)(?=\p{Lu})/gu, '$1 ').trim()
+
 /** A request as a provider words it: the path under its API, and the rest. */
 export type Asked = { path: string; init: RequestInit }
 
@@ -1402,7 +1410,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
         if (audio && !hushed) {
           out(() => (pending = undefined, o.told.audio(audio)))
         }
-        let text = spare ? undefined : said.said
+        let text = spare || !said.said ? '' : spokenProse(said.said)
         if (text) out(() => o.told.said?.(text))
         if (said.plays) o.told.plays?.()
         if (said.spent) dollars += said.spent
@@ -1536,9 +1544,12 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     if (text) o.told.heard?.(text), asked += ' ' + text
   }
   let said = () => {
-    let text = saying.trim()
+    let line = saying.trim()
     saying = ''
-    if (text) o.told.said?.(text), o.told.done?.()
+    if (!line) return
+    let text = spokenProse(line)
+    if (text) o.told.said?.(text)
+    o.told.done?.()
   }
   // What is sent before the stream is ready, sent once it is.
   let held: string[] | undefined = []

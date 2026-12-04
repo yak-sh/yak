@@ -1049,6 +1049,7 @@ test('OpenAI’s webhook says which call rang, with its headers', () => {
 test('GPT-Live is started, takes its own turns, keeps each side’s words as lines, and hands work over', async () => {
   let s = socket()
   let told: unknown[] = []
+  let done = 0
   let stream = talk({
     provider: OPENAI,
     key: 'k1',
@@ -1060,6 +1061,7 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
       stopped: (ago) => told.push(`stopped ${ago}`),
       heard: (text) => told.push({ heard: text }),
       said: (text) => told.push({ said: text }),
+      done: () => void done++,
       audio: (bytes) => told.push(bytes.length),
       call: () => Promise.resolve(''),
       delegate: (
@@ -1073,7 +1075,7 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
   equal(s.opened[0].url, 'wss://api.openai.com/v1/live/sessions')
   s.fire('open')
   // Nothing goes before the session started.
-  stream.say('Hello.')
+  stream.say('[clear throat]Hello.')
   stream.send(new Uint8Array(160).fill(0x10))
   equal(types(), ['session.start'])
   equal(s.json()[0].session.audio, {
@@ -1086,6 +1088,7 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
     'session.commentary.append',
     'session.input_audio.append',
   ])
+  equal(s.json()[1].content, 'From the system:\n[clear throat]Hello.')
   // 0.4 s quiet after the caller spoke: the answer's first sound times
   // from their last, and quiet audio plays as it comes.
   stream.send(new Uint8Array(3200).fill(0xff))
@@ -1093,19 +1096,33 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
   event({ type: 'session.input_transcript.delta', delta: ' to Friday.' })
   event({ type: 'session.output_audio.delta', delta: '//8=' })
   event({ type: 'session.output_audio.delta', delta: 'EBA=' })
-  event({ type: 'session.output_transcript.delta', delta: ' One moment.' })
+  for (
+    let delta of [
+      ' One mo',
+      'ment. [clear',
+      ' throat]Let me check.',
+      'Stay here.',
+    ]
+  ) {
+    event({ type: 'session.output_transcript.delta', delta })
+  }
   event({ type: 'session.delegation.created', delegation: { id: 'd1' } })
   await until(() => s.sent.length == 4)
   equal(told, [2, 'stopped 0.4', 2, { heard: 'Move it to Friday.' }, {
-    said: 'One moment.',
+    said: 'One moment. Let me check. Stay here.',
   }, { delegate: 'Move it to Friday.' }])
   equal(s.json().at(-1), {
     type: 'session.commentary.append',
     delegation_id: 'd1',
     content: 'From the Operator:\nMoved to Friday.',
   })
+  equal(done, 1)
+  event({ type: 'session.output_transcript.delta', delta: '[clear throat]' })
+  let lines = told.length
   // Priced by the minute of the stream, $0.05.
   equal(stream.close(), { seconds: 0.42, dollars: 0.035 / 100 })
+  equal(told.length, lines)
+  equal(done, 2)
 })
 
 test('GPT-Live opens on its first words, asked for as it starts and once it has, and hears a quiet line until it has said them and paused', () => {

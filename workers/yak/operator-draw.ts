@@ -74,6 +74,7 @@ import {
   yours,
 } from '@yaks/session/conversation'
 import { passes } from '@yaks/session/turn'
+import { spokenProse } from '@yaks/speech'
 import { type HelperLine, Helping, Work } from './operator-aside.ts'
 import { going } from '@yaks/platform/work-standing'
 import type { Read } from './operator-files.ts'
@@ -1137,9 +1138,11 @@ let onCall = (b: Bundle, heard: Heard): Said | null | undefined => {
   if (call) return callLine(call)
   if (called.began || called.notes) return null
   if (!b.notice || !said(b)) return undefined
-  return called.said
-    ? { node: reply(spoken(b, said(b))) }
-    : { node: theirLine(b, heard), is: 'theirs' }
+  if (called.said) {
+    let text = spokenProse(spoken(b, said(b)))
+    return text ? { node: reply(text), text } : null
+  }
+  return { node: theirLine(b, heard), is: 'theirs' }
 }
 
 // A helper the person stopped (@yaks/session `stopAll`, the only stop here),
