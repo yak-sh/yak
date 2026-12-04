@@ -1063,7 +1063,7 @@ test('a killed compiler is reported and the last release serves', async () => {
   assertEquals((await s.served('main.ts')).body, '/* main.ts */')
 })
 
-test('a compiler with no container free, or out of reach, did not answer for now', async () => {
+test('a compiler with no container free, out of reach, or cut off did not answer for now', async () => {
   let fails: (() => Response) | null = null
   await using s = await scenario((ask) => fails ? fails() : compiles(ask))
   await s.write({ 'index.html': PAGE, 'main.ts': 'let n: number = 1' })
@@ -1075,6 +1075,15 @@ test('a compiler with no container free, or out of reach, did not answer for now
       () => {
         throw new Error('Network connection lost.')
       },
+      // An answer cut off on its way back, as a deploy replacing the
+      // compiler can: it ends early, or breaks off.
+      () => new Response('{"errors":[],"notes":["a"'),
+      () =>
+        new Response(
+          new ReadableStream({
+            start: (c) => c.error(new Error('Network connection lost.')),
+          }),
+        ),
     ]
   ) {
     fails = failure

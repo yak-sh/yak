@@ -186,8 +186,14 @@ let UNREACHED = "app_deploy could not reach the compiler for this app's " +
   'TypeScript and npm imports; the draft remains private and the last ' +
   'release still serves — app_deploy again'
 
+let unsent = (why: string, e: unknown) =>
+  new Unsent(`${UNREACHED} (${why}${e instanceof Error ? e.message : e})`)
+
 /** The compiler, over the binding. An interrupted or unreachable compiler
- * is `Unsent`, so a remake's alarm tries again (wake.ts `reporting`).
+ * is `Unsent`, so a remake's alarm tries again (wake.ts `reporting`). The
+ * compiler answers whole JSON (@yaks/esbuild/compile `serving`), so an
+ * answer that will not parse or read was cut off on its way back, as when a
+ * deploy replaces the compiler mid-answer, and is `Unsent` too.
  * A container killed on the retry and other compiler failures are reported. */
 let asked = async (
   env: Env,
@@ -210,10 +216,16 @@ let asked = async (
       }),
     )
   } catch (e) {
-    throw new Unsent(`${UNREACHED} (${e instanceof Error ? e.message : e})`)
+    throw unsent('', e)
   }
   clock?.include(r.headers.get('server-timing'))
-  if (r.ok) return await r.json()
+  if (r.ok) {
+    try {
+      return await r.json()
+    } catch (e) {
+      throw unsent('its answer was cut off: ', e)
+    }
+  }
   let said = (await r.text()).slice(0, 400)
   if (r.status == REPLACED) {
     throw new Unsent(`${UNREACHED} (yak-esbuild ${r.status}: ${said})`)
