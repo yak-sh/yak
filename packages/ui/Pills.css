@@ -90,7 +90,7 @@
   outline: 2px solid var(--accent);
   outline-offset: 0;
 }
-.Pills_Remove .Icon {
+.Pills_Remove.IconButton .Icon {
   width: 0.95em;
   height: 0.95em;
 }

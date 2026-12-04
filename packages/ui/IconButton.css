@@ -10,6 +10,14 @@
   inline-size: var(--button-size);
 }
 
+/* Its glyph is one size wherever it stands, the head's close's size
+   (glyphSize in modal-head.ts): a card's actions drawing their words finer
+   do not shrink it. */
+.IconButton > .Icon {
+  width: calc(1.1 * var(--small, 1em));
+  height: calc(1.1 * var(--small, 1em));
+}
+
 .IconButton_Label {
   position: absolute;
   width: 1px;

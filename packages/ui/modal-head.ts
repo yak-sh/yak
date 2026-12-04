@@ -25,9 +25,13 @@ export let closeStyle = {
   minHeight: '44px',
   padding: '0',
 }
+/** An icon button's glyph: the kit's small words' height and a little more,
+ * whatever size the words around the button are drawn at. IconButton.css
+ * draws its glyph at this size too. */
+export let glyphSize = 'calc(1.1 * var(--small, 1em))'
 export let iconStyle = {
-  width: '1em',
-  height: '1em',
+  width: glyphSize,
+  height: glyphSize,
   fill: 'none',
   stroke: 'currentColor',
   strokeWidth: '2',
