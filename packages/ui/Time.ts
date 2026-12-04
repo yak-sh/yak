@@ -14,7 +14,7 @@ export { useNow } from './clock.ts'
 
 /** The moment and, for a controlled rendering, the clock it is read against.
  * `written` says its day instead of its age, `lasting` how long it has
- * been since, and `short` its age in a letter (`2d`). */
+ * been since, and `short` its age in a letter (`2d ago`). */
 export type TimeProps = Props & Face & {
   clock?: Clock
   at?: string | null

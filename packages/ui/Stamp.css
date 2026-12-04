@@ -1,7 +1,8 @@
 /* A moment, said the human way (5 minutes ago): small and muted, out of the
-   way, in the face the words around it are in. Its parts run in a row. */
+   way, in the face the words around it are in, at the size of what
+   describes a thing. Its parts run in a row. */
 .Stamp {
-  font-size: var(--small);
+  font-size: var(--fine, var(--small));
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   display: inline-flex;

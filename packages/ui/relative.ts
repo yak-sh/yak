@@ -65,8 +65,8 @@ let LETTER: Record<string, string> = {
  * ```ts
  * import { brief } from '@yaks/ui/relative'
  * let now = Date.parse('2026-09-29T12:00:00Z')
- * brief('2026-09-29T11:55:00Z', now) // '5m'
- * brief('2026-09-15T12:00:00Z', now) // '2w'
+ * brief('2026-09-29T11:55:00Z', now) // '5m ago'
+ * brief('2026-09-15T12:00:00Z', now) // '2w ago'
  * brief('2026-09-29T15:00:00Z', now) // 'in 3h'
  * brief('2026-09-29T11:59:30Z', now) // 'now'
  * ```
@@ -80,7 +80,7 @@ export let brief = (
   for (let [unit, size] of SIZES) {
     if (Math.abs(s) >= size) {
       let n = Math.round(Math.abs(s) / size) + LETTER[unit]
-      return s < 0 ? `in ${n}` : n
+      return s < 0 ? `in ${n}` : `${n} ago`
     }
   }
   return 'now'
@@ -159,10 +159,10 @@ export type Face = {
 }
 
 /** What a time says at `now`: its age, its day when written, how long since
- * it when lasting, or its age in a letter when short. */
+ * it when lasting, or its age in a letter when short (`3d ago`). */
 /// said('2026-11-06T15:42:00Z', { now: 1794238920000 }) -> '3 days ago'
 /// said('2026-11-06T15:42:00Z', { now: 1794238920000, lasting: true }) -> '3d 0h'
-/// said('2026-11-06T15:42:00Z', { now: 1794238920000, short: true }) -> '3d'
+/// said('2026-11-06T15:42:00Z', { now: 1794238920000, short: true }) -> '3d ago'
 export let said = (
   at: string,
   { now = Date.now(), written, lasting, short, timeZone }: Face,

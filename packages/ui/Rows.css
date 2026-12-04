@@ -37,20 +37,27 @@
   color: var(--muted);
 }
 
-/* An entry's whole surface opens it, including a renderer's secondary text. */
+/* An entry's whole surface opens it, including a renderer's secondary text:
+   a link to its page, or the line of a row that opens in place (More-row),
+   each lit the same under the pointer and the keyboard. */
 .Rows_Link {
   display: block;
   color: var(--text);
   text-decoration: none;
   min-width: 0;
+}
+.Rows_Link,
+.Rows_Item > .More-row > .More_Summary {
   border-radius: var(--radius);
 }
 @media (hover: hover) and (pointer: fine) {
-  .Rows_Link:hover {
+  .Rows_Link:hover,
+  .Rows_Item > .More-row > .More_Summary:hover {
     background: var(--soft);
   }
 }
-.Rows_Link:focus-visible {
+.Rows_Link:focus-visible,
+.Rows_Item > .More-row > .More_Summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -62,10 +69,16 @@
   display: grid;
   padding-block: 0;
 }
+.Rows > .Rows_Item:has(> .More-row) {
+  padding-block: 0;
+}
 .Rows_Item > .Rows_Link {
   grid-area: 1 / 1;
   display: grid;
   gap: 2px;
+}
+.Rows_Item > .Rows_Link,
+.Rows_Item > .More-row > .More_Summary {
   margin-inline: -.6rem;
   padding: .5rem .6rem;
 }

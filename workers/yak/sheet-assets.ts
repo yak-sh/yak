@@ -80,6 +80,7 @@ export let WORN = [
   'Logo',
   'Tip',
   'Time',
+  'Stamp',
   'Overlay',
   'SideNav',
   'Contents',
