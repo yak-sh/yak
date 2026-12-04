@@ -24,6 +24,7 @@ import {
 // `screened()` is the statement alone, for a search beside the graph to run.
 
 import { unraised } from './raise.ts'
+import { installed as received } from './meta.ts'
 import { field } from '@yaks/sql/query'
 import { type And, map, parse } from '@yaks/query/core'
 import type { Prop, Vocab } from '@yaks/vocab'
@@ -152,7 +153,13 @@ export let rows = (
         census: census(driver),
       }),
     )
-    return (compiled.answer ?? driver.query(compiled)).map((r) =>
+    // An answer proved without the engine (@yaks/sql `compile`) stands on a
+    // file that was installed: one that never was is refused by the engine,
+    // as a read of tables it does not hold.
+    let proved = compiled.answer && (!driver.file || received(driver) != null)
+      ? compiled.answer
+      : undefined
+    return (proved ?? driver.query(compiled)).map((r) =>
       projected(vocab, r, parsed)
     )
   }
