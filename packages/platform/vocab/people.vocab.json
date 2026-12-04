@@ -302,7 +302,6 @@
       },
       "required": [
         "space",
-        "app",
         "email"
       ]
     },

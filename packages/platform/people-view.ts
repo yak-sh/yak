@@ -21,6 +21,13 @@ import {
 } from 'react'
 import { sendable } from '@yaks/mail/addr'
 import { type Token, TokenPicker } from '@yaks/ux/token-picker'
+import {
+  type Action,
+  actionProps,
+  type Actions,
+  menuOf,
+  MoreMenu,
+} from '@yaks/ux/context-menu'
 import { Badge, More, Pills, Select, Stack } from '@yaks/ui/parts'
 import { possessive } from '@yaks/text/possessive'
 import { Button } from '@yaks/ui/Button'
@@ -51,7 +58,7 @@ import {
   type PeopleFields,
 } from './people-rows.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
-import { heading, labeled, option, said, send } from './page-parts.ts'
+import { dialog, heading, labeled, option, said, send } from './page-parts.ts'
 import { managePath } from './routes.ts'
 
 /** What the page says about itself beside the rows: whose it is, and which
@@ -429,99 +436,155 @@ let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
   ]
 }
 
-// A row's button: one form, its act, what it carries, and what it says of
-// what came of it.
+// The ids of what one person's row opens and sends, from the place they hold.
+let ids = (p: Holder) => ({
+  menu: `member-menu-${p.place}`,
+  role: `member-role-${p.place}`,
+  again: `member-again-${p.place}`,
+  off: `member-off-${p.place}`,
+})
+
+/** What an owner can do with one person on their People page, declared once:
+ * the row's buttons and its menu (a right-click, a long press: @yaks/ux
+ * context-menu) are drawn from it. Change their role, in the space or `app`;
+ * send their invitation again; remove them or withdraw it. */
+export let memberActions = (p: Holder, app?: PeopleApp): Actions => {
+  let waits = p.held == 'invite'
+  let id = ids(p)
+  return {
+    role: p.email && !waits
+      ? { label: app ? 'Roles' : 'Change role', opens: id.role }
+      : undefined,
+    again: waits ? { label: 'Send again', submits: id.again } : undefined,
+    off: p.email && !(app && p.held == 'seat')
+      ? {
+        label: waits ? 'Withdraw' : 'Remove',
+        submits: id.off,
+        danger: true,
+      }
+      : undefined,
+  }
+}
+
+// A row's button: the action's own form, what it carries, and what it says
+// of what came of it; its menu sends the same form.
 let pressing = (
   at: PeopleView,
   act: PeopleAct,
   fields: Kids,
-  label: string,
+  a: Action,
+  id: string,
   aria: string,
 ) =>
   acting(
     at,
     act,
-    { class: 'Rows_Form' },
+    { class: 'Rows_Form', id },
     fields,
-    h(Button, { type: 'submit', 'aria-label': aria }, label),
+    h(Button, { ...actionProps(a), 'aria-label': aria }, a.label),
     said('', false, 'side'),
   )
 
-// What an owner may do to one person: resend or withdraw an invitation, or
-// remove someone who already has access.
-let actions = (at: PeopleView, p: Holder, app?: string) => {
-  let them = p.email ?? p.name
-  let waits = p.held == 'invite'
-  let again = waits
-    ? pressing(
-      at,
-      'inviteAgain',
-      hidden('again', p.place),
-      'Send again',
-      `Send the invitation to ${them} again`,
-    )
-    : null
-  let off = p.email
-    ? pressing(
-      at,
-      'memberRemove',
-      [hidden('remove', p.email), hidden('app', app)],
-      waits ? 'Withdraw' : 'Remove',
-      waits ? `Withdraw the invitation to ${them}` : `Remove ${them}`,
-    )
-    : null
-  return again || off ? h(Rows.Actions, { mod: 'feedback' }, again, off) : null
+// The dialog that changes their role: one role of the whole space, as the
+// invitation offers them, or any of `app`'s.
+let roleDialog = (
+  at: PeopleView,
+  p: Holder,
+  roles: string[] | undefined,
+  app?: PeopleApp,
+) => {
+  let id = ids(p).role
+  let them = p.name || p.email!
+  return dialog(
+    id,
+    app
+      ? `${possessive(them)} roles in ${named(app)}`
+      : `${possessive(them)} role`,
+    app
+      ? 'Clear every role to remove app access. A space member keeps the access their seat gives them.'
+      : `What ${them} may do in ${named(at.space)}.`,
+    (cancel) =>
+      acting(
+        at,
+        'memberRoles',
+        {},
+        hidden('member-roles', p.email),
+        hidden('app', app?.slug),
+        app ? roleChecks(app, id, roles ?? []) : h(RolePills, {
+          id,
+          legend: 'Role',
+          name: 'roles',
+          offers: seats(named(at.space)),
+          chosen: [p.role],
+        }),
+        h(
+          Form.Actions,
+          null,
+          h(Button, cancel, 'Cancel'),
+          send('Save'),
+        ),
+        said(),
+      ),
+  )
 }
 
+// One person's row: who they are, and what can be done with them, as buttons
+// beside them and as their menu, with the dialog that changes their role.
 let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
   at: PeopleView
   app?: PeopleApp
   roles?: string[]
 }) => {
-  let [open, show] = useState(false)
+  let them = p.email ?? p.name
+  let id = ids(p)
+  let actions = memberActions(p, app)
+  let { role, again, off } = actions
   return h(
     SideNav.Link,
-    { as: 'li', className: 'People_Member' },
+    { as: 'li', className: 'People_Member', ...menuOf(id.menu) },
     holding(p, roles, app),
-    app && p.held != 'invite' && p.email
+    role
       ? h(Button, {
-        type: 'button',
-        'aria-expanded': open,
-        'aria-label': `Change ${possessive(p.name || p.email)} roles`,
-        onClick: () => show(!open),
-      }, 'Roles')
+        ...actionProps(role),
+        'aria-label': `Change ${possessive(p.name || p.email!)} ${
+          app ? 'roles' : 'role'
+        }`,
+      }, role.label)
       : null,
-    app && p.held == 'seat' ? null : actions(at, p, app?.slug),
-    app && open
+    again || off
       ? h(
-        Rows.Detail,
-        null,
-        acting(
-          at,
-          'memberRoles',
-          {},
-          hidden('member-roles', p.email),
-          hidden('app', app.slug),
-          roleChecks(app, p.place, roles ?? []),
-          h(
-            Form.Hint,
-            null,
-            'Clear every role to remove app access. A space member keeps the access their seat gives them.',
-          ),
-          h(
-            Form.Actions,
-            null,
-            send('Save roles'),
-            h(Button, {
-              type: 'button',
-              mod: 'quiet',
-              onClick: () => show(false),
-            }, 'Cancel'),
-          ),
-          said(),
-        ),
+        Rows.Actions,
+        { mod: 'feedback' },
+        again
+          ? pressing(
+            at,
+            'inviteAgain',
+            hidden('again', p.place),
+            again,
+            id.again,
+            `Send the invitation to ${them} again`,
+          )
+          : null,
+        off
+          ? pressing(
+            at,
+            'memberRemove',
+            [hidden('remove', p.email), hidden('app', app?.slug)],
+            off,
+            id.off,
+            p.held == 'invite'
+              ? `Withdraw the invitation to ${them}`
+              : `Remove ${them}`,
+          )
+          : null,
       )
       : null,
+    h(MoreMenu, {
+      id: id.menu,
+      label: `What to do with ${them}`,
+      actions,
+    }),
+    role ? roleDialog(at, p, roles, app) : null,
   )
 })
 
@@ -597,7 +660,8 @@ let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
         at,
         'operatorOut',
         hidden('unreach', o.operator),
-        'Remove',
+        { label: 'Remove' },
+        `operator-out-${o.operator}`,
         `Remove ${possessive(named(o))} Operator`,
       ),
     ),

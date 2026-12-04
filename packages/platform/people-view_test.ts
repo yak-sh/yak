@@ -8,20 +8,30 @@ import {
   watched,
 } from './people_fixture_test.ts'
 
+// The buttons beside a row, or the items of its menu.
+let buttons = (li: Element) =>
+  [
+    ...li.querySelectorAll(
+      ':scope > button:not(.Menu_More), :scope > .Rows_Actions button:not([hidden])',
+    ),
+  ]
+    .map((b) => b.textContent)
+let menu = (li: Element) =>
+  [...li.querySelectorAll('[role=menuitem]')].map((b) => b.textContent)
+
 // Each card's title, and each of its rows: who, and the buttons beside them.
 let cards = (root: HTMLElement) =>
-  [...root.querySelectorAll('.Card')].map((c) => [
-    c.querySelector('.Card_Title')?.textContent,
-    ...[...c.querySelectorAll('li')].map((li) =>
-      [
-        li.querySelector('.SideNav_Label')?.firstChild?.textContent ??
-          li.querySelector('span')?.textContent,
-        ...[...li.querySelectorAll('button:not([hidden])')].map((b) =>
-          b.textContent
-        ),
-      ].join(' | ')
-    ),
-  ])
+  [...root.querySelectorAll('.Card')].filter((c) => !c.closest('[role=dialog]'))
+    .map((c) => [
+      c.querySelector('.Card_Title')?.textContent,
+      ...[...c.querySelectorAll('li')].map((li) =>
+        [
+          li.querySelector('.SideNav_Label')?.firstChild?.textContent ??
+            li.querySelector('span')?.textContent,
+          ...buttons(li),
+        ].join(' | ')
+      ),
+    ])
 
 test('the People page lists members and app guests with their available actions', () => {
   let { root } = page(watched({
@@ -34,12 +44,33 @@ test('the People page lists members and app guests with their available actions'
   equal(cards(root).slice(1), [
     [
       'Members · every app',
-      'ada | Remove',
-      'bo | Remove',
+      'ada | Change role | Remove',
+      'bo | Change role | Remove',
       'cy | Send again | Withdraw',
     ],
     ['Diary · app-only access', 'ann | Roles | Remove'],
   ])
+  // Each row's menu offers what its buttons do, each sending the same form or
+  // opening the same dialog.
+  let rows = [...root.querySelectorAll('li[data-context-menu]')]
+  equal(rows.map(menu), rows.map(buttons))
+  for (let item of root.querySelectorAll('[role=menuitem]')) {
+    let to = item.getAttribute('form') ?? item.getAttribute('popovertarget')
+    equal(!!root.querySelector(`#${to}`), true)
+  }
+  // Bo's role is changed in a dialog, his own chosen.
+  let role = root.querySelector(`#member-role-${holder('bo', 'editor').place}`)!
+  equal(
+    [...role.querySelectorAll('[name=roles]')].map((
+      r,
+    ) => [r.getAttribute('value'), r.hasAttribute('checked')]),
+    [['editor', true], ['viewer', false], ['owner', false]],
+  )
+  equal(
+    role.querySelector('[data-people=memberRoles] [name=member-roles]')
+      ?.getAttribute('value'),
+    'bo@example.com',
+  )
   let cy = [...root.querySelectorAll('li')][2]
   equal(cy.textContent!.includes('not accepted yet'), true)
   equal(

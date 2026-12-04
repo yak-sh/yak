@@ -138,7 +138,7 @@ test('an invitation reaches nobody until its person accepts it', async () => {
   }
 })
 
-test('the People page invites and takes people off the way member_add and member_remove do', async () => {
+test('the People page invites, changes roles and takes people off the way member_add and member_remove do', async () => {
   let k = await kernel()
   try {
     let jeff = await signIn(k)
@@ -180,6 +180,15 @@ test('the People page invites and takes people off the way member_add and member
     await press('memberAdd', { email: bo.email })
     await accepted(k, bo.email, bo.cookie)
     assertStringIncludes(await page(), `aria-label="Remove ${bo.email}"`)
+    // Their role changes from their row, as member_add changes it.
+    assertEquals(
+      await press('memberRoles', { email: bo.email, roles: 'viewer' }),
+      { status: 200, said: 'Saved role.' },
+    )
+    assertEquals(
+      (await k.dir.member((await k.dir.space(mine))!, bo.person))?.role,
+      'viewer',
+    )
     await press('memberRemove', { email: bo.email })
     assert(!(await page()).includes(bo.email))
     assert(
@@ -190,6 +199,12 @@ test('the People page invites and takes people off the way member_add and member
     let refused = await press('memberAdd', { email: jeff.email })
     assertEquals(refused.status, 409)
     assertStringIncludes(refused.said, 'Add or promote another owner')
+    let kept = await press('memberRoles', {
+      email: jeff.email,
+      roles: 'editor',
+    })
+    assertEquals(kept.status, 409)
+    assertStringIncludes(kept.said, 'Add or promote another owner')
   } finally {
     await k.stop()
   }

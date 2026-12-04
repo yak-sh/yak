@@ -686,6 +686,20 @@
   .People_Member > :is(.Badge, .Button) ~ :is(.Button, .Rows_Actions) {
     margin-left: 0;
   }
+  /* Its menu's ⋯ stands for its buttons where a phone has no room for them,
+     the line saying what a press came to kept. */
+  .People_Member > .Menu_More {
+    display: none;
+  }
+  @media (max-width: 700px) {
+    .People_Member > .Button,
+    .People_Member > .Rows_Actions .Button {
+      display: none;
+    }
+    .People_Member > .Menu_More {
+      display: grid;
+    }
+  }
   /* An invitation not yet taken, in a person's row. */
   .People_Waiting {
     color: var(--negative);

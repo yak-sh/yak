@@ -21,6 +21,7 @@ import { Time } from '@yaks/ui/Time'
 import { appTile, fixId } from './app-tile.ts'
 import {
   copyable,
+  dialog,
   empty,
   firstAsk,
   heading,
@@ -236,49 +237,6 @@ let canTrash = (view: AppsView, app: Listed) =>
   view.canTrash && `${view.space.slug}/${app.slug}` != PLATFORM_STORE
 
 let renameId = (app: Listed) => `rename-app-${app.eid}`
-
-// A dialog `id` asking `title`, saying `said` under it, and holding `body`:
-// a form whose Cancel closes it.
-let dialog = (
-  id: string,
-  title: string,
-  said: Kids,
-  body: (cancel: Record<string, string>) => Kids,
-) => {
-  let cancel = {
-    type: 'button',
-    popovertarget: id,
-    popovertargetaction: 'hide',
-  }
-  return h(
-    Modal,
-    {
-      as: 'div',
-      popover: '',
-      id,
-      role: 'dialog',
-      'aria-labelledby': `${id}-title`,
-      'aria-describedby': `${id}-description`,
-    },
-    h(Modal.Backdrop, {
-      as: 'button',
-      ...cancel,
-      tabIndex: -1,
-      'aria-label': 'Cancel',
-    }),
-    h(
-      Modal.Body,
-      null,
-      h(Modal.Head, {
-        title,
-        titleId: `${id}-title`,
-        close: cancel,
-      }),
-      h('p', { id: `${id}-description` }, said),
-      body(cancel),
-    ),
-  )
-}
 
 let confirmTrash = (app: Listed) =>
   dialog(

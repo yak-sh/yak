@@ -15,6 +15,8 @@
  * A press does one of:
  * - `href`: opens a page, in a new tab with `tab`;
  * - `opens`: opens the dialog (a popover) of that id on the page;
+ * - `submits`: sends the form of that id on the page, as its own button
+ *   would;
  * - `copy`: puts the words on the clipboard;
  * - `share`: hands a link to the device's share sheet, or copies it where
  *   there is none.
@@ -49,6 +51,7 @@ export type Action = {
   /** Whether to open a new tab. Omit to use the page's link behavior. */
   tab?: boolean
   opens?: string
+  submits?: string
   copy?: string
   share?: string
   /** It loses something: drawn last, after a rule, in the danger ink. */
@@ -82,6 +85,8 @@ export let actionProps = (a: Action): Record<string, unknown> =>
       ...a.tab === true ? { target: '_blank', rel: 'noopener' } : {},
       ...a.tab === false ? { target: '_self' } : {},
     }
+    : a.submits
+    ? { as: 'button', type: 'submit', form: a.submits }
     : {
       as: 'button',
       type: 'button',

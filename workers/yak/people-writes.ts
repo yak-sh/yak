@@ -1,6 +1,6 @@
 // What a space's owner writes to its People page through the tab's page graph
 // (@yaks/platform/people-rows), done here as them: an invitation sent, sent
-// again or withdrawn, someone taken off, and another space's Operator let in
+// again or withdrawn, someone's role changed, someone taken off, and another space's Operator let in
 // or taken back out. Each is the tool their assistant calls, or what that
 // tool does, called as them, so the page and the assistant do each one way.
 // The answer is the act with what it came to in `said`; a refusal says why,
@@ -71,7 +71,7 @@ export let peopleApply = async (
           ? 'Invitation sent.'
           : 'Saved.',
       )
-    } else if (act == 'memberRoles') {
+    } else if (act == 'memberRoles' && asked.app) {
       await tool('member_roles', {
         space: space.slug,
         email: asked.email,
@@ -79,6 +79,17 @@ export let peopleApply = async (
         roles: (asked.roles ?? '').split(',').filter(Boolean),
       })
       said = 'Saved roles.'
+    } else if (act == 'memberRoles') {
+      // A seat holds one role, changed as their assistant changes it: the
+      // space's last owner is kept (directory.ts `changeMember`).
+      let [role] = (asked.roles ?? '').split(',').filter(Boolean)
+      if (!role) throw new CallError('arguments', 'Choose a role.')
+      let out = await tool('member_add', {
+        space: space.slug,
+        email: asked.email,
+        role,
+      })
+      said = told(out, 'Saved role.')
     } else if (act == 'memberRemove') {
       let out = await tool('member_remove', {
         space: space.slug,

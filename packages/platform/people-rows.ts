@@ -21,7 +21,8 @@
  * does as them with the tool their assistant calls (yaks.app's
  * people-writes.ts), answered with what it came to in `said`:
  * `memberAdd{space, friend, email, app, role, note}` invites someone,
- * `memberRemove{space, email, app}` takes them off or withdraws an
+ * `memberRoles{space, email, app, roles}` changes their roles on an app, or
+ * without one their role in the space, `memberRemove{space, email, app}` takes them off or withdraws an
  * invitation, `inviteAgain{space, invite}` sends its letter again, and
  * `operatorAdmit{space, operator, role}` and `operatorOut{space, operator}`
  * let another space's Operator in and take it back out.
