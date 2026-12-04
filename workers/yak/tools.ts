@@ -2170,9 +2170,11 @@ let published = async (
     })
     staged.push({ app: home, release })
   }
+  // The words it uses go to the candidate beside the ones it plants: each is
+  // a slot of the candidate's own, and neither reads the other.
   let plant = async () => {
-    let mine = JSON.parse(
-      await answer(
+    let [planting] = await Promise.all([
+      answer(
         draft,
         '/vocab',
         {
@@ -2181,20 +2183,21 @@ let published = async (
         },
         { ...vouched(who), [ACCEPTED]: JSON.stringify(accepted) },
       ),
-    )
+      answer(
+        draft,
+        '/uses',
+        {
+          method: 'POST',
+          body: JSON.stringify(uses),
+        },
+        vouched(who),
+      ),
+    ])
+    let mine = JSON.parse(planting)
     planted = mine.comps ?? []
     dropped = mine.dropped ?? []
     added = [...added, ...(mine.added ?? [])]
     retained = mine.kept ?? []
-    await answer(
-      draft,
-      '/uses',
-      {
-        method: 'POST',
-        body: JSON.stringify(uses),
-      },
-      vouched(who),
-    )
     // The candidate returned its fitted document. A Store from the previous
     // Worker version still answers it at its read door.
     return mine.vocab ?? JSON.parse(await answer(draft, '/vocab'))
