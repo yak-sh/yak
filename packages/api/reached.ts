@@ -253,8 +253,12 @@ export let reached = (
   }
 }
 
+// A turn of the host's event loop: what it answers goes out first.
+let yielded = () => new Promise<void>((done) => setTimeout(done, 0))
+
 /** A derived read that changes with committed inputs in a local graph: each
- * commit asks again the lines `affects` says it moves. */
+ * commit asks again the lines `affects` says it moves, after the write that
+ * made it has answered. */
 export let computed = (
   graph: Graph,
   opts: Parameters<typeof reached>[0] & {
@@ -272,15 +276,18 @@ export let computed = (
   graph.use({
     name: '@yaks/api/computed',
     hooks: {
+      // What a commit moved is asked again once the write that made it has
+      // answered: the reads are the host's to run, and those run now would
+      // hold the write's answer until every watcher's line was read.
       effect: (bundles) => {
         if (queries.watching()) {
-          let work = after(
-            opts.affects(bundles),
-            (only) =>
+          let work = yielded()
+            .then(() => opts.affects(bundles))
+            .then((only) =>
               only
                 ? queries.hear(typeof only == 'function' ? only : undefined)
-                : Promise.resolve(),
-          )
+                : undefined
+            )
             .catch((e) => fault(e, 'computed subscription', opts.tags))
           opts.hold?.(work)
         }
