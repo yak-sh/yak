@@ -52,7 +52,8 @@ type Scope = 'schema' | 'catalog' | 'data' | 'descriptors' | 'outside'
 /** A monotonic invalidation token, not a stored row or catalog fingerprint.
  * With `named`, the `data` token of that one table: it moves when a statement
  * names the table as the one it writes, and with whatever moves data without
- * naming a table (a rollback, DDL, another connection's commit). A table
+ * naming a table (a rollback, an `alter` or `drop`, another connection's
+ * commit); making a table, index, trigger or view leaves it. A table
  * written only by triggers on others never moves its own token. */
 export function revision(
   driver: Driver,
@@ -85,6 +86,15 @@ export function revision(
       current.descriptors++
       current.outside++
       current.wrote++
+    }
+    // Making a table, index, trigger or view moves no table's rows, so the
+    // token of a table named moves only where the statement names it.
+    let created = () => {
+      current.schema++
+      current.catalog++
+      current.data++
+      current.descriptors++
+      current.outside++
     }
     let undo = (at: Tokens) => {
       if (current.schema != at.schema) current.schema++
@@ -131,9 +141,8 @@ export function revision(
       else if (s.t == 'release') {
         let at = scopes.findLastIndex((v) => v.name == s.name)
         if (at >= 0) scopes.splice(at)
-      } else if (
-        s.t.startsWith('create ') || s.t == 'alter table' || s.t == 'drop'
-      ) invalidate()
+      } else if (s.t.startsWith('create ')) created()
+      else if (s.t == 'alter table' || s.t == 'drop') invalidate()
       else if (
         s.t == 'insert' && s.into == 'archetype' ||
         s.t == 'delete' && (s.from == 'archetype' || s.from == 'entity') ||

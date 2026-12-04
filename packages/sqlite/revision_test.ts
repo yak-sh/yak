@@ -107,3 +107,22 @@ test('a file connection reads its versions once a transaction, and again after i
     Deno.removeSync(dir, { recursive: true })
   }
 })
+
+test("a table's data token stands while other tables are made, and moves when one is dropped", () => {
+  let d = mem()
+  d.query(table('meta'))
+  let at = revision(d, 'data', 'meta')
+  d.query(table('other'))
+  d.query({
+    t: 'create index',
+    name: 'other_entity',
+    on: 'other',
+    cols: [{ t: 'col', name: 'entity' }],
+  })
+  assertEquals(revision(d, 'data', 'meta'), at)
+  d.query(insert('meta', { entity: 1 }))
+  assert(revision(d, 'data', 'meta') > at)
+  at = revision(d, 'data', 'meta')
+  d.query({ t: 'drop', kind: 'table', name: 'other' })
+  assert(revision(d, 'data', 'meta') > at)
+})
