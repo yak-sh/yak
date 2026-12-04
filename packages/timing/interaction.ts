@@ -106,9 +106,10 @@ export type Open = {
   stage?: string
   left?: boolean
   hidden?: boolean
-  // When the first document finished parsing and drew its first frame after,
-  // and whether it was hidden before it was sent: what a slow paint waited
-  // on in the page.
+  // When the first document's head ran its first script, finished parsing
+  // and drew its first frame after, and whether it was hidden before it was
+  // sent: what a slow paint waited on in the page.
+  head?: number
   parsed?: number
   frame?: number
   unseen?: boolean

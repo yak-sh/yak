@@ -53,8 +53,9 @@ let browser = (
     replaceState: (_state: unknown, _title: string, url: string) =>
       location.href = url,
   }
-  let run = (source?: 'picture' | 'shell' | 'push') =>
-    new Function(
+  let run = (source?: 'picture' | 'shell' | 'push', at = clock) => {
+    clock = at
+    return new Function(
       'window',
       'top',
       'self',
@@ -100,6 +101,7 @@ let browser = (
       (fn: () => void) => fn(),
       window.addEventListener.bind(window),
     )
+  }
   let parsed = (at: number) => {
     clock = at
     document.dispatchEvent(new Event('DOMContentLoaded'))
@@ -242,7 +244,13 @@ let incidents = (rows: Bundle[]) =>
       ? [
         row.error as {
           level: string
-          tags: { ms: number; elapsed?: number; server: number; bytes?: number }
+          tags: {
+            ms: number
+            elapsed?: number
+            server: number
+            bytes?: number
+            head?: number
+          }
         },
       ]
       : []
@@ -338,6 +346,7 @@ test('a cold document opened from a notification records paint, readiness and th
     server: 120,
     estimated: false,
     controlled: false,
+    head: 0,
     parsed: 350,
     frame: 375,
     navigation,
@@ -569,7 +578,7 @@ test('a picture the browser read without its worker grades from its request', as
       decodedBodySize: 138_240,
       ...changes,
     })
-    let held = b.run('picture')
+    let held = b.run('picture', 580.2)
     b.parsed(679.6)
     b.frame(paint - 10, paint)
     await held.frame
@@ -585,21 +594,24 @@ test('a picture the browser read without its worker grades from its request', as
       Math.round(tags.ms),
       tags.elapsed,
       tags.bytes,
+      tags.head,
     ])
   }
   equal(await graded(928, {}), [])
-  equal(await graded(1780, {}), [['error', 1209, 1780, 138_240]])
+  equal(await graded(1780, {}), [['error', 1209, 1780, 138_240, 580.2]])
   equal(await graded(928, { workerStart: 300 }), [[
     'error',
     928,
     undefined,
     138_240,
+    580.2,
   ]])
   equal(await graded(928, { redirectCount: 1 }), [[
     'error',
     928,
     undefined,
     138_240,
+    580.2,
   ]])
 })
 
@@ -619,6 +631,7 @@ test("an offline kept picture reports its paint and its worker's answer without 
     server: null,
     estimated: true,
     controlled: false,
+    head: 0,
     parsed: 60,
     frame: 90,
     navigation,

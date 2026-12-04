@@ -130,6 +130,7 @@ let opening = (value: unknown): Open | undefined => {
     stage,
     left,
     hidden,
+    head,
     parsed,
     frame,
     unseen,
@@ -147,6 +148,7 @@ let opening = (value: unknown): Open | undefined => {
     left != null && typeof left != 'boolean' ||
     hidden != null && typeof hidden != 'boolean' ||
     unseen != null && typeof unseen != 'boolean' ||
+    head != null && !duration(head) ||
     parsed != null && !duration(parsed) || frame != null && !duration(frame) ||
     gateway != null && !duration(gateway) ||
     bytes != null && !(Number.isSafeInteger(bytes) && bytes >= 0) ||
@@ -172,6 +174,7 @@ let opening = (value: unknown): Open | undefined => {
     ...stage == null ? {} : { stage },
     ...left ? { left } : {},
     ...hidden ? { hidden } : {},
+    ...head == null ? {} : { head },
     ...parsed == null ? {} : { parsed },
     ...frame == null ? {} : { frame },
     ...unseen ? { unseen } : {},
@@ -333,6 +336,7 @@ let slowOpen = (
         ...open.server == null ? {} : { server: open.server },
         ...open.gateway == null ? {} : { gateway: open.gateway },
         estimated: open.estimated,
+        ...open.head == null ? {} : { head: open.head },
         ...open.parsed == null ? {} : { parsed: open.parsed },
         ...open.frame == null ? {} : { frame: open.frame },
         ...open.unseen ? { unseen: true } : {},

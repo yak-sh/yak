@@ -48,6 +48,9 @@ let OPENING = `(endpoint, source) => {
       source: pushed ? 'push' : source || 'cold', picture, device,
       installed: !!navigator.standalone ||
         matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches,
+      // When this script first ran, in the first document's head: what came
+      // before was the browser starting the document, what follows it parsing.
+      head: performance.now(),
       paint: null, usable: null,
       server: picture || !nav || !nav.responseStart ? null : nav.responseStart - nav.requestStart,
       estimated: false,
