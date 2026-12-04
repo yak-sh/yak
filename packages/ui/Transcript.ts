@@ -28,6 +28,13 @@ import wrench from 'lucide/dist/esm/icons/wrench.mjs'
 import layers from 'lucide/dist/esm/icons/layers.mjs'
 // @ts-types="./lucide.d.ts"
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
+// @ts-types="./lucide.d.ts"
+import arrowDown from 'lucide/dist/esm/icons/arrow-down.mjs'
+
+// Back to the newest entry, its arrow pointing down to it.
+let Newest: FunctionComponent<{ children?: ReactNode }> = (
+  { children, ...props },
+) => h(Button, props, h(Icon, { of: arrowDown }), children)
 
 /** Messages, their replies and the marks describing each entry. */
 export let Transcript:
@@ -76,7 +83,7 @@ export let Transcript:
     Reply: 'div',
     Activity: 'div',
     Jump: 'div',
-    Newest: Button,
+    Newest: Newest as Part,
     Status: 'p',
     Error: 'div',
   })
@@ -173,11 +180,6 @@ export let specimens = (): Specimen[] => [
       Transcript,
       {},
       h(
-        Transcript.Jump,
-        {},
-        h(Transcript.Newest, { type: 'button', mod: 'quiet' }, 'New message'),
-      ),
-      h(
         Transcript.Lines,
         {},
         h(
@@ -242,6 +244,11 @@ export let specimens = (): Specimen[] => [
           h(Transcript.Bubble, {}, 'Lunch at noon?'),
         ),
         h(Transcript.Error, {}, 'The recipes app did not answer.'),
+      ),
+      h(
+        Transcript.Jump,
+        {},
+        h(Transcript.Newest, { type: 'button', mod: 'quiet' }, 'New message'),
       ),
     ),
   ],

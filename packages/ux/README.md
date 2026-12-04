@@ -131,6 +131,7 @@ try {
 | `@yaks/ux/conversation` | `Conversation` and its `Box`, their helpers and `TAKE`; `Fold`, `Folds`, `useFold`, `Disclosure`, `DisclosureMark`: alone, for a page that draws nothing else of this package                                                   |
 | `@yaks/ux/ui`           | `kit`, `ux`: the base UX kit and `{ base: kit }`                                                                                                                                                                                |
 | `@yaks/ux/completion`   | `completion`; `typed`, `placed`, `moved`, `taken`, `dismissed`, `act`, `CAP`; controller, input and transition types                                                                                                            |
+| `@yaks/ux/anchored`     | `anchored`, `Anchored`, `AnchoredOptions`: a list in a browser that keeps its reader where they were while it changes                                                                                                           |
 | `@yaks/ux/keys`         | `walk`, `keymap`, `walkKeys`, `chord`, `land`, `items`, `front`, `typing`; `Box`, `Move`: vim's keys walking a page                                                                                                             |
 
 ## Kits from outside
@@ -345,7 +346,9 @@ a server drew, kept as it is), what the conversation is doing now (`now`), and
 how many lines came before these that it was not given (`earlier`). Any other
 prop lands on the `Transcript` it draws. Each line is at `#row-<id>`: an address
 naming one opens there, and scrolling while the address names a place outside it
-(a menu over it) is not the reader's.
+(a menu over it) is not the reader's. Where the reader is, it keeps in an
+anchored list (below), so lines loading above, a picture or a fold sizing in and
+a reply streaming below never move what they were reading.
 
 Where it scrolls in a place of its own (`pane`) rather than the page, it holds
 the page to what a person sees (`fit`): it sets `--viewport-height` on the root
@@ -373,13 +376,7 @@ call's turn) owns its folds when it is drawn under a `Folds` of its own.
 ```ts
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import {
-  Conversation,
-  conversationAt,
-  conversed,
-  scrolled,
-  shown,
-} from '@yaks/ux'
+import { Conversation, conversationAt, conversed, shown } from '@yaks/ux'
 import { equal } from '@yaks/testing'
 
 let e = { entity: { eid: conversationAt('chat', 'session-1') } }
@@ -388,7 +385,6 @@ let lines = [1, 2, 3].map((n) => ({
   node: h('p', {}, `Line ${n}`),
 }))
 equal(shown(lines, 2).hidden, 1)
-equal(scrolled(false, { was: 900, now: 400, near: false }), true)
 equal(conversed(e, { away: true }), { ...e, Conversation: { away: true } })
 let html = renderToString(
   h(Conversation, { e, onChange: () => {}, lines, now: 'Writing…' }),
@@ -430,6 +426,30 @@ let html = renderToString(h(Conversation.Box, {
 equal(html.includes('Add it to Sunday</textarea>'), true)
 equal(stopped('session-1'), { entity: { eid: 'session-1' }, Stop: {} })
 ```
+
+## Anchored lists
+
+An **anchored list** keeps its reader where they were while the list changes
+under them. Where they are is an item, by its id, and how far into it their view
+begins, not a distance from the top (@yaks/fp's `anchor`, which @yaks/tui's
+`VirtualList` keeps its reader in too). Earlier items put above, an image or a
+code block above sizing in, a fold opening and items arriving below all leave
+the item they were reading where it was; an item removed hands its place to the
+one after it. A reader at the end follows it, and stays at it as items arrive
+and a reply grows, until they scroll up from it.
+
+`anchored(pane, { content, rows, follow, onFollow, idle })` holds the reader of
+`pane`, the place that scrolls (or the page's scrolling element): it watches
+`content` for changes and sizes, and after each puts the reader back before it
+is painted. `rows()` gives the items in order, each known by its `id`;
+`onFollow` hears the reader come to the end or leave it; while `idle()` is true
+(the list hidden, or a layer over it) it moves nothing. It turns the browser's
+own scroll anchoring off on the pane while it holds it. It returns `newest`
+(take the reader to the end, sliding unless they asked for less motion), `read`
+(take where they are now as their place, after something else moved them),
+`hold`, `follows` and `stop`. It draws nothing, so a list drawn by any renderer,
+or morphed in by hand, is held the same way. `Conversation` holds its lines in
+one.
 
 `useRows(front, query)` draws the rows of a live query. Pass a page graph or the
 default client from the app’s `./api/client.js`. The hook manages the
@@ -856,6 +876,7 @@ syntax and query completion belong to [@yaks/query](../query/README.md).
 | `Text.ts`             | `Edit.Text`                                                                                |
 | `Order.ts`            | `Order`, rows put in order by dragging                                                     |
 | `Conversation.ts`     | `Conversation`, a session's lines followed at the newest                                   |
+| `anchored.ts`         | `anchored`, a browser list holding its reader at an item and an offset into it             |
 | `rows.ts`             | `useRows`: a query's rows in the page's graph, read live                                   |
 | `Fields.ts`           | controlled inputs and repeat groups                                                        |
 | `Submit.ts`           | `Submit`, loading, durable drafts and submission callbacks                                 |

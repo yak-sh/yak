@@ -772,7 +772,9 @@ grouped approximately by function, **not** by dependency order.
   the ones before it: `compose`, a `pipe` that stops on nil, `when` dispatch
   tables, copy-tweak-return (`beget`, `update`, `defaults`), `tally`, `fold`,
   and `cmp` and `bsearch` for order. Its `./imports` boundary observes module
-  loading. No dependencies.
+  loading, and `./anchor` says where a reader stands in a list that changes (an
+  item and an offset into it), for the terminal's and the browser's lists. No
+  dependencies.
 - **[@yaks/logic](./logic)** — a relational runtime in the miniKanren manner:
   unification over lists and objects (`splat` for a run of items), relations
   that answer from whichever arguments are bound, constraints deferred until

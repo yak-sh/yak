@@ -90,7 +90,6 @@ export {
   Folds,
   type Line,
   NEAR,
-  scrolled,
   shown,
   stopped,
   TAKE,

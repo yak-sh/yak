@@ -32,6 +32,7 @@ import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
 import { morph, PAGE } from '@yaks/ui/navigate'
 import { fit } from '@yaks/ux/conversation'
+import { type Anchored, anchored } from '@yaks/ux/anchored'
 import {
   accountWords,
   FRIEND_MESSAGES,
@@ -104,14 +105,25 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   let win = doc.defaultView
   // What holds the page to what a person sees while the panel is open.
   let unfit = () => {}
-  // Whether the conversation was at its newest when it last scrolled.
-  let newest = true
-  let pin = () => {
-    let said = body()
-    if (said && newest) said.scrollTop = said.scrollHeight
+  // The open conversation, held where its reader is (@yaks/ux/anchored):
+  // at its newest as it opens.
+  let list: { at: HTMLElement; held: Anchored } | undefined
+  let hold = (at: HTMLElement | null) => {
+    if (at == list?.at) return list?.held.hold()
+    list?.held.stop()
+    list = at
+      ? {
+        at,
+        held: anchored(at, {
+          content: at,
+          rows: () => at.querySelectorAll('.Transcript_Row'),
+          key: (row) => row.getAttribute('data-key'),
+          idle: () => !shown(),
+        }),
+      }
+      : undefined
+    list?.held.newest()
   }
-  let sizes = win?.ResizeObserver ? new win.ResizeObserver(pin) : undefined
-  let sized: Element | null = null
   // The step in history the open panel stands on, at a phone's width.
   let stepped = false
   let step = () => {
@@ -154,29 +166,18 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   }
 
   let draw = () => {
-    let list = listed()
+    let people = listed()
     let rows = held()
-    let said = body()
-    let end = !said ||
-      said.scrollTop + said.clientHeight >= said.scrollHeight - 2
     let next = root.cloneNode(false) as HTMLElement
-    next.append(fragment(doc, dockView(view, list, rows, at, now())))
+    next.append(fragment(doc, dockView(view, people, rows, at, now())))
     morph(root, next)
     for (let bar of doc.querySelectorAll('[data-dock-bar]')) {
-      let fresh = fragment(doc, barLauncher(list, rows, me)).firstElementChild!
+      let fresh = fragment(doc, barLauncher(people, rows, me))
+        .firstElementChild!
       morph(bar, fresh)
     }
     keep()
-    let after = body()
-    if (after && (end || after != said)) {
-      after.scrollTop = after.scrollHeight
-      newest = true
-    }
-    if (after != sized) {
-      if (sized) sizes?.unobserve(sized)
-      if (after) sizes?.observe(after)
-      sized = after
-    }
+    hold(body())
     read()
   }
 
@@ -304,12 +305,6 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     panel()?.hidePopover()
   }
 
-  let scrolled = (e: Event) => {
-    let said = body()
-    if (e.target != said) return
-    newest = said!.scrollTop + said!.clientHeight >= said!.scrollHeight - 2
-  }
-
   let off = [
     friends.subscribe(draw),
     messages.subscribe(() => {
@@ -320,7 +315,6 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   root.addEventListener('click', click)
   root.addEventListener('submit', submit)
   root.addEventListener('keydown', key)
-  root.addEventListener('scroll', scrolled, true)
   panel()?.addEventListener('toggle', toggled)
   win?.addEventListener('popstate', popped)
   let page = () => draw()
@@ -332,10 +326,9 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     root.removeEventListener('keydown', key)
-    root.removeEventListener('scroll', scrolled, true)
     panel()?.removeEventListener('toggle', toggled)
     win?.removeEventListener('popstate', popped)
-    sizes?.disconnect()
+    list?.held.stop()
     unfit()
     field?.stop()
     for (let stop of off) stop()

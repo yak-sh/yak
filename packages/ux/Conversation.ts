@@ -45,6 +45,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { Button, Transcript } from '@yaks/ui/parts'
 import { useNow } from '@yaks/ui/Time'
 import { type DatedRow, datedRows, type Timed } from './ConversationLines.ts'
+import { type Anchored, anchored, scroller } from './anchored.ts'
 export {
   activityRuns,
   type DatedRow,
@@ -70,7 +71,8 @@ import {
  * oldest drawn asks for the next. */
 export let TAKE = 40
 
-/** How close to the newest line, in px, still reads as at it. */
+/** How close to the oldest line drawn, in px, a reader scrolling up brings
+ * the earlier ones in. */
 export let NEAR = 120
 
 /** A line, by the id it is put under (`#row-<id>`): drawn here (`node`), or
@@ -107,14 +109,6 @@ export let conversed = (e: Bundle, change: Conversing): Bundle => ({
   entity: { eid: e.entity.eid },
   Conversation: { ...conversingOf(e), ...change },
 })
-
-/** Whether the reader is away from the newest line after a scroll from
- * `was` to `now`: back once they are near it, away once they scrolled up,
- * as they were otherwise. */
-export let scrolled = (
-  away: boolean,
-  { was, now, near }: { was: number; now: number; near: boolean },
-): boolean => near ? false : now < was ? true : away
 
 /** The lines it draws of those it is given, and how many earlier it does
  * not: those before its `take`, and those its owner was not given
@@ -205,16 +199,6 @@ export { disclosed, Disclosure, DisclosureMark, isOpen, Loading, UNFETCHED }
 let paged = (doc: Document): HTMLElement =>
   (doc.scrollingElement ?? doc.documentElement) as HTMLElement
 
-// The nearest place around `at` that scrolls, or the page.
-let scroller = (at: HTMLElement): HTMLElement => {
-  let win = at.ownerDocument.defaultView
-  for (let p = at.parentElement; p; p = p.parentElement) {
-    let y = win?.getComputedStyle?.(p).overflowY
-    if (y == 'auto' || y == 'scroll') return p
-  }
-  return paged(at.ownerDocument)
-}
-
 // An address outside the conversation names a layer over it.
 let addressed = (el: HTMLElement) => {
   let doc = el.ownerDocument
@@ -222,18 +206,12 @@ let addressed = (el: HTMLElement) => {
   return id ? doc.getElementById(id) : null
 }
 
-let scrollToBottom = (pane: HTMLElement, slide: boolean) => {
-  let smooth = slide &&
-    pane.ownerDocument.defaultView?.matchMedia?.(
-      '(prefers-reduced-motion: no-preference)',
-    ).matches
-  if (pane.scrollTo) {
-    pane.scrollTo({
-      top: pane.scrollHeight,
-      behavior: smooth ? 'smooth' : 'instant',
-    })
-  } else pane.scrollTop = pane.scrollHeight
-}
+// The lines a reader is held at: those drawn in its list, not the rows a
+// grouped line holds of its own.
+let rowsOf = (el: HTMLElement): Element[] =>
+  [...el.querySelectorAll('.Transcript_Lines [id^="row-"]')].filter((row) =>
+    !row.parentElement?.closest('[id^="row-"]')
+  )
 
 export let transcriptRow = (
   line: Line,
@@ -396,8 +374,8 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     kept,
     away,
     pane: null as HTMLElement | null,
+    list: null as Anchored | null,
     y: 0,
-    bottom: 0,
     hidden: 0,
     take,
     asked: 0,
@@ -427,15 +405,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     let address = addressed(el)
     return address && !el.contains(address)
   }
-  let newest = (slide = false, force = false) => {
-    let p = at.current.pane
-    if (!p || unseen() || covered()) return
-    let bottom = Math.max(0, p.scrollHeight - p.clientHeight)
-    if (!force && bottom == at.current.bottom) return
-    at.current.bottom = bottom
-    scrollToBottom(p, slide)
-    at.current.y = p.scrollTop
-  }
+  let newest = (slide = false) => at.current.list?.newest(slide)
   // A line kept as the server drew it holds folds and marks no state drew:
   // each is opened or closed as the page holds it.
   useLayoutEffect(() => {
@@ -452,14 +422,10 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       mark.setAttribute('aria-expanded', String(open))
     }
   })
-  // Earlier lines are put above where the reader is, who stays there.
-  let first = drawn.lines[0]?.id
-  let fromFoot = useRef<{ distance: number; first?: string } | null>(null)
+  // Earlier lines are put above where the reader is, who stays there
+  // (`anchored`).
   let older = () => {
-    let p = at.current.pane
-    fromFoot.current = p
-      ? { distance: p.scrollHeight - p.scrollTop, first }
-      : null
+    at.current.list?.read(false)
     at.current.away = true
     onChange(
       conversed(e, {
@@ -482,11 +448,17 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     let p = pane?.() ?? scroller(el)
     at.current.pane = p
     let unfit = p == paged(el.ownerDocument) ? () => {} : fit(el.ownerDocument)
-    let near = () =>
-      !p.clientHeight || p.clientHeight + p.scrollTop >= p.scrollHeight - 2
+    let list = anchored(p, {
+      content: el,
+      rows: () => rowsOf(el),
+      follow: !at.current.away,
+      onFollow: (follow) => say(!follow),
+      idle: () => unseen() || !!covered(),
+    })
+    at.current.list = list
     let opened = () => {
       let line = addressed(el)
-      if (!line || !el.contains(line)) return void newest(false, true)
+      if (!line || !el.contains(line)) return void newest()
       // A copied link can name an entry within an activity fold.
       for (
         let fold = line.closest('details');
@@ -506,7 +478,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       }
       line.scrollIntoView({ block: 'center', behavior: 'instant' })
       at.current.y = p.scrollTop
-      say(true)
+      list.read()
     }
     opened()
     let scroll = () => {
@@ -514,7 +486,6 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       let now = p.scrollTop
       let was = at.current.y
       at.current.y = now
-      say(scrolled(at.current.away, { was, now, near: near() }))
       // Near the oldest drawn, the next earlier lines come in, once a take.
       let { hidden, take, asked } = at.current
       if (now < was && now < NEAR && hidden && asked != take) {
@@ -522,12 +493,9 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
         at.current.older()
       }
     }
-    let grown = () => {
-      if (!at.current.away) newest()
-    }
     let hash = () => {
       if (addressed(el)) opened()
-      else if (!at.current.away) newest(false, true)
+      else if (!at.current.away) newest()
     }
     // A fold of a line kept as the server drew it that the browser opened or
     // closed by itself (a find in the page), which the page then holds so;
@@ -565,19 +533,16 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     }
     el.addEventListener('toggle', toggled, true)
     el.addEventListener('click', pressed)
-    p.addEventListener('scroll', scroll, { passive: true })
-    win.addEventListener('resize', grown)
+    let scrolls = p == paged(el.ownerDocument) ? el.ownerDocument : p
+    scrolls.addEventListener('scroll', scroll, { passive: true })
     win.addEventListener('hashchange', hash)
-    let sizes = win.ResizeObserver ? new win.ResizeObserver(grown) : null
-    sizes?.observe(p)
-    sizes?.observe(el)
     return () => {
       el.removeEventListener('toggle', toggled, true)
       el.removeEventListener('click', pressed)
-      p.removeEventListener('scroll', scroll)
-      win.removeEventListener('resize', grown)
+      scrolls.removeEventListener('scroll', scroll)
       win.removeEventListener('hashchange', hash)
-      sizes?.disconnect()
+      list.stop()
+      at.current.list = null
       unfit()
     }
   }, [])
@@ -599,38 +564,20 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     at.current.away = away
     if (away) {
       if (arrived) setUnread(true)
+      if (at.current.list?.follows()) at.current.list.read(false)
+      at.current.list?.hold()
     } else {
       if (unread) setUnread(false)
-      newest(arrived, returning)
+      if (arrived || returning) newest(arrived)
+      else at.current.list?.hold()
     }
   })
-  useLayoutEffect(() => {
-    let p = at.current.pane, foot = fromFoot.current
-    if (!p || !foot || foot.first == first) return
-    fromFoot.current = null
-    p.scrollTop = p.scrollHeight - foot.distance
-    at.current.y = p.scrollTop
-  }, [first])
   return h(
     Held.Provider,
     { value: { state, onChange } },
     h(
       Transcript,
       { ...rest, elRef: root },
-      away
-        ? h(
-          Transcript.Jump,
-          {},
-          h(Transcript.Newest, {
-            type: 'button',
-            mod: 'quiet',
-            onClick: () => {
-              say(false)
-              newest(false, true)
-            },
-          }, unread ? 'New message' : 'Newest'),
-        )
-        : null,
       drawn.hidden || more
         ? h(
           Button,
@@ -652,6 +599,20 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
         now == null ? null : h(Transcript.Status, { role: 'status' }, now),
         activityRows(lines, visible),
       ),
+      away
+        ? h(
+          Transcript.Jump,
+          {},
+          h(Transcript.Newest, {
+            type: 'button',
+            mod: 'quiet',
+            onClick: () => {
+              say(false)
+              newest()
+            },
+          }, unread ? 'New message' : 'Newest'),
+        )
+        : null,
     ),
   )
 }, { Box })

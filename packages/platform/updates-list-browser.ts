@@ -35,6 +35,7 @@ import {
 import { drawn, pageGraph } from './page-graph.ts'
 import { VIEW as TALK_VIEW, VIEWED } from './talk-views.ts'
 import { REDRAWN } from '@yaks/inbox/actions-browser'
+import { anchored, scroller } from '@yaks/ux/anchored'
 // The day's lines beside the cards, where Updates show in place.
 import './updates-day-browser.ts'
 
@@ -155,8 +156,18 @@ export let bindUpdates = (
     soon()
   }
   talk?.addEventListener(VIEWED, viewed)
+  // A reader down the cards stays at the card they read as cards come above
+  // it; one at the top sees them come.
+  let list = anchored(scroller(root), {
+    content: root,
+    rows: () => root.querySelectorAll(CARD),
+    key: (card) => card.getAttribute('data-key'),
+    edge: 'start',
+    idle: hidden,
+  })
   let off = watched.map((w) => w.subscribe(moved))
   return () => {
+    list.stop()
     talk?.removeEventListener(VIEWED, viewed)
     for (let stop of off) stop()
     for (let w of watched) w.close()

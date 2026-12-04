@@ -21,7 +21,6 @@ import {
   DisclosureMark,
   Fold,
   type Line,
-  scrolled,
   seen,
   shown,
   stopped,
@@ -38,7 +37,8 @@ let lines = (n: number, from = 0): Line[] =>
   }))
 
 // A page with its pane, the conversation in it held in a page graph; `grow`
-// is the browser telling it its content changed size. It is a phone's,
+// is the browser telling it its content changed size, and `swell` a line
+// growing (a picture in it loading). It is a phone's,
 // 844px tall, its pane the frame's height but for its bar and box (44px),
 // the frame as tall as the page holds it (`VIEWPORT`) or else the window;
 // `keyboard` opens one that many px tall the way iOS Safari does, the page
@@ -94,24 +94,36 @@ let page = (hash = '', given = lines(3), reduced = false) => {
     if (to) to.dispatchEvent(new Event('focusin', { bubbles: true }))
   }
   let pane = document.getElementById('pane') as HTMLElement
-  // Each line is 100px high, and what grows besides them (a picture
-  // loading) adds to it.
+  // Each line is 100px high but those swollen, laid one under the other,
+  // and what grows below them adds to it.
   let rows = () => [...pane.querySelectorAll('.Transcript_Lines > [id^=row-]')]
+  let swollen = new Map<string, number>()
+  let tall = (row: Element) => 100 + (swollen.get(row.id) ?? 0)
   let motion: ScrollBehavior[] = []
   let grown = 2700, y = 0
-  let height = () => grown + rows().length * 100
+  let height = () => grown + rows().reduce((n, row) => n + tall(row), 0)
   let frame = () =>
     parseFloat(document.documentElement.style.getPropertyValue(VIEWPORT)) ||
     844
-  let tall = () => frame() - 44
+  let shown = () => frame() - 44
   Object.defineProperties(pane, {
-    clientHeight: { get: tall },
+    clientTop: { value: 0 },
+    clientHeight: { get: shown },
     scrollHeight: { get: height },
+    // Clamped to its content, as a browser's is when it shrinks.
     scrollTop: {
-      get: () => y,
-      set: (v: number) => y = Math.max(0, Math.min(v, height() - tall())),
+      get: () => y = Math.max(0, Math.min(y, height() - shown())),
+      set: (v: number) => y = Math.max(0, Math.min(v, height() - shown())),
     },
   })
+  // Where a line is drawn, from the top of the pane, which is the page's.
+  let top = (id: string) => {
+    let above = 0
+    for (let row of rows()) {
+      if (row.id == id) return above - y
+      above += tall(row)
+    }
+  }
   pane.scrollTo = (options) => {
     if (typeof options != 'object') return
     motion.push(options.behavior!)
@@ -120,7 +132,13 @@ let page = (hash = '', given = lines(3), reduced = false) => {
   let element = (window as unknown as { HTMLElement: typeof HTMLElement })
     .HTMLElement.prototype
   let into = Object.getOwnPropertyDescriptor(element, 'scrollIntoView')
+  let rect = Object.getOwnPropertyDescriptor(element, 'getBoundingClientRect')
   element.scrollIntoView = () => void (pane.scrollTop = 1000)
+  element.getBoundingClientRect = function (this: Element) {
+    let at = top(this.id) ?? 0
+    let high = rows().includes(this) ? tall(this) : 0
+    return { top: at, height: high, bottom: at + high } as DOMRect
+  }
   let front = client(loadVocab(docs), [], { vault: false, wireVault: false })
   let at = conversationAt('page', 'session')
   let root = document.getElementById('talk')!
@@ -163,7 +181,11 @@ let page = (hash = '', given = lines(3), reduced = false) => {
     press: (at: Element) =>
       actNow(() => at.dispatchEvent(new Event('click', { bubbles: true }))),
     grow: (by: number) => (grown += by, grew.forEach((f) => f())),
-    newest: () => pane.scrollTop == height() - tall(),
+    swell: (id: string, by: number) => (
+      swollen.set(`row-${id}`, by), grew.forEach((f) => f())
+    ),
+    top: (id: string) => top(`row-${id}`),
+    newest: () => pane.scrollTop == height() - shown(),
     keyboard: (px: number, quiet = false) => {
       visible = 844 - px
       pageY = panned = px
@@ -185,16 +207,11 @@ let page = (hash = '', given = lines(3), reduced = false) => {
       else Reflect.deleteProperty(globalThis, 'document')
       if (into) Object.defineProperty(element, 'scrollIntoView', into)
       else Reflect.deleteProperty(element, 'scrollIntoView')
+      if (rect) Object.defineProperty(element, 'getBoundingClientRect', rect)
+      else Reflect.deleteProperty(element, 'getBoundingClientRect')
     },
   }
 }
-
-test('a reader is away once they scroll up, and back once they reach the newest', () => {
-  equal(scrolled(false, { was: 900, now: 500, near: false }), true)
-  equal(scrolled(true, { was: 500, now: 900, near: false }), true)
-  equal(scrolled(true, { was: 500, now: 2100, near: true }), false)
-  equal(scrolled(false, { was: 500, now: 900, near: false }), false)
-})
 
 test('it draws the last lines it takes and counts the earlier ones', () => {
   let some = lines(5)
@@ -231,6 +248,18 @@ test('standing hidden, it leaves the pane it shares as another view has it', () 
   p.root.toggleAttribute('hidden', false)
   p.grow(100)
   equal(p.newest(), true, 'shown again, it is at its newest')
+})
+
+test('a reader scrolled up stays on the line they read as lines above it grow or go', () => {
+  using p = page('', lines(20))
+  p.scroll(950)
+  equal([p.top('l9'), p.state().away], [-50, true])
+  p.swell('l3', 250)
+  equal([p.pane.scrollTop, p.top('l9')], [1200, -50])
+  p.draw(lines(20).filter((l) => l.id != 'l2' && l.id != 'l9'))
+  equal([p.top('l10'), p.state().away], [0, true])
+  p.draw([...lines(3, 40), ...lines(20)])
+  equal(p.top('l10'), 0)
 })
 
 test('activity updates leave scroll alone and a settled message slides in once', () => {
@@ -369,13 +398,13 @@ test('it draws the last TAKE lines, and earlier ones above when asked, where the
   equal(p.rows().length, TAKE)
   let more = p.root.querySelector('button')!
   equal(more.textContent, 'Show 5 earlier')
-  p.scroll(400)
-  let below = p.pane.scrollHeight - p.pane.scrollTop
+  p.scroll(430)
+  equal(p.top('l9'), -30)
   p.press(more)
   equal(p.rows().length, TAKE + 5)
   equal(p.rows()[0], 'row-l0')
   equal(p.state(), { away: true, take: 2 * TAKE })
-  equal(p.pane.scrollHeight - p.pane.scrollTop, below)
+  equal(p.top('l9'), -30)
   equal(p.root.querySelector('button')?.textContent, 'Newest')
 })
 

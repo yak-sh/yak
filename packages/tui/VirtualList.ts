@@ -22,6 +22,7 @@ import { clip, lay, type Line, viewports } from './paint.ts'
 import { type Sheet, type Style } from './theme.ts'
 import { terminalFocused, useKeys } from './screen.ts'
 import type { Key } from './input.ts'
+import { type Anchor, rekey, type ViewportState, walk } from '@yaks/fp/anchor'
 
 export type ListRange = {
   before: boolean
@@ -35,8 +36,7 @@ export type RangeRequest = { anchor?: string; edge?: 'start' | 'end' }
 
 export type VirtualItem = { id: string }
 type Cached = { version: string; width: number; style: string; lines: Line[] }
-export type Anchor = { id: string; offset: number }
-export type ViewportState = { anchor?: Anchor; follow: boolean }
+export type { Anchor, ViewportState }
 
 /** Also usable without Preact: measure is called only for visited items.
  * Cache is bounded by item count; one very large item still costs its full size.
@@ -69,7 +69,6 @@ export class VirtualWindow<T extends VirtualItem> {
   private height = 0
   private movement = 0
   private start = false
-  private oldIndex = 0
   private style = ''
   private revealedSelection?: string
   private revealedWidth = 0
@@ -88,9 +87,7 @@ export class VirtualWindow<T extends VirtualItem> {
 
   update(items: readonly T[]) {
     if (items === this.items) return
-    this.oldIndex = this.anchor
-      ? this.indices.get(this.anchor.id) ?? this.oldIndex
-      : 0
+    const was = this.items.map((item) => item.id)
     // Keep bounded ordering metadata across overlapping loaded pages for selection.
     // Membership is by Set: a list of thousands updates in linear time.
     const nextIds = items.map((item) => item.id)
@@ -113,11 +110,8 @@ export class VirtualWindow<T extends VirtualItem> {
     }
     this.items = items
     this.indices = new Map(items.map((item, i) => [item.id, i]))
-    // A removed anchor falls to its former successor (or the last remaining item).
-    if (this.anchor && !this.indices.has(this.anchor.id)) {
-      let item = items[Math.min(this.oldIndex, items.length - 1)]
-      this.anchor = item ? { id: item.id, offset: 0 } : undefined
-    }
+    // A removed anchor falls to its former successor (or its predecessor).
+    this.anchor = rekey(this.anchor, was, nextIds)
   }
 
   /** Item navigation uses only cached heights, never measures intervening history. */
@@ -389,18 +383,14 @@ export class VirtualWindow<T extends VirtualItem> {
         offset = 0
         this.start = false
       }
-      offset = Math.min(offset, get(i).length - 1)
-      offset += this.movement
-      while (offset < 0 && i > 0) {
-        i--
-        offset += get(i).length
-      }
-      offset = Math.max(0, offset)
-      while (offset >= get(i).length && i < this.items.length - 1) {
-        offset -= get(i).length
-        i++
-      }
-      offset = Math.min(offset, get(i).length - 1)
+      const walked = walk(
+        { index: i, offset },
+        this.movement,
+        (index) => get(index).length,
+        this.items.length,
+      )
+      i = walked.index
+      offset = walked.offset
     }
     // Probe only the existing viewport. Jump directly to a distant selection,
     // then measure at most one screen backwards to reveal its trailing edge.
