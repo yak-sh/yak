@@ -110,7 +110,11 @@ import type { Tunnel } from '@yaks/tunnel/hosted'
 import { type Host as HostEnv, spaceHost } from '@yaks/platform/host'
 import { type Upstream, upstreamOf } from '@yaks/platform/upstream'
 import { type Actor, type Bundle, mint, type Tx } from '@yaks/graph'
-import { type Listed, listing } from '@yaks/connections/integrations'
+import {
+  type Catalog,
+  type Listed,
+  listing,
+} from '@yaks/connections/integrations'
 import { integrationEid } from '@yaks/connections/identity'
 import { identityEid, minted } from '@yaks/graph/identity'
 import { BARE, SHORT } from '@yaks/id'
@@ -4247,10 +4251,11 @@ export let directoryRows = (rows: {
         : null,
     // The integration directory (T-132636): every built integration and every
     // custom one its owner listed, which anyone may read, signed in or not
-    // (integrations.ts).
-    integrations: (words?: string): Promise<Listed[]> =>
-      // `listing` asks one line of text it writes itself.
-      listing((q) => query(q as Line) as Promise<Bundle[]>, words),
+    // (integrations.ts); with `words`, those holding them, the catalog's
+    // rows found in what `catalog` holds of it (catalog.ts `catalogOf`).
+    integrations: (words?: string, catalog?: Catalog): Promise<Listed[]> =>
+      // `listing` asks lines of text it writes itself.
+      listing((q) => query(q as Line) as Promise<Bundle[]>, words, catalog),
     // Each app's moves of its live pointer, its `switched` rows. Of many
     // apps at once, as of each of the readers named `…Of` below, the answer
     // is by app eid: a caller over every app (the daily sweep, written.ts

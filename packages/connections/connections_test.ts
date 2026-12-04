@@ -761,6 +761,76 @@ test('the integration directory: every built one but those in testing, and each 
   assert(esv.published && esv.instructions == undefined)
 })
 
+test('a search over a held catalog reads the prose of the rows holding its words, and finds what reading every row would', async () => {
+  let { g, needs } = await setup()
+  await needs({ ...ESV, title: 'ESV API' })
+  await g.apply(
+    await set(g.read, { owner: 'space', integration: 'esv', listed: true }),
+  )
+  // A described catalog: services the broker lists, each with its prose.
+  let kinds = ['crm', 'accounting', 'marketing']
+  await g.apply(
+    Array.from({ length: 40 }, (_, n) => ({
+      entity: { eid: integrationEid(`service-${n}`) },
+      integration: {
+        name: `service-${n}`,
+        title: `Service ${n}`,
+        hosts: [`api.service${n}.example`],
+        categories: [kinds[n % 3]],
+        description: (n % 7 ? 'Keeps records. ' : 'Sends calendar events. ')
+          .repeat(40),
+      },
+    })),
+    { trusted: true },
+  )
+  let read: Read = async (q) => {
+    let rows = await g.read(q as Taken)
+    found += JSON.stringify(rows).length
+    return rows
+  }
+  let found = 0
+  let every = await listing(read)
+  let whole = found
+  let held = catalogHeld()
+  await listing(read, 'warm', held)
+  for (
+    let words of [
+      'esv',
+      'API.ESV.ORG',
+      'calendar',
+      'calendar events',
+      'service7.example',
+      'crm records',
+      'a e i o u',
+      'nothing-holds-this',
+    ]
+  ) {
+    found = 0
+    let terms = words.toLowerCase().split(' ')
+    let text = (i: Integration) =>
+      [
+        i.name,
+        i.title,
+        i.tagline,
+        i.site,
+        ...i.hosts,
+        i.instructions,
+        i.description,
+        i.details,
+        i.docs,
+        i.connects,
+        i.service?.app,
+        ...i.categories ?? [],
+      ].join(' ').toLowerCase()
+    assertEquals(
+      names(await listing(read, words, held)),
+      names(every.filter((i) => terms.every((t) => text(i).includes(t)))),
+      words,
+    )
+    if (words != 'a e i o u') assert(found < whole / 2, words)
+  }
+})
+
 test('its owner takes a listed one out, and listing it twice is once', async () => {
   let { g } = unlists
   assertEquals(

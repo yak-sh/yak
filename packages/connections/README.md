@@ -243,7 +243,11 @@ is the integrations the connections among `bundles` go through, but for those
 already among them. `listing(read, words?)` is the integration directory: every
 built integration but one in its service's testing mode, and every listed custom
 one, by title, and with `words` only those whose name, title, tagline, site,
-hosts or instructions hold every word.
+hosts, instructions, description, details, docs, categories or service app hold
+every word. A search matches the catalog without its prose (`catalogued`, or the
+one `catalogHeld` keeps, given as `listing(read, words, catalog)`), asks the
+store which rows hold a word in their prose, and reads whole only the rows
+found, so it never reads the thousand rows of the catalog whole.
 
 `carry(read, {source, app, owner})` plans what a copy of an app asks for: a
 `needed` connection owned by `owner`, the copy's space or person, for each

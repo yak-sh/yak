@@ -26,6 +26,8 @@ import {
   adopted,
   BrokerError,
   brokerOf,
+  catalogHeld,
+  type CatalogKept,
   catalogKey,
   catalogue,
   exampleLogo,
@@ -45,6 +47,9 @@ import { patient } from '@yaks/blob'
 import { LOGOS } from '@yaks/platform/routes'
 import { background, caught } from './defects.ts'
 import { inFlight } from './lib/shared.ts'
+import { apart, elapsed } from './lib/hops.ts'
+import { running } from './running.ts'
+import { within } from '@yaks/fp'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
 import { refuse } from './tool.ts'
@@ -161,6 +166,54 @@ export let listingsOf = async (env: Env): Promise<Kept | undefined> => {
   return kept
 }
 
+// The host catalog this isolate holds, by the directory it was read from,
+// read again only once it changed (@yaks/connections `catalogHeld`). A fresh
+// isolate takes the one its place's cache keeps where the
+// catalog has not moved since: reading the whole is a thousand integrations,
+// which held a cold Connections page 650 ms (T-3901).
+let catalogs = new WeakMap<object, ReturnType<typeof catalogHeld>>()
+export let catalogOf = (env: Env) => {
+  let key = env.DIRECTORY ?? env
+  let held = catalogs.get(key)
+  if (!held) catalogs.set(key, held = catalogHeld(keptCatalog()))
+  return held
+}
+
+// How long a fresh isolate waits on the cache before reading the whole: a
+// match answers in milliseconds, but Cloudflare's Cache API now and then holds
+// one for seconds (@yaks/workerd/cache `stored`).
+let GLANCE = 500
+
+// The catalog kept in this place's cache, each wait on
+// it a `catalog_wait` (timing.ts). None where no deploy is named, as in a test
+// kernel, or no cache is.
+let keptCatalog = (): CatalogKept | undefined => {
+  let deploy = running()?.id
+  if (!deploy || typeof caches == 'undefined') return
+  let key = new Request('https://yaks.app/_catalog/2')
+  let shelf = () => caches.open('Catalog')
+  return {
+    get: () =>
+      elapsed('catalog_wait', async () => {
+        let found = await within(shelf().then((c) => c.match(key)), GLANCE)
+        return found ? await found.json() : undefined
+      }),
+    put: (catalog) =>
+      background(
+        apart(() =>
+          shelf().then((c) =>
+            c.put(
+              key,
+              Response.json(catalog, {
+                headers: { 'cache-control': 'public, max-age=86400' },
+              }),
+            )
+          )
+        ).catch((error) => caught(error, { request: 'catalog kept' })),
+      ),
+  }
+}
+
 /** The integration's written steps, or a link from the catalog for a key
  * integration that has none. */
 export let instructionsOf = async (
@@ -191,12 +244,18 @@ export let offersOf = async (
 /** The integration directory as a person can use it: each built
  * integration, each custom one its owner listed, and each described service
  * the catalog offers, so every one it lists can be added on a connections
- * page. */
+ * page; with `words`, those holding every word (@yaks/connections
+ * `listing`). */
 export let integrationDirectory = async (
   env: Env,
   dir: Pick<Directory, 'integrations'>,
+  words?: string,
 ): Promise<Listed[]> => {
-  let all = await dir.integrations()
+  // The broker's list is read beside the directory's rows, not after them.
+  let [all] = await Promise.all([
+    dir.integrations(words, catalogOf(env)),
+    listingsOf(env),
+  ])
   let offered = new Set((await offersOf(env, all)).map((o) => o.name))
   return all.filter((i) => i.built || i.owner || offered.has(i.name))
 }

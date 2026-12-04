@@ -57,6 +57,7 @@ export { connectionsDoc } from './vocab.ts'
 export {
   ABOUT,
   type About,
+  type Catalog,
   catalogHeld,
   type CatalogKept,
   catalogued,

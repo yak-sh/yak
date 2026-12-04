@@ -16,7 +16,7 @@
 // where no integration holds the name yet — so no verb a space can reach
 // writes over a built integration, or changes where its tokens are sent.
 
-import { line, sub } from '@yaks/query'
+import { joined, line, sub } from '@yaks/query'
 import { after, cmp } from '@yaks/fp'
 import type { Bundle, Eid, Reads } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
@@ -370,6 +370,10 @@ let STAMP = [
   line`${sub(SHOWN)}&.${FEATURED}&.fields=${FEATURED}.at`,
 ]
 
+/** What reads the host catalog without its prose: `catalogued`, or one
+ * `catalogHeld` keeps. */
+export type Catalog = (read: Read) => Promise<Marked[]>
+
 /** A catalog as it was read, and the stamp it was read at. */
 export type HeldCatalog = { stamp: string; rows: Marked[] }
 
@@ -400,7 +404,7 @@ export type CatalogKept = {
  */
 export let catalogHeld = (
   kept?: CatalogKept,
-): (read: Read) => Promise<Marked[]> => {
+): Catalog => {
   // Values, never the reads' promises, which settle only in the request that
   // made them (@yaks/fp `Scope`).
   let held: HeldCatalog | undefined
@@ -533,17 +537,108 @@ export let set = async (
  * is published there. */
 export type Listed = Marked & { published?: string; unchecked?: boolean }
 
+// What the directory's words are matched against: an integration's text, and
+// the app a service is.
+let WORDED = [
+  'name',
+  'title',
+  'tagline',
+  'site',
+  'hosts',
+  'instructions',
+  'description',
+  'details',
+  'docs',
+  'connects',
+  'service',
+  'categories',
+] satisfies (keyof Integration)[]
+
+// A property's words: each of a list, each value of an object.
+let spoken = (v: unknown): string =>
+  Array.isArray(v)
+    ? v.join(' ')
+    : v && typeof v == 'object'
+    ? Object.values(v).join(' ')
+    : String(v ?? '')
+
+// The prose a held catalog is without (`catalogued`), which the store
+// searches.
+let PROSE = [
+  'description',
+  'details',
+  'docs',
+  'instructions',
+] satisfies Prose[]
+
+let text = (i: Integration) =>
+  WORDED.map((p) => spoken(i[p])).join(' ').toLowerCase()
+
+// What a listing reads of a row: the row, and the platform's marks on it.
+let MARKS = line`&?${PUBLISHED}&?unchecked&?${FEATURED}`
+
+// What a listing is drawn from: the rows it may list, and the built
+// integrations, which decide what a described row stands in for (`standIn`).
+type Drawn = { rows: Bundle[]; built: Marked[] }
+
+// Every row, read whole.
+let every = async (read: Read): Promise<Drawn> => {
+  let rows = await read(line`.${INTEGRATION}${sub(MARKS)}`)
+  return { rows, built: rows.map(marked).filter((i) => i.built) }
+}
+
+// The rows a search reads whole: each one listed by its owner, and those of
+// the catalog holding every word, in what `catalog` holds of it or in its
+// prose, which the store searches. The catalog is a thousand rows of prose,
+// never read whole to find a few.
+let searched = async (
+  read: Read,
+  terms: string[],
+  catalog: Catalog,
+): Promise<Drawn> => {
+  let [held, custom, ...prose] = await Promise.all([
+    catalog(read),
+    read(line`.${INTEGRATION}.owner&.${PUBLISHED}${sub(MARKS)}`),
+    ...terms.map((t) =>
+      read(
+        line`.${INTEGRATION}&!${INTEGRATION}.owner&(${
+          sub(joined(PROSE.map((p) => line`.${INTEGRATION}.${p}~=${t}`), '|'))
+        })&.fields=${INTEGRATION}.name`,
+      )
+    ),
+  ])
+  let inProse = prose.map((rows) => new Set(rows.map((b) => b.entity.eid)))
+  let eids = held.filter((i) =>
+    terms.every((t, n) =>
+      text(i).includes(t) || inProse[n].has(integrationEid(i.name))
+    )
+  ).map((i) => integrationEid(i.name))
+  let whole = eids.length
+    ? await read(line`.entity.eid=${eids}&.${INTEGRATION}${sub(MARKS)}`)
+    : []
+  let got = new Set(whole.map((b) => b.entity.eid))
+  return {
+    rows: [...whole, ...custom.filter((b) => !got.has(b.entity.eid))],
+    built: held.filter((i) => i.built),
+  }
+}
+
 /**
  * The integration directory: host catalog services outside testing and custom
  * integrations their owner listed, by title. Words match every part of the
- * service and integration descriptions, including categories and docs.
+ * service and integration descriptions, including categories and docs. A
+ * search takes the catalog without its prose from `catalog`, such as one
+ * `catalogHeld` keeps.
  */
-export let listing = async (read: Read, words = ''): Promise<Listed[]> => {
+export let listing = async (
+  read: Read,
+  words = '',
+  catalog: Catalog = catalogued,
+): Promise<Listed[]> => {
   let terms = words.toLowerCase().split(/\s+/).filter(Boolean)
-  let rows = await read(
-    line`.${INTEGRATION}&?${PUBLISHED}&?unchecked&?${FEATURED}`,
-  )
-  let built = rows.map(marked).filter((i) => i.built)
+  let { rows, built } = terms.length
+    ? await searched(read, terms, catalog)
+    : await every(read)
   let all = rows.flatMap(
     (b) => {
       let i = marked(b)
@@ -562,22 +657,6 @@ export let listing = async (read: Read, words = ''): Promise<Listed[]> => {
         : []
     },
   )
-  let text = (i: Integration) =>
-    [
-      i.name,
-      i.title,
-      i.tagline,
-      i.site,
-      ...i.hosts,
-      i.instructions,
-      i.description,
-      i.details,
-      i.docs,
-      i.connects,
-      i.service?.app,
-      ...i.categories ?? [],
-    ]
-      .join(' ').toLowerCase()
   return all.filter((i) => terms.every((t) => text(i).includes(t)))
     .sort((a, b) =>
       cmp((a.title || a.name).toLowerCase(), (b.title || b.name).toLowerCase())

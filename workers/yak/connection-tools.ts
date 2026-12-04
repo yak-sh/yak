@@ -447,22 +447,16 @@ let CONNECTIONS: Row[] = [
     },
     run: async (ctx, args) => {
       let words = args.words == null ? '' : String(args.words)
-      let offers = await integrationDirectory(ctx.env, ctx.dir)
-      let services = await Promise.all(
+      let offers = await integrationDirectory(ctx.env, ctx.dir, words)
+      let services = (await Promise.all(
         offers.filter((i) => i.service).map((i) =>
           serviceOffer(ctx.env, ctx.dir, i)
         ),
-      )
-      let terms = words.toLowerCase().split(/\s+/).filter(Boolean)
-      let matches = (i: unknown) =>
-        terms.every((word) => JSON.stringify(i).toLowerCase().includes(word))
-      let all = [
-        ...offers.filter((i) => !i.service),
-        ...services.filter((i) => i != null),
-      ].filter(matches)
+      )).filter((i) => i != null)
+      let all = [...offers.filter((i) => !i.service), ...services]
       return {
         text: said(await rating(ctx.dir, all), words, ctx.env) +
-          services.filter((i) => i != null).filter(matches).map((i) =>
+          services.map((i) =>
             `\n\n${i.name} operations: ${JSON.stringify(i.commands)}`
           ).join(''),
         // What an owner wrote of their integration, unreviewed, and what a
