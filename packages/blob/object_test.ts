@@ -1,4 +1,4 @@
-import { test, tick } from '@yaks/testing'
+import { clock, test, tick } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { decode, encode } from './store.ts'
 import {
@@ -268,6 +268,23 @@ test('buffered bucket reads retry a body that failed after GET answered', async 
     'saved',
   )
   assertEquals(gets, 2)
+})
+
+test('a whole read the bucket sits on is asked again, and the first answer wins', async () => {
+  let bucket = fake(), time = clock()
+  let get = bucket.get, gets = 0
+  await bucket.put('abc', encode('saved'))
+  let stalled = Promise.withResolvers<void>()
+  bucket.get = async (key, options) => {
+    if (++gets == 1) await stalled.promise
+    return get(key, options)
+  }
+  let reading = bucketObjects(bucket, immediate, undefined, time).read('abc')
+  await tick()
+  await time.advance(1000)
+  assertEquals(decode((await reading)!), 'saved')
+  assertEquals(gets, 2)
+  stalled.resolve()
 })
 
 test('a buffered PUT whose acknowledgment failed can safely be sent twice', async () => {

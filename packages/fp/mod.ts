@@ -718,6 +718,31 @@ export let system: Clock = {
   },
 }
 
+/** An idempotent read asked a second time once `grace` passes unanswered;
+ * the first answer wins. One stalled trip in a slow service's tail then
+ * costs `grace`, not its own length. It fails only once every read it sent
+ * has failed, with the first one's error. */
+export let hedge = <T>(
+  read: () => Promise<T>,
+  grace: number,
+  time: Clock = system,
+): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    let errors: unknown[] = [], flying = 0
+    let fly = (n: number) => {
+      flying++
+      read().then((value) => {
+        cancel()
+        resolve(value)
+      }, (error) => {
+        errors[n] = error
+        if (--flying == 0) cancel(), reject(errors[0])
+      })
+    }
+    let cancel = time.after(grace, () => fly(1))
+    fly(0)
+  })
+
 /**
  * A deadline on someone else, counted in time this thread could hear them:
  * `lapse` runs once `ms` of it has gone by, unless the function returned

@@ -17,7 +17,7 @@
 // caller chooses the key, and it also deletes and lists, since files are
 // replaced and swept where content-addressed bytes are not.
 
-import { sleep } from '@yaks/fp'
+import { type Clock, hedge, sleep, system } from '@yaks/fp'
 import {
   type Discard,
   discardNow,
@@ -200,19 +200,34 @@ export type Loaded = { bytes: Uint8Array<ArrayBuffer>; version: string }
 
 type Pause = (ms: number) => Promise<void>
 
+/** How long a whole read waits before asking the bucket a second time. */
+let HEDGE = 1000
+
 // Consume a buffered read inside the retry: an R2 body can fail after GET
-// has answered, and sending GET again gives that read a fresh body.
-let load = (bucket: Pick<Bucket, 'get'>, key: string, pause: Pause) =>
+// has answered, and sending GET again gives that read a fresh body. A read
+// still unanswered after `HEDGE` is sent again beside it (@yaks/fp `hedge`):
+// a slow bucket's tail held one preview read 9.3 s (T-5020).
+let load = (
+  bucket: Pick<Bucket, 'get'>,
+  key: string,
+  pause: Pause,
+  time: Clock = system,
+) =>
   patient(
-    async (): Promise<Loaded | null> => {
-      let object = await bucket.get(key)
-      return object
-        ? {
-          bytes: new Uint8Array(await object.arrayBuffer()),
-          version: object.etag.replace(/^"|"$/g, ''),
-        }
-        : null
-    },
+    () =>
+      hedge(
+        async (): Promise<Loaded | null> => {
+          let object = await bucket.get(key)
+          return object
+            ? {
+              bytes: new Uint8Array(await object.arrayBuffer()),
+              version: object.etag.replace(/^"|"$/g, ''),
+            }
+            : null
+        },
+        HEDGE,
+        time,
+      ),
     pause,
   )
 
@@ -529,6 +544,7 @@ export let bucketObjects = (
   bucket: Bucket & Partial<Multipart>,
   pause: Pause = sleep,
   discard: Discard = discardNow,
+  time: Clock = system,
 ): Objects => ({
   has: async (key) => (await patient(() => bucket.head(key), pause)) != null,
   put: async (key, bytes) => {
@@ -540,10 +556,10 @@ export let bucketObjects = (
   publish: bucket.createMultipartUpload && bucket.resumeMultipartUpload
     ? publishing(bucket, pause, discard)
     : undefined,
-  read: async (key) => (await load(bucket, key, pause))?.bytes ?? null,
-  load: (key) => load(bucket, key, pause),
+  read: async (key) => (await load(bucket, key, pause, time))?.bytes ?? null,
+  load: (key) => load(bucket, key, pause, time),
   get: async (key) => {
-    let object = await load(bucket, key, pause)
+    let object = await load(bucket, key, pause, time)
     if (!object) throw new Error(`no object at ${key}`)
     return object.bytes
   },
