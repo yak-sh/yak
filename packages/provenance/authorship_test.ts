@@ -90,6 +90,22 @@ test('a client cannot replace or remove live attribution', async () => {
   equal(await writers('edited'), [owner, stranger])
 })
 
+await write('punctuation', { body: '... First, last! ', data: { count: 1 } })
+test('first writes share a range across words and attribute primitive leaves', async () => {
+  let [row] = await g.get(['punctuation'])
+  equal(row.authorship, {
+    fields: {
+      '["note","body"]': [{ by: owner, via: undefined, from: 4, to: 15 }],
+      '["note","data","count"]': [{
+        by: owner,
+        via: undefined,
+        from: 0,
+        to: 1,
+      }],
+    },
+  })
+})
+
 test('legacy attribution retains both known writers, and replacement lets them go', () => {
   let old: Bundle = {
     entity: { eid: 'legacy' },

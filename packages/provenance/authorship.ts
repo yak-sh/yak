@@ -48,9 +48,10 @@ let values = (row: Bundle | undefined, vocab: Vocab): Map<string, unknown> => {
 // Word matching is deliberately conservative: two occurrences of the same
 // word may be indistinguishable after an edit or move, so both keep its writers.
 // Whitespace and punctuation alone do not keep someone's words in a row.
+let words = /[\p{L}\p{N}\p{S}_]+/gu
 let tokens = (value: unknown): Token[] =>
   typeof value == 'string'
-    ? [...value.matchAll(/[\p{L}\p{N}\p{S}_]+/gu)].map((m) => ({
+    ? [...value.matchAll(words)].map((m) => ({
       key: JSON.stringify(m[0]),
       from: m.index,
       to: m.index + m[0].length,
@@ -83,6 +84,8 @@ let indexed = (
       to: typeof value == 'string' ? value.length : 1,
     }))
     for (let span of spans) {
+      let actor = { by: span.by, via: span.via }
+      let id = identity(actor)
       for (
         let i = start(words, span.from);
         i < words.length && words[i].from < span.to;
@@ -90,11 +93,21 @@ let indexed = (
       ) {
         let word = words[i].key, by = out.get(word)
         if (!by) out.set(word, by = new Map())
-        by.set(identity(span), { by: span.by, via: span.via })
+        by.set(id, actor)
       }
     }
   }
   return out
+}
+
+let extent = (value: unknown, { by, via }: Actor): Span[] => {
+  if (typeof value != 'string') return [{ by, via, from: 0, to: 1 }]
+  let from: number | undefined, to = 0
+  for (let m of value.matchAll(words)) {
+    from ??= m.index
+    to = m.index + m[0].length
+  }
+  return from === undefined ? [] : [{ by, via, from, to }]
 }
 
 let attributed = (
@@ -102,17 +115,18 @@ let attributed = (
   index: Map<string, Writers>,
   by: Actor,
 ): Span[] => {
+  if (!index.size) return extent(value, by)
   let out: Span[] = [], run: Span[] = [], previous = ''
+  let actor = { by: by.by, via: by.via }, id = identity(actor)
   for (let t of tokens(value)) {
-    let named = [...writers([...index.get(t.key)?.values() ?? [], by]).values()]
-      .sort((a, b) =>
-        identity(a) < identity(b) ? -1 : identity(a) > identity(b) ? 1 : 0
-      )
-    let key = JSON.stringify(named)
+    let named = new Map(index.get(t.key))
+    named.set(id, actor)
+    let ids = [...named.keys()].sort()
+    let key = JSON.stringify(ids)
     if (key == previous) {
       for (let s of run) s.to = t.to
     } else {
-      run = named.map((a) => ({ ...a, from: t.from, to: t.to }))
+      run = ids.map((id) => ({ ...named.get(id), from: t.from, to: t.to }))
       out.push(...run)
       previous = key
     }
@@ -131,11 +145,13 @@ export let retained = (
 ): Fields => {
   let before = values(old, vocab), after = values(next, vocab)
   let held = (old?.authorship as { fields?: Fields } | undefined)?.fields
-  let index = indexed(before, held, authors(old))
+  let index: Map<string, Writers> | undefined
   return Object.fromEntries([...after].map(([key, value]) => [
     key,
-    held && before.get(key) === value
-      ? held[key] ?? []
-      : attributed(value, index, by),
+    held && before.get(key) === value ? held[key] ?? [] : attributed(
+      value,
+      index ??= indexed(before, held, held ? [] : authors(old)),
+      by,
+    ),
   ]))
 }

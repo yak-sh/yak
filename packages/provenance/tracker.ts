@@ -1,7 +1,7 @@
 // Live value attribution, opt-in: a store that wants it composes this tracker
 // (@yaks/platform's `yak/authorship` for app stores). It is not a facet, so a
 // graph that lists this package gets the stamps alone.
-import { after } from '@yaks/fp'
+import { after, same } from '@yaks/fp'
 import type { Bundle, Plugin, Tracker, Tx } from '@yaks/graph'
 import { writers } from '@yaks/graph/provenance'
 import type { Vocab } from '@yaks/vocab'
@@ -45,20 +45,21 @@ export let authorship = (vocab: Vocab): Plugin => ({
           // Attribution is this facet's own bookkeeping: quiet, so it rides on
           // an entity the write already returns and never adds one to the
           // answer (@yaks/graph `composed`).
-          let patches = rows.map((row): Bundle => ({
-            entity: row.entity,
-            $quiet: true,
-            authorship: {
-              fields: retained(
-                before.get(row.entity.eid),
-                row,
-                writer(row.entity.eid),
-                vocab,
-              ),
-            },
-          }))
+          let patches: Bundle[] = []
+          let applied = rows.map((row): Bundle => {
+            let { eid } = row.entity
+            let fields = retained(before.get(eid), row, writer(eid), vocab)
+            let authorship = { fields }
+            if (!same(row.authorship, authorship)) {
+              patches.push({ entity: { eid }, $quiet: true, authorship })
+            }
+            return { entity: row.entity, $quiet: true, authorship }
+          })
           before.clear()
-          return after(tx.patch(patches), () => [...bundles, ...patches])
+          return after(
+            patches.length ? tx.patch(patches) : undefined,
+            () => [...bundles, ...applied],
+          )
         })
       },
     }

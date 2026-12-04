@@ -1026,6 +1026,7 @@ export let memoized = (
       ? LOST
       : k.held.get(eid)!
   let numbered = !!vocab.prop('entity', 'num')
+  let typed = !!vocab.comp('archetype')
   // A component's stored properties, where what a patch gives them is what a
   // read returns: not one with a derived property, which a read works out
   // itself, unless it is read again on every hit anyway.
@@ -1088,7 +1089,7 @@ export let memoized = (
         ...mint.prefix == null ? {} : { prefix: mint.prefix },
       }
     }
-    if (b.entity.archetype !== undefined) {
+    if (typed && b.entity.archetype !== undefined) {
       let { archetype: _, ...entity } = out.entity
       out.entity = b.entity.archetype == null
         ? entity
@@ -1210,19 +1211,24 @@ export let memoized = (
     // held in part with them, cut to them. What one reads is held in part,
     // unless it says all there is: an entity storage lacks, or a dead one.
     let wanted = comps && new Set(comps)
-    // This transaction already knows the stored aspects its own patches
-    // produced. Their rows stand now; classification can still be owed.
+    // This transaction already knows the aspects its own patches produced.
+    // A whole read can use them when none are missing or need deriving.
     let written = new Map<string, Bundle | null>()
-    if (c.depth && !c.blind && comps && !comps.some((n) => dynamic.has(n))) {
+    if (c.depth && !c.blind && !comps?.some((n) => dynamic.has(n))) {
       for (let eid of eids) {
         let b = k.after.get(eid), part = k.afterPart.get(eid)
         if (
           b === undefined || b === LOST ||
-          part && !comps.every((n) => part.has(n))
+          part && !comps?.every((n) => part.has(n))
         ) continue
-        if (b && comps.some((n) => b[n] != null && HOLE in (b[n] as Comp))) {
-          continue
-        }
+        if (
+          b &&
+          (comps
+            ? comps.some((n) => b[n] != null && HOLE in (b[n] as Comp))
+            // A mint may have picked a pointer the patch did not state.
+            : (typed && !b.entity.archetype) || holed(b) ||
+              Object.keys(b).some((n) => dynamic.has(n)))
+        ) continue
         written.set(eid, b)
       }
     }

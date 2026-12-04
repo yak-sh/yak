@@ -111,6 +111,22 @@ test('pending partial cache reads isolate nested JSON values', async () => {
   }])
 })
 
+let whole = await fixture()
+test('a whole transaction read uses the gathered row and its patches', async () => {
+  await whole.s.tx((tx) => {
+    let [before] = tx.get(['hero'])
+    tx.patch([{ entity: { eid: 'hero' }, position: { x: 3 } }])
+    tx.patch([{ entity: { eid: 'hero' }, player: { active: false } }])
+    whole.reset()
+    assertEquals(tx.get(['hero']), [{
+      entity: before.entity,
+      player: { active: false },
+      position: { x: 3 },
+    }])
+    assertEquals(whole.calls(), 0)
+  })
+})
+
 test('cache copies retain aliases between flat component objects', () => {
   let memo = memoized(mem(), vocab), shared = {}
   let read = () =>
@@ -269,9 +285,11 @@ test('dynamic component appearance and disappearance invalidate whole admission 
   let get = async () =>
     (await s.tx((tx) => tx.get(['hero']), { admission: true }))[0]
   assertEquals((await get()).position, undefined)
-  await s.tx((tx) =>
+  await s.tx((tx) => {
+    tx.get(['hero'])
     tx.patch([{ entity: { eid: 'hero' }, position: { x: 1 } }])
-  )
+    assertEquals(tx.get(['hero'])[0].position, { x: 5 })
+  })
   assertEquals((await get()).position, { x: 5 })
   await s.tx((tx) => tx.patch([{ entity: { eid: 'hero' }, position: null }]))
   assertEquals((await get()).position, undefined)
