@@ -6,7 +6,7 @@
  * reads as a {@link Ticket}. It shows one of the app's drafts as it
  * stands at each request, or once a release takes the draft, what was
  * released. Each state of the draft is served as a release of its own, named
- * for the files it holds, so whichever process built it, the next request
+ * for the source it holds, so whichever process built it, the next request
  * finds it.
  *
  * Its host does the reading and the building: yaks.app reads the link,
@@ -45,7 +45,7 @@ import { decoded, inside, seedy } from './files.ts'
 import { type Host, spaceHost } from './host.ts'
 import { VOCABS } from './manifest.ts'
 import { PREVIEW } from './routes.ts'
-import { BUILT, type Files, LOCK } from './versions.ts'
+import { BUILT, type Files, LOCK, owned } from './versions.ts'
 
 /** Where a link's pages are mounted: under its app, at its ticket. */
 /// mountOf('cookbook', 't') -> '/cookbook/_preview/t/'
@@ -326,7 +326,12 @@ export let PRIVATE = {
 }
 
 /** Where one state of a draft is kept, in the store `store` keeps releases
- * under: a release of `app` named for the link and the files it holds. */
+ * under: a release of `app` named for the link and the source it holds
+ * (`owned`). What a compile made of that source (`BUILT`), the serving
+ * release's included, names nothing: a release compiled again as itself
+ * (workers/yak remake.ts) leaves every state of its drafts standing. */
+/// stateOf('s', 'a', 'l', { 'a.ts': '1', 'esbuild/a.ts': '2' }) == stateOf('s', 'a', 'l', { 'a.ts': '1', 'esbuild/a.ts': '3' }) -> true
+/// stateOf('s', 'a', 'l', { 'a.ts': '1' }) == stateOf('s', 'a', 'l', { 'a.ts': '2' }) -> false
 export let stateOf = (
   store: string,
   app: string,
@@ -335,7 +340,11 @@ export let stateOf = (
 ): string =>
   `${store}/.releases/${app}/${
     derivedEid(
-      `preview|${link}|${JSON.stringify(Object.entries(files).sort())}`,
+      `preview|${link}|${
+        JSON.stringify(
+          Object.entries(files).filter(([path]) => owned(path)).sort(),
+        )
+      }`,
     )
   }`
 

@@ -9,7 +9,7 @@
 // serves what was released, over the live rows. Discarding the draft drops its
 // branch. Nothing here selects a release in the directory.
 //
-// Each state of the draft is served as a release named for the files it holds,
+// Each state of the draft is served as a release named for the source it holds,
 // built by the first request that finds it missing (`following`) and found
 // again by any isolate after. A state starts from the one before the newest
 // write: what that one compiled carries over, so a page script is compiled

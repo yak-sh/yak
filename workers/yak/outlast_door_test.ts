@@ -14,7 +14,7 @@ import { PATIENCE } from '@yaks/tools/outlast'
 import { previewWait } from '@yaks/platform/routes'
 import type { Outlasts } from './outlast.ts'
 import { resultTools } from './result-tools.ts'
-import { TOOLS } from './tools.ts'
+import { recompileRelease, TOOLS } from './tools.ts'
 import { durable } from '../../packages/durable-object/testing.ts'
 import { sandboxes } from '../../packages/sandbox/testing.ts'
 import type { Env } from './env.ts'
@@ -730,6 +730,112 @@ test('a write to a draft nobody previewed builds its state before its first prev
     let link = new URL(String(preview.value?.url))
     let page = await k.at(link.host, link.pathname)
     assertStringIncludes(await page.text(), '<h1>First</h1>')
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a draft preview keeps the state it built when its serving release is made again', async () => {
+  let asks: string[] = []
+  let compiles = 0
+  let remake: (() => Promise<void>) | undefined
+  let written = Promise.withResolvers<void>()
+  let bindings!: Env
+  let k = await fresh({}, (env) => {
+    bindings = env
+    outlasts(env)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: async (work, wait) => {
+          if (!wait) {
+            let out = await apart(() => buildPreview(env, work))
+            written.resolve()
+            return out
+          }
+          asks.push('branch' in work ? 'branch' : 'files')
+          // The remake a page of the live app asked for lands under the
+          // preview, after the write built the draft's state.
+          let made = remake
+          remake = undefined
+          await made?.()
+          return outlast.get(id).preparePreview(work, wait)
+        },
+      }),
+    }
+    let assets = env.ASSETS
+    env.ASSETS = {
+      fetch: (req) =>
+        new URL(req.url).pathname == '/_compiler/packages.json'
+          ? Promise.resolve(Response.json({}))
+          : assets.fetch(req),
+    }
+    env.ESBUILD = {
+      strip,
+      fetch: () =>
+        Promise.resolve(Response.json({
+          pages: { 'main.ts': `export {} // ${++compiles}` },
+          assets: {},
+          installed: [],
+          notes: [],
+          errors: [],
+        })),
+    }
+  })
+  try {
+    let space = unique('preview-remade')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let scope = { space, app: 'site' }
+    let first = await agent.answer('app_files', {
+      ...scope,
+      files: [
+        {
+          path: 'index.html',
+          content: '<script type="module" src="main.ts"></script>',
+        },
+        { path: 'main.ts', content: 'let n: number = 1' },
+      ],
+    })
+    await agent.answer('app_deploy', { ...scope, draft: first.value?.draft })
+    written = Promise.withResolvers()
+    let wrote = await agent.answer('app_files', {
+      ...scope,
+      draft: 'new',
+      path: 'main.ts',
+      content: 'let n: number = 2',
+    })
+    await written.promise
+    let at = (await k.dir.space(space))!
+    let app = (await k.dir.app(at, 'site'))!
+    // A deploy of the platform brings a new toolkit, and the release is
+    // compiled again by it as itself (remake.ts).
+    remake = async () => {
+      let assets = bindings.ASSETS
+      bindings.ASSETS = {
+        fetch: (req) =>
+          new URL(req.url).pathname == '/_compiler/toolkit.json'
+            ? Promise.resolve(Response.json({
+              '@yaks/esbuild': { version: 'sha256:new', uses: [] },
+            }))
+            : assets.fetch(req),
+      }
+      await recompileRelease({ env: bindings, dir: k.dir, person: '' }, at, app)
+    }
+    let built = compiles
+    let preview = await agent.answer('app_preview', {
+      ...scope,
+      draft: wrote.value?.draft,
+      screenshot: false,
+    })
+    assertEquals(remake, undefined, preview.text)
+    k.dir.reread()
+    assertEquals((await k.dir.app(at, 'site'))?.source == app.source, false)
+    // The state the write built stands: only the remake compiled.
+    assertEquals(asks, ['branch'])
+    assertEquals(compiles, built + 1)
   } finally {
     await k.stop()
   }
