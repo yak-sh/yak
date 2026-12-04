@@ -153,12 +153,16 @@ let taken = async (g: G, helper: Eid): Promise<string> => {
 }
 
 // The helpers of a project that are not over: no `exit`, nobody asked to
-// stop, and a process running or a first turn still owed.
+// stop, not `session.ended`, and a process running or a first turn still
+// owed. A native helper ends with `session.ended` and never an `exit`, so
+// without that test every helper the project ever had is read and its
+// status computed from its transcript.
 let going = async (g: G, project: Eid): Promise<Bundle[]> => {
   let has = (name: string) => !!g.vocab.comp(name)
   let rows = await g.read(and(
     eq(`${HELPING}.project`, project),
     ...['exit', 'stop'].filter(has).map((name) => absent(name)),
+    absent(`${SESSION}.ended`),
     fields(
       `${HELPING}.project`,
       'created.at',
