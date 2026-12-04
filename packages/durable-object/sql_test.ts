@@ -1,7 +1,7 @@
 // Cursor metrics are charged once to the statement and its enclosing spans.
 import { equal, ok, test } from '@yaks/testing'
 import { assertRejects, assertThrows } from '@std/assert'
-import { during, peek, record } from '@yaks/trace'
+import { during, installContext, peek, record } from '@yaks/trace'
 import {
   and,
   col,
@@ -148,18 +148,34 @@ test('a statement past the engine variable limit binds what it may and writes th
   )
 })
 
-test('SQL spans report billed cursor rows, including failures, without extra SQL', () => {
+test('SQL spans report billed cursor rows, including failures, in the request context', () => {
   equal(d.query(stmt), [{ value: 1 }])
   equal(calls, 2) // constructor pragma and the unobserved query
   let target = {}
-  let captured = record(target, () => {
-    let c = ok(peek(target))
-    return during(c.begin({ kind: 'request', name: 'request' }), () => {
-      d.query(stmt)
-      fail = true
-      assertThrows(() => d.query(stmt), Error, 'engine failure')
-    })
+  let entered: (string | undefined)[] = []
+  let restore = installContext({
+    get: () => undefined,
+    run: (ctx, run) => {
+      entered.push(ctx?.parent)
+      return run()
+    },
   })
+  let capture = () =>
+    record(target, () => {
+      let c = ok(peek(target))
+      return during(c.begin({ kind: 'request', name: 'request' }), () => {
+        d.query(stmt)
+        fail = true
+        assertThrows(() => d.query(stmt), Error, 'engine failure')
+      })
+    })
+  let captured: ReturnType<typeof capture>
+  try {
+    captured = capture()
+  } finally {
+    restore()
+  }
+  equal(entered, [captured.spans[0].id])
   equal(calls, 4)
   equal(measured, Array.from({ length: 4 }, () => [17, 4]))
   equal(captured.spans.map((e) => e.name), [

@@ -35,7 +35,7 @@ import {
   VARIABLES,
   writing,
 } from '@yaks/sql'
-import { during, measure as traced, peek } from '@yaks/trace'
+import { leaf, peek } from '@yaks/trace'
 import { bounded } from './ceiling.ts'
 import { QueryPage, queryRows } from './query-memory.ts'
 import type { Vocab } from '@yaks/vocab'
@@ -181,7 +181,7 @@ export let driver = (
   let stored = storedBy.get(durable)
   if (!stored) storedBy.set(durable, stored = {})
   // The cursor is lazy: draining it is what runs the statement.
-  let execute = (s: Stmt): Row[] => {
+  let execute = (s: Stmt, counts?: Record<string, number>): Row[] => {
     // A stopped object's refusal is the caller's to wait out, not the
     // engine's: it is no statement the engine refused.
     bound.admit(writing(s))
@@ -218,14 +218,10 @@ export let driver = (
       throw refused(e, rendered)
     } finally {
       // A statement that failed still cost a call to the engine.
-      if (peek()) {
-        traced({
-          statements: 1,
-          ...cursor?.rowsRead != null ? { rowsRead: cursor.rowsRead } : {},
-          ...cursor?.rowsWritten != null
-            ? { rowsWritten: cursor.rowsWritten }
-            : {},
-        })
+      if (counts) {
+        counts.statements = 1
+        if (cursor?.rowsRead != null) counts.rowsRead = cursor.rowsRead
+        if (cursor?.rowsWritten != null) counts.rowsWritten = cursor.rowsWritten
       }
       try {
         measure?.(cursor?.rowsRead, cursor?.rowsWritten)
@@ -252,13 +248,15 @@ export let driver = (
   let told = (s: Stmt): Row[] => {
     let c = peek()
     if (!c) return execute(s)
-    return during(
+    let counts: Record<string, number> = {}
+    return leaf(
       c.begin({
         kind: 'sql',
         name: statement(s),
         package: '@yaks/durable-object',
       }),
-      () => execute(s),
+      () => execute(s, counts),
+      () => counts,
     )
   }
   query({ t: 'pragma', name: 'foreign_keys', value: 'on' })
