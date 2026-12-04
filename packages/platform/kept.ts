@@ -409,9 +409,9 @@ export let pageAt = (
     : ''
   return `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
     mount ? `&mount=${encodeURIComponent(mount)}` : ''
-  }${/\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''}${
-    session ? `&who=${heldBy(session)}` : ''
-  }${
+  }${/(?:^|\/)style-guide(?:\.html|\/)?$/.test(path) ? '&guide=1' : ''}${
+    /\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''
+  }${session ? `&who=${heldBy(session)}` : ''}${
     read == 'query'
       ? `&q=${encodeURIComponent(search)}${version}`
       : read == 'vocab'

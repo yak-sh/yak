@@ -190,6 +190,7 @@ export let publicPage = async (
   let serving = site.withFiles(dir)
   let prefix = prefixOf(space, app)
   let read = serving.read(app, prefix)
+  let partial = serving.partial(app, prefix)
   let at = req.headers.get(ADDRESS) ?? req.url
   let lang = language(address.searchParams.get(LANGUAGE))
   let copyReq = lang ? new Request(languageAt(req.url, lang), req) : req
@@ -198,6 +199,11 @@ export let publicPage = async (
     ? await namedAsset(req, target.door, app, read, serving, c)
     : await appFile(req, path, bare, c, {
       read,
+      guide: {
+        title: app.title || app.slug,
+        address: new URL(bare, at).href,
+        read: partial ?? (() => Promise.resolve(null)),
+      },
       copy: files.page(path) ? serving.copy(app, prefix, copyReq, bare) : null,
       cache: fileCache(app),
       shared: reads(mode(app.access), null),
@@ -226,7 +232,8 @@ export let publicPage = async (
           words,
           installVersion(app),
           app.source,
-          serving.partial(app, prefix),
+          partial,
+          !api,
         ),
     })
   if (!page) return null

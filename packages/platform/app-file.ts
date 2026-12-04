@@ -7,6 +7,8 @@ import { ADDRESS, MANIFEST } from './routes.ts'
 import { assetAtPage, staticCaching } from './kept.ts'
 import { parse as parseRedirects, sentOn } from './file-redirects.ts'
 import { copyHeaders, type PageCopy } from './page-copy.ts'
+import { guidePage, styleGuideRead } from './app-style-guide.ts'
+import type { ReadPartial } from './partials.ts'
 
 type ReadFile = (
   path: string,
@@ -34,6 +36,7 @@ type PageFiles = {
     copy: PageCopy | null,
   ): Promise<string>
   copy: Promise<PageCopy | null> | null
+  guide?: { title: string; address: string; read: ReadPartial }
   sandbox?: () => Promise<string>
   openPage?: () => void
 }
@@ -159,6 +162,7 @@ export let appFile = async (
     refresh,
     weave,
     copy,
+    guide,
     sandbox,
     openPage,
   }: PageFiles,
@@ -182,6 +186,9 @@ export let appFile = async (
   if (sent) {
     await got.body?.cancel()
     return sent
+  }
+  if (guide && !fromWorker && styleGuideRead(req.method, path)) {
+    got = await guidePage(got, guide.read, guide.title, guide.address)
   }
   // A folder asked for without its slash is sent to it (files.ts `resolve`),
   // keeping the query: the location is relative, so it holds at any mount.

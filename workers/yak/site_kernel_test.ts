@@ -13,6 +13,12 @@ import * as site from './site.ts'
 import { OPERATOR } from './variant.ts'
 import { UI_GUIDE } from './kept-page.ts'
 import { SHEETS } from './ui-guide.ts'
+import { publicPage, type Site } from '@yaks/platform/public-site'
+import { pageAt } from '@yaks/platform/kept'
+import { FILE } from '@yaks/platform/release-file'
+import { mint } from '@yaks/graph'
+import { assets } from './binding-probe.ts'
+import { clock } from './timing.ts'
 
 test('an app can release and load the shared controls from its own origin', async () => {
   let k = await kernel()
@@ -152,6 +158,61 @@ test('old releases and their previews use the kit and a guide with their own sty
 
   await agent.tool('app_deploy', { space, app })
   await opened(`/${app}/`)
+})
+
+test('public Site serves the same fallback guide when it keeps a release page', async () => {
+  let space = { eid: mint(), slug: 'ada', store: 'ada', tier: 'plus' as const }
+  let app = {
+    eid: mint(),
+    slug: 'boxes',
+    title: 'Boxes',
+    access: 'public',
+    home: false,
+    first: [],
+    worker: '',
+    source: `ada/.releases/boxes/${mint()}`,
+    version: 1,
+    store: 'ada/boxes',
+  }
+  let entry = '<head><title>Boxes</title></head><body>Boxes app</body>'
+  let site = {
+    directory: () => ({
+      formerly: () => Promise.resolve(null),
+      former: () => Promise.resolve(null),
+      page: () => Promise.resolve({ space, app, home: null }),
+    }),
+    withFiles: () => ({
+      host: {
+        ASSETS: assets(),
+        reporter: () => '/report.js',
+        client: () => null,
+        releaseAssets: () => Promise.resolve({}),
+        pageLinks: () => Promise.resolve((url: string) => url),
+        failed: (error) => {
+          throw error
+        },
+      },
+      read: () => (path) =>
+        Promise.resolve(
+          path == '/_redirects'
+            ? new Response(null, { status: 404 })
+            : new Response(entry, {
+              headers: { 'content-type': 'text/html', [FILE]: 'index.html' },
+            }),
+        ),
+      copy: () => Promise.resolve(null),
+      partial: () => () => Promise.resolve(null),
+      alias: (_req, _app, _at, _path, page) => Promise.resolve(page),
+      asset: () => Promise.resolve(null),
+      refresh: () => {},
+    }),
+  } satisfies Site
+  let req = new Request(pageAt('ada.yaks.app', '/boxes/style-guide', null))
+  let page = await publicPage(req, site, clock())
+  assertEquals(page?.status, 200)
+  let document = parseHTML(await page!.text()).document
+  assertEquals(document.title, 'Boxes style guide')
+  assert(document.querySelector('#kit-specimens'))
 })
 
 // The generated addresses, through the kernel, at the apex and not on a space's

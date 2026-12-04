@@ -64,7 +64,7 @@ import { monogram } from '@yaks/platform/monogram'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
-import { guidePage, styleGuideRead } from '@yaks/platform/app-style-guide'
+import { styleGuideRead } from '@yaks/platform/app-style-guide'
 import {
   appPreview,
   mapped,
@@ -964,13 +964,14 @@ let asset = (
 ) => {
   let prefix = prefixOf(space, app)
   let address = req.headers.get(ADDRESS) ?? req.url
+  let partial = partialsFor(env, space, app)
   return appFile(req, path, at, c, {
     cache: keeping(app),
     fromWorker: bearing(req),
     rooted: !!app.rooted,
     shared: sharedFiles(app),
-    read: async (name, range, method, asset) => {
-      let page = await files.fileBytes(
+    read: (name, range, method, asset) =>
+      files.fileBytes(
         env,
         app.eid,
         prefix,
@@ -979,15 +980,11 @@ let asset = (
         range,
         method,
         asset,
-      )
-      return fromAppGuide(req, name)
-        ? guidePage(
-          page,
-          partialsFor(env, space, app),
-          app.title || app.slug,
-          new URL(at, address).href,
-        )
-        : page
+      ),
+    guide: {
+      title: app.title || app.slug,
+      address: new URL(at, address).href,
+      read: partial,
     },
     missing: () => nothingHere(env),
     unwritten: (retry) => unwritten(req, env, space, app, path, bare, retry),
@@ -1011,7 +1008,7 @@ let asset = (
         words,
         installVersion(app),
         app.source,
-        bearing(req) ? undefined : partialsFor(env, space, app),
+        bearing(req) ? undefined : partial,
         !req.headers.has(API_AT),
       ),
     copy,
