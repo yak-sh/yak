@@ -425,8 +425,9 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   // Earlier lines are put above where the reader is, who stays there
   // (`anchored`).
   let older = () => {
-    at.current.list?.read(false)
+    // Away first, so leaving the newest line is said once, with the take.
     at.current.away = true
+    at.current.list?.read(false)
     onChange(
       conversed(e, {
         take: Math.max(take, drawn.lines.length) + TAKE,
