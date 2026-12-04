@@ -128,6 +128,7 @@ let measure = async (
     let files = await tracked(name)
     let bytes = 0
     for (let path of files) {
+      if (!(await Deno.lstat(join(root, path))).isFile) continue
       let to = join(dir, path.slice(`apps/${name}/`.length))
       await Deno.mkdir(join(to, '..'), { recursive: true })
       await Deno.copyFile(join(root, path), to)
@@ -211,6 +212,7 @@ export let main = async () => {
         await run('git', ['reset', '-q', '--hard', 'origin/main'], {
           cwd: repo,
         })
+        await run('git', ['clean', '-qfdx'], { cwd: repo })
       }
     }
   } finally {

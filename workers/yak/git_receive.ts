@@ -34,6 +34,10 @@ import { recordPush } from './versions.ts'
 import { ownBy } from './written.ts'
 import { caught } from './defects.ts'
 
+// A stage of the push on the request's clock (git_door.ts), where it has one.
+let timing = (ctx: Ctx) => <T>(name: string, work: () => Promise<T>) =>
+  ctx.clock ? ctx.clock.time(name, work) : work()
+
 let refusing = async <T>(app: string, work: () => Promise<T>): Promise<T> => {
   try {
     return await work()
@@ -94,23 +98,26 @@ let releaseSpace = async (
   space: Space,
   { update, objects, read }: Push,
 ) => {
-  await reacquire(ctx, space)
+  let time = timing(ctx)
+  await time('reacquire', () => reacquire(ctx, space))
   paused(ctx, space)
-  let { commits, changes } = await pushChanges(
-    update.before,
-    update.after,
-    read,
-    'apps',
-  )
+  let { commits, changes } = await time('changes', () =>
+    pushChanges(
+      update.before,
+      update.after,
+      read,
+      'apps',
+    ))
   // What an erasure removed from the space's history stays removed.
-  let revived = await revivedGit(ctx.env, space, {
-    tip: update.before,
-    commits: [...objects]
-      .filter(([, object]) => object.type == 'commit')
-      .map(([oid]) => oid),
-    chain: commits.map(({ oid }) => oid),
-    names: (commit) => namesAt(commit, read, 'apps'),
-  })
+  let revived = await time('revived', () =>
+    revivedGit(ctx.env, space, {
+      tip: update.before,
+      commits: [...objects]
+        .filter(([, object]) => object.type == 'commit')
+        .map(([oid]) => oid),
+      chain: commits.map(({ oid }) => oid),
+      names: (commit) => namesAt(commit, read, 'apps'),
+    }))
   if (revived) throw new BadPush(revived)
   let origin = repository(`https://${spaceHost(ctx.env, space.slug)}/.git`)
   let rows: Bundle[] = [
@@ -156,25 +163,26 @@ let releaseSpace = async (
         let parent = await refAt(held(meta(ctx.env)), app.eid)
         let staged = []
         for (let { tree, commit } of versions) {
-          let split = await projectCommit(
-            storage,
-            commit.bytes,
-            tree,
-            parent,
-            app.eid,
+          let split = await time(
+            'project',
+            () => projectCommit(storage, commit.bytes, tree, parent, app.eid),
           )
           parent = split.oid
-          let files = await filesOf(() => atTree(ctx.env, tree))
-          let draft = await wroteGitDraft(
-            ctx,
-            space,
-            standing,
-            at.who,
-            files,
-            storage.bytes.get,
-            { commit: split.oid },
-            { opens: commit.oid },
+          let files = await time(
+            'tree',
+            () => filesOf(() => atTree(ctx.env, tree)),
           )
+          let draft = await time('draft', () =>
+            wroteGitDraft(
+              ctx,
+              space,
+              standing,
+              at.who,
+              files,
+              storage.bytes.get,
+              { commit: split.oid },
+              { opens: commit.oid },
+            ))
           staged.push({
             commit,
             sourceCommit: split.oid,
@@ -199,26 +207,33 @@ let releaseSpace = async (
               if (final) finish.push(after)
             },
           }
-          await released(ctx, space, standing, at.who, at.store!, {
-            draft,
-            message: commit.message,
-            expectedVersion: standing.version ?? 0,
-            purgeInBackground: true,
-            deferred,
-          })
+          await time(
+            'released',
+            () =>
+              released(ctx, space, standing, at.who, at.store!, {
+                draft,
+                message: commit.message,
+                expectedVersion: standing.version ?? 0,
+                purgeInBackground: true,
+                deferred,
+              }),
+          )
         }
         releases.push(plans)
       })
     }
     let current = await reacquire(ctx, space)
-    await recordPush(ctx.dir, current.who, rows, releases)
+    await time(
+      'record_push',
+      () => recordPush(ctx.dir, current.who, rows, releases),
+    )
   } catch (error) {
     await Promise.all(clean.map((unfence) => unfence()))
     throw error
   }
   for (let after of finish) {
     try {
-      await after()
+      await time('finish', after)
     } catch (error) {
       caught(error, { request: 'git push release', space: space.slug })
     }
@@ -233,8 +248,7 @@ export let received = async (
   push: Push,
 ) => {
   try {
-    let time = <T>(name: string, work: () => Promise<T>) =>
-      ctx.clock ? ctx.clock.time(name, work) : work()
+    let time = timing(ctx)
     await time('import', () =>
       importPush(
         objectsOf(ctx.env),

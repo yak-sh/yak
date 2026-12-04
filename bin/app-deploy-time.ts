@@ -50,14 +50,15 @@ export let mint = async () => {
   return { bearer, id }
 }
 
-// `name;dur=N` entries → ms by stage.
-export let stages = (header: string | null) =>
-  Object.fromEntries(
-    (header ?? '').split(',').flatMap((entry) => {
-      let m = entry.trim().match(/^([^;,\s]+).*?;dur=([\d.]+)/)
-      return m ? [[m[1], +m[2]]] : []
-    }),
-  ) as Record<string, number>
+// `name;dur=N` entries → ms by stage, a stage timed more than once summed.
+export let stages = (header: string | null) => {
+  let by: Record<string, number> = {}
+  for (let entry of (header ?? '').split(',')) {
+    let m = entry.trim().match(/^([^;,\s]+).*?;dur=([\d.]+)/)
+    if (m) by[m[1]] = (by[m[1]] ?? 0) + +m[2]
+  }
+  return by
+}
 
 export let connector =
   (bearer: string) => async (name: string, args: Record<string, unknown>) => {

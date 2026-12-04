@@ -92,12 +92,12 @@ async (
   // A clone made before the space or the app moved keeps its remote, so an
   // old address is served where it lands (directory.ts `answering`,
   // D-131924); a fetch from it is the same repository, named by eid.
-  let space = await dir.answering(at)
+  let space = await c.time('space', () => dir.answering(at))
   if (!space) return null
   let app = slug ? await dir.answeringApp(space, slug) : null
   if (slug && (!app || app.trashed)) return null
   let repository = app?.eid ?? space.eid
-  let who = await cloner(env, req, said, dir, space)
+  let who = await c.time('who', () => cloner(env, req, said, dir, space))
   let pushing = new URL(req.url).pathname.endsWith('/' + RECEIVE) ||
     new URL(req.url).searchParams.get('service') == RECEIVE
   let writesHere = writes(who.role) && !space.trashed
@@ -112,10 +112,10 @@ async (
     proven: !!who.person,
     refs: {
       list: async () => {
-        let [commit, pending] = await Promise.all([
-          current(),
-          draft?.(),
-        ])
+        let [commit, pending] = await c.time(
+          'refs',
+          () => Promise.all([current(), draft?.()]),
+        )
         return [
           ...commit ? [{ name: MAIN, oid: commit }] : [],
           ...pending ? [{ name: DRAFT, oid: pending }] : [],
