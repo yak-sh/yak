@@ -92,11 +92,9 @@ import {
   known,
   knownAll,
   knownIn,
-  openedBy,
   type Read,
   set,
   told,
-  visitorPolicy,
 } from './integrations.ts'
 import type { Place } from '@yaks/host/keepers'
 import {
@@ -916,10 +914,10 @@ export let borrowed = async (
 /** Link an app to a connection its space already owns and has connected.
  * The host verifies that the actor owns both. A previous unmet ask is
  * replaced, with its binding kept, and an unused ask is removed. `anyone`
- * opens the link to visitors or keeps it to the app's members; left out, a
- * new link says what the integration's visitor policy opens it to
- * (`openedBy`) and a link already made keeps what it says. It never hands
- * the app code a key. */
+ * opens the link to visitors or keeps it to the app's members within the
+ * integration's visitor policy. When omitted, the link keeps any explicit
+ * choice and otherwise follows the integration's default. The app gets a
+ * sentinel. */
 export let attach = async (
   read: Read,
   a: {
@@ -1034,7 +1032,7 @@ export let attach = async (
       binding,
       direct: false,
       separate: u.separate == true,
-      anyone: a.anyone ?? (openedBy(visitorPolicy(i), u.anyone) || undefined),
+      anyone: a.anyone ?? (typeof u.anyone == 'boolean' ? u.anyone : undefined),
     }),
   ]
 }

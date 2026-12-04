@@ -94,7 +94,6 @@ import {
   namesOf,
   need,
   type Offer,
-  openedBy,
   opens,
   type Owners,
   type Path,
@@ -1200,9 +1199,9 @@ export let spaceConnections = async (env: Env, space: Space, app: App) => {
  * act opens the link or keeps it to members, in the person's words: nobody
  * where everyone holding a level on the app, and all the code running with
  * it, is the space's own, and then any of its apps may be given it without
- * asking (operator-approvals.ts). The link is open where it already is, or
- * where the act or a new link's default (`attach`) opens it. Null where the
- * connection is not the space's own or the app not a live app of it. */
+ * asking (operator-approvals.ts). The act's choice, the link, and the
+ * integration's default determine visitor access. Null where the connection
+ * belongs to another space or the app is missing or trashed. */
 export let outsiders = async (
   env: Env,
   space: Space,
@@ -1224,7 +1223,7 @@ export let outsiders = async (
   ])
   let open = visitorsAllowed(
     policy,
-    anyone ?? (l ? comp(l, USES).anyone : openedBy(policy)),
+    anyone ?? comp(l, USES).anyone,
   )
   let seated = new Set(
     held.flatMap((h) => h.held == 'seat' ? [h.person] : []),

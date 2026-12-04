@@ -224,12 +224,11 @@ grant of an existing connected space connection to an app. The host checks that
 the actor owns the space and that the app belongs to it; `attach` checks the
 connection's owner and requested OAuth scopes. It replaces an unmet ask, retains
 that ask's binding, removes the unused needed connection, and gives the app a
-sentinel. `anyone` opens the link to visitors or keeps it to the app's members;
-left out, a new link is written `anyone: true` where the integration's visitor
-policy is `on` (`openedBy`, unless the ask it replaces was closed) and says
-nothing otherwise. A link that says nothing is members-only whatever the policy
-(`visitorsAllowed`). Attaching the connection an app already uses, with a new
-`binding` or `anyone`, changes only that. The key stays in the vault.
+sentinel. `anyone` opens the link to visitors or keeps it to the app's members
+within the integration's visitor policy. When `anyone` is omitted, the link
+keeps any explicit choice and otherwise follows the integration's default.
+Attaching the connection an app already uses, with a new `binding` or `anyone`,
+changes only that. The key stays in the vault.
 
 `set(read, {owner, integration, title?, tagline?, site?, instructions?, listed?})`
 plans an owner's change to what is said about a custom integration: each

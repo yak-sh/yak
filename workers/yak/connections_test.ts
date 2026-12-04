@@ -727,7 +727,7 @@ test('attaching a space connection is an owner tool, not an editor tool', async 
   assertEquals(await anyone(false), [false, false])
 })
 
-test('a new link to a key whose visitor policy is on is made open, and one that says nothing stays members-only', async () => {
+test('existing and new links follow the visitor policy when anyone is unset', async () => {
   let s = await setup()
   await s.post({
     do: 'add',
@@ -756,13 +756,14 @@ test('a new link to a key whose visitor policy is on is made open, and one that 
   }
   assertEquals(await reach(), ['anyone who opens the app'])
   assertEquals(await reach(false), [])
-  // A link made before the default says nothing, and attaching it again
-  // leaves it so.
   await host.apply([{ ...link(app.eid, USES, connection), [USES]: {} }])
+  assertEquals(await reach(), ['anyone who opens the app'])
+  assertEquals(await attached(), [undefined, true])
+  await host.apply([{ entity: { eid: edge }, [USES]: { anyone: false } }])
   assertEquals(await reach(), [])
-  assertEquals(await attached(), [undefined, false])
+  assertEquals(await attached(), [false, false])
   await host.apply([{ entity: { eid: edge }, tombstone: {} }])
-  assertEquals(await attached(), [true, true])
+  assertEquals(await attached(), [undefined, true])
   assertEquals(await reach(), ['anyone who opens the app'])
 })
 

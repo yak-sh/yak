@@ -333,12 +333,7 @@ test('visitor policy applies to shared credentials and respects the owner’s ch
 
     await apply('on', false)
     await assertRejects(() => forward(c, caller, ask()), Refused)
-    // A link with no value is members-only whatever the policy: `on` is a
-    // default written where a link is made, never read from an unset one.
     await apply('on', null)
-    assertEquals(await usable(c, caller), [])
-    await assertRejects(() => forward(c, caller, ask()), Refused)
-    await apply('on', true)
     assertEquals((await usable(c, caller)).length, 1)
     answering([200])
     assertEquals((await forward(c, caller, ask())).status, 200)

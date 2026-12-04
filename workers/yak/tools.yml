@@ -875,12 +875,11 @@ connection_attach:
     its code reads, env.NAME in worker.js and from ./api/env in a page): the
     one given, else any it already asked for, else the service's name in
     capitals. Attaching a connection the app already uses, with a new binding,
-    renames it. It reaches the running app at once, with no redeploy. A new
-    link to a maps, geocoding or weather key (an integration whose visitor
-    policy is on) lets anyone who opens the app call out through it, signed
-    in or not; every other new link is members-only. anyone: true lets anyone
-    using the app call out through it, as a public page serving everybody
-    needs, and anyone: false keeps it to the app's members. An app answering
+    renames it. It reaches the running app at once. A link with no visitor
+    setting follows the integration's default. Google Maps, Mapbox, AccuWeather,
+    OpenWeatherMap and WeatherAPI default to visitor access. Set anyone to true
+    to allow visitors where the integration permits it, or false to restrict
+    access to app members. An app answering
     another app's service operation already calls out through its own
     connections for every caller, and needs neither. Find the
     connection id with store_connection_list. No key or token passes through

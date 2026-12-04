@@ -77,7 +77,6 @@ export {
   type Listed,
   listing,
   type Marked,
-  openedBy,
   PUBLISHED,
   type Read,
   seeds,
