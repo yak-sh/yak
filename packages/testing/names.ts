@@ -42,14 +42,23 @@ export type Imported = {
 let STATEMENT =
   /^(import|export)\s+(type\s+)?(?:\*\s+as\s+([\w$]+)|(\*)|\{([^}]*)\})\s*from\s*['"]([^'"]+)['"]/gm
 
+// A module loaded once the stage is set: `let { a, b: c } = await
+// import('./m.ts')`, or the whole of it under one name.
+let LOADED =
+  /(?:let|const|var)\s+(?:([\w$]+)|\{([^}]*)\})\s*=\s*await\s+import\(\s*['"]([^'"]+)['"]\s*,?\s*\)/gm
+
 /// imported("import { a, b as c, type T } from './m.ts'") -> [{ from: './m.ts', names: [['a', 'a'], ['b', 'c']] }]
 /// imported("import type { T } from './m.ts'") -> []
 /// imported("import * as m from '@yaks/m'") -> [{ from: '@yaks/m', names: [], as: 'm' }]
 /// imported("export * from './f.ts'\nexport { g as h } from './g.ts'") -> [{ from: './f.ts', names: [], all: true, exported: true }, { from: './g.ts', names: [['g', 'h']], exported: true }]
 /// imported('import {\n  a,\n  b,\n} from "x"') -> [{ from: 'x', names: [['a', 'a'], ['b', 'b']] }]
-/** The values a module imports and re-exports by a specifier, but types. */
-export let imported = (text: string): Imported[] =>
-  [...text.matchAll(STATEMENT)].flatMap(
+/// imported("let { a, b: c } = await import('./m.ts')") -> [{ from: './m.ts', names: [['a', 'a'], ['b', 'c']] }]
+/// imported('let m = await import(\n  "./m.ts",\n)') -> [{ from: './m.ts', names: [], as: 'm' }]
+/** The values a module imports and re-exports by a specifier, but types,
+ * and those it loads with `await import`, as a test that must set its stage
+ * first does. */
+export let imported = (text: string): Imported[] => [
+  ...[...text.matchAll(STATEMENT)].flatMap(
     ([, verb, type, as, star, list, from]) => {
       if (type) return []
       let exported = verb == 'export' ? { exported: true } : {}
@@ -61,7 +70,16 @@ export let imported = (text: string): Imported[] =>
         .map(([n, k]) => [n, k ?? n] as [string, string])
       return [{ from, names, ...exported }]
     },
-  )
+  ),
+  ...[...text.matchAll(LOADED)].map(([, as, list, from]) =>
+    as ? { from, names: [], as } : {
+      from,
+      names: list.split(',').map((n) => n.trim()).filter(Boolean)
+        .map((n) => n.split(/\s*:\s*/))
+        .map(([n, k]) => [n, k ?? n] as [string, string]),
+    }
+  ),
+]
 
 /** How many public declarations can relay an edited name. Re-exports and
  * references inside private declarations keep the same distance. */

@@ -8,7 +8,9 @@ let checkout = (files: Record<string, string>) => {
   let info = {
     modules: Object.entries(files).map(([f, text]) => ({
       specifier: url(f),
-      dependencies: [...text.matchAll(/from '(\.\/[^']+)'/g)].map(([, s]) => ({
+      dependencies: [
+        ...text.matchAll(/(?:from |import\()'(\.\/[^']+)'/g),
+      ].map(([, s]) => ({
         specifier: s,
         code: { specifier: url(s.slice(2)) },
       })),
@@ -29,6 +31,9 @@ let near = checkout({
   'whole_test.ts': "import * as a from './a.ts'\na.f()",
   'other_test.ts': "import { k } from './b.ts'",
   'typed_test.ts': "import type { f } from './a.ts'",
+  // A test that sets its stage before loading what it tests.
+  'staged_test.ts': "import './b.ts'\nlet { f: run } = await import('./a.ts')",
+  'loaded_test.ts': "let a = await import('./a.ts')\na.f()",
 })
 
 test('a file naming an edited declaration, or one naming it, is as near as the steps between', () => {
@@ -36,6 +41,8 @@ test('a file naming an edited declaration, or one naming it, is as near as the s
     'direct_test.ts': 0,
     'whole_test.ts': 0,
     'barrel_test.ts': 0,
+    'staged_test.ts': 0,
+    'loaded_test.ts': 0,
   })
   equal(near({ 'a.ts': ['h'] }), {})
   equal(near({ 'b.ts': ['g'] }), { 'barrel_test.ts': 0 })
@@ -46,6 +53,8 @@ test('an edit of top-level code is nearer to direct importers than to users of r
     'direct_test.ts': 0,
     'whole_test.ts': 0,
     'barrel_test.ts': 1,
+    'staged_test.ts': 0,
+    'loaded_test.ts': 0,
   })
   equal(near({ 'b.ts': ['*'] }), { 'barrel_test.ts': 1, 'other_test.ts': 0 })
 })
