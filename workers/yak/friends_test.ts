@@ -155,6 +155,7 @@ await connector(k, eve.cookie).tool('app_new', {
   space: eveSpace.slug,
   slug: 'gift',
   title: 'Gift',
+  access: 'public',
 })
 
 test('an owner invites a friend by picking them, never typing their email', async () => {
@@ -565,7 +566,11 @@ test('a friends-only release follows confirmation and removal across its read do
       ...init,
       headers: { ...init?.headers, ...(p ? { cookie: p.cookie } : {}) },
     })
-  await agent.tool('app_new', { slug, title: 'Friends-only calendar' })
+  await agent.tool('app_new', {
+    slug,
+    title: 'Friends-only calendar',
+    access: 'public',
+  })
   assertEquals((await k.dir.app(space, slug))?.access, 'public')
   await agent.tool('app_files', {
     app: slug,

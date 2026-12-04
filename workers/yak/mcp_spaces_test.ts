@@ -458,7 +458,12 @@ test('the platform admin trashes and restores an app without a seat', async () =
     let space = `trash${crypto.randomUUID().slice(0, 8)}`
     let at = { space, app: 'notes' }
     await owned(k, them.person, space)
-    await owner.tool('app_new', { space, slug: at.app, title: 'Notes' })
+    await owner.tool('app_new', {
+      space,
+      slug: at.app,
+      title: 'Notes',
+      access: 'public',
+    })
     await owner.tool('app_files', {
       ...at,
       files: [{ path: 'index.html', content: '<!doctype html><p>Notes</p>' }],
@@ -559,7 +564,12 @@ test('an app goes to the trash, and app_restore brings it back', async () => {
     let listed = async () => (await commandsOf(agent)).map((c) => c.name)
     let page = () => k.at(`${binlab49}.yaks.app`, '/notes/')
 
-    await agent.tool('app_new', { ...at, slug: 'notes', title: 'Notes' })
+    await agent.tool('app_new', {
+      ...at,
+      slug: 'notes',
+      title: 'Notes',
+      access: 'public',
+    })
     await agent.tool('app_files', {
       ...at,
       files: [
@@ -726,7 +736,12 @@ test(
       let listed = async () => (await commandsOf(agent)).map((c) => c.name)
       let page = (path = '/notes/') => k.at(`${binspace50}.yaks.app`, path)
 
-      await agent.tool('app_new', { ...at, slug: 'notes', title: 'Notes' })
+      await agent.tool('app_new', {
+        ...at,
+        slug: 'notes',
+        title: 'Notes',
+        access: 'public',
+      })
       await agent.tool('app_files', {
         ...at,
         files: [
@@ -1026,6 +1041,7 @@ test('deleting a reviewer space waits on its letter', async () => {
       space: 'grok-review',
       slug: 'notes',
       title: 'Notes',
+      access: 'public',
     })
     for (let forever of [false, true]) {
       assertEquals(
@@ -1099,7 +1115,12 @@ test('trashing a bot-owned space with an app commits and returns without queryin
     // made.
     let them = await k.account(`${slug}@bot.yak.sh`)
     let agent = connector(k, them.cookie)
-    await agent.tool('app_new', { space: slug, slug: 'notes', title: 'Notes' })
+    await agent.tool('app_new', {
+      space: slug,
+      slug: 'notes',
+      title: 'Notes',
+      access: 'public',
+    })
     let before = await k.at(`${slug}.yaks.app`, '/notes/api/query?q=.doc')
     assertEquals(before.status, 200)
     await before.body?.cancel()

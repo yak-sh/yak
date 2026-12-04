@@ -664,18 +664,20 @@ still limits precision; it is not an authority for enforcing rules.
 
 ## Read and write access
 
-An app's `access` is one of three settings, given by `app_new` and `app_set`:
+Set an app's `access` with `app_new` or `app_set`.
 
-- `public`: the default. Anyone with the link reads. Only a member (owner or
-  editor) writes.
+- `public`: anyone with the link reads the app and its unrestricted data. Only a
+  member (owner or editor) writes.
 - `open`: anyone with the link reads _and_ writes. For example a vote page, a
   shared list or a party wall.
-- `private`: members only, for reading and for writing. The pages are hidden
-  too, not just the data: a stranger asking for `/diary/` is sent to sign in,
-  and someone signed in who is not a member gets the same answer a wrong address
-  gets. The app's own `worker.js` runs before that check, and `env.APP` lets it
-  write as the app, so in a private app with a worker, the worker's own code
-  decides who gets in.
+- `private`: the default for new apps. Members only, for reading and for
+  writing. The pages are hidden too, not just the data: a stranger asking for
+  `/diary/` is sent to sign in, and someone signed in who is not a member gets
+  the same answer a wrong address gets. The app's own `worker.js` runs before
+  that check, and `env.APP` lets it write as the app, so in a private app with a
+  worker, the worker's own code decides who gets in.
+- `friends`: confirmed friends of a space owner can also read. Writing needs a
+  writer role. See [Access, Publishing and Installing](./sharing.md).
 
 A `viewer` reads a private app and never writes it. Writing the app's own files
 (`PUT ./api/files/<path>`) is not governed by `access`: only an owner or an

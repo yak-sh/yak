@@ -97,12 +97,14 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
       space: jeff69,
       slug: 'recipes',
       title: 'recipes',
+      access: 'public',
       starter: false,
     })
     await agent.tool('app_new', {
       space: jeff69,
       slug: 'garden',
       title: 'garden',
+      access: 'public',
     })
     // No app claims the bare hostname by being first (T-33040), so it lists
     // what is here, once released: a page, not a 404. home_test.ts holds
@@ -439,13 +441,16 @@ test('an app says who may read it and who may write it', async () => {
       })
     // Every tool that sets access says what it means where it is felt: what
     // happens when the person sends someone the link.
-    assertStringIncludes(await born('list'), 'only its members can change it')
+    assertStringIncludes(
+      await born('list', 'public'),
+      'only its members can change it',
+    )
     assertStringIncludes(
       await born('vote', 'open'),
       'anyone with the link can use it',
     )
     assertStringIncludes(
-      await born('diary', 'private'),
+      await born('diary'),
       'only its members can see it',
     )
     await assertRejects(
@@ -466,7 +471,7 @@ test('an app says who may read it and who may write it', async () => {
       await owner(app).applied(line(`the ${app}`))
     }
 
-    // public, the default: anyone with the link reads, and a stranger's write
+    // Public: anyone with the link reads, and a stranger's write
     // is refused — 401, because nobody signed in.
     assertEquals((await anyone('list').get('.doc')).length, 1)
     let refused = await anyone('list').post(line('not mine to add'))
@@ -494,7 +499,7 @@ test('an app says who may read it and who may write it', async () => {
     ) => rest
     assertEquals(standing(shipped), standing(voter))
 
-    // private: members only, and the page is part of what only they see
+    // Private by default: members only, and the page is part of what they see
     // (C-32607 item 5). A stranger is sent to sign in, holding the page as
     // the address to come back to; its owner reads it.
     await agent.tool('app_files', {

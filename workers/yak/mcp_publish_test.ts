@@ -120,7 +120,12 @@ test('an app is published by name, and the name is one app', async () => {
     let mine = jeff.email.split('@')[0]
     let agent = connector(k, jeff.cookie)
     let made = async (space: string, slug: string) => {
-      await agent.tool('app_new', { space, slug, title: slug })
+      await agent.tool('app_new', {
+        space,
+        slug,
+        title: slug,
+        access: 'public',
+      })
       await agent.tool('app_files', {
         space,
         app: slug,
@@ -339,7 +344,11 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let mine = jeff.email.split('@')[0]
-    await agent.tool('app_new', { slug: 'recipes', title: 'Recipe box' })
+    await agent.tool('app_new', {
+      slug: 'recipes',
+      title: 'Recipe box',
+      access: 'public',
+    })
     await agent.tool('app_files', {
       space: mine,
       app: 'recipes',
@@ -799,7 +808,11 @@ test('an installed app is the installer own copy, data and all', async () => {
       (path: string, content: string) =>
         agent.tool('app_files', { app, op: 'write', path, content })
     let mine = write(his, 'tally')
-    await his.tool('app_new', { slug: 'tally', title: 'Tally' })
+    await his.tool('app_new', {
+      slug: 'tally',
+      title: 'Tally',
+      access: 'public',
+    })
     await mine('index.html', '<h1>Tally v1</h1>')
     await mine('vocab.json', vocabFile({ vote: { who: txt, pick: txt } }))
     await his.tool('app_deploy', { app: 'tally' })

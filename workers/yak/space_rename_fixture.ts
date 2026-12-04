@@ -234,6 +234,7 @@ export let renamed = async (k: Kernel) => {
     space: ada46,
     slug: 'cookbook',
     title: 'cookbook',
+    access: 'public',
   })
   assert((await row(ada46)).space.store != store)
   // A browser that saw her space here is cleared of what her apps left in

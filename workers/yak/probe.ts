@@ -1104,9 +1104,9 @@ export let starterFiles = (title: string): Record<string, string> => {
   return rest
 }
 
-// A signed-in person with spaces and apps: they own each space (`owned`) and
-// make its apps through their own agent's app_new. The first app in a space
-// answers its bare hostname. Returns who they are, and the eids by slug.
+// A signed-in person with spaces and public apps: they own each space
+// (`owned`) and make its apps through their own agent's app_new. Returns who
+// they are, and the eids by slug.
 export let seed = async (
   k: Kernel,
   spaces: { slug: string; apps: string[] }[],
@@ -1120,7 +1120,12 @@ export let seed = async (
   let entries = await Promise.all(spaces.map(async ({ slug, apps }, i) => {
     let eids: [string, string][] = [[slug, owns[i]]]
     for (let app of apps) {
-      let eid = await made('app_new', { space: slug, slug: app, title: app })
+      let eid = await made('app_new', {
+        space: slug,
+        slug: app,
+        title: app,
+        access: 'public',
+      })
       eids.push([`${slug}/${app}`, eid])
     }
     return eids

@@ -35,7 +35,7 @@ test("a published app's release purges its card and not the listings, and a new 
     })
     return await purges('app_deploy')
   }
-  await agent.tool('app_new', { slug: app, title: 'Garden' })
+  await agent.tool('app_new', { slug: app, title: 'Garden', access: 'public' })
   await release()
   assertEquals(await purges('app_publish', { about: 'a garden' }), ['site'])
   let eid = (await k.dir.offers()).find((o) => o.app.slug == app)!.app.eid
@@ -45,7 +45,11 @@ test("a published app's release purges its card and not the listings, and a new 
 
 test('a release answers once its purge has reached every colo, not before', async () => {
   let agent = connector(k, (await signIn(k)).cookie)
-  let made = await agent.tool('app_new', { slug: 'trip', title: 'Trip' })
+  let made = await agent.tool('app_new', {
+    slug: 'trip',
+    title: 'Trip',
+    access: 'public',
+  })
   let space = (await k.dir.space(/^app ([^/]+)\//.exec(made)![1]))!
   let deploy = async () => {
     await agent.tool('app_files', {

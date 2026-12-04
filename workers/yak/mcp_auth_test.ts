@@ -462,8 +462,8 @@ test('signed out: the gallery, the guide, and one public app', async () => {
       await agent.tool('app_deploy', { space: ada30, app: slug })
     }
     // One app anyone with the link reads, one only its members do.
-    await made('runs', 'jog', { miles: num })
-    await made('diary', 'confession', { mood: txt }, 'private')
+    await made('runs', 'jog', { miles: num }, 'public')
+    await made('diary', 'confession', { mood: txt })
     let run = crypto.randomUUID()
     await agent.tool('graph_apply', {
       space: ada30,

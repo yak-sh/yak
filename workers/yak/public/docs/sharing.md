@@ -58,9 +58,9 @@ install from **Make your own copy** on the listing or call `app_install`.
 
 ## Access settings
 
-Every app has one of three access settings. `app_new(access:)` sets it when the
-app is made, `app_set(access:)` changes it later, and both report what it means
-in the person's own terms, so you can repeat it back to them.
+An app starts private unless you choose another access setting with
+`app_new(access:)`. Change it later with `app_set(access:)`. Both tools explain
+who can read and write the app.
 
 When someone explicitly asks to change an app's access and has permission to do
 so, call `app_set` as soon as the app and access setting are clear. Use the
@@ -70,7 +70,7 @@ app's private access and review labels alone tell you nothing about whether its
 content is already public. The access change applies to the existing app and
 takes effect without a deployment.
 
-**`public`** — the default. Anyone with the link reads the app and its data.
+**`public`** — anyone with the link reads the app and its unrestricted data.
 Only members write. A stranger's write is refused 401 with `not_a_writer` and a
 `signIn` address that comes back to the page they were on; a signed-in viewer's
 write is refused 403, because signing in would not change the answer; only the
@@ -112,12 +112,13 @@ and save it in its own row.
 Call `me()` when the page loads, not after a write is refused; that is what
 `me()` is for.
 
-**`private`** — only members can read or write. The page itself is visible only
-to members: a signed-out person who requests it is redirected (303) to the login
-page, with that page as the return address, and a signed-in person who is not a
-member of the space gets the same "No apps at this address." page as a wrong
-address, so the answer does not reveal whether the app exists. The app's `/api/`
-endpoints answer `not_a_reader` rather than a not-found answer.
+**`private`** — the default for new apps. Only members can read or write. The
+page itself is visible only to members: a signed-out person who requests it is
+redirected (303) to the login page, with that page as the return address, and a
+signed-in person who is not a member of the space gets the same "No apps at this
+address." page as a wrong address, so the answer does not reveal whether the app
+exists. The app's `/api/` endpoints answer `not_a_reader` rather than a
+not-found answer.
 
 Two things are served before that redirect. A file the app published is served
 to anyone at its path; that is how a private app puts a page on the public web
@@ -144,9 +145,8 @@ you declare with `personal` makes each person's rows readable only by that
 person, and owners and editors cannot read them either:
 <https://yaks.app/docs/components.md>, "Private per-person rows: `personal`".
 
-One rule applies under all three settings: **only a member can write an app's
-files**, whatever the app lets its visitors save into its store. An `open` app
-accepts a visitor's rows, never a visitor's deploy.
+Under every access setting, **only a member can write an app's files**. An
+`open` app accepts a visitor's rows, never a visitor's deploy.
 
 ## Inviting people: `member_add` and `member_remove`
 

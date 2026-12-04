@@ -1094,7 +1094,7 @@
         "access": {
           "type": "string",
           "enum": ["public", "open", "private"],
-          "description": "who may use a new app, as app_new takes it: public (the default), open or private; an existing app keeps its own"
+          "description": "who may use a new app: public, open or private (the default). An existing app keeps its current access."
         },
         "as": {
           "type": "string",

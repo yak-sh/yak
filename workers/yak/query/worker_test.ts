@@ -26,7 +26,11 @@ test('the front serves anonymous, authenticated and sandboxed queries through th
         app,
         entities: [{ entity: { eid: '$one' }, doc: { title } }],
       })
-    await agent.tool('app_new', { slug: 'public', title: 'Public' })
+    await agent.tool('app_new', {
+      slug: 'public',
+      title: 'Public',
+      access: 'public',
+    })
     await agent.tool('app_files', {
       app: 'public',
       files: [{ path: 'index.html', content: '<h1>Public</h1>' }],

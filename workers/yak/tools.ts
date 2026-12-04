@@ -615,13 +615,10 @@ let ACCESS = {
   type: 'string',
   enum: [...MODES],
   description:
-    "who may read and write the app's data: public (the default), anyone " +
-    'with the link reads it, members with write permission change it; ' +
-    'open, anyone with the link adds to it too and changes only what they ' +
-    'added, which is what a vote page, a guest book or a signup sheet ' +
-    'needs; private, nobody but the person ' +
-    'and invited members may read; friends, confirmed friends of a space ' +
-    'owner may also read. Both modes require a writer role to write',
+    'Private apps are readable by members. Public apps are readable by ' +
+    'anyone with the link. Open apps also let anyone with the link add data ' +
+    'and change what they added. Friends apps also let confirmed friends of ' +
+    'a space owner read. Writing requires a writer role unless the app is open.',
 }
 
 let ROLES: Role[] = ['owner', 'editor', 'viewer']
@@ -5302,7 +5299,7 @@ let OURS: Row[] = [
       paused(ctx, space)
       let s = fresh(args.slug, 'slug')
       let previews = previewing(space)
-      let chosen = args.access == null ? 'public' : access(args.access)
+      let chosen = args.access == null ? 'private' : access(args.access)
       if (chosen == 'friends' && who.role != 'owner') {
         throw refuse('access', `not an owner of ${space.slug}`)
       }

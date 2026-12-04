@@ -49,9 +49,8 @@ export let level = (v: unknown): Level =>
 
 /** Read a stored `access.mode`. An app whose mode cannot be read, because its
  * `access` is missing or says something else, is `private`: a lost row locks
- * the app, never opens it. Every app is born with its mode said (yaks.app
- * `app_new` writes `public`), so a missing one is a failure to report, not a
- * choice to honour. */
+ * the app, never opens it. Every app is born with an explicit mode, so report
+ * a missing mode as a failure. */
 export let mode = (v: unknown): Mode =>
   MODES.includes(v as Mode) ? v as Mode : 'private'
 
