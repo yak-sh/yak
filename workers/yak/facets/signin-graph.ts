@@ -33,6 +33,7 @@ import { Refused } from '@yaks/graph/errors'
 import { after, each } from '@yaks/fp'
 import type { Options } from './store.ts'
 import {
+  type Arrival,
   arriving,
   asked,
   barred,
@@ -73,10 +74,13 @@ type Guess = {
   space?: string
   source?: string
   from?: string
+  arrived?: Arrival['arrived']
 }
 
 // How somebody arrives, by a guess that opened or by an `$arrive`.
-type Arriving = Pick<Guess, 'newcomer' | 'via' | 'session'> & { name?: string }
+type Arriving = Pick<Guess, 'newcomer' | 'via' | 'session' | 'arrived'> & {
+  name?: string
+}
 
 // Every wrong guess a line reads: an address's, or a network's (signin.ts
 // `barred`).
@@ -119,9 +123,9 @@ let arrival = (
   address: string,
   eid: string,
   at: string,
-  { newcomer, via = 'code', session, name }: Arriving,
+  { newcomer, via = 'code', session, name, arrived }: Arriving,
 ): Bundle[] | Promise<Bundle[]> =>
-  after(tx.read(personLine(address)), ([found]) =>
+  after(tx.read(personLine(address, !!arrived)), ([found]) =>
     after(
       newcomer ? tx.read(line`.entity.eid=${newcomer}`) : [],
       ([row]) => {
@@ -138,6 +142,9 @@ let arrival = (
             said ? 'google' : 'fallback',
           ),
           signed_in: stamped(who?.signed_in, at, via),
+          ...arrived && !newcomer && !who?.signed_in && !who?.arrived
+            ? { arrived }
+            : {},
         }
         return after(
           taken ? ending(tx, person.entity.eid) : [],

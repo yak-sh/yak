@@ -23,7 +23,7 @@
 // door does with a refusal is the door's: it answers exactly what an accepted
 // ask answers and mails nothing, because a visible refusal would say whether
 // an address had been asked for.
-import { type Line, line } from '@yaks/query'
+import { type Line, line, sub } from '@yaks/query'
 import { type Bundle, mint as uuid } from '@yaks/graph'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
@@ -525,6 +525,7 @@ export type Arrival = {
   person?: string
   space?: string
   source?: string
+  arrived?: import('./arrival.ts').Arrived
   /** The visitor typing it (`visitor`), whose wrong guesses are counted
    * across every address (`barred`). */
   from?: string
@@ -541,6 +542,7 @@ export type Arrived = {
   session?: SessionSeed
   person: string
   first: boolean
+  recorded?: boolean
   contact?: boolean
   own?: { eid: string; slug: string }
 }
@@ -563,6 +565,7 @@ export let guess = async (
     session,
     browser,
     from,
+    arrived,
   }: Arrival = {},
 ): Promise<Arrived | null> => {
   for (;;) {
@@ -578,6 +581,7 @@ export let guess = async (
           ...(session ? { session } : {}),
           ...(browser ? { browser } : {}),
           ...(from ? { from } : {}),
+          ...(arrived ? { arrived } : {}),
         },
       }])
       return arrivedIn(applied, session, person)
@@ -628,6 +632,7 @@ let arrivedIn = (
   return {
     person: who.entity.eid,
     first: !!signed?.first,
+    ...(who.arrived ? { recorded: true } : {}),
     ...session ? { claim: applied.some((b) => b.browser) } : {},
     ...(session &&
         applied.some((b) => b.entity.eid == session.eid && b.browser_session)
@@ -648,6 +653,7 @@ let arrivedIn = (
 export type Person = PersonName & {
   entity: { eid: string }
   signed_in?: { at?: string; via?: Via; first?: string }
+  arrived?: import('./arrival.ts').Arrived
 }
 
 /**
@@ -675,11 +681,12 @@ export let stamped = (
  * called, and when they last got in. The address is one operand: a local
  * part may hold `|`, `&` or `=`, as mail allows, and bare it would be query
  * text naming someone else. */
-export let personLine = (typed: string) => {
+export let personLine = (typed: string, arrived = false) => {
   let address = canon(typed)
-  return texted(address)
+  let person = texted(address)
     ? line`.person&.phone.number=${address}&?doc&?person_name&?signed_in`
     : line`.person&.email.address=${address}&?doc&?person_name&?signed_in`
+  return arrived ? line`${sub(person)}&?arrived` : person
 }
 
 let personAt = async (store: Meta, typed: string) =>

@@ -208,6 +208,7 @@ import {
   worded,
 } from './newcomer.ts'
 import {
+  type Arrival,
   arrive,
   type Arrived,
   type Ask,
@@ -1014,6 +1015,7 @@ type Landing = {
   proved?: Proved
   session?: SessionSeed
   newcomer?: string
+  recorded?: boolean
   /** Who sent the invitation whose link this is, for one that is. */
   inviter?: string
 }
@@ -1023,7 +1025,8 @@ type Landing = {
 let landed = async (
   req: Request,
   env: Env,
-  { person, own: home, proved, session, newcomer, claim, inviter }: Landing,
+  { person, own: home, proved, session, newcomer, claim, inviter, recorded }:
+    Landing,
   q: string,
   back: string,
   c: Clock = clock(),
@@ -1080,12 +1083,14 @@ let landed = async (
     if (proved.first) {
       step(env, 'signup', req, { who: proved.who })
       ads.after(env, 'signup', req)
-      background(
-        apart(() => cameIn(req, env, person, q, inviter)).then(
-          () => {},
-          (e) => caught(e, { request: 'arrived' }),
-        ),
-      )
+      if (!recorded) {
+        background(
+          apart(() => cameIn(req, env, person, q, inviter)).then(
+            () => {},
+            (e) => caught(e, { request: 'arrived' }),
+          ),
+        )
+      }
     }
   }
   if (!session || claim) {
@@ -1287,8 +1292,15 @@ export let codeCheck = async (
   session?: SessionSeed,
   browser?: string,
   from?: string,
+  arrived?: Arrival['arrived'],
 ): Promise<Arrived | Response> =>
-  await guess(store, address, digest, { newcomer, session, browser, from }) ??
+  await guess(store, address, digest, {
+    newcomer,
+    session,
+    browser,
+    from,
+    arrived,
+  }) ??
     askCode({
       address,
       q,
@@ -1311,6 +1323,7 @@ let proving = (
   newcomer,
   own: arrived.own,
   claim: arrived.claim,
+  recorded: arrived.recorded,
   session: arrived.session,
   proved: { first: arrived.first, who: canon(address), address: true },
 })
@@ -1836,6 +1849,10 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       // sign-in.
       let newcomer = await c.time('credentials', () => arrivingOn(env, req))
       let session = await sessionStart(req, env)
+      let came = arrival(req)
+      let origin = !newcomer && !q && !came?.app && !came?.invite
+        ? arrivedOf(came, 'login')
+        : undefined
       let arrived = await c.time('check', async () =>
         codeCheck(
           meta(env),
@@ -1848,6 +1865,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
           session,
           instrumentEid(session.via),
           await visitor(secret(env), source(req)),
+          origin,
         ))
       if (arrived instanceof Response) return timed(arrived, c)
       return timed(
