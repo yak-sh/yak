@@ -93,15 +93,14 @@ A paid order that cannot be registered is refunded in full.
 
 ## Tools: `domain_attach`, `domain_status`, `domain_detach`
 
-- `domain_attach(app?, hostname, to?)` — provisions the hostname, sets up its
-  mail domain, and returns every record to add in one list: the CNAME and
-  ownership TXT record for the web, then the mail records, each with its full
-  name and exact value, and an MX record's priority. With `app`, the domain is
-  attached to that app; without it, to the space. With `to`, another domain
-  already attached to the same place, this one sends every visitor there instead
-  of serving the place itself. Attaching an attached domain again sets `to`,
-  finishes its mail if that could not be set up before, and restores an
-  attachment from the trash. Only an owner may attach a domain.
+- `domain_attach(app?, hostname, to?)` provisions the hostname and queues mail
+  setup. It lists the CNAME and ownership TXT record for the web alongside any
+  available mail records. With `app`, the domain is attached to that app;
+  without it, to the space. With `to`, another domain already attached to the
+  same place, this one sends every visitor there instead of serving the place
+  itself. Attaching an attached domain again sets `to`, finishes its mail if
+  that could not be set up before, and restores an attachment from the trash.
+  Only an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, how far
   provisioning has progressed, as the four steps that can be outstanding
   (described below), and which of its mail records have arrived. Omit `hostname`
@@ -170,11 +169,11 @@ use the address that received the original letter.
 
 Resend provides five DNS records for the mail domain. Add the DKIM TXT record at
 `resend._domainkey`, an MX and an SPF TXT record at `send`, a CNAME at `rsend`,
-and the receiving MX at the mail domain itself. Copy each name, value and MX
-priority from `domain_attach`. If the mail domain has no DMARC policy, add a TXT
-record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`. See Resend's
-verification status with `domain_status`. If setting up the mail domain failed,
-both tools give the reason. Attaching the domain again retries setup.
+and the receiving MX at the mail domain itself. If `domain_attach` says mail
+setup is pending, use `domain_status` to see the records when they're ready.
+Copy the exact names, values and MX priorities. `domain_status` also reports
+which records Resend has verified. If the mail domain has no DMARC policy, add a
+TXT record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`.
 
 ## Adding the records at each registrar
 

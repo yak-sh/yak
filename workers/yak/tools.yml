@@ -1199,23 +1199,19 @@ domain_attach:
     doing: 'Attaching %{hostname} to %{app}…'
     done: 'Attached %{hostname} to %{app}'
   description: >-
-    Serve a domain the person already owns, example.com instead of
-    yourname.yaks.app, named as hostname. Name an app and that app answers at the root of the
-    domain; leave app out and the whole space answers there, exactly as it
-    does at <space>.yaks.app: the front page at /, every app at /<app>/. A
-    space and each of its apps can have their own domain at the same time.
-    To answer at one address, attach both www.example.com and example.com,
-    the second with to: 'www.example.com', and every visitor to the bare
-    domain is sent to www, path and all; attaching an attached domain again
-    changes only that. The tool registers the hostname here and returns the DNS record the
-    person has to add where their domain is managed, in the response text:
-    type, name, value. Nothing serves until that record is in place at the
-    registrar; domain_status reports when it has arrived. Only the space
-    owner may attach one. Custom domains require the Plus plan unless the space is
-    exempt. If the space is not eligible, the tool returns the plan-settings
-    URL, where paid plans are compared in the space settings, and returns no
-    checkout link; signing in returns the person to that page. No hostname
-    is registered until the space is eligible. Documentation:
+    Attach a hostname the space owner controls. Set app to serve that app at
+    the hostname root, or omit app to serve the whole space. Use the to argument
+    to redirect visitors to another hostname that serves the same space or app. The
+    response includes web DNS records and any mail DNS records already
+    available, with the exact names, values and MX priorities. The first attach
+    queues mail provisioning. If mail is pending, check domain_status for the
+    mail records after provisioning. Mail uses the apex if it has no MX record,
+    and mail.<hostname> if the hostname already takes mail or is below the
+    apex. Attaching again can update the redirect, retry mail setup, or restore
+    a trashed attachment. Only space owners can attach domains. A space needs
+    the Plus plan or an exemption. If the space is ineligible, the tool returns
+    the plan-settings URL and returns no checkout link. Signing in opens plan
+    settings. Hostname registration requires eligibility. Documentation is at
     https://yaks.app/docs/domains.
 domain_status:
   title: Check a domain
@@ -1223,15 +1219,11 @@ domain_status:
     doing: 'Checking %{hostname}…'
     done: 'Checked %{hostname}'
   description: >-
-    How far a domain has come, and what it points at: the space, or one of
-    its apps. Whether the DNS record has arrived, whether Cloudflare has
-    accepted the hostname, and whether the certificate is issued, each
-    reported specifically enough to tell the person what is still waiting on
-    them. It is read from Cloudflare, not from what was last recorded here.
-    Leave hostname out to check every domain in the space. After
-    domain_attach, the record, the hostname and the certificate arrive over
-    a few minutes; nothing needs doing in between. Documentation:
-    https://yaks.app/docs/domains.
+    Check where a hostname points and which DNS, ownership, hostname validation
+    and certificate steps remain. Also see whether mail provisioning is
+    pending, which mail records are available, and which mail records the
+    provider has verified. Omit hostname to check every custom domain in the
+    space. Documentation is at https://yaks.app/docs/domains.
 domain_detach:
   title: Detach a custom domain
   step:
