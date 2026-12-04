@@ -32,12 +32,14 @@ let opening = (
     // The status the server answers a file asked for again with, or null for
     // no answer at all.
     answer?: number | null
+    visibility?: 'visible' | 'hidden'
   } = {},
 ) => {
   let { document, window } = parseHTML(html)
   let state = 'loading'
   Object.defineProperty(document, 'readyState', { get: () => state })
-  Object.defineProperty(document, 'visibilityState', { value: 'visible' })
+  let visibility = o.visibility ?? 'visible'
+  Object.defineProperty(document, 'visibilityState', { get: () => visibility })
   let clock = 0
   let timers: { at: number; fn: () => void; id: number }[] = []
   let ids = 0
@@ -156,6 +158,10 @@ let opening = (
     asked,
     at,
     paint: () => painted = true,
+    show: (state: 'visible' | 'hidden') => {
+      visibility = state
+      document.dispatchEvent(new window.Event('visibilitychange'))
+    },
     parsed: (body?: string) => {
       // As the parser does: after what is there already.
       if (body != null) document.body.insertAdjacentHTML('beforeend', body)
@@ -273,6 +279,38 @@ test('an open that completes without a paint reports and retries once, then show
   equal(second.reports.map((r) => r.message), [
     'The page finished loading but painted nothing',
   ])
+})
+
+// A whole page that never says it painted, on a window as `seen` leaves it
+// after `head` (the window's visibility when the head ran): its screen,
+// reloads and reports 20 s on.
+let unpainted = (
+  body: string,
+  head: 'visible' | 'hidden' = 'visible',
+  seen?: (p: ReturnType<typeof opening>) => void,
+) => {
+  let p = opening(undefined, { visibility: head })
+  seen?.(p)
+  p.parsed(body)
+  p.loaded()
+  p.at(20_000)
+  return [p.screen(), p.reloaded(), p.reports]
+}
+
+test('a page with words or pictures on it is never called blank, though the browser records no paint', () => {
+  equal(unpainted(PAGE), [null, 0, []])
+  equal(unpainted('<img src="/ada.png" alt="">'), [null, 0, []])
+})
+
+test('a page opened hidden, or hidden before it was judged, is not judged by its paint', () => {
+  equal(unpainted('', 'hidden', (p) => p.show('visible')), [null, 0, []])
+  equal(
+    unpainted('', 'visible', (p) => {
+      p.show('hidden')
+      p.show('visible')
+    }),
+    [null, 0, []],
+  )
 })
 
 test('a page that has painted is never covered, however long the rest takes', () => {

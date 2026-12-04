@@ -13,9 +13,12 @@
  * - Both leave by themselves once the page is in whole, parsed with every
  *   stylesheet: the page that came, however late, is never covered. A slow
  *   open is reported by its open timing (@yaks/timing).
- * - A site can retry an open once after a visible window finishes loading
- *   and still paints nothing. It reports the failure and shows a recovery
- *   screen. The page reporter also watches the slow screen for a stall.
+ * - A site can retry an open once after a window visible from its first
+ *   moment finishes loading, still paints nothing, and has nothing on it to
+ *   paint. It reports the failure and shows a recovery screen. A page with
+ *   words or pictures on it is never called blank: a browser that has not
+ *   shown it (a background tab, an app's hidden view) records no paint for
+ *   it. The page reporter also watches the slow screen for a stall.
  * - A script or stylesheet of the site's own that fails before the page has
  *   loaded says the page could not open, over the page where it drew
  *   nothing, else in a line at its foot, and offers Try again. Its reporter
@@ -180,6 +183,15 @@ let SCRIPT = `(o, pages, forgot) => {
   }
   // Painted nothing yet, so far as the browser can say.
   let blank = () => timing ? !painted() : !parsed()
+  // Nothing on the page to paint: hardly any words, and no picture.
+  let bare = () => (document.body?.innerText || '').trim().length <= 80 &&
+    !document.body?.querySelector('img, canvas, svg, video, iframe')
+  // A browser records no first paint for a document hidden when it painted,
+  // so only one visible since its head ran can be judged by its paint.
+  let unseen = document.visibilityState != 'visible'
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState != 'visible') unseen = true
+  })
   // The page in whole: parsed, and every stylesheet in. A loading or slow
   // screen leaves then, by itself, so it never stands over a page that came,
   // however late.
@@ -286,36 +298,28 @@ let SCRIPT = `(o, pages, forgot) => {
   addEventListener('error', heard, true)
   // A blank document may have finished loading without running a needed
   // script. Start the deadline after load, so a slow server is never retried
-  // automatically. Only the visible window can provide paint evidence.
+  // automatically. Only a window visible throughout gives paint evidence.
   let retry = () => {
-    if (!o.retryBlank || !timing || document.readyState != 'complete') return
+    if (!o.retryBlank || !timing || unseen || document.readyState != 'complete') return
     let key = '${BLANK_RETRY}'
     let at = location.pathname + location.search
-    let watch
-    let check = () => {
-      clearTimeout(watch)
-      if (document.visibilityState != 'visible' || navigator.onLine === false) return
-      watch = setTimeout(() => {
-        document.removeEventListener('visibilitychange', check)
-        if (navigator.onLine === false) return
-        let blank = !painted()
-        let first = false
-        try {
-          let retried = sessionStorage.getItem(key) == at
-          if (!blank && retried) sessionStorage.removeItem(key)
-          if (blank && !retried) {
-            sessionStorage.setItem(key, at)
-            first = true
-          }
-        } catch {}
-        if (!blank) return
-        report('The page finished loading but painted nothing')
-        draw('failed')
-        if (first) void again()
-      }, ${SLOW})
-    }
-    document.addEventListener('visibilitychange', check)
-    check()
+    setTimeout(() => {
+      if (unseen || navigator.onLine === false) return
+      let blank = !painted() && bare()
+      let first = false
+      try {
+        let retried = sessionStorage.getItem(key) == at
+        if (!blank && retried) sessionStorage.removeItem(key)
+        if (blank && !retried) {
+          sessionStorage.setItem(key, at)
+          first = true
+        }
+      } catch {}
+      if (!blank) return
+      report('The page finished loading but painted nothing')
+      draw('failed')
+      if (first) void again()
+    }, ${SLOW})
   }
   // As the full reporter does (@yaks/tracker/page.js), a missed file is asked
   // for again, and only one the server refuses is news. One that answers was
@@ -349,10 +353,8 @@ let SCRIPT = `(o, pages, forgot) => {
       }
       return
     }
-    let text = (document.body?.innerText || '').trim()
-    let bare = text.length <= 80 && !document.body?.querySelector('img, canvas, svg, video, iframe')
     clearTimeout(slow)
-    draw(bare ? 'failed' : 'line')
+    draw(bare() ? 'failed' : 'line')
     reportMiss()
   }
   addEventListener('load', () => setTimeout(judge, 0), { once: true })
