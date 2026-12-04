@@ -1,6 +1,7 @@
-import { advancing, DRAFT, MAIN } from '@yaks/git'
+import { advancing, DRAFT, listTrees, MAIN } from '@yaks/git'
 import {
   BadPush,
+  carriedOf,
   importPush,
   namesAt,
   projectCommit,
@@ -15,7 +16,6 @@ import { CallError } from '@yaks/tools/errors'
 import type { App, Space } from './directory.ts'
 import {
   atCommit,
-  atTree,
   held,
   objectsOf,
   refAt,
@@ -101,7 +101,7 @@ let releaseSpace = async (
   ctx: Ctx,
   space: Space,
   { update, objects, read }: Push,
-  importing: Promise<ReadonlyMap<string, Uint8Array<ArrayBuffer>>>,
+  importing: Promise<unknown>,
 ) => {
   let time = timing(ctx)
   await time('reacquire', () => reacquire(ctx, space))
@@ -144,9 +144,12 @@ let releaseSpace = async (
   let finish: (() => Promise<unknown>)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await ctx.dir.apps(space)
-  // What the push said is read from its own objects while they are stored;
-  // what is made of them below (an app's commit, its tree) reads the store.
-  let incoming = await importing
+  // The release is made of what the push carried, in hand, while the push's
+  // objects are stored: its files are listed from them (and the graph for
+  // what it named without carrying), and only each app's own commit, made of
+  // stored objects, waits for the import, beside the release.
+  let carried = carriedOf(objects)
+  let incoming = carried.bytes
   let bySlug = new Map(lookup.filter((a) => !a.trashed).map((a) => [a.slug, a]))
   let targets = [...changes].map(([slug, revisions]) => {
     let app = bySlug.get(slug)
@@ -174,30 +177,42 @@ let releaseSpace = async (
         ])
         let live = served
         let staged = []
+        // Each version's commit follows the one before, once the objects
+        // they are made of are stored.
+        let projected: Promise<string | null> = importing.then(() => parent)
         for (let { tree, commit } of versions) {
-          // The app's own commit is made while its files are read and pinned.
-          let [split, release] = await Promise.all([
+          let made: Promise<string> = projected.then((parent) =>
             time(
               'project',
               () => projectCommit(storage, commit.bytes, tree, parent, app.eid),
-            ),
-            time('tree', () => filesOf(() => atTree(ctx.env, tree)))
-              .then((files) =>
-                time('pin', () =>
-                  pinnedGit(
-                    ctx,
-                    space,
-                    standing,
-                    files,
-                    live,
-                    (sha) =>
-                      incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
-                  ))
+            ).then((split) => split.oid)
+          )
+          made.catch(() => {})
+          projected = made
+          let files = await time(
+            'tree',
+            () =>
+              filesOf(async () =>
+                (await listTrees(
+                  storage.objects,
+                  storage.bytes,
+                  [tree],
+                  carried,
+                ))
+                  .get(tree)!
               ),
-          ])
-          parent = split.oid
+          )
+          let release = await time('pin', () =>
+            pinnedGit(
+              ctx,
+              space,
+              standing,
+              files,
+              live,
+              (sha) => incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
+            ))
           live = release
-          staged.push({ commit, sourceCommit: split.oid, files: release })
+          staged.push({ commit, sourceCommit: made, files: release })
         }
         let fence: string | undefined
         let plans: typeof releases[number] = []
@@ -233,6 +248,8 @@ let releaseSpace = async (
         releases.push(plans)
       })
     }
+    // The space's ref moves only onto stored objects.
+    await time('stored', () => importing)
     let current = await reacquire(ctx, space)
     await time(
       'record_push',

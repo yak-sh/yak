@@ -1733,7 +1733,9 @@ type Released = {
 }
 
 export type DeferredRelease = {
-  sourceCommit: string
+  /** The app's own commit of what this releases, which a push makes beside
+   * the release (git_receive.ts) and the release's record waits for. */
+  sourceCommit: string | Promise<string>
   incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>
   previous?: ReleaseRecord
   fence?: string
@@ -2283,7 +2285,11 @@ let published = async (
   // beside them, and Cloudflare's name for the script this uploaded. The
   // app's live pointer and its move record commit together, once the
   // declaration and the release's index sent above have landed.
-  let [, { files: pinned, index }] = await Promise.all([declare, snapshot])
+  let [, { files: pinned, index }, sourceCommit] = await Promise.all([
+    declare,
+    snapshot,
+    deferred?.sourceCommit,
+  ])
   if (!target && message == null) {
     let live = standing.version
       ? (standing.version == head.newest ? head.files : undefined) ??
@@ -2319,7 +2325,7 @@ let published = async (
       git: ctx.env,
       head,
       view,
-      sourceCommit: deferred?.sourceCommit,
+      sourceCommit,
       releaseEid,
     },
   ]

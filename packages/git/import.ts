@@ -1,7 +1,7 @@
 import { lanes } from '@yaks/fp'
 import { sha256 } from '@yaks/graph/sha256'
 import { commitParts } from './commit.ts'
-import { names } from './index.ts'
+import { type Carried, names } from './index.ts'
 import { type Kind, type Oids } from './oid.ts'
 import type { Obj } from './pack.ts'
 import { preparing, type Repo } from './refs.ts'
@@ -98,19 +98,31 @@ export let importPush = async (
   ])
   let ids = new Map<string, Oids>()
   for (let [id, oid256] of known) ids.set(id, { oid: id, oid256 })
-  let files = new Map<string, Uint8Array<ArrayBuffer>>()
   await preparing(repo, async (git) => {
-    for (let id of ordered) {
-      let object = pushed.get(id)!
-      ids.set(id, await git.receive(object, ids))
-      let { type, bytes } = object
-      if (type == 'blob') {
-        let body = bytes.buffer instanceof ArrayBuffer
-          ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-          : Uint8Array.from(bytes)
-        files.set(sha256(body), body)
-      }
-    }
+    for (let id of ordered) ids.set(id, await git.receive(pushed.get(id)!, ids))
   })
-  return files
+  return carriedOf(pushed).bytes
+}
+
+let bodyOf = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
+  bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : Uint8Array.from(bytes)
+
+/** A push's objects in hand, as @yaks/git/index `listTrees` reads them before
+ * they are stored: each blob's address (the SHA-256 its bytes are kept under)
+ * by its id, and its bytes by that address. */
+export let carriedOf = (
+  pushed: ReadonlyMap<string, Obj>,
+): Carried & { bytes: Map<string, Uint8Array<ArrayBuffer>> } => {
+  let addresses = new Map<string, string>()
+  let bytes = new Map<string, Uint8Array<ArrayBuffer>>()
+  for (let [id, { type, bytes: raw }] of pushed) {
+    if (type != 'blob') continue
+    let body = bodyOf(raw)
+    let address = sha256(body)
+    addresses.set(id, address)
+    bytes.set(address, body)
+  }
+  return { objects: pushed, addresses, bytes }
 }

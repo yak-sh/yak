@@ -359,7 +359,7 @@ export let receivePack = async (
 }
 
 export { BadPush } from './unpack.ts'
-export { importPush } from './import.ts'
+export { carriedOf, importPush } from './import.ts'
 export {
   namesAt,
   projectCommit,

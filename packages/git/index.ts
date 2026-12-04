@@ -135,25 +135,42 @@ export let listFiles = async (
   tree: string,
 ): Promise<Files> => (await listTrees(g, bytes, [tree])).get(tree)!
 
+/** Objects a caller holds in hand (a push's), with each blob's address, the
+ * name its bytes are kept under (`carriedOf`). */
+export type Carried = {
+  objects: ReadonlyMap<string, Obj>
+  addresses: ReadonlyMap<string, string>
+}
+
 /** The files below each of several trees, without reading any file bodies.
  * The trees are walked together, a level at a time, so a directory or file
  * they share is read once: an app's versions share most of theirs, and twenty
- * of them cost about what one does. */
+ * of them cost about what one does. An object `carried` holds is read from
+ * there and not the graph, so a pushed tree lists before it is stored. */
 export let listTrees = async (
   g: Pick<Writes, 'read'>,
   bytes: Blobs,
   trees: string[],
+  carried?: Carried,
 ): Promise<Map<string, Files>> => {
   type Entry = { name: string; oid: string; dir: boolean }
   let shas = new Map<string, string>()
   let entries = new Map<string, Entry[]>()
   let dirs = new Set(trees)
   let next = new Set(trees)
+  let held = (id: string) => carried?.objects.get(id)
   while (next.size) {
     let ids = [...next]
     next = new Set()
+    for (let id of ids) {
+      let address = carried?.addresses.get(id)
+      if (address) shas.set(id, address)
+    }
+    let asked = ids.filter((id) => !held(id))
     let chunks = []
-    for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+    for (let i = 0; i < asked.length; i += 100) {
+      chunks.push(asked.slice(i, i + 100))
+    }
     for (
       let row of (await Promise.all(
         chunks.map((part) =>
@@ -163,10 +180,10 @@ export let listTrees = async (
     ) {
       shas.set(row.entity.eid, String((row[BLOB] as Comp).sha))
     }
-    let missing = ids.find((id) => !shas.has(id))
+    let missing = ids.find((id) => !shas.has(id) && held(id)?.type != 'tree')
     if (missing) throw new Error(`git: missing object ${missing}`)
     await lanes(6)(ids.filter((id) => dirs.has(id)), async (oid) => {
-      let body = await bytes.get(shas.get(oid)!)
+      let body = held(oid)?.bytes ?? await bytes.get(shas.get(oid)!)
       if (!body) throw new Error(`git: missing tree body ${oid}`)
       let children = treeEntries(body).map((child) => ({
         name: child.name,

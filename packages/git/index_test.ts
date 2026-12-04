@@ -11,7 +11,10 @@ import { storage } from '@yaks/sqlite'
 import { mem, spy } from '../sqlite/testing.ts'
 import { COMPAT } from './comp.ts'
 import { index, listFiles, listTrees } from './index.ts'
-import { DIR, FILE, treeEntries } from './tree.ts'
+import { DIR, FILE, sorted, treeBody, treeEntries } from './tree.ts'
+import { carriedOf } from './import.ts'
+import { oid } from './oid.ts'
+import type { Obj } from './pack.ts'
 import {
   AUTHOR,
   COMMITTER,
@@ -186,6 +189,31 @@ test('trees listed together read what they share once', async () => {
   // Three roots, and the two directories under lib/ they all hold.
   assertEquals(bytes.reads() - reads, 5)
   assertEquals(await listFiles(g, bytes, trees[0]), manifests[0])
+})
+
+test('a tree a push carries lists from the push before it is stored', async () => {
+  let { g, git, bytes } = fixture()
+  let lib = { 'lib/a.txt': file(bytes, 'x\n') }
+  let stored = await git.files(lib)
+  let page = new TextEncoder().encode('<h1>new</h1>')
+  let pageOid = await oid('blob', page)
+  let [libEntry] = await children(g, bytes, stored.oid)
+  let root = treeBody(sorted([
+    { name: 'index.html', mode: FILE, oid: pageOid },
+    { name: 'lib', mode: DIR, oid: libEntry.oid },
+  ]))
+  let rootOid = await oid('tree', root)
+  let carried = carriedOf(
+    new Map<string, Obj>([
+      [rootOid, { type: 'tree', bytes: root }],
+      [pageOid, { type: 'blob', bytes: page }],
+    ]),
+  )
+  let listed = (await listTrees(g, bytes, [rootOid], carried)).get(rootOid)
+  assertEquals(listed, {
+    ...lib,
+    'index.html': [...carried.addresses.values()][0],
+  })
 })
 
 test('bytes nothing stored are refused by name', async () => {
