@@ -227,11 +227,13 @@ test('a stalled page returns 504 before tracker intake and cancels the worker on
 test('a shared page timeout correlates both sends within its one deadline', async () => {
   let time = clock()
   let sent: Request[] = []
+  let arrived = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
   let notes: Bundle[] = []
   let retained: Promise<void>[] = []
   let env = envOf(() => ({
     fetch: (req) => {
       sent.push(req)
+      arrived[sent.length - 1]?.resolve()
       return new Promise<Response>(() => {})
     },
   }))
@@ -249,7 +251,11 @@ test('a shared page timeout correlates both sends within its one deadline', asyn
     time,
     { retain: (work) => retained.push(work) },
   )
+  // Each send is awaited before time moves: the way to it is not only
+  // microtasks, so a blind advance can pass the deadline before the first.
+  await arrived[0].promise
   await time.advance(5_000)
+  await arrived[1].promise
   await time.advance(5_000)
   assertEquals((await answer)?.status, 504)
   await Promise.all(retained)
