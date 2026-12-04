@@ -217,18 +217,31 @@ let asking = (b: Bundle) => !!(b.signin as { code?: string } | undefined)?.code
 
 export let plugins = (_host: unknown, options: Options): Plugin[] => [{
   name: 'yak/signin',
-  requests: ['$guess', '$arrive'],
+  requests: ['$guess', '$arrive', '$signinMail'],
   authorize: hook(
-    ['signin', '$guess', '$arrive'],
+    ['signin', '$guess', '$arrive', '$signinMail'],
     (bundles, tx, _err, context) => {
-      if (!bundles.some((b) => b.$guess || b.$arrive || asking(b))) {
+      if (
+        !bundles.some((b) =>
+          b.$guess || b.$arrive || '$signinMail' in b || asking(b)
+        )
+      ) {
         return bundles
       }
-      if (bundles.some((b) => b.$guess || b.$arrive) && !context?.trusted) {
+      if (
+        bundles.some((b) => b.$guess || b.$arrive || '$signinMail' in b) &&
+        !context?.trusted
+      ) {
         throw new Refused('only the platform signs anybody in')
       }
       let now = options.store.now()
       let decide = (b: Bundle): Bundle[] | Promise<Bundle[]> => {
+        let mail = b.$signinMail as { letters?: Bundle[] } | undefined
+        if (
+          '$signinMail' in b && (!asking(b) || !Array.isArray(mail?.letters))
+        ) {
+          throw new Refused('sign-in mail needs a new code and letter rows')
+        }
         // An address another provider vouched for (oidc.ts): whoever wears it
         // arrives as a code that opened would have them, with no code spent.
         if (b.$arrive) {
@@ -334,13 +347,19 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => [{
         }
 
         if (asking(b)) {
-          let s = b.signin as Signin['signin']
+          let { $signinMail, ...code } = b
+          let s = code.signin as Signin['signin']
           return after(
             rows(tx, signinLine(addressOf(s))),
             (all) =>
               after(
                 s.from ? rows(tx, sentFrom(s.from)) : [],
-                (sent) => asked(b, all, now, sent),
+                (sent) => {
+                  let kept = asked(code, all, now, sent)
+                  return $signinMail && mail?.letters && kept.includes(code)
+                    ? [...kept, ...mail.letters]
+                    : kept
+                },
               ),
           )
         }

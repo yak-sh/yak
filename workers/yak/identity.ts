@@ -153,7 +153,7 @@ import {
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { door, taken } from './invite.ts'
-import { bounce, mail, mailable } from './mail.ts'
+import { bounce, letterRows, mailable } from './mail.ts'
 import { type Clock, clock, timed } from './timing.ts'
 import { apart, elapsed, recall, writing } from './lib/hops.ts'
 
@@ -875,22 +875,30 @@ let send = async (
 ) => {
   let { address, ask } = o
   let text = texted(address)
-  // Whom the letter greets and its link, made beside the write it waits on.
-  let greeted = text ? null : met(env, address).catch((e) => {
-    defect(e, { request: 'POST /login (met)' })
-    return false
-  })
-  let link = onceLink(secret(env), {
-    email: address,
-    code: ask.code,
-    q: o.q || undefined,
-    back: o.back || undefined,
-  }, apex(env))
   let kept = false
   try {
+    let session = browserOf(req, env.SESSION_SECRET, env)
+    let letters = text ? [] : await Promise.all([
+      onceLink(secret(env), {
+        email: address,
+        code: ask.code,
+        q: o.q || undefined,
+        back: o.back || undefined,
+      }, apex(env)),
+      met(env, address).catch((e) => {
+        defect(e, { request: 'POST /login (met)' })
+        return false
+      }),
+    ]).then(([link, greeted]) =>
+      letterRows(
+        codeLetter(address, ask.code, link, greeted ? 'back' : 'new', env),
+        env,
+      )
+    )
+    let browser = (await session)?.via
     kept = !!await lodge(meta(env), secret(env), address, ask, o.from, {
-      browser: (await browserOf(req, env.SESSION_SECRET, env))?.via,
-    })
+      browser,
+    }, letters)
     if (!kept) return null
     step(env, 'code_sent', req, { who: address })
     if (text) {
@@ -901,15 +909,7 @@ let send = async (
       })
       return null
     }
-    let [letter] = await mail(env)(
-      codeLetter(
-        address,
-        ask.code,
-        await link,
-        await greeted ? 'back' : 'new',
-        env,
-      ),
-    )
+    let letter = letters.find((b) => b.deliver)!.entity.eid
     // The directory's pool sends it as the write commits; its bounce is read
     // back for a few seconds, which a letter that left or bounced has always
     // had. The pool reported a bounce that was not the address's own.

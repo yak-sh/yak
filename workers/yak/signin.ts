@@ -480,8 +480,9 @@ export let lodge = async (
   ask: Ask,
   from = '',
   scope?: SigninScope,
+  letters: Bundle[] = [],
 ): Promise<string | null> => {
-  let applied = await apply(store, [{
+  let code = {
     entity: { eid: '$code' },
     signin: {
       [key(address)]: canon(address),
@@ -491,8 +492,23 @@ export let lodge = async (
       expires: ask.expires,
       tries: 0,
     },
-  }])
-  return minted(applied).$code ?? null
+  }
+  if (!letters.length) return minted(await apply(store, [code])).$code ?? null
+  try {
+    return minted(await apply(store, [{ ...code, $signinMail: { letters } }]))
+      .$code ?? null
+  } catch (error) {
+    // A directory still on the previous release refused before applying.
+    if (
+      !(error instanceof Error) ||
+      error.message != 'unknown request: $signinMail'
+    ) {
+      throw error
+    }
+    let kept = minted(await apply(store, [code])).$code ?? null
+    if (kept) await apply(store, letters)
+    return kept
+  }
 }
 
 // A typed code spends this browser's codes for the address, and is held to
