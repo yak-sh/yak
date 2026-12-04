@@ -4404,6 +4404,35 @@ export let directoryRows = (rows: {
     // the moment it writes one.
     deploys: async (app: Pick<App, 'eid'>, through?: number) =>
       (await self.deploysOf([app], through)).get(app.eid) ?? [],
+    // Every version of an app, newest first, as its number and the source it
+    // was built from and nothing else: enough to count them, name them and
+    // find what each went out over (versions.ts `deployedOver`) without
+    // reading every manifest. `deploysAt` reads whole the ones a page shows.
+    deployIndex: async (app: Pick<App, 'eid'>) =>
+      (await directoryPages(
+        query,
+        line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.source`,
+        1000,
+      )).map((r) => ({
+        eid: r.entity.eid,
+        version: r.deploy?.version ?? 0,
+        source: r.deploy?.source ?? null,
+      })).sort((a, b) => b.version - a.version),
+    // Those deploys whole, by eid, with their release messages.
+    deploysAt: async (eids: string[]) => {
+      let rows = []
+      for (let i = 0; i < eids.length; i += 100) {
+        rows.push(
+          ...await query(
+            line`.entity.eid=${
+              eids.slice(i, i + 100)
+            }&.deploy&?created&?code_review`,
+          ),
+        )
+      }
+      let held = await commitNotes(rows.map(deployOf))
+      return new Map(held.map((v) => [v.eid, v]))
+    },
     // The list reads the newest messages even when the live pointer rolled
     // back, and reads manifests only when comparing a draft with live.
     deployNotes: async (app: Pick<App, 'eid'>) =>

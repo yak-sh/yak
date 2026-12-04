@@ -334,11 +334,11 @@ export let crossed = (theirs: Version[], was: number, to: number) => {
  * made after a rollback goes out over an older version, so the next number
  * down can be the very version a person already left. Undefined when no move
  * names `live`, or it replaced nothing. */
-export let deployedOver = (
-  all: Version[],
+export let deployedOver = <V extends Pick<Version, 'eid' | 'source'>>(
+  all: V[],
   moves: Switch[],
-  live: Version,
-): Version | undefined => {
+  live: V,
+): V | undefined => {
   let own = moves
     .filter((m) =>
       m.switched?.to == live.eid && m.switched.source == live.source

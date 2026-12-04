@@ -6668,7 +6668,7 @@ let OURS: Row[] = [
         appAdminStanding('app_versions', args),
       )
       let [all, moves] = await Promise.all([
-        versions(ctx.dir, app),
+        ctx.dir.deployIndex(app),
         ctx.dir.switches(app),
       ])
       if (!all.length) {
@@ -6690,12 +6690,13 @@ let OURS: Row[] = [
       // Who moved it, as the person reads it: "you", or the name they go by
       // here, or an agent's for its person (stamps.ts `writers`). An eid is
       // nobody's name.
-      let [files, writers] = await Promise.all([
-        versionSources(ctx, shown),
+      let [whole, writers] = await Promise.all([
+        ctx.dir.deploysAt(shown.map((v) => v.eid)),
         ctx.dir.writers(
           moves.flatMap((m) => m.switched?.by ? [String(m.switched.by)] : []),
         ),
       ])
+      let files = await versionSources(ctx, [...whole.values()])
       let movers = new Map(writers)
       if (ctx.person && movers.has(ctx.person)) movers.set(ctx.person, 'you')
       // The newest KEEP, and the count says how many there are: an app keeps
@@ -6708,8 +6709,9 @@ let OURS: Row[] = [
           }${all.length > KEEP ? `, newest ${KEEP}` : ''}`,
           // Each says what it changed over the version it went out over,
           // which a deploy after a rollback makes older than the number below.
-          ...page.map((v, i) => {
-            let over = deployedOver(all, moves, v)
+          ...page.map((at, i) => {
+            let v = whole.get(at.eid)!
+            let over = deployedOver(all, moves, at)
             let base = over ?? all[i + 1]
             return `- v${v.version}${
               v.version == app.version ? ' (live)' : ''
