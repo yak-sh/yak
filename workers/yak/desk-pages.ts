@@ -3,13 +3,12 @@ import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
 import { deskSide } from './desk-sidebar.ts'
-import { frame, FRAMED } from './frame.ts'
+import { type DeskFrame, deskTemplate, frame, FRAMED } from './frame.ts'
 import { AGENT } from './docs.ts'
 import { Button, Card, Field, Icon } from '@yaks/ui/parts'
 import { icons } from './icons.ts'
 import { createElement as h } from 'react'
 import { LONGEST } from '@yaks/persona/name'
-import { FRAME, TITLE } from '@yaks/ui/navigate'
 import {
   type ConnectionsView,
   connectionsView,
@@ -93,13 +92,6 @@ let deskView = (name: string, view: object, at: DeskPage, content: Kids) =>
 let SECTIONS =
   '.Desk_Content :is(.Card_Title, .Group):not(:is(.Cards, .Modal) *)'
 
-type DeskFrame = {
-  paths: string[]
-  eyebrow?: Kids
-  title?: string
-  content?: Kids
-}
-
 export let deskFrame = (
   at: {
     sidebar: Kids
@@ -126,25 +118,7 @@ export let deskFrame = (
     content: h(
       Stack,
       { className: 'Desk_Body', 'data-contents-root': '' },
-      at.framed?.map(({ paths, eyebrow, title, content }) =>
-        h(
-          'template',
-          { key: paths[0], [FRAME]: paths.join(' ') },
-          h(Head.Page, {
-            className: 'Desk_Head',
-            eyebrow,
-            title: h('span', { [TITLE]: '' }, title),
-          }),
-          h(
-            Shell.Content,
-            {
-              as: Stack,
-              className: ['Desk_Content', at.class].filter(Boolean).join(' '),
-            },
-            content,
-          ),
-        )
-      ),
+      at.framed?.map((f) => deskTemplate(f, { class: at.class })),
       at.head,
       contents({ class: 'Desk_Contents', from: SECTIONS }),
       h(Shell.Content, {

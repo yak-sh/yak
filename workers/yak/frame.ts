@@ -22,9 +22,19 @@
 // (@yaks/platform/friends-dock-view): the dock at the window's corner, and on
 // a phone its launcher in the bar, both drawn from the tab's page graph.
 import { createElement as h, type ReactNode as Kids } from 'react'
-import { Button, Form, Icon, Layer, Shell, Skip, Toolbar } from '@yaks/ui/parts'
+import {
+  Button,
+  Form,
+  Head,
+  Icon,
+  Layer,
+  Shell,
+  Skip,
+  Stack,
+  Toolbar,
+} from '@yaks/ui/parts'
 import { managePath } from '@yaks/platform/routes'
-import { TITLE } from '@yaks/ui/navigate'
+import { FRAME, TITLE } from '@yaks/ui/navigate'
 import { OWN, SCROLL } from '@yaks/web/picture'
 import { icons } from './icons.ts'
 import {
@@ -50,6 +60,47 @@ export type Aside = {
   shut?: boolean
   back: string
   hidden?: boolean
+}
+
+/** A Manage page's frame (@yaks/ui/navigate `FRAME`): the paths whose pages
+ * it stands for, the line over their title, the title (else what the pressed
+ * link names its page), and what shows under it until the page comes. */
+export type DeskFrame = {
+  paths: string[]
+  eyebrow?: Kids
+  title?: string
+  content?: Kids
+}
+
+/** The template a press on a link to one of `at.paths` draws at once, a
+ * Manage page's head over its content, in `body` where the page it stands on
+ * has no `Desk_Body` of its own to draw into (the Operator's). */
+export let deskTemplate = (
+  at: DeskFrame,
+  opts: { class?: string; body?: boolean } = {},
+) => {
+  let kids = [
+    h(Head.Page, {
+      key: 'head',
+      className: 'Desk_Head',
+      eyebrow: at.eyebrow,
+      title: h('span', { [TITLE]: '' }, at.title),
+    }),
+    h(
+      Shell.Content,
+      {
+        key: 'content',
+        as: Stack,
+        className: ['Desk_Content', opts.class].filter(Boolean).join(' '),
+      },
+      at.content,
+    ),
+  ]
+  return h(
+    'template',
+    { key: at.paths[0], [FRAME]: at.paths.join(' ') },
+    opts.body ? h(Stack, { className: 'Desk_Body' }, kids) : kids,
+  )
 }
 
 /** The layout (pages.ts `shell`) of a page drawn in the frame. */

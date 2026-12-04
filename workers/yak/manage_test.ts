@@ -255,6 +255,28 @@ test('a space’s chat pages share a frame, so a press on another conversation d
   )
 })
 
+test('a space’s chat pages hold Manage’s frame, so a press on Manage draws at once', async () => {
+  let res = await get(chatPath(slug))
+  let { document } = parseHTML(await res.text())
+  let frames = [
+    ...document.querySelectorAll<HTMLTemplateElement>(
+      `#content > template[${FRAME}]`,
+    ),
+  ]
+  let apps = managePath('apps', slug)
+  let first = frames.find((t) =>
+    t.getAttribute(FRAME)!.split(' ').some((p) => apps.startsWith(`${p}/`))
+  )?.content
+  assertEquals(
+    [
+      first?.querySelector('.Desk_Head')?.textContent?.includes(slug),
+      first?.querySelector('[role="status"]')?.textContent,
+      !!document.querySelector(`a[data-hold][href="${apps}"]`),
+    ],
+    [true, 'Loading…', true],
+  )
+})
+
 test('Manage uses the platform icons for a space that has a logo', async () => {
   let slug = 'branded-space'
   let eid = await owned(k, them.person, slug)

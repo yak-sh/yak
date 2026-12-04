@@ -57,7 +57,7 @@ import { esc, type Picked, run, script, shell } from './pages.ts'
 import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
-import { frame, FRAMED } from './frame.ts'
+import { deskTemplate, frame, FRAMED } from './frame.ts'
 import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/platform/operator-early-draft'
@@ -1473,7 +1473,7 @@ let talkPage = (
       sub: shown.sub,
       waiting,
       tools: page.app ? showing(page.app) : null,
-      content: [conversationFrame(space), content],
+      content: [conversationFrame(space), manageFrame(space), content],
       contentScroll: page.chat ? 'end' : undefined,
       aside: aside
         ? {
@@ -1522,6 +1522,17 @@ let conversationFrame = (space: Space) =>
       h(Loading, { state: 'conversation' }),
     ),
   )
+
+// What a press on Manage draws at once while its page comes, as a press from
+// one Manage page to another does (desk-pages.ts): the page the tab has not
+// held waits on the server. Behind `conversationFrame`, whose chat paths lie
+// under Manage's and which the first frame to match draws.
+let manageFrame = (space: Space) =>
+  deskTemplate({
+    paths: [`${MANAGE}/${encodeURIComponent(space.slug)}`],
+    eyebrow: space.title || space.slug,
+    content: h(Loading, { state: 'manage' }),
+  }, { body: true })
 
 // Every space's Updates, opened from `space`.
 let allAt = (space: Space) => `${ALL}?in=${encodeURIComponent(space.slug)}`
