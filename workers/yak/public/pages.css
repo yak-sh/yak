@@ -1824,6 +1824,10 @@
       background: var(--surface);
     }
   }
+  .Dock_Friend[data-dock-asking] {
+    background: none;
+    cursor: default;
+  }
   .Dock_Friend:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
@@ -1842,9 +1846,6 @@
     color: var(--muted);
     font-size: var(--small);
     cursor: pointer;
-  }
-  .Dock_Add {
-    justify-self: start;
   }
   .Dock_Ask {
     display: grid;

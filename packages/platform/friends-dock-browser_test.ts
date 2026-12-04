@@ -309,15 +309,19 @@ test('one press on a friend whose messages wait opens their conversation, which 
   equal(d.root.querySelector(`${cy} .Badge`), null)
 })
 
-test('a friend is asked from a press at the top of the list, which opens the box their email goes in', async () => {
+test('a friend is added from a press beside the list’s close, which opens the box their email goes in', async () => {
   let d = await bound()
   d.toggle('open')
-  let body = () => [...d.root.querySelector('.Dock_Body')!.children]
-  equal(body()[0].matches('[data-dock-ask]'), true)
+  let head = d.root.querySelector('.Dock_Head')!
+  equal(
+    !!head.querySelector('[data-dock-ask][aria-label="Add a friend"]'),
+    true,
+  )
   equal(d.root.querySelector('[data-friend-ask]'), null)
   d.press('[data-dock-ask]')
-  equal(body()[1].matches('[data-friend-ask]'), true)
-  equal(body()[2].matches('.Dock_Friends'), true)
+  let body = () => [...d.root.querySelector('.Dock_Body')!.children]
+  equal(body()[0].matches('[data-friend-ask]'), true)
+  equal(body()[1].matches('.Dock_Friends'), true)
   let asked = d.g.watch('.friendAsk')
   let form = d.root.querySelector<HTMLFormElement>('[data-friend-ask]')!
   form.querySelector('input')!.value = 'cy@example.com'
@@ -341,7 +345,10 @@ test('someone asked is listed after the friends, pending until they accept, with
   }]))
   await flush()
   d.toggle('open')
-  equal(text(d.root.querySelector('.Dock_Title')), '1 of 2 online')
+  equal(
+    text(d.root.querySelector('.Dock_Title .Identity_Note')),
+    '1 of 2 online',
+  )
   let di = d.root.querySelector('[data-dock-asking="person-di"]')!
   equal(text(di.querySelector('.Identity_Note')), 'Pending until they accept')
   equal(di.localName == 'button', false)

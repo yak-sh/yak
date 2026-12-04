@@ -84,14 +84,10 @@ export let specimens = (): Specimen[] => [[
         Dock.Head,
         null,
         h(Dock.Title, null, 'Friends'),
+        h(Button, { mod: 'quiet' }, 'Add'),
         h(Button, { mod: 'quiet' }, 'Close'),
       ),
-      h(
-        Dock.Body,
-        null,
-        h(Button, { style: { justifySelf: 'start' } }, 'Add a friend'),
-        'Ann, online now',
-      ),
+      h(Dock.Body, null, 'Ann, online now'),
     ),
     h(
       Dock.Launcher,

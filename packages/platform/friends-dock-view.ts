@@ -5,7 +5,7 @@
  * page. The panel lists each friend, online first, with their last message
  * or when they were last on; pressed, a friend's conversation opens in its
  * place, with a box to write in; and a friend is asked by their email, in
- * a box the press at the top of the list opens.
+ * a box the press beside the list's close opens.
  *
  * It is drawn again from the tab's page graph each time a row moves or the
  * person moves in it (./friends-dock-browser.ts), from what the tab holds,
@@ -27,6 +27,7 @@ import { Icon } from '@yaks/ui/Icon'
 import { Identity } from '@yaks/ui/Identity'
 import { Loading } from '@yaks/ui/Loading'
 import { Modal } from '@yaks/ui/Modal'
+import { closeStyle, iconStyle } from '@yaks/ui/modal-head'
 import { Rows } from '@yaks/ui/Rows'
 import { Transcript } from '@yaks/ui/Transcript'
 // @ts-types="@yaks/ui/lucide"
@@ -225,44 +226,46 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
   )
 }
 
-// Asking someone to be a friend: a press at the top of the list, which
-// opens the box their email goes in under it while `open`.
-let asking = (open: boolean) => [
+// The press in the list's head that opens the box to ask a friend by their
+// email, the close's size beside it.
+let adding = (open: boolean) =>
   h(
     Button,
     {
       type: 'button',
-      className: 'Dock_Add',
+      mod: 'quiet',
+      style: closeStyle,
       'data-dock-ask': '',
+      'data-tip': 'Add a friend',
+      'aria-label': 'Add a friend',
       'aria-expanded': String(open),
       'aria-controls': open ? 'dock-friend-ask' : undefined,
     },
-    glyph(UserPlus),
-    'Add a friend',
-  ),
-  open
-    ? h(
-      Form,
-      { id: 'dock-friend-ask', className: 'Dock_Ask', 'data-friend-ask': '' },
-      h(
-        Composer,
-        null,
-        h(Composer.Field, {
-          id: 'dock-friend-email',
-          name: 'email',
-          type: 'email',
-          required: true,
-          autocomplete: 'off',
-          spellcheck: 'false',
-          placeholder: 'Their yaks.app email',
-          'aria-label': 'Their yaks.app email',
-        }),
-        h(Composer.Send, { type: 'submit' }, 'Add'),
-      ),
-      said(),
-    )
-    : null,
-]
+    h(Icon, { of: UserPlus, style: iconStyle }),
+  )
+
+// The box their email goes in, at the top of the list while open.
+let asking = () =>
+  h(
+    Form,
+    { id: 'dock-friend-ask', className: 'Dock_Ask', 'data-friend-ask': '' },
+    h(
+      Composer,
+      null,
+      h(Composer.Field, {
+        id: 'dock-friend-email',
+        name: 'email',
+        type: 'email',
+        required: true,
+        autocomplete: 'off',
+        spellcheck: 'false',
+        placeholder: 'Their yaks.app email',
+        'aria-label': 'Their yaks.app email',
+      }),
+      h(Composer.Send, { type: 'submit' }, 'Add'),
+    ),
+    said(),
+  )
 
 // Every friend, online first, with what each last said; while the rows are
 // not in yet, that they are coming.
@@ -278,20 +281,21 @@ let list = (
   return [
     h(Modal.Head, {
       as: Dock.Head,
-      title: 'Friends',
-      subtitle: mates.length
-        ? h(
-          Identity.Note,
-          { className: 'Dock_Title' },
-          `${here} of ${mates.length} online`,
-        )
-        : null,
+      title: h(
+        Identity.Text,
+        { className: 'Dock_Title' },
+        h(Identity.Name, null, 'Friends'),
+        mates.length
+          ? h(Identity.Note, null, `${here} of ${mates.length} online`)
+          : null,
+      ),
+      actions: adding(ask),
       close,
     }),
     h(
       Dock.Body,
       null,
-      asking(ask),
+      ask ? asking() : null,
       !friends ? h(Loading, null, 'Finding your friends…') : friends.length
         ? h(
           Rows,
