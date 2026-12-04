@@ -86,12 +86,16 @@ export let importPush = async (
     stack.push({ oid, type, close: true })
     for (let [oid, type] of links(object).reverse()) stack.push({ oid, type })
   }
-  await lanes(6)([...retained], async ([id, type]) => {
-    if (await kind(id) != type) {
-      throw new BadPush(`missing ${type} ${id}`)
-    }
-  })
-  let known = await names(repo.objects, [...retained.keys()])
+  // The objects the push names without carrying are checked while their
+  // other ids are read: neither waits on the other.
+  let [known] = await Promise.all([
+    names(repo.objects, [...retained.keys()]),
+    lanes(6)([...retained], async ([id, type]) => {
+      if (await kind(id) != type) {
+        throw new BadPush(`missing ${type} ${id}`)
+      }
+    }),
+  ])
   let ids = new Map<string, Oids>()
   for (let [id, oid256] of known) ids.set(id, { oid: id, oid256 })
   let files = new Map<string, Uint8Array<ArrayBuffer>>()

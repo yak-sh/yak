@@ -101,7 +101,7 @@ let releaseSpace = async (
   ctx: Ctx,
   space: Space,
   { update, objects, read }: Push,
-  incoming: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
+  importing: Promise<ReadonlyMap<string, Uint8Array<ArrayBuffer>>>,
 ) => {
   let time = timing(ctx)
   await time('reacquire', () => reacquire(ctx, space))
@@ -144,6 +144,9 @@ let releaseSpace = async (
   let finish: (() => Promise<unknown>)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await ctx.dir.apps(space)
+  // What the push said is read from its own objects while they are stored;
+  // what is made of them below (an app's commit, its tree) reads the store.
+  let incoming = await importing
   let bySlug = new Map(lookup.filter((a) => !a.trashed).map((a) => [a.slug, a]))
   let targets = [...changes].map(([slug, revisions]) => {
     let app = bySlug.get(slug)
@@ -172,24 +175,27 @@ let releaseSpace = async (
         let live = served
         let staged = []
         for (let { tree, commit } of versions) {
-          let split = await time(
-            'project',
-            () => projectCommit(storage, commit.bytes, tree, parent, app.eid),
-          )
+          // The app's own commit is made while its files are read and pinned.
+          let [split, release] = await Promise.all([
+            time(
+              'project',
+              () => projectCommit(storage, commit.bytes, tree, parent, app.eid),
+            ),
+            time('tree', () => filesOf(() => atTree(ctx.env, tree)))
+              .then((files) =>
+                time('pin', () =>
+                  pinnedGit(
+                    ctx,
+                    space,
+                    standing,
+                    files,
+                    live,
+                    (sha) =>
+                      incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
+                  ))
+              ),
+          ])
           parent = split.oid
-          let files = await time(
-            'tree',
-            () => filesOf(() => atTree(ctx.env, tree)),
-          )
-          let release = await time('pin', () =>
-            pinnedGit(
-              ctx,
-              space,
-              standing,
-              files,
-              live,
-              (sha) => incoming.get(sha) ?? storage.bytes.get(sha, 'blob'),
-            ))
           live = release
           staged.push({ commit, sourceCommit: split.oid, files: release })
         }
@@ -254,16 +260,21 @@ export let received = async (
 ) => {
   try {
     let time = timing(ctx)
-    let incoming = await time('import', () =>
+    let importing = time('import', () =>
       importPush(
         objectsOf(ctx.env),
         push.update.after,
         push.objects,
         push.kind,
       ))
+    // A space push reads what changed while its objects are stored.
+    importing.catch(() => {})
     if (app) {
+      let incoming = await importing
       await time('stage', () => stageApp(ctx, space, app, push, incoming))
-    } else await time('release', () => releaseSpace(ctx, space, push, incoming))
+    } else {
+      await time('release', () => releaseSpace(ctx, space, push, importing))
+    }
   } catch (error) {
     if (error instanceof Stale) {
       throw new BadPush('a release or branch moved; pull before pushing again')
