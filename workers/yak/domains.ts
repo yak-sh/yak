@@ -41,8 +41,10 @@ import {
   covered,
   dollars,
   find,
+  type Offer,
   type Registry,
   remaining,
+  suggest,
   unavailable,
 } from '@yaks/domains'
 import type {
@@ -58,7 +60,9 @@ import {
   pointed,
   renewal,
 } from '@yaks/platform/domain-settings'
-import { caught } from './defects.ts'
+import { background, caught } from './defects.ts'
+import { running } from './running.ts'
+import { within } from '@yaks/fp'
 import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
@@ -499,22 +503,65 @@ export let registryOf = (env: Env): Registry => {
   }
 }
 
+// A registrar's offer as the Domains page lists it.
+let offered = (o: Offer): DomainOffer =>
+  o.registrable && o.cents != null && o.renews != null
+    ? {
+      name: o.name,
+      first: dollars(o.cents),
+      renewal: dollars(o.renews),
+      cents: o.cents,
+      renews: o.renews,
+    }
+    : { name: o.name, unavailable: sentence(unavailable(o)) }
+
 /** Search from either the owner's page or the connector, using live quotes. */
 export let domainOffers = async (
   env: Env,
   query: string,
-): Promise<DomainOffer[]> =>
-  (await find(registryOf(env), query)).map((o) =>
-    o.registrable && o.cents != null && o.renews != null
-      ? {
-        name: o.name,
-        first: dollars(o.cents),
-        renewal: dollars(o.renews),
-        cents: o.cents,
-        renews: o.renews,
-      }
-      : { name: o.name, unavailable: sentence(unavailable(o)) }
-  )
+): Promise<DomainOffer[]> => (await find(registryOf(env), query)).map(offered)
+
+/** Available domains made from the space's name and its main apps' names
+ * (its front page first), priced live in one registrar check. */
+export let domainSuggestions = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+): Promise<DomainOffer[]> => {
+  let apps = (await dir.apps(space)).filter((a) => !a.trashed)
+    .sort((a, b) => Number(!!b.home) - Number(!!a.home)).slice(0, 2)
+  let words = [space.title, space.slug, ...apps.map((a) => a.title || a.slug)]
+  return (await suggest(registryOf(env), words)).map(offered)
+}
+
+/** The suggestions last read for each space, kept in this place's cache so
+ * a page shows them at once while fresh ones are read. None where no deploy
+ * is named, as in a test kernel, or no cache is. */
+export let keptSuggestions = () => {
+  if (!running()?.id || typeof caches == 'undefined') return
+  let key = (space: string) =>
+    new Request(`https://yaks.app/_domain-suggestions/1/${space}`)
+  let shelf = () => caches.open('DomainSuggestions')
+  return {
+    get: async (space: string) => {
+      let found = await within(shelf().then((c) => c.match(key(space))), 300)
+      return found ? await found.json() as DomainOffer[] : undefined
+    },
+    put: (space: string, offers: DomainOffer[]) =>
+      background(
+        shelf().then((c) =>
+          c.put(
+            key(space),
+            Response.json(offers, {
+              headers: { 'cache-control': 'private, max-age=604800' },
+            }),
+          )
+        ).catch((error) =>
+          caught(error, { request: 'domain suggestions kept' })
+        ),
+      ),
+  }
+}
 
 type Purchase = Awaited<ReturnType<Directory['domainOrders']>>[number]
 

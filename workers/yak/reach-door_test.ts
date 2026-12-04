@@ -78,12 +78,14 @@ import {
   binnedOf,
   domainOffers,
   domainsOf,
+  domainSuggestions,
   settingsEid as spaceEid,
   settingsOf as spaceOf,
   spaceDomains,
   spacePagesWords,
   spaceSettings,
   spaceTrash,
+  suggestionsOf,
 } from '@yaks/platform/space-pages'
 import {
   actedOf,
@@ -513,6 +515,13 @@ test('a tab attaches a domain its person already owns, lists the records to add,
     ) ?? [],
     [],
   )
+})
+
+test('a tab reads the domains suggested for its space, and a stranger nothing', async () => {
+  let space = ada.eids.adas
+  let suggested = suggestionsOf(await rowsOf(ada, domainSuggestions(space)))
+  equal(Array.isArray(suggested?.found), true, JSON.stringify(suggested))
+  equal(await rowsOf(bea, domainSuggestions(space)), [])
 })
 
 test('a tab’s domain search is answered once, by the registrar, with what it came to', async () => {

@@ -236,6 +236,32 @@
         "offers"
       ]
     },
+    "domainSuggest": {
+      "$id": "urn:uuid:6acb5e55-73b1-4c20-8f94-b172a06b3f64",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:4881e08d-7e0c-4f93-8a7f-b86ccc37334e",
+          "type": "string"
+        },
+        "offers": {
+          "$id": "urn:uuid:9655c5f8-c593-42f6-8c9c-b2e23423c80e",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "error": {
+          "$id": "urn:uuid:4b387970-ea2b-4e0d-9478-ac56a5786c09",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space",
+        "offers"
+      ]
+    },
     "restoreBinned": {
       "$id": "urn:uuid:136d7eb5-7ff1-451e-a033-5b8486401068",
       "component": true,

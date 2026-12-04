@@ -19,7 +19,9 @@
  *
  * A domain search's offers are no store's: one row, `domainSearch{asked,
  * query, offers, error}`, answers `domainOffers(query)`, read from
- * the registrar by the page graph's door.
+ * the registrar by the page graph's door. So are the domains suggested for a
+ * space from its name and its apps': one row, `domainSuggest{space, offers,
+ * error}`, answers `domainSuggestions(space)`, read for its owner.
  *
  * The page writes through the graph: a `spaceSettings` row naming the space
  * and what it changes (`logo: null` takes the logo off), and the acts
@@ -135,6 +137,16 @@ export let offersQuery = (asked: string): string | undefined =>
     ? unhex(asked.slice(OFFERS.length))
     : undefined
 
+let SUGGESTED = '.domainSuggest.space='
+
+/** The domains suggested for the space `eid`, read from the registrar. */
+export let domainSuggestions = (eid: string): string => SUGGESTED + eid
+
+/** The space a `domainSuggestions` line asks of, or undefined for another
+ * line. */
+export let suggestedSpace = (asked: string): string | undefined =>
+  asked.startsWith(SUGGESTED) ? asked.slice(SUGGESTED.length) : undefined
+
 export let spacePagesWords: VocabDoc = spacePagesJson as VocabDoc
 
 // A property the row has no word on is left out, as the graph keeps it.
@@ -183,6 +195,17 @@ export let offerRows = (
   }),
 }]
 
+/** The domains suggested for the space `space`, as its row: its offers, or
+ * none and why. */
+export let suggestionRows = (
+  space: string,
+  offers: DomainOffer[],
+  error?: string,
+): Bundle[] => [{
+  entity: { eid: derivedEid(`domainSuggest|${space}`) },
+  domainSuggest: drop({ space, offers: offers.map((o) => drop(o)), error }),
+}]
+
 let ranked = <T extends { rank: number }>(rows: Bundle[], comp: string) =>
   rows.flatMap((r) => r[comp] ? [r[comp] as T] : [])
     .sort((a, b) => a.rank - b.rank)
@@ -216,6 +239,17 @@ export let offersOf = (
     | { offers: DomainOffer[]; error?: string }
     | undefined
   return search && { found: search.offers, error: search.error }
+}
+
+/** What the suggestions `rows` hold came to: their offers, or why there are
+ * none; undefined until they are in. */
+export let suggestionsOf = (
+  rows: Bundle[],
+): { found: DomainOffer[]; error?: string } | undefined => {
+  let row = rows.find((r) => r.domainSuggest)?.domainSuggest as
+    | { offers: DomainOffer[]; error?: string }
+    | undefined
+  return row && { found: row.offers, error: row.error }
 }
 
 let WRITES = [

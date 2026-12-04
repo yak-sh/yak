@@ -105,8 +105,18 @@ import { writes } from '@yaks/member'
 import { personRows, visitDay, visitsRows } from './side.ts'
 import { countsSpace, daySpace } from '@yaks/platform/visit-counts'
 import { sideApps } from '@yaks/platform/side-rows'
-import { offersQuery, spaceLine, spaceWrite } from '@yaks/platform/space-pages'
-import { offersFor, spaceApply, spaceRows } from './space-pages.ts'
+import {
+  offersQuery,
+  spaceLine,
+  spaceWrite,
+  suggestedSpace,
+} from '@yaks/platform/space-pages'
+import {
+  offersFor,
+  spaceApply,
+  spaceRows,
+  suggestedRows,
+} from './space-pages.ts'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { whole } from '@yaks/query'
 import { CallError, refused as toolRefused } from '@yaks/tools/errors'
@@ -230,10 +240,15 @@ export let reachDoor = async (
   }
   // What the door reads as the page asks, once: what no store holds.
   let once = (line: string) =>
-    brokenSpace(line) != undefined || offersQuery(line) != undefined
+    brokenSpace(line) != undefined || offersQuery(line) != undefined ||
+    suggestedSpace(line) != undefined
   let readOnce = async (line: string): Promise<Bundle[]> => {
     let query = offersQuery(line)
     if (query != undefined) return await offersFor(env, query)
+    let suggesting = suggestedSpace(line)
+    if (suggesting != undefined) {
+      return await suggestedRows(env, dir, person, suggesting)
+    }
     let seat = await seatIn(brokenSpace(line)!)
     return seat
       ? await brokenOf(env, dir, seat.space, {

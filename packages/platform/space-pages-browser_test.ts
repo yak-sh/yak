@@ -8,12 +8,14 @@ import {
   binnedRows,
   domainOffers,
   domainRows,
+  domainSuggestions,
   offerRows,
   settingsEid,
   settingsRow,
   spaceDomains,
   spaceSettings,
   spaceTrash,
+  suggestionRows,
 } from './space-pages.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import {
@@ -382,6 +384,53 @@ test('a search watches the registrar’s offers for what was typed', () => {
   )
   equal(shown(root, '[data-search-status]'), ['1 domain available.'])
   equal(root.textContent!.includes('oak.test'), true)
+})
+
+let oak = {
+  name: 'oak.test',
+  first: '$10',
+  renewal: '$12',
+  cents: 1000,
+  renews: 1200,
+}
+let slot = (root: HTMLElement) => root.querySelector('[data-domain-suggested]')!
+
+test('the page opens with a place held for the domains suggested for the space, the last kept shown at once', () => {
+  let drawn = (rows: ReturnType<typeof held>) =>
+    slot(page(spaceView('domains'), rows))
+  let none = drawn(held())
+  equal(none.querySelector('[data-yak-loading]') != null, true)
+  equal(none.classList.contains('Rows-held'), true)
+  let kept = drawn({ ...held(), suggested: suggestionRows(SPACE, [oak]) })
+  equal(kept.textContent!.includes('oak.test'), true)
+  equal(kept.querySelector('[data-yak-loading]') != null, true)
+})
+
+test('the fresh suggestions replace the kept ones, each with Buy, and a search takes their place', () => {
+  let { root, g, submit } = bound({ on: 'domains' })
+  g.set(domainSuggestions(SPACE), suggestionRows(SPACE, [oak]))
+  equal(
+    slot(root).querySelector('[data-domain-buy] button')!.textContent,
+    'Buy · $10',
+  )
+  equal(slot(root).querySelector('[data-yak-loading]'), null)
+  root.querySelector<HTMLInputElement>('#domain-query')!.value = 'elm'
+  submit(root.querySelector('[data-domain-search]')!)
+  equal(root.querySelector('[data-domain-suggested]'), null)
+})
+
+test('suggestions that could not be read say so in their place', () => {
+  let { root, g } = bound({ on: 'domains' })
+  g.set(
+    domainSuggestions(SPACE),
+    suggestionRows(SPACE, [], 'Domain suggestions are unavailable right now.'),
+  )
+  equal(
+    slot(root).textContent!.includes(
+      'Domain suggestions are unavailable right now.',
+    ),
+    true,
+  )
 })
 
 test('until each row is in, the page stays as the server drew it', () => {

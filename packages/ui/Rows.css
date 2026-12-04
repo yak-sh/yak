@@ -266,3 +266,10 @@
 .Rows_Item[hidden] {
   display: none;
 }
+
+/* A list whose place is held before its rows arrive, as tall as a handful
+   of them, so what loads into it moves nothing after it. */
+.Rows-held {
+  min-height: calc(6 * var(--tap));
+  align-content: start;
+}

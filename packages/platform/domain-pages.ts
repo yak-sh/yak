@@ -12,6 +12,7 @@ import {
   Select,
   Stack,
 } from '@yaks/ui/parts'
+import { Answer } from '@yaks/ux'
 import { copyable } from './page-parts.ts'
 import { DOMAIN_RENEWAL } from './plans.ts'
 import { amount } from './price.ts'
@@ -142,6 +143,31 @@ export let offers = (
       ),
     ),
   ]
+
+// Domains made from the space's name and its apps', in a place as tall as a
+// handful of them from the start, so what loads into it moves nothing.
+let suggestions = (
+  path: string,
+  suggested: NonNullable<DomainPage['suggested']>,
+  checkout: boolean,
+) =>
+  h(
+    Rows,
+    { as: 'div', mod: 'held', 'data-domain-suggested': '' },
+    h(Rows.Note, null, 'Available for this space'),
+    h(Answer<DomainOffer>, {
+      answered: {
+        rows: suggested.found,
+        ready: suggested.ready,
+        refused: suggested.error,
+      },
+      empty: 'Nothing available from this space’s names. Search for one above.',
+      loading: 'Finding domains for this space…',
+      name: 'domain suggestions',
+      failed: 'Suggestions could not load.',
+      children: (rows) => offers(path, rows, checkout),
+    }),
+  )
 
 let option = (id: string, name: string, current: string) =>
   h('option', { value: id, selected: id == current }, name)
@@ -345,6 +371,8 @@ export type DomainPage = {
   search?: string
   found?: DomainOffer[]
   error?: string
+  /** The domains suggested for the space, from its name and its apps'. */
+  suggested?: { found: DomainOffer[]; error?: string; ready: boolean }
   checkout: boolean
   canBuy: boolean
   renewed?: string
@@ -509,6 +537,9 @@ export let domainsPage = (
           ? offers(path, page.found, page.canBuy && page.checkout, page.error)
           : null,
       ),
+      page.search || !page.suggested
+        ? null
+        : suggestions(path, page.suggested, page.canBuy && page.checkout),
     ),
   ]
 }

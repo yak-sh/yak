@@ -47,6 +47,7 @@ import {
   offersOf,
   settingsOf,
   type SpaceSettings,
+  suggestionsOf,
 } from './space-pages.ts'
 import type { Domain } from './domain-pages.ts'
 import { appsOf } from './side-rows.ts'
@@ -79,6 +80,9 @@ export type SpaceRows = {
   domains?: Domain[]
   binned?: Binned[]
   search?: Search
+  /** The domains suggested for the space so far, and whether the fresh
+   * ones are in. */
+  suggested?: { found: DomainOffer[]; error?: string; ready: boolean }
   notes?: Notes
 }
 
@@ -90,6 +94,10 @@ export type Held = {
   apps: Bundle[]
   page?: Bundle[]
   offers?: Bundle[]
+  /** The domains suggested for the space: the last kept, then fresh. */
+  suggested?: Bundle[]
+  /** Whether `suggested` is the fresh answer, not the last kept. */
+  suggestedFresh?: boolean
   query?: string
   notes?: Notes
   restoring?: Set<string>
@@ -119,6 +127,11 @@ export let heldRows = (view: SpaceView, held: Held): SpaceRows | undefined => {
     domains: domainsOf(page),
     binned: binnedOf(page).filter((b) => !held.restoring?.has(b.item)),
     search,
+    suggested: {
+      found: [],
+      ...held.suggested && suggestionsOf(held.suggested),
+      ready: !!held.suggestedFresh,
+    },
     notes,
   }
 }
@@ -433,6 +446,7 @@ export let spacePageView = (view: SpaceView, rows: SpaceRows) =>
       search: rows.search?.query,
       found: rows.search?.found,
       error: rows.search?.error,
+      suggested: rows.suggested,
       checkout: !!view.checkout,
       canBuy: rows.settings.included,
       renewed: view.renewed,

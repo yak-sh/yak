@@ -377,3 +377,56 @@ export let find = async (
   )
   return names.flatMap((name) => checked.get(name) ?? [])
 }
+
+/** A name as a domain label: its letters and digits, run together, or
+ * nothing when none are left (`Wren's Bakery` is `wrensbakery`). */
+let labelOf = (name: string) => {
+  let label = name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '')
+    .slice(0, 63)
+  return LABEL.test(label) ? label : ''
+}
+
+/** Available names made from `words` (a space's name, its apps' names), each
+ * word under each ending a person most often wants, priced in one check of
+ * at most 20 names: the first `limit` that can be bought, in the order the
+ * words came.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let asked: string[][] = []
+ * let registry = {
+ *   check: (names: string[]) => {
+ *     asked.push(names)
+ *     return Promise.resolve(names.map((name) => ({
+ *       name,
+ *       registrable: !name.endsWith('.com'),
+ *       cents: 1000,
+ *       renews: 1200,
+ *     })))
+ *   },
+ * } as unknown as Registry
+ * assertEquals(
+ *   (await suggest(registry, ["Wren's Bakery", 'wrens bakery'], 2))
+ *     .map((o) => o.name),
+ *   ['wrensbakery.net', 'wrensbakery.org'],
+ * )
+ * assertEquals(asked, [
+ *   ['com', 'net', 'org', 'app', 'dev', 'co'].map((e) => `wrensbakery.${e}`),
+ * ])
+ * ```
+ */
+export let suggest = async (
+  registry: Registry,
+  words: string[],
+  limit = 5,
+): Promise<Offer[]> => {
+  let labels = [...new Set(words.map(labelOf).filter(Boolean))]
+  let names = labels.flatMap((l) => ENDINGS.map((e) => `${l}.${e}`))
+    .slice(0, 20)
+  if (!names.length) return []
+  let checked = new Map(
+    (await registry.check(names)).map((o) => [o.name, sold(o)]),
+  )
+  return names.flatMap((n) => checked.get(n) ?? [])
+    .filter((o) => o.registrable && o.cents != null).slice(0, limit)
+}

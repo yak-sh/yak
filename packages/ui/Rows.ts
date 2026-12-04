@@ -5,7 +5,9 @@
  * on it, at the far side. A list of things to pick from holds its `Tile`s directly, each
  * pressed to pick it, the one picked `on`. `Rows-nested` hangs the list off
  * what it belongs to, indented under a rule. `Rows-quiet` is a list of what
- * is kept but no longer live (archived), muted, its links too.
+ * is kept but no longer live (archived), muted, its links too. `Rows-held`
+ * holds its place, as tall as a handful of rows, before its rows arrive, so
+ * what loads into it moves nothing after it.
  *
  * `Rows-ordered` is a list put in order by dragging its rows: a row that can
  * be picked up says so under the pointer, and the row a dragged one would
@@ -284,6 +286,15 @@ export let specimens = (): Specimen[] => [
   ],
   ['Rows-nested', h(Rows, { mod: 'nested' }, row('C-3', 'a comment'))],
   ['Rows-quiet', h(Rows, { mod: 'quiet' }, row('I-4', 'an archived belief'))],
+  [
+    'Rows-held',
+    h(
+      Rows,
+      { mod: 'held' },
+      h(Rows.Note, null, 'Available for this space'),
+      row('oakmeadow.com', '$10 first year'),
+    ),
+  ],
   [
     'Rows-ordered, Line, Detail, Item-before',
     h(

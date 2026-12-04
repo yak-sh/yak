@@ -23,6 +23,7 @@ import {
   spaceLine,
   spaceSettings,
   spaceTrash,
+  suggestionRows,
 } from '@yaks/platform/space-pages'
 import type { Held, SpacePage } from '@yaks/platform/space-pages-view'
 import { sideApps } from '@yaks/platform/side-rows'
@@ -35,7 +36,9 @@ import { chooseDomain } from './domain-renewal.ts'
 import {
   checkDomains,
   domainOffers,
+  domainSuggestions,
   included,
+  keptSuggestions,
   ownedDomains,
   pointDomain,
 } from './domains.ts'
@@ -143,7 +146,7 @@ export let spaceHeld = async (
   query: string,
 ): Promise<Held> => {
   let searching = page == 'domains' && query ? query : undefined
-  let [settings, apps, rows, offers] = await Promise.all([
+  let [settings, apps, rows, offers, kept] = await Promise.all([
     spaceRows(env, dir, person, spaceSettings(eid)),
     personRows(dir, person, sideApps(eid), env),
     page == 'domains'
@@ -152,8 +155,45 @@ export let spaceHeld = async (
       ? spaceRows(env, dir, person, spaceTrash(eid))
       : undefined,
     searching ? offersFor(env, searching) : undefined,
+    page == 'domains'
+      ? keptSuggestions()?.get(eid).catch(() => undefined)
+      : undefined,
   ])
-  return { settings, apps, page: rows, offers, query: searching }
+  return {
+    settings,
+    apps,
+    page: rows,
+    offers,
+    query: searching,
+    ...kept ? { suggested: suggestionRows(eid, kept) } : {},
+  }
+}
+
+/** The domains suggested for the space `eid`, for its owner `person`, as
+ * rows: read fresh from the registrar and kept for the page's next opening;
+ * none, and why, when they could not be read. Nothing for anyone else. */
+export let suggestedRows = async (
+  env: Env,
+  dir: Directory,
+  person: string,
+  eid: string,
+): Promise<Bundle[]> => {
+  let mine = await owned(dir, person, eid)
+  if (!mine) return []
+  try {
+    let offers = await domainSuggestions(env, dir, mine.space)
+    keptSuggestions()?.put(eid, offers)
+    return suggestionRows(eid, offers)
+  } catch (e) {
+    if (!(e instanceof CallError)) {
+      caught(e, { request: 'suggest domains', space: mine.space.slug })
+    }
+    return suggestionRows(
+      eid,
+      [],
+      'Domain suggestions are unavailable right now.',
+    )
+  }
 }
 
 /** The domains the registrar offers for `query`, as rows: none, and why,

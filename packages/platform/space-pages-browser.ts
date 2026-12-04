@@ -12,7 +12,10 @@
  * each saying what it came to where it was pressed. Attach writes
  * `attachDomain` for a domain the person already owns; while any domain is
  * still setting up, the page asks how far it has come (`checkDomain`) every
- * `CHECKS`, and its records and status move as it does. A search watches the
+ * `CHECKS`, and its records and status move as it does. Domains made from
+ * the space's names are asked for as the page opens (`domainSuggestions`):
+ * the last ones the server kept show at once, and the fresh ones replace
+ * them. A search watches the
  * registrar's offers for what was typed (`domainOffers`); Buy and Renew go to
  * the payment provider's checkout.
  *
@@ -39,6 +42,7 @@ import { sideApps, sideWords } from './side-rows.ts'
 import {
   domainOffers,
   domainsOf,
+  domainSuggestions,
   settingsEid,
   settingsOf,
   type SettingsWrite,
@@ -153,7 +157,10 @@ export let bindSpace = (
     settings: graph.watch(spaceSettings(space)),
     apps: graph.watch(sideApps(space)),
     ...view.page == 'domains'
-      ? { page: graph.watch(spaceDomains(space)) }
+      ? {
+        page: graph.watch(spaceDomains(space)),
+        suggested: graph.watch(domainSuggestions(space)),
+      }
       : view.page == 'trash'
       ? { page: graph.watch(spaceTrash(space)) }
       : {},
@@ -172,6 +179,8 @@ export let bindSpace = (
       apps: watches.apps.value,
       page: watches.page?.value,
       offers: offers?.value,
+      suggested: watches.suggested?.value,
+      suggestedFresh: watches.suggested?.ready,
       ...state,
     })
     for (let form of root.querySelectorAll<SavingForm>('form[data-save]')) {
