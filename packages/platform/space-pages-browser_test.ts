@@ -356,7 +356,7 @@ test('a domain stuck says what is wrong in a sentence', () => {
 
 test('while a domain sets up the page asks how far it has come, and stops once it serves', async () => {
   using time = new FakeTime()
-  let { g } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
+  let { root, g } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
   await time.tickAsync(CHECKS)
   equal(acts(g), [[{ checkDomain: { space: SPACE } }]])
   g.set(
@@ -365,6 +365,10 @@ test('while a domain sets up the page asks how far it has come, and stops once i
   )
   await time.tickAsync(CHECKS * 3)
   equal(acts(g).length, 1)
+  equal(
+    /\b0\b/.test(root.querySelector('[data-owned-domain]')!.textContent!),
+    false,
+  )
 })
 
 test('a search watches the registrar’s offers for what was typed', () => {

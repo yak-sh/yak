@@ -224,13 +224,13 @@ let setup = (domain: Domain) => [
     `${domain.problem} Check that the records below match exactly.`,
   ),
   domain.hint && h(Rows.Meta, null, domain.hint),
-  web(domain).length && dnsRecords(web(domain)),
-  mailed(domain).length && h(
+  web(domain).length > 0 && dnsRecords(web(domain)),
+  mailed(domain).length > 0 && h(
     Rows.Meta,
     null,
     'To send and receive mail at this domain, add these records too.',
   ),
-  mailed(domain).length && dnsRecords(mailed(domain)),
+  mailed(domain).length > 0 && dnsRecords(mailed(domain)),
 ]
 
 let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
