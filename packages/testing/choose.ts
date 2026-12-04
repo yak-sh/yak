@@ -22,7 +22,7 @@ import { tested } from './find.ts'
 import { plan, sweep } from './load.ts'
 import { naming } from './names.ts'
 
-/** What a run chose: the key of each file it was given, those it runs,
+/** What a run chose: the key of each runtime consumer of the change, those it runs,
  * whether those import any of `paths` (true when the graph could not say),
  * and what a file read as this version of it last passed, where that is
  * known: another version's reads are not this one's. */
@@ -165,19 +165,11 @@ export let choose = async (
         read: () => undefined,
       }
     }
-    let common = new Map(
-      await Promise.all(
-        kinds.map(async (k) =>
-          [k, await shared(s, also(k), k, runner)] as const
-        ),
-      ),
-    )
     let keys = new Map<string, string>()
-    for (let f of files) {
-      keys.set(
-        f,
-        await key(s, common.get(kind(f))!, plans.get(f) ?? f, f, true),
-      )
+    let common = new Map<string, Promise<string>>()
+    let basis = (k: string) => {
+      if (!common.has(k)) common.set(k, shared(s, also(k), k, runner))
+      return common.get(k)!
     }
     let before = all ? new Set<string>() : passed()
     let run: string[] = []
@@ -205,7 +197,15 @@ export let choose = async (
           true,
         )
       ) continue
-      if (!before.has(await proof(s, keys.get(f)!, reads(f), true))) {
+      let digest = await key(
+        s,
+        await basis(kind(f)),
+        plans.get(f) ?? f,
+        f,
+        true,
+      )
+      keys.set(f, digest)
+      if (!before.has(await proof(s, digest, reads(f), true))) {
         run.push(f)
       }
     }

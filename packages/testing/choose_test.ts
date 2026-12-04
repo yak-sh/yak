@@ -33,10 +33,11 @@ let importing = async (tests: string[], indirect: string[] = []) => {
     })))!
 }
 
-test('selection uses the supplied command snapshot and retains dependency keys', async () => {
-  let s = await importing(['a_test.ts'])
+test('selection uses the supplied command snapshot and keys the files it reaches', async () => {
+  let files = ['a_test.ts', 'unrelated_test.ts']
+  let s = await importing(files.slice(0, 1))
   let asked: string[][] = []
-  let selected = await choose(['a_test.ts'], {
+  let selected = await choose(files, {
     changed: ['a.ts'],
     all: true,
     inspect: (paths) => {
@@ -44,10 +45,10 @@ test('selection uses the supplied command snapshot and retains dependency keys',
       return Promise.resolve(s)
     },
   })
-  equal(asked, [['a_test.ts']])
+  equal(asked, [files])
   equal(selected.run, ['a_test.ts'])
   equal(selected.reaches(['a.ts']), true)
-  equal(selected.keys.size, 1)
+  equal([...selected.keys.keys()], ['a_test.ts'])
 })
 
 test('what a file read is known only as this version of it read it, not as another did', async () => {
