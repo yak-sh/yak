@@ -120,9 +120,10 @@ that is already live, and for Options.
 
 Pass an open draft id as `draft` to choose a draft. Omit it to preview this
 conversation's only current draft or the app's only current draft. Use
-`released: true` to preview the live app. A released or discarded draft id is
-closed. When no draft is open, an `app_files` write without `draft` opens a new
-one.
+`released: true` to preview the live app. Wait for `app_deploy` to report
+success before previewing a new release. During deployment the previous release
+may still serve. A released or discarded draft id is closed. When no draft is
+open, an `app_files` write without `draft` opens a new one.
 
 `path: 'about/'` opens another page. `wait` is milliseconds after
 DOMContentLoaded to capture asynchronous rendering and diagnostics, from 0 to

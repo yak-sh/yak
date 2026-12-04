@@ -517,9 +517,11 @@ app_preview:
     this conversation's only current draft or the app's only current draft.
     When no current draft is open, the preview shows the released app at its
     own address with its live data and says so. Pass draft: null or
-    released: true to open the released app directly, for example after
-    app_deploy or after writing rows. Released or discarded draft ids are
-    closed. When no draft is open, an app_files write without draft opens one.
+    released: true to open the released app directly. To check a new release,
+    wait for app_deploy to report success, then call app_preview in a separate
+    step. During deployment the previous release may still serve. Released or
+    discarded draft ids are closed. When no draft is open, an app_files write
+    without draft opens one.
     Returns the address, a PNG
     screenshot the client displays, visible text and control selectors, and console
     messages, JavaScript errors, the page's HTTP status, whether the page fits

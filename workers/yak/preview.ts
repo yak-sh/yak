@@ -1319,7 +1319,20 @@ let released = async (
     steps,
     screenshot,
     scroll: !steps.length,
-  }, true)
+  }, true).catch((error) => {
+    if (!(error instanceof CallError) || error.code != 'browser_wait_expired') {
+      throw error
+    }
+    throw new CallError(
+      error.code,
+      error.summary,
+      [
+        error.detail,
+        `Live release at the start of this call: ${space.slug}/${app.slug} v${app.version}. ` +
+        'If you are checking a new release, wait for app_deploy to report success before retrying.',
+      ].filter(Boolean).join('\n'),
+    )
+  })
   let scroll = shot.diagnostics.scroll
   if (scroll && scroll.blocking > SCROLL_BUDGET) {
     let page = new URL(at).pathname.slice(0, 250)

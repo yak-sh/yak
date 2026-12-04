@@ -107,7 +107,7 @@ export let tools = [worded(
         released: {
           type: 'boolean',
           description:
-            'true opens the released app at its own address with its live data, as a visitor sees a public app and as you see a private one, instead of the draft; check a page with it after app_deploy or after writing rows',
+            'true opens the released app with live data, as a visitor sees a public app and as you see a private one. To check a new release, wait for app_deploy to report success before calling app_preview.',
         },
         keep: {
           type: 'boolean',

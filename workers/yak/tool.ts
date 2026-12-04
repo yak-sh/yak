@@ -24,6 +24,7 @@ import {
   appList,
   closestApps,
   fileAppMatches,
+  fileTrashNext,
   firstDeploy,
   rankedApps,
   RESERVED,
@@ -348,11 +349,9 @@ export let notMember = async (
       (choices.length
         ? `Retry with ${choices.sort().join(' or ')} as the target. `
         : '') +
-      `${await yours(
-        ctx,
-        seats,
-        fileAdvice,
-      )} To get access to ${space.slug}, ask an owner to invite you with member_add ` +
+      `${await yours(ctx, seats, fileAdvice)} ` +
+      'If you have access through another account, reconnect with that account. ' +
+      `To get access to ${space.slug}, ask an owner to invite you with member_add ` +
       JSON.stringify({
         space: space.slug,
         email: '<your sign-in email>',
@@ -402,7 +401,7 @@ export let noApp = async (
   slug: unknown,
   apps?: App[],
   retained = false,
-  build?: { write: boolean; create: boolean },
+  build?: { write: boolean; create: boolean; fileTarget?: boolean },
 ) => {
   let here = (apps ?? await ctx.dir.apps(space))
     .filter((a) => a.space == space.eid)
@@ -413,7 +412,21 @@ export let noApp = async (
       let ids = drafts.get(app.eid)!
       return ids.length ? [restoreDrafts(space.slug, app, ids)] : []
     })
-    if (recover.length) return refuse('conflict', recover.join('\n'))
+    if (recover.length) {
+      return new CallError(
+        'conflict',
+        recover.join('\n'),
+        build?.fileTarget ? fileTrashNext(`${space.slug}/${slug}`) : undefined,
+      )
+    }
+    if (build?.fileTarget && kept.length == 1) {
+      let at = `${space.slug}/${kept[0].slug}`
+      return new CallError(
+        'conflict',
+        inTrash(at, kept[0].eid),
+        fileTrashNext(at),
+      )
+    }
   }
   let active = here.filter((a) => !a.trashed)
   let held = rankedApps(String(slug), active.map((a) => a.slug))
@@ -926,6 +939,7 @@ let awake = async (
   who: Who,
   app?: App,
   preview = false,
+  fileTarget?: string,
 ) => {
   if (space.trashed) {
     // Administrative app access can stand in for an owner seat on the app
@@ -933,17 +947,24 @@ let awake = async (
     let role = who.administrative
       ? await ctx.dir.role(space, ctx.person)
       : who.role
-    let hint = preview && role != 'owner'
-      ? `ask an owner to call space_restore(space: '${space.slug}'), then retry app_preview`
+    let restore = `space_restore(space: '${space.slug}')`
+    let hint = (preview || fileTarget) && role != 'owner'
+      ? `ask an owner to call ${restore}${
+        preview ? ', then retry app_preview' : ''
+      }`
       : spaceRestoreHint(space.slug, role == 'owner')
     throw new CallError(
       'conflict',
       `${space.slug} is in the trash — ${hint}`,
-      preview && role == 'owner' ? 'Then retry app_preview.' : undefined,
+      fileTarget
+        ? fileTrashNext(`${space.slug}/${fileTarget}`)
+        : preview && role == 'owner'
+        ? 'Then retry app_preview.'
+        : undefined,
     )
   }
   if (app?.trashed) {
-    throw refuse('conflict', inTrash(`${space.slug}/${app.slug}`))
+    throw refuse('conflict', inTrash(`${space.slug}/${app.slug}`, app.eid))
   }
 }
 
@@ -1239,12 +1260,18 @@ async function reached(
         slug,
         !!files,
       )
-      if (files?.preview && space.trashed) {
-        await awake(scope, space, who, undefined, true)
+      if (files && space.trashed) {
+        await awake(
+          scope,
+          space,
+          who,
+          undefined,
+          !!files.preview,
+          files.preview ? undefined : target?.slug ?? slug,
+        )
       }
       if (refused) throw refused
       if (!app || app.space != space.eid) {
-        if (files?.allowMissing) await awake(scope, space, who)
         let missing = await noApp(
           scope,
           space,
@@ -1253,6 +1280,7 @@ async function reached(
           trash,
           advice && {
             write,
+            fileTarget: files && !files.allowMissing,
             create: writes(
               who.administrative
                 ? page?.role ?? await scope.dir.role(space, ctx.person)
@@ -1264,6 +1292,22 @@ async function reached(
           return { space, app: null, who, store: undefined }
         }
         throw missing
+      }
+      if (files && !files.preview && app.trashed) {
+        let at = `${space.slug}/${app.slug}`
+        let current = roster
+          ? roster.find((other) => other.slug == app.slug && !other.trashed)
+          : await scope.dir.app(space, app.slug)
+        throw new CallError(
+          'conflict',
+          inTrash(at, app.eid),
+          fileTrashNext(
+            at,
+            current && !current.trashed
+              ? { space: space.slug, app: current.slug }
+              : undefined,
+          ),
+        )
       }
       await awake(scope, space, who, trash ? undefined : app)
       admitted(ctx, space, who, who.guest ? [app] : page?.roster)

@@ -2222,10 +2222,12 @@ let served = (space: Space, app: App, env: HostEnv) => ({
  * the store (tool.ts `awake`), and a store asleep in the trash says it to
  * whatever reaches it anyway (graph.ts `#missing`), told its address on every
  * request (`served`). Without an address it can only say where it is. */
-export let inTrash = (at?: string | null) => {
+export let inTrash = (at?: string | null, eid?: string) => {
   let [space, app] = at?.split('/') ?? []
   return app
-    ? `${at} is in the trash — app_restore(space: '${space}', app: '${app}') brings it back`
+    ? `${at} is in the trash — app_restore(space: '${space}', app: '${
+      eid ?? app
+    }') brings it back`
     : 'this app is in the trash — app_list lists the trash, and app_restore brings an app back'
 }
 

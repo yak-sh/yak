@@ -38,6 +38,19 @@ let appSlug = (name: string) =>
 export let appList = (space?: string): string =>
   space ? `app_list(space: '${space}')` : 'app_list()'
 
+/** Next steps for file operations refused because their target is in the trash. */
+export let fileTrashNext = (
+  target: string,
+  live?: { space: string; app: string },
+): string =>
+  (live
+    ? `If you meant the current app, retry with ${
+      JSON.stringify(live)
+    } as the target. `
+    : '') +
+  `Skip ${target} in a batch. To work on it, wait until it is restored before retrying. ` +
+  `Use ${appList()} to find another active app.`
+
 /** The calls for a new app, starting with a staged index.html. */
 export let firstDeploy = (space: string, slug: string): string =>
   `For a first deploy in ${space}, create the app and its starter file with app_new ` +

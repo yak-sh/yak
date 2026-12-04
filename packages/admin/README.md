@@ -31,6 +31,10 @@ no account list, login, logout, use, whoami or generic tool verb, and no
 `--owner` or `--admin` flags. Connector and app commands use the CLI's ordinary
 command path with the same optional `--as`.
 
+`yak app_list` without `--space` shows the spaces the selected account can open.
+On the shared box, `yak app_list --space checks --as checks` uses the account
+that holds a seat in `checks`.
+
 `yak admin model` reads the model every yaks.app Operator runs on, and
 `yak admin model <O- id or name> [--provider <name>]` sets it from the next
 turn, with no deploy: this graph's row of the model is copied whole to the
@@ -40,6 +44,24 @@ first, so this graph's row stays the one source.
 
 `yak admin house <space> [on|off]` reads or sets whether a space sells as the
 house, on the platform's own Stripe account (workers/yak/sell.ts `houses`).
+
+## Inventory for file migrations
+
+Use the platform directory to select released apps in active spaces. An app can
+retain its files and release version after its space goes into the trash. Join
+through `app.space` for the current space address.
+
+```sh
+yak admin query yak/platform \
+  '.app.version>0&!trashed&.app.space.space&!app.space.trashed&.fields=app.slug,app.space.space.slug' \
+  --as admin@bot.yak.sh
+```
+
+With `app_list`, take `apps` only from entries whose `trashed` field is null in
+`value.spaces`. Keep each file call's errors. If a space goes into the trash
+while a migration is running, skip its remaining apps.
+
+## Permissions
 
 Store queries, writes, uploads, fee, house, model, client, tunnel and migration
 requests send the chosen connection's bearer. The platform checks that account's

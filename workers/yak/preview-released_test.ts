@@ -348,6 +348,8 @@ test('an expired preview step shows what was on the page and stops later steps',
   assertStringIncludes(refusal.message, 'No element matched the selector.')
   assertStringIncludes(refusal.message, 'steps: [{wait: 0}], screenshot: false')
   assertStringIncludes(refusal.message, 'Step 3 (press) was not run.')
+  assertStringIncludes(refusal.message, `${space}/shut v1`)
+  assertStringIncludes(refusal.message, 'wait for app_deploy to report success')
   equal(visits.at(-1)?.screenshot, false)
   equal(did.slice(start), [])
 

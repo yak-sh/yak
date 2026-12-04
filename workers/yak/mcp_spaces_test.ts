@@ -2,7 +2,6 @@
 import {
   assert,
   assertEquals,
-  assertNotMatch,
   assertRejects,
   assertStringIncludes,
 } from '@std/assert'
@@ -478,6 +477,14 @@ test('the platform admin trashes and restores an app without a seat', async () =
       ))[0]
     let page = () => k.at(`${space}.yaks.app`, `/${at.app}/`)
 
+    let access = await assertRejects(
+      () => stranger.tool('app_list', { space }),
+      Error,
+      `not a member of ${space}`,
+    )
+    assertStringIncludes(access.message, 'app_list()')
+    assertStringIncludes(access.message, 'reconnect with that account')
+
     // Neither reversible act grants anything to a non-admin non-member.
     await assertRejects(
       () => stranger.tool('app_delete', at),
@@ -592,6 +599,21 @@ test('an app goes to the trash, and app_restore brings it back', async () => {
       [{ slug: 'notes', title: 'Notes' }],
     )
     let kept = (saying.value as { spaces: Listed[] }).spaces[0].trash[0].eid
+    let write = { path: 'b.html', content: 'b' }
+    let refused = await assertRejects(
+      () => agent.tool('app_files', { ...at, ...write }),
+      Error,
+      `${binlab49}/notes is in the trash`,
+    )
+    let restoreCall = `app_restore(space: '${binlab49}', app: '${kept}')`
+    assertStringIncludes(refused.message, restoreCall)
+    let probe = await agent.answer('app_files', {
+      ...at,
+      op: 'list',
+      allow_missing: true,
+    })
+    assertEquals(probe.value?.missing, true)
+
     // A replacement takes the address immediately; trashing that replacement
     // too, even with the retired `forever`, leaves the first app ready to
     // return to its original address.
@@ -601,6 +623,14 @@ test('an app goes to the trash, and app_restore brings it back', async () => {
       title: 'Notes again',
       starter: false,
     })
+    let old = await assertRejects(
+      () => agent.tool('app_files', { ...at, app: kept, ...write }),
+      Error,
+      restoreCall,
+    )
+    assertStringIncludes(old.message, JSON.stringify(at))
+    let live = await agent.tool('app_files', { ...at, op: 'list' })
+    assertEquals(live.includes('is in the trash'), false)
     assertStringIncludes(
       await agent.tool('app_delete', { ...at, forever: true }),
       'is in the trash',
@@ -837,9 +867,9 @@ test(
         assertStringIncludes(error.message, `${binspace50} is in the trash`)
         assertStringIncludes(
           error.message,
-          'ask an owner of the space to restore it',
+          `ask an owner to call space_restore(space: '${binspace50}')`,
         )
-        assertNotMatch(error.message, /space_restore/)
+        assertStringIncludes(error.message, `Skip ${binspace50}/notes`)
         await assertRejects(() => restore(caller), Error, 'not an owner')
       }
       let preview = await assertRejects(
