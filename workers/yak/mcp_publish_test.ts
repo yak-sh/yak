@@ -841,7 +841,7 @@ test('an installed app is the installer own copy, data and all', async () => {
       `installed ${published} v1 as ` + space + '/tally',
     )
     assertStringIncludes(took, `https://${space}.yaks.app/tally/`)
-    assertStringIncludes(took, '4 files')
+    assertStringIncludes(took, '3 files')
     assertStringIncludes(took, 'components: vote')
     // The copy asks her space for the key the app uses, by the same name, for
     // her to connect her own (T-132638).
