@@ -4,7 +4,7 @@ import { insert } from '@yaks/sql'
 import { objects as catalogue, storage } from '@yaks/sqlite'
 import { preparedDriver, snapshot } from '../../packages/sqlite/testing.ts'
 import { loadVocab } from '@yaks/vocab'
-import { fitSchema, install, passed } from './store-schema.ts'
+import { contract, fitSchema, install, passed } from './store-schema.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
 let ONE = '10000000-0000-4000-8000-000000000001'
@@ -135,4 +135,33 @@ test('a schema pass left undone is retried on its next wake', () => {
   })
   equal(passed(file, retryShape, null, retry.raise).stamp, 'stamp')
   equal(retry.asked, 1)
+})
+
+test('a column a contract dropped is made again by the next pass, though the store holds its stamp', () => {
+  let vocab = loadVocab({
+    $defs: {
+      note: {
+        component: true,
+        properties: { text: { type: 'string' }, mood: { type: 'number' } },
+      },
+    },
+  })
+  let d = preparedDriver(snapshot(loadVocab({})))
+  let words = { vocab, derived: {}, beside: [], own: false }
+  let notes = { ...words, print: 'notes', stamp: 'notes stamp' }
+  let cols = () => String(catalogue(d, { name: 'note' })[0]?.sql)
+  equal(passed(d, notes, null).stamp, 'notes stamp')
+  // A component's table is made by its first write.
+  storage(d, vocab, { schemaReady: () => true }).raise(['note'])
+  assert(cols().includes('mood'), cols())
+  // A release whose words let `mood` go and back (a rollback), whose stamp is
+  // the one the store already holds.
+  contract(d, ['note.mood'])
+  assert(!cols().includes('mood'), cols())
+  passed(
+    d,
+    { ...words, print: 'notes again', stamp: 'notes stamp' },
+    'notes stamp',
+  )
+  assert(cols().includes('mood'), cols())
 })

@@ -38,6 +38,7 @@ import {
   FIT,
   follow,
   forget,
+  installed,
   printed,
   printFor,
   printOf,
@@ -331,10 +332,11 @@ export let reshapeSlots = (read: Read, write: Write) => {
 // did not change (for example, a component removed by an earlier release, the
 // journal an app store no longer keeps, or a component's table made by its
 // first write rather than here, @yaks/sqlite `raise`, which code that made
-// every table here must find a store still owes it, or a pass an earlier
-// release recorded over columns it never added: a candidate's rolled-back
-// schema read back from the catalogue, @yaks/sql `tracked`).
-export let INSTALL = 7
+// every table here must find a store still owes it, or a print an earlier
+// release kept over columns that were not there: a candidate's rolled-back
+// schema read back from the catalogue, @yaks/sql `tracked`, or a contract's
+// drop, @yaks/sqlite `unseat`).
+export let INSTALL = 8
 
 /** What one schema pass is asked for: a store's words and the schema they
  * compose ({@link Shape}). */
@@ -406,7 +408,8 @@ export let contract = (d: Driver, names: readonly string[]) =>
  * stamp an older release kept. The stamp decides when the pass ({@link
  * install}) runs while that release can still run (a rollback): where the store
  * holds another, the print is forgotten and the pass runs again; where it
- * holds this one, a print the store lacks is recorded with no pass. A pass
+ * holds this one and its install receipt stands, a print the store lacks is
+ * recorded with no pass. A pass
  * that leaves something undone leaves the print unrecorded, so the next wake
  * tries again, and `stamp` is what the store is to record as its own once the
  * pass ran clean.
@@ -428,7 +431,10 @@ export let passed = (
   let ran = false
   if (held && held != stamp) forget(d, print)
   follow(d, print, () => {
-    if (held == stamp) return
+    // A contract that dropped a column took the install receipt with it
+    // (@yaks/sqlite `unseat`): the stamp says what was installed, not what
+    // stands, so the pass runs again.
+    if (held == stamp && installed(d)) return
     left = pass(d, shape)
     if (left.length) return false
     ran = true

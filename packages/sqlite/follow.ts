@@ -228,6 +228,18 @@ let unreceipted = (driver: Driver) => {
   else meta(driver).del(SCHEMA)
 }
 
+// Where the file's schema moved under what it recorded (a drop), it stands at
+// no print it recorded but `kept`: its tables are surveyed again, its install
+// receipt goes, and so does every other print, so the next opener of any of
+// them runs its pass over the file as it now is.
+let moved = (driver: Driver, kept?: string) => {
+  recorded(driver)
+  unreceipted(driver)
+  for (let p of prints(driver)) {
+    if (p != kept) meta(driver).del(PRINTED + p)
+  }
+}
+
 /** Drop each of `seats` the file holds, a component's table or a column,
  * whatever it holds, in one unit: for a host contracting what its words
  * decided to let go of. Each view and trigger naming a table goes with it,
@@ -242,7 +254,7 @@ export let unseat = (driver: Driver, seats: readonly Seat[]): void => {
   if (!held.length) return
   unit(driver, () => {
     for (let seat of held) run(driver, unseating(driver, seat))
-    unreceipted(driver)
+    moved(driver)
   })
 }
 
@@ -318,11 +330,7 @@ export let follow = (
     unit(driver, () => {
       let drops = shed(driver, named).filter((seat) => shedding(driver, seat))
       if (!drops.length) return
-      recorded(driver)
-      unreceipted(driver)
-      for (let p of prints(driver)) {
-        if (p != print) meta(driver).del(PRINTED + p)
-      }
+      moved(driver, print)
     })
   }
   if (pass() === false) return true
