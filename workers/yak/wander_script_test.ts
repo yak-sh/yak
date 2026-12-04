@@ -3,14 +3,17 @@
 // column does; the hero's yak sits at the top of the page. Out of the hero
 // his place is on the page, so a scroll alone never moves him. Out there his
 // box asks for 56px of room above him, as style.css's does for his sign.
-import { test } from '@yaks/testing'
+import { cleanup, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { parseHTML } from 'linkedom'
-import { JSDOM } from 'jsdom'
 import { page as home } from './site/mod.ts'
 
 let at = (path: string) => new URL(path, import.meta.url)
-let html = home('index.html')
+let homePage = parseHTML(home('index.html')).document
+let logo = homePage.querySelector('.Hello [data-wander]')!
+let html = `<html><body><main data-site-home>${logo.outerHTML}
+  <h1>${homePage.querySelector('h1')!.textContent}</h1>
+</main></body></html>`
 let code = await Deno.readTextFile(at('./public/wander.js'))
 
 // `decode` is what the browser makes of decoding a strip ahead, and `net`
@@ -40,14 +43,20 @@ let page = async (
       bottom: 278 - env.scrollY,
     }) as DOMRect
   // only his own pictures, out in the margin, take up room
-  window.HTMLElement.prototype.getBoundingClientRect = function (
-    this: HTMLElement,
-  ) {
+  let elements = window.HTMLElement.prototype
+  let images = window.HTMLImageElement.prototype
+  let bounds = elements.getBoundingClientRect
+  let decodeImage = images.decode
+  cleanup(() => {
+    elements.getBoundingClientRect = bounds
+    images.decode = decodeImage
+  })
+  elements.getBoundingClientRect = function (this: HTMLElement) {
     return (this.closest('.Wander') && !slot.contains(this)
       ? { left: 21, right: 149, top: 0, bottom: 128, width: 128, height: 128 }
       : { width: 0 }) as DOMRect
   }
-  window.HTMLImageElement.prototype.decode = decode
+  images.decode = decode
   Object.defineProperty(document, 'currentScript', {
     value: { src: 'https://yaks.app/wander.js' },
   })
@@ -162,11 +171,13 @@ let page = async (
 }
 
 test('the home page draws the yak as its logo, and loads what moves him', async () => {
-  let { document } = new JSDOM(html).window
-  let logo = document.querySelector('.Hello [data-wander] img[data-idle]')!
-  assert(logo.getAttribute('srcset')!.includes('mascot/idle-rest-128-3x.webp'))
+  let image = logo.querySelector('img[data-idle]')!
+  let srcset = [...image.attributes].find((a) =>
+    a.name.toLowerCase() == 'srcset'
+  )
+  assert(srcset?.value.includes('mascot/idle-rest-128-3x.webp'))
   for (let script of ['idle.js', 'wander.js']) {
-    assert(document.querySelector(`script[src="${script}"]`))
+    assert(homePage.querySelector(`script[src="${script}"]`))
   }
   for (let strip of ['down', 'up', 'plop']) {
     for (let d of ['-1x', '', '-3x']) {

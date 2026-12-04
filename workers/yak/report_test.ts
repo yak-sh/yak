@@ -16,7 +16,7 @@ import {
 } from '@std/assert'
 import { fetch as fileFetch } from './files.ts'
 import { COPY } from './page-copy.ts'
-import { test, tick, until } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
 import { runReporter } from './report-testing.ts'
@@ -387,8 +387,7 @@ test('a break names the page version that ran, not the newest release', async ()
     // Zero is also a page version, not an absent value.
     let first = browser(code, page, 0)
     first.blocked('SCRIPT', `${page}first.js`)
-    await tick()
-    let reports = [...await old.filed(), ...await first.filed()]
+    let reports = [...await old.reported(), ...await first.reported()]
     assertEquals(reports.map((b) => b.version), [version, 0])
     await (await k.at(`${jeff64}.yaks.app`, '/recipes/api/report', {
       method: 'POST',
@@ -563,6 +562,8 @@ let browser = (code: string, page: string, version = 1) => {
     ) => (ears[name] ??= []).push({ hear, capture }),
     removeEventListener: () => {},
   })
+  let filed = () =>
+    Promise.all(beacons.map(async (b) => JSON.parse(await b.text())))
   return {
     // A file that never loaded, on the element it never loaded into: that
     // event fires on the element and does not bubble, which is why the
@@ -582,8 +583,11 @@ let browser = (code: string, page: string, version = 1) => {
       }),
     // The person leaves the page, which says whatever the reporter held.
     leave: () => ears.pagehide?.forEach(({ hear }) => hear({})),
-    filed: () =>
-      Promise.all(beacons.map(async (b) => JSON.parse(await b.text()))),
+    filed,
+    reported: async () => {
+      await until(() => beacons.length > 0, { label: 'the report beacon' })
+      return filed()
+    },
     drawn,
   }
 }
@@ -607,7 +611,6 @@ test("the platform's own scripts are never the app's break", async () => {
       'SCRIPT',
       'https://static.cloudflareinsights.com/beacon.min.js/v1',
     )
-    await tick()
     assertEquals(await noise.filed(), [], 'the platform filed nothing')
     assertEquals(noise.drawn.length, 0, 'and drew no sorry over the page')
 
@@ -615,8 +618,7 @@ test("the platform's own scripts are never the app's break", async () => {
     // and the page that died for the want of it says so (T-32909).
     let own = browser(code, page)
     own.blocked('SCRIPT', `${page}app.js`)
-    await tick()
-    let filed = await own.filed()
+    let filed = await own.reported()
     assertEquals(filed.length, 1, "the app's own break, filed")
     assertStringIncludes(
       filed[0].message,

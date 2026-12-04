@@ -7,6 +7,9 @@ import { type Directory, directory } from './directory.ts'
 import * as dirPart from './directory.ts'
 import type { Env } from './env.ts'
 import { declared } from './directory-fixture.ts'
+import type { Serving } from '@yaks/platform/files'
+import { staged } from './release.ts'
+import { r2RawObjects } from './lib/objects.ts'
 
 export let SECRET = 'a probe secret'
 
@@ -58,6 +61,21 @@ export let seeded = async (
   let app = (await dir.app(space, 'cookbook'))!
   await declared(env, space, app)
   return { dir, space, app }
+}
+
+/** A release's published file bytes and index, at the source a reader selects. */
+export let releaseFiles = async (
+  env: Env,
+  source: string,
+  files: Record<string, string>,
+  config?: Serving,
+) => {
+  let release = staged(r2RawObjects(env.BLOBS), {}, source)
+  let encoding = new TextEncoder()
+  for (let [path, text] of Object.entries(files)) {
+    await release.files.put(`${source}/${path}`, encoding.encode(text))
+  }
+  return release.finish(config)
 }
 
 /** One request at the app's own address. */

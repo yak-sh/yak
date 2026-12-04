@@ -1,21 +1,14 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch } from '@std/assert'
 import { managePath } from '@yaks/platform/routes'
-import {
-  accepted,
-  bearerFor,
-  connector,
-  kernel,
-  owned,
-  signIn,
-} from './probe.ts'
+import { accepted, bearerFor, connector, kernel, owned } from './probe.ts'
 
 test('app store reads honor login bearers and live membership, and reject invalid tokens', async () => {
   let k = await kernel()
   try {
-    let owner = await signIn(k)
-    let member = await signIn(k)
-    let outsider = await signIn(k)
+    let owner = await k.account()
+    let member = await k.account()
+    let outsider = await k.account()
     let agent = connector(k, owner.cookie)
     let space = owner.email.split('@')[0]
     await agent.tool('app_new', {
@@ -105,7 +98,7 @@ test('app store reads honor login bearers and live membership, and reject invali
 test('a login bearer mints no session or connector at the sign-in doors', async () => {
   let k = await kernel()
   try {
-    let owner = await signIn(k)
+    let owner = await k.account()
     let agent = connector(k, owner.cookie)
     let space = owner.email.split('@')[0]
     let grant = await agent.tool('grant', { space, hours: 1 })
@@ -143,7 +136,7 @@ test('a login bearer mints no session or connector at the sign-in doors', async 
 test('a login bearer does not reach the Agents page', async () => {
   let k = await kernel()
   try {
-    let owner = await signIn(k)
+    let owner = await k.account()
     let space = owner.email.split('@')[0]
     let grant = await connector(k, owner.cookie).tool('grant', {
       space,

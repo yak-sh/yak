@@ -5,7 +5,7 @@
 // writes the row (T-143307), and starting it keeps nothing.
 import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { connector, fresh, recording, signIn } from './probe.ts'
+import { connector, fresh, recording } from './probe.ts'
 import { Store } from './graph.ts'
 import { WAKE, WARM } from './door.ts'
 import { KERNEL } from './meta.ts'
@@ -37,7 +37,7 @@ test('a new app purges nothing, stands its store up, and its first release purge
     }
   })
   try {
-    let agent = connector(k, (await signIn(k)).cookie)
+    let agent = connector(k, (await k.account()).cookie)
     await k.settled()
     purged.length = 0
     reached.length = 0

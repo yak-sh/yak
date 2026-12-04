@@ -2,10 +2,10 @@
 // church directory's members sign in with the address it holds for them and
 // press Join; nobody else is offered anything.
 import { equal, ok, test } from '@yaks/testing'
-import { connector, kernel, reviewed, signIn, unique } from './probe.ts'
+import { connector, kernel, reviewed, unique } from './probe.ts'
 
 let k = await kernel()
-let owner = await signIn(k)
+let owner = await k.account()
 let agent = connector(k, owner.cookie)
 let host = `${owner.email.split('@')[0]}.${k.host}`
 let app = unique('directory')
@@ -42,7 +42,7 @@ await agent.tool('app_files', {
 })
 await agent.tool('app_deploy', { app })
 
-let person = () => signIn(k, `${unique('member')}@bot.yak.sh`)
+let person = () => k.account(`${unique('member')}@bot.yak.sh`)
 let listing = async (email: string) => {
   let eid = crypto.randomUUID()
   await agent.tool('graph_apply', {
@@ -110,7 +110,7 @@ test('a row taken away stops its person joining', async () => {
 })
 
 test('an address at the domain joins without a row', async () => {
-  let di = await signIn(k, `${unique('di')}@${church}`)
+  let di = await k.account(`${unique('di')}@${church}`)
   let joined = await k.at(host, `/${app}/api/join`, {
     method: 'POST',
     headers: { cookie: di.cookie },
@@ -123,7 +123,7 @@ test('the installer sets the join policy and keeps it through updates', async ()
   let offer = unique('roster')
   await agent.tool('app_publish', { app, name: offer })
   await reviewed(k, offer)
-  let installer = await signIn(k)
+  let installer = await k.account()
   let theirs = connector(k, installer.cookie)
   let at = `${installer.email.split('@')[0]}.${k.host}`
   await theirs.tool('app_install', { name: offer, as: app })
@@ -133,7 +133,7 @@ test('the installer sets the join policy and keeps it through updates', async ()
   let contents = () =>
     theirs.tool('app_files', { app, op: 'read', path: 'vocab.json' })
   ok(!(await contents()).includes('"join"'))
-  let stranger = await signIn(k, `${unique('pub')}@${church}`)
+  let stranger = await k.account(`${unique('pub')}@${church}`)
   equal(await ask(stranger.cookie), null)
   let pressed = await k.at(at, `/${app}/api/join`, {
     method: 'POST',
@@ -144,7 +144,7 @@ test('the installer sets the join policy and keeps it through updates', async ()
   let mine = `${unique('flock')}.bot.yak.sh`
   await theirs.tool('app_set', { app, join: { domain: mine, role: 'editor' } })
   equal(await ask(stranger.cookie), null)
-  let member = await signIn(k, `${unique('ann')}@${mine}`)
+  let member = await k.account(`${unique('ann')}@${mine}`)
   equal(await ask(member.cookie), 'editor')
 
   let other = `${unique('other')}.bot.yak.sh`
@@ -160,7 +160,7 @@ test('the installer sets the join policy and keeps it through updates', async ()
   await reviewed(k, offer)
   await theirs.tool('app_update', { app })
   ok(!(await contents()).includes('"join"'))
-  let outsider = await signIn(k, `${unique('pub')}@${other}`)
+  let outsider = await k.account(`${unique('pub')}@${other}`)
   equal(await me(outsider.cookie), 'viewer')
   equal(await ask(outsider.cookie), null)
   equal(await ask(member.cookie), 'editor')
@@ -171,7 +171,7 @@ test('the installer sets the join policy and keeps it through updates', async ()
   })
   equal(await joined.json(), { joined: 'editor' })
   await theirs.tool('app_set', { app, join: {} })
-  let later = await signIn(k, `${unique('later')}@${mine}`)
+  let later = await k.account(`${unique('later')}@${mine}`)
   equal(await ask(later.cookie), null)
   equal(
     (await k.at(at, `/${app}/`, { headers: { cookie: member.cookie } })).status,

@@ -300,6 +300,8 @@ test('a store this code raises holds each rule done, and moves nothing', async (
   let door = doorOf((r) => o.fetch(r), NAME)
   await deploy(door)
   await fill(metaOf(door), BATCH)
+  await ctx.settled()
+  o = new Store(ctx, {}, [rule()])
   await o.alarm()
   let { rules } = await (await door('/move', { method: 'POST' }, KERNEL)).json()
   let [said] = rules as Standing[]

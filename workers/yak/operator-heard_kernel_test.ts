@@ -10,7 +10,7 @@ import { mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import type { Env } from './env.ts'
-import { arrives, client, connector, fresh, rfc822, signIn } from './probe.ts'
+import { arrives, client, connector, fresh, rfc822 } from './probe.ts'
 import { appStore, directoryOf, storeName } from './directory.ts'
 import { GRANT, owning } from './dispatch.ts'
 import { compiler } from './testing.ts'
@@ -24,9 +24,9 @@ let k = await fresh({}, (e) => {
   env = Object.assign(e, { CODE_MODE: evaluate, ESBUILD: compiler() })
 })
 let [owner, colleague, stranger] = [
-  await signIn(k),
-  await signIn(k),
-  await signIn(k),
+  await k.account(),
+  await k.account(),
+  await k.account(),
 ]
 let agent = connector(k, owner.cookie)
 let dir = directoryOf(env.STORE)

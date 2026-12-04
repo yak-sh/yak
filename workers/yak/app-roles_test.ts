@@ -10,17 +10,16 @@ import {
   type Person,
   pressPeople,
   reviewed,
-  signIn,
   txt,
   unique,
   vocabFile,
 } from './probe.ts'
 
 let k = await kernel()
-let owner = await signIn(k)
-let first = await signIn(k)
-let second = await signIn(k)
-let editor = await signIn(k)
+let owner = await k.account()
+let first = await k.account()
+let second = await k.account()
+let editor = await k.account()
 let op = connector(k, owner.cookie)
 let app = 'coaching'
 let publication = unique(app)
@@ -102,12 +101,13 @@ await accepted(k, second.email, second.cookie)
 await op.tool('member_roles', { app, email: second.email, roles: ['coach'] })
 await op.tool('member_add', { app, email: editor.email, role: 'editor' })
 await accepted(k, editor.email, editor.cookie)
-let at = (person: Person, path: string, init?: RequestInit) =>
+type Reader = Pick<Person, 'cookie'>
+let at = (person: Reader, path: string, init?: RequestInit) =>
   k.at(host, `/${app}/api/${path}`, {
     ...init,
     headers: { cookie: person.cookie, ...init?.headers },
   })
-let read = async (person: Person, query: string, live = false) => {
+let read = async (person: Reader, query: string, live = false) => {
   let res = await at(
     person,
     `query?live=${Number(live)}&q=${encodeURIComponent(query)}`,
@@ -115,7 +115,7 @@ let read = async (person: Person, query: string, live = false) => {
   if (!res.ok) throw new Error(await res.text())
   return (await res.json() as Bundle[]).map((b) => b.entity.eid).sort()
 }
-let apply = async (person: Person, ...rows: Bundle[]) => {
+let apply = async (person: Reader, ...rows: Bundle[]) => {
   let res = await at(person, 'apply', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

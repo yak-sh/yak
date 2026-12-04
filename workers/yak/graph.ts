@@ -5042,9 +5042,11 @@ export class Store extends Durable {
     let at = new Date(this.#now()).toISOString()
     let code = [...this.#rules, sessionMove()]
     let name = this.#get('name') ?? ''
-    for (let [mark, stamp] of born(code, name, this.#declares, at)) {
-      this.#put(mark, JSON.stringify(stamp))
-    }
+    let complete = born(code, name, this.#declares, at)
+    this.#slots.writeAll(complete.map(([mark, stamp]) => [
+      mark,
+      JSON.stringify(stamp),
+    ]))
   }
 
   // Whether the app's own words declare `comp`, read once a call.
@@ -5064,9 +5066,11 @@ export class Store extends Durable {
   // saw fail. No rules is no read at all.
   #owing = (): Rule[] => {
     let name = this.#get('name') ?? ''
-    return this.#moves().filter((r) =>
-      runs(r, name) && !this.#halted.has(r.mark) && !this.#stamp(r)?.done
+    let active = this.#moves().filter((r) =>
+      runs(r, name) && !this.#halted.has(r.mark)
     )
+    this.#slots.prefetch(active.map((r) => r.mark))
+    return active.filter((r) => !this.#stamp(r)?.done)
   }
 
   #moves = (): Rule[] => {

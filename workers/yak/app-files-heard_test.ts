@@ -7,7 +7,7 @@ import { equal, test } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import type { Env } from './env.ts'
-import { connector, fresh, signIn, unique } from './probe.ts'
+import { connector, fresh, unique } from './probe.ts'
 import { directoryOf, META } from './directory.ts'
 import { KERNEL } from './meta.ts'
 import { operatorContext, operatorRoster } from './operator.ts'
@@ -18,10 +18,10 @@ let k = await fresh({}, (e) => {
   env = e
 })
 let [owner, colleague, stranger, admin] = [
-  await signIn(k),
-  await signIn(k),
-  await signIn(k),
-  await signIn(k),
+  await k.account(),
+  await k.account(),
+  await k.account(),
+  await k.account(),
 ]
 let dir = directoryOf(env.STORE)
 let [mine, theirs, admins] = await Promise.all(

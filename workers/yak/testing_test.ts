@@ -85,6 +85,47 @@ test('platform disposal waits for store work before releasing storage', async ()
   }
 })
 
+test('disposal sees a clock installed by setup and a wait scheduled during teardown', async () => {
+  let p = lasting('probe')
+  let time = clock()
+  let checked = false
+  let observed = {
+    ...time,
+    pending: () => {
+      checked = true
+      return time.pending()
+    },
+  }
+  p.env.CLOCK = observed
+  let name = 'ada/lifetime'
+  p.object(name)
+  let { storage, waitUntil } = p.states.get(name)!
+  let entered = Promise.withResolvers<void>()
+  let finished = false
+  let work = entered.promise.then(() =>
+    new Promise<void>((done) => time.after(100, done))
+  ).then(() => finished = true)
+  waitUntil(work)
+  let closed = false
+  let closing = p[Symbol.asyncDispose]().then(() => closed = true)
+
+  try {
+    await until(() => checked, { label: 'a teardown check before the timer' })
+    entered.resolve()
+    await until(() => closed, { label: 'the runtime to close' })
+    assertEquals(finished, false)
+    assertThrows(
+      () => storage.sql.exec('select 1'),
+      Error,
+      'storage is disposed',
+    )
+  } finally {
+    entered.resolve()
+    await time.advance(100)
+    await closing
+  }
+})
+
 let receipt = '{"call":"original"}'
 let receiptTag = await digest(receipt)
 let viewTag = await digest(new Uint8Array([1, 2]))

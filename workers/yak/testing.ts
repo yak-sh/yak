@@ -623,18 +623,17 @@ export let lasting = (
   // A test's clock moves only when the test moves it (@yaks/testing `clock`),
   // so a platform on one waits, as it closes, for what settles without it:
   // work left waiting on that clock (a line kept a beat after its answer)
-  // would otherwise wait on a test that has ended, and is left.
-  let queued = (clock() as Partial<Virtual>).pending
+  // is left. Work may reach its first timer after more than one turn.
   let moving = async (queued: () => number) => {
     for (let work = pending(); work.length; work = pending()) {
-      let moved = await Promise.race([
-        Promise.allSettled(work).then(() => true),
-        tick().then(() => false),
-      ])
-      if (moved) continue
-      if (queued()) return
-      await Promise.allSettled(work)
+      let done = false
+      let joined = Promise.allSettled(work).then(() => done = true)
+      while (!done) {
+        await Promise.race([joined, tick()])
+        if (!done && queued()) return
+      }
     }
+    if (failed.length) throw failed.shift()
   }
   let close = () => {
     if (closing) return closing
@@ -661,6 +660,7 @@ export let lasting = (
     }
     return closing = (async () => {
       try {
+        let queued = (clock() as Partial<Virtual>).pending
         await (queued ? moving(queued) : drained())
       } finally {
         release()

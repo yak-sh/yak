@@ -11,7 +11,11 @@ import { sha256 } from '@yaks/graph/sha256'
 import { ddl as journalDdl } from '@yaks/journal'
 import { history as historyOf } from '@yaks/journal/graph'
 import {
+  among,
   and,
+  array,
+  call,
+  cell,
   col,
   type CreateTable,
   type Derived,
@@ -19,7 +23,9 @@ import {
   eq,
   ge,
   type History,
+  type Insert,
   lt,
+  parts,
   render,
   select,
   type Stmt,
@@ -239,6 +245,13 @@ export let stands = (held: string | null, fit: string): boolean => held == fit
 type Read = (key: string) => string | null
 type Write = (key: string, value: string) => void
 
+let slotWrite: Insert = {
+  t: 'insert',
+  into: KV.name,
+  cols: ['k', 'v'],
+  upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
+}
+
 /** The Store's raw key/value slots, with a cache its transaction holder clears. */
 export let slotsOf = <K extends string = string>(
   driver: () => Driver,
@@ -261,15 +274,36 @@ export let slotsOf = <K extends string = string>(
     cache.set(key, value)
     return value
   },
+  prefetch: (keys: readonly K[]): void => {
+    let missing = keys.filter((key) => !cache.has(key))
+    if (!missing.length) return
+    let rows = driver().query(select({
+      cols: [col('k'), col('v')],
+      from: table(KV.name),
+      where: among(col('k'), array(missing)),
+    }))
+    for (let key of missing) cache.set(key, null)
+    for (let { k, v } of rows) cache.set(k as K, String(v))
+  },
   write: (key: K, value: string) => {
     driver().query({
-      t: 'insert',
-      into: KV.name,
-      cols: ['k', 'v'],
+      ...slotWrite,
       rows: [[val(key), val(value)]],
-      upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
     })
     cache.set(key, value)
+  },
+  writeAll: (entries: readonly (readonly [K, string])[]): void => {
+    for (let batch of parts(entries)) {
+      driver().query({
+        ...slotWrite,
+        q: select({
+          cols: [cell(0), cell(1)],
+          from: call('json_each', [val(batch)]),
+          where: and(),
+        }),
+      })
+    }
+    for (let [key, value] of entries) cache.set(key, value)
   },
   /** `key` read as `value` from now on, before it is written: a reader that
    * holds a word must still `write` it. */

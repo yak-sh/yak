@@ -16,7 +16,6 @@ import {
   letters,
   num,
   owned,
-  signIn,
   txt,
   unique,
   vocabFile,
@@ -30,7 +29,7 @@ import { managePath } from '@yaks/platform/routes'
 test('a word two spaces spell differently stays two words', async () => {
   let k = await kernel()
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let made = async (
       space: string,
@@ -117,7 +116,7 @@ test('an app is published by name, and the name is one app', async () => {
   let box44 = unique('recipe-box44')
   let cards44 = unique('recipe-cards44')
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let mine = jeff.email.split('@')[0]
     let agent = connector(k, jeff.cookie)
     let made = async (space: string, slug: string) => {
@@ -271,8 +270,7 @@ test('an app is published by name, and the name is one app', async () => {
 
     // Only an owner may: an editor writes the app's files and does not hand
     // its code to strangers.
-    let ann = await signIn(
-      k,
+    let ann = await k.account(
       `ann-${crypto.randomUUID().slice(0, 8)}@yaks.app`,
     )
     await agent.tool('member_add', {
@@ -338,7 +336,7 @@ test('an app reaches the gallery only when yaks.app says yes', async () => {
   let published = unique('recipes')
   let draft = unique('draft')
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let mine = jeff.email.split('@')[0]
     await agent.tool('app_new', { slug: 'recipes', title: 'Recipe box' })
@@ -794,7 +792,7 @@ test('an installed app is the installer own copy, data and all', async () => {
   let k = await kernel()
   let published = unique('tally')
   try {
-    let jeff = await signIn(k)
+    let jeff = await k.account()
     let his = connector(k, jeff.cookie)
     let write =
       (agent: ReturnType<typeof connector>, app: string) =>
@@ -831,8 +829,7 @@ test('an installed app is the installer own copy, data and all', async () => {
     await cast(his, 'jeff')
 
     // A second person, in their own space, takes it.
-    let ann = await signIn(
-      k,
+    let ann = await k.account(
       `ann-${crypto.randomUUID().slice(0, 8)}@yaks.app`,
     )
     let hers = connector(k, ann.cookie)
@@ -1024,7 +1021,7 @@ test(
     let k = await kernel()
     let manifest = unique('recipe-manifest')
     try {
-      let jeff = await signIn(k)
+      let jeff = await k.account()
       let his = connector(k, jeff.cookie)
       let mine = jeff.email.split('@')[0]
       let write = (path: string, content: string) =>

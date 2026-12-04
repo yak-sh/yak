@@ -58,6 +58,7 @@ import {
   ADA,
   ADA_OWNS,
   as,
+  releaseFiles,
   SECRET,
   seeded,
   visit,
@@ -74,7 +75,6 @@ import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { generatedIconKey } from '@yaks/platform/app-icon'
 import { splashPrefix } from '@yaks/platform/splash'
 import { digest } from '@yaks/graph/sha256'
-import { staged } from './release.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { handler as gateway } from './kernel.ts'
 import { WAKE } from './door.ts'
@@ -101,23 +101,6 @@ let platform = (vars: Partial<Env> = {}, physical = false) => {
       await host.settled()
     },
   }
-}
-
-// A release a deploy finished: each file's bytes at their address, and its
-// index naming them.
-let released = async (
-  env: Env,
-  source: string,
-  files: Record<string, string>,
-) => {
-  let release = staged(r2RawObjects(env.BLOBS), {}, source)
-  for (let [path, text] of Object.entries(files)) {
-    await release.files.put(
-      `${source}/${path}`,
-      new TextEncoder().encode(text),
-    )
-  }
-  await release.finish()
 }
 
 // The app's own graph, driven the way `@yaks/platform/client.js` drives it.
@@ -293,7 +276,7 @@ test("a release's module imports the client by the page's own path", async () =>
   let { app } = await seeded(env, 'public', scenario.dir)
   let release = crypto.randomUUID()
   let source = `ada/.releases/${app.eid}/${release}`
-  await released(env, source, {
+  await releaseFiles(env, source, {
     'app.js': "import { query } from './api/client.js'",
   })
   await stamp(env, {
@@ -320,12 +303,12 @@ test('a new release serves its files beside the old cached release', async () =>
   let { app } = await seeded(env, 'public', scenario.dir)
   let old = `ada/.releases/${app.eid}/old`
   let next = `ada/.releases/${app.eid}/next`
-  await released(env, old, {
+  await releaseFiles(env, old, {
     'app.css': 'old',
     'main.ts': 'let n: number = 1',
     'esbuild/main.ts': 'compiled old',
   })
-  await released(env, next, {
+  await releaseFiles(env, next, {
     'app.css': 'new',
     'added.css': 'added',
     'main.ts': 'let n: number = 2',
@@ -750,7 +733,7 @@ test('a generated display icon has a new cacheable URL', async () => {
   let { app, dir, space } = await seeded(env, 'private', scenario.dir)
   let show = async (files: Record<string, string>) => {
     let source = `ada/.releases/${app.eid}/${crypto.randomUUID()}`
-    await released(env, source, files)
+    await releaseFiles(env, source, files)
     await dir.stamp({
       entities: [{ entity: { eid: app.eid }, app: { source } }],
     })
@@ -1695,7 +1678,7 @@ test('Site keeps public worker pages and their release file fallbacks by default
   let { env, dir } = scenario
   let { app } = await seeded(env, 'public', dir)
   let source = `ada/.releases/${app.eid}/${crypto.randomUUID()}`
-  await released(env, source, {
+  await releaseFiles(env, source, {
     'index.html': '<head></head><body>Home</body>',
     'data/list.json': '[1]',
     'copy.json': '{"title":"Welcome"}',
