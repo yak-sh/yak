@@ -351,9 +351,16 @@ let documentation = async (
   if (!path.startsWith(`${root}/docs`)) return null
   let name = path.slice(root.length)
   let { answer } = await import('../docs.ts')
+  // Its reads of the deploy's files, summed apart: a colo's first read of a
+  // file is most of a page that is not yet kept there.
+  let read = c.sum('assets')
+  let files = {
+    ...env,
+    ASSETS: { fetch: (req: Request) => read(() => env.ASSETS.fetch(req)) },
+  }
   let page = await c.time(
     'static',
-    () => answer(new Request(url(env, name)), env, name),
+    () => answer(new Request(url(env, name)), files, name),
   )
   if (
     !page || page.status != 200 || page.headers.has('set-cookie') ||
