@@ -532,6 +532,13 @@
   }
 
   let elapsed = (began) => String(Math.round(performance.now() - began))
+  // A computer that slept while the page waited (its lid shut) wakes to a
+  // wait its wall clock says ran far longer than the page's own clock, which
+  // stopped with it. The answer was lost to the sleep, not late from the
+  // server, and the page asks again: a connection dropping, said as one.
+  let SLEPT = 2_000
+  let slept = (began, wall) =>
+    Date.now() - wall - (performance.now() - began) > SLEPT
   let server = (r) => {
     let timing = ''
     for (
@@ -561,11 +568,15 @@
     let done = name && read(name, 'waiting for headers')
     let attempt = local &&
       attemptOf(init?.headers ?? input?.headers, method, where)
-    let began = attempt ? performance.now() : 0
+    let began = performance.now()
+    let wall = Date.now()
     let signal = init?.signal ?? input?.signal
     let timeout = (e, late, tags) => {
       if (judged.has(e)) return
       judged.add(e)
+      if (slept(began, wall)) {
+        return crumb('fetch', `${asked(where)}: ${said(late)} across a sleep`)
+      }
       let body = {
         message: `${asked(where)}: ${said(late)}`,
         url: location.href,

@@ -23,6 +23,7 @@ let globals = [
   'setTimeout',
   'clearTimeout',
   'performance',
+  'Date',
   'Array',
 ] as const
 let reporter = new Function(...globals, code)
@@ -46,6 +47,11 @@ let page = (
   let heard = new Map<string, (e: unknown) => unknown>()
   let shown: { textContent: string }[] = []
   let time = clock()
+  // The wall clock runs with the page's own, and on alone while the computer
+  // sleeps (`sleep`), as a laptop's does with its lid shut.
+  let asleep = 0
+  let wall = () => 1_764_000_000_000 + time.now() + asleep
+  let sleep = (ms: number) => void (asleep += ms)
   let server = (url: string, init?: RequestInit) => {
     if (url.endsWith('/api/report')) {
       sent.push(init?.body as Blob)
@@ -106,6 +112,9 @@ let page = (
     setTimeout: (f: () => void, ms = 0) => time.after(ms, f),
     clearTimeout: (cancel?: () => void) => cancel?.(),
     performance: { now: time.now },
+    Date: class extends Date {
+      static override now = wall
+    },
     ...builtins,
   }
   reporter(...globals.map((name) => scope[name]))
@@ -113,7 +122,7 @@ let page = (
     Promise.all(sent.map(async (b) => JSON.parse(await b.text())))
   let said = async () => (await bodies()).map((b) => b.message)
   let lines = () => shown.map((el) => el.textContent)
-  return { win, heard, asked, said, bodies, lines, time }
+  return { win, heard, asked, said, bodies, lines, time, sleep }
 }
 
 // Fire `el`'s failed load. The listener answers with its handling, settled
@@ -408,6 +417,22 @@ test('a conversation timeout is filed with its attempt id before a retry', async
   equal(await (await retry).text(), 'conversation')
   await reading.time.advance(60_000)
   equal(await reading.said(), [message])
+})
+
+test('a timeout across a sleep is a dropped connection, not a failure', async () => {
+  let url = new URL('/manage/ada/operator?talk=chat&from=578', at).href
+  let id = crypto.randomUUID()
+  let wait = Promise.withResolvers<Response>()
+  let p = page({ [url]: wait.promise })
+  let attempt = p.win.fetch(url, { headers: { 'x-yak-page-request': id } })
+    .catch(() => {})
+  await p.time.advance(4_000)
+  p.sleep(197_000)
+  await p.time.advance(6_000)
+  wait.reject(new DOMException('signal timed out', 'TimeoutError'))
+  await attempt
+  await p.time.advance(60_000)
+  equal(await p.said(), [])
 })
 
 test('a timeout reading an Operator body includes headers and server timings', async () => {
