@@ -27,13 +27,18 @@ import type { SpacePage } from './space-pages-view.ts'
 // A space page bound to a page graph holding `rows`, each write answered by
 // `answer`.
 let bound = (
-  { on = 'settings' as SpacePage, rows = held(), answer = ok } = {},
+  {
+    on = 'settings' as SpacePage,
+    rows = held(),
+    answer = ok,
+    posted = (_: HTMLFormElement) => Promise.resolve(Response.json({})),
+  } = {},
 ) => {
   let root = page(spaceView(on), rows)
   let g = graph(answer)
   for (let [line, kept] of lines(rows)) g.set(line, kept)
   let went: string[] = []
-  bindSpace(root, g, (to) => went.push(to))
+  bindSpace(root, g, (to) => went.push(to), posted)
   let save = (fields: Record<string, string | string[]>) => {
     let body = new FormData()
     for (let [k, v] of Object.entries(fields)) {
@@ -134,6 +139,37 @@ test('Remove logo writes the space without one', async () => {
     eid: settingsEid(SPACE),
     spaceSettings: { space: SPACE, logo: null },
   }]])
+})
+
+test('a chosen logo is sent in place and said under it, and a refusal says why', async () => {
+  let sent: string[] = []
+  let answers = [
+    Response.json({ say: 'Saved.', to: '/manage/ada/settings' }),
+    Response.json({ say: 'that picture does not open', no: true }, {
+      status: 400,
+    }),
+  ]
+  let { root, submit, went } = bound({
+    posted: (form) => (
+      sent.push(form.getAttribute('action')!), Promise.resolve(answers.shift()!)
+    ),
+  })
+  // The chosen file is let go of as it is sent (linkedom has no reset).
+  let cleared = 0
+  let logo = () =>
+    Object.assign(root.querySelector('form[data-logo]')!, {
+      reset: () => cleared++,
+    })
+  submit(logo())
+  equal(shown(root, '[data-said]'), ['Uploading…'])
+  await tick()
+  equal(shown(root, '[data-said]'), ['Saved.'])
+  submit(logo())
+  await tick()
+  equal(shown(root, '[data-error-text]'), ['that picture does not open'])
+  equal(sent, ['/manage/ada/settings?logo', '/manage/ada/settings?logo'])
+  equal(cleared, 2)
+  equal(went, [])
 })
 
 let trashed = held({ binned: [{ item: 'a1', kind: 'app', name: 'Notes' }] })

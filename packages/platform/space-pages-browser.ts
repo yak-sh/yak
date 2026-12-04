@@ -4,7 +4,9 @@
  * is drawn again from the tab's page graph as they move: a name or a logo
  * changed in another tab, a domain attached by the Operator, an app put in
  * the trash. Its writes go through the graph (./space-pages.ts): Settings'
- * Save bar writes `spaceSettings`, Remove logo writes it with `logo: null`,
+ * Save bar writes `spaceSettings`, Remove logo writes it with `logo: null`
+ * (a chosen logo's bytes are posted to the page in place, and arrive back
+ * through the graph like any other change),
  * Restore writes `restoreBinned`, and a domain's Save, Make included domain
  * and Offer transfer write `pointDomain`, `chooseDomain` and `offerDomain`,
  * each saying what it came to where it was pressed. A search watches the
@@ -119,12 +121,22 @@ let valuesOf = (form: HTMLFormElement): Record<string, string> => {
 /** How long typing rests before a search asks the registrar. */
 export let RESTS = 325
 
-/** Keep the space page `root` drawn from `graph`, and write through it. The
- * answer lets go of it all. */
+/** Send `form` to its own address as the page's script, answered in JSON. */
+export let sendForm = (form: HTMLFormElement): Promise<Response> =>
+  fetch(form.action, {
+    method: 'POST',
+    body: new FormData(form),
+    headers: { accept: 'application/json' },
+  })
+
+/** Keep the space page `root` drawn from `graph`, and write through it,
+ * sending with `send` what the graph does not carry (a logo's bytes, a
+ * checkout). The answer lets go of it all. */
 export let bindSpace = (
   root: HTMLElement,
   graph: Pick<Client, 'watch' | 'mutate'>,
   go: (to: string) => void = (to) => location.assign(to),
+  send: typeof sendForm = sendForm,
 ): () => void => {
   let view = JSON.parse(root.dataset.spaceView!) as SpaceView
   let space = view.space
@@ -232,6 +244,10 @@ export let bindSpace = (
   }
   let submit = async (e: Event) => {
     let form = e.target as HTMLFormElement
+    if (form.matches('[data-logo]')) {
+      e.preventDefault()
+      return await upload(form)
+    }
     if (form.matches('[data-domain-search]')) {
       e.preventDefault()
       return search(state.query = field()?.value.trim() ?? '', e)
@@ -286,6 +302,26 @@ export let bindSpace = (
     state.query = field()!.value.trim()
     timer = setTimeout(() => search(state.query), RESTS)
   }
+  // A chosen logo is sent in place and said at once; once kept, the new
+  // picture arrives through the space's settings like a change from another
+  // tab. The page never leaves for the upload's answer.
+  let upload = async (form: HTMLFormElement) => {
+    let sent = send(form)
+    form.reset()
+    say('logo', 'Uploading…')
+    let no = 'The logo could not be saved. Try again.'
+    try {
+      let r = await sent
+      let out = await r.json().catch(() => ({})) as {
+        say?: string
+        error?: { message?: string }
+      }
+      if (r.ok) say('logo', out.say ?? 'Saved.')
+      else say('logo', out.say ?? out.error?.message ?? no, true)
+    } catch {
+      say('logo', no, true)
+    }
+  }
   // Buy opens the payment provider's checkout, which the page leaves for.
   let buy = async (form: HTMLFormElement, e: Event) => {
     let pressed = result(doc, e)
@@ -293,11 +329,7 @@ export let bindSpace = (
     button.disabled = true
     say('search', 'Opening checkout…')
     try {
-      let r = await fetch(form.action, {
-        method: 'POST',
-        body: new FormData(form),
-        headers: { accept: 'application/json' },
-      })
+      let r = await send(form)
       let out = await r.json()
       if (r.ok) {
         pressed?.cancel()

@@ -66,13 +66,16 @@ export let keepLogo = async (
       if (why) return `that picture does not open: ${why}`
     }
     await admit({ key: keyOf(store, sha), bytes: size })
-    for (let size of ['avatar', 'icon'] as const) {
-      let key = keyOf(store, sha, size)
-      if (await objects.has(key)) continue
-      if (await resized(objects, key, staged, size, resize) == 'invalid') {
-        return 'that picture does not open'
-      }
-    }
+    // Each display size is its own round trip to the resizer and the store,
+    // so both are made at once.
+    let made = await Promise.all(
+      (Object.keys(logoSizes) as LogoSize[]).map(async (size) => {
+        let key = keyOf(store, sha, size)
+        if (await objects.has(key)) return
+        return await resized(objects, key, staged, size, resize)
+      }),
+    )
+    if (made.includes('invalid')) return 'that picture does not open'
     await staged.keep()
     return { sha, type }
   } finally {

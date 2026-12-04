@@ -126,8 +126,9 @@ export let heldRows = (view: SpaceView, held: Held): SpaceRows | undefined => {
 let named = (s: SpaceSettings) => s.title || s.slug
 
 // Settings' Logo: the space's picture, or its letter, beside a drop zone
-// that sends its own form as soon as a file is chosen, and Remove where there
-// is one to take off.
+// that sends its own form as soon as a file is chosen (the page's script
+// sends it in place, ./space-pages-browser.ts), and Remove where there is
+// one to take off. What came of either is said under them.
 let logoCard = (s: SpaceSettings, note?: Note) =>
   h(
     Card,
@@ -142,6 +143,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
       Form,
       {
         className: 'Desk_Logo',
+        'data-logo': '',
         method: 'post',
         action: logoUpload(s.slug),
         enctype: 'multipart/form-data',
@@ -167,7 +169,7 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
         h(Button, { type: 'button', 'data-unlogo': '' }, 'Remove logo'),
         noteOf(note),
       )
-      : null,
+      : noteOf(note),
   )
 
 // What came of a press, under the button pressed.
