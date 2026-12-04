@@ -432,7 +432,12 @@ import {
   withBuild,
 } from '@yaks/platform/versions'
 import { styleGuideRead } from '@yaks/platform/app-style-guide'
-import { atTree, held as gitDirectory, importReleases } from './gitobj.ts'
+import {
+  atTree,
+  atTrees,
+  held as gitDirectory,
+  importReleases,
+} from './gitobj.ts'
 import { digest } from '@yaks/graph/sha256'
 import {
   crossedPaths,
@@ -3084,6 +3089,13 @@ let releaseAt = <V extends Version>(theirs: V[], number: number) => {
 
 let versionSource = (ctx: Ctx, version: Version) =>
   version.tree ? atTree(ctx.env, version.tree) : Promise.resolve(version.files)
+
+// Several versions' files by eid, their Git trees walked together so the
+// directories and files they share are read once.
+let versionSources = async (ctx: Ctx, of: Version[]) => {
+  let trees = await atTrees(ctx.env, of.flatMap((v) => v.tree ? [v.tree] : []))
+  return new Map(of.map((v) => [v.eid, v.tree ? trees.get(v.tree)! : v.files]))
+}
 
 let releaseFiles = async (ctx: Ctx, version: Version): Promise<Files> => {
   if (!version.tree) return version.files
@@ -6655,38 +6667,36 @@ let OURS: Row[] = [
         false,
         appAdminStanding('app_versions', args),
       )
-      let all = await versions(ctx.dir, app)
+      let [all, moves] = await Promise.all([
+        versions(ctx.dir, app),
+        ctx.dir.switches(app),
+      ])
       if (!all.length) {
         return {
           text: `${space.slug}/${app.slug} has not been deployed`,
           space,
         }
       }
-      let moves = await ctx.dir.switches(app)
       let page = all.slice(0, KEEP)
-      let files = new Map(
-        await Promise.all(
-          [
-            ...new Set(
-              page.flatMap((
-                v,
-                i,
-              ) => [v, deployedOver(all, moves, v) ?? all[i + 1]]),
-            ),
-          ]
-            .filter((v): v is typeof all[number] => !!v)
-            .map(async (v) => [v.eid, await versionSource(ctx, v)] as const),
+      let shown = [
+        ...new Set(
+          page.flatMap((
+            v,
+            i,
+          ) => [v, deployedOver(all, moves, v) ?? all[i + 1]]),
         ),
-      )
+      ].filter((v): v is typeof all[number] => !!v)
       let numbers = new Map(all.map((v) => [v.eid, v.version]))
       // Who moved it, as the person reads it: "you", or the name they go by
       // here, or an agent's for its person (stamps.ts `writers`). An eid is
       // nobody's name.
-      let movers = new Map(
-        await ctx.dir.writers(
+      let [files, writers] = await Promise.all([
+        versionSources(ctx, shown),
+        ctx.dir.writers(
           moves.flatMap((m) => m.switched?.by ? [String(m.switched.by)] : []),
         ),
-      )
+      ])
+      let movers = new Map(writers)
       if (ctx.person && movers.has(ctx.person)) movers.set(ctx.person, 'you')
       // The newest KEEP, and the count says how many there are: an app keeps
       // every version it ever deployed (versions.ts), so the list is a page

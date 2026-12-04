@@ -10,7 +10,7 @@ import { keyEid, keys } from '@yaks/key'
 import { storage } from '@yaks/sqlite'
 import { mem, spy } from '../sqlite/testing.ts'
 import { COMPAT } from './comp.ts'
-import { index } from './index.ts'
+import { index, listFiles, listTrees } from './index.ts'
 import { DIR, FILE, treeEntries } from './tree.ts'
 import {
   AUTHOR,
@@ -165,6 +165,27 @@ test('a large manifest reuses stored Git blobs under a 100-bind limit', async ()
   let reads = bytes.reads()
   assertEquals(await objects.files(manifest), want)
   assertEquals(bytes.reads(), reads)
+})
+
+test('trees listed together read what they share once', async () => {
+  let { g, git, bytes } = fixture()
+  let lib = {
+    'lib/a.txt': file(bytes, 'x\n'),
+    'lib/deep/b.txt': file(bytes, 'b'),
+  }
+  let manifests = ['one', 'two', 'three'].map((v) => ({
+    ...lib,
+    'index.html': file(bytes, v),
+  }))
+  let trees = await Promise.all(
+    manifests.map(async (m) => (await git.files(m)).oid),
+  )
+  let reads = bytes.reads()
+  let listed = await listTrees(g, bytes, trees)
+  assertEquals(trees.map((t) => listed.get(t)), manifests)
+  // Three roots, and the two directories under lib/ they all hold.
+  assertEquals(bytes.reads() - reads, 5)
+  assertEquals(await listFiles(g, bytes, trees[0]), manifests[0])
 })
 
 test('bytes nothing stored are refused by name', async () => {

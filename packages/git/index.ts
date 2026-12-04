@@ -132,42 +132,60 @@ export let listFiles = async (
   g: Pick<Writes, 'read'>,
   bytes: Blobs,
   tree: string,
-): Promise<Files> => {
-  type At = { path: string; oid: string; tree: boolean }
-  let next: At[] = [{ path: '', oid: tree, tree: true }]
-  let files: [string, string][] = []
-  while (next.length) {
-    let walk = next
-    next = []
-    let ids = [...new Set(walk.map((at) => at.oid))]
-    let shas = new Map<string, string>()
-    for (let i = 0; i < ids.length; i += 100) {
-      let rows = await g.read(
-        line`.${GITOBJ}&.${BLOB}&.entity.eid=${ids.slice(i, i + 100)}`,
-      )
-      for (let row of rows) {
-        shas.set(row.entity.eid, String((row[BLOB] as Comp).sha))
-      }
+): Promise<Files> => (await listTrees(g, bytes, [tree])).get(tree)!
+
+/** The files below each of several trees, without reading any file bodies.
+ * The trees are walked together, a level at a time, so a directory or file
+ * they share is read once: an app's versions share most of theirs, and twenty
+ * of them cost about what one does. */
+export let listTrees = async (
+  g: Pick<Writes, 'read'>,
+  bytes: Blobs,
+  trees: string[],
+): Promise<Map<string, Files>> => {
+  type Entry = { name: string; oid: string; dir: boolean }
+  let shas = new Map<string, string>()
+  let entries = new Map<string, Entry[]>()
+  let dirs = new Set(trees)
+  let next = new Set(trees)
+  while (next.size) {
+    let ids = [...next]
+    next = new Set()
+    let chunks = []
+    for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+    for (
+      let row of (await Promise.all(
+        chunks.map((part) =>
+          g.read(line`.${GITOBJ}&.${BLOB}&.entity.eid=${part}`)
+        ),
+      )).flat()
+    ) {
+      shas.set(row.entity.eid, String((row[BLOB] as Comp).sha))
     }
-    await lanes(6)(walk, async (at) => {
-      let sha = shas.get(at.oid)
-      if (!sha) throw new Error(`git: missing object ${at.oid}`)
-      if (!at.tree) {
-        files.push([at.path, sha])
-        return
-      }
-      let body = await bytes.get(sha)
-      if (!body) throw new Error(`git: missing tree body ${at.oid}`)
-      for (let child of treeEntries(body)) {
-        next.push({
-          path: at.path + child.name + (child.mode == DIR ? '/' : ''),
-          oid: child.oid,
-          tree: child.mode == DIR,
-        })
+    let missing = ids.find((id) => !shas.has(id))
+    if (missing) throw new Error(`git: missing object ${missing}`)
+    await lanes(6)(ids.filter((id) => dirs.has(id)), async (oid) => {
+      let body = await bytes.get(shas.get(oid)!)
+      if (!body) throw new Error(`git: missing tree body ${oid}`)
+      let children = treeEntries(body).map((child) => ({
+        name: child.name,
+        oid: child.oid,
+        dir: child.mode == DIR,
+      }))
+      entries.set(oid, children)
+      for (let child of children) {
+        if (child.dir) dirs.add(child.oid)
+        if (!shas.has(child.oid)) next.add(child.oid)
       }
     })
   }
-  return Object.fromEntries(files)
+  let under = (tree: string, path: string): [string, string][] =>
+    entries.get(tree)!.flatMap((e) =>
+      e.dir
+        ? under(e.oid, path + e.name + '/')
+        : [[path + e.name, shas.get(e.oid)!] as [string, string]]
+    )
+  return new Map(trees.map((t) => [t, Object.fromEntries(under(t, ''))]))
 }
 
 /**

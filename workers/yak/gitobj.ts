@@ -10,7 +10,7 @@ import {
   commitTree,
   DIR,
   type index,
-  listFiles,
+  listTrees,
   MAIN,
   moved,
   names,
@@ -341,11 +341,25 @@ let parentAt = (env: Bound, parent: string | null) =>
   parent ? recalled(env, parent)?.root ?? parent : null
 
 /** Read a version's source from its Git tree. */
-export let atTree = async (env: Bound, tree: string) => {
-  let held = recalled(env, tree)?.files
-  if (held) return held
+export let atTree = async (env: Bound, tree: string) =>
+  (await atTrees(env, [tree])).get(tree)!
+
+/** Read several versions' sources from their Git trees, walking the trees
+ * not held together so what they share is read once. */
+export let atTrees = async (env: Bound, trees: string[]) => {
+  let out = new Map<string, Record<string, string>>()
+  let walk = []
+  for (let tree of new Set(trees)) {
+    let held = recalled(env, tree)?.files
+    if (held) out.set(tree, held)
+    else walk.push(tree)
+  }
+  if (!walk.length) return out
   let { objects, bytes } = objectsOf(env)
-  return remember(env, tree, await listFiles(objects, bytes, tree))
+  for (let [tree, files] of await listTrees(objects, bytes, walk)) {
+    out.set(tree, remember(env, tree, files))
+  }
+  return out
 }
 
 export let atCommit = async (env: Bound, commit: string) => {
