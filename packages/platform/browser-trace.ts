@@ -46,7 +46,7 @@ export type TraceEvent = {
 /** A function in V8's sampled profile, as a `ProfileChunk` names it. */
 export type ProfileNode = {
   id: number
-  callFrame: { functionName: string; url: string; lineNumber: number }
+  callFrame?: { functionName?: string; url?: string; lineNumber?: number }
 }
 
 /** One long task: when it started (ms on the page's clock), how long it
@@ -100,8 +100,10 @@ let sampled = (events: TraceEvent[], pid: number): Sample[] => {
   }
   return out.sort((a, b) => a.ts - b.ts)
 }
-let named = ({ callFrame: f }: ProfileNode) =>
-  `${f.functionName || '(anonymous)'}@${file(f.url)}:${f.lineNumber + 1}`
+let named = ({ callFrame: f = {} }: ProfileNode) =>
+  `${f.functionName || '(anonymous)'}@${file(f.url ?? '')}:${
+    (f.lineNumber ?? -1) + 1
+  }`
 
 // Script runs under these: their own time is the script's, named by the
 // file of the nearest one that says it.
@@ -173,7 +175,7 @@ export let tasks = (
     let by = new Map<string, number>()
     for (let s of samples) {
       if (s.ts < from || s.ts >= end) continue
-      if (IDLE.has(s.node.callFrame.functionName)) continue
+      if (IDLE.has(s.node.callFrame?.functionName ?? '')) continue
       let name = named(s.node)
       by.set(name, (by.get(name) ?? 0) + Math.min(s.us, end - s.ts))
     }
