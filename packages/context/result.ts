@@ -67,14 +67,17 @@ let nullOperand = (filter: string, error: RuntimeError) => {
   }
 }
 
-// Follow the pipe to the failing slice so its target is read in jq's input
-// context. A slice inside another expression can still name its own source.
+// Follow the slice's input. An as-binding passes its original input to
+// the body and can supply variables used by the slice's bounds.
 let slicePath = (filter: string, { start, end }: RuntimeError['span']) => {
   let node = parse(filter)
   let path = []
-  while (node.kind == 'Pipe') {
-    if (end <= node.left.span.end) node = node.left
-    else {
+  while (node.kind == 'Pipe' || node.kind == 'As') {
+    if (node.kind == 'As') {
+      node = end <= node.bind.span.end ? node.bind : node.body
+    } else if (end <= node.left.span.end) {
+      node = node.left
+    } else {
       path.push(filter.slice(node.left.span.start, node.left.span.end))
       node = node.right
     }
@@ -85,15 +88,24 @@ let slicePath = (filter: string, { start, end }: RuntimeError['span']) => {
     return
   }
   let target = filter.slice(node.target.span.start, node.target.span.end)
-  if (target != '.' || !path.length) path.push(target)
-  return path.join(' | ')
+  let atRoot = target == '.' && !path.length
+  if (target != '.' || atRoot) path.push(target)
+  return { path: path.join(' | '), root: atRoot ? node.target.span : null }
 }
 
 let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
   if (error.message != 'Slice expected string or array') return ''
   try {
-    let path = slicePath(filter, error.span)
-    if (path) {
+    let source = slicePath(filter, error.span)
+    if (source) {
+      let { path, root: target } = source
+      let table = target && object(value) && rows(value)
+      if (target && table) {
+        let { start, end } = target
+        let query = filter.slice(0, start) + table.path + filter.slice(end)
+        return ` Slice target . has type object. Slice the rows at ${table.path}: ` +
+          'retry with the same id and ' + JSON.stringify({ query }) + '.'
+      }
       let [type] = run(
         'first((' + path + ') | type | select(. != "array" and . != "string"))',
         value,

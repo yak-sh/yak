@@ -1688,78 +1688,94 @@ for (let audit of [false, undefined]) {
   })
 }
 
-test('the visit deadline while waiting for step 7 names the missing element', async () => {
-  let { document } = parseHTML(
-    '<html><body class="loading"><h1 id="status">Still loading</h1>' +
-      '<button class="retry" data-retry>Refresh</button>' +
-      '<input data-not-now></body></html>',
-  )
-  for (let el of document.querySelectorAll('h1, button')) {
-    el.getClientRects = () => [{}] as unknown as DOMRectList
-  }
-  document.querySelector('input')!.getClientRects = () =>
-    [] as unknown as DOMRectList
-  let p = page({
-    world: (expression) =>
-      new Function(
-        'document',
-        'CSS',
-        'getComputedStyle',
-        'location',
-        'return ' + expression,
-      )(
-        document,
-        { escape: (value: string) => value },
-        () => ({ visibility: 'visible' }),
-        { pathname: '/' },
-      ),
-  })
-  let time = clock()
-  let waiting: AbortSignal | undefined
-  p.p.setViewport = () => time.advance(MOST - 1_000)
-  p.p.waitForSelector = (_, options) => {
-    waiting = options.signal
-    return time.advance(options.timeout).then(() => null)
-  }
-  let response = await answer(p.browsing, time)(
-    new Request('https://x.invalid/', {
-      method: 'POST',
-      body: JSON.stringify({
-        url: 'https://x.invalid/',
-        view,
-        audit: false,
-        steps: [
-          ...Array.from({ length: 6 }, () => ({ shot: 'before' })),
-          { tap: '[data-not-now]' },
-          { press: 'Enter' },
-          { into: '#private', type: 'private input' },
-        ],
+for (
+  let [selector, finding] of [
+    ['[data-not-now]', 'matched 1 hidden element'],
+    ['button[data-reveal]', 'The page had no elements with [data-reveal].'],
+    [
+      '[data-pack-id="missing"]',
+      'The page had 1 element(s) with [data-pack-id].',
+    ],
+  ]
+) {
+  test(`a visit deadline reports what the page had when waiting for ${selector}`, async () => {
+    let { document } = parseHTML(
+      '<html><body class="loading"><h1 id="status">Still loading</h1>' +
+        '<button class="retry" data-retry>Refresh</button>' +
+        '<input data-not-now><div data-pack-id="retained">Study pack</div></body></html>',
+    )
+    for (let el of document.querySelectorAll('h1, button, div')) {
+      el.getClientRects = () => [{}] as unknown as DOMRectList
+    }
+    document.querySelector('input')!.getClientRects = () =>
+      [] as unknown as DOMRectList
+    let p = page({
+      world: (expression) =>
+        new Function(
+          'document',
+          'CSS',
+          'getComputedStyle',
+          'location',
+          'return ' + expression,
+        )(
+          document,
+          { escape: (value: string) => value },
+          () => ({ visibility: 'visible' }),
+          { pathname: '/' },
+        ),
+    })
+    let time = clock()
+    let waiting: AbortSignal | undefined
+    p.p.setViewport = () => time.advance(MOST - 1_000)
+    p.p.waitForSelector = (_, options) => {
+      waiting = options.signal
+      return time.advance(options.timeout).then(() => null)
+    }
+    let response = await answer(p.browsing, time)(
+      new Request('https://x.invalid/', {
+        method: 'POST',
+        body: JSON.stringify({
+          url: 'https://x.invalid/',
+          view,
+          audit: false,
+          steps: [
+            ...Array.from({ length: 6 }, () => ({ shot: 'before' })),
+            { tap: selector },
+            { press: 'Enter' },
+            { into: '#private', type: 'private input' },
+          ],
+        }),
       }),
-    }),
-  )
-  assertEquals(response.status, 400)
-  let body = await response.json()
-  assertEquals(body.refusal, 'browser_wait_expired')
-  assertEquals(
-    body.failed.match(/^Step 7 waited 1 s .* matching "\[data-not-now\]"\./)
-      ?.length,
-    1,
-  )
-  assertStringIncludes(body.failed, 'Still loading')
-  assertStringIncludes(body.failed, 'body.loading')
-  assertStringIncludes(body.failed, 'button.retry[data-retry] — "Refresh"')
-  assertStringIncludes(body.failed, 'matched 1 hidden element')
-  assertStringIncludes(body.failed, 'Page path: /')
-  assertStringIncludes(body.failed, 'In steps[6], replace')
-  assertStringIncludes(body.failed, 'Step 8 (press) was not run.')
-  assertStringIncludes(body.failed, 'Step 9 (type) was not run.')
-  assertEquals(body.failed.includes('private input'), false)
-  assertEquals(body.refusalSummary.includes('Still loading'), false)
-  assertEquals(body.faults, undefined)
-  assertEquals(p.log.includes('press Enter'), false)
-  assertEquals(p.released, ['session'])
-  assertEquals(waiting?.aborted, true)
-})
+    )
+    assertEquals(response.status, 400)
+    let body = await response.json()
+    assertEquals(body.refusal, 'browser_wait_expired')
+    assertEquals(
+      body.refusalSummary,
+      `Step 7 waited 1 s for a visible element matching ${
+        JSON.stringify(selector)
+      }.`,
+    )
+    assertStringIncludes(body.failed, 'Still loading')
+    assertStringIncludes(body.failed, 'body.loading')
+    assertStringIncludes(body.failed, 'button.retry[data-retry] — "Refresh"')
+    assertStringIncludes(body.failed, finding)
+    assertStringIncludes(body.failed, 'Page path: /')
+    if (selector.includes('data-pack-id')) {
+      assertStringIncludes(body.failed, 'div[data-pack-id] — "Study pack"')
+      assertEquals(body.failed.includes('retained'), false)
+    }
+    assertStringIncludes(body.failed, 'Check steps[6]')
+    assertStringIncludes(body.failed, 'Step 8 (press) was not run.')
+    assertStringIncludes(body.failed, 'Step 9 (type) was not run.')
+    assertEquals(body.failed.includes('private input'), false)
+    assertEquals(body.refusalSummary.includes('Still loading'), false)
+    assertEquals(body.faults, undefined)
+    assertEquals(p.log.includes('press Enter'), false)
+    assertEquals(p.released, ['session'])
+    assertEquals(waiting?.aborted, true)
+  })
+}
 
 test('a preview blocked on app data names the failed request in the selector refusal', async () => {
   let p = page({ world: () => 'Opening the archive…' })

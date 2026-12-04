@@ -252,10 +252,10 @@ test('a code_mode result handle waits for the original invocation', async () => 
     await time.advance(PATIENCE)
     let returned = await result
     let pending = returned.structuredContent.result_handle
-    assertStringIncludes(
-      returned.content[0].text,
-      JSON.stringify({ result_handle: pending }),
-    )
+    assertEquals(JSON.parse(returned.content[0].text), {
+      running: true,
+      result_handle: pending,
+    })
     let missing = await assertRejects(
       () => agent.answer('result_wait', { result_handle: 'unknown' }),
       Error,
@@ -325,7 +325,10 @@ test('concurrent result_wait calls share a read restarted on the same handle', a
     await time.advance(PATIENCE)
     for (let pending of await picking) {
       assertEquals(pending.value?.result_handle, handle)
-      assertStringIncludes(pending.text, 'recovering after a restart')
+      assertStringIncludes(
+        texts(pending.rows).join(' '),
+        'recovering after a restart',
+      )
     }
     let picks = Promise.all([read(), read()])
     ready.resolve()
@@ -432,21 +435,22 @@ test('a preview refusal is readable by the same handle after the host restarts',
       app: 'site',
       files: [{ path: 'index.html', content: '<h1>Map</h1>' }],
     })
-    let first = agent.answer('app_preview', {
-      space,
-      app: 'site',
-      steps: [{ tap: '#map' }],
+    let first = agent.call('tools/call', {
+      name: 'app_preview',
+      arguments: { space, app: 'site', steps: [{ tap: '#map' }] },
     })
     await Promise.race([
       opening.promise,
       first.then((out) => {
-        throw new Error(out.text)
+        throw new Error(JSON.stringify(out))
       }),
     ])
     await time.advance(PATIENCE)
-    let { value } = await first
-    let read = () =>
-      agent.answer('result_wait', { result_handle: value?.result_handle })
+    let out = await first
+    let handle = out.structuredContent.result_handle
+    assertEquals(JSON.parse(out.content[0].text).result_handle, handle)
+    assertEquals(valueIn(out.structuredContent.result)?.result_handle, handle)
+    let read = () => agent.answer('result_wait', { result_handle: handle })
     finish.resolve()
     await assertRejects(read, Error, summary)
     restart()
@@ -870,9 +874,10 @@ test('a draft preview handle resumes preparation after a restart', async () => {
     await time.advance(PATIENCE)
     let progress = await first
     assertEquals(progress.value?.running, true)
-    assertStringIncludes(progress.text, 'the draft is building')
+    let words = texts(progress.rows).join(' ')
+    assertStringIncludes(words, 'the draft is building')
     assertStringIncludes(
-      progress.text,
+      words,
       'Call result_wait with the result_handle',
     )
     restart!((name) => name.includes('|app_preview|'))
@@ -1334,8 +1339,9 @@ test('sandbox_wait and sandbox_exec report progress and resume after workbench p
       await time.advance(1_000)
       let progress = await first
       assertEquals(progress.value?.running, true)
-      assertStringIncludes(progress.text, 'the sandbox is waking')
-      assertStringIncludes(progress.text, 'Call result_wait')
+      let words = texts(progress.rows).join(' ')
+      assertStringIncludes(words, 'the sandbox is waking')
+      assertStringIncludes(words, 'Call result_wait')
     }
     let cmd = 'echo complete output'
     await pause('sandbox_exec', { cmd, space, timeout: 5 })

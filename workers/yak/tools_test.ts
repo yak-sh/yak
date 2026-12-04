@@ -290,7 +290,7 @@ let bytes = (s: string) => new TextEncoder().encode(s)
 // the builder gets it through the same roster (builder.ts).
 let app_files = TOOLS.find((t) => t.name == 'app_files')!
 
-test('file data selects write and listing arguments select list', () => {
+test('file arguments select an unambiguous operation', () => {
   assertEquals(opOf({ path: 'index.html', content: '<h1>hi' }), 'write')
   assertEquals(opOf({ path: 'a.wasm', base64: 'AGFzbQ==' }), 'write')
   assertEquals(opOf({ files: [{ path: 'index.html', content: '' }] }), 'write')
@@ -301,7 +301,14 @@ test('file data selects write and listing arguments select list', () => {
   assertEquals(opOf({ op: 'patch', path: 'a', content: 'b' }), 'patch')
   assertEquals(opOf({ app: 'recipes' }), 'list')
   assertEquals(opOf({ app: 'recipes', draft: 'new' }), 'list')
-  assertEquals(opOf({ path: 'index.html' }), '')
+  assertEquals(opOf({ path: 'index.html' }), 'read')
+  assertEquals(opOf({ paths: ['index.html'] }), 'read')
+  assertEquals(opOf({ path: 'index.html', find: 'old', replace: '' }), 'patch')
+  assertEquals(
+    opOf({ edits: [{ path: 'index.html', find: 'old', replace: '' }] }),
+    'patch',
+  )
+  assertEquals(opOf({ path: 'index.html', content: 'new', find: 'old' }), '')
 })
 
 // Hashing supplies the stored answer; its formatting and parsing are the subject.

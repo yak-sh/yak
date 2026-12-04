@@ -89,7 +89,8 @@ test('jq accepts regex escapes alongside valid jq escapes', async () => {
 test('a jq slice refusal supplies a query that can read the sliced target', async () => {
   for (
     let [query, path, type, values] of [
-      ['.[:3]', '.', 'object', [['result']]],
+      ['.[:1]', '.', 'object', [data.slice(0, 1)]],
+      ['0 as $i | .[$i:($i+1)]', '.', 'object', [data.slice(0, 1)]],
       ['.result[0][:3]', '.result[0]', 'object', [['body', 'id', 'name']]],
       ['.result[0].id | .[:3]', '.result[0].id', 'number', [0]],
     ] as const

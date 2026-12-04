@@ -803,7 +803,6 @@ test(
       assertEquals(
         await agent.tool('app_files', {
           ...app,
-          op: 'read',
           path: 'img/logo.svg',
         }),
         '<svg/>',
@@ -813,7 +812,6 @@ test(
       // nothing to guess from hears every op with what it takes.
       for (
         let [args, said] of [
-          [{ path: 'a.js' }, "Set op: 'read' to read a.js"],
           [
             { path: 'a.js', contents: 'x' },
             "Send the file's text as content, not contents: a write takes " +
@@ -829,17 +827,6 @@ test(
         )
         assertStringIncludes(e.message, said)
       }
-      await assertRejects(
-        () =>
-          agent.tool('app_files', {
-            ...app,
-            path: 'index.html',
-            find: 'before',
-            replace: 'after',
-          }),
-        Error,
-        "Set op: 'patch'.",
-      )
       await assertRejects(
         () => agent.tool('app_files', { ...app, op: 'get' }),
         Error,
@@ -927,7 +914,6 @@ test(
       assertStringIncludes(
         await agent.tool('app_files', {
           ...app,
-          op: 'patch',
           path: 'index.html',
           find: 'Our recipe box',
           replace: 'The recipe box',
@@ -937,7 +923,6 @@ test(
       assertEquals(
         await agent.tool('app_files', {
           ...app,
-          op: 'read',
           path: 'index.html',
         }),
         '<!doctype html><h1>The recipe box</h1>',
@@ -953,6 +938,21 @@ test(
           }),
         Error,
         'find matched 0 times in index.html',
+      )
+      await assertRejects(
+        () =>
+          agent.tool('app_files', {
+            ...app,
+            path: 'index.html',
+            content: 'overwrite',
+            find: 'The recipe box',
+            replace: 'Recipe cards',
+          }),
+        Error,
+      )
+      assertEquals(
+        await agent.tool('app_files', { ...app, path: 'index.html' }),
+        '<!doctype html><h1>The recipe box</h1>',
       )
       // Many edits across files are one call, written together (T-134951).
       await agent.tool('app_files', {

@@ -1,5 +1,6 @@
 import { relative } from '@yaks/ui/relative'
 import { type Clock, system } from '@yaks/fp'
+import { SHORT } from '@yaks/id'
 import { CallError } from '@yaks/tools/errors'
 import type { Version } from './versions.ts'
 
@@ -78,7 +79,14 @@ let pick = <D extends AppDraft>(
   asked?: string | null,
   owns?: (draft: AppDraft) => boolean,
 ) => {
-  if (asked) return drafts.find((d) => d.eid == asked)
+  if (asked) {
+    if (!SHORT.test(asked)) return drafts.find((d) => d.eid == asked)
+    let prefix = asked.slice(1).toLowerCase()
+    let matches = drafts.filter((d) =>
+      d.eid.replaceAll('-', '').startsWith(prefix)
+    )
+    return matches.length == 1 ? matches[0] : undefined
+  }
   let open = current(drafts)
   let mine = owns ? open.filter(owns) : []
   return mine.length == 1 ? mine[0] : open.length == 1 ? open[0] : undefined
@@ -272,8 +280,10 @@ async <A extends App, D extends AppDraft>(
       writes: await written(draft),
     }))),
   ])
+  let replacement = released != null && pick(drafts, undefined, owns)
   let choices = options.length
-    ? `${hint}\n${draftOptions(options, retry, clock.now())}`
+    ? (replacement ? `Current draft: ${replacement.eid}.\n` : '') +
+      `${hint}\n${draftOptions(options, retry, clock.now())}`
     : 'There are no open drafts. Omit draft to read live files with app_files. ' +
       WRITE_DRAFT
   let next = app.version && live?.retry

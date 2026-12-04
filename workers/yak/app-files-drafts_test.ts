@@ -7,6 +7,7 @@ import { platform } from './directory-rows-probe.ts'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { type Ctx, type Listed, TOOLS } from './tools.ts'
 import { digest } from '@yaks/graph/sha256'
+import { short } from '@yaks/id'
 import { validateToolInput } from '@yaks/vocab/tools'
 import { draftsOf, theirs } from './written.ts'
 import { making } from './canvas-read.ts'
@@ -65,6 +66,21 @@ test('files resolve a former slug and an exact title, and report a free slug to 
     (await run('app_files', { app: title })).value?.draft,
     open.value?.draft,
   )
+})
+
+test('a released draft handle names the release and the current draft', async () => {
+  let app = await made('files-released-draft')
+  let path = 'index.html'
+  let write = (content: string) => run('app_files', { app, path, content })
+  let released = String((await write('<h1>Released</h1>')).value?.draft)
+  await run('app_deploy', { app, draft: released })
+  let current = String((await write('<h1>Current</h1>')).value?.draft)
+  let read = (draft: string) => run('app_files', { app, path, draft })
+  for (let handle of [released, short(released)]) {
+    let error = await throws(() => read(handle), 'was released as v1') as Error
+    ok(error.message.includes(current), error.message)
+  }
+  equal((await read(short(current))).value?.content, '<h1>Current</h1>')
 })
 
 test('a new app has an editable workspace waiting in its first draft', async () => {

@@ -291,6 +291,15 @@ export let worded = (answer: Bundle[], most = WORDS): string => {
   return open + text + (!cut && run ? '\n]' : '')
 }
 
+let pendingResult = (answer: Bundle[]) => {
+  let value = valueIn(answer)
+  if (value?.running !== true || typeof value.result_handle != 'string') return
+  let spoken = answer.some((b) =>
+    (b.output as Comp | undefined)?.value === value && line(b) != null
+  )
+  if (spoken) return { running: true, result_handle: value.result_handle }
+}
+
 /**
  * A tool's answer as the texts a door that sends several sends (MCP's content
  * blocks): its data first, as JSON, then the prose held out of it, then the
@@ -312,6 +321,13 @@ export let worded = (answer: Bundle[], most = WORDS): string => {
  * ```
  */
 export let texts = (answer: Bundle[], most = WORDS): string[] => {
+  let pending = pendingResult(answer)
+  return pending
+    ? [json(pending), ...bundleTexts(answer, most)]
+    : bundleTexts(answer, most)
+}
+
+let bundleTexts = (answer: Bundle[], most: number): string[] => {
   let words = answer.filter((b) => line(b) != null)
   let data = answer.filter((b) => line(b) == null).map(heldOut)
   let long = data.filter((d) => d.blocks.length)
@@ -337,7 +353,8 @@ export let structured = (
   tool: { outputSchema?: Record<string, unknown> },
   answer: Bundle[],
 ): Record<string, unknown> =>
-  (tool.outputSchema ? valueIn(answer) : undefined) ?? { result: answer }
+  (tool.outputSchema ? valueIn(answer) : undefined) ??
+    { result: answer, ...pendingResult(answer) }
 
 // A bundle that says nothing once its value and images are taken out: the
 // spine, and the call it was aimed at.
@@ -383,7 +400,7 @@ export let aside = (
     }
     return bare(left) ? [] : [left]
   })
-  return rest.length ? texts(rest, most).join('\n') : undefined
+  return rest.length ? bundleTexts(rest, most).join('\n') : undefined
 }
 
 // The runner's own record of one call, told apart from the answer by identity,

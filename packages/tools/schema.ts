@@ -51,6 +51,8 @@ export let answerWith = (
 ): { type: 'object'; [key: string]: unknown } => ({
   type: 'object',
   properties: {
+    running: { type: 'boolean' },
+    result_handle: { type: 'string' },
     result: {
       type: 'array',
       items: {

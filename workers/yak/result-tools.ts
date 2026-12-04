@@ -171,7 +171,7 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
   title: 'Get a pending tool result',
   description:
     'Get the answer to a tool call that said it is still running, by the ' +
-    `result_handle it gave. It waits up to ${
+    `result_handle in the pending reply's first JSON block and structuredContent. It waits up to ${
       PATIENCE / 1000
     } seconds for the answer, so call ` +
     'it at once, without waiting first; if the call is still running then, ' +

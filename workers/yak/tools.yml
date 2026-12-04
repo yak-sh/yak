@@ -252,8 +252,9 @@ app_files:
     Store structured records as app rows and refer to uploads by blob eid.
     JS and TS scripts can access the
     same draft through code_mode's fs under /apps/<app>. Every call requires app.
-    Use its slug, id, former slug or exact title. Omit op to list files, or supply file
-    data to write with op omitted. Use op: read to read file contents.
+    Use its slug, id, former slug or exact title. With op omitted, app_files lists
+    files, reads a path or paths, writes supplied file data, or applies supplied
+    edits or find and replace.
     Before editing an existing app, read the recent commit messages returned
     by either operation. Use app_versions when you need older messages.
     op is one of:

@@ -349,6 +349,7 @@ import {
 } from '@yaks/platform/host'
 import { foreign, manageAt, pageAt, planSettings } from '@yaks/platform/routes'
 import { fileAppMatches, SLUG } from '@yaks/platform/names'
+import { fileOperation } from '@yaks/platform/file-operation'
 import { globs, platformPath } from './router.ts'
 import { vocabAt } from './reach.ts'
 import { applying, seeding, seedPath } from './release-seed.ts'
@@ -652,8 +653,7 @@ let TAKES: Record<string, string> = {
 }
 let OPS = Object.keys(TAKES)
 let DEFAULT_OP = 'A call with app and optional space or draft lists files. ' +
-  'Omit op with file data to write.'
-let LIST_ARGS = new Set(['space', 'app', 'draft', 'op', 'allow_missing'])
+  'Omit op to read by path or paths, write with content or files, or patch with find and replace or edits.'
 
 // app_files' arguments.
 let FILES_INPUT: Shape = {
@@ -814,10 +814,6 @@ let opless = (args: Args) => {
     return `Send the file's text as content, not ${named}: a write takes ` +
       `${TAKES.write}, and may leave op out.${unused}`
   }
-  if (!stray.length && args.path != null) {
-    return `Set op: 'read' to read ${args.path}, or send ` +
-      'its content to write it.'
-  }
   return DEFAULT_OP + ' The available operations are ' +
     OPS.map((op) => `${op} (${TAKES[op]})`).join('; ') +
     `.${unused}`
@@ -955,22 +951,7 @@ let fannedOut = async (
   }
 }
 
-/**
- * What an `app_files` call is asking for, when it did not say. Bytes say what
- * a call is: a `files` batch is a write, and so is a lone path with `content`
- * (or `base64`) beside it, whether or not `op` came along — which is what the
- * tool's description has always promised and what used to refuse (T-34337).
- * Arguments shared with listing select the default list operation. Arguments
- * specific to another operation need that operation named.
- */
-export let opOf = (args: Record<string, unknown>): string => {
-  if (args.op != null) return String(args.op)
-  let batch = [args.files, args.drafts].some((v) =>
-    Array.isArray(v) && v.length
-  )
-  if (batch || args.content != null || args.base64 != null) return 'write'
-  return Object.keys(args).every((key) => LIST_ARGS.has(key)) ? 'list' : ''
-}
+export let opOf = fileOperation
 
 // A list argument, forgiving of a model that sends one id bare: a string
 // and a list of one mean the same thing, and refusing the string would only

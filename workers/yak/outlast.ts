@@ -288,9 +288,9 @@ export let resultOf = async (
     throw new CallError(
       'missing',
       'No pending tool result with that handle.',
-      'To list recent handles, search your current conversation or client tool history ' +
-        'for result_handle in replies that say a tool is still running. Copy the ' +
-        'full result_handle from the original reply and use the same sign-in and ' +
+      'Copy the full result_handle from the first JSON block or structuredContent ' +
+        'of the pending reply, in this conversation or your client tool history. ' +
+        'Use the same sign-in and ' +
         `space scope. Completed answers are kept for ${KEPT / 60_000} minutes.`,
     )
   }

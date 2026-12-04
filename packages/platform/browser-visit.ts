@@ -1062,10 +1062,14 @@ let pageElements = (selector?: string) =>
     .replace(/\\s+/g, ' ').slice(0, 80)
   let hints = new Set()
   if (document.body) hints.add(name(document.body))
+  let nearby = [...new Set(Array.from((wanted ?? '').matchAll(/\\[(data-[a-z0-9_-]+)/gi),
+    ([, attr]) => '[' + CSS.escape(attr) + ']'))].slice(0, 4)
+  let related = nearby.length ? document.querySelectorAll(nearby.join(',')) : []
   let dialog = Array.from(document.querySelectorAll('dialog[open], [role="dialog"]'))
     .find(visible)
   let main = document.querySelector('main, [role="main"]')
   let elements = [
+    ...Array.from(related).slice(0, 20),
     ...Array.from(dialog?.querySelectorAll(control) ?? []).slice(0, 100),
     ...Array.from(main?.querySelectorAll(control) ?? []).slice(0, 100),
     ...Array.from(document.querySelectorAll(control)).slice(0, 100),
@@ -1083,11 +1087,15 @@ let pageElements = (selector?: string) =>
     if (hints.size >= 16) break
   }
   if (wanted === null) return [...hints]
-  let hidden = ''
+  let finding = ''
   try {
     let matches = document.querySelectorAll(wanted)
-    if (matches.length && !Array.from(matches).some(visible)) {
-      hidden = 'The selector matched ' + matches.length + ' hidden element(s). Open the control before targeting it.'
+    if (!matches.length) {
+      finding = 'No element matched the selector.' + (related.length
+        ? ' The page had ' + related.length + ' element(s) with ' + nearby.join(' or ') + '.'
+        : nearby.length ? ' The page had no elements with ' + nearby.join(' or ') + '.' : '')
+    } else if (!Array.from(matches).some(visible)) {
+      finding = 'The selector matched ' + matches.length + ' hidden element(s).'
     }
   } catch {
     // Puppeteer also accepts selectors beyond CSS.
@@ -1096,7 +1104,7 @@ let pageElements = (selector?: string) =>
   let route = location.pathname.replace(/\\/~[^/]+/g, '/~<preview>')
   return [
     'Page path: ' + route,
-    hidden,
+    finding,
     hints.size ? 'Page elements (sample)\\n' + [...hints].join('\\n') : '',
     text ? 'Visible page text (excerpt)\\n' + text : 'The page had no visible text.'
   ].filter(Boolean).join('\\n')
@@ -1134,9 +1142,9 @@ let missing = async (
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
         : '') +
-      `In steps[${at - 1}], replace ${
-        JSON.stringify(selector)
-      } with a visible selector above. To inspect a page without actions or a screenshot, send steps: [{wait: 0}], screenshot: false.`,
+      `Check steps[${
+        at - 1
+      }] against the page above. To inspect a page without actions or a screenshot, send steps: [{wait: 0}], screenshot: false.`,
   )
 }
 
