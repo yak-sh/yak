@@ -1,0 +1,202 @@
+import { clock, equal, test } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+import { createElement as h } from 'react'
+import { renderToStaticMarkup as renderToString } from 'react-dom/server'
+import { ActionMenu, menuOf, MoreButton } from './context-menu.ts'
+import { contextMenus } from './context-menu-browser.ts'
+
+// One app's row, its ⋯ and its menu, as a page draws them, in a document
+// with a 1000 × 800 window. Linkedom has no popovers, focus or layout, so
+// the menu keeps its own open state and each item says when it is focused;
+// nor a capture phase, so its toggle, which a browser does not bubble, does.
+let page = () => {
+  let actions = {
+    open: { label: 'Open', href: '/recipes/', tab: true },
+    copy: { label: 'Copy link', copy: 'https://jo.yaks.app/recipes/' },
+    trash: { label: 'Move to trash', opens: 'trash-recipes', danger: true },
+    rename: undefined,
+  }
+  let id = 'menu-recipes'
+  let row = h(
+    'li',
+    menuOf(id),
+    h('a', { href: '/recipes/' }, 'Recipes'),
+    h('input', { name: 'note' }),
+    h(MoreButton, { id, label: 'More for Recipes' }),
+    h(ActionMenu, { id, label: 'Recipes', actions }),
+  )
+  let { document, window, Event } = parseHTML(
+    `<html><body><ul>${renderToString(row)}</ul></body></html>`,
+  )
+  Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
+  let menu = document.getElementById(id)!
+  let shown = false
+  let focused = ''
+  let toggled = (newState: string) =>
+    menu.dispatchEvent(
+      Object.assign(new Event('toggle', { bubbles: true }), { newState }),
+    )
+  let matches = menu.matches.bind(menu)
+  Object.assign(menu, {
+    offsetWidth: 200,
+    offsetHeight: 150,
+    matches: (s: string) => s == ':popover-open' ? shown : matches(s),
+    showPopover: () => (shown = true, toggled('open')),
+    hidePopover: () => (shown = false, toggled('closed')),
+  })
+  for (
+    let el of document.querySelectorAll<HTMLElement>('li, a, button, input')
+  ) {
+    el.focus = () => void (focused = el.textContent || el.tagName)
+    el.getBoundingClientRect = () => new DOMRect(100, 300, 600, 40)
+  }
+  let time = clock()
+  contextMenus(document as unknown as Document, time.after)
+  let send = (
+    at: Element,
+    type: string,
+    props: Record<string, unknown> = {},
+  ) => {
+    let e = Object.assign(
+      new Event(type, { bubbles: true, cancelable: true }),
+      props,
+    )
+    at.dispatchEvent(e)
+    return e.defaultPrevented
+  }
+  let $ = (s: string) => document.querySelector(s)!
+  return {
+    $,
+    menu,
+    send,
+    time,
+    state: () => ({
+      shown,
+      focused,
+      at: shown ? [menu.style.left, menu.style.top] : undefined,
+    }),
+  }
+}
+
+test('an item’s menu draws what can be offered, the losing one last', () => {
+  let { menu } = page()
+  equal(
+    [...menu.querySelectorAll('[role=menuitem], [role=separator]')].map((
+      el,
+    ) => el.textContent || '—'),
+    ['Open', 'Copy link', '—', 'Move to trash'],
+  )
+  equal(menu.querySelector('a')!.getAttribute('target'), '_blank')
+  equal(menu.getAttribute('popover'), 'auto')
+})
+
+test('a right-click opens the item’s menu at the pointer, the first item focused', () => {
+  let { $, send, state } = page()
+  equal(send($('a'), 'contextmenu', { clientX: 900, clientY: 700 }), true)
+  // No room right of or below the pointer: it opens to the left, above.
+  equal(state(), { shown: true, focused: 'Open', at: ['700px', '550px'] })
+  // A right-click within the menu is not the browser's either.
+  equal(send($('[role=menuitem]'), 'contextmenu'), true)
+})
+
+test('a right-click in a field is the browser’s', () => {
+  let { $, send, state } = page()
+  equal(send($('input'), 'contextmenu', { clientX: 5, clientY: 5 }), false)
+  equal(state().shown, false)
+})
+
+test('the menu key and Shift+F10 open it under the focused item', () => {
+  for (let key of [{ key: 'ContextMenu' }, { key: 'F10', shiftKey: true }]) {
+    let { $, send, state } = page()
+    equal(send($('a'), 'keydown', { shiftKey: false, ...key }), true)
+    equal(state(), { shown: true, focused: 'Open', at: ['124px', '340px'] })
+  }
+})
+
+test('the arrow keys walk the items, and closing gives the focus back', () => {
+  let { $, menu, send, state } = page()
+  send($('a'), 'keydown', { key: 'ContextMenu', shiftKey: false })
+  let [open, copy, trash] = menu.querySelectorAll('[role=menuitem]')
+  send(open, 'keydown', { key: 'ArrowDown' })
+  equal(state().focused, 'Copy link')
+  send(copy, 'keydown', { key: 'End' })
+  equal(state().focused, 'Move to trash')
+  send(trash, 'keydown', { key: 'ArrowDown' })
+  equal(state().focused, 'Open')
+  send(open, 'keydown', { key: 'Tab' })
+  equal(state(), { shown: false, focused: 'Recipes', at: undefined })
+})
+
+test('a press on an item does it and closes the menu', async () => {
+  let copied: string[] = []
+  let prior = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: (s: string) => Promise.resolve(void copied.push(s)) },
+    configurable: true,
+  })
+  try {
+    let { $, menu, send, state } = page()
+    send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
+    send(menu.querySelector('[data-copy]')!, 'click')
+    await Promise.resolve()
+    equal(copied, ['https://jo.yaks.app/recipes/'])
+    equal(state().shown, false)
+    // One that opens a dialog leaves the closing to the dialog.
+    send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
+    send(menu.querySelector('[popovertarget]')!, 'click')
+    equal(state().shown, true)
+  } finally {
+    if (prior) Object.defineProperty(navigator, 'clipboard', prior)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+})
+
+test('a finger held still on an item opens its menu, and its click is not a press', async () => {
+  let { $, send, state, time } = page()
+  let touch = { pointerType: 'touch', clientX: 50, clientY: 60 }
+  send($('a'), 'pointerdown', touch)
+  await time.advance(499)
+  equal(state().shown, false)
+  await time.advance(1)
+  equal(state(), { shown: true, focused: 'Open', at: ['50px', '60px'] })
+  // Android's own contextmenu after the hold, and the lifted finger's click.
+  equal(send($('a'), 'contextmenu', touch), true)
+  equal(send($('a'), 'click'), true)
+  equal(state().shown, true)
+})
+
+test('a finger that moves or lifts early is not a hold', async () => {
+  let { $, send, state, time } = page()
+  send($('a'), 'pointerdown', {
+    pointerType: 'touch',
+    clientX: 50,
+    clientY: 60,
+  })
+  send($('a'), 'pointermove', { clientX: 50, clientY: 80 })
+  await time.advance(600)
+  send($('a'), 'pointerdown', {
+    pointerType: 'touch',
+    clientX: 50,
+    clientY: 60,
+  })
+  send($('a'), 'pointerup')
+  await time.advance(600)
+  // A mouse held down is a mouse held down.
+  send($('a'), 'pointerdown', {
+    pointerType: 'mouse',
+    clientX: 50,
+    clientY: 60,
+  })
+  await time.advance(600)
+  equal(state().shown, false)
+})
+
+test('the ⋯ opens the menu under itself, and says so', () => {
+  let { $, menu, state } = page()
+  let more = $('[popovertarget]')
+  menu.showPopover()
+  equal(state().at, ['500px', '344px'])
+  equal(more.getAttribute('aria-expanded'), 'true')
+  menu.hidePopover()
+  equal(more.getAttribute('aria-expanded'), 'false')
+})

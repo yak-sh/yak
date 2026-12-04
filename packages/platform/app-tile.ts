@@ -5,15 +5,20 @@
 // was not the person looking, such as an agent writing for them. At the far side sit its open
 // errors, as a badge that opens them, a glyph for whether it is the space's
 // homepage and one for who may use it, each named in a tooltip, and the menu
-// of what else can be done with it.
+// of what else can be done with it: its ⋯, a right-click or a long press
+// (@yaks/ux/context-menu). What can be done with an app is `appActions`, the
+// one list its menu and its own link and badge are drawn from, wherever an
+// app is drawn (./app-actions.ts; the sidebar's apps too, ./side-parts.ts).
 //
 // Page context: `at`, the space's own address, on a page that is not there;
 // `host`, the space's own host, said before the app's path; `errors`, the
 // count of open ones its owner's dashboard shows, opened in the dialog
 // `fix-<slug>` beside the list (workers/yak desk-pages.ts `library`); `icon`, the picture
 // to wear instead of the app's own, for a viewer the app's own would be
-// refused to (a private app, before they are in); `editor`, a menu for
-// someone who may open its data editor; `visits`, where its visits are
+// refused to (a private app, before they are in); `editor`, a ⋯ and its data
+// editor for someone who may open it; `manage`, where it is edited;
+// `rename` and `trash`, the dialogs that rename it and move it to the trash
+// on this page; `visits`, where its visits are
 // counted; `made` and `deployed`, when it was made and last deployed, and by
 // whom; `writers`, what each writer is called (workers/yak stamps.ts), and `me`, the
 // person looking; and `gallery`, how it stands with the gallery, said only to
@@ -26,14 +31,17 @@ import { loadVocab } from '@yaks/vocab'
 import { once } from '@yaks/fp'
 import { Badge } from '@yaks/ui/Badge'
 import { Icon } from '@yaks/ui/Icon'
-import { Menu } from '@yaks/ui/Menu'
 import { Rows } from '@yaks/ui/Rows'
 import { WARM } from '@yaks/ui/navigate'
 import { Time } from '@yaks/ui/Time'
+import {
+  ActionMenu,
+  actionProps,
+  menuOf,
+  MoreButton,
+} from '@yaks/ux/context-menu'
 import { createElement as h } from 'react'
 import type { IconNode } from 'lucide'
-// @ts-types="@yaks/ui/lucide"
-import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Globe from 'lucide/dist/esm/icons/globe.mjs'
 // @ts-types="@yaks/ui/lucide"
@@ -43,6 +51,7 @@ import Lock from 'lucide/dist/esm/icons/lock.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Pencil from 'lucide/dist/esm/icons/pencil.mjs'
 import { appMarkImage, appWarmAt, type MarkedApp } from './routes.ts'
+import { appActions, type AppAround, appMenuId, fixId } from './app-actions.ts'
 
 /** When something was written, and by whom. */
 export type Stamp = { at: string; by: string | null }
@@ -71,8 +80,7 @@ let glyph = (of: IconNode, words: string) =>
     h(Icon, { of }),
   )
 
-/** The id of the dialog showing what broke in the app at `slug`. */
-export let fixId = (slug: string) => `fix-${slug}`
+export { appActions, type AppAround, appMenuId, fixId }
 
 export let app: ComponentRenderer = {
   view: 'Tile',
@@ -96,7 +104,8 @@ export let app: ComponentRenderer = {
       ? names.get(changed.by)
       : undefined
     let access = ACCESS[a.access as keyof typeof ACCESS]
-    let fix = { popovertarget: fixId(a.slug), type: 'button' }
+    let actions = appActions(a.slug, ctx as AppAround)
+    let menu = appMenuId(b.entity.eid)
     // What public/sift.js finds and orders the row by.
     let sift = {
       'data-words': `${title} ${a.slug}`.toLowerCase(),
@@ -107,7 +116,7 @@ export let app: ComponentRenderer = {
     let size = { width: 32, height: 32 }
     return h(
       Rows.Item,
-      { as: 'li', ...sift },
+      { as: 'li', ...sift, ...menuOf(menu) },
       ctx.icon
         ? h(Rows.Mark, { src: ctx.icon, alt: '', loading: 'lazy', ...size })
         : h(
@@ -123,12 +132,7 @@ export let app: ComponentRenderer = {
           { mod: 'line' },
           h(
             Rows.Open,
-            {
-              href: `${at}/`,
-              [WARM]: appWarmAt(at),
-              target: '_blank',
-              rel: 'noopener',
-            },
+            { ...actionProps(actions.open!), [WARM]: appWarmAt(at) },
             title,
           ),
         ),
@@ -153,7 +157,7 @@ export let app: ComponentRenderer = {
         broke
           ? h(
             Badge,
-            { as: 'button', ...fix, 'data-tip': 'See what broke' },
+            { ...actionProps(actions.errors!), 'data-tip': 'See what broke' },
             broke,
           )
           : null,
@@ -165,51 +169,9 @@ export let app: ComponentRenderer = {
           : null,
         access ? glyph(access[0], access[1]) : null,
         ctx.editor
-          ? h(
-            Menu.Fold,
-            { 'data-menu': '' },
-            h(
-              Menu.Summary,
-              {
-                mod: 'icon',
-                'aria-label': `More for ${title}`,
-                'data-tip': 'More',
-              },
-              h(Icon, { of: Ellipsis }),
-            ),
-            h(
-              Menu,
-              { mod: ['below', 'end'] },
-              ctx.manage
-                ? h(
-                  Menu.Item,
-                  { as: 'a', href: String(ctx.manage) },
-                  'Open',
-                )
-                : null,
-              h(Menu.Item, {
-                as: 'a',
-                href: `${at}/_web/data`,
-                target: '_blank',
-                rel: 'noopener',
-              }, 'Edit data'),
-              ctx.visits
-                ? h(Menu.Item, { as: 'a', href: String(ctx.visits) }, 'Visits')
-                : null,
-              broke ? h(Menu.Item, fix, `See ${broke}`) : null,
-              ctx.trash
-                ? [
-                  h(Menu.Rule, null),
-                  h(Menu.Item, {
-                    type: 'button',
-                    mod: 'danger',
-                    popovertarget: String(ctx.trash),
-                  }, 'Move to trash'),
-                ]
-                : null,
-            ),
-          )
+          ? h(MoreButton, { id: menu, label: `More for ${title}` })
           : null,
+        h(ActionMenu, { id: menu, label: title, actions }),
       ),
     )
   },

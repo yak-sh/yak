@@ -40,6 +40,8 @@ import {
 } from './routes.ts'
 import type { Picked } from './side-rows.ts'
 import { aboutPath, switchPage } from './space-switch.ts'
+import { ActionMenu, type Actions, menuOf } from '@yaks/ux/context-menu'
+import { appActions, appMenuId } from './app-actions.ts'
 
 export { aboutPath }
 
@@ -62,6 +64,9 @@ export type Item = {
   current?: boolean
   /** The row an Operator app link was drawn from, used to open its canvas. */
   app?: MarkedApp
+  /** What its right-click and long press offer (@yaks/ux/context-menu), and
+   * the id of that menu. */
+  menu?: { id: string; actions: Actions }
   /** How many there are, a plain number. */
   count?: number
   /** How many of the person's Updates wait on them in the space `slug`, or
@@ -128,6 +133,7 @@ export let link = (at: Item) => {
         undefined,
       [WARM]: at.warm,
       'data-side-app': at.app ? JSON.stringify(at.app) : undefined,
+      ...at.menu ? menuOf(at.menu.id) : {},
       mod: at.current && 'on',
       'aria-current': at.current ? 'page' : undefined,
       target: at.external ? '_blank' : undefined,
@@ -202,6 +208,12 @@ export let section = (at: Section, collapsed: boolean) =>
         at.fit ? more() : null,
       )
       : h('p', { className: 'Sidebar_None' }, at.empty),
+    // Out of the list, which counts its links to fit them.
+    at.items.map((i) =>
+      i.menu
+        ? h(ActionMenu, { key: i.menu.id, label: i.label, ...i.menu })
+        : null
+    ),
   )
 
 let named = (s: Picked) => s.title || s.slug
@@ -419,6 +431,15 @@ export let sideParts = (
         icon: LayoutGrid,
         image: appMarkImage(`${talk?.at}/${a.slug}`, a),
         label: a.title || a.slug,
+        menu: talk?.at
+          ? {
+            id: `side-${appMenuId(a.eid)}`,
+            actions: appActions(a.slug, {
+              at: talk.at,
+              manage: aboutPath(here.slug, a.slug, talk.open),
+            }),
+          }
+          : undefined,
       })),
       empty: `None yet. Ask ${operator} to make one.`,
     },

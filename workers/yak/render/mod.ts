@@ -3,7 +3,7 @@
 // parts, each a row for a `Rows` list, drawn into its pages as nodes; the admin's directory rows are
 // portable renderers, drawn as markup (admin.ts).
 
-import type { Stamp, Writers } from '@yaks/platform/app-tile'
+import type { AppAround, Stamp, Writers } from '@yaks/platform/app-tile'
 import { render as markup } from '@yaks/html'
 import { type Bundle, type Context, define } from '@yaks/render'
 import type { SpacePage } from '../pages.ts'
@@ -22,13 +22,9 @@ export let drawn = (b: Bundle, view: string, ctx: Context = {}) =>
   markup(rows, b, view, vocab(), ctx)
 
 /** What a page around a tile says about it (@yaks/platform/app-tile). */
-export type Around = {
-  at?: string
+export type Around = AppAround & {
   host?: string
-  errors?: number
   icon?: string
-  editor?: boolean
-  visits?: string
   made?: Stamp | null
   deployed?: Stamp | null
   writers?: Writers

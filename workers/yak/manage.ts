@@ -1506,6 +1506,30 @@ let saved = async (
       : answered(req, env, { say: 'Saved.' })
   }
   let form = await req.formData().catch(() => new FormData())
+  if (view == 'apps' && form.has('renameApp')) {
+    let eid = String(form.get('renameApp') ?? '')
+    let title = String(form.get('title') ?? '').trim()
+    let { app } = await dir.target(space.eid, who.person, eid)
+    if (!app) {
+      return refused('apps', {
+        say: `The requested app is no longer in ${space.title || space.slug}.`,
+        no: true,
+      })
+    }
+    try {
+      await pageTool(env, dir, who.person)('app_set', {
+        space: space.slug,
+        app: app.eid,
+        title,
+      })
+      return answered(req, env, {
+        say: `${app.title || app.slug} is now called ${title}.`,
+      })
+    } catch (error) {
+      if (!(error instanceof CallError)) throw error
+      return refused('apps', { say: error.message, no: true })
+    }
+  }
   if (view == 'apps' && (form.has('trashApp') || form.has('restoreApp'))) {
     let trash = form.has('trashApp')
     let eid = String(form.get(trash ? 'trashApp' : 'restoreApp') ?? '')

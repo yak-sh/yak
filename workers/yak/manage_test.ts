@@ -548,6 +548,27 @@ test('the Apps menu confirms a move to trash and lets the owner undo it', async 
   )
 })
 
+test('the Apps menu renames an app where it stands', async () => {
+  let document = parseHTML(await (await get(apps)).text()).document
+  let row = document.querySelector('[data-name=private-notes]')!
+  let menu = document.getElementById(row.getAttribute('data-context-menu')!)!
+  let rename = [...menu.querySelectorAll('[role=menuitem]')].find((i) =>
+    i.textContent == 'Rename'
+  )!
+  let dialog = document.getElementById(rename.getAttribute('popovertarget')!)!
+  assertStringIncludes(
+    dialog.textContent!,
+    'Its address stays /private-notes/.',
+  )
+  let app = dialog.querySelector('[name=renameApp]')!.getAttribute('value')!
+  assertEquals(
+    (await post(apps, { renameApp: app, title: 'Notes' })).status,
+    303,
+  )
+  assertStringIncludes(await (await get(apps)).text(), 'data-name="Notes"')
+  await post(apps, { renameApp: app, title: 'private-notes' })
+})
+
 test('a deleted app comes back from the Trash', async () => {
   let discarded = (await dir.query('.app.slug=discarded'))[0].entity.eid
   let space = (await dir.query(`.space.slug=${slug}`))[0].entity.eid

@@ -1,0 +1,163 @@
+/**
+ * What can be done with an item, and the menu that offers it. An item's
+ * actions are declared once, beside what draws that kind of item (an app's
+ * beside its tile, @yaks/platform/app-tile `appActions`), as data: a label
+ * and what a press does. The item's menu (`ActionMenu`) and its own buttons
+ * (`actionProps`) are drawn from the same declaration, so they cannot drift.
+ *
+ * An item opens its menu (`menuOf`) by a right-click, a long press on a touch
+ * screen, the menu key or Shift+F10 while it holds the focus, and its ⋯
+ * (`Menu.More`). The menu is @yaks/ui's `Menu.Context`, a popover: Escape and
+ * a press elsewhere close it, the arrow keys walk its items, and the focus
+ * goes back to the item. The page's script binds it all once
+ * (./context-menu-browser.ts `contextMenus`).
+ *
+ * A press does one of:
+ * - `href`: opens a page, in a new tab with `tab`;
+ * - `opens`: opens the dialog (a popover) of that id on the page;
+ * - `copy`: puts the words on the clipboard;
+ * - `share`: hands a link to the device's share sheet, or copies it where
+ *   there is none.
+ *
+ * ```ts
+ * import { moved, opensMenu } from '@yaks/ux/context-menu'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal(opensMenu({ key: 'ContextMenu', shiftKey: false }), true)
+ * equal(opensMenu({ key: 'F10', shiftKey: true }), true)
+ * equal(opensMenu({ key: 'F10', shiftKey: false }), false)
+ * // Three items: down from the last wraps to the first; End to the last.
+ * equal(moved('ArrowDown', 2, 3), 0)
+ * equal(moved('ArrowUp', 0, 3), 2)
+ * equal(moved('End', 0, 3), 2)
+ * equal(moved('Enter', 1, 3), undefined)
+ * ```
+ *
+ * @module
+ */
+import { createElement as h, Fragment, type ReactNode } from 'react'
+import { Icon } from '@yaks/ui/Icon'
+import { Menu } from '@yaks/ui/Menu'
+import type { IconNode } from 'lucide'
+// @ts-types="@yaks/ui/lucide"
+import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
+
+/** One thing a person can do with an item. */
+export type Action = {
+  label: string
+  href?: string
+  tab?: boolean
+  opens?: string
+  copy?: string
+  share?: string
+  /** It loses something: drawn last, after a rule, in the danger ink. */
+  danger?: boolean
+  icon?: IconNode
+}
+
+/** An item's actions by name, in the order its menu offers them; a name
+ * whose action the page cannot offer is left undefined. */
+export type Actions = Record<string, Action | undefined>
+
+/** The attribute naming the menu an item opens. */
+export let ITEM = 'data-context-menu'
+
+/** How long a finger rests on an item before its menu opens, ms. */
+export let HOLD = 500
+/** How far a finger may wander and still be holding, px. */
+export let SLOP = 10
+
+/** The props an item wears to open the menu `id`. */
+export let menuOf = (id: string): Record<string, string> => ({ [ITEM]: id })
+
+/** The props of a button or link that does `a`: an `href` for a link, the
+ * rest for a `button`. A menu's items and an item's own buttons both wear
+ * them. */
+export let actionProps = (a: Action): Record<string, unknown> =>
+  a.href
+    ? {
+      as: 'a',
+      href: a.href,
+      ...a.tab ? { target: '_blank', rel: 'noopener' } : {},
+    }
+    : {
+      as: 'button',
+      type: 'button',
+      ...a.opens ? { popovertarget: a.opens } : {},
+      ...a.copy != null ? { 'data-copy': a.copy } : {},
+      ...a.share != null ? { 'data-share': a.share } : {},
+    }
+
+// What can be offered: those the page left undefined drop out, the ones that
+// lose something go last.
+let offered = (actions: Actions) => {
+  let all = Object.values(actions).filter((a): a is Action => !!a)
+  return [all.filter((a) => !a.danger), all.filter((a) => a.danger)]
+}
+
+/** The item's menu, `id`, offering `actions`: what its right-click, long
+ * press and ⋯ open. `label` names it to a screen reader. */
+export let ActionMenu = (
+  { id, label, actions }: { id: string; label: string; actions: Actions },
+): ReactNode => {
+  let [safe, danger] = offered(actions)
+  let item = (a: Action) =>
+    h(
+      Menu.Item,
+      {
+        key: a.label,
+        role: 'menuitem',
+        mod: a.danger ? 'danger' : undefined,
+        ...actionProps(a),
+      },
+      a.icon ? h(Icon, { of: a.icon }) : null,
+      a.label,
+    )
+  return h(
+    Menu.Context,
+    { id, 'aria-label': label },
+    safe.map(item),
+    safe.length && danger.length ? h(Menu.Rule, { role: 'separator' }) : null,
+    danger.map(item),
+  )
+}
+
+/** The item's ⋯, opening its menu `id`; `label` says whose menu it is. */
+export let MoreButton = (
+  { id, label }: { id: string; label: string },
+): ReactNode =>
+  h(
+    Menu.More,
+    {
+      type: 'button',
+      popovertarget: id,
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      'aria-label': label,
+      'data-tip': 'More',
+    },
+    h(Icon, { of: Ellipsis }),
+  )
+
+/** An item's menu and its ⋯ together, for a row that shows both. */
+export let MoreMenu = (
+  props: { id: string; label: string; actions: Actions },
+): ReactNode => h(Fragment, null, h(MoreButton, props), h(ActionMenu, props))
+
+/** Whether a key opens the focused item's menu: the menu key, or Shift+F10. */
+export let opensMenu = (e: { key: string; shiftKey: boolean }): boolean =>
+  e.key == 'ContextMenu' || (e.key == 'F10' && e.shiftKey)
+
+/** Where the arrow keys, Home and End move from item `at` of `n`, wrapping
+ * at either end, or undefined for a key that does not move. */
+export let moved = (
+  key: string,
+  at: number,
+  n: number,
+): number | undefined =>
+  !n ? undefined : {
+    ArrowDown: (at + 1) % n,
+    ArrowUp: (at - 1 + n) % n,
+    Home: 0,
+    End: n - 1,
+  }[key]

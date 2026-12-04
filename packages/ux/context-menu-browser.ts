@@ -1,0 +1,213 @@
+/**
+ * Binds every item's menu on the page, and on those later pages swap in
+ * (./context-menu.ts): a right-click on an item, a finger held on it, or the
+ * menu key or Shift+F10 while it holds the focus opens its menu, at the
+ * pointer or under the item; its ⋯ opens it under the ⋯. The arrow keys, Home
+ * and End walk the open menu's items; Escape, Tab, a press elsewhere or a
+ * press on an item closes it, and the focus goes back to what opened it. An
+ * item that copies or shares does so here.
+ *
+ * A right-click on a field, or on an item with nothing to offer, is left to
+ * the browser.
+ *
+ * @module
+ */
+import { placeAt } from '@yaks/ui/placement'
+import { HOLD, ITEM, moved, opensMenu, SLOP } from './context-menu.ts'
+
+// The items of an open menu a person can press.
+let items = (menu: HTMLElement) => [
+  ...menu.querySelectorAll<HTMLElement>(
+    '[role="menuitem"]:not([disabled]):not([hidden])',
+  ),
+]
+
+let typing = (el: Element) =>
+  el.closest('input, textarea, select, [contenteditable]')
+
+// The element `sel` names at or around what an event happened on.
+let near = (target: EventTarget | null, sel: string) => {
+  let el = target as Element | null
+  return (el?.closest ? el.closest(sel) : null) as HTMLElement | null
+}
+
+let open = (menu: HTMLElement) => menu.matches(':popover-open')
+
+// Hand `link` to the share sheet, or put it on the clipboard where there is
+// none (a desktop browser) or the sheet was refused.
+let share = async (link: string) => {
+  let url = new URL(link, location.href).href
+  if (navigator.share) {
+    try {
+      return await navigator.share({ url })
+    } catch (e) {
+      if ((e as DOMException).name == 'AbortError') return
+    }
+  }
+  await navigator.clipboard?.writeText(url)
+}
+
+/** Run `then` in `ms`; the answer cancels it. */
+export type After = (ms: number, then: () => void) => () => void
+
+let timer: After = (ms, then) => {
+  let at = setTimeout(then, ms)
+  return () => clearTimeout(at)
+}
+
+/** Follow every item's menu in `doc`, now and as its pages are drawn anew;
+ * `after` keeps time for a long press. */
+export let contextMenus = (doc: Document, after: After = timer): void => {
+  // The open menu and what gets the focus back when it closes.
+  let shown: { menu: HTMLElement; back: HTMLElement | null } | undefined
+  let held: { cancel: () => void; x: number; y: number } | undefined
+  // A long press ends in a click the menu must not see as a press on the item.
+  let swallow = false
+
+  let menuFor = (item: Element) =>
+    doc.getElementById(item.getAttribute(ITEM) ?? '')
+
+  let show = (
+    menu: HTMLElement,
+    back: HTMLElement | null,
+    at: { x: number; y: number; align?: 'right' },
+  ) => {
+    letGo()
+    if (!menu.showPopover) return
+    shown = { menu, back }
+    if (!open(menu)) menu.showPopover()
+    placeAt(menu, at.x, at.y, at.align)
+    for (let more of doc.querySelectorAll(`[popovertarget="${menu.id}"]`)) {
+      more.setAttribute('aria-expanded', 'true')
+    }
+    items(menu)[0]?.focus({ preventScroll: true })
+  }
+
+  let atItem = (item: Element) => {
+    let box = item.getBoundingClientRect()
+    return { x: box.left + Math.min(24, box.width / 2), y: box.bottom }
+  }
+
+  // The item under `target` and its menu, where it has one to offer.
+  let found = (target: EventTarget | null) => {
+    let el = target as Element | null
+    if (!el?.closest || el.closest('[role="menu"]') || typing(el)) return
+    let item = el.closest<HTMLElement>(`[${ITEM}]`)
+    let menu = item && menuFor(item)
+    return item && menu && items(menu).length ? { item, menu } : undefined
+  }
+
+  let letGo = () => {
+    held?.cancel()
+    held = undefined
+  }
+
+  doc.addEventListener('contextmenu', (e) => {
+    // Within a menu of ours, the browser's own would cover it.
+    if (near(e.target, '.Menu[role="menu"]')) {
+      return e.preventDefault()
+    }
+    let at = found(e.target)
+    if (!at) return
+    e.preventDefault()
+    // The browser's own answer to a long press or a menu key, after ours.
+    if (shown?.menu == at.menu) return
+    let keyed = !e.clientX && !e.clientY
+    show(
+      at.menu,
+      at.item.contains(doc.activeElement)
+        ? doc.activeElement as HTMLElement
+        : at.item,
+      keyed ? atItem(at.item) : { x: e.clientX, y: e.clientY },
+    )
+  })
+
+  doc.addEventListener('pointerdown', (e) => {
+    letGo()
+    swallow = false
+    if (e.pointerType != 'touch') return
+    let at = found(e.target)
+    if (!at) return
+    let { clientX: x, clientY: y } = e
+    held = {
+      x,
+      y,
+      cancel: after(HOLD, () => {
+        swallow = true
+        show(at.menu, at.item, { x, y })
+      }),
+    }
+  })
+  doc.addEventListener('pointermove', (e) => {
+    if (held && Math.hypot(e.clientX - held.x, e.clientY - held.y) > SLOP) {
+      letGo()
+    }
+  })
+  for (let end of ['pointerup', 'pointercancel', 'scroll']) {
+    doc.addEventListener(end, letGo, { capture: true, passive: true })
+  }
+
+  doc.addEventListener('click', (e) => {
+    if (swallow) {
+      swallow = false
+      if (!near(e.target, '[role="menu"]')) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
+    }
+    let pressed = near(e.target, '[role="menuitem"]')
+    let menu = pressed?.closest<HTMLElement>('[role="menu"]')
+    if (!pressed || !menu) return
+    let { copy, share: link } = pressed.dataset
+    if (copy != null) void navigator.clipboard?.writeText(copy)
+    if (link != null) void share(link)
+    // A dialog it opens takes the menu's place; anything else closes it.
+    if (!pressed.hasAttribute('popovertarget') && open(menu)) {
+      menu.hidePopover()
+    }
+  }, true)
+
+  doc.addEventListener('keydown', (e) => {
+    let menu = near(e.target, '[role="menu"]')
+    if (menu && open(menu)) {
+      if (e.key == 'Tab') return menu.hidePopover()
+      let all = items(menu)
+      let to = moved(e.key, all.indexOf(e.target as HTMLElement), all.length)
+      if (to == undefined) return
+      e.preventDefault()
+      all[to].focus()
+      return
+    }
+    if (!opensMenu(e)) return
+    let at = found(e.target)
+    if (!at) return
+    e.preventDefault()
+    show(at.menu, e.target as HTMLElement, atItem(at.item))
+  })
+
+  // A ⋯ opens its menu as the browser shows it: under the ⋯, from its right.
+  // A menu closing gives the focus back to what opened it.
+  doc.addEventListener('toggle', (e) => {
+    let menu = e.target as HTMLElement
+    if (!menu.matches?.('.Menu[role="menu"]')) return
+    let mores = doc.querySelectorAll<HTMLElement>(
+      `[popovertarget="${menu.id}"]`,
+    )
+    if ((e as ToggleEvent).newState == 'open') {
+      if (shown?.menu == menu) return
+      let more = [...mores].find((b) => b == doc.activeElement) ?? mores[0]
+      if (!more) return
+      let box = more.getBoundingClientRect()
+      show(menu, more, { x: box.right, y: box.bottom + 4, align: 'right' })
+      return
+    }
+    for (let more of mores) more.setAttribute('aria-expanded', 'false')
+    if (shown?.menu != menu) return
+    let { back } = shown
+    shown = undefined
+    let lost = !doc.activeElement || doc.activeElement == doc.body ||
+      menu.contains(doc.activeElement)
+    if (lost && back?.isConnected) back.focus({ preventScroll: true })
+  }, true)
+}

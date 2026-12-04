@@ -7,6 +7,11 @@
  * runs back from the summary's right edge, for a trigger at the far side of a
  * row. `Menu_Summary-icon` is a summary that is a glyph alone, such as ⋯.
  *
+ * `Menu.Context` is an item's own menu, what a right-click or a long press on
+ * the item opens at the pointer, and its `Menu.More` (⋯) under it
+ * (@yaks/ux/context-menu). It is a popover the browser closes on Escape and
+ * on a press elsewhere.
+ *
  * @module
  */
 
@@ -28,6 +33,7 @@ let Base = block(
     Footer: 'div',
     Fold: 'details',
     Summary: 'summary',
+    More: 'button',
   },
 )
 
@@ -42,6 +48,8 @@ export let Menu:
     | 'Footer'
     | 'Fold'
     | 'Popover'
+    | 'Context'
+    | 'More'
     | 'Summary',
     Part
   > = Object.assign(
@@ -54,6 +62,13 @@ export let Menu:
           ...props,
           mod: [mod].flat().concat('popover'),
           popover: 'manual',
+        }),
+      Context: ({ mod, ...props }: Props) =>
+        h(Menu, {
+          role: 'menu',
+          ...props,
+          mod: [mod].flat().concat('popover'),
+          popover: 'auto',
         }),
     },
   )
@@ -150,6 +165,48 @@ export let specimens = (): Specimen[] => [
           'Centreville Schools and Community Programs',
         ),
         h(Item, { type: 'button' }, 'Nottawa Township'),
+      ),
+    ),
+  ],
+  [
+    'Menu Context, More: right-click the row, touch and hold it, or press ⋯',
+    h(
+      'div',
+      {
+        // @yaks/ux/context-menu's `menuOf`, which this kit cannot import.
+        'data-context-menu': 'guide-context-menu',
+        tabIndex: 0,
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '.5rem',
+          maxInlineSize: '22rem',
+          padding: '.35rem .35rem .35rem .75rem',
+          border: '1px solid var(--border)',
+          borderRadius: 'var(--radius)',
+        },
+      } as HTMLAttributes<HTMLDivElement>,
+      h('span', {}, 'Recipe box'),
+      h(Menu.More, {
+        type: 'button',
+        popovertarget: 'guide-context-menu',
+        'aria-haspopup': 'menu',
+        'aria-expanded': 'false',
+        'aria-label': 'More for Recipe box',
+      }, '⋯'),
+      h(
+        Menu.Context,
+        { id: 'guide-context-menu', 'aria-label': 'Recipe box' },
+        h(Item, { type: 'button', role: 'menuitem' }, 'Open'),
+        h(Item, { type: 'button', role: 'menuitem' }, 'Copy link'),
+        h(Item, { type: 'button', role: 'menuitem' }, 'Rename'),
+        h(Rule, { role: 'separator' }),
+        h(
+          Item,
+          { type: 'button', role: 'menuitem', mod: 'danger' },
+          'Move to trash',
+        ),
       ),
     ),
   ],

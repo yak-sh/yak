@@ -74,7 +74,8 @@ test('app Tile resolves by component and draws the same row served and mounted',
   assertEquals(served.querySelector('.Rows_Open')?.textContent, 'Recipes')
   assertEquals(links(served), [
     ['Recipes', 'https://ada.yaks.app/recipes/'],
-    ['Open', '/ada/operator?app=recipes#app'],
+    ['Open', 'https://ada.yaks.app/recipes/'],
+    ['Edit', '/ada/operator?app=recipes#app'],
     ['Edit data', 'https://ada.yaks.app/recipes/_web/data'],
     ['Visits', '/manage/ada/visits#visits-recipes'],
   ])
@@ -96,6 +97,7 @@ test('app Tile resolves by component and draws the same row served and mounted',
     editor: true,
     manage: '/ada/operator?app=recipes#app',
     trash: 'trash-app-app-1',
+    rename: 'rename-app-app-1',
     visits: '/manage/ada/visits#visits-recipes',
   }))
   try {
@@ -131,7 +133,7 @@ test('app Tile says who may use it and whether it is the homepage, as glyphs wit
   }
 })
 
-test('app Tile says when it last changed, by whom where that was not the viewer, and its menu only to whoever may edit', () => {
+test('app Tile says when it last changed, by whom where that was not the viewer, and its ⋯ only to whoever may edit', () => {
   let writers = new Map([['ada', 'Ada'], ['probe', 'probe for Ada']])
   let made = { at: '2026-01-01T00:00:00Z', by: 'probe' }
   let deployed = { at: '2026-02-01T00:00:00Z', by: 'ada' }
@@ -162,13 +164,13 @@ test('app Tile says when it last changed, by whom where that was not the viewer,
     '/recipes · changed WHEN by Ada',
   )
   assertEquals(line({}), ['', null, '/recipes'])
-  assertEquals(one().querySelector('details'), null)
-  assert(one({}, { editor: true }).querySelector('details[data-menu]'))
+  assertEquals(one().querySelector('.Menu_More'), null)
+  assert(one({}, { editor: true }).querySelector('.Menu_More'))
 })
 
 test('app Tile opens its errors from a badge and from its menu', () => {
   assertEquals(
-    one({}, { editor: true }).querySelector('[popovertarget]'),
+    one({}, { editor: true }).querySelector('[popovertarget^="fix-"]'),
     null,
   )
   for (let [n, words] of [[1, '1 error'], [3, '3 errors']] as const) {
@@ -179,6 +181,31 @@ test('app Tile opens its errors from a badge and from its menu', () => {
     assertEquals(opens.map((b) => b.textContent), [words, `See ${words}`])
     assertEquals(opens[0].className, 'Badge')
   }
+})
+
+test('app Tile’s right-click menu, ⋯ and own link are one list of actions', () => {
+  let root = one({}, {
+    at: 'https://ada.yaks.app',
+    manage: '/ada/operator?app=recipes#app',
+  })
+  let menu = root.querySelector(`#${root.getAttribute('data-context-menu')}`)!
+  assertEquals(
+    [...menu.querySelectorAll('[role=menuitem]')].map((i) => [
+      i.textContent,
+      i.getAttribute('href') ?? i.getAttribute('data-copy') ??
+        i.getAttribute('data-share'),
+    ]),
+    [
+      ['Open', 'https://ada.yaks.app/recipes/'],
+      ['Edit', '/ada/operator?app=recipes#app'],
+      ['Share', 'https://ada.yaks.app/recipes/'],
+      ['Copy link', 'https://ada.yaks.app/recipes/'],
+    ],
+  )
+  assertEquals(
+    root.querySelector('.Rows_Open')?.getAttribute('href'),
+    menu.querySelector('a')?.getAttribute('href'),
+  )
 })
 
 test('app Tile escapes every label and attribute once', () => {

@@ -332,7 +332,8 @@ ${
       ? `<script type="module" src="${module('_select.js')}"></script>`
       : ''
   }${
-    framed || /data-menu|data-pane|[ <]popover[ =]|<dialog/.test(main)
+    framed ||
+      /data-menu|data-pane|data-context-menu|[ <]popover[ =]|<dialog/.test(main)
       ? `<script type="module" src="${module('_overlays.js')}"></script>`
       : ''
   }${

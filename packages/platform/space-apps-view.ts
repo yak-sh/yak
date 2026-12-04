@@ -235,8 +235,16 @@ let trashId = (app: Listed) => `trash-app-${app.eid}`
 let canTrash = (view: AppsView, app: Listed) =>
   view.canTrash && `${view.space.slug}/${app.slug}` != PLATFORM_STORE
 
-let confirmTrash = (app: Listed) => {
-  let id = trashId(app)
+let renameId = (app: Listed) => `rename-app-${app.eid}`
+
+// A dialog `id` asking `title`, saying `said` under it, and holding `body`:
+// a form whose Cancel closes it.
+let dialog = (
+  id: string,
+  title: string,
+  said: Kids,
+  body: (cancel: Record<string, string>) => Kids,
+) => {
   let cancel = {
     type: 'button',
     popovertarget: id,
@@ -262,15 +270,22 @@ let confirmTrash = (app: Listed) => {
       Modal.Body,
       null,
       h(Modal.Head, {
-        title: `Move ${named(app)} to trash?`,
+        title,
         titleId: `${id}-title`,
         close: cancel,
       }),
-      h(
-        'p',
-        { id: `${id}-description` },
-        'You can restore this app from the trash.',
-      ),
+      h('p', { id: `${id}-description` }, said),
+      body(cancel),
+    ),
+  )
+}
+
+let confirmTrash = (app: Listed) =>
+  dialog(
+    trashId(app),
+    `Move ${named(app)} to trash?`,
+    'You can restore this app from the trash.',
+    (cancel) =>
       h(
         Card.Form,
         { method: 'post' },
@@ -286,7 +301,40 @@ let confirmTrash = (app: Listed) => {
           }, 'Move to trash'),
         ),
       ),
-    ),
+  )
+
+// Its new name, which its address keeps (app_set `title`).
+let rename = (app: Listed) => {
+  let id = renameId(app)
+  return dialog(
+    id,
+    `Rename ${named(app)}`,
+    `Its address stays /${app.slug}/.`,
+    (cancel) =>
+      h(
+        Form,
+        { method: 'post' },
+        h(Form.Hidden, { name: 'renameApp', value: app.eid }),
+        h(
+          Form.Field,
+          null,
+          h(Form.Label, { htmlFor: `${id}-name` }, 'Name'),
+          h(Field, {
+            id: `${id}-name`,
+            name: 'title',
+            defaultValue: named(app),
+            placeholder: 'The app’s name',
+            required: true,
+            autofocus: true,
+          }),
+        ),
+        h(
+          Form.Actions,
+          null,
+          h(Button, cancel, 'Cancel'),
+          h(Button, { type: 'submit', mod: 'go' }, 'Rename'),
+        ),
+      ),
   )
 }
 
@@ -331,6 +379,7 @@ let listed = (view: AppsView, apps: Broken[]) => {
             editor: true,
             manage: `${aboutPath(slug, a.slug)}#app`,
             trash: canTrash(view, a) ? trashId(a) : null,
+            rename: canTrash(view, a) ? renameId(a) : null,
             visits: `${managePath('visits', slug)}#visits-${a.slug}`,
             made: a.made,
             deployed: a.deployed,
@@ -344,7 +393,10 @@ let listed = (view: AppsView, apps: Broken[]) => {
         ? h(Rows.Note, null, 'No app name or address matches the search.')
         : null,
     ),
-    shown.filter((a) => canTrash(view, a)).map(confirmTrash),
+    shown.filter((a) => canTrash(view, a)).map((a) => [
+      confirmTrash(a),
+      rename(a),
+    ]),
     apps.filter((a) => a.errors?.length).map((a) => fixing(a, slug)),
   ]
 }

@@ -59,6 +59,7 @@
     "./navigate": "./navigate.ts",
     "./overlays": "./overlays.ts",
     "./menus-browser": "./menus-browser.ts",
+    "./placement": "./placement.ts",
     "./panes-browser": "./panes-browser.ts",
     "./wear": "./wear.ts",
     "./stock": "./stock.ts",

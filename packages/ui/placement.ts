@@ -61,8 +61,9 @@ export let place = (
 }
 
 /** Put a fixed element at a point (a context menu, a form): its left edge
- * there, or its right edge for align 'right', its top just below, flipped
- * above when below has no room, clamped like `place`. */
+ * there, or its right edge for align 'right', its top just below; each
+ * flipped to the other side of the point when only that side has room, and
+ * clamped like `place`. */
 export let placeAt = (
   el: HTMLElement,
   x: number,
@@ -73,7 +74,11 @@ export let placeAt = (
   if (!frame) return
   let w = el.offsetWidth
   let h = el.offsetHeight
-  let left = clamp(align == 'right' ? x - w : x, frame.left, frame.right, w)
+  let [first, second] = align == 'right' ? [x - w, x] : [x, x - w]
+  let wide = (left: number) =>
+    left >= frame.left + MARGIN && left + w <= frame.right - MARGIN
+  let across = wide(first) ? first : wide(second) ? second : first
+  let left = clamp(across, frame.left, frame.right, w)
   let at = fits(frame, y, h) ? y : fits(frame, y - h, h) ? y - h : y
   let top = clamp(at, frame.top, frame.bottom, h)
   el.style.left = `${Math.round(left)}px`

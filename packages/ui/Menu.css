@@ -148,7 +148,8 @@
 }
 /* A trigger that is a glyph alone (⋯): quiet and square, with no outline or
    hatch, washed when the pointer finds it or its menu is open. */
-.Menu_Summary.Menu_Summary-icon {
+.Menu_Summary.Menu_Summary-icon,
+.Menu_More {
   display: grid;
   place-items: center;
   width: var(--control-height, 2rem);
@@ -163,19 +164,39 @@
 .Menu_Summary.Menu_Summary-icon::after {
   content: none;
 }
+.Menu_More {
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
 @media (hover: hover) and (pointer: fine) {
+  .Menu_More:hover,
   .Menu_Fold > .Menu_Summary.Menu_Summary-icon:hover {
     background: var(--hover, var(--soft));
     color: var(--text);
     transform: none;
   }
 }
+.Menu_More[aria-expanded='true'],
 .Menu_Fold[open] > .Menu_Summary.Menu_Summary-icon {
   background: var(--hover, var(--soft));
   color: var(--text);
   transform: none;
 }
+.Menu_More:focus-visible,
 .Menu_Summary.Menu_Summary-icon:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* An item with a menu of its own (@yaks/ux/context-menu): a long press on a
+   touch screen opens that menu, so it is not the browser's to select the
+   item's words or show its link's callout. */
+@media (pointer: coarse) {
+  [data-context-menu] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
 }
