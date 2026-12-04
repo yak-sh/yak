@@ -239,10 +239,22 @@ test('disconnected SQL context cannot record into a later subscriber', () => {
   }
 })
 
-test('a retained transaction keeps its owner during a reentrant apply', () => {
+// A store holding a product, so a hook's read of products asks SQLite: over
+// none, the read is answered without a statement (@yaks/sql `vacant`).
+let stocked = () => {
   let db = open(':memory:')
   let store = storage(db, shop)
   store.install()
+  sync(
+    graph({ storage: store, vocab: shop }).apply([
+      { entity: { eid: 'stock' }, product: { price: 1 } },
+    ]),
+  )
+  return { db, store }
+}
+
+test('a retained transaction keeps its owner during a reentrant apply', () => {
+  let { db, store } = stocked()
   let retained: Tx
   let other: Recorded<unknown> | undefined
   let g = graph({
@@ -324,9 +336,7 @@ test('SQL remains under read spans after asynchronous query rewriting', async ()
 })
 
 test('a span begun after an await stays above the retained transaction SQL', async () => {
-  let db = open(':memory:')
-  let store = storage(db, shop)
-  store.install()
+  let { db, store } = stocked()
   let g = graph({
     storage: store,
     vocab: shop,

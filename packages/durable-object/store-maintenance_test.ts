@@ -3,6 +3,12 @@ import { insert } from '@yaks/sql'
 import { bounded } from './ceiling.ts'
 import { storage } from './store.ts'
 import { durable, shop } from './testing.ts'
+import { driver, type DurableStorage } from './sql.ts'
+import { meta } from '@yaks/sqlite'
+
+// The file's own key/value as the store reads it: a change made here is one
+// the store's connection sees, where a raw statement goes behind it.
+let marks = (file: DurableStorage) => meta(driver(file))
 
 // Workerd counts index writes too, and bills a count(*) every row it counts.
 // Stock SQLite's changes() and rows returned say neither, so this boundary
@@ -72,7 +78,7 @@ for (let from = 1; from <= 12_000; from += 500) {
   )
 }
 f.file.sql.exec('drop index entity_archetype_num')
-f.file.sql.exec("delete from server_meta where k='schema'")
+marks(f.file).del('schema')
 let before = f.written()
 let opened = storage(f.file, shop, { deferred: true })
 opened.install()
@@ -139,7 +145,7 @@ retired.sql.exec(
   Number(descriptor.id),
 )
 retired.sql.exec('drop table product')
-retired.sql.exec("delete from server_meta where k='schema'")
+marks(retired).del('schema')
 let recovering = storage(retired, shop, { deferred: true })
 recovering.install()
 
@@ -173,7 +179,7 @@ let ordinary = durable()
 let ordinaryStore = storage(ordinary, shop)
 ordinaryStore.install()
 ordinary.beneath(insert('entity', { id: 1, eid: 'legacy' }))
-ordinary.sql.exec("delete from server_meta where k='schema'")
+marks(ordinary).del('schema')
 let reopenedOrdinary = storage(ordinary, shop)
 reopenedOrdinary.install()
 
@@ -203,7 +209,7 @@ await maker.tx((tx) =>
   ])
 )
 referred.sql.exec('drop index product_maker')
-referred.sql.exec("delete from server_meta where k='schema'")
+marks(referred).del('schema')
 let owing = storage(referred, shop, { deferred: true })
 owing.install()
 
@@ -227,7 +233,7 @@ await grown.tx((tx) =>
   })))
 )
 big.file.sql.exec('drop index entity_archetype_num')
-big.file.sql.exec("delete from server_meta where k='schema'")
+marks(big.file).del('schema')
 bounded(big.file, {
   now: () => bigNow,
   windows: [{ ms: 60_000, read: 50e6, written: 100 }],
@@ -238,7 +244,7 @@ bounded(big.file, {
 let spine = storage(big.file, shop, { deferred: true })
 spine.install()
 // Its rows are classified already: only the index is owed.
-big.file.sql.exec("delete from server_meta where k='archetype:pending'")
+marks(big.file).del('archetype:pending')
 
 test('an index no window can hold is taken, told nothing, and looking at it reads a row, not the spine', () => {
   let before = big.read()
@@ -270,14 +276,11 @@ let reinstalled = async (stray?: number, cursor?: string) => {
     f.file.beneath(insert('entity', { id: stray, eid: `stray-${stray}` }))
     f.file.beneath(insert('doc', { entity: stray, title: `stray-${stray}` }))
   }
-  f.file.sql.exec("delete from server_meta where k='schema'")
+  marks(f.file).del('schema')
   let store = storage(f.file, shop, { deferred: true }), before = f.read()
   store.install()
   if (cursor) {
-    f.file.sql.exec(
-      "insert or replace into server_meta (k, v) values ('archetype:pending', ?)",
-      cursor,
-    )
+    marks(f.file).set('archetype:pending', cursor)
   }
   let pending = f.file.sql.exec(
     "select v from server_meta where k='archetype:pending'",
