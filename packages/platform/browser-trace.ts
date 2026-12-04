@@ -18,6 +18,7 @@ export let CATEGORIES = [
   'blink.user_timing',
   'toplevel',
   'v8.execute',
+  'disabled-by-default-v8.cpu_profiler',
 ]
 
 /** One event of a trace, as Chrome writes it: times in microseconds. */
@@ -28,24 +29,79 @@ export type TraceEvent = {
   dur?: number
   pid: number
   tid: number
+  id?: string
   args?: {
     name?: string
-    data?: { url?: string }
+    data?: {
+      url?: string
+      startTime?: number
+      cpuProfile?: { nodes?: ProfileNode[]; samples?: number[] }
+      timeDeltas?: number[]
+    }
     elementCount?: number
     beginData?: { dirtyObjects?: number; elementCount?: number }
   }
 }
 
+/** A function in V8's sampled profile, as a `ProfileChunk` names it. */
+export type ProfileNode = {
+  id: number
+  callFrame: { functionName: string; url: string; lineNumber: number }
+}
+
 /** One long task: when it started (ms on the page's clock), how long it
- * took, its time by what it was spent on, the most first, and how much its
- * style and layout redid: the elements styled and the objects laid out. */
+ * took, its time by what it was spent on, the most first, how much its
+ * style and layout redid (the elements styled and the objects laid out),
+ * and the functions V8's sampler most often found running in it (`hot`),
+ * each as `name@file:line` and its ms. */
 export type Task = {
   at: number
   ms: number
   spent: [string, number][]
   styled: number
   laid: number
+  hot: [string, number][]
 }
+
+/** How many functions a long task names from the sampled profile. */
+export let HOT = 5
+
+// The samples V8's profiler took on the page's process: each a time, in the
+// trace's microseconds, the function running then, and how long it stood
+// until the next. A profile is a `Profile` event and the `ProfileChunk`s that
+// share its id, each adding nodes and samples spaced by their time deltas.
+type Sample = { ts: number; us: number; node: ProfileNode }
+let IDLE = new Set(['(root)', '(program)', '(idle)', '(garbage collector)'])
+let sampled = (events: TraceEvent[], pid: number): Sample[] => {
+  let out: Sample[] = []
+  for (let start of events) {
+    if (start.name != 'Profile' || start.pid != pid) continue
+    let nodes = new Map<number, ProfileNode>()
+    let ts = start.args?.data?.startTime ?? start.ts
+    let times: [number, number][] = []
+    for (let chunk of events) {
+      if (
+        chunk.name != 'ProfileChunk' || chunk.pid != pid || chunk.id != start.id
+      ) continue
+      let data = chunk.args?.data
+      for (let node of data?.cpuProfile?.nodes ?? []) nodes.set(node.id, node)
+      let deltas = data?.timeDeltas ?? []
+      for (let [i, id] of (data?.cpuProfile?.samples ?? []).entries()) {
+        ts += deltas[i] ?? 0
+        times.push([ts, id])
+      }
+    }
+    for (let [i, [at, id]] of times.entries()) {
+      let node = nodes.get(id)
+      // The last stands as long as the one before it did.
+      let next = times[i + 1]?.[0] ?? 2 * at - (times[i - 1]?.[0] ?? at)
+      if (node) out.push({ ts: at, us: next - at, node })
+    }
+  }
+  return out.sort((a, b) => a.ts - b.ts)
+}
+let named = ({ callFrame: f }: ProfileNode) =>
+  `${f.functionName || '(anonymous)'}@${file(f.url)}:${f.lineNumber + 1}`
 
 // Script runs under these: their own time is the script's, named by the
 // file of the nearest one that says it.
@@ -112,6 +168,21 @@ export let tasks = (
   let at = (ts: number) =>
     Math.round(((ts - (mark?.ts ?? ts)) / 1000 + zero.ms) * 10) / 10
   let ms = (us: number) => Math.round(us / 100) / 10
+  let samples = sampled(events, main.pid)
+  let hot = (from: number, end: number) => {
+    let by = new Map<string, number>()
+    for (let s of samples) {
+      if (s.ts < from || s.ts >= end) continue
+      if (IDLE.has(s.node.callFrame.functionName)) continue
+      let name = named(s.node)
+      by.set(name, (by.get(name) ?? 0) + Math.min(s.us, end - s.ts))
+    }
+    return [...by]
+      .map(([name, us]) => [name, ms(us)] as [string, number])
+      .filter(([, n]) => n >= 1)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, HOT)
+  }
   let out: Task[] = []
   for (let task of complete) {
     if (task.name != 'RunTask' || task.dur! < LONG * 1000) continue
@@ -167,6 +238,7 @@ export let tasks = (
         (e) => e.args?.elementCount ?? e.args?.beginData?.elementCount,
       ),
       laid: count('Layout', (e) => e.args?.beginData?.dirtyObjects),
+      hot: hot(task.ts, end),
     })
   }
   return out

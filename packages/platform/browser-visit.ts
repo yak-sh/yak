@@ -1653,6 +1653,9 @@ let loaded = async (
                   ...Object.fromEntries(t.spent),
                   styled: t.styled,
                   laid: t.laid,
+                  ...Object.fromEntries(
+                    t.hot.map(([f, ms]) => [`fn ${f}`, ms]),
+                  ),
                 },
                 server: {},
               })),

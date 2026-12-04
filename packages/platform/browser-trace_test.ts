@@ -49,6 +49,7 @@ test('a long task is split by what it spent its time on', () => {
     ],
     styled: 0,
     laid: 0,
+    hot: [],
   })
 })
 
@@ -70,4 +71,51 @@ test('a long task says how many elements it styled and objects it laid out', () 
   events[4].args = { beginData: { dirtyObjects: 4000 } }
   let [task] = tasks(events, { name: 'yak-trace', ms: 0 })
   assertEquals([task.styled, task.laid], [700, 4000])
+})
+
+test('a long task names the functions its samples found running', () => {
+  let frame = (functionName: string, lineNumber: number) => ({
+    functionName,
+    url: 'https://yaks.app/_yak/_page-client.1.js',
+    lineNumber,
+  })
+  let events: TraceEvent[] = [
+    ...thread(['RunTask', 10, 50]),
+    {
+      name: 'Profile',
+      ph: 'P',
+      id: '0x1',
+      ts: 0,
+      pid: 1,
+      tid: 1,
+      args: { data: { startTime: 0 } },
+    },
+    {
+      name: 'ProfileChunk',
+      ph: 'P',
+      id: '0x1',
+      ts: 0,
+      pid: 1,
+      tid: 7,
+      args: {
+        data: {
+          cpuProfile: {
+            nodes: [
+              { id: 1, callFrame: frame('(program)', -1) },
+              { id: 2, callFrame: frame('land', 40) },
+              { id: 3, callFrame: frame('', 9) },
+            ],
+            samples: [1, 2, 2, 3],
+          },
+          // 5 ms in, then 20, 30 and 50 ms, in microseconds.
+          timeDeltas: [5000, 15000, 10000, 20000],
+        },
+      },
+    },
+  ]
+  let [task] = tasks(events, { name: 'yak-trace', ms: 0 })
+  assertEquals(task.hot, [
+    ['land@_page-client.1.js:41', 30],
+    ['(anonymous)@_page-client.1.js:10', 10],
+  ])
 })
