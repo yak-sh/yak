@@ -73,14 +73,13 @@ let start = async (
   let context: AudioContext | undefined
   let wire: WebSocket | undefined
   let mic: MediaStreamTrack | undefined
-  let live = false, ending = false, speaking = false
+  let live = false, speaking = false
   let state: VoiceState = 'listening'
   let released = new AbortController()
   let status = (label: string) => {
     if (ui.status.textContent != label) ui.status.textContent = label
   }
   let show = () => {
-    if (ending) return
     status(
       speaking
         ? 'Speaking…'
@@ -108,20 +107,18 @@ let start = async (
     ui.bar.remove()
     if (trigger.isConnected) trigger.focus()
   }
+  // End stops the microphone and the Operator's voice and removes the
+  // controls at once. The server still listens a moment for the caller's
+  // last words before it hangs up (operator-calls.ts `drain`), so the socket
+  // is left for it to close, and closed here only if it never does.
   let end = () => {
-    if (ending) return
-    if (!live) return release()
-    ending = true
-    if (mic) mic.enabled = false
-    ui.level(0)
-    ui.mute.disabled = ui.end.disabled = true
-    status('Ending…')
-    if (wire?.readyState != WebSocket.OPEN) return release()
-    wire.send('end')
-    let timer = setTimeout(() => release(), 5000)
-    released.signal.addEventListener('abort', () => clearTimeout(timer), {
-      once: true,
-    })
+    if (!live || wire?.readyState != WebSocket.OPEN) return release()
+    let socket = wire
+    wire = undefined
+    socket.send('end')
+    let timer = setTimeout(() => socket.close(), 5000)
+    socket.addEventListener('close', () => clearTimeout(timer), { once: true })
+    release()
   }
   let address = new URL(at, location.href)
   let app = address.searchParams.get('app') ?? ''
@@ -148,7 +145,7 @@ let start = async (
       worklet,
       released.signal,
       (audio, level) => {
-        if (!live || ending) return
+        if (!live) return
         ui.level(mic?.enabled ? level : 0)
         if (
           wire?.readyState == WebSocket.OPEN && wire.bufferedAmount < 64_000
@@ -183,13 +180,12 @@ let start = async (
         }
       }
       if (frame.state) state = frame.state
-      if (frame.audio && !ending) output.play(frame.audio)
+      if (frame.audio) output.play(frame.audio)
       if (live) show()
     })
     wire.addEventListener(
       'close',
-      ({ code }) =>
-        release(code == 1000 && (live || ending) ? undefined : unavailable),
+      ({ code }) => release(code == 1000 && live ? undefined : unavailable),
     )
     let gesture = () => {
       if (context?.state != 'running') void context?.resume().catch(reportError)
