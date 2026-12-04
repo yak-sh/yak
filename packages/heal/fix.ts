@@ -326,6 +326,14 @@ export let fixing = (g: Graph, options: Options = {}) => {
     if (continuing && !report && !deploy) return none
     let held = await blocked(work, continuing ? [] : history, pass)
     if (held) return { asked: [], said: held }
+    // A fresh fixer on work a person's task holds up would only find the same
+    // wait, so none starts until that task closes; a later pass starts it.
+    if (!continuing && await awaitingPerson(g, task.entity.eid)) {
+      return {
+        asked: [],
+        said: 'Its fixer starts once the task it waits on is done.',
+      }
+    }
     let using = await defaultUsing(g)
     let session = continuing ? latest.entity.eid : uuid()
     let title = str(comp(task, 'doc')?.title)

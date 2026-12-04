@@ -130,15 +130,16 @@ appends the prompt and reclaims a released task, so replays and restarts leave a
 quiet fixer waiting. A deploy wake stays pending while the bug's task has an
 open `requires` prerequisite assigned to a person. New tracker reports can still
 wake the fixer, and the follower's next periodic pass can deliver the pending
-deploy wake once the prerequisite closes. A claim held by another session is
-reclaimed only with terminal evidence (`exit`, an explicit stop/end, or a
-terminal transcript status); a live or unknown holder keeps its claim. The
-continuation observes the cap and `nofix`, but not cooldown, which limits new
-fixer starts. Stopped, failed or explicitly ended native sessions are not
-resumed: an open bug receives a replacement after cooldown. A managed fixer that
-exited, or whose bounded start expired without a process, receives a fresh fixer
-request after cooldown rather than input to its old session. Managed history
-alone never prevents a retry.
+deploy wake once the prerequisite closes. No new fixer starts on such a task
+while its prerequisite is open; the first pass after it closes starts one. A
+claim held by another session is reclaimed only with terminal evidence (`exit`,
+an explicit stop/end, or a terminal transcript status); a live or unknown holder
+keeps its claim. The continuation observes the cap and `nofix`, but not
+cooldown, which limits new fixer starts. Stopped, failed or explicitly ended
+native sessions are not resumed: an open bug receives a replacement after
+cooldown. A managed fixer that exited, or whose bounded start expired without a
+process, receives a fresh fixer request after cooldown rather than input to its
+old session. Managed history alone never prevents a retry.
 
 The follower retries held tasks each pass while the tracker bug is open, even
 when the local task was completed without a newer regression. The continuation

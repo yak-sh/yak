@@ -1506,6 +1506,24 @@ test('a new tracker report still wakes a fixer waiting on a person', async () =>
   f.close()
 })
 
+let unstarted = await off({ cooldown: 0 })
+await unstarted.run()
+let unstartedTask = await prerequisite(unstarted.g, 'person')
+await put(unstarted.g, [{ entity: { eid: project }, nofix: null }])
+test('no new fixer starts while a person’s prerequisite is open, and one starts once it closes', async () => {
+  let f = unstarted
+  await f.run()
+  await f.run()
+  equal(await count(f.g, 'fixer'), 0)
+  await put(f.g, [{
+    entity: { eid: unstartedTask },
+    completed: { at: '2026-10-02T00:00:11Z' },
+  }])
+  await f.run()
+  equal(await count(f.g, 'fixer'), 1)
+  f.close()
+})
+
 let legacy = await settledCase()
 await put(legacy.f.g, [{
   entity: { eid: legacy.holder },
