@@ -1,4 +1,5 @@
-import type { Bucket } from '@yaks/blob'
+import { type Bucket, patient } from '@yaks/blob/object'
+import { sleep } from '@yaks/fp'
 import type { DomainRecord, MailDomains } from '@yaks/host/senders'
 import type { Completion, Job, Work } from './box-wire.ts'
 import type { Retrieved } from './receive.ts'
@@ -33,15 +34,31 @@ export type Queue = {
   ) => Promise<void>
 }
 
-let get = async <T>(bucket: Bucket, key: string): Promise<T | undefined> => {
-  let object = await bucket.get(key)
-  return object
-    ? JSON.parse(await new Response(object.body).text()) as T
-    : undefined
-}
+type Pause = (ms: number) => Promise<void>
 
-let put = (bucket: Bucket, key: string, value: unknown) =>
-  bucket.put(key, new TextEncoder().encode(JSON.stringify(value)))
+// R2 answers some calls with a passing internal error (10001); every call
+// here goes through `patient`, so one such answer is a short wait, not a
+// failed completion. A read consumes its body inside the retry, since an R2
+// body can fail after GET answered.
+let patiently = (bucket: Bucket, pause: Pause) => ({
+  get: <T>(key: string) =>
+    patient(async (): Promise<T | undefined> => {
+      let object = await bucket.get(key)
+      return object
+        ? JSON.parse(await new Response(object.body).text()) as T
+        : undefined
+    }, pause),
+  put: (key: string, value: unknown) =>
+    patient(
+      () => bucket.put(key, new TextEncoder().encode(JSON.stringify(value))),
+      pause,
+    ),
+  has: async (key: string) =>
+    (await patient(() => bucket.head(key), pause)) != null,
+  list: (opts: Parameters<Bucket['list']>[0]) =>
+    patient(() => bucket.list(opts), pause),
+  delete: (key: string) => patient(() => bucket.delete(key), pause),
+})
 
 export class MailPending extends Error {
   constructor() {
@@ -52,14 +69,19 @@ export class MailPending extends Error {
 /** Operations stay in the bucket until the provider and the platform have
  * both accepted them. Domain operations are idempotent by name and delivery
  * is idempotent by Message-ID and recipient in the existing inbox. */
-export let queue = (bucket: Bucket, now: () => number = Date.now): Queue => {
+export let queue = (
+  raw: Bucket,
+  now: () => number = Date.now,
+  pause: Pause = sleep,
+): Queue => {
+  let bucket = patiently(raw, pause)
   let enqueue = async (entry: Entry) => {
     let { job } = entry
     let id = job.op + '/' +
       encodeURIComponent('name' in job ? job.name : job.email)
-    if (!await bucket.head(jobs + id)) await put(bucket, jobs + id, entry)
+    if (!await bucket.has(jobs + id)) await bucket.put(jobs + id, entry)
   }
-  let state = (name: string) => get<Domain>(bucket, domainKey(name))
+  let state = (name: string) => bucket.get<Domain>(domainKey(name))
   let domains: MailDomains = {
     setup: async (name) => {
       let found = await state(name)
@@ -98,7 +120,7 @@ export let queue = (bucket: Bucket, now: () => number = Date.now): Queue => {
   ) => {
     let page = await bucket.list({ prefix: jobs, limit: 16, cursor })
     let pending = await Promise.all(page.objects.map(async ({ key }) => {
-      let entry = await get<Entry>(bucket, key)
+      let entry = await bucket.get<Entry>(key)
       if (!entry || (entry.after ?? 0) > now()) return
       let { job } = entry
       return {
@@ -122,7 +144,7 @@ export let queue = (bucket: Bucket, now: () => number = Date.now): Queue => {
   ) => {
     if (!validId.test(id)) throw new Error('Invalid Resend box job id')
     let key = jobs + id
-    let entry = await get<Entry>(bucket, key)
+    let entry = await bucket.get<Entry>(key)
     if (!entry) return
     let { job } = entry
     if (job.op === 'receive') {
@@ -140,8 +162,7 @@ export let queue = (bucket: Bucket, now: () => number = Date.now): Queue => {
       if (job.op !== 'read' || (await state(job.name))?.records !== null) {
         let records = result.domain?.records ?? null
         await save(job.name, records, result.token)
-        await put(
-          bucket,
+        await bucket.put(
           domainKey(job.name),
           {
             records,
@@ -149,8 +170,7 @@ export let queue = (bucket: Bucket, now: () => number = Date.now): Queue => {
           } satisfies Domain,
         )
         if (records?.some((r) => !r.arrived)) {
-          await put(
-            bucket,
+          await bucket.put(
             jobs + 'read/' + encodeURIComponent(job.name),
             {
               job: { op: 'read', name: job.name },

@@ -42,3 +42,36 @@ test('box domain work survives a restart and keeps the provider records', async 
   assertEquals(verified, [false, true])
   assertEquals((await pending.work()).jobs, [])
 })
+
+test('a completion waits out an internal error from the bucket', async () => {
+  let { bucket } = memoryBucket()
+  let name = 'mail.example.org'
+  let failures = 1
+  let flaky = {
+    ...bucket,
+    put: (key: string, value: Parameters<typeof bucket.put>[1]) =>
+      key.includes('/domains/') && failures-- > 0
+        ? Promise.reject(
+          new Error(
+            'put: We encountered an internal error. Please try again. (10001)',
+          ),
+        )
+        : bucket.put(key, value),
+  }
+  let waits: number[] = []
+  let pending = queue(flaky, () => 0, (ms) => {
+    waits.push(ms)
+    return Promise.resolve()
+  })
+  await assertRejects(() => pending.domains.setup(name), MailPending)
+  let { jobs: [work] } = await pending.work()
+  let records = [{ type: 'MX', name, value: 'in.example.org', arrived: true }]
+  await pending.complete(
+    { id: work.id, result: { domain: { name, records } } },
+    () => Promise.reject(new Error('No mail expected')),
+    () => Promise.resolve(),
+  )
+  assertEquals(waits.length, 1)
+  assertEquals(await pending.domains.setup(name), { name, records })
+  assertEquals((await pending.work()).jobs, [])
+})
