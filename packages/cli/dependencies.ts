@@ -1,8 +1,6 @@
 // The workspace's members and install, shared by the CLI, its hooks, runtime
-// copies, builds and probes. pnpm keeps one content-addressed store on the
-// machine and hard-links each checkout's node_modules from it
-// (pnpm-workspace.yaml), so an install writes directories and links, not
-// packages.
+// copies, builds and probes. pnpm shares both package contents and resolved
+// package trees across checkouts (pnpm-workspace.yaml).
 import * as io from '@yaks/file/io'
 import * as platform from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
@@ -60,6 +58,10 @@ let linkWorkspace = async (source: string, root: string): Promise<boolean> => {
   if (
     platform.os != 'linux' ||
     !existsSync(`${source}/node_modules/.modules.yaml`) ||
+    // Global-store links are relative to the source checkout's depth.
+    !/["']?virtualStoreDir["']?:\s*["']?\.pnpm["']?\s*,?\s*$/m.test(
+      read(`${source}/node_modules/.modules.yaml`) ?? '',
+    ) ||
     (await io.stat(source)).dev != (await io.stat(root)).dev
   ) return false
   using lock = await io.open(wanted(source))

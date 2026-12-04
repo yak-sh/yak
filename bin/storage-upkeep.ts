@@ -111,6 +111,12 @@ if (import.meta.main && Deno.build.os == 'linux') {
   await purge(
     excess(await trashEntries(join(dirOf(), '.trash')), 2 * GiB, before),
   )
+  // These records reached durable tracker intake before acknowledgement.
+  await purge(excess(
+    await trashEntries(join(home, '.yak/tracker-spool/.trash')),
+    GiB,
+    before,
+  ))
   // These directories contain downloaded packages or generated artifacts.
   // Deno's open SQLite indexes and yak's runtime pin stay outside this walk.
   let disposable = [

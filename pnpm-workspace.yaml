@@ -5,6 +5,9 @@ packages:
   - workers/yak
 # Members depend on each other by their published version: link them.
 linkWorkspacePackages: true
+# Native packages with install scripts may be copied even by the hardlink
+# importer. Share pnpm's resolved package trees across checkouts as well.
+enableGlobalVirtualStore: true
 # Members import each other in cycles; pnpm links them all the same.
 ignoreWorkspaceCycles: true
 # Scripts, benches, apps and the other Workers import every member from the

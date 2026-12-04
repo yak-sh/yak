@@ -42,6 +42,7 @@ import {
  * (`landing`). */
 export type IsolationConfig = {
   dir?: string
+  archive?: string
   limits?: { cpuQuota: number; memoryMax: number; tasksMax: number }
   binds?: string[]
   env?: Record<string, string>
@@ -64,6 +65,7 @@ let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
     landing: config.landing,
     sandbox: sandboxProvider({
       dir,
+      archive: config.archive,
       limits,
       binds: config.binds,
       env: () => ({ ...config.env }),

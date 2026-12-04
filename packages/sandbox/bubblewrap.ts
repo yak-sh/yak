@@ -15,6 +15,7 @@ import type {
   SandboxRef,
 } from './provider.ts'
 import { SandboxReleased } from './provider.ts'
+import { transfer } from './archive.ts'
 import { sandboxRunner } from './sandbox-runner.ts'
 
 /** Limits for the whole sandbox, including its supervisor and all commands.
@@ -37,6 +38,8 @@ export type Layer = { source: string; target: string }
  * is inherited. image is refused: this provider does not boot images. */
 export type SandboxProviderOpts = {
   dir: string
+  /** Existing private directory for released sandboxes, on bulk storage. */
+  archive?: string
   limits: SandboxLimits
   network?: boolean
   /** More host paths commands read, each bound read-only at the same path
@@ -84,11 +87,16 @@ let checkLimits = (limits: SandboxLimits) => {
 /** Local isolated sandboxes; every command in a sandbox shares its limits.
  * Reconstruct this provider with the same data to connect sandboxes or recover
  * command receipts. Release stops the whole scope and retains its files until restored. */
-export let sandboxProvider = (o: SandboxProviderOpts): SandboxProvider => {
+export let sandboxProvider = (
+  o: SandboxProviderOpts,
+): SandboxProvider & {
+  archiveReleased: (ref: SandboxRef) => Promise<void>
+} => {
   if (system.os != 'linux') throw new Error('sandbox: Linux is required')
   checkLimits(o.limits)
   o = { ...o, limits: { ...o.limits } }
   let root = resolve(o.dir)
+  let archive = o.archive && resolve(o.archive)
   let location = (ref: SandboxRef) => {
     if (ref.address != null) {
       throw new Error('sandbox: cannot attach an address')
@@ -219,6 +227,10 @@ export let sandboxProvider = (o: SandboxProviderOpts): SandboxProvider => {
       reader.releaseLock()
       await lock.status
     }
+  }
+  let marker = (ref: SandboxRef) => `${root}/.${ref.id}.released`
+  let archiveStopped = async (ref: SandboxRef) => {
+    if (archive) await transfer(location(ref).dir, archive, ref.id)
   }
   let configuration = async (ref: SandboxRef) => {
     let { control } = location(ref)
@@ -493,17 +505,30 @@ export let sandboxProvider = (o: SandboxProviderOpts): SandboxProvider => {
       await locked(ref, async () => {
         // Keep the trash receipt outside the workspace. A crash during stop
         // can be retried without recreating or deleting editable files.
-        await io.writeTextFile(`${root}/.${ref.id}.released`, '', {
+        await io.writeTextFile(marker(ref), '', {
           mode: 0o600,
         })
         await stop(ref)
+        await archiveStopped(ref)
+      })
+    },
+    archiveReleased: async (ref) => {
+      location(ref)
+      await locked(ref, async () => {
+        if (!archive || !await exists(marker(ref))) return
+        await stop(ref)
+        await archiveStopped(ref)
       })
     },
     restore: async (ref) => {
       await locked(ref, async () => {
+        let released = marker(ref)
+        location(ref)
+        if (archive && await exists(released)) {
+          await transfer(`${archive}/${ref.id}`, root, ref.id)
+        }
         await configuration(ref)
-        let marker = `${root}/.${ref.id}.released`
-        if (await exists(marker)) await io.remove(marker)
+        if (await exists(released)) await io.remove(released)
       })
     },
     export: async function* (ref, paths) {

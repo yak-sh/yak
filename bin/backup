@@ -67,6 +67,7 @@ if [ -z "${YAK_BACKUP_BOUND:-}" ]; then
 fi
 
 data="${YAK_DATA:-$HOME/.yak}"
+failed_copies="${YAK_BACKUP_TRASH_DIR:-$data/trash/backups}"
 remote="${YAK_BACKUP_REMOTE:-r2:yak-graph-backups}"
 keep=7
 # KiB the live graph keeps free to grow into, whatever a night writes.
@@ -262,7 +263,7 @@ cleanup() {
     rm -rf "$work"
   else
     deno run -q -A --config "$config" "$here/backup-trash.ts" \
-      "$data/trash/backups" "$work"
+      "$failed_copies" "$work"
   fi
 }
 
@@ -297,7 +298,7 @@ backup() {
   # private local trash before measuring space; it is never automatically purged.
   find "$dir" -maxdepth 1 -type d -name 'yak-backup.*' -mmin +120 \
     -exec deno run -q -A --config "$config" "$here/backup-trash.ts" \
-      "$data/trash/backups" {} +
+      "$failed_copies" {} +
   room > /dev/null
 
   # A failure keeps this directory's remaining bytes in recoverable trash.

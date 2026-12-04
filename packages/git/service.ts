@@ -26,13 +26,13 @@ import {
 let HOUR = 3_600_000
 
 /** How long Git must have left a worktree alone before it is taken back. */
-export let IDLE = 6 * HOUR
+export let IDLE = 15 * 60_000
 /** How long a worktree that still holds work must be left alone before it is
  * shelved (./host.ts `shelve`): its work committed onto its branch and the
  * checkout removed. Three days, past any agent's run. */
 export let STALE = 72 * HOUR
 /** How long the service waits between passes. */
-export let EVERY = HOUR
+export let EVERY = IDLE
 /** Where agents cut checkouts of their own: Claude Code's, inside the primary
  * checkout. */
 export let ROOTS = ['.claude/worktrees']
