@@ -788,6 +788,17 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // The worker's wait between passes, which a wake cuts short.
   let nap: AbortController | undefined
   type Pass = { started: Promise<void>[]; more: boolean; progressed: boolean }
+  // In a single-owner store most alarm and deployment passes find an empty
+  // queue. The state index can answer that before planning eligibility for
+  // every handler or reading any of their fields.
+  let pendingHead = and(
+    eq(`${EFFECT}.state`, 'pending'),
+    window(1),
+    fields('entity.eid'),
+  )
+  let emptyQueue = async (g: Access): Promise<boolean> =>
+    !(await g.rows(pendingHead, { unordered: true })).length
+
   let due = async (g: Access, budget = page): Promise<Pass> => {
     let now = clock()
     let started: Promise<void>[] = []
@@ -806,6 +817,9 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       }
     }
     if (!budget) return { started, more: true, progressed }
+    if (opts.singleOwner && await emptyQueue(g)) {
+      return { started, more: false, progressed }
+    }
     // Every handler's ready runs but our own live ones, a page of them: what
     // a pass can examine. A page that comes back short holds all there are.
     let live = [...running.keys()]
@@ -1286,6 +1300,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // index to find the earliest one without sorting all deferred runs.
   let soonest = async (g: Access, now = clock()): Promise<number | null> => {
     if (running.size + admitting >= max) return null
+    if (opts.singleOwner && await emptyQueue(g)) return null
     let names = [
       ...new Set(
         ctx.slots().filter((s) => s.effect && s.run && !disabled.has(s.id))
