@@ -88,7 +88,7 @@ export {
 } from './copy.ts'
 export { storage, type Store } from './store.ts'
 export { type Keys, keys } from './keys.ts'
-export { job } from './job.ts'
+export { job, type Jobs, jobs } from './job.ts'
 export {
   type Alarms,
   BACKSTOP,

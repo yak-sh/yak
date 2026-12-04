@@ -182,6 +182,7 @@ import {
   previewWaiting,
 } from '@yaks/platform/routes'
 import { tagged, waiting, watching as byDeadline } from './lib/waits.ts'
+import { previewHome } from './outlast-home.ts'
 
 let encode = (value: string) => new TextEncoder().encode(value)
 let decode = (value: Uint8Array | null) =>
@@ -707,12 +708,7 @@ let prepare = async (
 ): Promise<PreparedPreview | null> => {
   let { env } = ctx
   let objects = env.OUTLAST!
-  let revision = 'draft' in work && work.revision ? `:${work.revision}` : ''
-  let id = objects.idFromName(
-    `preview:${work.source}:${
-      'branch' in work ? work.branch : 'files'
-    }${revision}`,
-  )
+  let id = objects.idFromName(previewHome(work))
   let time = env.CLOCK ?? system
   let ask = (wait: number) =>
     retried(

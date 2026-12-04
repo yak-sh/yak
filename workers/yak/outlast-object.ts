@@ -9,11 +9,12 @@ import { provenanceDoc } from '@yaks/provenance/vocab'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab, pick } from '@yaks/vocab/runtime'
 import { Durable, type State } from '@yaks/durable-object/object'
-import { job } from '@yaks/durable-object'
+import { type Jobs, jobs } from '@yaks/durable-object'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Clock } from '@yaks/fp'
 import { evicted } from '@yaks/durable-object/resets'
 import { answered, running } from './agent.ts'
+import { previewJob } from './outlast-home.ts'
 import { caught, toolTags } from './defects.ts'
 import { copyOf } from './directory-copy.ts'
 import * as dirPart from './directory.ts'
@@ -162,16 +163,22 @@ let vocab = loadVocab([
 
 type Replay = { object: string; asked: Asked }
 
+// An app's preview jobs, by the state each builds (outlast-home.ts
+// `previewJob`), kept under this key.
+let PREVIEWS = 'preview-jobs'
+type Previews = Jobs<PreviewWork, PreparedPreview>
+
 /** The invocation host keeps issued handles in a private graph. It is one
  * per caller, tool and target (outlast-home.ts `homeOf`), and each run key
  * it is asked under (`object`, the caller's arguments) has calls of its own:
- * the run they join, and the answer of one nobody heard. */
+ * the run they join, and the answer of one nobody heard. An app's preview
+ * jobs share one too (outlast-home.ts `previewHome`). */
 export class Outlast extends Durable {
   #runs = new Map<string, Calls<Replay>>()
   #calls: (object: string) => Calls<Replay>
   #receipts: ReturnType<typeof receipting>
   #env: Env
-  #preview: ReturnType<typeof job<PreviewWork, PreparedPreview>> | undefined
+  #preview: Previews | undefined
   constructor(ctx: State, env: Env, time: Clock | undefined = env.CLOCK) {
     super(ctx, {
       report: (e, entry) => caught(e, { request: `outlast ${entry}` }),
@@ -180,7 +187,7 @@ export class Outlast extends Durable {
           works: {
             results: () => results.sweep(),
             preview: () =>
-              ctx.storage.kv?.get('preview-job')
+              ctx.storage.kv?.get(PREVIEWS)
                 ? preparing().then((work) => work.work())
                 : null,
           },
@@ -227,9 +234,9 @@ export class Outlast extends Durable {
       let { buildPreview, failedPreview, retryPreview } = await import(
         './preview.ts'
       )
-      return this.#preview ??= job(
+      return this.#preview ??= jobs(
         ctx.storage.kv!,
-        'preview-job',
+        PREVIEWS,
         (at) => this.clock.arm(at),
         (input) => buildPreview(env, input),
         failedPreview,
@@ -240,9 +247,7 @@ export class Outlast extends Durable {
     this.#preparing = preparing
   }
 
-  #preparing: () => Promise<
-    ReturnType<typeof job<PreviewWork, PreparedPreview>>
-  >
+  #preparing: () => Promise<Previews>
 
   preparePreview(
     work: PreviewWork,
@@ -251,7 +256,8 @@ export class Outlast extends Durable {
   ): Promise<PreparedPreview | null> {
     return this.enter(
       'preparePreview',
-      async () => (await this.#preparing()).ask(work, wait, after),
+      async () =>
+        (await this.#preparing()).ask(previewJob(work), work, wait, after),
     )
   }
 

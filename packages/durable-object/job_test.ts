@@ -1,5 +1,5 @@
 import { clock, equal, test } from '@yaks/testing'
-import { job } from './job.ts'
+import { job, jobs } from './job.ts'
 
 let kept = (rows = new Map<string, unknown>()) => ({
   get: (key: string) => rows.get(key),
@@ -136,4 +136,32 @@ test('a job asked to start later waits for its alarm, unless a caller waits on i
     ['burst', 'preview'],
   ])
   equal(alarms, [3000, 6000])
+})
+
+test('jobs keep each input by its name in one object, and drop those whose answers expired', async () => {
+  let time = clock()
+  let rows = new Map<string, unknown>()
+  let alarms: number[] = []
+  let arm = (at: number) => Promise.resolve(void alarms.push(at))
+  let calls: string[] = []
+  let held = jobs<string, Outcome>(
+    kept(rows),
+    'jobs',
+    arm,
+    (input) => (calls.push(input), Promise.resolve({ built: input })),
+    failed,
+    () => undefined,
+    { time, keep: 5000 },
+  )
+  equal(await held.ask('a', 'first', 1000), { built: 'first' })
+  equal(await held.ask('b', 'second', 0, 2000), null)
+  equal(await held.ask('a', 'again', 1000), { built: 'first' })
+  equal([calls, rows.get('jobs')], [['first'], ['a', 'b']])
+  equal(await held.work(), 2000)
+  await time.advance(2000)
+  equal([await held.work(), calls], [5000, ['first', 'second']])
+  await time.advance(3000)
+  equal([await held.work(), rows.get('jobs')], [7000, ['b']])
+  await time.advance(2000)
+  equal([await held.work(), rows.get('jobs'), alarms], [null, [], [0, 2000]])
 })

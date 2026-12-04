@@ -15,6 +15,14 @@ type Job<I, O> = {
   work(): Promise<number | null>
 }
 
+type Options = { time?: Clock; attempts?: number; keep: number }
+
+/** Named {@link Job}s: each asked for by its name, worked by one alarm. */
+export type Jobs<I, O> = {
+  ask(name: string, input: I, wait: number, after?: number): Promise<O | null>
+  work(): Promise<number | null>
+}
+
 export let job = <I, O extends object>(
   keys: Kv,
   key: string,
@@ -22,11 +30,7 @@ export let job = <I, O extends object>(
   run: (input: I) => Promise<O>,
   failed: (input: I, reason: string, error?: unknown) => O,
   retry: (error: unknown) => number | undefined,
-  { time = system, attempts = 3, keep }: {
-    time?: Clock
-    attempts?: number
-    keep: number
-  },
+  { time = system, attempts = 3, keep }: Options,
 ): Job<I, O> => {
   let current = keys.get(key) as State<I, O> | undefined
   let save = (state: State<I, O>) => {
@@ -113,5 +117,50 @@ export let job = <I, O extends object>(
     return result() ?? await waitFor(result, left, { clock: time, beat: 250 })
   }
 
+  return { ask, work }
+}
+
+/** Many {@link job}s in one object, each by its name, kept under `key` and a
+ * list of the names it holds there, so one alarm works them all. An object
+ * holding the jobs of many inputs is made once, where an object per input is
+ * made for each, keeping its first caller waiting. A job whose answer has
+ * expired leaves the list. */
+export let jobs = <I, O extends object>(
+  keys: Kv,
+  key: string,
+  arm: (at: number) => Promise<void>,
+  run: (input: I) => Promise<O>,
+  failed: (input: I, reason: string, error?: unknown) => O,
+  retry: (error: unknown) => number | undefined,
+  options: Options,
+): Jobs<I, O> => {
+  let held = new Map<string, Job<I, O>>()
+  let at = (name: string) => `${key}:${name}`
+  let names = () => (keys.get(key) as string[] | undefined) ?? []
+  let one = (name: string) => {
+    let j = held.get(name)
+    if (!j) {
+      j = job(keys, at(name), arm, run, failed, retry, options)
+      held.set(name, j)
+    }
+    return j
+  }
+  let ask = (name: string, input: I, wait: number, after?: number) => {
+    if (!names().includes(name)) keys.put(key, [...names(), name])
+    return one(name).ask(input, wait, after)
+  }
+  let work = async (): Promise<number | null> => {
+    let next = await Promise.all(
+      names().map(async (name) => [name, await one(name).work()] as const),
+    )
+    let done = new Set(
+      next.filter(([name, due]) => due == null && !keys.get(at(name)))
+        .map(([name]) => name),
+    )
+    for (let name of done) held.delete(name)
+    if (done.size) keys.put(key, names().filter((n) => !done.has(n)))
+    let due = next.flatMap(([, due]) => due == null ? [] : [due])
+    return due.length ? Math.min(...due) : null
+  }
   return { ask, work }
 }
