@@ -20,17 +20,26 @@ let Words = el('span', 'Loading_Words')
 type Pending = Props & {
   /** A diagnostic name for this read. False for specimens and write feedback. */
   state?: string | false
+  /** Draws nothing unless the read takes too long, for work that is
+   * usually done before anyone could see it say so. */
+  quiet?: boolean
 }
 
 let Say = (
-  { state = 'page content', children = 'Loading…', ...props }: Pending,
+  { state = 'page content', quiet, children = 'Loading…', ...props }: Pending,
 ) =>
-  h(Frame, {
-    role: 'status',
-    'aria-live': 'polite',
-    ...props,
-    'data-yak-loading': state || undefined,
-  }, state ? h(Words, { 'data-yak-loading-words': '' }, children) : children)
+  h(
+    Frame,
+    {
+      role: 'status',
+      'aria-live': 'polite',
+      ...props,
+      'data-yak-loading': state || undefined,
+    },
+    state
+      ? h(Words, { 'data-yak-loading-words': '', hidden: quiet }, children)
+      : children,
+  )
 
 /** Announce a pending read without hiding rows already on screen. */
 export let Loading: FunctionComponent<Pending> & { Mark: Part; Image: Part } =

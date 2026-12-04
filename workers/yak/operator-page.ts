@@ -2180,6 +2180,15 @@ let chatParts = async (
       newcomer ? keepCard(here) : null,
       h(ErrorNotice, { 'data-talk-error': '' }),
       talked.html ? column(talked.html) : column('', greeting),
+      // Pending until the chat script mounts the conversation, which marks
+      // how far it came: a page whose script never starts says so and is
+      // reported (@yaks/tracker's loading watch).
+      h(Loading, {
+        state: 'chat',
+        quiet: true,
+        'data-yak-loading-stage': 'drawn',
+        'data-operator-mount': asking.request,
+      }, 'Starting the conversation…'),
       // the one menu every line's time opens
       h(EntryMenu, {}),
       fresh
@@ -2773,7 +2782,9 @@ import { mountVoice, moveVoice } from '${file('voice.js')}'
 // and a conversation standing hidden as one of its page's views starts when
 // a press first shows it, and runs on while another view shows
 // (@yaks/platform/talk-views).
+let mount = document.querySelector('[data-operator-mount="${visit}"]')
 let started = document.querySelector('script[data-operator-chat="${visit}"]:not([hidden] *)')
+mount?.setAttribute('data-yak-loading-stage', started ? 'started' : 'ran out of sight')
 if (started) {
 started.setAttribute('data-started', '')
 let signal = leaving(document)
@@ -2928,6 +2939,7 @@ document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
 }, { signal })
 let form = document.querySelector('#ask')
 let taking = 0
+mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
   words,
@@ -2950,6 +2962,7 @@ let talk = mountTalk({
     return (await response.json()).lines
   },
 })
+mount?.remove()
 // The page can be used from here: its box takes words and its lines follow.
 // A load's timings read this mark (@yaks/platform/browser-visit).
 if (!performance.getEntriesByName('yak-usable').length) performance.mark('yak-usable')

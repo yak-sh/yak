@@ -545,9 +545,15 @@ test('a dashboard page reads the directory in one trip', async () => {
     streamed.querySelector('[data-operator-opening]'),
     null,
   )
-  assertMatch(
-    streamed.querySelector('script[data-operator-chat]')!.textContent!,
-    /\?counts=/,
+  let script = streamed.querySelector('script[data-operator-chat]')!
+  assertMatch(script.textContent!, /\?counts=/)
+  // Pending, and silent, until its script mounts the conversation.
+  let mount = streamed.querySelector(
+    `[data-operator-mount="${script.getAttribute('data-operator-chat')}"]`,
+  )!
+  assertEquals(mount.getAttribute('data-yak-loading'), 'chat')
+  assert(
+    mount.querySelector('[data-yak-loading-words]')!.hasAttribute('hidden'),
   )
   let counts = await k.at(
     'yaks.app',
