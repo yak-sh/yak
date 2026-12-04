@@ -1140,7 +1140,19 @@ let onCall = (b: Bundle, heard: Heard): Said | null | undefined => {
   if (!b.notice || !said(b)) return undefined
   if (called.said) {
     let text = spokenProse(spoken(b, said(b)))
-    return text ? { node: reply(text), text } : null
+    let [name, label] =
+      VIA[called.via == BROWSER_VOICE ? BROWSER_VOICE : 'voice']!
+    return text
+      ? {
+        node: h(
+          Transcript.Reply,
+          {},
+          h(ChannelBadge, { of: icons[name], label }),
+          text,
+        ),
+        text,
+      }
+      : null
   }
   return { node: theirLine(b, heard), is: 'theirs' }
 }

@@ -472,6 +472,26 @@ let speech = endpoints(globalThis).open((req) => {
 })
 let PANDORA = 'aura-2-pandora-en'
 
+test('text-to-speech lines are kept once when their audio plays', async () => {
+  let notes: unknown[] = []
+  let c = calling(undefined, {
+    note: (text, spoken) => {
+      notes.push({ text, spoken })
+      return Promise.resolve()
+    },
+  })
+  await until(() => c.played() == 1)
+  c.end('Is it ready?')
+  await until(() => c.asked.length == 1)
+  c.call.answered('[clear throat]It’s ready.')
+  await until(() => c.played() == 2)
+  equal(notes, [
+    { text: HI, spoken: true },
+    { text: 'Is it ready?', spoken: false },
+    { text: 'It’s ready.', spoken: true },
+  ])
+})
+
 test('a voice the Operator sets on its persona during a call is heard on its next line and acknowledgement, the call going on', async () => {
   let p = platform('call-voice', {
     DEEPGRAM_API_KEY: 'a-key',

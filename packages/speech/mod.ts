@@ -20,6 +20,7 @@ export {
 export { query } from './query.ts'
 export { type Speech, speechFrom } from './speech-from.ts'
 import { message } from '@yaks/model'
+import { type Clock, system } from '@yaks/fp'
 import { muted, sounds, trimmed } from './audio.ts'
 
 /** How audio is encoded: an MP3, or raw samples at a rate (`mulaw` is the
@@ -1259,6 +1260,7 @@ export let talk = (
     call?: string
     told: Talked
     open?: Open
+    time?: Clock
   },
 ): Talk => {
   let t = talker(o.provider, o.model)
@@ -1545,18 +1547,28 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // What the model is asked to say while the caller talks, sent once they
   // are `QUIET`: appended over their words, it can go unsaid.
   let talking = false, unsaid: string[] = []
+  let cancelSaid: (() => void) | undefined
+  let time = o.time ?? system
   let heard = () => {
     let text = hearing.trim()
     hearing = ''
     if (text) o.told.heard?.(text), asked += ' ' + text, latest = text
   }
   let said = () => {
+    cancelSaid?.()
+    cancelSaid = undefined
     let line = saying.trim()
     saying = ''
     if (!line) return
     let text = spokenProse(line)
     if (text) o.told.said?.(text)
     o.told.done?.()
+  }
+  // GPT-Live has no transcript-done event. A reply can end with silence
+  // on both sides and no next turn to settle its text.
+  let spokenPause = () => {
+    cancelSaid?.()
+    cancelSaid = time.after(PAUSED * 1000, said)
   }
   // What is sent before the stream is ready, sent once it is.
   let held: string[] | undefined = []
@@ -1590,10 +1602,17 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
             o.told.over?.()
           }
         }
-        if (x.saying) heard(), saying += x.saying
+        if (x.saying) {
+          heard()
+          saying += x.saying
+          spokenPause()
+        }
         if (x.audio) {
           spoken(x.audio)
-          if (sounds(x.audio, format)) stop()
+          if (sounds(x.audio, format)) {
+            if (saying) spokenPause()
+            stop()
+          }
           o.told.audio(x.audio)
         }
         // One refused event leaves the stream open: a stream that failed
@@ -1642,7 +1661,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         }
       }
     },
-    (reason) => o.told.lost?.(reason),
+    (reason) => {
+      said()
+      o.told.lost?.(reason)
+    },
   )
   let spent = () => {
     let seconds = bytes / perSecond(format)!

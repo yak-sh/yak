@@ -53,6 +53,7 @@ import {
   type Setup,
   type Socket,
   sounds,
+  spokenProse,
   type Talk as Talker,
   talk,
   type Talked,
@@ -397,6 +398,8 @@ export type Talk = Around & {
     text: string,
     signal?: AbortSignal,
   ) => Promise<ReadableStream<Uint8Array>>
+  /** Each line spoken to the caller, or heard from them. */
+  note?: (text: string, said: boolean) => Promise<void>
   /** what is said, one after another, when a caller's turn has had no
    * answer for `wait` milliseconds */
   ack?: string[]
@@ -698,10 +701,18 @@ export let converse = (o: Talk): Call => {
     spoke = true
     queue(async (mine) => {
       let held = new Uint8Array(0)
+      let started = false
       let send = () => {
+        if (!held.length) return
         lead?.said(held)
-        c.play(held, answer)
-        if (held.length) feedback.played(signal != undefined)
+        let audible = !o.stream || sounds(held, o.stream.line.format)
+        c.play(held, answer, audible)
+        if (audible) feedback.played(signal != undefined)
+        if (audible && !started) {
+          started = true
+          let text = spokenProse(words)
+          if (text) o.note?.(text, true).catch(c.report)
+        }
         held = new Uint8Array(0)
       }
       try {
@@ -754,7 +765,11 @@ export let converse = (o: Talk): Call => {
           speak(ack[acks++ % ack.length], false)
         })
       }
-      o.ask(text).catch((error) => {
+      let heard = o.note?.(text, false)
+      let requested = heard
+        ? heard.catch(c.report).then(() => o.ask(text))
+        : o.ask(text)
+      requested.catch((error) => {
         c.report(error)
         asked = false
         feedback.clear()
@@ -987,7 +1002,7 @@ export let talking = (o: Talking): Call => {
   }
   let line = (text: string, said: boolean) => {
     lines.push({ text, said })
-    if (o.activity) void keep()
+    if (said || o.activity) void keep()
   }
   let looks = new Map((o.looks ?? []).map((l) => [l.name, l]))
   // What the caller asked, in their words, put to the Operator: its answer
@@ -1382,7 +1397,7 @@ export let calling = async (
       operator.note({ person: ticket.person }, space, text, {
         call: ticket.call,
         ...o,
-        ...o.began || ticket.browser ? { via: ticket.via } : {},
+        ...o.began || o.said || ticket.browser ? { via: ticket.via } : {},
         ...app ? { app } : {},
       })
     )
@@ -1483,6 +1498,17 @@ export let calling = async (
     },
     /** what a talking model is set up with: who it is, and its tools */
     how,
+    /** A call heard by a transcriber and spoken through text-to-speech. */
+    converses: (more: Pick<Talk, 'stream' | 'listen' | 'say'>) => {
+      if (opens.began) note('', { began: true })
+      return converse({
+        ...around,
+        ...more,
+        ask: asking(setup.model, ticket.call),
+        note: (text, said) => note(text, { said }),
+        ack: ACKS,
+      })
+    },
     /** a talking model's call, `talk` opening its stream */
     talks: (more: Pick<Talking, 'stream' | 'say'>, talk: Talking['talk']) => {
       if (opens.began) note('', { began: true })
@@ -1766,14 +1792,11 @@ let openCall = async (
             opens,
             open: upgraded,
           }))
-        : converse({
-          ...c.around,
+        : c.converses({
           stream,
-          ask: c.asking(setup.model),
           listen: (told) =>
             turns({ ...speech, format: line.format, told, open: upgraded }),
           say,
-          ack: ACKS,
         }),
     )
     if (browser) send({ ready: true })

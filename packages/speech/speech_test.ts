@@ -1,4 +1,4 @@
-import { equal, test, until } from '@yaks/testing'
+import { clock, equal, test, until } from '@yaks/testing'
 import { assertRejects, assertThrows } from '@std/assert'
 import {
   accept,
@@ -1123,6 +1123,38 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
   equal(stream.close(), { seconds: 0.42, dollars: 0.035 / 100 })
   equal(told.length, lines)
   equal(done, 2)
+})
+
+test('GPT-Live keeps its final reply while the caller stays quiet', async () => {
+  let time = clock()
+  let s = socket()
+  let said: string[] = []
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1',
+    format: MULAW,
+    instructions: 'Be brief.',
+    open: s.open,
+    time,
+    told: {
+      audio: () => {},
+      said: (text) => void said.push(text),
+      call: () => Promise.resolve(''),
+    },
+  })
+  s.fire('open')
+  let event = (type: string, delta?: string) =>
+    s.fire('message', JSON.stringify({ type, delta }))
+  event('session.started')
+  event('session.output_transcript.delta', '[clear')
+  await time.advance(400)
+  event('session.output_transcript.delta', ' throat]It’s ready.')
+  event('session.output_audio.delta', 'EBA=')
+  await time.advance(600)
+  equal(said, ['It’s ready.'])
+  stream.close()
+  equal(said, ['It’s ready.'])
 })
 
 test('GPT-Live opens on its first words, asked for as it starts and once it has, and hears a quiet line until it has said them and paused', () => {

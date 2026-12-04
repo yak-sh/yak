@@ -90,6 +90,11 @@ test('a saved voice reply reads as prose in the transcript', () => {
     'Hi, Elihu here. How can I help? The gospel chapters are live with notes and echoes. Card Box now uses FSRS scheduling and shares packs.'
   assertEquals(document.querySelector('.Transcript_Reply')?.textContent, prose)
   assertEquals(
+    document.querySelector('.Transcript_Reply > .Transcript_Via')
+      ?.getAttribute('aria-label'),
+    'By voice in chat',
+  )
+  assertEquals(
     document.querySelector('[data-entry-text]')?.getAttribute(
       'data-entry-text',
     ),
