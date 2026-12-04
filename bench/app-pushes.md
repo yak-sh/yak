@@ -64,6 +64,8 @@ went live. Runs of one build vary by a second or more.
 | pins beside the release                                                      |                     5.2 s |                   — |
 | the space's words and the app's bindings read with the release's first reads |                     4.8 s |               7.3 s |
 | the serving manifest, not the app's Git tree, for what to pin                |                     4.3 s |               7.7 s |
+| packing's scripts as hashed modules in the checks space (T-5550)             |                         — |        4.4 to 5.3 s |
+| no fence before a push to a live app; package records beside the compile     |              3.3 to 4.2 s |        3.6 to 5.0 s |
 
 Where the plain app's 3.6 s push goes now (`accept` 3.2 s): `changes` 0.44 (the
 trees the push replaced, read a level at a time; from memory when the same
@@ -83,6 +85,12 @@ but they still fall inside its wait for storage to sync. The import reads 11k to
 same plain edit run to run. That spread is the single directory object's queue
 and its sync, not this push's rows: the allfornothing edit went live in 4.6 to
 6.0 s and packing's in 7.1 to 10.6 s on the same evening.
+
+Without the fence (2cfbac7a1), the push writes the directory once, in
+`record_push` (0.7 to 1.1 s). What is left on an edit: receiving and `advances`
+about 0.3 s, `import` 0.9 s beside the release, `released` 0.5 s for the plain
+app and 1.1 s for packing (`modules` 0.2 to 0.7 s), and `record_push`. Directory
+waits are 2.4 s of the 2.5 to 3.3 s `accept`.
 
 ## Vale with streamed receive-pack, 2026-12-04
 
