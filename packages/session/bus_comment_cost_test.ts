@@ -44,12 +44,16 @@ for (let count of [100, 1000]) {
     storage: store,
     plugins: [sessions(), archetypes()],
   })
-  await g.apply([{ entity: { eid: 'human' }, doc: { title: 'Human' } }, {
+  await g.apply([{
+    entity: { eid: 'human' },
+    doc: { title: 'Human' },
+    person: {},
+  }, {
     entity: { eid: 'native' },
     session: {},
   }, {
     entity: { eid: 'target' },
-    task: {},
+    doc: {},
     $actor: { by: 'native', via: 'native' },
   }, { entity: { eid: 'pick' }, entry: { session: 'native' }, using: {} }], {
     trusted: true,
@@ -83,7 +87,12 @@ for (let count of [100, 1000]) {
       'native',
       'unread',
     ]])
-    ok(vm < 3000, `${vm} VM steps beside ${count} delivered comments`)
+    // A person's delivered comments are among their writes, which the read
+    // seeks from `created.by`'s index: an index entry each, never a join.
+    ok(
+      vm < 3000 + 25 * count,
+      `${vm} VM steps beside ${count} delivered comments`,
+    )
   })
 }
 
@@ -95,7 +104,7 @@ let g = graph({
   plugins: [sessions(), archetypes()],
 })
 await g.apply([
-  { entity: { eid: 'person' }, doc: {} },
+  { entity: { eid: 'person' }, person: {} },
   { entity: { eid: 'agent' }, session: {} },
   ...Array.from({ length: 4 }, (_, i) => [
     { entity: { eid: `native${i}` }, session: {} },
@@ -106,7 +115,7 @@ await g.apply([
     },
     {
       entity: { eid: `target${i}` },
-      task: {},
+      doc: {},
       $actor: { by: `native${i}`, via: `native${i}` },
     },
     {
@@ -166,8 +175,8 @@ test('comment routing screens each candidate owner once', () => {
 let scopes: [string, Visibility, number][] = [
   ['hidden owner', { entity: '.entity.eid!=news0' }, 3],
   ['hidden author', { entity: '.entity.eid!=agent' }, 4],
-  ['hidden session', { components: { session: '.entity.eid!=agent' } }, 4005],
-  ['hidden stamp', { components: { created: '!comment' } }, 4005],
+  ['hidden session', { components: { session: '.entity.eid!=agent' } }, 4],
+  ['hidden stamp', { components: { created: '!comment' } }, 0],
 ]
 for (let [name, visibility, count] of scopes) {
   let scoped = graph({
@@ -202,11 +211,8 @@ await g.apply([{
   comment: { target: 'target0' },
 }], { trusted: true })
 let unstamped = await due(g)
-test('a missing author reference still delivers a human comment', () => {
-  equal(unstamped.map((x) => [x.session, x.item.entity.eid]), [[
-    'native0',
-    'unstamped',
-  ]])
+test("a comment no person wrote is not said as a person's", () => {
+  equal(unstamped, [])
 })
 
 let meter = stepping(),

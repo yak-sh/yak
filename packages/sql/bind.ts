@@ -1408,6 +1408,21 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
  * at its far end to be read from them (`seekable`). */
 let WORN = 1024
 
+/** The most owners a presence spine may hold for a seekable presence path
+ * beside its shape to be a test of those owners rather than the drive
+ * (`sifted`). */
+let SIFTED = 1 << 17
+
+// Whether a seekable presence path is a test of the shape's candidates: the
+// set it seeks, read once from the reference's index, which each candidate's
+// key is looked up in. Driven instead, each of the set's rows reads its
+// owner's entity to test the shape. `.comment !notified .created.by.person`
+// drove from the box's eight people's 8,519 `created` rows, reading 5,100
+// pages to answer 112; testing 13,800 unsaid comments' keys read 539.
+let sifted = (ctx: Ctx, hops: Hop[]): boolean =>
+  !!ctx.shapeCandidates && !!ctx.present && !hops.at(-1)!.prop &&
+  hops[0].comp != 'entity' && ctx.crowded?.(ctx.present, SIFTED) === false
+
 // Whether a path's equality can be read from its far end, one index seek per
 // hop: every hop a stored reference into the entity table, and the leaf a
 // stored reference compared with eids (every stored reference is indexed), an
@@ -1474,6 +1489,10 @@ let sought = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
     set = rows(i, among(col(field(hops[i].prop), at(i)), set))
   }
   let [root] = hops
+  if (sifted(ctx, hops)) {
+    let owners = rows(0, among(col(field(root.prop), at(0)), set))
+    return among(raw(ctx.d.ownerKey('entity')), owners)
+  }
   return and(
     cond(ctx.d.presence(root.comp)),
     among(raw(refKey(ctx, root.comp, root.prop)), set),
@@ -3791,6 +3810,7 @@ let indexedRelation = (
       // reference equality one hop long does.
       let hops = c.path.length > 2 ? aimed(ctx, c) : undefined
       if (c.path.length > 2 && !(hops && seekable(ctx, hops, c))) continue
+      if (hops && sifted(ctx, hops)) continue
       let [comp, prop] = hops ? [hops[0].comp, hops[0].prop] : c.path
       let p = ctx.v.prop(comp, prop)
       if (

@@ -672,7 +672,9 @@ let routed = async (
 }
 
 /** Unread human comments, their targets' creators and the sessions holding
- * those targets, through the caller's scope: every one, or those among `ids`. */
+ * those targets, through the caller's scope: every one, or those among `ids`.
+ * A person's are sought from the few people's own writes, so the read grows
+ * with what people write, not with every agent's comment never said. */
 export let comments = (
   graph: Pick<Graph, 'vocab' | 'read'>,
   ids?: Eid[],
@@ -682,6 +684,7 @@ export let comments = (
     and(
       present('comment'),
       absent(NOTIFIED),
+      ...graph.vocab.comp('person') ? [present('created.by.person')] : [],
       absent('created.via.session'),
       fields('comment.target'),
     ),
