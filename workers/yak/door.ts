@@ -56,15 +56,15 @@ export {
 // also where a parent request collects those costs, and times the round trip
 // itself under `wait`: `directory_wait`, `store_wait` or `operator_wait`
 // (timing.ts).
-// What a request asked, for a trace (hops.ts `traced`): its path and query,
-// cut short.
-let asked = (req: Request) => {
+// What a request asked, for a trace (hops.ts `traced`) and a stalled
+// request's pending waits (waits.ts): the store, its path and query, cut short.
+let asked = (name: string, req: Request) => {
   let { pathname, search } = new URL(req.url)
   let said = pathname + search
   try {
     said = decodeURIComponent(said)
   } catch { /* said as sent */ }
-  return said.slice(0, 120)
+  return `${name} ${said}`.slice(0, 120)
 }
 
 let metered = async (
@@ -273,7 +273,7 @@ export let doorOf = (
     return metered(
       name == PLATFORM_STORE ? 'directory_wait' : 'store_wait',
       () => read ? send(req) : writing(name, () => send(req)),
-      asked(req),
+      asked(name, req),
     )
   }, VOUCH)
 

@@ -1,15 +1,16 @@
 // Pending I/O belongs to the request awaiting it, even across nested tallies.
 // A completed wait leaves the pending list and adds its time to `waited`, so a
 // stalled request names both what it stands on and what used up its time;
-// detached work runs outside this scope.
+// detached work runs outside this scope. A pending wait also says what it
+// asked (`what`, such as a store and path), so a stall names where it stands.
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { type Clock, system } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
 
-export type Wait = { name: string; ms: number }
+export type Wait = { name: string; ms: number; what?: string }
 type Scope = {
   time: Clock
-  pending: Map<object, { name: string; at: number }>
+  pending: Map<object, { name: string; at: number; what?: string }>
   waited: Map<string, number>
 }
 let here = new AsyncLocalStorage<Scope>()
@@ -20,9 +21,10 @@ export let unwatched = <T>(run: () => T): T =>
 export let waiting = async <T>(
   name: string,
   run: () => Promise<T>,
+  what?: string,
 ): Promise<T> => {
   let scope = here.getStore(), key = {}, at = scope?.time.now() ?? 0
-  scope?.pending.set(key, { name, at })
+  scope?.pending.set(key, { name, at, what })
   try {
     return await run()
   } finally {
@@ -38,6 +40,7 @@ let stands = ({ time, pending, waited }: Scope) => ({
   waits: [...pending.values()].map((w) => ({
     name: w.name,
     ms: time.now() - w.at,
+    ...w.what ? { what: w.what } : {},
   })),
   waited: [...waited].map(([name, ms]) => ({ name, ms })),
 })

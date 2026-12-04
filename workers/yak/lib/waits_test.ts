@@ -2,14 +2,14 @@ import { clock, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { standing, type Wait, waiting, watching } from './waits.ts'
 
-test('a stalled request names its pending waits and the time its finished ones took', async () => {
+test('a stalled request names its pending waits, what they asked, and the time its finished ones took', async () => {
   let time = clock()
   let seen: Wait[][] = []
   let [read, stuck] = [Promise.withResolvers(), Promise.withResolvers()]
   let answer = watching(
     async () => {
       await waiting('directory_wait', () => read.promise)
-      await waiting('preview_target', () => stuck.promise)
+      await waiting('store_wait', () => stuck.promise, 'a/b.1 /query')
       return new Response('late')
     },
     10_000,
@@ -24,7 +24,7 @@ test('a stalled request names its pending waits and the time its finished ones t
   await time.advance(3_000)
   assertEquals((await answer).status, 503)
   assertEquals(seen, [
-    [{ name: 'preview_target', ms: 3_000 }],
+    [{ name: 'store_wait', ms: 3_000, what: 'a/b.1 /query' }],
     [{ name: 'directory_wait', ms: 7_000 }],
   ])
   stuck.resolve(null)

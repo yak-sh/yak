@@ -257,7 +257,7 @@ export let elapsed = async <T>(
   let tally = here.getStore()
   let at = Date.now()
   try {
-    return await waiting(name, work)
+    return await waiting(name, work, what)
   } finally {
     hop(name, Date.now() - at, tally)
     trace(tally, name, at, what)
