@@ -15,7 +15,9 @@ import {
 import { admitted, holderRows, holders, invitableRows } from './people-rows.ts'
 
 let names = (root: Element) =>
-  [...root.querySelectorAll('.Rows_Name')].map((n) => n.textContent)
+  [...root.querySelectorAll('.SideNav_Label')].map((n) =>
+    n.firstChild?.textContent
+  )
 
 // The page bound to a graph holding `rows`, its writes answered by `answer`.
 let bound = (

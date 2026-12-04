@@ -655,7 +655,38 @@
     white-space: nowrap;
   }
 
-  /* An invitation not yet taken, in a person's row (render/held.ts). */
+  /* A member's row (@yaks/platform/people-view): a row as the sidebar's
+     links are (@yaks/ui SideNav), not pressed itself, its buttons small and
+     at the right, and the form that changes their roles under it. */
+  .People_Member {
+    --control-height: 2rem;
+    --control-pad-inline: .7rem;
+    container-type: inline-size; /* its actions' feedback fits beside them */
+    flex-wrap: wrap;
+  }
+  /* Their words keep room enough to say every part of them, and the
+     buttons go under them on a narrow row. */
+  .People_Member > .SideNav_Label {
+    flex: 1 1 8rem;
+  }
+  .People_Member .SideNav_Note {
+    white-space: normal;
+  }
+  .People_Part {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+  }
+  .People_Member > :is(.Badge, .Button, .Rows_Actions) {
+    margin-left: auto;
+  }
+  .People_Member > :is(.Badge, .Button) ~ :is(.Button, .Rows_Actions) {
+    margin-left: 0;
+  }
+  /* An invitation not yet taken, in a person's row. */
   .People_Waiting {
     color: var(--negative);
   }
@@ -1831,10 +1862,6 @@
 @layer sections {
   .Dock_Friend > .Badge {
     margin-left: auto;
-  }
-  .Dock_Friend[data-dock-asking] {
-    background: none;
-    cursor: default;
   }
   .Dock_Who {
     padding: 0;

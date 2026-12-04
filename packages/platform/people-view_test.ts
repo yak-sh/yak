@@ -14,7 +14,7 @@ let cards = (root: HTMLElement) =>
     c.querySelector('.Card_Title')?.textContent,
     ...[...c.querySelectorAll('li')].map((li) =>
       [
-        li.querySelector('.Rows_Name')?.textContent ??
+        li.querySelector('.SideNav_Label')?.firstChild?.textContent ??
           li.querySelector('span')?.textContent,
         ...[...li.querySelectorAll('button:not([hidden])')].map((b) =>
           b.textContent

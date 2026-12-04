@@ -28,7 +28,9 @@ import { Card } from '@yaks/ui/Card'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
+import { Identity } from '@yaks/ui/Identity'
 import { Rows } from '@yaks/ui/Rows'
+import { SideNav } from '@yaks/ui/SideNav'
 import { Time } from '@yaks/ui/Time'
 import type { Bundle } from '@yaks/graph'
 import {
@@ -380,24 +382,39 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   )
 })
 
-// One person's row: their name, then one line of where they stand, their
-// address first.
-let holding = (p: Holder, roles?: string[], app?: PeopleApp) =>
-  h(
-    Rows.Main,
-    null,
-    h(Rows.Name, null, p.name || p.email || 'Someone'),
+// One person's row, as the friends list's and the sidebar's are: their
+// initial, their name, then their address and role under it, and whether
+// their invitation waits.
+let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
+  let name = p.name || p.email || 'Someone'
+  // Each part whole on its line, an address cut short before a role is lost.
+  let where = [p.email, roles ? '' : p.role].filter(Boolean)
+    .flatMap((part, i) => [
+      i ? ' · ' : '',
+      h('span', { key: i, className: 'People_Part' }, part),
+    ])
+  return [
     h(
-      Rows.Meta,
-      null,
-      [p.email, roles ? '' : p.role].filter(Boolean).join(' · '),
+      SideNav.Mark,
+      { key: 'mark' },
+      h(
+        Identity.Avatar,
+        { mod: 'small', person: p.person },
+        (name.trim()[0] ?? '?').toUpperCase(),
+      ),
+    ),
+    h(
+      SideNav.Label,
+      { key: 'label' },
+      name,
+      where.length ? h(SideNav.Note, null, where) : null,
       p.held == 'invite'
         ? h(
-          'span',
+          SideNav.Note,
           { className: 'People_Waiting' },
           p.sent
-            ? [' · invited ', h(Time, { at: p.sent }), ', not accepted yet']
-            : ' · invited, not accepted yet',
+            ? ['Invited ', h(Time, { at: p.sent }), ', not accepted yet']
+            : 'Invited, not accepted yet',
         )
         : null,
     ),
@@ -409,7 +426,8 @@ let holding = (p: Holder, roles?: string[], app?: PeopleApp) =>
           ?.title ?? `${name} (removed)`,
       )
     ),
-  )
+  ]
+}
 
 // A row's button: one form, its act, what it carries, and what it says of
 // what came of it.
@@ -462,8 +480,8 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
 }) => {
   let [open, show] = useState(false)
   return h(
-    Rows.Item,
-    { as: 'li', mod: 'feedback' },
+    SideNav.Link,
+    { as: 'li', className: 'People_Member' },
     holding(p, roles, app),
     app && p.held != 'invite' && p.email
       ? h(Button, {
@@ -525,8 +543,8 @@ let list = (
     heading(title),
     groups.length
       ? h(
-        Rows,
-        { as: 'ul' },
+        SideNav,
+        { as: 'ul', mod: ['alone', 'column'], 'aria-label': title },
         groups.map(([p, ...more]) =>
           h(HolderRow, {
             ...p,

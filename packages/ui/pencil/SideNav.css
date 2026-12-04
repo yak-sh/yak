@@ -35,6 +35,12 @@
   filter: var(--drawn);
   pointer-events: none;
 }
+/* Drawn as a list, it is still a column of links, with no bullets. */
+.SideNav:where(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .SideNav_Link {
   box-sizing: border-box;
   position: relative;
@@ -50,7 +56,6 @@
   font-weight: 700;
   text-align: left;
   text-decoration: none;
-  cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -61,6 +66,11 @@
   flex: none;
   place-items: center;
   width: 1.5rem;
+}
+/* Only a link or button is pressed; a row drawn as a link holds its own
+   presses (a space's member, with theirs). */
+.SideNav_Link:where(a, button) {
+  cursor: pointer;
 }
 .SideNav_Link:where(button) {
   width: 100%;
@@ -84,7 +94,7 @@
   text-overflow: ellipsis;
 }
 @media (hover: hover) and (pointer: fine) {
-  .SideNav_Link:hover:not(.SideNav_Link-on) {
+  .SideNav_Link:where(a, button):hover:not(.SideNav_Link-on) {
     background: color-mix(in srgb, var(--card) 60%, transparent);
   }
 }

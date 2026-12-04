@@ -8,6 +8,12 @@
   gap: 2px;
   grid-template-columns: minmax(0, 1fr); /* a link no wider than the column */
 }
+/* Drawn as a list, it is still a column of links, with no bullets. */
+.SideNav:where(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .SideNav_Link {
   display: flex;
   align-items: center;
@@ -22,7 +28,7 @@
   user-select: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .SideNav_Link:hover {
+  .SideNav_Link:where(a, button):hover {
     color: var(--text); /* the words alone answer the pointer */
   }
 }
