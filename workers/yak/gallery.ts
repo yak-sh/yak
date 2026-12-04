@@ -62,6 +62,7 @@ import {
   type App,
   type Directory,
   NO_UPTAKE,
+  type OnOffer,
   type Shared,
   type Space,
   stamp,
@@ -206,8 +207,9 @@ let shownOf = (space: Space, app: App, env: Host): Shown => ({
 export let shown = async (
   dir: Directory,
   env: Host = {},
-): Promise<Shown[]> => {
-  let offers = await dir.offers()
+): Promise<Shown[]> => shownFrom(await dir.offers(), env)
+
+let shownFrom = (offers: OnOffer[], env: Host): Shown[] => {
   let demos = new Map(
     offers.filter(({ space, app }) =>
       space.slug == DEMO && opens(app) && app.installed?.of
@@ -241,17 +243,25 @@ export let reputing = async (
   }))
 }
 
-// Every app on the gallery, newest listing first, each with its reputation.
+// Every app on the gallery, newest listing first, each with its reputation,
+// read in one trip to the directory (directory.ts `galleryListings`).
 export let listed = async (
   dir: Directory,
   env: Host = {},
-): Promise<Shown[]> =>
-  reputing(
-    dir,
-    (await shown(dir, env))
-      .filter(({ app }) => app.gallery?.listedAt)
-      .sort((a, b) => b.since.localeCompare(a.since)),
-  )
+): Promise<Shown[]> => {
+  let { offers, uptakes } = await dir.galleryListings()
+  return shownFrom(offers, env)
+    .filter(({ app }) => app.gallery?.listedAt)
+    .sort((a, b) => b.since.localeCompare(a.since))
+    .map((a) => ({
+      ...a,
+      reputation: reputation(
+        a.app,
+        uptakes.get(a.app.eid) ?? NO_UPTAKE,
+        a.space,
+      ),
+    }))
+}
 
 // The line an agent runs to give somebody their own copy. It is the whole
 // point of a listing: a gallery you cannot install from is a picture of apps.

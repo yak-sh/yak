@@ -46,6 +46,23 @@ import { markup } from './html.ts'
 import { app, cards, space } from './testing.ts'
 import { parseHTML } from 'linkedom'
 
+let counted = (n: Record<string, number> = {}) => (made: { of: string }[]) =>
+  Promise.resolve(
+    new Map(made.map(({ of }) => [of, { installs: n[of] ?? 0, rated: null }])),
+  )
+// A directory whose gallery listings are these offers, each app installed by
+// as many spaces as `n` says.
+let listings = (
+  offers: { space: Space; app: App }[],
+  n: Record<string, number> = {},
+) =>
+  ({
+    galleryListings: async () => ({
+      offers,
+      uptakes: await counted(n)(offers.map(({ app }) => ({ of: app.eid }))),
+    }),
+  }) as unknown as Directory
+
 let asked = { askedAt: '2026-09-06T10:00:00.000Z', listedAt: '' }
 let live = { ...asked, listedAt: '2026-09-06T12:00:00.000Z' }
 
@@ -59,9 +76,7 @@ test('the two stamps distinguish unsubmitted, pending and listed apps', () => {
 // one.
 test('the listing is the approved offers', async () => {
   let at = (over: Partial<App>) => ({ space: space(), app: app(over) })
-  let dir = (offers: { space: Space; app: App }[]) => // deno-lint-ignore no-explicit-any
-  ({ offers: () => Promise.resolve(offers), uptakes: counted() } as any)
-  let all = await listed(dir([
+  let all = await listed(listings([
     at({ eid: 'never', gallery: null }),
     at({ eid: 'waiting', gallery: asked }),
     at({ eid: 'shown', gallery: live }),
@@ -82,11 +97,7 @@ test('a private listing visits its public demo and installs its private source',
     { space: space(), app: source },
     { space: space({ slug: 'yourname' }), app: demo },
   ]
-  let dir = {
-    offers: () => Promise.resolve(offers),
-    uptakes: counted(),
-  } as unknown as Directory
-  let shown = await listed(dir)
+  let shown = await listed(listings(offers))
   assertEquals(shown.length, 1)
   assertEquals(shown[0].eid, source.eid)
   assertEquals(shown[0].at, 'https://yourname.yaks.app/recipes/')
@@ -195,11 +206,6 @@ test("a release's kept picture is shown while its app is, and no other sha", asy
 })
 
 // Installs counted as a directory would: none, unless the test says.
-let counted = (n: Record<string, number> = {}) => (made: { of: string }[]) =>
-  Promise.resolve(
-    new Map(made.map(({ of }) => [of, { installs: n[of] ?? 0, rated: null }])),
-  )
-
 test('a listing says our review, its installs and the featured mark, on its card and to an agent', async () => {
   let reviewed = {
     ...live,
@@ -207,14 +213,12 @@ test('a listing says our review, its installs and the featured mark, on its card
     decision: 'approved' as const,
     version: 4,
   }
-  let dir = {
-    offers: () =>
-      Promise.resolve([
-        { space: space(), app: app({ gallery: reviewed, featured: true }) },
-      ]),
-    uptakes: counted({ 'app-eid': 3 }),
-  } as unknown as Directory
-  let [one] = await listed(dir)
+  let [one] = await listed(
+    listings(
+      [{ space: space(), app: app({ gallery: reviewed, featured: true }) }],
+      { 'app-eid': 3 },
+    ),
+  )
   let lines = [
     'Featured by yaks.app',
     'Reviewed by yaks.app on 2026-09-07, version 4',
@@ -323,11 +327,7 @@ test('a code review asks the agents, and its verdict rides to the owner', () => 
 
 test('staging gallery listings, reviews and mail stay on its own host', async () => {
   let env = { APEX: 'yaks.fyi' }
-  let dir = {
-    offers: () =>
-      Promise.resolve([{ space: space(), app: app({ gallery: live }) }]),
-    uptakes: counted(),
-  } as unknown as Directory
+  let dir = listings([{ space: space(), app: app({ gallery: live }) }])
   let all = await listed(dir, env)
   assertEquals(all[0].at, 'https://jeff.yaks.fyi/recipes/')
   let html = await page(all, env).text()

@@ -50,14 +50,25 @@ let held = (at: {
 }) => {
   let spaces = at.spaces ?? [space()]
   let of = (eid: string) => spaces.find((s) => s.eid == eid)!
+  let offers = () =>
+    (at.apps ?? []).map((a) => ({ space: of(a.space), app: a }))
+  let uptakes = (made: { of: string }[]) =>
+    Promise.resolve(
+      new Map(
+        made.map((
+          { of },
+        ) => [of, { installs: 2, rated: { stars: 5, count: 2 } }]),
+      ),
+    )
   return {
     space: (slug: string) =>
       Promise.resolve(spaces.find((s) => s.slug == slug) ?? null),
     at: (eid: string) => Promise.resolve(of(eid) ?? null),
-    offers: () =>
-      Promise.resolve(
-        (at.apps ?? []).map((a) => ({ space: of(a.space), app: a })),
-      ),
+    offers: () => Promise.resolve(offers()),
+    galleryListings: async () => ({
+      offers: offers(),
+      uptakes: await uptakes(offers().map(({ app }) => ({ of: app.eid }))),
+    }),
     skillOffers: () =>
       Promise.resolve(
         (at.skills ?? []).map((s) => ({ space: of(s.space), skill: s })),
@@ -67,14 +78,7 @@ let held = (at: {
         (at.integrations ?? []).map((i) => ({ hosts: [], ...i })),
       ),
     hosts: () => Promise.resolve(at.hosts ?? []),
-    uptakes: (made: { of: string }[]) =>
-      Promise.resolve(
-        new Map(
-          made.map((
-            { of },
-          ) => [of, { installs: 2, rated: { stars: 5, count: 2 } }]),
-        ),
-      ),
+    uptakes,
     integrationUptakes: (all: { name: string }[]) =>
       Promise.resolve(
         new Map(

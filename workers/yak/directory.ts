@@ -703,6 +703,62 @@ export let ratedBy = (
   }))
 }
 
+/** The spaces among `rows` that installed each of `ofs`, by its eid, one each
+ * however often: for an app among the rows, those holding a copy outside the
+ * trash; for anything else, those with an `install` row. */
+let installing = (rows: Row[], ofs: string[]) => {
+  let spaces = new Map(ofs.map((of) => [of, new Set<string>()]))
+  let apps = new Set(
+    rows.filter((r) => r.app && spaces.has(r.entity.eid))
+      .map((r) => r.entity.eid),
+  )
+  for (let r of rows) {
+    let of = r.installed?.of
+      ? idOf(r.installed.of)
+      : r.install?.of && !apps.has(idOf(r.install.of))
+      ? idOf(r.install.of)
+      : null
+    let at = r.installed?.of ? r.app?.space : r.install?.space
+    if (of && at && !(r.installed?.of && r.trashed)) {
+      spaces.get(of)?.add(idOf(at))
+    }
+  }
+  return spaces
+}
+
+/** Of `installing`'s spaces, those that count (`kept`), never the maker's. */
+let counted = (
+  spaces: Map<string, Set<string>>,
+  made: { of: string; maker: string }[],
+  kept: Set<string>,
+) => {
+  for (let { of, maker } of made) spaces.get(of)?.delete(maker)
+  return new Map(
+    [...spaces].map((
+      [of, at],
+    ) => [of, new Set([...at].filter((s) => kept.has(s)))]),
+  )
+}
+
+/** Each key's uptake from the spaces that installed it and their ratings. */
+let uptakesOf = <K extends string>(
+  installed: Map<string, Set<string>>,
+  rated: Map<string, Rated>,
+  eid: (key: K) => string,
+  keys: K[],
+): Map<K, Uptake> =>
+  new Map(keys.map((key) => {
+    let at = eid(key)
+    return [key, {
+      installs: installed.get(at)?.size ?? 0,
+      rated: rated.get(at) ?? null,
+    }]
+  }))
+
+/** What the gallery lists: each listed app's offer beside its copies' (a
+ * private one opens as its copy in the demo space), and its uptake. */
+export type Listings = { offers: OnOffer[]; uptakes: Map<string, Uptake> }
+
 /** A space asked by a walk to it while its eid is still being read, and kept
  * to that eid once known (@yaks/connections `Path`): so a page's own rows are
  * asked beside the read that learns its space (`page`), and travel in its
@@ -4145,34 +4201,15 @@ export let directoryRows = (rows: {
       let ofs = [
         ...new Set(made.map((m) => m.of).filter((of) => EID.test(of))),
       ]
-      let spaces = new Map(ofs.map((of) => [of, new Set<string>()]))
-      if (!ofs.length) return spaces
+      if (!ofs.length) return new Map()
       let rows = await query(
         line`(.install.of=${ofs})|(.installed.of=${ofs}&.app&?trashed)|(.entity.eid=${ofs}&.app)`,
       )
-      let apps = new Set(
-        rows.filter((r) => r.app && ofs.includes(r.entity.eid))
-          .map((r) => r.entity.eid),
-      )
-      for (let r of rows) {
-        let of = r.installed?.of
-          ? idOf(r.installed.of)
-          : r.install?.of && !apps.has(idOf(r.install.of))
-          ? idOf(r.install.of)
-          : null
-        let at = r.installed?.of ? r.app?.space : r.install?.space
-        if (of && at && !(r.installed?.of && r.trashed)) {
-          spaces.get(of)?.add(idOf(at))
-        }
-      }
-      for (let { of, maker } of made) spaces.get(of)?.delete(maker)
-      let kept = await self.counting(
-        [...spaces.values()].flatMap((s) => [...s]),
-      )
-      return new Map(
-        [...spaces].map((
-          [of, at],
-        ) => [of, new Set([...at].filter((s) => kept.has(s)))]),
+      let spaces = installing(rows, ofs)
+      return counted(
+        spaces,
+        made,
+        await self.counting([...spaces.values()].flatMap((s) => [...s])),
       )
     },
     // Of the eids given, the spaces whose installs count as somebody's: a
@@ -4232,16 +4269,8 @@ export let directoryRows = (rows: {
       installed: Map<string, Set<string>>,
       eid: (key: K) => string,
       keys: K[],
-    ): Promise<Map<K, Uptake>> => {
-      let rated = await self.rated(installed)
-      return new Map(keys.map((key) => {
-        let at = eid(key)
-        return [key, {
-          installs: installed.get(at)?.size ?? 0,
-          rated: rated.get(at) ?? null,
-        }]
-      }))
-    },
+    ): Promise<Map<K, Uptake>> =>
+      uptakesOf(installed, await self.rated(installed), eid, keys),
     // How each thing is rated by the spaces that installed it, given those
     // spaces by its eid (T-160643): the latest `rating` from each counts
     // once. A rating from any other space is kept, and not counted.
@@ -4277,6 +4306,45 @@ export let directoryRows = (rows: {
           })`,
         ),
       ),
+    // The gallery's listings (gallery.ts `listed`) in one trip: every read
+    // names the listing rather than eids an earlier read found, so they go
+    // out together (directory-copy.ts `gathered`). The uptakes are
+    // `uptakes`', where an app's installs are its copies.
+    galleryListings: async (): Promise<Listings> => {
+      let [rows, kept, ratings] = await Promise.all([
+        query(
+          line`(.gallery.listed_at&.published&.app&${
+            sub(ABOUT)
+          })|(.installed.of.gallery.listed_at&.app&${
+            sub(ABOUT)
+          })|(.space&.apps.gallery.listed_at&${
+            sub(SPACE_ABOUT)
+          })|(.space&.apps.installed.of.gallery.listed_at&${sub(SPACE_ABOUT)})`,
+        ),
+        query(
+          line`.space&.space.test=false&!trashed&.apps.installed.of.gallery.listed_at`,
+        ),
+        query(line`.rating.of.gallery.listed_at&?created`),
+      ])
+      let offers = offering(rows)
+      let made = offers.filter(({ app }) => app.gallery?.listedAt)
+        .map(({ space, app }) => ({ of: app.eid, maker: space.eid }))
+      let ofs = made.map((m) => m.of)
+      let installed = counted(
+        installing(rows, ofs),
+        made,
+        new Set(kept.map((r) => r.entity.eid)),
+      )
+      return {
+        offers,
+        uptakes: uptakesOf(
+          installed,
+          ratedBy(ratings, installed),
+          (of) => of,
+          ofs,
+        ),
+      }
+    },
     // One app's offer, or null: the app with the space its `app.space` names,
     // in the same one round trip, screened as `offers` screens it.
     offer: async (eid: string): Promise<OnOffer | null> =>
