@@ -293,7 +293,7 @@ test('a run that leaves a failure out keeps its blame, and a later commit is not
   ])
 })
 
-test('a failure its fault’s fix explains is not reported, and an unreadable log is the run’s own', async () => {
+test('a failure its fault’s fix explains is not reported', async () => {
   let commits = { a: [], b: ['w/x.ts'], c: [] }
   equal(
     await told(
@@ -309,7 +309,17 @@ test('a failure its fault’s fix explains is not reported, and an unreadable lo
       'gate failed on main: lens (w/lens_test.ts); since b (b) run/3; it first failed in run/2',
     ],
   )
-  equal(await told([['ok', 'red']], {}, { a: [], b: [] }), [
-    'gate failed on main: see its log; since b (b) run/2',
+})
+
+test('a run without failure details never inherits another run’s blame', async () => {
+  equal(await told([['ok', 'red', 'red']], {}, { a: [], b: [], c: [] }), [
+    'gate failed on main without failure details run/2',
+    'gate failed on main without failure details run/3',
   ])
+  equal(context, {
+    fault: 'ci failed: gate without failure details',
+    commit: 'c',
+    during: { kind: 'ci' },
+    tags: { job: 'ci', workflow: 'gate' },
+  })
 })

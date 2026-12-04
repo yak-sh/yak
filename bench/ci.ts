@@ -361,21 +361,15 @@ export type Doors = {
   send: (error: Error, context: Record<string, unknown>) => Promise<void>
 }
 
-/** A pass's `report` for `watch`. Each run's log is read once; a door that
- * fails says nothing, and the run is still reported, its failure then the
- * run's own (`''`, said as "see its log"). A failure on a commit that lacks
- * the fix its fault's bug was resolved with is the failure that fix explains,
- * so it is dropped rather than reopening the bug. */
+/** A pass's `report` for `watch`. Each run's log is read once. When it gives
+ * no failure details, report the workflow failure without attributing a
+ * cause to a commit. A failure on a commit that predates its fix is already
+ * explained by that fix. */
 export let reporting = (doors: Doors) => {
   let logs = new Map<number, Promise<Failed[]>>()
   let failed = (run: Run) => {
     if (!logs.has(run.databaseId)) {
-      logs.set(
-        run.databaseId,
-        doors.log(run).then(failing, () => []).then((f) =>
-          f.length ? f : [{ name: '' }]
-        ),
-      )
+      logs.set(run.databaseId, doors.log(run).then(failing, () => []))
     }
     return logs.get(run.databaseId)!
   }
@@ -423,18 +417,32 @@ export let reporting = (doors: Doors) => {
     blamed: Blamed,
   ): Promise<Blamed> => {
     let all = await failed(run)
-    let fresh = all.filter((f) => !blamed[f.name])
-    // Blame outlasts a run that left its failure out, for the whole streak.
-    let next: Blamed = {
-      ...blamed,
-      ...fresh.length ? await blame(run, before, fresh) : {},
+    let next = { ...blamed }
+    // Older monitors recorded every missing log under the same empty name.
+    delete next['']
+    if (!all.length) {
+      await doors.send(
+        new Error(
+          `${workflow} failed on main without failure details ${run.url}`,
+        ),
+        {
+          fault: `ci failed: ${workflow} without failure details`,
+          commit: run.headSha,
+          during: { kind: 'ci' },
+          tags: { job: 'ci', workflow },
+        },
+      )
+      return next
     }
+    let fresh = all.filter((f) => !next[f.name])
+    // Blame outlasts a run that left its failure out, for the whole streak.
+    if (fresh.length) Object.assign(next, await blame(run, before, fresh))
     let groups = Map.groupBy(all, (f) => next[f.name].sha)
     for (let [sha, them] of groups) {
       if (await fixed(fault(workflow, sha), run)) continue
       let by = next[them[0].name]
       await doors.send(
-        new Error(said(workflow, run, by, them.filter((f) => f.name))),
+        new Error(said(workflow, run, by, them)),
         {
           fault: fault(workflow, sha),
           // The code that failed is the run's, not this checkout's.
