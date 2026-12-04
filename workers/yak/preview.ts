@@ -73,6 +73,7 @@ import {
   sitemapResponse,
 } from '@yaks/platform/files'
 import { assetAtPage } from '@yaks/platform/kept'
+import { guidePage, styleGuideRead } from '@yaks/platform/app-style-guide'
 import { CLEAN_PAGE, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
@@ -1479,19 +1480,18 @@ let serve = async (
   })
   if (to.to == 'nothing') return no(to.status)
   if (to.to == 'api') {
-    return privateResponse(
-      await storeApi(
-        req,
-        env,
-        dir,
-        space,
-        found.preview,
-        to.door,
-        who,
-        clock(),
-        mount,
-      ),
+    let page = await storeApi(
+      req,
+      env,
+      dir,
+      space,
+      found.preview,
+      to.door,
+      who,
+      clock(),
+      mount,
     )
+    return privateResponse(to.door == '/line' ? cors(page) : page)
   }
   let app: App | null
   try {
@@ -1529,6 +1529,7 @@ let serve = async (
   signal?.throwIfAborted()
   let asset = assetAtPage(req, path)
   let internal = bearing(req)
+  let guide = !internal && styleGuideRead(req.method, path)
   let read = () =>
     fileBytes(
       env,
@@ -1540,7 +1541,7 @@ let serve = async (
       req.method,
       asset,
     )
-  let worker = internal
+  let worker = internal || guide
     ? null
     : await ran(env, space, app, req, who, { preview: true })
   // The worker's 404 is its pass, as on the released app (apps.ts): the
@@ -1549,6 +1550,14 @@ let serve = async (
   let pass = worker?.status == 404 ? worker : null
   if (pass) worker = null
   let res = worker ?? await read()
+  if (guide) {
+    res = await guidePage(
+      res,
+      partialsFor(env, space, app),
+      app.title || app.slug,
+      new URL(mount, req.url).href,
+    )
+  }
   if (!worker && !internal && !asset) {
     let clean = res.status == 200 && pageMove(req, res.headers.get(CLEAN_PAGE))
     let folder = res.status == 307 && res.headers.get('location')

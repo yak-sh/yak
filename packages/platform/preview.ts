@@ -264,6 +264,7 @@ export let DOORS: string[] = [
   '/graph',
   '/vocab.json',
   '/face/matches',
+  '/line',
 ]
 
 /** Which of a link's doors a request goes to. */

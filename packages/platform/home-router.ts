@@ -1,5 +1,5 @@
 import { covers } from './files.ts'
-import { APP_CONTROLS_CSS, OURS } from './routes.ts'
+import { APP_KIT_ASSETS, OURS } from './routes.ts'
 
 // A glob is read as an app's declared routes are (@yaks/platform/files
 // `covers`): `*` is any run of characters, slashes included.
@@ -24,7 +24,7 @@ export let PLATFORM_PATHS = [
   '/mcp',
   '/api/*',
   '/*/api/*',
-  APP_CONTROLS_CSS,
+  ...APP_KIT_ASSETS,
   OURS,
   `${OURS}/*`,
 ]

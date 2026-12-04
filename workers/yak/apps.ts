@@ -64,6 +64,7 @@ import { monogram } from '@yaks/platform/monogram'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
+import { guidePage, styleGuideRead } from '@yaks/platform/app-style-guide'
 import {
   appPreview,
   mapped,
@@ -349,6 +350,8 @@ export type Answer = (
   asked: Asked,
 ) => Promise<Response | null> | Response | null
 
+let lineMetadata = () => import('./app-texts.ts').then((m) => m.lineAnswer)
+
 // The app's platform doors under its /api/ prefix, by the first segment of
 // the path each owns, loaded when a request first reaches one so serving a
 // page compiles none of them (T-148886). Each still answers null to a path of
@@ -386,7 +389,7 @@ let DOORS = /* @__PURE__ */ new Map<string, () => Promise<Answer>>([
         await tell(asked)
   }],
   ['form', async () => (await import('./forms.ts')).forms],
-  ['line', async () => (await import('./app-texts.ts')).lineAnswer],
+  ['line', lineMetadata],
 ])
 // The form door's paths, whose forms are the app's own whoever asks.
 let formPath = (path: string, req: Request) =>
@@ -966,17 +969,26 @@ let asset = (
     fromWorker: bearing(req),
     rooted: !!app.rooted,
     shared: sharedFiles(app),
-    read: (path, range, method, asset) =>
-      files.fileBytes(
+    read: async (name, range, method, asset) => {
+      let page = await files.fileBytes(
         env,
         app.eid,
         prefix,
-        path,
+        name,
         app.source ?? '',
         range,
         method,
         asset,
-      ),
+      )
+      return fromAppGuide(req, name)
+        ? guidePage(
+          page,
+          partialsFor(env, space, app),
+          app.title || app.slug,
+          new URL(at, address).href,
+        )
+        : page
+    },
     missing: () => nothingHere(env),
     unwritten: (retry) => unwritten(req, env, space, app, path, bare, retry),
     links: () => pageLinksAt(env, app, at, address),
@@ -1000,12 +1012,16 @@ let asset = (
         installVersion(app),
         app.source,
         bearing(req) ? undefined : partialsFor(env, space, app),
+        !req.headers.has(API_AT),
       ),
     copy,
     sandbox,
     openPage,
   })
 }
+
+let fromAppGuide = (req: Request, path: string) =>
+  !bearing(req) && styleGuideRead(req.method, path)
 
 // The copy an app's pages are filled from: the copy.json of the files it
 // serves, its release's, or in a preview its draft's (page-copy.ts). One that
@@ -2029,6 +2045,7 @@ export let storeApi = async (
   if (CLIENT.includes(path)) return platformFile(req, env, path)
   let ask = apiAsk(req, env, dir, space, app, path, who)
   if (path == '/query') return queryStore(ask, dir, c, friendPage)
+  if (path == '/line') return (await (await lineMetadata())(ask))!
   let { refuse: refused } = ask
   let store = appStore(env.STORE, space, app, env)
   // What the page (or the browser itself) says broke, filed as the app's
@@ -3252,6 +3269,8 @@ let aheadOfApp = async (
         },
         appPreview(early.app, '/'),
         req.headers.get(ADDRESS) ?? req.url,
+        undefined,
+        req.headers.has(API_AT) ? undefined : '/',
       )
     }
     let res = reporting(page, req, '/', early.app)
@@ -3543,6 +3562,8 @@ let served = async (
         badged(space, app, env, req.headers.get(ADDRESS)),
         APP,
         req.headers.get(ADDRESS) ?? req.url,
+        undefined,
+        bare,
       )
     }
     let page = reporting(open, req, bare, app)
@@ -3901,7 +3922,8 @@ let served = async (
   // What it may do as the app is `env.APP` and nothing else; its `env.STORE`
   // is still the visitor, so a worker that only passes a store read on
   // refuses exactly what the page would have.
-  let working = app.worker !== '' && fence.workerFirst(assets, path)
+  let working = app.worker !== '' && !fromAppGuide(req, path) &&
+    fence.workerFirst(assets, path)
   if (
     who.person && mayRead && !itself && app.worker && working &&
     req.method == 'GET' &&
@@ -4047,6 +4069,7 @@ let served = async (
       appPreview(app, bare),
       req.headers.get(ADDRESS) ?? req.url,
       await pageLinksAt(env, app, at, req.headers.get(ADDRESS) ?? req.url),
+      !itself && !req.headers.has(API_AT) ? at : undefined,
     )
   }
   mutable(req, app, page)

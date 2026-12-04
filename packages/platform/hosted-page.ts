@@ -13,6 +13,7 @@ import { type PageHref } from './files.ts'
 import { sandboxed } from './installs.ts'
 import { admitted, based, hasBase, intoHead, pinned } from './woven.ts'
 import { platformPath } from './home-router.ts'
+import { appStyles } from './app-styles.ts'
 
 type PageApp = Parameters<typeof pinned>[2] & {
   eid: string
@@ -105,7 +106,16 @@ export let reported = async (
   preview: Preview = APP,
   address = hostUrl(env, at),
   links?: PageHref,
+  styleMount?: string,
 ) => {
+  if (styleMount != null) {
+    page = appStyles(
+      page,
+      address,
+      styleMount,
+      new URL(hostUrl(env, '/')).origin,
+    )
+  }
   page = previewed(env, page, address, preview, links)
   let policy = page.headers.get('content-security-policy')
   let { tags, hashes } = await pageScript(
@@ -202,6 +212,7 @@ export let weavePage = async (
   hostedVersion?: string,
   linkSource = app.source,
   readPartial?: ReadPartial,
+  styled = true,
 ) => {
   if (readPartial && /data-include/i.test(original)) {
     original = await included(new Response(original), readPartial).text()
@@ -252,6 +263,7 @@ export let weavePage = async (
       appPreview(app, bare),
       address,
       links,
+      styled ? at : undefined,
     )
   } else page = previewed(env, page, address, appPreview(app, bare), links)
   return await page.text()

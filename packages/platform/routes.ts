@@ -674,10 +674,18 @@ export let OURS = '/_yaks'
 
 /** The kit stylesheet served at the root of an app's origin. */
 export let APP_CONTROLS_CSS = '/_app-controls.css'
+export let APP_SPECIMENS_JS = '/_app-specimens.js'
+export let APP_LAYER_CSS = '/_app-layer.css'
 
-/** A read of the kit stylesheet at its shared address. */
-export let appControlsRead = (method: string, path: string): boolean =>
-  (method == 'GET' || method == 'HEAD') && path == APP_CONTROLS_CSS
+export let APP_KIT_ASSETS = [
+  APP_CONTROLS_CSS,
+  APP_SPECIMENS_JS,
+  APP_LAYER_CSS,
+]
+
+/** App kit assets have the same address on every app origin. */
+export let appKitRead = (method: string, path: string): boolean =>
+  (method == 'GET' || method == 'HEAD') && APP_KIT_ASSETS.includes(path)
 
 /** The platform admin's directory, on the platform's own host (admin.ts). */
 export let ADMIN = '/admin'

@@ -59,7 +59,7 @@ import {
 import { type Conversion, conversionOf, keep } from '../arrival.ts'
 import {
   ADMIN_BROWSE,
-  appControlsRead,
+  appKitRead,
   BROWSE,
   collapsed,
   foreign,
@@ -604,7 +604,7 @@ let serving = async (
     req = new Request(req, { headers })
   }
   let url = new URL(req.url), path = url.pathname
-  if (preview || appControlsRead(req.method, path)) {
+  if (preview || appKitRead(req.method, path)) {
     waiting('kernel_wait')
     return await env.KERNEL.fetch(
       new Request(req, {

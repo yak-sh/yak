@@ -4,6 +4,8 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
 import { addressed } from '@yaks/platform/versions'
+import { APP_LAYER_CSS } from '@yaks/platform/routes'
+import { parseHTML } from 'linkedom'
 import { bucket } from './binding-probe.ts'
 import { r2RawObjects } from './lib/objects.ts'
 import { KERNEL } from './meta.ts'
@@ -226,11 +228,29 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
       await agent.tool('app_deploy', app)
     }
     let page = async () => (await at('/page/')).text()
+    let layered = (html: string) => {
+      let { document } = parseHTML(html)
+      let sheets = [...document.querySelectorAll('link[rel=stylesheet]')]
+      assertEquals(
+        sheets[0].getAttribute('href'),
+        `https://${host}/_app-controls.css`,
+      )
+      let href = new URL(sheets[1].getAttribute('href')!, `https://${host}`)
+      assertEquals(href.pathname, APP_LAYER_CSS)
+      return href.searchParams.get('href')!
+    }
     let asset = (html: string, kind: 'css' | 'js') => {
-      let name = kind == 'css' ? 'styles/main.css' : 'scripts/main.js'
-      let found = html.match(new RegExp(`/page/api/assets/[0-9a-f-]+/${name}`))
-      if (!found) throw new Error(`page did not name ${name}: ${html}`)
-      return found[0]
+      if (kind == 'js') {
+        return html.match(
+          /\/page\/api\/assets\/[0-9a-f-]+\/scripts\/main\.js/,
+        )![0]
+      }
+      let source = layered(html)
+      assertMatch(
+        source,
+        /^\/page\/api\/assets\/[0-9a-f-]+\/styles\/main\.css$/,
+      )
+      return source
     }
 
     await wrote('first')
@@ -299,7 +319,7 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
     assertEquals(folder.headers.get('location'), 'docs/')
     let docs = await (await at('/page/docs/')).text()
     assertStringIncludes(docs, '<base href="/page/docs/">')
-    assertStringIncludes(docs, `href="${css1}"`)
+    assertEquals(asset(docs, 'css'), css1)
     let photo = `/page/api/assets/${await digest(
       '<svg>first</svg>',
     )}/images/bg.svg?a=1&b=2`
@@ -410,13 +430,11 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
     await agent.tool('app_deploy', copy)
     await agent.tool('app_set', { ...copy, access: 'private' })
     let sandboxPage = await at('/copy/', { headers: { cookie } })
-    let sandboxHtml = await sandboxPage.text()
-    let tokenAsset = sandboxHtml.match(
-      /\/copy\/~[^/]+\/api\/assets\/[0-9a-f-]+\/styles\/main\.css/,
-    )?.[0]
-    if (!tokenAsset) {
-      throw new Error(`sandbox page has no asset: ${sandboxHtml}`)
-    }
+    let tokenAsset = layered(await sandboxPage.text())
+    assertMatch(
+      tokenAsset,
+      /^\/copy\/~[^/]+\/api\/assets\/[0-9a-f-]+\/styles\/main\.css$/,
+    )
     let tokenRead = await at(tokenAsset)
     assertEquals(tokenRead.status, 200)
     assertEquals(await tokenRead.text(), sheet)

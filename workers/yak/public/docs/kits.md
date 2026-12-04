@@ -71,12 +71,10 @@ version):
 
 ## The app’s style guide
 
-The starter loads the shared kit and `theme.css` in both the app and its
-`style-guide` page. A plain `<button>`, field, dialog or popover already wears
-the kit. Edit shared palette and type tokens in `theme.css` while viewing the
-guide in light and dark. Put page layout in the starter’s `yak-app` layer. For
-another layout file, import it at the top of `theme.css` with
-`@import './layout.css' layer(yak-app);`.
+Every app and its `style-guide` page load the shared kit. Plain buttons, fields,
+dialogs and popovers get the kit’s style. The platform puts app styles below the
+kit’s controls. Edit shared palette and type tokens in `theme.css` while viewing
+the guide in light and dark.
 
 The guide renders the kit’s `specimens()`. For an app component, export
 `description` and `specimens()` beside the component. In the guide’s page

@@ -46,7 +46,7 @@ test('an app can release and load the shared controls from its own origin', asyn
     assertEquals(page.status, 200)
     let { document } = parseHTML(await page.text())
     let link = document.querySelector('link[href$="/_app-controls.css"]')
-    assertEquals(link?.getAttribute('href'), sheet)
+    assertEquals(link?.getAttribute('href'), `https://${name}${sheet}`)
     let styles = await k.at(name, sheet)
     assertEquals(styles.status, 200)
     assertStringIncludes(styles.headers.get('content-type') ?? '', 'text/css')
@@ -67,6 +67,91 @@ test('an app can release and load the shared controls from its own origin', asyn
     },
   }])
   await loaded(custom, '/')
+})
+
+test('old releases and their previews use the kit and a guide with their own styles', async () => {
+  let k = await kernel()
+  let space = unique('kit')
+  let app = 'old'
+  let host = `${space}.yaks.app`
+  let { cookie } = await seed(k, [{ slug: space, apps: [app] }])
+  let agent = connector(k, cookie)
+  for (let path of ['style-guide.html', 'theme.css']) {
+    await agent.tool('app_files', { space, app, path, op: 'delete' })
+  }
+  let theme = ':root { --accent: seagreen; } button { padding: 40px; }'
+  for (
+    let [path, content] of Object.entries({
+      'index.html': `<html><head>
+        <link rel="stylesheet" href="paint.css" media="screen">
+        <style>@import "paint.css" print; button { width: 100%; }</style>
+      </head><body><button>Save</button></body></html>`,
+      'paint.css': theme,
+    })
+  ) await agent.tool('app_files', { space, app, path, content })
+  let preview = new URL(String(
+    (await agent.answer('app_preview', { space, app, screenshot: false }))
+      .value?.url,
+  ))
+
+  let opened = async (mount: string) => {
+    let read = (path: string) => k.at(host, path)
+    let check = async (path: string) => {
+      let page = await read(path)
+      assertEquals(page.status, 200)
+      let { document } = parseHTML(await page.text())
+      assert(document.documentElement.hasAttribute('data-yak-kit'))
+      let [kit, local] = document.querySelectorAll('link[rel=stylesheet]')
+      assertEquals(
+        kit.getAttribute('href'),
+        `https://${host}/_app-controls.css`,
+      )
+      assertEquals(local.getAttribute('media'), 'screen')
+      let layer = new URL(local.getAttribute('href')!, `https://${host}`)
+      assertEquals(layer.pathname, '/_app-layer.css')
+      let original = layer.searchParams.get('href')!
+      assert(original.startsWith(mount))
+      assert(original.endsWith('/paint.css'))
+      let wrapped = await read(layer.pathname + layer.search)
+      assertEquals(
+        await wrapped.text(),
+        `@import url("${original}") layer(yak-app);\n`,
+      )
+      assertEquals(await (await read(original)).text(), theme)
+      let inline = document.querySelector('style[data-yak-layer]')?.textContent
+      assertStringIncludes(
+        inline ?? '',
+        '@import "paint.css" layer(yak-app) print;',
+      )
+      assertStringIncludes(
+        inline ?? '',
+        '@layer yak-app {\n button { width: 100%; }',
+      )
+      return document
+    }
+    await check(mount)
+    let guide = await check(mount + 'style-guide')
+    assert(guide.querySelector('#kit-specimens'))
+    assert(guide.querySelector('#guide-light'))
+    assert(guide.querySelector('#guide-dark'))
+    let examples = await read('/_app-specimens.js')
+    assertEquals(examples.status, 200)
+    assertStringIncludes(await examples.text(), 'IconButton')
+  }
+
+  await opened(preview.pathname)
+  let line = await k.at(host, preview.pathname + 'api/line', {
+    headers: { origin: 'null' },
+  })
+  assertEquals(line.status, 200)
+  assertEquals(line.headers.get('access-control-allow-origin'), '*')
+  assertEquals(await line.json(), { number: null, campaign: null })
+  let post = await k.at(host, preview.pathname + 'api/line', { method: 'POST' })
+  assertEquals(post.status, 405)
+  await post.body?.cancel()
+
+  await agent.tool('app_deploy', { space, app })
+  await opened(`/${app}/`)
 })
 
 // The generated addresses, through the kernel, at the apex and not on a space's

@@ -413,7 +413,14 @@ export let appStylesheet = async (): Promise<string> => {
   let [[, theme], ...parts] = each
   let paint = parts.filter(([name]) => name != 'base')
     .map(([, css]) => css).join('\n')
+  // This sheet serves the whole document, including HTML fragments whose
+  // root element the browser creates. The same parts can be scoped when
+  // loaded into an existing interface.
+  let controls = `${paint}\n${native}`.replaceAll(
+    ':where([data-yak-kit])',
+    ':where(:root, [data-yak-kit])',
+  )
   return `@layer yak-defaults, yak-app, yak-controls;
 @layer yak-defaults {\n${theme}\n}
-@layer yak-controls {\n${paint}\n${native}\n}`
+@layer yak-controls {\n${controls}\n}`
 }

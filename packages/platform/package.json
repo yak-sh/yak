@@ -21,6 +21,8 @@
     "./site-validation": "./site-validation.ts",
     "./partials": "./partials.ts",
     "./app-starter": "./app-starter.ts",
+    "./app-style-guide": "./app-style-guide.ts",
+    "./app-styles": "./app-styles.ts",
     "./app-outbound": "./app-outbound.ts",
     "./app-tests": "./app-tests.ts",
     "./git-history": "./git-history.ts",
