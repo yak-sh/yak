@@ -840,6 +840,21 @@ let tagAt = (
       : tagOf(def!))
 }
 
+// What an equality may find its owners through: a derived property, or a
+// backed one (./derived.ts `Backing.select`).
+type Selector = Pick<DerivedProp, 'tag' | 'select' | 'test' | 'worn'>
+
+// A property of the backed spine finds the rows equal to some values through
+// its backing's selector, whose ids are the spine's own.
+let backedSelector = (
+  ctx: Ctx,
+  comp: string,
+  prop: string,
+): Selector | undefined => {
+  let select = ctx.spine == comp ? ctx.backed[comp]?.select?.[prop] : undefined
+  return select && { tag: tagAt(ctx.v, ctx.derived, comp, prop), select }
+}
+
 // The same direct property read serves a filter, a projection and a rule
 // binding. The caller joins `deps` when the override needs other tables.
 export let readAt = (
@@ -1103,7 +1118,8 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
   // A selector is an exact owner set, not a read expression. Bounded,
   // narrowed and correlated probes use an owner predicate or retain the keyed
   // expression; they never build a global candidate set for a few owners.
-  let selected = ctx.derived[`${hop.comp}.${hop.prop}`]
+  let selected: Selector | undefined = ctx.derived[`${hop.comp}.${hop.prop}`] ??
+    backedSelector(ctx, hop.comp, hop.prop)
   let keyed = !!(ctx.bounded || ctx.correlated || ctx.owner) ||
     !!ctx.few && ctx.few != p
   let point = keyed || ctx.narrowed
@@ -1138,8 +1154,10 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
         : set
         ? among(raw(ctx.d.ownerKey('entity')), set)
         : undefined
+      // Every row of a backed spine wears its component.
       if (hit) {
-        return selected.worn === false || hop.comp == 'entity'
+        return selected.worn === false || hop.comp == 'entity' ||
+            hop.comp == ctx.spine
           ? hit
           : and(owned(ctx, hop.comp), hit)
       }

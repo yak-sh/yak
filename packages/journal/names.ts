@@ -24,6 +24,7 @@
 
 import { derivedEid } from '@yaks/graph/identity'
 import {
+  among,
   col,
   type Column,
   eq,
@@ -67,6 +68,12 @@ export type Names = {
    * is `row` describes, in SQL: the inverse of {@link Names.rowOf}, as a set
    * an index on what rows recorded can seek */
   recordedAt: (row: Expr) => Query
+  /** names a row may hold for a component that reads as one of `labels`, in
+   * SQL: each label, what {@link WORDS} gives it, and what this reading
+   * labels otherwise, a few more besides, as a set an index on what rows
+   * recorded can seek. Which of them read as `labels` is
+   * {@link Names.compLabelOf}'s to say. */
+  labeled: (labels: Expr[]) => Query
 }
 
 let unique = (
@@ -159,6 +166,18 @@ let recordedAt = (row: Expr): Query =>
     select({ cols: [row] }),
   )
 
+let labeledIn = (turned: string[]) => (labels: Expr[]): Query =>
+  unionAll(
+    select({
+      cols: [col('recorded', '__l')],
+      from: table(WORDS, '__l'),
+      where: among(col('label', '__l'), labels),
+    }),
+    ...[...labels, ...turned.map((k) => lit(k))].map((n) =>
+      select({ cols: [n] })
+    ),
+  )
+
 let made = new WeakMap<Vocab, Names>()
 
 /** The names `vocab`'s words are recorded by, and read back from, in the
@@ -204,6 +223,7 @@ export let names = (vocab: Vocab): Names => {
     propLabelOf: labelOf,
     rowOf,
     recordedAt,
+    labeled: labeledIn(turned.map(([k]) => k)),
   }
   made.set(vocab, got)
   return got

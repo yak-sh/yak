@@ -254,6 +254,21 @@ let registry = (vocab: Vocab, derived: Derived): Backings => {
         from: table('journal_change', 'jc'),
         joins,
       }),
+      // `component` is a label read from what a row recorded, which no index
+      // holds: compared row by row, `._change.component=step` walked the
+      // box's whole journal, past 10 s (T-5375). The names that may read as
+      // it seek the index on `component`, and each row found is then tested.
+      select: {
+        component: (labels) =>
+          select({
+            cols: [jc('id')],
+            from: table('journal_change', 'jc'),
+            where: and(
+              among(jc('component'), named.labeled(labels)),
+              among(named.compLabelOf(jc('component')), labels),
+            ),
+          }),
+      },
     },
   }
 }

@@ -76,6 +76,16 @@ export let backingsIn = (
             ) => read(backing.held!(rewordedPath(comp, to, from), props)),
           }
           : {},
+        ...backing.select
+          ? {
+            select: Object.fromEntries(
+              Object.entries(backing.select).map(([prop, select]) => [
+                prop,
+                (values: Expr[]) => read(select(values)),
+              ]),
+            ),
+          }
+          : {},
       },
     ]),
   )

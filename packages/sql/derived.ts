@@ -315,6 +315,12 @@ export type Backing = {
    * what it held last: it sees one its scope would have seen then
    * (./bind.ts `ghostly`). */
   held?: (comp: string, props: Held[]) => Select
+  /** By property, the rows whose value equals any of some literal values:
+   * their ids as one column, exactly those rows. A column the backing reads
+   * through an expression compares row by row, so a filter on it walks every
+   * row; its selector finds them through an index instead, as
+   * {@link DerivedProp.select} does for a derived property. */
+  select?: Record<string, (values: Expr[]) => Select>
 }
 
 /** A property a history is asked to tell (`Backing.held`): its name, the
