@@ -5,7 +5,6 @@
 import { cleanup, equal, test } from '@yaks/testing'
 import { assertMatch } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
-import { APP_LAYER_CSS } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
 import { KERNEL } from './meta.ts'
 import { connector, seed, unique } from './probe.ts'
@@ -156,12 +155,12 @@ let release = (path: string) =>
 let faviconOf = (html: string) =>
   /<link rel="icon"[^>]+href="([^"]+)"/.exec(html)?.[1] ?? ''
 
-let stylesOf = (html: string) =>
+// A page's stylesheets as it links them, read against the page's address.
+let stylesOf = (html: string, page = '/') =>
   [...parseHTML(html).document.querySelectorAll('link[rel=stylesheet]')]
-    .flatMap((link) => {
-      let url = new URL(link.getAttribute('href')!, `https://${host}`)
-      let source = url.searchParams.get('href')
-      return url.pathname == APP_LAYER_CSS && source ? [source] : []
+    .map((link) => {
+      let url = new URL(link.getAttribute('href')!, `https://${host}${page}`)
+      return url.pathname + url.search
     })
 
 test("a worker's page names release files by their hashes", async () => {
@@ -172,7 +171,7 @@ test("a worker's page names release files by their hashes", async () => {
     new RegExp(`as="font" href="${release('fonts/f.ttf').source}"`),
   )
   assertMatch(html, new RegExp(`<img src="${release('art/p.svg').source}"`))
-  equal(stylesOf(html), ['/made/look.css', '/made/private.css'])
+  equal(stylesOf(html, '/made/made'), ['/made/look.css', '/made/private.css'])
   assertMatch(html, /<img src="drawn.png">/)
   assertMatch(html, /<a href="art\/p.svg">/)
   // And it wears the platform's reporter, as every page does.

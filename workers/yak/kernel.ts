@@ -99,8 +99,7 @@ import { bound, type Env, type Inbound } from './env.ts'
 import { lost, provisioning } from './pages.ts'
 import {
   aim,
-  APP_LAYER_CSS,
-  appKitRead,
+  appGuideRead,
   foreign,
   handedOff,
   hostOf,
@@ -315,11 +314,8 @@ let onHost: HostRoute = async (req, env, host, r, next) => {
   // a host like this gets the same branded page, not just `/`.
   let domain = await domainRoute(req, env, host)
   if (domain instanceof Response) return sealed(domain, env)
-  if (appKitRead(req.method, asked)) {
-    let page = asked == APP_LAYER_CSS
-      ? (await import('@yaks/platform/app-styles')).layerSheet(req)
-      : await env.ASSETS.fetch(req)
-    return sealed(page, env)
+  if (appGuideRead(req.method, asked)) {
+    return sealed(await env.ASSETS.fetch(req), env)
   }
   return r.space == null && domain
     ? (given: Request) => aim(given, host, domain, env)

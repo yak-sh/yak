@@ -5,6 +5,7 @@ import { addresses, kits, linenAsset, themes } from './kit.ts'
 import { beside, type Kit, type Piece } from './theme.ts'
 import { wearAssets } from './wear-build.ts'
 import { wearIn } from './wear.ts'
+import { wearStock } from './stock.ts'
 
 let at = beside('https://app.test/ui/')
 let piece = (css: string) => ({ css: at(css) }) as Piece
@@ -113,4 +114,18 @@ test('the built sheet keeps the original cascade and relative image addresses', 
       new URL(icon, compiledBundle).href,
     )
   }
+})
+
+test("a page asking for the stock kit links its one sheet ahead of the page's own, once", async () => {
+  let { document } = parseHTML(
+    '<html><head><link rel="stylesheet" href="./theme.css"></head></html>',
+  )
+  let done = wearStock(document, browserModule)
+  let sheet = new URL(linenAsset, browserModule).href
+  let link = document.head.firstElementChild as HTMLLinkElement
+  assertEquals(link.href, sheet)
+  link.onload!(new Event('load'))
+  await done
+  await wearStock(document, browserModule)
+  assertEquals(document.querySelectorAll('link').length, 2)
 })

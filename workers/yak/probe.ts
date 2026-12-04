@@ -1100,7 +1100,7 @@ let ownedAll = async (
 
 // The files app_new stages beside index.html in a seeded app titled `title`.
 export let starterFiles = (title: string): Record<string, string> => {
-  let { 'index.html': _, ...rest } = plainStarter(title, {})
+  let { 'index.html': _, ...rest } = plainStarter(title)
   return rest
 }
 

@@ -4,6 +4,7 @@
 // The platform serves the client beside the page (deno.json maps it to the
 // repo's copy for the type check). A static import, so the browser fetches it
 // beside state.js rather than after it.
+import './kit.js'
 import { apply, me, query, store, subscribe } from './api/client.js'
 import { completed, completionEid } from './state.js'
 

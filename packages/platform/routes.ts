@@ -675,22 +675,16 @@ export let enabling = (to: string, enable: string[] = []): string => {
 // the apex.
 export let OURS = '/_yaks'
 
-/** The kit stylesheet served at the root of an app's origin. */
-export let APP_CONTROLS_CSS = '/_app-controls.css'
-export let APP_DEFAULTS_CSS = '/_app-defaults.css'
+/** The generated style guide's own sheet and specimens (app-style-guide.ts),
+ * the same address on every app origin. No app page is given them. */
+export let APP_GUIDE_CSS = '/_app-guide.css'
 export let APP_SPECIMENS_JS = '/_app-specimens.js'
-export let APP_LAYER_CSS = '/_app-layer.css'
 
-export let APP_KIT_ASSETS = [
-  APP_CONTROLS_CSS,
-  APP_DEFAULTS_CSS,
-  APP_SPECIMENS_JS,
-  APP_LAYER_CSS,
-]
+export let APP_GUIDE_ASSETS = [APP_GUIDE_CSS, APP_SPECIMENS_JS]
 
-/** App kit assets have the same address on every app origin. */
-export let appKitRead = (method: string, path: string): boolean =>
-  (method == 'GET' || method == 'HEAD') && APP_KIT_ASSETS.includes(path)
+/** A read of a style guide asset at its shared address. */
+export let appGuideRead = (method: string, path: string): boolean =>
+  (method == 'GET' || method == 'HEAD') && APP_GUIDE_ASSETS.includes(path)
 
 /** The platform admin's directory, on the platform's own host (admin.ts). */
 export let ADMIN = '/admin'

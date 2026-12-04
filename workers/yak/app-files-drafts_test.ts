@@ -93,8 +93,14 @@ test('a new app has an editable workspace waiting in its first draft', async () 
   let { document } = parseHTML(String((await read()).value?.content))
   equal(document.querySelector('header h1')?.textContent, title)
   ok(document.querySelector('main'))
-  ok(document.documentElement.hasAttribute('data-yak-kit'))
-  ok(document.querySelector('link[href$="/_app-controls.css"]'))
+  // A plain page wears what its own files say, and nothing of the kit's.
+  equal(document.documentElement.hasAttribute('data-yak-kit'), false)
+  equal(
+    [...document.querySelectorAll('link[rel=stylesheet]')].map((l) =>
+      l.getAttribute('href')
+    ),
+    ['./theme.css'],
+  )
   let content = '<main>Your plans</main>'
   let wrote = await run('app_files', { app, path: 'index.html', content })
   equal(wrote.value?.draft, made.value?.draft)
@@ -116,18 +122,19 @@ test('the UI kit starter stages a module page and its dependencies in one draft'
   }
   let { document } = parseHTML(await read('index.html'))
   equal(document.querySelector('title')?.textContent, title)
-  for (
-    let selector of [
-      'link[href$="/_app-controls.css"]',
-      'link[href="./theme.css"]',
-    ]
-  ) ok(document.querySelector(selector)?.getAttribute('href'))
+  equal(
+    [...document.querySelectorAll('link[rel=stylesheet]')].map((l) =>
+      l.getAttribute('href')
+    ),
+    ['./theme.css'],
+  )
   // The style guide is the platform's, answered for every app (D-497).
   await throws(() => read('style-guide.html'))
   let module = document.querySelector('script[type="module"]')!
   let entry = module.getAttribute('src')!.replace(/^\.\//, '')
   let source = await read(entry)
   ok(source.includes("from '@yaks/ui'"))
+  ok(source.includes("from '@yaks/ui/stock'"))
   let { dependencies } = JSON.parse(await read('package.json'))
   equal(dependencies['@yaks/ui'], 'platform')
   equal(dependencies['@yaks/ux'], 'platform')

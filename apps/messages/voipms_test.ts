@@ -129,7 +129,12 @@ test('Messages texts a list from the church’s voip.ms line, hears the replies,
     await agent.tool('app_deploy', at('directory'))
     await agent.tool('app_files', {
       ...at('messages'),
-      files: FILES.map((path) => ({ path, content: read(path) })),
+      // kit.js asks @yaks/ui for the kit's look, which only a compiler
+      // builds. No compiler is bound here, and nothing tested needs the look.
+      files: FILES.map((path) => ({ path, content: read(path) })).concat({
+        path: 'kit.js',
+        content: '// The kit is left out here.\n',
+      }),
     })
     await agent.tool('app_deploy', at('messages'))
 

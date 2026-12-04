@@ -235,8 +235,7 @@ groups.Page.Grid = groups.Page.Cards
 /** Every base part, document defaults first. */
 export let kit: Kit = Object.assign({}, ...Object.values(groups))
 export let kits: Record<string, Kit> = { base: kit }
-/** The stock Linen stylesheet generated for compiled browser packages. */
-export let linenAsset = 'wear-linen.css'
+export { linenAsset } from './stock.ts'
 /** Gouache and paper, yak.sh's design, are the default: the first of each. */
 export let themes: Record<string, Theme> = {
   gouache,
@@ -403,27 +402,3 @@ export let appGuideParts: string[] = [
 ]
 
 export let appGuide: Composition = { kits, theme: linen }
-
-/** The control paint shared by app pages and their style guides. */
-export let appStylesheet = async (
-  layer: 'yak-controls' | 'yak-defaults' = 'yak-controls',
-): Promise<string> => {
-  let [each, native] = await Promise.all([
-    sheets(appGuide),
-    read(here('./app-controls.css')),
-  ])
-  let [[, theme], ...parts] = each
-  let paint = parts.filter(([name]) => name != 'base')
-    .map(([, css]) => css).join('\n')
-  // This sheet serves the whole document, including HTML fragments whose
-  // root element the browser creates. The same parts can be scoped when
-  // loaded into an existing interface.
-  let controls = `${paint}\n${native}`.replaceAll(
-    ':where([data-yak-kit])',
-    ':where(:root, [data-yak-kit])',
-  )
-  let buttonMin = layer == 'yak-defaults' ? 'auto' : 'initial'
-  return `@layer yak-defaults, yak-app, yak-controls;
-@layer yak-defaults {\n${theme}\n}
-@layer ${layer} {\n:root { --app-button-min: ${buttonMin}; }\n${controls}\n}`
-}

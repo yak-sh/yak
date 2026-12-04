@@ -16,7 +16,7 @@ stages, and draw every view in `main.tsx` from @yaks/ui and @yaks/ux. A look the
 person asks for (skeuomorphic, retro, playful) is the app's theme: open its
 `style-guide`, set the tokens in `theme.css`, and give the app's own pieces (a
 card, a board, a page) their look in its CSS. Its buttons, fields, tabs and
-dialogs stay the kit's: a new app's pages wear them above its own CSS.
+dialogs stay the kit's.
 
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and desktop widths shows it), release it with app_deploy as its first version

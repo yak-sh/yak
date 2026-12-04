@@ -43,7 +43,6 @@ export {
   addresses,
   appGuide,
   appGuideParts,
-  appStylesheet,
   buttonStylesheet,
   composition,
   gather,

@@ -1670,8 +1670,6 @@ let hashed = async (text: string) =>
 let unwoven = (html: string) =>
   html.replace(/<script data-yak-at[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/<meta[^>]*>\n?/g, '')
-    .replace(/<link data-yak-app-controls[^>]*>/g, '')
-    .replaceAll(' data-yak-kit=""', '')
 
 test('Site keeps public worker pages and their release file fallbacks by default', async () => {
   await using scenario = platform()
@@ -1805,7 +1803,7 @@ test('worker HTML carries its reporter without changing its page or headers', as
       let body = await page.text()
       let scripts = woven(body)
       assertEquals(scripts.length, 6)
-      assertStringIncludes(body, '/_app-controls.css"')
+      assertEquals(body.includes('_app-'), false)
       assertEquals(body.split(`data-yak-at="${at}"`).length - 1, 6)
       assertStringIncludes(unwoven(body), html)
       // The worker's own policy still holds, and lets the platform's inline

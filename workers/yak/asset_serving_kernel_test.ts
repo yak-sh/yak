@@ -3,7 +3,6 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
 import { digest } from '@yaks/graph/sha256'
-import { APP_LAYER_CSS } from '@yaks/platform/routes'
 import { parseHTML } from 'linkedom'
 import { connector, kernel, seed } from './probe.ts'
 
@@ -68,16 +67,13 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
       await agent.tool('app_deploy', app)
     }
     let page = async () => (await at('/page/')).text()
-    let layered = (html: string) => {
+    // The page's sheets are its own, as it wrote them: nothing is added.
+    let sheetOf = (html: string) => {
       let { document } = parseHTML(html)
       let sheets = [...document.querySelectorAll('link[rel=stylesheet]')]
-      assertEquals(
-        sheets[0].getAttribute('href'),
-        `https://${host}/_app-controls.css`,
-      )
-      let href = new URL(sheets[1].getAttribute('href')!, `https://${host}`)
-      assertEquals(href.pathname, APP_LAYER_CSS)
-      return href.searchParams.get('href')!
+      assertEquals(sheets.length, 1)
+      return new URL(sheets[0].getAttribute('href')!, `https://${host}`)
+        .pathname
     }
     let asset = (html: string, kind: 'css' | 'js') => {
       if (kind == 'js') {
@@ -85,7 +81,7 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
           /\/page\/api\/assets\/[0-9a-f-]+\/scripts\/main\.js/,
         )![0]
       }
-      let source = layered(html)
+      let source = sheetOf(html)
       assertMatch(
         source,
         /^\/page\/api\/assets\/[0-9a-f-]+\/styles\/main\.css$/,
@@ -270,7 +266,7 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
     await agent.tool('app_deploy', copy)
     await agent.tool('app_set', { ...copy, access: 'private' })
     let sandboxPage = await at('/copy/', { headers: { cookie } })
-    let tokenAsset = layered(await sandboxPage.text())
+    let tokenAsset = sheetOf(await sandboxPage.text())
     assertMatch(
       tokenAsset,
       /^\/copy\/~[^/]+\/api\/assets\/[0-9a-f-]+\/styles\/main\.css$/,

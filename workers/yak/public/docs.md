@@ -20,9 +20,10 @@ uses it for in-app links, Back and Forward, scroll restoration and direct links.
 See [App navigation](https://yaks.app/docs/files.md#app-navigation).
 
 Use `app_new` with `kit: true` for an interactive app, and draw its views in its
-`main.tsx` from the [shared UI kit](https://yaks.app/docs/kits.md). A new app's
-pages wear the kit's controls above the app's own CSS, so a look of its own is
-its theme: tokens in `theme.css`, checked on its `style-guide`. Follow
+`main.tsx` from the [shared UI kit](https://yaks.app/docs/kits.md). The kit's
+look is what the app asks for: its page module calls `wearStock()` from
+`@yaks/ui/stock`, and yaks.app adds no CSS to a page. A look of its own is its
+theme: tokens in `theme.css`, checked on its `style-guide`. Follow
 [Building an installable app](https://yaks.app/docs/sharing.md#building-an-installable-app)
 when making a new app.
 

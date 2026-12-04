@@ -2,6 +2,7 @@
 // (seed.json), change any step's output in place (the idea, a line, a
 // shot), choose each voice, and watch the finished file. A change reruns
 // only the steps that read it.
+import './kit.js'
 import { apply, morph, subscribe } from './api/client.js'
 import { progress, stage } from './model.js'
 

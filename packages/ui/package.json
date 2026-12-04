@@ -58,6 +58,7 @@
     "./menus-browser": "./menus-browser.ts",
     "./panes-browser": "./panes-browser.ts",
     "./wear": "./wear.ts",
+    "./stock": "./stock.ts",
     "./relative": "./relative.ts",
     "./lucide": "./lucide.d.ts",
     "./*.css": "./*.css",
@@ -70,7 +71,8 @@
     "./ui": ["browser"],
     "./navigate": ["browser"],
     "./overlays": ["browser"],
-    "./wear": ["browser"]
+    "./wear": ["browser"],
+    "./stock": ["browser"]
   },
   "resources": ["**/*.css"],
   "license": "Apache-2.0",

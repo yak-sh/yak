@@ -15,6 +15,7 @@
 
 import { addresses, kits, linenAddresses, linenAsset, themes } from './kit.ts'
 import type { Composition } from './theme.ts'
+import { linkSheet } from './stock.ts'
 
 /** Link the sheets `c` dresses a page in (`addresses`), before the page's
  * first stylesheet, settling once each has loaded or failed. */
@@ -37,24 +38,6 @@ let combined = (
     return bundle.href
   }
 }
-
-let linkSheet = (
-  doc: Document,
-  before: Element | null,
-  href: string,
-  forget = false,
-) =>
-  new Promise<boolean>((done) => {
-    let link = doc.createElement('link')
-    link.rel = 'stylesheet'
-    link.href = href
-    link.onload = () => done(true)
-    link.onerror = () => {
-      if (forget) link.remove()
-      done(false)
-    }
-    doc.head.insertBefore(link, before)
-  })
 
 /** {@link wear} into a given document. A sheet already linked is left. */
 export let wearIn = async (

@@ -1,5 +1,6 @@
 // The page: reads the store, draws the screen the address names, and turns
 // what the person does into writes.
+import './kit.js'
 import { apply, drafts, me, morph, router, subscribe } from './api/client.js'
 import {
   actionError,

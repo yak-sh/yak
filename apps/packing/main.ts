@@ -1,5 +1,6 @@
 /** The packing list's page: the kit's look, and the list over this app's
  * store. The iOS shell draws the same view natively (native/kit.tsx). */
+import './kit.js'
 import { h, render } from 'preact'
 import { Packing, type Store } from './view.ts'
 

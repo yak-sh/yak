@@ -3,10 +3,10 @@ import { Worn } from '@yaks/ui/guide'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { esc } from './escape.ts'
-import { entryStyles } from './app-styles.ts'
 import type { ReadPartial } from './partials.ts'
 import { FILE } from './release-file.ts'
-import { APP_CONTROLS_CSS, APP_SPECIMENS_JS } from './routes.ts'
+import { decodeHTMLAttribute } from 'entities'
+import { APP_GUIDE_ASSETS, APP_GUIDE_CSS, APP_SPECIMENS_JS } from './routes.ts'
 
 export let styleGuideRead = (method: string, path: string) =>
   (method == 'GET' || method == 'HEAD') &&
@@ -84,6 +84,84 @@ export let appStyleGuide = (
 </html>
 `
 
+// The few HTMLRewriter shapes `entryStyles` reads (Workers' global).
+type Element = {
+  getAttribute(name: string): string | null
+  onEndTag(fn: () => void): void
+}
+type Rewriter = {
+  on(
+    selector: string,
+    handler: {
+      element?(el: Element): void
+      text?(text: { text: string }): void
+    },
+  ): Rewriter
+  transform(page: Response): Response
+}
+declare let HTMLRewriter: { new (): Rewriter }
+
+let attribute = (el: Element, name: string) => {
+  let value = el.getAttribute(name)
+  return value == null ? null : decodeHTMLAttribute(value)
+}
+let href = (el: Element, base: URL) =>
+  URL.parse(attribute(el, 'href') ?? '', base)
+let CSS_LINK = 'link[rel~="stylesheet" i][href]'
+
+/** Copy the entry page's stylesheet references and inline sheets into its
+ * generated guide. Scripts and other page markup stay in the app. */
+export let entryStyles = async (html: string, address: string) => {
+  let from = new URL(address)
+  let base = from, based = false, css = '', inline = false
+  await new HTMLRewriter()
+    .on('base[href]', {
+      element: (el) => {
+        if (based) return
+        base = href(el, from) ?? from
+        based = true
+      },
+    })
+    .on(CSS_LINK, {
+      element: (el) => {
+        let to = href(el, base)
+        if (
+          !to || !['http:', 'https:'].includes(to.protocol) ||
+          to.username || to.password ||
+          APP_GUIDE_ASSETS.includes(to.pathname) ||
+          el.getAttribute('disabled') != null ||
+          el.getAttribute('rel')?.toLowerCase().split(/\s+/).includes(
+            'alternate',
+          )
+        ) return
+        let attrs = ['media', 'integrity', 'crossorigin', 'referrerpolicy']
+          .map((name) => {
+            let value = attribute(el, name)
+            return value == null ? '' : ` ${name}="${esc(value)}"`
+          }).join('')
+        css += `<link rel="stylesheet" href="${esc(to.href)}"${attrs}>\n`
+      },
+    })
+    .on('style', {
+      element: (el) => {
+        let type = el.getAttribute('type')?.trim().toLowerCase()
+        if (type && type != 'text/css') return
+        let media = attribute(el, 'media')
+        css += media == null ? '<style>' : `<style media="${esc(media)}">`
+        inline = true
+        el.onEndTag(() => {
+          css += '</style>\n'
+          inline = false
+        })
+      },
+      text: (chunk) => {
+        if (inline) css += chunk.text
+      },
+    })
+    .transform(new Response(html)).text()
+  return css
+}
+
 /** An authored guide wins. A catch-all index or a missing page gets the kit
  * guide, using only styles from the same draft or release. */
 export let guidePage = async (
@@ -103,7 +181,7 @@ export let guidePage = async (
   return new Response(
     appStyleGuide(
       title,
-      new URL(APP_CONTROLS_CSS, address).href,
+      new URL(APP_GUIDE_CSS, address).href,
       new URL(APP_SPECIMENS_JS, address).href,
       style,
     ),

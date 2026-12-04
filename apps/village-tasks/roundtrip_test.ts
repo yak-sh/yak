@@ -39,7 +39,12 @@ test('a task completed in a sibling app changes Pip for one Vale hero', async ()
     await agent.tool('app_deploy', at('vale'))
     await agent.tool('app_files', {
       ...at('village-tasks'),
-      files: files.map((path) => ({ path, content: content(path) })),
+      // kit.js asks @yaks/ui for the kit's look, which only a compiler
+      // builds. No compiler is bound here, and nothing tested needs the look.
+      files: files.map((path) => ({ path, content: content(path) })).concat({
+        path: 'kit.js',
+        content: '// The kit is left out here.\n',
+      }),
     })
     await agent.tool('app_deploy', at('village-tasks'))
     await agent.tool('app_set', { ...at('vale'), access: 'open' })

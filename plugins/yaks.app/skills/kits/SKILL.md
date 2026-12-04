@@ -11,8 +11,23 @@ connector, use `guide` with `page: 'culture'`.
 
 ## Start an app
 
-Call `app_new` with `kit: true` for an interactive app. Both starters include
-kit controls and a `style-guide` page. Open it before editing `theme.css`.
+Call `app_new` with `kit: true` for an interactive app. Its starter asks for the
+kit's controls, and its `style-guide` page shows them in the app's theme. Open
+it before editing `theme.css`. Without `kit: true` the starter is plain HTML
+that wears only its own CSS.
+
+A page asks for the kit itself. Name `"@yaks/ui": "platform"` in `package.json`,
+and before the page module draws anything:
+
+```ts ignore
+import { wearStock } from '@yaks/ui/stock'
+
+await wearStock()
+```
+
+`wearStock` links the kit's stylesheet ahead of the page's own, so `theme.css`
+and the app's CSS come after it. yaks.app adds no CSS to an app's pages: a page
+that doesn't ask for the kit doesn't get it.
 
 ## Component lookup
 
@@ -59,10 +74,10 @@ version):
 
 ## The app’s style guide
 
-Buttons, fields, dialogs and popovers, plain or from @yaks/ui, wear the kit's
-styles. On every page of an app made since December 4, 2026 they sit above the
-app's own CSS, so a rule there that repaints a button changes nothing. An older
-app's page does the same once its `<html>` has `data-yak-kit`.
+On a page that asks for the kit and has `data-yak-kit` on its `<html>`, buttons,
+fields, dialogs and popovers, plain or from @yaks/ui, wear the kit's styles. The
+app's own CSS comes after the kit's, so keep its controls the kit's and give the
+app its look in the theme.
 
 A look of the app's own, skeuomorphic or plain, is its theme. Set the tokens in
 `theme.css` and check `style-guide` in light and dark:

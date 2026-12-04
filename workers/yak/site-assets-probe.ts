@@ -2,7 +2,7 @@
 // tests import their modules directly. Requests that only exercise serving
 // can supply bytes for an asset through the same reader.
 import { once } from '@yaks/fp'
-import { APP_KIT_ASSETS } from '@yaks/platform/routes'
+import { APP_GUIDE_ASSETS } from '@yaks/platform/routes'
 import { CLIENT_MODULES } from '../../packages/platform/client-modules.ts'
 import { ASSETS } from './assets.ts'
 import { kit } from './sheet-assets.ts'
@@ -51,10 +51,10 @@ export let readAsset = async (path: string) => {
   }
   // The kit's sheets, its guide's (named among the sources, made by `kit`),
   // and what they point at.
-  let asset =
-    APP_KIT_ASSETS.includes(path) || /^\/(_ui\.css$|_ui\/|_guide\.)/.test(path)
-      ? (await sheets()).get(path)
-      : sources.get(path)
+  let asset = APP_GUIDE_ASSETS.includes(path) ||
+      /^\/(_ui\.css$|_ui\/|_guide\.)/.test(path)
+    ? (await sheets()).get(path)
+    : sources.get(path)
   if (asset?.file) return await file(asset.file)
   if (asset?.body) {
     let body = await asset.body()

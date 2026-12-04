@@ -7,6 +7,7 @@
  *
  * @module
  */
+import './kit.js'
 import { h, render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { Button, Card, Empty, Form, Notice, Rows, Stack } from '@yaks/ui'

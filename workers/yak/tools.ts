@@ -5081,7 +5081,7 @@ let OURS: Row[] = [
         kit: {
           type: 'boolean',
           description:
-            'Use true for an interactive app with @yaks/ui and @yaks/ux components. Both starters include kit controls, a theme and a style guide.',
+            'Use true for an interactive app with @yaks/ui and @yaks/ux components: its page module asks for the kit (wearStock from @yaks/ui/stock). Without it the starter is plain HTML and a theme, and wears nothing of the kit.',
         },
       },
       required: ['slug', 'title'],
@@ -5167,8 +5167,8 @@ let OURS: Row[] = [
         step(ctx.env, 'first_app', undefined, await stepper(ctx))
       }
       let seed = args.kit === true
-        ? kitStarter(app.title, ctx.env)
-        : plainStarter(app.title, ctx.env)
+        ? kitStarter(app.title)
+        : plainStarter(app.title)
       let starter = args.starter === false ? null : await wroteAt(
         ctx.env,
         space,
@@ -5210,9 +5210,8 @@ let OURS: Row[] = [
           }${
             starter
               ? (args.kit === true
-                ? "\nThe UI kit starter is staged. Keep its index.html and draw the app's views in main.tsx from @yaks/ui."
-                : '\nA full-screen HTML starter is staged.') +
-                " Its controls are the kit's. A look of its own is its theme: open style-guide in the draft, then set the tokens in theme.css (guide with page kits)." +
+                ? "\nThe UI kit starter is staged. Keep its index.html and draw the app's views in main.tsx from @yaks/ui. Its page module asks for the kit's controls (wearStock from @yaks/ui/stock). A look of its own is its theme: open style-guide in the draft, then set the tokens in theme.css (guide with page kits)."
+                : '\nA plain HTML starter is staged: it wears only its own CSS (theme.css).') +
                 landedIn(app, who, starter.draft, starter.drafts)
               : ''
           }`,

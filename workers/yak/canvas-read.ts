@@ -147,10 +147,10 @@ let makingOf = async (
   let words = file ? await draft.view.read(`${draft.root}/${file}`) : null
   // The starter stays editable in the draft. Show the app's data and commands
   // first, then open Preview when the builder writes a page.
-  let starter = app.version ? null : appStarter(app.title, env)
+  let starter = app.version ? null : appStarter(app.title)
   let kit = app.version || !draft.files['main.tsx']
     ? null
-    : kitStarter(app.title, env)
+    : kitStarter(app.title)
   let kitPage = kit && draft.files['main.tsx'] === await digest(kit['main.tsx'])
     ? kit['index.html']
     : null

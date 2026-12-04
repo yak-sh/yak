@@ -20,21 +20,20 @@ import { mint } from '@yaks/graph'
 import { assets } from './binding-probe.ts'
 import { clock } from './timing.ts'
 
-test('an app can release and load the shared controls from its own origin', async () => {
+test("an app's page is served with only the sheets it links, on every origin it answers at", async () => {
   let k = await kernel()
   let space = unique('kit')
   let app = 'controls'
   let host = `${space}.yaks.app`
   let custom = `${space}.test`
-  let sheet = '/_app-controls.css'
+  let sheet = '/_app-guide.css'
   let { cookie, eids } = await seed(k, [{ slug: space, apps: [app] }])
   let agent = connector(k, cookie)
   await agent.tool('app_files', {
     space,
     app,
     path: 'index.html',
-    content:
-      `<html data-yak-kit><head><link rel="stylesheet" href="${sheet}"></head><body><button>Save</button></body></html>`,
+    content: '<html><head></head><body><button>Save</button></body></html>',
   })
   let preview = new URL(String(
     (await agent.answer('app_preview', {
@@ -46,13 +45,13 @@ test('an app can release and load the shared controls from its own origin', asyn
   let apex = await k.at('yaks.app', sheet)
   assertEquals(apex.status, 200)
   let css = await apex.text()
-  assertStringIncludes(css, '@layer yak-controls')
   let loaded = async (name: string, path: string) => {
     let page = await k.at(name, path)
     assertEquals(page.status, 200)
     let { document } = parseHTML(await page.text())
-    let link = document.querySelector('link[href$="/_app-controls.css"]')
-    assertEquals(link?.getAttribute('href'), `https://${name}${sheet}`)
+    assertEquals(document.querySelectorAll('link[rel=stylesheet]').length, 0)
+    assertEquals(document.documentElement.hasAttribute('data-yak-kit'), false)
+    // The guide's own sheet answers at the same address on every origin.
     let styles = await k.at(name, sheet)
     assertEquals(styles.status, 200)
     assertStringIncludes(styles.headers.get('content-type') ?? '', 'text/css')
@@ -61,6 +60,11 @@ test('an app can release and load the shared controls from its own origin', asyn
     assert(etag)
     let held = await k.at(name, sheet, { headers: { 'if-none-match': etag } })
     assertEquals(held.status, 304)
+    for (let gone of ['/_app-controls.css', '/_app-defaults.css']) {
+      let asked = await k.at(name, gone)
+      await asked.body?.cancel()
+      assert(asked.status >= 400, `${name}${gone} answered ${asked.status}`)
+    }
   }
   await loaded(preview.host, preview.pathname)
   await agent.tool('app_deploy', { space, app })
@@ -75,7 +79,7 @@ test('an app can release and load the shared controls from its own origin', asyn
   await loaded(custom, '/')
 })
 
-test('a page written by hand and its preview wear the kit over its own styles, with a guide in them', async () => {
+test('a page written by hand keeps its own styles as written, and its guide wears the kit', async () => {
   let k = await kernel()
   let space = unique('kit')
   let app = 'old'
@@ -84,11 +88,12 @@ test('a page written by hand and its preview wear the kit over its own styles, w
   let agent = connector(k, cookie)
   await agent.tool('app_files', { space, app, path: 'theme.css', op: 'delete' })
   let theme = ':root { --accent: seagreen; } button { padding: 40px; }'
+  let inline = '@import "paint.css" print; button { width: 100%; }'
   for (
     let [path, content] of Object.entries({
       'index.html': `<html><head>
         <link rel="stylesheet" href="paint.css" media="screen">
-        <style>@import "paint.css" print; button { width: 100%; }</style>
+        <style>${inline}</style>
       </head><body><button>Save</button></body></html>`,
       'paint.css': theme,
     })
@@ -100,44 +105,25 @@ test('a page written by hand and its preview wear the kit over its own styles, w
 
   let opened = async (mount: string) => {
     let read = (path: string) => k.at(host, path)
-    let check = async (path: string, sheet: string) => {
+    let sheets = async (path: string) => {
       let page = await read(path)
       assertEquals(page.status, 200)
       let { document } = parseHTML(await page.text())
-      assert(document.documentElement.hasAttribute('data-yak-kit'))
-      let [kit, local] = document.querySelectorAll('link[rel=stylesheet]')
-      assertEquals(
-        kit.getAttribute('href'),
-        `https://${host}/${sheet}`,
-      )
-      assertEquals(local.getAttribute('media'), 'screen')
-      let layer = new URL(local.getAttribute('href')!, `https://${host}`)
-      assertEquals(layer.pathname, '/_app-layer.css')
-      let original = layer.searchParams.get('href')!
-      assert(original.startsWith(mount))
-      assert(original.endsWith('/paint.css'))
-      let wrapped = await read(layer.pathname + layer.search)
-      assertEquals(
-        await wrapped.text(),
-        `@import url("${original}") layer(yak-app);\n`,
-      )
-      assertEquals(await (await read(original)).text(), theme)
-      let inline = document.querySelector('style[data-yak-layer]')?.textContent
-      assertStringIncludes(
-        inline ?? '',
-        '@import "paint.css" layer(yak-app) print;',
-      )
-      assertStringIncludes(
-        inline ?? '',
-        '@layer yak-app {\n button { width: 100%; }',
-      )
       return document
     }
-    await check(mount, '_app-controls.css')
-    let defaults = await read('/_app-defaults.css')
-    assertEquals(defaults.status, 200)
-    assertStringIncludes(await defaults.text(), '@layer yak-defaults {')
-    let guide = await check(mount + 'style-guide', '_app-controls.css')
+    let page = await sheets(mount)
+    assertEquals(page.documentElement.hasAttribute('data-yak-kit'), false)
+    let [local, ...more] = page.querySelectorAll('link[rel=stylesheet]')
+    assertEquals(more.length, 0)
+    assertEquals(local.getAttribute('media'), 'screen')
+    let own = new URL(local.getAttribute('href')!, `https://${host}${mount}`)
+    assert(own.pathname.endsWith('/paint.css'), own.pathname)
+    assertEquals(await (await read(own.pathname)).text(), theme)
+    assertEquals(page.querySelector('style')?.textContent, inline)
+
+    let guide = await sheets(mount + 'style-guide')
+    let [kit] = guide.querySelectorAll('link[rel=stylesheet]')
+    assertEquals(kit.getAttribute('href'), `https://${host}/_app-guide.css`)
     assert(guide.querySelector('#kit-specimens'))
     assert(guide.querySelector('#guide-light'))
     assert(guide.querySelector('#guide-dark'))

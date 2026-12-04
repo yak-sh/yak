@@ -9,7 +9,6 @@
   --raised-shadow: none;
 
   &.Button {
-    --app-button-min: var(--button-size);
     --ink: var(--button-ink);
     --line: var(--button-line);
     --button-color: var(--ink);
@@ -32,7 +31,7 @@
     align-items: center;
     box-sizing: border-box;
     --button-size: max(44px, var(--tap));
-    min-block-size: var(--app-button-min, var(--button-size));
+    min-block-size: var(--button-size);
     block-size: auto;
     max-block-size: none;
     padding: var(--button-padding, 2px var(--half-gap));

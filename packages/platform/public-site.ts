@@ -233,7 +233,6 @@ export let publicPage = async (
           installVersion(app),
           app.source,
           partial,
-          !api,
         ),
     })
   if (!page) return null
