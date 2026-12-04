@@ -353,6 +353,26 @@ export let compile = async (
       return null
     }
   }
+  // Shared modules are built before any entry locates the toolkit's sources
+  // for itself (`locate`), so they read them, and their kept analysis
+  // finds them, as seeded, whichever entries this compile builds.
+  let urls: Record<string, string> = {}
+  let unshared = false
+  if (ask.pages.length && options.shared !== false) {
+    try {
+      let modules = await shared(fs, setup, catalog, origin, ask.pages, {
+        timing: report,
+        shelves,
+      })
+      answer.shared = modules.files
+      Object.assign(tarballs, modules.tarballs)
+      urls = modules.urls
+    } catch (e) {
+      if (e instanceof Stopped) throw e
+      answer.errors.push(...said(e))
+      unshared = true
+    }
+  }
   if (ask.worker) {
     let finish = phase(report, 'worker')
     try {
@@ -381,21 +401,7 @@ export let compile = async (
       finish()
     }
   }
-  let urls: Record<string, string> = {}
-  if (ask.pages.length && options.shared !== false) {
-    try {
-      let modules = await shared(fs, setup, catalog, origin, ask.pages, {
-        timing: report,
-        shelves,
-      })
-      answer.shared = modules.files
-      Object.assign(tarballs, modules.tarballs)
-      urls = modules.urls
-    } catch (e) {
-      if (e instanceof Stopped) throw e
-      return done({ ...answer, errors: [...answer.errors, ...said(e)] })
-    }
-  }
+  if (unshared) return done(answer)
   // A page's npm package module is served from its package's home.
   let pages = phase(report, 'pages')
   let codes: Record<string, string> = {}

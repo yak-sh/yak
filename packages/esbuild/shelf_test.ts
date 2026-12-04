@@ -8,7 +8,8 @@ let catalog: Catalog = {
   '@yaks/kit': {
     files: {
       'package.json': JSON.stringify({ exports: { '.': './mod.js' } }),
-      'mod.js': "export { twice } from 'tiny'\nexport let kit = 1",
+      'mod.js': "export { twice } from 'tiny'\nexport let kit = 1\n" +
+        'export let at = import.meta.url',
     },
     dependencies: { tiny: '1.0.0' },
     version: `sha256:${'a'.repeat(64)}`,
@@ -144,4 +145,23 @@ test('a page edited in a warm container compiles as it would in a cold one', asy
       /twice.*thrice|thrice.*twice/s.test(text)
     ),
   )
+})
+
+test('a compile that builds the worker keeps what the pages share as one that does not', async () => {
+  let npm = registry(tiny())
+  let both = {
+    ...ask,
+    files: { ...ask.files, 'worker.ts': 'export default {}' },
+    worker: { entry: 'worker.ts', flags: [], carry: [] },
+  }
+  forget()
+  let options = { get: npm.get, timing: true }
+  await compile(both, catalog, 'https://yaks.test', options)
+  let pages = await compile(
+    { ...both, worker: undefined },
+    catalog,
+    'https://yaks.test',
+    options,
+  )
+  equal([pages.timing!.carried, pages.timing!.hits], [0, 1])
 })
