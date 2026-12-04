@@ -6,7 +6,7 @@
 // with `gallery_feature` so its card has its picture.
 
 /** Where the demo space's apps are, each at its slug under it. */
-export let DEMO_AT = 'https://yourname.yaks.app/'
+export { DEMO_AT } from '@yaks/platform/home/demos'
 
 /** One example: its address, its name, and what it is for. */
 export type Example = [slug: string, title: string, sub: string]

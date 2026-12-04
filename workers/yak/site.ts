@@ -58,6 +58,7 @@ import * as docs from './docs.ts'
 import * as gallery from './gallery.ts'
 import { INTEGRATIONS, page as integrations, rating } from './integrations.ts'
 import { apex, type Host, hosted, url } from '@yaks/platform/host'
+import { DEMOED } from '@yaks/platform/home/demos'
 import { lost } from './pages.ts'
 import { askEmail } from './signin-pages.ts'
 import { assetFile, named, sheeted } from './sheets.ts'
@@ -338,7 +339,7 @@ export let statics = async (
     let headers = new Headers(page.headers)
     headers.delete('content-length')
     headers.delete('etag')
-    page = new Response(hosted(await page.text(), env), {
+    page = new Response(hosted(await page.text(), env, DEMOED), {
       status: page.status,
       headers,
     })

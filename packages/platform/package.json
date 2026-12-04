@@ -162,6 +162,7 @@
     "./home": "./home/mod.tsx",
     "./home/sky": "./home/sky.tsx",
     "./home/assets": "./home/assets.ts",
+    "./home/demos": "./home/demos.ts",
     "./browser-visit": "./browser-visit.ts",
     "./managed-browser": "./managed-browser.ts",
     "./managed-browser-wire": "./managed-browser-wire.ts",

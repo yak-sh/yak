@@ -74,6 +74,18 @@ test('platform text changes address hosts while retaining the product and other 
   }
 })
 
+test('an address production keeps stays on every deployment', () => {
+  let kept = ['https://yourname.yaks.app/', 'https://yaks.app/gallery/image/']
+  assertEquals(
+    hosted(
+      '<a href="https://yourname.yaks.app/menu/"><img src="https://yaks.app/gallery/image/a/b"></a> https://yaks.app/gallery https://ada.yaks.app/',
+      env,
+      kept,
+    ),
+    '<a href="https://yourname.yaks.app/menu/"><img src="https://yaks.app/gallery/image/a/b"></a> https://yaks.fyi/gallery https://ada.yaks.fyi/',
+  )
+})
+
 test('addresses follow the deployment while production remains the default', () => {
   assertEquals(apex(), 'yaks.app')
   assertEquals(spaceHost(env, 'ada'), 'ada.yaks.fyi')

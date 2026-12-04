@@ -44,10 +44,18 @@ let addresses: RegExp = new RegExp(
 
 // Platform content keeps its product name. Only addresses change when those
 // same source files are served by another deployment; user app content never
-// passes through here. A suffix on somebody else's domain is not our address.
-export let hosted = (text: string, env: Host): string =>
+// passes through here. A suffix on somebody else's domain is not our address,
+// and an address under one of `kept` is production's wherever it is served,
+// as the home page's demos are: apps of the demo space, which only production
+// holds.
+export let hosted = (
+  text: string,
+  env: Host,
+  kept: readonly string[] = [],
+): string =>
   apex(env) == apex() ? text : text.replace(addresses, (address) => {
     if (address[0] == '@' || address[0] == '.') return address[0] + apex(env)
+    if (kept.some((at) => address.startsWith(at))) return address
     let host
     try {
       // Prose and Markdown can put punctuation just after an address.

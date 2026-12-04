@@ -12,11 +12,13 @@ export type Line = {
 }
 export type Demo = { slug: string; name: string; turn: Line[][] }
 
-/** Where the demos' pictures are: the demo space's apps are yaks.app's, so
- * their pictures are on its apex wherever the page is served, as `DEMO_AT`
- * is. */
+/** Where the demos' pictures are: on yaks.app's apex, as their apps are in
+ * its demo space (`DEMO_AT`). */
 export const SHOT = url({}, PICTURES)
 export const DEMO_AT = 'https://yourname.yaks.app/'
+/** The demos' addresses, which stay production's on a page another
+ * deployment serves (@yaks/platform/host `hosted`). */
+export const DEMOED = [DEMO_AT, SHOT]
 export const you = (text: string): Line => ({
   who: 'you',
   text: text[0].toUpperCase() + text.slice(1),
