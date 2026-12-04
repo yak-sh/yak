@@ -274,6 +274,8 @@ test('connections: first a grid of cards, theirs on their own space and then the
         list: [
           ...own ? [shown('Mail', true)] : [],
           shown('Weather'),
+          // One that stopped working leads its group.
+          shown('Fax', false, 'broken'),
           shown('Maps', false, 'needed'),
           // Begun on this page and not finished: nobody's ask.
           { ...shown('Discord', false, 'needed'), apps: [] },
@@ -294,10 +296,10 @@ test('connections: first a grid of cards, theirs on their own space and then the
   )
   let groups = [...document.querySelectorAll('.Group')]
   assertEquals(groups.map((g) => g.textContent), [
-    'Yours',
-    'Connected for ada.yaks.fyi',
     'Requested by agents',
     'Finish connecting',
+    'Yours',
+    'Connected for ada.yaks.fyi',
     'Available connections',
     'Other connections',
   ])
@@ -308,16 +310,17 @@ test('connections: first a grid of cards, theirs on their own space and then the
       c.getAttribute('href'),
     ])
   assertEquals(under(groups[0]), [
-    ['Mail', '/manage/ada/connections#Mail'],
-  ])
-  assertEquals(under(groups[1]), [
-    ['Weather', '/manage/ada/connections#Weather'],
-  ])
-  assertEquals(under(groups[2]), [
     ['Maps', '/manage/ada/connections#Maps'],
   ])
-  assertEquals(under(groups[3]), [
+  assertEquals(under(groups[1]), [
     ['Discord', '/manage/ada/connections#Discord'],
+  ])
+  assertEquals(under(groups[2]), [
+    ['Mail', '/manage/ada/connections#Mail'],
+  ])
+  assertEquals(under(groups[3]), [
+    ['Fax', '/manage/ada/connections#Fax'],
+    ['Weather', '/manage/ada/connections#Weather'],
   ])
   assertEquals(document.querySelector('[data-found] .Card'), null)
   // A card whose service has no logo leads with the neutral mark.
@@ -337,9 +340,9 @@ test('connections: first a grid of cards, theirs on their own space and then the
   assertEquals(
     [...other.querySelectorAll('.Group')].map((g) => g.textContent),
     [
-      'Connected',
       'Requested by agents',
       'Finish connecting',
+      'Connected',
       'Available connections',
       'Other connections',
     ],

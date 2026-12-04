@@ -1563,10 +1563,13 @@ export let connectionsView = (
   let integrations = c.list.filter((one) => !serverFor(one))
   // What agents asked for and nobody connected: an app's ask, never the
   // space's side of an ask each person answers with their own.
+  let working = (one: Shown) => one.status == 'connected' && !one.failed
   let started = (one: Shown) => one.status == 'needed' && !one.own && !one.each
   let asks = integrations.filter((one) => started(one) && one.apps.length)
   let pending = integrations.filter((one) => started(one) && !one.apps.length)
+  // Within a group, one that needs reconnecting comes before the connected.
   let rest = integrations.filter((one) => !started(one))
+    .toSorted((a, b) => +working(a) - +working(b))
   // The one the page was opened on, drawn whole: a connection, a loan, a
   // server, or a service to add.
   let open = opened
@@ -1954,11 +1957,13 @@ export let connectionsView = (
           'API keys and sign-in details can’t be saved right now.',
         ),
       ),
+      // What needs connecting leads, so nobody scrolls past what is
+      // connected to find it.
+      group('Requested by agents', grid(asks.map(shown))),
+      group('Finish connecting', grid(pending.map(shown))),
       group('Yours', grid(yours)),
       group(yours.length ? `Connected for ${host}` : 'Connected', grid(here)),
       group('MCP servers', grid(liveServers.map(serverTile))),
-      group('Requested by agents', grid(asks.map(shown))),
-      group('Finish connecting', grid(pending.map(shown))),
       catalog,
       trashedServers.length
         ? h(
