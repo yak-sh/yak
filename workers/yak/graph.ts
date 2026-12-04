@@ -2353,17 +2353,13 @@ export class Store extends Durable {
         let apply = g.apply, admit = g.admit
         g.apply = (bundles, opts) => {
           applyOptions(opts)
-          let under = (revision: number) =>
-            this.#copyWrite.run(
-              revision,
-              () =>
-                this.#forgetting(() =>
-                  trusted(opts, () => apply(bundles, opts))
-                ),
-            )
-          let batch = meta ? this.#copyBatch.getStore() : undefined
+          let run = () =>
+            this.#forgetting(() => trusted(opts, () => apply(bundles, opts)))
+          if (!meta) return run()
+          let under = (revision: number) => this.#copyWrite.run(revision, run)
+          let batch = this.#copyBatch.getStore()
           if (batch != null) return under(batch)
-          let copy = meta && !opts?.check ? this.#copy() : undefined
+          let copy = opts?.check ? undefined : this.#copy()
           if (!copy) return under(-1)
           // Effects may themselves write the directory and acquire a newer
           // fence. Only explicit synchronous mover batches reuse an epoch.
@@ -2410,11 +2406,10 @@ export class Store extends Durable {
           }
           return fence()
         }
-        g.admit = (bundles, opts) =>
-          this.#copyWrite.run(
-            -1,
-            () => trusted(opts, () => admit(bundles, opts)),
-          )
+        g.admit = (bundles, opts) => {
+          let run = () => trusted(opts, () => admit(bundles, opts))
+          return meta ? this.#copyWrite.run(-1, run) : run()
+        }
         return g
       },
       ready: (made) => {
