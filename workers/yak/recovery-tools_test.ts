@@ -197,6 +197,20 @@ for (
   })
 }
 
+test('app_versions accepts the qualified app reference from its refusal', async () => {
+  let { message } = await throws(
+    () => owner.tool('app_versions', { app: `${other}/shelv` }),
+    `no app shelv in ${other}`,
+  ) as Error
+  let retry = ok(/Retry with (\{[^\n]+?\})/.exec(message)?.[1], message)
+  let args = JSON.parse(retry)
+  equal(args, { app: `${other}/shelve` })
+  equal(
+    await owner.tool('app_versions', args),
+    `${other}/shelve has not been deployed`,
+  )
+})
+
 test('preview and file writes point only platform admins to cross-space file reads', async () => {
   let admin = connector(k, k.owner.cookie)
   let at = { space: other, app: 'shelf' }

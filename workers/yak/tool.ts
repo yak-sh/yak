@@ -463,7 +463,7 @@ export let noApp = async (
       (held.length
         ? ` Active apps (closest first): ${held.join(', ')}. ` +
           `Retry with ${
-            JSON.stringify({ space: space.slug, app: held[0] })
+            JSON.stringify({ app: `${space.slug}/${held[0]}` })
           } if that is the app you meant.`
         : '') +
       (exact.length

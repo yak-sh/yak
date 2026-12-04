@@ -55,7 +55,7 @@ let generated = 'Added services.html. Changed index.html.'
 let release = await releaseWithoutMessage()
 await agent.tool('app_publish', { ...app, name })
 await agent.tool('app_update', { space, app: 'copy' })
-let versions = await agent.tool('app_versions', app)
+let versions = await agent.tool('app_versions', { app: `${space}/church` })
 let list = await agent.answer('app_files', { ...app, op: 'list' })
 let read = await agent.answer('app_files', { ...app, op: 'read' })
 let copy = await agent.tool('app_versions', { space, app: 'copy' })
