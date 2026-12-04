@@ -526,6 +526,7 @@ let empty = (month: string): Omit<Meter, 'bytes'> => ({
   texts: 0,
   seconds: 0,
   visitors: 0,
+  refunded: 0,
   at: '',
 })
 

@@ -5,7 +5,11 @@ import { equal, test } from '@yaks/testing'
 import { platform } from './directory-rows-probe.ts'
 import { fetch as budget } from './budget.ts'
 import { META } from './directory.ts'
-import { monthOf, starterOf } from '@yaks/platform/meter'
+import {
+  budget as meteredBudget,
+  monthOf,
+  starterOf,
+} from '@yaks/platform/meter'
 import { monthlyBudget, STARTER } from '@yaks/platform/plans'
 import { reserved } from './model-spend.ts'
 import { ADA, as, SECRET } from './serving-data-probe.ts'
@@ -70,7 +74,17 @@ test('a refund corrects the meter, and the budget and starter stay as they were'
     0,
   ])
   let next = new Date(Date.parse(month + '-01T00:00:00Z') + 40 * 864e5)
-  equal(starterOf(space, next), STARTER)
+  await dir.stamp({
+    entities: [{
+      entity: { eid: refunded.entity.eid },
+      spend: { month: monthOf(next), models: 2 },
+    }],
+  })
+  let rolled = (await dir.at(refunded.entity.eid))!
+  equal([meteredBudget(rolled, next).spent, starterOf(rolled, next)], [
+    2,
+    STARTER,
+  ])
 })
 
 test('only settled usage can be refunded, even when two refunds arrive together', async () => {
