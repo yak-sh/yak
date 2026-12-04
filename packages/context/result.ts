@@ -114,6 +114,18 @@ let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
   return ' Failing slice: ' + filter.slice(start, end) + '.'
 }
 
+let caseHint = (value: Value, error: RuntimeError) => {
+  if (!/^ascii_(?:down|up)case expects string$/.test(error.message)) return ''
+  let [fn] = error.message.split(' ')
+  let table = rows(value)
+  let example = table
+    ? `${table.path}[] | .. | strings | ${fn}`
+    : `.. | strings | ${fn}`
+  return ` Select a string field before ${fn}. To change case of all strings in ${
+    table ? 'the result rows' : 'the input'
+  }, retry with the same id and ${JSON.stringify({ query: example })}.`
+}
+
 let jqFailure = (error: Error, filter: string, value: Value): Error => {
   let said = 'jq query failed: ' + error.message + '. Input root is ' +
     root(value) + '.'
@@ -127,7 +139,9 @@ let jqFailure = (error: Error, filter: string, value: Value): Error => {
         'If missing should count as zero, use (' + operand +
         ' // 0) in the subtraction.'
       : said +
-        (error instanceof RuntimeError ? sliceHint(filter, value, error) : ''),
+        (error instanceof RuntimeError
+          ? sliceHint(filter, value, error) + caseHint(value, error)
+          : ''),
   )
 }
 

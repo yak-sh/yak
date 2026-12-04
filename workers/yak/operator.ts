@@ -1133,6 +1133,25 @@ export let operatorRoster = async (
       },
     }
   }
+  let emptyShow = (tool: NamedTool, run: Tool['run']): Tool['run'] =>
+    tool.name != 'graph_show' ? run : async (args, context) => {
+      try {
+        return await run(args, context)
+      } catch (error) {
+        if (!(error instanceof CallError) || error.code != SHOW_MISSING) {
+          throw error
+        }
+        return {
+          text: error.message,
+          with: {
+            output: {
+              source: context!.call.entity.eid,
+              value: resultValue([], tool),
+            },
+          },
+        }
+      }
+    }
   let recovery = (
     t: NamedTool,
     host: Graph,
@@ -1211,7 +1230,7 @@ export let operatorRoster = async (
       let { recover } = recovery(tool, g, landing, 'apps')
       return {
         ...shaped(tool),
-        run: (args, context) => use(scoped(args), context),
+        run: emptyShow(tool, (args, context) => use(scoped(args), context)),
         ...recover
           ? { recover: (args, context) => recover(scoped(args), context) }
           : {},
@@ -1238,7 +1257,11 @@ export let operatorRoster = async (
       let there = run(t, g, landing, 'apps', ours && IN_OWN)
       if (!ours) {
         return watchable(
-          { ...shaped(t), run: there, ...recovery(t, g, landing, 'apps') },
+          {
+            ...shaped(t),
+            run: emptyShow(t, there),
+            ...recovery(t, g, landing, 'apps'),
+          },
           t,
           false,
         )
@@ -1279,8 +1302,8 @@ export let operatorRoster = async (
         // Its own store is one store, so the app and space that narrow a
         // read of the apps name nothing there. An id the apps do not hold
         // is read there too, since an eid names one entity in one store, and
-        // refused as the apps refused it when that store holds none either.
-        run: async ({ self: reads, ...args }, context) => {
+        // reported as a miss when that store holds none either.
+        run: emptyShow(t, async ({ self: reads, ...args }, context) => {
           let { space: _, app: __, ...own } = args
           if (reads) return here(own, context)
           try {
@@ -1291,7 +1314,7 @@ export let operatorRoster = async (
               throw error
             })
           }
-        },
+        }),
       }
     }),
     { ...shaped(reads), run: run(reads, work.g, work.g, 'own') },
@@ -2025,10 +2048,13 @@ export let operating = (
   ) => {
     let there = await reachMachine(space, person, via)
     if (there) return there
-    let home = (await dir().seats(person, 'owner')).find((s) => s.own)?.space
-    return home && home.eid != space.eid
-      ? reachMachine(home, person, via)
-      : null
+    let owned = (await dir().seats(person, 'owner')).filter((s) =>
+      s.space.eid != space.eid && !s.space.trashed &&
+      s.space.tunnel && !s.space.tunnelTrashed
+    )
+    let home = (owned.find((s) => s.own) ??
+      (owned.length == 1 ? owned[0] : undefined))?.space
+    return home ? reachMachine(home, person, via) : null
   }
   let machineAt = async (session?: string, only = false) => {
     let o = session ? await workingOf(store, session) : undefined

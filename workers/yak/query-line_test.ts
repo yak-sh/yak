@@ -1,4 +1,4 @@
-import { parse, whole } from '@yaks/query'
+import { parse, whole, windowOf } from '@yaks/query'
 import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import { test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
@@ -8,7 +8,7 @@ import { matcher } from '@yaks/match'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import {
   confirmedRefusal,
-  pageAdvice,
+  firstQueryPage,
   readable,
   scope,
   unasked,
@@ -58,20 +58,51 @@ test('an app-only query suggests a bounded read of the same app', async () => {
   )
 })
 
-test('a query budget retry keeps alternatives, ordering, and the requested cursor', () => {
-  let [smaller, compact, next] = argsOf(pageAdvice(
-    '.chore|.doc&.limit=40&.order=entity.eid&.after=some-id',
-    'chores',
-  ))
-  for (let retry of [smaller, compact]) {
-    assertEquals(scope(retry).said, 'chores')
-    assertStringIncludes(retry, '.limit=20')
-    assertStringIncludes(retry, '.after=some-id')
-    assertStringIncludes(retry, '.order=entity.eid')
-    assertEquals(parse(scope(retry).line).clauses[0].kind, 'or')
+test('a query over budget returns rows and a cursor for the same selection', async () => {
+  let selected = ['a', 'b', 'c', 'd', 'e']
+  let read = (q: string) => {
+    let { line, said } = scope(q)
+    let ast = parse(line)
+    assertEquals(said, 'chores')
+    assertEquals(ast.clauses[0].kind, 'or')
+    assertStringIncludes(line, '.order=entity.eid')
+    let window = windowOf(ast)
+    let size = window.limit!
+    if (size > 2) {
+      throw Object.assign(
+        new Error('Query page exceeds the Store read budget.'),
+        { limit: 2 },
+      )
+    }
+    return Promise.resolve(
+      selected.slice(selected.indexOf(String(window.after)) + 1).slice(0, size)
+        .map((eid) => ({ entity: { eid } })),
+    )
   }
-  assertStringIncludes(compact, '.fields=entity.eid')
-  assertStringIncludes(next, '.after=<last entity.eid>')
+  let { rows, note } = await firstQueryPage(
+    '.chore|.doc&.limit=40&.order=entity.eid&.after=a&.in=chores',
+    read,
+  )
+  assertEquals(rows.map((row) => row.entity.eid), ['b', 'c'])
+  let [next] = argsOf(note!)
+  assertEquals((await read(next)).map((row) => row.entity.eid), ['d', 'e'])
+})
+
+test('a row wider than the read budget returns its ID', async () => {
+  let { rows, note } = await firstQueryPage(
+    '.doc&.fields=doc.body&.limit=5',
+    (q) => {
+      if (!q.includes('.fields=entity.eid')) {
+        throw Object.assign(
+          new Error('Query page exceeds the Store read budget.'),
+          { limit: 0 },
+        )
+      }
+      return Promise.resolve([{ entity: { eid: 'a' } }])
+    },
+  )
+  assertEquals(rows, [{ entity: { eid: 'a' } }])
+  assertStringIncludes(note!, 'only entity IDs')
 })
 
 for (

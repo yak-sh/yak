@@ -85,6 +85,22 @@ let app = (await dir.app(space, 'draft'))!
 let request = (path = '', init: RequestInit = {}) =>
   kernel(new Request(new URL(path, url), init), env)
 
+test('preview accepts an app’s exact title and opens its style guide', async () => {
+  let out = await tools[0].run(ctx, {
+    space: space.slug,
+    app: 'Draft',
+    path: 'style-guide.html',
+    dark: true,
+    screenshot: false,
+  })
+  let address = String(out.value!.url)
+  let guide = await kernel(new Request(address), env)
+  let moved = guide.headers.get('location')
+  if (moved) guide = await kernel(new Request(new URL(moved, address)), env)
+  equal(guide.status, 200)
+  ok((await guide.text()).includes('id="guide-dark"'))
+})
+
 test('a legacy page filename redirects within its draft preview', async () => {
   let res = await request('about/index.html?lang=en#title')
   equal(res.status, 308)

@@ -406,7 +406,6 @@ test('app_list on another space offers the spaces the caller can list', async ()
       Error,
       `not a member of ${elsewhere}`,
     )
-    assertStringIncludes(error.message, 'call app_list() without arguments')
     assertStringIncludes(
       error.message,
       `Your spaces are ${first}, ${second}, ${home}.`,
@@ -462,6 +461,18 @@ test('result_query carries the kept result refusal through the connector', async
       Error,
       'Input root is an object with keys ["count","names"]',
     )
+    let lowercase = await assertRejects(
+      () => caller.tool('result_query', { ...args, query: 'ascii_downcase' }),
+      Error,
+      'Select a string field',
+    )
+    let retry =
+      /retry with the same id and (\{[^}]+\})/.exec(lowercase.message)![1]
+    let retried = await caller.call('tools/call', {
+      name: 'result_query',
+      arguments: { ...args, ...JSON.parse(retry) },
+    })
+    assertEquals(retried.structuredContent, { values: ['a.b', 'axb'] })
     for (
       let query of [
         String.raw`.names | map(select(test("\.")))`,
@@ -656,12 +667,11 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
 
     let missing = ['T-999991', 'A name with spaces']
     for (let scope of [{}, { app: 'notes' }]) {
-      let show = (ids: string[]) => agent.tool('graph_show', { ids, ...scope })
-      let empty = await assertRejects(
-        () => show(missing),
-        Error,
-        'references name nothing',
-      )
+      let empty = await agent.call('tools/call', {
+        name: 'graph_show',
+        arguments: { ids: missing, ...scope },
+      })
+      assert(!empty.isError)
       let partial = await agent.call('tools/call', {
         name: 'graph_show',
         arguments: { ids: [missing[0], a, missing[1]], ...scope },
@@ -671,7 +681,7 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
       assertEquals(found.entity.eid, a)
       let body = partial.content.at(-1).text
       for (let id of missing) {
-        assert(empty.message.includes(id))
+        assert(empty.content.at(-1).text.includes(id))
         assert(body.includes(id))
       }
       assert(!body.includes(a))
@@ -695,20 +705,18 @@ test('graph_show reads ids joined by commas, in=<app> and the directory', async 
       assertEquals(row.entity.eid, eid, JSON.stringify(args))
     }
     let other = short(eid)
-    let directed = await assertRejects(
-      () => admin.tool('graph_show', { id: other }),
-      Error,
-      'Retry graph_show with app: "yak/platform"',
+    assertEquals(
+      (JSON.parse(await admin.tool('graph_show', { id: other })) as Bundle[])[0]
+        .entity.eid,
+      eid,
     )
-    assert(!directed.message.includes(other))
-    assert(!directed.message.includes(eid))
-    let hidden = await assertRejects(
-      () => agent.tool('graph_show', { id: other }),
-      Error,
-      'references name nothing',
-    )
-    assert(hidden.message.includes(other))
-    assert(!hidden.message.includes('yak/platform'))
+    let hidden = await agent.call('tools/call', {
+      name: 'graph_show',
+      arguments: { id: other },
+    })
+    assert(!hidden.isError)
+    assert(hidden.content.at(-1).text.includes(other))
+    assert(!hidden.content.at(-1).text.includes('yak/platform'))
   } finally {
     await k.stop()
   }

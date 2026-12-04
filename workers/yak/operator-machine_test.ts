@@ -253,6 +253,24 @@ test('app work on the machine keeps the app space’s Operator context across th
   }
 })
 
+test('machine-only finds the caller’s sole tunneled space without a personal seat marker', async () => {
+  await stamp(env, {
+    entities: [{ entity: { eid: personal.seat }, member: { own: false } }],
+  })
+  try {
+    let out = await chatted(familyOperator, { person: jeff }, family, {
+      say: change,
+      provider: 'machine-only',
+    })
+    assertEquals([out.status, out.cost, out.model], ['settled', 0, lent.model])
+    assertEquals(forwarded.at(-1)?.gateway, gatewayOf(eid))
+  } finally {
+    await stamp(env, {
+      entities: [{ entity: { eid: personal.seat }, member: { own: true } }],
+    })
+  }
+})
+
 test('a machine-only turn whose machine has no allowance cannot spend on a hosted answer', async () => {
   spent = agents.machine.map(({ model }) => model)
   let count = hosted.length

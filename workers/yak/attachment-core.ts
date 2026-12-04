@@ -1,5 +1,4 @@
 import { argsOf, type Bundle, type Graph, type Tool } from '@yaks/graph'
-import { Refused } from '@yaks/graph/errors'
 import {
   answers,
   asked,
@@ -16,6 +15,7 @@ import { refusalOf } from '@yaks/tools'
 import type { Vocab } from '@yaks/vocab'
 import { operatorDoor } from './build-door.ts'
 import { writeSpace } from './reach.ts'
+import { firstQueryPage } from './query-line.ts'
 import { apart, type Ctx, inSpace, SPACE, str } from './tool.ts'
 
 type SpaceAt = (slug: unknown) => Promise<{ eid: string }>
@@ -110,34 +110,43 @@ let located = async (
   graph: Graph,
   call: Bundle,
   args: Record<string, unknown>,
+  operator: boolean,
 ): Promise<Bundle[]> => {
   let { rows, missing, clauses } = await showReferences(graph, args)
   if (!missing.length) return rows
   let ids = missing.map(({ id }) => id)
   let there = clauses.length ? [] : await directoryMatches(graph, ids)
   let absent = ids.filter((id) => !there.some(answers(id)))
-  let held = ids.length - absent.length
-  let notes = [
-    held
-      ? `${
-        held == 1
-          ? 'One requested reference is'
-          : 'Some requested references are'
-      } in ` +
-        `${PLATFORM_STORE}. Retry graph_show with app: "${PLATFORM_STORE}" or add ` +
-        `"in=${PLATFORM_STORE}" to ids.`
-      : '',
-    absent.length
-      ? `These references name nothing in this store selection: ${
-        absent.map((id) => JSON.stringify(id)).join(', ')
-      }. Use search or graph_query in the store that owns them, then copy its returned references.`
-      : '',
-  ].filter(Boolean).join(' ')
-  if (!rows.length) {
-    if (!absent.length) throw new Refused(notes)
-    throw new ShowMissing(notes)
-  }
-  return shownWith(rows, call, notes)
+  let found = [
+    ...rows,
+    ...there.filter((row) =>
+      !rows.some(({ entity }) => entity.eid == row.entity.eid)
+    ),
+  ]
+  if (!absent.length) return found
+  let note = `These references name nothing in this store selection: ${
+    absent.map((id) => JSON.stringify(id)).join(', ')
+  }. Use search or graph_query in the store that owns them, then copy its returned references.`
+  // The Operator uses this signal to read its own store or open a Read.
+  if (operator && !found.length) throw new ShowMissing(note)
+  return shownWith(found, call, note)
+}
+
+let pagedQuery = async (tool: Tool, call: Bundle, graph: Graph) => {
+  let note: string | undefined
+  let bundles = await tool.run(call, {
+    ...graph,
+    read: async (query, opts) => {
+      if (typeof query != 'string') return await graph.read(query, opts)
+      let page = await firstQueryPage(
+        query,
+        (line) => Promise.resolve(graph.read(whole(line), opts)),
+      )
+      note = page.note
+      return page.rows
+    },
+  })
+  return note ? shownWith(bundles, call, note) : bundles
 }
 
 // Attach the destination to bundles after graph_apply has built the patch.
@@ -241,11 +250,14 @@ export let attachmentCore = (
         let said = argsOf(call)
         if (!said.self) {
           let { space: _, app: __, self: ___, ...args } = inApp(name, said)
-          if (name == 'graph_show') return located(graph, call, args)
-          let bundles = tool.run(
-            { ...call, call: { ...call.call as object, args } },
-            graph,
-          )
+          if (name == 'graph_show') {
+            return located(graph, call, args, !!ctx.operatorScope)
+          }
+          let locatedCall = { ...call, call: { ...call.call as object, args } }
+          if (name == 'graph_query') {
+            return pagedQuery(tool, locatedCall, graph)
+          }
+          let bundles = tool.run(locatedCall, graph)
           return writes ? targeted(spaceAt, said, await bundles) : bundles
         }
         let { space: _, app: __, self: ___, ...args } = said

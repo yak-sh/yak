@@ -521,14 +521,20 @@ test('a visit takes its steps in order on a phone, and keeps each named screensh
   assertEquals(result.image, 'png-2')
 })
 
-test('a visit in the dark theme asks for it before the page loads', async () => {
-  let p = page()
-  await capture(p.browsing, {
-    url: 'https://checks.yaks.app/',
-    view: { ...view, dark: true },
+for (let dark of [true, false]) {
+  let scheme = dark ? 'dark' : 'light'
+  test(`a visit in the ${scheme} theme asks for it before the page loads`, async () => {
+    let p = page()
+    await capture(p.browsing, {
+      url: 'https://checks.yaks.app/',
+      view: { ...view, dark },
+    })
+    assertEquals(p.log.slice(0, 2), [
+      'view 390x844',
+      `prefers-color-scheme ${scheme}`,
+    ])
   })
-  assertEquals(p.log.slice(0, 2), ['view 390x844', 'prefers-color-scheme dark'])
-})
+}
 
 test('a visit that asks for no audit reads its text and runs no check', async () => {
   let p = page()

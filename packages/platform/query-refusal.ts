@@ -13,6 +13,7 @@ let advise = (message: string): Advice => ({ message })
 export let queryProperty = (
   vocab: Vocab,
   path: string,
+  line: string,
   at?: string,
 ): (Correction & { message: string }) | undefined => {
   if (
@@ -23,6 +24,26 @@ export let queryProperty = (
       path: ['app_draft', 'app'],
       message:
         'Use .app_draft.app for the app eid on an open file draft, or .app_draft.app.app.slug to filter by slug.',
+    }
+  }
+  if (
+    path == 'group' && vocab.comp('face_group') &&
+    parse(line).clauses.filter((c) =>
+      c.kind == 'pred' || c.kind == 'or' || c.kind == 'and'
+    ).every((c) => namesPresence(c, 'group'))
+  ) {
+    return {
+      path: ['face_group'],
+      message:
+        'Use .face_group to list face groups. On a naming request, face_name_request.group references the group.',
+    }
+  }
+  if (path == 'ref.updated' && vocab.prop('updated', 'at')) {
+    return {
+      path: ['updated', 'at'],
+      alongside: 'ref',
+      message:
+        'Use .ref&.updated.at for a ref’s update time, or .ref&.updated.by for who updated it.',
     }
   }
   if (path == 'face.subject' && vocab.prop('identified', 'person')) {
@@ -115,6 +136,26 @@ export let queryRefusal = async (
       'Use .app.version to read the version currently served. To find apps with a live release, send q: ".app.version>0&!trashed".',
     )
   }
+  if (/unknown propert(?:y|ies): [^—]*\beffect\.done\b/.test(message)) {
+    return explain(
+      'Use .effect.state=done to find completed effects, or effect.state in .fields to read the status.',
+    )
+  }
+  if (at == PLATFORM_STORE) {
+    if (/unknown propert(?:y|ies): [^—]*\btunnel\.by\b/.test(message)) {
+      return explain(
+        'A tunnel is attached to its space. To find owners of spaces with tunnels, use ' +
+          'q: ".member.role=owner&.member.space.tunnel&.fields=member.person,member.space". ' +
+          'To read the tunnel identifier, use tunnel.id.',
+      )
+    }
+    if (/unknown propert(?:y|ies): [^—]*\bemail\.person\b/.test(message)) {
+      return explain(
+        'The email address is email.address on the same entity as person. ' +
+          'Use .person&.email.address to find people with an address, or .person&.fields=entity.eid,email.address to return both.',
+      )
+    }
+  }
   if (at == PLATFORM_STORE && word == 'listed') {
     return explain(
       'Use .app&.published&.gallery.listed_at&!trashed for gallery listings. Use .app&.published&!trashed for apps offered for installation.',
@@ -143,10 +184,11 @@ export let queryRefusal = async (
     )
   }
   if (
-    at == PLATFORM_STORE && /unknown property: space\.owner\b/.test(message)
+    at == PLATFORM_STORE &&
+    /unknown propert(?:y|ies): [^—]*\bspace\.owners?\b/.test(message)
   ) {
     return explain(
-      'Space owners are member rows with role=owner. Query the platform directory with ' +
+      'Space owners are member rows with member.role=owner. Query yak/platform with ' +
         'q: ".member.space=<space-eid> .member.role=owner .fields=member.person" ' +
         'or filter by slug with .member.space.space.slug=<space-slug>.',
     )

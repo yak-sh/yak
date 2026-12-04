@@ -49,6 +49,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
       '.note',
       '.note is a property, not a component — try `.check.note`',
     )
+    await refused('.group .limit=4', '.face_group')
     let group = await refused(
       '.face_name_request&.group',
       '.face_name_request.group',
@@ -130,6 +131,29 @@ test('graph_query refusals in a checks app speak its words', async () => {
       assertEquals(
         Array.isArray(
           JSON.parse(await admin.tool('graph_query', { app, q: fix })),
+        ),
+        true,
+      )
+    }
+    for (
+      let [bad, good] of [
+        ['.effect.done', '.effect.state=done'],
+        [
+          '.tunnel.by',
+          '.member.role=owner&.member.space.tunnel&.fields=member.person,member.space',
+        ],
+        ['.ref.updated', '.ref&.updated.at'],
+        ['.email.person', '.person&.email.address'],
+      ]
+    ) {
+      await assertRejects(
+        () => admin.tool('graph_query', { app, q: bad }),
+        Error,
+        good,
+      )
+      assertEquals(
+        Array.isArray(
+          JSON.parse(await admin.tool('graph_query', { app, q: good })),
         ),
         true,
       )

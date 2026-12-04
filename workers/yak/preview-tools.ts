@@ -31,7 +31,13 @@ export let tools = [worded(
       properties: {
         space: SPACE,
         app: APP,
-        path: str(PREVIEW_PATH_HELP),
+        path: str(
+          PREVIEW_PATH_HELP + ' Open the app’s style guide with style-guide/.',
+        ),
+        dark: {
+          type: 'boolean',
+          description: 'Emulate dark mode with true or light mode with false.',
+        },
         width: {
           type: 'integer',
           ...bounds(width),

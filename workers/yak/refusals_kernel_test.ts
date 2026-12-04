@@ -161,12 +161,10 @@ test('query syntax reaches its caller and reports only the grammar and position'
   ]])
 })
 
-test('graph_show names missing references only in the caller response', async () => {
-  equal(show.isError, true)
-  ok(show.content[0].text.includes(privateRef))
-  let [row] = await heard('graph_show')
-  equal(row.refusal.code, 'ShowMissing')
-  ok(!row.content.body.includes(privateRef))
+test('a graph_show miss returns an empty lookup with details only for the caller', async () => {
+  ok(!show.isError)
+  ok(show.content.at(-1).text.includes(privateRef))
+  equal(await heard('graph_show'), [])
 })
 
 test('patch context reaches its caller and is absent from refusal reports', async () => {

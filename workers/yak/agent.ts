@@ -81,8 +81,7 @@ import { ceiling, serve, unseenBlock } from './unseen.ts'
 import { appVocab, packagesOf, platformVocab } from './vocab.ts'
 import { CallError } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
-import { pageAdvice, scope, unasked } from './query-line.ts'
-import { overBudget } from '@yaks/platform/directory-pages'
+import { scope, unasked } from './query-line.ts'
 import {
   QUERY_GUIDE,
   queryProperty,
@@ -550,19 +549,6 @@ let held = (
         : await read(ctx.env, where, whole(one))
       return { answer, reduced: !!aggregate(parse(one)) }
     } catch (e) {
-      if (overBudget(e)) {
-        throw new CallError(
-          'Refused',
-          e instanceof Error ? e.message : String(e),
-          pageAdvice(
-            one,
-            said,
-            e instanceof Error && 'limit' in e && typeof e.limit == 'number'
-              ? e.limit
-              : undefined,
-          ),
-        )
-      }
       let location = at && `${at.space.slug}/${at.app.slug}`
       let hint = await queryRefusal(e, one, location)
       if (e instanceof Error && e.name == 'Unknown' && 'prop' in e) {
@@ -575,7 +561,7 @@ let held = (
           let vocab = location == META_STORE
             ? platformVocab()
             : await spoken(ctx, where)
-          let property = queryProperty(vocab, path, location)
+          let property = queryProperty(vocab, path, one, location)
           let message = hint?.message ??
             (property
               ? `unknown property: ${path} — ${property.message}`

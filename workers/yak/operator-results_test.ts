@@ -1,6 +1,4 @@
 import { equal, ok, test } from '@yaks/testing'
-import { assertRejects } from '@std/assert'
-import { CallError } from '@yaks/tools/errors'
 import { mint } from '@yaks/graph'
 import { outputView } from '@yaks/context'
 import { keepResult, readResult } from './results.ts'
@@ -178,10 +176,11 @@ test('Operator reads its own store with self beside a space and app', async () =
       await said('graph_show', { id: row }, false),
     ]
   ) ok(out.includes('Own row'), out)
-  // One neither holds is refused as the apps refuse it.
-  await assertRejects(
-    () => said('graph_show', { id: mint() }, false),
-    CallError,
-    'With self: true it reads your own store',
-  )
+  let unknown = mint()
+  let missed = await said('graph_show', { id: unknown }, false)
+  ok(missed.includes(unknown), missed)
+  ok(missed.includes('With self: true it reads your own store'), missed)
+  let ownMiss = await said('graph_show', { id: unknown }, true)
+  ok(ownMiss.includes(unknown), ownMiss)
+  ok(ownMiss.includes('Without self it reads the apps'), ownMiss)
 })

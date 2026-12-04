@@ -123,7 +123,7 @@ import { headed } from '@yaks/workerd/upgrade'
 import {
   type Args,
   type Ctx,
-  inApp,
+  inPreviewApp,
   integerIn,
   reacquire,
   refuse,
@@ -1236,9 +1236,12 @@ let released = async (
 }
 
 export let preview = async (ctx: Ctx, args: Args) => {
-  let view = viewport(args)
+  let view = {
+    ...viewport(args),
+    ...typeof args.dark == 'boolean' ? { dark: args.dark } : {},
+  }
   let path = page(args.path)
-  for (let flag of ['screenshot', 'released', 'keep']) {
+  for (let flag of ['screenshot', 'released', 'keep', 'dark']) {
     if (args[flag] != null && typeof args[flag] != 'boolean') {
       throw refuse('arguments', `${flag}: true or false`)
     }
@@ -1250,7 +1253,11 @@ export let preview = async (ctx: Ctx, args: Args) => {
     throw refuse('unavailable', 'Draft previews are not configured')
   }
   let live = args.released === true || args.draft === null
-  let { space, app, who } = await inApp(ctx, args, !live || steps.length > 0)
+  let { space, app, who } = await inPreviewApp(
+    ctx,
+    args,
+    !live || steps.length > 0,
+  )
   let keep = args.keep === true
   if (keep && (!live || !screenshot)) {
     throw refuse(

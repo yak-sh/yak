@@ -332,14 +332,14 @@ export let notMember = async (
     : []
   return new CallError(
     'access',
-    `not a member of ${space.slug}. Use app_list to find a space you can open, or ask an owner to invite you with member_add.`,
+    `not a member of ${space.slug}.`,
     (choices.length
       ? `Retry with ${choices.sort().join(' or ')} as the target. `
       : '') +
       `${await yours(
         ctx,
         seats,
-      )} To get access to ${space.slug}, ask an owner to send member_add ` +
+      )} To get access to ${space.slug}, ask an owner to invite you with member_add ` +
       JSON.stringify({
         space: space.slug,
         email: '<your sign-in email>',
@@ -350,13 +350,18 @@ export let notMember = async (
 
 // The spaces the caller holds a seat in and the next call naming one, or,
 // holding none, how to get one.
-let yours = async (ctx: Pick<Ctx, 'dir' | 'person'>, seats?: Seat[]) => {
+let yours = async (
+  ctx: Pick<Ctx, 'dir' | 'person'>,
+  seats?: Seat[],
+  direct = false,
+) => {
   let mine = seats ?? (ctx.person ? await ctx.dir.seats(ctx.person) : [])
   return mine.length
-    ? `call ${appList()} without arguments to list all your spaces, or pass ` +
-      `one of your space slugs as space. Your spaces are ${
-        listed(mine.map((s) => s.space.slug))
-      }.`
+    ? (direct
+      ? ''
+      : `call ${appList()} without arguments to list all your spaces, or pass one of your space slugs as space. `) +
+      `Your spaces are ${listed(mine.map((s) => s.space.slug))}.` +
+      (direct ? ' Pass one of these slugs as space.' : '')
     : `you are a member of no space yet. Call ${appList()} to open your own space, ` +
       'sign up at ' +
       "https://yaks.app, or accept an invitation to someone's space."
@@ -1073,6 +1078,12 @@ export let inAppFiles = (
     allowMissing,
   })
 
+/** Preview accepts the same app addresses as file reads. */
+export let inPreviewApp = (ctx: Ctx, args: Args, write: boolean) =>
+  reached(ctx, args, write, false, false, false, undefined, {
+    allowMissing: false,
+  })
+
 /** The app's data is open to its guests too. */
 export let inAppRows = (ctx: Ctx, args: Args, write = false) =>
   reached(ctx, args, write, true, false, true)
@@ -1111,7 +1122,17 @@ function reached(
   over: boolean,
   trash: boolean,
   rows: boolean,
-  advice: 'first-deploy',
+  advice: 'first-deploy' | undefined,
+  files: { allowMissing: false },
+): Promise<AppTarget>
+function reached(
+  ctx: Ctx,
+  args: Args,
+  write: boolean,
+  over: boolean,
+  trash: boolean,
+  rows: boolean,
+  advice: 'first-deploy' | undefined,
   files: { allowMissing: boolean },
 ): Promise<AppTarget | { space: Space; app: null; who: Who; store: undefined }>
 async function reached(

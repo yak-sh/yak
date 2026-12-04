@@ -1,8 +1,10 @@
 import {
+  after,
   bareLine,
   fields,
   kinded,
   limit,
+  map,
   parse,
   stringify,
   tokens,
@@ -11,7 +13,10 @@ import {
 import { projection } from '@yaks/graph/read'
 import { compile, type Extension, lit, Unsupported } from '@yaks/sql'
 import { Unknown, type Vocab } from '@yaks/vocab'
+import { CallError } from '@yaks/tools/errors'
+import type { Bundle } from '@yaks/graph'
 import type { Refusal } from '@yaks/api'
+import { overBudget } from '@yaks/platform/directory-pages'
 
 // The `.in=` rider: which app a read is scoped to. It is the platform's word,
 // not the query grammar's, so it comes off the line before any store sees it —
@@ -82,40 +87,80 @@ export let confirmedRefusal = (
 
 let queryCall = (q: string) => `graph_query ${JSON.stringify({ q })}`
 
-/** Retry the same selection and cursor with a smaller page, or return only
- * entity IDs when the rows themselves are too wide. */
-export let pageAdvice = (
-  line: string,
-  scope?: string,
-  fit?: number,
-): string => {
-  let ast = parse(line)
-  let n = ast.clauses.find((c) => c.kind == 'limit')?.n
-  let page = Math.max(
-    1,
-    Math.min(fit ?? Infinity, n == null ? 10 : Math.floor(n / 2)),
-  )
-  let clauses = ast.clauses.filter((c) => c.kind != 'limit')
-  let call = (parts: typeof ast.clauses, after = '') =>
-    queryCall(untokens([
-      stringify({ kind: 'and', clauses: parts }),
-      ...scope ? [`.in=${scope}`] : [],
-      ...after ? [after] : [],
-    ]))
-  let smaller = call([...clauses, limit(page)])
-  let compact = call([
-    ...clauses.filter((c) => c.kind != 'fields' && c.kind != 'every'),
-    fields('entity.eid'),
-    limit(page),
-  ])
-  let next = call([
-    ...clauses.filter((c) => c.kind != 'after'),
-    limit(page),
-  ], '.after=<last entity.eid>')
-  if (fit === 0) return `Read fewer fields, for example ${compact}.`
-  return `Read a smaller page with ${smaller}. If rows are still too wide, ` +
-    `read only their IDs with ${compact}. To continue the smaller page, use ${next} ` +
-    'with its last entity.eid as .after.'
+/** Recover the first page of an oversized tool read without changing its
+ * selection. If a single row is too wide, return IDs for the same query. */
+export let firstQueryPage = async (
+  requested: string,
+  read: (line: string) => Promise<Bundle[]>,
+) => {
+  try {
+    return { rows: await read(requested) }
+  } catch (error) {
+    if (!overBudget(error)) throw error
+    let { said, line } = scope(requested)
+    let ast = parse(line)
+    let budget = error as Error & { limit?: number }
+    let compact = budget.limit == 0
+    let size = ast.clauses.find((c) => c.kind == 'limit')?.n ?? 256
+    let nested = false
+    map(ast, (clause) => {
+      if (clause.kind == 'limit' && !ast.clauses.includes(clause)) nested = true
+      return clause
+    })
+    if (nested) throw error
+    let selection = ast.clauses.filter((c) => c.kind != 'limit')
+    let query = (n: number, ids: boolean, cursor?: string) => {
+      let clauses = selection.filter((c) =>
+        !(ids && (c.kind == 'fields' || c.kind == 'every')) &&
+        !(cursor && c.kind == 'after')
+      )
+      return untokens([
+        stringify({
+          ...ast,
+          clauses: [
+            ...clauses,
+            ...ids ? [fields('entity.eid')] : [],
+            limit(n),
+            ...cursor ? [after(cursor)] : [],
+          ],
+        }),
+        ...said ? [`.in=${said}`] : [],
+      ])
+    }
+    for (;;) {
+      size = Math.max(
+        1,
+        Math.min(Math.floor(size / 2), budget.limit || Infinity),
+      )
+      try {
+        let rows = await read(query(size, compact))
+        let last = rows.at(-1)?.entity.eid
+        let next = last && rows.length == size
+          ? ` Continue with ${queryCall(query(size, compact, last))}.`
+          : ''
+        return {
+          rows,
+          note:
+            `Returned the first ${rows.length} rows within the Store read budget.` +
+            (compact ? ' This page contains only entity IDs.' : '') +
+            next + ' Use .fields=component.property to request fewer fields.',
+        }
+      } catch (retry) {
+        if (!overBudget(retry)) throw retry
+        if (compact && size == 1) {
+          throw new CallError(
+            'Refused',
+            budget.message,
+            `Read fewer fields, for example ${queryCall(query(1, true))}.`,
+          )
+        }
+        if (size == 1) compact = true
+        else if (
+          retry instanceof Error && 'limit' in retry && retry.limit == 0
+        ) compact = true
+      }
+    }
+  }
 }
 
 // The app selector only names the store. Start with a bounded sample of its

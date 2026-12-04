@@ -1368,9 +1368,9 @@ let loaded = async (
       signal.throwIfAborted()
       await throttled(page, view, url)
       signal.throwIfAborted()
-      if (view.dark) {
+      if (view.dark !== undefined) {
         await page.emulateMediaFeatures([
-          { name: 'prefers-color-scheme', value: 'dark' },
+          { name: 'prefers-color-scheme', value: view.dark ? 'dark' : 'light' },
         ])
       }
       signal.throwIfAborted()
