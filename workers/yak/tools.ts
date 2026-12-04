@@ -2288,12 +2288,17 @@ let published = async (
   // as a manifest of path to the name of their bytes, those bytes pinned
   // beside them, and Cloudflare's name for the script this uploaded. The
   // app's live pointer and its move record commit together, once the
-  // declaration and the release's index sent above have landed.
-  let [, { files: pinned, index }, sourceCommit] = await Promise.all([
-    declare,
-    snapshot,
-    deferred?.sourceCommit,
-  ])
+  // declaration and the release's index sent above have landed: the record
+  // makes the release's commits meanwhile, and waits for them, and for what
+  // the index shows, only to write the rows that select it.
+  let pinned = files.manifest()
+  let view = Promise.all([declare, snapshot]).then(([, { index }]) =>
+    index && reads(mode(stagedApp.access), null)
+      ? releaseView(release, index, parsed.config)
+      : null
+  )
+  view.catch(() => {})
+  let sourceCommit = await deferred?.sourceCommit
   if (!target && message == null) {
     let live = standing.version
       ? (standing.version == head.newest ? head.files : undefined) ??
@@ -2301,9 +2306,6 @@ let published = async (
       : null
     message = changeNote(live, pinned)
   }
-  let view = index && reads(mode(stagedApp.access), null)
-    ? await releaseView(release, index, parsed.config)
-    : null
   let recording: Parameters<typeof releaseRecord> = [
     ctx.dir,
     who,
@@ -2658,7 +2660,10 @@ export let released = async (
   let taken = target || over || keep || pushed ? null : asked
   // Releases of one app take turns: each waits for the fence before it, and
   // one that took the fence or committed between this read and the take
-  // moves the row, so the take reads it again and waits behind it.
+  // moves the row, so the take reads it again and waits behind it. The row
+  // the reacquire just read is the first look: one with no fence on it is
+  // taken as it stands.
+  let looked = !!ctx.reopen
   let standing: App, fence: string
   if (deferred?.fence) {
     standing = app
@@ -2667,7 +2672,10 @@ export let released = async (
       throw refuse('conflict', 'the release hold moved; retry')
     }
   } else {for (;;) {
-      standing = await waiting(ctx.dir, space, app, who, undefined, patience)
+      standing = looked && !app.fence
+        ? app
+        : await waiting(ctx.dir, space, app, who, undefined, patience)
+      looked = false
       if (expectedVersion != null && standing.version != expectedVersion) {
         throw refuse('stale', `v${expectedVersion} is no longer live`)
       }
@@ -2713,6 +2721,16 @@ export let released = async (
   let kept = !recompile && target?.source && target.script ? target : undefined
   let release = kept?.source ?? releaseOf(space, standing)
   let reviewing = base != null && base < (standing.version ?? 0) && !confirm
+  // A draft discarded just before the fence was acquired may already have a
+  // tombstone, so it is read again while this release holds it, and its
+  // files beside it: the fence holds edits off, so the draft read here is the
+  // one this release takes. Both go beside the reacquire below, and are used
+  // only once it stands.
+  let opening = taken && openDraft(ctx.dir, standing, taken.eid)
+  let reading = kept || target || over || pushed
+    ? null
+    : c.time('staged', () => drafting(blobs, ctx.dir, standing, taken))
+  for (let read of [opening, reading]) read?.catch(() => {})
   // The fence is a directory commit. Acquire a new app and caller together;
   // none of the standing from before that commit authorizes the next phase.
   if (ctx.reopen) {
@@ -2745,21 +2763,23 @@ export let released = async (
   // `record`), so only a release that stopped short has one left to lift.
   let released = false
   try {
-    // A draft discarded just before the fence was acquired may already
-    // have a tombstone. Check it is open while this release holds it.
-    if (taken) taken = await openDraft(ctx.dir, standing, taken.eid)
+    let was = taken
+    if (opening) taken = await opening
     if (deferred && !pushed && taken?.commit != deferred.sourceCommit) {
       throw refuse('conflict', 'the pushed draft changed; retry')
     }
     // A deploy names the shas its draft holds, and a version put back that
     // kept no release names the shas its manifest does: neither reads or
-    // copies a byte to make the release. The fence above holds edits off, so
-    // the draft read here is the one this release takes.
+    // copies a byte to make the release. Its files were read by the commit
+    // the draft named before the fence; one an edit moved since is read
+    // again by the commit it names now.
     // A version put back already has its index; what it no longer serves
     // of the release it replaces is kept for the pages open on that one.
-    let drafted = kept || target || over || pushed ? null : await c.time(
-      'staged',
-      () => drafting(blobs, ctx.dir, standing, taken),
+    let drafted = reading && (
+      taken?.commit == was?.commit ? await reading : await c.time(
+        'staged',
+        () => drafting(blobs, ctx.dir, standing, taken),
+      )
     )
     let next = kept
       ? null

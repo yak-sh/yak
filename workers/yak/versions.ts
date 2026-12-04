@@ -294,7 +294,13 @@ export let releaseRecord = async (
     head?: Awaited<ReturnType<Directory['deployHead']>>
     /** A release without a fence commits only while the app stays private. */
     accessWas?: App['access']
-    view?: import('@yaks/platform/release-index').ReleaseView | null
+    /** What the release's index shows, which a caller may hand while it
+     * still lands: its commits are made meanwhile, and only the rows that
+     * select it wait for it. */
+    view?:
+      | import('@yaks/platform/release-index').ReleaseView
+      | null
+      | Promise<import('@yaks/platform/release-index').ReleaseView | null>
     batch?: ObjectBatch
   } = {},
 ) => {
@@ -376,7 +382,7 @@ export let releaseRecord = async (
         ...(app.lenses ? { lenses: app.lenses } : {}),
       },
       last_deploy: moved,
-      release_view: view,
+      release_view: await view,
       ...join === undefined ? {} : { join: { declared: join } },
       ...seeded ? { seeded: { at, version } } : {},
       $was: {
