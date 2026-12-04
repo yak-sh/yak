@@ -369,7 +369,14 @@ test('draft-only apps are listed, and a trashed one names the drafts and how to 
       run('app_files', { ...args, app: `${space.slug}/${app.slice(0, -1)}` }),
     new RegExp(`Active apps \\(closest first\\): [^.]*\\b${app}\\b`),
   ) as Error
-  ok(unknown.message.includes(JSON.stringify({ space: space.slug, app })))
+  let retry = ok(
+    /Retry with (\{[^\n]+?\})/.exec(unknown.message)?.[1],
+    unknown.message,
+  )
+  await choices(
+    () => run('app_files', { ...JSON.parse(retry), op: 'list' }),
+    ids.map((id, i) => [id, Object.keys(OWN[i])]),
+  )
   let listedSpace = unknown.message.match(/app_list\(space: '(.*?)'\)/)![1]
   let listing = () => run('app_list', { space: listedSpace })
   let spaces = (out: Awaited<ReturnType<typeof listing>>) =>
