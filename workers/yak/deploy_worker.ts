@@ -63,6 +63,8 @@ export let deployWorker = async (
   parsed: Parsed,
   compiled?: Compiled['worker'],
   clock?: Clock,
+  /** The app's bindings, when the caller asked for them ahead. */
+  asked: ReturnType<typeof bindings> = bindings(env, app),
 ) => {
   let store = storeName(space, app)
   let target = scriptOf(space, app)
@@ -73,7 +75,7 @@ export let deployWorker = async (
   let main = compiled?.source ?? config.main ?? WORKER
   // The app's bindings and whether it has a server source, read together.
   let [held, has] = await Promise.all([
-    bindings(env, app),
+    asked,
     compiled != null || read(main).then((bytes) => bytes != null),
   ])
   let worker = ''

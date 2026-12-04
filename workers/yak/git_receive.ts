@@ -143,7 +143,7 @@ let releaseSpace = async (
   let clean: (() => Promise<unknown>)[] = []
   let finish: (() => Promise<unknown>)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
-  let lookup = await ctx.dir.apps(space)
+  let lookup = await time('apps', () => ctx.dir.apps(space))
   // The release is made of what the push carried, in hand, while the push's
   // objects are stored: its files are listed from them (and the graph for
   // what it named without carrying), and only each app's own commit, made of
@@ -169,12 +169,13 @@ let releaseSpace = async (
   try {
     for (let { app, versions } of targets) {
       await refusing(app.slug, async () => {
-        let at = await reacquire(ctx, space, app)
+        let at = await time('standing', () => reacquire(ctx, space, app))
         let standing = at.app!
-        let [parent, served] = await Promise.all([
-          refAt(held(meta(ctx.env)), app.eid),
-          servedFiles(r2RawObjects(ctx.env.BLOBS), standing, ctx.env),
-        ])
+        let [parent, served] = await time('serving_files', () =>
+          Promise.all([
+            refAt(held(meta(ctx.env)), app.eid),
+            servedFiles(r2RawObjects(ctx.env.BLOBS), standing, ctx.env),
+          ]))
         let live = served
         let staged = []
         // What each version pinned, which its record waits for.
@@ -254,7 +255,7 @@ let releaseSpace = async (
     }
     // The space's ref moves only onto stored objects.
     await time('stored', () => importing)
-    let current = await reacquire(ctx, space)
+    let current = await time('reacquire', () => reacquire(ctx, space))
     await time(
       'record_push',
       () => recordPush(ctx.dir, current.who, rows, releases),

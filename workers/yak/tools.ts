@@ -73,7 +73,7 @@ import { configured, deployWorker } from './deploy_worker.ts'
 import { retirementLetter } from './durable-retirement.ts'
 import { type Config, sourceOf } from './wrangler_app.ts'
 import { compiled } from './esbuild.ts'
-import { bindingLines, boundOf } from './bindings.ts'
+import { bindingLines, bindings, boundOf } from './bindings.ts'
 import {
   bodyOf,
   broken,
@@ -1800,6 +1800,12 @@ let published = async (
   ])
   // A compile that refuses is the answer; these are read again by nobody.
   early.catch(() => {})
+  // And what the words and the worker below read that nothing before them
+  // changes: every app's words in the space, and this app's bindings.
+  let homing = homesIn(ctx, space, app.slug, app)
+  homing.catch(() => {})
+  let bound = kept ? undefined : bindings(ctx.env, app)
+  bound?.catch(() => {})
   // And the serving release's words, read before the next one is prepared,
   // which also gives a store first reached during a deploy the declaration
   // to keep on failure, and its uses beside it, for what this release stops
@@ -1949,7 +1955,7 @@ let published = async (
   // One word, one home: a word another app in the space already declares is
   // that app's, so this release records a use of it instead of planting a
   // second table, and any property it adds grows the HOME's.
-  let { said, homes } = await homesIn(ctx, space, app.slug, app)
+  let { said, homes } = await homing
   manifest = unsaid(
     declaration,
     heldWords(said.get(app.slug), meant(stored)),
@@ -2269,6 +2275,7 @@ let published = async (
           parsed,
           made.worker,
           c,
+          bound,
         ),
     )
   if (!deployed.ready) {
