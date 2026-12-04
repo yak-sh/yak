@@ -2,7 +2,9 @@
  * A column of links to one place's pages, beside the page they open: a
  * `SideNav.Link` each, the page you are on wearing `Link-on` (and, the
  * caller's, `aria-current="page"`), and a `SideNav.Rule` between groups of
- * them. A link's words are its `SideNav.Label`, beside its icon. `SideNav-rail`
+ * them. A link's words are its `SideNav.Label`, beside its `SideNav.Mark`: the
+ * slot its icon sits centered in, one width whatever the icon (a line glyph,
+ * an app's picture), so every link's words start at one place. `SideNav-rail`
  * is the column collapsed to its icons: each label is still the link's
  * accessible text, only not shown, and the caller gives each link its label
  * as a `title` too, its tooltip. Where there is no room beside the page (a
@@ -27,11 +29,12 @@ import { Icon } from './Icon.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** A side navigation. */
-export let SideNav: Part & Record<'Link' | 'Label' | 'Rule' | 'Edge', Part> =
-  block(
+export let SideNav:
+  & Part
+  & Record<'Link' | 'Mark' | 'Label' | 'Rule' | 'Edge', Part> = block(
     'nav',
     'SideNav',
-    { Link: 'a', Label: 'span', Rule: 'hr', Edge: 'aside' },
+    { Link: 'a', Mark: 'span', Label: 'span', Rule: 'hr', Edge: 'aside' },
   )
 
 /** Mark the current link across the navigation groups in `side`. */
@@ -58,10 +61,24 @@ export let sheet = (c: Colors): Sheet => ({
   SideNav_Rule: { fg: c.border2 },
 })
 
-let { Link, Label, Rule, Edge } = SideNav
+let { Link, Mark, Label, Rule, Edge } = SideNav
+
+// An app's picture as a link leads with one: a filled square wider than a
+// line glyph, which its mark holds to the glyphs' width.
+let picture = {
+  display: 'grid',
+  placeItems: 'center',
+  width: '100%',
+  aspectRatio: '1',
+  borderRadius: '.35rem',
+  background: 'var(--accent)',
+  color: 'var(--bg)',
+  fontWeight: 800,
+}
 
 /** Two groups, the page you are on in the first, one link under the
- * pointer; and a rail, the column collapsed to its icons. */
+ * pointer; links whose marks differ, an app's picture and line glyphs, their
+ * words in one column; and a rail, the column collapsed to its icons. */
 export let specimens = (): Specimen[] => [
   [
     'SideNav, Edge, Link, Link-on, Link-hover, Rule',
@@ -93,6 +110,27 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
+    'SideNav, Mark, Label',
+    h(
+      SideNav,
+      { mod: 'alone', 'aria-label': 'Apps' },
+      h(
+        Link,
+        { href: '#SideNav', mod: 'on', 'aria-current': 'page' },
+        h(Mark, {}, h('span', { style: picture }, 'R')),
+        h(Label, null, 'Recipes'),
+      ),
+      ...([['Manage', grid], ['People', users]] as const).map(([label, icon]) =>
+        h(
+          Link,
+          { href: '#SideNav' },
+          h(Mark, {}, h(Icon, { of: icon })),
+          h(Label, null, label),
+        )
+      ),
+    ),
+  ],
+  [
     'SideNav-rail, Label',
     h(
       SideNav,
@@ -107,7 +145,7 @@ export let specimens = (): Specimen[] => [
               mod: i == 0 && 'on',
               'aria-current': i == 0 ? 'page' : undefined,
             },
-            h(Icon, { of: icon }),
+            h(Mark, {}, h(Icon, { of: icon })),
             h(Label, null, label),
           )
         ),

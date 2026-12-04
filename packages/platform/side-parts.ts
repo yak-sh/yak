@@ -128,13 +128,17 @@ export let link = (at: Item) => {
       target: at.external ? '_blank' : undefined,
       rel: at.external ? 'noopener' : undefined,
     },
-    at.image
-      ? h(
-        'span',
-        { className: 'Sidebar_Icon', ...at.image.backdrop },
-        h('img', { ...at.image.image, width: 24, height: 24 }),
-      )
-      : glyph(at.icon),
+    h(
+      SideNav.Mark,
+      {},
+      at.image
+        ? h(
+          'span',
+          { className: 'Sidebar_Icon', ...at.image.backdrop },
+          h('img', { ...at.image.image, width: 24, height: 24 }),
+        )
+        : glyph(at.icon),
+    ),
     h(SideNav.Label, null, at.label),
     at.across
       ? acrossBadge('', 'Sidebar_Count', at.across.count)
@@ -168,7 +172,7 @@ let more = () =>
       'data-fit-more': '',
       hidden: true,
     },
-    glyph(Ellipsis),
+    h(SideNav.Mark, {}, glyph(Ellipsis)),
     h(SideNav.Label, { 'data-fit-label': '' }, 'More'),
   )
 

@@ -53,6 +53,14 @@
   -webkit-user-select: none;
   user-select: none;
 }
+/* The slot a link's icon sits centered in, one width whatever the icon, so
+   every link's words start at one place. */
+.SideNav_Mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+}
 .SideNav_Link:where(button) {
   width: 100%;
 }
