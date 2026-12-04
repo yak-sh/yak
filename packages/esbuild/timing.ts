@@ -4,6 +4,7 @@
 export type Phase =
   | 'install'
   | 'registry'
+  | 'shelf'
   | 'worker'
   | 'carried'
   | 'used'
@@ -25,6 +26,20 @@ export let phase = (report: Report | undefined, name: Phase) => {
   return () => {
     if (report && !finished) report(name, performance.now() - at)
     finished = true
+  }
+}
+
+/** Wall time spent in overlapping work, counted once: `report` hears each
+ * stretch from the first start to the last finish. */
+export let spans = (report?: (ms: number) => void) => {
+  let open = 0, began = 0
+  return async <T>(work: () => Promise<T>): Promise<T> => {
+    if (report && !open++) began = performance.now()
+    try {
+      return await work()
+    } finally {
+      if (report && !--open) report(performance.now() - began)
+    }
   }
 }
 

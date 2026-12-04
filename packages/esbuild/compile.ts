@@ -23,8 +23,16 @@ import { lockfile, type Pins, pins, reached, split, wanted } from './lock.ts'
 import * as npm from './npm.ts'
 import { type Answer, type Ask, dependencies } from './plan.ts'
 import { said } from './said.ts'
-import { external, flat, pack, shared, unexported } from './shared.ts'
+import {
+  external,
+  flat,
+  forget as forgetShared,
+  pack,
+  shared,
+  unexported,
+} from './shared.ts'
 import { header, phase, type Report, type Timing } from './timing.ts'
+import { type Shelves, timed } from './shelf.ts'
 import { homes } from './home.ts'
 import {
   type Catalog,
@@ -81,6 +89,7 @@ let install = async (
   catalog: Catalog,
   get?: typeof fetch,
   report?: Report,
+  shelves?: Shelves,
 ) => {
   let pkg = ask.files['package.json'] ?? null
   let ranges = dependencies(pkg)
@@ -93,7 +102,10 @@ let install = async (
     want,
     get,
     npm.REGISTRY,
-    report && ((ms) => report('registry', ms)),
+    {
+      report: report && ((ms) => report('registry', ms)),
+      shelf: shelves?.packages,
+    },
   )
   if (warnings.length) {
     throw new Error(warnings.map((w) => `npm: ${w}`).join('\n'))
@@ -245,12 +257,18 @@ export let compile = async (
   ask: Ask,
   catalog: Catalog = {},
   origin = 'https://yaks.app',
-  options: { shared?: boolean; get?: typeof fetch; timing?: boolean } = {},
+  options: {
+    shared?: boolean
+    get?: typeof fetch
+    timing?: boolean
+    shelves?: Shelves
+  } = {},
 ): Promise<Answer> => {
   let timing: Timing | undefined = options.timing
     ? {
       install: 0,
       registry: 0,
+      shelf: 0,
       worker: 0,
       carried: 0,
       used: 0,
@@ -268,6 +286,8 @@ export let compile = async (
     }
     : undefined
   let total = phase(report, 'total')
+  let shelves = options.shelves &&
+    timed(options.shelves, report && ((ms) => report('shelf', ms)))
   let done = (answer: Answer) => {
     total()
     return answer
@@ -295,7 +315,7 @@ export let compile = async (
     fs = new npm.Files(setup.files)
     Object.assign(
       answer,
-      await install(fs, ask, setup, catalog, options.get, report),
+      await install(fs, ask, setup, catalog, options.get, report, shelves),
     )
   } catch (e) {
     installing()
@@ -366,6 +386,7 @@ export let compile = async (
     try {
       let modules = await shared(fs, setup, catalog, origin, ask.pages, {
         timing: report,
+        shelves,
       })
       answer.shared = modules.files
       Object.assign(tarballs, modules.tarballs)
@@ -418,42 +439,54 @@ export let compile = async (
   return done(answer)
 }
 
+/** Forget every cache memory holds, as a container that restarts does: the
+ * shelves are what is left. */
+export let forget = (): void => {
+  npm.forget()
+  forgetShared()
+}
+
 type FetchJob = (req: Request) => Promise<Response>
 
 /** The compiler's server. Losing the esbuild subprocess interrupts the job.
- * esbuild's API reports a closed service channel without an exit reason. */
-export let serving =
-  (build: typeof compile = compile): FetchJob => async (req) => {
-    if (req.method != 'POST') return new Response('POST a job', { status: 405 })
-    let began = performance.now()
-    let { ask, catalog, origin, shared } = await req.json() as Job
-    let parsed = performance.now() - began
-    try {
-      let answer = await build(ask, catalog, origin, {
-        shared: shared === true,
-        timing: true,
-      })
-      let at = performance.now()
-      let body = JSON.stringify(answer)
-      let serialized = performance.now() - at
-      return new Response(body, {
-        headers: {
-          'content-type': 'application/json',
-          'server-timing': [
-            header(answer.timing!),
-            `compiler_parse;dur=${parsed.toFixed(3)}`,
-            `compiler_serialize;dur=${serialized.toFixed(3)}`,
-            `compiler_request;dur=${(performance.now() - began).toFixed(3)}`,
-          ].join(', '),
-        },
-      })
-    } catch (e) {
-      if (e instanceof Stopped) {
-        return new Response(e.message, { status: REPLACED })
-      }
-      throw e
+ * esbuild's API reports a closed service channel without an exit reason.
+ * `shelves` keep what it fetches and builds beyond its container. */
+export let serving = (
+  build: typeof compile = compile,
+  shelves?: Shelves,
+): FetchJob =>
+async (req) => {
+  if (req.method != 'POST') return new Response('POST a job', { status: 405 })
+  let began = performance.now()
+  let { ask, catalog, origin, shared } = await req.json() as Job
+  let parsed = performance.now() - began
+  try {
+    let answer = await build(ask, catalog, origin, {
+      shared: shared === true,
+      timing: true,
+      shelves,
+    })
+    let at = performance.now()
+    let body = JSON.stringify(answer)
+    let serialized = performance.now() - at
+    return new Response(body, {
+      headers: {
+        'content-type': 'application/json',
+        'server-timing': [
+          header(answer.timing!),
+          `compiler_parse;dur=${parsed.toFixed(3)}`,
+          `compiler_serialize;dur=${serialized.toFixed(3)}`,
+          `compiler_request;dur=${(performance.now() - began).toFixed(3)}`,
+        ].join(', '),
+      },
+    })
+  } catch (e) {
+    if (e instanceof Stopped) {
+      return new Response(e.message, { status: REPLACED })
     }
+    throw e
   }
+}
 
 let server: { fetch: FetchJob } = { fetch: serving() }
 export default server

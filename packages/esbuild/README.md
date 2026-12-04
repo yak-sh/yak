@@ -103,17 +103,19 @@ The server always includes `Answer.timing`, measured with `performance.now()` in
 the compiler process. Direct calls request it with the fourth argument
 `{timing: true}`; calls without it retain the same answer shape.
 
-`install`, `registry`, `worker`, `carried`, `used`, `groups`, `cache`, `pages`
-and `total` are milliseconds. `install` includes seeding toolkit sources and
-making the lock. `registry` is the wall time spent on registry requests and
-their bodies during installation, counted once where requests overlap. `carried`
-measures the consumer graph build and common-package analysis; `used` measures
-export trimming. `groups` measures shared-group work excluding `carried` and
-`used`; `cache` is the lookup and source-validation subset of `groups`, not
-another phase to add to it. `pages` sums all page entry builds. `hits` and
-`misses` count shared-group cache lookups, not milliseconds. A phase that did
-not run is zero; app errors retain timing for the work attempted. The timings
-contain no source text or package names.
+`install`, `registry`, `shelf`, `worker`, `carried`, `used`, `groups`, `cache`,
+`pages` and `total` are milliseconds. `install` includes seeding toolkit sources
+and making the lock. `registry` is the wall time spent on registry requests and
+their bodies during installation, counted once where requests overlap; `shelf`
+is the same for reads from the shelf (below). `carried` measures the consumer
+graph build and common-package analysis; `used` measures export trimming.
+`groups` measures shared-group work excluding `carried` and `used`; `cache` is
+the lookup and source-validation subset of `groups`, not another phase to add to
+it. `pages` sums all page entry builds. `hits` and `misses` count shared-group
+cache lookups, not milliseconds: a compile whose groups all come from one kept
+result counts one hit. A phase that did not run is zero; app errors retain
+timing for the work attempted. The timings contain no source text or package
+names.
 
 The server's `Server-Timing` header names these durations `compiler_install`,
 `compiler_worker`, and so on. `compiler_parse` measures reading and parsing the
@@ -206,23 +208,44 @@ available for retained versions and published releases. A package source's
 `new URL('./Button.css', import.meta.url)` keeps loading beside that source.
 
 The compiler retains completed shared groups under a 16 MiB cache budget across
-jobs. A cache key includes the actual catalog sources and resources, dependency
-URLs and npm pins, and cache hits validate every source file the group read; a
-claimed digest or unchanged npm manifest cannot conceal changed source bytes.
-The catalog travels with every job. Hosts need no compiler redeploy when toolkit
-packages change, and include their catalog identity in compile reuse
-fingerprints. A page's shared modules are the toolkit its compile saw, for as
-long as its output serves, so a host that wants a toolkit fix to reach output
-already made keeps what each compile was made of: `toolkits(catalog)` is each
-toolkit package's source digest and the toolkit packages it depends on, small
-enough to keep beside the catalog, and `toolkitOf(packageJson, toolkits)` is the
-digest of each one a package.json reaches. yaks.app records the latter with
-every compile and compiles a release again when a page of it is served by a
-toolkit whose digests differ (workers/yak/toolkit.ts). An absent toolkit package
-or browser export refuses compilation with the missing specifier in its error.
-App files cannot use the reserved `node_modules/` namespace, and shared builds
-read only compiler-owned package files, so an app's private source cannot enter
-public shared output.
+jobs, and every group of a compile together under another. A cache key includes
+the actual catalog sources and resources, dependency URLs and npm pins, and
+cache hits validate every source file the group read; a claimed digest or
+unchanged npm manifest cannot conceal changed source bytes. The catalog travels
+with every job. Hosts need no compiler redeploy when toolkit packages change,
+and include their catalog identity in compile reuse fingerprints. A page's
+shared modules are the toolkit its compile saw, for as long as its output
+serves, so a host that wants a toolkit fix to reach output already made keeps
+what each compile was made of: `toolkits(catalog)` is each toolkit package's
+source digest and the toolkit packages it depends on, small enough to keep
+beside the catalog, and `toolkitOf(packageJson, toolkits)` is the digest of each
+one a package.json reaches. yaks.app records the latter with every compile and
+compiles a release again when a page of it is served by a toolkit whose digests
+differ (workers/yak/toolkit.ts). An absent toolkit package or browser export
+refuses compilation with the missing specifier in its error. App files cannot
+use the reserved `node_modules/` namespace, and shared builds read only
+compiler-owned package files, so an app's private source cannot enter public
+shared output.
+
+## The shelf
+
+A container keeps its caches in memory, and loses them when it sleeps. The
+**shelf** (`./shelf.ts`) is what it keeps beyond that: a key-value door over
+HTTP, `GET` for a key's bytes (404 when there are none) and `PUT` to keep them,
+which the host answers. `serving(compile, shelves)` takes two: `packages`, for
+registry releases, whose tarball and dependencies a pinned install takes without
+asking the registry, and `builds`, for the shared-module analysis and every
+shared group of a compile, kept whole so a container that starts reads them at
+once. A tarball is used only when its bytes are the SHA-256 its release names,
+and a build only when every source it read is unchanged, as in memory.
+`serve.ts` keeps builds under a digest of the compiler's own sources and Deno's
+version, so another compiler never takes them. Puts run in the background, and a
+shelf that fails is a miss and is left alone for a minute.
+
+yaks.app's compiler Worker answers the shelf from R2 (`workers/yak/esbuild`
+`Shelf`) at a host name the container's object intercepts (`./container.ts`
+`SHELF`), and starts the container with that address in `SHELF`. A container
+started without it compiles without a shelf.
 
 ## What is compiled
 

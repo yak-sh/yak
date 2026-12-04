@@ -9,12 +9,21 @@ let PORT = 8080
 let READY = 20_000
 let POLL = 300
 
+/** Where the container reaches its shelf (./shelf.ts): a name no DNS
+ * answers, which the host intercepts. */
+export let SHELF = 'shelf.compiler'
+
+type Door = { fetch(request: Request): Promise<Response> }
+
 /** The native container operations the compiler needs. */
 export type Container = {
   readonly running: boolean
-  start(options: { enableInternet: boolean }): void
+  start(
+    options: { enableInternet: boolean; env?: Record<string, string> },
+  ): void
   setInactivityTimeout(ms: number): Promise<void>
-  getTcpPort(port: number): { fetch(request: Request): Promise<Response> }
+  getTcpPort(port: number): Door
+  interceptOutboundHttp(host: string, door: Door): Promise<void>
   monitor(): Promise<void>
 }
 
@@ -46,8 +55,14 @@ let failure = async (container: Container, error: unknown) => {
 }
 
 /** Keep the compiler warm with the runtime's idle timeout. Only a caller
- * starting or using the compiler holds its Durable Object awake. */
-export let compiler = (container: Container, now = Date.now, wait = pause) => {
+ * starting or using the compiler holds its Durable Object awake. A `shelf`
+ * answers what the container keeps beyond its life, at {@link SHELF}. */
+export let compiler = (
+  container: Container,
+  now = Date.now,
+  wait = pause,
+  shelf?: Door,
+) => {
   let prepared = false
   let opening: Promise<number | undefined> | undefined
 
@@ -79,7 +94,20 @@ export let compiler = (container: Container, now = Date.now, wait = pause) => {
   }
   let open = async () => {
     let cold = !container.running
-    if (cold) container.start({ enableInternet: true })
+    // An intercept lasts as long as the container, and is set before it
+    // starts so its first request finds it.
+    // A container whose shelf could not be reached compiles without it.
+    if (shelf) {
+      await container.interceptOutboundHttp(SHELF, shelf).catch((error) =>
+        console.error(`the compiler's shelf is out of reach: ${message(error)}`)
+      )
+    }
+    if (cold) {
+      container.start({
+        enableInternet: true,
+        ...shelf ? { env: { SHELF: `http://${SHELF}` } } : {},
+      })
+    }
     await container.setInactivityTimeout(WARM)
     await listening()
     prepared = true

@@ -19,6 +19,7 @@ import {
   packageFor,
   type Seed,
 } from './platform.ts'
+import { type Shelves, under } from './shelf.ts'
 import { phase, type Report } from './timing.ts'
 import { used } from './used.ts'
 import { initSync, parse as cjs } from 'cjs-module-lexer'
@@ -142,7 +143,7 @@ let exports = (fs: Pick<Files, 'read'>, name: string) => {
 
 // React's browser entries are CommonJS. A shared ESM needs its names declared
 // statically, including those forwarded by the package's CommonJS entry.
-let commonJS = (fs: Files, path: string): string => {
+let commonJS = (fs: Pick<Files, 'read'>, path: string): string => {
   initSync()
   let names = new Set<string>()
   let seen = new Set<string>()
@@ -200,6 +201,7 @@ let carried = async (
   catalog: Catalog,
   setup: Seed,
   timing?: Report,
+  shelves?: Shelves,
 ): Promise<Carried> => {
   let toolkits = Object.keys(setup.platform)
   let options = {
@@ -263,7 +265,7 @@ let carried = async (
       } finally {
         graph()
       }
-    })
+    }, { shelf: shelves && under(shelves.builds, 'analysis') })
   } catch (e) {
     if (e instanceof Stopped) throw e
     return { modules: {}, uses: {} }
@@ -279,14 +281,63 @@ let builds = async (
   catalog: Catalog,
   origin: string,
   pages: string[] = [],
-  options: { timing?: Report } = {},
+  options: { timing?: Report; shelves?: Shelves } = {},
 ): Promise<Shared> => {
+  let { timing, shelves } = options
   let names = Object.keys(setup.platform)
   for (let name of singletons) {
     if (fs.read(`node_modules/${name}/package.json`) != null) names.push(name)
   }
-  let npm = await carried(fs, pages, names, catalog, setup, options.timing)
+  let npm = await carried(fs, pages, names, catalog, setup, timing, shelves)
   names.push(...Object.keys(npm.modules))
+  names.sort()
+  // Every group at once, by what decides them that is not read from `fs`:
+  // the toolkit's sources as the catalog has them, not as it names them.
+  let key = await digest([
+    names,
+    npm,
+    names.map((name) => catalog[name] ?? null),
+    setup.aliases,
+    origin,
+  ])
+  return await outputs(
+    key,
+    (path) => fs.read(path),
+    (source) =>
+      grouped(
+        { read: source.read, tarball: (name) => fs.tarball(name) },
+        setup,
+        catalog,
+        origin,
+        names,
+        npm,
+        timing,
+      ),
+    {
+      shelf: shelves && under(shelves.builds, 'groups'),
+      looked: timing && ((hit, ms) => {
+        timing('cache', ms)
+        if (hit) timing('hits', 1)
+      }),
+    },
+  )
+}
+
+// What every shared group of a compile is, kept whole: a container that
+// starts takes it from the shelf in one read rather than one per group.
+let outputs = analysisCache<Shared>(16 << 20, digest)
+
+// Each group, in dependency order, from memory where its sources are
+// unchanged, or built.
+let grouped = async (
+  fs: Pick<Files, 'read' | 'tarball'>,
+  setup: Seed,
+  catalog: Catalog,
+  origin: string,
+  names: string[],
+  npm: Carried,
+  timing?: Report,
+): Promise<Shared> => {
   let has = new Set(names)
   let deps = (name: string) => {
     let pkg = JSON.parse(fs.read(`node_modules/${name}/package.json`)!)
@@ -389,7 +440,7 @@ let builds = async (
         path,
         files.read(path),
       ]))
-    let caching = phase(options.timing, 'cache')
+    let caching = phase(timing, 'cache')
     let cached = held.get(key)
     let hit
     try {
@@ -397,7 +448,7 @@ let builds = async (
     } finally {
       caching()
     }
-    options.timing?.(hit ? 'hits' : 'misses', 1)
+    timing?.(hit ? 'hits' : 'misses', 1)
     if (cached && hit) {
       held.delete(key)
       held.set(key, cached)
@@ -496,6 +547,15 @@ let builds = async (
   return result
 }
 
+/** Forget every shared group and analysis memory holds, as a container that
+ * restarts does. */
+export let forget = (): void => {
+  held.clear()
+  bytes = 0
+  analysis.clear()
+  outputs.clear()
+}
+
 /** Compile shared groups. `groups` excludes carried/used, and includes the
  * `cache` subset; the callback also reports group cache hit/miss counts. */
 export let shared = async (
@@ -504,12 +564,15 @@ export let shared = async (
   catalog: Catalog,
   origin: string,
   pages: string[] = [],
-  options: { timing?: Report } = {},
+  options: { timing?: Report; shelves?: Shelves } = {},
 ): Promise<Shared> => {
-  if (!options.timing) return await builds(fs, setup, catalog, origin, pages)
+  if (!options.timing) {
+    return await builds(fs, setup, catalog, origin, pages, options)
+  }
   let at = performance.now(), discovery = 0
   try {
     return await builds(fs, setup, catalog, origin, pages, {
+      shelves: options.shelves,
       timing: (name, value) => {
         if (name == 'carried' || name == 'used') discovery += value
         options.timing!(name, value)

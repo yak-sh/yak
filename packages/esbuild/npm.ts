@@ -7,7 +7,9 @@
 import { Gunzip } from 'fflate'
 import { maxSatisfying, valid } from 'semver'
 import { REGISTRY, sha256, type Tarball } from './home.ts'
+import { type Shelf, shelve, taken } from './shelf.ts'
 import { rooted, untar } from './tar.ts'
+import { spans } from './timing.ts'
 
 export { REGISTRY }
 
@@ -265,6 +267,15 @@ type Release = { from: Tarball; dependencies: Record<string, string> }
 // the registry which version they mean. Fetch implementations have separate
 // indexes so an injected registry cannot choose another registry's bytes.
 let releases = new WeakMap<typeof fetch, Map<string, Release>>()
+
+/** Forget every release and tarball memory holds, as a container that
+ * restarts does. */
+export let forget = (): void => {
+  held.clear()
+  sizes.clear()
+  bytes = 0
+  releases = new WeakMap()
+}
 let exact = (get: typeof fetch) => {
   let index = releases.get(get)
   if (!index) releases.set(get, index = new Map())
@@ -287,44 +298,74 @@ let resolve = (range: string, meta: Metadata) =>
     : meta['dist-tags'][range] ??
       maxSatisfying(Object.keys(meta.versions), range) ?? undefined
 
+// A release on the shelf: what it depends on, and its tarball, both named by
+// the release's registry URL and version so they are taken at once. The
+// tarball is used only when its bytes are the SHA-256 the release names.
+let named = async (key: string) => await sha256(new TextEncoder().encode(key))
+let unshelved = async (
+  shelf: Shelf | undefined,
+  key: string,
+): Promise<{ release: Release; tgz: Uint8Array<ArrayBuffer> } | null> => {
+  if (!shelf) return null
+  let name = await named(key)
+  let [release, tgz] = await Promise.all([
+    taken<Release>(shelf, `release/${name}`),
+    shelf.take(`tarball/${name}`),
+  ])
+  return release?.from && tgz && await sha256(tgz) == release.from.sha256
+    ? { release, tgz }
+    : null
+}
+let shelved = async (
+  shelf: Shelf | undefined,
+  key: string,
+  release: Release,
+  tgz: Uint8Array<ArrayBuffer>,
+) => {
+  if (!shelf) return
+  let name = await named(key)
+  shelf.put(`tarball/${name}`, tgz)
+  shelve(shelf, `release/${name}`, release)
+}
+
 /**
  * Install what `want` names, package name to version range, and what each
  * needs, one version of each name beside the others. A package `fs` already
  * holds (its package.json reads) is kept as it is. Answers what was installed,
- * as `name@version`, and a line for each package that could not be.
+ * as `name@version`, and a line for each package that could not be. A
+ * release on `shelf` is installed from it without asking the registry;
+ * `report` hears the wall time spent asking the registry.
  */
 export let install = async (
   fs: Files,
   want: Record<string, string>,
   get: typeof fetch = fetch,
   registry = REGISTRY,
-  report?: (ms: number) => void,
+  { report, shelf }: { report?: (ms: number) => void; shelf?: Shelf } = {},
 ) => {
   let installed: string[] = []
   let warnings: string[] = []
   let done = new Set<string>()
   let pending = new Map<string, Promise<void>>()
   let index = exact(get)
-  let fetching = 0, began = 0
-  let fetched = async <T>(
+  let span = spans(report)
+  let fetched = <T>(
     url: string,
     read: (response: Response) => Promise<T>,
     init: RequestInit = {},
-  ) => {
-    if (report && !fetching++) began = performance.now()
-    try {
-      return await read(
-        await get(url, { ...init, signal: AbortSignal.timeout(WAIT) }),
-      )
-    } catch (e) {
-      if ((e as Error).name != 'TimeoutError') throw e
-      throw new Error(
-        `the registry did not answer ${url} within ${WAIT / 1000}s`,
-      )
-    } finally {
-      if (report && !--fetching) report(performance.now() - began)
-    }
-  }
+  ) =>
+    span(async () => {
+      try {
+        return await read(
+          await get(url, { ...init, signal: AbortSignal.timeout(WAIT) }),
+        )
+      } catch (e) {
+        if ((e as Error).name != 'TimeoutError') throw e
+        throw new Error(
+          `the registry did not answer ${url} within ${WAIT / 1000}s`,
+        )
+      }
+    })
   let load = async (url: string, name: string, range: string) => {
     let pin = valid(range)
     let was = pin ? index.get(`${url}/${pin}`) : undefined
@@ -333,6 +374,12 @@ export let install = async (
       fs.hold(name, packed.tgz, was.from)
       remember(index, `${url}/${pin}`, was)
       return { version: pin!, dependencies: was.dependencies }
+    }
+    let pinned = pin ? await unshelved(shelf, `${url}/${pin}`) : null
+    if (pinned) {
+      fs.hold(name, pinned.tgz, pinned.release.from)
+      remember(index, `${url}/${pin}`, pinned.release)
+      return { version: pin!, dependencies: pinned.release.dependencies }
     }
     let meta = await fetched(url, async (r) => {
       if (r.ok) return await r.json() as Metadata
@@ -357,10 +404,16 @@ export let install = async (
     let key = `${url}/${version}`
     let known = index.get(key)
     let ready = known?.from.url == tarball && held.get(known.from.sha256)
+    let dependencies = release.dependencies ?? {}
     let from: Tarball
+    // A pin was looked for on the shelf before the registry was asked.
+    let kept = ready || pin ? null : await unshelved(shelf, key)
     if (ready && known) {
       fs.hold(name, ready.tgz, known.from)
       from = known.from
+    } else if (kept?.release.from.url == tarball) {
+      fs.hold(name, kept.tgz, kept.release.from)
+      from = kept.release.from
     } else {
       let tgz = await fetched(tarball, async (r) => {
         if (r.ok) return new Uint8Array(await r.arrayBuffer())
@@ -369,8 +422,8 @@ export let install = async (
       })
       from = { url: tarball, sha256: await sha256(tgz) }
       fs.hold(name, tgz, from)
+      await shelved(shelf, key, { from, dependencies }, tgz)
     }
-    let dependencies = release.dependencies ?? {}
     remember(index, key, { from, dependencies })
     return { version, dependencies }
   }

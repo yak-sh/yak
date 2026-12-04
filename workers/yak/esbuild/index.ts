@@ -6,7 +6,9 @@
 // what this answers.
 //
 // The runtime keeps the container warm while the Durable Object sleeps. A
-// compile cut short by an interrupted container is sent again.
+// compile cut short by an interrupted container is sent again. What a
+// container fetches and builds it keeps on its shelf (./shelf.ts, over R2),
+// which the next container, started cold, takes from.
 //
 // It also strips TypeScript and JSX to JavaScript for the kernel, here in the
 // Worker with no container woken: the kernel's module walk and code mode
@@ -17,11 +19,18 @@ import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
 import { strip } from '@yaks/esbuild/strip'
 import { forwarded } from '../../../packages/esbuild/forward.ts'
 import { compiler } from '../../../packages/esbuild/container.ts'
+import { type Bucket, shelving } from './shelf.ts'
 
-type Env = { COMPILER: DurableObjectNamespace<Compiler> }
+type Env = { COMPILER: DurableObjectNamespace<Compiler>; SHELF: Bucket }
+type Exports = { Shelf?: (options: { props: object }) => Fetcher }
 
 export class Compiler extends DurableObject<Env> {
-  #compile = compiler(this.ctx.container!)
+  #compile = compiler(
+    this.ctx.container!,
+    undefined,
+    undefined,
+    (this.ctx as { exports?: Exports }).exports?.Shelf?.({ props: {} }),
+  )
 
   override fetch(request: Request): Promise<Response> {
     return this.#compile(request)
@@ -29,6 +38,13 @@ export class Compiler extends DurableObject<Env> {
 
   // Consume the last alarm from a deployment that used the Containers SDK.
   override alarm() {}
+}
+
+/** The container's shelf, which the Compiler intercepts for it. */
+export class Shelf extends WorkerEntrypoint<Env> {
+  override fetch(req: Request): Promise<Response> {
+    return shelving(this.env.SHELF)(req)
+  }
 }
 
 export default class extends WorkerEntrypoint {

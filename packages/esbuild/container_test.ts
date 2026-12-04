@@ -1,19 +1,28 @@
 import { equal, test } from '@yaks/testing'
-import { compiler, type Container, KILLED, REPLACED } from './container.ts'
+import {
+  compiler,
+  type Container,
+  KILLED,
+  REPLACED,
+  SHELF,
+} from './container.ts'
 
 let host = (fetch: (req: Request) => Promise<Response>, running = false) => {
   let starts = 0, limits: number[] = [], monitored = 0
   let exit: unknown
+  let events: string[] = []
   let container: Container = {
     get running() {
       return running
     },
-    start({ enableInternet }) {
+    start({ enableInternet, env }) {
       equal(enableInternet, true)
+      events.push(`start ${JSON.stringify(env ?? {})}`)
       starts++
       running = true
     },
     setInactivityTimeout: (ms) => Promise.resolve(void limits.push(ms)),
+    interceptOutboundHttp: (host) => Promise.resolve(void events.push(host)),
     getTcpPort: (port) => {
       equal(port, 8080)
       return { fetch }
@@ -33,6 +42,7 @@ let host = (fetch: (req: Request) => Promise<Response>, running = false) => {
       exit = cause
     },
     seen: () => ({ starts, limits, monitored }),
+    events,
   }
 }
 
@@ -95,4 +105,16 @@ test('the compiler distinguishes a stopped subprocess or container from a killed
   equal((await compile(job('replaced'))).status, REPLACED)
   equal((await compile(job('killed'))).status, KILLED)
   equal(machine.seen().monitored, 2)
+})
+
+test('a container is started with its shelf already intercepted, and every new object intercepts it again', async () => {
+  let machine = host(() => Promise.resolve(new Response(null)))
+  let shelf = { fetch: () => Promise.resolve(new Response(null)) }
+  await compiler(machine.container, undefined, undefined, shelf)(job())
+  await compiler(machine.container, undefined, undefined, shelf)(job())
+  equal(machine.events, [
+    SHELF,
+    `start {"SHELF":"http://${SHELF}"}`,
+    SHELF,
+  ])
 })
