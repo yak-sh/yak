@@ -2,9 +2,9 @@
 import { equal, test } from '@yaks/testing'
 import { assertIsError, assertStringIncludes } from '@std/assert'
 import { loadVocab } from '@yaks/vocab'
-import { col, insert, select, table } from '@yaks/sql'
+import { as, col, fn, insert, render, select, table, val } from '@yaks/sql'
 import { schema } from './mod.ts'
-import { preparedDriver, preparedStore, snapshot } from './testing.ts'
+import { preparedDriver, preparedStore, snapshot, textual } from './testing.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -78,4 +78,16 @@ test('snapshots retain the fixture rows their extra statements request', () => {
   using two = retained[1]
   equal(one.query(entities), [{ eid: 'fixture' }])
   equal(two.query(entities), [{ eid: 'changed' }])
+})
+
+test('the textual engine returns a JSON expression as text', () => {
+  let db = textual()
+  let { sql, params } = render(select({
+    cols: [as(fn('json_array', val('name')), 'items')],
+  }))
+  try {
+    equal(db.run(sql, params), [{ items: '["name"]' }])
+  } finally {
+    db.close()
+  }
 })

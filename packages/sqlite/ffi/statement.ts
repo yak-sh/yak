@@ -97,9 +97,10 @@ function getColumn(
       const ptr = sqlite3_column_text(handle, i)
       if (ptr === null) return null
       const text = readCstr(ptr, 0)
+      if (!parseJson) return text
       const value = sqlite3_column_value(handle, i)
       const subtype = sqlite3_value_subtype(value)
-      if (subtype === JSON_SUBTYPE && parseJson) {
+      if (subtype === JSON_SUBTYPE) {
         try {
           return JSON.parse(text)
         } catch (_error) {

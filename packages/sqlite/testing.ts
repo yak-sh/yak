@@ -266,6 +266,9 @@ let limit = (db: Database, limits: Limits) => {
  */
 export let textual = (limits: Limits = {}, from?: Snapshot) => {
   let db = from ? copied(from).db : new Database(':memory:')
+  // A text-returning engine leaves JSON text as a string. The caller that
+  // knows what the column holds is responsible for decoding it.
+  db.parseJson = false
   limit(db, limits)
   let run = prepared(db)
   let keys = render({ t: 'pragma', name: 'foreign_keys', value: 'on' })
