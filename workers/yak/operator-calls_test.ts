@@ -937,16 +937,10 @@ test('a talking model hears the call, asks the Operator, and says its answer', a
   equal(turn.first! <= turn.answer!, true)
 })
 
-test('a talking model is told the conversation and the work as the call starts, the work again only once it changed, and answers status with its tools without asking the Operator', async () => {
-  let time = clock()
-  let work = 'Building the recipe box.'
+test('a talking model is told the conversation as the call starts, and answers status with its tools without asking the Operator', async () => {
   let failures: unknown[] = []
   let c = talkingCall(false, {
-    time,
-    glance: {
-      recent: () => Promise.resolve('They asked for a recipe box.'),
-      work: () => Promise.resolve(work),
-    },
+    recent: () => Promise.resolve('They asked for a recipe box.'),
     looks: [
       {
         name: 'apps',
@@ -964,17 +958,7 @@ test('a talking model is told the conversation and the work as the call starts, 
     report: (e) => void failures.push(e),
   })
   await until(() => c.known.length == 1)
-  equal(c.known, ['They asked for a recipe box.\n\nBuilding the recipe box.'])
-  // Moves that leave the work as it was tell nothing.
-  c.call.moved()
-  c.call.moved()
-  await time.advance(2000)
-  equal(c.known.length, 1)
-  work = 'Built the recipe box.'
-  c.call.moved()
-  await time.advance(2000)
-  await until(() => c.known.length == 2)
-  equal(c.known[1], 'Built the recipe box.')
+  equal(c.known, ['They asked for a recipe box.'])
   equal(await c.told().call('apps', '{}'), 'home/recipes')
   // A lookup that fails is reported, and the caller told it failed on our side.
   equal(
@@ -984,6 +968,27 @@ test('a talking model is told the conversation and the work as the call starts, 
   equal(failures.map((e) => (e as Error).message), ['the inbox is gone'])
   equal(c.asked, [])
   c.frame({ event: 'stop' })
+  await c.call.ended
+})
+
+test('a muted browser caller, sending only silence, starts no turn and is told nothing after the start', async () => {
+  let time = clock()
+  let c = talkingCall(false, {
+    time,
+    verbatim: true,
+    recent: () => Promise.resolve('They asked for a recipe box.'),
+  }, browserLine)
+  await until(() => c.known.length == 1)
+  // A muted microphone's frames: 40 ms of zeros each, for a minute.
+  let silence = btoa(String.fromCharCode(...new Uint8Array(1920)))
+  for (let second = 0; second < 60; second++) {
+    for (let i = 0; i < 25; i++) c.frame(silence)
+    await time.advance(1000)
+  }
+  equal(c.heard.length > 0, true)
+  equal([c.known.length, c.said, c.asked, c.noted], [1, [], [], []])
+  c.frame('end')
+  await time.advance(1000)
   await c.call.ended
 })
 

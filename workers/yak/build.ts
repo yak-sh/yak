@@ -1040,9 +1040,6 @@ export class Builder extends Durable {
             void frames.tell(session).catch((e) =>
               caught(e, { request: 'operator socket' })
             )
-            void import('./operator-calls.ts').then(({ moved }) =>
-              moved(store, session)
-            ).catch((e) => caught(e, { request: 'operator call' }))
           },
           typing: (session, text, turns) => {
             void frames.typing(session, text, turns).catch((e) =>

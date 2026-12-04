@@ -1,9 +1,9 @@
 // What a call's voice knows of the Operator it speaks for (T-145832): the
 // newest of the person's conversation, the work the Operator has going for
 // them and how far it got, what waits on them in their Updates, and their
-// apps. It is told the first two as the call starts and the work again as it
-// moves (operator-calls.ts `talking`), and looks up any of it with its status
-// tools (`looks`). All of it is read: every action stays with the Operator,
+// apps. It is told the newest of the conversation as the call starts
+// (operator-calls.ts `talking`), and looks up any of it with its status tools
+// (`looks`). All of it is read: every action stays with the Operator,
 // which the voice asks (operator-calls.ts `ASK`).
 import { line } from '@yaks/query'
 import { clockItem } from '@yaks/platform/local-time'
@@ -152,22 +152,17 @@ export let appsText = async (g: Glance) => {
     : 'They have no apps.'
 }
 
-/** What the voice is told: as the call starts, the time and the newest of
- * the conversation (`recent`) and the work (`work`), and the work again
- * whenever it moves. */
-export let glanceOf = (g: Glance) => ({
-  recent: async () => {
-    let [said, zone] = await Promise.all([recentOf(g), g.zone?.()])
-    return [
-      clockItem(zone, g.now?.()),
-      said
-        ? `The newest of your conversation with them, oldest first:\n${said}`
-        : 'They have not talked with you before.',
-    ].join('\n')
-  },
-  work: async () =>
-    `The work you have going for them, newest first:\n${await workingOf(g)}`,
-})
+/** What the voice is told as the call starts: the time and the newest of
+ * the conversation. */
+export let recentText = async (g: Glance) => {
+  let [said, zone] = await Promise.all([recentOf(g), g.zone?.()])
+  return [
+    clockItem(zone, g.now?.()),
+    said
+      ? `The newest of your conversation with them, oldest first:\n${said}`
+      : 'They have not talked with you before.',
+  ].join('\n')
+}
 
 /** A status tool of the call's voice: read-only, answered at once. */
 export type Look = {

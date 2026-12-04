@@ -83,7 +83,7 @@ import {
 import type { Operator } from './operator.ts'
 import { ownerOf } from './operator-access.ts'
 import { NOTES, receive, requestId } from './operator-channels.ts'
-import { glanceOf, type Look, looks } from './operator-glance.ts'
+import { type Look, looks, recentText } from './operator-glance.ts'
 import { settingsAt, SPACE } from './build-door.ts'
 import { settled } from './operator-persona.ts'
 import { keyed } from './platform-keys.ts'
@@ -331,9 +331,6 @@ export type Call = {
   answered: (text: string) => void
   /** whether the caller is waiting on an answer */
   waiting: () => boolean
-  /** the Operator's work for the caller moved: what the call knows of it is
-   * read again */
-  moved: () => void
   /** the call ended */
   ended: Promise<void>
   /** on a line many share, `name` began speaking */
@@ -416,9 +413,12 @@ export type Talking = Around & {
   /** the Operator's own tools, for a larger model the talking model hands
    * hard requests to on its provider's side (`BACKEND`) */
   tools?: Tools
-  /** what it is told of the Operator as the call starts, and again whenever
-   * the Operator's work moves, when that changed (operator-glance.ts) */
-  glance?: { recent: () => Promise<string>; work: () => Promise<string> }
+  /** what it is told as the call starts: the time and the newest of the
+   * conversation (operator-glance.ts `recentText`). Nothing more is pushed to
+   * it mid-call: a duplex model speaks up when told something, so it would
+   * talk over a muted, silent caller each time the work moved (T-5663); its
+   * status tools (`looks`) read how things stand when it is asked */
+  recent?: () => Promise<string>
   /** each line said on the call, the caller's or (`said`) the model's, for
    * their conversation, settled once it is kept there */
   note: (text: string, said: boolean) => Promise<void>
@@ -446,10 +446,6 @@ export let ACKS = [
   'Just a moment, please.',
   'Bear with me.',
 ]
-
-// How long a talking model's call waits, once the Operator's work moved,
-// before reading it again: the steps of a burst are told as one.
-let GLANCED = 2000
 
 // How long a caller hears nothing after their turn before an
 // acknowledgement fills it: a quick answer comes with none.
@@ -769,7 +765,6 @@ export let converse = (o: Talk): Call => {
       asked = streamed = false
     },
     waiting: () => asked,
-    moved: () => {},
     ended: c.ended,
   }
 }
@@ -815,7 +810,7 @@ let butler = (name: string, room?: string, browser = false) =>
 
 // What a turned model is told of what to answer and how it asks.
 let TURNED =
-  `Most of what a caller says is not a request, and you answer it yourself, never with the ask tool: greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; and a reaction or remark such as "that's odd" or "we still have work to do". To these say a word or two, and never ask what they meant. Half a sentence they have not finished, or an um or uh with more to come, you let go on: listen, and say nothing. Words that make no sense where they fall, such as "one" or "under the sink", are the room or the line: let them pass. While you wait for an answer, an okay or a hum needs nothing from you. You are told the newest of your conversation with them and the work you have going for them, and told the work again as it moves; your status tools (work, updates, apps, conversation) look up how things stand. A question about how things stand, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before, you answer yourself from what you were told or a status tool, at once, as nothing more than what they say. Anything else they ask with content goes to the ask tool, at once, with their request in their own words: anything they want done, found, remembered or changed, and any question your notes and status tools do not answer. Never do anything yourself: whatever is done is done through ask. Through it you can do anything they could ask of you in writing, so never say you cannot do something or have no tools: ask. Call it without a word first when the answer should come quickly. Only when it will plainly take a while, such as building or changing something, say a few words first, never the same ones twice in a row, and never speak of the tool or of anyone else doing the work. Then say what it answers, in your own voice, as briefly as it allows. Never guess what the tool would know.`
+  `Most of what a caller says is not a request, and you answer it yourself, never with the ask tool: greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; and a reaction or remark such as "that's odd" or "we still have work to do". To these say a word or two, and never ask what they meant. Half a sentence they have not finished, or an um or uh with more to come, you let go on: listen, and say nothing. Words that make no sense where they fall, such as "one" or "under the sink", are the room or the line: let them pass. While you wait for an answer, an okay or a hum needs nothing from you. You are told the newest of your conversation with them as the call starts; your status tools (work, updates, apps, conversation) look up how things stand. A question about how things stand, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before, you answer yourself from what you were told or a status tool, at once, as nothing more than what they say. Anything else they ask with content goes to the ask tool, at once, with their request in their own words: anything they want done, found, remembered or changed, and any question your notes and status tools do not answer. Never do anything yourself: whatever is done is done through ask. Through it you can do anything they could ask of you in writing, so never say you cannot do something or have no tools: ask. Call it without a word first when the answer should come quickly. Only when it will plainly take a while, such as building or changing something, say a few words first, never the same ones twice in a row, and never speak of the tool or of anyone else doing the work. Then say what it answers, in your own voice, as briefly as it allows. Never guess what the tool would know.`
 
 // What a duplex model is told of when to speak and what to hand over.
 let DUPLEX =
@@ -823,7 +818,7 @@ let DUPLEX =
 
 Interruption policy: When they talk over you with words that say something, stop at once, even mid-sentence, and listen. An okay, a hum, a laugh, or a word that makes no sense where it falls, such as "one" or "under the sink", is the room or the line: go on. Half a sentence they have not finished, or an um or uh with more to come, you let go on: listen, and say nothing.
 
-Delegation policy: Your backend is the Operator's own work, which can do anything they could ask of you in writing. Delegate at once whenever they want something done, found, remembered or changed, and for any question your notes do not answer, with no words first when the answer should come quickly. Do not delegate greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; or a reaction or remark such as "that's odd" or "we still have work to do": to these say a word or two, and never ask what they meant. Do not delegate a question about how things stand that your notes answer, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before: answer it yourself, at once. You are told the newest of your conversation with them and the work you have going for them, and told the work again as it moves. Never do anything yourself, and never say you cannot do something: delegate. Never speak of the backend or of anyone else doing the work. Say what it answers in your own voice, as briefly as it allows. Never guess what it would know.`
+Delegation policy: Your backend is the Operator's own work, which can do anything they could ask of you in writing. Delegate at once whenever they want something done, found, remembered or changed, and for any question your notes do not answer, with no words first when the answer should come quickly. Do not delegate greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; or a reaction or remark such as "that's odd" or "we still have work to do": to these say a word or two, and never ask what they meant. Do not delegate a question about how things stand that your notes answer, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before: answer it yourself, at once. You are told the newest of your conversation with them as the call starts, and your status tools say how things stand. Never do anything yourself, and never say you cannot do something: delegate. Never speak of the backend or of anyone else doing the work. Say what it answers in your own voice, as briefly as it allows. Never guess what it would know.`
 
 // What a talking model in a voice room is told of when to speak: people
 // there talk with each other as much as with it (Jeff, T-1650: "it may
@@ -1021,34 +1016,13 @@ export let talking = (o: Talking): Call => {
       ),
   }, o.hello)
   c.limit(() => talker?.say(GOODBYE))
-  // What it knows of the Operator: the conversation and the work as the
-  // call starts, then the work again a moment after it moves, when what it
-  // says changed.
-  let known = '', glancing = false
-  let work = () =>
-    o.glance!.work().then((text) => {
-      let told = text != known && !c.over()
-      known = text
-      return told ? text : ''
-    })
-  let tell = (texts: Promise<string>[]) =>
-    Promise.all(texts).then((told) => {
-      let text = told.filter(Boolean).join('\n\n')
-      if (text && !c.over()) talker?.tell(text)
-    }).catch(c.report)
-  if (o.glance) tell([o.glance.recent(), work()])
-  let moved = () => {
-    if (!o.glance || glancing || c.over()) return
-    glancing = true
-    c.later(GLANCED, () => {
-      glancing = false
-      tell([work()])
-    })
-  }
+  // What it knows of the conversation as the call starts.
+  o.recent?.().then((text) => {
+    if (text && !c.over()) talker?.tell(text)
+  }).catch(c.report)
   return {
     typed: () => {},
     paused: () => {},
-    moved,
     answered: (text) => {
       let next = pending.shift()
       asking = pending.length > 0
@@ -1096,17 +1070,6 @@ export let typed = async (
   session: string,
   text: string,
 ) => (await waitingOn(store, session))?.typed(text)
-
-/** An Operator session moved (a step landed, words were given): the call
- * its person is on, if any, reads the Operator's work again. */
-export let moved = async (
-  store: Parameters<typeof ownerOf>[0],
-  session: string,
-) => {
-  if (!live.size) return
-  let owner = await ownerOf(store, session)
-  if (owner) callOf(owner.space, owner.person)?.moved()
-}
 
 /** An Operator session's model ended a step, such as before a tool call:
  * what it wrote is said on the call waiting on it now. */
@@ -1450,7 +1413,7 @@ export let calling = async (
         activity: o.activity,
         failed: o.failed,
         looks: looked,
-        glance: glanceOf(glance),
+        recent: () => recentText(glance),
         // Behind a talking model the Operator answers with the fastest model.
         ask: asking(CALL_MODELS[0], ticket.call),
         note: (text, said) =>

@@ -7,9 +7,9 @@ import { rootOf } from './operator-root.ts'
 import { notification } from './operator-updates.ts'
 import {
   type Glance,
-  glanceOf,
   looks,
   recentOf,
+  recentText,
   updatesList,
 } from './operator-glance.ts'
 
@@ -163,29 +163,17 @@ test('a voice receives recent history with each writer preserved, including lega
   equal(text.includes('From the person:\nCheck it now.'), false)
 })
 
-test("a call's voice is told the time, the newest of the conversation, and the work under way with its step and how far it got", async () => {
-  let glance = glanceOf({
-    ...g,
-    zone: () => Promise.resolve('America/Detroit'),
-  })
+test("a call's voice is told the time and the newest of the conversation", async () => {
   equal(
-    await glance.recent(),
+    await recentText({ ...g, zone: () => Promise.resolve('America/Detroit') }),
     'The person’s current local time is Friday, November 6, 2026 at 4:04 PM GMT-05:00 (America/Detroit).\n' +
       `The newest of your conversation with them, oldest first:\n${SAID}`,
   )
   equal(
-    await glance.work(),
-    `The work you have going for them, newest first:\n${WORK}`,
-  )
-  let stranger = glanceOf({ ...g, person: crypto.randomUUID() })
-  equal(
-    [await stranger.recent(), await stranger.work()].map((t) =>
-      t.split('\n').at(-1)
+    (await recentText({ ...g, person: crypto.randomUUID() })).split('\n').at(
+      -1,
     ),
-    [
-      'They have not talked with you before.',
-      'No work has been started for them.',
-    ],
+    'They have not talked with you before.',
   )
 })
 
