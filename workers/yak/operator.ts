@@ -2103,9 +2103,7 @@ export let operating = (
         'No machine serves the person this conversation is with',
       )
     }
-    // Its model's row takes that window, so the conversation's next step
-    // compacts at half of it rather than half the window a row without one
-    // is given.
+    // Its model's row takes that window for the conversation's next step.
     await windows(g, sized)
     return forwarding({ fetch })(req)
   }
@@ -3347,6 +3345,11 @@ export let operating = (
     h: { g, fx, vocab, me, gone },
     providers: models,
     provider,
+    compactShare: (using, model) =>
+      (using?.provider == machined || using?.provider == local) &&
+        model == mine.name
+        ? 0.4
+        : undefined,
     compactWithCurrent: (using) => using?.provider == local,
     // A summary is asked of the model it answers with now (`current`), its
     // rows written where the store has not met it.

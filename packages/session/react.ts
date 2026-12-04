@@ -340,6 +340,8 @@ export type Deps = {
    * absent). The window is the model row's `model.context`, else its
    * provider's `provider.context`, else `CONTEXT` (@yaks/model). */
   compactAt?: number
+  /** A share of the window selected for one route, including cold turns. */
+  compactShare?: (using: Comp | undefined, model: string) => number | undefined
   /** A text-capable model for checkpoints, independent of the transcript model.
    * Without one, leave the history intact instead of sending a summary to an
    * arbitrary (possibly media-only) model. */
@@ -2297,7 +2299,8 @@ export let react = async (
       measured,
       fixed: Math.max(0, measured - historyWeight),
       output: req.tokens,
-      share: coldTurn ? 0.9 : deps.compactAt ?? SHARE,
+      share: deps.compactShare?.(using, modelName) ??
+        (coldTurn ? 0.9 : deps.compactAt ?? SHARE),
       media,
       resultText: deps.resultText,
       inputText: inputs,

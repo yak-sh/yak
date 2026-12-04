@@ -523,11 +523,8 @@ export let agents: {
   // What an Operator asks its person's own machine for, where they chose it
   // (operator-machine.ts): a model for each provider a machine lends, by the
   // model's own name, in the order asked. The machine says which of its
-  // providers answers each. Each window is the one the machine's provider
-  // lists for it (Codex serves GPT-6.2 Sol with a 500,000-token window):
-  // without it the conversation compacts at half the 128,000 a model with
-  // no window is given, a 30 s summary every dozen steps.
-  machine: [{ model: 'gpt-6.2-sol', context: 500_000 }],
+  // providers answers each. The box's GPT-6.2 Sol has a 1M-token window.
+  machine: [{ model: 'gpt-6.2-sol', context: 1_000_000 }],
   // Claude Code resolves this alias to the current Fable release.
   design: { model: 'fable', context: 1_000_000 },
 }

@@ -187,8 +187,7 @@ test('an admin’s turn in the space whose tunnel is theirs, once chosen, is ans
   assertEquals(t.cost, 0)
   let [provider] = await store.g.get([identityEid('provider', ['machine'])])
   assertEquals(provider.provider, { name: 'machine' })
-  // Its model's row takes the window the machine serves it with, which the
-  // conversation compacts at half of.
+  // Its model's row takes the window the machine serves it with.
   let [model] = await store.g.get([identityEid('model', [lent.model])])
   assertEquals((model.model as { context?: number }).context, lent.context)
 })
