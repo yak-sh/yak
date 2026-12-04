@@ -4,6 +4,29 @@ import { pageUpdates } from './release-page.js'
 import { reloadState } from './release-state.js'
 import { previewSheets, swapSheets } from './release-sheets.js'
 
+// The platform's store client this page runs, by the name of its bytes, as
+// its import map points the app's `api/client.js` at it (asset-url.ts
+// `imported`). A module runs once per load, so a page left open across a
+// platform deploy keeps the client it loaded, and none of the client's fixes
+// reach it until it loads again.
+let clientOf = (document, at) => {
+  let key = at.pathname + 'api/client.js'
+  for (
+    let el of document.querySelectorAll?.('script[type="importmap"]') ?? []
+  ) {
+    try {
+      let named = JSON.parse(el.textContent).imports?.[key]
+      if (typeof named == 'string') return named.split('/').at(-1)
+    } catch { /* a malformed map names no client */ }
+  }
+  return null
+}
+
+let playing = (document) =>
+  [...document.querySelectorAll?.('audio, video') ?? []].some((el) =>
+    !el.paused
+  )
+
 // Keep the app's existing socket and events as the delivery paths for updates.
 export let listen = (win, updater = pageUpdates) => {
   let { document, location } = win
@@ -152,6 +175,16 @@ export let listen = (win, updater = pageUpdates) => {
   let failed = false
   let visibleAt = -Infinity
   let box
+  // A page running an older platform client than the release check names
+  // loads again once out of sight, its fields and place kept
+  // (release-state.js). In view, or playing sound or video, it waits.
+  let loaded = clientOf(document, at)
+  let behind = false
+  let catchUp = () => {
+    if (
+      behind && document.visibilityState == 'hidden' && !playing(document)
+    ) reload('platform')
+  }
   let dismissed = (n) => {
     try {
       return win.sessionStorage.getItem(`yak-release:${door.pathname}:${n}`) ==
@@ -242,6 +275,10 @@ export let listen = (win, updater = pageUpdates) => {
       failed = res.status >= 500 || res.status == 408 || res.status == 429
       if (!res.ok) return
       let release = await res.json()
+      if (loaded && typeof release.client == 'string') {
+        behind = release.client != loaded
+        catchUp()
+      }
       if (!Number.isSafeInteger(release.version) || release.version == latest) {
         return
       }
@@ -333,6 +370,7 @@ export let listen = (win, updater = pageUpdates) => {
     check()
   }
   document.addEventListener('visibilitychange', returned)
+  document.addEventListener('visibilitychange', catchUp)
   on('online', () => {
     if (failed && document.visibilityState == 'visible') check()
   })

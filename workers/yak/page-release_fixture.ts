@@ -5,7 +5,7 @@ import { clock } from '@yaks/testing'
 export let tick = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
 }
-type Release = { version: number; reload?: string }
+type Release = { version: number; reload?: string; client?: string }
 // What the release door answers: a release, a thrown error, a status, or
 // `'stall'`, no answer until the check gives up.
 type Answer = Release | Error | number | 'stall'
@@ -32,8 +32,9 @@ class ReleaseEvent {
   ) {}
 }
 // A page mounted at `at`, opened at `href`, whose tag names its `api/` where
-// it is not under the mount.
-type Page = { at: string; href: string; api?: string }
+// it is not under the mount, and whose import map names the store `client` it
+// loaded.
+type Page = { at: string; href: string; api?: string; client?: string }
 let COOKBOOK = { at: '/cookbook/', href: 'https://ada.yaks.app/cookbook/' }
 
 export let browser = (prevent = false, page: Page = COOKBOOK) => {
@@ -86,6 +87,16 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
       },
     },
     visibilityState: 'visible',
+    querySelectorAll: (selector: string) =>
+      selector.includes('importmap') && page.client
+        ? [{
+          textContent: JSON.stringify({
+            imports: {
+              [`${page.at}api/client.js`]: `${page.at}api/${page.client}`,
+            },
+          }),
+        }]
+        : [],
     body: { prepend: (n: Element) => nodes.unshift(n) },
     createElement: node,
     addEventListener: ears,
@@ -147,5 +158,6 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     time: (n: number) => time = n,
     fire: (n: string, e = {}) => listeners[n]?.forEach((fn) => fn(e)),
     reloads: () => reloads,
+    storage,
   }
 }

@@ -133,3 +133,28 @@ test("a page whose tag names its api elsewhere asks that api of its releases and
   await tick()
   assertEquals(b.asks, ['https://yaks.app/home/api/release?version=1&hot=1'])
 })
+
+test('a page running an older store client than the platform serves loads again once out of sight', async () => {
+  let b = browser(false, {
+    at: '/cookbook/',
+    href: 'https://ada.yaks.app/cookbook/',
+    client: 'client.0123456789.js',
+  })
+  let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
+  b.result({ version: 1, client: 'client.0123456789.js' })
+  socket.fire('open')
+  await tick()
+  b.document.visibilityState = 'hidden'
+  b.fire('visibilitychange')
+  assertEquals(b.reloads(), 0)
+  b.document.visibilityState = 'visible'
+  b.fire('visibilitychange')
+  b.result({ version: 1, client: 'client.abcdefabcd.js' })
+  socket.fire('open')
+  await tick()
+  assertEquals(b.reloads(), 0)
+  b.document.visibilityState = 'hidden'
+  b.fire('visibilitychange')
+  assertEquals(b.reloads(), 1)
+  assertEquals(b.storage.get('yak-reload'), 'platform')
+})
