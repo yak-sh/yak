@@ -180,22 +180,9 @@ export let preparing = async <T>(
   repo: Pick<Repo, 'objects' | 'bytes'>,
   build: (git: ReturnType<typeof index>) => Promise<T>,
 ): Promise<T> => {
-  let pending = new Map<Eid, Bundle>()
-  let flush = async () => {
-    if (!pending.size) return
-    await repo.objects.apply([...pending.values()])
-    pending.clear()
-  }
-  let git = index({
-    read: repo.objects.read,
-    apply: async (rows) => {
-      for (let row of rows) pending.set(row.entity.eid, row)
-      if (pending.size >= 300) await flush()
-      return rows
-    },
-  }, repo.bytes)
+  let git = index(repo.objects, repo.bytes, true)
   let result = await build(git)
-  await flush()
+  await git.flush()
   return result
 }
 

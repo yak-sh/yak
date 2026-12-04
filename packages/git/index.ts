@@ -236,7 +236,11 @@ let ids = async (
  * // let head = await git.commit({ tree, author, committer, message: 'deploy 1' })
  * ```
  */
-export let index = (g: Writes, store: Blobs): Index => {
+export let index = (
+  g: Writes,
+  store: Blobs,
+  buffered = false,
+): Index & { flush: () => Promise<void> } => {
   // Stores a body we built, under its own address. A blob object's bytes are
   // already in the store under that same address, which is why this is only
   // ever called for trees and commits.
@@ -263,6 +267,48 @@ export let index = (g: Writes, store: Blobs): Index => {
     ...walk,
   ]
 
+  type Pending = {
+    oid: string
+    bytes: number
+    check: boolean
+    save: () => Bundle[] | Promise<Bundle[]>
+  }
+  let pending = new Map<string, Pending>()
+  let known = new Set<string>()
+  let held = 0
+  let publish = async () => {
+    let batch = [...pending.values()]
+    let checks = batch.filter((p) => p.check).map((p) => p.oid)
+    let found = checks.length
+      ? await g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
+      : []
+    let exists = new Set(found.map((b) => b.entity.eid))
+    let fresh = batch.filter((p) => !exists.has(p.oid))
+    let saved = new Map<string, Bundle[]>()
+    await lanes(3)(fresh, async (p) => {
+      saved.set(p.oid, await p.save())
+    })
+    let written = fresh.flatMap((p) => saved.get(p.oid)!)
+    if (written.length) await g.apply(written)
+    for (let p of batch) {
+      pending.delete(p.oid)
+      known.add(p.oid)
+      held -= p.bytes
+    }
+  }
+  let flushing: Promise<void> | undefined
+  let flush = (): Promise<void> =>
+    flushing ??= (async () => {
+      while (pending.size) await publish()
+    })().finally(() => flushing = undefined)
+  let queue = (p: Pending): void | Promise<void> => {
+    if (!known.has(p.oid) && !pending.has(p.oid)) {
+      pending.set(p.oid, p)
+      held += p.bytes
+    }
+    if (pending.size >= 100 || held >= 8 * 1024 ** 2) return flush()
+  }
+
   let write = async (
     oids: Oids,
     type: Kind,
@@ -270,16 +316,28 @@ export let index = (g: Writes, store: Blobs): Index => {
     walk: Bundle[] = [],
     body256?: Uint8Array<ArrayBuffer>,
   ): Promise<Oids> => {
+    let save = async () => {
+      let [sha] = await Promise.all([
+        put(body),
+        body256 ? put(framed(type, body256)) : undefined,
+      ])
+      return rows(oids, type, body.length, sha, walk)
+    }
+    if (buffered) {
+      await queue({
+        oid: oids.oid,
+        bytes: body.length + (body256?.length ?? 0),
+        check: true,
+        save,
+      })
+      return oids
+    }
     // The object and its links are one atomic graph write. Its digest names
     // immutable bytes, so finding it also means its keys and links stand.
     if ((await g.read(line`.${GITOBJ}&.entity.eid=${oids.oid}`)).length) {
       return oids
     }
-    let [sha] = await Promise.all([
-      put(body),
-      body256 ? put(framed(type, body256)) : undefined,
-    ])
-    await g.apply(rows(oids, type, body.length, sha, walk))
+    await g.apply(await save())
     return oids
   }
 
@@ -311,9 +369,22 @@ export let index = (g: Writes, store: Blobs): Index => {
         )
       }
       if (fresh.length) {
-        await g.apply(
-          fresh.flatMap(({ sha, size, oids }) => rows(oids, 'blob', size, sha)),
-        )
+        if (buffered) {
+          for (let { sha, size, oids } of fresh) {
+            await queue({
+              oid: oids.oid,
+              bytes: 0,
+              check: false,
+              save: () => rows(oids, 'blob', size, sha),
+            })
+          }
+        } else {
+          await g.apply(
+            fresh.flatMap(({ sha, size, oids }) =>
+              rows(oids, 'blob', size, sha)
+            ),
+          )
+        }
         for (let { sha, oids } of fresh) out.set(sha, oids)
       }
     }
@@ -393,6 +464,7 @@ export let index = (g: Writes, store: Blobs): Index => {
   // child ids in their own format. Read one object row, then bytes, regardless
   // of how many unchanged entries the directory contains.
   let readChildren = async (tree: Oids): Promise<Child[]> => {
+    if (pending.has(tree.oid)) await flush()
     let [row] = await g.read(line`.${GITOBJ}&?${BLOB}&.entity.eid=${tree.oid}`)
     let sha = String((row?.[BLOB] as Comp)?.sha ?? '')
     let body = sha && await store.get(sha)
@@ -458,6 +530,7 @@ export let index = (g: Writes, store: Blobs): Index => {
   }
 
   return {
+    flush,
     receive,
     blob,
     tree,
