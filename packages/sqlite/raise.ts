@@ -74,6 +74,13 @@ let names = (node: unknown, into: Set<string>): Set<string> => {
   return into
 }
 
+let mentioned = new WeakMap<Stmt, ReadonlySet<string>>()
+let mentions = (stmt: Stmt): ReadonlySet<string> => {
+  let found = mentioned.get(stmt)
+  if (!found) mentioned.set(stmt, found = names(stmt, new Set()))
+  return found
+}
+
 // A store's own schema and what its host keeps beside it, as one list per
 // vocabulary, read overrides, file and host list: a Vocab is a value nobody
 // mutates once loaded, so a process works out what rests on what once.
@@ -130,7 +137,7 @@ export let rests = (vocab: Vocab, stmts: readonly Stmt[]): string[][] => {
     let made = s.t.startsWith('create ') && 'name' in s ? s.name : null
     // A component's own table rests on itself.
     if (made != null && lazy(vocab, made)) found.add(made)
-    for (let n of names(s, new Set())) {
+    for (let n of mentions(s)) {
       if (lazy(vocab, n)) found.add(n)
       let maker = makers.get(n)
       if (n != made && maker != null) { for (let c of of(maker)) found.add(c) }
@@ -254,7 +261,10 @@ let unmade = (
     s.t.startsWith('create ') && 'name' in s ? s.name : null
   let alone = stmts.filter((s, i) => !on[i].length && made(s) != null)
   if (!alone.length) return []
-  let named = names(raised, new Set())
+  let named = new Set<string>()
+  for (let stmt of raised) {
+    for (let name of mentions(stmt)) named.add(name)
+  }
   let held = new Set(catalogue(driver).map((o) => o.name))
   return alone.filter((s) => named.has(made(s)!) && !held.has(made(s)!))
 }
