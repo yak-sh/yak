@@ -393,13 +393,20 @@ export let pageRow = (space: string, ask: string, c: Connections): Bundle => ({
   connectionsPage: { ...c, space, ask },
 })
 
+// One row reads as one page, so a page drawn from it is known unchanged.
+let pages = new WeakMap<object, Connections>()
+
 /** What the page is drawn from, if `rows` hold it. */
 export let pageOf = (rows: Bundle[]): Connections | undefined => {
   let row = rows.find((r) => r.connectionsPage)?.connectionsPage as
     | (Connections & { space: string; ask: string })
     | undefined
   if (!row) return undefined
-  let { space: _, ask: __, ...c } = row
+  let c = pages.get(row)
+  if (!c) {
+    let { space: _, ask: __, ...page } = row
+    pages.set(row, c = page)
+  }
   return c
 }
 

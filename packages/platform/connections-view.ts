@@ -1390,6 +1390,60 @@ export let holds = (c: Connections, opened: string): boolean =>
   !!c.trash?.some((one) => retainedKey(one) == opened) ||
   [c.asked, ...c.built].some((i) => i?.name == opened)
 
+// An MCP server's OAuth connection supplies its grant. The server owns its
+// card and dialog, including links from agents that name the credential.
+let serverOf = (c: Connections, one: Shown) =>
+  c.mcp?.servers.find((s) =>
+    s.connection == one.eid || mcpKey(s) == one.integration
+  )
+let integrationsOf = (c: Connections) =>
+  c.list.filter((one) => !serverOf(c, one))
+// A connection's dialog is named by its service, or by its eid when the
+// space holds more than one of that service.
+let keyIn = (integrations: Shown[], one: Shown) =>
+  integrations.filter((c) => c.integration == one.integration).length > 1
+    ? one.eid
+    : one.integration
+// A detail read can carry a catalog description of a service the page
+// already holds. Its link opens the connection with its own controls.
+let offersOf = (c: Connections) => {
+  let names = new Set(c.list.map((one) => one.integration))
+  return [c.asked, ...c.built].filter((i): i is Offered =>
+    !!i && !names.has(i.name)
+  )
+}
+
+/** Which of the dialog's bodies `opened` shows, by its `data-key`, and what
+ * the dialog is called while it shows it: what a press opens without
+ * drawing the page again (./connections-browser.ts). The page has no such
+ * body when `opened` is something `c` does not hold. */
+export let chosen = (
+  c: Connections,
+  opened: string | null,
+): { key: string | null; label: string } => {
+  let integrations = integrationsOf(c)
+  let open = opened
+    ? c.list.find((one) => one.eid == opened || one.integration == opened)
+    : undefined
+  let offered = opened ? offersOf(c).find((i) => i.name == opened) : undefined
+  let server = c.mcp?.servers.find((s) => mcpKey(s) == opened) ??
+    (open && serverOf(c, open))
+  let key = server
+    ? mcpKey(server)
+    : offered?.name ?? (open && keyIn(integrations, open)) ??
+      (opened && c.borrowed.find((b) => b.eid == opened)?.eid) ?? opened
+  return {
+    key,
+    label: offered
+      ? `Connect ${offered.face.title}`
+      : key == NEW_MCP
+      ? 'Add an MCP server'
+      : key == CUSTOM_CONNECTION
+      ? 'Add an API key'
+      : 'Manage connection',
+  }
+}
+
 /** The Connections page of `view`'s space, drawn from `c`, its one dialog
  * showing what `opened` names: a connection by its eid or its service's name,
  * a loan, an MCP server (`mcp:<id>`), or a service to connect; by default
@@ -1558,11 +1612,7 @@ export let connectionsView = (
       one.status == 'connected' && !one.failed && !one.each
     )
   let servers = c.mcp?.servers ?? []
-  // An MCP server's OAuth connection supplies its grant. The server owns its
-  // card and dialog, including links from agents that name the credential.
-  let serverFor = (one: Shown) =>
-    servers.find((s) => s.connection == one.eid || mcpKey(s) == one.integration)
-  let integrations = c.list.filter((one) => !serverFor(one))
+  let integrations = integrationsOf(c)
   // What agents asked for and nobody connected: an app's ask, never the
   // space's side of an ask each person answers with their own.
   let working = (one: Shown) => one.status == 'connected' && !one.failed
@@ -1572,16 +1622,7 @@ export let connectionsView = (
   // Within a group, one that needs reconnecting comes before the connected.
   let rest = integrations.filter((one) => !started(one))
     .toSorted((a, b) => +working(a) - +working(b))
-  // The one the page was opened on, drawn whole: a connection, a loan, a
-  // server, or a service to add.
-  let open = opened
-    ? c.list.find((one) => one.eid == opened || one.integration == opened)
-    : undefined
-  let loan = opened ? c.borrowed.find((b) => b.eid == opened) : undefined
-  let keyOf = (one: Shown) =>
-    integrations.filter((c) => c.integration == one.integration).length > 1
-      ? one.eid
-      : one.integration
+  let keyOf = (one: Shown) => keyIn(integrations, one)
   let manage = (key: string) => opening(action, key)
   let shown = (one: Shown) =>
     card(
@@ -1765,18 +1806,8 @@ export let connectionsView = (
       close,
     )
   }
-  // A detail read can carry a catalog description of a service the page
-  // already holds. Its link opens the connection with its own controls.
-  let names = new Set(c.list.map((one) => one.integration))
-  let offers = [c.asked, ...c.built].filter((i): i is Offered =>
-    !!i && !names.has(i.name)
-  )
-  let offered = opened ? offers.find((i) => i.name == opened) : undefined
-  let server = servers.find((s) => mcpKey(s) == opened) ??
-    (open && serverFor(open))
-  let named = server
-    ? mcpKey(server)
-    : offered?.name ?? (open && keyOf(open)) ?? loan?.eid ?? opened
+  let offers = offersOf(c)
+  let pick = chosen(c, opened)
   let additions: [string, ReactElement<Record<string, unknown>>][] = c.on
     ? [
       [
@@ -1876,7 +1907,7 @@ export let connectionsView = (
       ]),
     ])
   }
-  let selected = bodies.find(([k]) => k == named)
+  let selected = bodies.find(([k]) => k == pick.key)
   let showing = selected?.[0]
   let missing = opened && opened == c.open && !selected
   // Every body is kept in the page, showing only while opened, so what is
@@ -1888,22 +1919,16 @@ export let connectionsView = (
       'aria-modal': true,
       id: 'connect',
       'data-modal-key': showing,
-      'aria-label': offered
-        ? `Connect ${offered.face.title}`
-        : showing == NEW_MCP
-        ? 'Add an MCP server'
-        : showing == CUSTOM_CONNECTION
-        ? 'Add an API key'
-        : 'Manage connection',
+      'aria-label': showing ? pick.label : 'Manage connection',
     },
-    selected
-      ? h(Modal.Backdrop, {
-        href: closing,
-        'data-modal-close': '',
-        tabIndex: -1,
-        'aria-label': 'Close connection details',
-      })
-      : null,
+    // Drawn while closed too, so a press opens a body without drawing the
+    // dialog again.
+    h(Modal.Backdrop, {
+      href: closing,
+      'data-modal-close': '',
+      tabIndex: -1,
+      'aria-label': 'Close connection details',
+    }),
     bodies.map(([k, body]) =>
       cloneElement(body, {
         key: k,
@@ -1953,7 +1978,7 @@ export let connectionsView = (
       missing
         ? h(
           ErrorNotice,
-          null,
+          { 'data-connections-missing': '' },
           'The requested connection is unavailable. Choose a connection below.',
         )
         : null,

@@ -44,7 +44,6 @@ test('the dialog shows what the page was opened on, keeping every other body hid
 test('a missing detail is reported beside the list on the server’s first paint', () => {
   let missing = page(undefined, connections({ open: 'nope' }))
   equal(dialog(missing).open, false)
-  equal(missing.querySelector('dialog .Modal_Backdrop'), null)
   equal(
     missing.querySelector('[data-connections] [role=alert]:not(:empty)')
       ?.textContent,

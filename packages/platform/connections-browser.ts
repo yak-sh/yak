@@ -46,6 +46,7 @@ import {
   sentOf,
 } from './connections-page.ts'
 import {
+  chosen,
   type ConnectionsView,
   connectionsView,
   holds,
@@ -94,6 +95,15 @@ let modal = (dialog: HTMLDialogElement) => {
   }
 }
 
+// Show the dialog over the page while it is open, or put it away.
+let shown = (dialog: HTMLDialogElement | null, opening: boolean) => {
+  if (!opening && dialog?.open) dialog.close()
+  if (opening && dialog && !modal(dialog)) {
+    if (dialog.open) dialog.close()
+    dialog.showModal()
+  }
+}
+
 /** Draw `root` again from `c`, its dialog open on `opened`. */
 export let drawConnections = (
   root: HTMLElement,
@@ -107,14 +117,35 @@ export let drawConnections = (
     fragment(doc, connectionsView(view, c, opened)),
   )
   let opening = !!next.querySelector('#connect[open]')
-  let dialog = root.querySelector<HTMLDialogElement>('#connect')
-  if (!opening && dialog?.open) dialog.close()
+  if (!opening) shown(root.querySelector('#connect'), false)
   morph(root, next, KEPT)
-  dialog = root.querySelector<HTMLDialogElement>('#connect')
-  if (opening && dialog && !modal(dialog)) {
-    if (dialog.open) dialog.close()
-    dialog.showModal()
-  }
+  shown(root.querySelector('#connect'), opening)
+}
+
+/** Open `root`'s dialog on `opened` as drawn from `c`, or close it, by
+ * showing the one body of the many already drawn: what a press on a card
+ * does, where drawing the page again redraws thousands of nodes to change
+ * a few. False when the page holds no body for it, which only drawing the
+ * page again can add. */
+export let chooseConnection = (
+  root: HTMLElement,
+  c: Connections,
+  opened: string | null,
+): boolean => {
+  let dialog = root.querySelector<HTMLDialogElement>('#connect')
+  if (!dialog) return false
+  let { key, label } = opened ? chosen(c, opened) : { key: null, label: '' }
+  let bodies = [...dialog.children].filter((b) => b.hasAttribute('data-key'))
+  let body = key ? bodies.find((b) => b.getAttribute('data-key') == key) : null
+  if (key && !body) return false
+  for (let b of bodies) b.toggleAttribute('hidden', b != body)
+  if (body) dialog.setAttribute('data-modal-key', key!)
+  else dialog.removeAttribute('data-modal-key')
+  dialog.setAttribute('aria-label', body ? label : 'Manage connection')
+  root.querySelector('[data-connections]')?.toggleAttribute('inert', !!body)
+  root.querySelector('[data-connections-missing]')?.remove()
+  shown(dialog, !!body)
+  return true
 }
 
 /** Keep the Connections view `root` drawn from `graph`, following the
@@ -141,6 +172,8 @@ export let bindConnections = (
     drawn(view.person, root)?.rows ?? [],
   )
   let watch: ReturnType<typeof graph.watch> | undefined
+  // What the page was drawn from last.
+  let drew: { c: Connections; ask: string } | undefined
   let off = () => {}
   let icons = new Map<HTMLElement, () => void>()
   let icon = () => {
@@ -188,7 +221,13 @@ export let bindConnections = (
     } else if (!key && ask != base) {
       asking(base)
     }
-    drawConnections(root, { ...view, ask: askOf(search) }, held, key ?? null)
+    // A press that moves only the hash shows one of the bodies drawn.
+    let asked = askOf(search)
+    let same = drew?.c == held && drew.ask == asked
+    if (!same || !chooseConnection(root, held, key ?? null)) {
+      drawConnections(root, { ...view, ask: asked }, held, key ?? null)
+    }
+    drew = { c: held, ask: asked }
     showError(
       root.querySelector('[data-connections-status]'),
       watch?.refused

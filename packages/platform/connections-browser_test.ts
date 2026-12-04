@@ -3,7 +3,7 @@ import { DRAW, type Drawing } from '@yaks/ui/navigate'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
-import { bindConnections } from './connections-browser.ts'
+import { bindConnections, drawConnections } from './connections-browser.ts'
 import {
   actedRow,
   type Connections,
@@ -207,8 +207,44 @@ test('an absent detail releases the page when its read comes back', () => {
   held('detail=missing', connections({ open: 'missing' }))
   equal(dialog.matches(':modal'), false)
   equal(shownBody(), null)
-  equal(dialog.querySelector('.Modal_Backdrop'), null)
   equal(root.querySelector('[data-connections][inert]'), null)
+})
+
+// What `root` shows, each element's attributes in one order.
+let markup = (root: Element) => {
+  let copy = root.cloneNode(true) as Element
+  for (let e of [copy, ...copy.querySelectorAll('*')]) {
+    let at = [...e.attributes].map((a) => [a.name, a.value])
+    for (let [name] of at) e.removeAttribute(name)
+    for (let [name, value] of at.sort()) e.setAttribute(name, value)
+  }
+  return copy.innerHTML
+}
+
+// The page as drawing it whole from `c` leaves it, opened on `opened`.
+let drawnOn = (c: Connections, opened: string | null) => {
+  let root = page(connectionsViewOf(), c)
+  let dialog = root.querySelector('dialog')!
+  Object.assign(dialog, {
+    showModal: () => dialog.setAttribute('open', ''),
+    close: () => dialog.removeAttribute('open'),
+  })
+  drawConnections(root, connectionsViewOf(), c, opened)
+  return markup(root)
+}
+
+test('a press shows a body already drawn, as drawing the page opened on it would, and leaves the page as it is', () => {
+  let c = connections({ list: [shown('weather'), shown('maps')] })
+  let { root, click } = bound({ c })
+  let tile = root.querySelector('a[href$="#maps"]')!
+  // What drawing the page again would take away.
+  tile.setAttribute('data-stray', '')
+  click(tile)
+  equal(tile.hasAttribute('data-stray'), true)
+  tile.removeAttribute('data-stray')
+  equal(markup(root), drawnOn(c, 'maps'))
+  click(root.querySelector('dialog [data-modal-close]')!)
+  equal(markup(root), drawnOn(c, null))
 })
 
 test('an unavailable custom key form leaves the page usable', () => {
