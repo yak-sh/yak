@@ -32,9 +32,9 @@ the row.
 
 - Every write returns its draft id. Use `draft: '<id>'` to choose among several
   open drafts. With `draft` omitted, the tool selects this conversation's only
-  current draft, or the app's only current draft. The read and history
-  operations prefer this conversation's most recently edited current draft. If
-  the choice is ambiguous, the tool lists draft ids, author sessions, changed
+  current draft, or the app's only current draft. After the first release, read
+  and history prefer this conversation's most recently edited current draft. If
+  the choice is ambiguous, the tool lists draft ids, authors, ages, changed
   paths and calls to inspect them. With no current draft, a read sees the live
   files and a write opens a draft.
 - A release of a draft leaves behind every draft opened before it and not

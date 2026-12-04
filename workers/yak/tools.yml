@@ -245,6 +245,10 @@ app_files:
           done: 'Restored %{path}'
   description: >-
     Write, read and change an app's code, configuration and interface assets.
+    Before the first release, omit draft to use this conversation's only
+    current draft or the app's only current draft. If several are open and
+    this conversation does not hold exactly one, the refusal gives each draft's
+    ID, author and age. Retry with the chosen ID as draft.
     Find the app's manifest at vocab.json or vocab.yml in the app root, if it
     has one. When both exist, vocab.yml is used.
     Keep photos, PDFs, archives and other source data in uploads at ./api/blob.
@@ -286,8 +290,8 @@ app_files:
     drafts are open.
     Pass draft with an open draft id to pick a specific draft. Without one,
     the tool uses this conversation's only current draft or the app's only
-    current draft. Read and history prefer this conversation's most recently edited
-    current draft. When the choice is still ambiguous, op: list shows the live files if
+    current draft. After the first release, read and history prefer this
+    conversation's most recently edited current draft. When the choice is still ambiguous, op: list shows the live files if
     released and names the open draft IDs. With none open, reads see the live files and
     writes open a draft. Released or discarded draft ids are closed. Use
     an open id, or write without draft to open a new one when none are open.
@@ -516,6 +520,9 @@ app_preview:
     Open a page of the app in a browser on Cloudflare. Pass an open draft id
     to preview that draft privately before app_deploy. Omit draft to show
     this conversation's only current draft or the app's only current draft.
+    Before the first release, if several drafts are open and this conversation
+    does not hold exactly one, the refusal gives each draft's ID, author and
+    age. Retry with the chosen ID as draft.
     When no current draft is open, the preview shows the released app at its
     own address with its live data and says so. Pass draft: null or
     released: true to open the released app directly. To check a new release,
@@ -547,8 +554,9 @@ app_preview:
     {{render}} seconds to load and be captured and {{step}} more for each
     step, {{most}} seconds at most; wait and wait steps get time of their own
     besides. A selector step waits up to {{find}} seconds for a visible match.
-    If it expires, the refusal names the step and describes the rendered page
-    with its path, title, visible landmarks, and any errors the browser captured.
+    If it expires, the refusal names the step and shows the visible controls,
+    their selectors, and page IDs where available, alongside the path, title,
+    landmarks and browser errors after any earlier steps ran.
     To read the page before choosing a step, send steps: [{wait: 0}] and
     screenshot: false. A released preview of a private
     app signs the browser in as you. Steps on a release can change live data.

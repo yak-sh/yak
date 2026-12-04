@@ -1111,6 +1111,7 @@ let shownDraft = async (
   ctx: Ctx,
   space: Space,
   app: App,
+  who: Who,
   asked: unknown,
   options: Args = {},
 ) => {
@@ -1128,13 +1129,12 @@ let shownDraft = async (
         ...(draft == null ? { steps: undefined } : {}),
       })
     }`
-  let who = ctx.entered?.who
   return await toolDraft(
     retry,
     asked,
     ctx.env.CLOCK,
     undefined,
-    who && ownBy(who),
+    ownBy(who),
     { retry: retry(null) },
   )(
     ctx.dir,
@@ -1193,7 +1193,7 @@ let preparedDraft = async (
     space = now.space
     app = now.app!
     who = now.who
-    of = (await shownDraft(ctx, space, app, of.eid, args))!
+    of = (await shownDraft(ctx, space, app, who, of.eid, args))!
   }
 }
 
@@ -1468,7 +1468,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
   let of = live ? null : await previewStage(
     ctx,
     'preview_shown',
-    () => shownDraft(ctx, space, app, args.draft, args),
+    () => shownDraft(ctx, space, app, who, args.draft, args),
   )
   if (!of && !app.version) {
     throw refuse(

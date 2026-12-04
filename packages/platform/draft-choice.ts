@@ -99,6 +99,7 @@ export let draftOptions = (
   drafts: { draft: AppDraft; writes?: Write[]; own?: boolean }[],
   retry: Retry,
   now: number,
+  authors?: ReadonlyMap<string, string>,
 ) =>
   drafts.map(({ draft, writes, own }) => {
     let first = writes?.reduce<string | null>(
@@ -106,9 +107,11 @@ export let draftOptions = (
       null,
     )
     let age = relative(draft.at ?? first, now) || 'age unknown'
-    let author = draft.via
-      ? `author session ${draft.via}`
-      : 'no author session recorded'
+    let name = draft.by && (authors?.get(draft.by) ?? draft.by)
+    let author = [
+      name ? `by ${name}` : '',
+      draft.via ? `author session ${draft.via}` : '',
+    ].filter(Boolean).join(' · ') || 'author unknown'
     let base = draft.base == null ? 'no base release' : `base v${draft.base}`
     let changed = writes &&
       (draftPaths(writes).join(', ') || 'no files changed')
@@ -229,6 +232,7 @@ export let restoreDrafts = (
 type History<A> = {
   draftRelease: (app: A, draft: string) => Promise<number | null>
   written: (app: A, draft: string) => Promise<Write[]>
+  writers: (ids: string[]) => Promise<ReadonlyMap<string, string>>
 }
 
 /** The draft app_files and app_preview use, reading history for recovery and
@@ -259,7 +263,7 @@ async <A extends App, D extends AppDraft>(
     if (!held) writes.set(draft.eid, held = history.written(app, draft.eid))
     return held
   }
-  if (!asked && live?.latestOwn && own.length > 1) {
+  if (!asked && app.version && live?.latestOwn && own.length > 1) {
     let edits = await Promise.all(own.map(async (draft) => ({
       draft,
       at: editedAt(draft, await written(draft)) ?? '',
@@ -272,18 +276,19 @@ async <A extends App, D extends AppDraft>(
     ...open.filter((d) => !owns?.(d)),
     ...drafts.filter((d) => d.behind),
   ]
-  let [released, options] = await Promise.all([
+  let [released, options, authors] = await Promise.all([
     asked ? history.draftRelease(app, asked) : null,
     Promise.all(ranked.map(async (draft) => ({
       draft,
       own: owns?.(draft),
       writes: await written(draft),
     }))),
+    history.writers(ranked.flatMap((d) => d.by ? [d.by] : [])),
   ])
   let replacement = released != null && pick(drafts, undefined, owns)
   let choices = options.length
     ? (replacement ? `Current draft: ${replacement.eid}.\n` : '') +
-      `${hint}\n${draftOptions(options, retry, clock.now())}`
+      `${hint}\n${draftOptions(options, retry, clock.now(), authors)}`
     : 'There are no open drafts. Omit draft to read live files with app_files. ' +
       WRITE_DRAFT
   let next = app.version && live?.retry

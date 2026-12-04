@@ -19,7 +19,7 @@ let runtime = platform(SECRET)
 let { env } = { ...runtime, ...lifecycleStores(runtime.env) }
 let { dir, space } = await seeded(env, 'public', runtime.dir)
 await dir.stamp({
-  entities: [{
+  entities: [{ entity: { eid: ADA }, doc: { title: 'Ada' } }, {
     entity: { eid: space.eid },
     comp: { tier: 'plus', by: ADA, reason: 'Draft tool test fixture' },
   }],
@@ -297,10 +297,10 @@ test("an app with a live version keeps what live holds in every draft, and each 
 
 test("files select this session's only current draft among other sessions' drafts", async () => {
   let app = await made('session-draft')
-  let who = (instrument: string): Ctx['who'] => ({
+  let who = (instrument: string) => ({
     person: ADA,
     agent: 'Claude',
-    via: 'oauth',
+    via: 'oauth' as const,
     instrument,
   })
   let alice = who(crypto.randomUUID())
@@ -323,19 +323,41 @@ test("files select this session's only current draft among other sessions' draft
       undefined,
       alice,
     )
+  let preview = (caller: Ctx['who'], draft?: string) =>
+    run(
+      'app_preview',
+      { app, screenshot: false, draft },
+      undefined,
+      caller,
+    )
   equal((await read()).value?.content, 'updated')
   equal((await read(b)).value?.content, 'other session')
+  equal((await preview(alice)).value?.draft, a)
+  equal((await preview(bob)).value?.draft, b)
 
   let c = (await write('second draft', alice, 'new')).value?.draft as string
   equal((await read(c)).value?.content, 'second draft')
   equal((await read(a)).value?.content, 'updated')
-  let refusal = await choices(
-    () => write('unaddressed edit', alice),
-    [a, b, c].map((id) => [id, ['index.html']]),
-  )
-  let option = (id: string) =>
-    refusal.split('\n').findIndex((line) => line.startsWith(`- ${id}`))
-  ok(option(a) < option(b) && option(c) < option(b), refusal)
+  for (
+    let call of [
+      () => write('unaddressed edit', alice),
+      () => read(),
+      () => preview(alice),
+      () => preview(who(crypto.randomUUID())),
+    ]
+  ) {
+    let refusal = await choices(
+      call,
+      [a, b, c].map((id) => [id, ['index.html']]),
+    )
+    let option = (id: string) =>
+      refusal.split('\n').find((line) => line.startsWith(`- ${id}`))!
+    ok(
+      option(a).includes('by Ada') && option(a).includes(alice.instrument),
+      refusal,
+    )
+    ok(option(b).includes(bob.instrument), refusal)
+  }
 })
 
 test('an implicit file read picks the latest edit among the caller’s drafts', async () => {
@@ -363,6 +385,7 @@ test('an implicit file read picks the latest edit among the caller’s drafts', 
     await pick(
       {
         draftRelease: () => Promise.resolve(null),
+        writers: () => Promise.resolve(new Map()),
         written: (_, id) =>
           Promise.resolve(
             id == first.eid

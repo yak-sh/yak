@@ -344,7 +344,7 @@ test('an expired preview step shows what was on the page and stops later steps',
     refusal.message,
     'Visible landmarks: main — The shut release',
   )
-  equal(refusal.message.includes('button#refresh'), false)
+  assertStringIncludes(refusal.message, 'button#refresh — "Refresh"')
   assertStringIncludes(refusal.message, 'No element matched the selector.')
   assertStringIncludes(refusal.message, 'Page IDs: #panel, #refresh')
   assertStringIncludes(refusal.message, 'Closest page ID: #refresh')

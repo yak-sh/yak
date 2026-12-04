@@ -1726,17 +1726,28 @@ for (
     ['[data-not-now]', 'matched 1 hidden element'],
     ['button[data-reveal]', 'The page had no elements with [data-reveal].'],
     [
+      '.section-top .button-row button:nth-of-type(2)',
+      'No element matched the selector.',
+    ],
+    ['button::-p-text(Study this pack)', 'Page IDs: #mobile-packs'],
+    [
       '[data-pack-id="missing"]',
       'The page had 1 element(s) with [data-pack-id].',
     ],
   ]
 ) {
   test(`a visit deadline reports what the page had when waiting for ${selector}`, async () => {
+    let study = selector.includes('::-p-text')
     let { document } = parseHTML(
       '<html><head><title>Card box</title></head><body class="loading">' +
         '<nav aria-label="Packs"></nav><main><h1>Still loading</h1>' +
         '<div role="alert">Could not load cards</div>' +
         '<button class="retry" data-retry>Refresh</button>' +
+        (study
+          ? Array.from({ length: 20 }, (_, i) => `<button>Pack ${i}</button>`)
+            .join('') +
+            '<button id="mobile-packs">Study due cards</button>'
+          : '') +
         '<input data-not-now><div data-pack-id="retained">Study pack</div></main></body></html>',
     )
     for (let el of document.querySelectorAll('h1, button, div, nav, main')) {
@@ -1798,11 +1809,18 @@ for (
     )
     assertStringIncludes(body.failed, 'Visible alerts: Could not load cards')
     assertStringIncludes(body.failed, 'page exception')
-    assertEquals(body.failed.includes('button.retry'), false)
+    if (study) {
+      assertStringIncludes(
+        body.failed,
+        'button#mobile-packs — "Study due cards"',
+      )
+    } else {
+      assertStringIncludes(body.failed, 'button.retry[data-retry] — "Refresh"')
+    }
     assertStringIncludes(body.failed, finding)
     if (selector == '[data-not-now]') {
       assertEquals(body.failed.includes('The page had no IDs.'), false)
-    } else {
+    } else if (!study) {
       assertStringIncludes(body.failed, 'The page had no IDs.')
     }
     assertStringIncludes(body.failed, 'Page path: /card-box/~<preview>/')
@@ -1852,7 +1870,14 @@ test('a refused preview says where its time went, a step waiting out its element
 })
 
 test('a preview blocked on app data names the failed request in the selector refusal', async () => {
-  let p = page({ world: () => ({ lines: ['Opening the archive…'] }) })
+  let p = page({
+    world: () => ({
+      path: '/',
+      lines: ['Page title: Archive'],
+      controls: [],
+      text: 'Opening the archive…',
+    }),
+  })
   let goto = p.p.goto
   p.p.goto = async (...args) => {
     let response = await goto(...args)

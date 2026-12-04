@@ -1069,7 +1069,7 @@ let visibleElement = `
     getComputedStyle(el).visibility === 'visible'
 `
 
-let pageElements = () =>
+let pageElements = (textHint = '') =>
   `(() => {
   ${visibleElement}
   let control = 'button, input, select, textarea, a[href], [role="button"], [role="combobox"], [role="tab"], [role="menuitem"]'
@@ -1081,7 +1081,7 @@ let pageElements = () =>
       .slice(0, 4).map(a => '[' + CSS.escape(a) + ']')
   ].join('').slice(0, 120)
   let label = (el) => (el.getAttribute('aria-label') ||
-    el.getAttribute('placeholder') || el.innerText || '').trim()
+    el.getAttribute('placeholder') || el.innerText || el.getAttribute('title') || '').trim()
     .replace(/\\s+/g, ' ').slice(0, 80)
   let hints = new Set()
   if (document.body) hints.add(name(document.body))
@@ -1094,6 +1094,12 @@ let pageElements = () =>
     ...Array.from(document.querySelectorAll(control)).slice(0, 100),
     ...Array.from(document.querySelectorAll('h1, nav, main')).slice(0, 20)
   ]
+  let hint = ${JSON.stringify(textHint)}
+  if (hint) {
+    let starts = el => Number(label(el).toLowerCase().startsWith(hint))
+    elements = elements.map(el => ({ el, rank: starts(el) }))
+      .sort((a, b) => b.rank - a.rank).map(({ el }) => el)
+  }
   for (let el of elements) {
     if (!visible(el)) continue
     let target = name(el)
@@ -1108,7 +1114,18 @@ let pageElements = () =>
   return [...hints]
 })()`
 
-type PageSnapshot = { lines: string[]; ids?: string[] }
+type PageSnapshot = {
+  path: string
+  finding: string
+  lines: string[]
+  ids?: string[]
+  controls: string[]
+  text: string
+}
+
+let textHint = (selector: string) =>
+  (selector.match(/::?-p-text\(\s*['"]?([^\s)'"]+)/)?.[1] ?? '')
+    .toLowerCase()
 
 // A wait can land on a different page, a loading screen, or a visible error.
 let pageSummary = (selector: string) =>
@@ -1120,15 +1137,16 @@ let pageSummary = (selector: string) =>
     ([, attr]) => '[' + CSS.escape(attr) + ']'))].slice(0, 4)
   let related = nearby.length ? document.querySelectorAll(nearby.join(',')) : []
   let finding = ''
-  let ids
+  let ids = () => [...new Set(Array.from(document.querySelectorAll('[id]'), el => el.id)
+    .filter(Boolean))].map(id => '#' + CSS.escape(id))
+  let matched = false
   try {
     let matches = document.querySelectorAll(wanted)
-    if (!matches.length) {
+    matched = matches.length > 0
+    if (!matched) {
       finding = 'No element matched the selector.' + (related.length
         ? ' The page had ' + related.length + ' element(s) with ' + nearby.join(' or ') + '.'
         : nearby.length ? ' The page had no elements with ' + nearby.join(' or ') + '.' : '')
-      ids = [...new Set(Array.from(document.querySelectorAll('[id]'), el => el.id)
-        .filter(Boolean))].map(id => '#' + CSS.escape(id))
     } else if (!Array.from(matches).some(visible)) {
       finding = 'The selector matched ' + matches.length + ' hidden element(s).'
     }
@@ -1153,17 +1171,15 @@ let pageSummary = (selector: string) =>
     .filter(visible).map(el => brief(el.innerText)).filter(Boolean).slice(0, 4)
   let heading = brief(Array.from(document.querySelectorAll(headings)).find(visible)?.innerText)
   let text = (${pageText(600)}).trim()
-  let route = location.pathname.replace(/\\/~[^/]+/g, '/~<preview>')
+  let path = location.pathname.replace(/\\/~[^/]+/g, '/~<preview>')
   let lines = [
-    'Page path: ' + route,
-    finding,
     'Page title: ' + (brief(document.title) || '(untitled)'),
     heading ? 'Page heading: ' + heading : '',
     landmarks.length ? 'Visible landmarks: ' + landmarks.join('; ') : 'No visible landmarks.',
-    alerts.length ? 'Visible alerts: ' + alerts.join('; ') : '',
-    text ? 'Visible page text (excerpt)\\n' + text : 'The page had no visible text.'
+    alerts.length ? 'Visible alerts: ' + alerts.join('; ') : ''
   ].filter(Boolean)
-  return { lines, ids }
+  let controls = ${pageElements(textHint(selector))}
+  return { path, finding, lines, ids: matched ? undefined : ids(), controls, text }
 })()`
 
 // A standalone CSS ID selector, including escapes emitted by CSS.escape.
@@ -1213,8 +1229,19 @@ let missing = async (
           | PageSnapshot
           | undefined
         if (!snapshot?.lines?.length) return ''
-        let [path, finding, ...context] = snapshot.lines
-        return [path, finding, ...idHints(selector, snapshot.ids), ...context]
+        let { path, finding, lines, ids, controls, text } = snapshot
+        return [
+          `Page path: ${path}`,
+          finding,
+          ...idHints(selector, ids),
+          ...lines,
+          ...controls?.length
+            ? ['Visible controls and selectors:', ...controls]
+            : [],
+          text
+            ? `Visible page text (excerpt)\n${text}`
+            : 'The page had no visible text.',
+        ]
           .filter(Boolean).join('\n')
       },
     ) || seen
