@@ -430,10 +430,12 @@ The pull takes the oldest letters first. An edge that does not answer is tried
 again on the next pass. The service logs transient connection failures,
 timeouts, HTTP 408, 429 and 5xx responses, and logs recovery when the tray
 answers. A letter that waited longer than `LATE` (a minute) reports to telemetry
-when recorded, with its Message-ID, wait and the outage cause. An
-acknowledgement retry does not repeat that report. Authentication, parsing and
-recording failures report immediately. A one-pass host, which has no next pass,
-reports a tray it cannot take at once.
+when recorded, with its Message-ID, wait and the outage cause, unless it arrived
+after the previous pass began: then the wait was the process's, stopped or
+frozen between passes, and its own stall report says so. An acknowledgement
+retry does not repeat that report. Authentication, parsing and recording
+failures report immediately. A one-pass host, which has no next pass, reports a
+tray it cannot take at once.
 
 ## The tools
 

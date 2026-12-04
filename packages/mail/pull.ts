@@ -45,8 +45,8 @@ export type Report = (
 ) => unknown
 
 /** How long a letter may wait at the edge before taking it is itself a
- * failure: a pull runs every few seconds, so a letter this old means the pull
- * did not take it in time, however it came to be late. */
+ * failure: a pull runs every few seconds, so a letter this old, which a pass
+ * that began after it arrived did not take, was held up at the edge. */
 export let LATE = 60_000
 
 /** A letter as the edge holds it: the envelope and what it parsed out. */
@@ -354,6 +354,11 @@ export type Pulled = { messages: number; requests: number }
  * A caller that pulls again hands in the same `down` each pass. Transient
  * failures are logged and retained as the cause of a delayed letter's report;
  * without another pass, every failure reports at once.
+ *
+ * It also hands in `since`, when its previous pass began. A letter that
+ * arrived after that waited only for this pass, however long the process
+ * between them was stopped or frozen, so it is not late at the edge; the
+ * process's own stall says why the pass was late.
  */
 export let pull = async (
   at: Arrivals & {
@@ -362,6 +367,7 @@ export let pull = async (
     log?: Report
     now?: () => number
     down?: Down
+    since?: number
   },
   from: Edge,
 ): Promise<Pulled> => {
@@ -371,6 +377,7 @@ export let pull = async (
     log = console.warn,
     now = Date.now,
     down,
+    since = Infinity,
   } = at
   let pass: Pass = { report, log, now, down }
   let receive = arrived(at)
@@ -396,8 +403,9 @@ export let pull = async (
       if (m.dir && m.dir != 'in') return
       let bundles = await timed('read', () => receive(...received(m)))
       if (bundles.length) await timed('write', () => graph.apply(bundles))
-      let waited = now() - (m.ts ?? (Date.parse(m.received_at ?? '') || now()))
-      if (bundles.length && waited > LATE) {
+      let came = m.ts ?? (Date.parse(m.received_at ?? '') || now())
+      let waited = now() - came
+      if (bundles.length && waited > LATE && came <= since) {
         let outage = down?.get('message')
         report(
           new Error('@yaks/mail — a letter waited too long at the edge', {

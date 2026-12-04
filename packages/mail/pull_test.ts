@@ -562,3 +562,18 @@ test('pull: a letter that waited at the edge is reported, taking it anyway', asy
   }, at)
   assertEquals(told.length, 1)
 })
+
+test('pull: a letter that came after the previous pass began is not late at the edge', async () => {
+  let came = Date.parse(letter(1).received_at!)
+  let told = async (since: number) => {
+    let got: unknown[] = []
+    let later = () => came + 6 * 3600_000
+    let report = (e: unknown) => got.push(e)
+    await pull(
+      { graph: await club(), domain, since, now: later, report },
+      stub([letter(1)]).at,
+    )
+    return got.length
+  }
+  assertEquals([await told(came - 1), await told(came)], [0, 1])
+})

@@ -40,8 +40,11 @@ let polling = async (
     ...(signal.aborted ? {} : { down: new Map() as Down }),
     readings: await readings(host.config?.plugins),
   }
+  let since: number | undefined
   for (;;) {
-    await pull(at, from)
+    let began = Date.now()
+    await pull(since == null ? at : { ...at, since }, from)
+    since = began
     if (signal.aborted) return
     await sleep(options.pull?.every ?? EVERY, signal)
     if (signal.aborted) return
