@@ -265,6 +265,10 @@ export let STATICS = [
 ]
 let GUIDE = /^\/docs(?:\/[\w-]+)?$/
 
+/** Whether this apex path is a page of the documentation (docs.ts), drawn
+ * from the deploy's own markdown and nothing the directory holds. */
+export let isGuide = (path: string) => GUIDE.test(path)
+
 /** Whether this apex path is a page the home app answers (site.ts `HOME`):
  * each home page variant and the static pages, not the files beside them.
  * Each is the same for everyone: a person who may write it is drawn the
@@ -273,8 +277,7 @@ export let homed = (path: string) =>
   (PATHS.includes(path) || STATICS.includes(path)) && !/\.\w+$/.test(path)
 
 /** Whether this apex path is one of those pages. */
-export let isStatic = (path: string) =>
-  STATICS.includes(path) || GUIDE.test(path)
+export let isStatic = (path: string) => STATICS.includes(path) || isGuide(path)
 
 /** The sign-in card (identity.ts `GET /login`). A stranger's is the same for
  * everyone, so Site keeps it; a request that could be somebody's, or carries

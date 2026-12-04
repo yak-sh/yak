@@ -13,7 +13,14 @@ import { copyOf } from './directory-copy.ts'
 // answers. The uncached gateway sends only canonical,
 // uncredentialed requests here.
 import { cornerAt, edged } from './apps.ts'
-import { isListing, isStatic, listing, LOGIN, STATICS } from './kept-page.ts'
+import {
+  isGuide,
+  isListing,
+  isStatic,
+  listing,
+  LOGIN,
+  STATICS,
+} from './kept-page.ts'
 import {
   cardTag,
   fixed,
@@ -464,4 +471,5 @@ export let validated = (
     req,
     page,
     PATHS.includes(path) ? env.CF_VERSION_METADATA?.id : undefined,
+    isGuide(path) ? [] : undefined,
   )

@@ -315,6 +315,19 @@ test("before the home app is there, every page is the Worker's own, kept", () =>
   }
 })
 
+// A deployed one: where no deploy is known, nothing is kept.
+let deployed = await site()
+deployed.env.CF_VERSION_METADATA = { id: 'v1' } as Env['CF_VERSION_METADATA']
+let guides = await Promise.all(['/docs', '/docs/code'].map(deployed))
+
+test('a page of the documentation is kept with no tag a directory write purges', () => {
+  for (let page of guides) {
+    assertEquals(page.status, 200)
+    assertEquals(page.tags, '')
+    assertStringIncludes(page.kept, 'stale-while-revalidate')
+  }
+})
+
 // The app's own files, as `yak admin push apps/home` sends them.
 let dir = new URL('../../apps/home/', import.meta.url)
 let held = [...Deno.readDirSync(dir)].map((e) => e.name)

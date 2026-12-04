@@ -11,10 +11,14 @@ export let checksum = async (body: string) =>
     ),
   ].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 
+/** A platform page as Site keeps it. `tags` are what purges it: the site's
+ * listings for a page drawn from the directory, none for one drawn from the
+ * deploy's own files alone, which only its background revalidation changes. */
 export let validateListing = async (
   req: Request,
   page: Response,
   version?: string,
+  tags: string[] = [SITE_TAG],
 ): Promise<Response> => {
   let body = await page.text()
   let headers = new Headers(page.headers)
@@ -25,10 +29,8 @@ export let validateListing = async (
     'cache-control',
     siteLifetime(headers.has(KEEP) ? 'app' : 'platform'),
   )
-  headers.set(
-    TAGS,
-    [SITE_TAG, ...headers.get(KEEP)?.split(',') ?? []].join(','),
-  )
+  let purged = [...tags, ...headers.get(KEEP)?.split(',') ?? []]
+  if (purged.length) headers.set(TAGS, purged.join(','))
   headers.delete(KEEP)
   if (version) headers.set('x-yak-version', version)
   // A revalidation must replace deployment metadata even when the page's

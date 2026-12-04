@@ -362,7 +362,8 @@ let documentation = async (
     await page?.body?.cancel()
     return null
   }
-  return validateListing(req, page)
+  // Drawn from the deploy's markdown alone, so no directory write purges it.
+  return validateListing(req, page, undefined, [])
 }
 
 export class Site extends Service {
