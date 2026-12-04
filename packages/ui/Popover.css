@@ -19,15 +19,12 @@
 .Popover [hidden] {
   display: none;
 }
+/* Its outline and what it is raised off are a raised surface's. */
 .Popover_Body {
   display: none;
   gap: .75rem;
   padding: var(--popover-padding, .5rem);
   background: var(--popover-background, var(--bg));
-  border: var(--popover-border, 1px solid var(--border2));
-  border-radius: var(--radius);
-  box-shadow: var(--popover-shadow, 0 .5rem 1.5rem color-mix(in srgb,
-    var(--text) 12%, transparent));
 }
 .Popover[data-open] .Popover_Body {
   display: grid;
@@ -42,5 +39,9 @@
     background: none;
     border: 0;
     box-shadow: none;
+  }
+  .Popover-responsive .Popover_Body::before,
+  .Popover-responsive .Popover_Body::after {
+    content: none;
   }
 }

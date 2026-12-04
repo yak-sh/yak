@@ -74,8 +74,6 @@
   box-sizing: border-box;
   margin: 0 0 var(--half-gap) var(--gap);
   padding: var(--half-gap);
-  border: 1px solid var(--border2);
-  border-radius: var(--radius);
   font-size: var(--small);
 }
 .Modal_Main > .Modal_Actions + * {

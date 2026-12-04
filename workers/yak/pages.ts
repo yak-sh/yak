@@ -27,7 +27,7 @@ export {
   state,
   status,
 }
-import { Form, Head } from '@yaks/ui/parts'
+import { Form, Head, Surface } from '@yaks/ui/parts'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Time } from '@yaks/ui/parts'
 // The kernel's own pages, in the home page's voice (workers/yak/public): what
@@ -1065,7 +1065,11 @@ export let watching = (
             src: shows.url,
             title: shows.title,
           }),
-          h(Notice, { className: 'Tv_Said', role: 'status' }),
+          h(Notice, {
+            as: Surface.Raised,
+            className: 'Tv_Said',
+            role: 'status',
+          }),
         ]
         : h(
           Empty,

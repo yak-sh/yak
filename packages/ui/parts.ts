@@ -11,7 +11,7 @@ export { Combobox, comboboxAttrs, type Suggestion } from './Combobox.ts'
 
 export { block, el, type Part, type Props, Surround } from './el.ts'
 export { beside, type Stylesheet } from './theme.ts'
-export { Surface } from './Surface.ts'
+export { Surface, tagged } from './Surface.ts'
 export { Dot, shapes, tones } from './Dot.ts'
 export { Id } from './Id.ts'
 export { Menu } from './Menu.ts'

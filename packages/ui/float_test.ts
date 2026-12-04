@@ -62,7 +62,7 @@ test('a kit tooltip follows keyboard focus, describes the control and dismisses 
   await settled()
   let tip = document.querySelector('[role=tooltip]')!
   assertEquals(tip.textContent, 'Hide')
-  assertEquals(tip.className, 'Overlay Tip')
+  assertEquals(tip.className, 'Surface_Raised Overlay Tip')
   assertEquals(button.getAttribute('aria-describedby'), 'help yak-tip')
   document.dispatchEvent(
     Object.assign(new Event('keydown', { cancelable: true }), {

@@ -4,8 +4,11 @@
  * small initials, and a `Badge`), the `Panel` it opens over the page without
  * leaving it, and a `Toast`, a quiet word beside the launcher about what just
  * came. The panel is a popover: the launcher names it in `popovertarget`,
- * and it stays open as the page under it changes. Its `Head` holds what it is
- * and what closes it, its `Body` scrolls, and its `Foot` holds what is typed.
+ * and it stays open as the page under it changes. It is a raised surface, as
+ * everything floating over a page is, and its toast a press. Its `Head`
+ * holds what it is and what closes it, its `Body` scrolls, and its `Foot`
+ * holds what is typed; the head and foot are ruled off from the body
+ * (Surface.Head, Surface.Foot), and the rows in the body a fine line apart.
  *
  * Wider than a phone the panel floats over the page's corner above the
  * launcher, a card wide. At a phone's width it takes the screen, a `Layer`
@@ -24,6 +27,8 @@ import { Dot } from './Dot.ts'
 import { Field } from './Field.ts'
 import { Identity } from './Identity.ts'
 import { layer } from './Layer.ts'
+import { Rows } from './Rows.ts'
+import { Surface } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 /** The dock, its launcher and the panel it opens. */
@@ -47,12 +52,12 @@ export let Dock:
     Faces: 'span',
     Face: Identity.Avatar,
     Word: 'span',
-    Panel: layer('section'),
-    Head: 'header',
+    Panel: layer((p) => h(Surface.Raised, { ...p, as: 'section' })),
+    Head: Surface.Head,
     Title: 'div',
     Body: 'div',
-    Foot: 'footer',
-    Toast: 'button',
+    Foot: Surface.Foot,
+    Toast: Surface.Press,
     Here: 'span',
   })
 
@@ -72,7 +77,75 @@ export let sheet = (c: Colors): Sheet => ({
   Dock_Toast: { fg: c.muted },
 })
 
-/** The dock, a chat in it, its launchers, and the three presence states. */
+// Two friends in the panel's body, a fine line between them.
+let friends = h(
+  Rows,
+  { as: 'ul' },
+  [['ada', 'Ada Lovelace', 'Active just now'], [
+    'bo',
+    'Bo Peterson',
+    'Lunch?',
+  ]].map(([person, name, note]) =>
+    h(
+      Rows.Item,
+      { as: 'li', key: person },
+      h(
+        Identity,
+        null,
+        h(Identity.Avatar, { person }, name[0]),
+        h(
+          Identity.Text,
+          null,
+          h(Identity.Name, null, name),
+          h(Identity.Note, null, note),
+        ),
+      ),
+    )
+  ),
+)
+let still = { position: 'relative', inset: 'auto', display: 'grid' } as const
+
+// The panel as it was drawn before it wore the pencil rule: a
+// hairline round it and under its head, a soft shadow, rounder corners.
+let hairline = '1px solid var(--border2)'
+let before = h(
+  'section',
+  {
+    className: 'Dock_Panel',
+    style: {
+      ...still,
+      height: 'auto',
+      border: hairline,
+      borderRadius: 'calc(var(--radius) * 3)',
+      background: 'var(--card)',
+      boxShadow: 'var(--shadow)',
+    },
+  },
+  h(
+    'header',
+    { className: 'Dock_Head', style: { borderBottom: hairline } },
+    h(Dock.Title, null, 'Friends'),
+  ),
+  h(Dock.Body, null, friends),
+  h(
+    'footer',
+    { className: 'Dock_Foot', style: { borderTop: hairline } },
+    'Add a friend',
+  ),
+)
+
+// The same panel in the kit's own parts: a pencil outline on its hatch, its
+// head and foot ruled off in pencil, the hairlines between friends fine.
+let after = h(
+  Dock.Panel,
+  { style: { ...still, height: 'auto' } },
+  h(Dock.Head, null, h(Dock.Title, null, 'Friends')),
+  h(Dock.Body, null, friends),
+  h(Dock.Foot, null, 'Add a friend'),
+)
+
+/** The dock, a chat in it, its launchers, the three presence states, and
+ * the panel before and after it wore the pencil rule. */
 export let specimens = (): Specimen[] => [[
   'Dock, Launcher, Faces, Panel',
   h(
@@ -161,4 +234,10 @@ export let specimens = (): Specimen[] => [[
         ),
     ),
   ),
+], [
+  'Panel, before: a hairline round a thing',
+  before,
+], [
+  'Panel, after: pencil round a thing, fine between like things',
+  after,
 ]]

@@ -36,10 +36,10 @@ export let Layer: Part & Record<'Cover' | 'Shut', Part> = block(
  * whether it stands under the page. */
 export type Way = 'left' | 'right' | 'under'
 
-/** A part that is a layer, `ways` it moves, in `tag` unless it is given
- * `as`. Make one where a module loads, so each render draws the same
- * component. */
-export let layer = (tag: string, ...ways: Way[]): Part =>
+/** A part that is a layer, `ways` it moves, in `tag` (an element, or a part
+ * it is drawn as) unless it is given `as`. Make one where a module loads, so
+ * each render draws the same component. */
+export let layer = (tag: string | Part, ...ways: Way[]): Part =>
 ({
   as,
   ...props

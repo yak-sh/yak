@@ -282,8 +282,6 @@
     max-width: calc(100vw - 4rem);
     margin: 0;
     padding: .6rem 1.1rem;
-    border: 1px solid var(--border2);
-    border-radius: var(--radius);
     background: var(--card);
     color: var(--text);
     font-size: clamp(1.25rem, 2.5vw, 2rem);
@@ -522,11 +520,24 @@
   .Desk_Content {
     max-width: 52rem;
   }
+  /* Each section of a connection, and its trash, ruled off from what is
+     above it in pencil, as the parts of one thing are. */
   .Connection_Section {
     clear: both;
-    border-block-start: 1px solid var(--border2);
     padding-block-start: var(--card-gap);
     margin-block-start: var(--card-gap);
+  }
+  :is(.Connection_Section, .Connection_Trash) {
+    position: relative;
+  }
+  :is(.Connection_Section, .Connection_Trash)::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--room)) 0 auto;
+    height: calc(var(--stroke) + 2 * var(--room));
+    background: var(--rule);
+    filter: var(--drawn);
+    pointer-events: none;
   }
   .Connection_Section > .Section_Title {
     font-size: 1rem;
@@ -547,7 +558,6 @@
     margin-block-start: var(--half-gap);
   }
   .Connection_Trash {
-    border-block-start: 1px solid var(--border2);
     padding-block-start: var(--half-gap);
   }
   .Connection_TrashItems:not([hidden]) {

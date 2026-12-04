@@ -61,7 +61,9 @@
   white-space: nowrap;
 }
 /* It stands where it opens while shut too, so it leaves from there; only its
-   display waits on its being open. */
+   display waits on its being open. Its outline and what it is raised off are
+   a raised surface's (Surface.css), and only its body scrolls, so nothing
+   cuts them off. */
 .Dock_Panel {
   position: fixed;
   inset: auto 1rem 4.25rem auto;
@@ -71,12 +73,8 @@
   height: min(38rem, 100dvh - 6rem);
   margin: 0;
   padding: 0;
-  border: 1px solid var(--border2);
-  border-radius: calc(var(--radius) * 3);
-  background: var(--card);
-  color: var(--text);
-  box-shadow: var(--shadow);
-  overflow: hidden;
+  background: var(--card-fill, var(--card));
+  overflow: visible;
 }
 .Dock_Panel:popover-open {
   display: grid;
@@ -87,7 +85,6 @@
   gap: .5rem;
   min-width: 0;
   padding: .5rem .5rem .5rem .75rem;
-  border-bottom: 1px solid var(--border2);
 }
 .Dock_Title {
   flex: 1;
@@ -105,7 +102,6 @@
   display: grid;
   gap: .5rem;
   padding: .5rem .75rem .75rem;
-  border-top: 1px solid var(--border2);
 }
 .Dock_Foot:empty {
   display: none;
@@ -114,14 +110,7 @@
   display: block;
   max-width: min(20rem, 100vw - 2rem);
   padding: .5rem .75rem;
-  border: 1px solid var(--border2);
-  border-radius: calc(var(--radius) * 3);
-  background: var(--card);
-  color: var(--text);
-  box-shadow: var(--shadow);
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .Dock_Toast[hidden] {
   display: none;
@@ -148,6 +137,7 @@
   /* As tall as what a person sees: --viewport-height while a phone's
      keyboard is up (@yaks/ux's fit holds it), so the box sits on the
      keyboard, which also covers the home bar's inset. */
+  /* The screen is its edge: no outline and nothing it is raised off. */
   .Dock_Panel {
     inset: 0 0 auto;
     width: 100%;
@@ -156,6 +146,10 @@
     border-radius: 0;
     box-shadow: none;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .Dock_Panel::before,
+  .Dock_Panel::after {
+    content: none;
   }
   .Dock_Panel:has(:is(input, textarea):focus) {
     padding-bottom: 0;

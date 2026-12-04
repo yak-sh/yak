@@ -152,7 +152,7 @@ export let tips = (
   tipped.add(doc)
 
   let tip = doc.createElement('div')
-  tip.className = 'Overlay Tip'
+  tip.className = 'Surface_Raised Overlay Tip'
   tip.id = 'yak-tip'
   tip.setAttribute('role', 'tooltip')
   tip.setAttribute('popover', 'manual')

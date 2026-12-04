@@ -397,6 +397,35 @@ document's defaults (`base`); `ledger` replaces Head and Tile with printed
 labels and ruled records, and lays its labels over Button and Tabs. Other pieces
 retain the kit's rendering.
 
+### Pencil and fine line
+
+`pencil`, yaks.app's skin, draws some lines by hand and leaves others fine.
+Which is which depends on what the line does, never on which page it is on:
+
+- **Pencil draws a thing.** That covers the outline of anything a person sees as
+  one object: a card, a panel, a popover, a menu, a dialog, a toast, a tip, a
+  list of suggestions, a bar of pending changes. It covers the outline of every
+  control: a press, a field, a tab, a chip that acts. It also covers the rule
+  that splits one thing into its parts: a head from its body, a foot, the
+  sections of a card, the groups of a menu or a nav.
+- **What floats or can be pressed stands on its hatch**, the pencil's shadow,
+  never a soft one.
+- **A fine line sits between like things.** That is one pixel of `--border`
+  between the rows of a list, the lines of a table, the days of a transcript, or
+  under a chart's columns, and the frame round a picture or a swatch.
+
+To tell which one a line needs, ask whether it bounds a thing or splits one
+thing into parts (pencil), or separates many things of one kind (a fine line).
+The friends panel is the example: its frame and the rules under its head and
+over its foot are pencil, and the hairlines between friends are fine.
+
+A part gets the pencil by composing `Surface`, not by drawing a border of its
+own. `Surface` is a flat thing, `Surface.Raised` floats over the page,
+`Surface.Press` is pressed, and `Surface.Well` is typed in. `Surface.Head` and
+`Surface.Foot` are ruled off from what the surface holds. `tagged(look, tag)`
+puts one of them in another element. In any other skin the same parts draw plain
+lines: `--edge-color` for an outline and `--border2` for a rule.
+
 A **composition** supplies `{ kits, theme, skin?, ux? }` to render a page and
 its guide (`Composition`). `composition` is the base kits in `gouache` and
 `paper`; a host that names no theme wears it. `parts` flattens its kits, keeping

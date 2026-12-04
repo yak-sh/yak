@@ -114,7 +114,6 @@
   display: grid;
   gap: .25rem;
   padding: .55rem .75rem;
-  border: 1px solid var(--border);
   border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius);
   background: var(--surface);

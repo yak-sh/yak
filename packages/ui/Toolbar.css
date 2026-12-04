@@ -33,7 +33,10 @@
   min-width: 0;
   padding: var(--toolbar-padding-block) 1.25rem;
   background: var(--bg);
-  border-bottom: 1px solid var(--border2);
+}
+/* Its rule (Surface.Head) runs the width of the page it heads, no further. */
+.Toolbar::after {
+  inset-inline: 0;
 }
 @media (max-width:700px) {
   .Toolbar {
@@ -46,6 +49,9 @@
   padding: .6rem 1rem;
   background: none;
   border: 0;
+}
+.Toolbar:is(.Toolbar-compact, .Toolbar-plain)::after {
+  content: none;
 }
 .Toolbar-narrow {
   padding: .6rem 1rem;

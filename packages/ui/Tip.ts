@@ -9,10 +9,11 @@
 import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h } from 'react'
 import { el, type Part } from './el.ts'
+import { Surface } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
 
-/** A tooltip. */
-export let Tip: Part = el('div', 'Tip')
+/** A tooltip, raised as everything floating over a page is. */
+export let Tip: Part = el(Surface.Raised, 'Tip')
 
 /** What it is, in a line. */
 export let description = 'The words a pointer resting on something reveals.'

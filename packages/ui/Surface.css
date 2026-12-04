@@ -100,3 +100,27 @@
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent), var(--hollow);
 }
+
+/* A surface's head and foot, ruled off from what it holds: the rule is one
+   of the thing's own lines, so the skin draws it as it draws the outline
+   (--rule, --drawn); with none, a line of --border2. A hairline between
+   like things inside (rows, a table's lines) is not this rule. */
+:where(.Surface_Head, .Surface_Foot) {
+  position: relative;
+}
+:is(.Surface_Head, .Surface_Foot)::after {
+  content: '';
+  position: absolute;
+  inset-inline: -1px;
+  height: calc(var(--stroke, 1px) + 2 * var(--room, 0px));
+  background: var(--rule, linear-gradient(var(--border2) 0 0) center / 100%
+    1px no-repeat);
+  filter: var(--drawn, none);
+  pointer-events: none;
+}
+.Surface_Head::after {
+  bottom: calc(-1 * var(--room, 0px));
+}
+.Surface_Foot::after {
+  top: calc(-1 * var(--room, 0px));
+}

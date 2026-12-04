@@ -1,4 +1,5 @@
-/* The pending changes stay within the viewport, above its safe area. */
+/* The pending changes stay within the viewport, above its safe area, on a
+   raised surface's outline and what it is raised off. */
 .Save {
   position: fixed;
   z-index: 110;
@@ -13,14 +14,10 @@
   max-width: calc(100% - 2 * var(--gap));
   margin-inline: auto;
   padding: var(--half-gap) var(--gap);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   background: var(--surface, var(--card));
-  color: var(--text);
-  box-shadow: 0 3px 12px color-mix(in srgb, var(--text) 15%, transparent);
 }
 .Save-sample {
-  position: static;
+  position: relative;
 }
 .Save-inline {
   position: static;

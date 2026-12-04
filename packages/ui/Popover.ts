@@ -4,9 +4,10 @@ import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
+import { Surface } from './Surface.ts'
 import { Time } from './Time.ts'
 
-/** A summary control and the panel it reveals. */
+/** A summary control and the panel it reveals, a raised surface. */
 export let Popover:
   & Part
   & Record<'Trigger' | 'Count' | 'Line' | 'Time' | 'Body', Part> = block(
@@ -17,7 +18,7 @@ export let Popover:
       Count: 'span',
       Line: 'p',
       Time: Time as Part,
-      Body: 'div',
+      Body: Surface.Raised,
     },
   )
 /** What this part presents. */

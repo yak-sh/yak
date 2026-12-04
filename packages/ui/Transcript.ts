@@ -21,6 +21,7 @@ import { discord, Icon, type IconProps } from './Icon.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Time } from './Time.ts'
 import { Button } from './Button.ts'
+import { Surface, tagged } from './Surface.ts'
 import { Menu } from './Menu.ts'
 // @ts-types="./lucide.d.ts"
 import wrench from 'lucide/dist/esm/icons/wrench.mjs'
@@ -75,7 +76,7 @@ export let Transcript:
     Divider: 'div',
     Step: 'span',
     StepText: 'span',
-    Note: 'aside',
+    Note: tagged(Surface, 'aside'),
     Source: 'div',
     Origin: 'div',
     App: 'a',

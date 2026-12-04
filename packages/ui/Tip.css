@@ -1,5 +1,6 @@
-/* A tooltip: small text on a raised chip. It never takes the
-   pointer; where it floats is its host's business. */
+/* A tooltip: small text on a raised chip, whose outline and what it is
+   raised off are a raised surface's. It never takes the pointer; where it
+   floats is its host's business. */
 .Tip {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -7,7 +8,6 @@
   font: var(--small) var(--font);
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border2);
   border-radius: calc(var(--radius) - 2px);
   padding: 1px 6px;
   pointer-events: none;

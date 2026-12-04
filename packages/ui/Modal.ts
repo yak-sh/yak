@@ -6,6 +6,7 @@ import { Card } from './Card.ts'
 import { Button } from './Button.ts'
 import { Icon } from './Icon.ts'
 import { layer } from './Layer.ts'
+import { Surface, tagged } from './Surface.ts'
 import {
   closeIcon,
   closeLabel,
@@ -38,7 +39,7 @@ let Frame = block(layer('dialog'), 'Modal', {
   Title: Card.Title,
   Close: Button,
   Main: 'div',
-  Actions: 'aside',
+  Actions: tagged(Surface, 'aside'),
 })
 let Header = Frame.Head
 

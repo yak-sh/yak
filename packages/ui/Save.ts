@@ -6,6 +6,7 @@ import { Button } from './Button.ts'
 import { Field } from './Field.ts'
 import { Form } from './Form.ts'
 import { ErrorNotice } from './ErrorNotice.ts'
+import { Surface, tagged } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
 
 let Failed: Part = ({ children, inline, ...props }) =>
@@ -17,12 +18,13 @@ let Failed: Part = ({ children, inline, ...props }) =>
     )
     : h(ErrorNotice, props, children)
 
-/** One fixed bar, with a changed field's mark beside its label. */
+/** One fixed bar, raised over the page, with a changed field's mark beside
+ * its label. */
 export let Save:
   & Part
   & Record<'Count' | 'Actions' | 'Field' | 'Label' | 'Mark' | 'Notice', Part> =
     block(
-      'aside',
+      tagged(Surface.Raised, 'aside'),
       'Save',
       {
         Count: 'span',

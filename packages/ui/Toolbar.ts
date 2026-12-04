@@ -1,14 +1,16 @@
-/** A compact heading and its adjacent controls. `Toolbar-plain` wraps
- * controls in a row without a background or edge. @module */
+/** A compact heading and its adjacent controls, ruled off from what it heads
+ * as a surface's head is. `Toolbar-plain` wraps controls in a row without a
+ * background or edge. @module */
 import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
+import { Surface } from './Surface.ts'
 
 /** A compact heading and its adjacent controls. */
 export let Toolbar: Part & Record<'Text' | 'Title' | 'Sub' | 'Label', Part> =
-  block('header', 'Toolbar', {
+  block(Surface.Head, 'Toolbar', {
     Text: 'div',
     Title: 'h1',
     Sub: 'p',

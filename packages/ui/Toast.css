@@ -17,7 +17,6 @@
   max-inline-size: min(30rem, 100%);
   padding: .5rem .75rem;
   overflow-wrap: anywhere;
-  box-shadow: var(--shadow);
 }
 @media print {
   .Toast {
