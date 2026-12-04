@@ -39,6 +39,10 @@ let Row = ({ row, space }: { row: ActivityItem; space: string }) =>
         ],
       },
       row.about ? h(Rows.Meta, null, row.about) : null,
+      // a fold is never empty: one with nothing else says its day
+      !row.about && !row.detail && !row.open && row.at
+        ? h(Rows.Meta, null, h(Time, { at: row.at, written: true }))
+        : null,
       row.detail ? markdown(row.detail, { action: approves }) : null,
       row.open
         ? h(

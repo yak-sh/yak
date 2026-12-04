@@ -111,6 +111,20 @@ export let look = async (
   }
 }
 
+/**
+ * What `changes`, as `look` says them, counted: `1 new, 2 changed`, or
+ * nothing for other words.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { counted } from './watch.ts'
+ * assertEquals(counted('What changed (1 new, 2 gone):\nnew: {}'), '1 new, 2 gone')
+ * assertEquals(counted('Fixed it.'), undefined)
+ * ```
+ */
+export let counted = (changes: string): string | undefined =>
+  changes.match(/^What changed \((.+)\):/)?.[1]
+
 /** How long after a commit a stirred wake looks: commits inside it are one
  * look, and one firing. */
 export let SOON = 2_000

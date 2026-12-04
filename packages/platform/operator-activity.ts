@@ -1,10 +1,11 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { line } from '@yaks/query'
-import { type Occurrence, type Wake, watchOf } from '@yaks/wake'
+import { counted, type Occurrence, type Wake, watchOf } from '@yaks/wake'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool } from '@yaks/session'
 import { summary } from './dashboard.ts'
 import type { Standing } from './work-standing.ts'
+import { WATCHED } from './operator-watches.ts'
 
 /** The full record behind a source link in a standing brief or watch input. */
 export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
@@ -89,11 +90,17 @@ let item = (
 
 let code = (v?: string | null) => v ? '`' + v + '`' : undefined
 
-let watching = (row: Bundle) => {
+// What a wake is, in words: why it was set, what it starts a helper for, or
+// the tool it calls.
+let named = (wake: Wake, tool?: string) =>
+  wake.note || (wake.brief && summary(wake.brief, Infinity)) ||
+  (tool && `Calls ${tool}`) || undefined
+
+let watching = (row: Bundle, tool?: string) => {
   let wake = row.wake as Wake
   let watch = watchOf(row)
   return item(row, {
-    title: wake.note || watch?.tool ||
+    title: named(wake, tool ?? watch?.tool ?? undefined) ??
       (watch ? 'Watching for changes' : 'Scheduled work'),
     at: wake.at ?? undefined,
     standing: 'waiting',
@@ -107,14 +114,17 @@ let watching = (row: Bundle) => {
   })
 }
 
-let occurrence = (row: Bundle, outcome?: Bundle) => {
+let occurrence = (row: Bundle, wake?: Wake, outcome?: Bundle) => {
   let run = row.occurrence as Occurrence
   let detail = text(comp(row, 'doc').body) ??
     (outcome && text(comp(outcome, 'content').body)) ?? run.error ??
     undefined
+  let label = (wake && named(wake)) ?? text(comp(row, 'doc').title)
+  let counts = detail && counted(detail)
   return item(row, {
-    ...told(
-      text(comp(row, 'doc').title),
+    // what a watch saw is counted, and its rows are in its report
+    ...counts ? { title: label ? `${counts}: ${label}` : counts } : told(
+      label,
       row.operator_watch ? 'A watch saw a change' : 'Scheduled work',
       detail,
     ),
@@ -124,6 +134,15 @@ let occurrence = (row: Bundle, outcome?: Bundle) => {
     open: text(comp(row, 'operator_watch').input) ??
       (row.session ? row.entity.eid : undefined),
   })
+}
+
+// The newest reply a session gave the one who started it: what a helper or
+// a chat did or found, in its own words.
+let replied = async (g: Pick<Graph, 'read'>, session: string) => {
+  let [last] = await g.read(
+    line`.entry.session=${session}&.output&.content&!notice&!reasoning&.order=-entry.seq&.limit=1&.fields=content.body`,
+  )
+  return last && text(comp(last, 'content').body)
 }
 
 /** The Operator's work as the person who owns it reads it. Each item opens
@@ -151,7 +170,20 @@ export let operatorActivity = async (
   ])
   let ids = requests.map((b) => b.entity.eid)
   let sessions = runs.filter((b) => b.session).map((b) => b.entity.eid)
-  let [answers, outputs] = await Promise.all([
+  let children = [
+    ...new Set(
+      deliveries.map((b) => text(comp(b, 'delivery').child)).filter((x) =>
+        x != undefined
+      ),
+    ),
+  ]
+  let woke = [
+    ...new Set(runs.map((b) => (b.occurrence as Occurrence).wake)),
+  ].filter(Boolean)
+  let tools = [
+    ...new Set(watches.map((b) => text(comp(b, 'call').to))),
+  ].filter((x) => x != undefined)
+  let [answers, outputs, helpers, replies, wakes, called] = await Promise.all([
     ids.length
       ? g.read(
         line`.operator_answer.request=${ids}&.fields=operator_answer,failed`,
@@ -163,19 +195,41 @@ export let operatorActivity = async (
         'content',
       ])
       : [],
+    children.length ? g.get(children, ['doc']) : [],
+    Promise.all(children.map((child) => replied(g, child))),
+    woke.length ? g.get(woke, ['wake']) : [],
+    tools.length ? g.get(tools, ['tool']) : [],
   ])
   let answered = new Map(
     answers.map((b) => [comp(b, 'operator_answer').request, b]),
   )
   let outcome = new Map(outputs.map((b) => [comp(b, 'entry').session, b]))
+  let helper = new Map(
+    helpers.map((b) => [b.entity.eid, text(comp(b, 'doc').title)]),
+  )
+  let reply = new Map(children.map((child, i) => [child, replies[i]]))
+  let wakeOf = new Map(wakes.map((b) => [b.entity.eid, b.wake as Wake]))
+  let toolOf = new Map(
+    called.map((b) => [b.entity.eid, text(comp(b, 'tool').name)]),
+  )
   let activity = [
-    ...runs.map((row) => occurrence(row, outcome.get(row.entity.eid))),
+    ...runs.map((row) =>
+      occurrence(
+        row,
+        wakeOf.get((row.occurrence as Occurrence).wake),
+        outcome.get(row.entity.eid),
+      )
+    ),
+    // A helper's or a chat's notice is written to the Operator; what it
+    // did or found is its own last reply.
     ...deliveries.map((row) => {
       let failed = comp(row, 'delivery').outcome == 'failed'
-      let detail = text(comp(row, 'content').body)
+      let child = text(comp(row, 'delivery').child)
+      let detail = (child && reply.get(child)) ??
+        text(comp(row, 'content').body)
       return item(row, {
         ...told(
-          undefined,
+          child && helper.get(child),
           failed ? 'A helper could not finish' : 'A helper finished',
           detail,
         ),
@@ -188,8 +242,13 @@ export let operatorActivity = async (
     ...requests.map((row) => {
       let answer = answered.get(row.entity.eid)
       let detail = answer && text(comp(answer, 'operator_answer').text)
+      let title = text(comp(row, 'doc').title)
       return item(row, {
-        ...told(text(comp(row, 'doc').title), 'A request', detail),
+        ...told(
+          title == WATCHED ? undefined : title,
+          'A request',
+          detail,
+        ),
         at: text(comp(row, 'created').at),
         standing: row.failed || answer?.failed
           ? 'failed'
@@ -216,7 +275,9 @@ export let operatorActivity = async (
           open: text(comp(row, 'entry').session),
         })
       }),
-      ...watches.map(watching),
+      ...watches.map((row) =>
+        watching(row, toolOf.get(text(comp(row, 'call').to) ?? ''))
+      ),
     ],
     activity,
   }

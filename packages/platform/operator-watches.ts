@@ -21,6 +21,10 @@ type Firing = Bundle & {
 
 /** Tell local watches about commits beyond the scheduler's own. The graph
  * emits stamps separately from the changes they describe. */
+/** What a batch of a watch's changes is called: the same for every one, so
+ * it names none of them. */
+export let WATCHED = 'Watch changes'
+
 export let ownCommits = (stirred: () => void): Plugin => ({
   name: 'yak/subscriptions',
   hooks: {
@@ -95,7 +99,7 @@ let batch = (space: string, events: Firing[]): Bundle[] => {
           ? { resume: first.operator_watch.target }
           : {},
       },
-      doc: { title: 'Watch changes', body: events.map(digestLine).join('\n') },
+      doc: { title: WATCHED, body: events.map(digestLine).join('\n') },
       ...first.heard ? { heard: {} } : {},
     },
     ...events.map((event) => ({
