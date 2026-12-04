@@ -401,6 +401,7 @@ import { holding } from './held.ts'
 import { an, invitedWords, room, send } from './invite.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
+  committed,
   fenced,
   LANES,
   latest,
@@ -1944,6 +1945,31 @@ let published = async (
     [stored, serving],
   ] = await c.time('serving', () => Promise.all([early, servingWords]))
   let version = target?.version ?? head.newest + 1
+  // The files are final once compiled, and so is what the release commits:
+  // its app's commit and its space's are made and stored now, beside its
+  // words and its worker, which neither waits on; only the rows that select
+  // the release wait for all of them (versions.ts `committed`). A push's
+  // commit is the push's own, made beside it, and its record its caller's.
+  let pinned = files.manifest()
+  if (!target && message == null) {
+    let live = standing.version
+      ? (standing.version == head.newest ? head.files : undefined) ??
+        await served(r2RawObjects(ctx.env.BLOBS), standing, ctx.env)
+      : null
+    message = changeNote(live, pinned)
+  }
+  let committing = deferred
+    ? undefined
+    : c.time('commits', () =>
+      committed(ctx.dir, who, app, version, pinned, '', {
+        taken: closing,
+        target,
+        message,
+        git: ctx.env,
+        head,
+        releaseEid,
+      }))
+  committing?.catch(() => {})
   // And what its declaration is called. A rollback selects a version again,
   // so it declares under a name of its own: a declaration once written is
   // never written again, which is what lets discovery keep one
@@ -2338,7 +2364,6 @@ let published = async (
   // declaration and the release's index sent above have landed: the record
   // makes the release's commits meanwhile, and waits for them, and for what
   // the index shows, only to write the rows that select it.
-  let pinned = files.manifest()
   let view = Promise.all([declare, snapshot]).then(([, { index }]) =>
     index && reads(mode(stagedApp.access), null)
       ? releaseView(release, index, parsed.config)
@@ -2346,13 +2371,6 @@ let published = async (
   )
   view.catch(() => {})
   let sourceCommit = await deferred?.sourceCommit
-  if (!target && message == null) {
-    let live = standing.version
-      ? (standing.version == head.newest ? head.files : undefined) ??
-        await served(r2RawObjects(ctx.env.BLOBS), standing, ctx.env)
-      : null
-    message = changeNote(live, pinned)
-  }
   let recording: Parameters<typeof releaseRecord> = [
     ctx.dir,
     who,
@@ -2380,6 +2398,7 @@ let published = async (
       view,
       sourceCommit,
       releaseEid,
+      made: committing,
     },
   ]
   // What the draft's preview wrote on its branch merges into the live rows

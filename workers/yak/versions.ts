@@ -253,7 +253,9 @@ export let releaseRecord = async (
   version: number,
   files: Files,
   worker: string,
-  {
+  options: Recorded = {},
+) => {
+  let {
     homes = [],
     sourceWas = app.source,
     taken = null,
@@ -265,106 +267,12 @@ export let releaseRecord = async (
     join,
     speaks,
     message,
-    git,
-    head,
     accessWas,
     view = null,
     sourceCommit,
-    releaseEid,
-    batch,
-  }: {
-    homes?: { app: App; release: string }[]
-    sourceWas?: string | null
-    /** The draft this release is made of, which it closes; none for a
-     * release of other files (a version put back, an installed copy's
-     * update, the live version made again), which leaves every draft open. */
-    taken?: AppDraft | null
-    fenceWas?: string | null
-    seeded?: boolean
-    reload?: Reload
-    target?: Version
-    declaration?: string
-    join?: Join
-    speaks?: Record<string, number>
-    /** Everything the release changed and why, as its deployer wrote it. */
-    message?: string
-    git?: Bound
-    sourceCommit?: string
-    releaseEid?: string
-    head?: Awaited<ReturnType<Directory['deployHead']>>
-    /** A release without a fence commits only while the app stays private. */
-    accessWas?: App['access']
-    /** What the release's index shows, which a caller may hand while it
-     * still lands: its commits are made meanwhile, and only the rows that
-     * select it wait for it. */
-    view?:
-      | import('@yaks/platform/release-index').ReleaseView
-      | null
-      | Promise<import('@yaks/platform/release-index').ReleaseView | null>
-    batch?: ObjectBatch
-  } = {},
-) => {
-  head ??= await dir.deployHead(
-    app,
-    !!taken?.commit && !sourceCommit && !target,
-  )
-  let eid = target?.eid ?? releaseEid ?? mint()
-  // Who put it live, and when: the agent writing for a person, or the person
-  // (M-31958), with its session. The deploy row's `created` says the same of
-  // a new release; `last_deploy` on the app answers for its latest move.
-  let { who: actor, rows } = acting(who)
-  let at = new Date().toISOString()
-  let moved = {
-    at,
-    by: actor.actor ?? actor.person ?? null,
-    via: actor.via ? instrumentEid(actor.via) : null,
-  }
-  let appCommit = target?.appCommit ?? null
-  let split: Awaited<ReturnType<typeof prepared>> | undefined
-  let history = git?.STORE && git.BLOBS
-    ? held(meta({ ...git, STORE: git.STORE }))
-    : undefined
-  if (git && history) {
-    let previous = { commit: head.commit, files: head.files }
-    if (head.newest && (!head.commit || target && !appCommit)) {
-      let { deploys } = await importReleases(git, history, app.eid)
-      let newest = deploys.find((d) => d.version == head!.newest)
-      previous = { commit: newest?.appCommit ?? null, files: newest?.files }
-      if (target) {
-        appCommit = deploys.find((d) => d.eid == target.eid)?.appCommit ?? null
-      }
-    }
-    if (target) {
-      if (!appCommit) throw new Error(`release v${version} has no Git commit`)
-    } else {
-      let source = sourceCommit
-      if (!source && taken?.commit) {
-        let tip = head.draft === undefined
-          ? await refAt(history, app.eid, DRAFT)
-          : head.draft
-        if (tip == taken.commit) source = tip
-      }
-      split = await prepared(
-        git,
-        history,
-        {
-          eid,
-          app: app.eid,
-          version,
-          files,
-          at,
-          by: moved.by,
-          message: releaseMessage(message),
-        },
-        previous.commit,
-        previous.files,
-        source,
-        sourceCommit != null,
-        batch,
-      )
-      appCommit = split.sha
-    }
-  }
+  } = options
+  let { head, eid, actor, rows, at, moved, appCommit, split, history } =
+    await (options.made ?? commits(dir, who, app, version, files, options))
   let switchEid = mint()
   let active: Bundle[] = [
     {
@@ -460,7 +368,7 @@ export let releaseRecord = async (
   return {
     split,
     history,
-    git,
+    git: options.git,
     actor,
     active,
     historyRows,
@@ -469,11 +377,140 @@ export let releaseRecord = async (
   }
 }
 
+type Recorded = {
+  homes?: { app: App; release: string }[]
+  sourceWas?: string | null
+  /** The draft this release is made of, which it closes; none for a
+   * release of other files (a version put back, an installed copy's
+   * update, the live version made again), which leaves every draft open. */
+  taken?: AppDraft | null
+  fenceWas?: string | null
+  seeded?: boolean
+  reload?: Reload
+  target?: Version
+  declaration?: string
+  join?: Join
+  speaks?: Record<string, number>
+  /** Everything the release changed and why, as its deployer wrote it. */
+  message?: string
+  git?: Bound
+  sourceCommit?: string
+  releaseEid?: string
+  head?: Awaited<ReturnType<Directory['deployHead']>>
+  /** A release without a fence commits only while the app stays private. */
+  accessWas?: App['access']
+  /** What the release's index shows, which a caller may hand while it
+   * still lands: its commits are made meanwhile, and only the rows that
+   * select it wait for it. */
+  view?:
+    | import('@yaks/platform/release-index').ReleaseView
+    | null
+    | Promise<import('@yaks/platform/release-index').ReleaseView | null>
+  batch?: ObjectBatch
+  /** The release's commits, which a caller may have begun (`committed`)
+   * while it staged what selects the release. */
+  made?: Made | Promise<Made>
+}
+
+/** What the release commits, made of its files alone: who released it and
+ * when, its id, and its app's commit, put in `batch` where one is given. */
+let commits = async (
+  dir: Directory,
+  who: Who,
+  app: App,
+  version: number,
+  files: Files,
+  {
+    taken = null,
+    target,
+    message,
+    git,
+    head,
+    sourceCommit,
+    releaseEid,
+    batch,
+  }: Recorded,
+) => {
+  head ??= await dir.deployHead(
+    app,
+    !!taken?.commit && !sourceCommit && !target,
+  )
+  let eid = target?.eid ?? releaseEid ?? mint()
+  // Who put it live, and when: the agent writing for a person, or the person
+  // (M-31958), with its session. The deploy row's `created` says the same of
+  // a new release; `last_deploy` on the app answers for its latest move.
+  let { who: actor, rows } = acting(who)
+  let at = new Date().toISOString()
+  let moved = {
+    at,
+    by: actor.actor ?? actor.person ?? null,
+    via: actor.via ? instrumentEid(actor.via) : null,
+  }
+  let appCommit = target?.appCommit ?? null
+  let split: Awaited<ReturnType<typeof prepared>> | undefined
+  let history = git?.STORE && git.BLOBS
+    ? held(meta({ ...git, STORE: git.STORE }))
+    : undefined
+  if (git && history) {
+    let previous = { commit: head.commit, files: head.files }
+    if (head.newest && (!head.commit || target && !appCommit)) {
+      let { deploys } = await importReleases(git, history, app.eid)
+      let newest = deploys.find((d) => d.version == head!.newest)
+      previous = { commit: newest?.appCommit ?? null, files: newest?.files }
+      if (target) {
+        appCommit = deploys.find((d) => d.eid == target.eid)?.appCommit ?? null
+      }
+    }
+    if (target) {
+      if (!appCommit) throw new Error(`release v${version} has no Git commit`)
+    } else {
+      let source = sourceCommit
+      if (!source && taken?.commit) {
+        let tip = head.draft === undefined
+          ? await refAt(history, app.eid, DRAFT)
+          : head.draft
+        if (tip == taken.commit) source = tip
+      }
+      split = await prepared(
+        git,
+        history,
+        {
+          eid,
+          app: app.eid,
+          version,
+          files,
+          at,
+          by: moved.by,
+          message: releaseMessage(message),
+        },
+        previous.commit,
+        previous.files,
+        source,
+        sourceCommit != null,
+        batch,
+      )
+      appCommit = split.sha
+    }
+  }
+  return { head, eid, actor, rows, at, moved, appCommit, split, history }
+}
+
+type Made = Awaited<ReturnType<typeof commits>> & {
+  canonical?: Awaited<ReturnType<typeof spaceCommit>>
+}
+
 export type ReleaseRecord = Awaited<ReturnType<typeof releaseRecord>>
 
-/** Publish one release and its generated space commit. */
-export let record = async (...args: Parameters<typeof releaseRecord>) => {
-  let [dir, who, app, version, files, worker, options] = args
+/** A release's commits, its app's and its space's, made and stored. They
+ * are immutable objects that nothing names until `record` writes the rows
+ * that select the release, so a caller begins them once its files are final,
+ * beside staging the rest, and hands them to `record` as `made`; a release
+ * refused meanwhile leaves objects nothing names. */
+export let committed = async (
+  ...[dir, who, app, version, files, , options]: Parameters<
+    typeof releaseRecord
+  >
+): Promise<Made> => {
   let git = options?.git
   let make = async (batch?: ObjectBatch) => {
     // What the space's commit is made on is read while the app's is made.
@@ -481,18 +518,33 @@ export let record = async (...args: Parameters<typeof releaseRecord>) => {
       ? spaceBase(git!, held(meta({ ...git!, STORE: git!.STORE! })), app.space)
       : undefined
     base?.catch(() => {})
-    let release = await releaseRecord(dir, who, app, version, files, worker, {
+    let made = await commits(dir, who, app, version, files, {
       ...options,
       batch,
     })
-    let { history, split } = release
+    let { history, split } = made
     let canonical = git && history && split
       ? await spaceCommit(git, history, split, [], batch, base)
       : undefined
-    return { ...release, canonical }
+    return { ...made, canonical }
   }
-  let { split, history, actor, active, historyRows, canonical } =
-    git?.STORE && git.BLOBS ? await objectBatch(git, make) : await make()
+  return git?.STORE && git.BLOBS ? await objectBatch(git, make) : await make()
+}
+
+/** Publish one release and its generated space commit. */
+export let record = async (...args: Parameters<typeof releaseRecord>) => {
+  let [dir, who, app, version, files, worker, options] = args
+  let made = await (options?.made ?? committed(...args))
+  let { split, history, actor, active, historyRows } = await releaseRecord(
+    dir,
+    who,
+    app,
+    version,
+    files,
+    worker,
+    { ...options, made },
+  )
+  let { canonical } = made
   for (;;) {
     try {
       return await dir.stamp({
@@ -505,7 +557,7 @@ export let record = async (...args: Parameters<typeof releaseRecord>) => {
     } catch (error) {
       if (!canonical || !spaceMoved(error, canonical.ref)) throw error
       dir.reread()
-      canonical = await spaceCommit(git!, history!, split!)
+      canonical = await spaceCommit(options!.git!, history!, split!)
     }
   }
 }
