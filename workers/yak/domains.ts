@@ -589,7 +589,9 @@ let statusOf = async (
       ...r,
       arrived: done(r.type == 'TXT' ? 'ownership' : 'dns'),
     }))
-  let mailed = mail && !ready(mail) ? mail.records : []
+  let mailed = mail && !ready(mail)
+    ? mail.records.map((r) => ({ ...r, mail: true }))
+    : []
   return {
     stage,
     ownership: said('ownership'),

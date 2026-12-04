@@ -280,12 +280,37 @@ test('without the Plus plan, attaching a domain says so instead of asking for on
   )
 })
 
+test('a domain keeps the app it opens chosen as the page draws again', () => {
+  let recipes = { eid: 'app-recipes', slug: 'recipes', title: 'Recipes' }
+  let { root, g } = bound({
+    on: 'domains',
+    rows: held({ apps: [recipes], domains: [domain()] }),
+  })
+  let picked = () =>
+    [...root.querySelectorAll('[data-domain-target] option[selected]')]
+      .map((o) => o.textContent)
+  g.set(
+    spaceDomains(SPACE),
+    domainRows(SPACE, [domain({ destination: recipes.eid })]),
+  )
+  equal(picked(), ['Recipes'])
+  g.set(spaceDomains(SPACE), domainRows(SPACE, [domain()]))
+  equal(picked(), ['Unattached'])
+})
+
 let pending = domain({
   name: 'oak.test',
   stage: 'pending',
   records: [
     { type: 'CNAME', name: 'oak.test', value: 'origin.saas.yaks.app' },
     { type: 'TXT', name: '_cf.oak.test', value: 'token', arrived: true },
+    {
+      type: 'MX',
+      name: 'mail.oak.test',
+      value: 'mx.test',
+      priority: 10,
+      mail: true,
+    },
   ],
 })
 
@@ -296,6 +321,12 @@ test('a domain setting up lists each record to add, its name and value each copi
     [...records.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
     ['oak.test', 'origin.saas.yaks.app', '_cf.oak.test', 'token'],
   )
+  let mail = root.querySelectorAll('[data-domain-records]')[1]
+  equal(
+    [...mail.querySelectorAll('.Copy_Text')].map((n) => n.textContent),
+    ['mail.oak.test', 'mx.test'],
+  )
+  equal(mail.textContent!.includes('MX · priority 10'), true)
   equal(
     [...records.querySelectorAll<HTMLElement>('.Copy_Go')].every((b) =>
       !b.hidden

@@ -41,6 +41,13 @@ export let fragment = (doc: Document, node: ReactNode): DocumentFragment => {
         input.toggleAttribute('checked', input.defaultChecked)
       }
     }
+    // React sets a chosen option's `selected` as a property, which neither a
+    // clone nor morph carries, so every redraw would choose the first.
+    for (let option of into.querySelectorAll<HTMLOptionElement>('option')) {
+      if (typeof option.selected == 'boolean') {
+        option.toggleAttribute('selected', option.selected)
+      }
+    }
     drawn.append(...[...into.childNodes].map((n) => n.cloneNode(true)))
   } finally {
     close()

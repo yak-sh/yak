@@ -102,6 +102,12 @@ let control = (a: Element, b: Element) => {
     let checked = b.hasAttribute('checked')
     if (checked != a.hasAttribute('checked')) input.checked = checked
   }
+  if (a.localName == 'option') {
+    let selected = b.hasAttribute('selected')
+    if (selected != a.hasAttribute('selected')) {
+      ;(a as HTMLOptionElement).selected = selected
+    }
+  }
   if (a.localName == 'textarea' && a.textContent != b.textContent) {
     ;(a as HTMLTextAreaElement).value = b.textContent ?? ''
   }

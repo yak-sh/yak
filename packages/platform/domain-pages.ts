@@ -48,6 +48,8 @@ export type DnsRecord = {
   value: string
   priority?: number
   arrived?: boolean
+  /** One of the records its mail needs, which the web does not. */
+  mail?: boolean
 }
 
 export type DomainOffer = {
@@ -222,8 +224,17 @@ let setup = (domain: Domain) => [
     `${domain.problem} Check that the records below match exactly.`,
   ),
   domain.hint && h(Rows.Meta, null, domain.hint),
-  domain.records?.length && dnsRecords(domain.records),
+  web(domain).length && dnsRecords(web(domain)),
+  mailed(domain).length && h(
+    Rows.Meta,
+    null,
+    'To send and receive mail at this domain, add these records too.',
+  ),
+  mailed(domain).length && dnsRecords(mailed(domain)),
 ]
+
+let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
+let mailed = (domain: Domain) => (domain.records ?? []).filter((r) => r.mail)
 
 export let ownedDomain = (
   path: string,
