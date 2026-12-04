@@ -1,6 +1,4 @@
-/* How something stands, as a word in its role's colour beside a dot in its
-   tone: -positive when it works, -negative when it needs the person. What
-   works is said in the accent, the colour of what is lit. */
+/* Active labels use muted text. The dot carries the working tone. */
 .State {
   gap: 0.35rem;
   color: var(--state, var(--muted));
@@ -13,8 +11,7 @@
   border: 0;
 }
 .State-positive,
-.State-accent,
-.State-active {
+.State-accent {
   --state: var(--accent);
 }
 .State-negative {
