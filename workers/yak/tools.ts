@@ -72,7 +72,7 @@ import type { Rows } from './draft-merge.ts'
 import { configured, deployWorker } from './deploy_worker.ts'
 import { retirementLetter } from './durable-retirement.ts'
 import { type Config, sourceOf } from './wrangler_app.ts'
-import { compiled, hashedModules, hashing } from './esbuild.ts'
+import { compiled, hashedModules, hashing, leftover } from './esbuild.ts'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { bindingLines, bindings, boundOf } from './bindings.ts'
 import {
@@ -1822,6 +1822,9 @@ let published = async (
     answer(store, '/uses'),
   ])
   servingWords.catch(() => {})
+  // And what the last compile left in these files, which the compile reads
+  // first and needs nothing below to read.
+  let left = kept ? undefined : leftover(blobs, space, app)
   let parsed = await c.time('configured', () => configured(bytesAt))
   // Every key under the app, listed once for the compile and the seed. The
   // release index also records any package-lock.json the compile writes.
@@ -1913,6 +1916,7 @@ let published = async (
         files.manifest,
         preserve,
         recompile ? 'platform' : 'space',
+        left,
       ),
   )
   let unloaded = await broken

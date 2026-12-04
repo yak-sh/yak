@@ -687,9 +687,31 @@ export let writeResources = async (
 }
 
 /**
+ * What the last compile left in the release being made: its cache, and the
+ * worker module that cache may name, read together and before anything else
+ * of the release is known, since neither depends on its config or its files.
+ * A release that names `keys` reads the module only where it holds one.
+ */
+export let leftover = (
+  files: Objects,
+  space: Space,
+  app: App,
+  keys?: string[],
+) => {
+  let prefix = `${prefixOf(space, app)}/`
+  let left = Promise.all([
+    files.read(prefix + CACHE),
+    !keys || keys.includes(MODULE) ? files.read(prefix + MODULE) : null,
+  ])
+  left.catch(() => {})
+  return left
+}
+
+/**
  * Compile what this release of the app needs compiled, refusing the release
- * when it cannot be. `config` is the app's parsed wrangler config, and `keys`
- * every key under the app, from its root.
+ * when it cannot be. `config` is the app's parsed wrangler config, `keys`
+ * every key under the app, from its root, and `left` the {@link leftover} a
+ * caller began reading earlier.
  */
 export let compiled = async (
   ctx: Ctx,
@@ -701,6 +723,7 @@ export let compiled = async (
   manifest: () => Files | null = () => null,
   retained = false,
   payer: Payer = 'space',
+  left = leftover(files, space, app, keys),
 ): Promise<Compiled> => {
   let blobs = files
   let prefix = `${prefixOf(space, app)}/`
@@ -715,7 +738,10 @@ export let compiled = async (
   let planning = ctx.clock?.since()
   // What made the saved compile, and what makes this one: the toolkit and
   // the compiler, never the kernel's version, which every deploy moves.
-  let [saved, compiler] = await Promise.all([read(CACHE), maker(ctx.env)])
+  let [[saved, savedWorker], compiler] = await Promise.all([
+    left,
+    maker(ctx.env),
+  ])
   if (saved) {
     try {
       old = JSON.parse(decode(saved))
@@ -766,7 +792,7 @@ export let compiled = async (
   planning?.('compiler_plan')
   let oldWorker = old?.compiler == compiler &&
       old.worker?.hash == hashes.worker && old.worker?.main
-    ? await read(MODULE)
+    ? savedWorker
     : null
   let stale = (entry: string) =>
     old?.compiler != compiler || old.pages?.[entry] != hashes.pages[entry] ||
