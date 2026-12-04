@@ -159,6 +159,38 @@ test('a checkout whose removal was killed partway grows again', async () => {
   }
 })
 
+test('an idle dirty worktree releases ignored dependencies and scratch', async () => {
+  let { dir, source, close } = await repo()
+  try {
+    let path = `${dir}/S1`
+    await createWorktree(fixture().g, source, {
+      path,
+      branch: 'session-S1',
+      base: 'refs/heads/main',
+    })
+    Deno.writeTextFileSync(`${path}/.gitignore`, 'node_modules/\n.scratch/\n')
+    for (let name of ['node_modules', '.scratch']) {
+      Deno.mkdirSync(`${path}/${name}`)
+      Deno.writeTextFileSync(`${path}/${name}/cache`, 'reproducible')
+    }
+    Deno.writeTextFileSync(`${path}/draft`, 'keep me')
+    assertEquals(
+      await reclaim(path, undefined, undefined, () => Promise.resolve(false)),
+      'taken',
+    )
+    assertEquals(
+      Deno.readTextFileSync(`${path}/node_modules/cache`),
+      'reproducible',
+    )
+    assertEquals(await reclaim(path), 'dirty')
+    assertEquals(Deno.readTextFileSync(`${path}/draft`), 'keep me')
+    let names = Deno.readDirSync(path).map((e) => e.name).toArray()
+    assertEquals(names.sort(), ['.git', '.gitignore', 'draft'])
+  } finally {
+    close()
+  }
+})
+
 test("a checkout discovered without refs records itself and leaves the repository's refs", async () => {
   let { source, close } = await repo()
   try {

@@ -945,24 +945,26 @@ export let reclaim = async (
   return locked(common, await canonical(path), async () => {
     let { held, branch } = await holding(path, landed, base)
     if (held == 'busy') return held
-    let scratch = path + '/.scratch'
-    let disposable = await exists(scratch) &&
-      await quiet(path, [
-          'ls-files',
-          '--others',
-          '--ignored',
-          '--exclude-standard',
-          '--directory',
-          '-z',
-          '--',
-          '.scratch/',
-        ]) == '.scratch/\0'
-    if (held && !disposable) return held
+    let caches = ['.scratch', 'node_modules']
+    let ignored = (await quiet(path, [
+      'ls-files',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--directory',
+      '-z',
+      '--',
+      ...caches.map((dir) => dir + '/'),
+    ]))?.split('\0')
+    let disposable = caches.filter((dir) => ignored?.includes(dir + '/'))
+    if (held && !disposable.length) return held
     if (!await free()) return 'taken'
     if (await busy(path)) return 'busy'
-    // Scratch may include full database copies. Release it even when Git
-    // work keeps the checkout.
-    if (disposable) await io.remove(scratch, { recursive: true })
+    // Release reproducible dependencies and scratch database copies even
+    // when uncommitted files or unlanded commits keep the checkout.
+    for (let dir of disposable) {
+      await io.remove(`${path}/${dir}`, { recursive: true })
+    }
     if (held) return held
     await keepIgnored(path)
     if (await quiet(path, ['worktree', 'remove', path]) == null) {
