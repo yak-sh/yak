@@ -4,7 +4,7 @@
 // so a page that only serves a space never compiles the sign-in's phone
 // numbers or the connector's words (T-148886).
 import { Button, Card, Field, Form, Rows } from '@yaks/ui/parts'
-import { createElement as h } from 'react'
+import { createElement as h, Fragment } from 'react'
 import type { Face, Shown } from '@yaks/platform/connections-page'
 import { tile } from './render/mod.ts'
 import { shown } from '@yaks/phone'
@@ -48,18 +48,21 @@ let pathOf = (href: string) => {
 // on before they were asked to sign in, so the code hands them back to it
 // (T-32593). Whether that address is one to follow is the login door's to
 // decide, never this page's.
-let carried = (q: string | null, back?: string | null) => [
-  held('q', q),
-  held('return', back),
-  back &&
-    ['/connect', '/manage/connect', managePath('agents')].includes(
-      pathOf(back),
-    )
-    ? run(
-      'if (location.hash) document.currentScript.previousElementSibling.value += location.hash',
-    )
-    : null,
-]
+let carried = (q: string | null, back?: string | null) =>
+  h(
+    Fragment,
+    null,
+    held('q', q),
+    held('return', back),
+    back &&
+      ['/connect', '/manage/connect', managePath('agents')].includes(
+        pathOf(back),
+      )
+      ? run(
+        'if (location.hash) document.currentScript.previousElementSibling.value += location.hash',
+      )
+      : null,
+  )
 
 // The sign-in card's first line. When `back` is a page on a space, it names
 // that address: somebody who tapped "sign in" on a friend's app reads where
@@ -175,7 +178,9 @@ export let askEmail = (at: {
           at.texts ? 'Email or mobile number' : 'Email',
         ),
         at.texts
-          ? [
+          ? h(
+            Fragment,
+            null,
             h(Field, {
               id: 'sign-in-address',
               name: 'address',
@@ -200,7 +205,7 @@ export let askEmail = (at: {
             run(
               "{let n=document.currentScript.previousElementSibling,f=n.previousElementSibling,s=()=>n.hidden=f.value.includes('@');f.addEventListener('input',s);s()}",
             ),
-          ]
+          )
           : h(Field, {
             id: 'sign-in-address',
             name: 'address',
@@ -215,12 +220,15 @@ export let askEmail = (at: {
       send('Send me a code'),
     ),
     at.providers?.length
-      ? [
+      ? h(
+        Fragment,
+        null,
         h('p', { className: 'Note' }, 'Or'),
         at.providers.map((p) =>
           h(
             Form,
             {
+              key: p.name,
               method: 'post',
               action: beginPath(p.name),
             },
@@ -233,7 +241,7 @@ export let askEmail = (at: {
             ),
           )
         ),
-      ]
+      )
       : null,
     invite
       ? h(

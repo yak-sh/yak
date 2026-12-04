@@ -383,8 +383,8 @@ export type Said = {
 }
 
 // A page is on the platform's site: a link to another opens in a new tab.
-let onSite = (env: Host, kids: Kids) =>
-  h(Site.Provider, { value: [apex(env)] }, kids)
+let onSite = (env: Host, ...kids: Kids[]) =>
+  h(Site.Provider, { value: [apex(env)] }, ...kids)
 
 /** A page: what it says about itself, and its parts, rendered once. A page
  * with a `lead` opens with its title as the heading and the lead under it. */
@@ -392,13 +392,12 @@ export let page = (env: Host, at: Said, ...parts: Kids[]) =>
   documented(
     env,
     esc(at.title),
-    markup(onSite(env, [
-      at.lead == null ? null : [
-        h('h1', { key: 'title' }, at.title),
-        h('p', { key: 'lead' }, at.lead),
-      ],
-      parts,
-    ])),
+    markup(onSite(
+      env,
+      at.lead == null ? null : h('h1', null, at.title),
+      at.lead == null ? null : h('p', null, at.lead),
+      ...parts,
+    )),
     at.status ?? 200,
     at.headers,
     at.layout,
