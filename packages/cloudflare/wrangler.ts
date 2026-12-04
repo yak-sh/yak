@@ -41,6 +41,11 @@ export type StepResult = { code: number; output: string; log?: string }
 // prints no request or status beside it.
 let INTERNAL = /^\s*There has been an internal error\b/
 
+// A request that never got an answer: Wrangler warns "A fetch request failed,
+// likely due to a connectivity issue" and its error is undici's bare `fetch
+// failed`. Nothing was refused, so a new process asks again.
+let UNREACHED = /^\s*fetch failed\b/
+
 // Final API errors a new Wrangler process gets past. Asset completion tokens
 // are single-use (100312): a new process starts a fresh upload session rather
 // than resubmitting the consumed token. A version just uploaded can stay
@@ -60,7 +65,7 @@ let REQUEST =
   /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) (\/\S+) -> (\d{3})\b[^\n]*/
 let transient = ({ output, log = '' }: StepResult) => {
   output = stripVTControlCharacters(output).split('[ERROR]').at(-1)!
-  if (INTERNAL.test(output)) return true
+  if (INTERNAL.test(output) || UNREACHED.test(output)) return true
   let malformed = output.includes('Received a malformed response from the API')
   let failed = /A request to the Cloudflare API(?: \([^\n]+\))? failed\./.exec(
     output,

@@ -141,6 +141,10 @@ for (
       `╭ Deploy a container application deploy changes to your application\n│\n\n✘ [ERROR] There has been an internal error\n\n\nIf you think this is a bug then please create an issue`,
     ],
     [
+      'a request that never reached the API',
+      `▲ [WARNING] A fetch request failed, likely due to a connectivity issue.\n\n✘ [ERROR] fetch failed\n\n\nIf you think this is a bug then please create an issue`,
+    ],
+    [
       'an asset upload session refused',
       `✘ [ERROR] Received a malformed response from the API\n\n\n\n✘ [ERROR] Received a malformed response from the API\n\n  Unauthorized\n  POST /accounts/a/workers/assets/upload?base64=true -> 401 Unauthorized`,
     ],

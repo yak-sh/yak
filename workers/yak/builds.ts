@@ -153,8 +153,8 @@ let STEPS: [RegExp, string][] = [
   [/--- deno task check/, 'deno task check'],
   [/--- deno task test/, 'deno task test'],
   [/Executing user deploy command/, 'deploy command'],
-  [/Task deploy:yak-staging\b/, 'deploy staging'],
-  [/Task deploy:yak\b/, 'deploy yak'],
+  [/Task deploy:yak-staging\b|^--- deploy staging$/, 'deploy staging'],
+  [/Task deploy:yak\b|^--- deploy yak$/, 'deploy yak'],
 ]
 
 let stepOf = (line: string) => STEPS.find(([p]) => p.test(line))?.[1]

@@ -118,6 +118,16 @@ test('builds: the error names its statement, place and code', () => {
     reason: 'Uncaught TypeError: Invalid URL string at ' +
       'packages/tracker/report.ts:103 [code 10021]',
   })
+  assertEquals(
+    failure([
+      'Executing user build command: ../../bin/build-yak install',
+      '--- deploy yak',
+      '▲ [WARNING] A fetch request failed, likely due to a connectivity issue.',
+      '✘ [ERROR] fetch failed',
+      'Failed: error occurred while running deploy command',
+    ]),
+    { step: 'deploy yak', reason: 'fetch failed' },
+  )
   assertEquals(failure(['--- deno task test', 'error: Test failed']), {
     step: 'deno task test',
     reason: 'Test failed',

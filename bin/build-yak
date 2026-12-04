@@ -37,11 +37,15 @@ case "${1:-}" in
     mode=$1
     shift
     [ "$mode" = install ] && exit 0
+    # Builds' log names neither its deploy command nor the deno task, so the
+    # failed-build report (workers/yak/builds.ts) reads its step from these.
+    echo "--- deploy yak"
     deno task deploy:yak "$@"
     [ "$mode" != production ] || exit 0
     # Builds pins these to its connected production Worker. Leaving them set
     # can override staging's name or reject its distinct script tag.
     unset WRANGLER_CI_OVERRIDE_NAME WRANGLER_CI_MATCH_TAG
+    echo "--- deploy staging"
     exec deno task deploy:yak-staging "$@"
     ;;
   '') ;;
