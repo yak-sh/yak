@@ -5,9 +5,12 @@
 # The image is Ubuntu 24.04 with node and npm; Deno is absent, so the first
 # thing this does is fetch one. Builds restores npm's cache and pnpm's default
 # store (Build cache in the dashboard), but not Deno's default directories, so
-# Deno's executable and module cache live beside npm's cache. pnpm comes from
-# Corepack when Builds provides it at package.json's `packageManager`, and from
-# npm otherwise.
+# Deno's executable and module cache live beside npm's cache, and so does pnpm,
+# at the version package.json's `engines.pnpm` pins. The pin is not
+# `packageManager`: Builds reads that field and fetches its pnpm in a setup step
+# of its own, before this script, which fails now and then and logs only
+# "error occurred while installing tools or dependencies". Without it, setup
+# keeps the image's preinstalled pnpm and fetches nothing.
 cache=$(npm config get cache)
 DENO_INSTALL=${DENO_INSTALL:-"$cache/deno-install"}
 DENO_DIR=${DENO_DIR:-"$cache/deno"}
@@ -32,12 +35,12 @@ if ! command -v deno >/dev/null 2>&1; then
 fi
 deno --version
 
-pinned=$(node -p 'require("./package.json").packageManager.split("@")[1]')
+pinned=$(node -p 'require("./package.json").engines.pnpm')
+PATH="$cache/pnpm-install/bin:$PATH"
+export PATH
 if [ "$(pnpm --version 2>/dev/null)" != "$pinned" ]; then
   echo "--- installing pnpm $pinned"
   npm install --global --prefix "$cache/pnpm-install" "pnpm@$pinned"
-  PATH="$cache/pnpm-install/bin:$PATH"
-  export PATH
 fi
 pnpm --version
 

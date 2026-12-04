@@ -192,6 +192,8 @@ let labelOf = (line: string) => {
     ? 'test failure'
     : /\bwhile fetching repository\b/i.test(line)
     ? 'repository fetch failed'
+    : /\bwhile installing tools\b/i.test(line)
+    ? 'tool install failed'
     : /\bSegmentation fault\b/.test(line)
     ? 'segmentation fault'
     : /\bbuild token\b.*\bno longer valid\b/i.test(line)

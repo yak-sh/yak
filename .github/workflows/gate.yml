@@ -57,8 +57,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # pnpm at package.json's `packageManager`; its store stays on the runner.
+      # pnpm at package.json's `engines.pnpm`; its store stays on the runner.
+      - id: pin
+        name: pnpm version
+        shell: bash
+        env:
+          SUITE_STEP: pnpm version
+        run: >-
+          deno eval -q 'console.log("pnpm=" +
+          JSON.parse(Deno.readTextFileSync("package.json")).engines.pnpm)'
+          >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ steps.pin.outputs.pnpm }}
 
       - name: workspace dependencies
         shell: bash

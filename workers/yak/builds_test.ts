@@ -158,6 +158,13 @@ test('builds: the error names its statement, place and code', () => {
   )
   assertEquals(
     failure([
+      'Detected the following tools from environment: nodejs@24.22.1',
+      'Failed: error occurred while installing tools or dependencies',
+    ]),
+    { step: 'Workers Builds setup', reason: 'tool install failed' },
+  )
+  assertEquals(
+    failure([
       'Executing user build command: ../../bin/build-yak install',
       'Segmentation fault',
       'Failed: error occurred while running build command',

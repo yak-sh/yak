@@ -233,8 +233,9 @@ Deno lives under npm's restored cache directory and pnpm's packages in its
 default store, both of which Builds saves after the build command and before the
 deploy command
 ([build caching](https://developers.cloudflare.com/workers/ci-cd/builds/build-caching/)).
-pnpm is the version package.json's `packageManager` pins. `bin/build-yak deploy`
-repeats the dependency check, which installs nothing when
+pnpm is the version package.json's `engines.pnpm` pins; a `packageManager` field
+would have Builds fetch that pnpm itself in its setup step.
+`bin/build-yak deploy` repeats the dependency check, which installs nothing when
 `node_modules/.pnpm/lock.yaml` already matches `pnpm-lock.yaml`. Deploy mode
 generates web assets and the compiler catalog together with the install. Sibling
 bundles and the deploy pre-flight check (`superseded`) start once node_modules

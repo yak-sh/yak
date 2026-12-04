@@ -37,7 +37,16 @@ jobs:
 
       # bin/publish.ts imports workspace packages, which resolve through
       # node_modules: each member's name and exports live in its package.json.
+      - id: pin
+        name: pnpm version
+        shell: bash
+        run: >-
+          deno eval -q 'console.log("pnpm=" +
+          JSON.parse(Deno.readTextFileSync("package.json")).engines.pnpm)'
+          >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ steps.pin.outputs.pnpm }}
 
       - name: workspace dependencies
         shell: bash

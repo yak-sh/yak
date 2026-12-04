@@ -33,7 +33,16 @@ jobs:
           deno-version: v2.9.8
       - name: the tools the launcher runs
         run: sw_vers; ls -l /usr/bin/perl /bin/sh /bin/kill; perl -MPOSIX=setsid -e 1
+      - id: pin
+        name: pnpm version
+        shell: bash
+        run: >-
+          deno eval -q 'console.log("pnpm=" +
+          JSON.parse(Deno.readTextFileSync("package.json")).engines.pnpm)'
+          >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ steps.pin.outputs.pnpm }}
       - name: workspace dependencies
         run: bin/workspace-dependencies
       - name: '@yaks/process tests'
