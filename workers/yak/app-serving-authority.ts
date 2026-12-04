@@ -18,6 +18,7 @@ import {
 import { appAbout, directory, type Row } from './directory.ts'
 import { STATIC_QUERY } from './door.ts'
 import { visitEdge, visitOfRow, visitorRole } from '@yaks/platform/visits'
+import { inFlight } from './lib/shared.ts'
 
 type Word = 'name' | 'app' | 'space' | 'access' | 'mail' | 'phone' | 'policy'
 type Host = {
@@ -52,6 +53,31 @@ export let told = (
 }
 
 export let servingAuthority = (host: Host) => {
+  // Rechecks asking the directory the same question in one invocation share
+  // its answer. A write delivered to a reader's sockets rechecks every socket
+  // (@yaks/durable-object/sockets `authorize`), and a page can hold dozens:
+  // each asking alone queued them all at the directory, and the request that
+  // wrote waited behind them.
+  let asked = {}
+  let ask = (q: string, signal?: AbortSignal) =>
+    inFlight(asked, q, async () => {
+      let answer = await host.transport().fetch(
+        new Request(`http://directory/query?q=${encodeURIComponent(q)}`, {
+          headers: { [STATIC_QUERY]: '1' },
+          signal,
+        }),
+      )
+      let revision = answer.headers.get(EPOCH)
+      if (!answer.ok || revision == null || !/^\d+$/.test(revision)) {
+        await answer.body?.cancel()
+        throw Object.assign(
+          new Refused('Serving authorization unavailable'),
+          { status: 503 },
+        )
+      }
+      return { revision, rows: await answer.json() as Bundle[] }
+    })
+
   let learn = async (req: Request) => {
     let revision = policy(req)
     if (appMetadata(req) && (revision != null || host.copy())) {
@@ -156,20 +182,10 @@ export let servingAuthority = (host: Host) => {
     let q = line`(${sub(live)}${sub(seat)}${
       sub(visit)
     })&.fields=app.space,app.access,published.name,demo.store,member.space,member.role,grant.access,visit.store,visit.adopted,trashed`
-    let signal = req.method === 'GET' ? req.signal : undefined
-    let answer = await host.transport().fetch(
-      new Request(`http://directory/query?q=${encodeURIComponent(q)}`, {
-        headers: { [STATIC_QUERY]: '1' },
-        signal,
-      }),
+    let { revision: raw, rows } = await ask(
+      q,
+      req.method === 'GET' ? req.signal : undefined,
     )
-    let raw = answer.headers.get(EPOCH)
-    if (!answer.ok || raw == null || !/^\d+$/.test(raw)) {
-      throw Object.assign(new Refused('Serving authorization unavailable'), {
-        status: 503,
-      })
-    }
-    let rows: Bundle[] = await answer.json()
     let row = rows.find((r) => r.entity.eid == app && r.app)
     let definition = row?.app as Comp | undefined
     if (!definition || definition.trashed || (expired && row?.trashed)) {
