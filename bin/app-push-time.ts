@@ -16,6 +16,8 @@
 // its environment, and revoked at the end. Each app moves to recoverable
 // trash at the end.
 import { join } from '@std/path'
+import { VOCABS } from '@yaks/platform/names'
+import { read } from '@yaks/yaml'
 import {
   connector,
   medians,
@@ -98,11 +100,12 @@ let script = (html: string) =>
 let url = (slug: string) => `https://${space}.${host}/${slug}/`
 
 let live = async (slug: string, marker: string, t0: number) => {
+  let until = performance.now() + 120_000
   for (;;) {
     let res = await fetch(url(slug), { cache: 'no-store' })
     let body = await res.text()
     if (res.ok && body.includes(marker)) return performance.now() - t0
-    if (performance.now() - t0 > 120_000) throw new Error(`not live: ${slug}`)
+    if (performance.now() > until) throw new Error(`not live: ${slug}`)
     await new Promise((r) => setTimeout(r, 25))
   }
 }
@@ -147,9 +150,21 @@ let measure = async (
     let bytes = 0
     for (let path of files) {
       if (!(await Deno.lstat(join(root, path))).isFile) continue
-      let to = join(dir, path.slice(`apps/${name}/`.length))
+      let relative = path.slice(`apps/${name}/`.length)
+      let to = join(dir, relative)
       await Deno.mkdir(join(to, '..'), { recursive: true })
-      await Deno.copyFile(join(root, path), to)
+      if (VOCABS.includes(relative)) {
+        // Each fixture is a standalone app. Its words belong to its own
+        // store even when another fixture has a declaration with that name.
+        let doc = read(
+          await Deno.readTextFile(join(root, path)),
+          relative,
+        ) as Record<string, unknown>
+        await Deno.writeTextFile(
+          to,
+          JSON.stringify({ ...doc, local: true }, null, 2) + '\n',
+        )
+      } else await Deno.copyFile(join(root, path), to)
       bytes += (await Deno.stat(to)).size
     }
     let page = join(dir, 'index.html')
