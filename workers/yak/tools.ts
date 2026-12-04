@@ -2026,6 +2026,50 @@ let published = async (
   }
   let willSeed = !repair && deferred?.final !== false && !app.seeded &&
     keys.some(seedy)
+  // The manifest as a value, for its commands (below) and its views.
+  let sent = source?.trim() ? read(source, vocabFile) : {}
+  // A tool is checked against the names, so the names are all this reads: the
+  // core every app's store plants, the app's own, the ones its dependencies
+  // lend, and the ones it borrows. And the two tools every kind this app
+  // declares is worth (@yaks/platform/app-commands), beside whatever the
+  // manifest said: an app that declared a recipe and no tool of its own still
+  // has a verb for putting one in and one for finding it again, which is how
+  // the next agent discovers the app at all.
+  let commands = (taken: VocabDoc) => {
+    let accepting = appDoc(taken)
+    return commandsOf(
+      sent,
+      manifest,
+      `${space.slug}/${app.slug}`,
+      [
+        ...componentsOf(coreDocs()),
+        ...componentsOf([accepting, ...lentDocs(accepting)]),
+        ...Object.keys(uses),
+      ],
+      vocabFile,
+    )
+  }
+  // A release that would tell the store what it told the serving release
+  // tells it nothing (D-499): the store goes on serving the declaration it
+  // holds, and this release names that declaration again, copied under its
+  // own name as a save copies it (save.ts). Each declaration keeps the digest
+  // of what its release told the store, so the same is what was sent, not
+  // what came back; a declaration without one is planted again.
+  let told = await digest(JSON.stringify([split.mine, accepted, uses]))
+  let standingWords = !target && !repair && !willSeed &&
+      standing.declaration && !Object.keys(split.grows).length &&
+      !Object.keys(retired).length
+    ? await declarationOf(ctx.env, space, standing).catch(() => null)
+    : null
+  let carried = standingWords?.told == told &&
+      JSON.stringify(commands(standingWords.vocab)) ==
+        JSON.stringify(standingWords.tools)
+    ? standingWords
+    : null
+  if (carried) {
+    pointer = standing.declaration!
+    draft = draftStore(ctx.env.STORE, space, app, pointer)
+  }
   // Stage the home's table before recording the consumer release. Its whole
   // manifest is written back, so it stays the document the home declared —
   // projected to types, a sibling's deploy would silently unsearch the
@@ -2075,41 +2119,41 @@ let published = async (
     })
     staged.push({ app: home, release })
   }
-  let mine = JSON.parse(
+  let plant = async () => {
+    let mine = JSON.parse(
+      await answer(
+        draft,
+        '/vocab',
+        {
+          method: 'POST',
+          body: JSON.stringify(split.mine),
+        },
+        { ...vouched(who), [ACCEPTED]: JSON.stringify(accepted) },
+      ),
+    )
+    planted = mine.comps ?? []
+    dropped = mine.dropped ?? []
+    added = [...added, ...(mine.added ?? [])]
+    retained = mine.kept ?? []
     await answer(
       draft,
-      '/vocab',
+      '/uses',
       {
         method: 'POST',
-        body: JSON.stringify(split.mine),
+        body: JSON.stringify(uses),
       },
-      { ...vouched(who), [ACCEPTED]: JSON.stringify(accepted) },
-    ),
-  )
-  planted = mine.comps ?? []
-  dropped = mine.dropped ?? []
-  added = [...added, ...(mine.added ?? [])]
-  retained = mine.kept ?? []
-  await answer(
-    draft,
-    '/uses',
-    {
-      method: 'POST',
-      body: JSON.stringify(uses),
-    },
-    vouched(who),
-  )
-  // The candidate returned its fitted document. A Store from the previous
-  // Worker version still answers it at its read door.
-  let taken = mine.vocab ?? JSON.parse(await answer(draft, '/vocab'))
+      vouched(who),
+    )
+    // The candidate returned its fitted document. A Store from the previous
+    // Worker version still answers it at its read door.
+    return mine.vocab ?? JSON.parse(await answer(draft, '/vocab'))
+  }
+  let taken: VocabDoc = carried ? carried.vocab : await plant()
   vocabTook('vocab')
   // And the app's own commands (T-32685, T-38021): the manifest's `$defs`
   // entries marked `"tool": true`, read after the components, since a tool may
   // write a word this very release planted. The declaration is replaced whole
   // — it holds no rows — so an app whose manifest declares none releases none.
-  // The file was read above and refused there if it does not parse, so this
-  // reads the same bytes as a value (@yaks/yaml), whichever format they are.
-  let sent = source?.trim() ? read(source, vocabFile) : {}
   // A `view` names a page in the app's own files (T-32687), so this is the one
   // thing about the manifest the store cannot check: it holds the words, the
   // blobs hold the pages. A view nobody deployed would be a tool whose answer
@@ -2131,27 +2175,7 @@ let published = async (
   // (graph.ts `/tools`) — a store that parsed its own tools would be a second
   // vocabulary inside the object, and the one that plants the words is the one
   // that can say which they are.
-  // A tool is checked against the names, so the names are all this reads: the
-  // core every app's store plants, the app's own, the ones its dependencies
-  // lend, and the ones it borrows.
-  let accepting = appDoc(taken)
-  let words = [
-    ...componentsOf(coreDocs()),
-    ...componentsOf([accepting, ...lentDocs(accepting)]),
-    ...Object.keys(uses),
-  ]
-  // And the two tools every kind this app declares is worth
-  // (@yaks/platform/app-commands), beside whatever the manifest said: an app
-  // that declared a recipe and no tool of its own still has a verb for
-  // putting one in and one for finding it again, which is how the next agent
-  // discovers the app at all.
-  let checked = commandsOf(
-    sent,
-    manifest,
-    `${space.slug}/${app.slug}`,
-    words,
-    vocabFile,
-  )
+  let checked = carried ? carried.tools : commands(taken)
   // What this release declares is now known, and nothing below changes it, so
   // it goes to the bucket while the seed, the commands and the worker are
   // staged: nothing selects it until `record` moves the pointers, and a write
@@ -2162,6 +2186,7 @@ let published = async (
       keepDeclaration(ctx.env, space, app, pointer, {
         vocab: taken,
         tools: checked,
+        told,
       }),
   )
   declare.catch(() => {})
@@ -2184,17 +2209,19 @@ let published = async (
   }
   seedTook('seed')
   let toolsTook = c.since()
-  let tooled = JSON.parse(
-    await answer(
-      draft,
-      '/tools',
-      {
-        method: 'POST',
-        body: JSON.stringify(checked),
-      },
-      vouched(who),
-    ),
-  )
+  let tooled: { tools?: string[]; views?: boolean } = carried
+    ? { tools: Object.keys(checked) }
+    : JSON.parse(
+      await answer(
+        draft,
+        '/tools',
+        {
+          method: 'POST',
+          body: JSON.stringify(checked),
+        },
+        vouched(who),
+      ),
+    )
   let declared: string[] = tooled.tools ?? []
   // A view list that moved is news to every agent connected who can reach this
   // app (declared.ts, T-33004): a page a command draws its answer in is a

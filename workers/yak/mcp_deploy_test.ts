@@ -632,6 +632,47 @@ test('borrowed declarations switch with their consumer release', async () => {
   }
 })
 
+test('a release whose words did not move keeps the declaration the store serves', async () => {
+  let k = await kernel()
+  try {
+    let space = unique('carried-words')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['shelf'] }])
+    let agent = connector(k, cookie)
+    let release = async (files: { path: string; content: string }[]) => {
+      await agent.tool('app_files', { space, app: 'shelf', files })
+      await agent.tool('app_deploy', { space, app: 'shelf' })
+      let at = (await k.dir.space(space))!
+      return (await k.dir.app(at, 'shelf'))!.declaration
+    }
+    let add = (book: Record<string, string>) =>
+      agent.tool('graph_apply', {
+        space,
+        app: 'shelf',
+        entities: [{ entity: { eid: '$book' }, book }],
+      })
+    let page = (text: string) => ({
+      path: 'index.html',
+      content: `<h1>${text}</h1>`,
+    })
+    let first = await release([
+      { path: 'vocab.json', content: vocabFile({ book: { title: txt } }) },
+      page('one'),
+    ])
+    let second = await release([page('two')])
+    let third = await release([page('three')])
+    assertEquals([second, third], [first, first])
+    await add({ title: 'Kept' })
+    let grown = await release([{
+      path: 'vocab.json',
+      content: vocabFile({ book: { title: txt, isbn: txt } }),
+    }])
+    assert(grown != first)
+    await add({ title: 'Grown', isbn: '978' })
+  } finally {
+    await k.stop()
+  }
+})
+
 test('a rolled back app keeps serving through app and space renames', async () => {
   let k = await kernel()
   try {

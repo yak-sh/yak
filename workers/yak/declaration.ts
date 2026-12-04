@@ -13,7 +13,10 @@ import { background, caught } from './defects.ts'
 import { sharing } from './lib/shared.ts'
 import { refuse } from './tool.ts'
 
-export type Declaration = { vocab: VocabDoc; tools: Tools }
+/** An app's words and commands as a release declared them, and the digest of
+ * what that release told its store (tools.ts `published`), so a release that
+ * would tell it the same names this declaration again. */
+export type Declaration = { vocab: VocabDoc; tools: Tools; told?: string }
 // Where an app's declarations are kept, and each one's name there.
 let prefix = declarationsPrefix
 // Files' door (files.ts) and the bucket's (lib/objects.ts) load when a
