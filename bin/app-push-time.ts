@@ -199,6 +199,7 @@ export let main = async () => {
     })
     await run('git', ['config', 'user.name', 'Push timing'], { cwd: repo })
     for (let name of apps) {
+      let began = performance.now()
       try {
         let row = await measure(call, repo, env, name)
         await Deno.writeTextFile(record, JSON.stringify(row) + '\n', {
@@ -206,7 +207,20 @@ export let main = async () => {
         })
         console.log(JSON.stringify(row.timing))
       } catch (e) {
-        console.error(`${name}: ${e instanceof Error ? e.message : e}`)
+        let error = (e instanceof Error ? e.message : String(e))
+          .split('\n').filter((l) => !/^\d\d:/.test(l)).join(' ').slice(-300)
+        console.error(`${name}: ${error}`)
+        // A push that never went live is a row too: what it said, and when.
+        let failed = {
+          at: new Date().toISOString(),
+          host,
+          app: name,
+          error,
+          after: Math.round(performance.now() - began),
+        }
+        await Deno.writeTextFile(record, JSON.stringify(failed) + '\n', {
+          append: true,
+        })
         // The clone's tip may be ahead of the space's main now.
         await run('git', ['fetch', '-q', 'origin', 'main'], { cwd: repo, env })
         await run('git', ['reset', '-q', '--hard', 'origin/main'], {
