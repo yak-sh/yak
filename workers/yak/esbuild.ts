@@ -405,6 +405,7 @@ export let compiled = async (
   let served = config.assets?.directory
   let compiler = ctx.env.CF_VERSION_METADATA?.id ?? 'local'
   let old: Cache | null = null
+  let planning = ctx.clock?.since()
   let saved = await read(CACHE)
   if (saved) {
     try {
@@ -453,6 +454,7 @@ export let compiled = async (
   }
   let { ask, notes, inputs } = planned
   let hashes = await fingerprints(ask, inputs, compiler)
+  planning?.('compiler_plan')
   let oldWorker = old?.compiler == compiler &&
       old.worker?.hash == hashes.worker && old.worker?.main
     ? await read(MODULE)
@@ -506,11 +508,15 @@ export let compiled = async (
     meanwhile()
     let began = Date.now()
     try {
+      let asking = ctx.clock?.since()
       answer = await asked(ctx.env, pending, app, ctx.clock)
+      asking?.('compiler_asked')
     } finally {
       took = (Date.now() - began) / 1000
       if (paying) {
+        let spending = ctx.clock?.since()
         await countedSpend(ctx.env, space, 0, Math.max(1, Math.ceil(took)))
+        spending?.('compiler_spend')
       }
     }
   }
@@ -544,6 +550,7 @@ export let compiled = async (
   await (ctx.clock
     ? ctx.clock.time('compiler_resources', resources)
     : resources())
+  let keeping = ctx.clock?.since()
   let builtWorker = answer.worker
     ? { main: answer.worker.main, bytes: encode(answer.worker.code) }
     : oldWorker && old?.worker?.main
@@ -621,6 +628,7 @@ export let compiled = async (
       ...assets.map((path) => BUILT + path),
     ]),
   )
+  keeping?.('compiler_keep')
   if (!ask.worker) return { lines }
   if (!builtWorker) throw new Error('missing compiled worker')
   let carried = await Promise.all(

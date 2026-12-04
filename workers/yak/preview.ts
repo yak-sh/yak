@@ -440,6 +440,7 @@ let built = async (
   source: string,
 ): Promise<Built> => {
   let raw = r2RawObjects(ctx.env.BLOBS)
+  let inputs = ctx.clock?.since()
   let had = await recorded(ctx.env, source)
   if (had) return had
   let last = newest(d.rows)[0]?.at
@@ -469,6 +470,7 @@ let built = async (
     )
   }
   let keys = Object.keys(start)
+  inputs?.('preview_inputs')
   ctx.doing?.('the draft is building its preview files')
   let made = await previewStage(ctx, 'preview_compile', () =>
     compiled(
@@ -480,11 +482,13 @@ let built = async (
       files.files,
       files.manifest,
     ))
+  let carrying = ctx.clock?.since()
   let main = sourceOf(parsed.config, (path) => keys.includes(path))
   let modules = made.worker?.modules ??
     (keys.includes(main) ? await carried(read, main) : null)
   let config = { ...parsed.config, main: made.worker?.main ?? main }
   let worker = modules && await fingerprint(modules, config)
+  carrying?.('preview_carry')
   if (modules && worker != was?.worker) {
     if (!ctx.env.CF_WORKERS_TOKEN) {
       throw refuse(
@@ -602,6 +606,8 @@ export let buildPreview = async (
   env: Env,
   work: PreviewWork,
 ): Promise<PreparedPreview> => {
+  let timing = clock()
+  let opening = timing.since()
   let dir = directoryAt(env)
   let { space, app, role } = await dir.target(work.space, work.person, work.app)
   if (!space || !app || space.trashed || app.trashed || !writes(role)) {
@@ -627,7 +633,7 @@ export let buildPreview = async (
       'The preview changed while preparing. Open the link again.',
     )
   }
-  let timing = clock()
+  opening('preview_open')
   let ctx = { env, dir, person: work.person, clock: timing }
   let { source, link } = work
   if (!('branch' in work) || work.branch == null) {
@@ -686,6 +692,7 @@ let prepare = async (
       evicted,
       jittered(time),
     )
+  let asking = ctx.clock?.since()
   let out = await ask(0)
   while (!out) {
     let wait = deadline == null ? 30_000 : Math.max(0, deadline - time.now())
@@ -693,6 +700,7 @@ let prepare = async (
     out = await waiting('preview_prepare', () => ask(wait))
     if (deadline != null) break
   }
+  asking?.('branch' in work ? 'preview_branch_job' : 'preview_files_job')
   ctx.clock?.include(out?.timing ?? null)
   if (out && 'moved' in out) throw new PreviewMoved()
   if (out && 'failed' in out) throw refuse(out.failed.code, out.failed.reason)
@@ -718,7 +726,9 @@ let previewFiles = async (
       HELD,
     )
   }
+  let finding = ctx.clock?.since()
   state = await recorded(ctx.env, source) ?? undefined
+  finding?.('preview_recorded')
   if (!state) {
     let out = await prepare(ctx, work, deadline)
     if (!out) return null
@@ -815,7 +825,9 @@ let following = async (
       worker: app.worker ?? '',
     }
   }
+  let drafted = ctx.clock?.since()
   let { d, work } = await draftWork(ctx, space, app, of, link)
+  drafted?.('preview_work')
   let { source } = work
   let branch = of.branch
   let state = await previewFiles(ctx, space, app, d, work, deadline)
@@ -830,7 +842,10 @@ let following = async (
     if (ctx.env.OUTLAST) {
       if (branchesReady.has(key)) return candidate
       let raw = r2RawObjects(ctx.env.BLOBS)
-      if (!await raw.has(key)) {
+      let standing = ctx.clock?.since()
+      let stood = await raw.has(key)
+      standing?.('preview_branch_ready')
+      if (!stood) {
         let out = await prepare(ctx, {
           ...work,
           branch,
@@ -960,6 +975,7 @@ export let linkOf = async (
   of: AppDraft,
   screen?: string,
 ) => {
+  let marking = ctx.clock?.since()
   let draft = await previewed(
     ctx.dir,
     space,
@@ -968,11 +984,11 @@ export let linkOf = async (
     who,
     branches(ctx.env, space, app),
   )
-  return {
-    draft,
-    link: linkFor(app, draft),
-    ...await issued(ctx, space, app, draft.eid, screen),
-  }
+  marking?.('preview_marked')
+  let issuing = ctx.clock?.since()
+  let code = await issued(ctx, space, app, draft.eid, screen)
+  issuing?.('preview_issued')
+  return { draft, link: linkFor(app, draft), ...code }
 }
 
 /** The link to a draft by its id alone, marking nothing, or to one
