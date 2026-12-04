@@ -42,6 +42,10 @@ export let builders = (env: () => Env, state: (name: string) => State) => {
   }
   return {
     builder: (name: string) => incarnation(name).builder,
+    [Symbol.dispose]: () => {
+      alive.clear()
+      states.clear()
+    },
     namespace: {
       idFromName: (name: string) => name,
       get: (name: unknown) => ({

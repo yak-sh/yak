@@ -518,9 +518,9 @@ export let lasting = (
   // store, and kept, so a second connection reaches the conversation the first
   // one started. Its alarm runs the Operator's effects, delivered like a
   // store's.
-  let { builder, namespace } = builders(() => env, (name) => {
+  let build = builders(() => env, (name) => {
     let ctx = ownedState()
-    alarmed(`builder ${name}`, ctx, () => builder(name).alarm())
+    alarmed(`builder ${name}`, ctx, () => build.builder(name).alarm())
     sockets.set(`builder ${name}`, ctx.live)
     return ctx
   })
@@ -538,7 +538,7 @@ export let lasting = (
         },
       }),
     },
-    BUILDER: namespace,
+    BUILDER: build.namespace,
     ...vars,
   })
   let { env, files } = runtime
@@ -637,6 +637,7 @@ export let lasting = (
       for (let held of [objects, sockets, recovery, states, armed, alarms]) {
         held.clear()
       }
+      build[Symbol.dispose]()
       runtime[Symbol.dispose]()
     }
     // A Durable Object's runtime retains its storage for waitUntil work.
@@ -662,7 +663,7 @@ export let lasting = (
     register,
     states,
     sockets,
-    builder,
+    builder: build.builder,
     recovery,
     ring,
     settled,

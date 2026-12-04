@@ -20,7 +20,7 @@ import { runner } from '@yaks/tools'
 import { answerOf, toolEid } from '@yaks/tools/result'
 import { ram } from '@yaks/ram'
 import type { Driver } from '@yaks/sql'
-import { open } from '@yaks/sqlite/db'
+import { open, type Opened } from '@yaks/sqlite/db'
 import { cleanup } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
@@ -53,11 +53,12 @@ export type Composition = {
 /** A write log beside a store whose rows are in RAM, as a Store keeps its log
  * beside its graph. RAM's transactions are not SQLite's, so here a receipt
  * and its write do not commit as one. */
-export let beside = (): Driver => open(':memory:')
+export let beside = (): Opened => open(':memory:')
 
 export let appWire = (vocab: Vocab, name: string, composition: Composition) => {
   let g = composition.graph?.(vocab) ?? graph({ vocab, storage: ram(vocab) })
-  let db = composition.db?.() ?? beside()
+  let owned: Opened | undefined
+  let db = composition.db?.() ?? (owned = beside())
   let request = new AsyncLocalStorage<Request>()
   let ignore = (row: Bundle) =>
     staleGrant(row, (person) => {
@@ -215,7 +216,18 @@ export let appWire = (vocab: Vocab, name: string, composition: Composition) => {
     actor: Actor | null,
     opts: ApplyOpts = {},
   ) => request.run(req, () => g.apply(signed(rows, actor), opts))
-  return { graph: g, subs, fetch, authenticate, live, write }
+  return {
+    graph: g,
+    subs,
+    fetch,
+    authenticate,
+    live,
+    write,
+    [Symbol.dispose]: () => {
+      subs.stop()
+      owned?.close()
+    },
+  }
 }
 
 /** The graph API's own words beside the app's declared vocabulary. */
@@ -251,7 +263,8 @@ export let stores = (
         : at(String(name)),
   }
   cleanup(() => {
-    for (let store of held.values()) store.subs.stop()
+    for (let store of held.values()) store[Symbol.dispose]()
+    held.clear()
   })
   return at
 }

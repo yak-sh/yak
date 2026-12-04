@@ -79,6 +79,10 @@ export let lifecycleStores = (
   let disposals = new Set<() => void>()
   cleanup(() => {
     for (let dispose of disposals) dispose()
+    disposals.clear()
+    held.clear()
+    pages.clear()
+    states.clear()
   })
   let store = (name: string, restored?: Physical) => {
     let slots = new Map<string, string>()
@@ -88,7 +92,7 @@ export let lifecycleStores = (
     let persistence = () => physical ?? memory
     let sql: (Driver & Disposable) | undefined
     // Its write log while its rows are in RAM, kept across its graphs.
-    let log: Driver | undefined
+    let log: ReturnType<typeof beside> | undefined
     let backend: Backend = storage || restored
       ? sqliteApp(
         (dispose) => disposals.add(dispose),
@@ -503,7 +507,10 @@ export let lifecycleStores = (
         return refuse(error, request)
       }
     }
-    disposals.add(() => wire?.subs.stop())
+    disposals.add(() => {
+      wire?.[Symbol.dispose]()
+      log?.close()
+    })
     return { fetch }
   }
   let open = (key: string) => {
