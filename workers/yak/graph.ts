@@ -507,6 +507,7 @@ import { standing, tagged } from './lib/waits.ts'
 import {
   apart,
   elapsed,
+  heavy,
   hop,
   reported,
   type Tally,
@@ -1112,6 +1113,7 @@ export class Store extends Durable {
   ) => {
     hop('stmts')
     if (rowsRead != null) hop('rows', rowsRead)
+    if (rowsRead != null && shape) heavy(rowsRead, shape)
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
     let counted = this.#traceRows.getStore()
     if (counted) {

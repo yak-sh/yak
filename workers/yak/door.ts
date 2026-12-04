@@ -19,7 +19,16 @@ import type { Caller } from '@yaks/egress'
 import type { Clock } from '@yaks/fp'
 import { answerBy } from '@yaks/workerd/fetch'
 import type { Wait } from './lib/waits.ts'
-import { apart, elapsed, heard, hop, WAITS, writing } from './lib/hops.ts'
+import {
+  apart,
+  elapsed,
+  heard,
+  HEAVIEST,
+  heavy,
+  hop,
+  WAITS,
+  writing,
+} from './lib/hops.ts'
 import { background, caught, defect, filing, reported } from './defects.ts'
 import { behind, refuses, settled, stamp } from './running.ts'
 import { confirmedRefusal } from './query-line.ts'
@@ -76,6 +85,8 @@ let metered = async (
   hop('hops')
   let res = await elapsed(wait, send, what)
   heard(res.headers.get(WAITS))
+  let most = res.headers.get(HEAVIEST)?.match(/^(\d+) (.*)$/)
+  if (most) heavy(Number(most[1]), () => most[2])
   for (
     let [header, name] of [
       ['x-yak-hops', 'hops'],

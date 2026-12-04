@@ -44,8 +44,17 @@
 //
 // Every `<stage>_rows` is a count again: the rows stores read while a timed
 // stage ran (`time`), when it read any. Stages that run at once each count
-// the other's rows.
-import { counts, type Tally, tallying } from './lib/hops.ts'
+// the other's rows. `<stage>_heaviest` is the most rows one statement read
+// then, when one read 512 or more, and its `desc` that statement's shape
+// (hops.ts `heavy`).
+import {
+  counts,
+  heaviest,
+  heavyCount,
+  printable,
+  type Tally,
+  tallying,
+} from './lib/hops.ts'
 import { headed } from '@yaks/workerd/upgrade'
 
 export type Clock = ReturnType<typeof clock>
@@ -96,6 +105,7 @@ export let clock = (now: () => number = Date.now) => {
     ): Promise<T> => {
       let at = now()
       let rows = tally.get('rows') ?? 0
+      let heard = heavyCount(tally)
       let out
       try {
         return out = await work()
@@ -103,6 +113,8 @@ export let clock = (now: () => number = Date.now) => {
         mark(name, now() - at, out === undefined ? null : said?.(out))
         let read = (tally.get('rows') ?? 0) - rows
         if (read) mark(`${name}_rows`, read)
+        let most = heaviest(tally, heard)
+        if (most) mark(`${name}_heaviest`, most[0], `"${printable(most[1])}"`)
       }
     },
     // Timings from a trusted internal service, already named for that service.

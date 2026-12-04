@@ -202,13 +202,47 @@ export let waited = (
   if (waking) tally.set('wake', now - since)
 }
 
+/** A statement that read many rows: how many, and its shape. */
+export type Heavy = [rows: number, shape: string]
+
+// The heavy statements behind each request, in the order they were heard:
+// its own, and those its stores' answers named (`heard`).
+let heavies = new WeakMap<Tally, Heavy[]>()
+
+// Fewer rows than this is no statement worth naming.
+let HEAVY = 512
+
+/** Note a statement that read `rows`, whose shape `shape` says, on this
+ * request's tally when it read enough to be worth naming. */
+export let heavy = (
+  rows: number,
+  shape: () => string,
+  tally = here.getStore(),
+) => {
+  if (!tally || rows < HEAVY) return
+  let held = heavies.get(tally)
+  if (!held) heavies.set(tally, held = [])
+  if (held.length < 256) held.push([rows, shape()])
+}
+
+/** The heavy statements `tally` heard, the first `from` of them skipped. */
+export let heaviest = (tally: Tally, from = 0): Heavy | undefined =>
+  (heavies.get(tally) ?? []).slice(from)
+    .reduce<Heavy | undefined>((a, b) => !a || b[0] > a[0] ? b : a, undefined)
+
+/** How many heavy statements `tally` has heard. */
+export let heavyCount = (tally: Tally): number =>
+  heavies.get(tally)?.length ?? 0
+
 /** The headers a store's answer carries about the work behind it. */
 export let reported = (tally: Tally): Record<string, string> => {
   let { hops, r2 } = counts(tally)
   let header = (name: string) =>
     tally.has(name) ? { [`x-yak-${name}`]: String(tally.get(name)) } : {}
   let waits = [...tally].filter(([name]) => name.endsWith('_wait'))
+  let most = heaviest(tally)
   return {
+    ...most ? { [HEAVIEST]: `${most[0]} ${printable(most[1])}` } : {},
     'x-yak-hops': String(hops),
     'x-yak-stmts': String(tally.get('stmts') ?? 0),
     ...header('rows'),
@@ -219,6 +253,16 @@ export let reported = (tally: Tally): Record<string, string> => {
       : {},
   }
 }
+
+/** The header a store's answer names its heaviest statement in, `rows
+ * shape`. */
+export let HEAVIEST = 'x-yak-heaviest'
+
+/** A shape a header can carry, in a list a comma or semicolon separates:
+ * printable ASCII with neither, double quotes made single, and not all of
+ * it. */
+export let printable = (text: string): string =>
+  text.replace(/[^\x20-\x7e]|[,;\\]/g, ' ').replaceAll('"', "'").slice(0, 400)
 
 /** The header a store's answer names its waits in, `name=ms,…`. */
 export let WAITS = 'x-yak-waits'

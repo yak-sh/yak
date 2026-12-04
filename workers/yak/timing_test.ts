@@ -1,7 +1,7 @@
 import { clock as virtual, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { clock, timed } from './timing.ts'
-import { hop } from './lib/hops.ts'
+import { heavy, hop } from './lib/hops.ts'
 
 test('worker Server-Timing names wall time total', async () => {
   let time = virtual(1000)
@@ -42,7 +42,15 @@ test('a stage says the rows stores read while it ran', async () => {
   let c = clock(() => 0)
   await c.counting(async () => {
     await c.time('read', () => Promise.resolve(hop('rows', 40)))
+    await c.time('scan', () => {
+      heavy(900, () => 'select "a", "b" from "x"')
+      return Promise.resolve(heavy(600, () => 'select 1'))
+    })
     await c.time('quiet', () => Promise.resolve())
   })
-  assertEquals(c.stages(), 'read;dur=0, read_rows;dur=40, quiet;dur=0')
+  assertEquals(
+    c.stages(),
+    'read;dur=0, read_rows;dur=40, scan;dur=0, ' +
+      `scan_heaviest;dur=900;desc="select 'a'  'b' from 'x'", quiet;dur=0`,
+  )
 })

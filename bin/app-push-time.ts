@@ -3,7 +3,8 @@
 // this repository's own apps (apps/), each pushed to the checks space's
 // repository as a new app (ship), then one edit to its module script and its
 // page pushed RUNS times (edit). The clock stops when the page answers with
-// the push's marker. Each push's `Server-Timing` (git_door.ts) says where the
+// the push's marker. The last edit's heaviest statement in each stage, by its
+// shape, rides beside the timings (`heaviest`). Each push's `Server-Timing` (git_door.ts) says where the
 // push went: `accept` is the release, and `total` minus `accept` is reading
 // and unpacking the pack. Live minus push is propagation. One row per app is
 // appended to bench/app-pushes.jsonl (or $APP_PUSH_RECORD).
@@ -39,10 +40,18 @@ let record = Deno.env.get('APP_PUSH_RECORD') ??
   join(root, 'bench/app-pushes.jsonl')
 let tag = crypto.randomUUID().slice(0, 6)
 
-let pushTiming = (trace: string) =>
-  stages(
-    [...trace.matchAll(/<= Recv header: server-timing: (.*)/gi)]
-      .at(-1)?.[1] ?? null,
+let timingOf = (trace: string) =>
+  [...trace.matchAll(/<= Recv header: server-timing: (.*)/gi)].at(-1)?.[1] ??
+    null
+let pushTiming = (trace: string) => stages(timingOf(trace))
+
+// Each stage's heaviest statement (`<stage>_heaviest`), by its shape.
+let heaviest = (trace: string) =>
+  Object.fromEntries(
+    [...(timingOf(trace) ?? '').matchAll(
+      /(\w+)_heaviest;dur=\d+;desc="([^"]*)"/g,
+    )]
+      .map(([, stage, shape]) => [stage, shape]),
   )
 
 class CommandFailed extends Error {
@@ -130,6 +139,7 @@ let push = async (
     push: wall,
     live: await live(slug, marker, t0),
     timing: pushTiming(err),
+    heaviest: heaviest(err),
   }
 }
 
@@ -208,6 +218,7 @@ let measure = async (
         live: stats(edits.map((x) => x.live)),
       },
       timing: { ship: ship.timing, edit: medians(edits.map((x) => x.timing)) },
+      heaviest: edits.at(-1)?.heaviest ?? ship.heaviest,
     }
   } finally {
     await call('app_delete', { app: slug, space }).catch((e) =>
