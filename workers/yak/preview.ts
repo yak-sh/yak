@@ -738,7 +738,34 @@ let prepare = async (
   return out
 }
 
-let previewFiles = async (
+let previewFiles = (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  d: Pick<Draft, 'files' | 'rows'>,
+  work: PreviewWork,
+  deadline?: number,
+): Promise<Built | null> => {
+  let state = states.get(work.source)
+  if (state) return Promise.resolve(state)
+  // One call asking for a state twice at once (a preview's early build and
+  // its `following`) shares the one build, with or without an invocation
+  // scope for `sharing` to share it in.
+  let mine = asking.get(ctx) ?? new Map<string, Promise<Built | null>>()
+  asking.set(ctx, mine)
+  let had = mine.get(work.source)
+  if (had) return had
+  let build = filesFor(ctx, space, app, d, work, deadline)
+  let forget = () => void mine.delete(work.source)
+  build.then(forget, forget)
+  mine.set(work.source, build)
+  return build
+}
+
+// The builds each call has under way, by state (`previewFiles`).
+let asking = new WeakMap<object, Map<string, Promise<Built | null>>>()
+
+let filesFor = async (
   ctx: Ctx,
   space: Space,
   app: App,
@@ -747,8 +774,6 @@ let previewFiles = async (
   deadline?: number,
 ): Promise<Built | null> => {
   let { source, link } = work
-  let state = states.get(source)
-  if (state) return state
   if (!ctx.env.OUTLAST) {
     return sharing(
       states,
@@ -766,11 +791,6 @@ let previewFiles = async (
     if (!out) return null
     if (!('built' in out)) throw Error('The preview build omitted its files.')
     return out.built
-  }
-  // With no deadline the job is waited out, so callers asking for one state
-  // at once (a preview's early build and its `following`) share one ask.
-  if (deadline == null) {
-    return sharing(states, source, async () => (await found())!, HELD)
   }
   let had = await found()
   return had && sharing(states, source, () => Promise.resolve(had), HELD)
