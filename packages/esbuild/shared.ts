@@ -197,21 +197,21 @@ type Carried = {
 
 let analysis = analysisCache<Carried>(4 << 20, digest)
 
-// The toolkit's half of the analysis, kept apart from the pages': a page edit
-// reads the pages again, and the toolkit's hundreds of entries not at all. Its
-// module graph, and of each shared specifier every export and the ones the
-// toolkit's entries use.
+// The toolkit's half of the analysis, kept apart from the pages' and by
+// package: a page edit reads the pages again and no toolkit entry, and a
+// change to one toolkit package reads that package's entries again and no
+// other's. Of each package, its module graph and the exports of each shared
+// specifier its entries use; of the specifiers, every export each has.
 let kitGraphs = analysisCache<Record<string, Input>>(16 << 20, digest)
-let kitUses = analysisCache<{
-  all: Record<string, string[]>
-  used: Record<string, string[]>
-}>(4 << 20, digest)
+let kitUses = analysisCache<Record<string, string[]>>(4 << 20, digest)
+let offers = analysisCache<Record<string, string[]>>(4 << 20, digest)
 
-// What the pages share beyond the packages already shared, read from one
-// build of every consumer's entries. Only a toolkit package depending on an
-// npm package can carry one beside the pages, so the build runs only then. A
-// build that fails shares nothing more: the failing entry's own build says why.
-// The pages' half is built again when they change; the toolkit's is kept.
+// What the pages share beyond the packages already shared, read from a build
+// of each consumer's entries: the pages', and each toolkit package's, with the
+// other toolkit packages left outside, since each is a consumer of its own.
+// Only a toolkit package depending on an npm package can carry one beside the
+// pages, so the builds run only then. A build that fails shares nothing more:
+// the failing entry's own build says why.
 let carried = async (
   fs: Files,
   pages: string[],
@@ -237,12 +237,18 @@ let carried = async (
     toolkits.map((name) => [name, catalog[name].dependencies]),
     options,
   ]
+  // The toolkit packages a consumer's build leaves outside: all but itself.
+  let outside = (self: string) =>
+    new Set(toolkits.filter((name) => name != self))
+  // What decides a toolkit package's half, beside the sources it reads.
+  let own = (name: string) => [
+    name,
+    catalog[name].dependencies,
+    [...outside(name)].sort(),
+    options,
+  ]
   let shelf = shelves && under(shelves.builds, 'analysis')
-  let graphOf = (
-    source: Source,
-    files: string[],
-    outside = new Set<string>(),
-  ) =>
+  let graphOf = (source: Source, self: string, files: string[]) =>
     bundle(
       source,
       Object.fromEntries(files.map((path, i) => [`entry-${i}`, path])),
@@ -251,7 +257,7 @@ let carried = async (
         minify: false,
         graph: true,
         external: (spec) =>
-          outside.has(packageOf(spec) ?? '') ? spec : undefined,
+          outside(self).has(packageOf(spec) ?? '') ? spec : undefined,
       },
     ).then((built) => built.inputs!)
   try {
@@ -261,24 +267,21 @@ let carried = async (
         toolkits.map((name) => [name, Object.values(exports(source, name))]),
       )
       let consumers = { '': pages, ...kits }
-      let files = [...new Set(Object.values(kits).flat())]
       let graph = phase(timing, 'carried')
       let found: Common
       try {
-        let [kitGraph, pageGraph] = await Promise.all([
-          kitGraphs(
-            await digest(['graph', ...kit]),
-            source.read,
-            (kept) => graphOf(kept, files),
-            { shelf },
+        let graphs = await Promise.all([
+          graphOf(source, '', pages),
+          ...toolkits.map(async (name) =>
+            kitGraphs(
+              await digest(['graph', ...own(name)]),
+              source.read,
+              (kept) => graphOf(kept, name, kits[name]),
+              { shelf },
+            )
           ),
-          graphOf(source, pages, new Set(toolkits)),
         ])
-        found = common(
-          { ...kitGraph, ...pageGraph },
-          consumers,
-          new Set(stops),
-        )
+        found = common(Object.assign({}, ...graphs), consumers, new Set(stops))
       } finally {
         graph()
       }
@@ -289,28 +292,29 @@ let carried = async (
           {},
           ...Object.values(found.entries),
         )
-        let kitUse = await kitUses(
-          await digest(['used', specs, ...kit]),
+        let all = await offers(
+          await digest(['offered', specs]),
           source.read,
-          async (kept) => {
-            let all = await offered(kept, specs)
-            return { all, used: await used(kept, files, specs, options, all) }
-          },
+          (kept) => offered(kept, specs),
           { shelf },
         )
-        let paged = await used(
-          source,
-          pages,
-          specs,
-          options,
-          kitUse.all,
-          new Set(toolkits),
-        )
+        let uses = await Promise.all([
+          used(source, pages, specs, options, all, outside('')),
+          ...toolkits.map(async (name) =>
+            kitUses(
+              await digest(['used', specs, ...own(name)]),
+              source.read,
+              (kept) =>
+                used(kept, kits[name], specs, options, all, outside(name)),
+              { shelf },
+            )
+          ),
+        ])
         names = Object.fromEntries(
           Object.keys(specs).map((spec) => [
             spec,
-            kitUse.all[spec].filter((name) =>
-              kitUse.used[spec].includes(name) || paged[spec].includes(name)
+            all[spec].filter((name) =>
+              uses.some((u) => u[spec].includes(name))
             ),
           ]),
         )
@@ -616,6 +620,7 @@ export let forget = (): void => {
   analysis.clear()
   kitGraphs.clear()
   kitUses.clear()
+  offers.clear()
   outputs.clear()
 }
 

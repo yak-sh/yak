@@ -243,6 +243,21 @@ test('TypeScript and npm imports compile at deploy, and serve as JavaScript', as
   assert(await s.seconds() >= 1)
 })
 
+// A later kernel's toolkit, with other source for @yaks/client, as its own
+// assets binding reads it; `back` returns to the toolkit before it, as a
+// process still on the earlier deploy reads it.
+let later = (s: { env: Awaited<ReturnType<typeof scenario>>['env'] }) => {
+  let was = catalog['@yaks/client'].version
+  let assets = s.env.ASSETS
+  catalog['@yaks/client'].version = 'client-source-sha-2'
+  s.env.ASSETS = { fetch: (req) => assets.fetch(req) } as typeof assets
+  s.env.CF_VERSION_METADATA = { id: 'a later kernel' }
+  return () => {
+    catalog['@yaks/client'].version = was
+    s.env.ASSETS = assets
+  }
+}
+
 // Run each deployment history once per module load; timed cases check the
 // observations captured before the next edit changes the app.
 let reuse = await (async () => {
@@ -298,9 +313,21 @@ let reuse = await (async () => {
   await s.tool('app_deploy')
   let workerChanged = s.asks.at(-1)!
 
-  s.env.CF_VERSION_METADATA = { id: 'new compiler' }
+  // A later kernel with the same toolkit and compiler compiles nothing.
+  let asked = s.asks.length
+  s.env.CF_VERSION_METADATA = { id: 'a later kernel, the same toolkit' }
+  await s.write({ 'style.css': 'body { color: green }' })
   await s.tool('app_deploy')
-  let compilerChanged = s.asks.at(-1)!
+  let kernelChanged = s.asks.length - asked
+
+  let back = later(s)
+  try {
+    await s.write({ 'style.css': 'body { color: black }' })
+    await s.tool('app_deploy')
+  } finally {
+    back()
+  }
+  let toolkitChanged = s.asks.at(-1)!
   return {
     served,
     kit,
@@ -309,7 +336,8 @@ let reuse = await (async () => {
     unchanged,
     pageChanged,
     workerChanged,
-    compilerChanged,
+    kernelChanged,
+    toolkitChanged,
   }
 })()
 
@@ -322,7 +350,8 @@ test('a deploy reuses unchanged compiled entries', () => {
     unchanged,
     pageChanged,
     workerChanged,
-    compilerChanged,
+    kernelChanged,
+    toolkitChanged,
   } = reuse
   assertEquals(unchanged.asks, 1)
   assertEquals(unchanged.sourceReads, [])
@@ -339,8 +368,9 @@ test('a deploy reuses unchanged compiled entries', () => {
   assertEquals(pageChanged.kit, kit)
   assertEquals(workerChanged.worker?.entry, 'worker.ts')
   assertEquals(workerChanged.pages, [])
-  assertEquals(compilerChanged.worker?.entry, 'worker.ts')
-  assertEquals(compilerChanged.pages, ['main.ts', 'other.ts'])
+  assertEquals(kernelChanged, 0)
+  assertEquals(toolkitChanged.worker?.entry, 'worker.ts')
+  assertEquals(toolkitChanged.pages, ['main.ts', 'other.ts'])
 })
 
 test('a changed lock or previously plain script replans a release', async () => {
@@ -458,21 +488,6 @@ test('a lazy image from an open page loads after another toolkit remake', () => 
   assertEquals(remadeAssets.status, 200)
   assertEquals(remadeAssets.body, remadeAssets.image)
 })
-
-// A later kernel's toolkit, with other source for @yaks/client, as its own
-// assets binding reads it; `back` returns to the toolkit before it, as a
-// process still on the earlier deploy reads it.
-let later = (s: { env: Awaited<ReturnType<typeof scenario>>['env'] }) => {
-  let was = catalog['@yaks/client'].version
-  let assets = s.env.ASSETS
-  catalog['@yaks/client'].version = 'client-source-sha-2'
-  s.env.ASSETS = { fetch: (req) => assets.fetch(req) } as typeof assets
-  s.env.CF_VERSION_METADATA = { id: 'a later kernel' }
-  return () => {
-    catalog['@yaks/client'].version = was
-    s.env.ASSETS = assets
-  }
-}
 
 test('a stopped compiler leaves the remake queued with the live release and draft intact', async () => {
   let fail = false

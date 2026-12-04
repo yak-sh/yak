@@ -165,3 +165,56 @@ test('a compile that builds the worker keeps what the pages share as one that do
   )
   equal([pages.timing!.carried, pages.timing!.hits], [0, 1])
 })
+
+test('a change to one toolkit package analyses only that package again', async () => {
+  let other = (body: string) => ({
+    files: {
+      'package.json': JSON.stringify({ exports: { '.': './mod.js' } }),
+      'mod.js': body,
+    },
+    dependencies: { tiny: '1.0.0' },
+    version: `sha256:${'b'.repeat(64)}`,
+  })
+  let two: Catalog = {
+    ...catalog,
+    '@yaks/other': other("export { thrice } from 'tiny'"),
+  }
+  let both = {
+    ...ask,
+    files: {
+      'package.json': JSON.stringify({
+        dependencies: { '@yaks/kit': 'platform', '@yaks/other': 'platform' },
+      }),
+      'main.ts': "import { kit } from '@yaks/kit'\n" +
+        "import { thrice } from '@yaks/other'\nconsole.log(thrice(kit))",
+    },
+  }
+  // Each build the analysis keeps, as the shelf is handed it.
+  let builds = memory()
+  let kept: { reads?: string[]; value?: { modules?: unknown } }[] = []
+  let shelves = {
+    packages: memory(),
+    builds: {
+      ...builds,
+      put: (key: string, bytes: Uint8Array<ArrayBuffer>) => {
+        if (key.startsWith('analysis/')) {
+          kept.push(JSON.parse(new TextDecoder().decode(bytes)))
+        }
+        builds.put(key, bytes)
+      },
+    },
+  }
+  let options = { get: registry(tiny()).get, shelves }
+  forget()
+  await compile(both, two, 'https://yaks.test', options)
+  kept = []
+  two['@yaks/other'] = other("export { thrice } from 'tiny'\nexport let o = 1")
+  let edited = await compile(both, two, 'https://yaks.test', options)
+  equal(edited.errors, [])
+  // What was analysed again, but for the whole that joins every half.
+  let again = kept.filter((entry) => entry.reads && !entry.value?.modules)
+  ok(again.length > 0)
+  let kit = (entry: { reads?: string[] }) =>
+    entry.reads!.some((path) => path.startsWith('node_modules/@yaks/kit/'))
+  equal(again.filter(kit), [])
+})

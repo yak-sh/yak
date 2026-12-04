@@ -80,7 +80,12 @@ export let common = (
     let seen = new Set(files), queue = [...files]
     for (let path of queue) {
       for (let edge of graph[path]?.imports ?? []) {
-        if (edge.external) continue
+        // A build leaves the other toolkit packages outside, by specifier.
+        if (edge.external) {
+          let name = packageOf(edge.path)
+          if (name && name != self && stops.has(name)) meets.add(name)
+          continue
+        }
         let name = owner(edge.path)
         let other = name && name != self
         if (other && (stops.has(name) || shared.has(name))) {

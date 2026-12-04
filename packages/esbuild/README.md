@@ -209,9 +209,10 @@ available for retained versions and published releases. A package source's
 
 The compiler retains completed shared groups under a 16 MiB cache budget across
 jobs, and every group of a compile together under another. Which npm packages
-the pages share, and which of their exports are used, is read from the toolkit's
-entries and the pages' apart: the toolkit's half is kept, so a page edit builds
-only the pages again. A cache key includes the actual catalog sources and
+the pages share, and which of their exports are used, is read from each
+consumer's entries apart, the pages' and each toolkit package's: a page edit
+builds only the pages again, and a change to one toolkit package only that
+package's entries. A cache key includes the actual catalog sources and
 resources, dependency URLs and npm pins, and cache hits validate every source
 file the group read; a claimed digest or unchanged npm manifest cannot conceal
 changed source bytes. The catalog travels with every job. Hosts need no compiler

@@ -43,7 +43,7 @@ import { digest } from '@yaks/graph/sha256'
 import { type Config, sourceOf } from './wrangler_app.ts'
 import { url } from '@yaks/platform/host'
 import { fillable, noted, valid as sharedPath } from './shared.ts'
-import { RECORD, used } from './toolkit.ts'
+import { maker, RECORD, used } from './toolkit.ts'
 import { keepShared } from './shared-files.ts'
 import { sharing } from './lib/shared.ts'
 
@@ -401,10 +401,11 @@ export let compiled = async (
   let has = new Set(paths)
   let main = sourceOf(config, (p) => has.has(p))
   let served = config.assets?.directory
-  let compiler = ctx.env.CF_VERSION_METADATA?.id ?? 'local'
   let old: Cache | null = null
   let planning = ctx.clock?.since()
-  let saved = await read(CACHE)
+  // What made the saved compile, and what makes this one: the toolkit and
+  // the compiler, never the kernel's version, which every deploy moves.
+  let [saved, compiler] = await Promise.all([read(CACHE), maker(ctx.env)])
   if (saved) {
     try {
       old = JSON.parse(decode(saved))

@@ -26,6 +26,7 @@ import { filesIn } from './release.ts'
 import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
 import { BUILT } from '@yaks/platform/versions'
 import { sharing } from './lib/shared.ts'
+import { digest } from '@yaks/graph/sha256'
 
 /** Where a release keeps the digests of the toolkit it was compiled with. */
 export let RECORD = `${BUILT}.toolkit.json`
@@ -53,6 +54,17 @@ export let current = (
     if (catalog) return toolkits(catalog as Parameters<typeof toolkits>[0])
     throw new Error('no compiler toolkit among the assets')
   })
+
+/** What every compile on this platform is made by, as one digest: each
+ * toolkit package's source and the compiler's own. Nothing else of a kernel
+ * changes what a compile answers, so a deploy that changes neither keeps each
+ * app's compiled worker and pages (esbuild.ts). It is the whole toolkit's and
+ * not an app's own `used`: a package an app does not reach can still decide
+ * how it compiles, as @yaks/preact's renderer does for any app importing
+ * preact. */
+export let maker = async (
+  env: Pick<Env, 'ASSETS'> & Partial<Env>,
+): Promise<string> => await digest(JSON.stringify(await current(env)))
 
 /** What a compile of an app with this package.json is made of. */
 export let used = async (
