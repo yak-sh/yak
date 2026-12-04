@@ -268,6 +268,14 @@ export let received = async (
       throw new BadPush('a release or branch moved; pull before pushing again')
     }
     if (error instanceof CallError) throw new BadPush(error.message)
+    if (!(error instanceof BadPush)) {
+      caught(error, {
+        request: 'git receive-pack',
+        space: space.slug,
+        app: app?.slug,
+        server_timing: ctx.clock?.header(),
+      })
+    }
     throw error
   }
 }

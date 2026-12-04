@@ -1,11 +1,11 @@
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { commitBody } from './commit.ts'
 import { MAIN } from './http.ts'
 import { bin, concat, type Kind, oid } from './oid.ts'
 import { deflate, entry, head, type Obj } from './pack.ts'
 import { mark, pkt } from './pkt.ts'
-import { receivePack } from './push.ts'
+import { BadPush, receivePack, type Receiver } from './push.ts'
 import { sha1 } from './sha1.ts'
 import { DIR, FILE, sorted, treeBody } from './tree.ts'
 import { unpack } from './unpack.ts'
@@ -68,9 +68,8 @@ let next = commit([before], 'updated')
 let after = await oid('commit', next)
 let push = packed([entry('commit', next.length), await deflate(next)], 1)
 
-test('receive-pack reports the guarded update the client offered', async () => {
-  let visited: unknown
-  let result = await receivePack(
+let receive = (receiver: Omit<Receiver, 'branch'>) =>
+  receivePack(
     new Request('https://example.org/.git/git-receive-pack', {
       method: 'POST',
       headers: { 'content-type': 'application/x-git-receive-pack-request' },
@@ -88,17 +87,54 @@ test('receive-pack reports the guarded update the client offered', async () => {
       reach: () => Promise.resolve([before]),
       pack: () => Promise.resolve(new ReadableStream()),
     },
-    {
-      branch: MAIN,
-      accept: ({ update }) => {
-        visited = update
-        return Promise.resolve()
-      },
-    },
+    { branch: MAIN, ...receiver },
   )
+
+test('receive-pack reports the guarded update the client offered', async () => {
+  let visited: unknown
+  let result = await receive({
+    accept: ({ update }) => {
+      visited = update
+      return Promise.resolve()
+    },
+  })
   assertStringIncludes(await result.text(), `ok ${MAIN}`)
   assertEquals(visited, { before, after, name: MAIN })
 })
+
+for (
+  let reason of ['', 'branch moved']
+) {
+  test(`receive-pack streams unpack while the ref update ${reason ? 'fails' : 'lands'}`, async () => {
+    let time = clock()
+    let began = Promise.withResolvers<void>()
+    let update = Promise.withResolvers<void>()
+    let stamp: string | null = null
+    let result = receive({
+      accept: async () => {
+        began.resolve()
+        await update.promise
+        stamp = after
+      },
+      streamAfter: () => ({ ms: 20, clock: time }),
+    })
+    await began.promise
+    await time.advance(20)
+    let response = await result
+    let body = response.body!.getReader()
+    let text = new TextDecoder()
+    assertEquals(text.decode((await body.read()).value), '000eunpack ok\n')
+    assertEquals(stamp, null)
+    if (reason) update.reject(new BadPush(reason))
+    else update.resolve()
+    assertStringIncludes(
+      text.decode((await body.read()).value),
+      reason ? `ng ${MAIN} ${reason}` : `ok ${MAIN}`,
+    )
+    assertEquals(stamp, reason ? null : after)
+    assertEquals((await body.read()).done, true)
+  })
+}
 
 // A space-shaped repository: a root tree holding `apps/`, which holds two
 // apps. A push that changes one app carries its tree, `apps/` and the root,

@@ -1,4 +1,5 @@
 import { holding } from '@yaks/blob'
+import { type Clock, system } from '@yaks/fp'
 import { commitParts } from './commit.ts'
 import { concat } from './oid.ts'
 import type { Kind } from './oid.ts'
@@ -26,10 +27,13 @@ export type Receiver = {
   accept: (push: Push) => Promise<void>
   /** a stage of receiving, on the host's clock */
   time?: <T>(stage: string, work: () => Promise<T>) => Promise<T>
+  /** How long the host can wait for the final report before sending the
+   * unpack status and streaming the rest. Called after pack validation. */
+  streamAfter?: () => { ms: number; clock?: Clock } | undefined
 }
 
 let text = new TextDecoder()
-let git = (type: string, body: Uint8Array<ArrayBuffer>) =>
+let git = (type: string, body: Uint8Array<ArrayBuffer> | ReadableStream) =>
   new Response(body, {
     headers: {
       'content-type': `application/x-git-receive-pack-${type}`,
@@ -87,17 +91,44 @@ let lineOf = (line: string): Update => {
   return { before: before == ZERO ? null : before, after, name }
 }
 
-let result = (updates: Update[], reason = '', unpacked = 'ok') => {
-  let safe = (s: string) => s.replace(/[\r\n\0]/g, ' ').slice(0, 4000)
+let safe = (s: string) => s.replace(/[\r\n\0]/g, ' ').slice(0, 4000)
+let unpackStatus = (status: string) => pkt(`unpack ${safe(status)}\n`)
+let refStatus = (updates: Update[], reason = '') =>
+  concat([
+    ...updates.map(({ name }) =>
+      pkt(reason ? `ng ${name} ${safe(reason)}\n` : `ok ${name}\n`)
+    ),
+    mark(FLUSH),
+  ])
+let result = (updates: Update[], reason = '', unpacked = 'ok') =>
+  git('result', concat([unpackStatus(unpacked), refStatus(updates, reason)]))
+
+let reporting = async (
+  status: Promise<Uint8Array<ArrayBuffer>>,
+  after: ReturnType<NonNullable<Receiver['streamAfter']>>,
+) => {
+  let first = unpackStatus('ok')
+  if (!after) return git('result', concat([first, await status]))
+  let time = after.clock ?? system
+  let pending = Promise.withResolvers<null>()
+  let cancel = time.after(after.ms, () => pending.resolve(null))
+  let rest = await Promise.race([status, pending.promise]).finally(cancel)
+  if (rest) return git('result', concat([first, rest]))
+  let reading = true
   return git(
     'result',
-    concat([
-      pkt(`unpack ${safe(unpacked)}\n`),
-      ...updates.map(({ name }) =>
-        pkt(reason ? `ng ${name} ${safe(reason)}\n` : `ok ${name}\n`)
-      ),
-      mark(FLUSH),
-    ]),
+    new ReadableStream<Uint8Array>({
+      start: (out) => out.enqueue(first),
+      pull: async (out) => {
+        let last = await status
+        if (!reading) return
+        out.enqueue(last)
+        out.close()
+      },
+      cancel: () => {
+        reading = false
+      },
+    }),
   )
 }
 
@@ -313,8 +344,14 @@ export let receivePack = async (
         await advances({ ...update, before: base }, read)
       }
     })
-    await receiver.accept({ update, objects: held, read, kind })
-    return result(updates)
+    let status = receiver.accept({ update, objects: held, read, kind }).then(
+      () => refStatus(updates),
+      (error) => {
+        if (!(error instanceof BadPush)) throw error
+        return refStatus(updates, error.message)
+      },
+    )
+    return await reporting(status, receiver.streamAfter?.())
   } catch (e) {
     if (!(e instanceof BadPush)) throw e
     return result(updates, e.message, phase == 'unpack' ? e.message : 'ok')

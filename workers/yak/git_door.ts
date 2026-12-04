@@ -29,7 +29,7 @@
 import { DRAFT, objects, RECEIVE } from '@yaks/git'
 import { door, type Found } from '@yaks/git/door'
 import { writes } from '@yaks/member'
-import { bound as bindReport, caught } from './defects.ts'
+import { background, bound as bindReport, caught } from './defects.ts'
 import { r2Objects } from './lib/objects.ts'
 import { type Directory, directory, type Space } from './directory.ts'
 import * as dirPart from './directory.ts'
@@ -40,7 +40,7 @@ import { meta } from './meta.ts'
 import type { Arrived } from '@yaks/platform/routes'
 import { nobody, type Who, whoIs } from './session.ts'
 import { type Clock, clock, timed } from './timing.ts'
-import { timeouts, waiting } from './lib/waits.ts'
+import { left, timeouts, waiting } from './lib/waits.ts'
 
 // Who is cloning, and what they hold in this space. The password is a `yaks_`
 // grant: the one credential the platform puts in a person's own hands, minted
@@ -129,16 +129,25 @@ async (
           branch: app ? DRAFT : MAIN,
           base: app ? MAIN : undefined,
           time: (stage, work) => c.time(stage, work),
-          accept: async (push) => {
-            let { received } = await import('./git_receive.ts')
-            await c.time('accept', () =>
-              waiting('git accept', () =>
-                received(
+          streamAfter: () => {
+            let remaining = left()
+            if (remaining != null) {
+              return { ms: Math.max(0, remaining - 2_000), clock: env.CLOCK }
+            }
+          },
+          accept: (push) => {
+            let work = c.time('accept', () =>
+              waiting('git accept', async () => {
+                let { received } = await import('./git_receive.ts')
+                await received(
                   { env, dir, reopen, person: who.person!, clock: c },
                   space,
                   app,
                   push,
-                )))
+                )
+              }))
+            background(work.then(() => {}, () => {}))
+            return work
           },
         },
       }
