@@ -227,10 +227,10 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
 }
 
 // The press in the list's head that opens the box to ask a friend by their
-// email, the close's size beside it.
+// email: the head's own button, as its close is, beside it.
 let adding = (open: boolean) =>
   h(
-    Button,
+    Modal.Close,
     {
       type: 'button',
       mod: 'quiet',
