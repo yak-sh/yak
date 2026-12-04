@@ -68,6 +68,7 @@ import {
   compares,
   directive,
   instruction,
+  listed,
   parse,
   present,
 } from '@yaks/query/core'
@@ -3265,7 +3266,15 @@ let clause = (ctx: Ctx, c: Clause): Cond => {
     if (!leaf.prop && compares(c)) {
       throw new Unknown(
         leaf.comp,
-        valueless(ctx.v, c.path.join('.'), c.op, flat(c.value)),
+        valueless(
+          ctx.v,
+          c.path.join('.'),
+          c.op,
+          flat(c.value),
+          c.value &&
+              listed(c.value.kind == 'list' ? c.value.items : [c.value]) ||
+            undefined,
+        ),
       )
     }
     return hops.length == 1 ? single(ctx, hops[0], c) : path(ctx, hops, c)

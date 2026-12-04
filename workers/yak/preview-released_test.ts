@@ -12,6 +12,7 @@ import {
   answer,
   type Browsing,
   FIND,
+  PREVIEW_STEPS,
   PREVIEW_WAIT,
   type Visit,
 } from '@yaks/platform/browser-visit'
@@ -56,7 +57,7 @@ let browsing: Browsing = {
             for (let el of document.querySelectorAll('script, style')) {
               el.remove()
             }
-            for (let el of document.querySelectorAll('h1, button')) {
+            for (let el of document.querySelectorAll('body *')) {
               el.getClientRects = () => [{}] as unknown as DOMRectList
             }
             return { status: () => r.status }
@@ -134,7 +135,7 @@ for (let app of ['shut', 'open']) {
     app,
     path: 'index.html',
     content:
-      `<html><head></head><body><h1>The ${app} release</h1><button id="refresh">Refresh</button></body></html>`,
+      `<html><head><title>Released app</title></head><body><main><h1>The ${app} release</h1><button id="refresh">Refresh</button></main></body></html>`,
   })
   await agent.tool('app_deploy', { space, app })
 }
@@ -293,15 +294,18 @@ test('a preview names an invalid action or step count', async () => {
     'Received {"pause":800} for steps[0].',
   )
   assertStringIncludes(action.message, '{"wait": 500}')
+  let { tools } = await agent.call('tools/list')
+  let listed = tools.find(({ name }: { name: string }) => name == 'app_preview')
+  assertStringIncludes(listed.description, `at most ${PREVIEW_STEPS} actions`)
   await assertRejects(
     () =>
       agent.answer('app_preview', {
         space,
         app: 'shut',
-        steps: Array.from({ length: 7 }, () => ({ wait: 0 })),
+        steps: Array.from({ length: PREVIEW_STEPS + 1 }, () => ({ wait: 0 })),
       }),
     Error,
-    'steps takes 0–6 actions. You sent 7.',
+    `steps takes 0–${PREVIEW_STEPS} actions. You sent ${PREVIEW_STEPS + 1}.`,
   )
 })
 
@@ -335,8 +339,12 @@ test('an expired preview step shows what was on the page and stops later steps',
   assertStringIncludes(refusal.message, 'Step 2 waited')
   assertStringIncludes(refusal.message, 'visible element matching "#missing"')
   assertStringIncludes(refusal.message, 'Page path: /shut/')
-  assertStringIncludes(refusal.message, 'button#refresh')
-  assertStringIncludes(refusal.message, 'The shut release')
+  assertStringIncludes(refusal.message, 'Page title: Released app')
+  assertStringIncludes(
+    refusal.message,
+    'Visible landmarks: main — The shut release',
+  )
+  equal(refusal.message.includes('button#refresh'), false)
   assertStringIncludes(refusal.message, 'No element matched the selector.')
   assertStringIncludes(refusal.message, 'steps: [{wait: 0}], screenshot: false')
   assertStringIncludes(refusal.message, 'Step 3 (press) was not run.')

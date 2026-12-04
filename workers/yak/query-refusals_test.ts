@@ -17,7 +17,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
       path: 'vocab.json',
       op: 'write',
       content: vocabFile({
-        check: { note: txt, id: txt },
+        check: { note: txt, label: txt, id: txt, detail: txt },
         chat: { text: txt },
         genealogy: { title: txt },
         source_work: { title: txt },
@@ -88,6 +88,18 @@ test('graph_query refusals in a checks app speak its words', async () => {
       assertStringIncludes(error.message, 'https://yaks.app/docs/querying')
     }
     let query = (q: string) => agent.tool('graph_query', { app: 'checks', q })
+    let compared = await refused(
+      '.check="ice, cream"',
+      'Try .check.id="ice, cream"',
+    )
+    let correction = '.check.id="ice, cream"'
+    assertEquals(
+      compared.message.indexOf(correction) <
+        compared.message.indexOf('compares a component'),
+      true,
+    )
+    assertEquals(compared.message.includes('.check.detail='), false)
+    assertEquals(JSON.parse(await query(correction)), [])
     assertEquals(JSON.parse(await query('.chat&.count')), { count: 0 })
     assertEquals(
       JSON.parse(await query('.check&.select=check.note')),

@@ -536,16 +536,16 @@ app_preview:
     page, while the visible text is read from the whole page (its first
     2000 and last 4000 characters when longer). To see further down a
     taller page, scroll before the capture with a step such as {press:
-    'PageDown'} or {press: 'End'}, or call again with more of them. Use up
-    to six steps to tap a control, type into a field, press a key or wait
-    in the same browser. Set screenshot: false to run steps and read diagnostics
+    'PageDown'} or {press: 'End'}, or call again with more of them. The
+    steps array accepts at most {{stepsMax}} actions per call. Use it to tap a
+    control, type into a field, press a key or wait in the same browser. Set screenshot: false to run steps and read diagnostics
     without a PNG. With no steps, screenshot: false returns just the preview
     link. {{wait}} The browser gives the page
     {{render}} seconds to load and be captured and {{step}} more for each
     step, {{most}} seconds at most; wait and wait steps get time of their own
     besides. A selector step waits up to {{find}} seconds for a visible match.
-    If it expires, the refusal names the step and includes the rendered path,
-    visible control selectors and a page text excerpt when available.
+    If it expires, the refusal names the step and describes the rendered page
+    with its path, title, visible landmarks, and any errors the browser captured.
     To read the page before choosing a step, send steps: [{wait: 0}] and
     screenshot: false. A released preview of a private
     app signs the browser in as you. Steps on a release can change live data.

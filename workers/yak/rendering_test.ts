@@ -1700,11 +1700,13 @@ for (
 ) {
   test(`a visit deadline reports what the page had when waiting for ${selector}`, async () => {
     let { document } = parseHTML(
-      '<html><body class="loading"><h1 id="status">Still loading</h1>' +
+      '<html><head><title>Card box</title></head><body class="loading">' +
+        '<nav aria-label="Packs"></nav><main><h1>Still loading</h1>' +
+        '<div role="alert">Could not load cards</div>' +
         '<button class="retry" data-retry>Refresh</button>' +
-        '<input data-not-now><div data-pack-id="retained">Study pack</div></body></html>',
+        '<input data-not-now><div data-pack-id="retained">Study pack</div></main></body></html>',
     )
-    for (let el of document.querySelectorAll('h1, button, div')) {
+    for (let el of document.querySelectorAll('h1, button, div, nav, main')) {
       el.getClientRects = () => [{}] as unknown as DOMRectList
     }
     document.querySelector('input')!.getClientRects = () =>
@@ -1721,7 +1723,7 @@ for (
           document,
           { escape: (value: string) => value },
           () => ({ visibility: 'visible' }),
-          { pathname: '/' },
+          { pathname: '/card-box/~preview-secret/' },
         ),
     })
     let time = clock()
@@ -1756,13 +1758,18 @@ for (
         JSON.stringify(selector)
       }.`,
     )
-    assertStringIncludes(body.failed, 'Still loading')
-    assertStringIncludes(body.failed, 'body.loading')
-    assertStringIncludes(body.failed, 'button.retry[data-retry] — "Refresh"')
+    assertStringIncludes(body.failed, 'Page title: Card box')
+    assertStringIncludes(
+      body.failed,
+      'Visible landmarks: nav — Packs; main — Still loading',
+    )
+    assertStringIncludes(body.failed, 'Visible alerts: Could not load cards')
+    assertStringIncludes(body.failed, 'page exception')
+    assertEquals(body.failed.includes('button.retry'), false)
     assertStringIncludes(body.failed, finding)
-    assertStringIncludes(body.failed, 'Page path: /')
+    assertStringIncludes(body.failed, 'Page path: /card-box/~<preview>/')
+    assertEquals(body.failed.includes('preview-secret'), false)
     if (selector.includes('data-pack-id')) {
-      assertStringIncludes(body.failed, 'div[data-pack-id] — "Study pack"')
       assertEquals(body.failed.includes('retained'), false)
     }
     assertStringIncludes(body.failed, 'Check steps[6]')

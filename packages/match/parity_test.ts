@@ -357,12 +357,9 @@ test('a value compared with a component is refused by both', () => {
     let [q, said] of [
       [
         '.doc~=spring',
-        '.doc~=spring names a component, not a property: a component is ' +
-        'present or absent, and its properties hold values — write ' +
-        '.doc.title~=spring or .doc.body~=spring, or the bare word spring ' +
-        'to search all indexed text',
+        'Try .doc.title~=spring or .doc.body~=spring.',
       ],
-      ['.book.author.member>3', 'write .book.author.member.joined>3'],
+      ['.book.author.member>3', 'Try .book.author.member.joined>3'],
     ]
   ) {
     assertThrows(() => compile(parse(q), shop), Unknown, said, q)

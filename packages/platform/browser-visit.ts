@@ -677,7 +677,7 @@ export let READ = 2_500
 export let STEP = 4_000
 // The most a visit's work may take: the load and capture, and six steps (an
 // app_preview's most).
-export let MOST = RENDER + 6 * STEP
+export let MOST = RENDER + PREVIEW_STEPS * STEP
 // Allow time for the service binding and serialization outside the visit.
 export let BROWSE_REPLY = OPEN + MOST + READ + RELEASE + 2_500
 
@@ -1042,14 +1042,17 @@ let sameOriginPath = (origin: string, address: string) => {
 }
 class ElementWaitExpired extends Error {}
 
-// Runs in the isolated world, like pageText. Return selector hints without
+// These snippets run in the isolated world. Use rendered labels without
 // copying markup, form values or link destinations.
-let pageElements = (selector?: string) =>
-  `(() => {
-  let wanted = ${JSON.stringify(selector ?? null)}
-  let control = 'button, input, select, textarea, a[href], [role="button"], [role="combobox"], [role="tab"], [role="menuitem"]'
+let visibleElement = `
   let visible = (el) => el.getClientRects().length &&
     getComputedStyle(el).visibility === 'visible'
+`
+
+let pageElements = () =>
+  `(() => {
+  ${visibleElement}
+  let control = 'button, input, select, textarea, a[href], [role="button"], [role="combobox"], [role="tab"], [role="menuitem"]'
   let name = (el) => [
     el.localName,
     el.id ? '#' + CSS.escape(el.id) : '',
@@ -1062,14 +1065,10 @@ let pageElements = (selector?: string) =>
     .replace(/\\s+/g, ' ').slice(0, 80)
   let hints = new Set()
   if (document.body) hints.add(name(document.body))
-  let nearby = [...new Set(Array.from((wanted ?? '').matchAll(/\\[(data-[a-z0-9_-]+)/gi),
-    ([, attr]) => '[' + CSS.escape(attr) + ']'))].slice(0, 4)
-  let related = nearby.length ? document.querySelectorAll(nearby.join(',')) : []
   let dialog = Array.from(document.querySelectorAll('dialog[open], [role="dialog"]'))
     .find(visible)
   let main = document.querySelector('main, [role="main"]')
   let elements = [
-    ...Array.from(related).slice(0, 20),
     ...Array.from(dialog?.querySelectorAll(control) ?? []).slice(0, 100),
     ...Array.from(main?.querySelectorAll(control) ?? []).slice(0, 100),
     ...Array.from(document.querySelectorAll(control)).slice(0, 100),
@@ -1086,7 +1085,18 @@ let pageElements = (selector?: string) =>
     hints.add(text ? target + ' — ' + JSON.stringify(text) : target)
     if (hints.size >= 16) break
   }
-  if (wanted === null) return [...hints]
+  return [...hints]
+})()`
+
+// A wait can land on a different page, a loading screen, or a visible error.
+let pageSummary = (selector: string) =>
+  `(() => {
+  ${visibleElement}
+  let brief = (text) => (text ?? '').trim().replace(/\\s+/g, ' ').slice(0, 120)
+  let wanted = ${JSON.stringify(selector)}
+  let nearby = [...new Set(Array.from(wanted.matchAll(/\\[(data-[a-z0-9_-]+)/gi),
+    ([, attr]) => '[' + CSS.escape(attr) + ']'))].slice(0, 4)
+  let related = nearby.length ? document.querySelectorAll(nearby.join(',')) : []
   let finding = ''
   try {
     let matches = document.querySelectorAll(wanted)
@@ -1100,12 +1110,32 @@ let pageElements = (selector?: string) =>
   } catch {
     // Puppeteer also accepts selectors beyond CSS.
   }
+  let headings = 'h1, h2, [role="heading"]'
+  let landmarks = Array.from(document.querySelectorAll(
+    'main, nav, aside, body > header, body > footer, dialog[open], ' +
+    '[role="main"], [role="navigation"], [role="complementary"], ' +
+    '[role="banner"], [role="contentinfo"], [role="region"], [role="dialog"], [role="alertdialog"]'
+  )).filter(visible).slice(0, 6).map(el => {
+    let named = (el.getAttribute('aria-labelledby') ?? '').split(/\\s+/)
+      .filter(Boolean).map(id => document.getElementById(id)).filter(el => el && visible(el))
+      .map(el => el.innerText).join(' ')
+    let heading = Array.from(el.querySelectorAll(headings)).find(visible)
+    let label = brief(named || el.getAttribute('aria-label') || heading?.innerText)
+    let role = brief(el.getAttribute('role')) || el.localName
+    return label ? role + ' — ' + label : role
+  })
+  let alerts = Array.from(document.querySelectorAll('[role="alert"], [role="alertdialog"]'))
+    .filter(visible).map(el => brief(el.innerText)).filter(Boolean).slice(0, 4)
+  let heading = brief(Array.from(document.querySelectorAll(headings)).find(visible)?.innerText)
   let text = (${pageText(600)}).trim()
   let route = location.pathname.replace(/\\/~[^/]+/g, '/~<preview>')
   return [
     'Page path: ' + route,
     finding,
-    hints.size ? 'Page elements (sample)\\n' + [...hints].join('\\n') : '',
+    'Page title: ' + (brief(document.title) || '(untitled)'),
+    heading ? 'Page heading: ' + heading : '',
+    landmarks.length ? 'Visible landmarks: ' + landmarks.join('; ') : 'No visible landmarks.',
+    alerts.length ? 'Visible alerts: ' + alerts.join('; ') : '',
     text ? 'Visible page text (excerpt)\\n' + text : 'The page had no visible text.'
   ].filter(Boolean).join('\\n')
 })()`
@@ -1127,7 +1157,7 @@ let missing = async (
       async (signal) => {
         let world = await isolated(page, signal)
         signal.throwIfAborted()
-        return String(await world.evaluate(pageElements(selector)) ?? '').trim()
+        return String(await world.evaluate(pageSummary(selector)) ?? '').trim()
       },
     ) || seen
   } catch (e) {

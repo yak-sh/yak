@@ -14,6 +14,7 @@ import {
   bare,
   type Clause,
   compares,
+  listed,
   type Pred,
   type Range,
   type Refs,
@@ -657,7 +658,15 @@ export let compile = (ctx: Ctx, c: Clause): Arm => {
     if (!leaf.prop && compares(c)) {
       throw new Unknown(
         leaf.comp,
-        valueless(ctx.v, c.path.join('.'), c.op, flat(c.value)),
+        valueless(
+          ctx.v,
+          c.path.join('.'),
+          c.op,
+          flat(c.value),
+          c.value &&
+              listed(c.value.kind == 'list' ? c.value.items : [c.value]) ||
+            undefined,
+        ),
       )
     }
     return hops.length == 1 ? single(ctx, hops[0], c) : path(ctx, hops, c)

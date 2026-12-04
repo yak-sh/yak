@@ -1231,31 +1231,31 @@ test('a value compared with a component names the properties that hold one', () 
   })
   for (
     let [path, op, value, said] of [
-      ['book', '~=', 'dune', 'write .book.title~=dune, or the bare word dune'],
+      ['book', '~=', 'dune', 'Try .book.title~=dune.'],
       [
         'book',
         '<',
         '9',
-        'write .book.title<9, .book.price<9 or .book.author<9',
+        'Try .book.title<9 or .book.price<9.',
       ],
       [
         'entity',
         '~=',
         'two words',
-        'entity holds no text, so write the bare word "two words" to search all indexed text',
+        'Use the bare word "two words" to search all indexed text.',
       ],
-      ['entity', '=', 'B-3', 'write .entity.eid=B-3 or .entity.num=B-3'],
+      ['entity', '=', 'B-3', 'Try .entity.eid=B-3 or .entity.num=B-3.'],
       [
         'book.author.book',
         '=',
         'x',
-        '.book.author.book=x names a component, not a property',
+        'Try .book.author.book.title=x',
       ],
       [
         'signed',
         '=',
         'yes',
-        'signed has no properties, so it is present (.signed) or absent (!signed)',
+        'Use .signed for presence or !signed for absence.',
       ],
     ]
   ) {

@@ -5,6 +5,7 @@ import { type Row, worded } from './tool-words.ts'
 import {
   FIND,
   MOST,
+  PREVIEW_STEPS,
   PREVIEW_STEPS_HELP,
   PREVIEW_VIEW,
   PREVIEW_WAIT_HELP,
@@ -131,6 +132,7 @@ export let tools = [worded(
       step: seconds(STEP),
       most: seconds(MOST),
       find: seconds(FIND),
+      stepsMax: String(PREVIEW_STEPS),
     },
   } satisfies Row,
 )]
