@@ -544,9 +544,10 @@ test('app_deploy through the door runs in its object, one per arguments, and ans
       await release('<h1>Two</h1>', { message: 'Two' }),
       `deployed ${space}/site v2`,
     )
-    assertEquals(keys.length, 2)
-    assertStringIncludes(keys[0], '|app_deploy|')
-    assertEquals(keys[0] == keys[1], false)
+    // Each write's preview build has an object of its own beside these.
+    let deploys = keys.filter((key) => key.includes('|app_deploy|'))
+    assertEquals(deploys.length, 2)
+    assertEquals(deploys[0] == deploys[1], false)
   } finally {
     await k.stop()
   }
@@ -687,6 +688,49 @@ test('a write to a previewed draft builds its state before the next preview asks
   }
 })
 
+test('a write to a draft nobody previewed builds its state before its first preview asks', async () => {
+  let builds: number[] = []
+  let k = await fresh({}, (env) => {
+    outlasts(env)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: (work, wait) => {
+          if (!('branch' in work)) builds.push(wait)
+          return apart(() => buildPreview(env, work))
+        },
+      }),
+    }
+  })
+  try {
+    let space = unique('preview-first')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let scope = { space, app: 'site' }
+    let wrote = await agent.answer('app_files', {
+      ...scope,
+      path: 'index.html',
+      content: '<h1>First</h1>',
+    })
+    await k.settled()
+    let started = builds.length
+    assertEquals(started > 0 && builds.every((wait) => wait == 0), true)
+    let preview = await agent.answer('app_preview', {
+      ...scope,
+      draft: wrote.value?.draft,
+      screenshot: false,
+    })
+    assertEquals(builds.length, started, preview.text)
+    let link = new URL(String(preview.value?.url))
+    let page = await k.at(link.host, link.pathname)
+    assertStringIncludes(await page.text(), '<h1>First</h1>')
+  } finally {
+    await k.stop()
+  }
+})
+
 test('app_preview follows the same draft after an edit supersedes its build', async () => {
   let edit: () => Promise<void>
   let sources: string[] = []
@@ -697,7 +741,9 @@ test('app_preview follows the same draft after an edit supersedes its build', as
       idFromName: (name) => outlast.idFromName(name),
       get: (id) => ({
         ...outlast.get(id),
-        preparePreview: async (work) => {
+        preparePreview: async (work, wait) => {
+          // A write's own build is left armed, so the preview's runs it.
+          if (!wait) return null
           if (!('branch' in work)) {
             sources.push(work.source)
             if (sources.length == 1) await edit()
@@ -756,11 +802,17 @@ test('a draft preview handle resumes preparation after a restart', async () => {
   let builds = 0
   let timings: string[] = []
   let resumed = Promise.withResolvers<void>()
+  // The write starts the build, and the preview asks for the same one.
+  let asked = Promise.withResolvers<void>()
+  let previewing = false
   let replaced = false
   let restart: ReturnType<typeof outlasts>
   let k = await fresh({}, (env) => {
     restart = outlasts(env, (name) => {
-      if (replaced && name.startsWith('preview:')) resumed.resolve()
+      if (name.includes('|app_preview|')) previewing = true
+      if (!name.startsWith('preview:')) return
+      if (previewing) asked.resolve()
+      if (replaced) resumed.resolve()
     }, time)
     let assets = env.ASSETS
     env.ASSETS = {
@@ -810,7 +862,7 @@ test('a draft preview handle resumes preparation after a restart', async () => {
     let args = { space, app: 'site', screenshot: false }
     let first = agent.answer('app_preview', args)
     await Promise.race([
-      compiling.promise,
+      Promise.all([compiling.promise, asked.promise]),
       first.then((out) => {
         throw new Error(out.text)
       }),

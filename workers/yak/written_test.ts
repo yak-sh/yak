@@ -386,7 +386,7 @@ test('a first write sends every new file at its content address', async () => {
   )
 })
 let unfollowed = made()
-test('a write to a draft once previewed tells its files and shas once they land at the draft’s own link; one that changes nothing, or to a draft nobody previewed, tells nobody', async () => {
+test('a write tells its files and shas once they land at the draft’s own link, on its branch once previewed; one that changes nothing tells nobody', async () => {
   let { write, heard, draft, preview } = made()
   await write({ 'a.txt': 'two' })
   heard.length = 0
@@ -394,7 +394,7 @@ test('a write to a draft once previewed tells its files and shas once they land 
   await write({ 'a.txt': 'one', 'b.txt': 'two' })
   await write({ 'a.txt': 'one' })
   await unfollowed.write({ 'a.txt': 'one' })
-  assertEquals(unfollowed.heard, [])
+  assertEquals(unfollowed.heard.map((h) => h.branch), [null])
   let at = (await draft()).rows.map((w) => w.at!).sort().at(-1)!
   assertEquals(heard, [{
     app: APP,

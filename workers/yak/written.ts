@@ -694,9 +694,11 @@ export type Drafted = {
   at: string
 }
 
-/** Where a draft's writes are told: its preview link's pages (preview.ts
- * `watching`), with the draft before the write so the notice can name the
- * page entries it reaches. Never refuses: the write has already landed. */
+/** Where every write to a draft is told: the build of the state it left for
+ * the draft's link, and the link's pages once it has been previewed
+ * (preview.ts `watching`), with the draft before the write so the notice can
+ * name the page entries it reaches. Never refuses: the write has already
+ * landed. */
 export type Tell = (news: Drafted, before?: Draft) => Promise<void>
 
 /** The branches of an app's store a draft's preview is given (preview.ts
@@ -709,7 +711,7 @@ export type Branches = {
 /** A draft marked as previewed the first time its link is asked for
  * (preview.ts), so its writes are told to the link's pages from then on, and
  * given the branch of the app's store its preview reads and writes on, which
- * `branches` makes; a draft nobody previewed costs a write nothing more.
+ * `branches` makes; a draft nobody previewed has no pages to tell.
  * Previews opened at once each make a branch, and only the first to stamp the
  * draft keeps its own: the others find that one stamped, take it, and drop
  * theirs, so every page of the draft reads the branch its words went to.
@@ -991,16 +993,14 @@ export let modifying = async <T>(
           })),
         ],
       }, vouched(who))
-      if (d.previewed || (!d.by && row.followed)) {
-        await tell({
-          app: row.eid,
-          link: linkFor(row, d),
-          draft: id,
-          branch: d.branch,
-          files: todo.map((c) => ({ path: c.path, sha: c.sha ?? null })),
-          at,
-        }, draft)
-      }
+      await tell({
+        app: row.eid,
+        link: linkFor(row, d),
+        draft: id,
+        branch: d.previewed || (!d.by && row.followed) ? d.branch : null,
+        files: todo.map((c) => ({ path: c.path, sha: c.sha ?? null })),
+        at,
+      }, draft)
       return {
         value,
         wrote: todo.map((c) => c.path),

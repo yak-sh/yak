@@ -920,15 +920,15 @@ let reached = async (
 
 /** Each write to a draft, and its release, told to the pages of the draft's
  * preview link the way a release is told to the app's (graph.ts
- * `/drafted`). A draft nobody previewed is told nothing (written.ts
- * `previewed`). A write by `person` also starts building the state it left
- * for the link (`building`), apart from the write. */
+ * `/drafted`); a draft nobody previewed has none (written.ts `previewed`). A
+ * write by `person` starts building the state it left for the link
+ * (`building`), apart from the write, previewed or not: the preview after it
+ * finds the compile done or under way, as the link is the draft's from its
+ * first write (`linkFor`). */
 export let watching =
   (env: Env, space: Space, app: App, person?: string | null): Tell =>
   async (news, before) => {
-    // A link's pages are on its draft's branch; a draft with none has none.
     let { branch, ...told } = news
-    if (branch == null) return
     if (person && news.draft) {
       background(
         building(env, space, app, person, news.draft, news.link).catch((e) =>
@@ -940,6 +940,8 @@ export let watching =
         ),
       )
     }
+    // A link's pages are on its draft's branch; a draft with none has none.
+    if (branch == null) return
     try {
       told = await reached(env, space, app, told, before)
     } catch (e) {
