@@ -6,6 +6,9 @@ export let tick = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
 }
 type Release = { version: number; reload?: string }
+// What the release door answers: a release, a thrown error, a status, or
+// `'stall'`, no answer until the check gives up.
+type Answer = Release | Error | number | 'stall'
 type Frame = {
   data?: string
   persisted?: boolean
@@ -43,7 +46,8 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
   let reloads = 0
   let time = 100000
   let timers = clock()
-  let result: Release | Error | number = { version: 2, reload: 'optional' }
+  let result: Answer = { version: 2, reload: 'optional' }
+  let reports: unknown[] = []
   let storage = new Map<string, string>()
   let node = (): Element => {
     let clicks: Record<string, () => void> = {}
@@ -109,8 +113,13 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
       removeItem: (k: string) => storage.delete(k),
     },
     WebSocket: Socket,
-    fetch: (url: URL) => {
+    fetch: (url: URL, { signal }: { signal: AbortSignal }) => {
       asks.push(String(url))
+      if (result == 'stall') {
+        return new Promise((_, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason))
+        )
+      }
       if (result instanceof Error) return Promise.reject(result)
       if (typeof result == 'number') {
         return Promise.resolve({ ok: false, status: result })
@@ -123,6 +132,7 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
       return !prevent
     },
     addEventListener: ears,
+    [Symbol.for('yaks.report-caught')]: (e: unknown) => reports.push(e),
   }
   listen(world)
   return {
@@ -131,7 +141,8 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
     asks,
     nodes,
     events,
-    result: (r: Release | Error | number) => result = r,
+    reports,
+    result: (r: Answer) => result = r,
     advance: timers.advance,
     time: (n: number) => time = n,
     fire: (n: string, e = {}) => listeners[n]?.forEach((fn) => fn(e)),

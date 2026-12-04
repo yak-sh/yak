@@ -282,7 +282,9 @@ export let listen = (win, updater = pageUpdates) => {
       latest = release.version
       notice(release)
     } catch (error) {
-      report(error)
+      // The check's own deadline is no answer for now, as a dropped
+      // connection is: it is asked again (`later`), not reported.
+      if (!stop.signal.aborted) report(error)
       failed = true
     } finally {
       clear(deadline)

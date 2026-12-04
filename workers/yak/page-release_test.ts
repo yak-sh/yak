@@ -98,6 +98,18 @@ test('a release check recovers over HTTP while its socket is still closed', asyn
   assertEquals(b.asks.length, 3)
 })
 
+test('a release check past its deadline is asked again, not reported', async () => {
+  let b = browser()
+  let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
+  b.result('stall')
+  socket.fire('open')
+  await b.advance(10000)
+  assertEquals(b.reports, [])
+  b.result(new Error('x is undefined'))
+  await b.advance(1000)
+  assertEquals([b.asks.length, b.reports.length], [2, 1])
+})
+
 test('an abnormal close checks the release even if no socket opens again', async () => {
   let b = browser()
   let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
