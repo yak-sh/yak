@@ -77,7 +77,7 @@ let build = (space: string, copy = false) =>
 let invited = async (by: { person: string }, name: string) => {
   let them = await someone(name)
   let code = await codeOf(dir, by.person)
-  await credit(dir, them.person, code)
+  await credit(dir, them.person, { code })
   return them
 }
 
@@ -116,11 +116,11 @@ let gus = await someone('Gus')
 await build(gus.space)
 let mine = await codeOf(dir, fay.person)
 let credited = [
-  await credit(dir, fay.person, mine),
-  await credit(dir, eve.person, mine),
-  await credit(dir, gus.person, mine),
+  await credit(dir, fay.person, { code: mine }),
+  await credit(dir, eve.person, { code: mine }),
+  await credit(dir, gus.person, { code: mine }),
   await credit(dir, fay.person, null),
-  await credit(dir, gus.person, 'nobody'),
+  await credit(dir, gus.person, { code: 'nobody' }),
 ]
 
 test("each friend who builds their first app gives the inviter's free space one more month of the Plus plan", () => {
@@ -149,6 +149,6 @@ test('a space Stripe bills has its next charge moved a month later instead', () 
 })
 
 test('the code a person signed up with credits whoever holds it, once, and nobody for their own', () => {
-  equal(credited, [null, null, null, null, null])
+  equal(credited, [false, false, false, false, false])
   equal(eves?.inviter, dee.person)
 })

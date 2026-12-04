@@ -4,12 +4,14 @@
 // web (`yaks.app/i/<code>`, T-3445). The words and the link carry the
 // person's code (`referral_code{code}` on their row in the directory), and
 // that code, in a first message or kept from the link on the browser that
-// signs up (arrival.ts), is how a sign-up is traced back to whoever invited
+// signs up (arrival.ts `referred`), is how a sign-up is traced back to whoever invited
 // them.
 //
 // A seat is the other way in: invite.ts offers a seat in a space to an
-// address, and a newcomer who signs up by its letter is credited to whoever
-// sent it (`credit` by inviter), for the same month (reward.ts).
+// address, and a newcomer who signs up by its letter, or later on a browser
+// that opened it, is credited to whoever sent it, for the same month
+// (reward.ts). So is an app's badge, to its space. `credit` is the one rule
+// for all of them: the most recent link followed is the one credited.
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { caught } from './defects.ts'
@@ -19,6 +21,7 @@ import { type Host, signupAddress, url } from '@yaks/platform/host'
 import { INVITED } from '@yaks/platform/names'
 import type { Invitation } from '@yaks/platform/account-rows'
 import { phoneOf, textable } from './phones.ts'
+import type { Referred } from './arrival.ts'
 export { qr } from '@yaks/platform/qr'
 
 // Letters and digits a person can read off a screen without mistaking one
@@ -178,50 +181,75 @@ let builtBefore = async (
   person: string,
 ) => !await dir.signingUp(person) && await dir.built(person)
 
-/** Record the app that brought the person in and its space at sign-up.
- * Somebody who already owns that space cannot refer themselves. */
-export let creditBadge = async (
-  dir: Pick<Directory, 'appAt' | 'built' | 'owners' | 'signingUp' | 'stamp'>,
+// The app that brought the person in and its space, for its owners'
+// month. Somebody who already owns that space cannot refer themselves.
+let badged = async (
+  dir: Pick<Directory, 'appAt' | 'owners' | 'stamp'>,
   invitee: string,
   app: string,
 ) => {
-  let [origin, built] = await Promise.all([
-    dir.appAt(app),
-    builtBefore(dir, invitee),
-  ])
-  if (!origin || origin.space.trashed || built) return false
+  let origin = await dir.appAt(app)
+  if (!origin || origin.space.trashed) return false
   if ((await dir.owners(origin.space)).includes(invitee)) return false
   return await credited(dir, invitee, {
     badge_referral: { app, space: origin.space.eid },
   })
 }
 
+// The person a link credits: whoever holds its code, or sent its
+// invitation, else none.
+let inviterOf = async (
+  dir: Pick<Directory, 'referrer' | 'invitation'>,
+  by: Exclude<Referral, { app: string }>,
+) =>
+  'code' in by
+    ? await dir.referrer(by.code)
+    : 'invitation' in by
+    ? (await dir.invitation(by.invitation))?.by ?? null
+    : by.inviter
+
+/** What brought somebody in for somebody else: the most recent referral
+ * link their browser followed (arrival.ts `referred`), or a code their first
+ * message's words carry (`codeIn`), or the `inviter` who sent the space
+ * invitation whose letter signed them up (invite.ts). */
+export type Referral = Referred | { inviter: string }
+
 /**
- * Who invited `invitee`: the person whose `code` they signed up with (the
- * one in their first message's words, `codeIn`, or the one their browser
- * kept from an invite link, arrival.ts), or the `inviter` who sent the space
- * invitation whose letter signed them up (invite.ts). Their referral is
- * written for the month it gives once they build an app. Nothing is refused,
- * and nothing is written where there is no code anybody holds, the inviter
- * is themselves, an invite already brought them in, or they had built an app
- * before, which makes this no sign-up of theirs. What a newcomer built in the
- * home page's box before giving an address is this sign-up's own, not before
- * it. Answers the inviter, or null.
+ * Credit `invitee`'s sign-up to whatever brought them in (`Referral`): the
+ * person whose code or invitation it was, or the space whose app's badge it
+ * was. Their referral is written for the month it gives once they build an
+ * app (reward.ts). One rule for every source, whenever they sign up after
+ * following it: the most recent link is the one given. Nothing is refused,
+ * and nothing is written where the code or the invitation names nobody, the
+ * inviter is themselves or they own the badge's space, a referral already
+ * brought them in, or they had built an app before, which makes this no
+ * sign-up of theirs. What a newcomer built in the home page's box before
+ * giving an address is this sign-up's own, not before it. Answers whether
+ * it was credited.
  */
 export let credit = async (
   dir: Pick<
     Directory,
-    'referrer' | 'referral' | 'built' | 'signingUp' | 'stamp'
+    | 'referrer'
+    | 'referral'
+    | 'invitation'
+    | 'appAt'
+    | 'owners'
+    | 'built'
+    | 'signingUp'
+    | 'stamp'
   >,
   invitee: string,
-  by: string | { inviter: string } | null | undefined,
-): Promise<string | null> => {
-  if (!by) return null
-  let [inviter, had, built] = await Promise.all([
-    typeof by == 'string' ? dir.referrer(by) : by.inviter,
+  by: Referral | null | undefined,
+): Promise<boolean> => {
+  if (!by) return false
+  let [had, built] = await Promise.all([
     dir.referral(invitee),
     builtBefore(dir, invitee),
   ])
-  if (!inviter || inviter == invitee || had || built) return null
-  return await credited(dir, invitee, { inviter }) ? inviter : null
+  if (had || built) return false
+  if ('app' in by) return await badged(dir, invitee, by.app)
+  let inviter = await inviterOf(dir, by)
+  if (!inviter || inviter == invitee) return false
+  return await credited(dir, invitee, { inviter })
 }

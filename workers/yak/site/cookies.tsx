@@ -28,6 +28,10 @@ export let Cookies = () => (
         },
       }}
     />
+    <Section
+      at='cookies.referral'
+      says={{ text: { cookie: cookie('yak_ref'), privacy } }}
+    />
     <Section at='cookies.other' says={{ text: { privacy } }} />
     <Section
       at='cookies.replay'

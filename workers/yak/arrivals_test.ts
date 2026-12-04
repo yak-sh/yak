@@ -18,7 +18,7 @@ import {
 } from './probe.ts'
 import type { Env } from './env.ts'
 import { arrivals } from './arrivals.ts'
-import { COOKIE as CAME } from './arrival.ts'
+import { COOKIE as CAME, REFERRAL } from './arrival.ts'
 import { COOKIE } from './lib/token.ts'
 import { START } from './newcomer.ts'
 import { meta } from './meta.ts'
@@ -265,4 +265,43 @@ test('a published app badge credits its own space when the referred account buil
   } finally {
     sql.done()
   }
+})
+
+// A browser following `paths` in turn, holding the arrival and referral
+// cookies each page kept.
+let browse = async (...paths: string[]) => {
+  let jar = new Map<string, string>()
+  for (let path of paths) {
+    let r = await page(path, [...jar.values()].join('; '))
+    await r.body?.cancel()
+    for (let name of [CAME, REFERRAL]) {
+      let kept = cookieIn(r, name)
+      if (kept) jar.set(name, kept)
+    }
+  }
+  return [...jar.values()].join('; ')
+}
+let referralOf = async (address: string) =>
+  await k.dir.referral((await k.dir.personAt(address))!)
+
+test('a sign-up later, after browsing other links, credits the referral link followed last', async () => {
+  let badge = `/?app=${app}`, invite = link.pathname
+  await signUp('ivy@example.com', await browse(invite, '/?utm_source=meta'))
+  await signUp('jo@example.com', await browse(badge, invite, '/churches'))
+  await signUp('kay@example.com', await browse(invite, badge, '/pricing'))
+  await k.settled()
+  equal((await referralOf('ivy@example.com'))?.inviter, owner.person)
+  equal((await referralOf('jo@example.com'))?.inviter, owner.person)
+  equal((await referralOf('kay@example.com'))?.badge?.app, app)
+})
+
+test('an invitation opened on a browser credits whoever sent it when somebody signs up there later, by any address', async () => {
+  await agent.tool('member_add', { email: 'lu-work@example.com' })
+  let sent = await letter(k, 'lu-work@example.com', '/invite?t=')
+  let opened = new URL(/https:\/\/\S+\/invite\?t=\S+/.exec(sent.body)![0])
+  let cookie = await browse(opened.pathname + opened.search, '/pricing')
+  ok(cookie.includes(`${REFERRAL}=invitation=`))
+  await signUp('lu@example.com', cookie)
+  await k.settled()
+  equal((await referralOf('lu@example.com'))?.inviter, owner.person)
 })

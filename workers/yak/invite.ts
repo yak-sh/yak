@@ -47,6 +47,7 @@ import { refuse } from './tool.ts'
 import { CallError } from '@yaks/tools/errors'
 import { tell } from './operator-updates.ts'
 import { apart } from './lib/hops.ts'
+import { remembered } from './arrival.ts'
 
 /** Invitations one person may send in an hour. Enough to bring a whole team
  * or a class in at once, few enough that a loop aimed at strangers stops
@@ -492,7 +493,10 @@ export let door = async (
   ])
   if (!email) return closed(env)
   let { space, app } = place
-  return invited({
+  // The browser keeps the invitation as the referral link it followed last,
+  // so signing up on it later, by any door, credits whoever sent it
+  // (referral.ts `credit`).
+  let page = invited({
     email,
     t,
     signs: signs(sealed),
@@ -510,6 +514,8 @@ export let door = async (
       open: reads(mode(app.access), null),
     },
   }, env)
+  page.headers.append('set-cookie', remembered({ invitation: invite.eid }))
+  return page
 }
 
 // The address a signed-in person goes by, to say whom the browser is signed

@@ -10,6 +10,12 @@
 // kept. A link from an app's badge names that app (`?app=`, @yaks/platform/woven
 // `badgeOf`), kept the same way.
 //
+// A referral link (a person's invite link, a space invitation's, an app's
+// badge) is kept apart, in a cookie of its own (`REFERRAL`): the most recent
+// one followed, with no time limit, so a sign-up after browsing a while, or
+// on a later visit, credits whoever's link it was (referral.ts `credit`). A
+// link that refers nobody, a campaign's, leaves it as it was.
+//
 // A sign-up keeps the arrival it carried on the person (`arrivedOf`, the
 // directory's `arrived`), so where somebody came from outlives the cookie.
 // The funnel counts its steps by the campaign and the home page (funnel.ts),
@@ -188,6 +194,102 @@ let valued = (came: Came) =>
     }),
   )
 
+/** The cookie the most recent referral link followed is kept in. */
+export let REFERRAL = 'yak_ref'
+
+/** The longest a browser keeps a cookie (Chrome's cap), so a visit renews
+ * the referral cookie (`RENEW`) and it never lapses while its browser comes
+ * back. */
+export let KEPT_DAYS = 400
+
+/** How long after it was last written a visit writes the referral cookie
+ * again. */
+export let RENEW = 86400_000
+
+/** The referral link a browser followed last: a person's invite link (its
+ * code), a space invitation's (its eid, kept by invite.ts `door`) or an
+ * app's badge (the app). */
+export type Referred = { code: string } | { invitation: string } | {
+  app: string
+}
+
+/// referredBy(new URL('https://yaks.app/i/K7q2m')) -> { code: 'k7q2m' }
+/// referredBy(new URL('https://yaks.app/apps/recipes?app=6f1c1b3e-0b5e-4c4a-9d1a-2b8f8c1d7e10')) -> { app: '6f1c1b3e-0b5e-4c4a-9d1a-2b8f8c1d7e10' }
+/// referredBy(new URL('https://yaks.app/?utm_source=meta')) -> null
+/** The referral an address is a link of, or null. */
+export let referredBy = (url: URL): Referred | null => {
+  let code = inviteAt(url.pathname), app = appIn(url.searchParams)
+  return code ? { code } : app ? { app } : null
+}
+
+let refRead = (value: string) => {
+  let q = new URLSearchParams(value), at = Number(q.get('at'))
+  let code = codeOf(q.get('code')), invitation = q.get('invitation') ?? ''
+  let ref: Referred | null = code
+    ? { code }
+    : EID.test(invitation)
+    ? { invitation }
+    : appIn(q)
+    ? { app: appIn(q)! }
+    : null
+  return ref && { ref, at: Number.isFinite(at) ? at : 0 }
+}
+
+let refHeld = (req: Request) => {
+  let value = cookieValue(req.headers.get('cookie'), REFERRAL)
+  return value ? refRead(value) : null
+}
+
+/// remembered({ code: 'k7q2m' }, 5) -> 'yak_ref=code=k7q2m&at=5; Max-Age=34560000; Path=/; Secure; HttpOnly; SameSite=Lax'
+/** The `set-cookie` that keeps `ref` on the browser as the referral link it
+ * followed last. */
+export let remembered = (ref: Referred, now = Date.now()) =>
+  `${REFERRAL}=${new URLSearchParams({ ...ref, at: String(now) })}; ` +
+  `Max-Age=${KEPT_DAYS * 86400}; Path=/; Secure; HttpOnly; SameSite=Lax`
+
+/**
+ * The referral a request carries: the link it is, else the one its browser
+ * kept, else the invite code or badge its arrival (`COOKIE`) names, for a
+ * browser that followed one before referrals were kept apart.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let at = (path: string, cookie = '') =>
+ *   new Request(`https://yaks.app${path}`, { headers: { cookie } })
+ * assertEquals(referred(at('/i/k7q2m', 'yak_ref=invitation=6f1c1b3e-0b5e-4c4a-9d1a-2b8f8c1d7e10&at=5')), { code: 'k7q2m' })
+ * assertEquals(referred(at('/login?utm_source=x', 'yak_ref=code=k7q2m&at=5')), { code: 'k7q2m' })
+ * assertEquals(referred(at('/login', 'yak_came=invite=k7q2m&at=5')), { code: 'k7q2m' })
+ * assertEquals(referred(at('/login')), null)
+ * ```
+ */
+export let referred = (req: Request): Referred | null => {
+  let link = referredBy(new URL(req.url))
+  if (link) return link
+  let kept = refHeld(req)
+  if (kept) return kept.ref
+  let came = held(req)
+  return came?.invite
+    ? { code: came.invite }
+    : came?.app
+    ? { app: came.app }
+    : null
+}
+
+// The `set-cookie` a page opened keeps its referral with: the link it is,
+// unless the browser holds that one already, else the one held, once it was
+// written a day ago, so it never lapses. Null where the answer sets the
+// cookie itself (an invitation's page) or there is nothing to keep.
+let refKept = (req: Request, res: Response, now = Date.now()) => {
+  if (res.headers.getSetCookie().some((c) => c.startsWith(`${REFERRAL}=`))) {
+    return null
+  }
+  let link = referredBy(new URL(req.url)), kept = refHeld(req)
+  let same = link && kept &&
+    JSON.stringify(link) == JSON.stringify(kept.ref)
+  if (link && !same) return remembered(link, now)
+  return kept && now - kept.at >= RENEW ? remembered(kept.ref, now) : null
+}
+
 // Whether an answer is a page a person opened: a GET or HEAD answered with
 // HTML, or sent on (a redirect, a 304) to one.
 let opened = (req: Request, res: Response) =>
@@ -198,8 +300,9 @@ let opened = (req: Request, res: Response) =>
 
 /**
  * The answer to a page that changes its visitor's arrival (a link with tags,
- * a home page other than the one kept), keeping that arrival; any other
- * answer as it was. Apex only: no app's host ever sees it.
+ * a home page other than the one kept), keeping that arrival, and to one
+ * that is a referral link or renews the one kept (`REFERRAL`), keeping that;
+ * any other answer as it was. Apex only: no app's host ever sees it.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -211,19 +314,28 @@ let opened = (req: Request, res: Response) =>
  * let again = { headers: { cookie: 'yak_came=at=5&page=church' } }
  * let church = new Request('https://yaks.app/churches', again)
  * assertEquals(keep(church, page).headers.has('set-cookie'), false)
+ * let badge = 'https://yaks.app/apps/recipes?app=6f1c1b3e-0b5e-4c4a-9d1a-2b8f8c1d7e10'
+ * let kept = keep(new Request(badge), page).headers.getSetCookie()
+ * assertEquals(kept.some((c) => c.startsWith('yak_ref=app=6f1c1b3e')), true)
+ * let held = (at: number) =>
+ *   new Request('https://yaks.app/pricing', { headers: { cookie: `yak_ref=code=k7q2m&at=${at}` } })
+ * assertEquals(keep(held(5), page).headers.getSetCookie()[0].startsWith('yak_ref=code=k7q2m'), true)
+ * assertEquals(keep(held(Date.now()), page).headers.has('set-cookie'), false)
  * ```
  */
 export let keep = (req: Request, res: Response): Response => {
-  let came = opened(req, res) && arrival(req)
-  if (!came) return res
-  let value = valued(came)
-  if (value == cookieValue(req.headers.get('cookie'), COOKIE)) return res
+  if (!opened(req, res)) return res
+  let came = arrival(req), value = came && valued(came)
+  let set = [
+    value && value != cookieValue(req.headers.get('cookie'), COOKIE)
+      ? `${COOKIE}=${value}; Max-Age=${DAYS * 86400}; Path=/; Secure; ` +
+        'HttpOnly; SameSite=Lax'
+      : null,
+    refKept(req, res),
+  ].filter((c): c is string => !!c)
+  if (!set.length) return res
   let out = new Response(res.body, res)
-  out.headers.append(
-    'set-cookie',
-    `${COOKIE}=${value}; Max-Age=${DAYS * 86400}; Path=/; Secure; HttpOnly; ` +
-      'SameSite=Lax',
-  )
+  for (let c of set) out.headers.append('set-cookie', c)
   return out
 }
 

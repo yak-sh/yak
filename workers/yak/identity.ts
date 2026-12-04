@@ -251,13 +251,14 @@ import {
   checked,
   type Door,
   inviteAt,
+  referred,
 } from './arrival.ts'
 import { welcomed } from './arrivals.ts'
 import { classed } from '@yaks/platform/visitor'
 import * as ads from './ads.ts'
 import { Blocked, consentEid, shown } from '@yaks/phone'
 import { sendable, Undeliverable } from '@yaks/mail'
-import { codeIn, credit, creditBadge } from './referral.ts'
+import { codeIn, credit } from './referral.ts'
 import { unauthorized, withAuth } from './asking.ts'
 import { instrumentEid } from '@yaks/platform/instrument'
 import * as oidc from './oidc.ts'
@@ -775,11 +776,10 @@ let founding = async (env: Env, person: string) => {
   }
 }
 
-// Whoever invited a person, by the code in the words they signed up with or
-// the link their browser kept, or by the space invitation whose letter
-// signed them up, is credited with them (referral.ts `credit`), for the
-// month it gives once they build an app. A failure there is reported, and
-// the sign-up stands. Answers the inviter, or null.
+// Whoever's code the words a person signed up with carry is credited with
+// them (referral.ts `credit`), for the month it gives once they build an app.
+// A failure there is reported, and the sign-up stands. Answers whether it
+// was credited.
 let invitedBy = async (
   env: Env,
   person: string,
@@ -789,17 +789,25 @@ let invitedBy = async (
     return await credit(dirOf(env), person, by)
   } catch (e) {
     caught(e, { request: 'invite credit' })
-    return null
+    return false
   }
 }
 
-// A newcomer keeps the badge that brought them to the box, including when
-// they finish sign-up after the arrival cookie has changed.
-let referredByBadge = async (
+let wordsBy = (said: string) => {
+  let code = codeIn(said)
+  return code ? { code } : null
+}
+
+// A first sign-in on the web is credited to what brought them in: `by`, the
+// invitation whose letter signed them in or the most recent referral link
+// their browser followed (arrival.ts `referred`), else the badge that brought
+// a newcomer to the box, kept on them. Somebody who came in before, by a
+// letter or a text, is signing in, not up.
+let broughtIn = async (
   env: Env,
   person: string,
   newcomer: string | undefined,
-  app: string | undefined,
+  by: Parameters<typeof credit>[2],
 ) => {
   try {
     let people = [person, ...newcomer && newcomer != person ? [newcomer] : []]
@@ -808,12 +816,15 @@ let referredByBadge = async (
     ) as Row[]
     let who = rows.find((r) => r.entity.eid == person)
     if (who?.arrived && !who.newcomer) return false
-    let from = rows.find((r) => r.entity.eid == newcomer && r.newcomer)?.arrived
-      ?.app
-    let badge = from ? idOf(from) : app
-    return !!badge && await creditBadge(dirOf(env), person, badge)
+    let boxed = rows.find((r) => r.entity.eid == newcomer && r.newcomer)
+      ?.arrived?.app
+    return await credit(
+      dirOf(env),
+      person,
+      by ?? (boxed ? { app: idOf(boxed) } : null),
+    )
   } catch (e) {
-    caught(e, { request: 'badge referral' })
+    caught(e, { request: 'referral' })
     return false
   }
 }
@@ -958,7 +969,7 @@ export let joined = async (
     name,
     name ? 'email' : 'fallback',
   )
-  await invitedBy(env, person, codeIn(said))
+  await invitedBy(env, person, wordsBy(said))
   // Somebody with a space of their own is writing in, not signing up.
   if (!back) await arrivedBy(env, person, 'email')
   return { person, space: await settle(env, person) }
@@ -999,7 +1010,7 @@ export let textedIn = async (
       sms_consent: { person, consent, at },
     },
   ], KERNEL)
-  await invitedBy(env, person, codeIn(consent))
+  await invitedBy(env, person, wordsBy(consent))
   await arrivedBy(env, person, 'text')
   return { person, space: await settle(env, person) }
 }
@@ -1036,18 +1047,11 @@ let landed = async (
   let dir = dirOf(env)
   // Record the referral before handing over a newcomer's apps. If the box
   // already built one, give the reward once it belongs to the new account.
-  // An invite link's code this browser kept comes first, then the space
-  // invitation whose letter signed them up.
-  let from = proved?.first ? arrival(req) : null
-  let by = from?.invite ?? (proved?.first && inviter ? { inviter } : null)
-  let invited = by &&
-    await c.time('invite', () => invitedBy(env, person, by))
-  let credited = invited || (proved?.first && proved.address &&
-    (from?.app || newcomer) &&
-    await c.time(
-      'badge',
-      () => referredByBadge(env, person, newcomer, from?.app),
-    ))
+  // The space invitation whose letter signed them in is the link they
+  // followed last; else the one their browser kept.
+  let by = proved?.first ? inviter ? { inviter } : referred(req) : null
+  let credited = proved?.first && (by || newcomer) &&
+    await c.time('referral', () => broughtIn(env, person, newcomer, by))
   await c.time(
     'keep',
     async () =>
@@ -1854,7 +1858,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       let newcomer = await c.time('credentials', () => arrivingOn(env, req))
       let session = await sessionStart(req, env)
       let came = arrival(req)
-      let origin = !newcomer && !q && !came?.app && !came?.invite
+      let origin = !newcomer && !q && !referred(req)
         ? arrivedOf(came, 'login')
         : undefined
       let arrived = await c.time('check', async () =>

@@ -1284,7 +1284,7 @@
       },
       "campaign": {
         "lead": "Which campaign and home page brought you.",
-        "item": "%{lead} If the link you followed to yaks.app carries campaign tags or an ad's click id, we keep them, and when you arrived, in a second cookie for ninety days, with the name of the home page you last opened (such as the one for churches), so a sign-up can be counted against the campaign and the page that brought it. Our own counts of each step from the home page to signing up keep the campaign's and the page's names, never who took the step. The %{cookies} has the details.",
+        "item": "%{lead} If the link you followed to yaks.app carries campaign tags or an ad's click id, we keep them, and when you arrived, in a second cookie for ninety days, with the name of the home page you last opened (such as the one for churches), so a sign-up can be counted against the campaign and the page that brought it. Our own counts of each step from the home page to signing up keep the campaign's and the page's names, never who took the step. If the link was somebody's invite, an invitation to a space or the yaks.app badge on someone's site, we keep which one in a third cookie, with no time limit and only the latest you followed, so that if you sign up later, whoever's link it was earns the credit. The %{cookies} has the details.",
         "cookies": "cookies page"
       },
       "codes": {
@@ -1403,11 +1403,11 @@
   "cookies": {
     "name": "Cookies",
     "title": "Cookies · yaks.app",
-    "description": "yaks.app sets a cookie so you stay signed in, and one more saying which campaign link and home page brought you.",
+    "description": "yaks.app sets a cookie so you stay signed in, one more saying which campaign link and home page brought you, and one saying whose invite or badge did.",
     "head": {
       "title": "Cookies",
       "updated": "Last updated %{date}",
-      "intro": "yaks.app sets one cookie, and a second one when an ad, a campaign link or one of our home pages brought you. This page explains what they do."
+      "intro": "yaks.app sets one cookie, a second one when an ad, a campaign link or one of our home pages brought you, and a third when somebody's invite or an app's badge did. This page explains what they do."
     },
     "privacy": "privacy policy",
     "session": {
@@ -1418,6 +1418,10 @@
     "campaign": {
       "title": "The campaign cookie",
       "text": "We set %{cookie} on yaks.app when the link you followed carries campaign tags (%{tags} and the like) or an ad's click id (such as Meta's %{click}), and when you open one of our home pages, such as the front page or the one for churches. It holds those tags, that id, when you arrived and the name of the home page you opened last, and nothing else: no name, address or session. It lets us count which campaigns and which home pages bring people who sign up, and tell the ad network whose ad you clicked that its click led to a visit or a sign-up (the %{privacy} says exactly what). It expires after ninety days, a later campaign link replaces it, and another home page replaces the page it names. Clearing or refusing it changes nothing you can see."
+    },
+    "referral": {
+      "title": "The referral cookie",
+      "text": "We set %{cookie} on yaks.app when you follow somebody's invite link, open an invitation to a space, or follow the yaks.app badge on someone's site. It holds which one (the invite's code, the invitation or the app) and when it was set, and nothing else: no name, address or session. If you sign up on that browser later, after looking around or on another day, whoever's link it was is credited with inviting you (the %{privacy} says what that earns them). Only the latest such link counts, so a newer one replaces it; it has no time limit, and a visit renews it so the browser keeps it. Clearing or refusing it changes nothing you can see."
     },
     "other": {
       "title": "Other cookies",
