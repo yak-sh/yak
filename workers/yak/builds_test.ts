@@ -128,6 +128,18 @@ test('builds: the error names its statement, place and code', () => {
     ]),
     { step: 'deploy yak', reason: 'fetch failed' },
   )
+  assertEquals(
+    failure([
+      'Executing user build command: ../../bin/build-yak install',
+      'Site assets: ready in 2.624s',
+      'error: Uncaught (in promise) TimeoutError: The operation was aborted',
+      'Failed: error occurred while running deploy command',
+    ]),
+    {
+      step: 'deploy command',
+      reason: 'Uncaught (in promise) TimeoutError: The operation was aborted',
+    },
+  )
   assertEquals(failure(['--- deno task test', 'error: Test failed']), {
     step: 'deno task test',
     reason: 'Test failed',

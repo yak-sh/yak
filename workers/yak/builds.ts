@@ -158,6 +158,12 @@ let STEPS: [RegExp, string][] = [
 ]
 
 let stepOf = (line: string) => STEPS.find(([p]) => p.test(line))?.[1]
+let order = (step: string) => STEPS.findIndex(([, s]) => s == step)
+
+// Builds' closing line names the command that failed. Its log can lose the
+// lines that opened that command, so a step before it yields to it.
+let FAILED = /^Failed: error occurred while running (build|deploy) command/
+let ranOf = (line: string) => line.match(FAILED)?.[1]
 
 let labelOf = (line: string) => {
   let type = line.match(/\bTS\d{4}\b/)?.[0]
@@ -225,7 +231,8 @@ let statement = (lines: string[], i: number) => {
 }
 
 /** The failing step and its error, from a build's whole log. The step is the
- * last one the log entered; the error is the first named statement in it, else
+ * last one the log entered, or the failed command when its opening was lost;
+ * the error is the first named statement in it, else
  * the first marked one, else a label for what the step's lines look like. */
 export let failure = (lines: string[]) => {
   let step = 'Workers Builds setup'
@@ -235,6 +242,8 @@ export let failure = (lines: string[]) => {
   lines.forEach((line, i) => {
     let s = stepOf(line)
     if (s) [step, at, best] = [s, -1, 0]
+    let ran = ranOf(line)
+    if (ran && order(step) < order(`${ran} command`)) step = `${ran} command`
     label = labelOf(line) ?? label
     let r = rank(line)
     if (r > best) [at, best] = [i, r]
