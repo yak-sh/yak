@@ -376,17 +376,19 @@ export type PreparedPreview =
     | { failed: { code: string; reason: string } }
   )
 
-/** Stage the draft's source and reuse the preceding state's build outputs.
- * When neither source had a lock and the manifest is unchanged, carry the
- * compiler's generated lock too. Its hashes were made with that lock, and
- * the next code edit can install the pinned versions without resolving the
- * same ranges again. An authored lock (including a deletion) stays the
- * draft's to control. */
+/** Stage the draft's source and reuse the build outputs of `built`, the
+ * state made of `before`. Where the lock and manifest are those of `before`,
+ * carry the lock `built` was compiled with too, whether the compiler wrote it
+ * or rewrote the last release's: its hashes were made with that lock, and the
+ * next code edit or the release installs the pinned versions without
+ * resolving the same ranges again. A lock the draft wrote (including a
+ * deletion) stays the draft's to control. */
 /// starting({ 'a.js': '1' }, { 'a.js': '0', 'esbuild/x': '9', [RECORD]: '8' }) -> { 'a.js': '1', 'esbuild/x': '9', [RECORD]: '8' }
 /// starting({ 'a.js': '1' }, null) -> { 'a.js': '1' }
 /// starting({ 'package.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '1' }) -> { 'package.json': '1', 'package-lock.json': '2' }
 /// starting({ 'package.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '1' }, true) -> { 'package.json': '1' }
 /// starting({ 'package.json': '1', 'package-lock.json': '3' }, { 'package-lock.json': '2' }, { 'package.json': '1' }) -> { 'package.json': '1', 'package-lock.json': '3' }
+/// starting({ 'package.json': '2', 'package-lock.json': '1' }, { 'package-lock.json': '2' }, { 'package.json': '2', 'package-lock.json': '1' }) -> { 'package.json': '2', 'package-lock.json': '2' }
 export let starting = (
   files: Files,
   built: Files | null,
@@ -398,7 +400,7 @@ export let starting = (
     Object.entries(built ?? {}).filter(([path]) => path.startsWith(BUILT)),
   ),
   ...built?.[LOCK] && before && !lockEdited &&
-      !Object.hasOwn(files, LOCK) && !Object.hasOwn(before, LOCK) &&
+      files[LOCK] === before[LOCK] &&
       files['package.json'] === before['package.json']
     ? { [LOCK]: built[LOCK] }
     : {},

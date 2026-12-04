@@ -407,10 +407,12 @@ let fingerprint = async (modules: Module[], config: unknown) =>
 
 /**
  * A release of a draft's files, starting from what the draft's preview built
- * of exactly those files: its compiled pages, worker and compile cache, named
- * by the shas already stored, so the release's compile finds them current and
- * asks the compiler nothing. Where the preview has not finished building these
- * files, the release starts from `files` alone and compiles as it would.
+ * of exactly those files: its compiled pages, worker and compile cache, and
+ * the lock it compiled with where the release has the draft's manifest and
+ * lock, named by the shas already stored, so the release's compile finds them
+ * current and asks the compiler nothing. Where the preview has not finished
+ * building these files, the release starts from `files` alone and compiles as
+ * it would.
  */
 export let fromPreview = async (
   raw: Objects,
@@ -426,6 +428,7 @@ export let fromPreview = async (
       raw,
       stateOf(space.store, app.eid, linkFor(app, of), drafted),
     ),
+    drafted,
   )
 
 /**
