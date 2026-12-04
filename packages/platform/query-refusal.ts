@@ -273,7 +273,8 @@ export let queryRefusal = async (
       )
   if (at == PLATFORM_STORE && (tombstone || trash)) {
     return advise(
-      `${trashList()} For a directory-wide query in ${PLATFORM_STORE}, ` +
+      (property ? `${message}. ` : '') +
+        `${trashList()} For a directory-wide query in ${PLATFORM_STORE}, ` +
         `send q: '${trashQuery}'. Apps in the trash carry trashed{at, by} alongside app.`,
     )
   }
