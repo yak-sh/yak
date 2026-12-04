@@ -7,6 +7,8 @@ let FIELDS = {
   patch: ['path', 'find', 'replace', 'all', 'edits'],
 }
 
+let OP_FIELDS = new Set([...Object.values(FIELDS).flat(), 'url', 'sha', 'at'])
+
 /** Infer the file operation from its arguments. Other operations need an
  * explicit op, as do calls carrying fields from conflicting operations. */
 export let fileOperation = (args: Record<string, unknown>): string => {
@@ -21,5 +23,10 @@ export let fileOperation = (args: Record<string, unknown>): string => {
     : has('path', 'paths')
     ? 'read'
     : 'list'
-  return fields.every((field) => FIELDS[op].includes(field)) ? op : ''
+  // Existing writes can carry release metadata from a shared argument object.
+  // Only fields that select or configure another operation conflict with a write.
+  let fits = fields.every((field) =>
+    FIELDS[op].includes(field) || op == 'write' && !OP_FIELDS.has(field)
+  )
+  return fits ? op : ''
 }
