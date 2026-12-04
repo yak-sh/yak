@@ -6,6 +6,8 @@ import { platform } from './directory-rows-probe.ts'
 import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { heardIn, unvouched } from './operator-heard.ts'
+import { ledger } from './ledger.ts'
+import type { Graph } from '@yaks/graph'
 
 // A member's own turn reads a letter a stranger wrote, through a tool that
 // answers in words and says nothing of who wrote them: its answer is `heard`
@@ -77,12 +79,15 @@ test("a turn that read a stranger's words marks them heard and keeps the person'
 
 // An answer's own words are heard without asking a store for them: no store
 // holds `$said`, and the read waited on the slowest the person reaches (T-5233).
+// A writing tool's words are kept in its call's ledger first, under an eid of
+// their own, and are no row of any app all the same (T-5232).
 test('an answer in words is heard without a read', async () => {
   let read = () => Promise.reject(new Error('read a store'))
-  let said = [{ entity: { eid: '$said' }, output: { source: 'call' } }]
+  let call = crypto.randomUUID()
+  let said = [{ entity: { eid: '$said' }, output: { source: call } }]
+  let kept = await ledger({} as Graph).apply(said, { trusted: true })
   assertEquals(await heardIn({ read }, said), true)
-  assertEquals(
-    await unvouched({ read }, dir, [], person, eid, said),
-    true,
-  )
+  for (let out of [said, kept]) {
+    assertEquals(await unvouched({ read }, dir, [], person, eid, out), true)
+  }
 })

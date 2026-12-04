@@ -18,6 +18,13 @@ let eidsOf = (out: Bundle[]) => [...new Set(out.map((b) => b.entity.eid))]
 // for a row none holds, and wait on the slowest (T-5233).
 let worded = (eids: string[]) => eids.some(isAlias)
 
+// The same words once a writing tool's call ledger kept them (ledger.ts): an
+// eid of their own, still aimed at the call they answer (@yaks/tools `said`).
+// No app's row is: `output` is the invocation's word. An app_preview waited
+// up to 5.7 s on that read after its page was back (T-5232).
+let answering = (out: Bundle[]) =>
+  out.some((b) => (b.output as Comp | undefined)?.source != null)
+
 let unsigned = (s?: Stamp | null) => !s?.by && !s?.via
 
 let writersOf = (row: Bundle): Stamp[] =>
@@ -55,7 +62,7 @@ export let unvouched = async (
 ) => {
   let eids = eidsOf(out)
   if (!eids.length) return false
-  if (worded(eids)) return true
+  if (worded(eids) || answering(out)) return true
   let rows = await g.read(
     line`.entity.eid=${eids}&.fields=created,updated,authorship,delivered,mail.to,mail.message_id`,
   )
