@@ -30,6 +30,7 @@ import * as apps from './apps.ts'
 import {
   bareIn,
   compiledModules,
+  hashedModules,
   packageEntries,
   writeResources,
 } from './esbuild.ts'
@@ -1454,6 +1455,65 @@ test("a deploy's bare imports are what its scripts import, and a subpath no expo
     () => packageEntries(p.env, 'three', '1.0.0', undefined, 'three/x.js'),
     Unexported,
   )
+})
+
+test("a page's map names each package file its packages' modules import, each compiled alone", async () => {
+  // ui imports a file of lucide, which no export names, and that file
+  // imports another.
+  let made: Record<string, { entries: string; imports: string[] }> = {
+    ui: { entries: 'a', imports: ['lucide/icons/plus.js'] },
+    lucide: { entries: 'b', imports: [] },
+    'lucide/icons/plus.js': { entries: 'c', imports: ['lucide/icons/x.js'] },
+    'lucide/icons/x.js': { entries: 'd', imports: ['lucide'] },
+  }
+  let p = platform('a probe secret', {
+    ESBUILD: {
+      fetch: async (req: Request) => {
+        let { name, subpath } = (await req.json()).package
+        let { entries, imports } = made[subpath ?? name]
+        let file = `${entries.repeat(64)}.js`
+        return Response.json({
+          entries: { [subpath ?? name]: file },
+          modules: { [file]: 'export {}' },
+          imports,
+          tarballs: {},
+        })
+      },
+      strip,
+      compiled,
+    },
+  } as Partial<Env>, catalog)
+  let texts: Record<string, string> = {
+    'package.json': JSON.stringify({
+      dependencies: { ui: '1.0.0', lucide: '1.0.0' },
+    }),
+    'package-lock.json': JSON.stringify({
+      packages: {
+        'node_modules/ui': { version: '1.0.0' },
+        'node_modules/lucide': { version: '1.0.0' },
+      },
+    }),
+    'main.ts': "import { kit } from 'ui'",
+  }
+  let files = Object.fromEntries(
+    await Promise.all(
+      Object.entries(texts).map(async ([path, text]) =>
+        [path, await digest(text)] as const
+      ),
+    ),
+  )
+  let hashed = await hashedModules(
+    p.env,
+    files,
+    (path) => Promise.resolve(texts[path] ?? null),
+  )
+  assertEquals(Object.keys(hashed!.imports).sort(), [
+    'lucide',
+    'lucide/icons/plus.js',
+    'lucide/icons/x.js',
+    'ui',
+  ])
+  assertEquals(hashed!.subpaths, ['lucide/icons/plus.js', 'lucide/icons/x.js'])
 })
 
 test('a space trying modules releases each script as its own, named in the page map', async () => {

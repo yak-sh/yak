@@ -402,6 +402,53 @@ export let bareIn = (files: Record<string, string>): Set<string> =>
     ),
   )
 
+type Pinned = [name: string, version: string, toolkit?: Toolkit]
+
+/** Each specifier `wanted` names that is no entry of its package (a pattern
+ * export's, `three/addons/controls/OrbitControls.js`, or a file of a package
+ * with no exports, `lucide/dist/esm/icons/plus.mjs`), compiled alone, and
+ * each one the modules it compiles to import in turn, so every module a page
+ * reaches is in its map. `kept` are `packages`' own compiles. A specifier of
+ * no package here, or one its package keeps from importers, names nothing.
+ * `alone` compiles one at a time, as a compile behind a deploy does, since
+ * they share the compiler's container. */
+let subpathsOf = async (
+  env: Env,
+  packages: Pinned[],
+  kept: (KeptPackage | undefined)[],
+  wanted: Iterable<string>,
+  alone = false,
+): Promise<[string, KeptPackage][]> => {
+  let seen = new Set<string>()
+  let found: [string, KeptPackage][] = []
+  let compile = async (spec: string) => {
+    let at = packages.findIndex(([name]) => name == packageOf(spec))
+    if (at < 0 || !kept[at] || spec in kept[at]!.entries) return
+    let [name, version, toolkit] = packages[at]
+    try {
+      return await packageEntries(env, name, version, toolkit, spec)
+    } catch (e) {
+      if (e instanceof Unexported) return
+      throw e
+    }
+  }
+  let next = [...wanted, ...kept.flatMap((k) => k?.imports ?? [])]
+  while (next.length) {
+    let round = [...new Set(next)].filter((spec) => !seen.has(spec))
+    for (let spec of round) seen.add(spec)
+    let got: (KeptPackage | undefined)[] = []
+    if (alone) { for (let spec of round) got.push(await compile(spec)) }
+    else got = await Promise.all(round.map(compile))
+    next = []
+    round.forEach((spec, i) => {
+      if (!got[i]) return
+      found.push([spec, got[i]!])
+      next.push(...got[i]!.imports)
+    })
+  }
+  return found.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+}
+
 /** Compile each package a release's lock pins, and each toolkit package it
  * was made of, that nobody has compiled before, behind the deploy: one at a
  * time, since they share the compiler's container. A specifier the app
@@ -417,27 +464,28 @@ let packagesNamed = async (
   let catalog: Record<string, Toolkit> = Object.keys(record).length
     ? JSON.parse(await CATALOG(env))
     : {}
-  let named: [string, string, Toolkit?][] = [
+  let named: Pinned[] = [
     ...Object.entries(pins(lock)),
     ...Object.entries(record).flatMap(([name, version]) =>
       catalog[name]?.version == version
-        ? [[name, version, catalog[name]] as [string, string, Toolkit]]
+        ? [[name, version, catalog[name]] as Pinned]
         : []
     ),
   ]
+  let kept: (KeptPackage | undefined)[] = []
   for (let [name, version, toolkit] of named) {
-    let tags = { request: 'esbuild package', package: `${name}@${version}` }
-    let kept = await packageEntries(env, name, version, toolkit).catch((e) =>
-      caught(e, tags)
+    kept.push(
+      await packageEntries(env, name, version, toolkit).catch((e) =>
+        void caught(e, {
+          request: 'esbuild package',
+          package: `${name}@${version}`,
+        })
+      ),
     )
-    if (!kept) continue
-    for (let spec of imported) {
-      if (packageOf(spec) != name || spec in kept.entries) continue
-      await packageEntries(env, name, version, toolkit, spec).catch((e) =>
-        e instanceof Unexported ? undefined : caught(e, { ...tags, spec })
-      )
-    }
   }
+  await subpathsOf(env, named, kept, imported, true).catch((e) =>
+    caught(e, { request: 'esbuild package subpaths' })
+  )
 }
 
 // The catalog as data, once per isolate, as its text is (`CATALOG`).
@@ -490,10 +538,10 @@ export let hashedModules = async (
   if (Object.keys(setup.dependencies).some((name) => !pinned[name])) {
     return null
   }
-  let packages: [string, string, Toolkit?][] = [
+  let packages: Pinned[] = [
     ...Object.entries(pinned),
     ...Object.entries(setup.platform).map(([name, version]) =>
-      [name, version, catalog[name]] as [string, string, Toolkit]
+      [name, version, catalog[name]] as Pinned
     ),
   ]
   // Each package's record is read while the app's own scripts compile: it
@@ -525,25 +573,10 @@ export let hashedModules = async (
     ),
     keeping,
   ])
-  let wanted = new Set([
+  let subpaths = await subpathsOf(env, packages, kept, [
     ...bareIn(Object.fromEntries(fresh)),
     ...previous?.subpaths ?? [],
   ])
-  let subpaths = (await Promise.all(
-    [...wanted].map(async (spec) => {
-      let at = packages.findIndex(([name]) => name == packageOf(spec))
-      if (at < 0 || spec in kept[at].entries) return []
-      let [name, version, toolkit] = packages[at]
-      try {
-        return [
-          [spec, await packageEntries(env, name, version, toolkit, spec)],
-        ] as const
-      } catch (e) {
-        if (e instanceof Unexported) return []
-        throw e
-      }
-    }),
-  )).flat()
   return {
     modules: Object.fromEntries(named),
     imports: bareMap(
@@ -551,7 +584,7 @@ export let hashedModules = async (
       setup.aliases,
       url(env),
     ),
-    subpaths: subpaths.map(([spec]) => spec).sort(),
+    subpaths: subpaths.map(([spec]) => spec),
   }
 }
 
