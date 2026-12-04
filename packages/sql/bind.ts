@@ -1526,8 +1526,11 @@ let path = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
   if (!reachable(ctx, hops)) return unworn(op, p.value, hops.at(-1)!.prop)
   let scalarRoot = ctx.shapeCandidates && ctx.present &&
     root.comp != 'entity' && !hops.at(-1)!.prop
-  if (!scalarRoot) ctx.tables.add(root.comp)
-  if (seekable(ctx, hops, p)) return sought(ctx, hops, p)
+  let seek = seekable(ctx, hops, p)
+  // A seek that drives tests the root's own row (`sought`), so its table is
+  // joined even where a scalar root's lookup would stand in for it.
+  if (!scalarRoot || seek && !sifted(ctx, hops)) ctx.tables.add(root.comp)
+  if (seek) return sought(ctx, hops, p)
   // A reference-presence path needs one value, not a LEFT JOIN over that
   // component's history when SQLite still has singleton statistics.
   let start = scalarRoot

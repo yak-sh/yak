@@ -1,11 +1,14 @@
-// Reference filters survive whichever source the planner chooses for a shape.
+// Reference filters survive whichever source the planner chooses for a shape,
+// and whether its owners are few or, as the populations count them, many.
 import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { kernelDoc } from '@yaks/kernel'
 import { idDoc } from '@yaks/id/vocab'
 import { loadVocab } from '@yaks/vocab'
+import { among, col, lit, select, table } from '@yaks/sql'
 import { storage } from './mod.ts'
+import { POPULATION } from './population.ts'
 import { mem } from './testing.ts'
 
 let vocab = loadVocab([kernelDoc, idDoc, archetypeDoc, {
@@ -26,10 +29,36 @@ let vocab = loadVocab([kernelDoc, idDoc, archetypeDoc, {
     notified: { component: true, properties: {} },
   },
 }])
-let store = storage(mem(), vocab, { number: true })
-store.install()
-let g = graph({ storage: store, vocab, plugins: [archetypes()] })
-g.apply([
+let fixture = (many: boolean) => {
+  let d = mem()
+  let store = storage(
+    d,
+    vocab,
+    many ? { number: true, counts: 'eager' } : { number: true },
+  )
+  store.install()
+  let g = graph({ storage: store, vocab, plugins: [archetypes()] })
+  g.apply(rows)
+  // The items' archetypes counted as a million owners, the sessions' as few.
+  if (many) {
+    d.query({
+      t: 'update',
+      table: POPULATION,
+      set: { n: lit(1 << 20) },
+      where: among(
+        col('archetype'),
+        select({
+          cols: [col('archetype')],
+          from: table('entity'),
+          where: among(col('eid'), [lit('agent-item'), lit('unknown-item')]),
+        }),
+      ),
+    })
+  }
+  store.rows('.item .fields=entity.eid')
+  return (q: string) => store.rows(q).map((r) => r.eid).sort()
+}
+let rows = [
   { entity: { eid: 'project' }, filed: {} },
   { entity: { eid: 'human' }, filed: {} },
   { entity: { eid: 'agent' }, session: {} },
@@ -49,9 +78,8 @@ g.apply([
     origin: { via: 'human' },
   },
   { entity: { eid: 'unknown-item' }, item: { target: 'work' } },
-])
-store.rows('.item .fields=entity.eid')
-let ids = (q: string) => store.rows(q).map((r) => r.eid).sort()
+]
+let stores = { few: fixture(false), many: fixture(true) }
 
 for (
   let [name, suffix] of [
@@ -66,13 +94,15 @@ for (
       ['agent', '.origin.via.session', ['agent-item']],
     ] as const
   ) {
-    test(`${direction} reference presence survives ${name} selection`, () => {
-      equal(
-        ids(
-          `.item !notified .item.target.origin.via.session ${predicate} ${suffix}`,
-        ),
-        [...expected],
-      )
-    })
+    for (let [owners, ids] of Object.entries(stores)) {
+      test(`${direction} reference presence survives ${name} selection of ${owners} owners`, () => {
+        equal(
+          ids(
+            `.item !notified .item.target.origin.via.session ${predicate} ${suffix}`,
+          ),
+          [...expected],
+        )
+      })
+    }
   }
 }
