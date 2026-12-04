@@ -80,8 +80,6 @@ const statementFinalizer = new FinalizationRegistry(
 // https://github.com/sqlite/sqlite/blob/195611d8e6fc0bba559a49e91e6ceb42e4bdd6ba/src/json.c#L125-L126
 const JSON_SUBTYPE = 74
 
-const BIG_MAX = BigInt(Number.MAX_SAFE_INTEGER)
-
 function getColumn(
   handle: Deno.PointerValue,
   i: number,
@@ -111,11 +109,10 @@ function getColumn(
     }
 
     case SQLITE_INTEGER: {
-      const val = sqlite3_column_int64(handle, i)
-      if (val < -BIG_MAX || val > BIG_MAX) {
-        return val
-      }
-      return Number(val)
+      // A safe integer is exact as a double. Read the 64-bit value only
+      // when the double cannot distinguish adjacent integers.
+      const val = sqlite3_column_double(handle, i)
+      return Number.isSafeInteger(val) ? val : sqlite3_column_int64(handle, i)
     }
 
     case SQLITE_FLOAT: {

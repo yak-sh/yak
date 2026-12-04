@@ -254,7 +254,7 @@ test('failed row decoding releases a cached write before rollback and the next s
   }
 })
 
-test('native integer values round-trip beyond 32 bits', () => {
+test('native integers round-trip as numbers or bigints according to precision', () => {
   let sql = open(':memory:')
   try {
     sql.query({
@@ -262,9 +262,18 @@ test('native integer values round-trip beyond 32 bits', () => {
       name: 'numbers',
       cols: [{ name: 'value', type: 'integer' }],
     })
-    for (
-      let value of [20261003140000, -20261003140000, Number.MAX_SAFE_INTEGER]
-    ) {
+    let edge = BigInt(Number.MAX_SAFE_INTEGER)
+    let values = [
+      20261003140000,
+      -20261003140000,
+      Number.MAX_SAFE_INTEGER,
+      Number.MIN_SAFE_INTEGER,
+      edge + 1n,
+      edge + 2n,
+      -edge - 1n,
+      -edge - 2n,
+    ]
+    for (let value of values) {
       sql.query({
         t: 'insert',
         into: 'numbers',
