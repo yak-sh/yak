@@ -1,5 +1,5 @@
 // The newcomers an agent's check opened before the box said what kind of
-// client opened one (directory.ts `testIs`): the two T-154822's check of the
+// client opened one (@yaks/platform/bots `testIs`): the two T-154822's check of the
 // /churches box made on 2026-11-10, each of which trashed its own space
 // within minutes. Marking them `test` takes them out of admin's people and
 // visitor builds. Only these rows move, and only while they still say

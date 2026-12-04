@@ -58,7 +58,7 @@ let rowsOf = async (env: Env, eids: string[]) =>
 /**
  * Everybody who signed up at `since` or after, oldest first, each with where
  * they came from. A newcomer who has given no address yet has not signed up,
- * and test accounts and agents' checks (directory.ts `testIs`) are not people:
+ * and test accounts and agents' checks (@yaks/platform/bots `testIs`) are not people:
  * both are left out.
  */
 export let arrivals = async (env: Env, since: string): Promise<SignUp[]> => {

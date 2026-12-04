@@ -1,6 +1,7 @@
 // The directory's query spellings for visibility and latest activity. Old
 // rows are read from their source until the mover has indexed them.
 import type { Derived } from '@yaks/sql'
+import type { Bundle, Computed } from '@yaks/match'
 import {
   among,
   and,
@@ -21,7 +22,8 @@ import {
   table,
   when,
 } from '@yaks/sql/core'
-import { ADMIN, BOT, DEMO, NUMBERS } from './bots.ts'
+import { type Account, ADMIN, BOT, DEMO, NUMBERS, testIs } from './bots.ts'
+import { type Id, idOf } from './listing.ts'
 import { PLATFORM_SPACE } from './names.ts'
 
 // Whether the entity `owner` has a row in `comp` that `where` holds of.
@@ -45,10 +47,9 @@ let usedAt = (owner: Expr) =>
     where: eq(col('entity', 'u'), owner),
   }))
 
-/** Whether the person `owner` is nobody's, as @yaks/platform/bots and
- * directory.ts `testIs` say: an address or a number the fleet holds (the
- * admin's and the demo's addresses aside), the `test` mark, or a newcomer a
- * browser did not open. */
+/** Whether the person `owner` is nobody's, as @yaks/platform/bots `testIs`
+ * says: an address or a number the fleet holds (the admin's and the demo's
+ * addresses aside), the `test` mark, or a newcomer a browser did not open. */
 let personTestBefore = (owner: Expr): Expr =>
   or(
     has('test', owner),
@@ -171,4 +172,27 @@ export let directoryDerived: Derived = {
     whole: false,
     expr: spaceActive,
   },
+}
+
+// The same over rows in memory: an indexed row by its `test` mark, and before
+// that, a person as `personTestBefore` says and a space as `spaceTestBefore`.
+let markedIs = (b: Bundle, before: () => boolean) =>
+  b.directory_order ? !!b.test : before()
+let personIs = (p: Bundle) => markedIs(p, () => testIs(p as Account))
+
+/** `directoryDerived`'s `person.test` and `space.test` for an in-memory
+ * store (@yaks/ram's `computed`), so a query filtering on either answers as
+ * the directory's own store does. */
+export let directoryComputed: Computed = {
+  'person.test': personIs,
+  'space.test': (s, among) =>
+    markedIs(s, () => {
+      let seats = [...(among.wearing?.('member').values() ?? among.list)]
+        .map((b) => b.member as { space?: Id; person?: Id } | undefined)
+        .filter((m) => m?.space && idOf(m.space) == s.entity.eid)
+      return seats.length > 0 && seats.every((m) => {
+        let person = m?.person && among.of(idOf(m.person))
+        return !!person && personIs(person)
+      })
+    }),
 }

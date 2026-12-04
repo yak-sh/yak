@@ -864,7 +864,7 @@ test("a build begun in the home page's box is a stranger's only when a newcomer 
   )
   assertEquals([known.step, known.client], ['started_signed_in', 'browser'])
   // An agent's check's newcomer, building again once its link no longer
-  // says so, is still nobody's (directory.ts `testIs`).
+  // says so, is still nobody's (@yaks/platform/bots `testIs`).
   let check = await builds(
     'yak_came=utm_source=agent-check&utm_campaign=box&at=5',
   )

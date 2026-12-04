@@ -114,7 +114,7 @@ let pushes = flood(10)
 let hushed = (space: Space, app: App) => pushes(`${space.slug}/${app.slug}`)
 
 // Whose a space is, as a failure's `account` tag: `test` when every member is
-// nobody's (directory.ts `testIs`), a test account or an agent's check's
+// nobody's (@yaks/platform/bots `testIs`), a test account or an agent's check's
 // newcomer, so the owner's letter says a probe broke, not a person's app. Asked once a space per ten minutes in an isolate; a lookup
 // that fails leaves the tag off rather than guessing.
 let owners = new Map<string, { until: number; account: string }>()

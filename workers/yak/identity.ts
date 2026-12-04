@@ -1198,7 +1198,7 @@ let begun = async (
       person: {},
       arrived: arrivedOf(from, 'box'),
       // A script's newcomer, or an agent's check's, is nobody's
-      // (directory.ts `testIs`), whatever it goes on to build.
+      // (@yaks/platform/bots `testIs`), whatever it goes on to build.
       newcomer: {
         at: new Date().toISOString(),
         campaign: came,

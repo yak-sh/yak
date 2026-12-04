@@ -638,7 +638,7 @@ let days = (
  * space (@yaks/platform/meter `byPerson`), the storage and apps of the spaces
  * they own, and the latest of their last use (a tool call, a page view), last
  * sign-in and their spaces' latest use.
- * A person is a test when they are nobody's (directory.ts `testIs`): a test
+ * A person is a test when they are nobody's (@yaks/platform/bots `testIs`): a test
  * account, or a newcomer an agent's check opened. A space is a test space when
  * everyone seated in it is a test, and its apps are test apps.
  */

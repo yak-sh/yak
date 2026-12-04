@@ -25,6 +25,7 @@ import { plugins as owning } from './facets/directory-graph.ts'
 import { vaultOf } from './vault.ts'
 import type { Options } from './facets/store.ts'
 import { ram } from '@yaks/ram'
+import { directoryComputed } from '@yaks/platform/directory-derived'
 import { refusal } from '@yaks/api'
 import { status } from '@yaks/graph/errors'
 import { assertEquals } from '@std/assert'
@@ -60,7 +61,10 @@ export let rows = (
   copy?: ServingCopyDoor,
   storage?: Composition['storage'],
 ) => {
-  let g = graph({ vocab, storage: storage?.(vocab) ?? ram(vocab) })
+  let g = graph({
+    vocab,
+    storage: storage?.(vocab) ?? ram(vocab, { computed: directoryComputed }),
+  })
   g.use(
     secrets(vaultOf(env), (rows) => g.apply(rows, { trusted: true }), vocab),
   )

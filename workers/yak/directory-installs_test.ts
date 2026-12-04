@@ -2,26 +2,41 @@
 // a space, never its maker, and never a copy in the trash, a space in the
 // trash, or a test space such as our own checks'.
 import { equal, test } from '@yaks/testing'
-import { graph } from '@yaks/graph'
+import { type Bundle, graph, type Storage } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
-import { directoryDerived } from '@yaks/platform/directory-derived'
+import { ram } from '@yaks/ram'
+import {
+  directoryComputed,
+  directoryDerived,
+} from '@yaks/platform/directory-derived'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
 import { directoryRows, installOf, type Row } from './directory.ts'
 
 let vocab = platformVocab()
-let { driver } = stepping()
-let store = storage(driver, vocab, { derived: directoryDerived })
-store.install()
-let g = graph({ storage: store, vocab })
-let dir = directoryRows({
-  query: async (q) =>
-    (await g.read(q) as Row[]).map((row) => ({
-      ...row,
-      policy: { revision: 0 },
-    })),
-  apply: () => Promise.resolve([]),
-})
+let sqlite = () => {
+  let store = storage(stepping().driver, vocab, { derived: directoryDerived })
+  store.install()
+  return store
+}
+// The directory's own store, and the in-memory one tests stand in its place
+// (directory-rows-probe.ts), answer alike.
+let stores: Record<string, () => Storage> = {
+  sqlite,
+  ram: () => ram(vocab, { computed: directoryComputed }),
+}
+let directory = async (store: Storage, rows: Bundle[]) => {
+  let g = graph({ storage: store, vocab })
+  for (let b of rows) await g.apply([b], { trusted: true })
+  return directoryRows({
+    query: async (q) =>
+      (await g.read(q) as Row[]).map((row) => ({
+        ...row,
+        policy: { revision: 0 },
+      })),
+    apply: () => Promise.resolve([]),
+  })
+}
 
 let TRASHED = { trashed: { at: '2026-12-01' } }
 let space = (eid: string, trashed = false) => ({
@@ -45,49 +60,50 @@ let app = (eid: string, space: string, of?: string, trashed = false) => ({
   ...trashed ? TRASHED : {},
 })
 
-for (
-  let b of [
-    person('ann', 'ann@example.com'),
-    person('bot', `checks@bot.yak.sh`),
-    ...['maker', 'ann', 'twice', 'binned', 'tossed', 'old', 'checks'].map((s) =>
-      space(s)
-    ),
-    space('gone', true),
-    seat('ann', 'ann'),
-    seat('checks', 'bot'),
-    app('shared', 'maker'),
-    { entity: { eid: 'skill' }, doc: { title: 'A shared skill' } },
-    app('own', 'maker', 'shared'),
-    app('ann-copy', 'ann', 'shared'),
-    installOf('shared', 'ann'),
-    app('twice-1', 'twice', 'shared'),
-    app('twice-2', 'twice', 'shared'),
-    installOf('shared', 'twice'),
-    app('binned-copy', 'binned', 'shared', true),
-    installOf('shared', 'binned'),
-    installOf('shared', 'tossed'),
-    app('old-copy', 'old', 'shared'),
-    app('checks-copy', 'checks', 'shared'),
-    installOf('shared', 'checks'),
-    app('gone-copy', 'gone', 'shared'),
-    installOf('shared', 'gone'),
-    installOf('skill', 'ann'),
-    installOf('skill', 'checks'),
-    installOf('skill', 'gone'),
-  ] as Row[]
-) await g.apply([b], { trusted: true })
+let rows = [
+  person('ann', 'ann@example.com'),
+  person('bot', `checks@bot.yak.sh`),
+  ...['maker', 'ann', 'twice', 'binned', 'tossed', 'old', 'checks'].map((s) =>
+    space(s)
+  ),
+  space('gone', true),
+  seat('ann', 'ann'),
+  seat('checks', 'bot'),
+  app('shared', 'maker'),
+  { entity: { eid: 'skill' }, doc: { title: 'A shared skill' } },
+  app('own', 'maker', 'shared'),
+  app('ann-copy', 'ann', 'shared'),
+  installOf('shared', 'ann'),
+  app('twice-1', 'twice', 'shared'),
+  app('twice-2', 'twice', 'shared'),
+  installOf('shared', 'twice'),
+  app('binned-copy', 'binned', 'shared', true),
+  installOf('shared', 'binned'),
+  installOf('shared', 'tossed'),
+  app('old-copy', 'old', 'shared'),
+  app('checks-copy', 'checks', 'shared'),
+  installOf('shared', 'checks'),
+  app('gone-copy', 'gone', 'shared'),
+  installOf('shared', 'gone'),
+  installOf('skill', 'ann'),
+  installOf('skill', 'checks'),
+  installOf('skill', 'gone'),
+] as Row[] as Bundle[]
 
-let installers = async (of: string) =>
-  [...(await dir.installers([{ of, maker: 'maker' }])).get(of) ?? []].sort()
+for (let [name, store] of Object.entries(stores)) {
+  let dir = await directory(store(), rows)
+  let installers = async (of: string) =>
+    [...(await dir.installers([{ of, maker: 'maker' }])).get(of) ?? []].sort()
 
-test("an app's installers are the counting spaces holding a copy outside the trash", async () => {
-  equal(await installers('shared'), ['ann', 'old', 'twice'])
-})
+  test(`an app's installers are the counting spaces holding a copy outside the trash (${name})`, async () => {
+    equal(await installers('shared'), ['ann', 'old', 'twice'])
+  })
 
-test("a skill's installers are the counting spaces with an install row", async () => {
-  equal(await installers('skill'), ['ann'])
-})
+  test(`a skill's installers are the counting spaces with an install row (${name})`, async () => {
+    equal(await installers('skill'), ['ann'])
+  })
 
-test('the uptake counts each installer once', async () => {
-  equal((await dir.uptake('shared', 'maker')).installs, 3)
-})
+  test(`the uptake counts each installer once (${name})`, async () => {
+    equal((await dir.uptake('shared', 'maker')).installs, 3)
+  })
+}

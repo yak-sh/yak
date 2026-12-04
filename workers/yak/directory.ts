@@ -135,7 +135,7 @@ import {
   SLUG,
   storeName,
 } from '@yaks/platform/names'
-import { ADMIN, isTestAddress, isTestNumber } from '@yaks/platform/bots'
+import { ADMIN, testIs } from '@yaks/platform/bots'
 import {
   ambient,
   apart,
@@ -648,6 +648,7 @@ export type MailDomain = { name: string; via: string }
 // A reference property as a read hands it back, and the id the directory
 // wants of it either way (@yaks/platform/listing).
 export { type Id, idOf }
+export { testIs }
 
 /** That `space` installed `of`, something another space shared (T-131912):
  * one row a space and thing, which `install`'s declared identity finds again
@@ -704,9 +705,14 @@ export let ratedBy = (
 }
 
 /** The spaces among `rows` that installed each of `ofs`, by its eid, one each
- * however often: for an app among the rows, those holding a copy outside the
- * trash; for anything else, those with an `install` row. */
-let installing = (rows: Row[], ofs: string[]) => {
+ * however often, never its maker's (`made`): for an app among the rows, those
+ * holding a copy outside the trash; for anything else, those with an
+ * `install` row. */
+let installing = (
+  rows: Row[],
+  ofs: string[],
+  made: { of: string; maker: string }[],
+) => {
   let spaces = new Map(ofs.map((of) => [of, new Set<string>()]))
   let apps = new Set(
     rows.filter((r) => r.app && spaces.has(r.entity.eid))
@@ -723,22 +729,17 @@ let installing = (rows: Row[], ofs: string[]) => {
       spaces.get(of)?.add(idOf(at))
     }
   }
+  for (let { of, maker } of made) spaces.get(of)?.delete(maker)
   return spaces
 }
 
-/** Of `installing`'s spaces, those that count (`kept`), never the maker's. */
-let counted = (
-  spaces: Map<string, Set<string>>,
-  made: { of: string; maker: string }[],
-  kept: Set<string>,
-) => {
-  for (let { of, maker } of made) spaces.get(of)?.delete(maker)
-  return new Map(
+/** Of `installing`'s spaces, those that count (`kept`). */
+let counted = (spaces: Map<string, Set<string>>, kept: Set<string>) =>
+  new Map(
     [...spaces].map((
       [of, at],
     ) => [of, new Set([...at].filter((s) => kept.has(s)))]),
   )
-}
 
 /** Each key's uptake from the spaces that installed it and their ratings. */
 let uptakesOf = <K extends string>(
@@ -1127,34 +1128,6 @@ export type Row = MeteredRow & {
  * signed their browser in, and they have no address and no number yet. */
 export let newcomerIs = (r?: Pick<Row, 'newcomer' | 'email' | 'phone'>) =>
   !!r?.newcomer && !r.email && !r.phone
-
-/** Whether a person's row is nobody's: a test account (@yaks/platform/bots
- * `isTestAddress`, `isTestNumber`), a guest one of the fleet's numbers made
- * (`test`), or a newcomer a browser did not open (`newcomer.client`), such as
- * an agent checking the home page's box. A newcomer from before the box said
- * its client is a person's: the safe direction to be wrong in.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { testIs } from './directory.ts'
- * equal([
- *   { email: { address: 'probe-1@bot.yak.sh' } },
- *   { phone: { number: '+18663141594' } },
- *   { test: {} },
- *   { newcomer: { client: 'agent' } },
- *   { email: { address: 'ann@example.com' } },
- *   { phone: { number: '+12695550142' } },
- *   { newcomer: { client: 'browser' } },
- *   {},
- * ].map(testIs), [true, true, true, true, false, false, false, false])
- * ```
- */
-export let testIs = (
-  r?: Pick<Row, 'newcomer' | 'email' | 'phone' | 'test'>,
-) =>
-  isTestAddress(r?.email?.address ?? '') ||
-  isTestNumber(r?.phone?.number ?? '') || !!r?.test ||
-  ![undefined, null, 'browser'].includes(r?.newcomer?.client)
 
 // A person's address as a hostname label: the local part, lowercased, with
 // anything that is not a slug character folded to a dash. `jeff@yak.sh`
@@ -4205,10 +4178,9 @@ export let directoryRows = (rows: {
       let rows = await query(
         line`(.install.of=${ofs})|(.installed.of=${ofs}&.app&?trashed)|(.entity.eid=${ofs}&.app)`,
       )
-      let spaces = installing(rows, ofs)
+      let spaces = installing(rows, ofs, made)
       return counted(
         spaces,
-        made,
         await self.counting([...spaces.values()].flatMap((s) => [...s])),
       )
     },
@@ -4331,8 +4303,7 @@ export let directoryRows = (rows: {
         .map(({ space, app }) => ({ of: app.eid, maker: space.eid }))
       let ofs = made.map((m) => m.of)
       let installed = counted(
-        installing(rows, ofs),
-        made,
+        installing(rows, ofs, made),
         new Set(kept.map((r) => r.entity.eid)),
       )
       return {

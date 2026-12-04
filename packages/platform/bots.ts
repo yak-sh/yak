@@ -57,3 +57,37 @@ export let isFleetAddress = (address: string): boolean =>
 // browser or a script that says it is one, tags its visit so, and the funnel
 // counts what it does apart from a person's (workers/yak funnel.ts).
 export let CHECK = 'agent-check'
+
+/** What of a person's row says whether they are anybody's. */
+export type Account = {
+  newcomer?: { client?: string | null } | null
+  email?: { address?: string } | null
+  phone?: { number?: string } | null
+  test?: unknown
+}
+
+/** Whether a person's row is nobody's: a test account (`isTestAddress`,
+ * `isTestNumber`), a guest one of the fleet's numbers made (`test`), or a
+ * newcomer a browser did not open (`newcomer.client`), such as an agent
+ * checking the home page's box. A newcomer from before the box said its
+ * client is a person's: the safe direction to be wrong in.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { testIs } from './bots.ts'
+ * equal([
+ *   { email: { address: 'probe-1@bot.yak.sh' } },
+ *   { phone: { number: '+18663141594' } },
+ *   { test: {} },
+ *   { newcomer: { client: 'agent' } },
+ *   { email: { address: 'ann@example.com' } },
+ *   { phone: { number: '+12695550142' } },
+ *   { newcomer: { client: 'browser' } },
+ *   {},
+ * ].map(testIs), [true, true, true, true, false, false, false, false])
+ * ```
+ */
+export let testIs = (r?: Account): boolean =>
+  isTestAddress(r?.email?.address ?? '') ||
+  isTestNumber(r?.phone?.number ?? '') || !!r?.test ||
+  ![undefined, null, 'browser'].includes(r?.newcomer?.client)

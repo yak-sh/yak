@@ -253,7 +253,7 @@ admin as an anonymous visitor:
 - **On yaks.app, send it with curl or Deno's fetch, as they are.** Their user
   agents name them as scripts. The newcomer the box opens for a script, and
   every step, failure and app error after it, is counted apart from people
-  (workers/yak directory.ts `testIs`, crawlers.ts `classed`). Never set a
+  (@yaks/platform/bots `testIs`, crawlers.ts `classed`). Never set a
   browser's user agent on a check.
 - **A check that has to look like a browser** tags its visit
   `utm_source=agent-check` (@yaks/platform/bots `CHECK`), in its link or its

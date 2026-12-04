@@ -686,7 +686,7 @@
           "$id": "urn:uuid:ae3873bd-0929-4b91-818f-20f482c8d27e",
           "type": "boolean",
           "computed": true,
-          "description": "Whether this person is nobody's: a test account, a guest one of the fleet's numbers made, or a newcomer a browser did not open (directory-derived.ts `personTest`, directory.ts `testIs`)."
+          "description": "Whether this person is nobody's: a test account, a guest one of the fleet's numbers made, or a newcomer a browser did not open (directory-derived.ts `personTest`, @yaks/platform/bots `testIs`)."
         },
         "active": {
           "$id": "urn:uuid:551b09c4-5c02-4b63-86b0-64c0ecc969ca",
@@ -1960,7 +1960,7 @@
           ]
         }
       },
-      "$comment": "newcomer.ts, directory.ts `newcomer`, erase.ts `vacated`, arrival.ts `campaign`, directory.ts `stepper`, @yaks/platform/visitor `classed`, @yaks/platform/bots `CHECK`, directory.ts `testIs`."
+      "$comment": "newcomer.ts, directory.ts `newcomer`, erase.ts `vacated`, arrival.ts `campaign`, directory.ts `stepper`, @yaks/platform/visitor `classed`, @yaks/platform/bots `CHECK`, @yaks/platform/bots `testIs`."
     },
     "test": {
       "$id": "urn:uuid:18d41815-2927-48de-8549-23f11399e053",
