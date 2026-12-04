@@ -132,7 +132,13 @@ let occurrence = (row: Bundle, wake?: Wake, outcome?: Bundle) => {
       detail,
     ),
     at: run.at,
-    standing: row.failed ? 'failed' : row.completed ? 'done' : 'running',
+    // a watch's change is done once it is handed over; the Operator's turn
+    // on it is its own
+    standing: row.failed || run.error
+      ? 'failed'
+      : row.completed || row.operator_watch
+      ? 'done'
+      : 'running',
     detail,
     open: text(comp(row, 'operator_watch').input) ??
       (row.session ? row.entity.eid : undefined),
