@@ -169,10 +169,13 @@ test('the hot release check sends a file-hash update plan while older clients st
     await stamp(env, {
       entities: [{ entity: { eid: app.eid }, app: { version } }],
     })
-    return await (await apps.fetch(
+    let { scripts, ...said } = await (await apps.fetch(
       visit(`/cookbook/api/release?version=${was}${hot ? '&hot=1' : ''}`),
       env,
     )).json()
+    // The hot check names the page scripts this deploy weaves.
+    assertEquals(typeof scripts, hot ? 'string' : 'undefined')
+    return said
   }
   assertEquals(await get(1, 2), {
     version: 2,

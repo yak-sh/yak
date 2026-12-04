@@ -134,14 +134,17 @@ test("a page whose tag names its api elsewhere asks that api of its releases and
   assertEquals(b.asks, ['https://yaks.app/home/api/release?version=1&hot=1'])
 })
 
-test('a page running an older store client than the platform serves loads again once out of sight', async () => {
+// A page that loaded `had` of the platform's `part` (its store client, or the
+// scripts woven into it) waits while in view and loads again once hidden
+// after the release check names `now`.
+let behind = async (part: 'client' | 'scripts', had: string, now: string) => {
   let b = browser(false, {
     at: '/cookbook/',
     href: 'https://ada.yaks.app/cookbook/',
-    client: 'client.0123456789.js',
+    [part]: had,
   })
   let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
-  b.result({ version: 1, client: 'client.0123456789.js' })
+  b.result({ version: 1, [part]: had })
   socket.fire('open')
   await tick()
   b.document.visibilityState = 'hidden'
@@ -149,7 +152,7 @@ test('a page running an older store client than the platform serves loads again 
   assertEquals(b.reloads(), 0)
   b.document.visibilityState = 'visible'
   b.fire('visibilitychange')
-  b.result({ version: 1, client: 'client.abcdefabcd.js' })
+  b.result({ version: 1, [part]: now })
   socket.fire('open')
   await tick()
   assertEquals(b.reloads(), 0)
@@ -157,4 +160,10 @@ test('a page running an older store client than the platform serves loads again 
   b.fire('visibilitychange')
   assertEquals(b.reloads(), 1)
   assertEquals(b.storage.get('yak-reload'), 'platform')
-})
+}
+
+test('a page running an older store client than the platform serves loads again once out of sight', () =>
+  behind('client', 'client.0123456789.js', 'client.abcdefabcd.js'))
+
+test('a page running older platform scripts than the platform serves loads again once out of sight', () =>
+  behind('scripts', '0123456789', 'abcdefabcd'))

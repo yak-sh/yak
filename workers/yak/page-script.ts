@@ -1,4 +1,7 @@
-import { pageScript as script } from '@yaks/platform/page-script'
+import {
+  pageScript as script,
+  scriptsName as named,
+} from '@yaks/platform/page-script'
 import { failing } from './defects.ts'
 import { sharing } from './lib/shared.ts'
 
@@ -10,3 +13,11 @@ export let pageScript = (
   version: number,
   scripts: Parameters<typeof script>[3],
 ) => script(assets, at, version, scripts, failing('page script'), sharing)
+
+/** The name of the page scripts this deploy weaves, or null, reported, when
+ * they could not be read. */
+export let scriptsName = (assets: Parameters<typeof named>[0]) =>
+  named(assets, sharing).catch((e) => {
+    failing('page script')(e)
+    return null
+  })

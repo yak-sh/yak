@@ -64,8 +64,10 @@ export type Scripts = {
   bar?: Bar | null
 }
 
-let read = (assets: Assets) =>
-  Promise.all(FILES.map(async (path): Promise<Script> => {
+type Woven = { scripts: Script[]; name: string }
+
+let read = async (assets: Assets): Promise<Woven> => {
+  let scripts = await Promise.all(FILES.map(async (path): Promise<Script> => {
     let res = await assets.fetch(new Request(`https://assets.invalid${path}`))
     if (!res.ok) throw new Error(`page script ${path}: ${res.status}`)
     let source = await res.text()
@@ -77,11 +79,33 @@ let read = (assets: Assets) =>
         : source,
     )
   }))
+  let sum = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(scripts.map(({ hash }) => hash).join(' ')),
+  )
+  let name = [...new Uint8Array(sum).slice(0, 5)]
+    .map((b) => b.toString(16).padStart(2, '0')).join('')
+  return { scripts, name }
+}
 
 // Read once per isolate: the files are the deploy's own and never change
 // under it. A failed read is not kept, so the next page asks again.
-let held = new WeakMap<Assets, Script[]>()
+let held = new WeakMap<Assets, Woven>()
 let early: Promise<Script> | undefined
+
+/** The platform's scripts this deploy weaves into pages, by one name of
+ * their bytes. The release listener's tag carries the name its page was
+ * served (`data-yak-scripts`), and the release check the deploy's, so a page
+ * left open across a deploy that changed them knows it is behind
+ * (release-browser.js). */
+export let scriptsName = async (
+  assets: Assets,
+  share: <K, T>(
+    kept: Kept<K, T>,
+    key: K,
+    read: () => Promise<T>,
+  ) => Promise<T> = sharing,
+) => (await share(held, assets, () => read(assets))).name
 
 /** The tags for a page mounted at `at`, of release `version`, wearing
  * `worn`, and the hashes a policy needs to admit them. A page of a draft's
@@ -102,8 +126,9 @@ export let pageScript = async (
   ) => Promise<T> = sharing,
 ) => {
   try {
+    let { scripts, name } = await share(held, assets, () => read(assets))
     let [report, release, badged, barred, location, pencil, install, ran] =
-      await share(held, assets, () => read(assets))
+      scripts
     if (draft) {
       return tagged(at, version, [
         [location],
@@ -116,7 +141,7 @@ export let pageScript = async (
       ? INTERACTION_PATH
       : `${at.replace(/\/$/, '')}/_web/assets/interaction`
     let worn: [Script, Record<string, string>][] = [
-      [release, doors],
+      [release, { ...doors, 'data-yak-scripts': name }],
       [location, {}],
       [install, {}],
     ]

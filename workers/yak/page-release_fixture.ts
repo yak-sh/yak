@@ -5,7 +5,12 @@ import { clock } from '@yaks/testing'
 export let tick = async () => {
   for (let i = 0; i < 8; i++) await Promise.resolve()
 }
-type Release = { version: number; reload?: string; client?: string }
+type Release = {
+  version: number
+  reload?: string
+  client?: string
+  scripts?: string
+}
 // What the release door answers: a release, a thrown error, a status, or
 // `'stall'`, no answer until the check gives up.
 type Answer = Release | Error | number | 'stall'
@@ -32,9 +37,15 @@ class ReleaseEvent {
   ) {}
 }
 // A page mounted at `at`, opened at `href`, whose tag names its `api/` where
-// it is not under the mount, and whose import map names the store `client` it
-// loaded.
-type Page = { at: string; href: string; api?: string; client?: string }
+// it is not under the mount, whose import map names the store `client` it
+// loaded, and whose tag names the platform `scripts` it was served.
+type Page = {
+  at: string
+  href: string
+  api?: string
+  client?: string
+  scripts?: string
+}
 let COOKBOOK = { at: '/cookbook/', href: 'https://ada.yaks.app/cookbook/' }
 
 export let browser = (prevent = false, page: Page = COOKBOOK) => {
@@ -84,6 +95,7 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
         yakAt: page.at,
         yakVersion: '1',
         ...page.api ? { yakApi: page.api } : {},
+        ...page.scripts ? { yakScripts: page.scripts } : {},
       },
     },
     visibilityState: 'visible',

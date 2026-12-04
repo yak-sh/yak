@@ -175,10 +175,12 @@ export let listen = (win, updater = pageUpdates) => {
   let failed = false
   let visibleAt = -Infinity
   let box
-  // A page running an older platform client than the release check names
-  // loads again once out of sight, its fields and place kept
-  // (release-state.js). In view, or playing sound or video, it waits.
+  // A page running an older platform client, or older platform scripts
+  // (this one, the reporter and the rest woven into the page), than the
+  // release check names loads again once out of sight, its fields and place
+  // kept (release-state.js). In view, or playing sound or video, it waits.
   let loaded = clientOf(document, at)
+  let worn = script.dataset.yakScripts
   let behind = false
   let catchUp = () => {
     if (
@@ -275,10 +277,11 @@ export let listen = (win, updater = pageUpdates) => {
       failed = res.status >= 500 || res.status == 408 || res.status == 429
       if (!res.ok) return
       let release = await res.json()
-      if (loaded && typeof release.client == 'string') {
-        behind = release.client != loaded
-        catchUp()
-      }
+      behind = !!loaded && typeof release.client == 'string' &&
+          release.client != loaded ||
+        !!worn && typeof release.scripts == 'string' &&
+          release.scripts != worn
+      catchUp()
       if (!Number.isSafeInteger(release.version) || release.version == latest) {
         return
       }

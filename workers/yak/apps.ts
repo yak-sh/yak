@@ -1560,12 +1560,23 @@ let appDoor = async (
     let said = await releaseStatus(env, dir, app, version, !mayUse)
     if (!said) return json(404, 'no_such_release')
     let { version: live, reload } = said
-    // The store client this deploy serves, by the name of its bytes, so a
-    // page that loaded an older one knows it is behind (release-browser.js).
+    let hot = new URL(req.url).searchParams.get('hot') == '1'
+    // The store client and the page scripts this deploy serves, each by the
+    // name of its bytes, so a page that loaded older ones knows it is behind
+    // (release-browser.js).
     let named = client()
+    let scripts = hot
+      ? await import('./page-script.ts').then(({ scriptsName }) =>
+        scriptsName(env.ASSETS)
+      )
+      : null
     return Response.json(
-      new URL(req.url).searchParams.get('hot') == '1'
-        ? { ...said, ...named ? { client: named } : {} }
+      hot
+        ? {
+          ...said,
+          ...named ? { client: named } : {},
+          ...scripts ? { scripts } : {},
+        }
         : { version: live, ...reload ? { reload } : {} },
       { headers: { 'cache-control': 'no-store' } },
     )
