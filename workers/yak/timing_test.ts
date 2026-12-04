@@ -1,6 +1,7 @@
 import { clock as virtual, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { clock, timed } from './timing.ts'
+import { hop } from './lib/hops.ts'
 
 test('worker Server-Timing names wall time total', async () => {
   let time = virtual(1000)
@@ -35,4 +36,13 @@ test('an inner serving clock names its phases apart from the gateway', () => {
       ),
     true,
   )
+})
+
+test('a stage says the rows stores read while it ran', async () => {
+  let c = clock(() => 0)
+  await c.counting(async () => {
+    await c.time('read', () => Promise.resolve(hop('rows', 40)))
+    await c.time('quiet', () => Promise.resolve())
+  })
+  assertEquals(c.stages(), 'read;dur=0, read_rows;dur=40, quiet;dur=0')
 })

@@ -41,6 +41,10 @@
 // Every `at_<stage>` is when, in ms from the request's start, it first
 // reached that stage (hops.ts `reached`): the waits overlap, and these say
 // which one the request stood on.
+//
+// Every `<stage>_rows` is a count again: the rows stores read while a timed
+// stage ran (`time`), when it read any. Stages that run at once each count
+// the other's rows.
 import { counts, type Tally, tallying } from './lib/hops.ts'
 import { headed } from '@yaks/workerd/upgrade'
 
@@ -91,11 +95,14 @@ export let clock = (now: () => number = Date.now) => {
       said?: (out: T) => string | null,
     ): Promise<T> => {
       let at = now()
+      let rows = tally.get('rows') ?? 0
       let out
       try {
         return out = await work()
       } finally {
         mark(name, now() - at, out === undefined ? null : said?.(out))
+        let read = (tally.get('rows') ?? 0) - rows
+        if (read) mark(`${name}_rows`, read)
       }
     },
     // Timings from a trusted internal service, already named for that service.
