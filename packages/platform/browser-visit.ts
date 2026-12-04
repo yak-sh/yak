@@ -12,7 +12,12 @@ import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
 import { bounded, BrowserTimeout } from '@yaks/browser/time'
 import { tracing } from './browser-trace.ts'
-import { type Scroll, SCROLL_READ, SCROLL_SCRIPT } from './browser-scroll.ts'
+import {
+  type Scroll,
+  SCROLL_READ,
+  SCROLL_SCRIPT,
+  steady,
+} from './browser-scroll.ts'
 import { recording } from './browser-record.ts'
 import {
   BROWSE_ID,
@@ -218,7 +223,8 @@ export type Visit = {
   allow?: string[]
   /** Whether axe-core checks the page's accessibility (default true). */
   audit?: boolean
-  /** Sample a scripted scroll after taking the screenshot. */
+  /** Sample a scripted scroll after taking the screenshot, twice when over
+   * budget (browser-scroll.ts `steady`). */
   scroll?: boolean
   /** Skip the final image while still running steps and reading diagnostics. */
   screenshot?: boolean
@@ -699,7 +705,7 @@ export let visitTime = (visit: Pick<Visit, 'view' | 'steps'>): number =>
 
 /** Render time reserved for a preview, including its accessibility check. */
 export let previewTime = (visit: Visit) =>
-  visitTime(visit) + CHECK + READ + (visit.scroll ? SCROLL_READ : 0)
+  visitTime(visit) + CHECK + READ + (visit.scroll ? 2 * SCROLL_READ : 0)
 
 /** Allow time for the binding, opening a browser, and cleanup too. */
 export let previewReply = (visit: Visit) =>
@@ -1088,15 +1094,17 @@ let checked = async (
   let world: Awaited<ReturnType<typeof isolated>> | undefined
   if (scroll) {
     try {
-      let sampled = await bounded(
-        time,
-        SCROLL_READ,
-        () => 'Sampling scroll',
-        async (signal) => {
-          let context = await isolated(page, signal)
-          return await context.evaluate(SCROLL_SCRIPT) as Scroll | null
-        },
-      )
+      let sample = () =>
+        bounded(
+          time,
+          SCROLL_READ,
+          () => 'Sampling scroll',
+          async (signal) => {
+            let context = await isolated(page, signal)
+            return await context.evaluate(SCROLL_SCRIPT) as Scroll | null
+          },
+        )
+      let sampled = await steady(sample, report)
       if (sampled && sampled.distance >= 32) read.scroll = sampled
     } catch (e) {
       report(e)

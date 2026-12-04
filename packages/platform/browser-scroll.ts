@@ -7,7 +7,29 @@ export type Scroll = {
 }
 
 export let SCROLL_BUDGET = 100
+/** How long one scroll sample may take. */
 export let SCROLL_READ = 2500
+
+/**
+ * Sample a scroll, and once more when it is over budget, keeping the lesser.
+ * A hosted browser shares its machine, so one long task in a sample can be
+ * the machine's and not the page's; a page slow to scroll is slow twice.
+ * A second sample that fails is reported, and the first stands.
+ */
+export let steady = async (
+  sample: () => Promise<Scroll | null>,
+  report: (error: unknown) => void,
+): Promise<Scroll | null> => {
+  let first = await sample()
+  if (!first || first.blocking <= SCROLL_BUDGET) return first
+  try {
+    let again = await sample()
+    return again && again.blocking < first.blocking ? again : first
+  } catch (e) {
+    report(e)
+    return first
+  }
+}
 
 /**
  * The script that sums the main-thread work of a scroll: a function of the
