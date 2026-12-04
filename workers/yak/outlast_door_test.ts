@@ -816,6 +816,79 @@ test('a burst of writes builds its draft once, after the last, and the preview a
   }
 })
 
+test('a first draft preview sets up its branch while the draft compiles', async () => {
+  let asks: string[] = []
+  let compiling = Promise.withResolvers<void>()
+  let held = Promise.withResolvers<void>()
+  let k = await fresh({}, (env) => {
+    outlasts(env)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: (work, wait, after) => {
+          if (wait) asks.push('branch' in work ? 'branch' : 'files')
+          return outlast.get(id).preparePreview(work, wait, after)
+        },
+      }),
+    }
+    let assets = env.ASSETS
+    env.ASSETS = {
+      fetch: (req) =>
+        new URL(req.url).pathname == '/_compiler/packages.json'
+          ? Promise.resolve(Response.json({}))
+          : assets.fetch(req),
+    }
+    env.ESBUILD = {
+      strip,
+      compiled: compiledFile,
+      fetch: async () => {
+        compiling.resolve()
+        await held.promise
+        return Response.json({
+          pages: { 'main.ts': 'export {}' },
+          assets: {},
+          installed: [],
+          notes: [],
+          errors: [],
+        })
+      },
+    }
+  })
+  try {
+    let space = unique('preview-beside')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let scope = { space, app: 'site' }
+    let wrote = await agent.answer('app_files', {
+      ...scope,
+      files: [
+        {
+          path: 'index.html',
+          content: '<script type="module" src="main.ts"></script>',
+        },
+        { path: 'main.ts', content: 'let n: number = 1' },
+      ],
+    })
+    let preview = agent.answer('app_preview', {
+      ...scope,
+      draft: wrote.value?.draft,
+      screenshot: false,
+    })
+    await compiling.promise
+    await until(() => asks.includes('branch'), {
+      label: 'the branch asked for while the draft compiles',
+    })
+    held.resolve()
+    let shown = await preview
+    assertEquals(shown.value?.draft, wrote.value?.draft, shown.text)
+  } finally {
+    held.resolve()
+    await k.stop()
+  }
+})
+
 test('a draft preview keeps the state it built when its serving release is made again', async () => {
   let asks: string[] = []
   let compiles = 0

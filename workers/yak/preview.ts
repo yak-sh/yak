@@ -432,6 +432,27 @@ export let fromPreview = async (
   return { files: starting(files, built && filesOf(built), drafted), built }
 }
 
+/** The state of a draft's link before its last write, `previous`, and its
+ * files: null where that write left the link's state as it was. A state's
+ * build compiles from it, and its branch setup starts from it, so the two
+ * find it apart and run side by side. */
+let priorOf = async (
+  raw: Objects,
+  space: Space,
+  app: App,
+  link: string,
+  d: Pick<Draft, 'rows'>,
+  source: string,
+) => {
+  let last = newest(d.rows)[0]?.at
+  let files = overlaid(
+    await served(raw, app),
+    d.rows.filter((w) => w.at != last),
+  )
+  let before = stateOf(space.store, app.eid, link, files)
+  return { files, previous: before == source ? null : before }
+}
+
 /**
  * Build one state of a draft for its link: stage its files, compile what the
  * state before it did not, upload its worker if that changed, and publish
@@ -449,14 +470,16 @@ let built = async (
   let inputs = ctx.clock?.since()
   let had = await recorded(ctx.env, source)
   if (had) return had
-  let last = newest(d.rows)[0]?.at
-  let beforeFiles = overlaid(
-    await served(raw, app),
-    d.rows.filter((w) => w.at != last),
+  let { files: beforeFiles, previous } = await priorOf(
+    raw,
+    space,
+    app,
+    link,
+    d,
+    source,
   )
-  let before = stateOf(space.store, app.eid, link, beforeFiles)
-  let prev = before == source ? null : await filesIn(raw, before)
-  let was = prev && await recorded(ctx.env, before)
+  let prev = previous ? await filesIn(raw, previous) : null
+  let was = prev && previous ? await recorded(ctx.env, previous) : null
   let start = starting(
     d.files,
     prev,
@@ -507,7 +530,7 @@ let built = async (
     await previewStage(ctx, 'worker_upload', send)
   }
   ctx.doing?.('the draft preview files are being published')
-  let record: Built = { worker, previous: before == source ? null : before }
+  let record: Built = { worker, previous }
   let text = JSON.stringify(record)
   await files.files.put(`${source}/${RECORD}`, encode(text))
   await previewStage(
@@ -528,8 +551,9 @@ let stood = async (env: Env, raw: Objects, source: string, branch: number) => {
 }
 
 // The preview branch takes the words and seed rows of the file state before
-// running a page. A failed setup leaves the state available to static reads
-// and is retried by the next page.
+// running a page, from the state before it (`priorOf`), so it needs nothing
+// the state's build makes and runs beside it. A failed setup leaves the state
+// available to static reads and is retried by the next page.
 let standing = async (
   env: Env,
   space: Space,
@@ -537,14 +561,13 @@ let standing = async (
   candidate: App,
   link: string,
   files: Draft['files'],
-  record: Built,
+  before: string | null | undefined,
   branch: number,
   who: Who,
 ) => {
   let raw = r2RawObjects(env.BLOBS)
   let source = candidate.source!
   if (await raw.has(readyAt(source, branch))) return
-  let before = record.previous
   let prev = before && await stood(env, raw, before, branch)
     ? await filesIn(raw, before)
     : null
@@ -648,17 +671,16 @@ export let buildPreview = async (
   }
   let branch = work.branch
   if (draft?.branch != branch) return { moved: true }
-  let state = await recorded(env, source)
-  if (!state) throw Error('The preview files are missing before branch setup.')
+  let { previous } = await priorOf(raw, space, app, link, d, source)
   await previewStage(ctx, 'preview_branch_setup', () =>
     standing(
       env,
       space,
       app,
-      previewing(app, link, source, '', branch, !!state.worker),
+      previewing(app, link, source, '', branch),
       link,
       d.files,
-      state,
+      previous,
       branch,
       {
         person: work.person,
@@ -735,16 +757,23 @@ let previewFiles = async (
       HELD,
     )
   }
-  let finding = ctx.clock?.since()
-  state = await recorded(ctx.env, source) ?? undefined
-  finding?.('preview_recorded')
-  if (!state) {
+  let found = async () => {
+    let finding = ctx.clock?.since()
+    let state = await recorded(ctx.env, source)
+    finding?.('preview_recorded')
+    if (state) return state
     let out = await prepare(ctx, work, deadline)
     if (!out) return null
     if (!('built' in out)) throw Error('The preview build omitted its files.')
-    state = out.built
+    return out.built
   }
-  return sharing(states, source, () => Promise.resolve(state), HELD)
+  // With no deadline the job is waited out, so callers asking for one state
+  // at once (a preview's early build and its `following`) share one ask.
+  if (deadline == null) {
+    return sharing(states, source, async () => (await found())!, HELD)
+  }
+  let had = await found()
+  return had && sharing(states, source, () => Promise.resolve(had), HELD)
 }
 
 /** A draft as it stands now, and the job that builds that state for its
@@ -842,17 +871,13 @@ let following = async (
   drafted?.('preview_work')
   let { source } = work
   let branch = of.branch
-  let state = await previewFiles(ctx, space, app, d, work, deadline)
-  if (!state) return null
-  let candidate = previewing(app, link, source, mount, branch, !!state.worker)
-  if (
-    branch != null && state.previous !== undefined &&
-    (!staticFile || state.worker)
-  ) {
-    ctx.doing?.('the draft data branch is being prepared')
+  // The branch is set up from the state before this one (`standing`), so it
+  // is prepared beside the build rather than after it; a static file reads
+  // the branch only through a worker, which only the build says it has.
+  let stand = async (branch: number) => {
     let key = readyAt(source, branch)
+    if (branchesReady.has(key)) return true
     if (ctx.env.OUTLAST) {
-      if (branchesReady.has(key)) return candidate
       let raw = r2RawObjects(ctx.env.BLOBS)
       let standing = ctx.clock?.since()
       let stood = await raw.has(key)
@@ -865,33 +890,45 @@ let following = async (
           actor: who.actor,
           viewer: who.role == 'viewer',
         }, deadline)
-        if (!out) return null
+        if (!out) return false
         if (!('standing' in out)) {
           throw Error('The preview branch did not finish setup.')
         }
       }
       await sharing(branchesReady, key, () => Promise.resolve(), HELD)
-      return candidate
+      return true
     }
+    let raw = r2RawObjects(ctx.env.BLOBS)
     await sharing(
       branchesReady,
       key,
       () =>
-        previewStage(ctx, 'preview_branch_setup', () =>
+        previewStage(ctx, 'preview_branch_setup', async () =>
           standing(
             ctx.env,
             space,
             app,
-            candidate,
+            previewing(app, link, source, mount, branch),
             link,
             d.files,
-            state,
+            (await priorOf(raw, space, app, link, d, source)).previous,
             branch,
             who,
           )),
       HELD,
     )
+    return true
   }
+  let beside = branch != null && !staticFile ? stand(branch) : null
+  // The build's refusal is the one said; the branch's waits behind it.
+  beside?.catch(() => {})
+  let state = await previewFiles(ctx, space, app, d, work, deadline)
+  if (!state) return null
+  let candidate = previewing(app, link, source, mount, branch, !!state.worker)
+  let after = !beside && branch != null && state.previous !== undefined &&
+    !!state.worker
+  if (after || beside) ctx.doing?.('the draft data branch is being prepared')
+  if (!await (beside ?? (after ? stand(branch!) : true))) return null
   return candidate
 }
 
@@ -1099,6 +1136,11 @@ let preparedDraft = async (
   args: Args,
 ) => {
   for (let attempt = 0;; attempt++) {
+    // Marking the draft previewed changes nothing its files build from, so
+    // the build starts now, beside it, and `following` joins it.
+    let building = draftWork(ctx, space, app, of, linkFor(app, of))
+      .then(({ d, work }) => previewFiles(ctx, space, app, d, work))
+    building.catch(() => {})
     ctx.doing?.('the private draft link is being prepared')
     let held = await previewStage(
       ctx,
