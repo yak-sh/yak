@@ -48,14 +48,16 @@ export type TraceEvent = {
  * holds, such as a builtin or an evaluated string, and its `lineNumber`. */
 export type ProfileNode = {
   id: number
+  parent?: number
   callFrame?: { functionName?: string; url?: string; lineNumber?: number }
 }
 
 /** One long task: when it started (ms on the page's clock), how long it
  * took, its time by what it was spent on, the most first, how much its
  * style and layout redid (the elements styled and the objects laid out),
- * and the functions V8's sampler most often found running in it (`hot`),
- * each as `name@file:line` and its ms. */
+ * the functions V8's sampler most often found running in it (`hot`),
+ * each as `name@file:line` and its ms, and the calls most of it ran under
+ * (`under`), outermost first. */
 export type Task = {
   at: number
   ms: number
@@ -63,6 +65,7 @@ export type Task = {
   styled: number
   laid: number
   hot: [string, number][]
+  under: string[]
 }
 
 /** How many functions a long task names from the sampled profile. */
@@ -72,7 +75,12 @@ export let HOT = 5
 // trace's microseconds, the function running then, and how long it stood
 // until the next. A profile is a `Profile` event and the `ProfileChunk`s that
 // share its id, each adding nodes and samples spaced by their time deltas.
-type Sample = { ts: number; us: number; node: ProfileNode }
+type Sample = {
+  ts: number
+  us: number
+  node: ProfileNode
+  stack: ProfileNode[]
+}
 let IDLE = new Set(['(root)', '(program)', '(idle)', '(garbage collector)'])
 let sampled = (events: TraceEvent[], pid: number): Sample[] => {
   let out: Sample[] = []
@@ -93,11 +101,22 @@ let sampled = (events: TraceEvent[], pid: number): Sample[] => {
         times.push([ts, id])
       }
     }
+    // Each sample's calls, outermost first, read once per function.
+    let stacks = new Map<number, ProfileNode[]>()
+    let stackOf = (node: ProfileNode): ProfileNode[] => {
+      let held = stacks.get(node.id)
+      if (held) return held
+      stacks.set(node.id, [node]) // a parent loop ends here
+      let up = node.parent == null ? undefined : nodes.get(node.parent)
+      let stack = [...up ? stackOf(up) : [], node]
+      stacks.set(node.id, stack)
+      return stack
+    }
     for (let [i, [at, id]] of times.entries()) {
       let node = nodes.get(id)
       // The last stands as long as the one before it did.
       let next = times[i + 1]?.[0] ?? 2 * at - (times[i - 1]?.[0] ?? at)
-      if (node) out.push({ ts: at, us: next - at, node })
+      if (node) out.push({ ts: at, us: next - at, node, stack: stackOf(node) })
     }
   }
   return out.sort((a, b) => a.ts - b.ts)
@@ -189,6 +208,27 @@ export let tasks = (
       .sort((a, b) => b[1] - a[1])
       .slice(0, HOT)
   }
+  // From the outermost call, the one that held most of the task's sampled
+  // time, and within it the next, while one call still held half of it.
+  let under = (from: number, end: number) => {
+    let inside = samples.filter((s) =>
+      s.ts >= from && s.ts < end &&
+      !IDLE.has(s.node.callFrame?.functionName ?? '')
+    )
+    let whole = inside.reduce((n, s) => n + s.us, 0)
+    let path: string[] = []
+    for (let depth = 0;; depth++) {
+      let by = new Map<ProfileNode, number>()
+      for (let s of inside) {
+        let node = s.stack[depth]
+        if (node) by.set(node, (by.get(node) ?? 0) + s.us)
+      }
+      let [top, us] = [...by].sort((a, b) => b[1] - a[1])[0] ?? []
+      if (!top || us! * 2 < whole) return path
+      inside = inside.filter((s) => s.stack[depth] == top)
+      if (!IDLE.has(top.callFrame?.functionName ?? '')) path.push(named(top))
+    }
+  }
   let out: Task[] = []
   for (let task of complete) {
     if (task.name != 'RunTask' || task.dur! < LONG * 1000) continue
@@ -245,6 +285,7 @@ export let tasks = (
       ),
       laid: count('Layout', (e) => e.args?.beginData?.dirtyObjects),
       hot: hot(task.ts, end),
+      under: under(task.ts, end),
     })
   }
   return out

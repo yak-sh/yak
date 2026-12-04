@@ -1656,6 +1656,7 @@ let loaded = async (
                   ...Object.fromEntries(
                     t.hot.map(([f, ms]) => [`fn ${f}`, ms]),
                   ),
+                  ...t.under.length ? { under: t.under.join(' > ') } : {},
                 },
                 server: {},
               })),

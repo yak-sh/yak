@@ -50,6 +50,7 @@ test('a long task is split by what it spent its time on', () => {
     styled: 0,
     laid: 0,
     hot: [],
+    under: [],
   })
 })
 
@@ -124,4 +125,48 @@ test('a long task names the functions its samples found running', () => {
     ['(anonymous)@_page-client.1.js:10', 5],
     ['(anonymous)', 5],
   ])
+})
+
+test('a long task names the calls most of its time ran under', () => {
+  let node = (id: number, functionName: string, parent?: number) => ({
+    id,
+    parent,
+    callFrame: {
+      functionName,
+      url: 'https://yaks.app/_yak/a.js',
+      lineNumber: 0,
+    },
+  })
+  let events: TraceEvent[] = [
+    ...thread(['RunTask', 0, 100]),
+    { name: 'Profile', ph: 'P', id: '0x2', ts: 0, pid: 1, tid: 1 },
+    {
+      name: 'ProfileChunk',
+      ph: 'P',
+      id: '0x2',
+      ts: 0,
+      pid: 1,
+      tid: 7,
+      args: {
+        data: {
+          cpuProfile: {
+            nodes: [
+              node(1, '(root)'),
+              node(2, 'onmessage', 1),
+              node(3, 'draw', 2),
+              node(4, 'paint', 3),
+              node(5, 'ack', 2),
+              node(6, 'morph', 4),
+              node(7, 'fragment', 4),
+            ],
+            // paint holds 70 of 100 ms, split 40 and 30 below it.
+            samples: [6, 6, 6, 6, 7, 7, 7, 5, 5, 5],
+          },
+          timeDeltas: Array(10).fill(10_000),
+        },
+      },
+    },
+  ]
+  let [task] = tasks(events, { name: 'yak-trace', ms: 0 })
+  assertEquals(task.under, ['onmessage@a.js:1', 'draw@a.js:1', 'paint@a.js:1'])
 })
