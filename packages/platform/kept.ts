@@ -409,7 +409,7 @@ export let pageAt = (
     : ''
   return `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
     mount ? `&mount=${encodeURIComponent(mount)}` : ''
-  }${/(?:^|\/)style-guide(?:\.html|\/)?$/.test(path) ? '&guide=1' : ''}${
+  }${/(?:^|\/)style-guide(?:\.html|\/)?$/.test(path) ? '&guide=2' : ''}${
     /\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''
   }${session ? `&who=${heldBy(session)}` : ''}${
     read == 'query'

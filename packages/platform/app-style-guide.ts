@@ -40,15 +40,18 @@ export let appStyleGuide = (
   ${style ?? '<link rel="stylesheet" href="./theme.css">'}
   <script defer src="${esc(examples)}"></script>
   <style data-yak-guide>
+    @layer yak-defaults {
+      body.KitGuide { color: var(--text); background: var(--bg); }
+    }
     html:has(body.KitGuide) { block-size: auto; overflow: visible; }
     html:has(#guide-light:checked) { color-scheme: light; }
     html:has(#guide-dark:checked) { color-scheme: dark; }
     body.KitGuide { display: block; position: static; block-size: auto; overflow: visible;
       box-sizing: border-box; margin: 0 auto; padding: var(--gap); font: var(--size)/1.5 var(--font);
-      color: var(--text); background: var(--bg); max-width: 72rem; }
+      max-width: 72rem; }
     .KitGuide_Stage { display: block; position: static; block-size: auto; overflow: visible;
       box-sizing: border-box; margin-block: var(--gap); padding: var(--gap);
-      color: var(--text); background: var(--bg); border: 1px solid var(--border2); }
+      border: 1px solid var(--border2); }
     .KitGuide:has(#guide-phone:checked) .KitGuide_Stage { inline-size: min(100%, 390px); }
     .KitGuide fieldset { display: inline-flex; flex-wrap: wrap; gap: var(--half-gap); }
   </style>
