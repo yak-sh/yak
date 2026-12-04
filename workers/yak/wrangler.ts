@@ -57,7 +57,6 @@ import {
   type Reads,
   reads,
   script,
-  shaIn,
   sole,
 } from '@yaks/cloudflare/deployed'
 export { stale } from '@yaks/cli/dependencies'
@@ -491,9 +490,9 @@ let INPUTS = /(?:\ninputs:[a-f0-9]{64}$|^inputs:[A-Za-z0-9_-]{43}(?:\n|$))/
 
 // All 256 bits fit in Cloudflare's 50-character deployment summary. Keep the
 // full commit on the next line of the version's annotation.
-export let siblingMessage = (digest: string, commit = '') =>
+export let siblingMessage = (digest: string, commit = '', graph?: string) =>
   `inputs:${Buffer.from(digest, 'hex').toString('base64url')}` +
-  (commit ? `\n${commit}` : '')
+  (commit ? `\n${commit}` : '') + (graph ? `\ngraph:${graph}` : '')
 
 /** Skip an upload only when the single serving deployment carries the digest
  * of these exact inputs. A version's full annotation can replace a truncated
@@ -629,6 +628,63 @@ let graphDigest = async (root: string, meta: string) => {
 
 let graphOf = (message: string) => /^graph:([a-f0-9]{64})$/m.exec(message)?.[1]
 
+/** The commit a deploy message names: the kernel's starts with it, an object
+ * host's carries it on a line of its own (`siblingMessage`). */
+let commitIn = (message: string) =>
+  /^([a-f\d]{40})\b/im.exec(message)?.[1].toLowerCase()
+
+/** One fact read from what serves: from its deployment summary, else from
+ * its version's full annotation, which a summary cut at 50 characters lacks. */
+export type Served = (
+  find: (message: string) => string | undefined,
+) => Promise<string | undefined>
+
+/** What serves `config`: its single live deployment, and that version's
+ * annotation, read once and only when asked. */
+let servingOf = (
+  read: Reads,
+  config: string,
+  deployments: unknown,
+  env: string[] = [],
+) => {
+  let live = sole(deployments)
+  let version = live?.versions[0]?.version_id
+  let annotation = once(async () => {
+    if (!version) return null
+    let detail = await read.version(config, version, env).catch(() => null)
+    return detail?.id == version ? detail : null
+  })
+  let served: Served = async (find) =>
+    find(messageOf(live)) ?? find(messageOf(await annotation()))
+  return { version, annotation, served }
+}
+
+/** Why Store objects take a deploy's code at once rather than by
+ * wrangler.toml's deferred deadline, or null: platform fixes marked in Git
+ * since the serving commit, or a Store runtime (its `graph:` digest) unlike
+ * the serving one. An immediate update restarts every live Store and cuts
+ * the calls in flight, so an ordinary deploy defers. Whichever Worker owns
+ * the Store namespace asks: the kernel's step, or the Store host's. */
+export let urgency = async (
+  served: Served,
+  graph?: string,
+  fixes?: (serving?: string) => Promise<string[]>,
+): Promise<string | null> => {
+  let fixed = fixes ? await fixes(await served(commitIn)) : []
+  if (fixed.length) return `platform fixes ${fixed.join(', ')}`
+  if (graph && await served(graphOf) != graph) {
+    return 'the Store runtime changed'
+  }
+  return null
+}
+
+/** The update-mode arguments for a reason to update at once. */
+let immediately = (why: string | null) => {
+  if (!why) return []
+  console.log(`Durable Objects update immediately: ${why}.`)
+  return [UPDATE_MODE, 'immediate']
+}
+
 /** What the kernel's deploy runs: its upload, its version annotated with the
  * digest of its inputs ({@link inputsOf}: config, served executor, flags,
  * modules and assets), or, when the single version serving was made from the
@@ -677,29 +733,16 @@ export let kernelStep = async (
     `inputs:${digest}`,
   )
   let deployments = await serving
-  let live = sole(deployments)
-  let version = live?.versions[0]?.version_id
-  let annotation = once(async () => {
-    if (!version) return null
-    let detail = await read.version('wrangler.toml', version, env).catch(() =>
-      null
-    )
-    return detail?.id == version ? detail : null
-  })
+  let { version, annotation, served } = servingOf(
+    read,
+    'wrangler.toml',
+    deployments,
+    env,
+  )
   let requested = kept(args, UPDATE_MODE)
-  let bugFixes = !requested.length && fixes
-    ? await fixes(
-      shaIn(messageOf(live)) ?? shaIn(messageOf(await annotation())),
-    )
-    : []
-  let override = bugFixes.length ? [UPDATE_MODE, 'immediate'] : []
-  if (bugFixes.length) {
-    console.log(
-      `Durable Objects update immediately for platform fixes ${
-        bugFixes.join(', ')
-      }.`,
-    )
-  }
+  let override = requested.length
+    ? []
+    : immediately(await urgency(served, graph, fixes))
   if (
     await sameServing(digest, deployments, annotation)
   ) {
@@ -721,16 +764,6 @@ export let kernelStep = async (
   }
   let annotated = [...args, ...override]
   annotated[annotated.indexOf('--message') + 1] = message
-  if (graph && !requested.length && !override.length) {
-    let previous = graphOf(messageOf(live)) ??
-      graphOf(messageOf(await annotation()))
-    if (previous != graph) {
-      console.log(
-        'The Store runtime changed. Durable Objects update immediately.',
-      )
-      annotated.push(UPDATE_MODE, 'immediate')
-    }
-  }
   return annotated
 }
 
@@ -1305,31 +1338,65 @@ let hostsOf = (argv: string[], owners: ObjectOwners): ObjectHost[] => {
   )
 }
 
-/** A host's modules, bundled beside the kernel's. */
+/** A host's modules, bundled beside the kernel's, and for a host that
+ * decides its own updates (`urgent`), the digest of the Store runtime they
+ * carry. */
 let hostModules = async (kind: ObjectHost) => {
   let output = scratch(dir, kind.toLowerCase() + '-')
+  let meta = join(output, 'metafile.json')
   try {
     await timed(kind + ' modules', () =>
       generated(kind + ' modules', [
         join(dir, 'bundle.ts'),
         output,
-        join(output, 'metafile.json'),
+        meta,
         objectHosts[kind].entry,
       ]))
-    return { kind, output }
+    let graph = objectHosts[kind].urgent
+      ? await graphDigest(dir, meta)
+      : undefined
+    return { kind, output, graph }
   } catch (error) {
     io.removeSync(output, { recursive: true })
     throw error
   }
 }
 
+/** What an object host's deploy runs: nothing (null) when its single serving
+ * version has the same inputs, else a deploy annotated with them, the commit
+ * and the Store runtime's digest, live at once when `urgent` gives a reason
+ * ({@link urgency}) and otherwise by the host's deferred deadline. */
+export let hostStep = async (
+  config: string,
+  { digest, commit, graph }: {
+    digest: string
+    commit?: string
+    graph?: string
+  },
+  urgent?: (served: Served) => Promise<string | null>,
+  read: Reads = cloudflare,
+): Promise<string[] | null> => {
+  let deployments = await read.deployments(config)
+  let { annotation, served } = servingOf(read, config, deployments)
+  if (await sameServing(digest, deployments, annotation)) return null
+  return [
+    'deploy',
+    '-c',
+    config,
+    '--message',
+    siblingMessage(digest, commit, graph),
+    ...immediately(urgent ? await urgent(served) : null),
+  ]
+}
+
 /** Deploy a host's bundled modules, unless what serves has the same. */
 let uploadObjectHost = async (
-  { kind, output }: { kind: ObjectHost; output: string },
+  { kind, output, graph }: Awaited<ReturnType<typeof hostModules>>,
   argv: string[],
   owners: ObjectOwners,
   executor: string | undefined,
   run: (args: string[], unpinned?: boolean) => Promise<number>,
+  urgent: (served: Served, graph?: string) => Promise<string | null>,
 ) => {
   let path = join(dir, 'wrangler.toml')
   let text = io.readTextFileSync(path)
@@ -1343,22 +1410,16 @@ let uploadObjectHost = async (
   let digest = inputsOf(stringify(config), [], contents(output, shipped))
   let file = preparedConfig(path, config, { entry, output })
   try {
-    let name = relative(dir, file)
-    if (
-      await sameServing(
+    let step = await hostStep(
+      relative(dir, file),
+      {
         digest,
-        await cloudflare.deployments(name),
-        async (id) => await cloudflare.version(name, id) ?? null,
-      )
-    ) return 0
-    let commit = argv[argv.indexOf('--message') + 1]?.slice(0, 40)
-    return await run([
-      'deploy',
-      '-c',
-      file,
-      '--message',
-      siblingMessage(digest, commit),
-    ], true)
+        commit: argv[argv.indexOf('--message') + 1]?.slice(0, 40),
+        graph,
+      },
+      objectHosts[kind].urgent ? (served) => urgent(served, graph) : undefined,
+    )
+    return step ? await run(step, true) : 0
   } finally {
     io.removeSync(file)
   }
@@ -1848,11 +1909,19 @@ if (import.meta.main) {
     // Choose after pnpm has installed: a cold checkout has this pin now too.
   })
   let owners = early(readied.then(() => servingOwners(argv)))
-  let mode = early(
-    guarded
-      ? owners.then((owners) => owners.Store ? [] : updateMode(argv))
-      : Promise.resolve([]),
+  // The probe's answer goes to whichever Worker owns the Store namespace.
+  let probed = early(
+    guarded ? owners.then(() => updateMode(argv)) : Promise.resolve([]),
   )
+  let mode = early(
+    owners.then(async (owners) => owners.Store ? [] : await probed),
+  )
+  let fixesSince = (serving?: string) =>
+    pendingFixes((...args) => git(dir, ...args), serving)
+  let urgent = async (served: Served, graph?: string) =>
+    (await probed).length
+      ? 'production is failing'
+      : await urgency(served, graph, fixesSince)
   let inspected = inspect()
   let uploads = new Map(
     siblings(argv).map((args) => {
@@ -1982,10 +2051,7 @@ if (import.meta.main) {
               built,
               cloudflare,
               dir,
-              built.owners.Store
-                ? undefined
-                : (serving) =>
-                  pendingFixes((...args) => git(dir, ...args), serving),
+              built.owners.Store ? undefined : fixesSince,
             ).then(async (args) => {
               if (
                 built.output && command(args) == 'deploy' &&
@@ -1999,7 +2065,14 @@ if (import.meta.main) {
               return args
             }),
             ...built.hosts.map((host) =>
-              uploadObjectHost(host, argv, built.owners, built.executor, run)
+              uploadObjectHost(
+                host,
+                argv,
+                built.owners,
+                built.executor,
+                run,
+                urgent,
+              )
             ),
           ])
           built.hosts.forEach(({ kind }, i) => {

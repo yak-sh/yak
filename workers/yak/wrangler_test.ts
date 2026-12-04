@@ -15,6 +15,7 @@ import {
   FRONT,
   fronted,
   guard,
+  hostStep,
   images,
   kernelStep,
   modelBound,
@@ -39,6 +40,7 @@ import {
   updateMode,
   uploadDigest,
   uploadSibling,
+  urgency,
 } from './wrangler.ts'
 import type { Reads, Version } from '@yaks/cloudflare/deployed'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
@@ -1253,6 +1255,66 @@ test('a platform fix also updates objects when promotion reuses the serving uplo
   })
   assertEquals(args.slice(0, 3), ['versions', 'deploy', 'v1@100%'])
   assertEquals(args.slice(-2), [UPDATE_MODE, 'immediate'])
+})
+
+// The Store host's deploy of `graph` while `serving` (a message) is live: a
+// summary cut to 50 characters, its version's annotation whole.
+let hostDeploy = (
+  serving: string | undefined,
+  graph: string,
+  fixes?: (base?: string) => Promise<string[]>,
+  digest = 'd'.repeat(64),
+) =>
+  hostStep(
+    'store.toml',
+    { digest, commit: 'c'.repeat(40), graph },
+    (served) => urgency(served, graph, fixes),
+    {
+      deployments: () =>
+        Promise.resolve(
+          serving == null ? [] : [{
+            created_on: '2026-12-04T15:27:54Z',
+            versions: [{ version_id: 'v1', percentage: 100 }],
+            annotations: { 'workers/message': serving.slice(0, 50) },
+          }],
+        ),
+      version: (_, id) =>
+        Promise.resolve({ id, annotations: { 'workers/message': serving! } }),
+    },
+  )
+let runtime = 'e'.repeat(64)
+let hostServing = siblingMessage('f'.repeat(64), 'a'.repeat(40), runtime)
+
+test('a Store host deploy defers object updates unless its runtime changed or a fix is marked', async () => {
+  let ordinary = await hostDeploy(
+    hostServing,
+    runtime,
+    () => Promise.resolve([]),
+  )
+  assertEquals(ordinary, [
+    'deploy',
+    '-c',
+    'store.toml',
+    '--message',
+    siblingMessage('d'.repeat(64), 'c'.repeat(40), runtime),
+  ])
+  let changed = await hostDeploy(hostServing, 'b'.repeat(64))
+  assertEquals(changed?.slice(-2), [UPDATE_MODE, 'immediate'])
+  let since: (string | undefined)[] = []
+  let fixed = await hostDeploy(hostServing, runtime, (base) => {
+    since.push(base)
+    return Promise.resolve(['9e9b3e3e'])
+  })
+  assertEquals(fixed?.slice(-2), [UPDATE_MODE, 'immediate'])
+  assertEquals(since, ['a'.repeat(40)])
+})
+
+test('a Store host whose inputs serve already deploys nothing', async () => {
+  let digest = 'f'.repeat(64)
+  assertEquals(
+    await hostDeploy(hostServing, 'b'.repeat(64), undefined, digest),
+    null,
+  )
 })
 
 test('a changed module, asset, config, flag or executor uploads; a source map or metafile does not', async () => {

@@ -131,10 +131,15 @@ data, even when older code is deployed.
 ### Store and Builder releases
 
 `yak-store` and `yak-builder` own the production Store and Builder namespaces.
-The staging hosts have the `-staging` suffix. The Store host releases changes
-with immediate updates. The Builder host defers updates until an object
-hibernates, with up to 30 minutes for active Operator turns. A restarted Builder
-resumes checkpointed work.
+The staging hosts have the `-staging` suffix. The Store host defers updates like
+the kernel did, up to 30 minutes, since an immediate update restarts every live
+Store at once and cuts its calls. It updates immediately only for the reasons
+the kernel's deploy used (wrangler.ts `urgency`): a Store runtime or vocabulary
+change (the `graph:` line of its version's message), a platform fix marked with
+`Fixes-Platform-Bug: <bug eid>` since its serving commit, or a failing recipe
+box API. The Builder host defers updates until an object hibernates, with up to
+30 minutes for active Operator turns. A restarted Builder resumes checkpointed
+work.
 
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
 Each host bundles beside the kernel and uploads only when its bundle or

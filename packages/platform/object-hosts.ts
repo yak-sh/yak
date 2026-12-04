@@ -1,15 +1,21 @@
 /** Object hosts keep the class names and bindings used by the kernel, Site
- * and query Workers. The update policy travels with the owning Worker. */
+ * and query Workers. The update policy travels with the owning Worker. A
+ * Store host defers like the kernel and takes a deploy immediately only when
+ * the deploy calls for it (`urgent`: a platform fix, a changed Store runtime
+ * or production failing, workers/yak wrangler.ts `urgency`): an immediate
+ * update restarts every live Store at once and cuts the calls in flight. */
 export let objectHosts = {
   Store: {
     binding: 'STORE',
     entry: 'store-entry.ts',
-    update: { mode: 'immediate' },
+    update: { mode: 'deferred', max_delay: 1800 },
+    urgent: true,
   },
   Builder: {
     binding: 'BUILDER',
     entry: 'builder-entry.ts',
     update: { mode: 'deferred', max_delay: 1800 },
+    urgent: false,
   },
 } as const
 
