@@ -65,13 +65,10 @@ export type Item = {
   app?: MarkedApp
   /** How many there are, a plain number. */
   count?: number
-  /** How many are new or wait on the person, on the red badge, which is
-   * drawn hidden at none so a page can add what it learns later to it
-   * (`data-waiting`, operator-page.ts `lateScript`). */
-  waiting?: number
-  /** How many of the person's Updates wait on them across their spaces
-   * (`acrossBadge`), where the rows have said. */
-  across?: { count?: number }
+  /** How many of the person's Updates wait on them in the space `slug`, or
+   * across their spaces where it has none, on the red badge
+   * (`acrossBadge`). */
+  across?: Across
   submit?: boolean
   /** What a `submit` item's form posts besides its press. */
   fields?: Record<string, string>
@@ -89,24 +86,33 @@ export type Section = {
 
 let glyph = (of: IconNode) => h(Icon, { of })
 
-/** How many wait on the person, `n`, on the red badge: hidden at none, and
- * saying the count it was drawn with for a page to add to. */
-export let waitingBadge = (n: number, cls?: string) =>
-  h(
+/** What an Updates badge counts: the person's Updates waiting in the space
+ * `slug`, or in all their spaces where it has none, as the tab's page graph
+ * says them (./update-waiting.ts), where it has; and `plus`, the rows of
+ * their servers' lists that wait on them, which the page adds where it reads
+ * them (operator-page.ts `lateScript`). */
+export type Across = { slug?: string; count?: number; plus?: number }
+
+/** The one unread mark of the person's Updates (`Across`): hidden until the
+ * page graph has said, and at none. The side's script counts it again each
+ * time the page graph moves (./side-browser.ts `countAcross`). */
+export let acrossBadge = (
+  { slug = '', count, plus }: Across,
+  cls?: string,
+) => {
+  let n = count == undefined ? 0 : count + (plus ?? 0)
+  return h(
     Badge,
-    { className: cls, hidden: !n || undefined, 'data-waiting': n },
+    {
+      className: cls,
+      hidden: !n || undefined,
+      'data-across': slug,
+      'data-count': plus == undefined ? undefined : count,
+      'data-plus': plus,
+    },
     n || '',
   )
-
-/** How many of the person's Updates wait on them in the space `slug`, or in
- * all their spaces where it is empty: hidden until the tab's page graph has
- * said (`count` undefined), and at none. */
-export let acrossBadge = (slug: string, cls?: string, count?: number) =>
-  h(
-    Badge,
-    { className: cls, hidden: !count || undefined, 'data-across': slug },
-    count || '',
-  )
+}
 
 /** One item's link, or its form's button for a `submit` item. */
 export let link = (at: Item) => {
@@ -141,9 +147,7 @@ export let link = (at: Item) => {
     ),
     h(SideNav.Label, null, at.label),
     at.across
-      ? acrossBadge('', 'Sidebar_Count', at.across.count)
-      : at.waiting != null
-      ? waitingBadge(at.waiting, 'Sidebar_Count')
+      ? acrossBadge(at.across, 'Sidebar_Count')
       : at.count != null
       ? h(Badge, { mod: 'quiet', className: 'Sidebar_Count' }, at.count)
       : null,
@@ -295,11 +299,10 @@ export let choice = (
           },
           box(s, s.owner ? '' : 'You’re a member'),
           counted
-            ? acrossBadge(
-              s.slug,
-              undefined,
-              counts && (counts.get(s.slug) ?? 0),
-            )
+            ? acrossBadge({
+              slug: s.slug,
+              count: counts && (counts.get(s.slug) ?? 0),
+            })
             : null,
           s.slug == here.slug ? h(Identity.Mark, {}, glyph(Check)) : null,
         )

@@ -42,23 +42,11 @@ let paint = (card: HTMLElement, page: Client, eid: string) => {
   return receipt
 }
 
-let less = (badge: HTMLElement) => {
-  let n = Math.max(0, Number(badge.textContent) - 1)
-  badge.textContent = n ? String(n) : ''
-  badge.hidden = !n
-  if (badge.dataset.waiting) {
-    badge.dataset.waiting = String(
-      Math.max(0, Number(badge.dataset.waiting) - 1),
-    )
-  }
-}
-
+// One fewer waits on the installed page's icon. The side's Updates badges
+// count again from the page graph (@yaks/platform/side-browser).
 let answered = (root: HTMLElement, slug: string) => {
   let doc = root.ownerDocument
   if (root.dataset.inboxHome != slug) return
-  for (let badge of doc.querySelectorAll<HTMLElement>('[data-waiting]')) {
-    less(badge)
-  }
   let app = doc.querySelector<HTMLElement>('[data-alerts-offer][data-badge]')
   if (!app) return
   let count = Math.max(0, Number(app.dataset.badge) - 1)

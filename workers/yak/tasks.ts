@@ -115,7 +115,7 @@ export let tasksPage = async (
     deskFrame({
       sidebar: talkSide(env, space, who, beside!, {
         current: ['tasks'],
-        waiting: 0,
+        plus: 0,
         here,
       }),
       title,

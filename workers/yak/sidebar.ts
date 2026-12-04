@@ -6,15 +6,15 @@ import { type IconName, icons } from './icons.ts'
 import { Idle } from './mascot.ts'
 import { managePath } from '@yaks/platform/routes'
 import {
+  acrossBadge,
   type Item,
   link,
   type Section,
   section,
   type SideView,
-  waitingBadge,
 } from '@yaks/platform/side-parts'
 
-export { type Item, link, type Section, waitingBadge }
+export { acrossBadge, type Item, link, type Section }
 
 export type Sidebar = {
   base: string

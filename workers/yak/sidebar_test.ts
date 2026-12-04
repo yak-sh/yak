@@ -10,7 +10,12 @@ import { icons } from './icons.ts'
 let items: Item[] = [
   { href: '/first', label: 'First', icon: icons.bot },
   { href: '/second', label: 'Second', icon: icons.bell, count: 2 },
-  { href: '/third', label: 'Third', icon: icons.bell, waiting: 5 },
+  {
+    href: '/third',
+    label: 'Third',
+    icon: icons.bell,
+    across: { slug: 'here', count: 4, plus: 1 },
+  },
 ]
 let drawn = (selected: string, collapsed = false) =>
   parseHTML(renderToString(h(Sidebar, {

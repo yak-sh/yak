@@ -270,11 +270,14 @@ test('the Updates page shows what needs the person, counts it in the side, and a
       .map((b) => b.textContent)
   // A chat counts what needs them in the side, and answers it in Updates.
   assertEquals(buttons(fresh), [])
-  let count = (d: Document) => d.querySelector('.Sidebar_Count')?.textContent
+  // The side's Updates wears the space's one unread mark, counted in the
+  // browser from the page graph (@yaks/platform/side-browser).
+  let mark = (d: Document) =>
+    d.querySelector('.Sidebar_Count')?.getAttribute('data-across')
+  assertEquals(mark(fresh), space.slug)
   // What waits on them: the question, and anything unread from a chat they
   // have not opened since.
-  assertEquals(Number(count(fresh)), (await read(ada)).waiting)
-  assertEquals(Number(count(fresh)) >= 1, true)
+  assertEquals((await read(ada)).waiting >= 1, true)
   let updates = await page(updatesPage(p.env, space, who))
   assertEquals(buttons(updates), ['Send', 'Not yet'])
   // with no visits to tell of, there is no day to say
@@ -284,7 +287,8 @@ test('the Updates page shows what needs the person, counts it in the side, and a
     'Bo joined Book club.',
   )
   // Reading them reads them: only what needs Ada is counted now.
-  assertEquals(count(await page(updatesPage(p.env, space, who))), '1')
+  assertEquals(mark(await page(updatesPage(p.env, space, who))), space.slug)
+  assertEquals((await read(ada)).waiting, 1)
   let sent = await updatesAnswer(
     new Request('https://yaks.app' + talkPath('updates', 'club'), {
       method: 'POST',

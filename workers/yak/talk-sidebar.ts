@@ -27,7 +27,7 @@ export let talkSide = (
   space: Space,
   who: Who,
   beside: Beside,
-  at: { current: string[]; waiting: number; app?: string; here: string },
+  at: { current: string[]; plus: number; app?: string; here: string },
 ) => {
   let owner = who.role == 'owner'
   // `updates` is the space's Updates, `all` every space's, and `dashboard`
@@ -95,7 +95,7 @@ export let talkSide = (
               icon: icons.bell,
               label: 'Updates',
               names: 'Updates',
-              waiting: at.waiting,
+              across: { slug: space.slug, plus: at.plus },
             },
           ],
         },

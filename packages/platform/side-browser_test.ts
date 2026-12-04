@@ -8,7 +8,7 @@ import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { pair } from '../sync/testing.ts'
 import { bindSide, drawSide } from './side-browser.ts'
-import { section, sideParts, type SideView } from './side-parts.ts'
+import { acrossBadge, section, sideParts, type SideView } from './side-parts.ts'
 import {
   appRows,
   type Picked,
@@ -130,6 +130,30 @@ test('a second space puts Updates across spaces in, and its leaving takes it out
   drawSide(root, talk, rows([ada], []))
   equal(said(root).across, false)
   equal(said(root).spaces, ['ADA'])
+})
+
+test('the space’s Updates and the Menu count from the same rows as All updates, on any view', () => {
+  let root = drawn(talk, [ada, club])
+  // As the page draws them: the space's Updates with its lists' one row
+  // waiting, and the phone's Menu.
+  let page = parseHTML(renderToString(h(
+    'div',
+    null,
+    h('a', { id: 'updates' }, acrossBadge({ slug: 'ada', plus: 1 })),
+    h('a', { id: 'menu' }, acrossBadge({})),
+  ))).document
+  root.append(...page.querySelectorAll('a'))
+  let shown = () =>
+    ['updates', 'menu'].map((id) => {
+      let badge = root.querySelector<HTMLElement>(`#${id} [data-across]`)!
+      return badge.hidden ? null : badge.textContent
+    })
+  equal(shown(), [null, null], 'hidden until the page graph says')
+  drawSide(root, talk, { waiting: rows([], [], { ada: 2, club: 1 }).waiting })
+  equal(shown(), ['3', '3'], 'before the spaces answer too')
+  drawSide(root, talk, rows([ada, club], [], { ada: 0, club: 4 }))
+  equal(shown(), ['1', '4'])
+  equal(said(root).badges, { all: '4', club: '4', ada: '1' })
 })
 
 test('a selector held open stays open as its badges change', () => {

@@ -42,7 +42,8 @@ import {
   dock,
   type DockView,
 } from '@yaks/platform/friends-dock-view'
-import { waitingBadge } from './sidebar.ts'
+import { acrossBadge } from './sidebar.ts'
+import type { Across } from '@yaks/platform/side-parts'
 
 /** Where the aside is, which the bar's button opens where it has no room. */
 export let ASIDE = 'aside'
@@ -107,16 +108,16 @@ export let deskTemplate = (
 export let FRAMED = 'Framed'
 
 /** What opens the side where it is folded away: a phone's Menu, its icon
- * shown and its word heard, so the bar's title has the room, wearing what
- * waits in the side where it has a count, since the side's own is out of
- * sight behind it. */
-let menu = (waiting?: number) =>
+ * shown and its word heard, so the bar's title has the room, wearing the
+ * person's Updates waiting across their spaces where the side counts them,
+ * since the side's own badges are out of sight behind it. */
+let menu = (updates?: Across) =>
   h(
     Button,
     { className: 'Frame_Menu', href: '#menu', 'data-pane': '' },
     h(Icon, { of: icons.menu }),
     h('span', { className: 'Frame_MenuWord' }, 'Menu'),
-    waiting != null ? waitingBadge(waiting) : null,
+    updates ? acrossBadge(updates) : null,
   )
 
 // The title bar's toggle keeps the desktop choice on the person's row.
@@ -201,8 +202,8 @@ export let frame = (at: {
   title: Kids
   // whose it is, under the title, where the page says
   sub?: Kids
-  // how many wait in the side, which Menu wears where the side is behind it
-  waiting?: number
+  // the Updates the side counts, which Menu wears where the side is behind it
+  updates?: Across
   // the bar's tools, after its title
   tools?: Kids
   // the page names itself in its own head, so the bar shows only on a phone
@@ -247,7 +248,7 @@ export let frame = (at: {
         h(
           Toolbar,
           { className: 'Frame_Bar' },
-          menu(at.waiting),
+          menu(at.updates),
           at.back,
           h(
             Toolbar.Text,

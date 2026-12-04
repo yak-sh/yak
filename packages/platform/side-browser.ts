@@ -6,8 +6,9 @@
  * watches the same rows (./side-rows.ts) and the Updates waiting on the
  * person (./update-waiting.ts), and each time they change the side's
  * selector, its Updates across spaces and its apps are drawn from them and
- * laid over the ones on screen (@yaks/ui/navigate `morph`). The rest of the
- * side is the page's.
+ * laid over the ones on screen (@yaks/ui/navigate `morph`), and every
+ * Updates badge on the page, the space's Updates and the phone's Menu among
+ * them, is counted again (`countAcross`). The rest of the side is the page's.
  *
  * A watch that has not answered leaves what the server drew. On reconnect,
  * the badges keep their last answer while the count watch resyncs.
@@ -19,7 +20,7 @@ import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
 import { morph, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
-import { section, sideParts, type SideView } from './side-parts.ts'
+import { type Counts, section, sideParts, type SideView } from './side-parts.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
 import { switchPage } from './space-switch.ts'
@@ -54,17 +55,49 @@ let place = (
   }
 }
 
+/** Count each Updates badge in `doc` again from `counts` (./side-parts.ts
+ * `acrossBadge`): its space's, or every space's where it names none, and the
+ * lists' rows the page added to it. */
+export let countAcross = (doc: ParentNode, counts: Counts): void => {
+  for (let badge of doc.querySelectorAll<HTMLElement>('[data-across]')) {
+    let slug = badge.dataset.across
+    let count = slug
+      ? counts.get(slug) ?? 0
+      : [...counts.values()].reduce((n, c) => n + c, 0)
+    let n = count + Number(badge.dataset.plus ?? 0)
+    let text = n ? String(n) : ''
+    // What the lists' rows are added to as they come in (`data-plus`,
+    // operator-page.ts `addWaiting`). Only what moved is written, so a count
+    // said again leaves the side as it was.
+    if (badge.dataset.plus != null && badge.dataset.count != String(count)) {
+      badge.dataset.count = String(count)
+    }
+    if (badge.textContent != text) badge.textContent = text
+    if (badge.hidden != !n) badge.hidden = !n
+  }
+}
+
 /** Draw `root`'s parts again from `rows`: the spaces, the apps of its space,
- * and the Updates waiting, each where its watch has answered. */
+ * and the Updates waiting, each where its watch has answered, then count
+ * every Updates badge on the page from them. */
 export let drawSide = (
   root: HTMLElement,
   view: SideView,
   rows: { spaces?: Bundle[]; apps?: Bundle[]; waiting?: Bundle[] },
 ): void => {
+  drawParts(root, view, rows)
+  if (rows.waiting) countAcross(root.ownerDocument, waitingCounts(rows.waiting))
+}
+
+let drawParts = (
+  root: HTMLElement,
+  view: SideView,
+  rows: { spaces?: Bundle[]; apps?: Bundle[]; waiting?: Bundle[] },
+) => {
   if (!rows.spaces) return
   let doc = root.ownerDocument
-  let collapsed = root.classList.contains('Sidebar-rail')
   let counts = rows.waiting && waitingCounts(rows.waiting)
+  let collapsed = root.classList.contains('Sidebar-rail')
   let apps = view.talk && rows.apps ? appsOf(rows.apps, view.talk.space) : []
   let parts = sideParts(view, pickedOf(rows.spaces), apps, counts)
   let whose = root.querySelector('.Sidebar_Whose')

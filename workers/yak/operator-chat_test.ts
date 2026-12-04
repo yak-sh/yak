@@ -27,7 +27,8 @@ import { receive } from './operator-channels.ts'
 import { rootOf } from './operator-root.ts'
 import { CONVERSATION } from './operator-host.ts'
 import { asideDrawn } from './operator-rows.ts'
-import { notification } from './operator-updates.ts'
+import { countAcross } from '@yaks/platform/side-browser'
+import { vapidKey } from '@yaks/push'
 import { toolEid } from '@yaks/tools/result'
 import { type Comp, identityEid } from '@yaks/graph'
 import {
@@ -1219,7 +1220,9 @@ test('what needs the person is counted once, in the side the settings pages shar
     let { document } = parseHTML(await page.text())
     assertEquals(document.querySelector('.Talk_Lists'), null)
     assertEquals(document.querySelector(`#u-${needs.eid}`), null)
-    // one bell: the side's, and Menu wearing its count on a phone
+    // one bell: the side's, and Menu wearing its count on a phone, each
+    // counted from the page graph's read (@yaks/platform/side-browser)
+    countAcross(document, new Map([[space.slug, 2]]))
     assertEquals(
       [...document.querySelectorAll('.Badge:not([hidden], .Badge-quiet)')].map((
         b,
@@ -1278,20 +1281,38 @@ let asked = async (old: boolean) => {
       },
     }),
   }
-  let page = await chatPage({ ...p.env, BUILDER }, space, who, 'new', beside)
+  // A push key, so the page offers alerts and says what the icon counts.
+  let PUSH_VAPID_KEY = JSON.stringify(await vapidKey())
+  let page = await chatPage(
+    { ...p.env, BUILDER, PUSH_VAPID_KEY },
+    space,
+    who,
+    'new',
+    beside,
+  )
   let { document } = parseHTML(await page.text())
   return {
     paths,
-    count: document.querySelector('.Sidebar_Count')?.textContent,
+    // what needs the person, on the installed page's icon
+    needs: document.querySelector('[data-alerts-offer]')
+      ?.getAttribute('data-badge'),
   }
 }
 
 test('a chat page asks its Operator once, and a Builder on older code for its Updates apart', async () => {
-  await service.store.g.apply([
-    notification({ to: person, words: 'The notices app is live.' }),
-  ], { trusted: true })
+  await service.store.g.apply([{
+    entity: { eid: crypto.randomUUID() },
+    task: {},
+    doc: { title: 'Send the notices?' },
+    decision: {
+      question: 'Send the notices?',
+      choices: [{ label: 'Send', description: 'Tonight' }],
+      recommended: 'Send',
+    },
+    filed: { project: space.eid, assignee: person },
+  }], { trusted: true })
   let [now, before] = [await asked(false), await asked(true)]
   assertEquals(now.paths, ['/operator/conversation'])
   assertEquals(before.paths, ['/operator/conversation', '/operator/updates'])
-  assertEquals([now.count, before.count], ['1', '1'])
+  assertEquals([now.needs, before.needs], ['1', '1'])
 })

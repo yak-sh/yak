@@ -13,6 +13,7 @@ import {
 } from '@yaks/platform/routes'
 import { REACH } from '@yaks/platform/page-graph'
 import { UPDATE_WAITING, waitingCounts } from '@yaks/platform/update-waiting'
+import { countAcross } from '@yaks/platform/side-browser'
 import type { Bundle } from '@yaks/graph'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import type { Env } from './env.ts'
@@ -169,32 +170,13 @@ let across = async () => {
     assertEquals(res.status, 200)
     return Object.fromEntries(waitingCounts(await res.json() as Bundle[]))
   }
-  // What the space's own Updates badge says, beside its chat.
+  // What the space's own Updates badge says beside its chat, once the side's
+  // script counts it from the page graph's read.
   let badge = async (space: Space) => {
-    let html = await (await get(chatPath(space.slug))).text()
-    let d = parseHTML(html).document
-    let conversation = d.querySelector('[data-operator-opening]')
-      ?.getAttribute('data-operator-opening')
-    if (conversation) {
-      let response = await get(conversation)
-      assertEquals(response.status, 200)
-      html = await response.text()
-      d = parseHTML(html).document
-    }
-    let initial = Number(
-      d.querySelector(
-        `a[href="${talkPath('updates', space.slug)}"] [data-waiting]`,
-      )
-        ?.getAttribute('data-waiting'),
-    )
-    if (!d.querySelector('[data-later]')) return initial
-    // The chat can draw while its lists are still being read. Follow the
-    // page's lists request and count what the browser adds to the bell.
-    let from = html.match(/fetch\("([^"]+lists=1[^"]*)"/)?.[1]
-    assert(from, 'the chat tells the browser where to read its lists')
-    let response = await get(from, 'application/json')
-    assertEquals(response.status, 200)
-    return initial + (await response.json()).waiting
+    let d = parseHTML(await (await get(chatPath(space.slug))).text()).document
+    countAcross(d, new Map(Object.entries(await waiting())))
+    let link = d.querySelector(`a[href="${talkPath('updates', space.slug)}"]`)
+    return Number(link?.querySelector('[data-across]')?.textContent || 0)
   }
   // The Operator telling them, as the kernel brings it (updates.ts `tell`).
   let tell = async (space: Space, telling: Telling) => {

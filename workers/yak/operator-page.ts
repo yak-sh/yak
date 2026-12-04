@@ -1349,8 +1349,6 @@ type TalkPage = {
   // what the bar says under the title, where it is not whose Operator it is
   sub?: string
   status: number
-  // how many Updates wait on the person (updates.ts `updatesOf`)
-  waiting: number
   // the person's servers' lists, or null where they were not in when the
   // page was drawn, which its script reads after (`lateScript`)
   listed: Listed[] | null
@@ -1411,7 +1409,9 @@ let talkPage = (
 ) => {
   let at = managePath('operator', space.slug)
   let { listed } = page
-  let waiting = page.waiting + (listed ? waitsOf(listed) : 0)
+  // The rows of the person's servers' lists that wait on them, which the
+  // side's Updates badge adds to their Updates (side-parts.ts `Across`).
+  let plus = listed ? waitsOf(listed) : 0
   let views = [page, ...others]
   let held = (here: string) => views.some((v) => v.here == here)
   if (!held(talkPath('updates', space.slug))) {
@@ -1463,7 +1463,7 @@ let talkPage = (
         ? { person: who.person, apex: apex(env) }
         : undefined,
       side: talkSide(env, space, who, beside, {
-        waiting,
+        plus,
         current: page.current,
         app: page.app?.slug,
         here: page.here,
@@ -1471,7 +1471,7 @@ let talkPage = (
       back: own(page.back),
       title: page.heading ?? page.title,
       sub: shown.sub,
-      waiting,
+      updates: { plus },
       tools: page.app ? showing(page.app) : null,
       content: [conversationFrame(space), manageFrame(space), content],
       contentScroll: page.chat ? 'end' : undefined,
@@ -1580,15 +1580,24 @@ let UNREAD = html(
   ),
 )
 
-let addWaiting = (count: string, remember = false, appCount = count) => `
-for (let badge of document.querySelectorAll('[data-waiting]')) {
-  let n = Number(badge.dataset.waiting) + ${count}
-  ${remember ? 'badge.dataset.waiting = String(n)' : ''}
-  badge.textContent = n
+// Add `lists`, the rows of the person's servers' lists that wait on them, to
+// the side's Updates badges (@yaks/platform/side-parts `Across`), and `app`
+// to the installed page's icon.
+let addWaiting = (lists: string | null, app = lists) => `
+${
+  lists
+    ? `for (let badge of document.querySelectorAll('[data-plus]')) {
+  let plus = Number(badge.dataset.plus) + ${lists}
+  badge.dataset.plus = String(plus)
+  if (badge.dataset.count == null) continue
+  let n = Number(badge.dataset.count) + plus
+  badge.textContent = n || ''
   badge.hidden = !n
+}`
+    : ''
 }
 let offer = document.querySelector('[data-alerts-offer][data-badge]')
-if (offer) navigator.setAppBadge?.(Number(offer.dataset.badge) + ${appCount})?.catch(() => {})
+if (offer) navigator.setAppBadge?.(Number(offer.dataset.badge) + ${app})?.catch(() => {})
 `
 
 // The script of a page drawn before the person's lists were in (`talkPage`):
@@ -1994,7 +2003,6 @@ let openingParts = (
   return {
     title: space.operator,
     status: 200,
-    waiting: 0,
     listed: [],
     current: [open],
     here,
@@ -2179,7 +2187,6 @@ let chatParts = async (
       }
       : {},
     status: fresh || talked.title ? 200 : 404,
-    waiting: news.waiting,
     current: [shown, talked.task],
     here,
     listed,
@@ -2326,7 +2333,6 @@ export let updatesPage = async (
       talkPage(env, space, who, beside, {
         title: 'Updates',
         status: 200,
-        waiting: news.updates.filter((u) => u.needs).length,
         listed: null,
         current: ['updates'],
         here,
@@ -2345,7 +2351,6 @@ export let updatesPage = async (
     talkPage(env, space, who, beside, {
       title: 'Updates',
       status: 200,
-      waiting: news.updates.filter((u) => u.needs).length,
       listed: null,
       current: ['updates'],
       here,
@@ -2379,7 +2384,6 @@ let updatesBeside = (
   return {
     title: 'Updates',
     status: 200,
-    waiting: 0,
     listed,
     current: ['updates'],
     here,
@@ -2418,7 +2422,6 @@ let allBeside = (
   return {
     title: 'All updates',
     status: 200,
-    waiting: 0,
     listed: null,
     current: ['all'],
     here,
@@ -2491,7 +2494,7 @@ export let allUpdatesPage = async (
         who.person ?? '',
         history,
       ),
-      waiting ? run(addWaiting(String(waiting), true)) : null,
+      waiting ? run(addWaiting(null, String(waiting))) : null,
     ])
   }).catch((error) => {
     caught(error, { request: 'all updates cards', space: space.slug })
@@ -2513,7 +2516,6 @@ export let allUpdatesPage = async (
       {
         title: 'All updates',
         status: 200,
-        waiting: 0,
         listed: null,
         current: ['all'],
         here,
@@ -2555,7 +2557,6 @@ let dashboardOn = (
   title: 'Dashboard',
   sub: new URL(view.at).host,
   status: 200,
-  waiting: 0,
   listed: null,
   current: ['dashboard'],
   here: dashboardPath(view.space.slug),
@@ -2624,7 +2625,7 @@ export let dashboardPage = async (
         'data-page-graph': '',
         dangerouslySetInnerHTML: { __html: drawnRows(person, all) },
       }),
-      waiting ? run(addWaiting(String(waiting), true)) : null,
+      waiting ? run(addWaiting(null, String(waiting))) : null,
     ])
   let contents = activity.then(([fixes, news]) =>
     finish([
@@ -2677,7 +2678,6 @@ export let matchesPage = async (
     title: 'Pick between drafts',
     status: 200,
     // The shared side watches Updates counts, and loads its lists after paint.
-    waiting: 0,
     listed: null,
     current: ['updates'],
     here: matchesAt(space, round),
@@ -2748,7 +2748,6 @@ export let versionPage = async (
   return talkPage(env, space, who, beside, {
     title: versionTitle(view),
     status: 200,
-    waiting: 0,
     listed: null,
     current: ['dashboard'],
     here: at(release.version),
@@ -2816,7 +2815,7 @@ ${
     if (!response.ok) throw new Error('The Operator’s Update counts could not be read: ' + response.status)
     let got = await response.json()
     if (signal.aborted) return
-    ${addWaiting('got.waiting', true, 'got.needs')}
+    ${addWaiting(null, 'got.needs')}
     if (offer) offer.dataset.badge = String(Number(offer.dataset.badge) + got.needs)
   } catch (error) {
     if (!signal.aborted) globalThis.reportError?.(error)
