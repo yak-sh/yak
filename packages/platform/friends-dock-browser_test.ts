@@ -295,6 +295,20 @@ test('opening a friend draws the conversation in the same call, and reads theirs
   equal(d.lines(), [])
 })
 
+test('one press on a friend whose messages wait opens their conversation, which stays once the badge clears', async () => {
+  let d = await bound(said('m1', 'person-cy', ME, 'Hi Ada', 1))
+  d.toggle('open')
+  let cy = '[data-dock-friend="person-cy"]'
+  equal(text(d.root.querySelector(`${cy} .Badge`)), '1')
+  d.press(cy)
+  equal(d.lines(), ['< Hi Ada'])
+  await flush()
+  equal(d.lines(), ['< Hi Ada'])
+  equal(d.root.querySelector('.Dock > .Dock_Launcher .Badge'), null)
+  d.press('[data-dock-back]')
+  equal(d.root.querySelector(`${cy} .Badge`), null)
+})
+
 test('a message shows as sent at once, its draft spent, and a refusal puts the words back', async () => {
   let d = await bound()
   d.toggle('open')
