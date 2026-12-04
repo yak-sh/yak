@@ -8,6 +8,7 @@
 import { type Clock, type Hold, sleep, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { browserRequestId } from '@yaks/trace/browser'
+import { nearest } from '@yaks/vocab'
 import { audit, type Axe, type Checked, interruption } from './preview-audit.ts'
 import { FIT, type Fit } from './preview-fit.ts'
 import { bounded, BrowserTimeout } from '@yaks/browser/time'
@@ -1092,6 +1093,8 @@ let pageElements = () =>
   return [...hints]
 })()`
 
+type PageSnapshot = { lines: string[]; ids?: string[] }
+
 // A wait can land on a different page, a loading screen, or a visible error.
 let pageSummary = (selector: string) =>
   `(() => {
@@ -1102,12 +1105,15 @@ let pageSummary = (selector: string) =>
     ([, attr]) => '[' + CSS.escape(attr) + ']'))].slice(0, 4)
   let related = nearby.length ? document.querySelectorAll(nearby.join(',')) : []
   let finding = ''
+  let ids
   try {
     let matches = document.querySelectorAll(wanted)
     if (!matches.length) {
       finding = 'No element matched the selector.' + (related.length
         ? ' The page had ' + related.length + ' element(s) with ' + nearby.join(' or ') + '.'
         : nearby.length ? ' The page had no elements with ' + nearby.join(' or ') + '.' : '')
+      ids = [...new Set(Array.from(document.querySelectorAll('[id]'), el => el.id)
+        .filter(Boolean))].map(id => '#' + CSS.escape(id))
     } else if (!Array.from(matches).some(visible)) {
       finding = 'The selector matched ' + matches.length + ' hidden element(s).'
     }
@@ -1133,7 +1139,7 @@ let pageSummary = (selector: string) =>
   let heading = brief(Array.from(document.querySelectorAll(headings)).find(visible)?.innerText)
   let text = (${pageText(600)}).trim()
   let route = location.pathname.replace(/\\/~[^/]+/g, '/~<preview>')
-  return [
+  let lines = [
     'Page path: ' + route,
     finding,
     'Page title: ' + (brief(document.title) || '(untitled)'),
@@ -1141,8 +1147,35 @@ let pageSummary = (selector: string) =>
     landmarks.length ? 'Visible landmarks: ' + landmarks.join('; ') : 'No visible landmarks.',
     alerts.length ? 'Visible alerts: ' + alerts.join('; ') : '',
     text ? 'Visible page text (excerpt)\\n' + text : 'The page had no visible text.'
-  ].filter(Boolean).join('\\n')
+  ].filter(Boolean)
+  return { lines, ids }
 })()`
+
+// A standalone CSS ID selector, including escapes emitted by CSS.escape.
+let idSelector =
+  /^#(?:[\w\u0080-\uFFFF-]|\\(?:[\da-f]{1,6}[ \t\r\n\f]?|[^\r\n\f]))+$/i
+
+let idHints = (selector: string, ids?: string[]): string[] => {
+  if (!ids) return []
+  if (!ids.length) return ['The page had no IDs.']
+  let length = 120
+  let sample = ids.slice(0, 20).map((id) =>
+    id.length > length ? id.slice(0, length) + '…' : id
+  )
+  let closest = selector.length <= length && idSelector.test(selector)
+    ? nearest(
+      selector.slice(1),
+      ids.filter((id) => id.length <= length).map((id) => id.slice(1)),
+      1,
+      { fallback: true },
+    )[0]
+    : undefined
+  let remaining = ids.length - sample.length
+  return [
+    ...closest ? [`Closest page ID: #${closest}`] : [],
+    `Page IDs: ${sample.join(', ')}${remaining ? ` (${remaining} more)` : ''}`,
+  ]
+}
 
 let missing = async (
   { page, steps, at, selector, path, since, problems }: Finding,
@@ -1161,7 +1194,13 @@ let missing = async (
       async (signal) => {
         let world = await isolated(page, signal)
         signal.throwIfAborted()
-        return String(await world.evaluate(pageSummary(selector)) ?? '').trim()
+        let snapshot = await world.evaluate(pageSummary(selector)) as
+          | PageSnapshot
+          | undefined
+        if (!snapshot?.lines?.length) return ''
+        let [path, finding, ...context] = snapshot.lines
+        return [path, finding, ...idHints(selector, snapshot.ids), ...context]
+          .filter(Boolean).join('\n')
       },
     ) || seen
   } catch (e) {

@@ -1769,6 +1769,11 @@ for (
     assertStringIncludes(body.failed, 'page exception')
     assertEquals(body.failed.includes('button.retry'), false)
     assertStringIncludes(body.failed, finding)
+    if (selector == '[data-not-now]') {
+      assertEquals(body.failed.includes('The page had no IDs.'), false)
+    } else {
+      assertStringIncludes(body.failed, 'The page had no IDs.')
+    }
     assertStringIncludes(body.failed, 'Page path: /card-box/~<preview>/')
     assertEquals(body.failed.includes('preview-secret'), false)
     if (selector.includes('data-pack-id')) {
@@ -1816,7 +1821,7 @@ test('a refused preview says where its time went, a step waiting out its element
 })
 
 test('a preview blocked on app data names the failed request in the selector refusal', async () => {
-  let p = page({ world: () => 'Opening the archive…' })
+  let p = page({ world: () => ({ lines: ['Opening the archive…'] }) })
   let goto = p.p.goto
   p.p.goto = async (...args) => {
     let response = await goto(...args)

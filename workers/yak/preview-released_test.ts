@@ -37,7 +37,7 @@ let browsing: Browsing = {
         Promise.resolve({
           ...input,
           waitForSelector: async (selector, options) => {
-            if (selector == '#missing') {
+            if (selector == '#refersh') {
               throw new Error(`Waiting failed: ${FIND}ms exceeded`)
             }
             return await input.waitForSelector(selector, options)
@@ -135,7 +135,7 @@ for (let app of ['shut', 'open']) {
     app,
     path: 'index.html',
     content:
-      `<html><head><title>Released app</title></head><body><main><h1>The ${app} release</h1><button id="refresh">Refresh</button></main></body></html>`,
+      `<html><head><title>Released app</title></head><body><main id="panel"><h1>The ${app} release</h1><button id="refresh">Refresh</button></main></body></html>`,
   })
   await agent.tool('app_deploy', { space, app })
 }
@@ -332,12 +332,12 @@ test('an expired preview step shows what was on the page and stops later steps',
         released: true,
         screenshot: false,
         wait: 0,
-        steps: [{ wait: 0 }, { tap: '#missing' }, { press: 'Enter' }],
+        steps: [{ wait: 0 }, { tap: '#refersh' }, { press: 'Enter' }],
       }),
     Error,
   )
   assertStringIncludes(refusal.message, 'Step 2 waited')
-  assertStringIncludes(refusal.message, 'visible element matching "#missing"')
+  assertStringIncludes(refusal.message, 'visible element matching "#refersh"')
   assertStringIncludes(refusal.message, 'Page path: /shut/')
   assertStringIncludes(refusal.message, 'Page title: Released app')
   assertStringIncludes(
@@ -346,6 +346,8 @@ test('an expired preview step shows what was on the page and stops later steps',
   )
   equal(refusal.message.includes('button#refresh'), false)
   assertStringIncludes(refusal.message, 'No element matched the selector.')
+  assertStringIncludes(refusal.message, 'Page IDs: #panel, #refresh')
+  assertStringIncludes(refusal.message, 'Closest page ID: #refresh')
   assertStringIncludes(refusal.message, 'steps: [{wait: 0}], screenshot: false')
   assertStringIncludes(refusal.message, 'Step 3 (press) was not run.')
   assertStringIncludes(refusal.message, `${space}/shut v1`)
