@@ -73,6 +73,17 @@ beside the rest), and `record_push` 1.1 to 1.3, one directory write. The import
 (1.2 s) and the app's commit (0.3 s) run beside the release. Packing adds its
 compile, 2.8 s, of which the container is 0.9.
 
+What the directory reads under a push (`<stage>_rows` and `<stage>_heaviest` in
+Server-Timing, 2026-12-04 evening): 46k to 55k rows across about 40 directory
+calls. `record_push` reads 15k of them in its one write, none over 1.8k rows in
+one statement. The heaviest are the live pages the write moved, read again (the
+Manage page's `provenance`). Since cafe51f28 they start after the write commits,
+but they still fall inside its wait for storage to sync. The import reads 11k to
+21k, and listing the space's apps 5.4k. `record_push` takes 0.5 to 1.5 s for the
+same plain edit run to run. That spread is the single directory object's queue
+and its sync, not this push's rows: the allfornothing edit went live in 4.6 to
+6.0 s and packing's in 7.1 to 10.6 s on the same evening.
+
 ## Vale with streamed receive-pack, 2026-12-04
 
 On yaks.app, a new checks fixture with 500 files and 3.46 MB of file contents
