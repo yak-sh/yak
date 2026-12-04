@@ -255,6 +255,12 @@ export let defect = (...args: Parameters<typeof filed>): void => {
   filed(...args)
 }
 
+/** Whether `error` is on file in this invocation: reported here, or by the
+ * door whose answer it relays (meta.ts `answeredBody`). The answer that
+ * carries it out says so (@yaks/api `FILED`). */
+export let onFile = (error: unknown): boolean =>
+  !!error && typeof error == 'object' && !!context.getStore()?.seen.has(error)
+
 /** Whether {@link defect} puts `error` on file, now or where it was first
  * caught: the answer that carries it out says so (@yaks/api `FILED`), and the
  * page that hears it files it no second time. */

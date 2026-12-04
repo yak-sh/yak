@@ -14,7 +14,7 @@ import {
   unmounted,
 } from '@yaks/platform/routes'
 import { origin, pageAttempt } from '@yaks/tracker/report'
-import { waited } from './apps.ts'
+import { carrying } from './apps.ts'
 import { protectedCookie } from './browser-cookie.ts'
 import { defect, filing, within } from './defects.ts'
 import type { Env } from './env.ts'
@@ -97,7 +97,7 @@ let hosting = async (
           answer = { error: { code: 'refused', message: said } }
         }
         return sealed(
-          Response.json(answer, { status, headers: waited(e) }),
+          Response.json(answer, { status, headers: carrying(e) }),
           env,
         )
       }

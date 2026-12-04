@@ -138,7 +138,7 @@ import {
 import { declarationOf } from './declaration.ts'
 import { KERNEL, metaOf } from './meta.ts'
 import { Pending } from '@yaks/api/log'
-import { IDEMPOTENCY } from '@yaks/api/headers'
+import { FILED, IDEMPOTENCY } from '@yaks/api/headers'
 import { belowFloor, blobDoor, blobImageSource } from './uploads.ts'
 import { sourceParam } from '@yaks/platform/blob-images'
 import { OWNED, writeOwnerRefusal } from '@yaks/platform/write-owner'
@@ -250,7 +250,14 @@ import { door as reportDoor, flood } from '@yaks/tracker/report'
 import { appReads, appStanding, writer } from '@yaks/platform/app-authority'
 import { ADDRESS } from '@yaks/platform/routes'
 import { FORM } from '@yaks/forms/routes'
-import { background, caught, defect, failing, refusing } from './defects.ts'
+import {
+  background,
+  caught,
+  defect,
+  failing,
+  onFile,
+  refusing,
+} from './defects.ts'
 import { apart } from './lib/hops.ts'
 import { sharing } from './lib/shared.ts'
 import {
@@ -463,10 +470,15 @@ export let shut = async (
     : nothingHere(env)
 }
 
-// The wait an error asks for (a stopped store's), as the header a page reads.
-export let waited = (error: unknown): Record<string, string> => {
+// What an error's answer tells the page: the wait it asks for (a stopped
+// store's), and that it is already on file, so the page's reporter
+// (@yaks/tracker/page) files it no second time.
+export let carrying = (error: unknown): Record<string, string> => {
   let wait = waits(error)
-  return wait == null ? {} : { 'retry-after': String(wait) }
+  return {
+    ...wait == null ? {} : { 'retry-after': String(wait) },
+    ...onFile(error) ? { [FILED]: '1' } : {},
+  }
 }
 
 // A refusal, or a store's answer it relays, keeps its HTTP status through the
@@ -477,8 +489,10 @@ let rejection = (
   error: unknown,
   tags: Record<string, string>,
   hint?: string,
-) =>
-  Response.json({
+) => {
+  // Reported first, so the answer can say it is on file.
+  let status = refusing(error, tags)
+  return Response.json({
     error: {
       code: 'refused',
       message: hint ?? (error instanceof Error ? error.message : String(error)),
@@ -487,7 +501,8 @@ let rejection = (
         ? { partial: true }
         : {}),
     },
-  }, { status: refusing(error, tags), headers: waited(error) })
+  }, { status, headers: carrying(error) })
+}
 
 // A store's answer read as `read` reads it, or, where it refused, the answer
 // itself to relay as it came: its status, and a stopped store's wait.
@@ -2299,7 +2314,7 @@ export let storeApi = async (
             aliases: {},
             bundles: [],
           },
-          { status: 202, headers: waited(e) },
+          { status: 202, headers: carrying(e) },
         )
       }
       // A write the store's words cannot keep is the page's code wrong about
