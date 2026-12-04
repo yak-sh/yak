@@ -1,17 +1,18 @@
 /** @jsxImportSource react */
 import { type JSX, useId, useRef, useState } from 'react'
 // Comments and reply branches, rendered through the registry on every host.
-// The composer is a Say line with a Field; its words are durable drafts.
+// The composer is the kit's Composer, its keys @yaks/ux's; its words are
+// durable drafts.
 import type { Bundle, Comp } from '@yaks/graph'
 import {
   Button,
   Combobox,
   comboboxAttrs,
-  Field,
+  Composer as Box,
   Notes,
-  Say,
   Time,
 } from '@yaks/ui'
+import { sends } from '@yaks/ux/composer'
 import { drafts, useDraft } from '@yaks/draft/input'
 import { commentHost } from './comment-host.ts'
 import { type Branch, branches, type CommentRow, writers } from './comments.ts'
@@ -130,7 +131,7 @@ export let Composer = ({
   }))
   let active = Math.min(pick, options.length - 1)
   let key = (e: KeyboardEvent) => {
-    if (e.key == 'Enter' && !e.shiftKey) {
+    if (sends(e)) {
       e.preventDefault()
       post()
       return
@@ -166,18 +167,18 @@ export let Composer = ({
         onChoose={(value) => put(`:${value} `)}
         onDismiss={() => dismiss(true)}
       />
-      <Say
+      <Box
+        as='form'
         onSubmit={(e: Event) => {
           e.preventDefault()
           post()
         }}
       >
-        <Field
+        <Box.Field
           lines
           elRef={box}
           {...comboboxAttrs(list, options, active)}
           data-eid={eid}
-          rows={1}
           onInput={(e: InputEvent) => {
             let el = e.currentTarget as HTMLTextAreaElement
             sync(el)
@@ -189,8 +190,8 @@ export let Composer = ({
             (replyTo ? 'reply…' : prompt(host.get(eid), entry, model))}
           onKeyDown={key}
         />
-        <Button type='submit' disabled={!line.trim()}>{submit}</Button>
-      </Say>
+        <Box.Send type='submit' disabled={!line.trim()}>{submit}</Box.Send>
+      </Box>
     </>
   )
 }

@@ -18,7 +18,7 @@
 
 import { groupBy } from '@yaks/fp'
 import { createElement as h, type JSX, useRef } from 'react'
-import { Button, Field, Pairs, Rows, Say, Value } from '@yaks/ui'
+import { Button, Composer, Pairs, Rows, Value } from '@yaks/ui'
 import type { Bundle, Io, Props, View } from './host.ts'
 import { chip, relations } from './schema.ts'
 import { Grid } from './grid.ts'
@@ -83,25 +83,24 @@ let Link = ({ e, io }: { e: Bundle; io: Io }) => {
     }])
   }
   return h(
-    Say,
-    { onSubmit: send },
+    Composer,
+    { as: 'form', onSubmit: send },
     h(
-      'select',
+      Composer.Choice,
       {
-        ref: rel,
-        className: 'Edit Edit-fit',
+        elRef: rel,
         name: 'relation',
         'aria-label': 'relation',
       },
       rels.map((r) => h('option', { key: r, value: r }, r)),
     ),
-    h(Field, {
+    h(Composer.Field, {
       elRef: to,
       name: 'to',
       'aria-label': 'to',
       placeholder: 'to: an id, T-12',
     }),
-    h(Button, { type: 'submit', mod: 'add' }, '+ edge'),
+    h(Composer.Send, { type: 'submit', mod: 'add' }, '+ edge'),
   )
 }
 

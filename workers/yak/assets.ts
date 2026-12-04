@@ -296,6 +296,11 @@ export let ASSETS: Asset[] = [
   // A form the browser sends shows it is sending (pages.ts `documented`).
   { name: '_sending.js', bundle: of('@yaks/ux/sending'), named: true },
   {
+    name: '_composer.js',
+    bundle: of('@yaks/ux/composer-browser'),
+    named: true,
+  },
+  {
     name: '_image-fallback.js',
     bundle: of('@yaks/ux/image-fallback'),
     named: true,

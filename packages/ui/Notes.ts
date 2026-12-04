@@ -1,7 +1,7 @@
 /**
  * Notes left on something, under its heading: each `Notes.Item` is its
  * `Text`, `Who` left it and `When`; a note seen to is `Item-done`. A new one
- * is typed on a `Say` line under them.
+ * is typed in a `Composer` under them.
  *
  * @module
  */
@@ -10,9 +10,7 @@ import type { Sheet } from '@yaks/tui/theme'
 import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
-import { Button } from './Button.ts'
-import { Field } from './Field.ts'
-import { Say } from './Say.ts'
+import { Composer } from './Composer.ts'
 
 /** Notes. */
 export let Notes:
@@ -82,15 +80,15 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Notes, and a Say line',
+    'Notes, and a composer',
     h(
       Notes,
       {},
       h(
-        Say,
-        {},
-        h(Field, { value: '', placeholder: 'a note…' }),
-        h(Button, { type: 'submit' }, 'note'),
+        Composer,
+        { as: 'form' },
+        h(Composer.Field, { value: '', placeholder: 'a note…' }),
+        h(Composer.Send, { type: 'submit' }, 'note'),
       ),
     ),
   ],

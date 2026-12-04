@@ -18,9 +18,9 @@ import { datedRows } from '@yaks/ux/conversation'
 import type { IconNode } from 'lucide'
 import { Badge } from '@yaks/ui/Badge'
 import { Button } from '@yaks/ui/Button'
+import { Composer } from '@yaks/ui/Composer'
 import { Dock } from '@yaks/ui/Dock'
 import { Dot } from '@yaks/ui/Dot'
-import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { Identity } from '@yaks/ui/Identity'
@@ -34,7 +34,7 @@ import ChevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 import Users from 'lucide/dist/esm/icons/users.mjs'
 import type { Befriended, FriendMessage } from './account-rows.ts'
 import { appTile } from './app-tile.ts'
-import { empty, said, send } from './page-parts.ts'
+import { empty, said } from './page-parts.ts'
 import { activityOf, online, seenWords } from './presence.ts'
 import { possessive } from '@yaks/text'
 
@@ -209,9 +209,9 @@ let asking = () =>
     { className: 'Dock_Ask', 'data-friend-ask': '' },
     h(Form.Label, { for: 'dock-friend-email' }, 'Add a friend'),
     h(
-      'div',
-      { className: 'Dock_Line' },
-      h(Field, {
+      Composer,
+      null,
+      h(Composer.Field, {
         id: 'dock-friend-email',
         name: 'email',
         type: 'email',
@@ -220,7 +220,7 @@ let asking = () =>
         spellcheck: 'false',
         placeholder: 'Their yaks.app email',
       }),
-      send('Ask'),
+      h(Composer.Send, { type: 'submit' }, 'Ask'),
     ),
     said(),
   )
@@ -391,25 +391,24 @@ let conversation = (
       Dock.Foot,
       null,
       h(
-        Form,
+        Composer,
         {
-          className: 'Dock_Say',
+          as: 'form',
           'data-friend-message': f.person,
           // Each friend's own box, so a draft never moves to another.
           'data-key': f.person,
         },
-        h(Field, {
+        h(Composer.Field, {
           lines: true,
           id: 'dock-say',
           name: 'say',
-          rows: 1,
           maxlength: 4000,
           required: true,
           enterkeyhint: 'send',
           placeholder: `Message ${f.name}`,
           'aria-label': `Message ${f.name}`,
         }),
-        send('Send'),
+        h(Composer.Send, { type: 'submit' }, 'Send'),
         said(),
       ),
     ),

@@ -185,25 +185,23 @@ export let Ask = (
             h(Filed, { ...f, remove: { onClick: () => onRemove(i) } })
           ),
         ),
-      ],
-      tools: [
-        h(
-          Composer.Attach,
-          { title: 'Choose, paste, or drop images or documents to attach' },
-          h(Icon, { of: icons.plus }),
-          'Add files',
-          h(Composer.File, {
-            type: 'file',
-            name: 'file',
-            multiple: true,
-            onChange: (ev: Event) =>
-              onFiles?.([
-                ...(ev.currentTarget as HTMLInputElement).files ?? [],
-              ]),
-          }),
-        ),
         h(Drop.Said, { role: 'status' }, left),
       ],
+      tools: h(
+        Composer.Attach,
+        { title: 'Add files: choose, paste, or drop images or documents' },
+        h(Icon, { of: icons.plus }),
+        h(Composer.Name, null, 'Add files'),
+        h(Composer.File, {
+          type: 'file',
+          name: 'file',
+          multiple: true,
+          onChange: (ev: Event) =>
+            onFiles?.([
+              ...(ev.currentTarget as HTMLInputElement).files ?? [],
+            ]),
+        }),
+      ),
       // Shown where the browser can stream microphone audio.
       beside: h(
         Composer.Voice,
@@ -214,7 +212,7 @@ export let Ask = (
           title: 'Start a voice call',
         },
         h(Icon, { of: icons.mic }),
-        h('span', null, 'Voice'),
+        h(Composer.Name, null, 'Voice'),
       ),
     },
     h(Form.Hidden, { name: 'request', value: request }),

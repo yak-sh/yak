@@ -74,7 +74,6 @@ import * as prop from './Prop.ts'
 import * as quote from './Quote.ts'
 import * as report from './Report.ts'
 import * as rows from './Rows.ts'
-import * as say from './Say.ts'
 import * as save from './Save.ts'
 import * as section from './Section.ts'
 import * as stack from './Stack.ts'
@@ -155,7 +154,7 @@ let modules = {
     ErrorNotice: errorNotice,
     Choices: choices,
     Edit: edit,
-    Say: say,
+    Composer: composer,
     Save: save,
     Menu: menu,
     Prop: prop,
@@ -185,7 +184,6 @@ let modules = {
     Attachments: attachments,
     Annotated: annotated,
     Preview: preview,
-    Composer: composer,
     Popover: popover,
     Skip: skip,
 

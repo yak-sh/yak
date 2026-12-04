@@ -1780,7 +1780,7 @@ a[data-ref]:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--half-gap);
   /* The composer occupies its own row beneath model selection. */
-  & > .Say {
+  & > .Composer {
     grid-column: 1 / -1;
   }
 }

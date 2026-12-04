@@ -324,6 +324,10 @@ ${
       ? `<script type="module" src="${module('_sending.js')}"></script>`
       : ''
   }${
+    main.includes('Composer_Field')
+      ? `<script type="module" src="${module('_composer.js')}"></script>`
+      : ''
+  }${
     framed || /data-menu|data-pane|[ <]popover[ =]|<dialog/.test(main)
       ? `<script type="module" src="${module('_overlays.js')}"></script>`
       : ''

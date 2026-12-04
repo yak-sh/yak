@@ -10,19 +10,64 @@
   object-fit: contain;
   pointer-events: none;
 }
+/* One row: the field takes the width, a choice before it if one is needed,
+   and what sends it (Send, or Tools holding it) at its end, on the field's
+   last line as it grows. What else comes before the field runs the row's
+   width above it. The field on one line, the choice and every press in the
+   row are one height (--composer-line), so they line up by construction in
+   every skin. The columns have no gap, so an empty choice column takes no
+   room; the parts beside the field keep their distance with a margin. */
 .Composer {
+  --composer-line: max(var(--control-height, 2.25rem), var(--tap, 0px));
+  --composer-gap: .5rem;
   display: grid;
-  gap: .5rem;
-  padding: .5rem;
-  border: 1px solid var(--border2);
-  border-radius: 1rem;
-  background: var(--card);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--composer-gap) 0;
+  margin: 0;
+  min-width: 0;
 }
-.Composer_Field {
+.Composer > * {
+  grid-column: 1 / -1;
+}
+.Composer > .Composer_Choice {
+  grid-column: 1;
+  margin-inline-end: var(--composer-gap);
+}
+.Composer > .Composer_Field {
+  grid-column: 2;
+}
+.Composer > .Composer_Field ~ :is(.Composer_Tools, .Composer_Send) {
+  grid-column: 3;
+  margin-inline-start: var(--composer-gap);
+}
+/* One line tall, growing with each line typed up to its ceiling, where it
+   scrolls. Its padding leaves one line no taller than the row, so the
+   row's height holds it. */
+.Composer > .Composer_Field {
+  box-sizing: border-box;
   width: 100%;
-  min-height: calc(var(--control-height, 2rem) * 1.5);
-  max-height: calc(var(--viewport-height, 100dvh) * .4);
+  height: auto;
+  min-height: var(--composer-line);
+  max-height: min(16rem, calc(var(--viewport-height, 100dvh) * .4));
+  margin: 0;
+  field-sizing: content;
   resize: none;
+}
+.Composer > textarea.Composer_Field {
+  padding-block: max(0px, calc((var(--composer-line) - 1lh) / 2 - 2px));
+  overflow-y: auto;
+}
+.Composer > .Composer_Choice {
+  box-sizing: border-box;
+  height: var(--composer-line);
+  width: auto;
+}
+.Composer :is(.Composer_Send, .Composer_Stop, .Composer_Voice, .Composer_Attach) {
+  box-sizing: border-box;
+  height: var(--composer-line);
+  min-height: var(--composer-line);
+  margin: 0;
 }
 /* iOS zooms the page into a field whose words are under 16px. */
 @media (pointer: coarse) {
@@ -32,23 +77,37 @@
 }
 .Composer_Tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: .5rem;
+  gap: .25rem;
 }
-.Composer_Attach {
+/* Attach and Voice are icons, square and as tall as Send; each says what
+   it is in a Name only a screen reader reads, and in its title. */
+.Composer_Attach,
+.Composer_Voice {
+  box-sizing: border-box;
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: .35em;
+  justify-content: center;
+  inline-size: var(--composer-line);
+  min-inline-size: 0;
+  padding: 0;
   color: var(--muted);
-  font-size: var(--small);
   cursor: pointer;
 }
 @media (hover: hover) and (pointer: fine) {
-  .Composer_Attach:hover {
+  .Composer_Attach:hover,
+  .Composer_Voice:hover {
     color: var(--text);
   }
+}
+.Composer_Name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .Composer_File {
   position: absolute;
@@ -57,17 +116,9 @@
   opacity: 0;
 }
 .Composer_Attach:focus-within {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-.Composer_Tools .Drop_Said {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.Composer_Stop,
-.Composer_Send {
-  margin-left: auto;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius, .25rem);
 }
 .Composer_Stop {
   display: none;
@@ -114,9 +165,6 @@
 
 .Composer[data-busy] .Composer_Stop {
   display: inline-flex;
-}
-.Composer[data-busy] .Composer_Send {
-  margin-left: 0;
 }
 
 /* Where the form rides over what scrolls under it, it covers that with the

@@ -13,8 +13,8 @@
  */
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Button } from '@yaks/ui/Button'
+import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
-import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Group } from '@yaks/ui/Group'
 import { Icon } from '@yaks/ui/Icon'
@@ -167,19 +167,17 @@ let asking = (space: string) =>
       h(Form.Hidden, { name: 'page', value: managePath('new', space) }),
       h(Form.Hidden, { name: 'new_app', value: '1' }),
       h(
-        'p',
+        Composer,
         null,
-        h(Field, {
-          className: 'Desk_Words',
+        h(Composer.Field, {
           placeholder: 'Describe the app you need…',
           lines: true,
           name: 'say',
-          rows: 3,
           required: true,
           'aria-label': 'What do you want to build?',
         }),
+        h(Composer.Send, { type: 'submit' }, 'Build an app'),
       ),
-      h(Button, { mod: 'go', type: 'submit' }, 'Build an app'),
     ),
   )
 

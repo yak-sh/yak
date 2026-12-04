@@ -33,6 +33,7 @@ import { mint } from '@yaks/graph'
 import { morph, PAGE } from '@yaks/ui/navigate'
 import { fit } from '@yaks/ux/conversation'
 import { type Anchored, anchored } from '@yaks/ux/anchored'
+import { composing } from '@yaks/ux/composer'
 import {
   accountWords,
   FRIEND_MESSAGES,
@@ -271,18 +272,6 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
-  // Enter sends; Shift+Enter starts a new line.
-  let key = (e: KeyboardEvent) => {
-    let t = e.target as HTMLElement
-    if (
-      e.key == 'Enter' && !e.shiftKey && !e.isComposing &&
-      t.matches?.('[data-friend-message] textarea')
-    ) {
-      e.preventDefault()
-      t.closest('form')?.requestSubmit()
-    }
-  }
-
   let toggled = (e: Event) => {
     let was = opened
     opened = (e as ToggleEvent).newState == 'open'
@@ -312,9 +301,9 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
       draw()
     }),
   ]
+  composing(doc)
   root.addEventListener('click', click)
   root.addEventListener('submit', submit)
-  root.addEventListener('keydown', key)
   panel()?.addEventListener('toggle', toggled)
   win?.addEventListener('popstate', popped)
   let page = () => draw()
@@ -325,7 +314,6 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     doc.removeEventListener(PAGE, page)
     root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
-    root.removeEventListener('keydown', key)
     panel()?.removeEventListener('toggle', toggled)
     win?.removeEventListener('popstate', popped)
     list?.held.stop()

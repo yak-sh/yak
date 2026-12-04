@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Button } from '@yaks/ui/Button'
+import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
 import { Empty } from '@yaks/ui/Empty'
 import { Field } from '@yaks/ui/Field'
@@ -314,6 +315,18 @@ let needsCard = (at: At, u: Update, where: ReactNode = null) => {
   )
 }
 
+// A box for a person's words and the button that sends them, on one row.
+let composer = (
+  field: { name: string; placeholder: string; [prop: string]: unknown },
+  label = 'Send',
+) =>
+  h(
+    Composer,
+    null,
+    h(Composer.Field, { lines: true, required: true, ...field }),
+    h(Composer.Send, { type: 'submit' }, label),
+  )
+
 // The last choice, always there: "Other", opened in place, a box for the
 // person's own words, which answer the question as theirs and reach the
 // Operator as the answer. A question with no choices asks for their words
@@ -322,15 +335,14 @@ let other = (at: At, u: Update) => {
   let box = form(
     at,
     [['choose', u.eid]],
-    h(Field, {
-      className: 'Update_Input',
-      lines: true,
-      name: 'choice',
-      required: true,
-      placeholder: 'Your own answer…',
-      'aria-label': 'Your own answer',
-    }),
-    h(Button, { mod: 'go', type: 'submit' }, 'Answer'),
+    composer(
+      {
+        name: 'choice',
+        placeholder: 'Your own answer…',
+        'aria-label': 'Your own answer',
+      },
+      'Answer',
+    ),
   )
   return u.choices?.length
     ? h(
@@ -354,15 +366,11 @@ let replying = (at: At, u: Update) =>
       form(
         at,
         [['reply', u.eid]],
-        h(Field, {
-          className: 'Update_Input',
-          lines: true,
+        composer({
           name: 'say',
-          required: true,
           'aria-label': `Your words to ${at.space.operator}`,
           placeholder: 'Write a follow-up…',
         }),
-        h(Button, { mod: 'go', type: 'submit' }, 'Send'),
       ),
     ),
   )
@@ -436,16 +444,12 @@ let messageCard = (
     form(
       at,
       [['message', friend]],
-      h(Field, {
-        className: 'Update_Input',
-        lines: true,
+      composer({
         name: 'say',
-        required: true,
         maxlength: 4000,
         'aria-label': `Your reply to ${name}`,
         placeholder: `Reply to ${name}…`,
       }),
-      h(Button, { mod: 'go', type: 'submit' }, 'Send'),
     ),
   )
 

@@ -9,6 +9,7 @@ import {
 import type { Bundle } from '@yaks/graph'
 import { Composer, ErrorNotice } from '@yaks/ui/parts'
 import { type Drafts, useDraft, useDrafts } from './host.ts'
+import { sends } from './composer.ts'
 
 /** What a box's owner gives it. Any other prop goes on its form, which
  * posts as it is where no script runs. */
@@ -164,7 +165,7 @@ export let Box = (
         onInput: (ev: Event) =>
           drafts.type(place, (ev.currentTarget as HTMLTextAreaElement).value),
         onKeyDown: (ev: KeyboardEvent) => {
-          if (ev.key != 'Enter' || ev.shiftKey || ev.isComposing) return
+          if (!sends(ev)) return
           ev.preventDefault()
           let form = (ev.currentTarget as HTMLTextAreaElement).form
           if (form?.requestSubmit) form.requestSubmit()

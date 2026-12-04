@@ -21,16 +21,16 @@ select.Field {
     border-color: var(--accent);
   }
 }
-/* A textarea fills its available width and grows from two controls' height
-   to its height limit, where it starts to scroll. */
+/* A textarea fills its available width and grows from one line, as tall as
+   a press beside it, to its height limit, where it starts to scroll. */
 textarea.Field {
   field-sizing: content;
   width: 100%;
   height: auto;
-  min-height: calc(var(--control-height) * 2);
+  min-height: var(--control-height);
   max-height: 60vh;
   overflow-y: auto;
-  padding-block: .5rem;
+  padding-block: max(0px, calc((var(--control-height) - 1lh) / 2 - 2px));
   resize: none;
   vertical-align: top;
 }

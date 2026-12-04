@@ -13,10 +13,10 @@
 import { Fragment, type JSX, type ReactNode, useRef, useState } from 'react'
 import {
   Button,
+  Composer as Box,
   Dot,
   Field,
   Rows,
-  Say,
   Section,
   Stamp,
   Tabs,
@@ -27,6 +27,7 @@ import { identityEid } from '@yaks/graph/identity'
 import type { Io } from '@yaks/inspect'
 import { Branches, Composer } from '@yaks/kernel/Comments'
 import { drafts, useDraft } from '@yaks/draft/input'
+import { sends } from '@yaks/ux/composer'
 import type { Row } from './reader.ts'
 import { lanes, type Search, type Thread } from './threads.ts'
 import { bundleOf, mark, show, useThread, useThreads } from './asks.ts'
@@ -59,31 +60,31 @@ export let NewConversation = ({ actor }: { actor: string }): JSX.Element => {
     setText('')
   }
   return (
-    <Say
+    <Box
+      as='form'
       aria-label='New conversation'
       onSubmit={(event: Event) => {
         event.preventDefault()
         post()
       }}
     >
-      <Field
+      <Box.Field
         lines
         elRef={input}
-        rows={1}
         aria-label='New conversation'
         placeholder='New conversation…'
         onInput={(event: Event) =>
           sync(event.currentTarget as HTMLTextAreaElement)}
         onKeyDown={(event: KeyboardEvent) => {
-          if (event.key != 'Enter' || event.shiftKey) return
+          if (!sends(event)) return
           event.preventDefault()
           post()
         }}
       />
-      <Button type='submit' disabled={!text.trim()}>
+      <Box.Send type='submit' disabled={!text.trim()}>
         Start conversation
-      </Button>
-    </Say>
+      </Box.Send>
+    </Box>
   )
 }
 

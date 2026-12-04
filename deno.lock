@@ -4913,6 +4913,7 @@
             "npm:@yaks/testing@0.2.30",
             "npm:@yaks/text@0.2.24",
             "npm:@yaks/ui@0.2.30",
+            "npm:@yaks/ux@0.2.23",
             "npm:@yaks/vocab@0.2.32",
             "npm:preact@10.29.7",
             "npm:react@19.3.0"
@@ -5960,6 +5961,7 @@
             "npm:@yaks/testing@0.2.30",
             "npm:@yaks/tools@0.2.30",
             "npm:@yaks/ui@0.2.30",
+            "npm:@yaks/ux@0.2.23",
             "npm:@yaks/vocab@0.2.32",
             "npm:linkedom@~0.18.12",
             "npm:preact@10.29.7",

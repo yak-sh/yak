@@ -20,7 +20,8 @@ import {
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Drafts } from '@yaks/draft'
 import { Markdown, MarkdownInline } from '@yaks/markdown'
-import { Button, Field, Gallery, Notes, Say, Section } from '@yaks/ui'
+import { Button, Composer, Field, Gallery, Notes, Section } from '@yaks/ui'
+import { sends } from '@yaks/ux/composer'
 import { answer, type Decision, type Shown } from './decision.ts'
 
 /** Where a custom answer waits, across every interface. */
@@ -176,16 +177,16 @@ export let DecisionForm = (
     // The last choice, always there: "Other", the person's own words.
     open && h('p', {}, `${d.choices.length + 1}. Other`),
     open && h(
-      Say,
+      Composer,
       {
+        as: 'form',
         onSubmit: (event: Event) => {
           event.preventDefault()
           send()
         },
       },
-      h(Field, {
+      h(Composer.Field, {
         lines: true,
-        rows: 2,
         value: text,
         caret,
         placeholder: 'Your own answer…',
@@ -196,14 +197,12 @@ export let DecisionForm = (
             (event.currentTarget as HTMLTextAreaElement).value,
           ),
         onKeyDown: (event: KeyboardEvent) => {
-          if (event.key != 'Enter' || event.shiftKey || event.isComposing) {
-            return
-          }
+          if (!sends(event)) return
           event.preventDefault()
           send()
         },
       }),
-      h(Button, {
+      h(Composer.Send, {
         type: 'submit',
         disabled: busy || !text.trim(),
       }, 'Answer'),

@@ -13,7 +13,8 @@ import { sessionFrames } from '../client.ts'
 import { mutate, myActor, uuid } from '../live.ts'
 import { catalog, type Provider, usingOf } from '../providers.ts'
 import type { Change, Ent } from '../types.ts'
-import { block, Field } from '@yaks/ui'
+import { block, Composer } from '@yaks/ui'
+import { sends } from '@yaks/ux/composer'
 import { Entity } from './Entity.tsx'
 import { liveBlocked, load, nativeUsing, providers } from './Run.tsx'
 import { useChatFor } from './useQuery.ts'
@@ -128,17 +129,25 @@ export let Starter = (
   }
   return (
     <Start>
-      <Field
-        lines
-        elRef={box}
-        rows={3}
-        placeholder={invite(e)}
-        onKeyDown={(event: KeyboardEvent) => {
-          if (event.key != 'Enter' || event.shiftKey) return
+      <Composer
+        as='form'
+        onSubmit={(event: Event) => {
           event.preventDefault()
           start()
         }}
-      />
+      >
+        <Composer.Field
+          lines
+          elRef={box}
+          placeholder={invite(e)}
+          onKeyDown={(event: KeyboardEvent) => {
+            if (!sends(event)) return
+            event.preventDefault()
+            start()
+          }}
+        />
+        <Composer.Send type='submit' disabled={!!state}>Start</Composer.Send>
+      </Composer>
       {state && <State>{state}</State>}
     </Start>
   )

@@ -25,7 +25,7 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react'
-import { Button, Field, Notes, Say, Section } from '@yaks/ui'
+import { Button, Composer, Notes, Section } from '@yaks/ui'
 import type { Bundle, Io } from './host.ts'
 import { comp, count, line, named, str } from './read.ts'
 import { rows } from './rows.ts'
@@ -200,9 +200,9 @@ let Line = ({ io, eid, subject, heading }: Said) => {
     write(io, key(eid, heading), note(eid, subject, heading, text))
   }
   return h(
-    Say,
-    { onSubmit: send },
-    h(Field, {
+    Composer,
+    { as: 'form', onSubmit: send },
+    h(Composer.Field, {
       elRef: field,
       name: 'note',
       'aria-label': `note on ${heading || subject}`,
@@ -214,7 +214,7 @@ let Line = ({ io, eid, subject, heading }: Said) => {
         }
       },
     }),
-    h(Button, { type: 'submit' }, 'note'),
+    h(Composer.Send, { type: 'submit' }, 'note'),
   )
 }
 

@@ -1,7 +1,24 @@
 /**
- * A message field, attachments and controls for sending it. It is a
- * gathering `Drop` (`Drop-gather`), lit as one while files are held `over`
- * it (`Drop-over`).
+ * Where a person writes something and sends it: one row, the field and the
+ * action that sends it at the row's end. Every input with an action is one:
+ * a chat, a reply, a comment, an answer, an email to ask by. A field of
+ * several lines (`lines`) is one line tall and grows with what is typed up
+ * to a ceiling, where it scrolls.
+ *
+ * Its field (`Composer.Field`) and, after it, either `Composer.Send` alone
+ * or `Composer.Tools` holding it share the row, with a `Composer.Choice`
+ * before the field where one is needed; anything else before the field
+ * (who the words go to, files held) runs the row's width above it, and
+ * anything after its action (what came of sending) below it. The field on
+ * one line, the choice and each press stand one height, so the row lines up
+ * in every skin. Tools besides Send are icons: `Composer.Attach` (a label
+ * around its `Composer.File`) and `Composer.Voice`, each naming itself in a
+ * `Composer.Name` that only a screen reader reads. Drawn `as='form'`, the
+ * composer is the form itself. How it behaves (Enter sends, Shift+Enter
+ * starts a line) is @yaks/ux/composer's.
+ *
+ * It is a gathering `Drop` (`Drop-gather`), lit as one while files are held
+ * `over` it (`Drop-over`).
  *
  * @module
  */
@@ -13,11 +30,18 @@ import type { Colors, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { Drop } from './Drop.ts'
 import { Field, type FieldProps } from './Field.ts'
+import { Icon } from './Icon.ts'
+// @ts-types="./lucide.d.ts"
+import plus from 'lucide/dist/esm/icons/plus.mjs'
+// @ts-types="./lucide.d.ts"
+import mic from 'lucide/dist/esm/icons/mic.mjs'
 import { Notice } from './Notice.ts'
 
 let Gather: Part = ({ over, ...p }) =>
   h(Drop, { ...p, mod: ['gather', over ? 'over' : ''] })
-let Send: Part = (p) => h(Button, { ...p, mod: 'go' })
+let Send: Part = (p) => h(Button, { ...p, mod: p.mod ?? 'go' })
+let Choice: Part = ({ as: _as, ...p }) => h(Field, { ...p, choose: true })
+let Voice: Part = (p) => h(Button, { ...p, mod: 'quiet' })
 
 /** A message field, attachments and controls for sending it. */
 export let Composer:
@@ -32,7 +56,9 @@ export let Composer:
     | 'Send'
     | 'Voice'
     | 'Status'
-    | 'To',
+    | 'To'
+    | 'Name'
+    | 'Choice',
     Part
   >
   & { Field: FunctionComponent<FieldProps> } = Object.assign(
@@ -44,9 +70,11 @@ export let Composer:
       File: Drop.File,
       Stop: Button,
       Send: Send,
-      Voice: Button,
+      Voice,
       Status: Notice,
       To: 'p',
+      Name: 'span',
+      Choice,
     }),
     {
       Field: el(Field, 'Composer_Field'),
@@ -54,19 +82,103 @@ export let Composer:
   )
 /** What this part presents. */
 export let description =
-  'A message field, attachments and controls for sending it.'
-/** The same parts in a terminal. */
+  'One row to write and send in: a field that grows from one line, its action at the right.'
+/** The same parts in a terminal: one row, the field taking what the
+ * tools leave. */
 export let sheet = (c: Colors): Sheet => ({
-  Composer: { col: true, gap: true },
+  Composer: { row: true, spaced: true },
+  Composer_Field: { grow: true },
   Composer_Tools: { row: true, spaced: true },
   Composer_Figure: { hidden: true },
   Composer_Status: { fg: c.muted },
   Composer_To: { fg: c.muted },
 })
-/** A complete example. */
+
+let attach = (n = 'Add files') =>
+  h(
+    Composer.Attach,
+    { title: n },
+    h(Icon, { of: plus }),
+    h(Composer.Name, {}, n),
+    h(Composer.File, { type: 'file', multiple: true }),
+  )
+let voice = h(
+  Composer.Voice,
+  { type: 'button', title: 'Start a voice call' },
+  h(Icon, { of: mic }),
+  h(Composer.Name, {}, 'Voice'),
+)
+let long =
+  'A reply that runs on: the field grows with each line typed\nlike this one,\nand this,\nuntil its ceiling, where it scrolls.'
+
+/** A reply, a chat with its tools, one grown, one line, one with a
+ * choice, one at work and addressed. */
 export let specimens = (): Specimen[] => [
   [
-    'Composer, variants',
+    'Composer',
+    h(
+      Composer,
+      { as: 'form' },
+      h(Composer.Field, { lines: true, placeholder: 'Reply to Graham…' }),
+      h(Composer.Send, { type: 'button' }, 'Send'),
+    ),
+  ],
+  [
+    'Composer, with files and voice',
+    h(
+      Composer,
+      { as: 'form' },
+      h(Composer.Field, { lines: true, placeholder: 'Message Elihu' }),
+      h(
+        Composer.Tools,
+        {},
+        attach(),
+        voice,
+        h(Composer.Send, { type: 'button' }, 'Send'),
+      ),
+    ),
+  ],
+  [
+    'Composer, grown',
+    h(
+      Composer,
+      { as: 'form' },
+      h(Composer.Field, {
+        lines: true,
+        value: long,
+        placeholder: 'Write a message',
+      }),
+      h(Composer.Send, { type: 'button' }, 'Send'),
+    ),
+  ],
+  [
+    'Composer, one line',
+    h(
+      Composer,
+      { as: 'form' },
+      h(Composer.Field, {
+        type: 'email',
+        placeholder: 'Their yaks.app email',
+      }),
+      h(Composer.Send, { type: 'button' }, 'Ask'),
+    ),
+  ],
+  [
+    'Composer, with a choice',
+    h(
+      Composer,
+      { as: 'form' },
+      h(
+        Composer.Choice,
+        { 'aria-label': 'Edge' },
+        h('option', { value: 'requires' }, 'requires'),
+      ),
+      h(Composer.Field, { placeholder: 'to (an id: T-12)' }),
+      h(Composer.Send, { type: 'button', mod: 'add' }, '+ edge'),
+    ),
+  ],
+  [
+    'Composer, at work and addressed',
     h(
       Composer.Form,
       { mod: 'inline' },
@@ -83,26 +195,12 @@ export let specimens = (): Specimen[] => [
         h(
           Composer.Tools,
           {},
+          attach(),
           h(Composer.Stop, { type: 'button' }, 'Stop'),
-          h(Composer.Voice, { type: 'button' }, 'Speak'),
           h(Composer.Send, { type: 'button' }, 'Send'),
         ),
       ),
       h(Composer.Status, {}, 'Your draft is kept.'),
-    ),
-  ],
-  [
-    'Composer',
-    h(
-      Composer,
-      {},
-      h(Composer.Field, { lines: true, placeholder: 'Write a message' }),
-      h(
-        Composer.Tools,
-        {},
-        h(Composer.Attach, {}, 'Add files', h(Composer.File, { type: 'file' })),
-        h(Composer.Send, { type: 'button' }, 'Send'),
-      ),
     ),
   ],
 ]

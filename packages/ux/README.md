@@ -948,6 +948,16 @@ takes `aria-busy="true"` until the next page replaces this one. A send a script
 prevents, one into another tab and a dialog's close are left to the page. A page
 restored by Back drops the mark.
 
+## Writing and sending
+
+A composer (@yaks/ui `Composer`) sends its form on Enter; Shift+Enter starts a
+new line, and the Enter that ends a composition (an IME, a phone's keyboard)
+only ends it. A part drawn in the browser asks `sends(event)` from
+`@yaks/ux/composer` of its own keys. A server-rendered page loads
+`@yaks/ux/composer-browser` once, which binds every `Composer_Field` it holds
+and every one a later page swaps in (`composing(document)`); a field whose own
+handler took the key is left to it. The field grows with its lines by CSS alone.
+
 ## Face tagger
 
 `bindFaceTagger(root, {store, api, photo, people, label, portrait})` from

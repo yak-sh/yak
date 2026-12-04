@@ -12,8 +12,8 @@
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { Badge } from '@yaks/ui/Badge'
 import { Button } from '@yaks/ui/Button'
+import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
-import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { IconButton } from '@yaks/ui/parts'
@@ -199,23 +199,23 @@ let askPart = (view: DashboardView, all: Suggestion[]) => {
       h('a', { href: view.chat }, 'Open the chat'),
     ),
     h(
-      Form,
+      Composer,
       {
+        as: 'form',
         className: 'Dash_AskForm',
         method: 'post',
         action: managePath('operator', slug),
         enctype: 'multipart/form-data',
       },
-      h(Field, {
+      h(Composer.Field, {
         lines: true,
         name: 'say',
-        rows: 2,
         required: true,
         className: 'Dash_AskBox',
         placeholder: `What should ${operator} do next?`,
         'aria-label': `Ask ${operator}`,
       }),
-      h(Button, { mod: 'go', type: 'submit' }, 'Send'),
+      h(Composer.Send, { type: 'submit' }, 'Send'),
     ),
     all.length
       ? h(

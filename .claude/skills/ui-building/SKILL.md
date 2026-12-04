@@ -64,12 +64,13 @@ Start by looking at what's built, on both shelves.
 The kit is how it looks. `yak ui` in a terminal, or `/ui` in a browser, shows
 every part in every variant; packages/ui/kit.ts lists them by group (Prose,
 Marks, Controls, Navigation, Lists, Page). A text box is `Field`, a dropdown is
-`Select`, a box and its send button on one line is `Say`, and a list of pickable
+`Select`, a box and its send button on one line is `Composer`, and a list of pickable
 rows is `Choices`.
 
 @yaks/ux is how it behaves, and its behavior lookup lists it. A chat or log that
 stays at the newest line is `Conversation`, the box under it that keeps its
-words through a reload is `Conversation.Box`, a form kept as a draft until its
+words through a reload is `Conversation.Box`, Enter sending a `Composer`'s
+words is `sends` from `@yaks/ux/composer`, a form kept as a draft until its
 save is answered is `Submit`, an edit shown at once and put back if refused is
 `useStoreEdit`, a value changed in place is `Edit`, and an upload is
 `bindUploads` drawing @yaks/ui's `Drop` (its `image` option for an icon or photo
@@ -95,7 +96,7 @@ kit's wins and browse's goes; where it doesn't, port it. A port is a refactor,
 not a copy: its look into a kit, its behavior into @yaks/ux, its data access
 behind the host's interface, its meaning into the domain package, and browse
 moves onto it in the same change. packages/kernel/Comments.tsx is one that made
-the trip: its composer is a kit `Say` holding a `Field`, its words are
+the trip: its composer is the kit's `Composer` holding a `Field`, its words are
 @yaks/draft drafts, and it lives with the comments it draws.
 
 ## Error messages
@@ -168,7 +169,7 @@ scroll itself: it takes its content's height, and only a frame a page puts
 around it gets a scroll area. In Chrome a box with `overflow: auto` and
 `overscroll-behavior: contain` holds the wheel even when nothing in it
 overflows, so a page drawing that part stops scrolling under the pointer. A part
-made of other parts holds them, the way `Say` holds a `Field` and a `Button`: an
+made of other parts holds them, the way `Composer` holds a `Field` and a `Button`: an
 `input` a part styles itself is a second text box beside `Field`, with its own
 look in both hosts. A part that is another part is drawn as it, never by writing
 its class: a report is a card (`block(Card, 'Report', …)`), copy's button a
@@ -183,6 +184,16 @@ one would be a sliver, and only a textarea sized on purpose, like an editor that
 fills its pane, sets its own height. Jeff, 2026-10-30: "can all typical
 textareas be made `field-sizing: content;`? put this in the ui skill or
 something; i always have to ask."
+
+Every input with an action (a chat, a reply, a comment, an answer, a line to
+add by) is the kit's `Composer`: the field one line tall and growing, the
+choice before it if any, its button (or icon tools and the button) to its
+right, all one height so they line up. Its keys (Enter sends, Shift+Enter
+starts a line) are @yaks/ux/composer's; a page drawn on the server gets them
+from `composer-browser`. Never lay out a field and its button by hand. Jeff,
+2026-12-04: "in general, throughout the ui, multi-line inputs can always be a
+single line textarea with the action button to the right. auto-growing with
+newlines. just like the friend chat"
 
 Colors are **roles**, not hues: `--positive`, `--negative`, `--number`,
 `--time`, `--link`, `--accent`, `--heading` and the rest of `Colors` in

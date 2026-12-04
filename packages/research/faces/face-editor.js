@@ -5,7 +5,7 @@ import {
   Card,
   Choices,
   Combobox,
-  Field,
+  Composer,
   IconButton,
   Surface,
 } from '@yaks/ui/parts'
@@ -556,21 +556,36 @@ export function FaceEditor({
       'section',
       { className: 'FaceReview_Naming', 'aria-label': 'Face notes' },
       h('h3', null, group ? 'Group notes' : 'Face notes'),
-      h(Field, {
-        lines: true,
-        rows: 2,
-        'aria-label': group ? 'Group note' : 'Face note',
-        placeholder: 'Add a clue or a question…',
-        value: draft,
-        onInput: (event) => setNote(event.currentTarget.value),
-      }),
-      button(unassigned ? 'Leave unknown and save note' : 'Save note', () => {
-        void saveNote(noteId, draft.trim(), noted?.face_note?.text).then(
-          (saved) => {
-            if (saved) setNote(undefined)
+      h(
+        Composer,
+        {
+          as: 'form',
+          onSubmit: (event) => {
+            event.preventDefault()
+            if (busy || draft.trim() === (noted?.face_note?.text ?? '')) return
+            void saveNote(noteId, draft.trim(), noted?.face_note?.text).then(
+              (saved) => {
+                if (saved) setNote(undefined)
+              },
+            )
           },
-        )
-      }, busy || draft.trim() === (noted?.face_note?.text ?? '')),
+        },
+        h(Composer.Field, {
+          lines: true,
+          'aria-label': group ? 'Group note' : 'Face note',
+          placeholder: 'Add a clue or a question…',
+          value: draft,
+          onInput: (event) => setNote(event.currentTarget.value),
+        }),
+        h(
+          Composer.Send,
+          {
+            type: 'submit',
+            disabled: busy || draft.trim() === (noted?.face_note?.text ?? ''),
+          },
+          unassigned ? 'Leave unknown and save note' : 'Save note',
+        ),
+      ),
     ),
   )
 }

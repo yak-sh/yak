@@ -1,5 +1,14 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Button, Card, Field, Form, Group, Modal, Select } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Composer,
+  Field,
+  Form,
+  Group,
+  Modal,
+  Select,
+} from '@yaks/ui/parts'
 import {
   type Billing,
   type Contract,
@@ -90,15 +99,19 @@ export let contactCard = (
           { for: 'contract-message' },
           `Send a request to ${providerName}`,
         ),
-        h(Field, {
-          id: 'contract-message',
-          lines: true,
-          name: 'message',
-          placeholder: '',
-          required: true,
-        }),
+        h(
+          Composer,
+          null,
+          h(Composer.Field, {
+            id: 'contract-message',
+            lines: true,
+            name: 'message',
+            placeholder: 'What you need, and by when',
+            required: true,
+          }),
+          h(Composer.Send, { type: 'submit' }, 'Send request'),
+        ),
       ]),
-      h(Button, { type: 'submit' }, 'Send request'),
     ),
   ])
 }

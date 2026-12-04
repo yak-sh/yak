@@ -613,11 +613,6 @@
   .Desk_Ask {
     margin: 0;
   }
-  .Desk_Words {
-    width: 100%;
-    min-height: 4.5rem;
-    resize: vertical;
-  }
   @media (min-width: 1100px) {
     .Desk_Options {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -951,27 +946,9 @@
     gap: .4rem;
   }
   .Dash_AskForm {
-    display: flex;
-    gap: .5rem;
-    align-items: flex-end;
     margin: 0 0 .6rem;
   }
-  .Dash_AskBox {
-    flex: 1;
-    min-height: 3rem;
-    resize: vertical;
-    font: inherit;
-    padding: .5rem .7rem;
-  }
   @media (max-width: 999px) {
-    .Dash_AskForm {
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-    .Dash_AskBox {
-      flex: 1 1 100%;
-      min-height: 5.5rem;
-    }
     .Dash_Suggests {
       flex-wrap: nowrap;
       overflow-x: auto;
@@ -1321,10 +1298,6 @@
   .Update_Reply .Update_Form {
     display: grid;
     gap: .5rem;
-    justify-items: end;
-  }
-  .Update_Input {
-    width: 100%;
   }
   .Update_Status {
     font-size: var(--fine);
@@ -1873,22 +1846,6 @@
   .Dock_Ask {
     display: grid;
     gap: .35rem;
-  }
-  .Dock_Line,
-  .Dock_Say {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: .5rem;
-  }
-  .Dock_Say > .Form_Hint {
-    grid-column: 1 / -1;
-  }
-  .Dock_Say textarea {
-    min-height: var(--control-height, 2.25rem);
-    max-height: 8rem;
-    field-sizing: content;
-    resize: none;
   }
   .Friend_Avatar {
     position: relative;
