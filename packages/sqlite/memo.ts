@@ -1068,13 +1068,15 @@ export let memoized = (
   }
   // What one bundle of a patch leaves an entity holding, from what it held
   // (`null`: nothing) and the spine the patch minted or numbered for it.
+  // Memory owns both snapshots. A patch replaces each changed component
+  // and reads copy the values they hand out, so untouched values can be shared.
   let fold = (
     base: Bundle | null,
     b: Bundle,
     mint?: Entity,
   ): Bundle | null | typeof LOST => {
     let out = base
-      ? structuredClone(base)
+      ? { ...base }
       : mint
       ? { entity: { eid: b.entity.eid } }
       : null
@@ -1414,7 +1416,7 @@ export let memoized = (
           (!c.dirty.has(eid) ? k.part.get(eid) : undefined)
         let b = k.afterPart.has(eid) ? k.after.get(eid) : k.held.get(eid)
         return names && b && b !== LOST
-          ? [[eid, { names: new Set(names), b: structuredClone(b) }] as const]
+          ? [[eid, { names: new Set(names), b }] as const]
           : []
       }))
       // What each held before, taken before the write lets it go.
