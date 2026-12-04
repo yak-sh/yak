@@ -46,10 +46,11 @@ Worker in front of a container running native esbuild; its image is
 the image when its inputs change. Sibling preparation runs concurrently with the
 kernel bundle. Dependencies must finish successfully before the kernel upload
 begins; a failure waits for the other work and refuses the kernel upload.
-`yak-site` (`public-serving/`) deploys before the kernel. It serves eligible
-anonymous app pages, documentation, and immutable release files. The kernel
-keeps access checks for its file requests. Its Purger sends directory
-invalidations to both Site caches under one account quota.
+`yak-site` (`public-serving/`) deploys before the kernel, beside the other
+dependencies and the Store and Builder hosts. It serves eligible anonymous app
+pages, documentation, and immutable release files. The kernel keeps access
+checks for its file requests. Its Purger sends directory invalidations to both
+Site caches under one account quota.
 
 For anonymous app pages and addressed release files, the front gives Site 60 ms
 before starting the kernel read. The first response goes to the visitor, and
@@ -136,7 +137,8 @@ hibernates, with up to 30 minutes for active Operator turns. A restarted Builder
 resumes checkpointed work.
 
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
-Each host uploads only when its bundle or configuration changes. The kernel,
+Each host bundles beside the kernel and uploads only when its bundle or
+configuration changes; the two upload together, before the kernel. The kernel,
 Site, query Worker, and front use the same owners on their next upload. Check an
 affected Store's `running.version.id` from `store_inspect` against the deployed
 version of its Store host in Cloudflare.

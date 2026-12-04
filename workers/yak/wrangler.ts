@@ -431,12 +431,11 @@ export let runWrangler = async (
 ): Promise<number> => {
   let all = siblings(argv)
   let downstream = all.filter((args) => [QUERY, FRONT].includes(args.at(-1)!))
-  let site = all.find((args) => args.at(-1) == SITE)
   let completed = await Promise.allSettled(
     [
-      ...all.filter((args) => args != site && !downstream.includes(args)).map((
-        args,
-      ) => Promise.resolve().then(() => run(args, true))),
+      ...all.filter((args) => !downstream.includes(args)).map((args) =>
+        Promise.resolve().then(() => run(args, true))
+      ),
       Promise.resolve().then(prepare),
     ],
   )
@@ -444,8 +443,6 @@ export let runWrangler = async (
     if (result.status == 'rejected') throw result.reason
     if (typeof result.value == 'number' && result.value) return result.value
   }
-  let siteCode = site ? await run(site, true) : 0
-  if (siteCode) return siteCode
   let code = await run(
     (completed.at(-1) as PromiseFulfilledResult<string[]>).value,
   )
@@ -1296,8 +1293,39 @@ export let uploadSibling = async (
   return result
 }
 
+/** The Store and Builder hosts this kernel's serving bindings hand its
+ * objects to: none until a namespace's owner is its host. */
+let hostsOf = (argv: string[], owners: ObjectOwners): ObjectHost[] => {
+  let { name: kernel } = script(
+    io.readTextFileSync(join(dir, 'wrangler.toml')),
+    namedEnvironment(envs(argv)),
+  )
+  return (Object.keys(objectHosts) as ObjectHost[]).filter((kind) =>
+    kernel && owners[kind] == objectScript(kernel, kind)
+  )
+}
+
+/** A host's modules, bundled beside the kernel's. */
+let hostModules = async (kind: ObjectHost) => {
+  let output = scratch(dir, kind.toLowerCase() + '-')
+  try {
+    await timed(kind + ' modules', () =>
+      generated(kind + ' modules', [
+        join(dir, 'bundle.ts'),
+        output,
+        join(output, 'metafile.json'),
+        objectHosts[kind].entry,
+      ]))
+    return { kind, output }
+  } catch (error) {
+    io.removeSync(output, { recursive: true })
+    throw error
+  }
+}
+
+/** Deploy a host's bundled modules, unless what serves has the same. */
 let uploadObjectHost = async (
-  kind: ObjectHost,
+  { kind, output }: { kind: ObjectHost; output: string },
   argv: string[],
   owners: ObjectOwners,
   executor: string | undefined,
@@ -1307,25 +1335,14 @@ let uploadObjectHost = async (
   let text = io.readTextFileSync(path)
   let env = namedEnvironment(envs(argv))
   let { name: kernel } = script(text, env)
-  if (!kernel || owners[kind] != objectScript(kernel, kind)) return 0
-  let config = objectHostConfig(parse(text), env, kernel, kind, owners)
+  let config = objectHostConfig(parse(text), env, kernel!, kind, owners)
   if (executor && !env) {
     config.services.push({ binding: 'MODEL', service: executor })
   }
-  let output = scratch(dir, kind.toLowerCase() + '-')
-  let entryPoint = objectHosts[kind].entry
-  let meta = join(output, 'metafile.json')
-  let file: string | undefined
+  let entry = join(output, objectHosts[kind].entry.replace(/\.ts$/, '.js'))
+  let digest = inputsOf(stringify(config), [], contents(output, shipped))
+  let file = preparedConfig(path, config, { entry, output })
   try {
-    await generated(kind + ' modules', [
-      join(dir, 'bundle.ts'),
-      output,
-      meta,
-      entryPoint,
-    ])
-    let entry = join(output, entryPoint.replace(/\.ts$/, '.js'))
-    let digest = inputsOf(stringify(config), [], contents(output, shipped))
-    file = preparedConfig(path, config, { entry, output })
     let name = relative(dir, file)
     if (
       await sameServing(
@@ -1343,9 +1360,17 @@ let uploadObjectHost = async (
       siblingMessage(digest, commit),
     ], true)
   } finally {
-    if (file) io.removeSync(file)
-    io.removeSync(output, { recursive: true })
+    io.removeSync(file)
   }
+}
+
+/** Settle every lane, then throw the first failure. */
+let settled = async <T>(lanes: Promise<T>[]) => {
+  let done = await Promise.allSettled(lanes)
+  for (let result of done) {
+    if (result.status == 'rejected') throw result.reason
+  }
+  return done.map((result) => (result as PromiseFulfilledResult<T>).value)
 }
 
 // What Workers Builds pins to this Worker. Inherited by another Worker's
@@ -1867,7 +1892,10 @@ if (import.meta.main) {
       let named = argv.some((a) => /^(-c|--config)(=|$)/.test(a))
         ? Promise.resolve(undefined)
         : executor(argv)
-      let [built, served] = await Promise.allSettled([
+      // The Store and Builder hosts bundle beside the kernel: each bundle is
+      // a process of its own, and in turn they added half a minute to a deploy.
+      let hosts = Promise.allSettled(hostsOf(argv, current).map(hostModules))
+      let [built, served, made] = await Promise.allSettled([
         bundled(
           argv,
           (output, meta) =>
@@ -1884,10 +1912,31 @@ if (import.meta.main) {
           current,
         ),
         named,
+        hosts.then((lanes) => {
+          let outputs = lanes.flatMap((lane) =>
+            lane.status == 'fulfilled' ? [lane.value] : []
+          )
+          let failed = lanes.find((lane) => lane.status == 'rejected')
+          if (!failed) return outputs
+          for (let { output } of outputs) {
+            io.removeSync(output, { recursive: true })
+          }
+          throw failed.reason
+        }),
       ])
-      if (built.status == 'rejected') throw built.reason
+      let hosted = made.status == 'fulfilled' ? made.value : []
+      let dropHosts = () => {
+        for (let { output } of hosted) {
+          io.removeSync(output, { recursive: true })
+        }
+      }
+      if (built.status == 'rejected') {
+        dropHosts()
+        throw built.reason
+      }
       let bundle = built.value
       try {
+        if (made.status == 'rejected') throw made.reason
         if (served.status == 'rejected') throw served.reason
         let bound = modelBound(bundle.args, served.value)
         let composed = fronted(bound.args)
@@ -1896,6 +1945,7 @@ if (import.meta.main) {
           output: bundle.output,
           executor: served.value,
           owners: current,
+          hosts: hosted,
           graph: bundle.meta && !current.Store && !argv.includes('--dry-run')
             ? await graphDigest(dir, bundle.meta)
             : undefined,
@@ -1903,10 +1953,12 @@ if (import.meta.main) {
             composed.remove()
             bound.remove()
             bundle.remove()
+            dropHosts()
           },
         }
       } catch (error) {
         bundle.remove()
+        dropHosts()
         throw error
       }
     },
@@ -1921,33 +1973,41 @@ if (import.meta.main) {
         },
         async () => {
           let built = await bundle
-          for (let kind of Object.keys(built.owners) as ObjectHost[]) {
-            let code = await uploadObjectHost(
-              kind,
+          // The hosts go live before the kernel that hands them its objects;
+          // they deploy together, while the kernel's step is chosen and its
+          // browser modules are archived.
+          let [args, ...codes] = await settled<string[] | number>([
+            kernelStep(
               argv,
-              built.owners,
-              built.executor,
-              run,
-            )
-            if (code) throw new Error(`${kind} deploy failed with code ${code}`)
-          }
-          let args = await kernelStep(
-            argv,
-            built,
-            cloudflare,
-            dir,
-            built.owners.Store
-              ? undefined
-              : (serving) =>
-                pendingFixes((...args) => git(dir, ...args), serving),
-          )
-          if (
-            built.output && command(args) == 'deploy' &&
-            !args.includes('--dry-run')
-          ) {
-            await timed('Browser module archive', () => archiveScripts(args))
-          }
-          return args
+              built,
+              cloudflare,
+              dir,
+              built.owners.Store
+                ? undefined
+                : (serving) =>
+                  pendingFixes((...args) => git(dir, ...args), serving),
+            ).then(async (args) => {
+              if (
+                built.output && command(args) == 'deploy' &&
+                !args.includes('--dry-run')
+              ) {
+                await timed(
+                  'Browser module archive',
+                  () => archiveScripts(args),
+                )
+              }
+              return args
+            }),
+            ...built.hosts.map((host) =>
+              uploadObjectHost(host, argv, built.owners, built.executor, run)
+            ),
+          ])
+          built.hosts.forEach(({ kind }, i) => {
+            if (codes[i]) {
+              throw new Error(`${kind} deploy failed with code ${codes[i]}`)
+            }
+          })
+          return args as string[]
         },
       ),
     () => made.all,

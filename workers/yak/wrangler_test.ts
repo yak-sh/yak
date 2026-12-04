@@ -694,10 +694,10 @@ test("a sibling's images are its Dockerfiles and their build contexts", async ()
   await checkSiblingPreparation()
 })
 
-test('dependencies overlap, then the kernel and query Worker promote in order before the public gateway', async () => {
+test('dependencies and Site overlap, then the kernel and query Worker promote in order before the public gateway', async () => {
   let started: { args: string[]; unpinned?: boolean }[] = []
   let dependencies = siblings(['deploy', '--env', 'staging']).filter((args) =>
-    ![QUERY, FRONT, SITE].includes(args.at(-1)!)
+    ![QUERY, FRONT].includes(args.at(-1)!)
   )
   let waits = dependencies.map(() => Promise.withResolvers<number>())
   let kernel = Promise.withResolvers<number>(),
@@ -714,7 +714,7 @@ test('dependencies overlap, then the kernel and query Worker promote in order be
       querying.resolve()
       return query.promise
     }
-    return [FRONT, SITE].includes(args.at(-1)!)
+    return args.at(-1) == FRONT
       ? Promise.resolve(0)
       : waits[started.length - 1].promise
   })
@@ -733,18 +733,14 @@ test('dependencies overlap, then the kernel and query Worker promote in order be
     assertEquals(started.length, dependencies.length)
     waits.at(-1)!.resolve(0)
     await promoting.promise
-    assertEquals(started.length, dependencies.length + 2)
+    assertEquals(started.length, dependencies.length + 1)
     assertEquals(started[dependencies.length], {
-      args: ['deploy', '--env', 'staging', '-c', SITE],
-      unpinned: true,
-    })
-    assertEquals(started[dependencies.length + 1], {
       args: ['deploy', '--env', 'staging'],
       unpinned: undefined,
     })
     kernel.resolve(0)
     await querying.promise
-    assertEquals(started.length, dependencies.length + 3)
+    assertEquals(started.length, dependencies.length + 2)
     assertEquals(started.at(-1), {
       args: ['deploy', '--env', 'staging', '-c', QUERY],
       unpinned: true,
@@ -781,7 +777,7 @@ for (let failure of [7, Error('process wait failed')]) {
     })
     try {
       await Promise.resolve()
-      assertEquals(starts, SIBLINGS.length - 3)
+      assertEquals(starts, SIBLINGS.length - 2)
       assertEquals(ended, false)
       other.resolve(0)
       assertEquals(
