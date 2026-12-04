@@ -102,7 +102,7 @@ test('old releases and their previews use the kit and a guide with their own sty
 
   let opened = async (mount: string) => {
     let read = (path: string) => k.at(host, path)
-    let check = async (path: string) => {
+    let check = async (path: string, sheet: string) => {
       let page = await read(path)
       assertEquals(page.status, 200)
       let { document } = parseHTML(await page.text())
@@ -110,7 +110,7 @@ test('old releases and their previews use the kit and a guide with their own sty
       let [kit, local] = document.querySelectorAll('link[rel=stylesheet]')
       assertEquals(
         kit.getAttribute('href'),
-        `https://${host}/_app-controls.css`,
+        `https://${host}/${sheet}`,
       )
       assertEquals(local.getAttribute('media'), 'screen')
       let layer = new URL(local.getAttribute('href')!, `https://${host}`)
@@ -135,8 +135,11 @@ test('old releases and their previews use the kit and a guide with their own sty
       )
       return document
     }
-    await check(mount)
-    let guide = await check(mount + 'style-guide')
+    await check(mount, '_app-defaults.css')
+    let defaults = await read('/_app-defaults.css')
+    assertEquals(defaults.status, 200)
+    assertStringIncludes(await defaults.text(), '@layer yak-defaults {')
+    let guide = await check(mount + 'style-guide', '_app-controls.css')
     assert(guide.querySelector('#kit-specimens'))
     assert(guide.querySelector('#guide-light'))
     assert(guide.querySelector('#guide-dark'))

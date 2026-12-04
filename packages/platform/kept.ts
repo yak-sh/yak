@@ -380,7 +380,7 @@ export let cardTag = (eid: string): string => `card:${eid}`
 
 // Move the keys when the rendering or cache policy changes, so old entries
 // expire without being read.
-let PAGES = 10
+let PAGES = 11
 
 // What a key says of the session it is for.
 let heldBy = (session: string) => sha256(session).slice(0, 32)
@@ -391,8 +391,8 @@ let heldBy = (session: string) => sha256(session).slice(0, 32)
  * `session` keys a signed-in person's own copy of a page kept for strangers:
  * the digest of their session token, which only they hold, so nobody else's
  * request ever reads it, and a forged cookie names a key Site never filled. */
-/// pageAt('ada.yaks.app', '/menu/', '/menu/') -> 'https://site.invalid/@ada.yaks.app/menu/?g=10&mount=%2Fmenu%2F'
-/// pageAt('ada.yaks.app', '/menu/icon.png', '/menu/', undefined, '?v=r.&utm_source=x') -> 'https://site.invalid/@ada.yaks.app/menu/icon.png?g=10&mount=%2Fmenu%2F&search=%3Fv%3Dr.%26utm_source%3Dx'
+/// pageAt('ada.yaks.app', '/menu/', '/menu/') -> 'https://site.invalid/@ada.yaks.app/menu/?g=11&mount=%2Fmenu%2F'
+/// pageAt('ada.yaks.app', '/menu/icon.png', '/menu/', undefined, '?v=r.&utm_source=x') -> 'https://site.invalid/@ada.yaks.app/menu/icon.png?g=11&mount=%2Fmenu%2F&search=%3Fv%3Dr.%26utm_source%3Dx'
 export let pageAt = (
   host: string,
   path: string,
@@ -409,9 +409,9 @@ export let pageAt = (
     : ''
   return `https://site.invalid/@${encodeURIComponent(host)}${path}?g=${PAGES}${
     mount ? `&mount=${encodeURIComponent(mount)}` : ''
-  }${/(?:^|\/)style-guide(?:\.html|\/)?$/.test(path) ? '&guide=2' : ''}${
-    /\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''
-  }${session ? `&who=${heldBy(session)}` : ''}${
+  }${/\.html$/i.test(decoded(path) ?? path) ? '&page=clean' : ''}${
+    session ? `&who=${heldBy(session)}` : ''
+  }${
     read == 'query'
       ? `&q=${encodeURIComponent(search)}${version}`
       : read == 'vocab'

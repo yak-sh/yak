@@ -405,7 +405,9 @@ export let appGuideParts: string[] = [
 export let appGuide: Composition = { kits, theme: linen }
 
 /** The control paint shared by app pages and their style guides. */
-export let appStylesheet = async (): Promise<string> => {
+export let appStylesheet = async (
+  layer: 'yak-controls' | 'yak-defaults' = 'yak-controls',
+): Promise<string> => {
   let [each, native] = await Promise.all([
     sheets(appGuide),
     read(here('./app-controls.css')),
@@ -420,7 +422,8 @@ export let appStylesheet = async (): Promise<string> => {
     ':where([data-yak-kit])',
     ':where(:root, [data-yak-kit])',
   )
+  let buttonMin = layer == 'yak-defaults' ? 'auto' : 'initial'
   return `@layer yak-defaults, yak-app, yak-controls;
 @layer yak-defaults {\n${theme}\n}
-@layer yak-controls {\n${controls}\n}`
+@layer ${layer} {\n:root { --app-button-min: ${buttonMin}; }\n${controls}\n}`
 }

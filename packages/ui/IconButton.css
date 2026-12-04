@@ -7,7 +7,7 @@
 }
 :where([data-yak-kit]) .IconButton {
   --button-padding: 0;
-  inline-size: var(--button-size) !important;
+  inline-size: var(--button-size);
 }
 
 .IconButton_Label {
@@ -23,5 +23,5 @@
   background: var(--soft);
   color: var(--text);
   --button-fill: var(--soft);
-  --ink: var(--text);
+  --button-ink: var(--text);
 }

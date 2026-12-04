@@ -40,15 +40,17 @@ export let appStyleGuide = (
   ${style ?? '<link rel="stylesheet" href="./theme.css">'}
   <script defer src="${esc(examples)}"></script>
   <style data-yak-guide>
-    @layer yak-defaults {
-      body.KitGuide { color: var(--text); background: var(--bg); }
-    }
     html:has(body.KitGuide) { block-size: auto; overflow: visible; }
     html:has(#guide-light:checked) { color-scheme: light; }
     html:has(#guide-dark:checked) { color-scheme: dark; }
     body.KitGuide { display: block; position: static; block-size: auto; overflow: visible;
       box-sizing: border-box; margin: 0 auto; padding: var(--gap); font: var(--size)/1.5 var(--font);
-      max-width: 72rem; }
+      max-width: 72rem; color-scheme: inherit; color: CanvasText; background: Canvas; }
+    .KitGuide_Title,
+    #kit-specimens :is(.Catalog_Heading, .Catalog_Title, .Catalog_Sub, .Gallery_Caption) {
+      color: CanvasText;
+    }
+    #kit-specimens .Gallery_Stage { color: var(--text); }
     .KitGuide_Stage { display: block; position: static; block-size: auto; overflow: visible;
       box-sizing: border-box; margin-block: var(--gap); padding: var(--gap);
       border: 1px solid var(--border2); }
@@ -57,7 +59,7 @@ export let appStyleGuide = (
   </style>
 </head>
 <body class="KitGuide">
-  <h1>${esc(title)} style guide</h1>
+  <h1 class="KitGuide_Title">${esc(title)} style guide</h1>
   <p>${
     style == null
       ? 'Edit <code>theme.css</code> in the app’s draft and use this page to check the change.'

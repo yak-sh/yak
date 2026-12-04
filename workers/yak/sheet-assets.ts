@@ -19,6 +19,7 @@ import {
   APP_SPECIMENS_JS,
   appSpecimens,
 } from '@yaks/platform/app-starter'
+import { APP_DEFAULTS_CSS } from '@yaks/platform/routes'
 import {
   SKINS,
   skinSheet,
@@ -161,12 +162,14 @@ export let kit = async (): Promise<Asset[]> => {
   let css = filed(pieces.join('\n'))
   let buttons = await buttonStylesheet()
   let appControls = filed(await appStylesheet())
+  let appDefaults = filed(await appStylesheet('yak-defaults'))
   let guides = (await guide()).map(([name, sheet]) => {
     let body = filed(sheet)
     return { name, body: () => body }
   })
   return [
     { name: APP_CONTROLS_CSS.slice(1), body: () => appControls },
+    { name: APP_DEFAULTS_CSS.slice(1), body: () => appDefaults },
     { name: APP_SPECIMENS_JS.slice(1), body: appSpecimens },
     { name: '_button.css', body: () => buttons },
     { name: '_feedback.css', body: () => feedback },

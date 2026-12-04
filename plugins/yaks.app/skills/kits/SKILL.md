@@ -59,10 +59,11 @@ version):
 
 ## The app’s style guide
 
-Every app and its `style-guide` page load the shared kit. Plain buttons, fields,
-dialogs and popovers get the kit’s style. The platform puts app styles below the
-kit’s controls. Edit shared palette and type tokens in `theme.css` while viewing
-the guide in light and dark.
+Plain buttons, fields, dialogs and popovers get shared kit styles. The starters
+use `data-yak-kit` on `<html>` so kit controls take precedence over local CSS.
+Add it when migrating an older page from its existing control styles. Edit
+palette and type tokens in `theme.css` and check `style-guide` in light and
+dark.
 
 The guide renders the kit’s `specimens()`. For an app component, export
 `description` and `specimens()` beside the component. In the guide’s page

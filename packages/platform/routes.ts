@@ -674,11 +674,13 @@ export let OURS = '/_yaks'
 
 /** The kit stylesheet served at the root of an app's origin. */
 export let APP_CONTROLS_CSS = '/_app-controls.css'
+export let APP_DEFAULTS_CSS = '/_app-defaults.css'
 export let APP_SPECIMENS_JS = '/_app-specimens.js'
 export let APP_LAYER_CSS = '/_app-layer.css'
 
 export let APP_KIT_ASSETS = [
   APP_CONTROLS_CSS,
+  APP_DEFAULTS_CSS,
   APP_SPECIMENS_JS,
   APP_LAYER_CSS,
 ]

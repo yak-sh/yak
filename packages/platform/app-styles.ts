@@ -1,6 +1,11 @@
 import { decodeHTMLAttribute } from 'entities'
 import { esc } from './escape.ts'
-import { APP_CONTROLS_CSS, APP_KIT_ASSETS, APP_LAYER_CSS } from './routes.ts'
+import {
+  APP_CONTROLS_CSS,
+  APP_DEFAULTS_CSS,
+  APP_KIT_ASSETS,
+  APP_LAYER_CSS,
+} from './routes.ts'
 
 type Html = { html: boolean }
 type End = { before(s: string, options: Html): void }
@@ -83,8 +88,8 @@ export let layerSheet = (req: Request) => {
   )
 }
 
-/** Put the shared kit first and give the page's own sheets a lower layer.
- * Integrity-protected and external styles retain their own addresses. */
+/** Give older pages kit defaults. Pages that name the kit give its controls
+ * precedence over their own sheets. */
 export let appStyles = (
   page: Response,
   address: string,
@@ -93,20 +98,24 @@ export let appStyles = (
 ) => {
   let from = new URL(address)
   let base = from, based = false, inserted = false, scoped = false
-  let tags = styleTag(new URL(APP_CONTROLS_CSS, from).href).replace(
-    '<link ',
-    '<link data-yak-app-controls ',
-  )
+  let kit = APP_DEFAULTS_CSS
   let insert = (put: (s: string, o: Html) => void) => {
     if (inserted) return
     inserted = true
-    put(tags, raw)
+    put(
+      styleTag(new URL(kit, from).href).replace(
+        '<link ',
+        '<link data-yak-app-controls ',
+      ),
+      raw,
+    )
   }
   let policy = page.headers.has('content-security-policy')
   let inline: string | null = null
   return new HTMLRewriter()
     .on('html', {
       element: (el) => {
+        if (el.getAttribute('data-yak-kit') != null) kit = APP_CONTROLS_CSS
         el.setAttribute('data-yak-kit', '')
         scoped = true
       },
@@ -132,16 +141,23 @@ export let appStyles = (
     })
     .on(CSS_LINK, {
       element: (el) => {
-        insert((s, o) => el.before(s, o))
         let to = href(el, base)
-        if (!to) return
         if (
-          to.pathname == APP_CONTROLS_CSS &&
+          to?.pathname == APP_CONTROLS_CSS &&
           (to.origin == from.origin || to.origin == platformOrigin)
         ) {
-          el.remove()
+          if (!inserted || kit == APP_CONTROLS_CSS) {
+            kit = APP_CONTROLS_CSS
+            insert((s, o) => el.before(s, o))
+            el.remove()
+          } else {
+            // A linked kit also opts in when the page has no root marker.
+            el.setAttribute('href', esc(new URL(APP_CONTROLS_CSS, from).href))
+          }
           return
         }
+        insert((s, o) => el.before(s, o))
+        if (!to) return
         if (
           to.origin != from.origin || !to.pathname.startsWith(mount) ||
           APP_KIT_ASSETS.includes(to.pathname) ||

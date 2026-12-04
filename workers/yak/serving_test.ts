@@ -1822,7 +1822,7 @@ test('worker HTML carries its reporter without changing its page or headers', as
       let body = await page.text()
       let scripts = woven(body)
       assertEquals(scripts.length, 6)
-      assertStringIncludes(body, '/_app-controls.css"')
+      assertStringIncludes(body, '/_app-defaults.css"')
       assertEquals(body.split(`data-yak-at="${at}"`).length - 1, 6)
       assertStringIncludes(unwoven(body), html)
       // The worker's own policy still holds, and lets the platform's inline
