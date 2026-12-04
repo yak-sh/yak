@@ -108,3 +108,32 @@ test('a caller that waits runs the job before the alarm rings, and a ring joins 
     [0],
   ])
 })
+
+test('a job asked to start later waits for its alarm, unless a caller waits on it', async () => {
+  let time = clock()
+  let alarms: number[] = []
+  let arm = (at: number) => Promise.resolve(void alarms.push(at))
+  let calls: string[] = []
+  let deferred = () =>
+    job<string, Outcome>(
+      kept(),
+      'job',
+      arm,
+      (input) => (calls.push(input), Promise.resolve({ built: input })),
+      failed,
+      () => undefined,
+      { time, keep: 5000 },
+    )
+  let rung = deferred()
+  equal(await rung.ask('burst', 0, 3000), null)
+  equal([await rung.work(), calls], [3000, []])
+  await time.advance(3000)
+  equal([await rung.work(), calls], [8000, ['burst']])
+  let waited = deferred()
+  await waited.ask('preview', 0, 3000)
+  equal([await waited.ask('preview', 1000), calls], [
+    { built: 'preview' },
+    ['burst', 'preview'],
+  ])
+  equal(alarms, [3000, 6000])
+})

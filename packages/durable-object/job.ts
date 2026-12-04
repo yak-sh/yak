@@ -1,5 +1,6 @@
 /** A single, replayable job: run by a caller that waits for it, and by its
- * object's alarm, which takes it up after an interruption. @module */
+ * object's alarm, which takes it up after an interruption or, for one asked
+ * to start later, once that time comes. @module */
 import { type Clock, resolvers, system, waitFor } from '@yaks/fp'
 import type { Kv } from './ceiling.ts'
 
@@ -7,7 +8,10 @@ type Pending<I> = { input: I; attempts: number; next: number; reason?: string }
 type Finished<O> = { answer: O; expires: number }
 type State<I, O> = Pending<I> | Finished<O>
 type Job<I, O> = {
-  ask(input: I, wait: number): Promise<O | null>
+  /** Record the job, unless one stands, and wait up to `wait` for its
+   * answer, running it in this call. One nobody waits on starts in the
+   * alarm, `after` from now. */
+  ask(input: I, wait: number, after?: number): Promise<O | null>
   work(): Promise<number | null>
 }
 
@@ -35,7 +39,9 @@ export let job = <I, O extends object>(
     return expires
   }
 
-  let attempt = async () => {
+  // A caller waiting on the job starts it at once; only a retry's delay
+  // holds it back.
+  let attempt = async (waited: boolean) => {
     let state = current
     if (!state) return null
     if ('answer' in state) {
@@ -46,7 +52,7 @@ export let job = <I, O extends object>(
       return null
     }
     let { input, next, reason } = state
-    if (next > time.now()) return next
+    if (next > time.now() && !(waited && !state.attempts)) return next
     if (state.attempts >= attempts) {
       return finish(failed(input, reason ?? 'The job was interrupted.'))
     }
@@ -73,19 +79,27 @@ export let job = <I, O extends object>(
   // One run at a time in this instance: the alarm ringing while a waiting
   // caller runs the job joins that run rather than starting a second.
   let running: Promise<number | null> | undefined
-  let work = () =>
-    running ??= attempt().finally(() => {
+  let going = (waited: boolean) =>
+    running ??= attempt(waited).finally(() => {
       running = undefined
     })
+  let work = () => going(false)
+  // A waiting caller that finds the alarm's look at a job not yet due lets
+  // that look end, then runs the job itself.
+  let started = async () => {
+    await running
+    return going(true)
+  }
 
   let result = () => current && 'answer' in current ? current.answer : undefined
 
-  let ask = async (input: I, wait: number): Promise<O | null> => {
+  let ask = async (input: I, wait: number, after = 0): Promise<O | null> => {
     if (!current) {
       // Arm before recording. Once the alarm write answers, no other await
       // separates the check from the write of the job it will pick up.
-      await arm(time.now())
-      if (!current) save({ input, attempts: 0, next: time.now() })
+      let at = time.now() + after
+      await arm(at)
+      if (!current) save({ input, attempts: 0, next: at })
     }
     if (!wait) return result() ?? null
     // A caller that waits runs what is due itself, rather than waiting for
@@ -94,7 +108,7 @@ export let job = <I, O extends object>(
     let until = time.now() + wait
     let { promise: lapsed, resolve } = resolvers<void>()
     let cancel = time.after(wait, resolve)
-    await Promise.race([work(), lapsed]).finally(cancel)
+    await Promise.race([started(), lapsed]).finally(cancel)
     let left = Math.max(0, until - time.now())
     return result() ?? await waitFor(result, left, { clock: time, beat: 250 })
   }

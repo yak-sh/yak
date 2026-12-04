@@ -108,6 +108,7 @@ import {
   resets,
   scriptOf,
   seeding,
+  SETTLE,
   shows,
   starting,
   stateOf,
@@ -680,6 +681,7 @@ let prepare = async (
   ctx: Pick<Ctx, 'env' | 'clock'>,
   work: PreviewWork,
   deadline?: number,
+  after?: number,
 ): Promise<PreparedPreview | null> => {
   let { env } = ctx
   let objects = env.OUTLAST!
@@ -692,7 +694,7 @@ let prepare = async (
   let time = env.CLOCK ?? system
   let ask = (wait: number) =>
     retried(
-      () => objects.get(id).preparePreview(work, wait),
+      () => objects.get(id).preparePreview(work, wait, after),
       true,
       evicted,
       jittered(time),
@@ -771,9 +773,12 @@ let draftWork = async (
   return { d, work }
 }
 
-/** Start building the state a write left in a previewed draft, so the
- * preview after it finds the compile done or under way rather than starting
- * it. The build runs in Outlast's preview job, as a preview's does. */
+/** Start building the state a write left in a draft, so the preview after it
+ * finds the compile done or under way rather than starting it. The build runs
+ * in Outlast's preview job, as a preview's does, once the draft's writes
+ * settle (`SETTLE`): of a burst of writes only the last one's state is
+ * compiled, the others' jobs finding their draft moved on. A preview asking
+ * for the state sooner starts it then. */
 let building = async (
   env: Env,
   space: Space,
@@ -788,7 +793,7 @@ let building = async (
   let ctx = { env, dir, person }
   let { work } = await draftWork(ctx, space, app, of, link)
   if (await recorded(env, work.source)) return
-  await prepare(ctx, work, 0).catch((e) => {
+  await prepare(ctx, work, 0, SETTLE).catch((e) => {
     // A draft that does not build is said to the preview that asks for it.
     if (!(e instanceof CallError)) throw e
   })

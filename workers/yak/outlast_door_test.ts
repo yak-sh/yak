@@ -22,7 +22,7 @@ import { strip } from '@yaks/esbuild/strip'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { compiler } from './testing.ts'
 import { buildPreview } from './preview.ts'
-import { RECORD } from '@yaks/platform/preview'
+import { RECORD, SETTLE } from '@yaks/platform/preview'
 import { decode, META } from '@yaks/platform/release-index'
 import { apart } from './lib/hops.ts'
 import { crossed } from '../../packages/durable-object/testing.ts'
@@ -75,7 +75,8 @@ let outlasts = (
         invokeOperator: (target, key, asked) =>
           object.invokeOperator(target, key, asked),
         effect: (attempt) => object.effect(attempt),
-        preparePreview: (work, wait) => object.preparePreview(work, wait),
+        preparePreview: (work, wait, after) =>
+          object.preparePreview(work, wait, after),
         invoke: (target, key, asked) => {
           let send = () => object.invoke(target, key, asked)
           return invoke ? invoke(send, key) : send()
@@ -730,6 +731,85 @@ test('a write to a draft nobody previewed builds its state before its first prev
     let link = new URL(String(preview.value?.url))
     let page = await k.at(link.host, link.pathname)
     assertStringIncludes(await page.text(), '<h1>First</h1>')
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a burst of writes builds its draft once, after the last, and the preview after it compiles nothing', async () => {
+  let time = clock(Date.now())
+  let compiles = 0
+  let asks: string[] = []
+  let k = await fresh({}, (env) => {
+    outlasts(env, undefined, time)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: (work, wait, after) => {
+          if (wait) asks.push('branch' in work ? 'branch' : 'files')
+          return outlast.get(id).preparePreview(work, wait, after)
+        },
+      }),
+    }
+    let assets = env.ASSETS
+    env.ASSETS = {
+      fetch: (req) =>
+        new URL(req.url).pathname == '/_compiler/packages.json'
+          ? Promise.resolve(Response.json({}))
+          : assets.fetch(req),
+    }
+    env.ESBUILD = {
+      strip,
+      fetch: () =>
+        Promise.resolve(Response.json({
+          pages: { 'main.ts': `export {} // ${++compiles}` },
+          assets: {},
+          installed: [],
+          notes: [],
+          errors: [],
+        })),
+    }
+  })
+  try {
+    let space = unique('preview-burst')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let scope = { space, app: 'site' }
+    await k.settled()
+    let made = compiles
+    let first = await agent.answer('app_files', {
+      ...scope,
+      files: [
+        {
+          path: 'index.html',
+          content: '<script type="module" src="main.ts"></script>',
+        },
+        { path: 'main.ts', content: 'let n: number = 1' },
+      ],
+    })
+    let draft = String(first.value?.draft)
+    for (let n of [2, 3]) {
+      await agent.answer('app_files', {
+        ...scope,
+        draft,
+        path: 'main.ts',
+        content: `let n: number = ${n}`,
+      })
+    }
+    await k.settled()
+    assertEquals(compiles, made)
+    await time.advance(SETTLE)
+    await until(() => compiles == made + 1, { label: 'the last write built' })
+    let preview = await agent.answer('app_preview', {
+      ...scope,
+      draft,
+      screenshot: false,
+    })
+    assertEquals(preview.value?.draft, draft, preview.text)
+    assertEquals(compiles, made + 1)
+    assertEquals(asks.filter((a) => a == 'branch').length, 1)
   } finally {
     await k.stop()
   }

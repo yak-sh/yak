@@ -216,10 +216,11 @@ export class Outlast extends Durable {
   preparePreview(
     work: PreviewWork,
     wait: number,
+    after?: number,
   ): Promise<PreparedPreview | null> {
     return this.enter(
       'preparePreview',
-      async () => (await this.#preparing()).ask(work, wait),
+      async () => (await this.#preparing()).ask(work, wait, after),
     )
   }
 

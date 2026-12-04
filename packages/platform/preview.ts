@@ -348,6 +348,13 @@ export let stateOf = (
     )
   }`
 
+/** How long, in milliseconds, a write's build of the state it left waits for
+ * the next write to its draft before compiling. A script's writes land a
+ * second or two apart, and each build started at once compiled the whole app
+ * beside the others, nothing carried, slowing the last one, which the
+ * preview needs, fivefold (bug 8afb4151). */
+export let SETTLE = 3_000
+
 /** The worker a link's states run in, where one has a worker. */
 /// scriptOf('a1', 'd1') -> 'app-a1-preview-d1'
 export let scriptOf = (app: string, link: string): string =>

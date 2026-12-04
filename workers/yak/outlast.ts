@@ -67,6 +67,7 @@ export type Outlasts = {
     preparePreview(
       work: PreviewWork,
       wait: number,
+      after?: number,
     ): Promise<PreparedPreview | null>
   }
 }
