@@ -29,6 +29,7 @@ import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { durable } from './testing.ts'
 import { within } from './defects.ts'
 import { doorOf } from './door.ts'
+import { READS } from './directory-copy.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { grantEid, Store, type Time } from './graph.ts'
 import { visitEdge } from '@yaks/platform/visits'
@@ -1693,6 +1694,60 @@ test('a woken object serves the same app, and the same sockets', async () => {
   await heard(ws, 2)
   assertEquals(ws.sent.length, 2)
   assertEquals((ws.sent[1] as { id: string }).id, 'r')
+})
+
+test('a woken app checks inherited readers together and keeps their standing separate', async () => {
+  let reads: string[][] = []
+  let members: Record<string, 'owner' | 'viewer'> = {
+    [ADA]: 'owner',
+    [KIM]: 'viewer',
+  }
+  let directory = socketDirectory(APP, members)
+  let bindings = {
+    STORE: {
+      ...directory,
+      get: (id: Parameters<typeof directory.get>[0]) => {
+        let stub = directory.get(id)
+        return {
+          fetch: (request: Request) => {
+            let url = new URL(request.url)
+            if (url.pathname == READS) reads.push(url.searchParams.getAll('q'))
+            return stub.fetch(request)
+          },
+        }
+      },
+    },
+  }
+  let { ctx, store } = await recipe(bindings)
+  let sockets = await Promise.all([watcher(store), watcher(store, viewer)])
+  for (let [i, ws] of sockets.entries()) {
+    ctx.live.push(ws)
+    await store.webSocketMessage(
+      ws,
+      JSON.stringify({ subscribe: '.recipe', id: String(i) }),
+    )
+    await heard(ws)
+  }
+
+  delete members[KIM]
+  let woken = new Store(ctx, bindings)
+  let response = await within(
+    {},
+    {},
+    () => get(woken, '/query?q=.recipe', seated),
+  )
+  assertEquals(response.status, 200)
+  await response.body?.cancel()
+  await heard(sockets[0], 2)
+  assert(
+    reads.some((lines) =>
+      lines.some((q) => q.includes(`.member.person=${ADA}`)) &&
+      lines.some((q) => q.includes(`.member.person=${KIM}`))
+    ),
+  )
+  assertEquals(sockets[0].sent.at(-1)?.id, '0')
+  assertEquals(sockets[1].readyState, 2)
+  assertEquals(sockets[1].sent.length, 1)
 })
 
 // A wake plants what the platform ships before any door answers (`#sow`), so a

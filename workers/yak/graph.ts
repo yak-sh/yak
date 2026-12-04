@@ -489,7 +489,14 @@ import { type Relocating, relocation } from './relocate.ts'
 import { answered, KERNEL, type Meta, metaOf } from './meta.ts'
 import { BINARY } from '@yaks/vocab/wire'
 import { minted } from '@yaks/platform/page-wire'
-import { bound, caught, defect, refusing, stopped } from './defects.ts'
+import {
+  bound,
+  caught,
+  defect,
+  invocationKey,
+  refusing,
+  stopped,
+} from './defects.ts'
 import { standing, tagged } from './lib/waits.ts'
 import {
   apart,
@@ -3025,16 +3032,20 @@ export class Store extends Durable {
     this.#patch([{ entity: { eid: app }, access: { mode: m } }])
   }
 
-  // What the kernel has vouched about somebody, this incarnation, kept by
-  // person: two requests can be in flight at once, and a `Vouch` held in one
-  // field would be whichever of them spoke last. The vouching plugin remembers
-  // what was written down, so a session's second write costs no rows.
-  // A fresh transport per operation, never an isolate-wide promise or roster.
-  // Every read stands on the independent directory authority.
+  // Socket recovery checks several readers in one invocation. Their reads
+  // can travel together while their answers and revisions stay separate.
+  #directoryTransports = new WeakMap<
+    object,
+    ReturnType<typeof servingDirectory>
+  >()
+
   #directoryTransport() {
+    let owner = invocationKey()
+    let held = owner && this.#directoryTransports.get(owner)
+    if (held) return held
     let ns = this.#bind.STORE
     if (!ns) throw new Refused('directory unavailable')
-    return servingDirectory(
+    let transport = servingDirectory(
       {
         fetch: (req) => {
           return directoryFetch(req, { STORE: ns })
@@ -3045,6 +3056,8 @@ export class Store extends Durable {
         time: clockOf(this.#time),
       },
     )
+    if (owner) this.#directoryTransports.set(owner, transport)
+    return transport
   }
 
   #directory() {

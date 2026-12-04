@@ -1596,6 +1596,20 @@ test('a warm wake leaves an open watch ready without another authority read', as
   assertEquals(f.checks(), checks + 1)
 })
 
+test('one delivery check admits all frames queued together for a socket', async () => {
+  let f = authorizedFixture()
+  await f.live.message(f.ws, ask('first', '.product'))
+  await f.live.message(f.ws, ask('second', '.product'))
+  await until(() => f.ws.sent.length == 2)
+  let checks = f.checks()
+
+  await f.g.apply([{ entity: { eid: 'p1' }, product: { price: 3 } }])
+
+  await until(() => f.ws.sent.length == 4)
+  assertEquals(f.ws.sent.slice(2).map((f) => f.id).sort(), ['first', 'second'])
+  assertEquals(f.checks(), checks + 1)
+})
+
 test('socket delivery reauthorizes an existing subscription after revocation', async () => {
   let f = authorizedFixtures.delivery
   f.ws.sent.length = 0

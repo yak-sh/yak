@@ -649,29 +649,44 @@ export let sockets = (
     }
     // Gate the transport, not just the registry sink: ACKs and timer flushes
     // can release frames long after the subscription's last read.
-    let pending = Promise.resolve()
-    let queued = 0
+    let waiting: string[] = []
+    let sending = 0
+    let delivering = false
+    let deliver = async () => {
+      try {
+        while (waiting.length && !closed.has(ws) && open(ws)) {
+          // Frames already queued can leave together. Anything queued while
+          // this check is away belongs to the next authorization.
+          let batch = waiting.splice(0)
+          sending = batch.length
+          if (!await authorize(ws) || closed.has(ws) || !open(ws)) return
+          for (let data of batch) ws.send(data)
+          sending = 0
+        }
+      } catch {
+        finish(ws)
+        try {
+          ws.close?.(1012, 'authorization handshake required')
+        } catch { /* closed */ }
+      } finally {
+        waiting.length = sending = 0
+        delivering = false
+      }
+    }
     let transport = !opts.authorize ? ws : {
       get bufferedAmount() {
         return ws.bufferedAmount
       },
       send: (data: string) => {
-        if (++queued > 64) {
+        if (waiting.length + sending >= 64) {
           finish(ws)
           ws.close?.(1012, 'authorization delivery backlog')
           return
         }
-        pending = pending.then(async () => {
-          if (closed.has(ws) || !open(ws)) return
-          if (await authorize(ws) && !closed.has(ws) && open(ws)) ws.send(data)
-        }).catch(() => {
-          finish(ws)
-          try {
-            ws.close?.(1012, 'authorization handshake required')
-          } catch { /* closed */ }
-        }).finally(() => {
-          queued--
-        })
+        waiting.push(data)
+        if (delivering) return
+        delivering = true
+        let pending = Promise.resolve().then(deliver)
         ctx.waitUntil?.(pending)
       },
     }
@@ -933,16 +948,24 @@ export let sockets = (
         return deferStatic ? waking : waking.then(() => subs.resume?.())
       }
       let openings: Opening[] = []
+      // Start the inherited readers' checks together so the host can batch
+      // them. Register their sinks in order as their own checks answer.
+      let inherited = ctx.getWebSockets()
+        .filter((ws) => !closed.has(ws) && open(ws))
+        .map((ws) => ({ ws, check: sinks.has(ws) || authorize(ws) }))
       let out = after(
-        over(ctx.getWebSockets(), (ws) => {
+        over(inherited, ({ ws, check }) => {
           if (closed.has(ws) || !open(ws)) return
           // An open sink already has its watches. Messages and delivery
           // check its standing when it next uses them.
           if (sinks.has(ws)) return recovered.get(ws)
           try {
             let restored = after(
-              authorize(ws),
-              (ok) => ok ? sink(ws, openings) : undefined,
+              check,
+              (ok) =>
+                ok && !closed.has(ws) && open(ws)
+                  ? sink(ws, openings)
+                  : undefined,
             )
             if (isPromise(restored)) {
               return restored.then(() => {}, (error) => retire(ws, error))
