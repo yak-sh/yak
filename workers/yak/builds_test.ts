@@ -255,7 +255,7 @@ test('builds: any other event is nothing to file', () => {
   }
 })
 
-test('builds: the production upload wakes apps even while its directory serves older code', async () => {
+test('builds: the production upload wakes apps and renews the apex pages, even while its directory serves older code', async () => {
   let version = '2026-12-01T20:01:00.000Z'
   let since = '2026-12-01T20:00:00.000Z'
   let until = '2026-12-01T20:02:00.000Z'
@@ -266,9 +266,16 @@ test('builds: the production upload wakes apps even while its directory serves o
     return body
   }
   let asked: string[] = []
+  let purged: string[][] = []
   let acked = 0
   let env = {
     CF_VERSION_METADATA: { id: 'new', timestamp: version },
+    PURGER: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        purge: (tags: string[]) => Promise.resolve(void purged.push(tags)),
+      }),
+    },
     META: {
       query: () =>
         Promise.resolve([{
@@ -293,6 +300,7 @@ test('builds: the production upload wakes apps even while its directory serves o
   ].map((body) => ({ body, ack: () => acked++ }))
   await builds({ messages }, env)
   assertEquals(asked, ['ada/notes/wake'])
+  assertEquals(purged, [['site']])
   assertEquals(acked, 3)
 })
 

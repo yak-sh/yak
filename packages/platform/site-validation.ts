@@ -23,11 +23,11 @@ export let validateListing = async (
   let body = await page.text()
   let headers = new Headers(page.headers)
   headers.delete('content-length')
-  // App provenance follows the page from `fromHome`, even at the apex.
-  // Listing changes purge both kinds through the directory's usual hook.
+  // The home app's page (`fromHome`) carries its app's tags, which its
+  // releases purge; listing changes and deploys purge both kinds.
   headers.set(
     'cache-control',
-    siteLifetime(headers.has(KEEP) ? 'app' : 'platform'),
+    siteLifetime(headers.has(KEEP) ? 'apex' : 'platform'),
   )
   let purged = [...tags, ...headers.get(KEEP)?.split(',') ?? []]
   if (purged.length) headers.set(TAGS, purged.join(','))

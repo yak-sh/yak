@@ -9,7 +9,7 @@ import type { Env } from './env.ts'
 import { assets } from './binding-probe.ts'
 import { declared } from './directory-fixture.ts'
 import { directory, fetch as directoryDoor } from './directory.ts'
-import { listingAt } from '@yaks/platform/kept'
+import { APEX, listingAt } from '@yaks/platform/kept'
 import { ADA, ADA_OWNS as OWNS, as, platform } from './serving-probe.ts'
 import { fetch as siteFetch, forward, homeTarget, pencil } from './site.ts'
 import { answer } from './apex.ts'
@@ -113,7 +113,7 @@ test("the apex's pages are the home app's, kept and purged with it", () => {
     let tags = page.tags.split(',')
     assert(tags.includes('site'), page.tags)
     assert(tags.some((t) => t.startsWith('app:')), page.tags)
-    assertEquals(page.kept, 'public, max-age=30, must-revalidate')
+    assertEquals(page.kept, APEX)
     assertEquals(
       page.headers.get('link'),
       '<https://yaks.app/style.css>; rel=preload; as=style',

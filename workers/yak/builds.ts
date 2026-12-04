@@ -6,9 +6,11 @@
 // serving and the fix in it never arrives, while one that fails at staging
 // has already deployed production. An unreadable log claims neither.
 //
-// The subscription reports failures and warms recently used app Stores when
-// the build uploaded the serving kernel. Reading the directory's current
-// rows works while its object is still serving the previous code.
+// The subscription reports failures, and when the build uploaded the serving
+// kernel, warms recently used app Stores and takes the apex's pages the old
+// kernel drew out of Site's cache, which keeps them a day
+// (@yaks/platform/kept `APEX`). Reading the directory's current rows works
+// while its object is still serving the previous code.
 //
 // Every failed build goes to the tracker before the event is acknowledged.
 // Its UUID identifies the occurrence on redelivery. The failing step and
@@ -30,6 +32,8 @@ import { type Hooked, hooked } from '@yaks/cloudflare/hook'
 import { meta } from './meta.ts'
 import { type Breaks, metaBreaks } from './unseen.ts'
 import { accountUrl, resent } from '@yaks/cloudflare/api'
+import { purge } from '@yaks/workerd/purge'
+import { SITE_TAG } from '@yaks/platform/kept'
 
 /** The part of a Workers Builds event this reads. */
 export type Built = {
@@ -419,8 +423,24 @@ export let uploaded = (build: Built, worker: string, timestamp?: string) => {
     version <= Date.parse(payload?.stoppedAt ?? '')
 }
 
-/** Report a build's failure or wake recently used Stores for its new kernel
- * before acknowledging the event. */
+// What a new kernel starts with: recently used Stores awake, and the apex's
+// pages it draws in place of the old kernel's. A purge that fails leaves the
+// event unacknowledged, to be tried again.
+let started = (env: Env) => {
+  let dir = meta(env)
+  return Promise.all([
+    env.STORE && wakeRecentStores(
+      env.STORE,
+      (q) => dir.query(q),
+      (error, store) => caught(error, { request: 'deploy store wake', store }),
+      env.CLOCK?.now(),
+    ),
+    purge(env.PURGER, [SITE_TAG]),
+  ])
+}
+
+/** Report a build's failure, or start its new kernel (`started`), before
+ * acknowledging the event. */
 export let builds = async (batch: Batch, env: Env) => {
   for (let m of batch.messages) {
     let event = broke(m.body)
@@ -434,21 +454,12 @@ export let builds = async (batch: Batch, env: Env) => {
         await recovery
       }
     } else if (
-      env.STORE && uploaded(
+      uploaded(
         m.body,
         env.WORKER_NAME ?? 'yak',
         env.CF_VERSION_METADATA?.timestamp,
       )
-    ) {
-      let dir = meta(env)
-      await wakeRecentStores(
-        env.STORE,
-        (q) => dir.query(q),
-        (error, store) =>
-          caught(error, { request: 'deploy store wake', store }),
-        env.CLOCK?.now(),
-      )
-    }
+    ) await started(env)
     m.ack()
   }
 }

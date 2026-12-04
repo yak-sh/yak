@@ -331,14 +331,25 @@ let PUBLIC_READ = 'public, max-age=10, must-revalidate'
 export let LISTING =
   'public, max-age=30, stale-while-revalidate=86400, stale-if-error=0'
 
+/** Site keeps the home app's pages at the apex a day. What changes one takes
+ * it out: a release of the app (`appTag`), a listing it shows changing and a
+ * deploy of the Worker that weaves it (`SITE_TAG`). The app is the
+ * platform's own and public, so no access change waits on this lifetime, as
+ * it does on `SHORT`. Cloudflare's Workers cache answers a page past its
+ * lifetime only once it has asked again (`EXPIRED`), so a short one makes
+ * nearly every visit to a quiet page wait for Site to draw it. */
+export let APEX = 'public, max-age=86400'
+
 /** Site's lifetime for the answer's source. App workers can opt into a
  * shorter shared lifetime. */
 export let siteLifetime = (
-  kind: 'app' | 'platform' | 'read',
+  kind: 'app' | 'apex' | 'platform' | 'read',
   workerAge?: number,
 ): string =>
   kind == 'platform'
     ? LISTING
+    : kind == 'apex'
+    ? APEX
     : kind == 'read'
     ? PUBLIC_READ
     : workerAge && workerAge < SHORT
@@ -363,7 +374,7 @@ export let BROWSER = 'x-yak-browser-cache'
 export let UNKEPT_AT = 'x-yak-unkept'
 
 /** The tag on every answer the site keeps, purged when a space is created or
- * renamed. */
+ * renamed, and by every deploy of the Worker that draws them. */
 export let SITE_TAG = 'site'
 /** The tag on every answer an app gave. */
 export let appTag = (eid: string): string => `app:${eid}`
