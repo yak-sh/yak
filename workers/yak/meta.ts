@@ -255,6 +255,19 @@ export let metaOf = (
 // directory asked in-process (`META`) has no door, so its adapter does.
 let doors = new WeakMap<object, WeakMap<Namespace, Meta>>()
 
+/** The directory transport for reads whose batch is owned by one invocation. */
+export let directoryStore = (
+  env: { STORE: Namespace; CLOCK?: Clock },
+): Door => {
+  let pause = jittered(env.CLOCK)
+  return storeOf(
+    env.STORE,
+    PLATFORM_STORE,
+    undefined,
+    (ms) => waiting('directory_retry_wait', () => pause(ms)),
+  )
+}
+
 let invalidating = (ns: Namespace, live: Meta): Meta => ({
   ...live,
   apply: (bundles, headers, opts) =>
@@ -294,7 +307,7 @@ export let meta = (
   if (held) return held
   held = env.META ? invalidating(ns, env.META) : metaOf(
     coalesced(
-      storeOf(env.STORE, PLATFORM_STORE, undefined, jittered(env.CLOCK)),
+      directoryStore(env),
       (request) => {
         let url = new URL(request.url)
         return (url.pathname == '/query' || url.pathname == '/reads') &&

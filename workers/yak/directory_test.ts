@@ -2,7 +2,7 @@
 // fresh and coherent across apps in one request.
 import type { Options } from './facets/store.ts'
 import { line } from '@yaks/query'
-import { test } from '@yaks/testing'
+import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { Stale } from '@yaks/graph/errors'
 import { graph } from '@yaks/graph'
@@ -14,7 +14,8 @@ import { plugins } from './facets/directory-graph.ts'
 import * as dirPart from './directory.ts'
 import { type App, directory, type Space } from './directory.ts'
 import type { Env } from './env.ts'
-import { READS } from './directory-copy.ts'
+import { READS, servingDirectory } from './directory-copy.ts'
+import { within } from './defects.ts'
 import { tallying } from './lib/hops.ts'
 import { answered, type Meta, metaOf } from './meta.ts'
 import { doorOf, STATIC_QUERY } from './door.ts'
@@ -60,6 +61,54 @@ test('a typed directory read keeps the local transport and its revision', async 
   assertEquals(answer.headers.get(EPOCH), '17')
   assertEquals(requests.length, 2)
   assert(requests.every((req) => req.headers.get(STATIC_QUERY) == '1'))
+})
+
+test('a Store recheck sends its own directory read while an identical read stalls', async () => {
+  let first = Promise.withResolvers<Response>()
+  let started = Promise.withResolvers<void>()
+  let trips = 0
+  let env = {
+    CLOCK: clock(),
+    STORE: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: () => {
+          if (++trips == 1) {
+            started.resolve()
+            return first.promise
+          }
+          return Promise.resolve(
+            Response.json([], { headers: { [EPOCH]: '2' } }),
+          )
+        },
+      }),
+    },
+  }
+  let transport = servingDirectory({
+    fetch: (req) => dirPart.fetch(req, env, 'invocation'),
+  })
+  let read = () =>
+    within(
+      {},
+      {},
+      () =>
+        transport.fetch(
+          new Request('http://directory/query?q=.app', {
+            headers: { [STATIC_QUERY]: '1' },
+          }),
+        ),
+    )
+  let stalled = read()
+  await started.promise
+  let next = read()
+  try {
+    await new Promise((ready) => setImmediate(ready))
+    assertEquals(trips, 2)
+    assertEquals((await next).headers.get(EPOCH), '2')
+  } finally {
+    first.resolve(Response.json([], { headers: { [EPOCH]: '1' } }))
+  }
+  assertEquals((await stalled).headers.get(EPOCH), '1')
 })
 
 let space: Space = {

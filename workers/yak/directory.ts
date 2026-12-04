@@ -125,7 +125,7 @@ import type {
   Offer as DomainTransferOffer,
 } from '@yaks/platform/domain-transfer'
 import { type Fetcher, STATIC_QUERY, storeOf } from './door.ts'
-import { type Door, type Namespace } from '@yaks/durable-object/door'
+import { type Door, type Namespace, received } from '@yaks/durable-object/door'
 import {
   PLATFORM_SPACE,
   PLATFORM_STORE,
@@ -150,12 +150,14 @@ import { refusal } from '@yaks/api/refuse'
 import { CallError } from '@yaks/tools/errors'
 import {
   answered,
+  directoryStore,
   KERNEL,
   type Meta,
   meta as metaStore,
   restored,
   written,
 } from './meta.ts'
+import { waiting } from './lib/waits.ts'
 import { background, caught, refusing } from './defects.ts'
 import { mailFrom } from '@yaks/platform/host'
 import { payments } from './config.ts'
@@ -1425,7 +1427,8 @@ export let over = (store: Meta) => {
  * Store object metering a letter (metered.ts `metering`) — can call it too. */
 export let fetch = (
   req: Request,
-  env: { STORE: Namespace },
+  env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>,
+  scope: 'shared' | 'invocation' = 'shared',
 ): Promise<Response> => {
   // The serving-copy reader needs the revision captured beside the actual
   // directory read, not a revision fetched after the answer. Bypass part's TTL.
@@ -1435,21 +1438,28 @@ export let fetch = (
   ) {
     let url = new URL(req.url)
     let q = url.searchParams.get('q') ?? ''
-    let door = metaStore(env).door ?? storeOf(env.STORE, PLATFORM_STORE)
-    return door(
-      url.pathname == READS
-        ? READS + url.search
-        : `/query?q=${encodeURIComponent(q)}${
-          req.headers.has(MEND) ? '&mend=1' : ''
-        }`,
-      {},
-      {
-        ...req.headers.get(STATIC_QUERY) == '1' ? { [STATIC_QUERY]: '1' } : {},
-        ...req.headers.has(PAGE_ROUTE)
-          ? { [PAGE_ROUTE]: req.headers.get(PAGE_ROUTE)! }
-          : {},
-      },
-    )
+    let path = url.pathname == READS
+      ? READS + url.search
+      : `/query?q=${encodeURIComponent(q)}${
+        req.headers.has(MEND) ? '&mend=1' : ''
+      }`
+    let headers = {
+      ...req.headers.get(STATIC_QUERY) == '1' ? { [STATIC_QUERY]: '1' } : {},
+      ...req.headers.has(PAGE_ROUTE)
+        ? { [PAGE_ROUTE]: req.headers.get(PAGE_ROUTE)! }
+        : {},
+    }
+    // The caller has already gathered its reads in this invocation. An
+    // authorization recheck must be able to send even if another invocation
+    // ended before dispatching its batch.
+    return scope == 'invocation'
+      ? (env.META?.door ?? directoryStore(env)).consume(
+        path,
+        (answer) => waiting('directory_body_wait', () => received(answer)),
+        { signal: req.signal },
+        headers,
+      )
+      : (metaStore(env).door ?? directoryStore(env))(path, {}, headers)
   }
   return over(metaStore(env))(req)
 }

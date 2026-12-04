@@ -11,8 +11,9 @@ import type { Env } from './env.ts'
 import { background, defect, invocationKey } from './defects.ts'
 import { inFlight } from './lib/shared.ts'
 import { apart, elapsed, spanned } from './lib/hops.ts'
+import { waiting } from './lib/waits.ts'
 import { evicted, jittered, opaque, retried } from '@yaks/durable-object/resets'
-import { type Clock, system, type Turn, turns, within } from '@yaks/fp'
+import { type Clock, sleep, system, type Turn, turns, within } from '@yaks/fp'
 import { setImmediate } from 'node:timers'
 import { RETIRED } from '@yaks/platform/serving-copy'
 import {
@@ -400,9 +401,10 @@ export let gathered = (via: Fetcher): Fetcher => {
     answer: (r: Response) => void
     fail: (e: unknown) => void
   }
-  let waiting = new WeakMap<object, [Asked[], Asked[]]>()
-  let single = ({ req, answer, fail }: Asked) =>
-    via.fetch(req).then(answer, fail)
+  let queues = new WeakMap<object, [Asked[], Asked[]]>()
+  let fetch = (req: Request) =>
+    waiting('directory_batch_send_wait', () => via.fetch(req))
+  let single = ({ req, answer, fail }: Asked) => fetch(req).then(answer, fail)
   // A batch can carry a refusal from an older store. The single-query door
   // can distinguish an invalid line from a word the store has yet to load.
   let refusedRead = ({ status, body }: ReadAnswer) =>
@@ -412,7 +414,7 @@ export let gathered = (via: Fetcher): Fetcher => {
     let url = new URL(READS, asked[0].req.url)
     for (let { q } of asked) url.searchParams.append('q', q)
     try {
-      let r = await via.fetch(
+      let r = await fetch(
         new Request(url, { headers: asked[0].req.headers }),
       )
       if (r.status == 404) {
@@ -424,8 +426,8 @@ export let gathered = (via: Fetcher): Fetcher => {
         for (let { answer } of asked) answer(new Response(body, r))
         return
       }
-      let answers = await spanned(
-        'body',
+      let answers = await elapsed(
+        'directory_batch_body_wait',
         () => r.json() as Promise<ReadAnswer[]>,
         `reads of ${asked.length}`,
       )
@@ -469,12 +471,16 @@ export let gathered = (via: Fetcher): Fetcher => {
       ) return via.fetch(req)
       let owner = invocationKey()
       if (!owner) return via.fetch(req)
-      let queued = waiting.get(owner)
-      if (!queued) waiting.set(owner, queued = [[], []])
+      let queued = queues.get(owner)
+      if (!queued) queues.set(owner, queued = [[], []])
       let at = queued[req.headers.has(EPOCH) ? 1 : 0]
       return new Promise<Response>((answer, fail) => {
         if (!at.length) {
-          turn(() => flush(at.splice(0)))
+          void waiting(
+            'directory_batch_turn_wait',
+            () => new Promise<void>((ready) => turn(ready)),
+          )
+            .then(() => flush(at.splice(0)))
         }
         at.push({ req, q, answer, fail })
       })
@@ -759,7 +765,10 @@ export let signedDirectory = (
               await answer.body?.cancel()
               return last
             }
-            body = await spanned('body', () => answer.text(), key.slice(0, 120))
+            body = await waiting(
+              'directory_body_wait',
+              () => spanned('body', () => answer.text(), key.slice(0, 120)),
+            )
           } catch (e) {
             if (!settled) await fallback()
             return `the directory did not answer: ${said(e)}`
@@ -794,7 +803,10 @@ export let signedDirectory = (
             if (settled) return
             if (typeof answer != 'string') return done(answer)
             last = answer
-            await new Promise<void>((resume) => time.after(pause, resume))
+            await waiting(
+              'directory_retry_wait',
+              () => sleep(pause, signal, time),
+            )
           }
         })().catch((e) => {
           defect(e, { request: 'signed directory read' })

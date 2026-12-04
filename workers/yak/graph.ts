@@ -3046,15 +3046,15 @@ export class Store extends Durable {
     if (held) return held
     let ns = this.#bind.STORE
     if (!ns) throw new Refused('directory unavailable')
+    let time = clockOf(this.#time)
     let transport = servingDirectory(
       {
-        fetch: (req) => {
-          return directoryFetch(req, { STORE: ns })
-        },
+        fetch: (req) =>
+          directoryFetch(req, { STORE: ns, CLOCK: time }, 'invocation'),
       },
       {
         copy: this.#bind.SERVING_COPY ? copyOf(this.#bind as Env) : undefined,
-        time: clockOf(this.#time),
+        time,
       },
     )
     if (owner) this.#directoryTransports.set(owner, transport)
