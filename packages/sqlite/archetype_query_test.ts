@@ -131,7 +131,8 @@ test('a value compared with a component is refused beside another component', ()
   let g = graph({ storage: s, vocab, plugins: [archetypes()] })
   g.apply([{ entity: { eid: 'a' }, doc: { title: 'A' } }])
   for (let q of ['.product=a', '.doc .product=a', '.doc .product~=a']) {
-    assertThrows(() => s.rows(q), Unknown, 'names a component', q)
+    let error = assertThrows(() => s.rows(q), Unknown)
+    assertEquals(error.prop, 'product', q)
   }
 })
 

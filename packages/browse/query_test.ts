@@ -2,7 +2,7 @@ import { adopt, and, eq, parse } from '@yaks/query'
 import { vocab } from './types.ts'
 import { test } from '@yaks/testing'
 import './testing.ts'
-import { assertEquals, assertThrows } from '@std/assert'
+import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import { Unknown } from '@yaks/vocab'
 import { scalar } from '@yaks/query'
 import {
@@ -112,9 +112,7 @@ test('a drop on a board of everything under a project files it there', () => {
 })
 
 test('the browser refuses a value compared with a component, as every door does', () => {
-  assertThrows(
-    () => parseQuery('.doc~=spring'),
-    Unknown,
-    'write .doc.title~=spring or .doc.body~=spring, or the bare word spring',
-  )
+  let error = assertThrows(() => parseQuery('.doc~=spring'), Unknown)
+  assertEquals(error.prop, 'doc')
+  assertStringIncludes(error.message, '.doc.title~=spring')
 })
