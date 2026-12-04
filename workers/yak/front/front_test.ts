@@ -1108,6 +1108,25 @@ test('a Connections read can still use its original answer once a second hop sta
   second.resolve(new Response(null))
 })
 
+test('a release file whose kernel hop stalls is asked for again at half a second', async () => {
+  let time = clock(), first = Promise.withResolvers<Response>()
+  let calls = 0
+  let f = front(
+    () => page(),
+    () => ++calls == 1 ? first.promise : new Response('module'),
+  )
+  f.env.CLOCK = time
+  let result = f.go('https://yaks.app/_yak/_page-client.60932f6dac.js')
+  await time.advance(499)
+  assertEquals(f.forwarded.length, 1)
+  await time.advance(1)
+  await time.advance(0)
+  assertEquals(f.forwarded.length, 2)
+  assertEquals(await (await result).text(), 'module')
+  assertEquals(f.forwarded.map((r) => r.signal.aborted), [true, false])
+  first.resolve(new Response(null))
+})
+
 test('a Connections save stays on its original kernel request', async () => {
   let time = clock(), saved = Promise.withResolvers<Response>()
   let f = front(() => page(), () => saved.promise)

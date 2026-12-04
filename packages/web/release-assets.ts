@@ -3,6 +3,19 @@
 export let releaseScript =
   /^\/_yak\/(?:chunk\.[A-Z0-9]{8}|[\w-]+\.[a-f0-9]{10})\.js$/
 
+/** Any file a release names by its bytes (a module, a sheet, a font): the
+ * same bytes from every hop, so asking twice is harmless.
+ *
+ * ```ts
+ * import { assert } from '@std/assert'
+ * assert(releaseFile.test('/_yak/_page-client.60932f6dac.js'))
+ * assert(releaseFile.test('/_yak/pages.0b790f667e.css'))
+ * assert(!releaseFile.test('/_yak/version'))
+ * ```
+ */
+export let releaseFile =
+  /^\/_yak\/(?:chunk\.[A-Z0-9]{8}|[\w-]+\.[a-f0-9]{10})\.\w+$/
+
 export let releaseAssetPrefix = '.platform-assets/'
 
 export let releaseAssetKey = (path: string): string =>

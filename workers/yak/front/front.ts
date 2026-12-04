@@ -89,6 +89,7 @@ import {
   resending,
 } from '@yaks/workerd/fetch'
 import { workerWaits } from '@yaks/platform/app-worker'
+import { releaseFile } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/platform/store-wake'
 import { visitorLocation } from '@yaks/platform/visitor-location'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -185,6 +186,10 @@ let served = 0
 let SITE_WAIT = 60
 // Leave most of the 1.5 s picture-open budget for the answer and its paint.
 let CONNECTIONS_GRACE = 650
+// A release file reaches the kernel's assets in tens of milliseconds, rarely
+// more than half a second. Every module holds the page from being usable, so
+// one whose hop stalls is asked for again then, not after five seconds.
+let RELEASE_GRACE = 500
 let finished = (
   res: Response,
   req: Request,
@@ -690,6 +695,11 @@ let serving = async (
     'view' in manage && manage.view == 'connections' ||
     'legacy' in manage && manage.legacy == 'connections'
   )
+  let grace = connections
+    ? CONNECTIONS_GRACE
+    : releaseFile.test(path)
+    ? RELEASE_GRACE
+    : null
   let forwarded = req
   if (appLoad || appFile || publicData || req.headers.has(SITE_CHECKED)) {
     let headers = new Headers(req.headers)
@@ -711,13 +721,13 @@ let serving = async (
     }
   }
   if (!query) waiting('kernel_wait')
-  let res = fallback ?? query ?? (connections
+  let res = fallback ?? query ?? (grace != null
     ? await hedged(
       env.KERNEL,
       new Request(forwarded, {
         signal: AbortSignal.any([forwarded.signal, signal]),
       }),
-      CONNECTIONS_GRACE,
+      grace,
       env.CLOCK,
     )
     : await resending(env.KERNEL, forwarded, env.CLOCK, retry))
