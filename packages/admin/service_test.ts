@@ -17,6 +17,7 @@ import { GitFailure } from './deploys.ts'
 import { adminDoc } from './vocab.ts'
 import {
   type Doors,
+  mainHead,
   OUTAGE,
   pass,
   releases,
@@ -509,6 +510,46 @@ let outageAt = (minutes: number) =>
   `origin has not answered since ${
     new Date(landed + minutes * MIN).toISOString()
   }`
+
+test('the deploy watch waits for DNS before asking Git for main', async () => {
+  let f = fixture()
+  let stop = new AbortController()
+  let events: string[] = []
+  let looks = 0
+  f.doors.main = mainHead(
+    (args) => {
+      events.push(args.join(' '))
+      return Promise.resolve(
+        args[0] == 'remote'
+          ? 'https://git.example.com/yak.git'
+          : `${HEAD}\trefs/heads/main`,
+      )
+    },
+    () => Promise.resolve(),
+    (host) => {
+      events.push(`resolve ${host}`)
+      return looks == 0
+        ? Promise.reject(Object.assign(Error('DNS unavailable'), {
+          code: 'EAI_AGAIN',
+        }))
+        : Promise.resolve()
+    },
+  )
+  f.doors.wait = () => {
+    if (++looks == 3) stop.abort()
+    return Promise.resolve()
+  }
+  await service(host(f.g, f.report), {}, stop.signal, f.doors)
+  equal(events, [
+    'remote get-url origin',
+    'resolve git.example.com',
+    'remote get-url origin',
+    'resolve git.example.com',
+    'ls-remote origin refs/heads/main',
+    'ls-remote origin refs/heads/main',
+  ])
+  equal(f.reports, [])
+})
 
 test('a deploy look logs Git connection failures shorter than an outage', async () => {
   let short = [connection, ...silent(OUTAGE / MIN - 1), undefined]

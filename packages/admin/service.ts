@@ -34,6 +34,7 @@
 import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 
 import { checkout } from './checkout.ts'
+import { lookup } from 'node:dns/promises'
 import { account } from './account.ts'
 import { rpc, zone } from './api.ts'
 import { homeOf, push, sentTexts, type Target, versions } from './push.ts'
@@ -272,9 +273,54 @@ let SHAS = /^[0-9a-f]{40}$/gm
 let NO_CONNECTION =
   /^fatal: unable to access .+: (?:Could not resolve (?:host|proxy)|Failed to connect to|Connection timed out|Could not connect to server)\b/im
 
+class OriginDNS extends Error {}
+
 let originDown = (error: unknown) =>
-  error instanceof GitFailure && error.command == 'ls-remote' &&
-  error.result.code == 128 && NO_CONNECTION.test(error.result.err)
+  error instanceof OriginDNS ||
+  (error instanceof GitFailure && error.command == 'ls-remote' &&
+    error.result.code == 128 && NO_CONNECTION.test(error.result.err))
+
+/** Wait for the system resolver before the first GitHub look. Each look
+ * retries an unavailable resolver on the watch's existing outage schedule. */
+let originReady = (
+  git: (args: string[]) => Promise<string>,
+  resolve: (host: string) => Promise<unknown> = lookup,
+) => {
+  let ready = false
+  return async () => {
+    if (ready) return
+    let url = URL.parse(await git(['remote', 'get-url', 'origin']))
+    if (url?.protocol == 'https:' || url?.protocol == 'http:') {
+      let host = url.hostname.replace(/^\[|\]$/g, '')
+      try {
+        await resolve(host)
+      } catch (cause) {
+        let code = (cause as { code?: string } | undefined)?.code
+        if (code != 'ENOTFOUND' && code != 'EAI_AGAIN') throw cause
+        throw new OriginDNS(`waiting for DNS to resolve ${host}`, { cause })
+      }
+    }
+    ready = true
+  }
+}
+
+/** Read and retain origin's head, dating it from when the watch first saw it. */
+export let mainHead = (
+  git: (args: string[]) => Promise<string>,
+  have: (sha: string) => Promise<void>,
+  resolve?: (host: string) => Promise<unknown>,
+): Doors['main'] => {
+  let ready = originReady(git, resolve)
+  let shown = firstShown()
+  return async () => {
+    await ready()
+    let sha = SHA.exec(await git(['ls-remote', 'origin', 'refs/heads/main']))
+      ?.[0]
+    if (!sha) throw new Error('origin has no main')
+    await have(sha)
+    return shown(sha)
+  }
+}
 
 /** The check run Workers Builds keeps on a commit it builds for `yak`. */
 let CHECK = 'Workers Builds: yak'
@@ -341,20 +387,8 @@ export let box = (
       sha,
     ])
   }
-  // A head's landing is its push, which git does not date: the commit's own
-  // time is when it was made, minutes before a land's gate lets it be pushed.
-  // Looked at each minute, the first look that shows a head is its push to
-  // within the look. A process that starts with a head already there starts
-  // its clock then.
-  let shown = firstShown()
   return {
-    main: async () => {
-      let sha = SHA.exec(await run(['ls-remote', 'origin', 'refs/heads/main']))
-        ?.[0]
-      if (!sha) throw new Error('origin has no main')
-      await have(sha)
-      return shown(sha)
-    },
+    main: mainHead(run, have),
     live: async () => {
       let [raw, observed] = await Promise.all([
         wrangled(['deployments', 'list']),
@@ -792,9 +826,7 @@ let catchUp = async (
       }
       failing = false
     } catch (error) {
-      // Origin unreachable is the box's network or GitHub, which come back
-      // on their own (a box resumed or booted has no DNS for minutes): it is
-      // logged until it lasts OUTAGE.
+      // Startup DNS and Git's connection failures share the outage timer.
       if (originDown(error)) {
         down ??= at
         if (doors.now() - down < OUTAGE) {
