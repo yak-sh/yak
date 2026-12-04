@@ -25,14 +25,15 @@ the headers were sent. `ship.push` and `edit.push` measure the full Git command.
 The stages (workers/yak/git_door.ts, git_receive.ts, and the release's own,
 workers/yak/tools.ts `released`):
 
-| stage                        | what it is                                                                                                 |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `total − accept`             | receiving, unpacking and checking the pack in @yaks/git, with `space`, `who`, `refs` the lookups before it |
-| `import`                     | storing the pushed Git objects                                                                             |
-| `project`, `tree`, `draft`   | splitting the space commit into the app's, reading its tree, writing the app's draft                       |
-| `released`                   | the release: `fence`, `staged`, `compile` (with its `compiler_*`), `vocab`, `declare`, `snapshot`, …       |
-| `record_push`, `finish`      | the space's commits and refs, and work after                                                               |
-| `live − push` (from the row) | propagation: from the push's answer to the page answering                                                  |
+| stage                        | what it is                                                                                           |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `total − accept`             | receiving the pack in @yaks/git: `space`, `who`, `refs` the lookups before it, `unpack`, `advances`  |
+| `import`                     | storing the pushed Git objects, beside `changes` and `revived`, which read the push's own            |
+| `project`, `tree`, `pin`     | the app's commit made beside reading its tree and putting the files the serving release lacks        |
+| `released`                   | the release: `fence`, `configured`, `list`, `serving`, `compile` (with its `compiler_*`), `vocab`, … |
+|                              | `declare`, `snapshot`, and `prepare`, the release's rows and the app's history commit                |
+| `record_push`, `finish`      | the space's commits and refs, and work after                                                         |
+| `live − push` (from the row) | propagation: from the push's answer to the page answering                                            |
 
 ## 2026-12-04, yaks.app, from the fleet box
 

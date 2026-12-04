@@ -1814,10 +1814,11 @@ let published = async (
     return servingWords
   }
   if (kept) readServing()
-  let parsed = await configured(bytesAt)
+  let parsed = await c.time('configured', () => configured(bytesAt))
   // Every key under the app, listed once for the compile and the seed. The
   // release index also records any package-lock.json the compile writes.
-  let keys = (await blobs.list(prefix)).map((k) => k.slice(prefix.length))
+  let keys = (await c.time('list', () => blobs.list(prefix)))
+    .map((k) => k.slice(prefix.length))
   // The folder the app's addresses serve has to hold something, or every
   // address would answer nothing.
   let dir = parsed.config.assets?.directory
@@ -1892,7 +1893,7 @@ let published = async (
   let [
     [head, { file: vocabFile, source, pkg }],
     [stored, serving],
-  ] = await Promise.all([early, readServing()])
+  ] = await c.time('serving', () => Promise.all([early, readServing()]))
   let version = target?.version ?? head.newest + 1
   // And what its declaration is called. A rollback selects a version again,
   // so it declares under a name of its own: a declaration once written is
@@ -2482,7 +2483,10 @@ let published = async (
     }
   }
   if (deferred) {
-    deferred.collect(await releaseRecord(...recording), finish)
+    deferred.collect(
+      await c.time('prepare', () => releaseRecord(...recording)),
+      finish,
+    )
     return { version, said: '' }
   }
   await c.time('record', () => record(...recording))
