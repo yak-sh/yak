@@ -39,6 +39,7 @@ import {
   browserLine,
   type VoiceState,
 } from '@yaks/platform/operator-voice'
+import { voiceFeedback } from '@yaks/platform/operator-voice-feedback'
 import type { Bundle, Comp } from '@yaks/graph'
 import { line as q } from '@yaks/query'
 import { CallError } from '@yaks/tools'
@@ -51,6 +52,7 @@ import {
   type Provider,
   type Setup,
   type Socket,
+  sounds,
   type Talk as Talker,
   talk,
   type Talked,
@@ -326,7 +328,7 @@ export type Call = {
   typed: (text: string) => void
   /** the Operator's model stopped writing for a step, such as a tool call:
    * what it wrote is said now rather than after the step */
-  paused: () => void
+  paused: (willCall?: boolean) => void | Promise<void>
   /** the Operator's answer, once its turn ended */
   answered: (text: string) => void
   /** whether the caller is waiting on an answer */
@@ -391,7 +393,10 @@ export type Talk = Around & {
   /** audio heard a turn at a time */
   listen: (told: Told) => Heard
   /** text spoken as raw samples in the line's format */
-  say: (text: string) => Promise<ReadableStream<Uint8Array>>
+  say: (
+    text: string,
+    signal?: AbortSignal,
+  ) => Promise<ReadableStream<Uint8Array>>
   /** what is said, one after another, when a caller's turn has had no
    * answer for `wait` milliseconds */
   ack?: string[]
@@ -408,6 +413,8 @@ export type Talking = Around & {
   /** its stream, opened on `opens`: the call's `hello`, the model's first
    * words, said before it hears the caller (@yaks/speech `talk`) */
   talk: (told: Talked, opens: string) => Talker
+  /** Raw speech for feedback on a line we carry. */
+  say?: Talk['say']
   /** its status tools beside `ask`, each answered by reading */
   looks?: Look[]
   /** the Operator's own tools, for a larger model the talking model hands
@@ -623,10 +630,10 @@ let carry = (
       turn.timed.asked = true
     },
     /** audio played to the caller, the answer's unless `answer` is false */
-    play: (audio: Uint8Array, answer = true) => {
+    play: (audio: Uint8Array, answer = true, audible = true) => {
       if (!audio.length || over || !wire) return
-      timed(answer)
       wire.send(line!.play(audio))
+      if (audible) timed(answer)
     },
     /** audio began playing on a line the talking model carries */
     plays: (answer: boolean) => !over && timed(answer),
@@ -668,7 +675,10 @@ export let converse = (o: Talk): Call => {
     o,
     (audio) => stream?.send(opens ? opens.heard(audio) : audio),
     () => stream?.spent().dollars ?? 0,
-    () => stream?.close(),
+    () => {
+      feedback.clear()
+      stream?.close()
+    },
   )
   let queue = (play: (mine: number) => Promise<void>) => {
     let mine = generation
@@ -677,7 +687,12 @@ export let converse = (o: Talk): Call => {
     ).catch(c.report)
   }
   // `lead` is told the audio as it is given to the line, and that it all was.
-  let speak = (text: string, answer = true, lead?: typeof opens) => {
+  let speak = (
+    text: string,
+    answer = true,
+    lead?: typeof opens,
+    signal?: AbortSignal,
+  ) => {
     let words = plain(text)
     if (!words || c.over()) return
     spoke = true
@@ -686,13 +701,14 @@ export let converse = (o: Talk): Call => {
       let send = () => {
         lead?.said(held)
         c.play(held, answer)
+        if (held.length) feedback.played(signal != undefined)
         held = new Uint8Array(0)
       }
       try {
-        let reader = (await o.say(words)).getReader()
+        let reader = (await o.say(words, signal)).getReader()
         while (true) {
           let next = await reader.read()
-          if (mine != generation || c.over()) {
+          if (mine != generation || c.over() || signal?.aborted) {
             await reader.cancel()
             return
           }
@@ -704,20 +720,29 @@ export let converse = (o: Talk): Call => {
           if (held.length >= chunk) send()
         }
         send()
+      } catch (error) {
+        if (!signal?.aborted) throw error
       } finally {
         lead?.done()
       }
     })
   }
+  let feedback = voiceFeedback(
+    (words, signal) => speak(words, false, undefined, signal),
+    c.report,
+    o.time,
+  )
   let ack = o.ack ?? []
   stream = o.listen({
     start: () => {
       generation++
+      feedback.clear()
       c.clear()
     },
     end: ({ text }) => {
       if (!text || c.over()) return
       c.stopped()
+      feedback.begin()
       asked = true
       streamed = false
       buffer = ''
@@ -732,6 +757,7 @@ export let converse = (o: Talk): Call => {
       o.ask(text).catch((error) => {
         c.report(error)
         asked = false
+        feedback.clear()
         speak(sorry(failed++))
       })
     },
@@ -753,12 +779,17 @@ export let converse = (o: Talk): Call => {
         buffer = buffer.slice(m[0].length)
       }
     },
-    paused: () => {
-      if (!asked || !buffer.trim()) return
-      speak(buffer)
+    paused: (willCall) => {
+      if (!asked) return
+      if (buffer.trim()) speak(buffer, !willCall)
       buffer = ''
+      if (willCall) {
+        c.acked()
+        return spoke ? chain.then(feedback.before) : feedback.before()
+      }
     },
     answered: (text) => {
+      feedback.done()
       if (streamed) speak(buffer)
       else speak(text)
       buffer = ''
@@ -810,7 +841,7 @@ let butler = (name: string, room?: string, browser = false) =>
 
 // What a turned model is told of what to answer and how it asks.
 let TURNED =
-  `Most of what a caller says is not a request, and you answer it yourself, never with the ask tool: greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; and a reaction or remark such as "that's odd" or "we still have work to do". To these say a word or two, and never ask what they meant. Half a sentence they have not finished, or an um or uh with more to come, you let go on: listen, and say nothing. Words that make no sense where they fall, such as "one" or "under the sink", are the room or the line: let them pass. While you wait for an answer, an okay or a hum needs nothing from you. You are told the newest of your conversation with them as the call starts; your status tools (work, updates, apps, conversation) look up how things stand. A question about how things stand, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before, you answer yourself from what you were told or a status tool, at once, as nothing more than what they say. Anything else they ask with content goes to the ask tool, at once, with their request in their own words: anything they want done, found, remembered or changed, and any question your notes and status tools do not answer. Never do anything yourself: whatever is done is done through ask. Through it you can do anything they could ask of you in writing, so never say you cannot do something or have no tools: ask. Call it without a word first when the answer should come quickly. Only when it will plainly take a while, such as building or changing something, say a few words first, never the same ones twice in a row, and never speak of the tool or of anyone else doing the work. Then say what it answers, in your own voice, as briefly as it allows. Never guess what the tool would know.`
+  `Most of what a caller says is not a request, and you answer it yourself, never with the ask tool: greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; and a reaction or remark such as "that's odd" or "we still have work to do". To these say a word or two, and never ask what they meant. Half a sentence they have not finished, or an um or uh with more to come, you let go on: listen, and say nothing. Words that make no sense where they fall, such as "one" or "under the sink", are the room or the line: let them pass. While you wait for an answer, an okay or a hum needs nothing from you. You are told the newest of your conversation with them as the call starts; your status tools (work, updates, apps, conversation) look up how things stand. A question about how things stand, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before, you answer yourself from what you were told or a status tool, at once, as nothing more than what they say. Anything else they ask with content goes to the ask tool, at once, with their request in their own words: anything they want done, found, remembered or changed, and any question your notes and status tools do not answer. Never do anything yourself: whatever is done is done through ask. Through it you can do anything they could ask of you in writing, so never say you cannot do something or have no tools: ask. Never speak of the tool or of anyone else doing the work. Then say what it answers, in your own voice, as briefly as it allows. Never guess what the tool would know.`
 
 // What a duplex model is told of when to speak and what to hand over.
 let DUPLEX =
@@ -818,7 +849,7 @@ let DUPLEX =
 
 Interruption policy: When they talk over you with words that say something, stop at once, even mid-sentence, and listen. An okay, a hum, a laugh, or a word that makes no sense where it falls, such as "one" or "under the sink", is the room or the line: go on. Half a sentence they have not finished, or an um or uh with more to come, you let go on: listen, and say nothing.
 
-Delegation policy: Your backend is the Operator's own work, which can do anything they could ask of you in writing. Delegate at once whenever they want something done, found, remembered or changed, and for any question your notes do not answer, with no words first when the answer should come quickly. Do not delegate greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; or a reaction or remark such as "that's odd" or "we still have work to do": to these say a word or two, and never ask what they meant. Do not delegate a question about how things stand that your notes answer, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before: answer it yourself, at once. You are told the newest of your conversation with them as the call starts, and your status tools say how things stand. Never do anything yourself, and never say you cannot do something: delegate. Never speak of the backend or of anyone else doing the work. Say what it answers in your own voice, as briefly as it allows. Never guess what it would know.`
+Delegation policy: Your backend is the Operator's own work, which can do anything they could ask of you in writing. Delegate at once whenever they want something done, found, remembered or changed, and for any question your notes do not answer, after a brief spoken acknowledgement. Do not delegate greetings, thanks, goodbyes and small talk; fillers such as oh or hm; acknowledgements such as okay, yep, right, cool or got it; a laugh; or a reaction or remark such as "that's odd" or "we still have work to do": to these say a word or two, and never ask what they meant. Do not delegate a question about how things stand that your notes answer, such as what you are working on and how far it got, whether anything needs them, which apps they have, or what was said before: answer it yourself, at once. You are told the newest of your conversation with them as the call starts, and your status tools say how things stand. Never do anything yourself, and never say you cannot do something: delegate. Never speak of the backend or of anyone else doing the work. Say what it answers in your own voice, as briefly as it allows. Never guess what it would know.`
 
 // What a talking model in a voice room is told of when to speak: people
 // there talk with each other as much as with it (Jeff, T-1650: "it may
@@ -857,6 +888,7 @@ export let instructed = (
     duplex
       ? `${butler(name, room, browser)}\n\n${DUPLEX}`
       : `${butler(name, room, browser)} ${TURNED}`,
+    'Before using a tool in a turn where you are speaking, acknowledge what they asked in one short, specific sentence. Keep doing the work as soon as they hear you.',
     ...room ? [ROOM(name)] : [],
     safetyStance +
     ' Give a threat that needs reporting to the Operator in the caller’s own words, even when it was a statement.',
@@ -904,19 +936,52 @@ export let talking = (o: Talking): Call => {
     (audio) => talker?.send(audio),
     () => talker?.spent().dollars ?? 0,
     () => {
+      feedback.clear()
       keep()
       talker?.close()
     },
   )
+  let generation = 0
+  let speak = async (text: string, signal: AbortSignal) => {
+    if (c.over()) return
+    let stream = o.stream
+    if (!stream || !o.say) return talker?.say(text)
+    let mine = generation
+    let reader = (await o.say(text, signal)).getReader()
+    let noted = false
+    while (true) {
+      let next = await reader.read()
+      if (next.done) {
+        if (!noted && !signal.aborted) {
+          throw new Error('Speech synthesis returned no audible feedback')
+        }
+        return
+      }
+      if (c.over() || mine != generation || signal.aborted) {
+        return reader.cancel()
+      }
+      let audible = sounds(next.value, stream.line.format)
+      c.play(next.value, false, audible)
+      if (audible && !noted) {
+        noted = true
+        feedback.played(true)
+        line(text, true)
+      }
+    }
+  }
+  let feedback = voiceFeedback(speak, c.report, o.time)
   let asking = false, latest = ''
   let activity = (state: VoiceState) => {
     if (!c.over()) o.activity?.(state)
   }
-  let working = async <T>(read: () => Promise<T>) => {
+  let working = async <T>(read: () => Promise<T>, speaking = true) => {
     activity('working')
+    let work = speaking ? feedback.work() : undefined
     try {
+      if (work) await work.ready
       return await read()
     } finally {
+      if (work) await work.done()
       if (!asking) activity('listening')
     }
   }
@@ -947,9 +1012,15 @@ export let talking = (o: Talking): Call => {
     return await answered
   }
   talker = o.talk({
-    over: () => c.clear(),
+    over: () => {
+      generation++
+      feedback.clear()
+      c.clear()
+    },
     stopped: (ago) => {
+      generation++
       c.stopped(ago)
+      feedback.begin()
       activity('working')
     },
     heard: (text) => {
@@ -961,10 +1032,17 @@ export let talking = (o: Talking): Call => {
       void keep()
       if (!asking) activity('listening')
     },
-    audio: (bytes) => c.play(bytes, !asking),
-    plays: () => c.plays(!asking),
+    audio: (bytes) => {
+      let audible = !!o.stream && sounds(bytes, o.stream.line.format)
+      c.play(bytes, !asking, audible)
+      if (audible) feedback.played()
+    },
+    plays: () => {
+      c.plays(!asking)
+      feedback.played()
+    },
     ended: () => c.finish('ended'),
-    call: (name, args) =>
+    call: (name, args, speaking) =>
       working(async () => {
         if (name == TAKE_NOTES.name) {
           if (!o.notes) return `There is no tool called ${name}.`
@@ -996,12 +1074,12 @@ export let talking = (o: Talking): Call => {
         }
         let { request } = JSON.parse(args) as { request?: string }
         return { text: await ask(String(request ?? '')), from: 'the Operator' }
-      }),
-    delegate: (request) =>
+      }, speaking !== false && name != TAKE_NOTES.name),
+    delegate: (request, speaking) =>
       working(async () => ({
         text: await ask(request),
         from: 'the Operator',
-      })),
+      }), speaking),
     lost: (why) => {
       c.report(new Error(`A call's talk stream was lost: ${why}`))
       try {
@@ -1076,7 +1154,8 @@ export let typed = async (
 export let stepped = async (
   store: Parameters<typeof ownerOf>[0],
   session: string,
-) => (await waitingOn(store, session))?.paused()
+  willCall: boolean,
+) => (await waitingOn(store, session))?.paused(willCall)
 
 /** A client socket as Workers open one, its events run in the call's
  * invocation (speech.ts `upgrading`). */
@@ -1384,7 +1463,8 @@ export let calling = async (
           model: setup.backend,
           instructions: `${
             backed(name, new Date(), await glance.zone())
-          }\n\n${FIXED}\n\n${safetyStance} Call odd_report with route safety to report it.`,
+          } For web research, use the ask tool.\n\n${FIXED}\n\n${safetyStance} Call odd_report with route safety to report it.`,
+          webSearch: false,
           tools: [
             ...tools,
             ...own.tools.filter((o) => !tools.some((m) => m.name == o.name)),
@@ -1404,7 +1484,7 @@ export let calling = async (
     /** what a talking model is set up with: who it is, and its tools */
     how,
     /** a talking model's call, `talk` opening its stream */
-    talks: (more: Pick<Talking, 'stream'>, talk: Talking['talk']) => {
+    talks: (more: Pick<Talking, 'stream' | 'say'>, talk: Talking['talk']) => {
       if (opens.began) note('', { began: true })
       return talking({
         ...around,
@@ -1657,6 +1737,14 @@ let openCall = async (
         : {},
     })
     let stream = { wire, line }
+    let say = saying(
+      env,
+      seen,
+      operator.store.g,
+      line.format,
+      setup,
+      ticket.person,
+    )
     // Preparation may have yielded to another tab's new call.
     if (browser && callOf(space.eid, ticket.person)) {
       send({ error: 'A voice call is already active.' })
@@ -1665,7 +1753,7 @@ let openCall = async (
     }
     c.begin(
       setup.talks
-        ? c.talks({ stream }, (told, opens) =>
+        ? c.talks({ stream, say }, (told, opens) =>
           talk({
             ...speech,
             ...c.how,
@@ -1684,14 +1772,7 @@ let openCall = async (
           ask: c.asking(setup.model),
           listen: (told) =>
             turns({ ...speech, format: line.format, told, open: upgraded }),
-          say: saying(
-            env,
-            seen,
-            operator.store.g,
-            line.format,
-            setup,
-            ticket.person,
-          ),
+          say,
           ack: ACKS,
         }),
     )
@@ -1736,7 +1817,7 @@ export let saying = (
   first: ReturnType<typeof setupOf>,
   person?: string,
 ) =>
-async (text: string) => {
+async (text: string, signal?: AbortSignal) => {
   env = await keyed(env)
   let now = setupOf(env, {
     ...await settled(g, space),
@@ -1749,6 +1830,7 @@ async (text: string) => {
     voice: setup.voice,
     speed: setup.speed,
     person,
+    signal,
   })).body
 }
 

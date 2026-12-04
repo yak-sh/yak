@@ -314,7 +314,7 @@ export type Options = {
   typing?: (session: string, text: string, turns?: string[]) => void
   // Told when a model's step ends, its words written (before a tool call it
   // asked for, or its answer).
-  stepped?: (session: string) => void
+  stepped?: (session: string, willCall: boolean) => void | Promise<void>
   // The browsers people lend this Operator (operator-browser.ts): while a
   // person has one connected, their sessions are offered its tools.
   browsers?: Browsers
@@ -2406,7 +2406,12 @@ export let operating = (
             )
           }
         }
-        if (session && req.onText) options.stepped?.(String(session))
+        if (session && req.onText) {
+          await options.stepped?.(
+            String(session),
+            reply.items.some((item) => item.kind == 'call'),
+          )
+        }
         // What the step cost the space, where the machine did not say: none,
         // rather than the model's price weighed at its list (@yaks/session
         // `weighing`).

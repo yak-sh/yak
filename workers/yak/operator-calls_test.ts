@@ -743,7 +743,11 @@ let talkingCall = (
     on.message.forEach((h) =>
       h({ data: typeof f == 'string' ? f : JSON.stringify(f) })
     )
-  let played = () => sent.filter((s) => JSON.parse(s).event == 'media').length
+  let played = () =>
+    sent.filter((s) => {
+      let frame = JSON.parse(s)
+      return frame.event == 'media' || frame.audio
+    }).length
   let tell = (events: object[]) =>
     events.forEach((e) =>
       stream.message.forEach((h) => h({ data: JSON.stringify(e) }))
@@ -779,7 +783,7 @@ test('browser voice carries audio and the shared tool turn, and keeps the final 
   equal(c.heard[0].length, 1920)
   c.told().heard?.('Find my open tasks.')
   let answer = c.told().call('ask', '{"request":"Find my past tasks."}')
-  await Promise.resolve()
+  await time.advance(0)
   equal(c.noted, [['Find my open tasks.', false]])
   equal(c.asked, ['Find my open tasks.'])
   equal(activity, ['working'])
@@ -798,6 +802,67 @@ test('browser voice carries audio and the shared tool turn, and keeps the final 
     ['Thanks, that is all.', false],
   ])
   equal(c.done[0].ended, 'stop')
+})
+
+test('voice tool work waits for the acknowledgement audio and a longer turn plays progress before its result', async () => {
+  let time = clock()
+  let audio: ReadableStreamDefaultController<Uint8Array>[] = []
+  let c = talkingCall(false, {
+    time,
+    say: () =>
+      Promise.resolve(
+        new ReadableStream({
+          start: (sink) => void audio.push(sink),
+        }),
+      ),
+  }, browserLine)
+  let sound = new Uint8Array([0, 16])
+  let play = (i: number) => {
+    audio[i].enqueue(sound)
+    audio[i].close()
+  }
+  c.told().stopped!()
+  c.told().heard!('Rename Card Box to Flash Cards.')
+  c.told().audio(new Uint8Array(2))
+  let answer = c.told().call('ask', '{"request":"Rename Card Box."}')
+  await time.advance(700)
+  equal([c.asked, audio.length, c.played()], [[], 1, 1])
+  play(0)
+  await time.advance(0)
+  equal([c.asked, c.played()], [['Rename Card Box.'], 2])
+  await time.advance(4000)
+  equal(audio.length, 2)
+  play(1)
+  c.call.answered('Renamed to Flash Cards.')
+  equal(replyText(await answer), 'Renamed to Flash Cards.')
+  equal(c.played(), 3)
+  c.told().audio(sound)
+  c.frame('end')
+  await c.call.ended
+  equal(c.done[0].turns, [{ first: 700, answer: 4700, asked: true }])
+})
+
+test('a voice tool can run silently when the voice model is listening', async () => {
+  let time = clock()
+  let ran: string[] = []
+  let c = talkingCall(false, {
+    time,
+    looks: [{
+      name: 'apps',
+      description: 'Their apps.',
+      parameters: {},
+      read: () => {
+        ran.push('apps')
+        return Promise.resolve('home/recipes')
+      },
+    }],
+  })
+  c.told().stopped!()
+  equal(await c.told().call('apps', '{}', false), 'home/recipes')
+  await time.advance(4000)
+  equal([ran, c.said, c.played()], [['apps'], [], 0])
+  c.frame({ event: 'stop' })
+  await c.call.ended
 })
 
 // In a voice room the model is with several people, and mostly listens; on
@@ -922,6 +987,7 @@ test('a talking model hears the call, asks the Operator, and says its answer', a
   // Work a duplex model hands over, on a turn of its own, is asked the same
   // way.
   c.told().stopped!(0.5)
+  c.told().audio(new Uint8Array([9]))
   let delegated = c.told().delegate!('Move it to Friday')
   await until(() => c.asked.length == 2)
   c.call.answered('Moved.')

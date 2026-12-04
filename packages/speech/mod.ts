@@ -201,6 +201,8 @@ export type Backend = {
   model: string
   instructions: string
   tools: Setup['tools']
+  /** Whether the provider may search without going through the client. */
+  webSearch?: boolean
 }
 
 /** A speech provider as data. */
@@ -892,10 +894,10 @@ export type Talked = {
   /** what the model said, once said */
   said?: (text: string) => void
   /** a tool the model asked for, answered with its output */
-  call: (name: string, args: string) => Promise<Words>
+  call: (name: string, args: string, speaking?: boolean) => Promise<Words>
   /** work a duplex model handed over: what the caller asked, in their
    * words, answered with what to tell them */
-  delegate?: (request: string) => Promise<Words>
+  delegate?: (request: string, speaking?: boolean) => Promise<Words>
   /** the model's response ended, whatever it said or asked in it */
   done?: () => void
   /** the model's audio began playing, on a call its own line carries */
@@ -1465,7 +1467,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
           out(
             () => {
               pending = undefined
-              o.told.call(call.name, call.args)
+              o.told.call(call.name, call.args, answering || !listening())
                 .catch((error) => ({
                   text: `That did not work: ${error?.message ?? error}`,
                   from: 'the system',
@@ -1531,17 +1533,22 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   let bytes = 0, backed = 0
   // Each side's words since the other last spoke, and the caller's since the
   // model last handed work over.
-  let hearing = '', saying = '', asked = ''
+  let hearing = '', saying = '', asked = '', latest = ''
   // Whether the caller made a sound since the model last began to, and for
   // how many seconds they have been quiet.
-  let spoke = false, quiet = 0
+  let spoke = false, quiet = 0, interrupted = false
+  let stop = () => {
+    if (!spoke) return
+    spoke = false
+    o.told.stopped?.(quiet)
+  }
   // What the model is asked to say while the caller talks, sent once they
   // are `QUIET`: appended over their words, it can go unsaid.
   let talking = false, unsaid: string[] = []
   let heard = () => {
     let text = hearing.trim()
     hearing = ''
-    if (text) o.told.heard?.(text), asked += ' ' + text
+    if (text) o.told.heard?.(text), asked += ' ' + text, latest = text
   }
   let said = () => {
     let line = saying.trim()
@@ -1575,14 +1582,18 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       for (let x of t.read(data, set.model, set.backend?.model)) {
         if (x.ready && held) { for (let m of held.splice(0)) s.send(m) }
         if (x.ready) held = undefined
-        if (x.hearing) said(), hearing += x.hearing
+        if (x.hearing) {
+          said()
+          hearing += x.hearing
+          if (spoke && !interrupted && meant(hearing) >= OVER) {
+            interrupted = true
+            o.told.over?.()
+          }
+        }
         if (x.saying) heard(), saying += x.saying
         if (x.audio) {
           spoken(x.audio)
-          if (spoke && sounds(x.audio, format)) {
-            spoke = false
-            o.told.stopped?.(quiet)
-          }
+          if (sounds(x.audio, format)) stop()
           o.told.audio(x.audio)
         }
         // One refused event leaves the stream open: a stream that failed
@@ -1591,7 +1602,13 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         if (x.spent) backed += x.spent
         let call = x.call
         if (call) {
-          Promise.resolve(o.told.call(call.name, call.args))
+          stop()
+          heard()
+          Promise.resolve(o.told.call(
+            call.name,
+            call.args,
+            !o.listening || !!o.addressed?.(latest),
+          ))
             .catch((error) => ({
               text: `That did not work: ${error?.message ?? error}`,
               from: 'the system',
@@ -1603,10 +1620,16 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         }
         let id = x.delegated
         if (id) {
+          stop()
           heard(), said()
           let request = asked.trim()
           asked = ''
-          Promise.resolve(o.told.delegate?.(request))
+          Promise.resolve(
+            o.told.delegate?.(
+              request,
+              !o.listening || !!o.addressed?.(latest),
+            ),
+          )
             .catch((error) => ({
               text: `That did not work: ${error?.message ?? error}`,
               from: 'the system',
@@ -1636,8 +1659,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
       }
       if (opens) audio = muted(audio, format)
       send(t.audio(audio))
-      if (sounds(audio, format)) spoke = talking = true, quiet = 0
-      else quiet += audio.length / perSecond(format)!
+      if (sounds(audio, format)) {
+        if (!spoke) interrupted = false
+        spoke = talking = true, quiet = 0
+      } else quiet += audio.length / perSecond(format)!
       if (talking && quiet >= QUIET) {
         talking = false
         unsaid.splice(0).forEach(send)

@@ -2,7 +2,7 @@
 // greeting, small talk, then a question that needs a tool, asked of the
 // Operator and its answer said. Only what @yaks/speech reads of each message
 // is kept, and each response's audio is cut to two bytes.
-let audio = { type: 'response.output_audio.delta', delta: 'f38=' }
+let audio = { type: 'response.output_audio.delta', delta: 'EBA=' }
 let done = {
   type: 'response.done',
   response: {

@@ -462,7 +462,9 @@ export let OPENAI: Provider = {
                   ...t,
                   strict: false,
                 })),
-                { type: 'web_search' },
+                ...setup.backend.webSearch == false
+                  ? []
+                  : [{ type: 'web_search' }],
               ],
               tool_choice: 'auto',
               // One call at a time, each answered before the next.

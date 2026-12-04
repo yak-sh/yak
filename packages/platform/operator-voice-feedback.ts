@@ -1,0 +1,133 @@
+import { type Clock, system } from '@yaks/fp'
+
+let ACK = ['I’ll get on that.', 'Of course. One moment.', 'I’ll take a look.']
+let PROGRESS = 'I’m still working on that.'
+let WAIT_FOR_AUDIO = 3000
+let PROGRESS_AFTER = 4000
+
+type Turn = {
+  played: boolean
+  working: number
+  first?: Promise<void>
+  release?: () => void
+  lead?: AbortController
+  since?: number
+  progress?: () => void
+  update?: Promise<void>
+  stopUpdate?: () => void
+  updated?: boolean
+}
+
+/** Give a spoken tool turn its first sound before dispatch, then fill one
+ * longer wait. Models can supply the first line through their own audio. */
+export let voiceFeedback = (
+  say: (text: string, signal: AbortSignal) => void | Promise<void>,
+  report: (error: Error) => void,
+  time: Clock = system,
+): {
+  begin: () => void
+  played: (synthesized?: boolean) => void
+  before: () => Promise<void>
+  work: () => { ready: Promise<void>; done: () => void | Promise<void> }
+  done: () => void | Promise<void>
+  clear: () => void
+} => {
+  let turn: Turn | undefined
+  let ack = 0
+  let done = () => {
+    turn?.progress?.()
+    if (turn) turn.progress = undefined
+    return turn?.update
+  }
+  let clear = () => {
+    done()
+    turn?.lead?.abort()
+    turn?.release?.()
+    turn?.stopUpdate?.()
+    turn = undefined
+  }
+  let lead = (mine: Turn) => {
+    let abort = mine.lead = new AbortController()
+    let first = new Promise<void>((resolve) => {
+      let cancel = time.after(WAIT_FOR_AUDIO, () => {
+        abort.abort()
+        resolve()
+        report(new Error('The call did not play its acknowledgement'))
+      })
+      mine.release = () => {
+        cancel()
+        resolve()
+      }
+    })
+    Promise.resolve(say(ACK[ack++ % ACK.length], abort.signal)).catch(
+      (error) => {
+        if (abort.signal.aborted) return
+        mine.release?.()
+        report(error)
+      },
+    )
+    return first
+  }
+  let update = (mine: Turn) => {
+    let abort = new AbortController()
+    return new Promise<void>((resolve) => {
+      let cancel = time.after(WAIT_FOR_AUDIO, () => {
+        abort.abort()
+        resolve()
+        report(new Error('The call did not finish playing its progress line'))
+      })
+      mine.stopUpdate = () => {
+        cancel()
+        abort.abort()
+        resolve()
+      }
+      Promise.resolve(say(PROGRESS, abort.signal))
+        .catch((error) => {
+          if (!abort.signal.aborted) report(error)
+        }).finally(() => {
+          cancel()
+          resolve()
+        })
+    })
+  }
+  let before = async () => {
+    let mine = turn
+    if (!mine) return
+    if (!mine.played) await (mine.first ??= lead(mine))
+    if (turn != mine || mine.updated || mine.progress) return
+    mine.since ??= time.now()
+    mine.progress = time.after(
+      Math.max(0, mine.since + PROGRESS_AFTER - time.now()),
+      () => {
+        mine.progress = undefined
+        mine.updated = true
+        mine.update = update(mine)
+      },
+    )
+  }
+  return {
+    begin: () => {
+      clear()
+      turn = { played: false, working: 0 }
+    },
+    played: (synthesized) => {
+      if (!turn) return
+      if (!synthesized && !turn.played) turn.lead?.abort()
+      turn.played = true
+      turn.release?.()
+    },
+    before,
+    work: () => {
+      let mine = turn
+      if (mine) mine.working++
+      return {
+        ready: before(),
+        done: () => {
+          if (mine && --mine.working == 0 && turn == mine) return done()
+        },
+      }
+    },
+    done,
+    clear,
+  }
+}

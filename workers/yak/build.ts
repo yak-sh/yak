@@ -1049,9 +1049,9 @@ export class Builder extends Durable {
               typed(store, session, text)
             ).catch((e) => caught(e, { request: 'operator call' }))
           },
-          stepped: (session) =>
-            void import('./operator-calls.ts').then(({ stepped }) =>
-              stepped(store, session)
+          stepped: (session, willCall) =>
+            import('./operator-calls.ts').then(({ stepped }) =>
+              stepped(store, session, willCall)
             ).catch((e) => caught(e, { request: 'operator call' })),
         })
         handleChannels(operator, this.#env)
