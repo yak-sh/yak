@@ -1498,6 +1498,19 @@
       },
       "$comment": "apps.ts `manifesting`/`pinned`, T-33055"
     },
+    "forms": {
+      "$id": "urn:uuid:681330e2-efc2-4b2e-b06b-0ee39fe10c41",
+      "component": true,
+      "type": "object",
+      "description": "That this app's store holds a form (@yaks/forms `form_held`), and when one was last made there, so the sign-up tools ask only the apps that hold one. It stays when the forms go, since their sign-ups may stay.",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:c591a105-b80a-458a-b07d-bcc12ab531e2",
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
     "seeded": {
       "$id": "urn:uuid:18f7596f-96b2-4f10-bb3e-d821d8cc6433",
       "component": true,

@@ -6,6 +6,7 @@ import { type Bundle, signed } from '@yaks/graph'
 import type { Options } from '@yaks/forms/graph'
 import { emailOf } from '@yaks/people/row'
 import type { Stored } from './graph.ts'
+import { stamp } from './directory.ts'
 
 /** Where an app's pages are served, from the address its letters leave under:
  * `<space>.<app>@<apex>`, or `<space>@<apex>` for the app that is the
@@ -23,7 +24,7 @@ export let siteOf = (mail: string | null): string | undefined => {
 /** The forms plugin's options in the store `at`: a store that holds no app
  * writes nothing. */
 export let formsOptions = (
-  at: Pick<Stored, 'app' | 'env' | 'graph' | 'mail' | 'now'>,
+  at: Pick<Stored, 'app' | 'context' | 'env' | 'graph' | 'mail' | 'now'>,
 ): Options => ({
   now: at.now,
   post: (rows: Bundle[]) =>
@@ -34,4 +35,16 @@ export let formsOptions = (
   // asks who a signed-in person is.
   known: async (person) =>
     (await import('./recognized.ts')).recognized(at, person),
+  // The app's directory row says it holds a form, so the sign-up tools ask
+  // only the apps that do (operator-signup.ts) and wake no other store.
+  held: async () => {
+    let { STORE } = at.env
+    if (!STORE || !at.app || at.context) return
+    await stamp({ STORE }, {
+      entities: [{
+        entity: { eid: at.app },
+        forms: { at: new Date(at.now()).toISOString() },
+      }],
+    })
+  },
 })

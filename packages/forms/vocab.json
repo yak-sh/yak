@@ -406,6 +406,13 @@
         }
       }
     },
+    "form_held": {
+      "effect": true,
+      "created": [
+        "form"
+      ],
+      "description": "Tell the host this store holds a form, so a host that asks its stores for forms and sign-ups asks only those that hold one."
+    },
     "form_post": {
       "effect": true,
       "created": [

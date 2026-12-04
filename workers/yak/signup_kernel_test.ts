@@ -19,6 +19,12 @@ await agent.tool('app_files', {
 })
 await agent.tool('app_deploy', { app: 'forms' })
 await agent.tool('app_new', { slug: 'draft', title: 'Unpublished' })
+await agent.tool('app_new', { slug: 'notes', title: 'Notes' })
+await agent.tool('app_files', {
+  app: 'notes',
+  files: [{ path: 'index.html', content: '<h1>Notes</h1>' }],
+})
+await agent.tool('app_deploy', { app: 'notes' })
 let form = crypto.randomUUID(), question = crypto.randomUUID()
 await agent.tool('graph_apply', {
   app: 'forms',
@@ -31,6 +37,9 @@ await agent.tool('graph_apply', {
   ],
 })
 let space = (await k.dir.seats(owner.person))[0].space
+let held = Object.fromEntries(
+  (await k.dir.apps(space)).map((a) => [a.slug, !!a.forms]),
+)
 let person = crypto.randomUUID()
 let run = async (name: string, args = {}) =>
   JSON.parse(
@@ -69,4 +78,8 @@ test('a private app’s kernel form door serves a vouched stranger without app r
   equal(answered.next, null)
   equal(mine[0].result[0].registration, started.registration)
   equal(other, [])
+})
+
+test('only an app whose store holds a form is asked for sign-ups', () => {
+  equal(held, { forms: true, notes: false, draft: false })
 })

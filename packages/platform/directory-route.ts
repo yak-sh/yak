@@ -33,6 +33,7 @@ export let APP_PARTS: string[] = [
   'publishing',
   'phone',
   'join',
+  'forms',
 ]
 export let ABOUT: Built = parts(APP_PARTS)
 

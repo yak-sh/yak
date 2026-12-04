@@ -362,6 +362,9 @@ export type AppInfo = {
   // `handled`), which no read can be: the pass runs on the directory's first
   // request of the deploy, before any app of it is answered for.
   store: string | null
+  // Whether its store holds a form (@yaks/forms `form_held`): the sign-up
+  // tools ask only the apps that do (operator-signup.ts).
+  forms?: boolean
   // The app's own number, its row's `phone{number}`: what its texts leave
   // from and arrive at (app-texts.ts). An admin writes it once the number is
   // registered to text; null for every app without one, which texts only in
@@ -738,6 +741,7 @@ export type Row = MeteredRow & {
   app_transfer_answer?: { answer: TransferAnswer; at: string; slugs?: string }
   policy?: { revision: number }
   withdrawn?: { at?: string | null; mark?: string | null }
+  forms?: { at?: string | null }
   switched?: {
     app: string
     from?: string | null
@@ -1886,6 +1890,7 @@ export let appAbout = (r: Row): AppInfo => ({
   title: r.doc?.title || r.app!.slug || r.former?.slug || '',
   store: r.app!.store ?? null,
   phone: r.phone?.number ?? null,
+  forms: r.forms != null,
   slugs: slugsOf(r.former),
   home: r.home != null,
   first: firstOf(r.home),
