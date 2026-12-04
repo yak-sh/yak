@@ -49,6 +49,21 @@ let str = (v: unknown) => v == null ? '' : String(v)
 let one = async (g: Graph, eid: string): Promise<Bundle | undefined> =>
   (await g.get([eid]))[0]
 
+let awaitingPerson = async (g: Graph, task: string): Promise<boolean> => {
+  if (!g.vocab.comp('requires') || !g.vocab.comp('person')) return false
+  let [edge] = await g.read(and(
+    present('requires'),
+    eq('edge.from', task),
+    present('edge.to.task'),
+    absent('edge.to.completed'),
+    absent('edge.to.cancelled'),
+    present('edge.to.filed.assignee.person'),
+    fields('entity.eid'),
+    limit(1),
+  ))
+  return !!edge
+}
+
 // The entity config names, by id or by its `name`, where it wears `wears`.
 let named = async (g: Graph, id: string | undefined, wears: string) => {
   if (!id) return undefined
@@ -283,14 +298,15 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let previousDeploy = str(seen?.deployed)
     let live = await pass.deployed()
     let report = hits > previousHits
-    let deploy = live > previousDeploy
+    let deploy = live > previousDeploy &&
+      (!continuing || seen?.hits == null ||
+        !await awaitingPerson(g, task.entity.eid))
+    let observedDeploy = deploy ? live : previousDeploy
     let receipt = {
       fixer: {
         bug,
         hits: Math.max(hits, previousHits),
-        ...(live || previousDeploy
-          ? { deployed: deploy ? live : previousDeploy }
-          : {}),
+        ...(observedDeploy ? { deployed: observedDeploy } : {}),
       },
       ...(continuing
         ? {

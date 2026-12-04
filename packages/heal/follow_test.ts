@@ -18,6 +18,7 @@ import { provenanceDoc } from '@yaks/provenance'
 import { docDoc } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
 import { projectDoc } from '@yaks/project'
+import { personaDoc } from '@yaks/persona/vocab'
 import { sessionDoc, sessions } from '@yaks/session'
 import { statusComputed } from '../session/state.ts'
 import { toolsDoc } from '@yaks/tools/vocab'
@@ -73,8 +74,9 @@ let vocab = loadVocab([
   pick(provenanceDoc, 'created'),
   edgeDoc,
   pick(docDoc, 'doc'),
-  pick(taskDoc, 'task', 'started'),
+  pick(taskDoc, 'task', 'started', 'requires'),
   pick(projectDoc, 'project', 'filed'),
+  pick(personaDoc, 'person'),
   pick(sessionDoc, 'session', 'entry', 'claim', 'using', 'native', 'stop'),
   pick(toolsDoc, 'content', 'output', 'exception'),
   pick(modelDoc, 'provider', 'model'),
@@ -1386,6 +1388,17 @@ let settledCase = async () => {
 let report = (f: Awaited<ReturnType<typeof fixture>>, hits = 8) =>
   put(f.tracker, [{ entity: { eid: bug }, bug: { hits } }])
 
+let prerequisite = async (g: Graph, assignee: 'person' | 'project') => {
+  let task = crypto.randomUUID()
+  let who = crypto.randomUUID()
+  await put(g, [
+    { entity: { eid: who }, [assignee]: {} },
+    { entity: { eid: task }, task: {}, filed: { assignee: who } },
+    link(taskEid(bug), 'requires', task),
+  ])
+  return task
+}
+
 let parked = await settledCase()
 test('a settled fixer stays quiet across service restarts and wakes for a new report once', async () => {
   let { f, holder } = parked
@@ -1432,6 +1445,64 @@ test('a live deploy wakes a waiting fixer once even with an unchanged tracker', 
   }])
   await f.run()
   equal(await count(f.g, 'entry'), before + 2)
+  f.close()
+})
+
+let waiting = await settledCase()
+let personTask = await prerequisite(waiting.f.g, 'person')
+let cancelledTask = await prerequisite(waiting.f.g, 'person')
+await prerequisite(waiting.f.g, 'project')
+await put(waiting.f.g, [
+  {
+    entity: { eid: cancelledTask },
+    cancelled: { at: '2026-10-02T00:00:01Z' },
+  },
+  {
+    entity: { eid: 'b'.repeat(40) },
+    deployed: { live: '2026-10-02T00:00:10Z' },
+  },
+])
+test('a deploy wake waits for the person’s prerequisite to close', async () => {
+  let { f, holder } = waiting
+  let before = await count(f.g, 'entry')
+  await f.run()
+  await f.run()
+  equal(await count(f.g, 'entry'), before)
+  equal((await f.tracker.read('.bug.status=open'))[0]?.entity.eid, bug)
+  await put(f.g, [{
+    entity: { eid: personTask },
+    completed: { at: '2026-10-02T00:00:11Z' },
+  }])
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
+  equal(comp((await rows(f.g, 'entry')).at(-1)!, 'entry').session, holder)
+  await put(f.g, [{
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: holder },
+    output: {},
+  }])
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 2)
+  f.close()
+})
+
+let reportedWhileWaiting = await settledCase()
+await prerequisite(reportedWhileWaiting.f.g, 'person')
+await put(reportedWhileWaiting.f.g, [{
+  entity: { eid: 'b'.repeat(40) },
+  deployed: { live: '2026-10-02T00:00:10Z' },
+}])
+test('a new tracker report still wakes a fixer waiting on a person', async () => {
+  let { f, holder } = reportedWhileWaiting
+  let before = await count(f.g, 'entry')
+  await report(f)
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
+  let last = (await rows(f.g, 'entry')).at(-1)!
+  equal(comp(last, 'entry').session, holder)
+  let body = String(comp(last, 'content').body)
+  ok(body.includes('The tracker received new reports for this bug.'))
+  ok(!body.includes('A new yaks.app deployment went live.'))
   f.close()
 })
 

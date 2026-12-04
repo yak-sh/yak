@@ -2881,6 +2881,9 @@ importers:
       '@yaks/notify':
         specifier: 0.2.28
         version: link:../notify
+      '@yaks/persona':
+        specifier: 0.2.23
+        version: link:../persona
       '@yaks/process':
         specifier: 0.2.28
         version: link:../process
