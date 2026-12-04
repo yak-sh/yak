@@ -1,6 +1,7 @@
-/* Words somebody said: the words under a bar in the accent, then who, when
-   and where, small and dim; a note on them dimmer still, never read as the
-   words. */
+/* Words somebody said: the words on a dim ground under a bar in the accent,
+   then who, when and where, small and dim; a note on them dimmer still, never
+   read as the words. A short quote is one line of words over who said them,
+   and as a link it lights as it is pointed at. */
 .Quote {
   margin: 0;
   display: grid;
@@ -10,8 +11,10 @@
 }
 .Quote_Text {
   margin: 0;
-  padding: 2px 0 2px var(--gap);
+  padding: 2px var(--half-gap) 2px var(--gap);
   border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--soft);
   color: var(--text);
   line-height: 1.5;
   white-space: pre-wrap;
@@ -35,4 +38,18 @@
   font-size: var(--small);
   font-style: italic;
   color: var(--muted);
+}
+.Quote-short {
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.Quote-short .Quote_Text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+a.Quote:hover .Quote_Text,
+a.Quote:focus-visible .Quote_Text {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
 }

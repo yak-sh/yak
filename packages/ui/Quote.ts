@@ -4,6 +4,10 @@
  * dot), and `Note`, what somebody else wrote about them, muted and in
  * italics, so it is never read as the words themselves.
  *
+ * `Quote-short` is a message quoted where something answers it: the first
+ * line of its words, cut to one line, and who said them. Given an `href`, the
+ * quote is a link to the words where they stand.
+ *
  * @module
  */
 
@@ -39,11 +43,11 @@ export let Quote: Part & Record<'Text' | 'By' | 'Note', Part> = Object
 export let description =
   'Words somebody said, verbatim: who said them, when and where.'
 
-/** The words indented under a bar in the accent, the byline muted and apart,
- * the note muted and in italics. */
+/** The words indented on a dim ground under a bar in the accent, the byline
+ * muted and apart, the note muted and in italics. */
 export let sheet = (c: Colors): Sheet => ({
   Quote: { gap: true },
-  Quote_Text: { fg: c.text, wrap: true, indent: 2 },
+  Quote_Text: { fg: c.text, bg: c.card, wrap: true, indent: 2 },
   Quote_By: { fg: c.muted, spaced: true, indent: 2 },
   Quote_Sep: { fg: c.dim },
   Quote_Note: { fg: c.muted, italic: true, wrap: true, indent: 2 },
@@ -67,6 +71,15 @@ export let specimens = (): Specimen[] => [
         h('a', { href: '#s' }, 'S-21436'),
       ),
       h(Note, {}, 'the agent kept reporting the port was not running'),
+    ),
+  ],
+  [
+    'Quote-short, with an href',
+    h(
+      Quote,
+      { mod: 'short', href: '#row' },
+      h(Text, {}, 'hi, can you add a shopping list to the recipe box?'),
+      h(By, {}, h('span', {}, 'You')),
     ),
   ],
 ]

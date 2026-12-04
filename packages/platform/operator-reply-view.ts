@@ -1,23 +1,39 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Button, type MessageApp, More } from '@yaks/ui/parts'
+import { Button, type MessageApp, More, Quote } from '@yaks/ui/parts'
 import { type DatedRow, datedRows, type Line } from '@yaks/ux/conversation'
 import type { ChatMark } from './operator-replies.ts'
 
 export type ChatLine = Line & { chat?: ChatMark }
 export type AppView = { slug: string; title?: string; origin?: MessageApp }
 
+// The person's words a reply answers, a short quote that goes to them.
 let quote = ({ to, quote }: ChatMark) =>
   to && quote
-    ? h('a', {
-      href: '#row-' + to,
-      className: 'OperatorReply_Quote',
-    }, 'You · ' + quote)
+    ? h(
+      Quote,
+      { mod: 'short', href: '#row-' + to, className: 'OperatorReply_Quote' },
+      h(Quote.Text, {}, quote),
+      h(Quote.By, {}, 'You'),
+    )
     : null
+
+// Whether the last message drawn before a thread is the one it answers:
+// passing its own earlier replies, drawn in it, and the lines that are no
+// message (a step, a notice), which carry no mark. Then the quote says
+// nothing the page does not show already.
+let follows = (shown: ChatLine[], thread: ChatLine[]) => {
+  for (let i = shown.indexOf(thread.at(-1)!) - 1; i >= 0; i--) {
+    let b = shown[i]
+    if (b.chat && !thread.includes(b)) return b.id == thread[0].chat?.to
+  }
+  return false
+}
 
 let drawThread = (
   lines: ChatLine[],
   row: DatedRow<Line>,
   focused: boolean,
+  quoted: boolean,
   now: number,
   divider?: ReactNode,
 ) => {
@@ -30,7 +46,7 @@ let drawThread = (
       className: 'OperatorReply',
     },
     divider,
-    chat ? quote(chat) : null,
+    chat && quoted ? quote(chat) : null,
     lines.length > 1
       ? h(
         More,
@@ -80,7 +96,9 @@ export let displayReplies = (
     else groups.push({ at: b.at, items: [item], other })
   }
   let draw = ({ line, thread }: Item, divider?: ReactNode) =>
-    thread ? drawThread(thread, row, !!app, now, divider) : row(line, divider)
+    thread
+      ? drawThread(thread, row, !!app, !follows(lines, thread), now, divider)
+      : row(line, divider)
   let shownGroups = groups.flatMap(({ at, items, other }) => {
     let count = other
       ? items.reduce(
@@ -159,14 +177,5 @@ export let replyStyle = h(
   background: var(--bg);
 }
 .OperatorReply { min-width: 0; display: grid; gap: .25rem; }
-.OperatorReply_Quote {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  color: var(--muted);
-  font-size: var(--small);
-}
 `,
 )

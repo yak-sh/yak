@@ -377,6 +377,18 @@ test('retrying a stuck fold replaces its pending read and ignores its late failu
   equal(t.shown(), { open: true, says: 'Base' })
 })
 
+test('a reply under the words it answers quotes none, past its steps too', () => {
+  let to = { to: 'asked', quote: 'Find the recipe', app: 'recipes' }
+  for (let lines of [[asked, answer], [asked, call, result, answer]]) {
+    using p = page(lines, [], undefined, undefined, 'new', {
+      asked: { app: 'recipes' },
+      answer: to,
+    })
+    equal(p.box.querySelector('#row-answer') != null, true)
+    equal(p.box.querySelector('.OperatorReply_Quote'), null)
+  }
+})
+
 test('the app view opens its replies and folds other messages in place', () => {
   let lines = [
     asked,
@@ -407,9 +419,12 @@ test('the app view opens its replies and folds other messages in place', () => {
     )?.closest('details')
   equal(fold('1 message about other things')?.hasAttribute('open'), false)
   equal(fold('2 replies')?.hasAttribute('open'), true)
+  let quoted = p.box.querySelector('.OperatorReply_Quote')
+  equal(quoted?.getAttribute('href'), '#row-asked')
   equal(
-    p.box.querySelector('.OperatorReply_Quote')?.getAttribute('href'),
-    '#row-asked',
+    [quoted?.querySelector('.Quote_Text'), quoted?.querySelector('.Quote_By')]
+      .map((e) => e?.textContent),
+    ['Find the recipe', 'You'],
   )
   let all = Array.from(p.box.querySelectorAll('button')).find((button) =>
     button.textContent == 'All messages'

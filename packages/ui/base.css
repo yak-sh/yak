@@ -132,9 +132,10 @@
   background: var(--soft);
 }
 :where(blockquote) {
-  padding-left: var(--half-gap);
+  padding: 2px var(--half-gap);
   border-left: 2px solid var(--border2);
-  color: var(--muted);
+  background: var(--soft);
+  color: var(--text);
 }
 
 /* Syntax, as highlight.js names it. */
