@@ -38,7 +38,6 @@ import {
   type Expr,
   fn,
   from,
-  ge,
   gt,
   type Insert,
   le,
@@ -66,7 +65,7 @@ import {
   tally,
 } from './ddl.ts'
 import { BUILDING, META } from './layout.ts'
-import { analyzedAt, installation, meta } from './meta.ts'
+import { analyzedAt, installation, meta, under } from './meta.ts'
 import { unit } from './unit.ts'
 
 /** The prefix of an owed piece of work's `server_meta` key. */
@@ -184,12 +183,7 @@ let order: Owed['kind'][] = ['index', 'fill', 'refit', 'clear']
 /** Everything this file owes, in the order it is worked off, then by name. */
 export let owed = (driver: Driver): Owed[] =>
   catalogue(driver).some((o) => o.name == META)
-    ? driver.query(select({
-      cols: [col('v')],
-      from: table(META),
-      where: and(ge(col('k'), val(OWED)), lt(col('k'), val('owed;'))),
-      order: [col('k')],
-    })).map((r) => JSON.parse(String(r.v)) as Owed)
+    ? under(driver, OWED).map(([, v]) => JSON.parse(v) as Owed)
       .sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
     : []
 

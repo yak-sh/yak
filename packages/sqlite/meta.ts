@@ -36,27 +36,103 @@ export type Meta = {
   del: (k: string) => void
 }
 
-/** Bind the key/value interface to a driver. */
+/** Bind the key/value interface to a driver. A value read is held by the
+ * driver's connection until something it cannot vouch for moves the table's
+ * data (@yaks/sql `revision`: another statement writing it, a rollback, DDL,
+ * another connection's commit); a write through here keeps what is held
+ * current instead, so one store's bookkeeping does not send every other key
+ * back to SQLite. */
 export let meta = (driver: Driver): Meta => ({
   get: (k) => {
-    let row = driver.query(select({
-      cols: [col('v')],
-      from: table(META),
-      where: eq(col('k'), val(k)),
-    }))[0]
-    return row ? String(row.v) : undefined
+    let { values } = holding(driver)
+    if (!values.has(k)) values.set(k, read(driver, k))
+    return values.get(k)
   },
   set: (k, v) =>
-    effect(driver, {
-      t: 'insert',
-      into: META,
-      cols: ['k', 'v'],
-      rows: [[val(k), val(v)]],
-      upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
-    }),
+    keeping(driver, k, v, () =>
+      effect(driver, {
+        t: 'insert',
+        into: META,
+        cols: ['k', 'v'],
+        rows: [[val(k), val(v)]],
+        upsert: [{ on: [col('k')], set: { v: col('v', 'excluded') } }],
+      })),
   del: (k) =>
-    effect(driver, { t: 'delete', from: META, where: eq(col('k'), val(k)) }),
+    keeping(driver, k, undefined, () =>
+      effect(driver, {
+        t: 'delete',
+        from: META,
+        where: eq(col('k'), val(k)),
+      })),
 })
+
+/** One key's value as the table holds it now, read past what is held. */
+export let read = (driver: Driver, k: string): string | undefined => {
+  let row = driver.query(select({
+    cols: [col('v')],
+    from: table(META),
+    where: eq(col('k'), val(k)),
+  }))[0]
+  return row ? String(row.v) : undefined
+}
+
+// What each connection holds of the table, and the data revision it holds
+// it at.
+type Held = {
+  at: number
+  values: Map<string, string | undefined>
+  /** each prefix read, its keys and values in key order */
+  ranges: Map<string, [string, string][]>
+}
+let held = new WeakMap<object, Held>()
+let holding = (driver: Driver): Held => {
+  let at = revision(driver, 'data', META), on = driver.connection ?? driver
+  let kept = held.get(on)
+  if (kept?.at !== at) {
+    held.set(on, kept = { at, values: new Map(), ranges: new Map() })
+  }
+  return kept
+}
+
+/** Every key starting `prefix`, with its value, in key order: one range read
+ * of the table, held as a key's value is. */
+export let under = (driver: Driver, prefix: string): [string, string][] => {
+  let { ranges } = holding(driver)
+  let rows = ranges.get(prefix)
+  if (!rows) {
+    let past = prefix.slice(0, -1) +
+      String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)
+    rows = driver.query(select({
+      cols: [col('k'), col('v')],
+      from: table(META),
+      where: and(ge(col('k'), val(prefix)), lt(col('k'), val(past))),
+      order: [col('k')],
+    })).map((r) => [String(r.k), String(r.v)])
+    ranges.set(prefix, rows)
+  }
+  return rows
+}
+
+// A write by a connection that alone owns its file moves only the key it
+// names: what was held just before it stays true after. A file's other
+// connections are asked for at every revision outside a transaction, so
+// there a write lets go of what is held instead.
+let keeping = (
+  driver: Driver,
+  k: string,
+  v: string | undefined,
+  write: () => void,
+) => {
+  let kept = driver.file ? undefined : held.get(driver.connection ?? driver)
+  let current = !!kept && kept.at === revision(driver, 'data', META)
+  write()
+  if (!kept || !current) return
+  kept.at = revision(driver, 'data', META)
+  kept.values.set(k, v)
+  for (let prefix of kept.ranges.keys()) {
+    if (k.startsWith(prefix)) kept.ranges.delete(prefix)
+  }
+}
 
 /** The key the epoch is kept under. */
 export let EPOCH = 'epoch'
@@ -119,17 +195,10 @@ export let PRINTED = 'schema:'
 export let printed = (driver: Driver, print: string): boolean =>
   kept(driver, PRINTED + print) != null
 
-// The first key past every `schema:` key.
-let PAST = PRINTED.slice(0, -1) + ';'
-
 /** Every composed schema's print this file has recorded: one range read of
  * `server_meta`. */
 export let prints = (driver: Driver): string[] =>
-  driver.query(select({
-    cols: [col('k')],
-    from: table(META),
-    where: and(ge(col('k'), val(PRINTED)), lt(col('k'), val(PAST))),
-  })).map((r) => String(r.k).slice(PRINTED.length))
+  under(driver, PRINTED).map(([k]) => k.slice(PRINTED.length))
 
 /** The prefix of the key a file records each survey of a store's schema under
  * (./survey.ts): `surveyed:<print>`, the store's print. */
@@ -147,18 +216,11 @@ export let surveyedAt = (driver: Driver, print: string): string | undefined =>
  * `delete from server_meta where k = 'required:@yaks/journal'`. */
 export let REQUIRED = 'required:'
 
-// The first key past every `required:` key.
-let AFTER = REQUIRED.slice(0, -1) + ';'
-
 /** The plugins this store's data requires: one range read of `server_meta`,
  * and none where the table is not there yet. */
 export let requirements = (driver: Driver): string[] =>
   driver.query({ t: 'pragma', name: 'table_info', arg: META }).length
-    ? driver.query(select({
-      cols: [col('k')],
-      from: table(META),
-      where: and(ge(col('k'), val(REQUIRED)), lt(col('k'), val(AFTER))),
-    })).map((r) => String(r.k).slice(REQUIRED.length))
+    ? under(driver, REQUIRED).map(([k]) => k.slice(REQUIRED.length))
     : []
 
 /** Record that this store's data requires each of `plugins`, from now on. A
@@ -178,15 +240,8 @@ export let requires = (driver: Driver, plugins: readonly string[]): void => {
 // A key's value, read without assuming the table is there yet. The table is
 // asked after by name (`table_info`, empty for one that is not there) rather
 // than found in the whole catalogue, which a store reads on every wake.
-// The drivers whose file has the table: once it has, it keeps it. A value read
-// again is held by its connection until a write moves its data
-// (@yaks/sql `revision`): an install and every read asks the schema receipt,
-// dozens of times over a deploy that writes it a few.
+// The drivers whose file has the table: once it has, it keeps it.
 let standing = new WeakSet<Driver>()
-let held = new WeakMap<
-  object,
-  { at: number; values: Map<string, string | undefined> }
->()
 let kept = (driver: Driver, k: string): string | undefined => {
   if (!standing.has(driver)) {
     if (!driver.query({ t: 'pragma', name: 'table_info', arg: META }).length) {
@@ -194,11 +249,7 @@ let kept = (driver: Driver, k: string): string | undefined => {
     }
     standing.add(driver)
   }
-  let at = revision(driver, 'data', META), on = driver.connection ?? driver
-  let read = held.get(on)
-  if (read?.at !== at) held.set(on, read = { at, values: new Map() })
-  if (!read.values.has(k)) read.values.set(k, meta(driver).get(k))
-  return read.values.get(k)
+  return meta(driver).get(k)
 }
 
 /** The key the component tables the file holds are kept under, as their

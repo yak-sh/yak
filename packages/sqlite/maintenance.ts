@@ -14,7 +14,6 @@ import {
   gt,
   lit,
   oneOf,
-  revision,
   select,
   table,
   val,
@@ -24,7 +23,6 @@ import { backfill, classify, pointable, presence, strays } from './archetype.ts'
 import { beside, SEEDING, type Seeding, seedPage } from './history.ts'
 import { needless } from './ddl.ts'
 import { meta } from './meta.ts'
-import { META } from './layout.ts'
 import { componentTables, objects } from './physical.ts'
 import { OWED, owed } from './owe.ts'
 import { unit } from './unit.ts'
@@ -46,22 +44,15 @@ let most = (driver: Driver, name: string) =>
 export let maintenance = (driver: Driver, vocab: Vocab) => {
   let marks = meta(driver)
   let classifying = () => marks.get(CLASSIFYING) != null
-  // Asked before every read the store plans, and answered by two reads of
-  // `server_meta`: kept until that table's data moves (@yaks/sql
-  // `revision`), which a write to it, a rollback, DDL and another
-  // connection's commit do.
-  let known: { at: number; pending: boolean } | undefined
-  let pending = () => {
-    let at = revision(driver, 'data', META)
-    if (known?.at === at) return known.pending
-    let pending = classifying() ||
-      owed(driver).some((w) =>
-        w.kind == 'index' && w.stmt.on == 'entity' &&
-        w.stmt.cols.some((c) => c.t == 'col' && c.name == 'archetype')
-      )
-    known = { at, pending }
-    return pending
-  }
+  // Asked before every read the store plans, and answered from what the
+  // connection holds of `server_meta` (./meta.ts), which a write to another
+  // key there leaves standing.
+  let pending = () =>
+    classifying() ||
+    owed(driver).some((w) =>
+      w.kind == 'index' && w.stmt.on == 'entity' &&
+      w.stmt.cols.some((c) => c.t == 'col' && c.name == 'archetype')
+    )
   let page = (after = 0, limit = PAGE) =>
     driver.query(select({
       cols: [col('id'), col('eid'), col('archetype')],

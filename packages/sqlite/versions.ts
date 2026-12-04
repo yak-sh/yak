@@ -13,7 +13,7 @@ import {
   val,
 } from '@yaks/sql/core'
 import { META } from './layout.ts'
-import { meta } from './meta.ts'
+import { read } from './meta.ts'
 
 let key = (table: string) => `table:${table}`
 let events = ['insert', 'update', 'delete'] as const
@@ -104,6 +104,7 @@ let tracked = (driver: Driver, table: string): boolean => {
   return complete
 }
 
-/** Undefined means an older file has no token, so caches must reread rows. */
+/** Undefined means an older file has no token, so caches must reread rows.
+ * Read past what `meta` holds: a trigger moves it, which no revision sees. */
 export let tableVersion = (driver: Driver, table: string): string | undefined =>
-  tracked(driver, table) ? meta(driver).get(key(table)) : undefined
+  tracked(driver, table) ? read(driver, key(table)) : undefined

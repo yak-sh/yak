@@ -3,7 +3,7 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import { META, schema } from './ddl.ts'
-import { EPOCH, epoch, epochAt, meta } from './meta.ts'
+import { EPOCH, epoch, epochAt, meta, under } from './meta.ts'
 import { objects, storage } from './mod.ts'
 import { type Driver, insert, render } from '@yaks/sql'
 import { mem, shop } from './testing.ts'
@@ -108,4 +108,25 @@ test('a key read again follows each write and rollback', () => {
   d.query({ t: 'rollback', to: 'held' })
   d.query({ t: 'release', name: 'held' })
   assertEquals(epochAt(d), 'two')
+})
+
+test('a write to one key leaves every other read held', () => {
+  let d = installed()
+  let m = meta(d)
+  m.set('a', '1')
+  m.set('owed:x', '{}')
+  assertEquals([m.get('a'), under(d, 'owed:')], ['1', [['owed:x', '{}']]])
+  let reads = 0
+  let query = d.query
+  d.query = (s) => (s.t == 'select' && reads++, query(s))
+  m.set('b', '2')
+  assertEquals([m.get('a'), m.get('b'), under(d, 'owed:')], [
+    '1',
+    '2',
+    [['owed:x', '{}']],
+  ])
+  assertEquals(reads, 0)
+  m.del('owed:x')
+  assertEquals(under(d, 'owed:'), [])
+  assertEquals(reads, 1)
 })
