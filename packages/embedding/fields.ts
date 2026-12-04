@@ -91,20 +91,24 @@ export let searched: Pick = (c) => textual(c) && c.search
  * word finds (@yaks/fts), so what is found by its words is found by its
  * meaning too. `pick` narrows the properties; a list is the vocabulary's own
  * statement about its component and is always taken. */
-export let fields = (vocab: Vocab, pick: Pick = textual): Field[] => [
-  ...vocab.all.flatMap((comp) =>
-    vocab.props(comp)
-      .map((prop) => vocab.prop(comp, prop)!)
-      .filter(pick)
-      .map((c) => ({ comp, prop: c.prop, ...unembedded(vocab) }))
-  ),
-  ...vocab.all.flatMap((on) =>
-    (vocab.comp(on)?.search ?? []).map((name) => {
-      let [comp, prop] = name.split('.')
-      return { comp, prop, on, ...unembedded(vocab) }
-    })
-  ),
-]
+export let fields = (vocab: Vocab, pick: Pick = textual): Field[] => {
+  let exclusions = unembedded(vocab)
+  let excluded = () => exclusions.not ? { not: [...exclusions.not] } : {}
+  return [
+    ...vocab.all.flatMap((comp) =>
+      vocab.props(comp)
+        .map((prop) => vocab.prop(comp, prop)!)
+        .filter(pick)
+        .map((c) => ({ comp, prop: c.prop, ...excluded() }))
+    ),
+    ...vocab.all.flatMap((on) =>
+      (vocab.comp(on)?.search ?? []).map((name) => {
+        let [comp, prop] = name.split('.')
+        return { comp, prop, on, ...excluded() }
+      })
+    ),
+  ]
+}
 
 /** What keeps an entity from being embedded: the components the vocabulary
  * marks `embed: false`, or `found: false` (found by no search, so no vector
