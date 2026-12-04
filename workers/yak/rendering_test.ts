@@ -43,11 +43,16 @@ let view = { width: 390, height: 844, wait: 0 }
 let devtools = (
   main: (expression: string) => unknown,
   world: (expression: string) => unknown,
+  stop: () => void = () => {},
 ) => {
   let worlds = 0
   let cdp: Session = {
     on: () => {},
     send: (method, params) => {
+      if (method == 'Runtime.terminateExecution') {
+        stop()
+        return Promise.resolve({})
+      }
       if (method == 'Page.getFrameTree') {
         return Promise.resolve({ frameTree: { frame: { id: 'main' } } })
       }
@@ -103,11 +108,13 @@ let page = (
     /** A selector whose press opens a confirm, as input does, returning only
      * once it is dismissed. */
     confirm?: string
+    /** Hears DevTools stop the script the page's thread runs. */
+    stop?: () => void
   } = {},
 ) => {
   let log: string[] = []
   let shots = 0
-  let cdp = devtools(options.main ?? axe, options.world ?? axe)
+  let cdp = devtools(options.main ?? axe, options.world ?? axe, options.stop)
   let hear = new Map<string, (value: unknown) => void>()
   let viewport: unknown
   let cookies: Cookie[] = []
@@ -469,15 +476,19 @@ test('an eval step says what its expression came to in the page, or what it thre
   assertEquals(got.evaluated, ['"Checks"', 'error: Error: boom'])
 })
 
-test('an eval that never settles says so on its line, and the visit goes on', async () => {
+test('an eval that never settles is stopped and says so on its line, and the visit goes on', async () => {
   let time = clock()
   let asked = Promise.withResolvers<void>()
+  // The expression holds the page's thread: nothing else answers until it stops.
+  let held = Promise.withResolvers<void>()
   let p = page({
     main: (e) => {
-      if (e != 'forever') return e == 'document.title' ? 'Checks' : axe(e)
+      if (e == 'document.title') return held.promise.then(() => 'Checks')
+      if (e != 'forever') return axe(e)
       asked.resolve()
       return new Promise(() => {})
     },
+    stop: held.resolve,
   })
   let visit = capture(
     p.browsing,

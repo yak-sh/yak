@@ -627,8 +627,8 @@ let message = (error: unknown) => {
 
 // What `expression` came to in the page's own world, as JSON, or the error
 // it threw. The expression is the caller's: one that does not settle within
-// `ms` (a promise nothing resolves, a page that never answers) says so on its
-// line, and the visit goes on.
+// `ms` (a promise nothing resolves, a loop that holds the page's thread) is
+// stopped where it runs and says so on its line, and the visit goes on.
 let evaluate = async (
   page: Page,
   expression: string,
@@ -638,7 +638,10 @@ let evaluate = async (
   let cdp = await page.createCDPSession()
   let cancel = () => {}
   let late = new Promise<undefined>((done) => {
-    cancel = time.after(ms, () => done(undefined))
+    cancel = time.after(ms, () => {
+      done(undefined)
+      cdp.send('Runtime.terminateExecution').catch(() => {})
+    })
   })
   let sent = cdp.send('Runtime.evaluate', {
     expression,
