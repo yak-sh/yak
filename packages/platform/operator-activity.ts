@@ -91,17 +91,20 @@ let item = (
 let code = (v?: string | null) => v ? '`' + v + '`' : undefined
 
 // What a wake is, in words: why it was set, what it starts a helper for, or
-// the tool it calls.
-let named = (wake: Wake, tool?: string) =>
+// what the call it makes says (a reminder's text), else the tool it calls.
+let named = (wake: Wake, tool?: string, args?: unknown) =>
   wake.note || (wake.brief && summary(wake.brief, Infinity)) ||
+  Object.values(args && typeof args == 'object' ? args : {})
+    .map(text).find(Boolean) ||
   (tool && `Calls ${tool}`) || undefined
 
 let watching = (row: Bundle, tool?: string) => {
   let wake = row.wake as Wake
   let watch = watchOf(row)
   return item(row, {
-    title: named(wake, tool ?? watch?.tool ?? undefined) ??
-      (watch ? 'Watching for changes' : 'Scheduled work'),
+    title:
+      named(wake, tool ?? watch?.tool ?? undefined, comp(row, 'call').args) ??
+        (watch ? 'Watching for changes' : 'Scheduled work'),
     at: wake.at ?? undefined,
     standing: 'waiting',
     detail: [
