@@ -14,6 +14,7 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import type { Answer, Ask } from '@yaks/esbuild'
+import { compile as compiler } from '@yaks/esbuild/compile'
 import { compiled, compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import {
   type FileOptions,
@@ -66,7 +67,10 @@ let catalog: Catalog = {
 
 // A deployed app backed by `compile` and a Cloudflare API that accepts uploads.
 let scenario = async (
-  compile: (ask: Ask) => Partial<Answer> | Response = () => ({}),
+  compile: (ask: Ask) =>
+    | Partial<Answer>
+    | Response
+    | Promise<Partial<Answer>> = () => ({}),
   compiler = true,
   vars: Partial<Env> = {},
 ) => {
@@ -84,7 +88,7 @@ let scenario = async (
       assertEquals(job.origin, 'https://yaks.app')
       let ask = job.ask
       asks.push(ask)
-      let out = compile(ask)
+      let out = await compile(ask)
       return out instanceof Response ? out : Response.json({
         pages: {},
         assets: {},
@@ -201,6 +205,24 @@ export default composition`,
   })
   assertStringIncludes(await s.tool('app_deploy'), 'compiled main.ts')
   assertStringIncludes((await s.served('main.ts')).body, url)
+})
+
+test("a page's import map supplies preact and a toolkit package the app does not declare", async () => {
+  await using s = await scenario((ask) => compiler(ask, catalog))
+  await s.write({
+    'index.html': `<script type=importmap>{"imports": {` +
+      `"preact": "https://esm.sh/preact@10.29.1", ` +
+      `"@yaks/kernel/vocab": "https://esm.sh/jsr/@yaks/kernel/vocab"}}` +
+      `</script>${PAGE}`,
+    'main.ts': `import { h } from 'preact'
+import { kernelDoc } from '@yaks/kernel/vocab'
+export let page = (): unknown => [h, kernelDoc, import('preact')]`,
+  })
+  let said = await s.tool('app_deploy')
+  assertStringIncludes(said, 'compiled main.ts')
+  let { body } = await s.served('main.ts')
+  assertStringIncludes(body, '"preact"')
+  assertStringIncludes(body, '"@yaks/kernel/vocab"')
 })
 
 test('TypeScript and npm imports compile at deploy, and serve as JavaScript', async () => {

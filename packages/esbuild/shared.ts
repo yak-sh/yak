@@ -592,9 +592,15 @@ export let shared = async (
 /** Replace a browser package import, refusing a toolkit import that cannot be
  * served: a package the app's package.json does not declare, or an export
  * the platform's copy of a declared one does not have, such as one newer than
- * the platform serving the app. Ordinary npm imports remain part of the
- * app's entry. */
-export let external = (urls: Shared['urls']): Options['external'] => (spec) => {
+ * the platform serving the app. An import the page's own import map resolves
+ * (`mapped`) is the browser's and stays as written. Ordinary npm imports
+ * remain part of the app's entry. */
+export let external = (
+  urls: Shared['urls'],
+  mapped: string[] = [],
+): Options['external'] =>
+(spec) => {
+  if (mapped.includes(spec)) return spec
   let url = urls[spec]
   if (url) return url
   let name = packageOf(spec) ?? ''

@@ -486,7 +486,9 @@ export let compile = async (
       let code = await built(entry, entry, {
         minify: true,
         moved: home.moved,
-        ...options.shared !== false ? { external: external(urls) } : {},
+        ...options.shared !== false
+          ? { external: external(urls, ask.mapped?.[entry]) }
+          : {},
         // What a package written for bundlers asks of its environment.
         define: { 'process.env.NODE_ENV': '"production"' },
       }, unfetched(ask, entry))

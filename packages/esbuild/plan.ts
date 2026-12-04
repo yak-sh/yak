@@ -65,6 +65,10 @@ export type Ask = {
   /** The pages one HTML page loads together, where it loads two or more:
    * they share one pack of shared modules (./shared.ts `pack`). */
   together?: string[][]
+  /** The package imports of each page script that package.json does not
+   * name and the import map of every page loading it resolves: the
+   * browser's to load, left as written. */
+  mapped?: Record<string, string[]>
 }
 
 /** What the compiler answers. Any `errors` mean nothing it made may be used;
@@ -310,6 +314,7 @@ export let plan = async (app: App): Promise<Plan | null> => {
     ? []
     : app.paths.filter((p) => /\.html?$/i.test(p) && p.startsWith(served))
   let documents: string[][] = []
+  let left: Record<string, string[]> = {}
   for (let page of pagesOf) {
     let html = await text(page) ?? ''
     let entries = loaded(page, html)
@@ -340,9 +345,11 @@ export let plan = async (app: App): Promise<Plan | null> => {
     inputs.pages[entry] = send(graph)
     // A package the compile leaves in is the browser's to resolve, and only
     // an import map on every page that loads the script resolves it.
-    for (let spec of specs) {
+    for (let spec of new Set(specs)) {
       let name = packageOf(spec)
-      if (!name || named.has(name) || maps.every((m) => covers(m, spec))) {
+      if (!name || named.has(name)) continue
+      if (maps.every((m) => covers(m, spec))) {
+        ;(left[entry] ??= []).push(spec)
         continue
       }
       notes.push(
@@ -374,7 +381,13 @@ export let plan = async (app: App): Promise<Plan | null> => {
     .map((entries) => [...new Set(entries.filter((e) => pages.includes(e)))])
     .filter((entries) => entries.length > 1)
   return {
-    ask: { files, worker, pages, ...together.length ? { together } : {} },
+    ask: {
+      files,
+      worker,
+      pages,
+      ...together.length ? { together } : {},
+      ...Object.keys(left).length ? { mapped: left } : {},
+    },
     notes,
     inputs,
     reads: [...reads.keys()],
