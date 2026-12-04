@@ -28,6 +28,8 @@ import {
   type Bound,
   held,
   importReleases,
+  type ObjectBatch,
+  objectBatch,
   prepared,
   refAt,
   spaceCommit,
@@ -268,6 +270,7 @@ export let releaseRecord = async (
     view = null,
     sourceCommit,
     releaseEid,
+    batch,
   }: {
     homes?: { app: App; release: string }[]
     sourceWas?: string | null
@@ -291,6 +294,7 @@ export let releaseRecord = async (
     /** A release without a fence commits only while the app stays private. */
     accessWas?: App['access']
     view?: import('@yaks/platform/release-index').ReleaseView | null
+    batch?: ObjectBatch
   } = {},
 ) => {
   head ??= await dir.deployHead(
@@ -349,6 +353,7 @@ export let releaseRecord = async (
         previous.files,
         source,
         sourceCommit != null,
+        batch,
       )
       appCommit = split.sha
     }
@@ -461,14 +466,22 @@ export type ReleaseRecord = Awaited<ReturnType<typeof releaseRecord>>
 
 /** Publish one release and its generated space commit. */
 export let record = async (...args: Parameters<typeof releaseRecord>) => {
-  let [dir] = args
-  let { split, history, git, actor, active, historyRows } = await releaseRecord(
-    ...args,
-  )
-  for (;;) {
+  let [dir, who, app, version, files, worker, options] = args
+  let make = async (batch?: ObjectBatch) => {
+    let release = await releaseRecord(dir, who, app, version, files, worker, {
+      ...options,
+      batch,
+    })
+    let { git, history, split } = release
     let canonical = git && history && split
-      ? await spaceCommit(git, history, split)
+      ? await spaceCommit(git, history, split, [], batch)
       : undefined
+    return { ...release, canonical }
+  }
+  let git = options?.git
+  let { split, history, actor, active, historyRows, canonical } =
+    git?.STORE && git.BLOBS ? await objectBatch(git, make) : await make()
+  for (;;) {
     try {
       return await dir.stamp({
         entities: [
@@ -480,6 +493,7 @@ export let record = async (...args: Parameters<typeof releaseRecord>) => {
     } catch (error) {
       if (!canonical || !spaceMoved(error, canonical.ref)) throw error
       dir.reread()
+      canonical = await spaceCommit(git!, history!, split!)
     }
   }
 }

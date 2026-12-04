@@ -223,30 +223,36 @@ let inHand = (
   },
 })
 
-/** Write immutable objects before the caller's transaction moves its refs. */
-export let prepareCommit = (
+/** Build a commit with the object writer the caller is already using. */
+export let buildCommit = (
   repo: Pick<Repo, 'objects' | 'bytes'>,
   l: Pick<
     Landing,
     'files' | 'author' | 'committer' | 'message' | 'headers' | 'was'
   >,
   at: string | null,
+): (git: ReturnType<typeof index>) => Promise<{ commit: Oids; tree: Oids }> =>
+async (git) => {
+  let parent = at ? await named(repo.objects, at) : null
+  if (at && !parent) throw new Error(`git: missing parent ${at}`)
+  let base = parent && l.was ? await based(repo, parent.oid, l.was) : undefined
+  let tree = await git.files(l.files, base)
+  let commit = await git.commit({
+    tree,
+    parents: parent ? [parent] : [],
+    author: l.author,
+    committer: l.committer,
+    message: l.message,
+    headers: l.headers,
+  })
+  return { commit, tree }
+}
+
+/** Write immutable objects before the caller's transaction moves its refs. */
+export let prepareCommit = (
+  repo: Parameters<typeof buildCommit>[0],
+  l: Parameters<typeof buildCommit>[1],
+  at: string | null,
   had?: InHand,
 ): Promise<{ commit: Oids; tree: Oids }> =>
-  preparing(repo, async (git) => {
-    let parent = at ? await named(repo.objects, at) : null
-    if (at && !parent) throw new Error(`git: missing parent ${at}`)
-    let base = parent && l.was
-      ? await based(repo, parent.oid, l.was)
-      : undefined
-    let tree = await git.files(l.files, base)
-    let commit = await git.commit({
-      tree,
-      parents: parent ? [parent] : [],
-      author: l.author,
-      committer: l.committer,
-      message: l.message,
-      headers: l.headers,
-    })
-    return { commit, tree }
-  }, had)
+  preparing(repo, buildCommit(repo, l, at), had)

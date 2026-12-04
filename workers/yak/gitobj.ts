@@ -4,9 +4,11 @@
 import type { Blobs as Bytes, Objects } from '@yaks/blob'
 import { groupBy, lanes } from '@yaks/fp'
 import {
+  buildCommit,
   commitParts,
   commitTree,
   DIR,
+  type index,
   listFiles,
   MAIN,
   moved,
@@ -362,6 +364,25 @@ let descends = async (
     parent,
   )
 
+export type ObjectBatch = {
+  git: ReturnType<typeof index>
+  published: (() => void)[]
+}
+
+/** Publish all objects in a release before its directory rows can move. */
+export let objectBatch = async <T>(
+  env: Bound,
+  build: (batch: ObjectBatch) => Promise<T>,
+): Promise<T> => {
+  let published: ObjectBatch['published'] = []
+  let result = await preparing(
+    objectsOf(env),
+    (git) => build({ git, published }),
+  )
+  for (let tell of published) tell()
+  return result
+}
+
 /** Write the objects and return the directory rows for the release's batch. */
 export let prepared = async (
   env: Bound,
@@ -371,6 +392,7 @@ export let prepared = async (
   previous?: Record<string, string>,
   source?: string,
   exact = false,
+  batch?: ObjectBatch,
 ) => {
   let at = await placed(dir, env, deploy.app)
   if (!at) throw new Error(`git: cannot locate app ${deploy.app}`)
@@ -384,7 +406,7 @@ export let prepared = async (
         await descends(storage, source!, parent))
     ? candidate
     : null
-  let { commit, tree } = received ?? await prepareCommit(storage, {
+  let build = buildCommit(storage, {
     files,
     author: writtenBy,
     committer: { ...COMMITTER, at: deploy.at },
@@ -392,10 +414,16 @@ export let prepared = async (
     headers: { 'yak-release': deploy.eid },
     was: previous ? () => code(previous) : undefined,
   }, parent)
+  let { commit, tree } = received ??
+    await (batch ? build(batch.git) : preparing(storage, build))
   let firstParent = received ? received.parent : parent
   if (!received) {
-    remember(env, commit.oid, files)
-    remember(env, tree.oid, files)
+    let kept = () => {
+      remember(env, commit.oid, files)
+      remember(env, tree.oid, files)
+    }
+    if (batch) batch.published.push(kept)
+    else kept()
   }
   return {
     at,
@@ -428,6 +456,7 @@ export let spaceCommit = async (
   dir: Held,
   first: Split,
   others: Split[] = [],
+  batch?: ObjectBatch,
 ) => {
   let { space, origin } = first.at
   let parent = await refAt(dir, space)
@@ -438,7 +467,7 @@ export let spaceCommit = async (
     return { oid, oid256 }
   }
   let splits = [first, ...others]
-  let { commit, tree } = await preparing({ objects, bytes }, async (git) => {
+  let build = async (git: ReturnType<typeof index>) => {
     let parentIds = parent ? await named(parent) : null
     let root = parent
       ? await git.children(
@@ -482,7 +511,9 @@ export let spaceCommit = async (
       headers: { 'yak-release': first.release },
     })
     return { commit, tree }
-  })
+  }
+  let { commit, tree } =
+    await (batch ? build(batch.git) : preparing({ objects, bytes }, build))
   let repo = repository(`${origin}/.git`)
   let ref = moved(space, MAIN, commit.oid)
   return {
@@ -649,15 +680,20 @@ export let importReleases = async (
         d.message = '[Generated from historical file changes]\n\n' +
           changeNote(previous?.files ?? null, d.files)
       }
-      let split = await prepared(
-        env,
-        dir,
-        d,
-        previous?.appCommit ?? null,
-        previous?.files,
-      )
+      let { split, commit } = await objectBatch(env, async (batch) => {
+        let split = await prepared(
+          env,
+          dir,
+          d,
+          previous?.appCommit ?? null,
+          previous?.files,
+          undefined,
+          false,
+          batch,
+        )
+        return { split, commit: await spaceCommit(env, dir, split, [], batch) }
+      })
       for (;;) {
-        let commit = await spaceCommit(env, dir, split)
         try {
           await dir.write([
             ...commit.rows,
@@ -690,6 +726,7 @@ export let importReleases = async (
             break
           }
           if (!refMoved(e, commit.ref)) throw e
+          commit = await spaceCommit(env, dir, split)
         }
       }
     }
