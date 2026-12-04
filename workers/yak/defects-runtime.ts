@@ -11,6 +11,10 @@ import { type Own, replaced, vacating } from '@yaks/durable-object/resets'
 import { bounded, type Report } from '@yaks/durable-object/ceiling'
 import { timedOut } from '@yaks/platform/routes'
 import { tagged, watching } from './lib/waits.ts'
+import { timeLeft } from '@yaks/workerd/fetch'
+
+/** How long before its caller gives up a request answers that it timed out. */
+let MARGIN = 1_000
 
 let clock = {
   now: Date.now,
@@ -71,8 +75,13 @@ export let observed = <T>(
     )
   if (!http) return invoke(run)
   // Give the front time to fall through from Site to the gateway. The
-  // outer deadline also bounds time spent waiting for tracker delivery.
-  let limit = request == 'Site fetch' ? 20_000 : 50_000
+  // outer deadline also bounds time spent waiting for tracker delivery. A
+  // caller that said how long it still waits (the front, after resending a
+  // lost hop) is answered a moment before it gives up, so the stall is filed
+  // here with its waits rather than by a caller that saw none of them.
+  let most = request == 'Site fetch' ? 20_000 : 50_000
+  let left = timeLeft(http)
+  let limit = left == null ? most : Math.max(0, Math.min(most, left - MARGIN))
   return watching(
     (signal) =>
       Promise.resolve(

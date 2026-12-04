@@ -84,6 +84,8 @@ import { type Clock, within } from '@yaks/fp'
 import { VERSION } from '@yaks/workerd/worker'
 import {
   answerBy,
+  type Bound,
+  budgeted,
   hedged,
   readWithFallback,
   resending,
@@ -107,7 +109,7 @@ export type Lent = { waitUntil: (work: Promise<unknown>) => void }
 
 export type FrontEnv = Host & {
   // The uncached gateway, cached Site, and the Store named by a kept page.
-  KERNEL: Pick<Fetcher, 'fetch'>
+  KERNEL: Bound
   QUERY?: Pick<Fetcher, 'fetch'>
   SITE: Pick<Fetcher, 'fetch'>
   PUBLIC_SITE?: Pick<Fetcher, 'fetch'>
@@ -800,10 +802,15 @@ export let serve = (
   let waiting = 'front fetch'
   let onSpace = hostOf(req, env) != apex(env)
   let preview = onSpace && previewRead(req)
+  let ms = preview ? previewWait.front : 55_000
+  // Every hop to the kernel says how long this request still waits, so a
+  // stall is filed there, where its waits are known, before this gives up.
+  let end = (env.CLOCK?.now ?? Date.now)() + ms
+  let timed = { ...env, KERNEL: budgeted(env.KERNEL, end, env.CLOCK) }
   return answerBy(
     (signal) =>
-      serving(req, env, ctx, (name) => waiting = name, signal, preview),
-    preview ? previewWait.front : 55_000,
+      serving(req, timed, ctx, (name) => waiting = name, signal, preview),
+    ms,
     (ms) => {
       report(
         Error(

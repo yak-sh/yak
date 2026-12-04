@@ -11,6 +11,32 @@ export type Bound = {
 let readable = (req: Request) =>
   (req.method == 'GET' || req.method == 'HEAD') && !req.headers.has('upgrade')
 
+/** How many ms the caller of a hop still waits for its answer. */
+export const TIME_LEFT = 'x-yak-time-left'
+
+/** A door whose every request says how long its caller still waits, until
+ * `end` (ms since the epoch), so the Worker behind it can give up first and
+ * say what it waited on. A resend says what is left when it goes. */
+export let budgeted = (
+  door: Bound,
+  end: number,
+  time: Clock = system,
+): Bound => ({
+  fetch: (req, init) => {
+    let headers = new Headers(req.headers)
+    headers.set(TIME_LEFT, String(Math.max(0, end - time.now())))
+    return door.fetch(new Request(req, { headers }), init)
+  },
+})
+
+/// timeLeft(new Request('https://k/', { headers: { 'x-yak-time-left': '41000' } })) -> 41000
+/// timeLeft(new Request('https://k/')) -> undefined
+/** The ms the caller of `req` still waits, when its hop said ({@link budgeted}). */
+export let timeLeft = (req: Request): number | undefined => {
+  let ms = Number(req.headers.get(TIME_LEFT) ?? NaN)
+  return Number.isFinite(ms) ? ms : undefined
+}
+
 /** Answer by a wall-clock deadline. An answer that arrives later has no
  * reader. A response that arrives in time keeps its own body lifetime. */
 export let answerBy = async (

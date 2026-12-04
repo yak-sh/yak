@@ -2,6 +2,7 @@ import { clock, equal, ok, test, throws } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { apart, elapsed, tallying } from './lib/hops.ts'
 import { entry } from './defects-runtime.ts'
+import { TIME_LEFT } from '@yaks/workerd/fetch'
 
 let fixture = () => {
   let rows: Bundle[][] = [], time = clock()
@@ -15,8 +16,11 @@ let fixture = () => {
     },
     CF_VERSION_METADATA: { id: 'deploy' },
   }
-  let run = (path: string, work: () => Promise<Response>) =>
-    entry(env, 'gateway fetch', work, new Request(path))
+  let run = (
+    path: string,
+    work: () => Promise<Response>,
+    headers?: HeadersInit,
+  ) => entry(env, 'gateway fetch', work, new Request(path, { headers }))
   return { rows, time, run }
 }
 
@@ -61,6 +65,24 @@ test('a request standing only on a stalled store files under the store timeout',
   }
   equal([fault, tags.store], ['store graph timeout', 'peterson/ancestry'])
   store.resolve(new Response('late'))
+})
+
+test('a request answers a moment before its caller stops waiting', async () => {
+  let f = fixture(), vault = Promise.withResolvers<Response>()
+  let result = f.run(
+    'https://crayonbloom.com/_web/install/apple-touch-icon.png',
+    () => elapsed('vault_wait', () => vault.promise),
+    { [TIME_LEFT]: '40000' },
+  )
+  await f.time.advance(38_999)
+  equal(f.rows, [])
+  await f.time.advance(1)
+  equal((await result).status, 504)
+  equal(
+    (f.rows[0][0].error as { tags: Record<string, string> }).tags.waiting,
+    '[{"name":"vault_wait","ms":39000}]',
+  )
+  vault.resolve(new Response('late'))
 })
 
 test('interleaved requests keep their waits apart and ignore detached work', async () => {

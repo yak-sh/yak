@@ -1,6 +1,6 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { type Bound, resending } from './fetch.ts'
+import { type Bound, budgeted, resending, TIME_LEFT } from './fetch.ts'
 
 let request = (method = 'GET', headers = {}) =>
   new Request('https://service.invalid/mcp', { method, headers })
@@ -102,4 +102,21 @@ test('a canceled caller starts no resend', async () => {
   )
   await time.advance(60_000)
   assertEquals(d.sent.length, 1)
+})
+
+test('a budgeted hop and its resend say how long the caller still waits', async () => {
+  let time = clock(), lost = Promise.withResolvers<Response>()
+  let d = door(() => lost.promise, answer)
+  let hop = budgeted(d.bound, time.now() + 55_000, time)
+  let result = resending(
+    hop,
+    request('GET', { [TIME_LEFT]: '1' }),
+    time,
+    15_000,
+  )
+  await time.advance(15_000)
+  assertEquals((await result).status, 401)
+  assertEquals(d.sent.map((r) => r.headers.get(TIME_LEFT)), ['55000', '40000'])
+  assertEquals(d.sent[0].signal.aborted, true)
+  lost.resolve(new Response(null))
 })
