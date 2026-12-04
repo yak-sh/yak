@@ -53,18 +53,23 @@ let ordinary = (e: MouseEvent) =>
   e.button == 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
 let self = (at: string | null) => !at || at.toLowerCase() == '_self'
 
-let native = (e: Event, at: Element, here: URL): URL | undefined => {
+// Where a press takes this tab: a page of this site the next document
+// finishes, `away` for a link or form whose result is in no document of this
+// tab or site (another tab, a download, another site), else nowhere. A press
+// going away is never timed: what the page measures is the browser opening a
+// tab or starting to leave, which Chromium does inside the click's dispatch.
+let native = (e: Event, at: Element, here: URL): URL | 'away' | undefined => {
   let field = (e as SubmitEvent).submitter
   let link = e.type == 'click' && at.closest('a[href]')
   if (
     link && (link.hasAttribute('download') ||
       !self(link.getAttribute('target')))
-  ) return
+  ) return 'away'
   if (
     e.type == 'submit' && !self(
       field?.getAttribute('formtarget') ?? at.getAttribute('target'),
     )
-  ) return
+  ) return 'away'
   if (
     e.type == 'submit' &&
     (field?.getAttribute('formmethod') ?? at.getAttribute('method'))
@@ -80,7 +85,7 @@ let native = (e: Event, at: Element, here: URL): URL | undefined => {
   if (href == null) return
   try {
     let to = new URL(href, here)
-    if (to.origin == here.origin) return to
+    return to.origin == here.origin ? to : 'away'
   } catch { /* the browser ignores an invalid destination too */ }
 }
 
@@ -322,10 +327,15 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
       page: labels.page(here),
       target: '',
     }
+    let to = native(e, at, here)
+    if (to == 'away') {
+      input.done = true
+      crossing = undefined
+      return
+    }
     input.target = labels.target(button ?? at, here, e.type)
     events.set(e, input)
     if (!labels.explicit?.(input.target)) look(input)
-    let to = native(e, at, here)
     if (to && e.type == 'click' && sameDocument(to, here)) {
       localFrame(input, () => !e.defaultPrevented || !!input.changed)
     } else if (to) crossing = { input, event: e }

@@ -52,10 +52,16 @@ let browser = (
     },
     clearTimeout: (id: number) => tasks.delete(id),
   })
-  let click = (href?: string, key = false, manual = false) => {
+  let click = (
+    href?: string,
+    key = false,
+    manual = false,
+    target: string | null = null,
+  ) => {
     let at = {
       nodeType: 1,
-      getAttribute: (name: string) => name == 'href' ? href : null,
+      getAttribute: (name: string) =>
+        name == 'href' ? href : name == 'target' ? target : null,
       hasAttribute: () => false,
       contains: (another: unknown) => another == at,
       closest: () => href ? at : null,
@@ -222,4 +228,22 @@ test('local paint is counted once and synthetic or unchanged inputs stay out', (
   page.frame(158)
   page.leave()
   equal(page.seen().map((p) => p.ms), [8])
+})
+
+test('a press leaving this tab or site is never timed, even after a change', () => {
+  let page = browser('/space/operator', 1_000)
+  page.install()
+  for (
+    let [href, key, target] of [
+      ['https://claude.ai/new', false, null],
+      ['/space/app', false, '_blank'],
+      ['https://example.com', true, '_blank'],
+    ] as const
+  ) {
+    page.click(href, key, false, target)
+    page.change()
+    page.frame(350)
+  }
+  page.leave()
+  equal(page.seen(), [])
 })
