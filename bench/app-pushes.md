@@ -48,6 +48,31 @@ The same day the MCP path (`deno task app-deploy:time`, a 3-file plain app) took
 5.6 s from `app_files` to live: write 1.8 s, `app_deploy` 3.5 s, of which the
 bucket's put waits were 2.3 s. Cloning the checks space took 7 to 12 s.
 
+## The path to live, step by step, 2026-12-04 afternoon (T-5548)
+
+The plain app's and packing's edit, median of 2 to 4 pushes, after each change
+went live. Runs of one build vary by a second or more.
+
+| after                                                                        | allfornothing edit → live | packing edit → live |
+| ---------------------------------------------------------------------------- | ------------------------: | ------------------: |
+| the morning's measurement                                                    |                    12.5 s |              16.0 s |
+| `no-thin`, and replaced objects proven from the trees a push replaced        |                     7.7 s |              10.8 s |
+| words the store holds already not planted again                              |                     8.8 s |                   — |
+| no draft between a space push and its release                                |                     6.6 s |                   — |
+| a push's reads beside its import, its app commit beside its pins             |                     6.9 s |                   — |
+| the release beside the import, its files listed from the push                |                     5.0 s |               9.5 s |
+| pins beside the release                                                      |                     5.2 s |                   — |
+| the space's words and the app's bindings read with the release's first reads |                     4.8 s |               7.3 s |
+| the serving manifest, not the app's Git tree, for what to pin                |                     4.3 s |               7.7 s |
+
+Where the plain app's 3.6 s push goes now (`accept` 3.2 s): `changes` 0.44 (the
+trees the push replaced, read a level at a time; from memory when the same
+isolate took the push before), `released` 1.0 (`fence` 0.11, `references` 0.10,
+`serving` 0.13, `prepare` 0.20, and the declaration and the release index put
+beside the rest), and `record_push` 1.1 to 1.3, one directory write. The import
+(1.2 s) and the app's commit (0.3 s) run beside the release. Packing adds its
+compile, 2.8 s, of which the container is 0.9.
+
 ## Vale with streamed receive-pack, 2026-12-04
 
 On yaks.app, a new checks fixture with 500 files and 3.46 MB of file contents
