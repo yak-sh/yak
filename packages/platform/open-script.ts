@@ -97,6 +97,7 @@ let OPENING = `(endpoint, source) => {
       if (open.usable != null) open.usable = Math.max(open.usable, open.paint ?? 0)
       if (!id) return
       open.navigation = navigation()
+      if (nav?.decodedBodySize) open.bytes = nav.decodedBodySize
       // The page's own scripts and sheets that arrived last before it was
       // usable, or before it was left.
       let until = open.usable ?? performance.now()

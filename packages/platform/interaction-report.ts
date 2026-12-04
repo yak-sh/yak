@@ -134,6 +134,7 @@ let opening = (value: unknown): Open | undefined => {
     frame,
     unseen,
     gateway,
+    bytes,
   } = value as Partial<Open>
   if (
     !source || !OPEN_SOURCES.includes(source) ||
@@ -148,6 +149,7 @@ let opening = (value: unknown): Open | undefined => {
     unseen != null && typeof unseen != 'boolean' ||
     parsed != null && !duration(parsed) || frame != null && !duration(frame) ||
     gateway != null && !duration(gateway) ||
+    bytes != null && !(Number.isSafeInteger(bytes) && bytes >= 0) ||
     !milestone(paint) || !milestone(usable) || !milestone(server) ||
     paint != null && usable != null && usable < paint
   ) return
@@ -174,6 +176,7 @@ let opening = (value: unknown): Open | undefined => {
     ...frame == null ? {} : { frame },
     ...unseen ? { unseen } : {},
     ...gateway == null ? {} : { gateway },
+    ...bytes == null ? {} : { bytes },
     ...waited ? { waited } : {},
     ...busy ? { busy } : {},
   }
@@ -334,6 +337,7 @@ let slowOpen = (
         ...open.frame == null ? {} : { frame: open.frame },
         ...open.unseen ? { unseen: true } : {},
         ...open.navigation,
+        ...open.bytes == null ? {} : { bytes: open.bytes },
         ...open.ray ? { ray: open.ray } : {},
         ...open.controlled == null ? {} : { controlled: open.controlled },
         ...open.usable == null ? { usable: null } : {},

@@ -98,6 +98,9 @@ export type Open = {
   controlled?: boolean
   // Offsets in the browser from the navigation start (Batch.at).
   navigation?: Navigation
+  // The first document's size once decoded: a picture is as large as the
+  // page it kept, and parsing it is the open's own work.
+  bytes?: number
   // How far a picture's bootstrap came (@yaks/web/picture), and whether the
   // open was sent as the page was left before it was usable, and hidden.
   stage?: string

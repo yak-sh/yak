@@ -25,7 +25,7 @@ let navigation = {
 let browser = (
   href = 'https://yaks.app/ada',
   origin = new URL(href).origin,
-  nav = navigation,
+  nav: typeof navigation & { decodedBodySize?: number } = navigation,
   resources: object[] = [],
 ) => {
   let document = Object.assign(new EventTarget(), {
@@ -242,7 +242,7 @@ let incidents = (rows: Bundle[]) =>
       ? [
         row.error as {
           level: string
-          tags: { ms: number; elapsed?: number; server: number }
+          tags: { ms: number; elapsed?: number; server: number; bytes?: number }
         },
       ]
       : []
@@ -566,6 +566,7 @@ test('a picture the browser read without its worker grades from its request', as
       requestStart: 571.4,
       responseStart: 579.1,
       responseEnd: 579.5,
+      decodedBodySize: 138_240,
       ...changes,
     })
     let held = b.run('picture')
@@ -583,12 +584,23 @@ test('a picture the browser read without its worker grades from its request', as
       level,
       Math.round(tags.ms),
       tags.elapsed,
+      tags.bytes,
     ])
   }
   equal(await graded(928, {}), [])
-  equal(await graded(1780, {}), [['error', 1209, 1780]])
-  equal(await graded(928, { workerStart: 300 }), [['error', 928, undefined]])
-  equal(await graded(928, { redirectCount: 1 }), [['error', 928, undefined]])
+  equal(await graded(1780, {}), [['error', 1209, 1780, 138_240]])
+  equal(await graded(928, { workerStart: 300 }), [[
+    'error',
+    928,
+    undefined,
+    138_240,
+  ]])
+  equal(await graded(928, { redirectCount: 1 }), [[
+    'error',
+    928,
+    undefined,
+    138_240,
+  ]])
 })
 
 test("an offline kept picture reports its paint and its worker's answer without pretending its scripts ran", () => {
