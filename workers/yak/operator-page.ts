@@ -2944,7 +2944,7 @@ boxed = given && mountAsk({
 })
 if (selection) field.setSelectionRange(...selection)
 let sticky = askRoot?.querySelector('.Talk_Box')
-let foot = sticky && new ResizeObserver(() => askRoot.closest('[data-talk-view]').style.setProperty('--transcript-foot', sticky.offsetHeight + 'px'))
+let foot = sticky && window.ResizeObserver && new ResizeObserver(() => askRoot.closest('[data-talk-view]').style.setProperty('--transcript-foot', sticky.offsetHeight + 'px'))
 foot?.observe(sticky)
 signal.addEventListener('abort', () => foot?.disconnect(), { once: true })
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
