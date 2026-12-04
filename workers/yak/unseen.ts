@@ -263,6 +263,9 @@ export let noted = async (
     version?: number | null
     message: string
     stack?: string
+    // What the page's error was wrapped around (@yaks/tracker/report `Break`),
+    // such as what a dropped live connection was waiting on.
+    cause?: string
     mechanism?: Break['mechanism']
     breadcrumbs?: Break['breadcrumbs']
     file?: string
@@ -290,6 +293,7 @@ export let noted = async (
     request: redacted(broke.request),
     message: redacted(broke.message),
     stack: broke.stack && redacted(broke.stack),
+    cause: broke.cause && redacted(broke.cause),
     file: broke.file && redacted(broke.file),
     breadcrumbs: broke.breadcrumbs?.map((c) => ({
       ...c,
@@ -298,9 +302,10 @@ export let noted = async (
   }
   let account = await ownedBy(at.env, at.space)
   if (!at.env.ERRORS) throw Error('tracker intake is unavailable')
-  let error = Object.assign(Error(broke.message), {
-    stack: broke.stack || '',
-  })
+  let error = Object.assign(
+    Error(broke.message, broke.cause ? { cause: broke.cause } : undefined),
+    { stack: broke.stack || '' },
+  )
   let place = origin(
     at.script ?? `${at.space.slug}/${at.app.slug}`,
     broke.version == null ? undefined : String(broke.version),

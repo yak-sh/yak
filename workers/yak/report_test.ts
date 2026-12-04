@@ -843,3 +843,50 @@ test("the platform's own break is ours, not the app's", async () => {
     await k.stop()
   }
 })
+
+// A page's error says what it was wrapped around, such as what a live
+// connection that never resumed was waiting on (@yaks/sync `Dropped`), and
+// both copies keep it: the space's and the platform's.
+test('a break keeps the cause the page said', async () => {
+  let captured: Bundle[] = []
+  let k = await fresh({
+    ERRORS: {
+      send: (rows) => {
+        captured.push(...rows)
+        return Promise.resolve()
+      },
+    },
+  })
+  try {
+    let slug = unique('jeff65')
+    let { cookie } = await seed(k, [{ slug, apps: ['recipes'] }])
+    await connector(k, cookie).tool('app_files', {
+      space: slug,
+      app: 'recipes',
+      files: [{ path: 'index.html', content: '<h1>Recipes</h1>' }],
+    })
+    let cause = 'it has not reopened: 7 attempts; HTTP probe returned 426'
+    await (await k.at(`${slug}.yaks.app`, '/recipes/api/report', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        message: `wss://${slug}.yaks.app/recipes/api/ws closed (1006)`,
+        cause,
+        url: `https://${slug}.yaks.app/recipes/`,
+        mechanism: 'onerror',
+      }),
+    })).body?.cancel()
+    let said = await until(() => {
+      let rows = captured.filter((row) =>
+        String((row.exception as Comp | undefined)?.value).includes('(1006)')
+      )
+      return rows.length == 2 ? rows : undefined
+    })
+    assertEquals(said.map((row) => (row.exception as Comp).cause), [
+      cause,
+      cause,
+    ])
+  } finally {
+    await k.stop()
+  }
+})
