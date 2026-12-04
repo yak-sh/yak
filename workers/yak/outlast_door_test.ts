@@ -636,6 +636,57 @@ test('an app_deploy handle recovers the committed release after a restart', asyn
   }
 })
 
+test('a write to a previewed draft builds its state before the next preview asks', async () => {
+  let builds: { source: string; wait: number }[] = []
+  let built: PromiseWithResolvers<void> | undefined
+  let k = await fresh({}, (env) => {
+    outlasts(env)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => ({
+        ...outlast.get(id),
+        preparePreview: async (work, wait) => {
+          if ('branch' in work) return apart(() => buildPreview(env, work))
+          builds.push({ source: work.source, wait })
+          let out = await apart(() => buildPreview(env, work))
+          if (!wait) built?.resolve()
+          return out
+        },
+      }),
+    }
+  })
+  try {
+    let space = unique('preview-written')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let scope = { space, app: 'site' }
+    let write = (content: string, draft?: string) =>
+      agent.answer('app_files', {
+        ...scope,
+        path: 'index.html',
+        content,
+        draft,
+      })
+    let draft = String((await write('<h1>Before</h1>')).value?.draft)
+    let show = () =>
+      agent.answer('app_preview', { ...scope, draft, screenshot: false })
+    await show()
+    builds = []
+    built = Promise.withResolvers()
+    await write('<h1>After</h1>', draft)
+    await built.promise
+    assertEquals(builds.map((b) => b.wait), [0])
+    let preview = await show()
+    assertEquals(builds.length, 1, preview.text)
+    let link = new URL(String(preview.value?.url))
+    let page = await k.at(link.host, link.pathname)
+    assertStringIncludes(await page.text(), '<h1>After</h1>')
+  } finally {
+    await k.stop()
+  }
+})
+
 test('app_preview follows the same draft after an edit supersedes its build', async () => {
   let edit: () => Promise<void>
   let sources: string[] = []
@@ -1056,9 +1107,25 @@ test('a private preview link reports preparation while draft files build', async
   let builds = 0
   let errors: string[] = []
   let bindings!: Env
+  let watched = false
+  let paged = false
   let k = await fresh({}, (env) => {
     bindings = env
     outlasts(env, undefined, time)
+    let outlast = env.OUTLAST!
+    env.OUTLAST = {
+      idFromName: (name) => outlast.idFromName(name),
+      get: (id) => {
+        let object = outlast.get(id)
+        return {
+          ...object,
+          preparePreview: (work, wait) => {
+            if (watched && wait) paged = true
+            return object.preparePreview(work, wait)
+          },
+        }
+      },
+    }
     let assets = env.ASSETS
     env.ASSETS = {
       fetch: (req) =>
@@ -1122,15 +1189,14 @@ test('a private preview link reports preparation while draft files build', async
     })
     bindings.CLOCK = time
     let read = () => k.at(link.host, link.pathname)
+    // The write started the build; the page waits on it.
+    await compiling.promise
+    watched = true
     let opening = read()
-    await Promise.race([
-      compiling.promise,
-      opening.then(async (r) => {
-        throw Error(
-          `HTTP ${r.status} (${r.headers.get('location')}): ${await r.text()}`,
-        )
-      }),
-    ])
+    // Its admission's directory turn runs on this clock too.
+    await until(async () => (await time.advance(0), paged), {
+      label: 'the page waiting on the build',
+    })
     await time.advance(previewWait.kernel)
     let waiting = await opening
     assertEquals(waiting.status, 202)

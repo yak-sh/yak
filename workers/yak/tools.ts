@@ -3188,7 +3188,7 @@ let copied = async (
       if (manifest) changes.push(manifest)
       return Promise.resolve({ changes, value: { wrote, gone } })
     },
-    watching(ctx.env, onto.space, onto.app),
+    watching(ctx.env, onto.space, onto.app, who.person),
     anew(NEW, ctx.call),
   )
   return {
@@ -3593,7 +3593,7 @@ export let wroteGitDraft = async (
       await admitted(ctx.env, space, app, sent, c)
       return { changes: sent, value: null }
     },
-    watching(ctx.env, space, app),
+    watching(ctx.env, space, app, ctx.person),
     target,
     undefined,
     git,
@@ -3809,7 +3809,7 @@ export let drafted = async (
       config.catch(() => {})
       return Promise.resolve({ changes: next, value: gone })
     },
-    watching(env, space, app),
+    watching(env, space, app, who.person),
     asked,
   )
   if (!who.administrative) scheduleUse(env, app.eid)
@@ -5710,7 +5710,7 @@ let OURS: Row[] = [
           app,
           who,
           (d, _app, attempt) => Promise.resolve(deleting(d, path, attempt)),
-          watching(ctx.env, space, app),
+          watching(ctx.env, space, app, ctx.person),
           asked,
         )
         if (!who.administrative) scheduleUse(ctx.env, app.eid)

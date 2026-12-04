@@ -45,7 +45,7 @@ import {
 } from './directory.ts'
 import * as directoryPart from './directory.ts'
 import { copyOf } from './directory-copy.ts'
-import { caught, defect } from './defects.ts'
+import { background, caught, defect } from './defects.ts'
 import {
   bearing,
   carried,
@@ -610,23 +610,24 @@ export let buildPreview = async (
   if (draft?.branch != branch) return { moved: true }
   let state = await recorded(env, source)
   if (!state) throw Error('The preview files are missing before branch setup.')
-  await standing(
-    env,
-    space,
-    app,
-    previewing(app, link, source, '', branch, !!state.worker),
-    link,
-    d.files,
-    state,
-    branch,
-    {
-      person: work.person,
-      role: work.viewer ? 'viewer' : role,
-      via: work.via,
-      actor: work.actor,
-    },
-  )
-  return { standing: true }
+  await previewStage(ctx, 'preview_branch_setup', () =>
+    standing(
+      env,
+      space,
+      app,
+      previewing(app, link, source, '', branch, !!state.worker),
+      link,
+      d.files,
+      state,
+      branch,
+      {
+        person: work.person,
+        role: work.viewer ? 'viewer' : role,
+        via: work.via,
+        actor: work.actor,
+      },
+    ))
+  return { standing: true, timing: timing.stages() }
 }
 
 let RESELECT = 3
@@ -637,7 +638,7 @@ class PreviewMoved extends CallError {
 }
 
 let prepare = async (
-  ctx: Ctx,
+  ctx: Pick<Ctx, 'env' | 'clock'>,
   work: PreviewWork,
   deadline?: number,
 ): Promise<PreparedPreview | null> => {
@@ -699,6 +700,55 @@ let previewFiles = async (
   return sharing(states, source, () => Promise.resolve(state), HELD)
 }
 
+/** A draft as it stands now, and the job that builds that state for its
+ * link. A preview, a page and a write that ask for one state name one job. */
+let draftWork = async (
+  ctx: Pick<Ctx, 'env' | 'dir' | 'person'>,
+  space: Space,
+  app: App,
+  of: AppDraft,
+  link: string,
+) => {
+  let d = await drafting(r2RawObjects(ctx.env.BLOBS), ctx.dir, app, of)
+  let source = stateOf(space.store, app.eid, link, d.files)
+  // A new write can restore an earlier file hash. Its preparation must not
+  // reuse the moved result of a job that observed the intervening edit.
+  let revision = `${app.version ?? 0}:${newest(d.rows)[0]?.eid ?? ''}`
+  let work: PreviewWork = {
+    space: space.eid,
+    app: app.eid,
+    person: ctx.person,
+    link,
+    source,
+    draft: of.eid,
+    revision,
+  }
+  return { d, work }
+}
+
+/** Start building the state a write left in a previewed draft, so the
+ * preview after it finds the compile done or under way rather than starting
+ * it. The build runs in Outlast's preview job, as a preview's does. */
+let building = async (
+  env: Env,
+  space: Space,
+  app: App,
+  person: string,
+  draft: string,
+  link: string,
+) => {
+  if (!env.OUTLAST) return
+  let dir = directoryAt(env)
+  let of = await openDraft(dir, app, draft)
+  let ctx = { env, dir, person }
+  let { work } = await draftWork(ctx, space, app, of, link)
+  if (await recorded(env, work.source)) return
+  await prepare(ctx, work, 0).catch((e) => {
+    // A draft that does not build is said to the preview that asks for it.
+    if (!(e instanceof CallError)) throw e
+  })
+}
+
 /** The app as a draft stands now, built for the link where no isolate has
  * served this state before, or as released once it is closed; or as an
  * earlier `release` shipped it, built the same way over the live rows. */
@@ -737,13 +787,9 @@ let following = async (
       worker: app.worker ?? '',
     }
   }
-  let d = await drafting(r2RawObjects(ctx.env.BLOBS), ctx.dir, app, of)
+  let { d, work } = await draftWork(ctx, space, app, of, link)
+  let { source } = work
   let branch = of.branch
-  let source = stateOf(space.store, app.eid, link, d.files)
-  // A new write can restore an earlier file hash. Its preparation must not
-  // reuse the moved result of a job that observed the intervening edit.
-  let revision = `${app.version ?? 0}:${newest(d.rows)[0]?.eid ?? ''}`
-  let work = { ...target, source, draft: of.eid, revision }
   let state = await previewFiles(ctx, space, app, d, work, deadline)
   if (!state) return null
   let candidate = previewing(app, link, source, mount, branch, !!state.worker)
@@ -829,12 +875,25 @@ let reached = async (
 /** Each write to a draft, and its release, told to the pages of the draft's
  * preview link the way a release is told to the app's (graph.ts
  * `/drafted`). A draft nobody previewed is told nothing (written.ts
- * `previewed`). */
+ * `previewed`). A write by `person` also starts building the state it left
+ * for the link (`building`), apart from the write. */
 export let watching =
-  (env: Env, space: Space, app: App): Tell => async (news, before) => {
+  (env: Env, space: Space, app: App, person?: string | null): Tell =>
+  async (news, before) => {
     // A link's pages are on its draft's branch; a draft with none has none.
     let { branch, ...told } = news
     if (branch == null) return
+    if (person && news.draft) {
+      background(
+        building(env, space, app, person, news.draft, news.link).catch((e) =>
+          caught(e, {
+            request: 'draft build',
+            space: space.slug,
+            app: app.slug,
+          })
+        ),
+      )
+    }
     try {
       told = await reached(env, space, app, told, before)
     } catch (e) {
@@ -862,7 +921,8 @@ export let watching =
 /** A draft's preview link for the caller (`ctx.person`), with the draft
  * marked as previewed, so its writes are told to the link's pages from now
  * on: where it is mounted, and its address. Nothing is built until a page
- * asks for it. A link for a paired TV names its `screen`. */
+ * or a later write asks for it (`watching`). A link for a paired TV names its
+ * `screen`. */
 export let linkOf = async (
   ctx: Ctx,
   space: Space,

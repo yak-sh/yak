@@ -779,7 +779,10 @@ changed is compiled, and the worker, the link's own Store's vocabulary and seed
 rows are set up again only when a write changed them. From the first time its
 link is asked for (`app_draft.previewed`), each write to the draft, and its
 release, is told to the link's pages over that Store's socket (`{"draft":…}`),
-and the shared release runtime applies stylesheets and markup in place. The
+and the shared release runtime applies stylesheets and markup in place. Each
+write by a person also starts building the state it left, apart from the write,
+so the `app_preview` after it finds the compile done or under way instead of
+waiting on it; a compile is charged to the space as any preview's is. The
 Store's expiry alarm, thirty days after the draft's last change, suspends it in
 recoverable trash. Its data, script and private files remain; the kernel's
 `/revive` door restores it without rearming expiry. Browser screenshots are
