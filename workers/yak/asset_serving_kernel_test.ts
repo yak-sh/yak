@@ -73,7 +73,7 @@ test('a page uses release assets whose bytes survive deploy and rollback', async
       let sheets = [...document.querySelectorAll('link[rel=stylesheet]')]
       assertEquals(
         sheets[0].getAttribute('href'),
-        `https://${host}/_app-defaults.css`,
+        `https://${host}/_app-controls.css`,
       )
       let href = new URL(sheets[1].getAttribute('href')!, `https://${host}`)
       assertEquals(href.pathname, APP_LAYER_CSS)
