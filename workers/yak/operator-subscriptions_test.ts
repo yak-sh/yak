@@ -488,8 +488,8 @@ test('a burst shares one input across action watches and leaves record-only acti
     person,
   )
   assertEquals(
-    mine.activity.find((row) => row.id == saved.entity.eid)?.state,
-    'Recorded',
+    mine.activity.find((row) => row.id == saved.entity.eid)?.standing,
+    'done',
   )
   let other = await operatorActivity(
     seenBy(store, { person: matt, member: true }),

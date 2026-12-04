@@ -136,8 +136,8 @@ import {
   Glance,
   glanceOf,
   type HelperLine,
-  Mark,
 } from './operator-aside.ts'
+import { Mark } from '@yaks/platform/work-standing'
 import {
   EntryMenu,
   framed,

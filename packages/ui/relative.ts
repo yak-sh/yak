@@ -48,6 +48,44 @@ export let relative = (
   return 'just now'
 }
 
+// A unit in a letter or two, for a time said short.
+let LETTER: Record<string, string> = {
+  year: 'y',
+  month: 'mo',
+  week: 'w',
+  day: 'd',
+  hour: 'h',
+  minute: 'm',
+}
+
+/**
+ * How long ago (or ahead) `iso` is from `now`, short: what a row's time says
+ * where its words need the room.
+ *
+ * ```ts
+ * import { brief } from '@yaks/ui/relative'
+ * let now = Date.parse('2026-09-29T12:00:00Z')
+ * brief('2026-09-29T11:55:00Z', now) // '5m'
+ * brief('2026-09-15T12:00:00Z', now) // '2w'
+ * brief('2026-09-29T15:00:00Z', now) // 'in 3h'
+ * brief('2026-09-29T11:59:30Z', now) // 'now'
+ * ```
+ */
+export let brief = (
+  iso?: string | null,
+  now: number = Date.now(),
+): string => {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return ''
+  let s = (now - Date.parse(iso)) / 1000
+  for (let [unit, size] of SIZES) {
+    if (Math.abs(s) >= size) {
+      let n = Math.round(Math.abs(s) / size) + LETTER[unit]
+      return s < 0 ? `in ${n}` : n
+    }
+  }
+  return 'now'
+}
+
 /** How long something has lasted, in its two largest units: what a `Time`
  * says of the moment it counts from. */
 /// lasted(4_400) -> '4s'
@@ -110,27 +148,31 @@ export let day = (iso: string, timeZone?: string): string =>
 export let pretty = (iso?: string | null, timeZone?: string): string =>
   iso ? formatted(iso, true, timeZone) : ''
 
-/** How a time is said: read at when, as its day or how long since it, in
- * which zone. */
+/** How a time is said: read at when, as its day, how long since it, or its
+ * age short, in which zone. */
 export type Face = {
   now?: number
   written?: boolean
   lasting?: boolean
+  short?: boolean
   timeZone?: string
 }
 
-/** What a time says at `now`: its age, its day when written, or how long
- * since it when lasting. */
+/** What a time says at `now`: its age, its day when written, how long since
+ * it when lasting, or its age in a letter when short. */
 /// said('2026-11-06T15:42:00Z', { now: 1794238920000 }) -> '3 days ago'
 /// said('2026-11-06T15:42:00Z', { now: 1794238920000, lasting: true }) -> '3d 0h'
+/// said('2026-11-06T15:42:00Z', { now: 1794238920000, short: true }) -> '3d'
 export let said = (
   at: string,
-  { now = Date.now(), written, lasting, timeZone }: Face,
+  { now = Date.now(), written, lasting, short, timeZone }: Face,
 ): string =>
   written
     ? day(at, timeZone)
     : lasting
     ? lasted(now - Date.parse(at))
+    : short
+    ? brief(at, now)
     : relative(at, now)
 
 /** A time's tooltip: the moment in full, and for a duration, that it is since

@@ -135,12 +135,15 @@ export let fixesOf = (rows: Bundle[], space: string): Fix[] =>
  * import { assertEquals } from '@std/assert'
  * assertEquals(summary('Fixed the save. It waits now.\n\nMore.'), 'Fixed the save.')
  * assertEquals(summary('## Done\nThe map loads.'), 'Done')
+ * assertEquals(summary('> - **Found** the slow map.'), '**Found** the slow map.')
  * assertEquals(summary('a '.repeat(100), 9), 'a a a a…')
  * ```
  */
 export let summary = (text: string, most = 140): string => {
-  let first = text.trim().split(/\n\s*\n|\n/)[0]?.replace(/^[#>*\-\s]+/, '') ??
-    ''
+  let first = text.trim().split(/\n\s*\n|\n/)[0]?.replace(
+    /^(?:(?:#+|>|[*-](?=\s))\s*)+/,
+    '',
+  ) ?? ''
   let sentence = first.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? first
   return sentence.length <= most
     ? sentence

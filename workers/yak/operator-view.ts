@@ -41,13 +41,8 @@ import {
 } from './operator-draw.ts'
 import { called, type Names, opening, theirs } from '@yaks/session/conversation'
 import { readerAt, Talk } from './operator-talk.ts'
-import {
-  going,
-  type HelperLine,
-  type Standing,
-  type Turn,
-  Work,
-} from './operator-aside.ts'
+import { type HelperLine, type Turn, Work } from './operator-aside.ts'
+import { going, type Standing } from '@yaks/platform/work-standing'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined

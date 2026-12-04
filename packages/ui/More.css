@@ -96,3 +96,38 @@
 .More_Mark[aria-expanded='true'] {
   color: var(--accent);
 }
+
+/* A row of a list that opens in place: its line across the row in the
+   text's ink, each part on one line (what it says cut short where it runs
+   past), its last part at the far side, and what it holds under a rule. */
+/* It takes the width of the line it is in and never asks for more: what it
+   says is cut short instead. */
+.More-row {
+  flex: 1 1 100%;
+  min-width: 0;
+  contain: inline-size;
+}
+.More-row > .More_Summary {
+  display: flex;
+  min-width: 0;
+  min-height: var(--tap);
+  color: var(--text);
+  font-size: var(--size);
+  font-weight: normal;
+}
+.More-row > .More_Summary::before {
+  border-color: var(--muted);
+}
+.More-row > .More_Summary > * {
+  min-width: 0;
+}
+.More-row > .More_Summary > :last-child:not(:nth-child(-n + 2)) {
+  flex: none;
+  margin-left: auto;
+}
+.More-row > .More_Body {
+  margin-left: .2em;
+  padding-left: var(--gap);
+  border-left: 1px solid var(--border2);
+  overflow-wrap: anywhere;
+}

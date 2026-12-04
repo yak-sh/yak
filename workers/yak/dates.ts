@@ -16,6 +16,7 @@ export let dates = (doc: Document, now = Date.now()): void => {
     let face = {
       now,
       lasting: time.hasAttribute('data-lasting'),
+      short: time.hasAttribute('data-short'),
       timeZone: time.dataset.zone,
     }
     if (face.lasting || time.hasAttribute('data-relative')) {

@@ -74,7 +74,8 @@ import {
   yours,
 } from '@yaks/session/conversation'
 import { passes } from '@yaks/session/turn'
-import { going, type HelperLine, Helping, Work } from './operator-aside.ts'
+import { type HelperLine, Helping, Work } from './operator-aside.ts'
+import { going } from '@yaks/platform/work-standing'
 import type { Read } from './operator-files.ts'
 import type { Called } from '@yaks/platform/operator-docs'
 import { type IconName, icons } from './icons.ts'

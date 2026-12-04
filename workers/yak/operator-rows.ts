@@ -9,12 +9,12 @@ import {
   Aside,
   Glance,
   type HelperLine,
-  Mark,
   Self,
   type Turn,
   TurnNow,
   Work,
 } from './operator-aside.ts'
+import { Mark } from '@yaks/platform/work-standing'
 
 export { mountTalk } from './operator-talk-browser.ts'
 export { showError } from '@yaks/ui/ErrorNotice'

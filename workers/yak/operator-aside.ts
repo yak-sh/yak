@@ -15,13 +15,17 @@
 // it, the aside on its own page, and the admin's list of the Operator's work.
 import { createElement as h, type ReactNode as Node } from 'react'
 import { Card, Dot, More, Popover, Rows, State } from '@yaks/ui/parts'
+import {
+  going,
+  Mark,
+  type Standing,
+  tone,
+  word,
+} from '@yaks/platform/work-standing'
 import type { Doing } from './mascot.ts'
 
 /** What a conversation's turn is doing while it runs, and since when. */
 export type Turn = { what: string; since: string }
-
-/** How a piece of work stands. */
-export type Standing = 'running' | 'waiting' | 'done' | 'failed' | 'stopped'
 
 /** A piece of work as its row draws it: the session it is, the page it
  * opens, its title, how it stands (nothing yet for a conversation no one
@@ -53,10 +57,6 @@ export type Aside = {
   helpers: HelperLine[]
   self?: HelperLine
 }
-
-/** Whether a piece of work is still at it. */
-export let going = ({ standing }: { standing?: Standing }) =>
-  standing == 'running' || standing == 'waiting'
 
 /** How long a turn runs before its work counts as long. */
 export let LONG = 20_000
@@ -119,36 +119,6 @@ export let showing = (doing: Doing, helpers: HelperLine[]): Doing =>
     ? 'thinking'
     : doing
 
-let WORD: Record<Standing, [string, (string | string[])?]> = {
-  running: ['Running', ['pulse', 'active']],
-  waiting: ['Waiting', 'caution'],
-  done: ['Done', 'positive'],
-  failed: ['Failed', 'negative'],
-  stopped: ['Stopped'],
-}
-
-// How each stands beside its title: a pip whose shape says it.
-let MARK: Record<Standing, string[]> = {
-  running: ['pulse', 'active'],
-  waiting: ['ring', 'caution'],
-  done: ['check', 'positive'],
-  failed: ['cross', 'negative'],
-  stopped: ['dashed'],
-}
-
-// How each stands as a summary's dot: its word's tone, what is at work
-// breathing.
-let TONE = (standing: Standing) => WORD[standing][1]
-
-/** How a piece of work stands, in a word, wherever it is said: on the
- * page, and to a call's voice (operator-glance.ts). */
-export let word = (standing: Standing) => WORD[standing][0]
-
-/** How a piece of work stands as a pip beside its title, whose shape says
- * it, and its word to a screen reader. */
-export let Mark = ({ standing }: { standing: Standing }) =>
-  h(Dot, { mod: MARK[standing], role: 'img', 'aria-label': word(standing) })
-
 /** The turn under way, in a line: what it is doing and for how long, and
  * hidden while nothing runs. */
 export let TurnNow = ({ turn, now }: { turn: Turn | null; now: number }) =>
@@ -156,7 +126,7 @@ export let TurnNow = ({ turn, now }: { turn: Turn | null; now: number }) =>
     Popover.Line,
     { 'data-turn': '', hidden: !turn },
     turn && [
-      h(State, { mod: TONE('running') }, turn.what.replace(/…$/, '')),
+      h(State, { mod: tone('running') }, turn.what.replace(/…$/, '')),
       ' · ',
       h(Popover.Time, { at: turn.since, now, lasting: true }),
     ],
@@ -260,9 +230,9 @@ export let DOTS = 4
  */
 export let glanceOf = ({ turn, helpers, self }: Aside) => {
   let dots = [
-    ...turn ? [TONE('running')] : [],
-    ...self ? [TONE(self.standing)] : [],
-    ...ordered(helpers, Infinity).map((x) => TONE(x.standing)),
+    ...turn ? [tone('running')] : [],
+    ...self ? [tone(self.standing)] : [],
+    ...ordered(helpers, Infinity).map((x) => tone(x.standing)),
   ]
   let counts = new Map<Standing, number>()
   for (let x of helpers) {

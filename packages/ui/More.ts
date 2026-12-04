@@ -3,6 +3,10 @@
  * `details` whose `More.Summary` is that line, pressed to open it, and its
  * `More.Body` what it holds. Whether it starts open is the caller's.
  *
+ * `More-row` is a row of a list that opens in place: its line in the text's
+ * ink across the row, each part on it kept to one line, its last part (a
+ * time) at the far side, and what it holds under a rule.
+ *
  * `More-quiet` is a step in a conversation: a muted line with `›` after it,
  * and what it holds under a rule, at the size it is drawn. `More-on` is one
  * still running and `More-no` one that did not work. A fold in a fold is the
@@ -21,6 +25,10 @@ import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Field } from './Field.ts'
+import { Dot } from './Dot.ts'
+import { Rows } from './Rows.ts'
+import { Stamp } from './Stamp.ts'
+import { Time } from './Time.ts'
 
 /** A fold and what it holds. */
 export let More:
@@ -72,10 +80,55 @@ let step = (mod: string[], open: boolean) =>
     ),
   )
 
-/** Folded, open, a step in each tone, and a mark beside an open one. */
+let row = (mod: string[], says: string, at: string, open = false) =>
+  h(
+    Rows.Item,
+    null,
+    h(
+      More,
+      { mod: 'row', open },
+      h(
+        More.Summary,
+        null,
+        h(Dot, { mod, role: 'img', 'aria-label': mod[1] }),
+        h(Rows.Name, { mod: 'line' }, says),
+        h(
+          Stamp,
+          null,
+          h(Time, { at, now: 1794238920000, timeZone: 'UTC', short: true }),
+        ),
+      ),
+      h(More.Body, null, h('p', null, says + ' Its whole report.')),
+    ),
+  )
+
+/** Folded, open, rows, a step in each tone, and a mark beside an open one. */
 export let specimens = (): Specimen[] => [
   ['More', fold(false)],
   ['More, open, Body', fold(true)],
+  [
+    'More-row',
+    h(
+      Rows,
+      null,
+      row(
+        ['check', 'positive'],
+        'Fixed the website: the module script loads again after a release.',
+        '2026-11-09T13:20:00Z',
+        true,
+      ),
+      row(
+        ['pulse', 'active'],
+        'Looking into the slow map',
+        '2026-11-09T15:30:00Z',
+      ),
+      row(
+        ['cross', 'negative'],
+        'Could not reach the weather service',
+        '2026-11-06T15:42:00Z',
+      ),
+    ),
+  ],
   ['More-quiet', step(['quiet'], true)],
   ['More-quiet More-on', step(['quiet', 'on'], false)],
   ['More-quiet More-no', step(['quiet', 'no'], false)],

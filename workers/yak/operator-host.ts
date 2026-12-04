@@ -87,13 +87,8 @@ import {
   turnOf,
   type Worked,
 } from './operator-view.ts'
-import {
-  type Aside,
-  going,
-  type HelperLine,
-  ordered,
-  type Standing,
-} from './operator-aside.ts'
+import { type Aside, type HelperLine, ordered } from './operator-aside.ts'
+import { going, type Standing } from '@yaks/platform/work-standing'
 import { type Spending, spent } from './operator-spending.ts'
 import { margins, metadata } from './operator-metadata.ts'
 import { define } from '@yaks/render'

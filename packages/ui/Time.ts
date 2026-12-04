@@ -13,8 +13,8 @@ import type { Colors, Specimen } from './theme.ts'
 export { useNow } from './clock.ts'
 
 /** The moment and, for a controlled rendering, the clock it is read against.
- * `written` says its day instead of its age, and `lasting` how long it has
- * been since. */
+ * `written` says its day instead of its age, `lasting` how long it has
+ * been since, and `short` its age in a letter (`2d`). */
 export type TimeProps = Props & Face & {
   clock?: Clock
   at?: string | null
@@ -28,6 +28,7 @@ export let time = <N>(
     now,
     written,
     lasting,
+    short,
     timeZone,
     clock: _clock,
     title: _title,
@@ -35,7 +36,7 @@ export let time = <N>(
     ...props
   }: TimeProps,
 ): N | null => {
-  let face = { now, written, lasting, timeZone }
+  let face = { now, written, lasting, short, timeZone }
   let full = at ? tip(at, face) : ''
   return at && full
     ? h('time', {
@@ -47,6 +48,7 @@ export let time = <N>(
       'data-tip': full,
       'data-relative': written || lasting ? undefined : '',
       'data-lasting': lasting ? '' : undefined,
+      'data-short': short && !written && !lasting ? '' : undefined,
     }, said(at, face))
     : null
 }
@@ -63,7 +65,7 @@ export let description =
   'An ago date, a day or a duration, with its full timestamp in a tooltip.'
 /** The surrounding line owns its size and colour. */
 export let sheet = (_c: Colors): Sheet => ({})
-/** An age, a written date and a duration. */
+/** An age, a written date, a duration and a short age. */
 export let specimens = (): Specimen[] => [
   [
     'Time',
@@ -89,6 +91,15 @@ export let specimens = (): Specimen[] => [
       now: 1794238920000,
       timeZone: 'UTC',
       lasting: true,
+    }),
+  ],
+  [
+    'Time, short',
+    h(Time, {
+      at: '2026-11-06T15:42:00Z',
+      now: 1794238920000,
+      timeZone: 'UTC',
+      short: true,
     }),
   ],
 ]

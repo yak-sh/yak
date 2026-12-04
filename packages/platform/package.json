@@ -271,6 +271,7 @@
     "./meter": "./meter.ts",
     "./numbers": "./numbers.ts",
     "./standing": "./standing.ts",
+    "./work-standing": "./work-standing.ts",
     "./meter-graph": "./meter-graph.ts",
     "./file-root": "./file-root.ts",
     "./files": "./files.ts",

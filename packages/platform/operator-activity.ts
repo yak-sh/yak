@@ -3,6 +3,8 @@ import { line } from '@yaks/query'
 import { type Occurrence, type Wake, watchOf } from '@yaks/wake'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Tool } from '@yaks/session'
+import { summary } from './dashboard.ts'
+import type { Standing } from './work-standing.ts'
 
 /** The full record behind a source link in a standing brief or watch input. */
 export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
@@ -33,11 +35,16 @@ export let activitySource = (g: Pick<Graph, 'get'>): Tool => ({
   },
 })
 
+/** A piece of the Operator's work as its list draws it: what it says in a
+ * line (its report's first sentence, or its name while it has none), what it
+ * was about when that is something else (the request, the watch), how it
+ * stands, when, its whole report, and the conversation it opens. */
 export type ActivityItem = {
   id: string
   title: string
+  about?: string
   at?: string
-  state?: string
+  standing: Standing
   detail?: string
   open?: string
 }
@@ -46,53 +53,77 @@ export type Activity = { watching: ActivityItem[]; activity: ActivityItem[] }
 
 let comp = (b: Bundle, name: string) => (b[name] ?? {}) as Comp
 let text = (v: unknown) => typeof v == 'string' && v ? v : undefined
-let title = (b: Bundle, fallback: string) =>
-  text(comp(b, 'doc').title) ?? fallback
+
+/**
+ * What an item says, in a line, and what it was about: with a report, the
+ * report's first sentence, and its `label` (a request's words, a watch's
+ * name) beside it; without one, the label, or `none` when it has none.
+ *
+ * ```ts
+ * import { told } from '@yaks/platform/operator-activity'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(told('Answer to your question', 'Request', 'The explainer is live. More.'),
+ *   { title: 'The explainer is live.', about: 'Answer to your question' })
+ * assertEquals(told(undefined, 'A helper reported', 'Found it.'), { title: 'Found it.' })
+ * assertEquals(told('Fix the save', 'Request'), { title: 'Fix the save' })
+ * assertEquals(told(undefined, 'Scheduled work'), { title: 'Scheduled work' })
+ * ```
+ */
+export let told = (
+  label: string | undefined,
+  none: string,
+  detail?: string,
+): { title: string; about?: string } => {
+  // the whole first sentence: its row cuts it short where it runs past, and
+  // a cut inside a link would show the link's marks
+  let said = detail && summary(detail, Infinity)
+  return said
+    ? { title: said, ...label && label != said ? { about: label } : {} }
+    : { title: label ?? none }
+}
+
 let item = (
   b: Bundle,
-  title: string,
-  extra: Omit<ActivityItem, 'id' | 'title'>,
-) => ({ id: b.entity.eid, title, ...extra })
+  extra: Omit<ActivityItem, 'id'>,
+): ActivityItem => ({ id: b.entity.eid, ...extra })
+
+let code = (v?: string | null) => v ? '`' + v + '`' : undefined
 
 let watching = (row: Bundle) => {
   let wake = row.wake as Wake
   let watch = watchOf(row)
-  return item(
-    row,
-    wake.note || watch?.tool || (watch ? 'Query watch' : 'Scheduled work'),
-    {
-      at: wake.at ?? undefined,
-      state: watch
-        ? watch.record_only ? 'Record changes' : 'Act on changes'
-        : 'Scheduled',
-      detail:
-        [watch?.query, wake.every, wake.brief].filter(Boolean).join('\n') ||
-        undefined,
-    },
-  )
+  return item(row, {
+    title: wake.note || watch?.tool ||
+      (watch ? 'Watching for changes' : 'Scheduled work'),
+    at: wake.at ?? undefined,
+    standing: 'waiting',
+    detail: [
+      wake.brief,
+      watch &&
+      (watch.record_only ? 'Records each change.' : 'Acts on each change.'),
+      code(watch?.query),
+      wake.every && `Every ${code(wake.every)}`,
+    ].filter(Boolean).join('\n\n') || undefined,
+  })
 }
 
 let occurrence = (row: Bundle, outcome?: Bundle) => {
   let run = row.occurrence as Occurrence
-  return item(
-    row,
-    title(row, row.operator_watch ? 'Watch change' : 'Scheduled work'),
-    {
-      at: run.at,
-      state: row.failed
-        ? 'Failed'
-        : row.operator_watch
-        ? row.completed ? 'Recorded' : 'Delivered'
-        : row.completed
-        ? 'Finished'
-        : 'Working',
-      detail: text(comp(row, 'doc').body) ??
-        (outcome && text(comp(outcome, 'content').body)) ?? run.error ??
-        undefined,
-      open: text(comp(row, 'operator_watch').input) ??
-        (row.session ? row.entity.eid : undefined),
-    },
-  )
+  let detail = text(comp(row, 'doc').body) ??
+    (outcome && text(comp(outcome, 'content').body)) ?? run.error ??
+    undefined
+  return item(row, {
+    ...told(
+      text(comp(row, 'doc').title),
+      row.operator_watch ? 'A watch saw a change' : 'Scheduled work',
+      detail,
+    ),
+    at: run.at,
+    standing: row.failed ? 'failed' : row.completed ? 'done' : 'running',
+    detail,
+    open: text(comp(row, 'operator_watch').input) ??
+      (row.session ? row.entity.eid : undefined),
+  })
 }
 
 /** The Operator's work as the person who owns it reads it. Each item opens
@@ -139,26 +170,33 @@ export let operatorActivity = async (
   let outcome = new Map(outputs.map((b) => [comp(b, 'entry').session, b]))
   let activity = [
     ...runs.map((row) => occurrence(row, outcome.get(row.entity.eid))),
-    ...deliveries.map((row) =>
-      item(row, 'Helper report', {
+    ...deliveries.map((row) => {
+      let failed = comp(row, 'delivery').outcome == 'failed'
+      let detail = text(comp(row, 'content').body)
+      return item(row, {
+        ...told(
+          undefined,
+          failed ? 'A helper could not finish' : 'A helper finished',
+          detail,
+        ),
         at: text(comp(row, 'created').at),
-        state: comp(row, 'delivery').outcome == 'failed'
-          ? 'Failed'
-          : 'Reported',
-        detail: text(comp(row, 'content').body),
+        standing: failed ? 'failed' : 'done',
+        detail,
         open: text(comp(row, 'delivery').child),
       })
-    ),
+    }),
     ...requests.map((row) => {
       let answer = answered.get(row.entity.eid)
-      return item(row, title(row, 'Operator request'), {
+      let detail = answer && text(comp(answer, 'operator_answer').text)
+      return item(row, {
+        ...told(text(comp(row, 'doc').title), 'A request', detail),
         at: text(comp(row, 'created').at),
-        state: row.failed || answer?.failed
-          ? 'Failed'
+        standing: row.failed || answer?.failed
+          ? 'failed'
           : answer
-          ? 'Answered'
-          : 'Received',
-        detail: answer && text(comp(answer, 'operator_answer').text),
+          ? 'done'
+          : 'running',
+        detail,
         open: text(comp(row, 'operator_request').session),
       })
     }),
@@ -167,12 +205,16 @@ export let operatorActivity = async (
     watching: [
       ...waits.map((row) => {
         let on = comp(row, 'provisional').resume_on
-        let state = on == 'funds'
-          ? 'Waiting for funds'
-          : on == 'machine'
-          ? 'Waiting for the machine'
-          : 'Waiting for a provider'
-        return item(row, state, { open: text(comp(row, 'entry').session) })
+        return item(row, {
+          title: on == 'funds'
+            ? 'Waiting for funds'
+            : on == 'machine'
+            ? 'Waiting for the machine'
+            : 'Waiting for a provider',
+          at: text(comp(row, 'created').at),
+          standing: 'waiting',
+          open: text(comp(row, 'entry').session),
+        })
       }),
       ...watches.map(watching),
     ],
