@@ -121,7 +121,8 @@ let shut = (said: string, call: Call, by = asker()): Error =>
  * and a start the disk held is not the query's. Its own time is its wall
  * clock less what the box kept its worker waiting for a CPU (./stall.ts), and
  * less the time it was blocked on a disk others kept busy, so a busy box makes
- * no read slow: each is told once per box incident (./starvation.ts). One the worker cuts off past its budget (@yaks/sqlite/budget) is a
+ * no read slow: each is told once per box incident (./starvation.ts), a CPU
+ * wait only once it is at least the read's own time. One the worker cuts off past its budget (@yaks/sqlite/budget) is a
  * refusal its caller hears, not a failure. */
 export let readThread = (
   config: string,
@@ -325,7 +326,13 @@ export let readThread = (
     let ran = at - job.sent!, s = since(job.spent, spentBy(lane))
     let held = diskHeld(job, ran, s)
     let left = slow - own(ran, s) + held
-    if (left > 0 && (s?.wait ?? 0) >= 1000 && !job.starved) {
+    // The box starved the read only when it kept it waiting for a CPU at
+    // least as long as the read had of its own: a second's wait in a read
+    // that spent the rest on its own disk reads is the read's slowness.
+    let wait = s?.wait ?? 0
+    if (
+      left > 0 && wait >= 1000 && wait >= own(ran, s) && !job.starved
+    ) {
       job.starved = true
       starved(
         `${how('a read worker', ran, s)}; ${doing(lane)}`,

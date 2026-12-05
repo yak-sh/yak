@@ -385,6 +385,16 @@ test('a CPU-delayed read below its own deadline reports the scheduler delay', as
   assertMatch(waits[0], /waited 5\.0 s for one.*; worker operation: /)
 })
 
+// A read that waited a second for a CPU and spent the rest on its own work is
+// its own slowness, not the box's.
+test('a read that mostly worked is not told as a CPU-starved box', async () => {
+  let waits: string[] = []
+  let reports = await watching(undefined, ['10000 2.3 1.4', 'answer'], {
+    starved: (evidence) => void waits.push(evidence),
+  })
+  assertEquals([reports, waits], [[], []])
+})
+
 // A cheap read held on a disk others kept busy is the box's, told once per
 // incident; one that reads at the disk's speed is its own query's.
 test('a read blocked on a busy disk is told as the box, not as slow', async () => {
