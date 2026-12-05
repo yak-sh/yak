@@ -399,7 +399,7 @@ import {
   sub,
   whole as wholeLine,
 } from '@yaks/query'
-import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
+import { grammarWord, loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
@@ -7947,7 +7947,7 @@ export class Store extends Durable {
     )
     let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
     let taught = /^unknown (prop: \.\w|component)/.test(message) &&
-      !(word && ELSEWHERE[word]) &&
+      !(word && (ELSEWHERE[word] || grammarWord(word))) &&
       !message.includes(url(this.#bind, '/docs.md'))
     return Response.json({
       ...said,

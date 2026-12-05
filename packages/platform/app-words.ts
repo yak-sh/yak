@@ -1,7 +1,7 @@
 // What an app store says when a query names a word its app does not declare:
 // the refusal in the app's own words, pointing at the app's components and at
 // where the platform keeps what a caller guessed.
-import { unknownName, unqualified } from '@yaks/vocab'
+import { placeholder, unknownName, unqualified } from '@yaks/vocab'
 
 // Words callers guess for something the platform keeps elsewhere, and where
 // it is read instead.
@@ -46,6 +46,10 @@ export let ELSEWHERE: Record<string, string> = {
  *   true,
  * )
  * assertEquals(
+ *   inAppWords('unknown prop: .comp — comp stands for a name', ['check'], props),
+ *   'unknown prop: .comp — comp stands for a name: a filter names a component this store declares and one of its properties, as .check.note=value (graph_schema lists them)',
+ * )
+ * assertEquals(
  *   inAppWords('unknown prop: .entity', ['recipe'], props),
  *   'unknown prop: .entity — every row is an entity, so none is named by it: name the components its rows carry (.recipe), or read one by id with graph_show',
  * )
@@ -59,6 +63,10 @@ export let inAppWords = (
   let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
   if (word && ELSEWHERE[word]) {
     return `unknown prop: .${word} — ${ELSEWHERE[word]}`
+  }
+  // A template's placeholder is shown its form on the app's own components.
+  if (word && placeholder(word)) {
+    return unknownName(word, own, props)
   }
   if (word == 'entity') {
     return 'unknown prop: .entity — every row is an entity, so none is ' +

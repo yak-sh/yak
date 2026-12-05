@@ -961,7 +961,10 @@ export let archive = async (
   who: Who,
   words: string[],
 ) => {
-  let hits = closing(await openIn(env, space, app, who, true), words)
+  let open = await openIn(env, space, app, who, true)
+  // With nothing open, there is nothing to archive, and the listing says so.
+  if (!open.length) return 0
+  let hits = closing(open, words)
   if (!hits.length) {
     throw refuse('missing', `nothing open here by ${words.join(', ')}`)
   }

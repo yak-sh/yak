@@ -959,9 +959,13 @@ export let opOf = fileOperation
 let list = (v: unknown, what: string) =>
   v == null ? [] : (Array.isArray(v) ? v : [v]).map((one) => text(one, what))
 
+// `seen: true` is "I have seen them all", the same as `all`.
 let errorsToArchive = (
   args: Args,
-) => [...list(args.fixed, 'fixed'), ...list(args.seen, 'seen')]
+) => [
+  ...list(args.fixed, 'fixed'),
+  ...(args.seen === true ? ['all'] : list(args.seen, 'seen')),
+]
 
 /** The app calls that can use platform-admin standing. The connector's
  * early lookup must ask with the same standing as the tool. */

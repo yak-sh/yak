@@ -67,6 +67,27 @@ test('app_errors lists a break whose stored stack is null', async () => {
   )
 })
 
+test('app_errors archives with nothing open by saying there is none', async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  let errors = async (args: Record<string, unknown>) =>
+    (await call({ env, dir, person: ADA }, 'app_errors', {
+      space: 'ada',
+      app: 'cookbook',
+      ...args,
+    })).text.split('\n')[0]
+  assertEquals(await errors({ seen: true }), 'no open errors')
+  assertEquals(await errors({ fixed: ['X-99999'] }), 'no open errors')
+  await noted({ request: 'page /cookbook/', message: 'boom', version: 1 }, {
+    env,
+    space,
+    app,
+  })
+  // `seen: true` is everything, as `all` is.
+  assertEquals(await errors({ seen: true }), 'archived 1')
+})
+
 test("a break quoting the page's address keeps its page token out", async () => {
   await using p = platform('unseen-secret')
   let { env } = p

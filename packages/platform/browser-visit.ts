@@ -172,6 +172,30 @@ export let previewDelay = (value: unknown, at = 'wait'): number => {
   )
 }
 
+/**
+ * A selector as Puppeteer reads it: Playwright's text pseudo-classes, which
+ * callers write from habit and `querySelector` throws on, become Puppeteer's
+ * `::-p-text`, which matches the same visible text.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { previewSteps, selector } from '@yaks/platform/browser-visit'
+ * assertEquals(
+ *   selector("button[data-copy]:has-text('Refresh YouTube')"),
+ *   "button[data-copy]::-p-text('Refresh YouTube')",
+ * )
+ * assertEquals(selector('text=Save'), '::-p-text(Save)')
+ * assertEquals(selector('#app .go'), '#app .go')
+ * assertEquals(
+ *   previewSteps([{ tap: 'a:text(Go)' }, { type: 'hi', into: 'input:has-text(x)' }]),
+ *   [{ tap: 'a::-p-text(Go)' }, { type: 'hi', into: 'input::-p-text(x)' }],
+ * )
+ * ```
+ */
+export let selector = (css: string): string =>
+  css.replace(/^text=(.+)$/s, '::-p-text($1)')
+    .replace(/(?<!:):(?:has-)?text\(/g, '::-p-text(')
+
 /** The interaction steps accepted by an app preview. */
 export let previewSteps = (value: unknown): Step[] => {
   if (value == null) return []
@@ -202,10 +226,11 @@ export let previewSteps = (value: unknown): Step[] => {
       keys.every((key) => key == 'type' || key == 'into') &&
       typeof step.type == 'string' &&
       (!keys.includes('into') || word(step.into))
-    ) return step
+    ) return step.into ? { ...step, into: selector(step.into) } : step
     if (keys.length != 1) throw invalid()
     let [key] = keys
-    if ((key == 'tap' || key == 'press') && word(step[key])) return step
+    if (key == 'tap' && word(step.tap)) return { tap: selector(step.tap) }
+    if (key == 'press' && word(step.press)) return step
     if (key == 'history' && ['back', 'forward'].includes(step.history)) {
       return step
     }

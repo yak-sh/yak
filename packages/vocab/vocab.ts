@@ -817,6 +817,34 @@ let OPERATORS: Record<string, (path: string) => string> = {
 }
 OPERATORS.contains = (p) => OPERATORS.like(p).replace('no like', 'no contains')
 
+// The words a template writes in place of names (`.comp.prop=value`), which a
+// caller copies as written.
+let PLACEHOLDERS = new Set(['comp', 'component', 'prop', 'property'])
+/** Whether a word is a template's stand-in for a name, such as `comp`. */
+export let placeholder = (word: string): boolean =>
+  PLACEHOLDERS.has(word.toLowerCase())
+
+/** Whether a word belongs to the query's grammar or its templates rather than
+ * to any vocabulary, so no vocabulary is ever where it is declared.
+ *
+ * ```ts
+ * import { assert } from '@std/assert'
+ * import { grammarWord } from '@yaks/vocab'
+ * assert(grammarWord('comp') && grammarWord('LIKE') && !grammarWord('recipe'))
+ * ```
+ */
+export let grammarWord = (word: string): boolean =>
+  !!WRITTEN[word] || !!OPERATORS[word.toLowerCase()] || placeholder(word)
+
+// A path this vocabulary holds, to show a form with: a component of the
+// caller's own and its first property, else the platform's doc.title.
+let example = (names: string[], props: (comp: string) => string[]) => {
+  let own = names.find((c) => c != 'doc' && props(c).length)
+  return names.includes('doc') && props('doc').includes('title') || !own
+    ? 'doc.title'
+    : `${own}.${props(own)[0]}`
+}
+
 /**
  * The refusal for a name nothing in this vocabulary declares, said where a
  * query named it: the declared names it is closest to, so a slip is fixed in
@@ -839,6 +867,13 @@ OPERATORS.contains = (p) => OPERATORS.like(p).replace('no like', 'no contains')
  * assertStringIncludes(unknownName('$was', []), '.updated.at and .created.at')
  * assertStringIncludes(unknownName('timing', []), "graph_query's timing: true")
  * assertEquals(
+ *   unknownName('comp', ['recipe'], (c) => c == 'recipe' ? ['title'] : []),
+ *   'unknown prop: .comp — comp stands for a name: a filter names a ' +
+ *     'component this store declares and one of its properties, as ' +
+ *     '.recipe.title=value (graph_schema lists them)',
+ * )
+ * assertStringIncludes(unknownName('like', ['doc'], () => ['title']), '.doc.title~=cake')
+ * assertEquals(
  *   unknownName('in', ['blocked'], () => ['on'], 'task.status'),
  *   'unknown prop: .in — a query has no in: a list value is membership, so ' +
  *     '.task.status=a,b,c equals any of a, b and c',
@@ -849,12 +884,18 @@ export let unknownName = (
   word: string,
   names: string[],
   props: (comp: string) => string[] = () => [],
-  at = 'comp.prop',
+  at?: string,
 ): string => {
   let said = `unknown prop: .${word}`
   if (WRITTEN[word]) return `${said} — ${WRITTEN[word]}`
   let op = OPERATORS[word.toLowerCase()]
-  if (op) return `${said} — ${op(at)}`
+  if (op) return `${said} — ${op(at ?? example(names, props))}`
+  if (placeholder(word)) {
+    return `${said} — ${word} stands for a name: a filter names a component ` +
+      `this store declares and one of its properties, as .${
+        example(names, props)
+      }=value (graph_schema lists them)`
+  }
   // A slip of a component's name, else of a property's, said with its
   // component.
   let near = nearest(word, names).map((n) => `.${n}`)

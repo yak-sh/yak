@@ -73,7 +73,9 @@ export let tools = [worded(
           items: {
             type: 'object',
             properties: {
-              tap: word('click the visible element matching this selector'),
+              tap: word(
+                "click the visible element matching this CSS selector; ::-p-text(Save) matches by visible text, as in button::-p-text('Save')",
+              ),
               type: str('type this text'),
               into: word(
                 'with type, focus the visible element matching this selector',
