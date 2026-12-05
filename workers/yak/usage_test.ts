@@ -267,9 +267,11 @@ test('an analytics answer reads as one row per store', () => {
 })
 
 test('account usage includes the directory and active-socket messages', () => {
-  assertEquals(accountOf(ANSWER, new Date('2026-09-28T10:00:00Z')), {
-    month: '2026-09',
-    at: '2026-09-28T10:00:00.000Z',
+  let at = '2026-09-28T10:00:00.000Z'
+  let month = '2026-09-05T00:00:00.000Z'
+  assertEquals(accountOf(ANSWER, at, month), {
+    month,
+    at,
     requests: 2251,
     rows_read: 920783,
     rows_written: 9500,

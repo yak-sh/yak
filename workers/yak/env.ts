@@ -193,6 +193,7 @@ export type Env = {
   CF_ANALYTICS_TOKEN?: string
   CF_ALARM_LOGS_TOKEN?: string
   CF_ACCOUNT?: string
+  CF_BILLING_DAY?: string
   ANALYTICS_API?: string
   // REST APIs name these resources explicitly; bindings alone cannot keep
   // app uploads and analytics reads on this deployment.

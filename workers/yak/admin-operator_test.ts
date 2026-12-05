@@ -282,6 +282,7 @@ test('operator_read given any line of a conversation reads that conversation', (
 // answer naming the before that reads the page preceding it.
 let long = rootOf(eid, jeff)
 let said = Array.from({ length: 150 }, () => crypto.randomUUID())
+let since = '2040-01-01T00:00:00.000Z'
 let eids = (page: { entries: { entity: { eid: string } }[] }) =>
   page.entries.map((b) => b.entity.eid)
 let first = eids(talked.value)
@@ -290,8 +291,9 @@ await service.store.g.apply(
     entity: { eid },
     entry: { session: long, seq: 1000 + i },
     content: { body: String(i) },
+    created: { at: i < 147 ? '2039-12-31T23:59:59.000Z' : since },
   })),
-  { trusted: true },
+  { trusted: true, stamp: false },
 )
 let pages = []
 for (let more = {}; more && pages.length < 9;) {
@@ -307,6 +309,15 @@ test('operator_read reads a long conversation back to its start, the newest 64 f
     [total - 128, undefined],
   ])
   assertEquals(pages.toReversed().flatMap(eids), [...first, ...said])
+})
+test('operator_read can follow entries from a timestamp, including every entry tied at that time', async () => {
+  let update = await read(long, { since })
+  assertEquals(update.status, 200)
+  assertEquals(eids(update.value), said.slice(-3))
+  assertEquals(update.value.earlier, undefined)
+  let caughtUp = await read(long, { since: '2040-01-01T00:00:00.001Z' })
+  assertEquals(eids(caughtUp.value), [])
+  assertEquals(caughtUp.value.sessions[0].entity.eid, long)
 })
 
 let plain = await conversationOf(service.store, '/operator', long)

@@ -2041,6 +2041,8 @@ operator_read:
     lines, a conversation's newest 64, or omit it for the twenty latest tasks and
     conversations. While a conversation has lines before those answered, its
     earlier says how many and the before to pass for the 64 preceding them.
+    To follow new entries in a task or conversation, pass since as a timestamp.
+    Repeat with the newest entry time and deduplicate by entry id.
     Model instruction snapshots are omitted unless context is true.
 operator_remove:
   title: Remove your operator's work

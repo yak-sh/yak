@@ -5,7 +5,7 @@ import { type Hour, type Usage, warning } from './usage-alert.ts'
 import { API } from '@yaks/cloudflare/analytics'
 import { sweep } from './usage.ts'
 import { platform } from './testing.ts'
-import { meta } from './meta.ts'
+import { KERNEL, meta } from './meta.ts'
 
 let at = (hour: number) =>
   new Date(`2026-09-28T${String(hour).padStart(2, '0')}:00:00Z`)
@@ -18,7 +18,7 @@ let counts = {
   cpu: 0,
 }
 let usage = (hour: number, values: Partial<Usage> = {}): Usage => ({
-  month: '2026-09',
+  month: '2026-09-05T00:00:00.000Z',
   at: at(hour).toISOString(),
   ...counts,
   ...values,
@@ -66,8 +66,11 @@ test('account warning rises once per threshold and rearms after a rate spike', (
     'Recent rate projects',
   )
   assert(
-    warning({ ...usage(1), month: '2026-10', rows_read: 20e9 }, null, over.next)
-      .body,
+    warning(
+      { ...usage(1), month: '2026-10-05T00:00:00.000Z', rows_read: 20e9 },
+      null,
+      over.next,
+    ).body,
   )
   let requests = warning(usage(10, { requests: 800_000 }), null, null)
   assertStringIncludes(requests.body, '800,000 raw')
@@ -115,17 +118,23 @@ test('hourly account alert is mailed once and kept on the wake row', async () =>
   let p = platform('account usage alert', {
     CF_ACCOUNT: 'account',
     CF_ANALYTICS_TOKEN: 'read-only',
+    CF_BILLING_DAY: '5',
     MAIL_TOKEN: 'test',
     MAIL_API: 'https://mail.invalid',
   })
-  await meta(p.env).query('.entity.eid=yak-meter')
+  await meta(p.env).apply([{
+    entity: { eid: 'yak-meter' },
+    account_alert: { month: '2026-09', rows_read: 'over' },
+  }], KERNEL)
   let sent: { to: string[]; text: string }[] = []
+  let windows: [string, string][] = []
   let total = 20e9
   let was = globalThis.fetch
   globalThis.fetch = (url, init) => {
     if (url == `${API}/graphql`) {
       let { variables } = JSON.parse(String(init?.body))
       let until = Date.parse(variables.until)
+      windows.push([variables.since, variables.accountSince])
       assertEquals(Date.parse(variables.hourUntil), until - 3_600_000)
       assertEquals(Date.parse(variables.hourSince), until - 2 * 3_600_000)
       return Promise.resolve(Response.json({
@@ -135,7 +144,9 @@ test('hourly account alert is mailed once and kept on the wake row', async () =>
               durableObjectsInvocationsAdaptiveGroups: [],
               durableObjectsPeriodicGroups: [],
               accountInvocations: [{ sum: { requests: 100 } }],
-              accountPeriodic: [{ sum: { rowsRead: total, duration: 100 } }],
+              accountPeriodic: total
+                ? [{ sum: { rowsRead: total, duration: 100 } }]
+                : [],
               hourInvocations: [{
                 dimensions: { type: 'hibernation' },
                 sum: { requests: 40e6 },
@@ -151,8 +162,8 @@ test('hourly account alert is mailed once and kept on the wake row', async () =>
     return Promise.resolve(Response.json({ success: true }))
   }
   // An hour's sweep, and the letter it wrote sent by the directory's pool.
-  let swept = async (hour: number) => {
-    await sweep(p.env, at(hour))
+  let swept = async (now: number | Date) => {
+    await sweep(p.env, typeof now == 'number' ? at(now) : now)
     await p.settled()
   }
   try {
@@ -173,6 +184,31 @@ test('hourly account alert is mailed once and kept on the wake row', async () =>
     assertEquals(sent.length, 2)
     assert(
       sent.every((letter) => !letter.text.includes('Recent rate projects')),
+    )
+    windows.length = 0
+    await swept(new Date('2026-10-01T05:00:00Z'))
+    await swept(new Date('2026-10-04T23:00:00Z'))
+    assertEquals(sent.length, 2)
+    total = 0
+    await swept(new Date('2026-10-05T00:00:00Z'))
+    assertEquals(sent.length, 2)
+    let [rollover] = await meta(p.env).query('.entity.eid=yak-meter')
+    assertEquals(
+      (rollover.account_usage as Usage).rows_read,
+      0,
+    )
+    total = 20e9
+    await swept(new Date('2026-10-05T05:00:00Z'))
+    assertEquals(windows, [
+      ['2026-10-01T00:00:00Z', '2026-09-05T00:00:00.000Z'],
+      ['2026-10-01T00:00:00Z', '2026-09-05T00:00:00.000Z'],
+      ['2026-10-01T00:00:00Z', '2026-10-05T00:00:00.000Z'],
+      ['2026-10-01T00:00:00Z', '2026-10-05T00:00:00.000Z'],
+    ])
+    assertEquals(sent.length, 3)
+    assertStringIncludes(
+      sent[2].text,
+      'billing period beginning 2026-10-05T00:00:00.000Z',
     )
   } finally {
     globalThis.fetch = was

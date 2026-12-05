@@ -328,9 +328,26 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
         before: str(
           "An entry of the conversation, as an answer's earlier.before names it, to read the 64 lines before it.",
         ),
+        since: {
+          type: 'string',
+          format: 'date-time',
+          description:
+            'Read entries created at or after this timestamp. On repeat reads, pass the newest entry time and deduplicate by entry id.',
+        },
       },
     },
-    run: (ctx, args) => ask(ctx, args, '/operator/read'),
+    run: (ctx, args) => {
+      if (args.since != null && args.before != null) {
+        throw refuse('arguments', 'Choose either since or before.')
+      }
+      if (args.since != null && !args.task) {
+        throw refuse(
+          'arguments',
+          'Choose which task or conversation to read since that time.',
+        )
+      }
+      return ask(ctx, args, '/operator/read')
+    },
   },
   {
     name: 'operator_remove',

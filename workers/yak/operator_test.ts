@@ -170,6 +170,15 @@ let out = await chatted(operator, f.held, f.space, {
 let history = (await operatorRead(f.store, f.held, { task: out.task }))!
 let listing = (await operatorRead(f.store, f.held, {}))!
 let talked = (await operatorRead(f.store, f.held, { task: out.session }))!
+let afterHistory = new Date(
+  Math.max(
+    ...history.entries!.map((b) => Date.parse(String(comp(b, 'created')?.at))),
+  ) + 1,
+).toISOString()
+let caughtUp = await operatorRead(f.store, f.held, {
+  task: out.task,
+  since: afterHistory,
+})
 let drawn = await conversationOf(f.store, '/manage/clerk/operator', out.task)
 let work = await workOf(f.store, f.space.eid, f.held.person)
 test('operator_read lists the conversations and reads one by its session, as its task reads it', () => {
@@ -181,6 +190,9 @@ test('operator_read lists the conversations and reads one by its session, as its
     ].sort(),
   )
   assertEquals(talked.entries, history.entries)
+})
+test('a caught-up task read keeps its task, comments and sessions', () => {
+  assertEquals(caughtUp, { ...history, entries: [] })
 })
 test('the Operator page lists its work by how each stands, each opening on a page of its own', () => {
   assertEquals(work.map((w) => [w.open, w.standing]), [

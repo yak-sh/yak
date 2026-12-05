@@ -62,7 +62,13 @@ import { ceilings, FILES, WARN } from '@yaks/platform/plans'
 import { INTERNAL, letterRows } from './mail.ts'
 import type { Host } from '@yaks/platform/host'
 import { KERNEL, meta } from './meta.ts'
-import { type Alerts, type Hour, type Usage, warning } from './usage-alert.ts'
+import {
+  type Alerts,
+  billingStart,
+  type Hour,
+  type Usage,
+  warning,
+} from './usage-alert.ts'
 import { type Answer as Asked, ask, said } from '@yaks/cloudflare/analytics'
 import { caught } from './defects.ts'
 import { elapsed } from './lib/hops.ts'
@@ -78,7 +84,7 @@ import { visited } from './views.ts'
 // Cloudflare holds, so a late count corrects itself. The newest days come
 // first, so a limit reached forgets the oldest.
 export let QUERY =
-  `query Meter($account: string!, $since: string!, $recent: string!, $until: string!, $hourSince: string!, $hourUntil: string!) {
+  `query Meter($account: string!, $since: string!, $accountSince: string!, $recent: string!, $until: string!, $hourSince: string!, $hourUntil: string!) {
   viewer {
     accounts(filter: {accountTag: $account}) {
       durableObjectsInvocationsAdaptiveGroups(
@@ -105,15 +111,15 @@ export let QUERY =
       }
       accountInvocations: durableObjectsInvocationsAdaptiveGroups(
         limit: 1
-        filter: {datetime_geq: $since, datetime_lt: $until}
+        filter: {datetime_geq: $accountSince, datetime_lt: $until}
       ) { sum { requests } }
       accountPeriodic: durableObjectsPeriodicGroups(
         limit: 1
-        filter: {datetime_geq: $since, datetime_lt: $until}
+        filter: {datetime_geq: $accountSince, datetime_lt: $until}
       ) { sum { rowsRead rowsWritten duration inboundWebsocketMsgCount } }
       accountWorkers: workersInvocationsAdaptive(
         limit: 1
-        filter: {datetime_geq: $since, datetime_lt: $until}
+        filter: {datetime_geq: $accountSince, datetime_lt: $until}
       ) { sum { requests cpuTimeUs } }
       hourInvocations: durableObjectsInvocationsAdaptiveGroups(
         limit: 100
@@ -231,15 +237,19 @@ let totals = (
   cpu: sum(workers, 'cpuTimeUs') / 1000,
 })
 
-export let accountOf = (answer: Answer, now: Date): Usage | null => {
+export let accountOf = (
+  answer: Answer,
+  at: string,
+  month: string,
+): Usage | null => {
   let account = answer.data?.viewer?.accounts?.[0]
   if (!account) return null
   if (!account.accountInvocations || !account.accountPeriodic) {
     throw new Error('analytics: account usage is absent')
   }
   return {
-    month: monthOf(now),
-    at: now.toISOString(),
+    month,
+    at,
     ...totals(
       account.accountInvocations,
       account.accountPeriodic,
@@ -465,11 +475,16 @@ let capsTold = async (env: Env, dir: Dir, spaces: Space[], now: Date) => {
 export let sweep = async (env: Env, now = new Date()) => {
   let month = monthOf(now)
   let at = now.toISOString()
+  // App budgets use calendar months. The account warning uses the same
+  // billing start in the analytics query and the sent-level key, so old
+  // calendar-month receipts cannot suppress a warning for the billing month.
+  let accountSince = billingStart(now, Number(env.CF_BILLING_DAY ?? 1))
   let hour = interval(now)
   let answer = env.CF_ANALYTICS_TOKEN
     ? await ask<Data>(env, QUERY, {
       account: env.CF_ACCOUNT ?? '',
       since: `${month}-01T00:00:00Z`,
+      accountSince,
       recent: new Date(Date.parse(series(null, 30, now.getTime()).from))
         .toISOString(),
       until: at,
@@ -528,7 +543,7 @@ export let sweep = async (env: Env, now = new Date()) => {
   if (turned.length) await stamp(env, { entities: turned }, { stamp: false })
   if (entities.length) await stamp(env, { entities }, { stamp: false })
   await capsTold(env, dir, spaces.map((s) => s.space), now)
-  let account = answer && accountOf(answer, now)
+  let account = answer && accountOf(answer, at, accountSince)
   if (answer && account) await accountAlert(env, account, hourOf(answer, now))
   if (refused.length) throw refused[0]
   return entities.length + (account ? 1 : 0)

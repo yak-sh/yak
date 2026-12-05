@@ -180,6 +180,56 @@ let said = (entries: Bundle[]) =>
   }))
 let whole = (entries: Bundle[], context: boolean) =>
   context ? entries : entries.map(({ sending: _, ...entry }) => entry)
+
+let taskHistory = async (g: Graph, task: Bundle, since?: string) => {
+  let id = task.entity.eid
+  let [sessions, comments] = await Promise.all([
+    sessionsOf(g, id),
+    g.vocab.comp('comment')
+      ? g.read(line`.comment.target=${id} ?doc .order=created.at`)
+      : [],
+  ])
+  let entries = (await Promise.all(
+    sessions.map((s) => transcript(g, s.entity.eid, since)),
+  )).flat()
+  return { task, comments, sessions, entries }
+}
+
+/** Lines from a task or conversation the caller has already authorized.
+ * Backward pages and incremental reads share the same transcript. */
+export let conversationLines = async (
+  g: Graph,
+  row: Bundle,
+  { context, since, before, limit = 64 }: {
+    context?: boolean
+    since?: string
+    before?: string
+    limit?: number
+  } = {},
+): Promise<{
+  task?: Bundle
+  comments?: Bundle[]
+  sessions?: Bundle[]
+  entries: Bundle[]
+  earlier?: { count: number; before: string }
+}> => {
+  if (row.task) {
+    let history = await taskHistory(g, row, since)
+    return { ...history, entries: whole(history.entries, !!context) }
+  }
+  if (since != null) {
+    return {
+      entries: whole(await transcript(g, row.entity.eid, since), !!context),
+    }
+  }
+  let page = await transcriptWindow(g, row.entity.eid, { limit, before })
+  let count = page.before ? page.offset ?? 0 : 0
+  return {
+    entries: whole(page.entries, !!context),
+    ...count ? { earlier: { count, before: page.entries[0].entity.eid } } : {},
+  }
+}
+
 let headline = (words: string) =>
   words.trim().split(/\r?\n/, 1)[0].slice(0, 160)
 // Most transcripts are never titled: they read as what the owner said first.
@@ -456,50 +506,26 @@ export let conversations = (host: Conversing = {}): Runs => {
       if (!row || !await reads(g, row, owner, p)) {
         throw new Refused(NOT_FOUND)
       }
-      let lines = args.lines === true
-      let context = args.context === true
-      // A task is read whole: its comments, its conversations and every
-      // line of them.
-      if (row.task) {
-        let sessions = await sessionsOf(g, row.entity.eid)
-        let entries = (await Promise.all(sessions.map((s) =>
-          transcript(g, s.entity.eid)
-        )))
-          .flat()
+      if (row.task && args.lines !== true) {
+        let { entries, ...history } = await taskHistory(g, row)
+        return answer(call, { ...history, messages: said(entries) })
+      }
+      if (args.lines === true) {
+        let before = args.beforeLine
+        if (!row.task && before != null && typeof before != 'string') {
+          throw new Refused('beforeLine must be the id of a line')
+        }
+        let history = await conversationLines(g, row, {
+          context: args.context === true,
+          before: typeof before == 'string' ? before : undefined,
+          limit: row.task ? undefined : limit(args),
+        })
         return answer(call, {
-          task: row,
-          comments: g.vocab.comp('comment')
-            ? await g.read(
-              line`.comment.target=${row.entity.eid} ?doc .order=created.at`,
-            )
-            : [],
-          sessions,
-          ...lines ? { entries: whole(entries, context) } : {
-            messages: said(entries),
-          },
+          ...!row.task ? summary(row, p) : {},
+          ...history,
         })
       }
       let n = limit(args)
-      // Whole lines are paged by the line they come before, through every
-      // conversation a fork goes on from.
-      if (lines) {
-        let beforeLine = args.beforeLine
-        if (beforeLine != null && typeof beforeLine != 'string') {
-          throw new Refused('beforeLine must be the id of a line')
-        }
-        let page = await transcriptWindow(g, row.entity.eid, {
-          limit: n,
-          ...beforeLine ? { before: beforeLine } : {},
-        })
-        let count = page.before ? page.offset ?? 0 : 0
-        return answer(call, {
-          ...summary(row, p),
-          entries: whole(page.entries, context),
-          ...count
-            ? { earlier: { count, before: page.entries[0].entity.eid } }
-            : {},
-        })
-      }
       let before = args.before
       if (
         before != null &&

@@ -3209,9 +3209,9 @@ let operatorListing = async (store: Store, held: OperatorReader) => {
  * request no session has taken yet, which reads alone as it waits): a task
  * with its comments and every line of its conversations, or a
  * conversation's newest lines a page at a time back from `before`, with how
- * many come before them (`earlier`). Model instruction snapshots are left
- * out unless `context`. Answers nothing for what is missing or not theirs,
- * which read alike.
+ * many come before them (`earlier`). A `since` read asks the store only for
+ * entries created at or after that time. Model instruction snapshots are
+ * left out unless `context`. Missing and inaccessible work read alike.
  */
 export let operatorRead = async (
   store: Store,
@@ -3226,28 +3226,21 @@ export let operatorRead = async (
   let found = await openedOf(store, open)
   let row = found.session ?? found.task
   if (!row) return found.waiting ? { waiting: found.waiting } : null
-  let { conversations } = await import('@yaks/harness/conversations')
-  let [said] = await conversations(conversant(store, held)).conversation_read!({
-    entity: { eid: crypto.randomUUID() },
-    call: {
-      to: 'conversation_read',
-      args: {
-        project: held.space,
-        session: row.entity.eid,
-        lines: true,
-        limit: LINES,
-        context: args.context === true,
-        ...typeof args.before == 'string' ? { beforeLine: args.before } : {},
-      },
-    },
-    $actor: { by: held.person },
-  }, store.g) as Bundle[]
-  let { task, comments, sessions, entries, earlier } = JSON.parse(
-    String(comp(said, 'content')?.body),
-  )
-  return task
-    ? { task, comments, sessions, entries }
-    : { sessions: [row], entries, ...earlier ? { earlier } : {} }
+  if (
+    row.entity.eid != open && !await readableBy(store, held, row.entity.eid)
+  ) {
+    return null
+  }
+  let { conversationLines } = await import('@yaks/harness/conversations')
+  let before = typeof args.before == 'string' ? args.before : undefined
+  let since = typeof args.since == 'string' ? args.since : undefined
+  let history = await conversationLines(store.g, row, {
+    before,
+    since,
+    limit: LINES,
+    context: args.context === true,
+  })
+  return row.task ? history : { sessions: [row], ...history }
 }
 
 /** A kernel-vouched delivery receipt for this space's private mail: every

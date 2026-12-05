@@ -24,6 +24,18 @@ export type Usage = { month: string; at: string } & Record<Metric, number>
 export type Hour = { since: string; until: string } & Record<Metric, number>
 export type Alerts = { month: string; rate: string } & Record<Metric, string>
 
+/** The start of Cloudflare's current billing month at midnight UTC. */
+export let billingStart = (now: Date, day = 1): string => {
+  let year = now.getUTCFullYear()
+  let month = now.getUTCMonth()
+  let start = (month: number) => {
+    let last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+    return Date.UTC(year, month, Math.min(day, last))
+  }
+  let at = start(month)
+  return new Date(at <= now.getTime() ? at : start(month - 1)).toISOString()
+}
+
 let rank = (level: string) => level == 'over' ? 2 : level == 'near' ? 1 : 0
 let level = (used: number, included: number) =>
   used >= included ? 'over' : used >= included * 0.8 ? 'near' : ''
@@ -76,7 +88,8 @@ export let warning = (
   }
   next.rate = hot
   let body = lines.length
-    ? `Cloudflare account usage at ${now.at}:\n\n${lines.join('\n')}\n\n` +
+    ? `Cloudflare usage estimate at ${now.at} for the billing period beginning ${now.month}.\n\n` +
+      `${lines.join('\n')}\n\n` +
       'Raw request events are an early-warning proxy. Dollar projections use ' +
       'a settled hour and count incoming WebSocket messages at 20:1. ' +
       'Check the account billing page for billed usage.'
