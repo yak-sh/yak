@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "pnpmVersion": "12.16.1",
+  "packageManager": "pnpm@12.16.1",
   "workspaces": [
     "packages/*",
     "workers/yak"

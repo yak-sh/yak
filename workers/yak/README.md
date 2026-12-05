@@ -238,54 +238,54 @@ Deno lives under npm's restored cache directory and pnpm's packages in its
 default store, both of which Builds saves after the build command and before the
 deploy command
 ([build caching](https://developers.cloudflare.com/workers/ci-cd/builds/build-caching/)).
-pnpm is the version package.json's `pnpmVersion` pins. A `packageManager` field
-would have Builds fetch that pnpm itself in its setup step, and an
-`engines.pnpm` field makes the image's older pnpm refuse the tracker build's
-automatic install. `bin/build-yak deploy` repeats the dependency check, which
-installs nothing when `node_modules/.pnpm/lock.yaml` already matches
-`pnpm-lock.yaml`. Deploy mode generates web assets and the compiler catalog
-together with the install. Sibling bundles and the deploy pre-flight check
-(`superseded`) start once node_modules is ready; the kernel bundle also waits
-for its catalog. Uploads wait for all generated files and the guard. Each
-changed sibling's upload runs as its own preparation allows. The kernel
-activates after all succeed. Each sibling is bundled locally and compared with
-its fully serving deployment's `inputs:<sha256>` annotation. The full digest is
-encoded as base64url, fitting Cloudflare's 50-character deployment summary; the
-version annotation also retains the full commit on its next line. A truncated
-hex annotation from an earlier release is read from its sole serving version,
-then that same version's deployment summary is refreshed once with the compact
-digest. The digest covers every upload module, the inputs of each container
-image the sibling runs (its Dockerfile and every file of its build context,
-`wrangler.ts` `images`), its configuration, Wrangler pin and environment. A
-matching sibling stays serving without another upload; changed inputs, an
-unreadable deployment or a release without the annotation upload normally. The
-compiler image has its own `inputs:<sha256>` registry tag, covering its
-Dockerfile and build context. A changed compiler Worker reuses that image; only
-a missing image tag builds and pushes it. A changed sibling uploads its prepared
-modules and source maps through a temporary config beside the original,
-preserving its bindings and naming the registry image. Wrangler bundles no
-second time and rolls the image out without rebuilding it. Registry, build or
-push failures refuse the sibling and kernel deploy. Workers Builds has Docker
-for changed compiler images. The kernel is compared the same way (`wrangler.ts`
-`kernelStep`): its bundled modules (not source maps or the metafile), its
-`public/` assets, its configuration, flags, Wrangler pin and the executor it
-binds. Its version's annotation keeps the commit and `began:` lines first and
-ends with `inputs:<hex sha256>`. A push that changes nothing the kernel runs (a
-test, a probe, a package it doesn't bundle) builds the same bytes, so instead of
-a new version, which would start every isolate cold, the door deploys the
-serving version under the new commit's message, and the guard, the deploy
-catch-up and `yak admin deploys` see that commit live. The catch-up times no
-such deploy: its version says when the commit that made it began.
-`bin/build-yak` with no argument still runs the check and the workers tests by
-hand. Within a build, a Wrangler deploy whose Cloudflare call fails for a moment
-(a 5xx, the containers API's internal error, a version not yet readable after
-its upload, a spent or refused asset upload session) runs again, three attempts
-in all (`wrangler.ts` `runStep`). A push's build that fails is started once more
-through the `BUILD_HOOK` deploy hook (builds.ts), since most failures are the
-network's. The queue reports each failed production build to the tracker before
-acknowledging it, including failures of deploy-hook builds. Each occurrence
-carries its build link and, when the logs API answers, a redacted diagnostic.
-The build UUID identifies a redelivery. The box's
+pnpm is the version package.json's `pnpmVersion` pins, also named as
+`packageManager` so Builds' setup fetches it for the tracker's automatic install
+(the image's older pnpm cannot read pnpm-lock.yaml). `bin/build-yak deploy`
+repeats the dependency check, which installs nothing when
+`node_modules/.pnpm/lock.yaml` already matches `pnpm-lock.yaml`. Deploy mode
+generates web assets and the compiler catalog together with the install. Sibling
+bundles and the deploy pre-flight check (`superseded`) start once node_modules
+is ready; the kernel bundle also waits for its catalog. Uploads wait for all
+generated files and the guard. Each changed sibling's upload runs as its own
+preparation allows. The kernel activates after all succeed. Each sibling is
+bundled locally and compared with its fully serving deployment's
+`inputs:<sha256>` annotation. The full digest is encoded as base64url, fitting
+Cloudflare's 50-character deployment summary; the version annotation also
+retains the full commit on its next line. A truncated hex annotation from an
+earlier release is read from its sole serving version, then that same version's
+deployment summary is refreshed once with the compact digest. The digest covers
+every upload module, the inputs of each container image the sibling runs (its
+Dockerfile and every file of its build context, `wrangler.ts` `images`), its
+configuration, Wrangler pin and environment. A matching sibling stays serving
+without another upload; changed inputs, an unreadable deployment or a release
+without the annotation upload normally. The compiler image has its own
+`inputs:<sha256>` registry tag, covering its Dockerfile and build context. A
+changed compiler Worker reuses that image; only a missing image tag builds and
+pushes it. A changed sibling uploads its prepared modules and source maps
+through a temporary config beside the original, preserving its bindings and
+naming the registry image. Wrangler bundles no second time and rolls the image
+out without rebuilding it. Registry, build or push failures refuse the sibling
+and kernel deploy. Workers Builds has Docker for changed compiler images. The
+kernel is compared the same way (`wrangler.ts` `kernelStep`): its bundled
+modules (not source maps or the metafile), its `public/` assets, its
+configuration, flags, Wrangler pin and the executor it binds. Its version's
+annotation keeps the commit and `began:` lines first and ends with
+`inputs:<hex sha256>`. A push that changes nothing the kernel runs (a test, a
+probe, a package it doesn't bundle) builds the same bytes, so instead of a new
+version, which would start every isolate cold, the door deploys the serving
+version under the new commit's message, and the guard, the deploy catch-up and
+`yak admin deploys` see that commit live. The catch-up times no such deploy: its
+version says when the commit that made it began. `bin/build-yak` with no
+argument still runs the check and the workers tests by hand. Within a build, a
+Wrangler deploy whose Cloudflare call fails for a moment (a 5xx, the containers
+API's internal error, a version not yet readable after its upload, a spent or
+refused asset upload session) runs again, three attempts in all (`wrangler.ts`
+`runStep`). A push's build that fails is started once more through the
+`BUILD_HOOK` deploy hook (builds.ts), since most failures are the network's. The
+queue reports each failed production build to the tracker before acknowledging
+it, including failures of deploy-hook builds. Each occurrence carries its build
+link and, when the logs API answers, a redacted diagnostic. The build UUID
+identifies a redelivery. The box's
 [deploy catch-up](../../packages/admin/README.md#the-deploy-catch-up) starts
 main's build through a deploy hook of its own when main's head is still not live
 3 minutes after it landed with no build under way. It retries refused hook
