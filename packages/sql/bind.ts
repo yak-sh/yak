@@ -4652,7 +4652,8 @@ let indexedRelation = (
   // count the 421 a window of `.created.at` holds (bugs 56c9acc6, 7eecd554).
   // Each is counted only as far as the other could matter, and the fewer
   // drives: a window of few rows drives, an equality of few drives past a
-  // window of many, and past both the window drives while it holds fewer.
+  // window of many, and past both the window drives while it holds fewer,
+  // counted to `TALLIED`.
   let windowed = !rival && ranger && root.index && root.pred && !root.seek &&
       opOf(root.pred) == '' && ranger.comp != root.comp
     ? driven(ranger)
@@ -4682,10 +4683,14 @@ let indexedRelation = (
         from: raw(`(${r.sql}) as "__tally"`, r.params),
       }))
     }
+    // A window counted to `TALLIED` is not known to hold fewer: `.created.at>T`
+    // can hold millions of rows, and with its count stopped at the cap it
+    // would drive past any session of more entries than that.
     let few = 64
     let narrower = when([
       [lt(tally(span, few), lit(few)), lit(1)],
       [lt(tally(held, few), lit(few)), lit(0)],
+      [not(lt(tally(span, TALLIED), lit(TALLIED))), lit(0)],
     ], exists({ ...held, limit: lit(1), offset: tally(span, TALLIED) }))
     return roads(ctx, s, from, root.comp, page, [
       [windowed, narrower],

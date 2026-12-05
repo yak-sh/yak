@@ -76,25 +76,40 @@ let said = (eid: string, seq: number, rest: Omit<Bundle, 'entity'> = {}) => ({
   ...rest,
 })
 
-// A session of `n` lines said and three calls, one to each tool.
-let session = (n: number) => {
+// A session of three calls, one to each tool, among another session's lines:
+// as on the box, `.created.at>1` holds many more rows than one session has.
+// `grow` says `n` more lines in it before the calls.
+let world = () => {
   let { driver, steps } = stepping()
   let store = storage(driver, vocab)
   store.install()
-  graph({ storage: store, vocab }).apply([
+  let g = graph({ storage: store, vocab })
+  g.apply([
     { entity: { eid: 'run' }, session: {} },
-    ...Array.from({ length: n }, (_, i) => said(`line-${i}`, i)),
-    said('opened', n, { call: { name: 'session_open' } }),
-    said('mailed', n + 1, { call: { name: 'mail_send' } }),
-    said('sent', n + 2, { call: { name: 'session_send' } }),
+    { entity: { eid: 'other' }, session: {} },
+    ...Array.from({ length: 4096 }, (_, i) => ({
+      entity: { eid: `else-${i}` },
+      entry: { session: 'other', seq: i },
+      created: { at: 2 },
+    })),
+    said('opened', 1e6, { call: { name: 'session_open' } }),
+    said('mailed', 1e6 + 1, { call: { name: 'mail_send' } }),
+    said('sent', 1e6 + 2, { call: { name: 'session_send' } }),
   ])
-  let before = steps()
-  let rows = driver.query(read())
-  return { eids: rows.map((r) => r.eid), cost: steps() - before }
+  let lines = 0
+  return {
+    grow: (n: number) => {
+      g.apply(Array.from({ length: n }, () => said(`line-${lines}`, lines++)))
+      let before = steps()
+      let rows = driver.query(read())
+      return { eids: rows.map((r) => r.eid), cost: steps() - before }
+    },
+  }
 }
 
 test('a substring test passes over the walked rows it cannot hold', () => {
-  let small = session(20), large = session(520)
+  let { grow } = world()
+  let small = grow(100), large = grow(500)
   equal([small.eids, large.eids], [['opened', 'sent'], ['opened', 'sent']])
   ok(
     large.cost - small.cost < 500 * 15,
