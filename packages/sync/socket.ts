@@ -158,6 +158,9 @@ export type WireOpts = {
   url: string
   /** the socket constructor (default: the global `WebSocket`) */
   connect?: Connect
+  /** names each reconnect attempt, sent as `yak_socket` so the server's
+   * trace and the outage's report can find it (default: a random UUID) */
+  identify?: () => string
   /** Local epoch milliseconds for clock measurements (default: a monotonic epoch). */
   time?: () => number
   /** how a reconnect is scheduled (default: `setTimeout`) */
@@ -347,9 +350,7 @@ type Attempt = {
  */
 export let wire = (opts: WireOpts): Wire => {
   let connect = opts.connect ?? global()
-  let identify = typeof document != 'undefined'
-    ? () => globalThis.crypto?.randomUUID?.()
-    : undefined
+  let identify = opts.identify ?? (() => crypto.randomUUID())
   let timer = opts.timer ?? ((fn, ms) => setTimeout(fn, ms))
   let first = opts.wait ?? 250
   let steady = opts.held ?? 10_000
@@ -473,7 +474,7 @@ export let wire = (opts: WireOpts): Wire => {
       let http = outage.opened === undefined ? await reaches() : undefined
       if (http === false) {
         if (down !== outage || closed) return
-        down = { ...outage, at: agreed.read(), tries: 0 }
+        down = { ...outage, at: agreed.read(), tries: 0, recent: undefined }
         return overdue(down)
       }
       if (down !== outage || closed) return
@@ -644,6 +645,7 @@ export let wire = (opts: WireOpts): Wire => {
       ...down,
       at: now,
       tries: 0,
+      recent: undefined,
       opened: socket?.readyState == OPEN ? now : undefined,
     }
     overdue(down)
@@ -657,8 +659,9 @@ export let wire = (opts: WireOpts): Wire => {
     if (closed || !connect) return
     if (socket && socket.readyState <= OPEN) return
     if (down) down.tries++
-    let id = down && identify?.()
-    let attempt = id ? { id, at: agreed.read() } as Attempt : undefined
+    let attempt = down
+      ? { id: identify(), at: agreed.read() } as Attempt
+      : undefined
     let address = wsUrl(opts.url)
     if (attempt && down) {
       let url = new URL(address)

@@ -403,8 +403,11 @@ takes the connection and never answers, is a failure: `report` receives a
 outage, while it lasts. Its `cause` says what the wire was waiting on: a socket
 that has not reopened, and how many attempts it made, or the queries a reopened
 one has not had answered, masked as a trace keeps them, and how long ago the
-server last said anything. It reaches the server whenever only the socket fails;
-a server that is away is seen by its own reporting.
+server last said anything, then the outage's last four reconnect attempts. Each
+attempt is named (`identify`, a random UUID by default) and sends its name as
+`yak_socket`, so the server's trace of that handshake can be found from the
+report. It reaches the server whenever only the socket fails; a server that is
+away is seen by its own reporting.
 
 A connection can die without closing: a laptop that sleeps or loses its network
 leaves a socket that reads as open and never hears another word. Every open

@@ -522,9 +522,11 @@ test('a subscription refused by the server is reported, not applied', async () =
 // connection and never answer its query, and its machine can lose its
 // network, or keep one that reaches nothing (`cut`). Its server tells the
 // time, as a live one does, and answers a GET. It holds one query,
-// answered and held a second before each script begins.
+// answered and held a second before each script begins. Its reconnect
+// attempts are named a1, a2, ….
 let drops = (attempt?: (address: string) => void) => {
   let now = 0
+  let attempts = 0
   let due: { at: number; fn: () => void }[] = []
   let sockets: ReturnType<typeof pair>[] = []
   let away = false
@@ -534,6 +536,7 @@ let drops = (attempt?: (address: string) => void) => {
   let said: unknown[] = []
   wire({
     url: 'http://drop.test',
+    identify: () => `a${++attempts}`,
     connect: (address) => {
       attempt?.(address)
       let p = pair()
@@ -689,15 +692,20 @@ for (
   let [script, cause] of [
     [
       'drop:1006 away:120000',
-      'it has not reopened: 7 attempts; HTTP probe returned 200',
+      'it has not reopened: 7 attempts; HTTP probe returned 200; ' +
+      'a4 at 1.8 s: handshake, closed (1006); a5 at 3.8 s: handshake, closed (1006); ' +
+      'a6 at 7.8 s: handshake, closed (1006); a7 at 15.8 s: handshake, closed (1006)',
     ],
     [
       'drop:1006 offline pass:60000 online',
-      'it has not reopened: 3 attempts, the last still connecting; HTTP probe returned 200',
+      'it has not reopened: 3 attempts, the last still connecting; HTTP probe returned 200; ' +
+      'a9 at 0.0 s: handshake, handshake timed out; a10 at 10.3 s: handshake, handshake timed out; ' +
+      'a11 at 20.8 s: handshake, waiting',
     ],
     [
       'drop:1001 back',
-      'it reopened after 0.0 s, and 1 of 1 queries are not answered again: .recipe; the server last spoke 23.0 s ago',
+      'it reopened after 0.0 s, and 1 of 1 queries are not answered again: .recipe; the server last spoke 23.0 s ago; ' +
+      'a1 at 0.0 s: open after 0.0 s, waiting',
     ],
   ] as const
 ) {
@@ -707,26 +715,16 @@ for (
   })
 }
 
-test('a browser with its own socket constructor reports its reconnect attempts', async () => {
-  let document = Object.getOwnPropertyDescriptor(globalThis, 'document')
-  Object.defineProperty(globalThis, 'document', {
-    value: {},
-    configurable: true,
-  })
-  try {
-    let ids = new Set<string>()
-    let [error] = await drops((address) => {
-      let id = new URL(address).searchParams.get('yak_socket')
-      if (id) ids.add(id)
-    })('drop:1006 away:30000')
-    assert(error instanceof Dropped)
-    let cause = String(error.cause)
-    assert([...ids].some((id) => cause.includes(id)))
-    assert(cause.includes('handshake, closed (1006)'))
-  } finally {
-    if (document) Object.defineProperty(globalThis, 'document', document)
-    else Reflect.deleteProperty(globalThis, 'document')
-  }
+test('a reconnect attempt is named on its address and in its outage', async () => {
+  let ids = new Set<string>()
+  let [error] = await drops((address) => {
+    let id = new URL(address).searchParams.get('yak_socket')
+    if (id) ids.add(id)
+  })('drop:1006 away:30000')
+  assert(error instanceof Dropped)
+  let cause = String(error.cause)
+  assert(cause.includes([...ids].at(-1)!))
+  assert(cause.includes('handshake, closed (1006)'))
 })
 
 test('an oversized subscribe refuses once, never reopens, and does not erase painted rows', async () => {
