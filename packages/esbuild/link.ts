@@ -466,6 +466,34 @@ export let linkWorkers = async (
 
 let TYPED = /\.(?:ts|tsx|jsx|mts|cts)$/
 
+/** `code` with each `import.meta.url` written as `url`: where a runtime
+ * gives a module no address of its own (a Worker's upload), a package module
+ * still finds the files beside it where it is served.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   located("let u = new URL('./x.css', import.meta.url), m = import.meta", 'https://y/__m/a.js'),
+ *   "let u = new URL('./x.css', \"https://y/__m/a.js\"), m = import.meta",
+ * )
+ * ```
+ */
+export let located = (code: string, url: string): string => {
+  let out = '', at = 0
+  for (let { s, e, d } of parse(code)[0]) {
+    // -2 is `import.meta`.
+    if (
+      d != -2 || code.slice(e, e + 4) != '.url' ||
+      /[\w$]/.test(code[e + 4] ?? '')
+    ) {
+      continue
+    }
+    out += code.slice(at, s) + JSON.stringify(url)
+    at = e + 4
+  }
+  return out + code.slice(at)
+}
+
 /** Where a Worker's upload keeps a package module: under one folder, by its
  * file's name, so its imports of its own package's modules resolve as
  * written. */
@@ -547,10 +575,14 @@ export let serverUpload = async (
     (from, to) => relativeTo(named(from), named(to)),
   )
   return {
+    // A Worker gives a module no `import.meta.url`: a package module's is
+    // its address, where the files it reads beside it are served.
     modules: [
       ...linked.map((node) => ({
         name: named(node),
-        code: written.get(node)!,
+        code: own(node)
+          ? written.get(node)!
+          : located(written.get(node)!, node),
       })),
       ...[...values.keys()].map((node) => ({
         name: named(node),
