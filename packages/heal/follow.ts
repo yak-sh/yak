@@ -348,20 +348,23 @@ export let follow = (
             return
           }
           if (bug.archived) return
-          let reopen = !!task.completed &&
-            moment(comp(bug, 'regressed')?.at) >
-              moment(comp(task, 'completed')?.at)
           // A task's state never marks its bug: a cancelled or completed
           // task leaves it as it was. Only an act on the bug resolves or
-          // archives it, and that act closes the task above.
-          if (task.cancelled || bug.resolved) return
+          // archives it, and that act closes the task above. So an open bug
+          // brings its work back: completed work when it regresses after the
+          // completion, cancelled work when it hits again after the
+          // cancellation, since a bug nobody works never closes.
+          let closing = task.cancelled ? 'cancelled' : 'completed'
+          let undid = comp(task, closing)?.at
+          let reopen = !!task[closing] &&
+            moment(
+                closing == 'cancelled'
+                  ? comp(bug, 'bug')?.last
+                  : comp(bug, 'regressed')?.at,
+              ) > moment(undid)
+          if (task.cancelled && !reopen || bug.resolved) return
           let told = reopen
-            ? await news(
-              bug,
-              await whose(bug),
-              task.entity.eid,
-              comp(task, 'completed')?.at,
-            )
+            ? await news(bug, await whose(bug), task.entity.eid, undid)
             : undefined
           let session = told?.knocks.length ? told.session : undefined
           return {
@@ -376,7 +379,7 @@ export let follow = (
             writes: reopen
               ? [{
                 entity: task.entity,
-                completed: null,
+                [closing]: null,
                 ...session ? { claim: { session } } : {},
                 $was: {
                   completed: { at: token(comp(task, 'completed')?.at) },

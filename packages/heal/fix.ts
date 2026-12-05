@@ -268,7 +268,10 @@ export let fixing = (g: Graph, options: Options = {}) => {
   ): Promise<{ asked: Bundle[]; said?: string }> => {
     let none = { asked: [] }
     let { task, bug, hits, reopen, opening, open, last, handed } = work
-    if (handed || task.cancelled || (!reopen && !open && task.completed)) {
+    if (
+      handed || task.cancelled && !reopen ||
+      (!reopen && !open && task.completed)
+    ) {
       return none
     }
     let history = await pass.fixers(bug)
@@ -382,6 +385,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
         entity: task.entity,
         claim: { session },
         ...(reopen || open && task.completed ? { completed: null } : {}),
+        ...(reopen && task.cancelled ? { cancelled: null } : {}),
         $was: {
           claim: { session: token(comp(task, 'claim')?.session) },
           completed: { at: token(comp(task, 'completed')?.at) },

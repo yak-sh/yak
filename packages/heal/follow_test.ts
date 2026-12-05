@@ -1164,6 +1164,37 @@ test('a cancelled task leaves its tracker bug open', async () => {
   cancelledWork.close()
 })
 
+// An open bug brings back work set aside: a hit after its task was cancelled
+// reopens the task, tells of it and starts a fixer.
+let hitAgain = await fixture({ cooldown: 0 })
+await hitAgain.replay()
+await put(hitAgain.g, [
+  { entity: (await rows(hitAgain.g, 'fixer'))[0].entity, exit: {} },
+  {
+    entity: { eid: taskEid(bug) },
+    cancelled: { at: '2026-10-02T00:00:02Z' },
+  },
+])
+await hitAgain.replay()
+test('a cancelled task stays cancelled until its bug hits again', async () => {
+  ok((await hitAgain.g.get([taskEid(bug)]))[0].cancelled)
+  equal(await count(hitAgain.g, 'fixer'), 1)
+})
+await put(hitAgain.tracker, [{
+  entity: { eid: bug },
+  bug: { hits: 8, last: '2026-10-02T00:00:03Z' },
+}])
+test('a bug hitting after its task was cancelled reopens the task with a fixer', async () => {
+  await hitAgain.replay()
+  ok(!(await hitAgain.g.get([taskEid(bug)]))[0].cancelled)
+  equal(await count(hitAgain.g, 'task'), 1)
+  equal(await count(hitAgain.g, 'knock'), 2)
+  equal(await count(hitAgain.g, 'fixer'), 2)
+  await hitAgain.replay()
+  equal(await count(hitAgain.g, 'fixer'), 2)
+  hitAgain.close()
+})
+
 // A resolution is explained by whoever resolves the bug; completed work has
 // no explanation to give, so its bug stays open until one is written.
 let completedWork = await finished('completed')
