@@ -85,16 +85,31 @@ export let TROUBLE =
 
 type Store = OperatorStore
 
-/** The most bytes of files shown to the model as they are in one request:
- * with their base64 and the request around them, an ask stays well inside
- * the 128 MB a Durable Object's isolate holds. */
-export let SHOWN = 10 * 1024 * 1024
+/** The memory every request to the Operator's model holds for the files it
+ * shows as they are, together: one allowance for the whole object, whose
+ * isolate holds 128 MB beside every other object in it, and an Operator runs
+ * several steps at once (operator-store.ts `max`). A request waits for room
+ * while others hold it (operator.ts `showing`). What a file costs is
+ * {@link shownCost}. */
+export let SHOWN = 24 * 1024 * 1024
+
+/** The memory a file of `size` bytes holds while a request shows it: its
+ * bytes, and the base64 copy a provider sends them as.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(shownCost(3), 7)
+ * assertEquals(shownCost(4), 12)
+ * ```
+ */
+export let shownCost = (size: number) => size + 4 * Math.ceil(size / 3)
 
 /** Whether the model is shown a file as it is, rather than the text drawn
- * from it: a kind it reads (`reads`, @yaks/model `Model.reads`), at a size it and
- * {@link SHOWN} take. */
+ * from it: a kind it reads (`reads`, @yaks/model `Model.reads`), at a size it
+ * takes and whose cost fits {@link SHOWN}. */
 export let asIs = (reads: Record<string, number>, file: File) =>
-  file.size != null && file.size <= Math.min(reads[file.mime] ?? -1, SHOWN)
+  file.size != null && file.size <= (reads[file.mime] ?? -1) &&
+  shownCost(file.size) <= SHOWN
 export type Request = {
   space: string
   person: string

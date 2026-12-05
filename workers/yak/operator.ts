@@ -105,7 +105,7 @@ import { activitySource } from '@yaks/platform/operator-activity'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { artifactsOf } from '@yaks/blob/attachment'
-import { attached, fileContext } from './operator-inputs.ts'
+import { attached, fileContext, showing } from './operator-inputs.ts'
 import { agents, operatorProviders } from './config.ts'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import {
@@ -3355,7 +3355,8 @@ export let operating = (
   }
   let runner = lend({
     h: { g, fx, vocab, me, gone },
-    providers: models,
+    // Every step's files share one allowance while they are out.
+    providers: showing(models),
     provider,
     compactShare: (using, model) =>
       (using?.provider == machined || using?.provider == local) &&

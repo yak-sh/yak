@@ -1,16 +1,23 @@
 // An attachment is projected for the model taking this step: bytes where it
-// reads them, extracted text otherwise. Neither belongs in stored prose.
+// reads them, extracted text otherwise. Neither belongs in stored prose. The
+// bytes every step shows at once share one allowance (`showing`).
 import { line } from '@yaks/query'
 import type { Bundle, Comp } from '@yaks/graph'
 import { smallObject } from '@yaks/blob'
 import { sleep } from '@yaks/fp'
-import { type Item, type Model, modelReads } from '@yaks/model'
+import {
+  type Item,
+  type Model,
+  modelReads,
+  type Request as Step,
+} from '@yaks/model'
+import { queryMemory } from '@yaks/durable-object'
 import type { Env } from './env.ts'
 import type { Space } from './directory.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { owns } from './operator-access.ts'
 import { attachmentKey } from './attachment-key.ts'
-import { asIs, fileText, SHOWN } from './operator-channels.ts'
+import { asIs, fileText, SHOWN, shownCost } from './operator-channels.ts'
 import {
   attachmentId,
   type File,
@@ -39,6 +46,45 @@ let native = (file: File, bytes: Uint8Array): Item => ({
   mediaType: file.mime,
   label: `Attached: ${file.name} (attachment ${attachmentId(file)})`,
 })
+
+// What a request's files cost while it is out (`shownCost`), all of them,
+// whoever put them there.
+let costOf = (req: Step) =>
+  [...req.items, ...req.turnContext ?? []].reduce(
+    (sum, item) =>
+      'bytes' in item ? sum + shownCost(item.bytes.byteLength) : sum,
+    0,
+  )
+
+/**
+ * `models`, each asking its model while the request holds what its files cost
+ * of one allowance ({@link SHOWN}) that every request through them shares: a
+ * request waits for room while others hold it, the way the Builder's
+ * conversation reads share theirs (build.ts). One costing more than the whole
+ * allowance takes all of it, and so goes alone. A request with no files waits
+ * for nothing.
+ */
+export let showing = (
+  models: Record<string, Model>,
+): Record<string, Model> => {
+  let files = {}
+  let allowance = queryMemory(() => files, (answer) => answer, {
+    page: SHOWN,
+    store: SHOWN,
+  })
+  let held = (model: Model): Model =>
+    Object.assign(async (req: Step) => {
+      let cost = Math.min(costOf(req), SHOWN)
+      if (!cost) return await model(req)
+      return await allowance.value((spend) => {
+        spend(cost)
+        return model(req)
+      }, { admission: cost, signal: req.signal })
+    }, model)
+  return Object.fromEntries(
+    Object.entries(models).map(([name, model]) => [name, held(model)]),
+  )
+}
 
 /** Original files a person already sent: a digest grants no access to
  * someone else's conversation, even in the same space. */
@@ -184,7 +230,8 @@ export let fileContext = (
             file.text ?? held?.text ?? await textOf(file, at, message!),
           )
         }
-        if (file.size! > room) {
+        let cost = shownCost(file.size!)
+        if (cost > room) {
           return {
             kind: 'user',
             from: 'the system',
@@ -192,7 +239,7 @@ export let fileContext = (
               `${file.name} was attached earlier, and is not shown again beside the newer files.`,
           }
         }
-        room -= file.size!
+        room -= cost
         wanted.add(file.key)
         return native(file, await bytesOf(file))
       }))

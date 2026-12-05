@@ -92,7 +92,9 @@ export class QueryPage extends Refused {
 
 type Read<T> = (spend: Spend) => T | Promise<T>
 
-type ReadOpts = { signal?: AbortSignal; admission?: 'page' | 'wide' }
+// What a read waits for room for before it runs: a full page, the whole
+// allowance (`wide`), or the bytes it already knows it will hold.
+type ReadOpts = { signal?: AbortSignal; admission?: 'page' | 'wide' | number }
 
 type QueryMemory = {
   (read: Read<Response>, opts?: ReadOpts): Promise<Response>
@@ -175,9 +177,14 @@ export let queryMemory = (
     let at = connection()
     let parent = spending.getStore()
     let nested = parent?.active && parent.connection === at
-    let leave = admission && !nested
+    let leave = admission != null && !nested
       ? await admitting(() =>
-        admit(admission == 'wide' ? store : Math.min(page, store), signal)
+        admit(
+          admission == 'wide'
+            ? store
+            : Math.min(admission == 'page' ? page : admission, store),
+          signal,
+        )
       )
       : undefined
     let bytes = 0

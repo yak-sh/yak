@@ -1,0 +1,68 @@
+import { resolvers } from '@yaks/fp'
+import { equal, test } from '@yaks/testing'
+import type { Model, Request } from '@yaks/model'
+import { showing } from './operator-inputs.ts'
+import { SHOWN, shownCost } from './operator-channels.ts'
+
+// Requests of `bytes` each, answered when the test lets each go.
+let asked = () => {
+  let started: string[] = []
+  let gates = new Map<string, () => void>()
+  let model: Model = async (req) => {
+    started.push(req.model)
+    let { promise, resolve } = resolvers<void>()
+    gates.set(req.model, resolve)
+    await promise
+    return { items: [] } as never
+  }
+  let { m } = showing({ m: model })
+  let ask = (name: string, bytes: number) =>
+    m({
+      model: name,
+      tools: [],
+      items: bytes
+        ? [{
+          kind: 'image',
+          bytes: new Uint8Array(bytes),
+          mediaType: 'image/png',
+          label: name,
+        }]
+        : [],
+    } as Request)
+  return { started, go: (name: string) => gates.get(name)!(), ask }
+}
+let turn = () => new Promise((go) => setTimeout(go))
+// The most raw bytes one file may have and still cost under half of SHOWN.
+let half = Math.floor((SHOWN / 2 - 4) * 3 / 7)
+
+test('steps showing files share one allowance, counting the base64 copy', async () => {
+  equal(shownCost(half) * 2 <= SHOWN, true)
+  equal(shownCost(half + 3) * 2 > SHOWN, true)
+  let { started, go, ask } = asked()
+  let runs = [
+    ask('a', half),
+    ask('b', half),
+    ask('c', half + 3),
+    ask('words', 0),
+  ]
+  await turn()
+  equal(started.toSorted(), ['a', 'b', 'words'])
+  go('a')
+  await runs[0]
+  await turn()
+  equal(started.toSorted(), ['a', 'b', 'c', 'words'])
+  for (let name of ['b', 'c', 'words']) go(name)
+  await Promise.all(runs)
+})
+
+test('a request costing more than the allowance goes alone', async () => {
+  let { started, go, ask } = asked()
+  let runs = [ask('big', SHOWN), ask('small', 1)]
+  await turn()
+  equal(started, ['big'])
+  go('big')
+  await turn()
+  equal(started, ['big', 'small'])
+  go('small')
+  await Promise.all(runs)
+})

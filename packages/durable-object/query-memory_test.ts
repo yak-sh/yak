@@ -160,3 +160,31 @@ test('a read waits for room inside its owner’s admission wait', async () => {
   await queued
   equal(waits, ['waiting', 'admitted', 'waiting', 'admitted'])
 })
+
+test('a read admitted by its own size waits only for the room it needs', async () => {
+  let held = queryMemory(() => ({}), (answer) => answer, {
+    page: 10,
+    store: 10,
+  })
+  let started: string[] = []
+  let gates = new Map<string, () => void>()
+  let read = (name: string, bytes: number) =>
+    held.value(async (spend) => {
+      started.push(name)
+      spend(bytes)
+      let { promise, resolve } = resolvers<void>()
+      gates.set(name, resolve)
+      await promise
+    }, { admission: bytes })
+  let turn = () => new Promise((go) => setTimeout(go))
+  let runs = [read('a', 4), read('b', 4), read('c', 4)]
+  await turn()
+  equal(started, ['a', 'b'])
+  gates.get('a')!()
+  await runs[0]
+  await turn()
+  equal(started, ['a', 'b', 'c'])
+  gates.get('b')!()
+  gates.get('c')!()
+  await Promise.all(runs)
+})
