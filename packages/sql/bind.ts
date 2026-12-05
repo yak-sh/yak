@@ -2127,12 +2127,20 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
   })
   // A correlated row, one of a few named owners, a row a bounded seek found or
   // one a page walks (`inOrder`) is already in hand: its alternatives are tests
-  // of that row, never selections of their own.
+  // of that row, never selections of their own. Only an arm the test still
+  // holds joins its tables: one that always holds decides it alone, and one
+  // that never holds decides nothing. A screen's `!session|.created.by=…`,
+  // where no entity is a session, joined every creation stamp for nothing; on
+  // a branch, where those stamps are a compound SQLite copies whole, a read of
+  // 1,115 rows copied 65,317 three times (bug 03848b85).
   if (ctx.correlated || ctx.bounded || ctx.row || ctx.walk || ctx.few) {
-    for (let { branch } of branches) {
+    let where = or(...branches.map((b) => b.where))
+    if (where.t == 'lit') return where
+    for (let { branch, where } of branches) {
+      if (where.t == 'lit') continue
       for (let table of branch.tables) ctx.tables.add(table)
     }
-    return or(...branches.map((b) => b.where))
+    return where
   }
   // An arm holding an owner selection of its own (a reverse hop's children, a
   // hit list) is sparse by construction. Tested row by row across a scan of
