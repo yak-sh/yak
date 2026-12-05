@@ -15,6 +15,7 @@ import {
   friendRows,
   FRIENDS,
   messageRows,
+  messagesOf,
 } from './account-rows.ts'
 
 let ME = 'person-ada'
@@ -281,6 +282,27 @@ test('a removed friend leaves the list while an open conversation stays readable
     d.press('[data-dock-back]')
     equal(d.root.querySelector(cy), null)
     equal(d.root.querySelector('[data-dock-asking]'), null)
+  } finally {
+    d.stop()
+  }
+})
+
+test('a friend pressed outside the dock opens their conversation, one no longer a friend by name, to read', async () => {
+  let d = await bound(said('m1', 'person-di', ME, 'Bye now', 1))
+  let card = d.document.createElement('button')
+  card.dataset.dockFriend = 'person-di'
+  card.dataset.dockName = 'di'
+  d.document.body.append(card)
+  try {
+    d.toggle('open')
+    card.dispatchEvent(new d.window.Event('click', { bubbles: true }))
+    equal(d.lines(), ['< Bye now'])
+    equal(d.root.querySelector('[data-friend-message]'), null)
+    await flush()
+    equal(
+      messagesOf(d.g.read(`${FRIEND_MESSAGES}&*`)).map((m) => m.read),
+      [true],
+    )
   } finally {
     d.stop()
   }

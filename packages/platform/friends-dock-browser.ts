@@ -207,8 +207,8 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     known = new Set(rows.map((m) => m.eid))
   }
 
-  let open = (friend: string | undefined) => {
-    at = { friend }
+  let open = (friend: string | undefined, name?: string) => {
+    at = { friend, name }
     if (!shown()) panel()?.showPopover?.()
     draw()
     if (friend && globalThis.matchMedia?.('(pointer: fine)').matches) {
@@ -243,14 +243,19 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
+  // A friend pressed in the dock, or anywhere on the page (an Updates card's
+  // Open chat), opens their conversation: one no longer a friend by the name
+  // it was pressed with, to read.
   let click = (e: Event) => {
     let hit = (e.target as Element).closest?.(
       '[data-dock-friend], [data-dock-back], [data-dock-ask], [data-friend-remove]',
     ) as HTMLElement | null
-    if (!hit || !root.contains(hit)) return
+    if (!hit || !root.contains(hit) && hit.dataset.dockFriend == undefined) {
+      return
+    }
     if (hit.hasAttribute('data-dock-ask')) ask()
     else if (hit.dataset.friendRemove) void remove(hit.dataset.friendRemove)
-    else open(hit.dataset.dockFriend)
+    else open(hit.dataset.dockFriend, hit.dataset.dockName)
   }
 
   let submit = async (e: Event) => {
@@ -335,7 +340,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }),
   ]
   composing(doc)
-  root.addEventListener('click', click)
+  doc.addEventListener('click', click)
   root.addEventListener('submit', submit)
   panel()?.addEventListener('toggle', toggled)
   win?.addEventListener('popstate', popped)
@@ -345,7 +350,7 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
   draw()
   return () => {
     doc.removeEventListener(PAGE, page)
-    root.removeEventListener('click', click)
+    doc.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     panel()?.removeEventListener('toggle', toggled)
     win?.removeEventListener('popstate', popped)

@@ -125,7 +125,7 @@ export let updatesAcross = async (
         operatorDoor(env, space, who, 'updates', args) as Promise<
           { updates: Update[]; waiting: number }
         >,
-        index ? offersIn(index, space, who, seen && !q, q) : [],
+        index ? offersIn(index, space, who, q) : [],
       ])
       return {
         space,
@@ -190,8 +190,7 @@ export let updatesOf = async (
 }
 
 // What the directory holds for a person beside their Operator's
-// Updates: apps offered to the space, friend requests and suggestions, and
-// messages from friends, which reading (`seen`) marks read.
+// Updates: apps offered to the space, and friend requests and suggestions.
 let requestsOf = async (
   dir: Directory,
   space: Space,
@@ -223,18 +222,17 @@ export let waitingSeats = async (dir: Directory, person: string) =>
   )
 
 /** What the directory holds for a person beside their Operator's Updates
- * in a space (`requestsOf`), and their friends' messages, which reading
- * (`seen`) marks read. */
+ * in a space (`requestsOf`), and their friends' unread messages, which
+ * Updates shows as the friend chat holds them and never marks read. */
 export let offersIn = async (
   dir: Directory,
   space: Space,
   who: Who,
-  seen = false,
   q?: string,
 ) =>
   (await Promise.all([
     requestsOf(dir, space, who, !!q),
-    messageUpdates(dir, space, who, seen, !!q),
+    messageUpdates(dir, space, who, q),
   ])).flat().filter((u) => !q || matchesUpdate(q, u))
 
 /** How long the Updates page waits on the last day's visits before it is

@@ -4,7 +4,8 @@
 // write which side of it, is @yaks/platform/friends.
 import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
 import { appReads, appStanding } from '@yaks/platform/app-authority'
-import { possessive } from '@yaks/text'
+import { derivedEid } from '@yaks/graph/identity'
+import { matchesUpdate } from '@yaks/platform/update-rows'
 import {
   type Request as FriendRequest,
   side,
@@ -385,7 +386,8 @@ let LIMIT = 40
 
 /** A person's conversation history, the newest `limit`,
  * newest first: each sent to them or by them, as `knock{target, from}` +
- * `doc{body}` rows. */
+ * `doc{body}` rows. A message to them is read once they open it
+ * (`opened`) or answer it: every interface's unread is this one. */
 export let messagesOf = async (
   dir: Directory,
   person: string,
@@ -405,6 +407,10 @@ export let messagesOf = async (
       ),
     ]),
   )
+  // The friends the person has answered: newest first, a reply of theirs
+  // reads every message before it from that friend. An app's play
+  // invitation answers nothing.
+  let answered = new Set<string>()
   return rows.flatMap((r): Message[] => {
     let knock = r.knock as { target?: unknown; from?: unknown } | undefined
     if (!knock) return []
@@ -413,6 +419,7 @@ export let messagesOf = async (
     let friend = outgoing ? to : from
     let created = r.created as { at?: string; by?: unknown } | undefined
     let invite = (r.play_invite as { url?: string } | undefined)?.url
+    if (outgoing && !invite) answered.add(friend)
     return [{
       eid: r.entity.eid,
       friend,
@@ -421,7 +428,7 @@ export let messagesOf = async (
       operator: !!created?.by && idOf(created.by) != from,
       words: String((r.doc as { body?: string }).body ?? ''),
       at: String(created?.at ?? ''),
-      read: outgoing || !!r.opened,
+      read: outgoing || !!r.opened || answered.has(friend),
       ...invite ? { invite } : {},
     }]
   })
@@ -508,46 +515,59 @@ export let readFriend = async (
   }, vouched(who))
 }
 
-/** A person's received messages as Updates in their own space. Current
- * friends can receive replies. Reading the updates marks them read. */
+/** A person's unread messages as Updates in their own space: one for each
+ * friend with any, a small chat of them with a box to reply. A search
+ * (`q`) finds the friend's messages it matches, read or not. Their read
+ * state is the friend chat's (`messagesOf`): opening the friend's
+ * conversation or answering it clears the update, and the next message from
+ * them brings it back. One who is no longer a friend is read alone. */
 export let messageUpdates = async (
   dir: Directory,
   space: Space,
   who: Who,
-  seen = false,
-  history = false,
+  q?: string,
 ): Promise<Update[]> => {
-  if (!who.person || who.role != 'owner') return []
+  let person = who.person
+  if (!person || who.role != 'owner') return []
   let [seats, messages, standing] = await Promise.all([
-    dir.seats(who.person, 'owner'),
-    messagesOf(dir, who.person, history ? null : LIMIT),
-    standingsOf(dir, who.person),
+    dir.seats(person, 'owner'),
+    messagesOf(dir, person, q ? null : LIMIT),
+    standingsOf(dir, person),
   ])
   if (ownOf(seats)?.space.eid != space.eid) return []
-  let incoming = messages.filter((m) => !m.outgoing)
-  let unread = incoming.filter((m) => !m.read)
-  if (seen && unread.length) {
-    await dir.stamp({
-      entities: unread.map((m) => ({ entity: { eid: m.eid }, opened: {} })),
-    }, vouched(who))
-  }
-  return incoming.map((m) => ({
-    eid: m.eid,
-    at: m.at,
-    subject: m.invite
-      ? `Play invitation from ${m.name}`
-      : m.operator
-      ? `${possessive(m.name)} Operator`
-      : `Message from ${m.name}`,
-    words: m.words,
+  let subject = (name: string, n: number) =>
+    `${n == 1 ? 'Message' : 'Messages'} from ${name}`
+  let heard = Map.groupBy(
+    messages.filter((m) =>
+      !m.outgoing &&
+      (q
+        ? matchesUpdate(q, { subject: subject(m.name, 1), words: m.words })
+        : !m.read)
+    ).reverse(),
+    (m) => m.friend,
+  )
+  return [...heard].map(([friend, said]): Update => ({
+    eid: derivedEid(`friendChat|${person}|${friend}`),
+    at: said.at(-1)!.at,
+    subject: subject(said[0].name, said.length),
+    words: said.map((m) => m.words).join('\n'),
     needs: false,
-    unread: !m.read,
+    unread: said.some((m) => !m.read),
     dismissed: false,
     message: {
-      friend: m.friend,
-      name: m.name,
-      ...m.invite ? { invite: m.invite } : {},
-      ...standing.get(m.friend)?.standing == 'friend' ? {} : { readOnly: true },
+      friend,
+      name: said[0].name,
+      ...standing.get(friend)?.standing == 'friend' ? {} : { readOnly: true },
+      said: said.map(({ eid, words, at, read, operator, invite }) => ({
+        eid,
+        from: friend,
+        to: person,
+        words,
+        at,
+        read,
+        operator,
+        ...invite ? { invite } : {},
+      })),
     },
   }))
 }

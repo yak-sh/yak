@@ -4,7 +4,7 @@
  * `updateCard{space, rank, update}`, which the space's Operator store answers
  * as a live read of the person (operator-api.ts), and what the directory
  * holds for them there, `updateOffer{…}` the same (an app or domain offered,
- * a friend request, a friend's message), which the directory answers
+ * a friend request, a friend's unread messages), which the directory answers
  * (side.ts). The tab's page graph watches both through its door
  * (reach-door.ts), so a card shows as it is written and changes as it is
  * answered. The page lists them together, what needs the person first, then
@@ -19,6 +19,7 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import type { Choice } from '@yaks/task'
+import type { FriendMessage } from './account-rows.ts'
 import updateJson from './vocab/update.vocab.json' with { type: 'json' }
 
 /** Where an update came from: its conversation, opened in the chat at the
@@ -62,8 +63,16 @@ export type Update = {
   transfer?: { editor: boolean; kind?: 'domain' }
   /** A friend request or suggestion from this person (friends.ts). */
   friend?: { person: string; suggested: boolean }
-  /** A message from a friend or former friend (friends.ts). */
-  message?: { friend: string; name: string; invite?: string; readOnly?: true }
+  /** A friend's messages the person has not read, oldest first, as the
+   * friend chat holds them (./account-rows.ts); in a search, those that
+   * match. One no longer a friend can be read and not answered
+   * (`readOnly`). */
+  message?: {
+    friend: string
+    name: string
+    said: (FriendMessage & { eid: string })[]
+    readOnly?: true
+  }
   choices?: Choice[]
   recommended?: string
   /** What its choices show, in the order they show it. */

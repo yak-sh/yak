@@ -363,9 +363,10 @@ let list = (
   ]
 }
 
-// One message: mine at the right, theirs at the left, with its author if an
-// Operator wrote it.
-let line = (
+/** One message: mine at the right, theirs at the left, with its author if
+ * an Operator wrote it. Updates draws a friend's unread ones with it
+ * (./updates-view.ts). */
+export let messageLine = (
   m: Held,
   me: string,
   name: string,
@@ -474,7 +475,11 @@ let conversation = (
         ? h(
           Transcript.Lines,
           null,
-          datedRows(talk, (m, time) => line(m, view.person, f.name, time), now),
+          datedRows(
+            talk,
+            (m, time) => messageLine(m, view.person, f.name, time),
+            now,
+          ),
         )
         : canSend
         ? h(

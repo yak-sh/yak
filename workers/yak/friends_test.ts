@@ -296,17 +296,40 @@ test('nobody but a friend sees where someone is', async () => {
   assertEquals(await friendInUpdates(ann, annSpace, fay.person), undefined)
 })
 
-test('a friend’s message lands in their Updates, and a reply there comes back', async () => {
-  await tools(eve).answer('friend_message', {
-    friend: fay.person,
-    words: 'Can you help me with Gift?',
-  })
-  let page = await (await updates(fay, faySpace.slug)).text()
-  assertStringIncludes(page, 'Can you help me with Gift?')
-  let mine = (await tools(fay).answer('friend_messages', {})).value
-    ?.messages as { outgoing: boolean; read: boolean; friend: string }[]
-  assertEquals(mine[0].friend, eve.person)
-  assertEquals(mine[0].read, true)
+test('a friend’s unread messages are one chat in Updates until a reply reads them', async () => {
+  let chats = async () => {
+    let { document } = parseHTML(
+      await (await updates(fay, faySpace.slug)).text(),
+    )
+    return [...document.querySelectorAll('.Update')].flatMap((card) =>
+      card.querySelector(`[data-dock-friend="${eve.person}"]`)
+        ? [{
+          subject: card.querySelector('.Update_Subject')?.textContent,
+          said: [...card.querySelectorAll('.Transcript_Bubble')].map((b) =>
+            b.textContent
+          ),
+          reply: !!card.querySelector('[name=say]'),
+        }]
+        : []
+    )
+  }
+  let unread = async () =>
+    (await said(fay)).filter((m) => m.from == eve.person && !m.read)
+      .map((m) => m.words)
+  let name = friendsOf(await (await door(fay, `/query?q=${FRIENDS}`)).json())
+    .find((f) => f.person == eve.person)!.name
+  for (let words of ['Can you help me with Gift?', 'It is due today']) {
+    await tools(eve).answer('friend_message', { friend: fay.person, words })
+  }
+  assertEquals(await chats(), [{
+    subject: `Messages from ${name}`,
+    said: ['Can you help me with Gift?', 'It is due today'],
+    reply: true,
+  }])
+  assertEquals(await unread(), [
+    'Can you help me with Gift?',
+    'It is due today',
+  ])
   let replied = await k.at(k.host, `/${faySpace.slug}/updates`, {
     method: 'POST',
     headers: {
@@ -320,6 +343,26 @@ test('a friend’s message lands in their Updates, and a reply there comes back'
   let theirs = (await tools(eve).answer('friend_messages', {})).value
     ?.messages as { outgoing: boolean; words: string }[]
   assertEquals(theirs[0], { ...theirs[0], outgoing: false, words: 'On my way' })
+  assertEquals(await unread(), [])
+  assertEquals(await chats(), [])
+  await tools(eve).answer('friend_message', {
+    friend: fay.person,
+    words: 'Thanks!',
+  })
+  assertEquals(await chats(), [{
+    subject: `Message from ${name}`,
+    said: ['Thanks!'],
+    reply: true,
+  }])
+  let [thanks] = (await said(fay)).filter((m) => m.words == 'Thanks!')
+  await door(fay, '/apply', {
+    method: 'POST',
+    body: JSON.stringify([{
+      entity: { eid: thanks.eid },
+      friendMessage: { read: true },
+    }]),
+  })
+  assertEquals(await chats(), [])
 })
 
 test('only a confirmed friend can be messaged', async () => {

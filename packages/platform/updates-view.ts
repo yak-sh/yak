@@ -28,6 +28,7 @@ import { Preview } from '@yaks/ui/Preview'
 import { State } from '@yaks/ui/State'
 import { Tabs } from '@yaks/ui/Tabs'
 import { Time } from '@yaks/ui/Time'
+import { Transcript } from '@yaks/ui/Transcript'
 import { markdown } from '@yaks/session/prose'
 import { actionKinds } from '@yaks/inbox/actions'
 import type { Choice } from '@yaks/task'
@@ -41,6 +42,7 @@ import {
   menuOf,
   MoreButton,
 } from '@yaks/ux/context-menu'
+import { messageLine } from './friends-dock-view.ts'
 import type { Bundle } from '@yaks/graph'
 import {
   newsOrder,
@@ -114,12 +116,14 @@ let ranked = (u: Update) =>
  * is answered by one of its choices and an offer by one of its answers,
  * while they need the person; a question or notice leads to the chat it came
  * from, the app it is about and the Operator's entity it tells of; a notice
- * is put away; a friend's message may carry a game to join. */
+ * is put away; a friend's messages may carry a game to join, the newest
+ * of which the menu offers. */
 export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
   let { space, apex } = at
   let id = ids(u)
   let offer = offered(u)
   let told = !offer && !u.message
+  let game = u.message?.said.findLast((m) => m.invite)?.invite
   let app = told ? apps.find((a) => a.eid == u.about) : undefined
   let about = !told
     ? undefined
@@ -155,9 +159,7 @@ export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
         href: taskEntityPath(space.slug, about.eid),
       }
       : undefined,
-    game: u.message?.invite
-      ? { label: 'Join game', href: u.message.invite }
-      : undefined,
+    game: game ? { label: 'Join game', href: game } : undefined,
     dismiss: told && !u.needs && !u.dismissed
       ? { label: 'Dismiss', submits: id.dismiss }
       : undefined,
@@ -531,14 +533,15 @@ let offerCard = (
       : null,
   )
 
-// A friend's message: who it is from, their words, when, and a box to
-// reply to them.
+// A friend's unread messages as a small chat: who they are from, what they
+// said, a way into the friend chat, and a box to answer them while they are
+// still a friend.
 let messageCard = (
   at: At,
   u: Update,
   actions: Actions,
   where: ReactNode,
-  { friend, name, readOnly }: NonNullable<Update['message']>,
+  { friend, name, said, readOnly }: NonNullable<Update['message']>,
 ) =>
   h(
     Card,
@@ -548,10 +551,22 @@ let messageCard = (
       actions,
       subject(u),
       where,
-      u.unread ? h(State, { mod: 'positive' }, 'New') : null,
+      h(
+        Button,
+        {
+          mod: 'quiet',
+          type: 'button',
+          'data-dock-friend': friend,
+          'data-dock-name': name,
+        },
+        'Open chat',
+      ),
     ),
-    h('p', { className: 'Update_Words' }, u.words),
-    link(actions.game),
+    h(
+      Transcript.Lines,
+      null,
+      said.map((m) => messageLine(m, m.to, name)),
+    ),
     readOnly ? null : form(
       at,
       [['message', friend]],
