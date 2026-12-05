@@ -9,9 +9,20 @@
 // graph links to the same names in any app, and an edit renames only the
 // modules that reach it. A package module that reaches no bare specifier
 // needs no linking: it is itself.
-import { parse } from 'es-module-lexer/js'
+import { type ImportSpecifier, parse } from 'es-module-lexer/js'
 import type { Keep } from './file.ts'
 import { startsIn } from './graph.ts'
+
+// A module's imports as the lexer reads them; null when it does not parse.
+// A `.js` file is kept as written (@yaks/esbuild/strip), so a person's
+// syntax error reaches here, and only the compiler can say what it is.
+let importsIn = (code: string): readonly ImportSpecifier[] | null => {
+  try {
+    return parse(code)[0]
+  } catch {
+    return null
+  }
+}
 
 /** A module in a graph: an app's script by `./<path>` from the app's root,
  * or a package module by its address. */
@@ -23,7 +34,7 @@ export type Node = string
 export type Edges = Record<Node, Record<string, Node>>
 
 /** Each literal specifier a module imports, statically or by `import()`, in
- * reading order.
+ * reading order. A module that does not parse imports nothing.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -34,10 +45,11 @@ export type Edges = Record<Node, Record<string, Node>>
  *   ),
  *   ['./a.js', 'b', './c.js'],
  * )
+ * assertEquals(specifiersOf("import a from './a.js'\nlet b = {"), [])
  * ```
  */
 export let specifiersOf = (code: string): string[] =>
-  parse(code)[0].flatMap(({ n }) => n == null ? [] : [n])
+  (importsIn(code) ?? []).flatMap(({ n }) => n == null ? [] : [n])
 
 /** `code` with each specifier `to` answers for written as its answer, and
  * every other one as it was.
@@ -56,7 +68,7 @@ export let rewritten = (
   to: (spec: string) => string | undefined,
 ): string => {
   let out = '', at = 0
-  for (let { n, s, e, d } of parse(code)[0]) {
+  for (let { n, s, e, d } of importsIn(code) ?? []) {
     let next = n == null ? undefined : to(n)
     if (next == null) continue
     // A dynamic import's span holds its quotes; a static one's does not.
@@ -186,7 +198,7 @@ let VALUES: Record<string, (text: string) => string> = {
 /** `code` with the attributes of its static imports dropped, and the type
  * each of those imports named (`json`, `text`), by specifier: the file it
  * names is uploaded as a module of that value. Null when an import names
- * another type, or a dynamic import names any.
+ * another type, a dynamic import names any, or `code` does not parse.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -195,6 +207,7 @@ let VALUES: Record<string, (text: string) => string> = {
  *   { code: "import w from './w.json'\nlet n = 1", typed: { './w.json': 'json' } },
  * )
  * assertEquals(unattributed("import a from './a.css' with { type: 'css' }"), null)
+ * assertEquals(unattributed("import w from './w.js'\nlet n = {"), null)
  * ```
  */
 export let unattributed = (
@@ -202,7 +215,9 @@ export let unattributed = (
 ): { code: string; typed: Record<string, string> } | null => {
   let out = '', at = 0
   let typed: Record<string, string> = {}
-  for (let { n, e, d, a, at: said } of parse(code)[0]) {
+  let imports = importsIn(code)
+  if (!imports) return null
+  for (let { n, e, d, a, at: said } of imports) {
     if (!said?.length) continue
     let type = said.find(([key]) => key == 'type')?.[1]
     if (n == null || d != -1 || a < 0 || !type || !VALUES[type]) return null
@@ -480,7 +495,7 @@ let TYPED = /\.(?:ts|tsx|jsx|mts|cts)$/
  */
 export let located = (code: string, url: string): string => {
   let out = '', at = 0
-  for (let { s, e, d } of parse(code)[0]) {
+  for (let { s, e, d } of importsIn(code) ?? []) {
     // -2 is `import.meta`.
     if (
       d != -2 || code.slice(e, e + 4) != '.url' ||
@@ -518,9 +533,10 @@ export type Upload = {
  *
  * Undefined when nothing reached is TypeScript or JSX and no package is
  * imported: the source uploads as written. Null when the compiler must build
- * it: an import with a type other than `json` or `text`, or a static import
- * of a bare specifier neither the map nor the runtime (`node:`,
- * `cloudflare:`) names. A dynamic one is left as written, failing only if it
+ * it: a module that does not parse, whose error only the compiler can say,
+ * an import with a type other than `json` or `text`, or a static import of a
+ * bare specifier neither the map nor the runtime (`node:`, `cloudflare:`)
+ * names. A dynamic one is left as written, failing only if it
  * runs, as it would in a page.
  */
 export let serverUpload = async (
@@ -549,7 +565,7 @@ export let serverUpload = async (
       if (to && own(to)) values.set(to, type)
       else refused = true
     }
-    let found = parse(plain.code)[0]
+    let found = importsIn(plain.code) ?? []
     if (
       found.some(({ n, d }) =>
         n != null && d == -1 && bare(n) && !Object.hasOwn(imports, n)

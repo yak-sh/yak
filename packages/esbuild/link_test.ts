@@ -183,6 +183,14 @@ test('JSON and text a server source imports with their type upload as modules of
 
 test('a server source the compiler must build, or need not, is said so', async () => {
   assertEquals(await server({ 'worker.ts': "import 'nowhere'" }), null)
+  // A module that does not parse: the compiler says where.
+  assertEquals(
+    await server({
+      'worker.ts': "import { a } from './a.ts'",
+      'a.ts': 'let a = {',
+    }),
+    null,
+  )
   assertEquals(
     await server({
       'worker.ts': "import s from './s.css' with { type: 'css' }",
