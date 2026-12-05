@@ -68,18 +68,26 @@ export let presenceWatches = (
   )
 }
 
+// A deletion that says nothing of what it took, which any line could have
+// drawn: a commit's own deletions arrive as they stood (@yaks/api/reached
+// `computed`), and only a cascade's arrive bare. One that says is judged by
+// the components it took, as a write is by those it wrote, so a spent job's
+// wake row (wake.ts `reporting`) moves no line.
+let blind = (b: Bundle) =>
+  '$delete' in b &&
+  Object.keys(b).every((key) => key == 'entity' || key.startsWith('$'))
+
 // Whether `b` moves where the app `app`'s drafts stand
 // (@yaks/platform/app-canvas `appDrafted`): its row, one of its drafts, a
-// write into one, or a row gone.
+// write into one, or a row gone that could have been one of those.
 let draftMoved = (b: Bundle, app: string) => {
   let draft = b.app_draft as { app?: string; previewed?: string } | undefined
-  return '$delete' in b || b.entity.eid == app ||
+  return blind(b) || b.entity.eid == app ||
     (b.written as { app?: string } | undefined)?.app == app ||
     (draft?.app ? draft.app == app : !!draft?.previewed)
 }
 
 let DIRECTORY_VIEWS = [
-  '$delete',
   'member',
   'space',
   'trashed',
@@ -178,7 +186,7 @@ export let personChanges = (bundles: Bundle[]) => {
     ? bundles.filter((b) => !dead(b) || !closed.has(b.entity.eid))
     : bundles
   let other = reachability ||
-    relevant.some((b) => DIRECTORY_VIEWS.some((key) => key in b))
+    relevant.some((b) => blind(b) || DIRECTORY_VIEWS.some((key) => key in b))
   let linked = relevant.filter((b) => 'connection' in b)
   // An owner change can move an account away as well as adding it elsewhere.
   // The committed row can only name its current owner.
@@ -187,8 +195,9 @@ export let personChanges = (bundles: Bundle[]) => {
   )
   let connections = reachability ||
     relevant.some((b) =>
-      ['$delete', 'connection', 'uses', 'mcp_server', 'app_permission'].some(
-        (key) => key in b,
+      blind(b) ||
+      ['connection', 'uses', 'mcp_server', 'app_permission'].some((key) =>
+        key in b
       )
     )
   let homed = bundles.filter((b) => 'home' in b).map((b) => b.entity.eid)

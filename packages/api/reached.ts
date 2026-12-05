@@ -11,6 +11,7 @@
 // values, so one socket asks each line of whichever answers it.
 
 import type { Bundle, Graph, ReadOpts, Reduced } from '@yaks/graph'
+import { hook } from '@yaks/graph/plugin'
 import { after, type Clock, system } from '@yaks/fp'
 import { fault, refusal, type Tags } from './refuse.ts'
 import type {
@@ -269,7 +270,29 @@ let yielded = () => new Promise<void>((done) => setTimeout(done, 0))
 
 /** A derived read that changes with committed inputs in a local graph: each
  * commit asks again the lines `affects` says it moves, after the write that
- * made it has answered. */
+ * made it has answered. An entity the commit deleted reaches `affects` as it
+ * stood before, beside its `$delete`, so a deletion is judged by what it took
+ * away; one deleted by another (a cascade) reaches it bare.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { graph } from '@yaks/graph'
+ * import { ram } from '@yaks/ram'
+ * import { loadVocab } from '@yaks/vocab'
+ * let vocab = loadVocab({ $defs: { book: { component: true } } })
+ * let g = graph({ vocab, storage: ram(vocab) })
+ * await g.apply([{ entity: { eid: 'a' }, book: {} }])
+ * let seen: unknown[] = []
+ * let subs = computed(g, {
+ *   affects: (bundles) => (seen.push(...bundles), false),
+ *   read: async () => [],
+ * })
+ * subs.open(() => {}, 'all', '.book')
+ * await g.apply([{ entity: { eid: 'a' }, $delete: true }])
+ * await new Promise((done) => setTimeout(done, 10))
+ * assertEquals(seen, [{ entity: { eid: 'a' }, book: {}, $delete: true }])
+ * ```
+ */
 export let computed = (
   graph: Graph,
   opts: Parameters<typeof reached>[0] & {
@@ -311,15 +334,35 @@ export let computed = (
       asking = undefined
     }
   }
+  // What each transaction's deletions held, read before they were written. A
+  // bare `$delete` says nothing of what it took, and a deleted row no line
+  // draws (a spent wake's) is no reason to read every line again.
+  let deleted = new WeakMap<object, Map<string, Bundle>>()
+  let stood = (b: Bundle, was?: Map<string, Bundle>) => {
+    let held = b.$delete ? was?.get(b.entity.eid) : undefined
+    return held ? { ...held, ...b } : b
+  }
   graph.use({
     name: '@yaks/api/computed',
+    // Its one check reads, and holds nothing past the transaction.
+    admission: () => true,
     hooks: {
+      precondition: hook(['$delete'], (bundles, tx, _error, context) => {
+        let at = context?.transaction
+        let eids = bundles.filter((b) => b.$delete).map((b) => b.entity.eid)
+        if (!at || !eids.length || !queries.watching()) return bundles
+        return after(tx.get(eids), (rows) => {
+          deleted.set(at, new Map(rows.map((b) => [b.entity.eid, b])))
+          return bundles
+        })
+      }),
       // What a commit moved is asked again once the write that made it has
       // answered: the reads are the host's to run, and those run now would
       // hold the write's answer until every watcher's line was read.
-      effect: (bundles) => {
+      effect: (bundles, _tx, _error, context) => {
         if (queries.watching()) {
-          owed.push(...bundles)
+          let was = context?.transaction && deleted.get(context.transaction)
+          owed.push(...was ? bundles.map((b) => stood(b, was)) : bundles)
           if (!asking) {
             asking = drain()
             opts.hold?.(asking)
