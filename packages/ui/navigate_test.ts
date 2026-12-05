@@ -785,6 +785,22 @@ test('a press on a page under a frame draws its frame at once, titled as the lin
   assertEquals(b.doc.querySelector('.Body > p')?.textContent, 'rows of b')
 })
 
+test('a page holding a script that stays draws the frame of the page it loads at once', () => {
+  let stays = desk('a').replace(
+    '</body>',
+    '<script data-stays></script></body>',
+  )
+  for (let ahead of [false, true]) {
+    let b = browsing({ ...desks, '/desk/a': stays }, '/desk/a')
+    if (ahead) b.press('mousedown', `a[${NAMES}]`)
+    b.click(`a[${NAMES}]`)
+    assertEquals(b.loaded, ['https://y.test/desk/b'])
+    assertEquals(b.entries, [], 'the next document moves the address')
+    assertEquals(b.doc.querySelector('.Body > h1')?.textContent, 'Bee')
+    assertEquals(b.doc.querySelector('.Body > p'), null)
+  }
+})
+
 test('switching Connections to another space shows loading before its page arrives', async () => {
   let current = '/manage/one/connections'
   let target = '/manage/two/connections'

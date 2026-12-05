@@ -23,9 +23,9 @@
  *   listener on the window, a timer), most simply by adding its listeners
  *   with a signal it aborts then (`leaving`).
  * - A script marked `data-stays` holds its page (a socket, a mounted app)
- *   and cannot be taken back: a page holding one is left by loading the next.
- *   It still draws in place what it draws itself (`DRAW`), since it is not
- *   left.
+ *   and cannot be taken back: a page holding one is left by loading the next,
+ *   the next page's frame drawn at once where it holds one (`FRAME`). It
+ *   still draws in place what it draws itself (`DRAW`), since it is not left.
  *
  * A region a script draws for the whole tab rather than for one page (an
  * overlay over every page) is marked `data-kept` (`KEPT`): where the next page
@@ -897,6 +897,27 @@ export let start = (
       focusAfterPaint: asked.focusAfterPaint,
     }
   }
+  // A page that holds itself (`data-stays`) is left by loading `to` whole,
+  // with the frame of `to` drawn in the press's own frame where it holds one:
+  // the next document takes 150 ms or more to paint, more after a deploy.
+  // The address and the page's scripts are the next document's to move.
+  let leave = (
+    to: URL,
+    pop: boolean,
+    pressed?: Result,
+    names?: string | null,
+  ) => {
+    let frame = frameOf(doc, to)
+    try {
+      if (frame) framed(frame, names)
+    } catch (error) {
+      globalThis.reportError?.(error)
+      frame = undefined
+    }
+    if (frame) pressed?.drawn(0)
+    else pressed?.leaving()
+    load(to, pop)
+  }
   let go = async (
     to: URL,
     pop = false,
@@ -912,10 +933,7 @@ export let start = (
     ) {
       return pressed?.drawn(0)
     }
-    if (stays(doc)) {
-      pressed?.leaving()
-      return load(to, pop)
-    }
+    if (stays(doc)) return leave(to, pop, pressed, names)
     let held = pages.get(page(to))
     if (win.enter && !held) {
       pressed?.leaving()
@@ -1160,7 +1178,7 @@ export let start = (
     e.preventDefault()
     let own = drawing(to)
     let link = (e.target as Element).closest('a[href]')!
-    if (!own && !pages.get(page(to))?.received) {
+    if (!own && (stays(doc) || !pages.get(page(to))?.received)) {
       going(win, link, to)
       tell(doc, GOING, { began })
     }
