@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-net=api.cloudflare.com --allow-read --allow-write --allow-env=HOME,XDG_CACHE_HOME --allow-run=op,rg
+#!/usr/bin/env -S deno run --allow-net=api.cloudflare.com --allow-read --allow-write --allow-env=HOME,XDG_CACHE_HOME,OP_SERVICE_ACCOUNT_TOKEN --allow-run=op,rg
 // bin/app-grep — ripgrep over every yaks app's files, live and kept.
 //
 //   deno task app-grep [rg flags] PATTERN [sha/<sha> | space/.releases/...]
@@ -76,18 +76,47 @@ export let shown = (line: string) => {
   return f.length < 3 ? f.join(':') : `${f.slice(0, -1).join(':')}: ${f.at(-1)}`
 }
 
+// op needs the box's 1Password service-account token, which only a shell that
+// sourced ~/.op/env carries; a run reads it from ~/.op/sa-token itself, so it
+// works from any shell.
+let SA_TOKEN = `${Deno.env.get('HOME')}/.op/sa-token`
+
 let token = async () => {
-  let out = await new Deno.Command('op', { args: ['read', TOKEN] }).output()
-  if (!out.success) throw new Error(`op read failed: ${TOKEN}`)
+  let env: Record<string, string> = {}
+  if (!Deno.env.get('OP_SERVICE_ACCOUNT_TOKEN')) {
+    try {
+      env.OP_SERVICE_ACCOUNT_TOKEN = Deno.readTextFileSync(SA_TOKEN).trim()
+    } catch { /* op answers for itself without one */ }
+  }
+  let out = await new Deno.Command('op', { args: ['read', TOKEN], env })
+    .output()
+  if (!out.success) {
+    throw new Error(
+      `op read failed: ${TOKEN}: ${
+        new TextDecoder().decode(out.stderr).trim()
+      }`,
+    )
+  }
   return new TextDecoder().decode(out.stdout).trim()
 }
 
-// The API answers 429 past its pace (1,200 calls in five minutes), which a
-// cold mirror of every app outruns: a throttled call says so, waits as long as
-// it is told, or a doubling pause, and asks again.
+// The API answers 429 past its pace (1,200 calls in five minutes) and then
+// asks for a 300 s wait, so a run never outruns it: calls start at most one
+// per PACE ms, a little under the limit. A throttled call still says so,
+// waits as long as it is told, or a doubling pause, and asks again.
+let PACE = 270
+let next = 0
+let paced = async () => {
+  let now = Date.now()
+  let at = Math.max(now, next)
+  next = at + PACE
+  if (at > now) await new Promise((go) => setTimeout(go, at - now))
+}
+
 let get = async (auth: string, path: string) => {
   let res: Response
   for (let tries = 0;; tries++) {
+    await paced()
     res = await fetch(`${API}${path}`, {
       headers: { authorization: `Bearer ${auth}` },
     })
