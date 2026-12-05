@@ -275,8 +275,8 @@ app_files:
     encoding to base64. Add offset: 0 to read in 1 MiB ranges, then pass
     each returned next_offset until it is null. Pass paths for
     several files, or omit both to read every text file up to 64 KB total;
-    patch: requires path, find and replace, or edits: [{path, find, replace}, …]
-    for multiple edits. Use empty replace to remove the matched text. Make find unique
+    patch: requires path, find and replace (named so, not old_string and
+    new_string), or edits: [{path, find, replace}, …] for multiple edits. Use empty replace to remove the matched text. Make find unique
     with surrounding text, or set all: true on a single patch or an
     edits entry to replace every match;
     fetch: requires path and an HTTPS url (how a library is
@@ -751,7 +751,8 @@ store_inspect:
     in that time window by minute, reading at most 1,000 graves; repeat with the
     returned next as after until next is null, adding the page counts.
     Name seq to dry-run one held write and
-    report phase durations and bundle count. Only
+    report phase durations and bundle count: a write store_writes lists as
+    interrupted, unreviewed or failed, never an applied one. Only
     an owner can use this tool; platform admins can call
     admin_store_inspect with the same arguments.
     Use app_list() to find the space. Set app to an active app slug in

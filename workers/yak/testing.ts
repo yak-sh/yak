@@ -524,7 +524,10 @@ export let lasting = (
   // The object evicted, as the runtime may at any moment: its storage and its
   // hibernated sockets stay, and what reaches it next reaches a new instance.
   let evict = (name: string) => {
-    let store = new Store(states.get(name)!, env, undefined, undefined, load)
+    let ctx = states.get(name)!
+    // A new instance counts afresh from what the last one kept.
+    bounded(ctx.storage, { refuse: true, now: () => time.now() })
+    let store = new Store(ctx, env, undefined, undefined, load)
     objects.set(name, store)
     return store
   }

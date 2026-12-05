@@ -4149,6 +4149,20 @@ export let parses = (path: string, bytes: Uint8Array) => {
   }
 }
 
+// The names a caller that meant `find` or `replace` sends them under: another
+// editor's words for the same two strings.
+let EDITISH: Record<string, 'find' | 'replace'> = {
+  old_string: 'find',
+  old_str: 'find',
+  old: 'find',
+  search: 'find',
+  new_string: 'replace',
+  new_str: 'replace',
+  new: 'replace',
+  replacement: 'replace',
+  with: 'replace',
+}
+
 /**
  * A patch's edits, from either form of the call: `edits: [{path, find,
  * replace}]`, or the lone `path`, `find` and `replace` it has always taken.
@@ -4158,9 +4172,17 @@ export let parses = (path: string, bytes: Uint8Array) => {
 export let edits = (args: Record<string, unknown>): Edit[] => {
   let one = (f: Record<string, unknown>, at: string) => {
     if (typeof f.replace != 'string') {
+      let misnamed = Object.keys(f).filter((k) => Object.hasOwn(EDITISH, k))
       throw refuse(
         'arguments',
-        `${at}replace is required (the empty string removes)`,
+        `${at}replace is required: ` +
+          (misnamed.length
+            ? `send ${
+              misnamed.map((k) => `${at}${k} as ${at}${EDITISH[k]}`).join(
+                ' and ',
+              )
+            }`
+            : `the text that takes find's place, or '' to remove it`),
       )
     }
     return {

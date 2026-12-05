@@ -694,6 +694,16 @@ let listingDoor = (request: Request, url: URL, kernel: boolean): boolean =>
     'x-yak-administrative',
   ].some((h) => request.headers.has(h)))
 
+// A seq that names no write the store holds for review: what can be, and
+// where its seq is found (store_writes).
+let unheld = (seq: number, done: 'dry-run' | 'retried') =>
+  new Refused(
+    `write ${seq} is not held for review: only an interrupted, unreviewed ` +
+      `or failed write can be ${done}, never an applied one. store_writes ` +
+      `lists the held writes with their seq` +
+      (done == 'dry-run' ? '; omit seq to inspect the store’s size' : ''),
+  )
+
 let storeKind = (name: string): keyof typeof worker.stores =>
   name == PLATFORM_STORE ? 'directory' : name == GIT_STORE ? 'git' : 'app'
 // Which plan a store composes: its kind's, or, for an app store whose data
@@ -1632,9 +1642,7 @@ export class Store extends Durable {
     // `instrument`); an object whose id names nothing, as a platform in
     // memory makes them, is spared here by the name its store answers to.
     if (name == PLATFORM_STORE) this.ceiling.spare()
-    else if (name && storeKind(name) == 'app') {
-      this.ceiling.pays(this.#rowsBought)
-    }
+    else this.#paying(name)
     await this.#prepare(name)
     this.#atomic(() => {
       // The waking request supplies the capabilities the first binding needs.
@@ -3646,6 +3654,10 @@ export class Store extends Durable {
   // (@yaks/platform/meter-graph `spending`), and says why. A store with no
   // space to pay from (none bound, or its app not in the directory) stops at
   // its windows, as every object does.
+  #paying = (name: string | null) => {
+    if (name && storeKind(name) == 'app') this.ceiling.pays(this.#rowsBought)
+  }
+
   #rowsBought: Payer = (kind, rows) => {
     let env = this.#bind as Env
     let eid = this.#get('app')
@@ -5989,8 +6001,10 @@ export class Store extends Durable {
     // A newer caller is answered on the code this object has, never by a
     // restart, which would cut every call in flight here and come back on
     // the same code (running.ts). Its refusals retry through #unskewed while
-    // Cloudflare moves it.
-    return await this.#door(request, waking, woke)
+    // Cloudflare moves it. A release's own requests run free (`#releasing`):
+    // a store past its rows, its space paying for none, still takes a deploy.
+    let door = () => this.#door(request, waking, woke)
+    return await (this.#release(request) ? this.#releasing(door) : door())
   }
 
   // A graph request whose caller gave up on it (door.ts `left`): what this
@@ -6311,6 +6325,10 @@ export class Store extends Durable {
     }
     let listing = waking && listingDoor(request, url, kernel)
     let name = request.headers.get('x-store')
+    // Before the door asks the ceiling: an instance restarted past a window
+    // (a deploy restarts every object) refuses here, before its start would
+    // name its payer.
+    this.#paying(name)
     if (waking && !listing && !inspecting && name) {
       this.#prepare(name).catch(() => {})
     }
@@ -7288,7 +7306,7 @@ export class Store extends Durable {
         return refuse(new Refused('/inspect needs a positive seq'))
       }
       let row = kept(this.#sql, n)
-      if (!row) return refuse(new Refused(`write ${n} is not held for review`))
+      if (!row) return refuse(unheld(n, 'dry-run'))
       let original = replayed(row)
       if (poured(original)) {
         return refuse(new Refused('streaming writes cannot be dry-run'))
@@ -7351,7 +7369,7 @@ export class Store extends Durable {
         return refuse(new Refused('/writes retry needs a positive seq'))
       }
       if (!retry(this.#sql, seq)) {
-        return refuse(new Refused(`write ${seq} is not held for review`))
+        return refuse(unheld(seq, 'retried'))
       }
       await this.#log.mend()
       return Response.json({ seq, writes: writes(this.#sql, seq) })
@@ -7971,6 +7989,12 @@ export class Store extends Durable {
   // free (@yaks/durable-object `free`): a store its data stopped still takes
   // a release, and a release is never blocked by data writes.
   #releasing = <T>(body: () => T): T => this.ceiling.free(body)
+
+  // Whether the kernel sends this request for a release: staging a candidate
+  // (app_preview, app_deploy) or telling the store it was selected.
+  #release = (request: Request) =>
+    request.headers.get('x-yak-kernel') == '1' &&
+    (!!candidate(request) || new URL(request.url).pathname == '/released')
 
   // Everything in this object, gone, and the object born again on the spot:
   // an app made later at the same address finds a planted, empty graph rather

@@ -326,38 +326,42 @@ test('a replay the window stops waits as it was, and the writes behind it with i
 
 // What app_deploy awaits of a store (tools.ts `released`): the candidate's
 // words, uses and tools staged for selection.
-let releasing = await object()
-test("a store its data stopped still stages a release's declarations", async () => {
-  let o = releasing
-  o.spend('written')
-  let words = {
-    $defs: {
-      note: { component: true, properties: { body: { type: 'string' } } },
-    },
-  }
-  let staged = (path: string, body: unknown) =>
-    o.store.fetch(
-      new Request(`http://store${path}`, {
-        method: 'POST',
-        headers: {
-          ...KERNEL,
-          'x-store': NAME,
-          'x-yak-release': '2',
-          'x-yak-base-release': '1',
-        },
-        body: JSON.stringify(body),
-      }),
-    ).then(async (r) => (await r.body?.cancel(), r.status))
-  assertEquals(
-    await Promise.all([
-      staged('/vocab', words),
-      staged('/uses', {}),
-      staged('/tools', {}),
-    ]),
-    [200, 200, 200],
-  )
-  await assertRejects(() => o.apply([titled('n1', 'data')]), Pending)
-})
+let releasing = { read: await object(), written: await object() }
+for (let kind of ['written', 'read'] as const) {
+  test(`a store past its ${kind} rows still stages a release's declarations`, async () => {
+    let o = releasing[kind]
+    o.spend(kind)
+    let words = {
+      $defs: {
+        note: { component: true, properties: { body: { type: 'string' } } },
+      },
+    }
+    let staged = (path: string, body: unknown) =>
+      o.store.fetch(
+        new Request(`http://store${path}`, {
+          method: 'POST',
+          headers: {
+            ...KERNEL,
+            'x-store': NAME,
+            'x-yak-release': '2',
+            'x-yak-base-release': '1',
+          },
+          body: JSON.stringify(body),
+        }),
+      ).then(async (r) => (await r.body?.cancel(), r.status))
+    assertEquals(
+      await Promise.all([
+        staged('/vocab', words),
+        staged('/uses', {}),
+        staged('/tools', {}),
+      ]),
+      [200, 200, 200],
+    )
+    if (kind == 'written') {
+      await assertRejects(() => o.apply([titled('n1', 'data')]), Pending)
+    }
+  })
+}
 
 test('the directory is told of its rows and never stopped', async () => {
   let h = held()

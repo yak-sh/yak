@@ -41,6 +41,20 @@ test("rows past a window are bought from the space's budget, and stop nothing", 
   equal([store.ceiling.stopped(true), await write('more')], [0, 200])
 })
 
+test('a store restarted past its read rows buys them at its door', async () => {
+  store.ceiling.count({
+    shape: () => 'scan',
+    rowsRead: 60e6,
+    rowsWritten: 0,
+    returned: 0,
+  })
+  await Promise.resolve()
+  store = p.evict(app.store!)
+  let r = await graph('/query?q=' + encodeURIComponent('.doc'), {}, ADA_OWNS)
+  await r.body?.cancel()
+  equal(r.status, 200)
+})
+
 test('a space whose budget is spent stops its store, with why', async () => {
   await stamp(p.env, {
     entities: [{

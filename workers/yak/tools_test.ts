@@ -467,6 +467,10 @@ test('a patch takes a list of edits across files, in order, all or none', () => 
     refused({ edits: [{ path: 'a.css', find: 'x' }] }),
     'edits[0].replace is required',
   )
+  assertStringIncludes(
+    refused({ path: 'a.css', old_string: 'x', new_string: 'y' }),
+    'send old_string as find and new_string as replace',
+  )
   assertStringIncludes(refused({ edits: [] }), 'edits: a list of')
 })
 
