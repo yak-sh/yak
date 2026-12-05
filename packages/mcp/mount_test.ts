@@ -409,6 +409,15 @@ test('x-via keeps its session, and a one-shot CLI call gets one', async () => {
   let made = comp((await g.get(['b2']))[0], 'created')
   assertEquals(made.by, undefined)
   assertEquals(made.via, session.entity.eid)
+  assertEquals(comp(session, 'session').fallback, undefined)
+
+  // The next one-shot call speaks through the same one.
+  await door(bundles('b3'))
+  assertEquals(
+    comp((await g.get(['b3']))[0], 'created').via,
+    session.entity.eid,
+  )
+  assertEquals((await g.read('.session')).length, 2)
 })
 
 let unknownVia = await (async () => {
@@ -428,7 +437,15 @@ let unknownVia = await (async () => {
   let id = response.headers.get('mcp-session-id')
   let made = comp((await g.get(['b1']))[0], 'created')
   let [opened] = await g.read(line`.session.id=${id!}&*`)
-  return { id, made, opened: comp(opened, 'session') }
+  let again = await door(rpc('tools/list'))
+  await again.text()
+  return {
+    id,
+    made,
+    opened: comp(opened, 'session'),
+    again: again.headers.get('mcp-session-id'),
+    sessions: (await g.read('.session')).length,
+  }
 })()
 test('an unknown x-via still gets a connection instead of the serving process', () => {
   assert(unknownVia.id)
@@ -438,6 +455,10 @@ test('an unknown x-via still gets a connection instead of the serving process', 
 test('a connection the host fallback opened says so, and speaks for nobody', () => {
   assertEquals(unknownVia.opened.fallback, true)
   assertEquals(unknownVia.opened.actor, undefined)
+})
+test('every request the host fallback makes without a connection shares one', () => {
+  assertEquals(unknownVia.again, unknownVia.id)
+  assertEquals(unknownVia.sessions, 1)
 })
 
 // A modern-era call naming no caller, on the host's process fallback.

@@ -36,6 +36,7 @@ import {
 import { TEXT } from '@yaks/api/address'
 import type { Actor, Bundle, Graph } from '@yaks/graph'
 import { status } from '@yaks/graph/errors'
+import { derivedEid } from '@yaks/graph/identity'
 import { SESSION, sessionFor, speaking } from '@yaks/session'
 import { runner } from '@yaks/tools'
 import { type Clock, system } from '@yaks/fp'
@@ -134,25 +135,37 @@ let connected = async (
     ) return undefined
     return { session, id }
   }
+  if (!actor?.by) return await nobody(graph, fallback(actor, me))
   let fresh = crypto.randomUUID()
-  let owner = actor?.by
-    ? (await graph.get([actor.by]))[0]?.entity.eid
-    : undefined
+  let owner = (await graph.get([actor.by]))[0]?.entity.eid
   let [session] = await graph.apply([{
     entity: { eid: crypto.randomUUID() },
-    [SESSION]: {
-      id: fresh,
-      // A person authenticated by the host remains the actor. The host's
-      // process fallback speaks only for itself and is not this connection,
-      // which says only that the fallback opened it, for a door that trusts
-      // the host's perimeter. session.actor is a reference, so an external
-      // identity stays on this request's attribution without making session
-      // creation fail.
-      ...(owner ? { actor: owner } : {}),
-      ...(fallback(actor, me) ? { fallback: true } : {}),
-    },
+    // A person authenticated by the host remains the actor. session.actor is
+    // a reference, so an external identity stays on this request's
+    // attribution without making session creation fail.
+    [SESSION]: { id: fresh, ...(owner ? { actor: owner } : {}) },
   }], { trusted: true })
   return { session, id: fresh }
+}
+
+// A request that speaks for nobody and names no connection speaks through the
+// one connection for nobody, never one of its own: a caller that sends no
+// Mcp-Session-Id back (a one-shot call, a client polling) would otherwise
+// leave an empty session for every request. The host's process fallback has
+// its own, which says only that the fallback opened it, for a door that
+// trusts the host's perimeter; the process itself is never this connection.
+// Each is one row per graph, named by its eid, and made when first needed.
+let NOBODY = derivedEid('@yaks/mcp connection|nobody')
+let FALLBACK = derivedEid('@yaks/mcp connection|fallback')
+
+let nobody = async (graph: Graph, fell: boolean) => {
+  let eid = fell ? FALLBACK : NOBODY
+  let [found] = await graph.get([eid], [SESSION])
+  let session = found?.[SESSION] ? found : (await graph.apply([{
+    entity: { eid },
+    [SESSION]: { id: eid, ...(fell ? { fallback: true } : {}) },
+  }], { trusted: true }))[0]
+  return { session, id: eid }
 }
 
 let object = (v: unknown): v is Record<string, unknown> =>

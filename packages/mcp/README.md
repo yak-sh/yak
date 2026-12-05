@@ -113,12 +113,14 @@ graph owns connection transcripts and declares the session vocabulary. A legacy
 request that names no session the graph knows, in `x-via` or by an announced
 harness call, then gets an `Mcp-Session-Id` response header; the caller sends it
 on later requests, and the graph preserves attribution across restarts. A caller
-naming a known session continues to speak for it. A connection opened by the
-host's own process fallback speaks for nobody, so no write through it carries
-the process in `by`; it records `session{fallback}` instead, for a door that
-trusts the host's perimeter (@yaks/harness conversations). The
-`@yaks/mcp/routes` host route supplies its graph when that host loaded the
-session vocabulary.
+naming a known session continues to speak for it. A caller that speaks for
+nobody gets no connection of its own: every such request that names none speaks
+through the graph's one connection for nobody, so a client that never sends the
+header back leaves no session per request. The host's own process fallback has
+its own such connection; no write through it carries the process in `by`, and it
+records `session{fallback}` instead, for a door that trusts the host's perimeter
+(@yaks/harness conversations). The `@yaks/mcp/routes` host route supplies its
+graph when that host loaded the session vocabulary.
 
 A calling application that owns its own MCP session protocol can leave
 `sessions` unset. The yaks.app connector does this today: it uses
