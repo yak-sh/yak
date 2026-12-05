@@ -7,6 +7,10 @@ export let KILLED = 507
 /** The container knows no such job: its image is older than the host
  * asking, as while a deploy rolls containers out after the host. */
 export let UNKNOWN = 501
+/** The header a pack's answer names its packer in (./file.ts `PACKER`): a
+ * container a deploy has not reached yet packs by the rules before, and its
+ * answer is kept by nobody whose packer differs. */
+export let PACKED_BY = 'x-yak-packer'
 let WARM = 120_000
 let PORT = 8080
 let READY = 20_000

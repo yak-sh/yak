@@ -30,7 +30,7 @@ import type { Assets } from '@yaks/platform/fingerprint'
 import { keptPack, packKey, pagePacks, Unpacked } from '@yaks/platform/packs'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
-import { type KeptPackage, Unexported } from '@yaks/esbuild/file'
+import { type KeptPackage, PACKER, Unexported } from '@yaks/esbuild/file'
 import {
   bareIn,
   type Hashed,
@@ -43,7 +43,12 @@ import {
   serverModules as uploaded,
   subpathsOf,
 } from '@yaks/platform/hashed'
-import { KILLED, REPLACED, UNKNOWN } from '../../packages/esbuild/container.ts'
+import {
+  KILLED,
+  PACKED_BY,
+  REPLACED,
+  UNKNOWN,
+} from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
 import { ESM, type Module } from './dispatch.ts'
 import type { Env } from './env.ts'
@@ -368,15 +373,19 @@ export let compiling = (env: Env): Modules => ({
         body: JSON.stringify({ pack }),
       }),
     )
-    // The same modules never pack: the compiler says why, and no page asks
-    // again.
-    if (r.status == 422) throw new Unpacked(await r.text())
-    // A container older than this kernel, while a deploy rolls containers
-    // out: the page loads its modules and asks again.
-    if (r.status == UNKNOWN) {
+    // A container older or newer than this kernel, while a deploy rolls
+    // containers out, packs by other rules than the pack's key names: the
+    // page loads its modules and asks again.
+    if (
+      r.status == UNKNOWN ||
+      (r.ok || r.status == 422) && r.headers.get(PACKED_BY) != String(PACKER)
+    ) {
       await r.body?.cancel()
       throw new Unready()
     }
+    // The same modules never pack: the compiler says why, and no page asks
+    // again.
+    if (r.status == 422) throw new Unpacked(await r.text())
     if (!r.ok) {
       throw new Error(
         `yak-esbuild ${r.status} packing ${pack.roots.join(', ')}: ${

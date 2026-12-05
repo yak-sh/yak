@@ -17,7 +17,7 @@ import { parse } from 'es-module-lexer/js'
 import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
 import { bundle, type Options, packaged, Stopped } from './bundle.ts'
-import { REPLACED, UNKNOWN } from './container.ts'
+import { PACKED_BY, REPLACED, UNKNOWN } from './container.ts'
 import { packageOf, relative, resolved, twins } from './graph.ts'
 import { lockfile, type Pins, pins, reached, split, wanted } from './lock.ts'
 import * as npm from './npm.ts'
@@ -43,7 +43,7 @@ import {
   type Toolkit,
   urlOf,
 } from './platform.ts'
-import { packageKey, packageName, Unexported } from './file.ts'
+import { packageKey, packageName, PACKER, Unexported } from './file.ts'
 import { type Compiled, packageModules } from './package.ts'
 import { type PackJob, packModules, Unpackable } from './pack.ts'
 import { valid } from 'semver'
@@ -595,16 +595,17 @@ let packageAnswer = async (job: PackageJob, shelves?: Shelves) => {
 }
 
 // A pack job's answer (./pack.ts): the pack, or why the modules are not
-// packed, with 422.
+// packed, with 422, each naming the packer that made it.
 let packAnswer = async (job: PackJob) => {
+  let headers = { [PACKED_BY]: String(PACKER) }
   try {
-    return Response.json(await packModules(job.pack))
+    return Response.json(await packModules(job.pack), { headers })
   } catch (e) {
     if (e instanceof Stopped) {
       return new Response(e.message, { status: REPLACED })
     }
     if (e instanceof Unpackable) {
-      return new Response(e.message, { status: 422 })
+      return new Response(e.message, { status: 422, headers })
     }
     throw e
   }

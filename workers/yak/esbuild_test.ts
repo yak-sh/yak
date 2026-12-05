@@ -20,6 +20,7 @@ import {
   APP_MODULES,
   type FileOptions,
   MODULES_AT,
+  PACKER,
   sourcesOf,
   Unexported,
 } from '@yaks/esbuild/file'
@@ -27,7 +28,7 @@ import { unheard } from '@yaks/graph/errors'
 import * as ui from '@yaks/ui/ui'
 import type { Catalog } from '../../packages/esbuild/platform.ts'
 import { unexported } from '../../packages/esbuild/shared.ts'
-import { UNKNOWN } from '../../packages/esbuild/container.ts'
+import { PACKED_BY, UNKNOWN } from '../../packages/esbuild/container.ts'
 import * as apps from './apps.ts'
 import {
   compiling,
@@ -1649,6 +1650,9 @@ test('a hashed server source uploads its modules compiled one by one, with no co
     .includes(`from "./worker.ts"`))
 })
 
+// What this kernel's own packer answers with.
+let packer = { [PACKED_BY]: String(PACKER) }
+
 // A page of one module, `name`, whose compiler packs as `answer` says, and
 // when its pack record is kept.
 let packing = async (name: string, answer: () => Response) => {
@@ -1690,7 +1694,7 @@ test('a page loads its modules until its pack is kept, made once behind it', asy
       entries: { 'main.ts': 'pack-0.js' },
       files: { 'pack-0.js': 'export {}' },
       links: { 'pack-0.js': [] },
-    }))
+    }, { headers: packer }))
   assertEquals([await page(), await page()], [null, null])
   await kept
   let pack = await page()
@@ -1700,22 +1704,34 @@ test('a page loads its modules until its pack is kept, made once behind it', asy
   assertEquals(jobs, [{
     roots: ['main.ts'],
     modules: { 'main.ts': 'export {}' },
+    packages: {},
+    imports: {},
   }])
 })
 
 test('a compiler older than the kernel keeps no record, and the page asks again', async () => {
-  let { jobs, now } = await packing(
-    'f'.repeat(64),
-    () => new Response('the compiler knows no such job', { status: UNKNOWN }),
-  )
-  assertEquals([await now(), await now()], [null, null])
-  assertEquals(jobs.length, 2)
+  for (
+    let answer of [
+      () => new Response('the compiler knows no such job', { status: UNKNOWN }),
+      // One that packs by the rules before.
+      () =>
+        new Response('main.ts imports a module it computes', { status: 422 }),
+    ]
+  ) {
+    let { jobs, now } = await packing('f'.repeat(64), answer)
+    assertEquals([await now(), await now()], [null, null])
+    assertEquals(jobs.length, 2)
+  }
 })
 
 test('modules the compiler will not pack are kept as refused, and never asked again', async () => {
   let { jobs, kept, page } = await packing(
     'e'.repeat(64),
-    () => new Response('main.ts imports a module it computes', { status: 422 }),
+    () =>
+      new Response('main.ts imports a module it computes', {
+        status: 422,
+        headers: packer,
+      }),
   )
   await page()
   await kept
