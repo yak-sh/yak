@@ -102,6 +102,17 @@ test('a module imported later is in the pack too', async () => {
   assertEquals((await got['main.ts'].later()).b, got['main.ts'].box)
 })
 
+test('a module importing a URL it makes whole is packed', async () => {
+  let { files } = await packModules({
+    roots: ['main.ts'],
+    modules: {
+      'main.ts': "export let c = () => import(new URL('api/client.js', " +
+        'document.baseURI).href)',
+    },
+  })
+  assertEquals(Object.keys(files), ['pack-0.js'])
+})
+
 test('modules that compute an import or read import.meta beyond its url are not packed', async () => {
   for (
     let line of [

@@ -12,7 +12,7 @@
 // served at the app's root, so what a module imports that the pack does not
 // hold (`./api/client.js`, a JSON file) is written by its path from there,
 // and a module's `import.meta.url` becomes its own address there, as when it
-// loaded alone. A module that computes what it imports, or reads
+// loaded alone. A module that computes a path it imports from, or reads
 // `import.meta` beyond its URL, is not packed: its page keeps its modules.
 import { parse } from 'es-module-lexer/js'
 import { bundle, Stopped } from './bundle.ts'
@@ -42,6 +42,11 @@ export class Unpackable extends Error {
 
 let RELATIVE = /^\.\.?\//
 let META_URL = /^\s*\.\s*url\b/
+// An import() of a URL it makes whole, which means the same from a pack:
+// against the page (`document.baseURI`), or the module's own address, which
+// `import.meta.url` still is. Any other computed specifier may be a path
+// from the module, which a pack moves.
+let ADDRESSED = /^\s*new\s+URL\s*\(/
 
 // Where `spec`, imported by the module at `path`, is: its path from the
 // app's root as written in a URL, and decoded, as a module is keyed.
@@ -68,13 +73,15 @@ let reached = (roots: string[], modules: Record<string, string>) => {
     } catch {
       throw new Unpackable(`${path} does not parse`)
     }
-    for (let { n: spec, d, e } of lexed) {
+    for (let { n: spec, d, s, e } of lexed) {
       if (d == -2) {
         if (!META_URL.test(js.slice(e))) {
           throw new Unpackable(`${path} reads import.meta beyond its url`)
         }
       } else if (spec == null) {
-        throw new Unpackable(`${path} imports a module it computes`)
+        if (!ADDRESSED.test(js.slice(s, e))) {
+          throw new Unpackable(`${path} imports a module it computes`)
+        }
       } else if (RELATIVE.test(spec)) next.push(at(path, spec).path)
     }
     seen.set(path, moved(js, () => urlOf(`./${encodeURI(path)}`)))
