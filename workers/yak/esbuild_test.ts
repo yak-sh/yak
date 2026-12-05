@@ -1864,7 +1864,7 @@ test('modules the compiler will not pack are kept as refused, and never asked ag
   assertEquals(jobs.length, 1)
 })
 
-test('a compiler answer that arrived otherwise than sealed is asked again, and twice is unsent', async () => {
+test('a compiler job cut off or answered otherwise than sealed is asked again, and twice is unsent', async () => {
   let body = '{"worker":{"main":"worker.js","code":"export default {}"}}'
   let good = () => sealed(new Response(body, { status: 200 }))
   // The same length and the same seal, 3 bytes swapped: still JSON.
@@ -1891,4 +1891,17 @@ test('a compiler answer that arrived otherwise than sealed is asked again, and t
   let twice = asking(bad, bad, good)
   await assertRejects(() => job(twice.env, '{}'), Unsent, 'damaged twice')
   assertEquals(twice.asked.length, 2)
+  let lost = () =>
+    Promise.reject(
+      Object.assign(new Error('Network connection lost.'), { retryable: true }),
+    )
+  let cut = asking(lost, good)
+  assertEquals(await (await job(cut.env, '{}')).text(), body)
+  assertEquals(cut.asked.length, 2)
+  let cutTwice = asking(lost, lost, good)
+  await assertRejects(() => job(cutTwice.env, '{}'), Unsent, 'cut off twice')
+  assertEquals(cutTwice.asked.length, 2)
+  let broke = asking(() => Promise.reject(new Error('boom')), good)
+  await assertRejects(() => job(broke.env, '{}'), Error, 'boom')
+  assertEquals(broke.asked.length, 1)
 })

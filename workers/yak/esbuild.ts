@@ -215,26 +215,39 @@ let UNREACHED = "app_deploy could not reach the compiler for this app's " +
 let unsent = (why: string, e: unknown) =>
   new Unsent(`${UNREACHED} (${why}${e instanceof Error ? e.message : e})`)
 
+// The runtime cut the call off on its way, as when a deploy replaces the
+// compiler mid-answer, and says to send it again.
+let cut = (e: unknown) => Object(e).retryable === true
+
 /** A job posted to the compiler, and its answer as the container sealed it
- * (@yaks/esbuild/container `sealed`). Bytes have arrived with some moved
- * elsewhere in the body, still JSON (bug 7d531594), so an answer that arrived
- * otherwise than sealed is asked again, and is `Unsent` the second time. */
+ * (@yaks/esbuild/container `sealed`). A job compiles the same each time it is
+ * sent (@yaks/esbuild/forward), so one the runtime cut off is sent again, and
+ * so is one whose answer arrived otherwise than sealed: bytes have arrived
+ * with some moved elsewhere in the body, still JSON (bug 7d531594). Either is
+ * `Unsent` the second time. */
 export let job = async (
   env: Pick<Env, 'ESBUILD'>,
   body: string,
 ): Promise<Response> => {
   for (let tries = 0;; tries++) {
-    let r = await env.ESBUILD!.fetch(
-      new Request('https://esbuild.invalid/', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-compiler-job': '1',
-        },
-        body,
-      }),
-    )
-    let bytes = await opened(r)
+    let r: Response, bytes: Uint8Array<ArrayBuffer> | null
+    try {
+      r = await env.ESBUILD!.fetch(
+        new Request('https://esbuild.invalid/', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-yak-compiler-job': '1',
+          },
+          body,
+        }),
+      )
+      bytes = await opened(r)
+    } catch (e) {
+      if (!cut(e)) throw e
+      if (tries) throw unsent('it was cut off twice: ', e)
+      continue
+    }
     if (bytes) {
       return new Response(bytes, {
         status: r.status,
