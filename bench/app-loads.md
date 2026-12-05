@@ -42,3 +42,38 @@ modules answer from the Files cache).
   church-website's page as slow as it is.
 - Before 4eb2fc5bd, hashed Vale took 3.7 to 5.4 s: each app module was read from
   the bucket on every request, 0.5 to 1 s apiece under load.
+
+## Where hundreds of modules at once wait, 2026-12-05 (T-5738)
+
+One visit's modules fetched together over one HTTP/2 connection, each timed to
+its first byte, with its `cf-cache-status` and `Server-Timing`.
+
+- **Not the client, not a cold cache.** In the same visit, over the same
+  connection, Site's cache hits for the app's own modules answered in 60 to 200
+  ms, while church-website's 190 package modules took a median 1.4 s. All 190
+  were edge hits (`cf-cache-status: HIT`), and a second visit was no faster.
+- **The kernel hop.** A `/__m/` module went front → kernel → Files. One at a
+  time the front spent 10 to 15 ms on it; 190 at once, 1.3 s each, against 0.15
+  s in the gateway. A `/__packages/` pack never took that hop: the front answers
+  it from Site's cache (front.ts `shared`). Since a1814039e, `packagePath` names
+  `/__m/` modules too, so they are answered the same way.
+
+| app            | package modules' first byte, median (before → after) | page → last file, median (p95), bundled | hashed, after |
+| -------------- | ---------------------------------------------------: | --------------------------------------: | ------------: |
+| church-website |                                      1.39 s → 0.31 s |                            0.81 s (1.5) |  0.89 s (1.6) |
+| vale           |                                      0.80 s → 0.30 s |                            0.85 s (1.7) |   4.1 s (4.8) |
+
+Church-website, 190 package modules and 2 of its own, now loads hashed as fast
+as bundled. Vale's 252 package modules do too; its 190 own modules are what is
+left:
+
+- Site keeps an app's answers `SHORT` (30 s, @yaks/platform/kept), so a purge an
+  access change missed is brief. A visit more than 30 s after the last finds
+  every one of Vale's modules `EXPIRED` or `MISS`.
+- Each is drawn again in 220 ms of Site's own time (`site_total`), but 190 at
+  once wait 0.7 to 1.4 s at the binding (`site_binding`) before Site's work
+  begins. When they were hits, before Site's entries expired, the same 190
+  answered in a median 385 ms.
+- So an app with many modules of its own is slower unbundled however its
+  packages are served. That is D-499's case for packing an app's own modules
+  after it goes live; packages need no pack.
