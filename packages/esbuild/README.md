@@ -128,11 +128,13 @@ that reaches no bare specifier needs no linking and keeps its name.
   `import "./grow.ts?v=<linked>"` (workers/yak/release.ts), and
   `yak release serve` answers it with the linked module (@yaks/platform
   files-routes.ts).
-- `serverUpload(main, release, files, read)` is a Worker's upload of what its
-  server source reaches, each file compiled on its own: an app's script under
-  its path, a package module under `__m/`, every specifier written as the name
-  it links to. It answers undefined when nothing needs compiling, and null when
-  the container must build the source: an import with attributes, or a bare
+- `serverUpload(main, release, files, read, source)` is a Worker's upload of
+  what its server source reaches, each file compiled on its own: an app's script
+  under its path, a package module under `__m/`, every specifier written as the
+  name it links to. A JSON or text file imported with its type
+  (`with { type: 'json' }`) uploads as a module whose default is its value. It
+  answers undefined when nothing needs compiling, and null when the container
+  must build the source: an import of another type, or a static import of a bare
   specifier the map does not name.
 
 `linkNames`, `graphOf`, `resolver`, `rewritten` and `linkedTexts` are the parts.

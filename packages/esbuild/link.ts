@@ -176,17 +176,44 @@ export let linkNames = async (
   return names
 }
 
-/** Whether a module imports anything with attributes
- * (`with { type: 'text' }`), which only a compiler reads.
+// What a file imported with a type becomes in an upload, which links only
+// modules: an ES module whose default is what the import reads.
+let VALUES: Record<string, (text: string) => string> = {
+  json: (text) => `export default ${text}`,
+  text: (text) => `export default ${JSON.stringify(text)}`,
+}
+
+/** `code` with the attributes of its static imports dropped, and the type
+ * each of those imports named (`json`, `text`), by specifier: the file it
+ * names is uploaded as a module of that value. Null when an import names
+ * another type, or a dynamic import names any.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * assertEquals(attributed("import a from './a.css' with { type: 'text' }"), true)
- * assertEquals(attributed("import a from './a.js'"), false)
+ * assertEquals(
+ *   unattributed("import w from './w.json' with { type: 'json' }\nlet n = 1"),
+ *   { code: "import w from './w.json'\nlet n = 1", typed: { './w.json': 'json' } },
+ * )
+ * assertEquals(unattributed("import a from './a.css' with { type: 'css' }"), null)
  * ```
  */
-export let attributed = (code: string): boolean =>
-  parse(code)[0].some(({ at }) => !!at?.length)
+export let unattributed = (
+  code: string,
+): { code: string; typed: Record<string, string> } | null => {
+  let out = '', at = 0
+  let typed: Record<string, string> = {}
+  for (let { n, e, d, a, at: said } of parse(code)[0]) {
+    if (!said?.length) continue
+    let type = said.find(([key]) => key == 'type')?.[1]
+    if (n == null || d != -1 || a < 0 || !type || !VALUES[type]) return null
+    typed[n] = type
+    // From after the specifier's closing quote through the attributes' brace.
+    let close = code.indexOf('}', a)
+    out += code.slice(at, e + 1)
+    at = close + 1
+  }
+  return { code: out + code.slice(at), typed }
+}
 
 /** The graph `roots` reach: each module's specifiers, as `specs` answers
  * them (from what a host kept before, or by reading the module), and what
@@ -457,40 +484,62 @@ export type Upload = {
  * script under its own path, a package module under `UPLOADED`, every
  * specifier written as the name it links to, since an upload has no map.
  * `files` is every file the app holds; `read` is a module's compiled text,
- * by node and name, as `linkWorkers` reads it.
+ * by node and name, as `linkWorkers` reads it, and `source` a file's own
+ * text, for a JSON or text file a module imports with its type, which uploads
+ * as a module of its value.
  *
  * Undefined when nothing reached is TypeScript or JSX and no package is
  * imported: the source uploads as written. Null when the compiler must build
- * it: an import with attributes (`with { type: 'text' }`), or a bare
- * specifier neither the map nor the runtime (`node:`, `cloudflare:`) names.
+ * it: an import with a type other than `json` or `text`, or a static import
+ * of a bare specifier neither the map nor the runtime (`node:`,
+ * `cloudflare:`) names. A dynamic one is left as written, failing only if it
+ * runs, as it would in a page.
  */
 export let serverUpload = async (
   main: string,
   release: Release,
   files: ReadonlySet<string>,
   read: (node: Node, name: string) => Promise<string>,
+  source: (path: string) => Promise<string>,
 ): Promise<Upload | null | undefined> => {
   let { modules, imports } = release
   let nameOf = (node: Node) => own(node) ? modules[node.slice(2)] : stem(node)
+  let resolve = resolver(files, imports)
   let texts = new Map<Node, string>()
+  let values = new Map<Node, string>()
   let refused = false
   let { edges } = await graphOf([`./${main}`], async (node) => {
     if (own(node) && !modules[node.slice(2)]) return []
-    let code = await read(node, nameOf(node))
-    texts.set(node, code)
-    let specs = specifiersOf(code)
+    let plain = unattributed(await read(node, nameOf(node)))
+    if (!plain) {
+      refused = true
+      return []
+    }
+    texts.set(node, plain.code)
+    for (let [spec, type] of Object.entries(plain.typed)) {
+      let to = resolve(node, spec)
+      if (to && own(to)) values.set(to, type)
+      else refused = true
+    }
+    let found = parse(plain.code)[0]
     if (
-      attributed(code) ||
-      specs.some((spec) => bare(spec) && !Object.hasOwn(imports, spec))
+      found.some(({ n, d }) =>
+        n != null && d == -1 && bare(n) && !Object.hasOwn(imports, n)
+      )
     ) refused = true
-    return specs
-  }, resolver(files, imports))
+    return found.flatMap(({ n }) => n == null ? [] : [n])
+  }, resolve)
   if (refused) return null
+  await Promise.all(
+    [...values].map(async ([node, type]) =>
+      texts.set(node, VALUES[type](await source(node.slice(2))))
+    ),
+  )
   let nodes = Object.keys(edges)
   if (!nodes.some((node) => !own(node) || TYPED.test(node))) return undefined
   let named = (node: Node) =>
     own(node) ? node.slice(2) : UPLOADED + node.slice(node.lastIndexOf('/') + 1)
-  let linked = nodes.filter((node) => texts.has(node))
+  let linked = nodes.filter((node) => texts.has(node) && !values.has(node))
   let written = await linkedTexts(
     linked,
     edges,
@@ -498,10 +547,16 @@ export let serverUpload = async (
     (from, to) => relativeTo(named(from), named(to)),
   )
   return {
-    modules: linked.map((node) => ({
-      name: named(node),
-      code: written.get(node)!,
-    })),
+    modules: [
+      ...linked.map((node) => ({
+        name: named(node),
+        code: written.get(node)!,
+      })),
+      ...[...values.keys()].map((node) => ({
+        name: named(node),
+        code: texts.get(node)!,
+      })),
+    ],
     carry: nodes.filter((node) => !texts.has(node)).map((node) =>
       node.slice(2)
     ),

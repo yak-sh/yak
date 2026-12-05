@@ -117,6 +117,9 @@ test('a cycle is named together, and the same graph names the same', async () =>
   assertNotEquals(one.get('./a.ts'), one.get('./b.ts'))
 })
 
+// A file the app holds as it is, which no module compiles.
+let raw: Record<string, string> = { 't.txt': 'a "line"', 'w.json': '{"a":1}' }
+
 let server = (scripts: Record<string, string>, files: string[] = []) => {
   let m = made(scripts, pkgs, map)
   return serverUpload(
@@ -124,6 +127,7 @@ let server = (scripts: Record<string, string>, files: string[] = []) => {
     m.release,
     new Set([...Object.keys(scripts), ...files]),
     m.read,
+    (path) => Promise.resolve(raw[path]),
   )
 }
 
@@ -157,13 +161,39 @@ test("a server source uploads its modules by name, linked to its packages'", asy
   )
 })
 
+test('JSON and text a server source imports with their type upload as modules of their value', async () => {
+  assertEquals(
+    await server({
+      'worker.ts': "import t from './t.txt' with { type: 'text' }\n" +
+        "import w from './w.json' with { type: 'json' }",
+    }, ['t.txt', 'w.json']),
+    {
+      modules: [
+        {
+          name: 'worker.ts',
+          code: "import t from './t.txt'\nimport w from './w.json'",
+        },
+        { name: 't.txt', code: 'export default "a \\"line\\""' },
+        { name: 'w.json', code: 'export default {"a":1}' },
+      ],
+      carry: [],
+    },
+  )
+})
+
 test('a server source the compiler must build, or need not, is said so', async () => {
   assertEquals(await server({ 'worker.ts': "import 'nowhere'" }), null)
   assertEquals(
     await server({
-      'worker.ts': "import t from './t.txt' with { type: 'text' }",
-    }, ['t.txt']),
+      'worker.ts': "import s from './s.css' with { type: 'css' }",
+    }),
     null,
+  )
+  // A dynamic import of what nothing names fails only if it runs.
+  assertEquals(
+    (await server({ 'worker.ts': "let n: number = 1; import('nowhere')" }))
+      ?.modules.length,
+    1,
   )
   let plain = made({ 'worker.js': "import './a.js'", 'a.js': '' })
   assertEquals(
@@ -172,6 +202,7 @@ test('a server source the compiler must build, or need not, is said so', async (
       plain.release,
       new Set(['worker.js', 'a.js']),
       plain.read,
+      () => Promise.reject(new Error('read nothing raw')),
     ),
     undefined,
   )

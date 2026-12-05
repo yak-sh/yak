@@ -98,12 +98,14 @@ export let serverModules = (
   hashed: Hashed,
   main: string,
   files: Files,
+  read: (path: string) => Promise<string>,
 ): Promise<Upload | null | undefined> =>
   serverUpload(
     main,
     hashed,
     new Set(own(Object.keys(files))),
     (node, name) => moduleText(modules, node, name),
+    read,
   )
 
 /** Each file's compiled module name, compiling only what `modules` has not

@@ -428,12 +428,21 @@ export let serverModules = async (
   files: Files,
   read: (path: string) => Promise<Uint8Array<ArrayBuffer> | null>,
 ): Promise<Compiled['worker'] | null | undefined> => {
-  let upload = await uploaded(compiling(env), hashed, main, files)
+  let raw = async (path: string) => {
+    let bytes = await read(path)
+    if (!bytes) throw new Error(`release bytes of ${path} are missing`)
+    return bytes
+  }
+  let upload = await uploaded(
+    compiling(env),
+    hashed,
+    main,
+    files,
+    async (path) => decode(await raw(path)),
+  )
   if (!upload) return upload
   let carried = await Promise.all(upload.carry.map(async (name) => {
-    let bytes = await read(name)
-    if (!bytes) throw new Error(`release bytes of ${name} are missing`)
-    return { name, bytes }
+    return { name, bytes: await raw(name) }
   }))
   return {
     source: main,
