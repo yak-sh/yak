@@ -87,12 +87,14 @@ test('a screen no session decides reads no creation stamp', () => {
 
 // A page's door screens the platform's rows out of its question, and each
 // screened word is a subquery through the same scoped spine (bug 2c2dc9bb).
-// A whole screened list reads none either (bug 3c7fc053).
+// A whole screened list reads none either (bug 3c7fc053), nor one a substring
+// test narrows (bug 6e51cc96).
 test('a screened page on a branch reads no creation stamp', () => {
   for (
     let [q, want] of [
       ['.activity&!refusal&!session .limit=1', 1],
       ['.activity&!refusal&!session', A],
+      ['.activity&.activity.title~=t1', 11],
     ] as const
   ) {
     let before = scanned()
