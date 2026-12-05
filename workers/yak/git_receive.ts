@@ -1,4 +1,4 @@
-import { advancing, DRAFT, listTrees, MAIN } from '@yaks/git'
+import { advancing, DRAFT, listTrees, MAIN, unmoved } from '@yaks/git'
 import {
   BadPush,
   carriedOf,
@@ -303,7 +303,15 @@ let releaseSpace = async (
     let live = clean.length
       ? await time('reacquire', () => reacquire(ctx, space))
       : seat
-    await time('live', () => recordLive(ctx.dir, live.who, pushed, releases))
+    // Live only on the branch the door saw: a push that another moved the
+    // branch under while it released is refused before anything serves it.
+    // Another can still move it between here and this push's record, which
+    // then refuses it live (T-5730).
+    await time('live', () =>
+      recordLive(ctx.dir, live.who, [
+        ...pushed,
+        unmoved(space.eid, MAIN, update.before),
+      ], releases))
     for (let went of wentLive) went()
     // The space's ref moves only onto stored objects.
     await time('stored', () => importing)

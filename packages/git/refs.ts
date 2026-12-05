@@ -149,6 +149,17 @@ export let advancing = (
   $was: { ref: { commit: token(before) } },
 })
 
+/** A ref held at the tip its writer read, moving nothing: the write it rides
+ * in is refused once another writer has moved the ref. */
+export let unmoved = (
+  repo: Eid,
+  name: string,
+  at: string | null,
+): Bundle => ({
+  entity: { eid: refEid(repo, name) },
+  $was: { ref: { commit: token(at) } },
+})
+
 /** Whether a guarded ref write lost to another writer. */
 export let refMoved = (error: unknown, ref: Eid): boolean =>
   error instanceof Stale && error.eid == ref && error.comp == REF &&
