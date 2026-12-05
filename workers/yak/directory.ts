@@ -3109,6 +3109,10 @@ export let decisions = (
   return self
 }
 
+// How many rows one page of a read of every space or app holds (`inPages`):
+// a few tens of milliseconds of the directory's compute.
+let PAGED = 250
+
 /** Directory decisions over supplied reads and writes. The binding client
  * above owns revisions, request caching and transport recovery. */
 export let directoryRows = (rows: {
@@ -3139,6 +3143,20 @@ export let directoryRows = (rows: {
   // would say `.app=`, which is a question about rows naming none.
   let many = (apps: Pick<App, 'eid'>[], about: (eids: string[]) => Line) =>
     apps.length ? query(about(apps.map((a) => a.eid))) : Promise.resolve([])
+  // Every match of `q`, a page at a time. The directory computes one read
+  // whole while every request behind it waits, so a read of thousands of rows
+  // is a stall; each page is a request of its own, and others are answered
+  // between them.
+  let inPages = async (q: Built) => {
+    let all: ReadRow[] = []
+    for (let after: string | null = null;;) {
+      let past = after ? line`&.after=${after}` : line``
+      let page = await query(line`${sub(q)}&.limit=${PAGED}${sub(past)}`)
+      all.push(...page)
+      if (page.length < PAGED) return all
+      after = page.at(-1)!.entity.eid
+    }
+  }
   let commitNotes = async (releases: ReturnType<typeof deployOf>[]) => {
     let ids = [...new Set(releases.flatMap((v) => v.commit ? [v.commit] : []))]
     let commits = new Map<string, NonNullable<Row['commit']>>()
@@ -4759,10 +4777,14 @@ export let directoryRows = (rows: {
       ))
         .map(restoreOf)
         .sort((a, b) => b.at.localeCompare(a.at)),
-    // Every space there is. Only the meter asks this (usage.ts): a tool
-    // always works in one space, and a person only ever sees their own.
+    // Every space there is, and every app, a page at a time: only the
+    // kernel's own sweeps ask (the meter, usage.ts, among them), which run
+    // inside the directory's object. A tool always works in one space, and a
+    // person only ever sees their own.
     all: async (): Promise<Space[]> =>
-      (await query(line`.space&${sub(SPACE_ABOUT)}`)).map(spaceOf),
+      (await inPages(line`.space&${sub(SPACE_ABOUT)}`)).map(spaceOf),
+    allApps: async (): Promise<App[]> =>
+      (await inPages(line`.app&${sub(ABOUT)}`)).map(appOf),
     // Every person, space, app, seat, invite and agent there is,
     // each read with only the properties `fields` names for its kind, and a
     // kind it names none for not read: an outreach trial, which writes to

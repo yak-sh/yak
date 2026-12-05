@@ -772,6 +772,30 @@ test('R2 accounting sweeps without analytics, follows deletion and survives the 
   )
 })
 
+// The meter reads every space and app a page at a time (directory.ts
+// `inPages`); none is lost or read twice where one page ends.
+test('every space and app is read, however many pages they fill', async () => {
+  let { env } = platform('every-app')
+  let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })
+  let spaces = ['ada', 'bo']
+  await dir.apply({
+    entities: spaces.flatMap((slug) => [
+      { entity: { eid: `$${slug}` }, space: { slug, store: slug } },
+      ...Array.from({ length: 300 }, (_, i) => ({
+        entity: { eid: `$${slug}${i}` },
+        app: { space: `$${slug}`, slug: `a${i}`, store: `${slug}/a${i}` },
+      })),
+    ]),
+  }, { 'x-yak-role': 'owner' })
+  let all = (await dir.all()).filter((s) => spaces.includes(s.slug))
+  let apps = await dir.allApps()
+  assertEquals(
+    all.map((s) => new Set(apps.filter((a) => a.space == s.eid)).size),
+    [300, 300],
+  )
+  assertEquals(new Set(apps.map((a) => a.eid)).size, apps.length)
+})
+
 test('each reading writes a row its days, and a space its apps added up', async () => {
   let app = (eid: string, slug: string) =>
     ({ eid, slug, meter: null }) as unknown as dirPart.App
