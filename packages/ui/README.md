@@ -413,7 +413,8 @@ Which is which depends on what the line does, never on which page it is on:
   never a soft one.
 - **A fine line sits between like things.** That is one pixel of `--border`
   between the rows of a list, the lines of a table, the days of a transcript, or
-  under a chart's columns, and the frame round a picture or a swatch.
+  under a chart's columns, and the frame round a picture, a swatch or a meter's
+  track.
 
 To tell which one a line needs, ask whether it bounds a thing or splits one
 thing into parts (pencil), or separates many things of one kind (a fine line).

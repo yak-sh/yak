@@ -1,21 +1,49 @@
-/* A bar in characters: one cell per character, so it reads the same in a
-   terminal. */
+/* A bar on a rounded track. The characters a terminal paints are hidden; the
+   fill and the mark's tick are drawn from the bar's --value and --mark. The
+   track's frame is a fine line, as round a swatch: it holds a reading, it is
+   not a thing to press. The fill is --meter-fill, the accent unless a part
+   that shows a state sets it, and past the mark it turns to the caution
+   colour. */
 .Meter {
-  font-family: var(--mono);
-  white-space: pre;
-  letter-spacing: 0;
-  line-height: 1;
+  --meter-fill: var(--accent);
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  inline-size: calc(var(--width) * 0.6em);
+  max-inline-size: 100%;
+  block-size: 0.5em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dim) 18%, transparent);
 }
-.Meter_Fill {
-  color: var(--accent);
+.Meter > * {
+  display: none;
 }
-.Meter_Fill-over {
-  color: var(--caution);
+.Meter::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: calc(var(--value) * 100%);
+  border-radius: inherit;
+  background: var(--meter-fill);
 }
-.Meter_Mark {
-  color: var(--text);
-  font-weight: bold;
+/* Past the mark: the fill keeps its colour to the mark, then turns. */
+.Meter-over::before {
+  background: linear-gradient(
+    to right,
+    var(--meter-fill) calc(var(--mark) / var(--value) * 100%),
+    var(--caution) 0
+  );
 }
-.Meter_Rest {
-  color: var(--dim);
+/* The mark: a thin tick standing a little proud of the track. */
+.Meter-marked::after {
+  content: '';
+  position: absolute;
+  inset-block: -0.2em;
+  inset-inline-start: calc(var(--mark) * 100%);
+  inline-size: 2px;
+  margin-inline-start: -1px;
+  border-radius: 1px;
+  background: var(--text);
 }
