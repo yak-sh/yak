@@ -51,7 +51,7 @@ import * as support from './support-door.ts'
 import * as supportPage from './support-page.ts'
 import { POSTER_SOURCE, posterSource } from '@yaks/platform/stream-posters'
 import { r2RawObjects } from './lib/objects.ts'
-import { MODULES_AT, servedModule } from '@yaks/esbuild/file'
+import { MODULES_AT } from '@yaks/esbuild/file'
 import * as sweep from './sweep.ts'
 import * as tunnel from './tunnel.ts'
 import * as site from './site.ts'
@@ -100,18 +100,10 @@ let atApex = async (req: Request, env: Env, path: string) => {
   if (noticed) {
     return (await import('./mail-receipts.ts')).receipts(req, env, noticed[1])
   }
-  // Compiled modules and packages, every app's (@yaks/esbuild/file).
-  if (
-    path.startsWith(MODULES_AT) && (req.method == 'GET' || req.method == 'HEAD')
-  ) {
-    return await servedModule(
-      r2RawObjects(env.BLOBS),
-      path.slice(MODULES_AT.length),
-    ) ?? new Response('Not found', { status: 404 })
-  }
-  if (path.startsWith('/__packages/')) {
-    // The canonical origin is common to every app. Files caches compiler
-    // assets by content, without a tenant or release discriminator.
+  // Package modules (@yaks/esbuild/file) and the compiler's packs, on the
+  // origin common to every app. Files caches them by content, without a
+  // tenant or release discriminator.
+  if (path.startsWith(MODULES_AT) || path.startsWith('/__packages/')) {
     return (await import('./files.ts')).door(env).fetch(
       new Request(packageAt(path), {
         method: req.method,
