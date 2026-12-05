@@ -75,6 +75,7 @@ let page = (
     location: { hash },
     matchMedia: () => ({ matches: !reduced }),
     visualViewport: view,
+    innerHeight: 844,
     get scrollY() {
       return pageY
     },
@@ -348,20 +349,22 @@ test('messages follow instantly when the reader prefers reduced motion', () => {
   equal(p.motion, ['instant'])
 })
 
-test('the page is held to what a person sees while they type, at its own scale, and back at its top unless pinched', () => {
-  equal(seen({ height: 508, scale: 1, offsetTop: 336 }, 0, true), {
+test('the page is held to what a person sees while a keyboard covers part of it as they type, at its own scale, and back at its top unless pinched', () => {
+  equal(seen({ height: 508, scale: 1, offsetTop: 336 }, 0, true, 844), {
     height: 508,
     top: true,
   })
-  equal(seen({ height: 844, scale: 1, offsetTop: 0 }, 0, true), {
-    height: 844,
+  equal(seen({ height: 844, scale: 1, offsetTop: 0 }, 0, true, 844), {
     top: false,
   })
-  equal(seen({ height: 254, scale: 2, offsetTop: 120 }, 120, true), {
+  equal(seen({ height: 254, scale: 2, offsetTop: 120 }, 120, true, 844), {
     height: 508,
     top: false,
   })
-  equal(seen({ height: 508, scale: 1, offsetTop: 336 }, 0, false), {
+  equal(seen({ height: 422, scale: 2, offsetTop: 0 }, 0, true, 844), {
+    top: false,
+  })
+  equal(seen({ height: 508, scale: 1, offsetTop: 336 }, 0, false, 844), {
     top: true,
   })
 })
@@ -405,6 +408,14 @@ test('a swipe while typing ends with the page whole once the keyboard has closed
   equal(p.frame(), 508, 'the keyboard is still up')
   p.keyboard(0, true)
   p.lift()
+  equal(p.frame(), 844)
+})
+
+test('a field typed in with no keyboard over the window holds no height, so leaving it restyles nothing', () => {
+  using p = page()
+  p.type()
+  equal(document.documentElement.style.getPropertyValue(VIEWPORT), '')
+  p.leave()
   equal(p.frame(), 844)
 })
 

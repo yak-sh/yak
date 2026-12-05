@@ -260,19 +260,26 @@ let activityRows = (lines: Line[], visible: Set<string>) => {
 export type Seen = { height: number; scale: number; offsetTop: number }
 
 /** What the page is held to, given the visual viewport, how far the page is
- * scrolled, and whether a field is typed in: while one is, its height in px,
- * which the keyboard shortens, at the page's own scale, and otherwise none,
- * so it is the whole window; and whether the page goes back to its top,
- * which it does unless a person pinched it larger, when where it is shown is
- * theirs. */
+ * scrolled, whether a field is typed in, and the window's height: while one
+ * is and a keyboard covers part of the window, the visual viewport's height
+ * in px at the page's own scale, and otherwise none, so it is the whole
+ * window; and whether the page goes back to its top, which it does unless a
+ * person pinched it larger, when where it is shown is theirs. A field typed
+ * in with nothing over the window holds no height: the root's property
+ * changing restyles every element on the page, so leaving the field would
+ * cost a press a frame of the whole page for nothing. */
 export let seen = (
   view: Seen,
   scrollY: number,
   typing: boolean,
-): { height?: number; top: boolean } => ({
-  ...(typing && { height: Math.round(view.height * view.scale) }),
-  top: view.scale == 1 && (scrollY > 0 || view.offsetTop > 0),
-})
+  whole: number,
+): { height?: number; top: boolean } => {
+  let height = Math.round(view.height * view.scale)
+  return {
+    ...(typing && height < whole && { height }),
+    top: view.scale == 1 && (scrollY > 0 || view.offsetTop > 0),
+  }
+}
 
 /** The property a page's frame takes its height from, set on its root:
  * `height: var(--viewport-height, 100dvh)`. */
@@ -298,7 +305,7 @@ export let fit = (doc: Document): () => void => {
     let at = doc.activeElement
     let typing = !!at?.matches?.(EDITABLE) &&
       !(ev?.type == 'focusout' && ev.target == at)
-    let { height, top } = seen(view, win.scrollY ?? 0, typing)
+    let { height, top } = seen(view, win.scrollY ?? 0, typing, win.innerHeight)
     if (height == null) root.style.removeProperty(VIEWPORT)
     else root.style.setProperty(VIEWPORT, `${height}px`)
     if (top) win.scrollTo(0, 0)

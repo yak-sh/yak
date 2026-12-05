@@ -60,16 +60,6 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.Composer_Well > .Composer_Field,
-.Composer_Well > .Composer_Field:focus {
-  min-height: calc(var(--composer-line) - 2px);
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  filter: none;
-  outline: 0;
-}
 .Composer_Well > .Attachments {
   padding: 0 var(--half-gap, .5rem) var(--half-gap, .5rem);
 }
@@ -90,6 +80,20 @@
 :is(.Composer, .Composer_Well) > textarea.Composer_Field {
   padding-block: max(0px, calc((var(--composer-line) - 1lh) / 2 - 2px));
   overflow-y: auto;
+}
+/* The field in the well is bare, a line less the well's edge tall, so the
+   well is the row's height. After the field's own sizing, which would
+   otherwise make it 2px taller whenever it is not focused, and the box
+   resize each time focus comes or goes. */
+.Composer_Well > .Composer_Field,
+.Composer_Well > .Composer_Field:focus {
+  min-height: calc(var(--composer-line) - 2px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: none;
+  outline: 0;
 }
 .Composer_Field::placeholder {
   overflow: hidden;
