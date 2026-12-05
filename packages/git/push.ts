@@ -160,7 +160,10 @@ let remember = (pushed: ReadonlyMap<string, Obj>) => {
 // path, so those trees are read first, a level at a time, and their entries
 // are the proof (`beside`). Only an object found nowhere near is looked for
 // in the tips' whole snapshots, then in their history. Each object is read
-// once, however many times it is asked for.
+// once, however many times it is asked for. What a proven object names is
+// proven as soon as that object is read, without waiting for the rest of the
+// walk: a push's changes read the replaced trees from the top, a level at a
+// time, while the walk goes on below them.
 let retained = (
   refs: Ref[],
   objects: Objects,
@@ -171,13 +174,18 @@ let retained = (
   let near: Promise<Map<string, Kind>> | undefined
   let got = new Map<string, Promise<Obj | undefined>>()
   let roots = new Set(refs.map((r) => r.oid))
+  // Every id an object read here names: each was proven before it was read.
+  let named = new Set<string>()
   let load = (id: string) => {
     let one = got.get(id)
     if (!one) {
       let kept = recent.get(id)
-      one = kept ? Promise.resolve(kept) : (async () => {
+      one = (kept ? Promise.resolve(kept) : (async () => {
         for await (let object of objects.read([id])) return object
-      })()
+      })()).then((object) => {
+        if (object) { for (let link of links(object)) named.add(link) }
+        return object
+      })
       got.set(id, one)
     }
     return one
@@ -188,7 +196,8 @@ let retained = (
     return near ??= beside(all, roots, (ids) => Promise.all(ids.map(load)))
   }
   let proven = async (id: string) => {
-    if (roots.has(id) || (await nearby())?.has(id)) return true
+    if (roots.has(id) || named.has(id)) return true
+    if ((await nearby())?.has(id)) return true
     snapshots ??= objects.snapshots?.([...roots]).then((ids) => new Set(ids))
     if ((await snapshots)?.has(id)) return true
     accessible ??= objects.reach([...roots]).then((ids) => new Set(ids))
@@ -202,6 +211,14 @@ let retained = (
   let kind = async (id: string): Promise<Kind | undefined> =>
     (await nearby())?.get(id) ?? (await read(id))?.type
   return { read, kind }
+}
+
+// The ids a commit or a tree names: its tree and parents, or its entries.
+let links = (object: Obj): string[] => {
+  if (object.type == 'tree') return treeEntries(object.bytes).map((e) => e.oid)
+  if (object.type != 'commit') return []
+  let { tree, parents } = commitParts(object.bytes)
+  return [tree, ...parents]
 }
 
 // Every object named by a tree a push replaced, and what each is: the trees of

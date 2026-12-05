@@ -332,3 +332,61 @@ test('a push reads the trees the push before it carried from memory', async () =
   )
   assertEquals([read, kinds], [[], ['tree']])
 })
+
+test('a push reads a tree its stored tip names while the walk below goes on', async () => {
+  let was = await space('one')
+  let tip = await commitOf(was.root.oid, [])
+  let now = await space('two')
+  let next = await commitOf(now.root.oid, [tip.oid])
+  let stored = new Map<string, Obj>([
+    [tip.oid, { type: 'commit', bytes: tip.bytes }],
+    ...[was.root, was.apps, was.appA, was.appB].map((t) =>
+      [t.oid, { type: 'tree', bytes: t.bytes }] as [string, Obj]
+    ),
+  ])
+  // The replaced app's own tree, the walk's last level, answers only once
+  // the push has read the two above it.
+  let release!: () => void
+  let held = new Promise<void>((done) => release = done)
+  let got: (Kind | undefined)[] = []
+  let text = await (await receivePack(
+    new Request('https://example.org/.git/git-receive-pack', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-git-receive-pack-request' },
+      body: concat([
+        pkt(`${tip.oid} ${next.oid} ${MAIN}\0report-status\n`),
+        mark(0),
+        await packOf([
+          { type: 'commit', bytes: next.bytes },
+          ...[now.root, now.apps, now.appA].map(({ bytes }) => ({
+            type: 'tree' as const,
+            bytes,
+          })),
+          { type: 'blob', bytes: now.a.bytes },
+        ]),
+      ]),
+    }),
+    { list: () => Promise.resolve([{ name: MAIN, oid: tip.oid }]) },
+    {
+      read: async function* (ids) {
+        for (let id of ids) {
+          if (id == was.appA.oid) await held
+          yield stored.get(id)!
+        }
+      },
+      reach: () => Promise.resolve([tip.oid]),
+      pack: () => Promise.resolve(new ReadableStream()),
+    },
+    {
+      branch: MAIN,
+      accept: async ({ read }) => {
+        for (let id of [tip.oid, was.root.oid, was.apps.oid]) {
+          got.push((await read(id))?.type)
+        }
+        release()
+      },
+    },
+  )).text()
+  assertStringIncludes(text, `ok ${MAIN}`)
+  assertEquals(got, ['commit', 'tree', 'tree'])
+})
