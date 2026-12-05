@@ -4,7 +4,10 @@
 import { equal, test, tick, until } from '@yaks/testing'
 import type { Bundle, Reduced } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { beside, reached, watched } from './reached.ts'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { beside, computed, reached, watched } from './reached.ts'
 import { faults } from './refuse.ts'
 import type { Frame } from './subs.ts'
 
@@ -161,6 +164,40 @@ test('paced recovery yields between watches and skips a closed watch', async () 
   await restored
   equal(frames.map((f) => f.id), ['first'])
   equal(batches, 1)
+})
+
+test('a change asks its watches again a turn apart, letting the host answer between', async () => {
+  let asked: string[] = []
+  let subs = reached({
+    read: (line) => (asked.push(line), Promise.resolve([])),
+    yieldRecovery: () => new Promise((done) => setTimeout(done, 0)),
+  })
+  for (let id of ['a', 'b', 'c']) subs.open(() => {}, id, `.${id}`)
+  await until(() => asked.length == 3)
+  asked.length = 0
+  let heard = subs.hear()
+  setTimeout(() => asked.push('request'), 0)
+  await heard
+  equal(asked, ['.a', 'request', '.b', '.c'])
+})
+
+test('commits that land while a computed line is asked again are asked about once, together', async () => {
+  let vocab = loadVocab({
+    $defs: { book: { component: true, type: 'object' } },
+  })
+  let g = graph({ vocab, storage: ram(vocab) })
+  let reads = 0, seen: Bundle[][] = []
+  let subs = computed(g, {
+    affects: (bundles) => (seen.push(bundles), true),
+    read: async () => (reads++, await g.read('.book')),
+  })
+  let frames: Frame[] = []
+  subs.open((f) => frames.push(f), 'all', '.book')
+  await until(() => frames.length == 1)
+  await Promise.all(['a', 'b', 'c'].map((eid) => g.apply([book(eid)])))
+  await until(() => frames.at(-1)?.bundles?.length == 3)
+  await tick()
+  equal([reads, seen.length], [2, 1])
 })
 
 test('beside a graph, a borrowed line is the reach’s and the rest the graph’s', async () => {

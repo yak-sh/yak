@@ -3,6 +3,7 @@ import { assert, assertEquals } from '@std/assert'
 import { mint } from '@yaks/graph'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { pickedOf, SIDE_SPACES } from '@yaks/platform/side-rows'
+import { updateOffers } from '@yaks/platform/update-rows'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import { Store } from './graph.ts'
 import { KERNEL } from './meta.ts'
@@ -128,6 +129,71 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
         slug == 'ada' ? [['ada', true], ['bea', false]] : [['bea', true]],
       )
     }
+  } finally {
+    undo()
+  }
+})
+
+test('a burst of directory writes asks a person’s Updates again twice at most', async () => {
+  let undo = installPair()
+  let ctx = state(PLATFORM_STORE)
+  using _db = ctx.storage
+  try {
+    let store = new Store(ctx)
+    let exec = ctx.storage.sql.exec.bind(ctx.storage.sql)
+    // A read of a person's messages (friends.ts `messagesOf`), by the
+    // column `knock.from` is stored in.
+    let reads = 0
+    ctx.storage.sql.exec = (query, ...bindings) => {
+      if (
+        query.includes('b58f0785-17c1-4955-b9e7-7f8cf843aa4a') &&
+        query.includes('order by')
+      ) reads++
+      return exec(query, ...bindings)
+    }
+    let headers = { ...KERNEL, 'x-store': PLATFORM_STORE }
+    let apply = async (rows: unknown[]) => {
+      let answer = await store.fetch(
+        new Request('http://store/apply', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(rows),
+        }),
+      )
+      assertEquals(answer.status, 200, await answer.text())
+    }
+    let [ada, bo, space] = [mint(), mint(), mint()]
+    await apply([
+      { entity: { eid: ada }, person: {}, doc: { title: 'Ada' } },
+      { entity: { eid: bo }, person: {}, doc: { title: 'Bo' } },
+      { entity: { eid: space }, space: { slug: 'ada', store: 'ada' } },
+      {
+        entity: { eid: mint() },
+        member: { person: ada, space, role: 'owner', own: true },
+      },
+    ])
+    await ctx.settled()
+    let answer = await store.fetch(
+      new Request('http://store/person/ws', {
+        headers: { ...headers, 'x-yak-person': ada, upgrade: 'websocket' },
+      }),
+    )
+    assertEquals(answer.status, 101, await answer.text())
+    let ws = made.at(-1)![1]
+    await store.webSocketMessage(
+      ws,
+      JSON.stringify({ subscribe: updateOffers(space), id: 'offers' }),
+    )
+    await until(() => ws.sent.some((frame) => frame.id == 'offers'))
+    reads = 0
+    await Promise.all(Array.from({ length: 8 }, (_, i) =>
+      apply([{
+        entity: { eid: mint() },
+        knock: { target: ada, from: bo },
+        doc: { body: `hello ${i}` },
+      }])))
+    await ctx.settled()
+    assert(reads > 0 && reads <= 2, `${reads} reads of Ada's messages`)
   } finally {
     undo()
   }

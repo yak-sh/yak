@@ -16,7 +16,7 @@ import { EPOCH, meta } from './meta.ts'
 import { get, read, rows, tagOf } from './read.ts'
 import { unit } from './unit.ts'
 import { gotten, metered, named } from './budget.ts'
-import { glance, lacked, type Survey, surveyed } from './survey.ts'
+import { glance, lacked, raisedOver, type Survey, surveyed } from './survey.ts'
 import { raisedOnly, unraised } from './raise.ts'
 import { bindStorage, identified } from './shape.ts'
 
@@ -74,9 +74,10 @@ export let options = <T extends BindOpts & { deferred?: boolean }>(
     // the file says without a look at its whole schema.
     let unwritten = unraised(driver, vocab)
     // Where only first writes moved the schema since the last look, what it
-    // found stands, but for the tables they made.
+    // found stands, but for the tables they made (./survey.ts `raisedOver`).
     if (found && schema !== undefined && raisedOnly(driver, schema, current)) {
-      return seen(bound({ ...found, absent: [] }, unwritten))
+      found = raisedOver(driver, found, found.absent)
+      return seen(bound(found, unwritten))
     }
     // A file may be changed by another process, and a deferred store owes
     // the indexes its populated tables lack (./owe.ts `build`): neither holds

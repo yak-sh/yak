@@ -30,6 +30,25 @@ let moved = surveyed(open(path), vocab)
 let unindexed = reader(open(path, { readOnly: true }), vocab)
   .read('.record.title=kept')[0]
 
+// A file surveyed before a component's first write, which makes its table and
+// the index on it.
+let later = `${Deno.makeTempDirSync({ prefix: 'survey-' })}/graph.db`
+let notes = loadVocab({
+  $defs: {
+    record: { component: true, properties: { title } },
+    note: { component: true, properties: { about: title } },
+  },
+} as VocabDoc)
+let writer = storage(open(later), notes)
+writer.install()
+writer.tx((tx) =>
+  tx.patch([{ entity: { eid: 'one' }, record: { title: 'a' } }])
+)
+survey(open(later), notes)
+let before = surveyed(open(later), notes)
+writer.tx((tx) => tx.patch([{ entity: { eid: 'two' }, note: { about: 'a' } }]))
+let after = surveyed(open(later), notes)
+
 test('a survey says what the file lacks', () =>
   assertEquals(recorded, {
     lacking: ['record.input'],
@@ -46,3 +65,9 @@ test('a survey is not read once the schema has moved past it', () =>
 
 test('a reader looks at the file again once its schema moved', () =>
   assertEquals(unindexed?.record, { title: 'kept' }))
+
+test("a survey kept across a component's first write holds its table and index", () =>
+  assertEquals(
+    [before, after].map((s) => [s?.absent, s?.unindexed]),
+    [[['note'], ['note_about']], [[], []]],
+  ))

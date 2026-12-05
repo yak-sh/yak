@@ -105,7 +105,8 @@ export let reached = (
     clock?: Clock
     /** The local revision at which a derived read starts. */
     revision?: () => number
-    /** Give other requests a turn between watches recovered after wake. */
+    /** Give other requests a turn between watches asked one after another:
+     * those recovered after wake, and those a change asks again. */
     yieldRecovery?: () => Promise<void>
     /** Watches whose rows signal an upstream change on every refresh. */
     signals?: (line: string) => boolean
@@ -240,15 +241,25 @@ export let reached = (
     },
     hear: async (only) => {
       let batch = reader()
-      let asked: Promise<void>[] = []
-      for (let [sink, mine] of held) {
-        for (let [id, watch] of mine) {
-          if (!only || only(watch.line, watch.opts)) {
-            asked.push(ask(sink, id, watch, batch))
-          }
-        }
+      let chosen = [...held].flatMap(([sink, mine]) =>
+        [...mine].flatMap(([id, watch]) =>
+          !only || only(watch.line, watch.opts) ? [{ sink, id, watch }] : []
+        )
+      )
+      let turn = opts.yieldRecovery
+      if (!turn) {
+        await Promise.all(
+          chosen.map(({ sink, id, watch }) => ask(sink, id, watch, batch)),
+        )
+        return
       }
-      await Promise.all(asked)
+      // Asked all at once, every watch's read ran before a request waiting
+      // on the host was let in: nineteen asks of a person's Updates held the
+      // directory 1.2 s (bug 73244693).
+      for (let { sink, id, watch } of chosen) {
+        await turn()
+        if (held.get(sink)?.get(id) === watch) await ask(sink, id, watch, batch)
+      }
     },
   }
 }
@@ -273,6 +284,30 @@ export let computed = (
     clock,
     revision: () => revision = Math.max(revision + 1, clock.now()),
   })
+  // The commits not yet asked about, and the asking under way. Commits that
+  // land while the watches are asked again are asked about together once it
+  // ends, so a burst of writes asks each line twice at most rather than once
+  // a write, each ask reading it again whole (bug 73244693).
+  let owed: Bundle[] = []
+  let asking: Promise<void> | undefined
+  let drain = async () => {
+    try {
+      while (owed.length) {
+        await yielded()
+        let bundles = owed.splice(0)
+        try {
+          let only = await opts.affects(bundles)
+          if (only) {
+            await queries.hear(typeof only == 'function' ? only : undefined)
+          }
+        } catch (e) {
+          fault(e, 'computed subscription', opts.tags)
+        }
+      }
+    } finally {
+      asking = undefined
+    }
+  }
   graph.use({
     name: '@yaks/api/computed',
     hooks: {
@@ -281,15 +316,11 @@ export let computed = (
       // hold the write's answer until every watcher's line was read.
       effect: (bundles) => {
         if (queries.watching()) {
-          let work = yielded()
-            .then(() => opts.affects(bundles))
-            .then((only) =>
-              only
-                ? queries.hear(typeof only == 'function' ? only : undefined)
-                : undefined
-            )
-            .catch((e) => fault(e, 'computed subscription', opts.tags))
-          opts.hold?.(work)
+          owed.push(...bundles)
+          if (!asking) {
+            asking = drain()
+            opts.hold?.(asking)
+          }
         }
         return bundles
       },

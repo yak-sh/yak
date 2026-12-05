@@ -155,11 +155,29 @@ export let survey = (
   })
 }
 
+/** What a look found, `before`, across the tables a write just raised
+ * (./raise.ts): `raised` no longer absent, nor the indexes made with them. A
+ * table raised is made whole, its indexes and the log's triggers with it, so
+ * nothing else the look found moves. Its indexes kept missing, every read of
+ * the component was planned as though it had none: a person's messages walked
+ * every titled row for the few knocks a seek of `knock.target` reads (bug
+ * 73244693). */
+export let raisedOver = <T extends Omit<Survey, 'unlogged'>>(
+  driver: Driver,
+  before: T,
+  raised: readonly string[],
+): T => {
+  let gone = new Set(raised)
+  let made = new Set(catalogue(driver).map((o) => o.name))
+  return {
+    ...before,
+    absent: before.absent.filter((c) => !gone.has(c)),
+    unindexed: before.unindexed.filter((name) => !made.has(name)),
+  }
+}
+
 /** Keep the survey the file holds standing across the tables a write just
- * raised (./raise.ts): `before`, read before they were made, with `raised`
- * no longer absent. A table raised is made whole, its indexes and the log's
- * triggers with it, so nothing else the survey says moves. Nothing where
- * there was no survey to keep. */
+ * raised ({@link raisedOver}). Nothing where there was no survey to keep. */
 export let raisedSurvey = (
   driver: Driver,
   vocab: Vocab,
@@ -168,8 +186,7 @@ export let raisedSurvey = (
   raised: readonly string[],
 ): void => {
   if (!driver.file || !before || !raised.length) return
-  let gone = new Set(raised)
-  let found = { ...before, absent: before.absent.filter((c) => !gone.has(c)) }
+  let found = raisedOver(driver, before, raised)
   let print = plan(vocab, derived, true).print
   meta(driver).set(
     SURVEYED + print,
