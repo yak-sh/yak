@@ -349,6 +349,14 @@ export let population = (driver: Driver): void => {
   for (let t of [BY_ARCHETYPE, ...membership]) driver.query(t)
 }
 
+/** Whether counts stand but a part that keeps them true does not, such as an
+ * index or trigger added since: mended on open ({@link population}) rather
+ * than by the first count asked, which a lazy store may never ask while its
+ * every write runs what stands. Counts that do not stand are left to that
+ * first count, which seeds them. */
+export let torn = (driver: Driver): boolean =>
+  !installed(driver) && standing(driver, COUNTING)
+
 export type Population = { value: string; n: number; tables: string[] }
 /** Read buckets, never their owners. Tombstone sets are excluded exactly as
  * ordinary entity reads exclude graves. Unknown/old files decline the fast path. */

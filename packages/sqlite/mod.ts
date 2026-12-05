@@ -1,7 +1,7 @@
 import { purgeHistory, retained } from './purge.ts'
 import { preserving, type Trash, type TrashPage } from '@yaks/graph/trash'
 import { purgeTrashSql, retainSql, trashed } from './trash.ts'
-import { cardinality, population } from './population.ts'
+import { cardinality, population, torn } from './population.ts'
 // @yaks/sqlite — a storage adapter that turns the yaks query/vocabulary/SQL
 // stack into a working SQLite-backed store. It composes three sibling packages:
 //
@@ -1442,6 +1442,12 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   // is checked, so a Durable Object's directory of 43,000 moves in its
   // install. A file's spine is moved by its host's migration.
   let respining = () => !!base.number && !driver.file && sole(driver)
+  // Counts eager are made on open; lazy ones are made by the first count
+  // asked, but where they stand, what keeps them is mended on open.
+  let counted = () => {
+    if (!classified || base.counts != 'eager' && !torn(driver)) return
+    unit(driver, () => population(driver))
+  }
   let install = (beside: Stmt[] = []): Error[] => {
     storeAs(driver, vocab)
     let left: Error[] = []
@@ -1545,9 +1551,7 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
         })
       }
     }
-    if (classified && base.counts == 'eager') {
-      unit(driver, () => population(driver))
-    }
+    counted()
     let owe = () => {
       let statistics = analyzed(driver, receipt?.statistics, unchanged)
       if (statistics && receipt) analyzedAt(driver, receipt.schema, statistics)
@@ -1570,8 +1574,9 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   }
   let ensure = () => {
     if (driver.file || ready) return
-    if (base.schemaReady?.()) ready = true
-    else install()
+    if (!base.schemaReady?.()) return void install()
+    ready = true
+    counted()
   }
   // What a write minted: on a branch, each pointed as main sees it.
   let made = base.mode && 'branch' in base.mode
