@@ -642,6 +642,14 @@ let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
 
+// What a request or a subscription asked, as what this object ran says it
+// (lib/held.ts): the query lines of its address, values hidden, so a stall
+// names the query that read the rows and never what a person typed. A batch
+// of reads (`/reads`) carries many; `ABOUT` keeps the said line short.
+let ABOUT = 320
+let asked = (url: URL): string =>
+  url.searchParams.getAll('q').map(mask).join(' + ').slice(0, ABOUT)
+
 // A write that may cross into a home: a batch in JSON, as a page's door sends
 // one. A bulk load or a packed batch is the store's own wire, applied here.
 let crosses = (request: Request) => {
@@ -4032,17 +4040,24 @@ export class Store extends Durable {
     run: () => T | Promise<T>,
     request?: Request,
   ): Promise<T> {
+    let url = request && new URL(request.url)
     return await this.#ran(
-      request ? `${request.method} ${new URL(request.url).pathname}` : name,
+      url ? `${request!.method} ${url.pathname}` : name,
       () => this.#tracing(name, run, request),
+      url && asked(url),
     )
   }
 
   // One piece of work, named `what` among what this object ran lately
-  // (lib/held.ts): the rows it reads count to it, and so do those of what it
-  // sets off, until that names itself.
-  async #ran<T>(what: string, run: () => T | Promise<T>): Promise<T> {
+  // (lib/held.ts), with what it was `about`: the rows it reads count to it,
+  // and so do those of what it sets off, until that names itself.
+  async #ran<T>(
+    what: string,
+    run: () => T | Promise<T>,
+    about?: string,
+  ): Promise<T> {
     let doing = this.#lately.begin(what, this.#now())
+    if (about) doing.about = about
     try {
       return await this.#doing.run(doing, run)
     } finally {
@@ -4359,7 +4374,7 @@ export class Store extends Durable {
     if (
       doing && message && typeof message == 'object' &&
       'subscribe' in message && typeof message.subscribe == 'string'
-    ) doing.about = mask(message.subscribe).slice(0, 160)
+    ) doing.about = mask(message.subscribe).slice(0, ABOUT)
     let tab = tabSaid(message)
     if (tab) {
       let held = ws.deserializeAttachment() as Paging | null

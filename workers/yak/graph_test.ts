@@ -2794,5 +2794,9 @@ test('a directory request held a second says what the directory ran meanwhile', 
   let tags = (reported[0].error as Comp).tags as Record<string, string>
   equal(tags.request, 'directory GET /query')
   ok(Number(tags.held_ms) >= 1000, tags.held_ms)
-  ok(/^GET \/query \d+ rows \d+ ms/.test(tags.ran), tags.ran)
+  // Each request names the query it asked, so a stall leads to it.
+  ok(
+    /^GET \/query \.space&\.limit=\d+ \d+ rows \d+ ms/.test(tags.ran),
+    tags.ran,
+  )
 })
