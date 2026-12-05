@@ -5,16 +5,20 @@
 // Each compile indexes a tarball in one pass. It keeps a bounded amount of
 // its source bytes for random access, and decodes only files the build reads.
 import { Gunzip } from 'fflate'
-import { maxSatisfying, valid } from 'semver'
+import { valid } from 'semver'
 import { REGISTRY, sha256, type Tarball } from './home.ts'
+import {
+  asked,
+  documentAt,
+  type Metadata,
+  metadata,
+  resolve,
+} from './resolve.ts'
 import { type Shelf, shelve, taken } from './shelf.ts'
 import { rooted, untar } from './tar.ts'
 import { spans } from './timing.ts'
 
 export { REGISTRY }
-
-// How long the registry has to answer, in ms.
-let WAIT = 30_000
 
 // The files of a package a build can read: its text, as worker-bundler kept
 // it. A build reads nothing else (an image or a binary is never compiled in);
@@ -253,15 +257,6 @@ export class Files {
 
 let manifest = (path: string) => /^(?:[^/]+\/)?package\.json$/.test(path)
 
-type Version = {
-  dependencies?: Record<string, string>
-  dist?: { tarball?: string }
-}
-type Metadata = {
-  'dist-tags': Record<string, string>
-  versions: Record<string, Version>
-}
-
 type Release = { from: Tarball; dependencies: Record<string, string> }
 
 // Exact releases share the bounded tarball cache. Tags and ranges still ask
@@ -288,16 +283,6 @@ let remember = (index: Map<string, Release>, key: string, release: Release) => {
   index.set(key, release)
   if (index.size > 256) index.delete(index.keys().next().value!)
 }
-
-// The version a range asks for, as npm reads it: a tag, an exact version or
-// the newest the range allows.
-let resolve = (range: string, meta: Metadata) =>
-  range == 'latest' || range == '*'
-    ? meta['dist-tags'].latest
-    : range in meta.versions
-    ? range
-    : meta['dist-tags'][range] ??
-      maxSatisfying(Object.keys(meta.versions), range) ?? undefined
 
 // A release on the shelf: what it depends on, and its tarball, both named by
 // the release's registry URL and version so they are taken at once. The
@@ -359,19 +344,7 @@ export let install = async (
     url: string,
     read: (response: Response) => Promise<T>,
     init: RequestInit = {},
-  ) =>
-    span(async () => {
-      try {
-        return await read(
-          await get(url, { ...init, signal: AbortSignal.timeout(WAIT) }),
-        )
-      } catch (e) {
-        if ((e as Error).name != 'TimeoutError') throw e
-        throw new Error(
-          `the registry did not answer ${url} within ${WAIT / 1000}s`,
-        )
-      }
-    })
+  ) => span(() => asked(get, url, read, init))
   let load = async (url: string, name: string, range: string) => {
     let pin = valid(range)
     let was = pin ? index.get(`${url}/${pin}`) : undefined
@@ -387,21 +360,7 @@ export let install = async (
       remember(index, `${url}/${pin}`, pinned.release)
       return { version: pin!, dependencies: pinned.release.dependencies }
     }
-    let meta = await fetched(url, async (r) => {
-      if (r.ok) return await r.json() as Metadata
-      await r.body?.cancel()
-      throw new Error(
-        `the registry answered ${r.status} for "${name}"` +
-          (r.status == 404
-            ? ' (no such package: check its name in package.json)'
-            : ''),
-      )
-    }, {
-      headers: {
-        accept:
-          'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8',
-      },
-    })
+    let meta: Metadata = await metadata(fetched, url, name)
     let version = resolve(range, meta)
     let release = version ? meta.versions[version] : undefined
     if (!version || !release) return
@@ -443,10 +402,7 @@ export let install = async (
     if (running) return running
     let work = (async () => {
       try {
-        let url = `${registry}/${
-          name.startsWith('@') ? `@${encodeURIComponent(name.slice(1))}` : name
-        }`
-        let release = await load(url, name, range)
+        let release = await load(documentAt(registry, name), name, range)
         if (!release) {
           warnings.push(`no version of ${name} satisfies ${range}`)
           return

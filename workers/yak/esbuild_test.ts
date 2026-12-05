@@ -38,7 +38,12 @@ import {
   pagePack,
   writeResources,
 } from './esbuild.ts'
-import { compiledModules, type Hashed } from '@yaks/platform/hashed'
+import {
+  compiledModules,
+  type Hashed,
+  hashedModules as hashedFrom,
+} from '@yaks/platform/hashed'
+import { pins } from '@yaks/esbuild'
 import { PACKS } from '@yaks/platform/packs'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { r2Objects } from './lib/objects.ts'
@@ -1473,6 +1478,62 @@ test('a subpath no export names is nothing to compile', async () => {
     () => packageEntries(p.env, 'three', '1.0.0', undefined, 'three/x.js'),
     Unexported,
   )
+})
+
+test('a package the lock does not pin is pinned as an install would, and the release carries that lock', async () => {
+  let p = platform('a probe secret', {
+    ESBUILD: {
+      fetch: async (req: Request) => {
+        let { name } = (await req.json()).package
+        let file = `${name == 'ui' ? 'a' : 'b'}`.repeat(64) + '.js'
+        return Response.json({
+          entries: { [name]: file },
+          modules: { [file]: 'export {}' },
+          imports: [],
+          links: { [file]: [] },
+          tarballs: {},
+        })
+      },
+      strip,
+      compiled,
+    },
+  } as Partial<Env>, catalog)
+  let asked: Record<string, string>[] = []
+  let texts: Record<string, string> = {
+    'package.json': JSON.stringify({
+      name: 'box',
+      dependencies: { ui: '^1.0.0', kept: '^2.0.0' },
+    }),
+    'package-lock.json': JSON.stringify({
+      packages: { 'node_modules/kept': { version: '2.0.0' } },
+    }),
+    'main.ts': "import { kit } from 'ui'",
+  }
+  let files = Object.fromEntries(
+    await Promise.all(
+      Object.entries(texts).map(async ([path, text]) =>
+        [path, await digest(text)] as const
+      ),
+    ),
+  )
+  let hashed = await hashedFrom(
+    {
+      ...compiling(p.env),
+      resolve: (want) => {
+        asked.push(want)
+        return Promise.resolve({ ui: '1.2.0', tslib: '2.8.1', kept: '2.9.0' })
+      },
+    },
+    files,
+    (path) => Promise.resolve(texts[path] ?? null),
+  )
+  assertEquals(asked, [{ ui: '^1.0.0' }])
+  assertEquals(pins(hashed!.lock!), {
+    kept: '2.0.0',
+    tslib: '2.8.1',
+    ui: '1.2.0',
+  })
+  assert(hashed!.imports.ui)
 })
 
 test("a page's map names each package file its packages' modules import, each compiled alone", async () => {

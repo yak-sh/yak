@@ -1900,7 +1900,7 @@ let published = async (
       ])
       if (lock) await blobs.put(prefix + LOCK, lock)
       uploadedBefore = before[IMPORTS]?.server
-      return await hashedModules(
+      let made = await hashedModules(
         ctx.env,
         files.manifest(),
         async (path) => decode(await bytesAt(path)),
@@ -1917,6 +1917,11 @@ let published = async (
           linking: before[IMPORTS]?.linking,
         },
       )
+      // A lock pinning too little is the one the modules were made of now.
+      if (made?.lock) {
+        await blobs.put(prefix + LOCK, new TextEncoder().encode(made.lock))
+      }
+      return made
     })
   // Its server source, compiled file by file from the same modules and
   // uploaded linked by name, or by the container when it cannot be.

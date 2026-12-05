@@ -11,6 +11,7 @@
     "./file": "./file.ts",
     "./link": "./link.ts",
     "./pack": "./pack.ts",
+    "./resolve": "./resolve.ts",
     "./dependencies": "./dependencies.ts"
   },
   "license": "Apache-2.0",

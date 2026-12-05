@@ -7,7 +7,14 @@
 // `compiling`); `yak release serve` compiles in its own process and keeps on
 // disk (./released.ts). A host says how in `Modules`; everything else here
 // is the same on both.
-import { type Catalog, packageOf, pins, seed } from '@yaks/esbuild'
+import {
+  type Catalog,
+  lockfile,
+  packageOf,
+  pins,
+  seed,
+  wanted as installing,
+} from '@yaks/esbuild'
 import type { Toolkit } from '@yaks/esbuild/compile'
 import {
   addressOf,
@@ -56,6 +63,10 @@ export type Modules = {
   ) => Promise<KeptPackage & { modules: Record<string, string> }>
   /** the toolkit packages this host compiles @yaks dependencies from */
   catalog: () => Promise<Catalog>
+  /** each npm package `want` names (name to range), and each it needs, at
+   * the version an install would choose (@yaks/esbuild/resolve
+   * `resolved`); none where the host asks no registry */
+  resolve?: (want: Record<string, string>) => Promise<Record<string, string>>
   /** a page's modules packed (@yaks/esbuild/pack `packModules`, or a host
    * that runs it); none where the host packs nothing. Throws `Unpacked`
    * for modules a pack would not load as they load alone. */
@@ -63,6 +74,16 @@ export type Modules = {
   /** where the host serves what it keeps (`MODULES_AT` under it): the
    * platform's one origin, or nothing for addresses on the page's own */
   origin: string
+}
+
+// The name package.json gives the app, which its lock repeats.
+let nameOf = (pkg: string | null): string | undefined => {
+  try {
+    let name = pkg == null ? undefined : JSON.parse(pkg)?.name
+    return typeof name == 'string' ? name : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** A release's scripts as modules of their own: each script's compiled
@@ -86,6 +107,10 @@ export type Hashed = {
   /** Where the compiled modules its server source reached are kept together
    * (`serverModules`), which the next release's upload reads at once. */
   server?: string
+  /** The package-lock.json the release carries in place of its own, where
+   * that pinned too little: what it pinned that its package.json still
+   * allows, and the rest as the registry resolves it. */
+  lock?: string
 }
 
 // A kept module's key, by its node in a release's graph (@yaks/esbuild/link):
@@ -363,8 +388,22 @@ export let hashedModules = async (
   ])
   let setup = seed(pkg == null ? {} : { 'package.json': pkg }, catalog)
   let pinned = pins(lock)
-  if (Object.keys(setup.dependencies).some((name) => !pinned[name])) {
-    return null
+  // A package the lock does not pin, or pins outside the range package.json
+  // now asks for, is pinned as an install would pin it, and what it needs
+  // beside it; a pin the lock holds stands.
+  let want = installing(setup.dependencies, pinned)
+  let asked = Object.fromEntries(
+    Object.entries(want).filter(([name, v]) => pinned[name] != v),
+  )
+  let made: string | undefined
+  if (Object.keys(asked).length) {
+    if (!modules.resolve) return null
+    let kept = Object.fromEntries(
+      Object.entries(pinned).filter(([name]) => !Object.hasOwn(asked, name)),
+    )
+    pinned = { ...await modules.resolve(asked), ...kept }
+    if (Object.keys(asked).some((name) => !pinned[name])) return null
+    made = lockfile(nameOf(pkg), setup.dependencies, pinned)
   }
   let packages: Pinned[] = [
     ...Object.entries(pinned),
@@ -427,9 +466,10 @@ export let hashedModules = async (
     })),
   )
   // Each module worker its scripts start, linked, since no map reaches one.
-  let linked = async (made: Hashed): Promise<Hashed> => ({
-    ...made,
-    linking: await linkWorkers(made, {
+  let linked = async (hashed: Hashed): Promise<Hashed> => ({
+    ...hashed,
+    ...made ? { lock: made } : {},
+    linking: await linkWorkers(hashed, {
       source: async (path) => texts.get(path) ?? (await text(path))!,
       read: (node, name) => moduleText(modules, node, name),
       keep: (node) =>

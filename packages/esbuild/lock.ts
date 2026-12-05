@@ -124,7 +124,7 @@ export let lockfile = (
   name: string | undefined,
   ranges: Record<string, string>,
   versions: Pins,
-) =>
+): string =>
   JSON.stringify(
     {
       name,

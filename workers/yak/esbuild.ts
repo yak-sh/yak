@@ -29,6 +29,7 @@ import type { Objects } from '@yaks/blob'
 import type { Assets } from '@yaks/platform/fingerprint'
 import { keptPack, packKey, pagePacks, Unpacked } from '@yaks/platform/packs'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
+import { resolved } from '@yaks/esbuild/resolve'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
 import { type KeptPackage, PACKER, Unexported } from '@yaks/esbuild/file'
 import {
@@ -327,6 +328,7 @@ export let compiling = (env: Env): Modules => ({
     return env.ESBUILD.compiled(path, source, options)
   },
   store: r2Objects(env.BLOBS),
+  resolve: async (want) => (await resolved(want)).pins,
   pack: async ({ name, version, toolkit, subpath }) => {
     let r = await env.ESBUILD!.fetch(
       new Request('https://esbuild.invalid/', {
