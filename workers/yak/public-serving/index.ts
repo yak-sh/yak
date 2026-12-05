@@ -7,12 +7,13 @@ import {
   copyOf,
   EPOCH,
   MEND,
+  MEND_PATH,
   regionalOf,
   servingDirectory,
 } from '../directory-copy.ts'
 import { pageLine, routePage } from '@yaks/platform/directory-route'
 import { doorOf, resending } from '@yaks/durable-object/door'
-import { placed } from '@yaks/platform/store-wake'
+import { KERNEL, placed } from '@yaks/platform/store-wake'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import {
   PAGE_ROUTE,
@@ -138,15 +139,21 @@ let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
     fetch: (req: Request) => {
       let at = new URL(req.url)
       if (req.headers.has(MEND)) at.searchParams.set('mend', '1')
-      let headers = Object.fromEntries(req.headers)
+      let headers = {
+        ...Object.fromEntries(req.headers),
+        ...req.method == 'POST' && at.pathname == MEND_PATH ? KERNEL : {},
+      }
       headers['x-yak-static-query'] = '1'
       headers['x-store'] = PLATFORM_STORE
       hop('hops')
       return elapsed('directory_wait', () =>
         send.consume(
           at.pathname + at.search,
-          async (answer) => new Response(await answer.arrayBuffer(), answer),
-          {},
+          async (answer) =>
+            answer.body
+              ? new Response(await answer.arrayBuffer(), answer)
+              : answer,
+          { method: req.method },
           headers,
         ))
     },

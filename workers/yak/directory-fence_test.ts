@@ -17,7 +17,14 @@ import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import type { Rehearsal } from '@yaks/platform/mover'
-import { EPOCH, type ServingCopyDoor } from './directory-copy.ts'
+import {
+  COPY,
+  EPOCH,
+  MEND_PATH,
+  type ServingCopyDoor,
+  signedDirectory,
+} from './directory-copy.ts'
+import { fetch as directoryFetch } from './directory.ts'
 import type { Env } from './env.ts'
 import { shapeOf, Store } from './graph.ts'
 import { KERNEL, metaOf } from './meta.ts'
@@ -1238,3 +1245,49 @@ await proof('a read is answered when the copy fails its mend', async () => {
     equal(f.fence().blocked, true)
   }
 })
+
+await proof(
+  'a slow copy is repaired and filled after the read answers',
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    let core = f.core()
+    core.begin()
+    let started = resolvers<void>(), release = resolvers<void>()
+    f.onRevision(() => {
+      started.resolve()
+      return release.promise
+    })
+    let filled = resolvers<boolean>(), fills = 0
+    let requests: string[] = []
+    let directory = signedDirectory({
+      fetch: (request) => {
+        requests.push(`${request.method} ${new URL(request.url).pathname}`)
+        return directoryFetch(request, f.env as Env, 'invocation')
+      },
+    }, {
+      ...f.env.SERVING_COPY!.get(f.env.SERVING_COPY!.idFromName(COPY)),
+      valid: (revision) => Promise.resolve(core.valid(revision)),
+      publish: (...entry) => {
+        let kept = core.publish(...entry)
+        if (++fills == 2) filled.resolve(kept)
+        return Promise.resolve(kept)
+      },
+    }, time)
+    let answer = await directory.fetch(
+      new Request('http://directory/query?q=.app'),
+    )
+    let body = await answer.text()
+    await started.promise
+    await time.advance(1545)
+    let before = f.fence().blocked
+    release.resolve()
+    let kept = await filled.promise
+    return () => {
+      equal(answer.status, 200)
+      equal([before, kept], [true, true])
+      equal(requests, ['GET /query', `POST ${MEND_PATH}`])
+      equal(core.read('.app'), { revision: f.initial, body })
+    }
+  },
+)

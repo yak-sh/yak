@@ -409,8 +409,10 @@ let lower = async (
 let moving = (e: unknown) => evicted(e) || opaque(e)
 
 export let EPOCH = 'x-yak-directory-revision'
-/** A signed read still fenced asks the directory to mend an orphaned fence. */
+/** Legacy header for a fill that needs the directory to mend a fence. */
 export let MEND = 'x-yak-mend'
+/** The directory's serving-copy maintenance door. */
+export let MEND_PATH = '/serving-copy/mend'
 /** A cold or fenced signed read can outlast one full store retry sequence
  * (22.6 seconds of pauses plus the trips). */
 export let FENCE_WAIT = 30_000
@@ -728,10 +730,19 @@ export let signedDirectory = (
   ) => {
     if (await published([revision, key, body])) return
     if (await current(copy, revision) === true) return
-    let headers = new Headers(req.headers)
-    headers.set(EPOCH, '1')
-    headers.set(MEND, '1')
-    await (await via.fetch(new Request(req, { headers }))).body?.cancel()
+    let repair = await via.fetch(
+      new Request(new URL(MEND_PATH, req.url), {
+        method: 'POST',
+      }),
+    )
+    await repair.body?.cancel()
+    if (repair.status == 404) {
+      // An older directory can still mend behind its query door.
+      let headers = new Headers(req.headers)
+      headers.set(EPOCH, '1')
+      headers.set(MEND, '1')
+      await (await via.fetch(new Request(req, { headers }))).body?.cancel()
+    }
     // A copy the directory mended takes the body it refused.
     await published([revision, key, body])
   }

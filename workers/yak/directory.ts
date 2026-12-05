@@ -53,6 +53,7 @@ import {
   copyOf,
   EPOCH,
   MEND,
+  MEND_PATH,
   READS,
   servingDirectory,
   type ServingDirectoryOptions,
@@ -1476,20 +1477,25 @@ export let fetch = (
   env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>,
   scope: 'shared' | 'invocation' = 'shared',
 ): Promise<Response> => {
+  let url = new URL(req.url)
+  let repairing = req.method == 'POST' && url.pathname == MEND_PATH
   // The serving-copy reader needs the revision captured beside the actual
   // directory read, not a revision fetched after the answer. Bypass part's TTL.
   if (
-    req.method == 'GET' &&
-    (req.headers.get(EPOCH) == '1' || req.headers.get(STATIC_QUERY) == '1')
+    repairing || req.method == 'GET' &&
+      (req.headers.get(EPOCH) == '1' || req.headers.get(STATIC_QUERY) == '1')
   ) {
-    let url = new URL(req.url)
     let q = url.searchParams.get('q') ?? ''
-    let path = url.pathname == READS
+    let path = repairing
+      ? MEND_PATH
+      : url.pathname == READS
       ? READS + url.search
       : `/query?q=${encodeURIComponent(q)}${
         req.headers.has(MEND) ? '&mend=1' : ''
       }`
+    let init = repairing ? { method: 'POST' } : {}
     let headers = {
+      ...repairing ? KERNEL : {},
       ...req.headers.get(STATIC_QUERY) == '1' ? { [STATIC_QUERY]: '1' } : {},
       ...req.headers.has(PAGE_ROUTE)
         ? { [PAGE_ROUTE]: req.headers.get(PAGE_ROUTE)! }
@@ -1502,10 +1508,10 @@ export let fetch = (
       ? (env.META?.door ?? directoryStore(env)).consume(
         path,
         (answer) => waiting('directory_body_wait', () => received(answer)),
-        { signal: req.signal },
+        { ...init, signal: req.signal },
         headers,
       )
-      : (metaStore(env).door ?? directoryStore(env))(path, {}, headers)
+      : (metaStore(env).door ?? directoryStore(env))(path, init, headers)
   }
   return over(metaStore(env))(req)
 }

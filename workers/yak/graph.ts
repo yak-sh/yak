@@ -26,6 +26,7 @@ import {
   fenceTurns,
   FORMER,
   handover,
+  MEND_PATH,
   READS,
   readsAnswer,
   regionalOf,
@@ -1019,8 +1020,18 @@ let routes = new Set([
   '/query',
   READS,
 ])
+let mending = (request: Request, url: URL) =>
+  request.method == 'POST' && url.pathname == MEND_PATH ||
+  request.method == 'GET' && url.pathname == '/query' &&
+    url.searchParams.get('mend') == '1'
+
 let routeKind = (request: Request): string => {
-  let path = new URL(request.url).pathname
+  let url = new URL(request.url), path = url.pathname
+  if (
+    request.headers.get('x-store') == PLATFORM_STORE && mending(request, url)
+  ) {
+    return 'serving copy mend'
+  }
   return routes.has(path) &&
       ['GET', 'POST', 'PUT', 'DELETE'].includes(request.method)
     ? `${request.method} ${path}`
@@ -5926,9 +5937,10 @@ export class Store extends Durable {
   // whether the store's work held the request or the request reached a store
   // that was not running. A timeout with no such report never ran here.
   #leaving(request: Request): (() => void) | undefined {
-    let path = new URL(request.url).pathname
+    let url = new URL(request.url), path = url.pathname
     let store = request.headers.get('x-store')
     if (!store || (path != '/query' && path != '/apply')) return
+    if (store == PLATFORM_STORE && mending(request, url)) return
     let stands = standing()
     return left(
       request,
@@ -5971,6 +5983,10 @@ export class Store extends Durable {
     return () => {
       let now = this.#now(), held = now - received
       if (arrived + held < SLOW) return
+      let url = new URL(request.url), path = url.pathname
+      // Both repair doors are called by a fill after the reader was answered.
+      // Failures of the repair itself are reported by `mend`.
+      if (mending(request, url)) return
       let doing = this.#doing.getStore()
       let waits = doing && this.#fenceWaits.get(doing)
       let fence = (waits?.total() ?? 0) >= SLOW
@@ -5987,7 +6003,6 @@ export class Store extends Durable {
       if (held < SLOW && ran.rows < BUSY) return
       this.#slowSaid = now
       this.#slowFence = fence
-      let path = new URL(request.url).pathname
       let blockers = waits?.longest()
       defect(
         Error(`The directory held a request ${arrived + held} ms`),
@@ -6895,6 +6910,14 @@ export class Store extends Durable {
     let kernel = request.headers.get('x-yak-kernel') == '1'
     // Brought up for the request behind it (door.ts `WAKE`), and nothing more.
     if (path == WAKE && kernel) return new Response(null, { status: 204 })
+    if (
+      path == MEND_PATH && kernel && request.method == 'POST' &&
+      this.#get('name') == PLATFORM_STORE
+    ) {
+      let copy = this.#copy()
+      if (copy) await this.#mend(copy)
+      return new Response(null, { status: 204 })
+    }
     if (kernel && path == '/role-reach' && request.method == 'GET') {
       return Response.json(
         await this.#graph.rows('.count', this.#callerRead(request)),

@@ -11,6 +11,7 @@ import {
   EPOCH,
   FENCE_WAIT,
   MEND,
+  MEND_PATH,
   type ServingCopyDoor,
   servingDirectory,
   signedDirectory,
@@ -237,15 +238,19 @@ await proof(
 )
 
 await proof(
-  'an answer read before a fenced write commits stands, and asks for a mend',
+  'an answer stands while the copy is repaired through an older directory',
   async () => {
     let f = independent(), time = clock()
     f.core().begin()
-    let mends: (string | null)[] = []
+    let mends: [string, string, string | null][] = []
     let transport = signedDirectory(
       {
         fetch: (req) => {
-          mends.push(req.headers.get(MEND))
+          let path = new URL(req.url).pathname
+          mends.push([req.method, path, req.headers.get(MEND)])
+          if (path == MEND_PATH) {
+            return Promise.resolve(new Response(null, { status: 404 }))
+          }
           return Promise.resolve(
             new Response('page', { headers: { [EPOCH]: '0' } }),
           )
@@ -260,7 +265,11 @@ await proof(
     await flush()
     return () => {
       equal(said, [200, 'page'])
-      equal(mends, [null, '1'])
+      equal(mends, [
+        ['GET', '/query', null],
+        ['POST', MEND_PATH, null],
+        ['GET', '/query', '1'],
+      ])
     }
   },
 )
