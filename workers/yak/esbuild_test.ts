@@ -1662,6 +1662,29 @@ test('a space trying modules releases each script as its own, named in the page 
   )
 })
 
+test('a hashed script imports JSON as JSON and leaves its stylesheet to the page, as a bundle did', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts':
+      "import './style.css'\nimport d from './d.json'\nlet n: number = d.n",
+    'style.css': 'b { color: red }',
+    'd.json': '{"n": 1}',
+  })
+  await s.tool('app_deploy')
+  assertEquals(s.asks, [])
+  let page = await (await s.response('')).text()
+  let main = JSON.parse(
+    /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+  ).imports['/cookbook/main.ts']
+  assertEquals(
+    await (await s.response(main.slice('/cookbook/'.length))).text(),
+    "\nimport d from './d.json' with { type: 'json' }\nlet n = d.n",
+  )
+})
+
 test('a module worker a hashed page starts imports its modules as linked', async () => {
   await using s = await scenario(compiles, true, {
     HASHED_MODULES_SPACES: 'ada',

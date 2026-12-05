@@ -17,6 +17,11 @@ import { parse } from 'es-module-lexer/js'
  * again. Raise it whenever the same source would compile to other bytes. */
 export let COMPILER = 1
 
+/** What compiling one of an app's files makes (./strip.ts `compiled`), as a
+ * number, apart from `COMPILER`, which names every package's modules too:
+ * a file kept under another is compiled again. */
+export let FILE_COMPILER = 2
+
 /** What a pack of an app's own modules makes (./pack.ts), as a number: a
  * pack kept under another is made again. Raise it whenever the same modules
  * would pack to other bytes. */
@@ -67,7 +72,7 @@ export let compiledName = (
   let kind = COMPILED.has(kindOf(path)) ? kindOf(path) : 'js'
   return sha256(
     new TextEncoder().encode(
-      `${COMPILER}\0${kind}\0${jsxImportSource}\0${address}`,
+      `${FILE_COMPILER}\0${kind}\0${jsxImportSource}\0${address}`,
     ),
   )
 }

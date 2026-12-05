@@ -4,6 +4,7 @@
 // host that cannot afford its bytes (yaks.app's kernel, which compiles every
 // module it uploads at each isolate's start) imports the graph without it and
 // strips through a host that can.
+import { parse } from 'es-module-lexer/js'
 import { type Transform, transform } from 'sucrase'
 import { type FileOptions, kindOf } from './file.ts'
 import type { Strip } from './graph.ts'
@@ -17,10 +18,48 @@ let STRIP: Record<string, Transform[]> = {
   jsx: ['jsx'],
 }
 
+// Where a module names a file of its app to import whole, by its type.
+let JSON_FILE = /\.json(?:[?#].*)?$/
+let CSS_FILE = /\.css(?:[?#].*)?$/
+
+/** A module's imports of files no browser loads as written, as a bundle read
+ * them: JSON imported with no attributes takes `type: 'json'`, and a
+ * stylesheet imported for itself is left out, for the page to link.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   attributed("import d from './d.json'\nimport './a.css'\n" +
+ *     "import e from './e.json' with { type: 'json' }\nimport 'x'"),
+ *   "import d from './d.json' with { type: 'json' }\n\n" +
+ *     "import e from './e.json' with { type: 'json' }\nimport 'x'",
+ * )
+ * ```
+ */
+export let attributed = (code: string): string => {
+  let imports
+  try {
+    imports = parse(code)[0]
+  } catch {
+    return code
+  }
+  let out = code
+  for (let { n, d, a, e, ss, se } of [...imports].reverse()) {
+    if (d != -1 || a != -1 || n == null) continue
+    if (JSON_FILE.test(n)) {
+      out = out.slice(0, e + 1) + " with { type: 'json' }" + out.slice(e + 1)
+    } else if (CSS_FILE.test(n) && /^import\s*['"]/.test(code.slice(ss, se))) {
+      out = out.slice(0, ss) + out.slice(se).replace(/^;/, '')
+    }
+  }
+  return out
+}
+
 /** A module as a browser runs it: every import kept as written (only
- * `import type` and its kin go), every line where it was, and no syntax the
- * runtime runs rewritten. JSX is automatic from `jsxImportSource` where one
- * is given. Throws a SyntaxError where the source does not parse.
+ * `import type` and its kin go, and as `attributed` reads them), every line where
+ * it was, and no syntax the runtime runs rewritten. JSX is automatic from
+ * `jsxImportSource` where one is given. Throws a SyntaxError where the
+ * source does not parse.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -39,16 +78,18 @@ export let compiled = (
   { jsxImportSource }: FileOptions = {},
 ): string => {
   let transforms = STRIP[kindOf(path)]
-  if (!transforms) return source
-  return transform(source, {
-    transforms,
-    keepUnusedImports: true,
-    disableESTransforms: true,
-    production: true,
-    ...jsxImportSource
-      ? { jsxRuntime: 'automatic' as const, jsxImportSource }
-      : {},
-  }).code
+  if (!transforms) return attributed(source)
+  return attributed(
+    transform(source, {
+      transforms,
+      keepUnusedImports: true,
+      disableESTransforms: true,
+      production: true,
+      ...jsxImportSource
+        ? { jsxRuntime: 'automatic' as const, jsxImportSource }
+        : {},
+    }).code,
+  )
 }
 
 /** A module's source as JavaScript, by what its path says it is, its JSX
