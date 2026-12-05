@@ -3687,12 +3687,34 @@ let resolveField = (
 ): Field => {
   let hops = ctx.v.aim(pathStr)
   let [root, leaf] = [hops[0], hops[hops.length - 1]]
+  // The integer id of the entity the leaf is read from, past the first hop.
+  let reached = () =>
+    chain(
+      ctx,
+      hops,
+      owner != null
+        ? `(select "__pa".${q(root.prop)} from ${source(ctx, root.comp)}` +
+          ` as "__pa" where "__pa"."entity" = ${owner})`
+        : (ctx.tables.add(root.comp), refKey(ctx, root.comp, root.prop)),
+    )
   if (!leaf.prop) {
     if (
-      !projection || hops.length != 1 || ctx.v.props(leaf.comp).length ||
+      !projection || ctx.v.props(leaf.comp).length ||
       computed(ctx.v, leaf.comp)
     ) {
       throw whole(ctx.v, leaf.comp, undefined, pathStr)
+    }
+    // A marker an entity reached through references wears
+    // (`.fields=member.space.featured`): a row of its own beside that entity.
+    if (hops.length > 1) {
+      chained(ctx.v, hops)
+      return {
+        expr: reachable(ctx, hops)
+          ? `exists (select 1 from ${source(ctx, leaf.comp)} as "__pw"` +
+            ` where "__pw"."entity" = ${reached()})`
+          : '0',
+        tag: 'number',
+      }
     }
     return {
       expr: worn(ctx, leaf.comp)
@@ -3723,13 +3745,7 @@ let resolveField = (
       key = refKey(ctx, leaf.comp, leaf.prop)
     }
   } else {
-    let start = hops.length == 1
-      ? owner!
-      : owner != null
-      ? `(select "__pa".${q(root.prop)} from ${source(ctx, root.comp)}` +
-        ` as "__pa" where "__pa"."entity" = ${owner})`
-      : (ctx.tables.add(root.comp), refKey(ctx, root.comp, root.prop))
-    let target = chain(ctx, hops, start)
+    let target = hops.length == 1 ? owner! : reached()
     read = leafRead(ctx, leaf, target)
     if (keyed(ctx, leaf)) {
       let id = leaf.comp == 'entity' ? 'id' : 'entity'

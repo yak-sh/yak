@@ -247,12 +247,22 @@ let field = (ctx: Ctx, path: string, projection = false): Field => {
   let leaf = hops[hops.length - 1]
   if (!leaf.prop) {
     if (
-      !projection || hops.length != 1 || ctx.v.props(leaf.comp).length ||
+      !projection || ctx.v.props(leaf.comp).length ||
       ctx.v.comp(leaf.comp)?.computed
     ) {
       throw whole(ctx.v, leaf.comp, BY, path)
     }
-    return { read: (b) => b[leaf.comp] ? 1 : 0, tag: 'number' }
+    if (hops.length == 1) {
+      return { read: (b) => b[leaf.comp] ? 1 : 0, tag: 'number' }
+    }
+    // A marker an entity reached through references wears
+    // (`.fields=member.space.featured`).
+    chained(ctx.v, hops)
+    let reach = follow(hops)
+    return {
+      read: (b, among) => reach(b, among)?.[leaf.comp] ? 1 : 0,
+      tag: 'number',
+    }
   }
   chained(ctx.v, hops)
   let read = reader(ctx.v, leaf.comp, leaf.prop, ctx.computed)

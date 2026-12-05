@@ -2632,22 +2632,35 @@ let seatMatch = (person: string, spaces?: string[]) => {
   return line`(.member.person=${person})|(.space&${sub(mine)})`
 }
 
+// Which of a person's seats a line reads: those in `spaces`, else those of
+// one `role`, else every one. A line may read more; `seatsOf` keeps these.
+type Seating = { spaces?: string[]; role?: Role }
+
 /** Read the person's seats and their spaces during a write, including
- * sign-in (`seatsOf`), or only their seats in `spaces`. */
-export let seatsLine = (person: string, spaces?: string[]) =>
+ * sign-in (`seatsOf`), or only their seats in `spaces`. A write's own reads
+ * bring back nothing a `.fields` path reaches, so one role's seats are read
+ * among all of them. */
+export let seatsLine = (person: string, { spaces }: Seating = {}) =>
   line`${sub(seatMatch(person, spaces))}&*`
 
-// The spaces a person holds a seat of `role` in, read from their seats alone.
-let roleLine = (person: string, role: Role) =>
-  line`.member.person=${person}&.member.role=${role}&.fields=member.space`
+// What a seat's space is read with (`spaceOf`).
+let SEAT_SPACE = ['space.slug', 'space.store', ...SPACE_PARTS]
 
-let pickedSeatsLine = (person: string, spaces?: string[]) =>
-  line`${sub(seatMatch(person, spaces))}&.fields=${[
-    'member',
-    'space.slug',
-    'space.store',
-    ...SPACE_PARTS,
-  ]}`
+// The person's seats as the directory's client reads them. Those of one role
+// are that role's seats, each bringing the space it names back as a row of
+// its own: one read in proportion to those seats, where every seat a person
+// in 650 spaces holds is 1,309 rows (bug 73244693), and reading their spaces
+// first is a second round trip for each sign-in (T-34138).
+let pickedSeatsLine = (person: string, { spaces, role }: Seating = {}) =>
+  !spaces && role
+    ? line`.member.person=${person}&.member.role=${role}&.fields=${[
+      'member',
+      ...SEAT_SPACE.map((f) => `member.space.${f}`),
+    ]}`
+    : line`${sub(seatMatch(person, spaces))}&.fields=${[
+      'member',
+      ...SEAT_SPACE,
+    ]}`
 
 /** A person's seats among the rows `seatsLine` read. */
 export let seatsOf = (rows: Row[], person: string, role?: Role): Seat[] => {
@@ -3030,24 +3043,12 @@ export let decisions = (
             former: addresses(was.slugs.filter((s) => s != slug)),
           }],
       ),
-    // A person's seats, or those of one `role`, which are read from the
-    // spaces their seats of that role name, never from every seat they hold.
+    // A person's seats, or those of one `role`.
     seated: (person: string, role?: Role): Seat[] | Promise<Seat[]> =>
-      !person ? [] : role
-        ? after(
-          read(roleLine(person, role)),
-          (rows) =>
-            self.seatedIn(
-              person,
-              [
-                ...new Set(
-                  rows.flatMap((r) => r.member ? [idOf(r.member.space)] : []),
-                ),
-              ],
-              role,
-            ),
-        )
-        : after(read(seatQuery(person)), (rows) => seatsOf(rows, person)),
+      !person ? [] : after(
+        read(seatQuery(person, { role })),
+        (rows) => seatsOf(rows, person, role),
+      ),
     // A person's seats in `spaces`, read by key.
     seatedIn: (
       person: string,
@@ -3055,7 +3056,7 @@ export let decisions = (
       role?: Role,
     ): Seat[] | Promise<Seat[]> =>
       !person || !spaces.length ? [] : after(
-        read(seatQuery(person, spaces)),
+        read(seatQuery(person, { spaces })),
         (rows) => seatsOf(rows, person, role),
       ),
     seats: (person: string, role?: Role) =>

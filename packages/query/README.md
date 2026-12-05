@@ -354,12 +354,14 @@ Each `.fields=` entry may start with a dot, as in `.fields=.doc.title`. Write
 filters directly, as in `.task.status=open`.
 
 A property path through a reference in `.fields` requests what it reaches as its
-own bundle. See [graph projections](../graph/README.md#projections). The graph
-locates the entity named by `.after` in the requested order, even if the entity
-is outside the query's filter. A short eid prefix must name one visible entity.
-Use `#` before a prefix of six or seven hex digits or a prefix that would be
-read as an entity number. A missing or ambiguous anchor produces an error. An
-aggregate uses every match and ignores `.order`, `.limit`, and `.after`.
+own bundle, and a marker at the end of one (`.fields=member.space.featured`) is
+read as whether the entity reached wears it. See
+[graph projections](../graph/README.md#projections). The graph locates the
+entity named by `.after` in the requested order, even if the entity is outside
+the query's filter. A short eid prefix must name one visible entity. Use `#`
+before a prefix of six or seven hex digits or a prefix that would be read as an
+entity number. A missing or ambiguous anchor produces an error. An aggregate
+uses every match and ignores `.order`, `.limit`, and `.after`.
 
 An entity with no value for the ordered property sorts first ascending and last
 descending, as SQL's `ORDER BY` puts NULL. The `[last]` qualifier puts it last

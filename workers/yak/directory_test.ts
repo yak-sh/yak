@@ -5,9 +5,9 @@ import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { Stale } from '@yaks/graph/errors'
-import { graph } from '@yaks/graph'
+import { flat, graph, projection } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { matcher } from '@yaks/match'
+import { matcher, rows as projected } from '@yaks/match'
 import type { Bundle, Taken, Tx } from '@yaks/graph'
 import { platformVocab } from './vocab.ts'
 import { plugins } from './facets/directory-graph.ts'
@@ -589,7 +589,9 @@ test('a handle reads as the app and is the app, not its address', () => {
 // A meta store that keeps what it is written, so the questions `own()` asks
 // — who this person is, what they own, whether a slug is taken — answer
 // differently after it writes. Only the filters `own()` and `spaces()` use
-// are understood; anything else answers nothing.
+// are understood; anything else answers nothing. A `.fields` path through a
+// reference brings what it reaches back as a row of its own, as the graph's
+// read does.
 type Held = { entity: { eid: string; num: number }; [comp: string]: unknown }
 
 let held = () => {
@@ -604,10 +606,13 @@ let held = () => {
     return row
   }
   let vocab = platformVocab()
-  let answer = (search: string) =>
-    matcher(new URLSearchParams(search).get('q') ?? '', vocab)(
-      rows as Bundle[],
-    )
+  let answer = (search: string) => {
+    let q = new URLSearchParams(search).get('q') ?? ''
+    let p = projection(vocab, q)
+    return p
+      ? flat(p.fold(projected(p.query, vocab)(rows as Bundle[])))
+      : matcher(q, vocab)(rows as Bundle[])
+  }
   // A request the directory decides inside the write (`$own`) is decided by
   // its own hook, over these rows.
   let [decides] = plugins(undefined, { store: {} } as Options)

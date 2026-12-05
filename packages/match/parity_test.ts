@@ -308,11 +308,17 @@ let markerVocab = loadVocab({
       },
     },
     native: { component: true, properties: {} },
+    pin: {
+      component: true,
+      properties: { to: { type: 'string', ref: 'entity' } },
+    },
   },
 })
 let markerBundles = [
   { entity: { eid: 'a' }, doc: { title: 'A', body: 'large' }, native: {} },
   { entity: { eid: 'b' }, doc: { title: 'B', body: 'large' } },
+  { entity: { eid: 'c' }, pin: { to: 'a' } },
+  { entity: { eid: 'd' }, pin: { to: 'b' } },
 ]
 let markerSql = loaded(markerVocab, markerBundles)
 let markerQuery = '.doc ?doc .fields=doc.title,native .order=doc.title'
@@ -330,6 +336,16 @@ test('SQL and RAM project marker presence without widening property selections',
   assertThrows(() => markerSql.rows('.doc .fields=doc'), Unsupported)
   assertThrows(() => rows('.doc .order=native', markerVocab), Unsupported)
   assertThrows(() => markerSql.rows('.doc .order=native'), Unsupported)
+})
+
+test('SQL and RAM project the marker an entity a reference reaches wears', () => {
+  let q = '.pin .fields=pin.to.native .order=pin.to.doc.title'
+  let expected = [
+    { eid: 'c', 'pin.to.native': 1 },
+    { eid: 'd', 'pin.to.native': 0 },
+  ]
+  assertEquals(rows(q, markerVocab)(markerBundles), expected)
+  assertEquals(markerSql.rows(q), expected)
 })
 
 test('a query neither side can answer is declined by both', () => {
