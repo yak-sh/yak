@@ -7,7 +7,9 @@
 export type Mark = `yak/store/${string}`
 
 /** How far one rule got in one store. `past` is the last row it moved past,
- * in the order the store holds its rows; `after` was that row newest first,
+ * in the order the store holds its rows, and `passed` the rows before it on
+ * its page, which the walk resumes past should `past` be erased; `after` was
+ * that row newest first,
  * as releases before stored order walked, and a walk it alone stands for
  * starts over. `unspoken` is a word the rule reads that this store does not
  * declare, so it held nothing to move. */
@@ -17,6 +19,7 @@ export type Stamp = {
   forwarded?: number
   at: string
   past?: string
+  passed?: string[]
   after?: string
   done?: string
   unspoken?: string

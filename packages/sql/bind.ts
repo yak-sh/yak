@@ -4118,13 +4118,19 @@ let indexedRelation = (
       ctx.storageOrder && s.where &&
       !flattened(clauses).some((c) => c.kind == 'order')
     ) {
+      let key = ctx.d.ownerKey('entity')
       let rekey = (sql: string) =>
-        sql.replaceAll(ctx.d.ownerKey('entity'), ctx.d.ownerKey(root.comp))
+        sql.replaceAll(key, ctx.d.ownerKey(root.comp))
+      // A bare owner column keeps the name it answered under (`__page.id`).
+      let named = (sql: string) =>
+        sql == key
+          ? `${rekey(sql)} as ${key.slice(key.lastIndexOf('.') + 1)}`
+          : rekey(sql)
       let w = render(s.where, ctx.v)
       rooted = {
         ...s,
         cols: s.cols?.map((c) =>
-          c.t == 'raw' ? raw(rekey(c.sql), c.params) : c
+          c.t == 'raw' ? raw(named(c.sql), c.params) : c
         ),
         where: raw(rekey(w.sql), w.params),
       }

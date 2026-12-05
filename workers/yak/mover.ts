@@ -38,7 +38,7 @@
 // the app stores, then every store, the directory last. The release that
 // makes a rule live adds its mark to migrate.ts `BOUNDARIES`, so a rollback
 // never lands on code that cannot read what it moved.
-import type { Bundle, Comp, Row } from '@yaks/graph'
+import { type Bundle, type Comp, Refused, type Row } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { isPromise } from '@yaks/fp'
 import {
@@ -263,10 +263,11 @@ export let RULES: Rule[] = [
 export type Moving = {
   context?: MoveContext
   /** `stored` reads in the order the store holds its rows, where a page past
-   * a cursor seeks it (@yaks/graph `storageOrder`). */
+   * a cursor seeks it (@yaks/graph `storageOrder`); `graves` finds the
+   * deleted too. */
   read: (
     line: Line | Query,
-    o?: { stored?: boolean },
+    o?: { stored?: boolean; graves?: boolean },
   ) => Bundle[] | Promise<Bundle[]>
   rows: (line: Line | Query) => Row[] | Promise<Row[]>
   apply: (patch: Bundle[]) => Bundle[] | Promise<Bundle[]>
@@ -381,6 +382,36 @@ export type Batch = {
   unspoken?: string
 }
 
+// Where a walk resumes once its cursor names nothing: a graph refuses a page
+// past an identity it no longer holds, a grave's being held until a person
+// purges it, and each incarnation's walk failed there again. Past the last
+// row of the cursor's page that still stands instead, which is the same
+// place: every row after it on that page is gone. With none standing, the
+// walk starts over, and a rule finds only rows still in the old shape.
+let resumed = (m: Moving, was: Stamp): string | undefined => {
+  let trail = [...was.passed ?? [], ...was.past ? [was.past] : []]
+  if (!trail.length) return
+  let standing = new Set(
+    sync(
+      m.read(ql`.entity.eid=${trail}&.fields=entity.eid`, { graves: true }),
+    ).map((b) => b.entity.eid),
+  )
+  return trail.findLast((eid) => standing.has(eid))
+}
+
+// The rule's next page, past the walk's cursor or where it `resumed`.
+let paged = (m: Moving, rule: Rule, n: number, was: Stamp | null) => {
+  let ask = (after?: string) =>
+    sync(m.read(page(rule, n, after), { stored: true }))
+  try {
+    return ask(was?.past)
+  } catch (e) {
+    let after = e instanceof Refused && was?.past ? resumed(m, was) : was?.past
+    if (after === was?.past) throw e
+    return ask(after)
+  }
+}
+
 export let batch = (
   m: Moving,
   rule: Rule,
@@ -389,7 +420,7 @@ export let batch = (
 ): Batch => {
   let rows: Bundle[]
   try {
-    rows = sync(m.read(page(rule, n, was?.past), { stored: true }))
+    rows = paged(m, rule, n, was)
   } catch (e) {
     if (!(e instanceof Unknown) || spoken(m, rule.find)) throw e
     return { rows: [], patch: [], forward: [], unspoken: e.prop }
@@ -440,6 +471,9 @@ export let step = (
       : {},
     at: now,
     past: rows.at(-1)?.entity.eid ?? was?.past,
+    passed: rows.length
+      ? rows.slice(0, -1).map((r) => r.entity.eid)
+      : was?.passed,
     ...(rows.length < n ? { done: now } : {}),
   }
 }

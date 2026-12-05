@@ -5272,7 +5272,11 @@ export class Store extends Durable {
         ...this.#get('space') ? { space: this.#get('space')! } : {},
       },
       read: (q, o) =>
-        g.read(q as Taken, { native: true, storageOrder: o?.stored }),
+        g.read(q as Taken, {
+          native: true,
+          storageOrder: o?.stored,
+          graves: o?.graves,
+        }),
       rows: (q) => g.rows(q as Taken, { native: true }),
       speaks: (comp, prop) =>
         prop ? !!words.prop(comp, prop) : !!words.comp(comp) ||
