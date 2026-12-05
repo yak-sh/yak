@@ -5,7 +5,8 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { ActionMenu, menuOf, MoreButton } from './context-menu.ts'
 import { contextMenus } from './context-menu-browser.ts'
 
-// One app's row, its ⋯ and its menu, as a page draws them, in a document
+// One app's row, its ⋯ and its menu, as a page draws them beside a field
+// of its own, in a document
 // with a 1000 × 800 window. Linkedom has no popovers, focus or layout, so
 // the menu keeps its own open state and each item says when it is focused;
 // nor a capture phase, so its toggle, which a browser does not bubble, does.
@@ -27,7 +28,9 @@ let page = () => {
     h('div', { id: 'trash-recipes', popover: '' }),
   )
   let { document, window, Event } = parseHTML(
-    `<html><body><ul>${renderToString(row)}</ul></body></html>`,
+    `<html><body><ul>${
+      renderToString(row)
+    }</ul><textarea></textarea></body></html>`,
   )
   Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
   Object.defineProperty(document, 'URL', { value: 'https://jo.yaks.app/x' })
@@ -38,6 +41,10 @@ let page = () => {
     showPopover: () => void (dialog = true),
   })
   let focused = ''
+  let active: Element | null = null
+  Object.defineProperty(document, 'activeElement', {
+    get: () => active ?? document.body,
+  })
   let toggled = (newState: string) =>
     menu.dispatchEvent(
       Object.assign(new Event('toggle', { bubbles: true }), { newState }),
@@ -51,9 +58,11 @@ let page = () => {
     hidePopover: () => (shown = false, toggled('closed')),
   })
   for (
-    let el of document.querySelectorAll<HTMLElement>('li, a, button, input')
+    let el of document.querySelectorAll<HTMLElement>(
+      'li, a, button, input, textarea',
+    )
   ) {
-    el.focus = () => void (focused = el.textContent || el.tagName)
+    el.focus = () => void (focused = el.textContent || el.tagName, active = el)
     el.getBoundingClientRect = () => new DOMRect(100, 300, 600, 40)
   }
   let time = clock()
@@ -106,6 +115,17 @@ test('a right-click opens the item’s menu at the pointer, the first item focus
   equal(send($('[role=menuitem]'), 'contextmenu'), true)
   // The row cannot hold the focus; closing gives it to the row's link.
   send($('[role=menuitem]'), 'keydown', { key: 'Tab' })
+  equal(state().focused, 'Recipes')
+})
+
+test('closing gives the focus to the item, not back to what held it before', () => {
+  let { $, menu, send, state } = page()
+  let field = $('textarea') as HTMLElement
+  field.focus()
+  send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
+  // The browser hands the focus back to the page's field as the menu hides.
+  field.focus()
+  menu.hidePopover()
   equal(state().focused, 'Recipes')
 })
 

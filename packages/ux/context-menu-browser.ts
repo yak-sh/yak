@@ -66,8 +66,11 @@ let timer: After = (ms, then) => {
 /** Follow every item's menu in `doc`, now and as its pages are drawn anew;
  * `after` keeps time for a long press. */
 export let contextMenus = (doc: Document, after: After = timer): void => {
-  // The open menu and what gets the focus back when it closes.
-  let shown: { menu: HTMLElement; back: HTMLElement | null } | undefined
+  // The open menu, what gets the focus back when it closes, and what held the
+  // focus before it opened, which the browser gives it back to on its own.
+  let shown:
+    | { menu: HTMLElement; back: HTMLElement | null; prior: Element | null }
+    | undefined
   let held: { cancel: () => void; x: number; y: number } | undefined
   // A long press ends in a click the menu must not see as a press on the item.
   let swallow = false
@@ -85,7 +88,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
   ) => {
     letGo()
     if (!menu.showPopover) return
-    shown = { menu, back }
+    shown = { menu, back, prior: doc.activeElement }
     if (!open(menu)) menu.showPopover()
     placeAt(menu, at.x, at.y, at.align)
     for (let more of doc.querySelectorAll(`[popovertarget="${menu.id}"]`)) {
@@ -219,10 +222,10 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     }
     for (let more of mores) more.setAttribute('aria-expanded', 'false')
     if (shown?.menu != menu) return
-    let { back } = shown
+    let { back, prior } = shown
     shown = undefined
-    let lost = !doc.activeElement || doc.activeElement == doc.body ||
-      menu.contains(doc.activeElement)
+    let at = doc.activeElement
+    let lost = !at || at == doc.body || at == prior || menu.contains(at)
     if (lost && back?.isConnected) back.focus({ preventScroll: true })
   }, true)
 }
