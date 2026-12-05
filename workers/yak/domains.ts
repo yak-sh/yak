@@ -639,6 +639,13 @@ let statusOf = async (
   let mailed = mail && !ready(mail)
     ? mail.records.map((r) => ({ ...r, mail: true }))
     : []
+  let unmailed = mail && !mail.records.length && host.mail
+    ? mail.failed
+      ? `Mail at ${host.mail.name} could not be set up yet: ${
+        sentence(mail.failed)
+      }`
+      : `Mail at ${host.mail.name} is being set up; the records it needs appear here when they are ready.`
+    : null
   return {
     stage,
     ownership: said('ownership'),
@@ -647,6 +654,7 @@ let statusOf = async (
     ...web.length || mailed.length ? { records: [...web, ...mailed] } : {},
     ...wrong ? { problem: sentence(wrong.said) } : {},
     ...stage != 'active' && apex(host.name) ? { hint: APEX_WAYS } : {},
+    ...unmailed ? { mail: unmailed } : {},
   }
 }
 

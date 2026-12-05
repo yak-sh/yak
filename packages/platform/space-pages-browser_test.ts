@@ -339,6 +339,15 @@ test('a domain setting up lists each record to add, its name and value each copi
   equal(records.textContent!.includes('Found'), true)
 })
 
+test('a domain whose mail is still being set up says so where its records will be', () => {
+  let said = 'Mail at mail.oak.test is being set up.'
+  let { root } = bound({
+    on: 'domains',
+    rows: held({ domains: [domain({ name: 'oak.test', mail: said })] }),
+  })
+  equal(root.querySelector('[data-domain-mail]')!.textContent, said)
+})
+
 test('a domain stuck says what is wrong in a sentence', () => {
   let { root } = bound({
     on: 'domains',

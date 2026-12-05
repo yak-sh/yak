@@ -158,6 +158,10 @@
         "hint": {
           "$id": "urn:uuid:339717cb-eeb8-45d4-a509-b373bc888715",
           "type": "string"
+        },
+        "mail": {
+          "$id": "urn:uuid:23ea68a4-b9eb-45d0-a5eb-75b88a83414a",
+          "type": "string"
         }
       },
       "required": [

@@ -40,6 +40,8 @@ export type Domain = {
   problem?: string
   /** What to do at a bare domain, where DNS allows no CNAME. */
   hint?: string
+  /** Why its mail has no records to add yet, in a sentence. */
+  mail?: string
 }
 
 /** One DNS record to add, and whether it has arrived. */
@@ -262,6 +264,7 @@ let setup = (domain: Domain) => [
     'To send and receive mail at this domain, add these records too.',
   ),
   mailed(domain).length > 0 && dnsRecords(mailed(domain)),
+  domain.mail && h(Rows.Meta, { 'data-domain-mail': '' }, domain.mail),
 ]
 
 let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
