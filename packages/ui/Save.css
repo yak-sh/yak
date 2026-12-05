@@ -30,6 +30,11 @@
   background: none;
   box-shadow: none;
 }
+/* Beside a field, the actions stand on the form, not a surface of their own. */
+.Save-inline::before,
+.Save-inline::after {
+  content: none;
+}
 .Save-inline > .Save_Actions {
   order: -1;
   grid-column: 1;
