@@ -165,7 +165,7 @@ import {
 import { transferEmail } from './app-transfer.ts'
 import type { Caller } from './session.ts'
 import { adminTools } from './operator-admin.ts'
-import { platformFault } from './unseen.ts'
+import { foresee, platformFault } from './unseen.ts'
 import { bound, type Env } from './env.ts'
 import { meta } from './meta.ts'
 import type { Held } from './build-door.ts'
@@ -423,6 +423,11 @@ let opened = (
     who,
     operatorScope: { space: eid, administrative: held.administrative, local },
     remote: true,
+    // A write's answer ends with what is unseen in its space (agent.ts
+    // `answered`), and each step counts its reads (hops.ts), so that reading
+    // begins beside the write rather than after it: app_new's answer waited
+    // most of a second on the space's tracker once the starter had landed.
+    ahead: (space, who) => foresee(env, space, who),
     ...recording(env) ? { staged: toolStaged, called: toolCalled } : {},
   }
   let ctx = Promise.all([space, reach]).then((
