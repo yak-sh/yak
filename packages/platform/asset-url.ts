@@ -1,7 +1,13 @@
 // A release's browser address: local static references in its page and the
 // versioned path that resolves them belong to the same mount. Which release
 // an address names is @yaks/platform/versions' (`releaseId`, `assetPath`).
-import { type Assets, encoded, IMPORTS } from './fingerprint.ts'
+import {
+  type Assets,
+  encoded,
+  IMPORTS,
+  type Pack,
+  type Packing,
+} from './fingerprint.ts'
 import { esc } from './escape.ts'
 import { installFile } from './install-icons.ts'
 import type { LinkRewriter } from './page-links.ts'
@@ -52,6 +58,21 @@ let localAsset = (
     : { path, url }
 }
 
+/** `assets` as one page reads them with its pack (./hashed.ts `packFor`),
+ * which its scripts load in place of their own modules. */
+export let withPack = (assets: Assets, pack: Packing | null): Assets =>
+  pack && 'files' in pack && assets[IMPORTS]
+    ? { ...assets, [IMPORTS]: { ...assets[IMPORTS], pack } }
+    : assets
+
+// Where the page's pack (fingerprint.ts `Pack`) serves the script at
+// `path`, or null where it holds none: a file at the app's root, named.
+let packedAt = (mount: string, path: string, assets: Assets) => {
+  let pack = assets[IMPORTS]?.pack
+  let file = pack && Object.hasOwn(pack.entries, path) && pack.entries[path]
+  return file ? `${mount}${file}?v=${pack!.files[file]}` : null
+}
+
 let versioned = (
   mount: string,
   release: string,
@@ -61,9 +82,13 @@ let versioned = (
   let { path, url } = found
   let asset = Object.hasOwn(assets, decoded(path)) && assets[decoded(path)]
   // A compiled module loads at its own path, so what it imports as written
-  // resolves beside it, and the page's map names each (`imported`).
+  // resolves beside it, and the page's map names each (`imported`), unless
+  // the page's pack holds it.
   if (asset && asset.module) {
-    return `${mount}${path}?v=${asset.module}${url.hash}`
+    return `${
+      packedAt(mount, decoded(path), assets) ??
+        `${mount}${path}?v=${asset.module}`
+    }${url.hash}`
   }
   let sha = asset && asset.sha
   return `${mount}api/assets/${sha || release}/${path}${url.search}${url.hash}`
@@ -221,6 +246,57 @@ let resolved = (ref: string, base: string) => {
   return url.href.slice(url.origin.length)
 }
 
+// What a page's scripts load by address: each module script's `src`, and
+// what any script imports by address.
+let scriptRefs = (html: string) =>
+  [...html.matchAll(SCRIPT)].flatMap(([, attrs, body]) => {
+    let type = typeOf(attrs)
+    if (!SCRIPTS.has(type)) return []
+    let refs = [...body.matchAll(SPECIFIER)].map(([, , ref]) => ref)
+    let src = type == 'module' && attrOf(attrs, 'src')
+    return src ? [...refs, src] : refs
+  })
+
+/** The scripts of a release's compiled modules (fingerprint.ts
+ * `Asset.module`) a page loads by address, each by its path from the app's
+ * root: what a pack of the page's modules starts from (./hashed.ts
+ * `packFor`).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let assets = {
+ *   'main.ts': { sha: 'a', original: 'a', type: '', module: 'm' },
+ *   'x.ts': { sha: 'b', original: 'b', type: '', module: 'x' },
+ *   'plain.js': { sha: 'c', original: 'c', type: '' },
+ * }
+ * assertEquals(
+ *   pageRoots(
+ *     '<script type="module" src="./main.ts"></script>' +
+ *       '<script type="module">import "/box/x.ts"; import "./plain.js"</script>',
+ *     '/box/', '/box/', () => false, '/box/', assets,
+ *   ),
+ *   ['main.ts', 'x.ts'],
+ * )
+ * ```
+ */
+export let pageRoots = (
+  html: string,
+  mount: string,
+  bare: string,
+  reserved: (path: string) => boolean,
+  base: string,
+  assets: Assets,
+): string[] =>
+  [
+    ...new Set(
+      scriptRefs(html).flatMap((ref) => {
+        let path = localAsset(ref, mount, bare, reserved, base)?.path
+        let at = path && decoded(path)
+        return at && assets[at]?.module ? [at] : []
+      }),
+    ),
+  ].sort()
+
 let imported = (
   html: string,
   mount: string,
@@ -233,28 +309,22 @@ let imported = (
   assets: Assets,
 ) => {
   let imports: Record<string, string> = {}
-  let modules = false
-  for (let [, attrs, body] of html.matchAll(SCRIPT)) {
-    let type = typeOf(attrs)
-    modules ||= type == 'module'
-    if (!SCRIPTS.has(type)) continue
-    let refs = [...body.matchAll(SPECIFIER)].map(([, , ref]) => ref)
-    let src = type == 'module' && attrOf(attrs, 'src')
-    if (src) refs.push(src)
-    for (let ref of refs) {
-      let next = assetUrl(
-        ref,
-        mount,
-        bare,
-        release,
-        reserved,
-        base,
-        holds,
-        assets,
-      )
-      if (next == ref) continue
-      imports[resolved(ref, base)] = next
-    }
+  let modules = [...html.matchAll(SCRIPT)].some(([, attrs]) =>
+    typeOf(attrs) == 'module'
+  )
+  for (let ref of scriptRefs(html)) {
+    let next = assetUrl(
+      ref,
+      mount,
+      bare,
+      release,
+      reserved,
+      base,
+      holds,
+      assets,
+    )
+    if (next == ref) continue
+    imports[resolved(ref, base)] = next
   }
   // A release of compiled modules: each at its own path, named, and every
   // bare specifier its modules import at its package's module.
@@ -262,10 +332,13 @@ let imported = (
     if (path == IMPORTS) Object.assign(imports, asset.imports)
     else if (asset.module) {
       modules = true
-      imports[`${mount}${encoded(path)}`] = `${mount}${
-        encoded(path)
-      }?v=${asset.module}`
+      imports[`${mount}${encoded(path)}`] = packedAt(mount, path, assets) ??
+        `${mount}${encoded(path)}?v=${asset.module}`
     }
+  }
+  // A pack's files import each other as written, from the app's root.
+  for (let [file, name] of Object.entries(assets[IMPORTS]?.pack?.files ?? {})) {
+    imports[`${mount}${file}`] = `${mount}${file}?v=${name}`
   }
   if (modules) {
     imports[`${mount}api/assets/${release}/api/`] = `${mount}api/`
@@ -316,6 +389,18 @@ export let reached = (
   return [...seen]
 }
 
+// A pack's files by their addresses, and what each imports statically, as
+// `reached` walks them.
+let packGraph = (mount: string, { files, links }: Pack) => {
+  let href = (file: string) => `${mount}${file}?v=${files[file]}`
+  return Object.fromEntries(
+    Object.entries(links).map(([file, to]) => [
+      href(file),
+      to.map((t) => t.startsWith('./') ? href(t.slice(2)) : t),
+    ]),
+  )
+}
+
 let mapJson = (map: unknown) => JSON.stringify(map).replaceAll('<', '\\u003c')
 
 // Each module a page's module scripts reach in its release's graph
@@ -333,11 +418,15 @@ let reaches = (
 ) => {
   let graph = assets[IMPORTS]?.graph
   if (!graph) return ''
+  let pack = assets[IMPORTS]?.pack
+  if (pack) graph = { ...graph, ...packGraph(mount, pack) }
   let roots = [...html.matchAll(SCRIPT)].flatMap(([, attrs]) => {
     let src = typeOf(attrs) == 'module' && attrOf(attrs, 'src')
     let path = src && localAsset(src, mount, bare, reserved, base)?.path
     let at = path && decodeURIComponent(path)
-    return at && assets[at]?.module ? [`./${at}`] : []
+    return at && assets[at]?.module
+      ? [packedAt(mount, at, assets) ?? `./${at}`]
+      : []
   })
   return reached(graph, imports, roots).flatMap((node) => {
     if (roots.includes(node)) return []

@@ -17,6 +17,11 @@ import { parse } from 'es-module-lexer/js'
  * again. Raise it whenever the same source would compile to other bytes. */
 export let COMPILER = 1
 
+/** What a pack of an app's own modules makes (./pack.ts), as a number: a
+ * pack kept under another is made again. Raise it whenever the same modules
+ * would pack to other bytes. */
+export let PACKER = 1
+
 /** How a file compiles beyond what its path says: the package an app's JSX
  * is automatic from (`preact`, `react`), or classic `React.createElement`
  * where none. */

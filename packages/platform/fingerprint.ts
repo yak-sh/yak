@@ -45,8 +45,25 @@ export type Asset = {
   /** At `IMPORTS`: where the modules its server source reached are kept
    * together (./hashed.ts `serverModules`), which the next release reads. */
   server?: string
+  /** At `IMPORTS`, for one page: its modules packed (./hashed.ts
+   * `packFor`), which its scripts load in place of their own modules. */
+  pack?: Pack
 }
 export type Assets = Record<string, Asset>
+
+/** A page's modules packed after its release went live (@yaks/esbuild/pack):
+ * the file each of its scripts became, each file's compiled name, and what
+ * each imports statically, another file by `./<file>` or a bare specifier.
+ * Every file is served at the app's root with `?v=` naming it. */
+export type Pack = {
+  entries: Record<string, string>
+  files: Record<string, string>
+  links: Record<string, string[]>
+}
+
+/** A pack record: the pack, or why the page's modules are not packed, so no
+ * page asks again. */
+export type Packing = Pack | { refused: string }
 
 /** Where a release's assets say what its pages' import maps name for bare
  * specifiers (`Asset.imports`): a release's own file, never served. */

@@ -10,11 +10,13 @@ let kept = Deno.makeTempDirSync({ prefix: 'yaks-modules-' })
 afterAll(() => Deno.remove(kept, { recursive: true }))
 let modules = modulesOf(dir, kept)
 let reporter = () => Promise.resolve({ text: '', hash: '' })
-let get = (path: string) =>
-  fileAt(reader(dir), new Request(`http://host${path}`), reporter, modules)
+let get = (path: string, lent = modules) =>
+  fileAt(reader(dir), new Request(`http://host${path}`), reporter, lent)
+// The page as yaks.app serves it while its pack is not kept yet.
+let unpacked = { ...modules, pack: undefined }
 
 test('a page names each of its modules by its compiled name, and preloads what its first imports', async () => {
-  let page = await (await get('/')).text()
+  let page = await (await get('/', unpacked)).text()
   let map = JSON.parse(
     /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
   ).imports
@@ -47,4 +49,19 @@ test('a module worker loads at its own address as linked, since no map reaches i
   let lib = /from '\.(\/lib\/n\.ts\?v=[a-f0-9]{64})'/.exec(grow)
   ok(lib, grow)
   equal(await (await get(lib![1])).text(), 'export let n = 1\n')
+})
+
+test('a packed page loads its own modules as one file, which reads its worker at its own address', async () => {
+  let page = await (await get('/')).text()
+  let map = JSON.parse(
+    /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+  ).imports
+  let main = map['/main.ts']
+  match(main, /^\/pack-0\.js\?v=[a-f0-9]{64}$/)
+  ok(page.includes(`src="${main}"`), page)
+  ok(!page.includes('modulepreload'), page)
+  let packed = await (await get(main)).text()
+  ok(packed.includes('n = 1') && !packed.includes('./lib/n.ts'), packed)
+  // Its worker's URL is the worker's own address, beside the page.
+  ok(packed.includes('new URL("./main.ts", import.meta.url)'), packed)
 })

@@ -26,6 +26,7 @@
 // for the walk that plans a compile, and for code mode's scripts.
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
+import type { Assets } from '@yaks/platform/fingerprint'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
 import { type KeptPackage, Unexported } from '@yaks/esbuild/file'
@@ -33,11 +34,16 @@ import {
   bareIn,
   type Hashed,
   hashedModules as hashed,
+  keptPack,
   type Modules,
   packageEntries as packaged,
+  packFor,
+  type Packing,
+  packKey,
   type Pinned,
   serverModules as uploaded,
   subpathsOf,
+  Unpacked,
 } from '@yaks/platform/hashed'
 import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
@@ -353,8 +359,84 @@ export let compiling = (env: Env): Modules => ({
     return compiled
   },
   catalog: () => catalogOf(env),
+  bundle: async (pack) => {
+    let r = await env.ESBUILD!.fetch(
+      new Request('https://esbuild.invalid/', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-yak-compiler-job': '1',
+        },
+        body: JSON.stringify({ pack }),
+      }),
+    )
+    // The same modules never pack: the compiler says why, and no page asks
+    // again.
+    if (r.status == 422) throw new Unpacked(await r.text())
+    if (!r.ok) {
+      throw new Error(
+        `yak-esbuild ${r.status} packing ${pack.roots.join(', ')}: ${
+          (await r.text()).slice(0, 400)
+        }`,
+      )
+    }
+    return await r.json()
+  },
   origin: url(env),
 })
+
+// Each page pack record this isolate has read, by key: a record never
+// changes. A key the bucket had no record for, and that was packed from
+// here, is kept in `unpacked` with when; pages ask again after `AGAIN`, by
+// when a pack begun anywhere is usually kept.
+let packs = new Map<string, Packing>()
+let unpacked = new Map<string, number>()
+let AGAIN = 30_000
+let KEPT = 512
+
+let bounded = <V>(map: Map<string, V>) => {
+  for (let old of map.keys()) {
+    if (map.size <= KEPT) break
+    map.delete(old)
+  }
+}
+
+/** The pack of a page's modules from `roots` (@yaks/platform/hashed
+ * `packFor`), where one is kept. A page whose pack is not kept yet loads its
+ * modules, and its pack is made behind it, once per isolate in `AGAIN`: a
+ * release goes live on its modules and switches to its pack once kept. */
+export let pagePack = async (
+  env: Env,
+  roots: string[],
+  assets: Assets,
+): Promise<Packing | null> => {
+  if (!env.ESBUILD) return null
+  let key = await packKey(roots, assets)
+  let kept = packs.get(key)
+  if (kept) return kept
+  let began = unpacked.get(key)
+  if (began != null && Date.now() - began < AGAIN) return null
+  unpacked.set(key, Date.now())
+  bounded(unpacked)
+  let modules = compiling(env)
+  let got = await keptPack(modules, key)
+  let keep = (pack: Packing | null) => {
+    if (!pack) return
+    packs.set(key, pack)
+    bounded(packs)
+    unpacked.delete(key)
+  }
+  if (got) {
+    keep(got)
+    return got
+  }
+  background(
+    packFor(modules, roots, assets).then(keep).catch((e) =>
+      caught(e, { request: 'esbuild pack' })
+    ),
+  )
+  return null
+}
 
 /** A package version's entries, compiled once for the platform by the
  * compiler's container the first time anything names it (D-499). */

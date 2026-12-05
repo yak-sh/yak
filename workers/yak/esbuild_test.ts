@@ -32,9 +32,11 @@ import {
   compiling,
   hashedModules,
   packageEntries,
+  pagePack,
   writeResources,
 } from './esbuild.ts'
-import { compiledModules, type Hashed } from '@yaks/platform/hashed'
+import { compiledModules, type Hashed, PACKS } from '@yaks/platform/hashed'
+import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { r2Objects } from './lib/objects.ts'
 import type { Env } from './env.ts'
 import { ADA, seeded, visit } from './serving-data-probe.ts'
@@ -1642,4 +1644,70 @@ test('a hashed server source uploads its modules compiled one by one, with no co
   )
   assert((await (form.get('__yak_entry.js') as File).text())
     .includes(`from "./worker.ts"`))
+})
+
+// A page of one module, `name`, whose compiler packs as `answer` says, and
+// when its pack record is kept.
+let packing = async (name: string, answer: () => Response) => {
+  let jobs: unknown[] = []
+  let p = platform('a probe secret', {
+    ESBUILD: {
+      fetch: async (
+        req: Request,
+      ) => (jobs.push((await req.json()).pack), answer()),
+      strip,
+      compiled,
+    },
+  } as Partial<Env>, catalog)
+  await r2Objects(p.env.BLOBS).put(
+    `${APP_MODULES}${name}.js`,
+    new TextEncoder().encode('export {}'),
+  )
+  let a = { sha: '', original: '', type: '' }
+  let assets: Assets = {
+    'main.ts': { ...a, module: name },
+    [IMPORTS]: { ...a, imports: {}, graph: { './main.ts': [] } },
+  }
+  let put = p.env.BLOBS.put.bind(p.env.BLOBS)
+  let kept = new Promise<void>((done) => {
+    p.env.BLOBS.put = (async (...args: Parameters<typeof put>) => {
+      let got = await put(...args)
+      if (args[0].startsWith(PACKS)) setTimeout(done)
+      return got
+    }) as typeof put
+  })
+  let page = () => pagePack(p.env, ['main.ts'], assets)
+  return { jobs, kept, page }
+}
+
+test('a page loads its modules until its pack is kept, made once behind it', async () => {
+  let { jobs, kept, page } = await packing('d'.repeat(64), () =>
+    Response.json({
+      entries: { 'main.ts': 'pack-0.js' },
+      files: { 'pack-0.js': 'export {}' },
+      links: { 'pack-0.js': [] },
+    }))
+  assertEquals([await page(), await page()], [null, null])
+  await kept
+  let pack = await page()
+  assertEquals(pack && 'entries' in pack && pack.entries, {
+    'main.ts': 'pack-0.js',
+  })
+  assertEquals(jobs, [{
+    roots: ['main.ts'],
+    modules: { 'main.ts': 'export {}' },
+  }])
+})
+
+test('modules the compiler will not pack are kept as refused, and never asked again', async () => {
+  let { jobs, kept, page } = await packing(
+    'e'.repeat(64),
+    () => new Response('main.ts imports a module it computes', { status: 422 }),
+  )
+  await page()
+  await kept
+  assertEquals(await page(), {
+    refused: 'main.ts imports a module it computes',
+  })
+  assertEquals(jobs.length, 1)
 })

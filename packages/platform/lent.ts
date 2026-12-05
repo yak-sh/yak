@@ -7,6 +7,7 @@ import type { Bound, Bundle, Graph, Plugin } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
 import type { PdfMetadata } from './documents.ts'
 import type { Hashed } from './hashed.ts'
+import type { Assets, Packing } from './fingerprint.ts'
 import type { Kept } from '@yaks/esbuild/file'
 
 export type Lent = {
@@ -42,6 +43,9 @@ export type Lent = {
   modules?: {
     hashed: () => Promise<Hashed | null>
     store: Pick<Kept, 'read'>
+    /** the pack of a page's modules from its roots (./hashed.ts
+     * `packFor`), where the host packs */
+    pack?: (roots: string[], assets: Assets) => Promise<Packing | null>
   }
   /** the graph this package's own effects write the store's bookkeeping
    * through, the host's own where it lends none */

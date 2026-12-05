@@ -45,6 +45,7 @@ import {
 } from './platform.ts'
 import { packageKey, packageName, Unexported } from './file.ts'
 import { type Compiled, packageModules } from './package.ts'
+import { type PackJob, packModules, Unpackable } from './pack.ts'
 import { valid } from 'semver'
 export type { Catalog, Toolkit } from './platform.ts'
 export { Stopped } from './bundle.ts'
@@ -541,8 +542,9 @@ export let serving = (
 async (req) => {
   if (req.method != 'POST') return new Response('POST a job', { status: 405 })
   let began = performance.now()
-  let job = await req.json() as Job | PackageJob
+  let job = await req.json() as Job | PackageJob | PackJob
   if ('package' in job) return await packageAnswer(job, shelves)
+  if ('pack' in job) return await packAnswer(job)
   let { ask, catalog, origin, shared } = job
   let parsed = performance.now() - began
   try {
@@ -586,6 +588,22 @@ let packageAnswer = async (job: PackageJob, shelves?: Shelves) => {
       return new Response(e.message, { status: 404 })
     }
     return new Response(said(e).join('\n'), { status: 422 })
+  }
+}
+
+// A pack job's answer (./pack.ts): the pack, or why the modules are not
+// packed, with 422.
+let packAnswer = async (job: PackJob) => {
+  try {
+    return Response.json(await packModules(job.pack))
+  } catch (e) {
+    if (e instanceof Stopped) {
+      return new Response(e.message, { status: REPLACED })
+    }
+    if (e instanceof Unpackable) {
+      return new Response(e.message, { status: 422 })
+    }
+    throw e
   }
 }
 

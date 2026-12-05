@@ -1,8 +1,14 @@
 import { decodeHTMLAttribute } from 'entities'
 import { mode, reads } from '@yaks/member'
-import { assetLoads, assetMaps, assetUrl } from './asset-url.ts'
+import {
+  assetLoads,
+  assetMaps,
+  assetUrl,
+  pageRoots,
+  withPack,
+} from './asset-url.ts'
 import { releaseId } from './versions.ts'
-import type { Assets } from './fingerprint.ts'
+import { type Assets, IMPORTS, type Packing } from './fingerprint.ts'
 import { type Host, url as hostUrl } from './host.ts'
 import { APP, type Preview } from './link-preview.ts'
 import { previewed } from './preview-html.ts'
@@ -40,6 +46,9 @@ type PageHost = Host & {
   ): Promise<PageHref>
   failed(error: unknown): void
   share?: Parameters<typeof pageScript>[5]
+  /** The pack of a page's modules (./hashed.ts `packFor`) from its roots,
+   * where one is kept; a host that keeps none yet may start one. */
+  pack?(roots: string[], assets: Assets): Promise<Packing | null>
 }
 
 let local = (app: PageApp) => app.scope == 'store' || sandboxed(app)
@@ -142,6 +151,27 @@ export let reported = async (
     .transform(page)
 }
 
+// A page's assets with the pack of its modules, where its host keeps one:
+// its scripts load the pack's files in place of their own modules. A pack
+// that could not be read leaves the page on its modules.
+let packed = async (
+  env: PageHost,
+  html: string,
+  at: string,
+  bare: string,
+  base: string,
+  assets: Assets,
+) => {
+  if (!env.pack || !assets[IMPORTS]?.graph || hasBase(html)) return assets
+  let roots = pageRoots(html, at, bare, platformPath, base, assets)
+  if (!roots.length) return assets
+  let pack = await env.pack(roots, assets).catch((e) => {
+    env.failed(e)
+    return null
+  })
+  return withPack(assets, pack)
+}
+
 // A page revalidates, while its local loads can keep their own bytes.
 export let mapped = (
   html: string,
@@ -206,7 +236,14 @@ export let weavePage = async (
   if (readPartial && /data-include/i.test(original)) {
     original = await included(new Response(original), readPartial).text()
   }
-  let assets = await env.releaseAssets(app.source)
+  let assets = await packed(
+    env,
+    original,
+    at,
+    bare,
+    base,
+    await env.releaseAssets(app.source),
+  )
   let links = /\.html/i.test(original)
     ? await env.pageLinks(
       linkSource,

@@ -51,6 +51,9 @@ export type Options = {
   /** Also answer the module graph the build read, as `Built.inputs`, and
    * each emitted file's exports, as `Built.exports`. */
   graph?: boolean
+  /** How every file is read, whatever its extension says: `js` for files
+   * already compiled from their TypeScript and JSX. */
+  loader?: esbuild.Loader
 }
 
 /** One file a build read: whether esbuild read it as an ES module or as
@@ -236,7 +239,7 @@ let loader = (path: string): esbuild.Loader =>
 
 let virtual = (
   files: Source,
-  { external, alias, packages, moved, node = false }: Options,
+  { external, alias, packages, moved, node = false, loader: every }: Options,
 ): esbuild.Plugin => ({
   name: 'virtual-fs',
   setup(build) {
@@ -299,7 +302,7 @@ let virtual = (
       }
       return {
         contents,
-        loader: args.with.type == 'text' ? 'text' : loader(path),
+        loader: args.with.type == 'text' ? 'text' : every ?? loader(path),
         resolveDir: path.slice(0, Math.max(0, path.lastIndexOf('/'))),
       }
     })

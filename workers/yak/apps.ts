@@ -1064,6 +1064,8 @@ let pageHost = (env: Env) => ({
   reporter: () => siteAsset(env, 'report.js'),
   client,
   releaseAssets: (source?: string | null) => releaseAssets(env, source),
+  pack: async (roots: string[], assets: Assets) =>
+    (await import('./esbuild.ts')).pagePack(env, roots, assets),
   pageLinks: (
     source: string | null | undefined,
     at: string,

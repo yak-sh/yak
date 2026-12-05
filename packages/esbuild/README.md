@@ -110,6 +110,23 @@ The record also says what each module imports statically (`links`), and
 in one graph by address, which a page walks to preload every module it reaches
 beside its first (@yaks/platform/asset-url `reached`).
 
+## Packs
+
+A page of hundreds of an app's own modules loads slower than the same app
+bundled: each module is a request at the host's door. `./pack`'s
+`packModules({roots, modules})` packs what a page's roots reach, by import or
+literal `import()`, from the modules as compiled, with native esbuild: one file
+a root and chunks the roots share. Bare specifiers stay bare for the page's map,
+so packages stay the platform's modules. Every file it writes is served at the
+app's root, so an import the pack does not hold is written by its path from
+there, and a module's `import.meta.url` is its own address, as when it loaded
+alone. A module that computes what it imports, reads `import.meta` beyond its
+URL, or that esbuild refuses throws `Unpackable`, and its page keeps its
+modules. A host posts `{pack}` to the container's server, which answers the
+`Packed` or 422. `PACKER` (`./file`) is the packer's version, raised when the
+same modules would pack to other bytes. @yaks/platform/hashed `packFor` keeps a
+pack, after the release is live, never before.
+
 ## Linked modules
 
 A page's import map reaches neither a module worker nor a Worker's upload, so

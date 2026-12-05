@@ -10,6 +10,7 @@
     "./strip": "./strip.ts",
     "./file": "./file.ts",
     "./link": "./link.ts",
+    "./pack": "./pack.ts",
     "./dependencies": "./dependencies.ts"
   },
   "license": "Apache-2.0",

@@ -27,7 +27,7 @@ import {
   MODULES_AT,
   servedModule,
 } from '@yaks/esbuild/file'
-import { assetMaps, assetUrl } from './asset-url.ts'
+import { assetMaps, assetUrl, pageRoots, withPack } from './asset-url.ts'
 import type { Assets } from './fingerprint.ts'
 import { hashedAssets } from './hashed.ts'
 import type { Route } from '@yaks/api/routed'
@@ -135,10 +135,17 @@ let answer = async (
   reporter: () => Promise<Script>,
   status = 200,
   modules?: () => Promise<Assets | undefined>,
+  pack?: NonNullable<Lent['modules']>['pack'],
 ) => {
   let type = mimeOf(path)
   let page = type.startsWith('text/html')
+  let html = page ? new TextDecoder().decode(file.bytes) : ''
   let assets = page ? await modules?.() : undefined
+  if (assets && pack) {
+    let base = baseOf(AT, path, false)
+    let roots = pageRoots(html, AT, AT, () => false, base, assets)
+    if (roots.length) assets = withPack(assets, await pack(roots, assets))
+  }
   let etag = `"${file.version}${await tagOf(assets)}"`
   let headers = { etag, 'cache-control': 'no-cache' }
   if (status == 200 && req.headers.get('if-none-match') == etag) {
@@ -146,7 +153,7 @@ let answer = async (
   }
   let body = page
     ? dressed(
-      new TextDecoder().decode(file.bytes),
+      html,
       path,
       await reporter(),
       assets,
@@ -228,7 +235,15 @@ export let fileAt = async (
   if (move && !await file(root + clean)) {
     return new Response(null, { status: 308, headers: { location: move } })
   }
-  return answer(req, found.file, found.path, reporter, found.status, assets)
+  return answer(
+    req,
+    found.file,
+    found.path,
+    reporter,
+    found.status,
+    assets,
+    modules?.pack,
+  )
 }
 
 // The reporter, read once; a read that failed is asked again by the next

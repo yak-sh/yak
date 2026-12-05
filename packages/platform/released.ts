@@ -40,7 +40,15 @@ import { appConfig } from './config.ts'
 import { resolved } from './facets.ts'
 import { bare, lends } from './lent.ts'
 import { appDocs, manifest, owned, owns, VOCABS } from './manifest.ts'
-import { type Hashed, hashedModules, type Modules } from './hashed.ts'
+import {
+  type Hashed,
+  hashedModules,
+  keptPack,
+  type Modules,
+  packFor,
+  packKey,
+  Unpacked,
+} from './hashed.ts'
 import { script } from './files.ts'
 import { LOCK } from './versions.ts'
 import { addressOf } from '@yaks/esbuild/file'
@@ -210,11 +218,22 @@ export let modulesOf = (
       catalogs ??= catalog
         ? disk.readTextFile(catalog).then(JSON.parse)
         : Promise.resolve({}),
+    bundle: async (job) => {
+      let { packModules, Unpackable } = await import('@yaks/esbuild/pack')
+      return await packModules(job).catch((e) => {
+        throw e instanceof Unpackable ? new Unpacked(e.message) : e
+      })
+    },
     origin: '',
   }
   let previous: Hashed | null = null
   return {
     store,
+    // A page here waits for its pack the first time: nothing is live before
+    // it is asked for.
+    pack: async (roots, assets) =>
+      await keptPack(modules, await packKey(roots, assets)) ??
+        await packFor(modules, roots, assets),
     hashed: async () => {
       let files = await sourcesIn(dir)
       let pkg = files['package.json'] &&

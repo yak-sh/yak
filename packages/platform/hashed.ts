@@ -23,6 +23,7 @@ import {
   MODULES,
   packageKey,
   packageLinks,
+  PACKER,
   scriptLinks,
   Unexported,
 } from '@yaks/esbuild/file'
@@ -32,8 +33,10 @@ import {
   serverUpload,
   type Upload,
 } from '@yaks/esbuild/link'
+import type { Packed, PackJob } from '@yaks/esbuild/pack'
 import { reached } from './asset-url.ts'
-import { type Assets, IMPORTS } from './fingerprint.ts'
+import { type Assets, IMPORTS, type Packing } from './fingerprint.ts'
+export type { Pack, Packing } from './fingerprint.ts'
 import { script } from './files.ts'
 import { type Files, LOCK, own } from './versions.ts'
 
@@ -52,6 +55,10 @@ export type Modules = {
   ) => Promise<KeptPackage & { modules: Record<string, string> }>
   /** the toolkit packages this host compiles @yaks dependencies from */
   catalog: () => Promise<Catalog>
+  /** a page's modules packed (@yaks/esbuild/pack `packModules`, or a host
+   * that runs it); none where the host packs nothing. Throws `Unpacked`
+   * for modules a pack would not load as they load alone. */
+  bundle?: (job: PackJob['pack']) => Promise<Packed>
   /** where the host serves what it keeps (`MODULES_AT` under it): the
    * platform's one origin, or nothing for addresses on the page's own */
   origin: string
@@ -91,7 +98,7 @@ let moduleKey = (node: string, name: string) =>
 let decoded = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 // A kept module's compiled text, by key.
-let textAt = async (modules: Modules, key: string) => {
+let textAt = async (modules: { store: Kept }, key: string) => {
   let bytes = await modules.store.read(key)
   if (!bytes) throw new Error(`compiled module ${key} is missing`)
   return decoded(bytes)
@@ -500,4 +507,125 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     ...server ? { server } : {},
   }
   return assets
+}
+
+/** Where a page's packs are kept, each record by its key (`packKey`). */
+export let PACKS = 'packs/'
+
+/** Modules a pack would not load as they load alone (@yaks/esbuild/pack
+ * `Unpackable`), as a host's packer answers it. */
+export class Unpacked extends Error {
+  override name = 'Unpacked'
+}
+
+/** What a page's pack is kept under: its roots, every module of its release
+ * by its path and compiled name, and the packer's version. The same page of
+ * the same modules is the same pack in any release.
+ *
+ * ```ts
+ * import { assertEquals, assertNotEquals } from '@std/assert'
+ * let image = { sha: '', original: '', type: '' }
+ * let a = { ...image, module: 'm1' }
+ * let assets = { 'main.ts': a, 'x.ts': { ...a, module: 'm2' } }
+ * let key = await packKey(['main.ts'], assets)
+ * assertEquals(key, await packKey(['main.ts'], { ...assets, 'i.png': image }))
+ * assertNotEquals(key, await packKey(['main.ts'], { ...assets, 'x.ts': a }))
+ * assertNotEquals(key, await packKey(['x.ts'], assets))
+ * ```
+ */
+export let packKey = (roots: string[], assets: Assets): Promise<string> =>
+  addressOf(JSON.stringify([
+    PACKER,
+    [...roots].sort(),
+    Object.entries(assets).flatMap(([path, { module }]) =>
+      module ? [[path, module]] : []
+    ).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
+  ]))
+
+/** The pack record kept under `key`, or null where none is yet. */
+export let keptPack = async (
+  modules: { store: Kept },
+  key: string,
+): Promise<Packing | null> => {
+  let bytes = await modules.store.read(`${PACKS}${key}.json`)
+  return bytes ? JSON.parse(decoded(bytes)) : null
+}
+
+/** Pack the modules a page loads from `roots` in its release's `assets`
+ * (@yaks/esbuild/pack), keep each file the pack makes under its own name,
+ * as an app's compiled module is kept, and the record last, under
+ * `packKey`. A page reads the record (`keptPack`) and loads its pack once one
+ * is kept; a host packs after its release is live, never before. Null where
+ * the host packs nothing.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let kept = new Map<string, Uint8Array>()
+ * let text = (s: string) => new TextEncoder().encode(s)
+ * kept.set('app-modules/m.js', text("import './n.ts'"))
+ * kept.set('app-modules/n.js', text('export let n = 1'))
+ * let modules = {
+ *   store: {
+ *     read: async (key: string) => kept.get(key) ?? null,
+ *     put: async (key: string, bytes: Uint8Array) => void kept.set(key, bytes),
+ *   },
+ *   bundle: async ({ roots, modules }: { roots: string[], modules: Record<string, string> }) => ({
+ *     entries: { [roots[0]]: 'pack-0.js' },
+ *     files: { 'pack-0.js': Object.values(modules).join('\n') },
+ *     links: { 'pack-0.js': [] },
+ *   }),
+ * }
+ * let a = { sha: '', original: '', type: '' }
+ * let assets = { 'main.ts': { ...a, module: 'm' }, 'n.ts': { ...a, module: 'n' } }
+ * let pack = await packFor(modules, ['main.ts'], assets)
+ * assertEquals(await keptPack(modules, await packKey(['main.ts'], assets)), pack)
+ * let file = pack && 'files' in pack ? pack.files['pack-0.js'] : ''
+ * assertEquals(kept.has(`app-modules/${file}.js`), true)
+ * ```
+ */
+export let packFor = async (
+  modules: { store: Kept; bundle?: Modules['bundle'] },
+  roots: string[],
+  assets: Assets,
+): Promise<Packing | null> => {
+  if (!modules.bundle) return null
+  let key = await packKey(roots, assets)
+  let texts = Object.fromEntries(
+    await Promise.all(
+      Object.entries(assets).flatMap(([path, { module }]) =>
+        module
+          ? [
+            textAt(modules, `${APP_MODULES}${module}.js`).then((
+              text,
+            ) => [path, text] as const),
+          ]
+          : []
+      ),
+    ),
+  )
+  let record: Packing
+  try {
+    let packed = await modules.bundle({ roots, modules: texts })
+    let files = Object.fromEntries(
+      await Promise.all(
+        Object.entries(packed.files).map(async ([file, text]) => {
+          let name = await addressOf(text)
+          await modules.store.put(
+            `${APP_MODULES}${name}.js`,
+            new TextEncoder().encode(text),
+          )
+          return [file, name] as const
+        }),
+      ),
+    )
+    record = { entries: packed.entries, files, links: packed.links }
+  } catch (e) {
+    if (!(e instanceof Unpacked)) throw e
+    record = { refused: e.message }
+  }
+  await modules.store.put(
+    `${PACKS}${key}.json`,
+    new TextEncoder().encode(JSON.stringify(record)),
+  )
+  return record
 }
