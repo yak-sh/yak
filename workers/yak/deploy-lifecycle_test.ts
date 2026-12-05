@@ -8,6 +8,7 @@ import { type Door, doorOf, type Namespace } from '@yaks/durable-object/door'
 import type { Env } from './env.ts'
 import { ran, workerBreak } from './dispatch.ts'
 import { declared, owned } from './directory-fixture.ts'
+import { declarationOf } from './declaration.ts'
 import { driver } from '@yaks/durable-object'
 import { lifecycleStores } from './app-lifecycle-probe.ts'
 import { durable } from './store-state-probe.ts'
@@ -513,6 +514,21 @@ test('a release made again while its app goes to the trash reads the serving wor
   }
   await recompileRelease({ ...f.ctx, dir }, space, app)
   assertEquals((await f.dir.app(space, 'recipes'))!.version, 1)
+})
+
+// A release telling the store the same words names the serving declaration,
+// which is kept under each release's own source (declaration.ts `name`).
+test('releases that carry the same words each keep a readable declaration', async () => {
+  await using scenario = platform('carried-words')
+  let f = await fixture(scenario.env, scenario.dir)
+  for (let text of ['one', 'two', 'three']) {
+    await f.write(text)
+    await call(f.ctx, 'app_deploy', f.args)
+  }
+  let space = (await f.dir.space('ada'))!
+  let app = (await f.dir.app(space, 'recipes'))!
+  assertEquals(app.version, 3)
+  assertEquals((await declarationOf(scenario.env, space, app)).tools, {})
 })
 
 test('rollback admits a kept declaration again without changing its version or files', () => {
