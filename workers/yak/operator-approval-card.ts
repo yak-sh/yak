@@ -29,15 +29,40 @@ export let asking = (a: Pick<Approval, 'person' | 'say'>, space: string) => ({
 
 /** How an approval already answered was answered, as a later press of it
  * says: by anyone, on any card, link or message. */
-export type Was = 'approved' | 'declined' | 'withdrawn' | 'answering'
+export type Was =
+  | 'approved'
+  | 'declined'
+  | 'withdrawn'
+  | 'settled'
+  | 'answering'
 
 /** The line a later press of an answered approval says of it. */
 export let WAS: Record<Was, string> = {
   approved: 'It was approved already.',
   declined: 'It was declined already. Nothing was done.',
   withdrawn: 'It was withdrawn. Nothing was done.',
+  settled: 'It no longer waits. Nothing was done.',
   answering: 'It is being answered now.',
 }
+
+/** Why an approval nobody answered no longer waits: what it acts on is
+ * settled, so it leaves Updates, and a press of it says this
+ * (`cancelled.reason`, operator-approvals.ts `settling`). */
+export let SETTLED = {
+  /** the Operator asked for the same act again, in a newer approval */
+  again: 'It was asked for again, and the newer request is the one to ' +
+    'answer. Nothing was done.',
+  /** the run that asked for it stopped before it was answered */
+  ended: 'The work that asked for it stopped before it was answered. ' +
+    'Nothing was done. Ask again if you still want it.',
+  /** it lapsed unanswered while approvals still did */
+  lapsed: 'It waited too long and lapsed. Nothing was done. Ask again if ' +
+    'you still want it.',
+}
+
+/** Why `row`, an approval, was settled unanswered, where it was. */
+export let settledWhy = (row: Bundle): string | undefined =>
+  (row.cancelled as { reason?: string } | undefined)?.reason || undefined
 
 /** How `rows` (an approval's row, then the decisions asking others) were
  * answered. */
@@ -45,7 +70,7 @@ export let wasOf = (rows: Bundle[]): Was => {
   let [row] = rows
   if (row.verified) return 'approved'
   if (row.declined) return 'declined'
-  if (row.cancelled) return 'withdrawn'
+  if (row.cancelled) return settledWhy(row) ? 'settled' : 'withdrawn'
   let choice = rows.map((b) => (b.decided as { choice?: string })?.choice)
     .find(Boolean)
   return choice == CHOICE.approve
@@ -99,6 +124,10 @@ let sorted = (v: unknown): string =>
     }}`
     : JSON.stringify(v ?? null)
 
+/** Whether `a` and `b` ask the same act of the same person. */
+export let sameAct = (a: Approval, b: Approval) =>
+  sorted([a.person, a.tool, a.args]) == sorted([b.person, b.tool, b.args])
+
 /** The act a link is bound to: everything its row says, in 128 bits,
  * which the seal's mac keeps anyone from choosing. */
 export let digestOf = (a: Approval) =>
@@ -113,6 +142,7 @@ let CARD = {
   approved: 'Approved.',
   approving: 'Approved in your Updates. Carrying it out…',
   declined: 'Declined. Nothing was done.',
+  withdrawn: WAS.withdrawn,
   others: 'Waiting for someone whose role allows it to approve it.',
 }
 
@@ -129,6 +159,8 @@ export let approvalCard = (b: Bundle) => {
     ? 'declined'
     : choice
     ? 'approving'
+    : b.cancelled
+    ? 'withdrawn'
     : approversOf(a).includes(a.person)
     ? 'waiting'
     : 'others'
@@ -140,7 +172,11 @@ export let approvalCard = (b: Bundle) => {
       'data-state': state,
     },
     h(Card.Head, null, h(Card.Title, null, `${a.say}?`)),
-    h(Card.Sub, { role: 'status', 'data-approval-status': '' }, CARD[state]),
+    h(
+      Card.Sub,
+      { role: 'status', 'data-approval-status': '' },
+      (b.cancelled && settledWhy(b)) || CARD[state],
+    ),
     state == 'waiting'
       ? h(
         Card.Actions,

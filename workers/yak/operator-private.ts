@@ -37,7 +37,7 @@ let standing = (s: Standing, who?: string | null): string => {
     case 'declined':
       return `Declined: ${say}. Nothing was done.`
     case 'used':
-      return `${say}? ${WAS[s.was ?? 'answering']}`
+      return `${say}? ${s.said ?? WAS[s.was ?? 'answering']}`
     case 'failed':
       return `${say}: it did not go through. ${s.said ?? ''}`.trim()
     case 'forbidden':

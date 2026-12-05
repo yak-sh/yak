@@ -35,6 +35,7 @@ import {
 
 export type { Place, Shown, Update }
 import { refuse } from './tool.ts'
+import type { Approval } from './operator-approval-card.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Env } from './env.ts'
 import type { Role, Space } from './directory.ts'
@@ -419,9 +420,35 @@ export let updatesOf = async (
   }
 }
 
+// Of `rows`, the approvals, and the decisions asking others about one, that
+// nobody answered and whose run stopped first: settled, they ask nothing
+// now (operator-approvals.ts `runEnded`), and a press settles them for good.
+let endedOf = async (store: Store, rows: (Bundle | undefined)[]) => {
+  let asked = rows.filter((b): b is Bundle =>
+    !!b && !b.decided && !b.cancelled &&
+    !!(b.operator_approval || b.approval_ask)
+  )
+  if (!asked.length) return new Set<string>()
+  let { runEnded } = await import('./operator-approvals.ts')
+  let of = (b: Bundle) =>
+    String(comp(b, 'approval_ask')?.approval ?? b.entity.eid)
+  let approvals = new Map(
+    (await store.g.get([...new Set(asked.map(of))])).map((b) => [
+      b.entity.eid,
+      b,
+    ]),
+  )
+  let ended = await Promise.all(asked.map(async (b) => {
+    let a = approvals.get(of(b))
+    return !!a?.operator_approval && !a.verified && !a.declined &&
+      await runEnded(store.g, a.operator_approval as Approval)
+  }))
+  return new Set(asked.filter((_, i) => ended[i]).map((b) => b.entity.eid))
+}
+
 // The person's Updates as their page lists them, newest first with what
-// needs them ahead, and what each tells of. Reports stay out of Updates,
-// including the archive and search.
+// needs them ahead, and what each tells of. Reports and approvals whose run
+// stopped stay out of Updates, including the archive and search.
 let keptOf = async (
   store: Store,
   person: string,
@@ -440,8 +467,13 @@ let keptOf = async (
     )
     : live
   let held = matching.map(({ row }) => row)
-  let reports = await reportsOf(store, held, abouts)
-  let kept = matching.filter(({ t }) => !reports.has(t.eid))
+  let [reports, ended] = await Promise.all([
+    reportsOf(store, held, abouts),
+    endedOf(store, held),
+  ])
+  let kept = matching.filter(({ t }) =>
+    !reports.has(t.eid) && !ended.has(t.eid)
+  )
   kept.sort((a, b) =>
     +(b.t.lane == 'Needs you') - +(a.t.lane == 'Needs you') ||
     b.t.at.localeCompare(a.t.at)

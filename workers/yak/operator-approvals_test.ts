@@ -22,6 +22,7 @@ import {
   type At,
   confirming,
   digestOf,
+  SETTLED,
   type Turn,
   waiting,
 } from './operator-approvals.ts'
@@ -494,6 +495,56 @@ test('an approval answered on its card or link leaves their Updates; one unanswe
   await asking({ chat: true }).run({ email: 'al@x.com' })
   let waits = 'Add al@x.com to the space as an editor?'
   equal((await needing()).includes(waits), true)
+})
+
+test('asked for the same act again, the older approval is settled: it leaves Updates, and a press says why', async () => {
+  await asking({ chat: true }).run({ email: 'kit@x.com' })
+  let first = await newest()
+  await asking({ chat: true }).run({ email: 'kit@x.com' })
+  let digest = digestOf(first.operator_approval as Approval)
+  let say = 'Add kit@x.com to the space as an editor?'
+  equal((await needing()).filter((w) => w == say).length, 1)
+  ran.length = 0
+  let got = await press(first.entity.eid, digest, {
+    own: true,
+    press: true,
+    who: person,
+  })
+  equal([got.state, got.said], ['used', SETTLED.again])
+  equal(ran, [])
+  ;[first] = await store.g.get([first.entity.eid])
+  let card = renderToString(approvalCard(first))
+  equal([card.includes(SETTLED.again), card.includes('Approve')], [true, false])
+})
+
+test('an approval whose run stopped before it was answered leaves Updates, and a press says so', async () => {
+  let helper = crypto.randomUUID()
+  await store.g.apply([
+    { entity: { eid: helper }, session: {}, spawned: { parent: session } },
+  ], { trusted: true })
+  await asking({ chat: true, session: helper }).run({ email: 'rue@x.com' })
+  let say = 'Add rue@x.com to the space as an editor?'
+  equal((await needing()).includes(say), true)
+  await store.g.apply([
+    {
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: helper, seq: 1 },
+      stop: {},
+    },
+  ], { trusted: true })
+  equal((await needing()).includes(say), false)
+  let row = await newest()
+  ran.length = 0
+  let got = await press(
+    row.entity.eid,
+    digestOf(row.operator_approval as Approval),
+    {
+      own: true,
+      press: true,
+      who: person,
+    },
+  )
+  equal([got.state, got.said, ran], ['used', SETTLED.ended, []])
 })
 
 // Two owners beside the person, who may answer what the person's role does

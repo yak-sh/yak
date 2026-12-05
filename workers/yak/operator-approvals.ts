@@ -48,7 +48,10 @@
 // - Approve spends it (`verified` on the row, before the act runs), then
 //   runs the call through the person's own tools as they stand now.
 //   Decline spends it too (`declined`), and runs nothing.
-// - It never lapses: it waits until it is answered, anywhere.
+// - It never lapses: it waits until it is answered, anywhere, or until
+//   what it acts on is settled (`SETTLED`): the Operator asks for the same
+//   act again, or the run that asked it stopped. Settled, it leaves
+//   Updates, and a press says why.
 // - A second press runs nothing and says how it was answered.
 // - A row whose act changed after the text went out no longer matches the
 //   digest, and its link opens nothing.
@@ -63,7 +66,13 @@ import { decisionRequest } from '@yaks/platform/operator-decisions'
 import { caught } from './defects.ts'
 import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
-import { steered, type Tool, type ToolContext, topOf } from '@yaks/session'
+import {
+  entryStatus,
+  steered,
+  type Tool,
+  type ToolContext,
+  topOf,
+} from '@yaks/session'
 import { integrationNamed } from '@yaks/session/conversation'
 import { Button, Form, Logo } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
@@ -76,6 +85,9 @@ import {
   asking,
   CHOICE,
   digestOf,
+  sameAct,
+  SETTLED,
+  settledWhy,
   WAS,
   type Was,
   wasOf,
@@ -98,7 +110,7 @@ import { sessionAt } from './session.ts'
 
 type Args = Record<string, unknown>
 
-export { type Approval, digestOf }
+export { type Approval, digestOf, SETTLED }
 
 // A role as a member_add says it, editor where it says none: "an editor".
 let roleOf = (a: Args) => {
@@ -431,7 +443,9 @@ export let waiting = async (
 ): Promise<Bundle[]> => {
   let may = approversOf(row)
   let { filed: _, ...ask } = asking(row, space)
+  let top = await topOf(store.g, row.session)
   return [
+    ...await againOf(store, space, top, row),
     {
       entity: { eid },
       operator_approval: row,
@@ -441,7 +455,7 @@ export let waiting = async (
       // A line of the conversation the web draws as its card
       // (`approvalCard`), holding no words, so the model hears of it only
       // in the call's answer.
-      entry: { session: await topOf(store.g, row.session), from: 'the system' },
+      entry: { session: top, from: 'the system' },
       $actor: { by: space, via: row.session },
     },
     ...may.filter((p) => p != row.person).map((p) => ({
@@ -453,6 +467,62 @@ export let waiting = async (
     })),
   ]
 }
+
+/** The rows settling the open approval `row` unanswered, and the decisions
+ * asking others about it, for `reason` (`SETTLED`): each cancelled, so it
+ * leaves everyone's Updates, and a press of it says why. */
+export let settling = async (
+  store: Pick<Store, 'g'>,
+  space: string,
+  row: Bundle,
+  reason: string,
+): Promise<Bundle[]> => {
+  let asks = (await store.g.read(
+    line`.approval_ask.approval=${row.entity.eid}&*`,
+  )).filter((b) => !b.decided && !b.cancelled)
+  return [row, ...asks].map((b) => ({
+    entity: { eid: b.entity.eid },
+    cancelled: { reason },
+    $actor: { by: space },
+    $was: { cancelled: { '': null } },
+  }))
+}
+
+/** Whether `row`, an approval nobody answered, is open. */
+let unanswered = (row: Bundle) =>
+  !row.verified && !row.declined && !row.cancelled && !row.decided
+
+// The open approvals of conversation `top` asking the act `row` asks anew:
+// moved on from, they are settled (`SETTLED.again`).
+let againOf = async (
+  store: Pick<Store, 'g'>,
+  space: string,
+  top: string,
+  row: Approval,
+) => {
+  let older = (await store.g.read(
+    line`.operator_approval.person=${row.person}&*`,
+  )).filter((b) =>
+    unanswered(b) && sameAct(b.operator_approval as Approval, row)
+  )
+  let ours = await Promise.all(
+    older.map(async (b) =>
+      await topOf(store.g, (b.operator_approval as Approval).session) == top
+    ),
+  )
+  return (await Promise.all(
+    older.filter((_, i) => ours[i]).map((b) =>
+      settling(store, space, b, SETTLED.again)
+    ),
+  )).flat()
+}
+
+/** Whether the run that asked approval `a` stopped before it was answered:
+ * a run of its own (a helper's, not the conversation it works for) that
+ * stopped or failed. One that finished waits on the person, as it asked. */
+export let runEnded = async (g: Store['g'], a: Approval) =>
+  await topOf(g, a.session) != a.session &&
+  ['stopped', 'failed'].includes(await entryStatus(g, a.session))
 
 /** The decision asking `person` about the approval `eid`. */
 export let askOf = (eid: string, person: string) =>
@@ -699,11 +769,18 @@ export type Standing = {
     | 'forbidden'
   say?: string
   said?: string
-  /** how it was answered, where it was already (`used`) */
+  /** how it was answered, where it was already (`used`); where it was
+   * settled unanswered, `said` says why */
   was?: Was
   /** where the logo of the integration its act names is drawn from
    * (@yaks/ui `Logo`), `null` for one with none; absent where it names none */
   logo?: string | null
+}
+
+// How an approval already answered or settled stands, as a press says it.
+let usedOf = (rows: Bundle[]): Pick<Standing, 'was' | 'said'> => {
+  let why = rows[0].cancelled ? settledWhy(rows[0]) : undefined
+  return { was: wasOf(rows), ...why ? { said: why } : {} }
 }
 
 /** What is done with an approval: opened (neither), Approve (`press`) or
@@ -847,14 +924,20 @@ export let approvals = (
         ? { logo: (await store.logos([integration]))[integration] ?? null }
         : {},
     }
+    if (unanswered(row) && !pressing.has(eid) && await runEnded(store.g, a)) {
+      await store.g.apply(await settling(store, space, row, SETTLED.ended), {
+        trusted: true,
+      })
+      return { state: 'used', ...about, was: 'settled', said: SETTLED.ended }
+    }
     if (row.verified || row.declined || row.cancelled || pressing.has(eid)) {
-      return { state: 'used', ...about, was: wasOf([row]) }
+      return { state: 'used', ...about, ...usedOf([row]) }
     }
     if (!press && !decline) return { state: 'waiting', ...about }
     // The first answer owns the approval, including one whose effect
     // has not picked up the work yet.
     if ((row.decided || asks.some((b) => b.decided)) && !updates) {
-      return { state: 'used', ...about, was: wasOf([row, ...asks]) }
+      return { state: 'used', ...about, ...usedOf([row, ...asks]) }
     }
     // A texted link confirms its person's identity through possession.
     // Updates already checked the seat when recording the decision.
@@ -909,7 +992,7 @@ export let approvals = (
         (error.eid == eid || asks.some((b) => b.entity.eid == error.eid))
       ) {
         let now = await store.g.get([eid, ...asks.map((b) => b.entity.eid)])
-        return { state: 'used', ...about, was: wasOf(now) }
+        return { state: 'used', ...about, ...usedOf(now) }
       }
       throw error
     } finally {
@@ -994,9 +1077,9 @@ let PAGE = {
     title: 'Declined',
     lead: `${say}: not done. ${operator} knows you declined it.`,
   }),
-  used: (say: string, _: Whose, _said?: string, was: Was = 'answering') => ({
-    title: 'Already answered',
-    lead: `${say}? ${WAS[was]}`,
+  used: (say: string, _: Whose, said?: string, was: Was = 'answering') => ({
+    title: was == 'settled' ? 'No longer waiting' : 'Already answered',
+    lead: `${say}? ${said ?? WAS[was]}`,
   }),
   gone: (_: string, { operator }: Whose) => ({
     title: 'Approval request unavailable',

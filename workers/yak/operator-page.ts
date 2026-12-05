@@ -3032,7 +3032,7 @@ document.addEventListener('click', async (event) => {
     let refused = answer.state == 'failed' || answer.state == 'forbidden'
     said.textContent = refused
       ? ''
-      : (answer.state == 'used' && WAS[answer.was]) || APPROVAL[answer.state] || ''
+      : (answer.state == 'used' && (answer.said || WAS[answer.was])) || APPROVAL[answer.state] || ''
     if (refused) showError(card, answer.state == 'failed'
       ? 'The approved action could not finish. Ask the Operator to try again.'
       : 'Only the person assigned to the approval can answer.')
