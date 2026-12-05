@@ -28,11 +28,18 @@ import { unheard } from '@yaks/graph/errors'
 import * as ui from '@yaks/ui/ui'
 import type { Catalog } from '../../packages/esbuild/platform.ts'
 import { unexported } from '../../packages/esbuild/shared.ts'
-import { PACKED_BY, UNKNOWN } from '../../packages/esbuild/container.ts'
+import {
+  DIGEST,
+  PACKED_BY,
+  sealed,
+  UNKNOWN,
+} from '../../packages/esbuild/container.ts'
+import { Unsent } from '@yaks/host/senders'
 import * as apps from './apps.ts'
 import {
   compiling,
   hashedModules,
+  job,
   packageEntries,
   packed,
   pagePack,
@@ -1831,4 +1838,33 @@ test('modules the compiler will not pack are kept as refused, and never asked ag
     refused: 'main.ts imports a module it computes',
   })
   assertEquals(jobs.length, 1)
+})
+
+test('a compiler answer that arrived otherwise than sealed is asked again, and twice is unsent', async () => {
+  let body = '{"worker":{"main":"worker.js","code":"export default {}"}}'
+  let good = () => sealed(new Response(body, { status: 200 }))
+  // The same length and the same seal, 3 bytes swapped: still JSON.
+  let bad = async () => {
+    let r = await good()
+    return new Response(body.replace('{}"', '"{}'), { headers: r.headers })
+  }
+  let asking = (...answers: (() => Promise<Response>)[]) => {
+    let asked: string[] = []
+    let ESBUILD = {
+      fetch: async (req: Request) => (
+        asked.push(await req.text()), answers.shift()!()
+      ),
+    }
+    return { asked, env: { ESBUILD } as unknown as Pick<Env, 'ESBUILD'> }
+  }
+  let once = asking(bad, good)
+  let r = await job(once.env, '{"ask":{}}')
+  assertEquals([await r.text(), once.asked], [body, [
+    '{"ask":{}}',
+    '{"ask":{}}',
+  ]])
+  assert((await good()).headers.has(DIGEST))
+  let twice = asking(bad, bad, good)
+  await assertRejects(() => job(twice.env, '{}'), Unsent, 'damaged twice')
+  assertEquals(twice.asked.length, 2)
 })

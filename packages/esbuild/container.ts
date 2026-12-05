@@ -1,4 +1,5 @@
 import { timed } from './timing.ts'
+import { sha256 } from './sha256.ts'
 
 /** The job can be retried on a different container. */
 export let REPLACED = 503
@@ -11,6 +12,35 @@ export let UNKNOWN = 501
  * container a deploy has not reached yet packs by the rules before, and its
  * answer is kept by nobody whose packer differs. */
 export let PACKED_BY = 'x-yak-packer'
+
+/** The header an answer names the SHA-256 of its body in ({@link sealed}). */
+export let DIGEST = 'x-yak-digest'
+
+/** The answer, its body's SHA-256 beside it. Bytes between the container and
+ * its caller have arrived with 32 of them moved elsewhere in the body (bug
+ * 7d531594): still JSON, now a worker that fails to load. The caller checks
+ * what arrived ({@link opened}). */
+export let sealed = async (answer: Response): Promise<Response> => {
+  let bytes = new Uint8Array(await answer.arrayBuffer())
+  let headers = new Headers(answer.headers)
+  headers.set(DIGEST, await sha256(bytes))
+  return new Response(bytes, {
+    status: answer.status,
+    statusText: answer.statusText,
+    headers,
+  })
+}
+
+/** What an answer {@link sealed} holds, or null when it arrived otherwise. An
+ * answer with no seal, from a container older than seals, is taken as it
+ * came. */
+export let opened = async (
+  answer: Response,
+): Promise<Uint8Array<ArrayBuffer> | null> => {
+  let bytes = new Uint8Array(await answer.arrayBuffer())
+  let seal = answer.headers.get(DIGEST)
+  return !seal || seal == await sha256(bytes) ? bytes : null
+}
 let WARM = 120_000
 let PORT = 8080
 let READY = 20_000

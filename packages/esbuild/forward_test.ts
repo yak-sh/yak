@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { serving, Stopped } from './compile.ts'
-import { KILLED, REPLACED, UNKNOWN } from './container.ts'
+import { DIGEST, KILLED, opened, REPLACED, UNKNOWN } from './container.ts'
 import { forwarded } from './forward.ts'
 
 test('compiler jobs carry the kernel catalog and preserve container answers', async () => {
@@ -125,6 +125,23 @@ test('a job the compiler does not know is answered as unknown, never compiled', 
     }),
   )
   equal([answer.status, compiled], [UNKNOWN, 0])
+  equal(answer.headers.has(DIGEST), true)
+})
+
+test("every compile's answer is sealed with its body's digest", async () => {
+  let built = {
+    worker: { main: 'worker.js', code: 'export default {}' },
+    timing: {},
+  }
+  let serve = serving(() => Promise.resolve(built as never))
+  let answer = await serve(
+    new Request('http://compiler/', {
+      method: 'POST',
+      body: JSON.stringify({ ask: {}, catalog: {} }),
+    }),
+  )
+  let bytes = await opened(answer)
+  equal(JSON.parse(new TextDecoder().decode(bytes!)).worker, built.worker)
 })
 
 test('unrelated compiler failures are returned without replaying the job', async () => {

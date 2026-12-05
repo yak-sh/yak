@@ -17,7 +17,7 @@ import { parse } from 'es-module-lexer/js'
 import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
 import { bundle, type Options, packaged, Stopped } from './bundle.ts'
-import { PACKED_BY, REPLACED, UNKNOWN } from './container.ts'
+import { PACKED_BY, REPLACED, sealed, UNKNOWN } from './container.ts'
 import { packageOf, relative, resolved, twins } from './graph.ts'
 import { lockfile, type Pins, pins, reached, split, wanted } from './lock.ts'
 import * as npm from './npm.ts'
@@ -532,14 +532,21 @@ export let forget = (): void => {
 
 type FetchJob = (req: Request) => Promise<Response>
 
-/** The compiler's server. Losing the esbuild subprocess interrupts the job.
+/** The compiler's server, every answer sealed with its body's digest
+ * (./container.ts `sealed`). Losing the esbuild subprocess interrupts the job.
  * esbuild's API reports a closed service channel without an exit reason.
  * `shelves` keep what it fetches and builds beyond its container. */
 export let serving = (
   build: typeof compile = compile,
   shelves?: Shelves,
 ): FetchJob =>
-async (req) => {
+async (req) => sealed(await answered(build, shelves, req))
+
+let answered = async (
+  build: typeof compile,
+  shelves: Shelves | undefined,
+  req: Request,
+) => {
   if (req.method != 'POST') return new Response('POST a job', { status: 405 })
   let began = performance.now()
   let job = await req.json() as Job | PackageJob | PackJob

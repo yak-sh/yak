@@ -7,16 +7,10 @@
 // time, the first time a page asks for one, with ./unpack.ts.
 import { packageOf } from './graph.ts'
 
+export { hex, sha256 } from './sha256.ts'
+
 /** Where packages come from. */
 export let REGISTRY = 'https://registry.npmjs.org'
-
-/** Bytes as lowercase hex. */
-export let hex = (bytes: Uint8Array) =>
-  [...bytes].map((n) => n.toString(16).padStart(2, '0')).join('')
-
-/** The SHA-256 of some bytes, as lowercase hex. */
-export let sha256 = async (bytes: Uint8Array<ArrayBuffer>) =>
-  hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
 
 /** The home a tarball's files are served from, under the host's
  * `__packages/` root.

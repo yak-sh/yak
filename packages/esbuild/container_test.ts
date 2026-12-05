@@ -2,8 +2,11 @@ import { equal, test } from '@yaks/testing'
 import {
   compiler,
   type Container,
+  DIGEST,
   KILLED,
+  opened,
   REPLACED,
+  sealed,
   SHELF,
 } from './container.ts'
 
@@ -117,4 +120,30 @@ test('a container is started with its shelf already intercepted, and every new o
     `start {"SHELF":"http://${SHELF}"}`,
     SHELF,
   ])
+})
+
+// An answer's body with `size` bytes at `from` moved to `to`, as bug 7d531594
+// saw them arrive: the same length, still JSON.
+let moved = async (answer: Response, from: number, to: number, size = 32) => {
+  let text = await answer.text()
+  let block = text.slice(from, from + size)
+  let rest = text.slice(0, from) + text.slice(from + size)
+  return new Response(rest.slice(0, to) + block + rest.slice(to), answer)
+}
+
+test('an answer opens to what was sealed, and to nothing once its bytes moved', async () => {
+  let code = 'let source = typeof regex === "string" ? regex : regex.source\n'
+  let body = JSON.stringify({ worker: { code: code.repeat(4) } })
+  let text = (bytes: Uint8Array | null) =>
+    bytes && new TextDecoder().decode(bytes)
+  let seal = await sealed(Response.json(JSON.parse(body), { status: 201 }))
+  equal(seal.status, 201)
+  equal(seal.headers.get('content-type'), 'application/json')
+  equal(await text(await opened(seal.clone())), body)
+  let damaged = await moved(seal.clone(), 120, 40)
+  equal(JSON.parse(await damaged.clone().text()) != null, true)
+  equal(damaged.headers.get(DIGEST), seal.headers.get(DIGEST))
+  equal(await opened(damaged), null)
+  // A container older than seals answers unsealed, taken as it came.
+  equal(await text(await opened(new Response(body))), body)
 })

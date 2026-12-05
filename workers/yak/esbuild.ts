@@ -48,6 +48,7 @@ import {
 } from '@yaks/platform/hashed'
 import {
   KILLED,
+  opened,
   PACKED_BY,
   REPLACED,
   UNKNOWN,
@@ -213,6 +214,37 @@ let UNREACHED = "app_deploy could not reach the compiler for this app's " +
 let unsent = (why: string, e: unknown) =>
   new Unsent(`${UNREACHED} (${why}${e instanceof Error ? e.message : e})`)
 
+/** A job posted to the compiler, and its answer as the container sealed it
+ * (@yaks/esbuild/container `sealed`). Bytes have arrived with some moved
+ * elsewhere in the body, still JSON (bug 7d531594), so an answer that arrived
+ * otherwise than sealed is asked again, and is `Unsent` the second time. */
+export let job = async (
+  env: Pick<Env, 'ESBUILD'>,
+  body: string,
+): Promise<Response> => {
+  for (let tries = 0;; tries++) {
+    let r = await env.ESBUILD!.fetch(
+      new Request('https://esbuild.invalid/', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-yak-compiler-job': '1',
+        },
+        body,
+      }),
+    )
+    let bytes = await opened(r)
+    if (bytes) {
+      return new Response(bytes, {
+        status: r.status,
+        statusText: r.statusText,
+        headers: r.headers,
+      })
+    }
+    if (tries) throw unsent('its answer arrived damaged twice', '')
+  }
+}
+
 /** The compiler, over the binding. An interrupted or unreachable compiler
  * is `Unsent`, so a remake's alarm tries again (wake.ts `reporting`). The
  * compiler answers whole JSON (@yaks/esbuild/compile `serving`), so an
@@ -227,20 +259,14 @@ let asked = async (
 ): Promise<Answer> => {
   let r: Response
   try {
-    r = await env.ESBUILD!.fetch(
-      new Request('https://esbuild.invalid/', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-compiler-job': '1',
-        },
-        body: `{"ask":${JSON.stringify(ask)},"catalog":${await CATALOG(
-          env,
-        )},"shared":true,"origin":${JSON.stringify(url(env))}}`,
-      }),
+    r = await job(
+      env,
+      `{"ask":${JSON.stringify(ask)},"catalog":${await CATALOG(
+        env,
+      )},"shared":true,"origin":${JSON.stringify(url(env))}}`,
     )
   } catch (e) {
-    throw unsent('', e)
+    throw e instanceof Unsent ? e : unsent('', e)
   }
   clock?.include(r.headers.get('server-timing'))
   if (r.ok) {
@@ -332,17 +358,11 @@ export let compiling = (env: Env): Modules => ({
   store: r2Objects(env.BLOBS),
   resolve: async (want) => (await resolved(want)).pins,
   pack: async ({ name, version, toolkit, subpath }) => {
-    let r = await env.ESBUILD!.fetch(
-      new Request('https://esbuild.invalid/', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-compiler-job': '1',
-        },
-        body: JSON.stringify({
-          package: { name, version, toolkit, subpath },
-          origin: url(env),
-        }),
+    let r = await job(
+      env,
+      JSON.stringify({
+        package: { name, version, toolkit, subpath },
+        origin: url(env),
       }),
     )
     if (r.status == 404 && subpath) {
@@ -367,16 +387,7 @@ export let compiling = (env: Env): Modules => ({
   },
   catalog: () => catalogOf(env),
   bundle: async (pack) => {
-    let r = await env.ESBUILD!.fetch(
-      new Request('https://esbuild.invalid/', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-yak-compiler-job': '1',
-        },
-        body: JSON.stringify({ pack }),
-      }),
-    )
+    let r = await job(env, JSON.stringify({ pack }))
     // A container older or newer than this kernel, while a deploy rolls
     // containers out, packs by other rules than the pack's key names: the
     // page loads its modules and asks again.
