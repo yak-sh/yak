@@ -181,6 +181,28 @@ test('JSON and text a server source imports with their type upload as modules of
   )
 })
 
+test('a JavaScript server source that imports a file as text uploads it as a module of its text', async () => {
+  let page = made({
+    'worker.js': "import shell from './page.html' with { type: 'text' }",
+  })
+  assertEquals(
+    await serverUpload(
+      'worker.js',
+      page.release,
+      new Set(['worker.js', 'page.html']),
+      page.read,
+      () => Promise.resolve('<p>hi</p>'),
+    ),
+    {
+      modules: [
+        { name: 'worker.js', code: "import shell from './page.html'" },
+        { name: 'page.html', code: 'export default "<p>hi</p>"' },
+      ],
+      carry: [],
+    },
+  )
+})
+
 test('a server source the compiler must build, or need not, is said so', async () => {
   assertEquals(await server({ 'worker.ts': "import 'nowhere'" }), null)
   // A module that does not parse: the compiler says where.

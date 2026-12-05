@@ -531,8 +531,10 @@ export type Upload = {
  * text, for a JSON or text file a module imports with its type, which uploads
  * as a module of its value.
  *
- * Undefined when nothing reached is TypeScript or JSX and no package is
- * imported: the source uploads as written. Null when the compiler must build
+ * Undefined when nothing reached is TypeScript or JSX, no package is
+ * imported and no file is imported with its type: the source uploads as
+ * written, where a file's type is its extension's, so an `.html` imported as
+ * text would arrive as bytes. Null when the compiler must build
  * it: a module that does not parse, whose error only the compiler can say,
  * an import with a type other than `json` or `text`, or a static import of a
  * bare specifier neither the map nor the runtime (`node:`, `cloudflare:`)
@@ -580,7 +582,9 @@ export let serverUpload = async (
     ),
   )
   let nodes = Object.keys(edges)
-  if (!nodes.some((node) => !own(node) || TYPED.test(node))) return undefined
+  if (!values.size && !nodes.some((node) => !own(node) || TYPED.test(node))) {
+    return undefined
+  }
   let named = (node: Node) =>
     own(node) ? node.slice(2) : UPLOADED + node.slice(node.lastIndexOf('/') + 1)
   let linked = nodes.filter((node) => texts.has(node) && !values.has(node))
