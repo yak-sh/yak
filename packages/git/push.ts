@@ -281,9 +281,11 @@ let advances = async (update: Update, read: ReadObject) => {
   for (let oid of next) {
     if (seen.has(oid)) continue
     seen.add(oid)
+    // The branch's own tip is a stored commit: reaching it needs no read.
+    if (oid == update.before) return
     let commit = await read(oid)
     if (commit?.type != 'commit') throw new BadPush(`missing commit ${oid}`)
-    if (!update.before || oid == update.before) return
+    if (!update.before) return
     try {
       next.push(...commitParts(commit.bytes).parents)
     } catch {

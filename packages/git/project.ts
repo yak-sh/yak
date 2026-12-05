@@ -133,8 +133,10 @@ export let pushChanges = async (
   read: ReadObject,
   folder: string,
 ): Promise<{ commits: Revision[]; changes: Map<string, Change[]> }> => {
-  let commits = await pushedCommits(before, tip, read)
-  let first = before ? await read(before) : null
+  let [commits, first] = await Promise.all([
+    pushedCommits(before, tip, read),
+    before ? read(before) : null,
+  ])
   let tree = first ? commitParts(first.bytes).tree : null
   let changes = new Map<string, Change[]>()
   for (let commit of commits) {
