@@ -1085,7 +1085,8 @@ test("every code letter is the Operator's, and greets who is back", async () => 
 // session is never asked again: `GET /login` reads the cookie first and sends
 // them on — to the page they were headed for when it is ours to send them to,
 // and to where a fresh sign-in lands when it is nowhere or a stranger's, which
-// is the same guard closing the same open redirect.
+// is the same guard closing the same open redirect. It only sends them on:
+// the session they hold stands, so no new cookie is minted for it.
 test('/login never draws the box for a browser already signed in', async () => {
   let k = await kernel()
   try {
@@ -1098,6 +1099,8 @@ test('/login never draws the box for a browser already signed in', async () => {
       let r = await get(path, cookie)
       await r.body?.cancel()
       assertEquals(r.status, 303, path)
+      let set = r.headers.getSetCookie()
+      assertEquals(set.filter((c) => c.startsWith(`${COOKIE}=`)), [], path)
       return r.headers.get('location')
     }
     let aimed = (back: string) => `/login?return=${encodeURIComponent(back)}`

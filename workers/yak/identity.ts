@@ -1023,6 +1023,11 @@ export let textedIn = async (
 // and names none, because nothing was proved.
 type Landing = {
   claim?: boolean
+  /** The browser already holds this person's session (`GET /login` signed
+   * in): it is only sent on. Its guest work was claimed and its cookie set
+   * when it signed in, and the cookie slides on its own (session.ts
+   * `browsing`), so landing again writes nothing to the directory. */
+  held?: boolean
   person: string
   own?: Arrived['own']
   proved?: Proved
@@ -1038,8 +1043,17 @@ type Landing = {
 let landed = async (
   req: Request,
   env: Env,
-  { person, own: home, proved, session, newcomer, claim, inviter, recorded }:
-    Landing,
+  {
+    person,
+    own: home,
+    proved,
+    session,
+    newcomer,
+    claim,
+    inviter,
+    recorded,
+    held,
+  }: Landing,
   q: string,
   back: string,
   c: Clock = clock(),
@@ -1101,10 +1115,12 @@ let landed = async (
       }
     }
   }
-  if (!session || claim) {
+  if (!held && (!session || claim)) {
     await c.time('claimed', () => claimed(req, env, person))
   }
-  let set = await minted(req, env, secret(env), person, null, session)
+  let set = held
+    ? undefined
+    : await minted(req, env, secret(env), person, null, session)
   // Signing in grants nothing more. An authorize request it carried came
   // from whoever asked for the code or the letter, maybe somebody else
   // entirely (T-777), so the browser, signed in now, is sent to the consent
@@ -1129,7 +1145,7 @@ let landed = async (
       ),
       env,
     )
-    page.headers.set('set-cookie', set)
+    if (set) page.headers.set('set-cookie', set)
     return page
   }
   // A space they can't be given now is the settle's to report, and /manage
@@ -1730,7 +1746,7 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     // session counts: `landed` mints a cookie for the whole account, which a
     // bearer narrowed to one space, or revocable, must never become (T-705).
     let person = await browser(env, req)
-    if (person) return landed(req, env, { person }, '', back ?? '')
+    if (person) return landed(req, env, { person, held: true }, '', back ?? '')
     return signCard(env, { back })
   }
 
