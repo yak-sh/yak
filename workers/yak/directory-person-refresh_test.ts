@@ -154,11 +154,11 @@ test('directory refreshes share seat reads across tabs and keep each person’s 
     }
   }))
 
-// A read of a person's messages (friends.ts `messagesOf`), by the column
-// `knock.from` is stored in.
+// One ask of a person's messages (friends.ts `messagesOf`): its seek of the
+// newest sent to them, the first of the reads each ask makes.
 let messages = (query: string) =>
-  query.includes('b58f0785-17c1-4955-b9e7-7f8cf843aa4a') &&
-  query.includes('order by')
+  query.includes('"knock"."target" = (select') &&
+  query.includes('order by "knock"."at" desc')
 
 test('a burst of directory writes asks a person’s Updates again twice at most', () =>
   directory(messages, async (at) => {
