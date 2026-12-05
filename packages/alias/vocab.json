@@ -11,6 +11,7 @@
       "component": true,
       "type": "object",
       "key": true,
+      "index": [{ "props": ["name"], "present": ["name"] }],
       "description": "the kind of key whose value is a name: a stable name for an entity, unique in the store and accepted wherever an eid is. Name the entity by it wherever an eid goes, .entity.eid=recipe:lemon-cakes or graph_show recipe:lemon-cakes. Write it as alias{name} on the entity itself — `{entity: {eid: '$r'}, alias: {name: 'recipe:lemon-cakes'}, doc: {…}}`; write the same name again and it resolves to the same entity. A new entity's first name is kept on it, and its eid is derived from the name; a further name, or a name given to an entity that already has an eid, is a key entity beside it (`key{of, value}` with `alias: {}`).",
       "properties": {
         "name": {

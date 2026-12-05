@@ -1503,6 +1503,16 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
   return best
 }
 
+// The available index of only the rows holding `prop`, which a presence test
+// of it seeks: none of the rows without it are read.
+let holdersIndex = (ctx: Ctx, comp: string, prop: string) => {
+  for (let { props, present } of ctx.v.indexes(comp)) {
+    if (props[0] != prop || present?.length != 1 || present[0] != prop) continue
+    let name = availableIndex(ctx, comp, props)
+    if (name) return { name, n: 1 }
+  }
+}
+
 // Whether a driver seeks a reference's equality, one hop long.
 let pointed = (ctx: Ctx, d: Root): boolean =>
   !!d.pred && opOf(d.pred) == '' &&
@@ -4174,9 +4184,14 @@ let indexedRelation = (
       if (
         comp == 'entity' || !p || p.computed || computed(ctx.v, comp) ||
         ctx.derived[`${comp}.${prop}`] || !needs(opOf(c), c.value) ||
-        opOf(c) == EXISTS && !hops || opOf(c) == '~'
+        opOf(c) == '~'
       ) continue
-      let choice = indexFor(ctx, comp, prop, clauses)
+      // A presence test drives only from an index of the rows that hold it
+      // (`present`): `.alias.name` reads the few named aliases, where the
+      // component's table holds a store's every nameless one (bug a98943c7).
+      let choice = opOf(c) == EXISTS && !hops
+        ? holdersIndex(ctx, comp, prop)
+        : indexFor(ctx, comp, prop, clauses)
       let index = choice?.name
       if (
         !index || !ctx.d.scoped &&

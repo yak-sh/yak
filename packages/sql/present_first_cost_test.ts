@@ -34,3 +34,20 @@ test('a count of a required property reads its row before the entity', () => {
   // Read after its entity, each nameless alias cost 18 steps; before, 8.
   ok(steps < 10 * N, `${steps} VM steps`)
 })
+
+// A page of named aliases seeks the index of the aliases that hold a name,
+// where it read every nameless one: 101,722 rows for none in
+// jeff/youtube-archive (bug a98943c7).
+test('a page of a present property reads only the rows holding it', () => {
+  for (
+    let [page, n] of [['.alias.name .limit=20', 2], [
+      '.alias.name !key .limit=20',
+      1,
+    ]] as const
+  ) {
+    let start = meter.steps()
+    equal(store.rows(page).length, n)
+    let steps = meter.steps() - start
+    ok(steps < N, `${page}: ${steps} VM steps`)
+  }
+})
