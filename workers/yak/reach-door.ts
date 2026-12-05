@@ -131,7 +131,7 @@ import {
 } from './build-door.ts'
 import { wearing } from './operator-settings.ts'
 import { caught } from './defects.ts'
-import { type Directory, url as appUrl } from './directory.ts'
+import { type Directory, type Seat, url as appUrl } from './directory.ts'
 import { storeOf } from './door.ts'
 import type { Env } from './env.ts'
 import { upgrading } from './protocol.ts'
@@ -649,8 +649,9 @@ export let reachDoor = async (
       // tab's socket there, opened with the seat read here: the object takes
       // the kernel's word for it (build-door.ts `seated`), so a socket that
       // opens again, as every tab's does when the object takes new code,
-      // costs the directory nothing. A space they do not write in is answered
-      // with nothing.
+      // costs the directory nothing. One the object closed because the seat
+      // moved opens again with the seat read anew, and not at all once it is
+      // gone. A space they do not write in is answered with nothing.
       let operating = (
         space: string,
         line: string,
@@ -663,14 +664,20 @@ export let reachDoor = async (
           if (closed) return
           if (!seat) return sink({ bundles: [], reset: true })
           let ask = builderOf(env, space)
+          let held = (seat: Seat) =>
+            seated(seat.space, { ...who, role: seat.role })
           stop = watching(
             doorOf((req) => ask(() => req)),
             seat.space.slug,
             line,
             sink,
-            seated(seat.space, { ...who, role: seat.role }),
+            held(seat),
             '/api/waiting/ws',
             saying,
+            async () => {
+              let now = await seatIn(space)
+              return now && held(now)
+            },
           )
         }, (error) => closed || sink({ refused: error }))
         return () => {

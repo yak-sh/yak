@@ -9,24 +9,28 @@ import { socketsOf } from './reach.ts'
 type Socket = {
   said: unknown[]
   closed: boolean
+  headers: unknown
   answer: (id: string, frame: Frame) => void
-  drop: () => void
+  drop: (code?: number, reason?: string) => void
 }
+type Heard = { data?: unknown; code?: number; reason?: string }
 
 // A store whose every socket is kept, to answer and drop as a test says.
 let store = () => {
   let sockets: Socket[] = []
-  let door = (() => {
-    let heard: Record<string, ((e: { data?: unknown }) => void)[]> = {}
-    let fire = (type: string, data?: unknown) =>
-      (heard[type] ?? []).forEach((fn) => fn({ data }))
+  let door = ((_path: string, _init: unknown, headers: unknown) => {
+    let heard: Record<string, ((e: Heard) => void)[]> = {}
+    let fire = (type: string, e: Heard = {}) =>
+      (heard[type] ?? []).forEach((fn) => fn(e))
     let socket: Socket = {
       said: [],
       closed: false,
-      answer: (id, frame) => fire('message', JSON.stringify({ ...frame, id })),
-      drop: () => {
+      headers,
+      answer: (id, frame) =>
+        fire('message', { data: JSON.stringify({ ...frame, id }) }),
+      drop: (code, reason) => {
         socket.closed = true
-        fire('close')
+        fire('close', { code, reason })
       },
     }
     sockets.push(socket)
@@ -35,7 +39,7 @@ let store = () => {
         accept: () => {},
         send: (text: string) => socket.said.push(JSON.parse(text)),
         close: () => void (socket.closed = true),
-        addEventListener: (type: string, fn: (e: { data?: unknown }) => void) =>
+        addEventListener: (type: string, fn: (e: Heard) => void) =>
           (heard[type] ??= []).push(fn),
       },
     }))
@@ -155,4 +159,39 @@ test('a store that fails to open is tried again quietly, and its lines are told 
   // Still tried again, at the longest wait, and the socket then holds.
   while (sockets.length == 0) await c.advance(100)
   equal(tries.at(-1), 61_000)
+})
+
+test('a socket the store closed for a new handshake opens again as the caller stands now, and not at all once it stands nowhere', async () => {
+  let c = clock()
+  let { door, sockets } = store()
+  let seat: string | undefined = 'editor', asked = 0
+  let heard: Frame[] = []
+  socketsOf({ clock: c, random: () => 1 })(
+    door,
+    'at',
+    'line',
+    (f) => heard.push(f),
+    { seat: 'editor' },
+    '/api/waiting/ws',
+    undefined,
+    () => Promise.resolve(++asked && seat ? { seat } : undefined),
+  )
+  let reopened = async (code?: number, reason?: string) => {
+    let before = sockets.length
+    sockets.at(-1)!.drop(code, reason)
+    await c.advance(60_000)
+    await new Promise((r) => setTimeout(r))
+    return sockets.length > before ? sockets.at(-1)!.headers : undefined
+  }
+  await c.advance(0)
+  // A drop opens again as the caller was, reading nothing.
+  equal(await reopened(1006), { seat: 'editor' })
+  equal(asked, 0)
+  seat = 'owner'
+  equal(await reopened(1012, 'authorization handshake required'), {
+    seat: 'owner',
+  })
+  seat = undefined
+  equal(await reopened(1012, 'authorization handshake required'), undefined)
+  equal(String(heard.at(-1)?.refused).includes('at: no longer allowed'), true)
 })

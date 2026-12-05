@@ -70,7 +70,8 @@ export type Half = Socket & {
   accepted: boolean
   /** start handling frames, as the runtime's own half does */
   accept: () => void
-  /** fire an event at the listeners something registered */
+  /** fire an event at the listeners something registered; a close takes its
+   * code and reason as `data` */
   emit: (type: string, data?: unknown) => void
   /** the frames sent since the last call, clearing them */
   taken: () => Frame[]
@@ -99,6 +100,8 @@ let half = (): Half => {
     emit: (type, data) => {
       let event = type == 'message'
         ? new MessageEvent('message', { data })
+        : type == 'close'
+        ? new CloseEvent('close', data as CloseEventInit | undefined)
         : new Event(type)
       for (let l of at[type] ?? []) l(event)
     },

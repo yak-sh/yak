@@ -883,11 +883,12 @@ let linked = (
 ) => {
   client.send = (data) => message(data)
   server.send = (data) => client.emit('message', data)
-  let end = (_code?: number) => {
+  // The code and reason reach the other half, as the runtime carries them.
+  let end = (code?: number, reason?: string) => {
     if (client.readyState == 3) return
     client.readyState = 3
     close()
-    client.emit('close')
+    client.emit('close', { code, reason })
   }
   server.close = end
   return Object.assign(client, { close: end })

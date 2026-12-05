@@ -193,6 +193,28 @@ let CAP = 2048
 let TOKEN = '0'.repeat(36)
 /** How long a burst of watch changes may take before its map is stored, ms. */
 export let SETTLE = 1000
+
+// Why a store closes a socket it will not serve as it stands: the client
+// opens another, and proves who it is again on it.
+let HANDSHAKE = 'authorization handshake required'
+let WRITER = 'writer handshake required'
+/** The reason a socket an object would not take is closed with. */
+export let REFUSED_CLOSE = 'refused'
+
+/** Whether a close asks the client to open again with a new handshake,
+ * rather than with what it proved before: the socket's standing was refused
+ * (a seat taken away), so credentials read before the close are stale.
+ *
+ * ```ts
+ * import { assert } from '@std/assert'
+ * import { rehandshake } from '@yaks/durable-object'
+ * assert(rehandshake(1012, 'authorization handshake required'))
+ * assert(!rehandshake(1012, 'subscriptions lost'))
+ * assert(!rehandshake(1006, ''))
+ * ```
+ */
+export let rehandshake = (code?: number, reason?: string): boolean =>
+  code == 1012 && [HANDSHAKE, WRITER, REFUSED_CLOSE].includes(reason ?? '')
 // A `sync: peers` value is held in memory, and this object's memory does not
 // survive hibernation. The attachment keeps keys; saved components are
 // hydrated from storage under those surviving holders. Unsaved components
@@ -594,7 +616,7 @@ export let sockets = (
       }
       finish(ws)
       try {
-        ws.close?.(1012, 'authorization handshake required')
+        ws.close?.(1012, HANDSHAKE)
       } catch { /* closed */ }
       return false
     }
@@ -666,7 +688,7 @@ export let sockets = (
       } catch {
         finish(ws)
         try {
-          ws.close?.(1012, 'authorization handshake required')
+          ws.close?.(1012, HANDSHAKE)
         } catch { /* closed */ }
       } finally {
         waiting.length = sending = 0
@@ -845,7 +867,7 @@ export let sockets = (
         return after(valid, (valid) => {
           if (!valid) {
             finish(ws)
-            ws.close?.(1012, 'writer handshake required')
+            ws.close?.(1012, WRITER)
             return
           }
           return after(

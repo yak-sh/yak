@@ -12,7 +12,7 @@ import { type Trash, trashOrder, type TrashPage } from '@yaks/graph/trash'
 import { requested } from '@yaks/graph/bundle'
 import { sha256 } from '@yaks/graph'
 import { type Door, IDEMPOTENCY } from '@yaks/durable-object/door'
-import { queryJson } from '@yaks/durable-object'
+import { queryJson, rehandshake } from '@yaks/durable-object'
 import { applyBatches } from '@yaks/api'
 import { durable, INTENT, Pending } from '@yaks/api/log'
 import { FILED } from '@yaks/api/refuse'
@@ -292,7 +292,7 @@ type Wire = {
   close: (code?: number) => void
   addEventListener: (
     type: 'message' | 'close' | 'error',
-    fn: (e: { data?: unknown }) => void,
+    fn: (e: { data?: unknown; code?: number; reason?: string }) => void,
   ) => void
 }
 
@@ -322,7 +322,13 @@ type Watch = (
   headers: Record<string, string>,
   path?: string,
   saying?: (say: (frame: unknown) => void) => () => void,
+  handshake?: Handshake,
 ) => () => void
+
+/** The caller's credentials read again, for a socket the store closed asking
+ * for a new handshake (@yaks/durable-object `rehandshake`); none when the
+ * caller no longer stands there. */
+type Handshake = () => Promise<Record<string, string> | undefined>
 
 /** One socket per store, path and caller, carrying every line watched there
  * (graph.ts `/ws`), as the caller: each frame it sends, its id taken off, to
@@ -336,8 +342,11 @@ type Watch = (
  * the longest wait. `saying`, when given, is handed
  * each socket as it opens, to say on it what the caller has to say (a tab's
  * whereabouts), and what it returns is called when that socket goes; lines
- * with something to say share a socket only with lines that do too. The last
- * line closed closes the socket. */
+ * with something to say share a socket only with lines that do too. A socket
+ * the store closed asking for a new handshake opens again with what
+ * `handshake` reads then, never with the headers it refused; when it reads
+ * none, each line is told the store refused it. The last line closed closes
+ * the socket. */
 export let socketsOf = (
   { clock = system, random = Math.random }: {
     clock?: Clock
@@ -345,7 +354,7 @@ export let socketsOf = (
   } = {},
 ): Watch => {
   let held = new Map<string, ReturnType<typeof shared>>()
-  return (door, at, line, sink, headers, path = '/ws', saying) => {
+  return (door, at, line, sink, headers, path = '/ws', saying, handshake) => {
     let key = JSON.stringify([path, at, headers, !!saying])
     let add = held.get(key)
     if (!add) {
@@ -358,6 +367,7 @@ export let socketsOf = (
         clock,
         random,
         () => held.delete(key),
+        handshake,
       )
       held.set(key, add)
     }
@@ -378,10 +388,13 @@ let shared = (
   clock: Clock,
   random: () => number,
   done: () => void,
+  handshake?: Handshake,
 ) => {
   type Line = { line: string; sink: (frame: Frame) => void; first: boolean }
   let lines = new Map<string, Line>()
   let next = 0, wait = FIRST, again = false, opening = false, held = false
+  // Whether the store last closed the socket asking for a new handshake.
+  let stale = false
   let wire: Wire | undefined
   let timer: (() => void) | undefined
   let steady: (() => void) | undefined
@@ -400,6 +413,16 @@ let shared = (
     steady = undefined
   }
   let open = async () => {
+    if (stale) {
+      let fresh = await handshake!()
+      if (!fresh) {
+        throw Object.assign(rejected(403, `${at}: no longer allowed`), {
+          status: 403,
+        })
+      }
+      headers = fresh
+      stale = false
+    }
     let res = await door(path, { headers: { upgrade: 'websocket' } }, headers)
     let ws = (res as Response & { webSocket?: Wire }).webSocket
     if (!ws) {
@@ -444,7 +467,11 @@ let shared = (
         }
       }
     })
-    ws.addEventListener('close', () => wire == ws && retry())
+    ws.addEventListener('close', (e) => {
+      if (wire != ws) return
+      if (handshake && rehandshake(e.code, e.reason)) stale = true
+      retry()
+    })
     for (let [id, one] of lines) subscribe(ws, id, one)
     unsay = saying?.((frame) => wire == ws && ws.send(JSON.stringify(frame)))
   }

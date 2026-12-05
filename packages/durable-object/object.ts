@@ -61,7 +61,12 @@ import {
   stopped,
 } from './ceiling.ts'
 import { type Keys, keys } from './keys.ts'
-import type { Hibernation, Sockets, Wire } from './sockets.ts'
+import {
+  type Hibernation,
+  REFUSED_CLOSE,
+  type Sockets,
+  type Wire,
+} from './sockets.ts'
 import type { DurableStorage } from './sql.ts'
 
 /** The slice of `DurableObjectState` the class uses. */
@@ -379,7 +384,7 @@ export class Durable {
 // it was not taken.
 let hangUp = (ws: Wire) => {
   try {
-    ws.close?.(1012, 'refused')
+    ws.close?.(1012, REFUSED_CLOSE)
   } catch { /* already gone */ }
   return false
 }

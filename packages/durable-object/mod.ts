@@ -167,6 +167,7 @@ export {
 } from './ceiling.ts'
 export {
   type Hibernation,
+  rehandshake,
   socketRenewals,
   type Sockets,
   sockets,
