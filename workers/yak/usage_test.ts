@@ -832,6 +832,53 @@ test('a reading writes only the apps it moved', async () => {
   assertEquals(entities.map((e) => e.entity.eid), ['busy', 'turned', 's'])
 })
 
+// The same, through the directory: the rows a reading wrote, read back the
+// next hour, hold that reading whole, so an hour in which nothing moved
+// writes no app and no space, only the account's usage.
+test('an idle hour writes no app or space', async () => {
+  let { env, files } = platform('meter-idle', {
+    CF_ACCOUNT: 'account',
+    CF_ANALYTICS_TOKEN: 'read-only',
+  })
+  let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })
+  await dir.apply({
+    entities: [
+      { entity: { eid: '$space' }, space: { slug: 'jeff', store: 'jeff' } },
+      ...['a', 'b'].map((slug) => ({
+        entity: { eid: `$${slug}` },
+        app: { space: '$space', slug, store: `jeff/${slug}` },
+      })),
+    ],
+  }, { 'x-yak-role': 'owner' })
+  files.held.set('jeff/a/photo', new Uint8Array(20))
+  let a = (await dir.app((await dir.space('jeff'))!, 'a'))!
+  let id = String(env.STORE.idFromName('jeff/a'))
+  let group = { dimensions: { objectId: id }, sum: { requests: 9 } }
+  let groups = {
+    durableObjectsInvocationsAdaptiveGroups: [group],
+    durableObjectsPeriodicGroups: [],
+    days: [{ ...group, dimensions: { objectId: id, date: '2026-09-15' } }],
+    accountInvocations: [],
+    accountPeriodic: [],
+    hourInvocations: [],
+    hourPeriodic: [],
+    hourWorkers: [],
+  }
+  let was = globalThis.fetch
+  globalThis.fetch = (_to, init) =>
+    Promise.resolve(Response.json(
+      String(init?.body).startsWith('SELECT')
+        ? { data: [{ app: a.eid, views: 3 }] }
+        : { data: { viewer: { accounts: [groups] } } },
+    ))
+  try {
+    await sweep(env, NOW)
+    assertEquals(await sweep(env, new Date(NOW.getTime() + 3_600_000)), 1)
+  } finally {
+    globalThis.fetch = was
+  }
+})
+
 test("the answer's requests by object and day, added across its groups", () => {
   let group = (objectId: string, date: string, requests: number) => ({
     dimensions: { objectId, date },

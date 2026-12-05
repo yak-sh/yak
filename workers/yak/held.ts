@@ -54,6 +54,43 @@ export let storagePrefixes = (space: Pick<Space, 'store'>, app: Owner) => [
   declarationsPrefix(space, app),
 ]
 
+/** Whose a key is: the apps one of whose roots (`storagePrefixes`) holds it.
+ * Every root is a folder, ending in `/`, so a key is looked up once by each
+ * folder it lies in, never tried against every root of every app: a space's
+ * listing can be tens of thousands of keys, and the hourly sweep reads it
+ * inside the directory, which answers nobody while it computes.
+ *
+ * ```ts
+ * import { holders } from './held.ts'
+ * import { assertEquals } from '@std/assert'
+ * let whose = holders({ store: 'jeff' }, [
+ *   { eid: 'n', slug: 'notes', files: null, blobs: '.visits/v/blobs/' },
+ *   { eid: 'c', slug: 'cart', files: null, blobs: null },
+ * ])
+ * assertEquals([...whose('jeff/notes/a')], ['n'])
+ * assertEquals([...whose('.visits/v/blobs/f')], ['n'])
+ * assertEquals([...whose('jeff/.releases/c/1')], ['c'])
+ * assertEquals([...whose('jeff/notesy/a')], [])
+ * ```
+ */
+export let holders = (space: Pick<Space, 'store'>, apps: Owner[]) => {
+  let by = new Map<string, Set<string>>()
+  for (let app of apps) {
+    for (let root of storagePrefixes(space, app)) {
+      by.set(root, (by.get(root) ?? new Set()).add(app.eid))
+    }
+  }
+  return (key: string) => {
+    let eids = new Set<string>()
+    let end = key.indexOf('/')
+    while (end >= 0) {
+      for (let eid of by.get(key.slice(0, end + 1)) ?? []) eids.add(eid)
+      end = key.indexOf('/', end + 1)
+    }
+    return eids
+  }
+}
+
 /** The prefixes outside the space's own that its apps keep bytes under, which
  * a listing of `<handle>/` does not reach (usage.ts `fileSizes`). */
 export let outside = (space: Pick<Space, 'store'>, apps: Owner[]) =>
@@ -93,15 +130,14 @@ export let holding = (
   apps: (Owner & { meter: Partial<Held> | null })[],
   sizes?: Map<string, number>,
 ): Holding => {
+  let listed = new Map<string, number>()
+  let whose = holders(space, apps)
+  for (let [key, n] of sizes ?? []) {
+    for (let eid of whose(key)) listed.set(eid, (listed.get(eid) ?? 0) + n)
+  }
   let held = new Map<string, Held>(apps.map((a) => [a.eid, {
     bytes: a.meter?.bytes ?? 0,
-    files: sizes
-      ? sum(
-        [...sizes].filter(([key]) =>
-          storagePrefixes(space, a).some((p) => key.startsWith(p))
-        ).map(([, n]) => n),
-      )
-      : a.meter?.files ?? 0,
+    files: sizes ? listed.get(a.eid) ?? 0 : a.meter?.files ?? 0,
   }]))
   let names = new Map(apps.map((app) => [app.eid, app.slug]))
   for (let [id, files] of sizes ? split(space, sizes) : []) {

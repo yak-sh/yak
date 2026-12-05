@@ -7,9 +7,10 @@
 //
 // The sweep is the meter plugin's effect rule (@yaks/platform/meter-graph),
 // matching `fired` on its hourly directory wake: one GraphQL call for the month
-// so far and one write into the meta store — `meter` on each app, `meter` on
-// each space (its apps summed, what it spent left where meter.ts `spend` adds
-// it up), and `plan{free}` on a space that has none yet — after a spend of
+// so far and one write into the meta store — `meter` on each app and each
+// space whose reading moved (a space's is its apps summed, what it spent left
+// where meter.ts `spend` adds it up), and `plan{free}` on a space that has
+// none yet — after a spend of
 // nothing on each space whose meter is on another month. The write carries the
 // kernel flag, because a person never states their own bill. It asks no store
 // anything: a request to one would be a request the next reading counts.
@@ -56,7 +57,7 @@ import {
   thisMonth,
 } from '@yaks/platform/meter'
 import { bound, type Env } from './env.ts'
-import { holding, outside, storagePrefixes } from './held.ts'
+import { holders, holding, outside } from './held.ts'
 import { atStored, capLine, level } from '@yaks/platform/standing'
 import { ceilings, FILES, WARN } from '@yaks/platform/plans'
 import { INTERNAL, letterRows } from './mail.ts'
@@ -320,22 +321,27 @@ let accountAlert = async (env: Env, usage: Usage, hour: Hour | null) => {
 // list of a prefix that a burst of writes is landing in (10058).
 let SWEEP = { tries: 8, wait: 500 }
 
+// A row whose figures read as it already holds them, read the same day, owes
+// no write: most apps and spaces are idle in most hours, and the directory
+// answers nobody while it applies one. A trend moves only with its requests or
+// when a day turns and the window with it. Where only storage is measured
+// there is no `at`, and the figures alone decide.
+let unmoved = (
+  meter: Meter | null,
+  reading: Record<string, unknown>,
+  at?: string,
+) => {
+  let was: Record<string, unknown> | null = meter
+  return !!was && (!at || String(was.at).slice(0, 10) == at.slice(0, 10)) &&
+    Object.entries(reading).every(([k, v]) => (was[k] ?? 0) == v)
+}
+
 /** What one hourly reading writes, for the spaces the directory holds and
  * their apps: each app's and space's `meter`, the spaces whose meter is on
  * another month (`turned`), and the failures to list a space's files
  * (`refused`). A space whose files cannot be listed keeps its figures, every
  * other space is still read. `counts` is the analytics' figures for an app,
  * or null where no credential was given and only storage is measured. */
-// An app whose figures read as its row already holds them, read the same day,
-// owes no write: most apps are idle in most hours, and the directory answers
-// every write while the sweep holds it. Its trend moves only with its
-// requests or when a day turns and the window with it.
-let unmoved = (app: App, meter: Record<string, unknown>, at: string) => {
-  let was: Record<string, unknown> | null = app.meter
-  return !!was && String(was.at).slice(0, 10) == at.slice(0, 10) &&
-    Object.entries(meter).every(([k, v]) => (was[k] ?? 0) == v)
-}
-
 export let measured = async (
   spaces: { space: Space; apps: App[] }[],
   { sizesOf, counts, daysOf, month, now }: {
@@ -375,11 +381,13 @@ export let measured = async (
     // analytics timestamp/month untouched when only storage was measured.
     if (!counts) {
       let meter = { bytes: held.bytes, files: held.files }
-      entities.push({
-        entity: { eid: space.eid },
-        meter,
-        ...(moved(meter) ? { notified: null } : {}),
-      })
+      if (!unmoved(space.meter, meter)) {
+        entities.push({
+          entity: { eid: space.eid },
+          meter,
+          ...(moved(meter) ? { notified: null } : {}),
+        })
+      }
       for (let app of apps) {
         let files = filesOf(app)
         if (sizes && files != (app.meter?.files ?? 0)) {
@@ -396,7 +404,7 @@ export let measured = async (
       days.push(requests)
       // No `bytes`: the store's own figure stands, and a patch leaves it.
       let meter = { month, ...got, ...sizes ? { files: filesOf(app) } : {} }
-      if (!unmoved(app, meter, at)) {
+      if (!unmoved(app.meter, meter, at)) {
         entities.push({
           entity: { eid: app.eid },
           meter: { ...meter, at },
@@ -416,7 +424,11 @@ export let measured = async (
     // while the sweep ran. A space whose meter is on another month is turned
     // to this one first, by a spend of nothing (`turned`), in the directory's
     // own transaction, which starts the month over without losing a count.
-    let meter = { month, ...total, at }
+    // A space whose reading has not moved, and that is on a plan, is left
+    // as its apps are.
+    let reading = { month, ...total }
+    if (space.tier && unmoved(space.meter, reading, at)) continue
+    let meter = { ...reading, at }
     if (!thisMonth(space.meter, month)) {
       turned.push({ entity: { eid: space.eid }, spend: { month } })
     }
@@ -594,7 +606,7 @@ export let fileSizes = async (
   departed: App[] = [],
 ) => {
   let sizes = new Map<string, number>()
-  let except = departed.flatMap((app) => storagePrefixes(space, app))
+  let gone = holders(space, departed)
   for (let prefix of [`${space.store}/`, ...outside(space, apps)]) {
     let cursor: string | undefined
     do {
@@ -605,7 +617,7 @@ export let fileSizes = async (
         wait,
       )
       for (let object of page.objects) {
-        if (!except.some((prefix) => object.key.startsWith(prefix))) {
+        if (!gone(object.key).size) {
           sizes.set(object.key, object.size)
         }
       }

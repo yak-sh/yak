@@ -35,20 +35,18 @@ let failed = held('ada', (previous.entities[0].meter as Meter).files ?? null)
 let next = held('jeff', null)
 let spaces = [failed, next]
 
+// A figure kept is a figure not written over.
 test('a space whose files cannot be listed keeps its figure, and the rest are read', async () => {
   let { entities, refused } = await measured([failed], reading)
-  assertEquals(
-    entities.map((e) => [e.entity.eid, (e.meter as Meter).files]),
-    [['$ada', 70]],
-  )
+  assertEquals(entities, [])
   assertEquals(refused.map((e) => (e as Error).message), ['list: refused'])
 })
 
 test('a space after a failed file listing is still measured', async () => {
   let { entities, refused } = await measured(spaces, reading)
-  assertEquals(entities.map((e) => [e.entity.eid, (e.meter as Meter).files]), [[
-    '$ada',
-    70,
-  ], ['$jeff', 20]])
+  assertEquals(
+    entities.map((e) => [e.entity.eid, (e.meter as Meter).files]),
+    [['$jeff', 20]],
+  )
   assertEquals(refused, [refusedList])
 })
