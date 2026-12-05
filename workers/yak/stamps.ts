@@ -1,12 +1,14 @@
 import { time } from '@yaks/ui/parts'
 import type { H } from '@yaks/render'
 import { agentName } from '@yaks/platform/instrument'
+import { calledOf } from './operator-name.ts'
 // A stamp as a person reads it: when, and who (T-151161). Every page of
 // yaks.app and /admin that shows one says it through `stamped`, with the names
 // `writers` gives the rows its writers are, so each says the same of it: a
 // person by the name they go by, an agent by the name the person's connections
-// call it, "Claude" (@yaks/platform/agents `agentCalled`, M-31958), and only
-// the day where who wrote it is not known.
+// call it, "Claude" (@yaks/platform/agents `agentCalled`, M-31958), a space by
+// its Operator, which writes as the space (operator.ts `opened`), and only the
+// day where who wrote it is not known.
 
 /** When something was written, and the actor who wrote it, where known. */
 export type Stamp = { at: string; by: string | null }
@@ -40,17 +42,24 @@ export let principals = (rows: Row[]) =>
   rows.flatMap((r) => idOf((r.acts_for as Comp)?.person) ?? [])
 
 /**
- * What each writer row is called: an agent by its name, else "an agent",
- * and any other row (a person) as a person.
+ * What each writer row is called: an agent by its name, else "an agent", a
+ * space by its Operator's name, never the space's title (a personal space is
+ * titled for its person), and any other row (a person) as a person.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * import { agentRow, UNNAMED } from '@yaks/platform/instrument'
  * let jill = { entity: { eid: 'j' }, doc: { title: 'Jill' } }
  * let claude = agentRow('j', 'Claude'), unnamed = agentRow('j', UNNAMED)
+ * let space = {
+ *   entity: { eid: 's' },
+ *   doc: { title: 'Jill' },
+ *   space: { slug: 'jill' },
+ *   operator: { name: 'Elihu' },
+ * }
  * assertEquals(
- *   [...writers([jill, claude, unnamed]).values()],
- *   ['Jill', 'Claude', 'an agent'],
+ *   [...writers([jill, claude, unnamed, space]).values()],
+ *   ['Jill', 'Claude', 'an agent', 'Elihu'],
  * )
  * ```
  */
@@ -58,7 +67,11 @@ export let writers = (rows: Row[]): Map<string, string> =>
   new Map(
     rows.map((r) => [
       r.entity.eid,
-      r.acts_for ? agentName(r) ?? 'an agent' : personName(r),
+      r.acts_for
+        ? agentName(r) ?? 'an agent'
+        : r.space
+        ? calledOf(r)
+        : personName(r),
     ]),
   )
 

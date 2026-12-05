@@ -571,7 +571,11 @@ from that:
   CLI's grant is held by an agent writing for the person (mcp.ts sets `agent`,
   the client's name), so the apps it makes and the deploys it puts live are
   stamped `by` its `acts_for{person}` row (instrument.ts `agentEid`, session.ts
-  `acting`), its session in `via`, never as the person's own act.
+  `acting`), its session in `via`, never as the person's own act. What it says
+  to an Operator (operator_chat, the conversation tools) is the agent's words
+  in the person's conversation (build-door.ts `operatorDoor`), so recall never
+  quotes it as theirs. The Operator's own acts stand as the space, named by
+  its Operator (stamps.ts `writers`).
 - **A guest writes through a vouched via**, with no person (`session.ts`). The
   same cookie holds the browser before sign-in and the person after it.
   `attribution.ts` follows directory receipts to fill missing authors in each

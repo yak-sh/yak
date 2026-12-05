@@ -4253,10 +4253,12 @@ export let operating = (
           space,
           words.files?.map((f) => f.address),
         )
-        let changes = await reopened(words)
+        // The agent's words are its own, said for the person (M-31958).
+        let said = { ...words, by: held.actor ?? words.by }
+        let changes = await reopened(said)
         return {
           words: {
-            ...words,
+            ...said,
             source: '',
             from: 'an outside agent',
             channel: channelOf(
@@ -4283,7 +4285,7 @@ export let operating = (
           task: {},
           doc: taskText(body),
           filed: { project: space.eid },
-          $actor: { by: held.person },
+          $actor: { by: held.actor ?? held.person },
         }], { trusted: true })
         await started(session, held.person, space)
         let parent = await rootAt(store, space.eid, held.person)
@@ -4469,7 +4471,7 @@ export type Asking = {
   // `Request.effort`); its provider's default where absent.
   effort?: string
 }
-type Asker = Pick<Held, 'person' | 'administrative'>
+type Asker = Pick<Held, 'person' | 'administrative' | 'actor'>
 export type Operator = {
   store: Store
   confirmContact: (

@@ -6,7 +6,6 @@ import {
   recentAppCalls,
   recentAppInputs,
 } from '@yaks/platform/operator-replies'
-import { recallLinks } from './operator-recall.ts'
 import { Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
 import { requestAnswer } from '@yaks/platform/operator-record'
@@ -101,7 +100,6 @@ import {
   type Lines,
   lines as drawnLines,
   PERSON,
-  type Seen,
   type Thread,
   wire,
 } from './operator-draw.ts'
@@ -607,16 +605,15 @@ let withAppHistory = async (
 let askedOf = async (
   store: Store,
   entries: Bundle[],
-): Promise<Asked & Pick<Seen, 'recall'>> => {
+): Promise<Asked> => {
   let named = (name: string) =>
     new Set(entries.flatMap((b) => {
       let sha = comp(b, 'sending')?.[name]
       return b.ask && typeof sha == 'string' ? [sha] : []
     }))
-  let [rows, instructions, recall] = await Promise.all([
+  let [rows, instructions] = await Promise.all([
     store.g.get([...named('offer')], ['offer']),
     toldOf(store.g, named('told')),
-    recallLinks(store.g, entries),
   ])
   return {
     offers: new Map(
@@ -626,7 +623,6 @@ let askedOf = async (
       ]),
     ),
     instructions,
-    recall,
   }
 }
 

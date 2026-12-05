@@ -91,21 +91,22 @@ let worksFor = (projects: string | string[], at: Built = line``) =>
     sub(at)
   }session.persona.persona.home=${projects})`
 // Who created a session says little: a harness writes that row, as its agent or
-// its door. The conversation is the owner's where the owner's words are in it.
-let conversation = (owner: string, project: string) =>
-  line`.session.operator=true .entries.created.by=${owner} ${
-    sub(worksFor(project))
-  }`
+// its door. The conversation is the owner's where the owner's words are in it,
+// unless its host keeps whose it is (`Conversing.theirs`).
+let spoken = (owner: string) => line`.entries.created.by=${owner}`
+let conversation = (owner: string, project: string, theirs = spoken) =>
+  line`.session.operator=true ${sub(theirs(owner))} ${sub(worksFor(project))}`
 let sessionAt = async (
   g: Graph,
   args: Record<string, unknown>,
   owner: string,
   project: string,
+  theirs = spoken,
 ) => {
   let said = required(args, 'session')
   let id = (await g.address([said], 'session')).get(said) ?? said
   let [s] = await g.read(
-    line`.entity.eid=${id} ${sub(conversation(owner, project))}`,
+    line`.entity.eid=${id} ${sub(conversation(owner, project, theirs))}`,
   )
   if (!s) {
     throw new Refused(NOT_FOUND)
@@ -343,6 +344,11 @@ let contextAt = async (g: Graph, owner: string, project: Bundle) => {
  * session with the project's context, titled by them). */
 export type Conversing = Partial<Pick<Host, 'me' | 'config'>> & {
   owner?: (call: Bundle, g: Graph) => Promise<string>
+  /** What makes a conversation the owner's, where the host keeps whose each
+   * is: by default, that the owner's own words are in it. A host whose
+   * conversations an agent speaks in for its owner says so here, since the
+   * agent's words are its own (M-31958). */
+  theirs?: (owner: string) => Built
   /** The project a call talks in, in place of the active project it names. */
   project?: (g: Graph, args: Record<string, unknown>) => Promise<Bundle>
   /** Whether `owner` may read `row`, a conversation or a task, in place of
@@ -369,6 +375,7 @@ export let conversations = (host: Conversing = {}): Runs => {
     ((call: Bundle, g: Graph) =>
       conversationOwner(call, g, me && config ? { me, config } : undefined))
   let reads = host.reads ?? readable
+  let theirs = host.theirs ?? spoken
   let projectOf = host.project ?? projectAt
   let given: NonNullable<Conversing['given']> = host.given ??
     ((_: Graph, words: Intake) => Promise.resolve({ words }))
@@ -431,7 +438,7 @@ export let conversations = (host: Conversing = {}): Runs => {
       let args = argsOf(call)
       let owner = await ownerOf(call, g)
       let p = (await projectOf(g, args)).entity.eid
-      let s = await sessionAt(g, args, owner, p)
+      let s = await sessionAt(g, args, owner, p, theirs)
       let text = required(args, 'text')
       let { words: said, beside } = await given(
         g,
@@ -520,7 +527,7 @@ export let conversations = (host: Conversing = {}): Runs => {
       let p = (await projectOf(g, args)).entity.eid
       let rows = await g.read(
         line`${
-          sub(conversation(owner, p))
+          sub(conversation(owner, p, theirs))
         } ?doc ?updated .order=-updated.at .limit=${limit(args, 20)}`,
       )
       return answer(call, {

@@ -455,8 +455,7 @@ test('a note stays in what every later ask in its session was given, until a not
   )
 })
 
-test('the reader sees the recalled items with popup links, while the admin sees the context change', () => {
-  let memory = crypto.randomUUID(), message = crypto.randomUUID()
+test('the reader sees the recalled items as a quiet list, while the admin sees the context change', () => {
   let entries = [
     entry('a1', 1, told('# Base\nBe kind.')),
     entry('recall', 2, {
@@ -473,11 +472,7 @@ test('the reader sees the recalled items with popup links, while the admin sees 
     }),
     entry('a2', 3, told('# Base\nBe kind.')),
   ]
-  let context = {
-    opens: '/manage/mill/operator',
-    recall: { '#abcdef': message, 'M-1': memory },
-    whole: true,
-  }
+  let context = { opens: '/manage/mill/operator', whole: true }
   let draw = (view?: View) =>
     parseHTML(
       rows(entries, namer({}), context, view).map((r) => r.html).join(''),
@@ -490,15 +485,12 @@ test('the reader sees the recalled items with popup links, while the admin sees 
   )
   assertEquals(recall.textContent?.includes('M-1'), false)
   assertEquals(recall.querySelector('pre'), null)
+  assertEquals(recall.querySelector('a'), null)
   assertEquals(
-    [...recall.querySelectorAll('a[data-entity-popup]')].map((a) => [
-      a.textContent,
-      a.getAttribute('href'),
-    ]),
-    [
-      ['Send the summary on Fridays.', `/mill/tasks?item=${message}`],
-      ['Send the Friday summary', `/mill/tasks?item=${memory}`],
-    ],
+    [...recall.querySelectorAll('.Rows-quiet .Rows_Item')].map((li) =>
+      li.textContent
+    ),
+    ['Send the summary on Fridays.', 'Send the Friday summary'],
   )
   assertEquals(person.querySelector('#row-a2'), null)
   let admin = draw(define(DEBUG))

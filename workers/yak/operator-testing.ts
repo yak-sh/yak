@@ -17,7 +17,7 @@ import { KERNEL, meta } from './meta.ts'
 import { assertEquals } from '@std/assert'
 import { until } from '@yaks/testing'
 import { background, caught, refusing } from './defects.ts'
-import { type Held, SEATED } from './build-door.ts'
+import { askedBy, type Held, SEATED } from './build-door.ts'
 import { HEARD } from './door.ts'
 import type { Env } from './env.ts'
 import { operatorPost } from './metered.ts'
@@ -238,9 +238,10 @@ export let operatorService = (
     assertEquals(req.headers.get('x-yak-person'), held.person)
     try {
       let args = await req.json()
+      let asker = { ...held, ...askedBy(req.headers, held.person) }
       let response = await operatorRequest(
         operator,
-        held,
+        asker,
         path,
         args,
         () => undefined,
@@ -268,19 +269,19 @@ export let operatorService = (
           )
         }
         if (path == '/operator/receive') {
-          return await heardAt(operator, env, held, space, args)
+          return await heardAt(operator, env, asker, space, args)
         }
         if (path == '/operator/helper') {
           let { spawnHelper } = await import('./operator-helpers.ts')
-          return Response.json(await spawnHelper(operator, held, space, args))
+          return Response.json(await spawnHelper(operator, asker, space, args))
         }
         if (path == '/operator/talk') {
           return Response.json(
-            await converse(operator, held, space, args.tool, args.args),
+            await converse(operator, asker, space, args.tool, args.args),
           )
         }
         return Response.json(
-          await chatted(operator, held, space, args, env.CLOCK),
+          await chatted(operator, asker, space, args, env.CLOCK),
         )
       }
       throw new Error(`Unhandled Operator route: ${req.url}`)

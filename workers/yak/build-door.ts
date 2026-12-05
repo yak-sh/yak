@@ -9,7 +9,7 @@ import { background, caught } from './defects.ts'
 import type { Space } from './directory.ts'
 import { type Settings, worn } from './operator-settings.ts'
 import type { Env } from './env.ts'
-import { vouched, type Who } from './session.ts'
+import { acting, vouched, type Who } from './session.ts'
 import { url } from '@yaks/platform/host'
 import { chatPath, managePath } from '@yaks/platform/routes'
 import { replayableOperatorCall } from '@yaks/platform/operator-door'
@@ -26,10 +26,24 @@ export type Held = {
   role: Level | null
   space: string
   administrative?: boolean
+  /** the agent asking for the person, where it is not their own hand (an
+   * outside agent through the connector or the CLI, M-31958): what it says is
+   * recorded as its own, never as theirs */
+  actor?: string
   // What the space's Operator is called, and where a conversation opens by
   // its id, for a page watching it.
   called?: string
   opens?: string
+}
+
+/** The agent the kernel says asks for `person` (`operatorDoor`), as a
+ * {@link Held} carries it: none where the person asks with their own hand. */
+export let askedBy = (
+  headers: Headers,
+  person: string,
+): Pick<Held, 'actor'> => {
+  let actor = headers.get('x-yak-actor')
+  return actor && actor != person ? { actor } : {}
 }
 
 /** Whether a socket's attachment is one its Operator store's @yaks/api door
@@ -412,13 +426,16 @@ export let operatorDoor = async (
     })
   }
   let body = JSON.stringify(args)
+  // An agent holding the person's credential speaks as itself (M-31958):
+  // the Operator records its words as the agent's, for the person.
+  let asking = acting(who).who
   let response = await builderOf(env, space.eid)(
     () =>
       new Request(`https://builder/operator/${path}`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          ...seated(space, who),
+          ...seated(space, asking),
           ...path == 'requests' ? { 'x-yak-kernel': '1' } : {},
         },
         body,

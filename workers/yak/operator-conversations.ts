@@ -1,7 +1,7 @@
 // What an outside agent says to a space's Operator for a person: a
 // conversation of @yaks/harness's (`conversation_start`, `conversation_send`)
-// run in the space's Operator store, as the person, in the project the space
-// is, with the Operator's beginning and model choice (operator.ts `chats`).
+// run in the space's Operator store, the person's and in their name, its
+// words recorded as the agent's own (M-31958), in the project the space is, with the Operator's beginning and model choice (operator.ts `chats`).
 // operator_chat is one of them begun or carried on, waited on for a while,
 // and its answer read.
 import { line } from '@yaks/query'
@@ -42,7 +42,7 @@ export let converse = async (
   let [said] = await run({
     entity: { eid: crypto.randomUUID() },
     call: { to: tool, args: { ...args, project: space.eid } },
-    $actor: { by: held.person },
+    $actor: { by: held.actor ?? held.person },
   }, operator.store.g) as Bundle[]
   return JSON.parse(String(comp(said, 'content')?.body))
 }

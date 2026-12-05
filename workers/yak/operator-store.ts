@@ -80,6 +80,11 @@ export let NUMBERED = 'operator:numbered'
  * (output-move.ts): the pass's cursor while it goes on, `done` once it has. */
 export let OUTPUTS = 'operator:outputs'
 
+/** Where the file says the words outside agents said through the connector
+ * are their own (speaker-move.ts): the pass's cursor while it goes on, `done`
+ * once it has. */
+export let SPEAKERS = 'operator:speakers'
+
 /** Where the file keeps the print of the schema it was last fitted to. */
 export let FITTED = 'operator:fitted'
 
@@ -251,6 +256,7 @@ export let operatorStore = async (
           [INTAKE]: 'done',
           [TOLD]: 'done',
           [MADE_DOCS]: 'done',
+          [SPEAKERS]: 'done',
         })
       } else if (!left.length) marks.set(FITTED, print)
     },

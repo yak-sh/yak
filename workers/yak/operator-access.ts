@@ -357,8 +357,12 @@ export let mayWrite = async (store: Store, who: Owner, bundles: Bundle[]) => {
 export let conversant = (
   store: Store,
   held: Pick<Held, 'person' | 'space' | 'administrative'>,
-): Pick<Conversing, 'owner' | 'project' | 'reads'> => ({
+): Pick<Conversing, 'owner' | 'theirs' | 'project' | 'reads'> => ({
   owner: () => Promise.resolve(held.person),
+  // Whose a conversation is, as its session keeps it (operator.ts
+  // `carrying`): an outside agent's words in it are the agent's own.
+  theirs: (person) =>
+    line`.operator_session.person=${person} .operator_session.space=${held.space}`,
   // The project is the space, whether or not its row is kept here yet.
   project: async (g) =>
     (await g.get([held.space]))[0] ?? {

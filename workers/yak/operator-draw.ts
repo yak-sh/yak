@@ -608,7 +608,6 @@ export type Seen = {
    * (operator-rerun.ts) */
   stalled?: boolean
   chat?: Record<string, ChatMark>
-  recall?: Record<string, string>
 } & Naming
 
 // What a helper was told, all its asks', in one place.
@@ -781,7 +780,6 @@ let drawing = (
     whole,
     stalled,
     chat,
-    recall,
   }: Seen = {},
   view: View,
 ) => {
@@ -800,7 +798,6 @@ let drawing = (
     files,
     calls: began,
     roomNames,
-    recall,
     ...stalled ? { stalled } : {},
   }
   // The entries each line is framed with, which a run of them is framed with.
@@ -1040,7 +1037,6 @@ type Heard = Beside & {
   files?: Record<string, Kept>
   calls?: Record<string, Called>
   roomNames?: Record<string, string>
-  recall?: Record<string, string>
 }
 
 /** A view of a conversation: the renderers it loads, defined from a list
@@ -1376,7 +1372,6 @@ export type Lines = {
   /** the rooms words came from, by the entry each is drawn before */
   rooms?: Record<string, Room>
   roomNames?: Record<string, string>
-  recall?: Record<string, string>
   /** each line, and the entries it draws when it draws more than its own,
    * which it is drawn in place of */
   lines: Sending[]
@@ -1507,13 +1502,6 @@ export let wire = (
     ...seen.called ? { called: seen.called } : {},
     ...seen.opens ? { opens: seen.opens } : {},
     ...ids.length ? { ids: Object.fromEntries(ids) } : {},
-    ...seen.recall
-      ? {
-        recall: Object.fromEntries(
-          Object.entries(seen.recall).filter(([id]) => said.includes(id)),
-        ),
-      }
-      : {},
     ...files.length ? { files: Object.fromEntries(files) } : {},
     ...calls.length ? { calls: Object.fromEntries(calls) } : {},
     ...seen.stalled ? { stalled: true } : {},

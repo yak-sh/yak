@@ -4558,8 +4558,14 @@ export let directoryRows = (rows: {
       // that it is one.
       let who = (stamp: string) => [
         line`${stamp}.at`,
-        ...['doc.title', 'email.address', 'phone.number', 'acts_for.person']
-          .map((n) => line`${stamp}.by.${n}`),
+        ...[
+          'doc.title',
+          'email.address',
+          'phone.number',
+          'acts_for.person',
+          'space.slug',
+          'operator.name',
+        ].map((n) => line`${stamp}.by.${n}`),
       ]
       let [made, releases] = await Promise.all([
         query(

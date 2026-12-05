@@ -35,6 +35,7 @@ import { GRAPH, type Graphed } from './operator-graph.ts'
 import { operatorVectors } from './operator-vectors.ts'
 import { type Bookmarked, bookmarks, RESTORING } from './bookmarks.ts'
 import {
+  askedBy,
   NOBODY,
   NOT_A_WRITER,
   OWED,
@@ -748,6 +749,7 @@ export class Builder extends Durable {
       space: spaceId,
       administrative: access.administrative,
       called: space.operator,
+      ...askedBy(request.headers, person),
     }
     let response = await operatorRequest(
       read,
@@ -1172,6 +1174,12 @@ export class Builder extends Durable {
           outputs: async () => {
             let { outputBackfill } = await import('./output-move.ts')
             return backfill(outputBackfill(store))
+          },
+          // The words outside agents said through the connector, as their
+          // own rather than the person's (speaker-move.ts).
+          speakers: async () => {
+            let { speakerBackfill } = await import('./speaker-move.ts')
+            return backfill(speakerBackfill(store))
           },
           // How each line's words came, in @yaks/session's `channel`
           // (channel-move.ts).

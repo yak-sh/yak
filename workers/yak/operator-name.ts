@@ -3,7 +3,7 @@
 // it is made (directory.ts `mint`), and the store mover gave every space from
 // before the word one (`operatorNameRule`). Its people change it on its
 // settings page. The names and how one is chosen are @yaks/persona's.
-import type { Bundle, Comp } from '@yaks/graph'
+import type { Comp } from '@yaks/graph'
 import { line } from '@yaks/query'
 import { christened, pick } from '@yaks/persona/name'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -11,7 +11,7 @@ import type { Rule } from './mover.ts'
 
 /** What a space's Operator is called: its `operator{name}`, or the name the
  * store mover gives a space it has not reached yet. */
-export let calledOf = (row: Bundle) =>
+export let calledOf = (row: { entity: { eid: string }; operator?: unknown }) =>
   String((row.operator as Comp | undefined)?.name || pick(row.entity.eid))
 
 // Every space from before the word is named, clear of the Operators its
