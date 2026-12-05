@@ -18,7 +18,16 @@
 //   <-  the target reaches the candidate: seed the target, follow `from` → `to`
 
 import { type Walk, WALK_LIMIT } from '@yaks/query/core'
-import { type Expr, type Frag, type Query, raw } from './ast.ts'
+import {
+  among,
+  col,
+  type Expr,
+  type Frag,
+  from,
+  type Query,
+  raw,
+  select,
+} from './ast.ts'
 import type { Vocab } from '@yaks/vocab'
 import { render } from './render.ts'
 import { identity } from './ident.ts'
@@ -73,9 +82,20 @@ let reached = (c: Walk, step: Frag): Frag => {
  * as `"from"` and `"to"` integer ids — the edge table narrowed to one
  * relation, or a component's owner beside its reference column. `v` is the
  * vocabulary they are stored by (./render.ts).
+ *
+ * The condition is a membership test of the reached ids, the shape an owner
+ * selection has, so the compiler can drive from the few rows a walk reaches
+ * rather than test each row of a scan: as an alternative tested row by row,
+ * `(.entity.eid=A&.app)|(.space&.app.space[<=1]<-A)` read every space in the
+ * directory to find the one app A's space (bug 73244693).
  */
 export let walk = (owner: Expr, c: Walk, step: Query, v?: Vocab): Expr => {
-  let o = render(owner, undefined, undefined, v)
   let rows = reached(c, render(step, undefined, undefined, v))
-  return raw(`${o.sql} in (${rows.sql})`, [...o.params, ...rows.params])
+  return among(
+    owner,
+    select({
+      cols: [col('id', '__walked')],
+      from: from(raw(rows.sql, rows.params), '__walked'),
+    }),
+  )
 }
