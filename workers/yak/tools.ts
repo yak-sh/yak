@@ -2292,9 +2292,10 @@ let published = async (
   // What this release declares is now known, and nothing below changes it, so
   // it goes to the bucket while the seed, the commands and the worker are
   // staged: nothing selects it until `record` moves the pointers, and a write
-  // to the bucket is most of a second (T-124005). A release that names the
-  // serving declaration, told the same, has nothing to put: it is there.
-  let declare = carried && !retained.length ? Promise.resolve() : c.time(
+  // to the bucket is most of a second (T-124005). It is put even where the
+  // release names the serving declaration: a declaration is kept under the
+  // release whose source reads it (declaration.ts `name`).
+  let declare = c.time(
     'declare',
     () =>
       keepDeclaration(ctx.env, space, app, pointer, {
