@@ -717,3 +717,19 @@ test('a friends-only release follows confirmation and removal across its read do
   })
   await denied(friend)
 })
+
+// What others share with a person is read for their friends' rows only when a
+// friend owns a space it could be in: every seat they hold and every app of
+// those spaces was read on each subscription of somebody friends with nobody.
+test('a friendless person’s friends read is two trips, however many spaces they sit in', async () => {
+  let gus = await signIn(k)
+  await k.dir.apply({
+    entities: [annSpace, boSpace, cySpace].map((space) => ({
+      entity: { eid: crypto.randomUUID() },
+      member: { space: space.eid, person: gus.person, role: 'editor' },
+    })),
+  })
+  let read = await door(gus, `/query?q=${FRIENDS}`)
+  assertEquals(friendsOf(await read.json()), [])
+  assertStringIncludes(read.headers.get('server-timing') ?? '', 'hops;dur=2,')
+})

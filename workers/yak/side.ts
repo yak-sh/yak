@@ -224,8 +224,10 @@ export let personRows = async (
     return grantRows(person, (await dir.grants(person)).rows)
   }
   if (line == FRIENDS) {
-    let all = await shared(dir, person)
-    return friendRows(person, await friendList(dir, person, all))
+    return friendRows(
+      person,
+      await friendList(dir, person, () => shared(dir, person)),
+    )
   }
   if (line == FRIEND_MESSAGES) {
     return messageRows(

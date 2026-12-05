@@ -106,27 +106,29 @@ let presenceOf = async (
  * the most recently active (@yaks/platform/presence `ordered`), each with
  * the apps of `shared` (everything others let them into) that live in a
  * space the friend owns; and after them, those the person asked, waiting
- * on their yes (`asking`). */
+ * on their yes (`asking`). What is shared is read only when a friend owns a
+ * space it could be in: it is every seat the person holds and every app of
+ * those spaces, 4,700 rows a subscription for a person seated in many spaces
+ * and friends with nobody (T-5716). */
 export let friendList = async (
   dir: Directory,
   person: string,
-  shared: Shared[],
+  shared: () => Promise<Shared[]>,
 ): Promise<Befriended[]> => {
   let all = await friendsOf(dir, person)
   let mine = all.filter((f) => f.standing == 'friend')
   let [seen, owned] = await Promise.all([
     presencesOf(dir, person, mine.map((f) => f.person)),
-    shared.length
-      ? Promise.all(mine.map((f) => dir.seats(f.person, 'owner')))
-      : mine.map(() => []),
+    Promise.all(mine.map((f) => dir.seats(f.person, 'owner'))),
   ])
+  let theirs = owned.flat().length ? await shared() : []
   let listed = mine.map((f, i) => {
-    let theirs = new Set(owned[i].map((s) => s.space.slug))
+    let spaces = new Set(owned[i].map((s) => s.space.slug))
     return {
       person: f.person,
       name: f.name,
       seen: seen.get(f.person),
-      shared: shared.filter((a) => theirs.has(a.space)),
+      shared: theirs.filter((a) => spaces.has(a.space)),
     }
   })
   let asked = all.filter((f) => f.standing == 'asking').map((f) => ({
