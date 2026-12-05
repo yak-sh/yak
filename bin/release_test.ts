@@ -2,7 +2,7 @@
 // The commit and the tag are git, exercised by cutting a release, not here.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { bump, semver, unlisted, versioned } from './release.ts'
+import { bump, cohort, semver, unlisted, versioned } from './release.ts'
 
 test('semver: three numbers, optionally a prerelease, never a `v`', () => {
   assertEquals([semver('0.1.0'), semver('1.0.0'), semver('0.1.0-rc.1')], [
@@ -71,4 +71,21 @@ test('versioned: each member and internal dependency at its own version, externa
     version: '1.0.0',
   })
   assertEquals(before.version, '1.0.0')
+})
+
+test('a release includes every listed package and all their workspace dependencies', () => {
+  let pkg = (name: string, deps: string[], listed = false) => ({
+    name,
+    deps,
+    listed,
+    held: listed ? '0.2.3' : null,
+  })
+  let all = [
+    pkg('@yaks/vocab', []),
+    pkg('@yaks/graph', ['@yaks/vocab']),
+    pkg('@yaks/tools', ['@yaks/graph', 'preact'], true),
+    pkg('@yaks/fp', [], true),
+    pkg('@yaks/unreleased', ['@yaks/fp']),
+  ]
+  assertEquals(cohort(all), all.slice(0, 4))
 })

@@ -5,9 +5,7 @@
 // manual (the `.Man` sections in #doc, the source of every page the screen
 // shows).
 
-import { layer } from '@yaks/ux/keys'
 import { yak } from './load.js'
-import { packages } from './yak.js'
 import { enhance, lines, module, read, source } from './examples.js'
 import { terminal } from './term.js'
 import { sh } from './sh.js'
@@ -73,14 +71,11 @@ let pkgs = () => workspace ??= fetch('packages.json').then((r) => r.json())
 
 let map = async (figure, open) => draw(figure, await pkgs(), { groups, open })
 
-// The packages the page's graph is made of, wherever the manual says so,
-// once yak has opened in `ms`.
+// Show what the page's graph loaded once yak has opened.
 let composed
-let loaded = (ms = composed) => {
-  if (ms == null) return
-  composed = ms
-  let text = `${packages.length} @yaks packages, composed in ${ms} ms: ` +
-    packages.map((p) => p.slice('@yaks/'.length)).join(', ')
+let loaded = (text = composed) => {
+  if (text == null) return
+  composed = text
   for (let pre of document.querySelectorAll('.Loaded')) pre.textContent = text
 }
 
@@ -169,6 +164,16 @@ let motd = () => {
 }
 
 // A README in the manual pane, fetched as it is asked for.
+let readmeKeys
+let readmeLayer = () =>
+  readmeKeys ??= import('@yaks/ux/keys').then(({ layer }) =>
+    layer($('screen'), back, {
+      opener: null,
+      shown: () => crt() && !!showing?.readme,
+      blur: false,
+    })
+  )
+
 let opening = async (name) => {
   await term.print(
     `man @yaks/${name}: packages/${name}/README.md, from github`,
@@ -182,7 +187,7 @@ let opening = async (name) => {
     note: 'esc: back',
   })
   try {
-    let box = await readme(name)
+    let [box] = await Promise.all([readme(name), readmeLayer()])
     screen.show([head(title), box, foot(title)], {
       name: `readme @yaks/${name}`,
       note: 'esc: back',
@@ -345,9 +350,10 @@ let boot = async () => {
   setPower(true)
   let t0 = performance.now()
   term.print('yak.sh: the yaks toolkit, in a terminal in this page', 'sys')
-  term.print('composing yak from the toolkit yaks.app compiles', 'sys')
+  term.print('loading yak from JSR through esm.sh', 'sys')
   try {
     let y = await yak()
+    let { packages } = y
     let ms = Math.round(performance.now() - t0)
     for (let name of packages) term.print(`  ${name}`, 'dim')
     let now = new Map(y.everything().map((b) => [b.entity.eid, b]))
@@ -369,7 +375,10 @@ let boot = async () => {
     )
     await term.print(`seed   ${seed.join(' · ')}`, 'sys')
     graphPane($('graph'), $('graph-count'), y)
-    loaded(ms)
+    loaded(
+      `${packages.length} @yaks packages composed in ${ms} ms from JSR: ` +
+        packages.map((p) => p.slice('@yaks/'.length)).join(', '),
+    )
     await term.print('fd0    empty: slide a disk in, or type help', 'sys')
   } catch (error) {
     await term.print(`yak did not load: ${error.message}`, 'note')
@@ -436,14 +445,6 @@ document.addEventListener('click', (e) => {
   ) {
     term?.focus()
   }
-})
-
-// On the CRT, a README is a layer over the screen (@yaks/ux/keys): Esc leaves
-// it, even from the shell's line.
-layer($('screen'), back, {
-  opener: null,
-  shown: () => crt() && !!showing?.readme,
-  blur: false,
 })
 
 // On the CRT, a key typed anywhere is typed at the shell.

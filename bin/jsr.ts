@@ -181,9 +181,13 @@ export let lines = ({ name, have, edits }: Plan) => {
 // Every workspace member `deno publish` publishes (bin/release.ts
 // `publishing`): one with `"publish": false`, such as @yaks/admin or the
 // yaks.app Worker, has no package page.
-export let packages = async (root = '.'): Promise<Pkg[]> => {
+export let packages = async (
+  root = '.',
+  named: string[] = [],
+): Promise<Pkg[]> => {
   let out: Pkg[] = []
-  for (let { config: path } of await publishing(root)) {
+  for (let { name, config: path } of await publishing(root)) {
+    if (named.length && !named.includes(name)) continue
     let config = await manifest(path)
     let dir = path.slice(0, path.lastIndexOf('/'))
     out.push({
@@ -278,8 +282,7 @@ export let main = async (args = Deno.args, get = fetch, root = '.') => {
     return 1
   }
 
-  let all = await packages(root)
-  let pkgs = named.length ? all.filter((pkg) => named.includes(pkg.name)) : all
+  let pkgs = await packages(root, named)
   if (!pkgs.length) {
     console.error(`no workspace package named ${named.join(' ') || '(any)'}`)
     return 1

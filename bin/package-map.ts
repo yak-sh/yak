@@ -1,17 +1,22 @@
-#!/usr/bin/env -S deno run --allow-read --allow-write=apps/yak-sh-v2 --allow-net=api.jsr.io
+#!/usr/bin/env -S deno run --allow-read --allow-write=apps/yak-sh-v2,.scratch --allow-net=api.jsr.io --allow-run=deno
 // bin/package-map — the @yaks packages, which of the others each one imports,
 // read from the workspace, and the version jsr.io holds of each, for the map
 // yak.sh draws (apps/yak-sh-v2/packages.json).
 //
 //   deno run --allow-read --allow-write=apps/yak-sh-v2 --allow-net=api.jsr.io \
 //     bin/package-map.ts
+//   bin/package-map.ts --imports 0.2.34
 //
 // An import is a `from '@yaks/<name>…'` or an `import('@yaks/<name>…')` in a
 // package's own source. Its tests, benchmarks and test helpers are not what it
 // depends on, so they are not read.
 
 import { API } from './jsr.ts'
-import { configs, manifest } from './release.ts'
+import { configs, manifest, semver } from './release.ts'
+import type { Info } from './tsconfig.ts'
+import { dirname } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseHTML } from 'linkedom'
 
 let SOURCE = /\.(ts|tsx|js|mjs)$/
 let ASIDE = /(_test|_bench)\.(ts|tsx|js)$|\/testing\.ts$|\/node_modules\//
@@ -92,11 +97,122 @@ export let packages = async (
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-if (import.meta.main) {
-  let map = await packages()
-  await Deno.writeTextFile(
-    'apps/yak-sh-v2/packages.json',
-    JSON.stringify(map, null, 2) + '\n',
+let APP = 'apps/yak-sh-v2'
+let ENTRY = '  <script type=importmap>\n'
+let END = '  </script>'
+let RAW = 'https://raw.esm.sh'
+
+// Include the module examples executed from blobs, alongside the page's main
+// module, so the same resolver finds everything the browser will import.
+let browserGraph = async (html: string): Promise<Info> => {
+  let { document } = parseHTML(html)
+  let scripts = [...document.querySelectorAll('.Ex[data-run=js] code')]
+  let specs = scripts.flatMap((code) =>
+    [...(code.textContent ?? '').matchAll(/from\s+['"]([^'"]+)['"]/g)]
+      .map((match) => match[1])
   )
-  console.log(`${map.length} packages`)
+  await Deno.mkdir('.scratch', { recursive: true })
+  let path = await Deno.makeTempFile({ dir: '.scratch', suffix: '.js' })
+  try {
+    await Deno.writeTextFile(
+      path,
+      [`../${APP}/main.js`, ...specs].map((spec) =>
+        `import ${JSON.stringify(spec)}`
+      ).join('\n'),
+    )
+    let run = await new Deno.Command(Deno.execPath(), {
+      args: ['info', '--json', '--no-lock', path],
+      stderr: 'inherit',
+    }).output()
+    if (!run.success) throw new Error('could not resolve the app imports')
+    return JSON.parse(new TextDecoder().decode(run.stdout))
+  } finally {
+    await Deno.remove(path)
+  }
+}
+
+// Deno resolves these imports into installed files. Read the version from
+// the package it chose, including the ones the root's import map pins.
+let npmAt = async (name: string, url: string): Promise<string> => {
+  let dir = dirname(fileURLToPath(url))
+  for (; dir != dirname(dir); dir = dirname(dir)) {
+    let text = await Deno.readTextFile(`${dir}/package.json`).catch((error) => {
+      if (error instanceof Deno.errors.NotFound) return null
+      throw error
+    })
+    if (!text) continue
+    let pkg = JSON.parse(text)
+    if (pkg.name == name && pkg.version) return pkg.version
+  }
+  throw new Error(`could not find the installed version of ${name} at ${url}`)
+}
+
+let npmImport = async (
+  spec: string,
+  url: string,
+): Promise<[string, string]> => {
+  let name = spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/')
+  let at = `${name}@${await npmAt(name, url)}`
+  // lucide's icon files already are browser modules and keep their relative
+  // imports when fetched raw.
+  if (name == 'lucide') return ['lucide/', `${RAW}/${at}/`]
+  return [spec, `https://esm.sh/${at}${spec.slice(name.length)}?target=es2022`]
+}
+
+let browserImports = async (html: string, version: string): Promise<string> => {
+  let root = pathToFileURL(Deno.cwd() + '/').href
+  let packages = root + 'packages/'
+  let imports = new Map<string, string>()
+  for (let mod of (await browserGraph(html)).modules) {
+    let jsr = mod.specifier.startsWith(packages)
+    if (
+      !jsr && !mod.specifier.startsWith(root + APP + '/') &&
+      !mod.specifier.startsWith(root + '.scratch/')
+    ) continue
+    for (let { specifier: spec, code } of mod.dependencies ?? []) {
+      if (!code || /^[./]/.test(spec)) continue
+      let url = code.specifier
+      if (!url) throw new Error(`could not resolve ${spec} in ${mod.specifier}`)
+      if (spec.startsWith('@yaks/')) {
+        let [name, ...path] = url.slice(packages.length).split('/')
+        let file = path.join('/').replace(/\.(?:tsx?|jsx)$/, '.js')
+        let alias = jsr ? spec.replace('@yaks/', '@jsr/yaks__') : spec
+        imports.set(alias, `${RAW}/@jsr/yaks__${name}@${version}/${file}`)
+      } else if (!imports.has(spec)) {
+        imports.set(...await npmImport(spec, url))
+      }
+    }
+  }
+  return JSON.stringify(
+    { imports: Object.fromEntries([...imports].sort()) },
+    null,
+    2,
+  )
+    .split('\n').map((line) => '  ' + line).join('\n')
+}
+
+if (import.meta.main) {
+  let [mode, version] = Deno.args
+  if (mode == '--imports') {
+    if (!version || !semver(version)) {
+      throw new Error('usage: --imports <version>')
+    }
+    let path = `${APP}/index.html`
+    let html = await Deno.readTextFile(path)
+    let from = html.indexOf(ENTRY) + ENTRY.length
+    let to = html.indexOf(END, from)
+    if (from < ENTRY.length || to < from) throw new Error('no page import map')
+    let imports = await browserImports(html, version)
+    await Deno.writeTextFile(
+      path,
+      html.slice(0, from) + imports + '\n' + html.slice(to),
+    )
+  } else {
+    let map = await packages()
+    await Deno.writeTextFile(
+      `${APP}/packages.json`,
+      JSON.stringify(map, null, 2) + '\n',
+    )
+    console.log(`${map.length} packages`)
+  }
 }

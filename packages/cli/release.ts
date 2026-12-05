@@ -1,10 +1,7 @@
 import * as disk from '@yaks/file/io'
-// A release of this toolkit on JSR, as Deno resolves it. A release publishes
-// the @yaks packages that changed, each at the release's version, and keeps
-// every other one at the version JSR already has; ./release.json names them
-// all, at those versions, in the release's own commit (bin/release.ts). A
-// plugin this CLI loads by name is loaded at that version (./config.ts
-// `located`), so a release is one coherent set however few of it moved.
+// A release publishes the @yaks package set at one version. ./release.json
+// names its packages (bin/release.ts). Plugins the CLI loads by name use
+// that same version (./config.ts `located`).
 //
 // Deno 2.9 waits a day before it resolves any version newer than that (its
 // minimum dependency age). On the day a release publishes, a resolver under

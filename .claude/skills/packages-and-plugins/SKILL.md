@@ -162,26 +162,25 @@ changes what every process on the box pays, and that is the owner's call.
 
 ## Publishing
 
-A release publishes what changed, so a fix in one package ships at once.
-bin/release.ts publishes the packages whose published files moved since the
-newest version JSR holds of them, and a package JSR doesn't have yet only once
-something it publishes imports it. Those move to the release's version; the
-rest are written at the version JSR holds. A sibling's import is published as
-`jsr:@yaks/x@^<version>`, so a package left where it is already resolves the
-new version of what it imports: its dependents move with it only when a
-release crosses that range (0.2.x to 0.3.0), and a patch release of one package
-publishes one package. packages/cli/release.json pins every package of the
-release at its version, and an installed CLI loads a plugin a config names at
-that pin.
+A release publishes every listed JSR package and its workspace dependencies
+at one version. Every internal import names that exact version. Deno uploads
+dependencies first. An installed CLI uses packages/cli/release.json to load
+plugins at the same version.
 
 ```sh
-bin/release.ts plan      # what the next patch release would publish, and how many JSR then holds
-bin/release.ts 0.2.18    # write the versions, commit, land and tag; pushing the tag publishes
+bin/release.ts plan      # list the packages in the next release
+bin/release.ts 0.2.34    # write the versions, commit, land and tag
 ```
 
 Run it in a linked worktree: it lands its commit the way `yak land` does, so
 main moves and is pushed only under the land lock, and it tags the commit that
-landed. Push only the tag (`git push origin v0.2.18`); never push main by hand.
+landed. Push the tag with `git push origin v0.2.34` to publish to JSR.
+
+After JSR publishes the tag, run `deno task publish:npm` from that tag with
+the npm registry credentials configured locally. It publishes JSR's JavaScript
+and declarations under `@yaks` on npm in dependency order. Already published
+versions are skipped when a release is retried. npm consumers can use
+`@jsr:registry=https://npm.jsr.io` for third-party JSR dependencies.
 
 A version can't be unpublished. CI
 publishes under GitHub's identity (.github/workflows/publish.yml), which JSR

@@ -1,37 +1,23 @@
 #!/usr/bin/env -S deno run --allow-read --allow-write --allow-env --allow-run --allow-sys=uid --allow-net=api.jsr.io
-// bin/release — publish what changed, so a fix in one package ships at once.
+// bin/release — cut one version of the published @yaks package set.
 //
-// A release publishes the packages whose published files changed since the
-// newest version JSR holds of them, and a package JSR does not have yet only
-// once something the release publishes imports it. Each moves to the release's
-// version; every other package is written at the version JSR holds, so a
-// publish that stopped partway leaves nothing behind that a later release
-// counts as changed. `deno publish` writes an import of a sibling as
-// `jsr:@yaks/x@^<its version>`, so a package left where it is already
-// resolves a sibling the release moves: a dependent moves too only when the
-// release takes a package it imports past that range (0.2.x to 0.3.0).
+// Each member already on JSR, and each workspace package it needs, ships at
+// the same version. bin/publish.ts resolves every sibling import to that
+// version and Deno publishes the packages in dependency order.
 //
-//   bin/release.ts plan          # what the next patch release would publish, and why
+//   bin/release.ts plan          # what the next patch release would publish
 //   bin/release.ts plan 0.3.0    # what that release would publish
-//   bin/release.ts 0.2.18        # write the versions, commit, land and tag
+//   bin/release.ts 0.2.34        # write the versions, commit, land and tag
 //
-// It writes the versions and every package a CLI of the release may load, at
-// the version it loads (`LIST`, which @yaks/cli ships), commits them in the
-// linked worktree it runs in, and lands that commit the way `yak land` does
-// (@yaks/git/land): main moves and is pushed only under the shared checkout's
-// land lock, so a release never races a landing. It tags the commit that
-// landed once origin holds it, and does not publish.
-// It refuses to cut a release while a package it would publish has no page on
-// jsr.io (`unlisted`): CI publishes under GitHub's identity, which JSR accepts
-// only for a package that exists and is linked to this repository, so such a
-// package would stop the publish partway, and a version cannot be unpublished.
-// Pushing the tag is the deliberate act that starts a publish:
+// The release writes package.json, lockfiles and @yaks/cli's release list.
+// It lands under yak's shared lock and tags the commit origin holds. Pushing
+// the tag starts the JSR publish. Each package first needs a page linked to
+// this repository, so that GitHub's identity can publish it.
 //
-//   git push origin v0.2.18
+//   git push origin v0.2.34
 
-import { matchesGlob } from 'node:path'
 import { newest, read, REPO, row } from './jsr.ts'
-import { versioned, versions } from './release-packages.ts'
+import { versions } from './release-packages.ts'
 import { members } from '@yaks/cli/dependencies'
 import { land } from '@yaks/git/land'
 export { versioned } from './release-packages.ts'
@@ -89,9 +75,6 @@ export let publishing = async (
 // day-long wait (packages/cli/release.ts).
 export let LIST = 'packages/cli/release.json'
 
-/** The package that ships `LIST`. */
-export let CARRIER = '@yaks/cli'
-
 /// list(new Map([['@yaks/web', '0.2.18'], ['@yaks/cli', '0.2.18']])) -> '{\n  "@yaks/cli": "0.2.18",\n  "@yaks/web": "0.2.18"\n}\n'
 export let list = (at: Map<string, string>) =>
   JSON.stringify(
@@ -109,36 +92,14 @@ export let unlisted = async (
   return names.filter((_, i) => pages[i] == null)
 }
 
-/** A member as a release weighs it: whether JSR has a page for it, the newest
- * version JSR holds of it, whether its published files changed since that
- * version (none held counts as changed), and the members it imports. */
-export type Member = {
+type Member = {
   name: string
-  published: boolean
+  listed: boolean
   held: string | null
-  changed: boolean
   deps: string[]
 }
 
 let numbers = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number)
-
-/** Whether `^from`, the range `deno publish` writes for an import of a sibling
- * at `from`, takes `to`: the same numbers up to and including the first that
- * is not zero.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * assertEquals(caret('0.2.17', '0.2.25'), true)
- * assertEquals(caret('0.2.17', '0.3.0'), false)
- * assertEquals(caret('1.2.0', '1.9.0'), true)
- * assertEquals(caret('0.0.3', '0.0.4'), false)
- * ```
- */
-export let caret = (from: string, to: string) => {
-  let [a, b] = [numbers(from), numbers(to)]
-  let lead = a.findIndex((n) => n != 0)
-  return a.slice(0, lead < 0 ? 3 : lead + 1).every((n, i) => n == b[i])
-}
 
 /** The patch release after the newest of `versions`.
  *
@@ -151,103 +112,22 @@ export let following = (versions: string[]) => {
   let [x, y, z] = versions.map(numbers).reduce((a, b) => {
     let i = a.findIndex((n, i) => n != b[i])
     return i < 0 || a[i] > b[i] ? a : b
-  })
+  }, [0, 0, 0])
   return `${x}.${y}.${z + 1}`
 }
 
-/** The packages a release at `version` publishes: the published ones that
- * changed, `carrier` with them (it ships the release's list and the pages a
- * fresh install serves, which every release rewrites), a published one
- * importing a package it moves past the range that import was published with,
- * and an unpublished one only once a package it publishes imports it.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * let m = (name: string, deps: string[], changed = false, published = true) =>
- *   ({ name, held: published ? '0.1.0' : null, published, changed, deps })
- * let all = [
- *   m('sqlite', [], true),
- *   m('cli', ['sqlite']),
- *   m('fp', []),
- *   m('voice', ['fp'], true, false),
- * ]
- * assertEquals(pick(all, '0.1.1'), ['sqlite'])
- * assertEquals(pick(all, '0.2.0'), ['cli', 'sqlite'])
- * assertEquals(pick(all, '0.1.1', 'fp'), ['fp', 'sqlite'])
- * assertEquals(pick([m('fp', [])], '0.1.1', 'fp'), [])
- * assertEquals(pick([
- *   m('mail', ['resend'], true),
- *   m('resend', [], true, false),
- * ], '0.1.1'), ['mail', 'resend'])
- * ```
- */
-export let pick = (
-  all: Member[],
-  version: string,
-  carrier = CARRIER,
-): string[] => {
-  let out = new Set(
-    all.filter((m) => m.published && m.changed).map((m) => m.name),
-  )
-  if (out.size && all.some((m) => m.name == carrier)) out.add(carrier)
-  let held = new Map(all.map((m) => [m.name, m.held]))
-  let past = (dep: string) => {
-    let at = held.get(dep)
-    return out.has(dep) && at != null && !caret(at, version)
-  }
-  let pulls = (m: Member) =>
-    m.published
-      ? m.deps.some(past)
-      : all.some((r) => out.has(r.name) && r.deps.includes(m.name))
-  for (let grew = true; grew;) {
-    grew = false
-    for (let m of all) {
-      if (out.has(m.name) || !pulls(m)) continue
-      out.add(m.name)
-      grew = true
+/** Include every listed package and its workspace dependency closure. */
+export let cohort = (all: Member[]): Member[] => {
+  let byName = new Map(all.map((m) => [m.name, m]))
+  let picked = new Set(all.filter((m) => m.listed))
+  for (let m of picked) {
+    for (let dep of m.deps) {
+      let member = byName.get(dep)
+      if (member) picked.add(member)
     }
   }
-  return [...out].toSorted()
+  return all.filter((m) => picked.has(m))
 }
-
-/** Whether a changed file is one `deno publish` uploads. The manifests are not
- * weighed here: a release rewrites their versions (see `bare`).
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * assertEquals(uploaded('mod.ts', ['**\/*_test.ts']), true)
- * assertEquals(uploaded('sqlite_test.ts', ['**\/*_test.ts']), false)
- * assertEquals(uploaded('fixtures/a.db', ['fixtures/']), false)
- * assertEquals(uploaded('package.json', []), false)
- * ```
- */
-export let uploaded = (file: string, exclude: string[]): boolean =>
-  !MANIFESTS.includes(file) &&
-  !exclude.some((glob) => {
-    let g = glob.replace(/^\.\//, '')
-    return g.endsWith('/') ? file.startsWith(g) : matchesGlob(file, g)
-  })
-
-let MANIFESTS = ['package.json', 'deno.json']
-
-/** A manifest without what a release writes into it: its own version and the
- * versions of the members it depends on. Two manifests that differ only there
- * publish the same package.
- *
- * ```ts
- * import { assertEquals } from '@std/assert'
- * let at = (version: string) => ({ name: '@yaks/a', version, dependencies: { '@yaks/b': version, yaml: '^2' } })
- * let names = new Set(['@yaks/a', '@yaks/b'])
- * assertEquals(bare(at('0.1.0'), names), bare(at('0.2.0'), names))
- * ```
- */
-export let bare = (manifest: Record<string, unknown>, names: Set<string>) =>
-  JSON.stringify(
-    versioned(
-      { ...manifest, version: '' },
-      new Map([...names].map((name) => [name, ''])),
-    ),
-  )
 
 let run = async (...args: string[]) => {
   let { code } = await new Deno.Command('git', { args }).spawn().status
@@ -263,98 +143,36 @@ let git = async (root: string, ...args: string[]) => {
   return code ? null : new TextDecoder().decode(stdout)
 }
 
-// Whether a member's published files moved since the release that tagged
-// `version`. A version no tag names is weighed as changed.
-let moved = async (
+let registry = async (
   root: string,
-  dir: string,
-  version: string,
-  exclude: string[],
-  names: Set<string>,
-) => {
-  let tag = `v${version}`
-  let files = await git(
-    root,
-    'diff',
-    '--name-only',
-    '--no-renames',
-    tag,
-    'HEAD',
-    '--',
-    dir,
-  )
-  if (files == null) return true
-  for (let path of files.split('\n').filter(Boolean)) {
-    let file = path.slice(dir.length + 1)
-    if (uploaded(file, exclude)) return true
-    if (!MANIFESTS.includes(file)) continue
-    let then = await git(root, 'show', `${tag}:${path}`)
-    let now = await git(root, 'show', `HEAD:${path}`)
-    if (then == null || now == null) return true
-    if (bare(JSON.parse(then), names) != bare(JSON.parse(now), names)) {
-      return true
+  get: typeof fetch,
+): Promise<Member[]> =>
+  await Promise.all((await publishing(root)).map(async ({ name, config }) => {
+    let [pkg, page] = await Promise.all([manifest(config), row(get, name)])
+    return {
+      name,
+      listed: page != null,
+      held: page && newest(page),
+      deps: ['dependencies', 'optionalDependencies', 'peerDependencies']
+        .flatMap((group) => Object.keys(pkg[group] ?? {})),
     }
-  }
-  return false
-}
+  }))
 
-/** Every publishing member, weighed against JSR and the tag of the newest
- * version JSR holds of it. */
-export let weigh = async (
-  root = '.',
-  get: typeof fetch = fetch,
-): Promise<Member[]> => {
-  let all = await Promise.all(
-    members(root).map(async (dir) => {
-      let path = `${root}/${dir}/deno.json`
-      if (!await Deno.stat(path).then(() => true, () => false)) return []
-      let config = await manifest(path)
-      return config.name && config.publish !== false ? [{ dir, config }] : []
-    }),
-  )
-  let names = new Set(all.flat().map((m) => m.config.name as string))
-  return await Promise.all(
-    all.flat().map(async ({ dir, config }) => {
-      let name = config.name as string
-      let page = await row(get, name)
-      let held = page && newest(page)
-      return {
-        name,
-        published: page != null,
-        held,
-        changed: held == null ||
-          await moved(root, dir, held, config.publish?.exclude ?? [], names),
-        deps: Object.keys(config.dependencies ?? {}).filter((d) =>
-          names.has(d)
-        ),
-      }
-    }),
-  )
-}
-
-/** What a release at `version` would publish today, said as lines: by
- * default the patch release after the newest version JSR holds. */
 export let plan = async (
   root = '.',
   get: typeof fetch = fetch,
   version?: string,
 ) => {
-  let all = await weigh(root, get)
+  let all = await registry(root, get)
   version ??= following(all.flatMap((m) => m.held ?? []))
-  let picked = new Set(pick(all, version))
-  let fresh = all.filter((m) => picked.has(m.name) && !m.published)
-  let held = all.filter((m) => !m.published && !picked.has(m.name))
-  let say = (ms: Member[]) => ms.map((m) => m.name).join(' ') || 'none'
+  let picked = cohort(all)
   return [
-    `v${version} publishes ${picked.size}: ${[...picked].join(' ')}`,
-    `new on JSR: ${say(fresh)}`,
-    `kept at their published version: ${
-      say(all.filter((m) => m.published && !picked.has(m.name)))
+    `v${version} publishes ${picked.length}: ${
+      picked.map((m) => m.name).join(' ')
     }`,
-    `not published until something released imports it: ${say(held)}`,
-    `the scope then holds ${
-      all.filter((m) => m.published).length + fresh.length
-    } packages`,
+    `new on JSR: ${
+      picked.filter((m) => !m.listed).map((m) => m.name).join(' ') || 'none'
+    }`,
   ]
 }
 
@@ -365,10 +183,9 @@ export let release = async (version: string, root = '.') => {
   if (await git(root, 'rev-parse', '--verify', '--quiet', `v${version}`)) {
     throw new Error(`v${version} is already a release`)
   }
-  let all = await weigh(root)
-  let picked = pick(all, version)
-  if (!picked.length) throw new Error('nothing changed since the last release')
-  let missing = await unlisted(picked)
+  let picked = cohort(await registry(root, fetch))
+  if (!picked.length) throw new Error('no packages to release')
+  let missing = picked.filter((m) => !m.listed).map((m) => m.name)
   if (missing.length) {
     throw new Error(
       `${missing.join(', ')}: no package on jsr.io yet. Create it there ` +
@@ -388,8 +205,7 @@ export let release = async (version: string, root = '.') => {
       'release from a linked worktree: main moves only by landing',
     )
   }
-  let at = new Map(all.flatMap((m) => m.held ? [[m.name, m.held]] : []))
-  for (let name of picked) at.set(name, version)
+  let at = new Map(picked.map(({ name }) => [name, version]))
   let paths = await versions(root, at)
   await Deno.writeTextFile(`${root}/${LIST}`, list(at))
   await run('-C', root, 'add', ...paths, `${root}/${LIST}`)

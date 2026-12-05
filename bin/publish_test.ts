@@ -106,3 +106,17 @@ test('a publication ships the subpaths each member publishes', async () => {
     { '@yaks/a': ['.'] },
   )
 })
+
+test('the publication workspace resolves sibling modules at their exact release', async () => {
+  let root = await fixture()
+  let config = 'packages/a/package.json'
+  let pkg = JSON.parse(await read(root, config))
+  pkg.exports = { '.': './mod.ts', './detail': './mod.ts' }
+  await Deno.writeTextFile(`${root}/${config}`, JSON.stringify(pkg))
+  await project(root, ['packages/a'], async (at) => {
+    equal(JSON.parse(await read(at, 'deno.json')).imports, {
+      '@yaks/a': 'jsr:@yaks/a@1.0.0',
+      '@yaks/a/detail': 'jsr:@yaks/a@1.0.0/detail',
+    })
+  })
+})

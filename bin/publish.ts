@@ -4,9 +4,9 @@
 // projects its own temporary workspace. Source manifests never change while
 // other checks read them, and concurrent publishers share nothing writable.
 //
-// `deno publish` skips a version JSR already has, so a publish is given every
-// member and publishes what the release names (packages/cli/release.json),
-// whether it moved or not. A package JSR does not have and the release does
+// A publish projects the packages/cli/release.json set at one version. Deno
+// uploads dependencies first and skips versions JSR already has on retry.
+// A package JSR does not have and the release does
 // not name stays out, or the publish would stop at a package with no page,
 // and so does any member that publishes nothing and names one of those:
 // Deno resolves every dependency a member's package.json names. A dry run
@@ -68,6 +68,10 @@ export let out = (
 }
 
 type Config = {
+  name?: string
+  version?: string
+  exports?: string | Record<string, string>
+  imports?: Record<string, string>
   publish?: false | { exclude?: string[] }
   [key: string]: unknown
 }
@@ -87,7 +91,7 @@ type Config = {
  * )
  * ```
  */
-export let jsr = (pkg: Record<string, unknown>, config: Config): Config => {
+export let jsr = (pkg: Config, config: Config): Config => {
   let exclude = (config.publish || {}).exclude ?? []
   let shipped = (file: unknown) =>
     !exclude.some((glob) =>
@@ -107,6 +111,27 @@ export let jsr = (pkg: Record<string, unknown>, config: Config): Config => {
     ),
   }
 }
+
+let subpaths = (exports: Config['exports']) =>
+  typeof exports == 'string' ? ['.'] : Object.keys(exports ?? {})
+
+let specifier = (pkg: string, path: string) =>
+  `${pkg}${path == '.' ? '' : path.slice(1)}`
+
+// An explicit jsr: mapping keeps Deno from deriving a caret range from a
+// workspace import. Deno still resolves matching members locally and uses
+// their import graph to put dependencies before their consumers on upload.
+export let imports = (configs: Config[]): Record<string, string> =>
+  Object.fromEntries(
+    configs.flatMap(({ name, version, exports, publish }) =>
+      name && version && publish !== false
+        ? subpaths(exports).map((path) => [
+          specifier(name, path),
+          specifier(`jsr:${name}@${version}`, path),
+        ])
+        : []
+    ),
+  )
 
 /// copied('mod.ts') -> true
 /// copied('node_modules') -> false
@@ -138,6 +163,7 @@ export let project = async <T>(
     await Promise.all(
       ['package.json', 'deno.lock', '.gitignore', ...dirs].map(copy),
     )
+    let packages: Config[] = []
     for (let dir of dirs) {
       let path = `${target}/${dir}/deno.json`
       let text = await Deno.readTextFile(path).catch((error) => {
@@ -148,16 +174,16 @@ export let project = async <T>(
       let pkg = JSON.parse(
         await Deno.readTextFile(`${target}/${dir}/package.json`),
       )
-      await Deno.writeTextFile(
-        path,
-        JSON.stringify(jsr(pkg, JSON.parse(text))),
-      )
+      let config = jsr(pkg, JSON.parse(text))
+      packages.push(config)
+      await Deno.writeTextFile(path, JSON.stringify(config))
     }
     let config = JSON.parse(await Deno.readTextFile(`${source}/deno.json`))
     await Deno.writeTextFile(
       `${target}/deno.json`,
       JSON.stringify({
         ...config,
+        imports: { ...config.imports, ...imports(packages) },
         lock: { frozen: false },
         nodeModulesDir: 'none',
         workspace: dirs.map((dir) => `./${dir}`),
@@ -182,10 +208,11 @@ export let shipping = async (
     ),
   )
   return Object.fromEntries(
-    configs.filter((c) => c?.name).toSorted((a, b) => a.name < b.name ? -1 : 1)
+    configs.filter((c) => c?.name && c.publish !== false)
+      .toSorted((a, b) => a.name < b.name ? -1 : 1)
       .map((c) => [
         c.name,
-        typeof c.exports == 'string' ? ['.'] : Object.keys(c.exports ?? {}),
+        subpaths(c.exports),
       ]),
   )
 }

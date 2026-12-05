@@ -3,8 +3,7 @@
 // session packages, composed from their facets by @yaks/host's assembly as
 // `yak` and yaks.app compose theirs; the tools those packages declare for the
 // command line; and @yaks/cli's grammar reading each line through each tool's
-// input schema. The packages are the toolkit yaks.app compiles every app
-// with (package.json names them "platform"), so they always fit together.
+// input schema. The page's import map names the releases on JSR.
 //
 // A line runs the way `yak …` runs on a machine (@yaks/cli local.ts): a
 // `call` entity is written, the runner executes it, and the answer is printed
@@ -14,11 +13,10 @@
 //
 // Nothing runs as this module loads: `open()` makes the graph, so a failure
 // there is its promise's, and the rest of the page keeps running.
-import * as graphMod from '@yaks/graph'
+import { graph, mint, offered } from '@yaks/graph'
 import { assembly } from '@yaks/host/assembly'
 import { numbering } from '@yaks/host/config'
-import * as ramMod from '@yaks/ram'
-import * as vocabMod from '@yaks/vocab'
+import { ram } from '@yaks/ram'
 import { effects } from '@yaks/effects'
 import { whole } from '@yaks/query'
 import { ailing, answerOf, faulted, structured, toolEid } from '@yaks/tools'
@@ -38,7 +36,6 @@ import * as idVocab from '@yaks/id/vocab'
 import * as idGraph from '@yaks/id/graph'
 import * as edgeVocab from '@yaks/edge/vocab'
 import * as edgeGraph from '@yaks/edge/graph'
-import * as docMod from '@yaks/doc'
 import * as docVocab from '@yaks/doc/vocab'
 import * as docGraph from '@yaks/doc/graph'
 import * as docViews from '@yaks/doc/views'
@@ -50,17 +47,14 @@ import * as taskTools from '@yaks/task/tools'
 import * as taskViews from '@yaks/task/views'
 import * as projectVocab from '@yaks/project/vocab'
 import * as fileVocab from '@yaks/file/vocab'
-import * as modelMod from '@yaks/model'
 import * as modelVocab from '@yaks/model/vocab'
-import * as sessionMod from '@yaks/session'
+import { sessions } from '@yaks/session'
 import * as sessionVocab from '@yaks/session/vocab'
 import * as sessionViews from '@yaks/session/views'
 
-let { graph, mint, offered } = graphMod
-
 /** Each package the page's graph is made of, and the facets it imports: what
- * a config lists and a host's `load` answers, imported up front so the page
- * is one bundle. A session's claims are its graph plugin. */
+ * a config lists and a host's `load` answers. A session's claims are its
+ * graph plugin. */
 let PACKAGES = {
   '@yaks/kernel': { vocab: kernelVocab, graph: kernelGraph },
   '@yaks/id': { vocab: idVocab, graph: idGraph },
@@ -78,7 +72,7 @@ let PACKAGES = {
   '@yaks/model': { vocab: modelVocab },
   '@yaks/session': {
     vocab: sessionVocab,
-    graph: { plugins: () => [sessionMod.sessions()] },
+    graph: { plugins: () => [sessions()] },
     views: sessionViews,
   },
 }
@@ -86,21 +80,10 @@ let PACKAGES = {
 /** The packages the page's graph is composed of. */
 export let packages = Object.keys(PACKAGES)
 
-/** What a module example may import, by the name it imports it by. */
-export let modules = {
-  '@yaks/doc': docMod,
-  '@yaks/graph': graphMod,
-  '@yaks/model': modelMod,
-  '@yaks/ram': ramMod,
-  '@yaks/session': sessionMod,
-  '@yaks/tools/vocab': toolsVocab,
-  '@yaks/vocab': vocabMod,
-}
-
 let load = (plugin, facet) => Promise.resolve(PACKAGES[plugin]?.[facet] ?? null)
 
 let about = 'yak, running in this page: a graph in memory with the task ' +
-  'vocabulary, every package from the toolkit yaks.app compiles apps with.'
+  'vocabulary and packages loaded from JSR.'
 
 /** Make the page's graph, and the command line typed into it. */
 export let open = async () => {
@@ -133,7 +116,7 @@ export let open = async () => {
       report: (error) => globalThis.reportError(error),
     },
     storage: (host) =>
-      ramMod.ram(host.vocab, {
+      ram(host.vocab, {
         number: numbering(host.vocab, host.config.numbers),
       }),
     // What a commit owes runs in this page, after the commit, as a store runs

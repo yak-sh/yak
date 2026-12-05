@@ -1,6 +1,4 @@
-// Loading yak: ./yak.js opened once, and the graph it opens with (two tasks
-// and the edge between them).
-import { open } from './yak.js'
+// Loading yak: ./yak.js imported from the page's map and opened once.
 
 // The graph every example starts from: a task that requires another, so
 // `task list`, `graph show T-1` and a claim on T-1 answer something on the
@@ -30,7 +28,7 @@ let loading
 /** yak, opened once and seeded: what ./yak.js `open` answers, and `seeded`,
  * the bundles its graph opened with. */
 export let yak = () =>
-  loading ??= open().then(async (y) => ({
-    ...y,
-    seeded: await seed(y),
-  }))
+  loading ??= import('./yak.js').then(async ({ open, packages }) => {
+    let y = await open()
+    return { ...y, packages, seeded: await seed(y) }
+  })
