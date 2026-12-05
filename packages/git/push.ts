@@ -41,8 +41,18 @@ let git = (type: string, body: Uint8Array<ArrayBuffer> | ReadableStream) =>
     },
   })
 
-export let advertiseReceive = async (refs: Refs): Promise<Response> => {
-  let listed = await refs.list()
+/** The answer to `GET <repo>/info/refs?service=git-receive-pack`. `listed`
+ * hears the refs it advertised, as a host warms what the push will read. */
+export let advertiseReceive = async (
+  refs: Refs,
+  listed: (refs: Ref[]) => void = () => {},
+): Promise<Response> => {
+  let current = await refs.list()
+  listed(current)
+  return advertised(current)
+}
+
+let advertised = (listed: Ref[]) => {
   if (!listed.length) listed = [{ name: 'capabilities^{}', oid: ZERO }]
   return git(
     'advertisement',
@@ -151,6 +161,38 @@ let remember = (pushed: ReadonlyMap<string, Obj>) => {
     recent.delete(id)
     recentBytes -= object.bytes.length
   }
+}
+
+// The trees under a root a push reads ahead of what it replaced, at most.
+let WARM = 16
+
+/** Reads into this isolate's memory what a push onto `refs` reads first, a
+ * level at a time: each tip's commit, its root tree, and the trees directly
+ * in that (a space's `apps`). The client builds its pack between the
+ * advertisement and its push, which a host spends on these. */
+export let warm = async (refs: Ref[], objects: Objects): Promise<void> => {
+  let level = async (ids: string[]) => {
+    let wanted = [...new Set(ids)].filter((id) => !recent.has(id))
+    let got = new Map<string, Obj>()
+    let i = 0
+    if (wanted.length) {
+      for await (let object of objects.read(wanted)) {
+        got.set(wanted[i++], object)
+      }
+    }
+    remember(got)
+    return ids.flatMap((id) => recent.get(id) ?? got.get(id) ?? [])
+  }
+  let commits = await level(
+    refs.map((ref) => ref.oid).filter((oid) => oid != ZERO),
+  )
+  let roots = await level(commits.map((c) => commitParts(c.bytes).tree))
+  await level(
+    roots.flatMap((root) =>
+      treeEntries(root.bytes).filter((e) => e.mode == DIR).slice(0, WARM)
+        .map((e) => e.oid)
+    ),
+  )
 }
 
 // What a push may name without carrying: an object the repository holds

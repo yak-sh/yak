@@ -547,9 +547,12 @@ objects used by a push must be reachable from the repository’s refs. Each is
 proven first from the trees the push replaced, read a level at a time along the
 paths it changed; only an object found nowhere near them is looked for in the
 tips' whole snapshots, then their history. `kind` says what such an object is
-from the tree that names it, without reading it. The host can keep the original
-objects with `importPush` and update its ref with `advancing` in the same
-directory transaction as its own changes.
+from the tree that names it, without reading it. The trees a push carried, and
+those its advertisement read where the host gives the door `hold` (each tip's
+commit, its root tree and the trees directly in it, `warm`), are read from the
+isolate's memory while the client packs. The host can keep the original objects
+with `importPush` and update its ref with `advancing` in the same directory
+transaction as its own changes.
 
 The receive endpoint accepts requests up to 24 MiB and bounds expanded pack data
 to 48 MiB. It uses `node:zlib` to decode Git’s zlib streams. Clone and the

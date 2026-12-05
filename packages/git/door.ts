@@ -54,6 +54,10 @@ export type Host = {
   /** what git prints above its password prompt */
   realm: string
   failed?: (reason: unknown) => void
+  /** Keeps `work` running after the answer is sent (a Worker's
+   * `waitUntil`), and hears its failure: what a push will read, read while
+   * its client packs. */
+  hold?: (work: Promise<void>) => void
 }
 
 // What a clone hears when it is not getting one. Plain text, because the
@@ -118,10 +122,14 @@ export let door =
       )
     }
     if (pushing && found.receive) {
-      let { advertiseReceive, receivePack } = await import('./push.ts')
+      let { advertiseReceive, receivePack, warm } = await import('./push.ts')
+      let hold = host.hold
       return at == 'info/refs'
         ? req.method == 'GET'
-          ? advertiseReceive(found.refs)
+          ? advertiseReceive(
+            found.refs,
+            hold && ((refs) => hold(warm(refs, found.objects))),
+          )
           : refusal(405, 'use GET')
         : receivePack(req, found.refs, found.objects, found.receive)
     }

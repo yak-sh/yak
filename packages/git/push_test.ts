@@ -5,7 +5,7 @@ import { MAIN } from './http.ts'
 import { bin, concat, type Kind, oid } from './oid.ts'
 import { deflate, entry, head, type Obj } from './pack.ts'
 import { mark, pkt } from './pkt.ts'
-import { BadPush, receivePack, type Receiver } from './push.ts'
+import { BadPush, receivePack, type Receiver, warm } from './push.ts'
 import { sha1 } from './sha1.ts'
 import { DIR, FILE, sorted, treeBody } from './tree.ts'
 import { unpack } from './unpack.ts'
@@ -389,4 +389,48 @@ test('a push reads a tree its stored tip names while the walk below goes on', as
   )).text()
   assertStringIncludes(text, `ok ${MAIN}`)
   assertEquals(got, ['commit', 'tree', 'tree'])
+})
+
+test('a push reads none of the top trees the advertisement before it read', async () => {
+  let was = await space('warmed before')
+  let tip = await commitOf(was.root.oid, [])
+  let now = await space('warmed after')
+  let next = await commitOf(now.root.oid, [tip.oid])
+  let stored = new Map<string, Obj>([
+    [tip.oid, { type: 'commit', bytes: tip.bytes }],
+    ...[was.root, was.apps, was.appA, was.appB].map((t) =>
+      [t.oid, { type: 'tree', bytes: t.bytes }] as [string, Obj]
+    ),
+  ])
+  await warm([{ name: MAIN, oid: tip.oid }], {
+    read: async function* (ids) {
+      for (let id of ids) yield stored.get(id)!
+    },
+    reach: () => Promise.resolve([]),
+    pack: () => Promise.resolve(new ReadableStream()),
+  })
+  let read: string[] = []
+  assertStringIncludes(
+    await pushOf(
+      tip.oid,
+      next.oid,
+      [
+        { type: 'commit', bytes: next.bytes },
+        { type: 'tree', bytes: now.root.bytes },
+        { type: 'tree', bytes: now.apps.bytes },
+        { type: 'tree', bytes: now.appA.bytes },
+        { type: 'blob', bytes: now.a.bytes },
+      ],
+      stored,
+      read,
+      async (push) => {
+        // What a space push's changes read first: what it replaced.
+        for (let id of [tip.oid, was.root.oid, was.apps.oid]) {
+          await push.read(id)
+        }
+      },
+    ),
+    `ok ${MAIN}`,
+  )
+  assertEquals(read, [])
 })

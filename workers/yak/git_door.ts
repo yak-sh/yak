@@ -177,6 +177,12 @@ export let answer = async (at: Arrived<Env>): Promise<Response | null> => {
     failed: bindReport((error) =>
       caught(error, { request: 'git upload-pack', space: at.space })
     ),
+    hold: (work) =>
+      background(
+        work.catch((error) =>
+          caught(error, { request: 'git push warm', space: at.space })
+        ),
+      ),
   })
   let res = await c.counting(async () => {
     try {
