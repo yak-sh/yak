@@ -2899,7 +2899,14 @@ export class Store extends Durable {
     if (doing && !waits) {
       this.#fenceWaits.set(doing, waits = fenceWaits(this.#now))
     }
+    // The regional copies are fenced beside the write's turn, not in it: a
+    // trip to each region holding a lease, across an ocean, which every write
+    // queued behind this one would wait on too. The hold taken first keeps
+    // any lease from being granted until this write commits, so the fence it
+    // starts, or joins, covers every lease it must.
     let release = this.#regional.hold()
+    let regional = elapsed('regional_fence_wait', () => this.#regional.fence())
+    regional.catch(() => {})
     let at: number | undefined
     return fenced(
       copy,
@@ -2908,7 +2915,7 @@ export class Store extends Durable {
         at = revision
         this.#regionalHeld.set(revision, release)
         activity.step('regional fence', revision)
-        await elapsed('regional_fence_wait', () => this.#regional.fence())
+        await regional
         activity.step('write', revision)
         return await write(revision)
       },

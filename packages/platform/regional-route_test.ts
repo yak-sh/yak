@@ -60,3 +60,24 @@ test('the authority drains outstanding grants after restart before committing a 
   assertEquals(journal, { epoch: 1, until: {} })
   assertEquals(await restarted.publish('oc', 1, 'page', 'old'), false)
 })
+
+test('writes that fence at once share one round of invalidations', async () => {
+  let journal: RegionalJournal | undefined
+  let sent: number[] = []
+  let door: RegionalDoor = {
+    regionalRead: () => Promise.resolve(null),
+    regionalPublish: () => Promise.resolve(true),
+    regionalInvalidate: (epoch) => (sent.push(epoch), Promise.resolve()),
+  }
+  let authority = new RegionalAuthority({
+    read: () => journal,
+    write: (next) => journal = next,
+    committed: () => 1,
+    door: () => door,
+  })
+  await authority.publish('oc', 1, 'page', 'public')
+  let holds = [authority.hold(), authority.hold()]
+  await Promise.all([authority.fence(), authority.fence()])
+  holds.forEach((release) => release())
+  assertEquals([sent, journal], [[1], { epoch: 1, until: {} }])
+})

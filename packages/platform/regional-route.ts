@@ -78,6 +78,7 @@ type AuthorityOptions = {
 /** The sole issuer. Holds cover every write of a regional route's source. */
 export class RegionalAuthority {
   #holds = new Set<symbol>()
+  #fencing?: Promise<void>
 
   constructor(private readonly options: AuthorityOptions) {}
 
@@ -111,7 +112,16 @@ export class RegionalAuthority {
     )
   }
 
-  async fence() {
+  /** Revoke every lease granted so far. A fence asked while another runs
+   * joins it: every write that asks holds the authority first (`hold`), so
+   * nothing was granted since the running fence read its journal. */
+  fence(): Promise<void> {
+    return this.#fencing ??= this.#fence().finally(() => {
+      this.#fencing = undefined
+    })
+  }
+
+  async #fence() {
     let was = this.options.read()
     if (!was || !Object.keys(was.until).length) return
     let epoch = was.epoch + 1
