@@ -67,3 +67,83 @@ for (
     ok(b.steps < a.steps * 2, `${a.steps} -> ${b.steps} steps`)
   })
 }
+
+let repairs = loadVocab({
+  $defs: {
+    space: { component: true },
+    branch: {
+      component: true,
+      properties: {
+        name: { type: 'string', index: true },
+        owner: { type: 'string', ref: 'entity' },
+      },
+    },
+    repair: {
+      component: true,
+      index: [['job', 'state']],
+      properties: {
+        job: { type: 'string' },
+        state: { type: 'string' },
+        target: { type: 'string', ref: 'entity' },
+      },
+    },
+    repaired: { component: true },
+  },
+})
+
+let pending = (n: number) => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, repairs)
+  s.install()
+  let repair = (eid: string, job: string, state: string, target: string) => ({
+    entity: { eid },
+    repair: { job, state, target },
+  })
+  s.tx((tx) =>
+    tx.patch([
+      ...Array.from({ length: n }, (_, i) => [
+        { entity: { eid: `space-${i}` }, space: {} },
+        {
+          entity: { eid: `branch-${i}` },
+          branch: { name: 'main', owner: `space-${i}` },
+          ...i == 1 ? { repaired: {} } : {},
+        },
+      ]).flat(),
+      repair('queued', 'prune', 'pending', 'branch-0'),
+      repair('unrelated', 'pack', 'failed', 'branch-0'),
+    ])
+  )
+  let q =
+    '.repair.job=prune .repair.state=failed .repair.target.branch.name=main ' +
+    '.repair.target.branch.owner.space !repair.target.repaired .fields=repair.state'
+  return {
+    read: () => {
+      s.rows(q)
+      let before = steps()
+      let ids = s.rows(q).map((row) => row.eid)
+      return { ids, steps: steps() - before }
+    },
+    fail: () =>
+      s.tx((tx) =>
+        tx.patch([
+          repair('eligible', 'prune', 'failed', 'branch-0'),
+          repair('settled', 'prune', 'failed', 'branch-1'),
+        ])
+      ),
+  }
+}
+
+let smallRepair = pending(20), largeRepair = pending(700)
+
+test('an empty indexed repair range costs the same as the targets grow', () => {
+  let small = smallRepair.read(), large = largeRepair.read()
+  equal([small.ids, large.ids], [[], []])
+  ok(large.steps < small.steps * 2, `${small.steps} -> ${large.steps} steps`)
+})
+
+let failedRepair = pending(20)
+failedRepair.fail()
+
+test('a failed repair is read only when its target still needs it', () => {
+  equal(failedRepair.read().ids, ['eligible'])
+})

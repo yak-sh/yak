@@ -1440,13 +1440,16 @@ let backThrough = (ctx: Ctx, hops: Hop[], set: Query): Query =>
     })
   }, set)
 
-// A compound seek consumes equalities before its first range. Indexes with
-// the same leading property can therefore ask very different amounts of work.
-let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
-  let predicates = flattened(cs).filter((c): c is Pred =>
+let localValues = (ctx: Ctx, comp: string, cs: Clause[]): Pred[] =>
+  flattened(cs).filter((c): c is Pred =>
     c.kind == 'pred' && !c.not && !c.where && c.path.length == 2 &&
     c.path[0] == comp && !ctx.derived[c.path.join('.')]
   )
+
+// A compound seek consumes equalities before its first range. Indexes with
+// the same leading property can therefore ask very different amounts of work.
+let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
+  let predicates = localValues(ctx, comp, cs)
   let order = find<Order>(cs, 'order')?.value.replace(/^-/, '')
   let score = (props: string[]) => {
     let eq = 0
@@ -4521,10 +4524,23 @@ let indexedRelation = (
     : undefined
   if (rival) {
     let probe = { ...ctx, tables: new Set<string>(), correlated: true }
+    let columns = ctx.v.indexes(root.comp).find(({ props }) =>
+      indexName(ctx.v, root.comp, props) == root.index
+    )?.props ?? []
+    let equalities = localValues(ctx, root.comp, clauses).filter((c) =>
+      c != root.pred && opOf(c) == '' && !!literals(c.value)?.length &&
+      columns.includes(c.path[1]) &&
+      !ctx.v.prop(root.comp, c.path[1])?.computed
+    )
     let held = select({
       cols: [lit(1)],
       from: raw(drawn(root)!),
-      where: clause(probe, root.pred!),
+      where: and(
+        clause(probe, root.pred!),
+        ...equalities.map((c) =>
+          clause(probe, c)
+        ),
+      ),
     })
     let reached = render(
       reaching(ctx, seeker!.seek!.hops, seeker!.seek!.pred).owners,
@@ -4545,8 +4561,12 @@ let indexedRelation = (
     let beyond = (q: Select, n: Cond) =>
       exists({ ...q, limit: lit(1), offset: n })
     let few = 64
-    // Whether the equality's rows are the fewer.
+    // An empty equality range answers the whole conjunction before either
+    // road reads a reference target. A null decision leaves both limits at
+    // zero. The failed Git prune search used to walk every space when the
+    // queue held no failed run.
     let fewer = when([
+      [not(exists({ ...held, limit: lit(1) })), lit(null)],
       [lt(tally(held, few), lit(few)), beyond(reach, tally(held, few))],
       [lt(tally(reach, few), lit(few)), lit(0)],
     ], beyond(reach, tally(held, TALLIED)))
