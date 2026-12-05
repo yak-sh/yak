@@ -1566,6 +1566,12 @@ let aimed = (ctx: Ctx, c: Pred): Hop[] | undefined => {
   }
 }
 
+let pathSeek = (ctx: Ctx, pred: Pred): Hop[] | undefined => {
+  if (pred.path.length <= 2 || pred.not || pred.where) return
+  let hops = aimed(ctx, pred)
+  if (hops && seekable(ctx, hops, pred) && !sifted(ctx, hops)) return hops
+}
+
 // A seekable path equality, read from its far end: the rows whose leaf holds
 // the value, then, hop by hop back, the rows whose reference names one of
 // those. Uncorrelated, it is one set, read once, that the root reference is
@@ -3232,16 +3238,19 @@ let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
     let absent = gated && indexed && none.length > 1
       ? byArchetype(ctx, { all: [], none })
       : null
-    // An owner selection already supplies the keys for a lone presence test.
-    // On a cold catalog, probe the named component at those keys. A sidebar
-    // read found its spaces from indexed seats and still loaded every
-    // archetype to check that each reached row wore space.
+    // An owner selection or indexed path already supplies the keys for a lone
+    // presence test. A cold sidebar finds its spaces from indexed seats, and
+    // a named route finds the home app through its space. Probe the component
+    // on the rows that selection reads.
     let keyed = all.length == 1 && !none.length && ctx.archetypes &&
-      !ctx.archetypes.held && [...conditions.values()].some((c) =>
-        conjunctsOf(c).some((test) =>
-          selection(ctx, test)
-        )
-      )
+      !ctx.archetypes.held && [...conditions].some(([c, condition]) => {
+        if (conjunctsOf(condition).some((test) => selection(ctx, test))) {
+          return true
+        }
+        if (!ctx.d.indexed || c.kind != 'pred' || opOf(c) != '') return false
+        let root = pathSeek(ctx, c)?.[0]
+        return !!root?.prop && !!leading(ctx, root.comp, root.prop)
+      })
     let facets = keyed ? { ...ctx, archetypes: undefined, narrowed: true } : ctx
     return [
       ...narrow,
@@ -4077,9 +4086,8 @@ let indexedRelation = (
       if (c.kind != 'pred' || c.not || c.where || c.path.length < 2) continue
       // A seekable path drives from its root reference's index, as a
       // reference equality one hop long does.
-      let hops = c.path.length > 2 ? aimed(ctx, c) : undefined
-      if (c.path.length > 2 && !(hops && seekable(ctx, hops, c))) continue
-      if (hops && sifted(ctx, hops)) continue
+      let hops = pathSeek(ctx, c)
+      if (c.path.length > 2 && !hops) continue
       let [comp, prop] = hops ? [hops[0].comp, hops[0].prop] : c.path
       let p = ctx.v.prop(comp, prop)
       if (

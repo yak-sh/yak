@@ -138,7 +138,11 @@ test("a walk to a component's presence reads its root's rows, not every entity",
 let seated = loadVocab([archetypeDoc, {
   $defs: {
     entity: { component: true, type: 'object' },
-    space: { component: true, type: 'object' },
+    space: {
+      component: true,
+      type: 'object',
+      properties: { slug: { type: 'string', index: true } },
+    },
     person: { component: true, type: 'object' },
     other: { component: true, type: 'object' },
     member: {
@@ -290,11 +294,12 @@ let coldSeatVocab = loadVocab([...seated.docs, {
   ),
 }])
 
-let coldSeats = (shapes: number) => {
+let coldReads = (shapes: number) => {
   let db = new Database(':memory:')
   try {
     let writer = storage(driver(db), coldSeatVocab)
     writer.install()
+    writer.raise()
     let g = graph({
       storage: writer,
       vocab: coldSeatVocab,
@@ -302,9 +307,12 @@ let coldSeats = (shapes: number) => {
     })
     g.apply([
       { entity: { eid: 'P' }, person: {} },
-      { entity: { eid: 'marked' }, space: {}, other: {} },
+      { entity: { eid: 'marked' }, space: { slug: 'checks' }, other: {} },
       { entity: { eid: 'unmarked' }, space: {} },
       { entity: { eid: 'empty' }, space: {}, other: {} },
+      { entity: { eid: 'home' }, app: { space: 'marked' }, other: {} },
+      { entity: { eid: 'in-space' }, app: { space: 'marked' } },
+      { entity: { eid: 'far-home' }, app: { space: 'empty' }, other: {} },
       { entity: { eid: 'first' }, member: { space: 'marked', person: 'P' } },
       {
         entity: { eid: 'second' },
@@ -318,25 +326,36 @@ let coldSeats = (shapes: number) => {
         ),
       })),
     ])
-    let meter = stepping(db)
-    let reader = storage(meter.driver, coldSeatVocab)
-    let before = meter.steps()
-    let eids = reader.rows(
-      '(.member.person=P)|(.other&.members_space.member.person=P)',
-    ).map((row) => row.eid).sort()
-    return { eids, steps: meter.steps() - before }
+    let { steps } = stepping(db)
+    let read = (query: string) => {
+      let reader = storage(driver(db), coldSeatVocab)
+      let before = steps()
+      let eids = reader.rows(query).map((row) => row.eid).sort()
+      return { eids, steps: steps() - before }
+    }
+    return {
+      seats: read('(.member.person=P)|(.other&.members_space.member.person=P)'),
+      route: read('(.space.slug=checks)|(.app.space.space.slug=checks&.other)'),
+    }
   } finally {
     db.close()
   }
 }
 
-let cold = [1, 128].map(coldSeats)
-test('a reverse association tests component presence by key on a cold read', () => {
-  let [small, large] = cold
-  equal(small.eids, ['first', 'marked', 'second'])
-  equal(large.eids, small.eids)
-  ok(
-    large.steps < small.steps + 40,
-    `${small.steps} then ${large.steps} VM steps for 1 and 128 unrelated shapes`,
-  )
-})
+let cold = [1, 128].map(coldReads)
+for (
+  let [side, description, eids] of [
+    ['seats', 'a reverse association', ['first', 'marked', 'second']],
+    ['route', 'an indexed reference path', ['home', 'marked']],
+  ] as const
+) {
+  test(`${description} tests component presence by key on a cold read`, () => {
+    let [small, large] = cold.map((r) => r[side])
+    equal(small.eids, [...eids])
+    equal(large.eids, small.eids)
+    ok(
+      large.steps < small.steps + 40,
+      `${small.steps} then ${large.steps} VM steps for 1 and 128 unrelated shapes`,
+    )
+  })
+}
