@@ -17,7 +17,6 @@ let words = loadVocab([
     $defs: {
       person: { component: true, type: 'object' },
       entity: { component: true, properties: { num: { type: 'number' } } },
-      email: { component: true, properties: { address: { type: 'string' } } },
       phone: { component: true, properties: { number: { type: 'string' } } },
     },
   },
@@ -25,6 +24,7 @@ let words = loadVocab([
   pick(referralDoc, ['referral']),
   pick(directoryDoc, [
     'directory_order',
+    'email',
     'holds',
     'member',
     'newcomer',
@@ -193,6 +193,35 @@ let activity = (size: number) => {
   let listing = () => g.get([lab, notes, probe], ['directory_order', 'holds'])
   return { g, shop, notes, probe, write, listing, steps, earlier, order }
 }
+
+let emailLookup = (size: number) => {
+  let { store, steps } = fixture()
+  let account = mint()
+  seed(store, [
+    { entity: { eid: account }, person: {}, email: { address: ADMIN } },
+    { entity: { eid: mint() }, email: { address: ADMIN } },
+    ...Array.from({ length: size }, (_, i) => ({
+      entity: { eid: mint() },
+      person: {},
+      email: { address: `test-${i}@example.invalid` },
+    })),
+  ])
+  let q = line`.person&.email.address=${ADMIN}`
+  store.rows(q)
+  return () => {
+    let before = steps()
+    let rows = store.rows(q)
+    equal(rows.map((r) => r.eid), [account])
+    return steps() - before
+  }
+}
+
+let fewPeople = emailLookup(20), manyPeople = emailLookup(500)
+
+test('directory email lookup costs the matching address as people grow', () => {
+  let few = fewPeople(), many = manyPeople()
+  ok(many < few * 2, `${few} -> ${many} steps`)
+})
 
 let small = activity(1), large = activity(160)
 let newer = '2026-11-28T12:00:00Z'

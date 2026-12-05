@@ -1102,7 +1102,8 @@
       "properties": {
         "address": {
           "$id": "urn:uuid:a40c4825-588c-411b-9652-31b0a3a9486d",
-          "type": "string"
+          "type": "string",
+          "index": true
         }
       }
     },
