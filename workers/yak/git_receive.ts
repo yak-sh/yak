@@ -13,7 +13,7 @@ import { type Bundle } from '@yaks/graph'
 import { spaceHost } from '@yaks/platform/host'
 import { owned } from '@yaks/platform/versions'
 import { CallError } from '@yaks/tools/errors'
-import type { App, Space } from './directory.ts'
+import { type App, appStore, type Space } from './directory.ts'
 import {
   atCommit,
   held,
@@ -108,7 +108,6 @@ let releaseSpace = async (
   // Nothing before the release writes, so the caller's seat, the space's
   // apps and what the push changed are read together.
   let seating = time('reacquire', () => reacquire(ctx, space))
-    .then((seat) => paused(ctx, seat.space))
   seating.catch(() => {})
   let listing = time('apps', () => ctx.dir.apps(space))
   listing.catch(() => {})
@@ -156,7 +155,12 @@ let releaseSpace = async (
   let wentLive: (() => void)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await listing
-  await seating
+  // The last seat read, which each release and the live write stand on. A
+  // push's door gives no app its own seat, so the space's holds for each of
+  // its apps as the listing read them, until a release takes a fence: that
+  // is a directory commit, and what follows it reads both again.
+  let seat = await seating
+  paused(ctx, seat.space)
   // The release is made of what the push carried, in hand, while the push's
   // objects are stored: its files are listed from them (and the graph for
   // what it named without carrying), and only each app's own commit, made of
@@ -191,13 +195,16 @@ let releaseSpace = async (
     await reviving
     throw error
   }
-  // The last seat read, which the live write is vouched by. Only a fence a
-  // release took is a directory commit to read it again after.
-  let seat: Awaited<ReturnType<typeof reacquire>> | undefined
   try {
     for (let { app, versions } of targets) {
       await refusing(app.slug, async () => {
-        let at = seat = await time('standing', () => reacquire(ctx, space, app))
+        let at = seat = clean.length
+          ? await time('standing', () => reacquire(ctx, space, app))
+          : {
+            ...seat,
+            app,
+            store: appStore(ctx.env.STORE, seat.space, app, ctx.env),
+          }
         let standing = at.app!
         let [parent, served] = await time('serving_files', () =>
           Promise.all([
@@ -290,9 +297,9 @@ let releaseSpace = async (
     // pinned: the push's objects, its commits and the space's branch are
     // recorded after, and the push answers once they are (D-499).
     await reviving
-    let live = seat && !clean.length
-      ? seat
-      : await time('reacquire', () => reacquire(ctx, space))
+    let live = clean.length
+      ? await time('reacquire', () => reacquire(ctx, space))
+      : seat
     await time('live', () => recordLive(ctx.dir, live.who, pushed, releases))
     for (let went of wentLive) went()
     // The space's ref moves only onto stored objects.
