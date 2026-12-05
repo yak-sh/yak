@@ -139,23 +139,46 @@ let push = async (
 ) => {
   await run('git', ['add', '-A'], { cwd: repo })
   await run('git', ['commit', '-qm', message], { cwd: repo })
-  let t0 = performance.now()
-  // A release goes live before the push answers (D-499), so the page is
-  // asked for from the start.
-  let going = live(slug, marker, t0)
-  going.catch(() => {})
-  let { err } = await run('git', ['push', '-q', 'origin', 'HEAD:main'], {
-    cwd: repo,
-    env: { ...env, GIT_TRACE_CURL: '1', GIT_TRACE_CURL_NO_DATA: '1' },
-  })
-  let wall = performance.now() - t0
-  return {
-    push: wall,
-    live: await going,
-    timing: pushTiming(err),
-    heaviest: heaviest(err),
+  for (let attempt = 1;; attempt++) {
+    let t0 = performance.now()
+    // A release goes live before the push answers (D-499), so the page is
+    // asked for from the start.
+    let going = live(slug, marker, t0)
+    going.catch(() => {})
+    try {
+      // The clone's hooks belong to whoever runs the bench
+      // (init.templateDir); they are not part of what it measures.
+      let { err } = await run(
+        'git',
+        ['push', '-q', '--no-verify', 'origin', 'HEAD:main'],
+        {
+          cwd: repo,
+          env: { ...env, GIT_TRACE_CURL: '1', GIT_TRACE_CURL_NO_DATA: '1' },
+        },
+      )
+      let wall = performance.now() - t0
+      return {
+        push: wall,
+        live: await going,
+        timing: pushTiming(err),
+        heaviest: heaviest(err),
+      }
+    } catch (e) {
+      // Others push to the same space: its main moved since this clone
+      // read it, so the push goes again on top.
+      if (attempt == 3 || !(e instanceof CommandFailed) || !lost(e.message)) {
+        throw e
+      }
+      console.error(`${slug}: main moved, pushing again on top`)
+      await run('git', ['fetch', '-q', 'origin', 'main'], { cwd: repo, env })
+      await run('git', ['rebase', '-q', 'origin/main'], { cwd: repo })
+    }
   }
 }
+
+// A push refused because the space's main moved under it.
+let lost = (said: string) =>
+  /fetch first|non-fast-forward|a release or branch moved/.test(said)
 
 let mark = (html: string, marker: string) =>
   html.replace(/<!--push [^>]*-->/, '') + `\n<!--push ${marker}-->\n`
