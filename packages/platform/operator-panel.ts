@@ -9,6 +9,34 @@ export let SNAPSHOT_BYTES = 3_000_000
 
 export type PanelProblem = 'signin' | 'connect' | 'restore'
 
+/** How long before its ticket's time the panel asks for a new one, in ms. */
+export let RENEW_EARLY = 60_000
+
+/** The panel's fetch, carrying its ticket. A ticket is spent once its time
+ * comes, by the clock rather than a timer a sleeping computer holds back, or
+ * once the store refuses it (401): `spent` runs before the request in the
+ * first case and after it in the second. */
+export let ticketed = (
+  ticket: string,
+  until: number,
+  spent: () => void,
+  send: typeof fetch = fetch,
+  now = Date.now,
+) => {
+  let due = () => now() >= until * 1000 - RENEW_EARLY
+  let ticketFetch = async (at: string | Request, init: RequestInit = {}) => {
+    if (due()) spent()
+    let headers = new Headers(
+      init.headers ?? (at instanceof Request ? at.headers : undefined),
+    )
+    headers.set('authorization', 'Bearer ' + ticket)
+    let response = await send(at, { credentials: 'omit', ...init, headers })
+    if (response.status == 401) spent()
+    return response
+  }
+  return { due, fetch: ticketFetch }
+}
+
 export type PageContext = {
   page: string
   title: string

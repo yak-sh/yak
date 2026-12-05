@@ -30,8 +30,10 @@ import {
   pageContext,
   PANEL_MESSAGE,
   pictured,
+  RENEW_EARLY,
   SNAPSHOT,
   SNAPSHOT_BYTES,
+  ticketed,
 } from './operator-panel.ts'
 
 type App = { slug: string; title: string }
@@ -117,22 +119,6 @@ export type PanelParts = {
     unfold: (line: string, signal: AbortSignal) => Promise<unknown>
     threaded: { root: string; app: App; onlyApp: true }
   }) => Talk
-}
-
-let fetchPanel = async (
-  ticket: string,
-  at: string | Request,
-  options: RequestInit = {},
-) => {
-  let headers = new Headers(
-    options.headers ?? (at instanceof Request ? at.headers : undefined),
-  )
-  headers.set('authorization', 'Bearer ' + ticket)
-  return await fetch(at, {
-    credentials: 'omit',
-    ...options,
-    headers,
-  })
 }
 
 /** Mount the platform frame. Only visibility and page context cross the frame
@@ -235,18 +221,16 @@ export let mountPanel = (
     problem.hidden = false
     globalThis.reportError?.(error)
   }
-  let renewed = false
-  let sendTo = async (url: string | Request, init: RequestInit = {}) => {
-    let response = await fetchPanel(ticket, url, {
-      signal: signal.signal,
-      ...init,
-    })
-    if (response.status == 401 && !renewed) {
-      renewed = true
-      post('renew')
-    }
-    return response
+  // A spent ticket is no fault: the parent loads the panel again with a new
+  // one, and this one stands down, so nothing it was doing reports.
+  let renew = () => {
+    if (signal.signal.aborted) return
+    post('renew')
+    signal.abort()
   }
+  let ticketing = ticketed(ticket, panel.until, renew)
+  let sendTo = (url: string | Request, init: RequestInit = {}) =>
+    ticketing.fetch(url, { signal: signal.signal, ...init })
   let attachments = new Map<string, Promise<string | null>>()
   let images = new Set<string>()
   let loadImage = (path: string) => {
@@ -667,9 +651,12 @@ export let mountPanel = (
     graph([]).close()
   }, { once: false })
   let renewal = setTimeout(
-    () => post('renew'),
-    Math.max(1000, panel.until * 1000 - Date.now() - 60_000),
+    renew,
+    Math.max(1000, panel.until * 1000 - Date.now() - RENEW_EARLY),
   )
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState == 'visible' && ticketing.due()) renew()
+  }, { signal: signal.signal })
   signal.signal.addEventListener('abort', () => {
     clearTimeout(renewal)
     observer.disconnect()
