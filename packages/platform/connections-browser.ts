@@ -200,6 +200,21 @@ export let bindConnections = (
     watch = now
     off = now.subscribe(draw)
   }
+  // A refusal said out of sight of the form it came from: at the head of the
+  // dialog body `at`, or of the page where `at` is null. Drawing again keeps
+  // it until the person dismisses it, presses again, or closes that body.
+  let refused: { at: string | null; words: string } | undefined
+  let notice = (at: string | null) => {
+    if (at == null) {
+      return root.querySelector<HTMLElement>(
+        '[data-connections] > [data-connections-status]',
+      )
+    }
+    let body = [...root.querySelectorAll<HTMLElement>('.Modal_Body')]
+      .find((b) => b.dataset.modalKey == at && !b.hasAttribute('hidden'))
+    return body?.querySelector<HTMLElement>('[data-connections-status]') ??
+      null
+  }
   let draw = () => {
     let c = watch && pageOf(watch.value)
     if (c) held = c
@@ -228,12 +243,16 @@ export let bindConnections = (
       drawConnections(root, { ...view, ask: asked }, held, key ?? null)
     }
     drew = { c: held, ask: asked }
+    if (refused?.at != null && !notice(refused.at)) refused = undefined
     showError(
-      root.querySelector('[data-connections-status]'),
+      notice(null),
       watch?.refused
         ? 'Connections could not refresh. Reload the page to try again.'
+        : refused?.at === null
+        ? refused.words
         : '',
     )
+    if (refused?.at != null) showError(notice(refused.at), refused.words)
     icon()
     // Settings without a credential use the graph's write door. The key
     // form posts directly so the page graph never queues the pasted value.
@@ -305,6 +324,9 @@ export let bindConnections = (
   }
   let click = (e: Event) => {
     let event = e as MouseEvent
+    if ((e.target as Element).closest('[data-error-dismiss]')) {
+      refused = undefined
+    }
     let buy = (e.target as Element).closest<HTMLButtonElement>('.Bill_Go')
     if (buy) return void checkout(buy)
     let link = (e.target as Element).closest<HTMLAnchorElement>('a[href]')
@@ -358,24 +380,26 @@ export let bindConnections = (
     ) return
     event.preventDefault()
     let body = new FormData(form, by)
-    // A form an item's menu sends may be out of sight, in a dialog not open:
-    // what came of it is said at the page's head.
-    let said = form.checkVisibility?.() === false
-      ? root.querySelector<HTMLElement>('[data-connections-status]')
-      : form
+    // A form an item's menu sends may be out of sight: what came of it is said
+    // at the head of the dialog it is in, where that is open and has one, or
+    // else of the page.
+    let away = form.checkVisibility?.() === false
+    let key = form.closest<HTMLElement>('.Modal_Body')?.dataset.modalKey
+    let at = away && key != null && notice(key) ? key : null
+    let said = away ? notice(at) : form
+    if (refused) showError(notice(refused.at), '')
+    refused = undefined
     tell(said, '')
     by?.setAttribute('aria-busy', 'true')
     try {
       tell(said, await press(body))
     } catch (error) {
-      tell(
-        said,
-        error instanceof CallError ? error.message : actionFailure(
-          error,
-          'The connection could not be changed. Try again.',
-        ),
-        true,
+      let words = error instanceof CallError ? error.message : actionFailure(
+        error,
+        'The connection could not be changed. Try again.',
       )
+      if (away) refused = { at, words }
+      tell(said, words, true)
     } finally {
       by?.removeAttribute('aria-busy')
     }

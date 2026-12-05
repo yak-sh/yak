@@ -312,6 +312,69 @@ test('a refusal is said where the press was made, and a sign-in goes to the serv
   equal(away.went, ['https://service.test/authorize'])
 })
 
+test('a refusal of a press from a menu is said where the person is looking, and stays until dismissed', async () => {
+  let refused = (b: Bundle[]) =>
+    Promise.reject(
+      new WriteRefused(b, {
+        error: 'arguments',
+        message: 'Weather is still in use.',
+      } as never),
+    )
+  let c = connections({ list: [{ ...shown('weather'), keyed: false }] })
+  type Bound = ReturnType<typeof bound>
+  // The menu sends the disconnect form, out of sight in its dialog's body, as
+  // a browser would: linkedom's forms have no method and no FormData.
+  let send = async ({ root }: Bound) => {
+    let item = root.querySelector('.Menu [role=menuitem][value=disconnect]')!
+    let form = root.ownerDocument.getElementById(item.getAttribute('form')!)!
+    Object.assign(form, { method: 'post', checkVisibility: () => false })
+    let native = globalThis.FormData
+    globalThis.FormData = class extends native {
+      constructor(form?: HTMLFormElement, by?: HTMLElement | null) {
+        super()
+        for (let field of form?.querySelectorAll('input[name]') ?? []) {
+          this.set(field.getAttribute('name')!, field.getAttribute('value')!)
+        }
+        if (by) this.set(by.getAttribute('name')!, by.getAttribute('value')!)
+      }
+    } as typeof FormData
+    let submit = new (root.ownerDocument.defaultView!.Event)('submit', {
+      bubbles: true,
+      cancelable: true,
+    })
+    try {
+      form.dispatchEvent(Object.assign(submit, { submitter: item }))
+    } finally {
+      globalThis.FormData = native
+    }
+    await new Promise((done) => setTimeout(done))
+  }
+  let said = (at: ParentNode | null) =>
+    at?.querySelector('[data-connections-status] [data-error-text]')
+      ?.textContent ?? null
+  let head = (b: Bound) => said(b.root.querySelector('[data-connections]'))
+  let dialog = (b: Bound) =>
+    said(b.root.querySelector('dialog .Modal_Body:not([hidden])'))
+
+  // From a card's menu, the dialog closed: at the page's head, kept as the
+  // page is drawn again, until it is dismissed.
+  let card = bound({ c, answer: refused })
+  await send(card)
+  equal(head(card), 'Weather is still in use.')
+  card.held('', { ...c })
+  equal(head(card), 'Weather is still in use.')
+  card.click(card.root.querySelector('[data-error-dismiss]')!)
+  card.held('', { ...c })
+  equal(head(card), '')
+
+  // From the open dialog's ⋯: in the dialog, not behind it.
+  let open = bound({ c, answer: refused, at: '#weather' })
+  await send(open)
+  equal([dialog(open), head(open)], ['Weather is still in use.', ''])
+  open.held('', { ...c })
+  equal(dialog(open), 'Weather is still in use.')
+})
+
 test('MCP and unlisted API key cards open their own dialogs and preserve catalog search', () => {
   let { click, root, shownBody, win } = bound({ at: '?q=crm', seeded: true })
   let dialog = root.querySelector('dialog')!

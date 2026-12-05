@@ -844,6 +844,8 @@ let connection = (
     h(
       Modal.Main,
       null,
+      // What came of a press of its ⋯, whose forms are out of sight.
+      tucked ? h(ErrorNotice, { 'data-connections-status': '' }) : null,
       tucked ? sending(reconnect, false) : null,
       tucked ? sending(disconnect, false) : null,
       ...overview(c.face),
