@@ -14,6 +14,7 @@ import {
 import { parse } from '@yaks/query'
 import { fields, schema as ftsSchema, search } from '@yaks/fts'
 import { backfill, get, read, removeSql, spines, storage } from './mod.ts'
+import { retainSql } from './trash.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -177,6 +178,15 @@ for (let stmt of removals) {
     else noScan(stmt, 'entity')
   })
 }
+
+test('saving before-images seeks their identities under stale statistics', () => {
+  let [stmt] = retainSql('batch', '2026-10-11T12:00:00.000Z', [
+    { entity: { eid: 'e0' } },
+    { entity: { eid: 'e1' } },
+  ])
+  noScan(stmt, 'e')
+  seek(stmt, 'e')
+})
 
 test('compiled eid-only query seeks listed identities under stale statistics', () => {
   let stmt = all('.entity.eid=e0,e1,e2'), rows = fixture.d.query(stmt)

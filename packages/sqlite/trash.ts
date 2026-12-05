@@ -6,6 +6,7 @@ import {
   array,
   as,
   col,
+  cross,
   type Delete,
   desc,
   type Driver,
@@ -16,7 +17,6 @@ import {
   from,
   gt,
   type Insert,
-  join,
   lit,
   lt,
   or,
@@ -72,14 +72,15 @@ export let retainSql = (id: string, at: string, bundles: Bundle[]): Insert[] =>
     cols: ['batch', 'entity', 'at', 'body'],
     q: select({
       cols: [val(id), col('id', 'e'), val(at), col('value', '__trash')],
+      // SQLite estimates json_each at a fixed cardinality, so a plain join
+      // may scan every entity and probe the list; CROSS JOIN keeps the list
+      // outside, one eid lookup per saved row.
       from: from(each(bundles.map((b) => stringify(b))), '__trash'),
-      joins: [join(
-        table('entity', 'e'),
-        eq(
-          col('eid', 'e'),
-          fn('json_extract', col('value', '__trash'), val('$.entity.eid')),
-        ),
-      )],
+      joins: [cross(table('entity', 'e'))],
+      where: eq(
+        col('eid', 'e'),
+        fn('json_extract', col('value', '__trash'), val('$.entity.eid')),
+      ),
     }),
   }]
 
