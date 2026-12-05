@@ -41,7 +41,7 @@ let part = (tag) =>
 /** The README of `@yaks/<name>`, drawn into a new `.Readme` element. */
 export let readme = async (name) => {
   let [{ parse, render }, { h, render: mount }, res] = await Promise.all([
-    import('@yaks/markdown'),
+    import('@yaks/markdown/structural'),
     import('preact'),
     fetch(`${RAW}${name}/README.md`),
   ])

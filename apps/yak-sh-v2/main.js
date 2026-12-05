@@ -6,7 +6,8 @@
 // shows).
 
 import { layer } from '@yaks/ux/keys'
-import { arrivals, fetched, yak } from './load.js'
+import { yak } from './load.js'
+import { packages } from './yak.js'
 import { enhance, lines, module, read, source } from './examples.js'
 import { terminal } from './term.js'
 import { sh } from './sh.js'
@@ -72,10 +73,14 @@ let pkgs = () => packages ??= fetch('packages.json').then((r) => r.json())
 
 let map = async (figure, open) => draw(figure, await pkgs(), { groups, open })
 
-// How many modules the page has loaded, wherever the manual says so.
-let loaded = () => {
-  let f = fetched()
-  let text = `${f.packages} @yaks packages, as ${f.modules} modules from esm.sh`
+// The packages the page's graph is made of, wherever the manual says so,
+// once yak has opened in `ms`.
+let composed
+let loaded = (ms = composed) => {
+  if (ms == null) return
+  composed = ms
+  let text = `${packages.length} @yaks packages, composed in ${ms} ms: ` +
+    packages.map((p) => p.slice('@yaks/'.length)).join(', ')
   for (let pre of document.querySelectorAll('.Loaded')) pre.textContent = text
 }
 
@@ -340,19 +345,11 @@ let boot = async () => {
   setPower(true)
   let t0 = performance.now()
   term.print('yak.sh: the yaks toolkit, in a terminal in this page', 'sys')
-  term.print('loading yak from jsr.io, through esm.sh', 'sys')
-  let stop = arrivals(
-    ({ name, ms }) =>
-      term.print(
-        `  ${name.padEnd(30, '.')} ${String(ms).padStart(5)} ms`,
-        'dim',
-      ),
-    t0,
-  )
+  term.print('composing yak from the toolkit yaks.app compiles', 'sys')
   try {
     let y = await yak()
-    stop()
-    let f = fetched()
+    let ms = Math.round(performance.now() - t0)
+    for (let name of packages) term.print(`  ${name}`, 'dim')
     let now = new Map(y.everything().map((b) => [b.entity.eid, b]))
     let name = (eid) => now.has(eid) ? y.id(now.get(eid)) : y.short(eid)
     let seed = y.seeded.map((b) => {
@@ -364,11 +361,7 @@ let boot = async () => {
         ? `${y.id(e)} ${name(e.edge.from)} ${rel} ${name(e.edge.to)}`
         : `${y.id(e)} ${e.doc?.title}`
     })
-    await term.print(
-      `  ${f.packages} packages, ${f.modules} modules, in ` +
-        `${Math.round(performance.now() - t0)} ms`,
-      'sys',
-    )
+    await term.print(`  ${packages.length} packages, in ${ms} ms`, 'sys')
     await term.print(
       `graph  @yaks/graph over @yaks/ram: ${y.vocab.all.length} components, ` +
         `${y.spoken.length} tools`,
@@ -376,10 +369,9 @@ let boot = async () => {
     )
     await term.print(`seed   ${seed.join(' · ')}`, 'sys')
     graphPane($('graph'), $('graph-count'), y)
-    loaded()
+    loaded(ms)
     await term.print('fd0    empty: slide a disk in, or type help', 'sys')
   } catch (error) {
-    stop()
     await term.print(`yak did not load: ${error.message}`, 'note')
     await term.print('the manual still reads; reload to try again', 'note')
   }

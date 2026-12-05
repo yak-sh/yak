@@ -1,11 +1,13 @@
 // The examples that run. An `.Ex` block marked `data-run=sh` holds yak
 // command lines, one to a line; one marked `data-run=js` holds a module,
-// which runs as written (its imports resolve through the page's import map)
-// with what it prints through console.log shown beside it. On the CRT an
+// which runs as written, each package it imports being the one this page's
+// yak is made of (./yak.js `modules`), with what it prints through
+// console.log shown beside it. On the CRT an
 // example types itself into the shell; in reading mode it prints on a panel
 // under the block.
 
 import { words } from './term.js'
+import { modules } from './yak.js'
 
 /** Give every runnable example under `root` its button and, for reading
  * mode, the panel its output prints on. */
@@ -37,10 +39,28 @@ let shown = (value) =>
     ? value
     : JSON.stringify(value, null, 2) ?? String(value)
 
+// Where a running example finds the packages it imports.
+const MODULES = '__yakModules'
+
+/// bound("import { a, b as c } from '@yaks/x'")
+///   -> "const { a, b: c } = globalThis.__yakModules[\"@yaks/x\"]"
+/** A module's source with each `import { … } from '<package>'` reading the
+ * package from the page's own. */
+export let bound = (code) =>
+  code.replace(
+    /import\s*\{([^}]*)\}\s*from\s*'([^']+)'/g,
+    (_, names, spec) =>
+      `const {${names.replace(/\s+as\s+/g, ': ')}} = ` +
+      `globalThis.${MODULES}[${JSON.stringify(spec)}]`,
+  )
+
 /** Run a module's source in this page. `log` is told each line its
  * console.log prints, while it runs. */
 export let module = async (code, log) => {
-  let url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+  globalThis[MODULES] = modules
+  let url = URL.createObjectURL(
+    new Blob([bound(code)], { type: 'text/javascript' }),
+  )
   let prior = console.log
   console.log = (...args) => {
     log(args.map(shown).join(' '))
@@ -73,7 +93,7 @@ export let read = async (ex, yak) => {
       await module(source(ex), (line) => say(line))
       return
     }
-    let loading = setTimeout(() => say('loading yak from JSR…'), 150)
+    let loading = setTimeout(() => say('loading yak…'), 150)
     let y = await yak()
     clearTimeout(loading)
     out.replaceChildren()

@@ -5,11 +5,10 @@
     content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>yak.sh — the yaks toolkit</title>
   <meta name=description
-    content="The yaks toolkit: the @yaks packages, the yak command line, sessions and tasks in one graph, on your machine or on Cloudflare, and yaks.app for hosting yaks apps. This page runs yak itself, every package loaded from JSR.">
+    content="The yaks toolkit: the @yaks packages, the yak command line, sessions and tasks in one graph, on your machine or on Cloudflare, and yaks.app for hosting yaks apps. This page runs yak itself.">
   <meta name=theme-color content="#07090a">
   <link rel=icon href=icon.png>
   <link rel=apple-touch-icon href=icon.png>
-  <link rel=preconnect href=https://esm.sh crossorigin>
   <link rel=preload href=fonts/JetBrainsMono-Regular.woff2 as=font
     type=font/woff2 crossorigin>
   <link rel=preload href=fonts/JetBrainsMono-Bold.woff2 as=font type=font/woff2
@@ -21,38 +20,6 @@
   <link rel=stylesheet href=disk.css>
   <link rel=stylesheet href=man.css>
   <link rel=stylesheet href=doc.css>
-  <!-- Every @yaks package at 0.2.3, as JSR holds it, built by esm.sh.
-       TODO: pin to a JSR release exporting ./graph before pushing this app. -->
-  <script type=importmap>
-  {
-    "imports": {
-      "@yaks/vocab": "https://esm.sh/jsr/@yaks/vocab@0.2.3",
-      "@yaks/graph": "https://esm.sh/jsr/@yaks/graph@0.2.3",
-      "@yaks/graph/tools": "https://esm.sh/jsr/@yaks/graph@0.2.3/tools",
-      "@yaks/ram": "https://esm.sh/jsr/@yaks/ram@0.2.3",
-      "@yaks/kernel/vocab": "https://esm.sh/jsr/@yaks/kernel@0.2.3/vocab",
-      "@yaks/doc": "https://esm.sh/jsr/@yaks/doc@0.2.3",
-      "@yaks/doc/views": "https://esm.sh/jsr/@yaks/doc@0.2.3/views",
-      "@yaks/edge": "https://esm.sh/jsr/@yaks/edge@0.2.3",
-      "@yaks/task": "https://esm.sh/jsr/@yaks/task@0.2.3",
-      "@yaks/task/tools": "https://esm.sh/jsr/@yaks/task@0.2.3/tools",
-      "@yaks/task/views": "https://esm.sh/jsr/@yaks/task@0.2.3/views",
-      "@yaks/project": "https://esm.sh/jsr/@yaks/project@0.2.3",
-      "@yaks/id": "https://esm.sh/jsr/@yaks/id@0.2.3",
-      "@yaks/id/vocab": "https://esm.sh/jsr/@yaks/id@0.2.3/vocab",
-      "@yaks/id/graph": "https://esm.sh/jsr/@yaks/id@0.2.3/graph",
-      "@yaks/model": "https://esm.sh/jsr/@yaks/model@0.2.3",
-      "@yaks/session": "https://esm.sh/jsr/@yaks/session@0.2.3",
-      "@yaks/session/views": "https://esm.sh/jsr/@yaks/session@0.2.3/views",
-      "@yaks/tools": "https://esm.sh/jsr/@yaks/tools@0.2.3",
-      "@yaks/tools/vocab": "https://esm.sh/jsr/@yaks/tools@0.2.3/vocab",
-      "@yaks/tools/views": "https://esm.sh/jsr/@yaks/tools@0.2.3/views",
-      "@yaks/cli": "https://esm.sh/jsr/@yaks/cli@0.2.3",
-      "@yaks/markdown": "https://esm.sh/jsr/@yaks/markdown@0.2.3",
-      "preact": "https://esm.sh/preact@10.29.1"
-    }
-  }
-  </script>
   <script>
   // Which face the page wears before it paints: the CRT on a screen with room
   // for it, the reading mode on a phone or where motion is unwelcome, and
@@ -255,13 +222,13 @@
       <pre class=Body_Source><code class=Body_Code>deno run -A jsr:@yaks/cli/install</code></pre>
       <p class="Only-crt Body_Paragraph">
         This screen runs <b class=Body_Bold>yak</b>: @yaks/graph over @yaks/ram, with the task
-        vocabulary, every package fetched from JSR as the page loaded. Type
+        vocabulary, composed in this page as the page loaded. Type
         <kbd class=Body_Key>yak help</kbd> below, or slide a disk into the drive.
       </p>
       <p class="Only-read Body_Paragraph">
         Every example marked <b class=Body_Bold>run</b> runs <b class=Body_Bold>yak</b> in this page:
-        @yaks/graph over @yaks/ram with the task vocabulary, every package
-        fetched from JSR. They all write to one graph.
+        @yaks/graph over @yaks/ram with the task vocabulary. They all write to
+        one graph.
       </p>
       <nav class=Index aria-label=Disks>
         <a class=Body_Link href=#packages data-disk=packages style="--disk:var(--disk-packages)"><b class=Body_Bold>packages</b> the @yaks packages, and a map of them</a>
@@ -652,6 +619,7 @@ const model = async (request) => ({
   items: [{ kind: 'assistant', text: 'pong' }],
 })
 await g.apply([
+  { entity: { eid: 'here' }, content: {} },
   { entity: { eid: '$provider' }, provider: { name: 'local' } },
   { entity: { eid: '$model' }, model: { name: 'example' } },
   { entity: { eid: 'session' }, session: {} },
@@ -751,15 +719,17 @@ yak graph apply --check --bundles '[{"entity":{"eid":"$t"},"task":{},"doc":{"tit
         A session a harness runs elsewhere is read into the graph from the
         harness's own log, by one importer (<code class=Body_Code>@yaks/session/tail</code>)
         with a reader per format, <code class=Body_Code>claude</code> and <code class=Body_Code>codex</code>.
-        Every entry carries <code class=Body_Code>imported{source, line}</code>, and entry ids
+        Every entry carries <code class=Body_Code>lines{file, start}</code>, the line of the
+        log it was read from, a <code class=Body_Code>file{path, root}</code> on the
+        <code class=Body_Code>volume{machine, mount}</code> it sits on, and entry ids
         are derived from the session, the line and the place in it, so a line
         read twice writes nothing new. The <code class=Body_Code>@yaks/session/service</code>
         duty follows Claude Code's transcript files under
         <code class=Body_Code>~/.claude/projects</code>.
       </p>
       <div class=Ex data-run=sh>
-        <pre class=Body_Source><code class=Body_Code>yak graph apply --bundles '[{"entity":{"eid":"$s"},"session":{}},{"entity":{"eid":"$e"},"entry":{"session":"$s"},"content":{"body":"fix T-2"},"imported":{"source":"claude","line":1}}]'
-yak graph query .imported</code></pre>
+        <pre class=Body_Source><code class=Body_Code>yak graph apply --bundles '[{"entity":{"eid":"$m"},"machine":{}},{"entity":{"eid":"$v"},"volume":{"machine":"$m","mount":"/"}},{"entity":{"eid":"$f"},"file":{"path":"s.jsonl","root":"$v"}},{"entity":{"eid":"$s"},"session":{}},{"entity":{"eid":"$e"},"entry":{"session":"$s"},"content":{"body":"fix T-2"},"lines":{"file":"$f","start":1}}]'
+yak graph query .lines</code></pre>
       </div>
 
       <h2 class="Body_Heading Body_Heading-2">Outward</h2>
@@ -805,10 +775,10 @@ yak serve</code></pre>
 
       <h2 class="Body_Heading Body_Heading-2">This page</h2>
       <p class=Body_Paragraph>
-        A third place: a browser, with no server of its own. This page imports
-        @yaks/graph, @yaks/ram, @yaks/cli and the task and session
-        vocabularies from JSR through esm.sh, with no bundler and no build
-        step, and runs them here.
+        A third place: a browser, with no server of its own. This page is a
+        yaks app: its <code class=Body_Code>package.json</code> names @yaks/graph, @yaks/ram,
+        @yaks/cli and the task and session vocabularies, yaks.app compiles
+        them with the page, and they run here.
       </p>
       <pre class="Loaded Body_Source" id=loaded>The count of what this page loaded appears once yak is running.</pre>
       <div class=Ex data-run=sh>
