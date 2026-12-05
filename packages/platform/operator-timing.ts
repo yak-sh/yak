@@ -15,7 +15,10 @@ export let FIRST_WORD = 2200
 export let TOOL = 2000
 // A rollback is a release, as a deploy is (tools.ts `released`).
 let TOOL_BUDGETS: Readonly<Record<string, number>> = {
-  app_deploy: 6000,
+  // A release's own work beside its compile: reading what serves, staging
+  // the candidate, its commits and the rows that select it. Deploys that
+  // compiled nothing ran 6 to 9.3 s here in December 2026 (bug ba8e874b).
+  app_deploy: 10_000,
   app_rollback: 6000,
   app_errors: 4000,
   app_files: 4000,
@@ -74,10 +77,42 @@ export let WAKE = 45_000
  * around it. */
 export let RAN = 'command'
 
-let stageOf = (stages = '', name: string): number => {
-  let entry = stages.split(/,\s*/).find((e) => e.startsWith(`${name};`))
-  return Math.round(Number(/;dur=([\d.]+)/.exec(entry ?? '')?.[1] ?? 0))
+/** The stage a tool reports for the time the compiler's container spent on
+ * the app's code once it was up (@yaks/esbuild/container `compiler`): a
+ * service of its own, so the tool's budget leaves it out and the compile is
+ * held to a budget of its own, {@link COMPILE}. The container's cold start
+ * is reported as {@link WOKE}. */
+export let COMPILED = 'compiler'
+
+/** A compile's budget: the slowest seen beside a release, an app of pages
+ * and a worker with npm packages, took about 12.5 s once its container was up. */
+export let COMPILE = 15_000
+
+/** The compiler's own Server-Timing entries as the stages a turn part's
+ * budget reads: its cold start as {@link WOKE}, the rest of its container's
+ * time as {@link COMPILED}. */
+export let compilerStages = (header: string | null): string | null => {
+  let ms = (name: string) =>
+    Number(
+      new RegExp(`(?:^|,\\s*)compiler_${name};dur=([\\d.]+)`).exec(
+        header ?? '',
+      )?.[1] ?? 0,
+    )
+  let container = ms('container'), start = ms('start')
+  if (!container) return null
+  return [
+    ...start ? [`${WOKE};dur=${Math.round(start)}`] : [],
+    `${COMPILED};dur=${Math.round(Math.max(0, container - start))}`,
+  ].join(', ')
 }
+
+// A stage reported more than once in a run, as a compile per test suite, is
+// the sum of its entries.
+let stageOf = (stages = '', name: string): number =>
+  Math.round(
+    stages.split(/,\s*/).filter((e) => e.startsWith(`${name};`))
+      .reduce((n, e) => n + Number(/;dur=([\d.]+)/.exec(e)?.[1] ?? 0), 0),
+  )
 
 export let turnRows = (
   turn: Turn,
@@ -99,6 +134,7 @@ export let turnRows = (
   let browsed = stageOf(part.stages, BROWSED)
   let woke = stageOf(part.stages, WOKE)
   let ran = stageOf(part.stages, RAN)
+  let compiled = stageOf(part.stages, COMPILED)
   let ms = Math.round(part.ms)
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   // One step can serve several turns and is recorded in each: keyed by the
@@ -138,17 +174,23 @@ export let turnRows = (
       },
     })
   let asides = Object.fromEntries(
-    Object.entries({ waited, called, browsed, woke, ran }).filter(([, n]) => n),
+    Object.entries({ waited, called, browsed, woke, ran, compiled }).filter((
+      [, n],
+    ) => n),
   )
   let said = [
     waited && `${waited} ms of waits it was asked for`,
     called && `${called} ms in the tools it called`,
     browsed && `${browsed} ms driving its browser`,
-    woke && `${woke} ms waking its sandbox`,
+    woke &&
+    (compiled
+      ? `${woke} ms starting its compiler`
+      : `${woke} ms waking its sandbox`),
     ran && `${ran} ms running its command`,
+    compiled && `${compiled} ms in the compiler`,
   ].filter(Boolean)
   let beside = said.length ? `, beside ${said.join(' and ')}` : ''
-  let own = ms - waited - called - browsed - woke - ran
+  let own = ms - waited - called - browsed - woke - ran - compiled
   return [
     row,
     ...budget != null && own > budget
@@ -156,6 +198,16 @@ export let turnRows = (
       : [],
     ...woke > WAKE
       ? slow(`${WOKE}|${step}`, `${name} ${WOKE}`, woke, WAKE, '', {})
+      : [],
+    ...compiled > COMPILE
+      ? slow(
+        `${COMPILED}|${step}`,
+        `${name} ${COMPILED}`,
+        compiled,
+        COMPILE,
+        '',
+        {},
+      )
       : [],
   ]
 }

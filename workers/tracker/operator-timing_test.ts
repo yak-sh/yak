@@ -2,7 +2,14 @@ import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { RAN, stagesOf, turnRows, WAKE } from '@yaks/platform/operator-timing'
+import {
+  COMPILE,
+  compilerStages,
+  RAN,
+  stagesOf,
+  turnRows,
+  WAKE,
+} from '@yaks/platform/operator-timing'
 import { options, platform, store, vocab } from './core.ts'
 import { consume } from './queue.ts'
 
@@ -182,4 +189,29 @@ test('a shell call is slow only beyond the command it ran', () => {
   equal(shell(6000, 3000), [
     'Slow turn: tool sandbox_shell took 6000 ms (budget 2000 ms, beside 10 ms waking its sandbox and 3000 ms running its command)',
   ])
+})
+
+test("a deploy is slow only beyond its compiler's container, cold start and compile", () => {
+  let deploy = (ms: number, header: string) =>
+    turnRows({ turn: turn.turn }, {
+      at,
+      phase: 'tool',
+      ms,
+      name: 'app_deploy',
+      stages: compilerStages(header) ?? undefined,
+    }).flatMap((row) => row.error ? [(row.error as Comp).message] : [])
+  let header =
+    'compiler_total;dur=3650.1, compiler_container;dur=5725.000, compiler_start;dur=1767.000'
+  equal(compilerStages(header), 'wake;dur=1767, compiler;dur=3958')
+  equal(compilerStages('compiler_total;dur=3'), null)
+  equal(deploy(12_536, header), [])
+  equal(deploy(16_000, header), [
+    'Slow turn: tool app_deploy took 16000 ms (budget 10000 ms, beside 1767 ms starting its compiler and 3958 ms in the compiler)',
+  ])
+  equal(
+    deploy(COMPILE + 3000, `compiler_container;dur=${COMPILE + 1000}`),
+    [`Slow turn: tool app_deploy compiler took ${
+      COMPILE + 1000
+    } ms (budget ${COMPILE} ms)`],
+  )
 })
