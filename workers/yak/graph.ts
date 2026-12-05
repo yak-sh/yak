@@ -2558,6 +2558,20 @@ export class Store extends Durable {
     observed.effects(fx.slots())
     this.#effectsReady = true
     this.#effects = fx
+    // Calls an earlier incarnation left claimed are taken up by the alarm
+    // (`#works.calls`), which nothing else may have armed. Only a store
+    // holding one arms it: an idle store still sleeps.
+    if (!this.#recovered && storeKind(name) == 'app') {
+      this.#ctx.waitUntil?.(
+        Promise.resolve(g.read('.execution.state=running .limit=1'))
+          .then((held) =>
+            held.length ? this.#arm(this.#soon(), 'calls') : undefined
+          )
+          .catch((e) =>
+            defect(e, { request: 'call recovery arm', store: name })
+          ),
+      )
+    }
     this.#conditionalWakes = undefined
     this.#vocab = vocab
     this.#personal = personalsIn(vocab)
