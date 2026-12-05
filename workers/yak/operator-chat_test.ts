@@ -1006,6 +1006,20 @@ test('the Voice card shows back the voice and speed each save picked, and offers
   })
 })
 
+test("a voice the platform's talking model can't speak in gives way on the Voice card to the one its calls use", async () => {
+  let { BASE } = await import('@yaks/platform/operator-model')
+  let { KERNEL, meta } = await import('./meta.ts')
+  let platformCalls = (speech: Record<string, string | null>) =>
+    meta(p.env).apply([{ entity: { eid: BASE }, speech }], KERNEL)
+  await platformCalls({ model: 'gpt-live-1.1', backend: 'operator' })
+  try {
+    let shown = await voiced('aura-2-pandora-en', 'normal')
+    assertEquals([shown.status, shown.voice], [200, 'cedar'])
+  } finally {
+    await platformCalls({ model: null, backend: null })
+  }
+})
+
 test('a helper whose steps its person’s machine answered says it runs there', async () => {
   let helper = crypto.randomUUID()
   let model = identityEid('model', ['claude-sonnet-5-5'])

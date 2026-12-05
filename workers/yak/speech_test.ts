@@ -353,6 +353,15 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
     ) => [o.voice, o.talks, o.duplex]),
     [['marin', true, true], ['cedar', true, true]],
   )
+  // A voice of a provider the talking model is not gives way to its own.
+  equal(
+    [
+      of('aura-2-pandora-en', 'gpt-live-1.1'),
+      of('aura-2-draco-en', 'gpt-realtime-2.1'),
+    ]
+      .map((o) => [o.provider, o.voice, o.talks]),
+    [['openai', 'cedar', true], ['openai', 'cedar', true]],
+  )
   // Who its talking model hands hard requests to: the Operator, unless a
   // larger model on its provider's side was picked.
   equal(setupOf(on, { voice_backend: 'gpt-6-sol' }).backend, 'gpt-6.2-sol')

@@ -220,11 +220,15 @@ let about = (view: OperatorView, operator: string) =>
     ),
   )
 
-// The voice card's choices, the ones picked now being the settings'.
+// The voice card's choices, the ones picked now being the settings', where
+// offered: a voice the platform's model cannot speak in is not, and the one
+// it gave way to is picked.
 let voiceOffer = (view: OperatorView, s: Settings): Offer => ({
   ...view.offer,
   setup: {
-    voice: s.voice ?? view.offer.setup.voice,
+    voice: view.offer.voices.some((v) => v.id == s.voice)
+      ? s.voice!
+      : view.offer.setup.voice,
     pace: s.voice_speed ?? view.offer.setup.pace,
   },
 })

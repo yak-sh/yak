@@ -403,9 +403,13 @@ export let setupOf = (
     WAYS.find((w) =>
       answers(env, w.model) && (!space.voice || speaks(w.model, space.voice))
     )!.model
-  let own = VOICES.map((v) => talkerOf(v.provider, model)).find(Boolean)?.voice
-  let voice = VOICES.find((v) => v.id == (space.voice ?? own ?? BUTLERS[0])) ??
-    voiceOf(BUTLERS[0])
+  // A talking model speaks only in its own provider's voices: one of another
+  // provider's gives way to its own, as the model is the platform's choice.
+  let talker = VOICES.find((v) => talkerOf(v.provider, model))?.provider
+  let own = talker && talkerOf(talker, model)!.voice
+  let picked = VOICES.find((v) => v.id == space.voice)
+  let voice = (!talker || picked?.provider == talker ? picked : undefined) ??
+    VOICES.find((v) => v.id == (own ?? BUTLERS[0])) ?? voiceOf(BUTLERS[0])
   let talk = talkerOf(voice.provider, model)
   return {
     provider: voice.provider,
