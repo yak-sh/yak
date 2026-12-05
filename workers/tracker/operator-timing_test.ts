@@ -131,3 +131,20 @@ test('a script slow beyond the tools it called names both asides', () => {
     'Slow turn: tool code_mode took 9000 ms (budget 2000 ms, beside 1000 ms of waits it was asked for and 2500 ms in the tools it called)',
   )
 })
+
+test('a script that drives its browser is slow only beyond that time', () => {
+  let script = (ms: number) =>
+    turnRows({ turn: turn.turn }, {
+      at,
+      phase: 'tool',
+      ms,
+      name: 'code_mode',
+      stages: 'compile;dur=24, calls;dur=500, browser;dur=7000',
+    })
+  equal(script(9000).length, 1)
+  let [, error] = script(10_000)
+  equal(
+    (error.error as Comp).message,
+    'Slow turn: tool code_mode took 10000 ms (budget 2000 ms, beside 500 ms in the tools it called and 7000 ms driving its browser)',
+  )
+})

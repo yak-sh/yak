@@ -78,8 +78,10 @@ export type Called = { id: string; name: string; at: number; ms: number }
 /** Hears where an execution's time went. */
 export type Timed = {
   /** A stage of the execution, in milliseconds: `compile` (its script read
-   * into modules), `reach` (finding the runner each nested call reaches)
-   * and `calls` (the time at least one nested call was running). */
+   * into modules), `reach` (finding the runner each nested call reaches),
+   * `calls` (the time at least one nested call was running) and, for a
+   * script given `browser`, `browser` (the rest of its run, which drives the
+   * pages it opens). */
   stage(name: string, ms: number): void
   /** Each nested call that reached its tool, once its run ends. */
   call(call: Called): void
@@ -138,8 +140,9 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
   repl?: string
   /** Execution limits advertised by this host. */
   limits?: typeof LIMITS
-  /** the runner each nested call reaches, asked anew for every call
-   * (default: the execution's `run`) */
+  /** the runner each nested call reaches, asked once for each file app and
+   * again after a call that may write, since a write can change what the
+   * caller reaches (default: the execution's `run`) */
   current?: (fileApp?: string) => Promise<Pick<Runner, 'admit'>>
   /** Record a nested call's possible effects before dispatching it. */
   beforeCall?: (set: string, tool: Tool) => Promise<void> | undefined
@@ -177,6 +180,16 @@ export let execute = async (
   // The time spent finding nested calls' runners, and the time any nested
   // call was running: parallel calls overlap, so it is the span they cover.
   let reaching = 0, running = 0, busy = 0, since = 0
+  // The runner by file app, kept until a call that may write ends.
+  let runners = new Map<string | undefined, Promise<Pick<Runner, 'admit'>>>()
+  let runnerFor = (app?: string) => {
+    let live = runners.get(app)
+    if (live) return live
+    live = current(app)
+    runners.set(app, live)
+    live.catch(() => runners.get(app) == live && runners.delete(app))
+    return live
+  }
   let timedRun = async <T>(
     id: string,
     name: string,
@@ -306,7 +319,7 @@ export let execute = async (
       calls.push(made)
       work = (async (): Promise<Result> => {
         let reached = now()
-        let live = await current(app)
+        let live = await runnerFor(app)
         reaching += now() - reached
         if (!active) throw new CallError('expired', 'execution has ended')
         let admitted = live.admit(nested(id, name, input))
@@ -317,6 +330,7 @@ export let execute = async (
         await opts.beforeCall?.(set, admitted.tool)
         if (!active) throw new CallError('expired', 'execution has ended')
         let landed = await timedRun(id, name, () => admitted.call())
+          .finally(() => admitted.tool.readOnly || runners.clear())
         let answer = answerOf(landed, id)
         let failed = faulted(landed, id)
         let result: Result = {
@@ -365,6 +379,7 @@ export let execute = async (
     })
   })
   let compiling = now()
+  let browses = false, evaluating = 0, evaluated = 0
   try {
     let text = await Promise.race([
       (async () =>
@@ -380,13 +395,15 @@ export let execute = async (
         .then((modules) => {
           opts.timed?.stage('compile', now() - compiling)
           controller.signal.throwIfAborted()
+          browses = 'puppeteer.js' in modules
+          evaluating = now()
           return evaluate(modules, {
             call: (set, name, args) => call(set, name, args),
             read,
             ...files
               ? { file: (app, args) => call('yaks', 'app_files', args, app) }
               : {},
-          }, controller.signal)
+          }, controller.signal).finally(() => evaluated = now())
         }),
       timeout,
     ])
@@ -420,6 +437,10 @@ export let execute = async (
     if (busy) running += now() - since
     opts.timed?.stage('reach', reaching)
     opts.timed?.stage('calls', running)
+    if (browses) {
+      let ran = (evaluated || now()) - evaluating
+      opts.timed?.stage('browser', Math.max(0, ran - running))
+    }
   }
 }
 

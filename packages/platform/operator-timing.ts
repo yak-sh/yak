@@ -47,6 +47,11 @@ export let WAITED = 'waited'
  * on its own budget, so the caller's budget does not count them. */
 export let CALLED = 'calls'
 
+/** The stage a script reports for the time it drove the browser it
+ * launched, beside its nested calls: page loads and waits the script asked
+ * for, as app_preview's are, so its budget does not count them. */
+export let BROWSED = 'browser'
+
 let stageOf = (stages = '', name: string): number => {
   let entry = stages.split(/,\s*/).find((e) => e.startsWith(`${name};`))
   return Math.round(Number(/;dur=([\d.]+)/.exec(entry ?? '')?.[1] ?? 0))
@@ -69,12 +74,14 @@ export let turnRows = (
   }, key)
   let waited = stageOf(part.stages, WAITED)
   let called = stageOf(part.stages, CALLED)
+  let browsed = stageOf(part.stages, BROWSED)
   let ms = Math.round(part.ms)
-  if (budget == null || ms - waited - called <= budget) return [row]
+  if (budget == null || ms - waited - called - browsed <= budget) return [row]
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   let asides = [
     waited && `${waited} ms of waits it was asked for`,
     called && `${called} ms in the tools it called`,
+    browsed && `${browsed} ms driving its browser`,
   ].filter(Boolean)
   let beside = asides.length ? `, beside ${asides.join(' and ')}` : ''
   return [
@@ -103,6 +110,7 @@ export let turnRows = (
         budget,
         ...waited ? { waited } : {},
         ...called ? { called } : {},
+        ...browsed ? { browsed } : {},
         ...part.stages ? { stages: part.stages } : {},
       },
     }),

@@ -145,6 +145,24 @@ test('an execution says where its time went: its stages, and each nested call', 
   equal(called.sort(), out.calls.map((c) => `echo ${c.id}`).sort())
 })
 
+test('nested calls find their runner once, and again after a call that may write', async () => {
+  let poke: Tool = { ...echo, name: 'poke', readOnly: false }
+  let two = fixture([echo, poke])
+  let found = 0
+  let out = await execute(
+    `for (let tool of ['echo', 'echo', 'poke', 'echo', 'echo'])
+      await tools.yaks[tool]({text: tool})`,
+    two.catalog,
+    two.run,
+    two.asked,
+    evaluate,
+    strip,
+    { current: () => (found++, Promise.resolve(two.run)) },
+  )
+  equal(out.error, undefined)
+  equal(found, 2)
+})
+
 test('a script that names browser launches on the lent binding, and its browsers close when the run ends', async () => {
   let closed = 0
   let state = globalThis as { closedBrowsers?: () => void }
@@ -158,22 +176,27 @@ test('a script that names browser launches on the lent binding, and its browsers
   let read = 0
   let browser = () => (read++, Promise.resolve(puppeteer))
   let chrome = { fetch: () => Promise.resolve(new Response('a page')) }
-  let run = (script: string) =>
-    execute(
-      script,
-      one.catalog,
-      one.run,
-      one.asked,
-      evaluating({ BROWSER: chrome }),
-      strip,
-      { browser },
-    )
+  let stages: string[] = []
+  let run = (script: string) => (
+    stages = [],
+      execute(
+        script,
+        one.catalog,
+        one.run,
+        one.asked,
+        evaluating({ BROWSER: chrome }),
+        strip,
+        { browser, timed: { stage: (name) => stages.push(name), call() {} } },
+      )
+  )
   let out = await run(
     'let b = await browser.launch({keep_alive: 1}); return [await b.title(), b.options]',
   )
   equal(out.value, ['a page', { keep_alive: 1 }])
   equal(closed, 1)
+  ok(stages.includes('browser'))
   equal((await run('return 1')).value, 1)
+  ok(!stages.includes('browser'))
   equal(read, 1)
   ok(codeMode(one.catalog, one.run, evaluate, strip, { files: {}, browser })
     .description!.includes('browser.launch()'))
