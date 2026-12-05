@@ -4,7 +4,6 @@ import type { ChatApps } from '@yaks/platform/operator-replies'
 // app's store (store_restore with `operator`, build.ts `/restore`).
 // Its store is composed from its config (config.ts `operatorConfig`) through
 // @yaks/host's assembly, as the Store object composes each kind it serves.
-import { line } from '@yaks/query'
 import { bindStorage, statements } from '@yaks/sqlite'
 import type { Graph, ReadOpts, Storage } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
@@ -535,24 +534,12 @@ let working = async (
   { g, fx }: Pick<OperatorStore, 'g' | 'fx'>,
   until: number,
 ): Promise<number | null> => {
-  // A pending run no handler here takes arms nothing: words declared before
-  // their handler was (sessions' were, until the Operator ran on them).
-  let handled = fx.slots().filter((s) => s.effect && s.run).map((s) => s.id)
-  if (!handled.length) return null
-  let seen = ''
   for (;;) {
-    await fx.work(g, undefined, { until })
+    let moved = await fx.work(g, undefined, { until })
     await fx.idle()
-    let [next] = await g.read(
-      line`.effect.state=pending .effect.handler=${handled} .order=effect.next .limit=1`,
-    )
-    if (!next) return null
-    let at = Date.parse(String((next.effect as { next?: string }).next)) ||
-      Date.now()
-    if (at <= Date.now() && Date.now() >= until) return Date.now()
-    // A due run this pass left as it found it is nobody's to take here.
-    let now = JSON.stringify(next)
-    if (at > Date.now() || now == seen) return Math.max(at, Date.now() + 1000)
-    seen = now
+    let now = Date.now()
+    let next = await fx.next(g, now)
+    if (next == null || next > now || now >= until) return next
+    if (!moved) return now + 1000
   }
 }

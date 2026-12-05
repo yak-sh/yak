@@ -137,6 +137,7 @@ import {
   line,
   list,
   ne,
+  or,
   order,
   present,
   time as relative,
@@ -147,7 +148,7 @@ import type { Write } from './write.ts'
 import { HOLD, LEASE, leaseEid, sleep, take } from './lease.ts'
 import { callRun } from './invocation.ts'
 import { finishedRun } from './cleanup.ts'
-import { except, firstPending, ready } from './ready.ts'
+import { available, except, firstPending, ready } from './ready.ts'
 import { lagging, SAY, seconds, SHOWN, WORKER } from './worker.ts'
 
 export { effectDoc } from './docs.ts'
@@ -164,19 +165,23 @@ let head = (
   disabled: boolean,
   n: number,
   owner: string,
+  waiting?: string,
 ) => {
-  let key = JSON.stringify([handler, singleOwner, disabled, n, owner])
-  let q = HEADS.get(key)
+  let key = waiting
+    ? undefined
+    : JSON.stringify([handler, singleOwner, disabled, n, owner])
+  let q = key && HEADS.get(key)
   if (!q) {
     q = and(
       ...ready([handler], {
         singleOwner,
         disabled: disabled ? [handler] : [],
         owner,
+        waiting: waiting ? new Map([[handler, waiting]]) : undefined,
       }).clauses,
       window(n),
     )
-    HEADS.set(key, q)
+    if (key) HEADS.set(key, q)
   }
   return q
 }
@@ -239,6 +244,10 @@ export type Attempt = {
 /** The longest a worker waits between passes (ms): how soon a run another
  * process wrote is picked up when nothing hears it land. */
 export let CAP = 1_000
+
+// An alarm-driven store with deferred work rechecks its dependencies even
+// when no other work is due. Shared workers already do so on every pass.
+let RECHECK = 60_000
 
 /** How late a worker's turn may come back (ms) and it still take more runs:
  * past this, its event loop is full. */
@@ -476,6 +485,19 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // The declared effects this process can run, by name.
   let handled = (id: string) =>
     ctx.slots().find((s) => s.id == id && s.effect && s.run)
+  let waitingFor = (slots: Slot[]) => {
+    let waiting = new Map<string, string>()
+    let seen = new Set<string>()
+    for (let { id, run } of slots) {
+      if (!run?.waiting || disabled.has(id) || seen.has(id)) continue
+      seen.add(id)
+      try {
+        let reason = run.waiting()
+        if (reason) waiting.set(id, reason)
+      } catch { /* let the attempt handle a dependency check that threw */ }
+    }
+    return waiting
+  }
 
   // A fifo queue's head: the run a worker holds, else the one its handler's
   // rank puts first, else the oldest. A rank is read at each choice, so a
@@ -857,13 +879,15 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         .map((s) => s.id),
     )
     let other = names.filter((name) => !ordered.has(name))
-    let key = JSON.stringify([other, live])
+    let waiting = waitingFor(slots)
+    let key = JSON.stringify([other, live, [...waiting]])
     if (other.length && key != signature) {
       pending = and(
         ...ready(other, {
           singleOwner: opts.singleOwner,
           disabled: [...disabled],
           owner: me,
+          waiting,
         }).clauses,
         window(page),
         ...live.length ? [ne('entity.eid', list(...live))] : [],
@@ -884,6 +908,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       return { started, more: false, progressed }
     }
     let eligible = (row: Comp) =>
+      (!row.waiting || row.waiting != waiting.get(String(row.handler))) &&
       !(Date.parse(String(row.next)) > now) &&
       (opts.singleOwner || !row.lease_owner ||
         !(Date.parse(String(row.lease_expiry)) > now))
@@ -995,9 +1020,17 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         if (!cached || !cached.rows.length && cached.full) {
           let n = Math.min(budget, max - running.size - admitting)
           let rows = await g.read(
-            except(head(name, !!opts.singleOwner, disabled.has(name), n, me), [
-              ...visited,
-            ]),
+            except(
+              head(
+                name,
+                !!opts.singleOwner,
+                disabled.has(name),
+                n,
+                me,
+                waiting.get(name),
+              ),
+              [...visited],
+            ),
             { unordered: true, now },
           )
           heads.set(name, cached = { rows, full: rows.length == n })
@@ -1331,12 +1364,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   let soonest = async (g: Access, now = clock()): Promise<number | null> => {
     if (running.size + admitting >= max) return null
     if (opts.singleOwner && await emptyQueue(g)) return null
-    let names = [
-      ...new Set(
-        ctx.slots().filter((s) => s.effect && s.run && !disabled.has(s.id))
-          .map((s) => s.id),
-      ),
-    ]
+    let slots = ctx.slots().filter((s) =>
+      s.effect && s.run && !disabled.has(s.id)
+    )
+    let names = [...new Set(slots.map((s) => s.id))]
+    let waiting = waitingFor(slots)
     let at = Infinity
     let other: string[] = []
     let live = [...running.keys()]
@@ -1348,6 +1380,10 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let head = await foremost(g, name)
       if (!head || running.has(head.entity.eid)) continue
       let run = head[EFFECT] as Comp
+      if (run.waiting && run.waiting == waiting.get(name)) {
+        at = Math.min(at, now + RECHECK)
+        continue
+      }
       let due = Date.parse(String(run.next)) || now
       let expiry = !opts.singleOwner && run.lease_owner
         ? Date.parse(String(run.lease_expiry)) || now
@@ -1362,7 +1398,11 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let [due] = await g.rows(
         except(
           and(
-            ...ready(other, { singleOwner: opts.singleOwner, owner: me })
+            ...ready(other, {
+              singleOwner: opts.singleOwner,
+              owner: me,
+              waiting,
+            })
               .clauses,
             window(1),
             fields('entity.eid'),
@@ -1372,11 +1412,32 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         { unordered: true, now },
       )
       if (due) return now
+      let parked = other.flatMap((name) => {
+        let reason = waiting.get(name)
+        return reason
+          ? [and(
+            eq(`${EFFECT}.handler`, name),
+            eq(`${EFFECT}.waiting`, reason),
+          )]
+          : []
+      })
+      if (parked.length && at > now + RECHECK) {
+        let [blocked] = await g.rows(
+          and(
+            eq(`${EFFECT}.state`, 'pending'),
+            or(...parked),
+            window(1),
+            fields('entity.eid'),
+          ),
+          { unordered: true, now },
+        )
+        if (blocked) at = now + RECHECK
+      }
       if (other.length > 1) {
         let [scheduled] = await g.rows(
           and(
             eq(`${EFFECT}.state`, 'pending'),
-            eq(`${EFFECT}.handler`, list(...other)),
+            available(other, waiting),
             scheduledAt,
             window(1),
             fields('entity.eid'),
@@ -1390,7 +1451,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let [run] = await g.rows(
         and(
           eq(`${EFFECT}.state`, 'pending'),
-          eq(`${EFFECT}.handler`, name),
+          available([name], waiting),
           scheduledAt,
           order(`${EFFECT}.next`),
           window(1),

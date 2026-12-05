@@ -169,7 +169,7 @@ export let runs = (
         ),
       )
       let orphans = pending.filter(settles.orphan)
-      let stuck = pending.filter((b) => !settles.orphan(b))
+      let overdue = pending.filter((b) => !settles.orphan(b))
         .filter((b) => {
           // Since when it has been waiting: a failure that reported is owed its
           // next run at `next`, not at the instant the run was first written
@@ -183,6 +183,8 @@ export let runs = (
             first.has(b.entity.eid)
           return due && !isNaN(at) && at < cutoff && !held
         })
+      let stuck = overdue.filter((b) => !comp(b)?.waiting)
+      let blocked = overdue.filter((b) => comp(b)?.waiting)
       let found: Finding[] = []
       if (failed.length) {
         found.push({
@@ -211,6 +213,14 @@ export let runs = (
             `${stuck.length} effect run(s) have been pending since before ` +
             `${new Date(cutoff).toISOString()} — nothing is working them: ` +
             `${some(stuck, id, sample)}`,
+        })
+      }
+      if (blocked.length) {
+        found.push({
+          level: 'warn',
+          text:
+            `${blocked.length} effect run(s) last deferred for a dependency: ` +
+            some(blocked, (b) => `${id(b)} (${comp(b)?.waiting})`, sample),
         })
       }
       return checked(call.entity.eid, about, found)

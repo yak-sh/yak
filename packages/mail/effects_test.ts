@@ -255,6 +255,22 @@ test('no configured sender leaves an outbound letter waiting rather than silentl
 let repaired = await rig(effects(unready, { sender: unarmed }))
 await repaired.apply([ana, letter('e-one')])
 await repaired.fx.idle()
+let deferred = await repaired.read('.effect.handler=mail_post')
+let stillUnready = await proc(
+  repaired.storage,
+  effects(unready, { sender: unarmed }),
+  60_000,
+)
+await stillUnready.fx.idle()
+let stillDeferred = await stillUnready.read('.effect.handler=mail_post')
+let stillNext = await stillUnready.fx.next(stillUnready, 60_000)
+test('an unchanged sender dependency leaves pending runs alone after their due time', () => {
+  assert(deferred.length > 0)
+  assertEquals(stillDeferred, deferred)
+  assert(stillDeferred.every((b) => (b.effect as Comp).waiting))
+  assertEquals(stillNext, 120_000)
+})
+
 let repairedBox = stash()
 await resume(repaired, repairedBox)
 let repairedSent = await read(repaired, 'e-one')

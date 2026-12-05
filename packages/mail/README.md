@@ -200,6 +200,10 @@ preventing repeated handovers. No transport failure selects another provider. A
 connection failure known to precede sending or an HTTP 429 rejects as `Unsent`;
 an ambiguous failure retains the attempted handover.
 
+If the sender is unavailable, the letter records the reason in
+`deliver.waiting`. Its queued delivery stays pending without being retried while
+that reason still applies. Delivery resumes once a worker has the sender.
+
 ### Local delivery
 
 For addresses whose recipients read messages directly from this graph, pass a

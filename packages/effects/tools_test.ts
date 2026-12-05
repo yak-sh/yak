@@ -59,6 +59,19 @@ test('a run pending past the cutoff is a warn, a fresh one is not', async () => 
   )
 })
 
+test('an overdue run names the dependency it last deferred for', async () => {
+  let g = await pooled({
+    handler: 'post_note',
+    state: 'pending',
+    at: ago(90),
+    next: ago(89),
+    waiting: 'waiting for credentials',
+  })
+  let said = await checkup(g, pooledBlog)
+  assertEquals(said.level, 'warn')
+  assert(said.body.includes('waiting for credentials'), said.body)
+})
+
 test('a run held by a claim its worker renews is being worked, one it let lapse is not', async () => {
   let held = async (expiry: number) =>
     (await checkup(

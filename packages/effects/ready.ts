@@ -37,9 +37,28 @@ let free = or(
   le('effect.lease_expiry', time('now')),
 )
 
+export type Waiting = ReadonlyMap<string, string>
+
+export let available = (handlers: string[], waiting?: Waiting) => {
+  let named = eq('effect.handler', list(...handlers))
+  if (!waiting?.size) return named
+  let unblocked = handlers.flatMap((name) => {
+    let reason = waiting.get(name)
+    return reason
+      ? [or(ne('effect.handler', name), ne('effect.waiting', reason))]
+      : []
+  })
+  return unblocked.length ? and(named, ...unblocked) : named
+}
+
 export let ready = (
   handlers: string[],
-  opts: { singleOwner?: boolean; disabled?: string[]; owner?: string } = {},
+  opts: {
+    singleOwner?: boolean
+    disabled?: string[]
+    owner?: string
+    waiting?: Waiting
+  } = {},
 ): And => {
   let enabled = handlers.filter((name) => !opts.disabled?.includes(name))
   let disabled = handlers.filter((name) => opts.disabled?.includes(name))
@@ -53,7 +72,7 @@ export let ready = (
     eq('effect.target', opts.owner),
   )]
   let active = enabled.length
-    ? [and(eq('effect.handler', list(...enabled)), due, ...claims, ...owner)]
+    ? [and(available(enabled, opts.waiting), due, ...claims, ...owner)]
     : []
   let obsolete = disabled.length
     ? [

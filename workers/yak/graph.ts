@@ -1865,7 +1865,7 @@ export class Store extends Durable {
           name,
           // Each run is its own among what this object ran lately, apart
           // from the alarm or request that set it off.
-          (...args: Parameters<typeof run>) =>
+          Object.assign((...args: Parameters<typeof run>) =>
             this.#ran(`effect ${name}`, async () => {
               await this.#holding()
               try {
@@ -1884,7 +1884,7 @@ export class Store extends Durable {
                   ? Object.assign(e, { retry: { after: Store.RETRY } })
                   : e
               }
-            }),
+            }), run),
         ]),
       ))
     // Where the directory keeps a connection's credential (vault.ts). A key

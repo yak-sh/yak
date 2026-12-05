@@ -119,6 +119,12 @@ export type Handler = (
   attempt?: Attempt,
 ) => unknown
 
+type DeclaredHandler = Handler & {
+  /** A dependency this process knows is still unavailable. Runs deferred
+   * with this reason stay pending without being claimed again. */
+  waiting?: () => string | undefined
+}
+
 /** Where a `fifo` effect's pending runs stand in its queue: a number for each
  * run, read whenever the queue's head is chosen. The lowest goes first; runs
  * ranked alike, or not at all, go oldest first. */
@@ -128,7 +134,7 @@ export type Rank = (
 ) => Promise<(number | undefined)[]>
 
 /** The code for declared effects, by the name each is declared under. */
-export type Handlers = Record<string, Handler>
+export type Handlers = Record<string, DeclaredHandler>
 
 /**
  * A `fifo` effect's handler that orders its queue by `rank`.
@@ -175,7 +181,7 @@ export type Slot = Policy & {
   /** Whether this subject still owes the work at dispatch. */
   eligible?: (eid: Eid, tx: ReadTx) => boolean | Promise<boolean>
   /** the code: always for an observer, once handled for an effect */
-  run?: Handler
+  run?: DeclaredHandler
   /** what orders a `fifo` effect's queue, when its code is {@link ranked} */
   rank?: Rank
 }

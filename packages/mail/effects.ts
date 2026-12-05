@@ -16,10 +16,13 @@
 
 import type { Handler, Handlers } from '@yaks/effects'
 import { after } from '@yaks/fp'
+import type { Comp } from '@yaks/graph'
 import type { Host } from '@yaks/host'
+import type { Built } from '@yaks/host/senders'
 import type { Options } from './options.ts'
 import type { Sender } from './send.ts'
 import { letterOf, owed, sending } from './send.ts'
+import { stash } from './stash.ts'
 import { post } from './transport.ts'
 export { post } from './transport.ts'
 import { work } from './work.ts'
@@ -28,9 +31,11 @@ import { work } from './work.ts'
 export let waiting = (reason: string): Handler => (event, tx, write, attempt) =>
   after(letterOf(tx, event.entity), async (letter) => {
     if (!owed(letter)) return
-    await write([{ entity: event.entity, deliver: { waiting: reason } }])
+    if ((letter?.deliver as Comp | undefined)?.waiting != reason) {
+      await write([{ entity: event.entity, deliver: { waiting: reason } }])
+    }
     if (attempt?.defer) {
-      await attempt.defer(60_000)
+      await attempt.defer(60_000, reason)
       return
     }
     throw new Error(`@yaks/mail — ${reason}`)
@@ -44,28 +49,27 @@ export let effects = (
   options: Options = {},
 ): Handlers => {
   let kept: Sender | undefined
-  return {
-    ...work(host?.vocab),
-    mail_post: (event, tx, write, attempt) => {
-      let said = options.sender
-      let { sender, waiting: reason } = said
-        ? post(said, host)
-        : { waiting: 'waiting for a configured sender' }
-      // A built-in stash keeps its receipts across attempts. A host's sender
-      // is already constructed and owns its own lifetime.
-      if (
-        sender && said?.via == 'stash' &&
-        !Object.hasOwn(host?.senders ?? {}, said.via)
-      ) sender = kept ??= sender
-      let run = sender
-        ? sending({
-          sender,
-          // Local addresses are already where they are going.
-          ...(options.local && options.domain ? { local: options.domain } : {}),
-          ...(options.mentions ? { mentions: options.mentions } : {}),
-        })
-        : waiting(reason!)
-      return run(event, tx, write, attempt)
-    },
+  let transport = (): Built => {
+    let said = options.sender
+    if (!said) return { waiting: 'waiting for a configured sender' }
+    // The built-in stash keeps its receipts across attempts. A host's
+    // sender takes precedence and owns its own lifetime.
+    if (said.via == 'stash' && !Object.hasOwn(host?.senders ?? {}, said.via)) {
+      return { sender: kept ??= stash() }
+    }
+    return post(said, host)
   }
+  let mail_post: Handlers[string] = (event, tx, write, attempt) => {
+    let { sender, waiting: reason } = transport()
+    let run = sender
+      ? sending({
+        sender,
+        ...(options.local && options.domain ? { local: options.domain } : {}),
+        ...(options.mentions ? { mentions: options.mentions } : {}),
+      })
+      : waiting(reason!)
+    return run(event, tx, write, attempt)
+  }
+  mail_post.waiting = () => transport().waiting
+  return { ...work(host?.vocab), mail_post }
 }
