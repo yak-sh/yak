@@ -1,6 +1,6 @@
 {
   "name": "@yaks/telnyx",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "exports": {
     ".": "./mod.ts",
     "./graph": "./graph.ts",
@@ -10,13 +10,13 @@
   "description": "Telnyx texting, calls and verified webhook events for @yaks/phone.",
   "type": "module",
   "dependencies": {
-    "@yaks/fp": "0.2.35",
-    "@yaks/phone": "0.2.35",
-    "@yaks/host": "0.2.35",
-    "@yaks/hook": "0.2.35"
+    "@yaks/fp": "0.2.36",
+    "@yaks/phone": "0.2.36",
+    "@yaks/host": "0.2.36",
+    "@yaks/hook": "0.2.36"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.35",
+    "@yaks/testing": "0.2.36",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0"
   }
 }

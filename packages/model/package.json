@@ -1,6 +1,6 @@
 {
   "name": "@yaks/model",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -24,18 +24,18 @@
   "license": "Apache-2.0",
   "description": "Defines provider-neutral model request and reply types, vocabulary for providers and models, and helpers for billing and recovering generated media. Implements no provider's transport, but decodes the server-sent events providers stream and carries one model step from one host to another's providers.",
   "dependencies": {
-    "@yaks/blob": "0.2.35",
-    "@yaks/edge": "0.2.35",
-    "@yaks/fp": "0.2.35",
-    "@yaks/graph": "0.2.35",
-    "@yaks/vocab": "0.2.35",
-    "@yaks/query": "0.2.35"
+    "@yaks/blob": "0.2.36",
+    "@yaks/edge": "0.2.36",
+    "@yaks/fp": "0.2.36",
+    "@yaks/graph": "0.2.36",
+    "@yaks/vocab": "0.2.36",
+    "@yaks/query": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/kernel": "0.2.35",
-    "@yaks/names": "0.2.35",
-    "@yaks/ram": "0.2.35",
-    "@yaks/testing": "0.2.35"
+    "@yaks/kernel": "0.2.36",
+    "@yaks/names": "0.2.36",
+    "@yaks/ram": "0.2.36",
+    "@yaks/testing": "0.2.36"
   }
 }

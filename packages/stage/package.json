@@ -1,6 +1,6 @@
 {
   "name": "@yaks/stage",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -74,6 +74,6 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.35"
+    "@yaks/testing": "0.2.36"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@yaks/mail",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -32,28 +32,28 @@
   "license": "Apache-2.0",
   "description": "Represents letters and their delivery outcomes as graph components, sends them through a sender the caller supplies, and converts arrivals to bundles.",
   "dependencies": {
-    "@yaks/api": "0.2.35",
-    "@yaks/cli": "0.2.35",
-    "@yaks/doc": "0.2.35",
-    "@yaks/edge": "0.2.35",
-    "@yaks/effects": "0.2.35",
-    "@yaks/fp": "0.2.35",
-    "@yaks/graph": "0.2.35",
-    "@yaks/hook": "0.2.35",
-    "@yaks/host": "0.2.35",
-    "@yaks/id": "0.2.35",
-    "@yaks/notify": "0.2.35",
-    "@yaks/query": "0.2.35",
-    "@yaks/tools": "0.2.35",
-    "@yaks/vocab": "0.2.35",
+    "@yaks/api": "0.2.36",
+    "@yaks/cli": "0.2.36",
+    "@yaks/doc": "0.2.36",
+    "@yaks/edge": "0.2.36",
+    "@yaks/effects": "0.2.36",
+    "@yaks/fp": "0.2.36",
+    "@yaks/graph": "0.2.36",
+    "@yaks/hook": "0.2.36",
+    "@yaks/host": "0.2.36",
+    "@yaks/id": "0.2.36",
+    "@yaks/notify": "0.2.36",
+    "@yaks/query": "0.2.36",
+    "@yaks/tools": "0.2.36",
+    "@yaks/vocab": "0.2.36",
     "postal-mime": "3.0.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/kernel": "0.2.35",
-    "@yaks/project": "0.2.35",
-    "@yaks/ram": "0.2.35",
-    "@yaks/task": "0.2.35",
-    "@yaks/testing": "0.2.35"
+    "@yaks/kernel": "0.2.36",
+    "@yaks/project": "0.2.36",
+    "@yaks/ram": "0.2.36",
+    "@yaks/task": "0.2.36",
+    "@yaks/testing": "0.2.36"
   }
 }

@@ -19,14 +19,14 @@
   "description": "Cloudflare's account API, its registrar, analytics, Workers Builds deploy hooks and the pinned wrangler, as every Worker door and the box's admin share them.",
   "dependencies": {
     "@yaks/domains": "0.2.24",
-    "@yaks/file": "0.2.35",
-    "@yaks/fp": "0.2.35",
-    "@yaks/process": "0.2.35",
+    "@yaks/file": "0.2.36",
+    "@yaks/fp": "0.2.36",
+    "@yaks/process": "0.2.36",
     "smol-toml": "^1.9.1",
     "wrangler": "4.158.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.35"
+    "@yaks/testing": "0.2.36"
   }
 }

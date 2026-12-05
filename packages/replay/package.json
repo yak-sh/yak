@@ -36,16 +36,16 @@
   "dependencies": {
     "@rrweb/record": "2.3.1",
     "@rrweb/types": "2.3.1",
-    "@yaks/blob": "0.2.35",
-    "@yaks/graph": "0.2.35",
-    "@yaks/query": "0.2.35",
-    "@yaks/vocab": "0.2.35",
+    "@yaks/blob": "0.2.36",
+    "@yaks/graph": "0.2.36",
+    "@yaks/query": "0.2.36",
+    "@yaks/vocab": "0.2.36",
     "rrweb-player": "2.3.1"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.35",
+    "@yaks/testing": "0.2.36",
     "linkedom": "^0.18.12",
-    "@yaks/ram": "0.2.35"
+    "@yaks/ram": "0.2.36"
   }
 }

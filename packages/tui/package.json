@@ -1,6 +1,6 @@
 {
   "name": "@yaks/tui",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -14,21 +14,21 @@
   "license": "Apache-2.0",
   "description": "Renders React trees in a terminal through a replaceable backend, with a diffing ANSI painter and scrolling, input, and layout widgets.",
   "dependencies": {
-    "@yaks/dom": "0.2.35",
-    "@yaks/fp": "0.2.35",
-    "@yaks/process": "0.2.35",
-    "@yaks/text": "0.2.35",
-    "@yaks/ui": "0.2.35",
-    "@yaks/ux": "0.2.35",
+    "@yaks/dom": "0.2.36",
+    "@yaks/fp": "0.2.36",
+    "@yaks/process": "0.2.36",
+    "@yaks/text": "0.2.36",
+    "@yaks/ui": "0.2.36",
+    "@yaks/ux": "0.2.36",
     "preact": "10.29.7",
     "@preact/signals-core": "1.14.5",
-    "@yaks/react": "0.2.35"
+    "@yaks/react": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/graph": "0.2.35",
-    "@yaks/markdown": "0.2.35",
-    "@yaks/testing": "0.2.35",
+    "@yaks/graph": "0.2.36",
+    "@yaks/markdown": "0.2.36",
+    "@yaks/testing": "0.2.36",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "@preact/signals": "2.9.4"

@@ -1,6 +1,6 @@
 {
   "name": "@yaks/tunnel",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -13,25 +13,25 @@
   "license": "Apache-2.0",
   "description": "Reaches a machine from a hosted space through a Cloudflare Tunnel and a Workers VPC Service: the account calls that make one, the hosting platform's door onto them and the requests it passes through one, the connector that runs it on the machine, the machine's word on what comes through: the paths it opened, the tools it offers and who a caller writes as, and what the machine tells the platform back.",
   "dependencies": {
-    "@yaks/api": "0.2.35",
-    "@yaks/connections": "0.2.35",
-    "@yaks/effects": "0.2.35",
-    "@yaks/fp": "0.2.35",
-    "@yaks/graph": "0.2.35",
-    "@yaks/persona": "0.2.35",
-    "@yaks/process": "0.2.35",
-    "@yaks/secrets": "0.2.35",
-    "@yaks/session": "0.2.35",
-    "@yaks/vocab": "0.2.35"
+    "@yaks/api": "0.2.36",
+    "@yaks/connections": "0.2.36",
+    "@yaks/effects": "0.2.36",
+    "@yaks/fp": "0.2.36",
+    "@yaks/graph": "0.2.36",
+    "@yaks/persona": "0.2.36",
+    "@yaks/process": "0.2.36",
+    "@yaks/secrets": "0.2.36",
+    "@yaks/session": "0.2.36",
+    "@yaks/vocab": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/doc": "0.2.35",
-    "@yaks/kernel": "0.2.35",
-    "@yaks/mail": "0.2.35",
-    "@yaks/notify": "0.2.35",
-    "@yaks/provenance": "0.2.35",
-    "@yaks/ram": "0.2.35",
-    "@yaks/testing": "0.2.35"
+    "@yaks/doc": "0.2.36",
+    "@yaks/kernel": "0.2.36",
+    "@yaks/mail": "0.2.36",
+    "@yaks/notify": "0.2.36",
+    "@yaks/provenance": "0.2.36",
+    "@yaks/ram": "0.2.36",
+    "@yaks/testing": "0.2.36"
   }
 }

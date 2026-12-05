@@ -18,10 +18,10 @@
   "description": "Calendar event rows, pure occurrence expansion and iCalendar feeds.",
   "dependencies": {
     "@date-fns/tz": "1.5.0",
-    "@yaks/vocab": "0.2.35",
+    "@yaks/vocab": "0.2.36",
     "rrule": "2.8.1"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.35"
+    "@yaks/testing": "0.2.36"
   }
 }

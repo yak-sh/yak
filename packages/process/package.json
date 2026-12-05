@@ -1,6 +1,6 @@
 {
   "name": "@yaks/process",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -49,19 +49,19 @@
   "license": "Apache-2.0",
   "description": "Starts, adopts and supervises operating-system processes, recording each one as a graph entity with its pid and exit code.",
   "dependencies": {
-    "@yaks/fp": "0.2.35",
-    "@yaks/graph": "0.2.35",
-    "@yaks/query": "0.2.35",
-    "@yaks/render": "0.2.35",
-    "@yaks/vocab": "0.2.35",
+    "@yaks/fp": "0.2.36",
+    "@yaks/graph": "0.2.36",
+    "@yaks/query": "0.2.36",
+    "@yaks/render": "0.2.36",
+    "@yaks/vocab": "0.2.36",
     "undici": "^7.28.0"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/model": "0.2.35",
-    "@yaks/ram": "0.2.35",
-    "@yaks/session": "0.2.35",
-    "@yaks/testing": "0.2.35",
-    "@yaks/tools": "0.2.35"
+    "@yaks/model": "0.2.36",
+    "@yaks/ram": "0.2.36",
+    "@yaks/session": "0.2.36",
+    "@yaks/testing": "0.2.36",
+    "@yaks/tools": "0.2.36"
   }
 }

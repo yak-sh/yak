@@ -9,6 +9,6 @@
   "description": "Slack for @yaks/chat, receiving Events API callbacks and posting threaded replies with a workspace's bot.",
   "dependencies": {
     "@yaks/chat": "0.2.0",
-    "@yaks/host": "0.2.35"
+    "@yaks/host": "0.2.36"
   }
 }

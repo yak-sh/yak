@@ -14,21 +14,21 @@
   "license": "Apache-2.0",
   "description": "Chat platforms as plugins: a message said in a room, who said it, and the reply, for any platform (Discord, Slack, …) that gives itself as data.",
   "dependencies": {
-    "@yaks/graph": "0.2.35",
-    "@yaks/fp": "0.2.35",
-    "@yaks/query": "0.2.35",
-    "@yaks/vocab": "0.2.35",
-    "@yaks/effects": "0.2.35",
-    "@yaks/host": "0.2.35",
-    "@yaks/hook": "0.2.35",
-    "@yaks/phone": "0.2.35"
+    "@yaks/graph": "0.2.36",
+    "@yaks/fp": "0.2.36",
+    "@yaks/query": "0.2.36",
+    "@yaks/vocab": "0.2.36",
+    "@yaks/effects": "0.2.36",
+    "@yaks/host": "0.2.36",
+    "@yaks/hook": "0.2.36",
+    "@yaks/phone": "0.2.36"
   },
   "devDependencies": {
-    "@yaks/doc": "0.2.35",
-    "@yaks/ram": "0.2.35",
-    "@yaks/testing": "0.2.35",
+    "@yaks/doc": "0.2.36",
+    "@yaks/ram": "0.2.36",
+    "@yaks/testing": "0.2.36",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/mail": "0.2.35",
-    "@yaks/vocab": "0.2.35"
+    "@yaks/mail": "0.2.36",
+    "@yaks/vocab": "0.2.36"
   }
 }

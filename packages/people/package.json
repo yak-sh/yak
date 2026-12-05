@@ -11,16 +11,16 @@
   "license": "Apache-2.0",
   "description": "An app's own people as individual, household and relation rows: who a phone, an address and a name belong to, and the guests and relatives a sign-up adds.",
   "dependencies": {
-    "@yaks/fp": "0.2.35",
+    "@yaks/fp": "0.2.36",
     "@yaks/forms": "0.2.33",
-    "@yaks/graph": "0.2.35",
-    "@yaks/phone": "0.2.35",
-    "@yaks/vocab": "0.2.35"
+    "@yaks/graph": "0.2.36",
+    "@yaks/phone": "0.2.36",
+    "@yaks/vocab": "0.2.36"
   },
   "devDependencies": {
-    "@yaks/durable-object": "0.2.35",
-    "@yaks/kernel": "0.2.35",
-    "@yaks/ram": "0.2.35",
-    "@yaks/testing": "0.2.35"
+    "@yaks/durable-object": "0.2.36",
+    "@yaks/kernel": "0.2.36",
+    "@yaks/ram": "0.2.36",
+    "@yaks/testing": "0.2.36"
   }
 }

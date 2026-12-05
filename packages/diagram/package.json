@@ -1,6 +1,6 @@
 {
   "name": "@yaks/diagram",
-  "version": "0.2.35",
+  "version": "0.2.36",
   "type": "module",
   "exports": {
     ".": "./mod.ts"
@@ -13,15 +13,15 @@
   "license": "Apache-2.0",
   "description": "Draws the entities a query selects, and the references between them, as SVG: a pure layout that keeps each entity's place as the graph changes, the markup, and a mount that follows a graph.",
   "dependencies": {
-    "@yaks/graph": "0.2.35",
-    "@yaks/id": "0.2.35",
-    "@yaks/query": "0.2.35"
+    "@yaks/graph": "0.2.36",
+    "@yaks/id": "0.2.36",
+    "@yaks/query": "0.2.36"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/ram": "0.2.35",
-    "@yaks/testing": "0.2.35",
-    "@yaks/vocab": "0.2.35",
+    "@yaks/ram": "0.2.36",
+    "@yaks/testing": "0.2.36",
+    "@yaks/vocab": "0.2.36",
     "linkedom": "^0.18.12"
   }
 }
