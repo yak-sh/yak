@@ -215,3 +215,12 @@ test("a deploy is slow only beyond its compiler's container, cold start and comp
     } ms (budget ${COMPILE} ms)`],
   )
 })
+
+test("a stage's desc keeps the commas of the query it names", () => {
+  equal(
+    stagesOf(
+      'tool_store_wait;dur=900;desc="a/b /query?q=.entity.eid=x,y", tool_hops;dur=0, tool_total;dur=950',
+    ),
+    'store_wait;dur=900;desc="a/b /query?q=.entity.eid=x,y", total;dur=950',
+  )
+})

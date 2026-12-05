@@ -35,10 +35,16 @@ export let budgetOf = ({ phase, name }: Part): number | undefined =>
     ? (name && Object.hasOwn(TOOL_BUDGETS, name) ? TOOL_BUDGETS[name] : TOOL)
     : undefined
 
+// A Server-Timing header's entries: split on the commas between entries,
+// not on those inside a quoted desc, which may name a query listing eids.
+let entriesOf = (header: string): string[] =>
+  header.match(/(?:[^,"]|"[^"]*")+/g)?.map((e) => e.trim()).filter(Boolean) ??
+    []
+
 /** A tool run's Server-Timing entries as a turn part keeps them: the
  * stages that took time, without the `tool_` prefix the run's door adds. */
 export let stagesOf = (header: string): string | undefined =>
-  header.split(/,\s*/).filter((entry) => !/;dur=0(;|$)/.test(entry))
+  entriesOf(header).filter((entry) => !/;dur=0(;|$)/.test(entry))
     .map((entry) => entry.replace(/^tool_/, '')).join(', ') || undefined
 
 /** The stage a tool reports for the time it idled because its caller asked
@@ -110,7 +116,7 @@ export let compilerStages = (header: string | null): string | null => {
 // the sum of its entries.
 let stageOf = (stages = '', name: string): number =>
   Math.round(
-    stages.split(/,\s*/).filter((e) => e.startsWith(`${name};`))
+    entriesOf(stages).filter((e) => e.startsWith(`${name};`))
       .reduce((n, e) => n + Number(/;dur=([\d.]+)/.exec(e)?.[1] ?? 0), 0),
   )
 

@@ -95,8 +95,9 @@ export let waitedSince = (
   )
 }
 
-// A description stays inside its entry: stagesOf splits on commas.
-let described = (what: string) => what.replace(/[",\\]/g, ' ').slice(0, 120)
+// A description stays inside its quotes; its commas stay, since stagesOf
+// splits only between entries, so a query listing eids reads as it was sent.
+let described = (what: string) => what.replace(/["\\]/g, ' ').slice(0, 120)
 
 export let recordTurn = (env: Env, turn: Turn, ...parts: Part[]) => {
   if (!recording(env)) return

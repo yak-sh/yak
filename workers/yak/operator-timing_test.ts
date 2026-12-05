@@ -93,7 +93,7 @@ test('a tool names the waits it made, and what its longest of each asked', async
     return waitedSince(at)
   })
   ok(
-    /^store_wait;dur=(\d+);desc="peterson\/ancestry \/query\?q=\.a \.b"$/
+    /^store_wait;dur=(\d+);desc="peterson\/ancestry \/query\?q=\.a,\.b"$/
       .test(stages ?? ''),
     String(stages),
   )
