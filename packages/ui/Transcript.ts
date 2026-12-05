@@ -18,15 +18,12 @@ import {
 } from 'react'
 import { block, type Part } from './el.ts'
 import { discord, Icon, type IconProps } from './Icon.ts'
+import { Glyph } from './Glyph.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Time } from './Time.ts'
 import { Button } from './Button.ts'
 import { Surface, tagged } from './Surface.ts'
 import { Menu } from './Menu.ts'
-// @ts-types="./lucide.d.ts"
-import wrench from 'lucide/dist/esm/icons/wrench.mjs'
-// @ts-types="./lucide.d.ts"
-import layers from 'lucide/dist/esm/icons/layers.mjs'
 // @ts-types="./lucide.d.ts"
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 // @ts-types="./lucide.d.ts"
@@ -107,15 +104,17 @@ export let MessageOrigin: FunctionComponent<
     ),
   )
 
-/** The one-line label of a step or an activity fold. */
+/** The one-line label of a step, led by the glyph its `icon` word names
+ * (`Glyph`), or of an activity fold (`group`), led by `steps`. */
 export let StepLabel: FunctionComponent<{
   children?: ReactNode
+  icon?: string
   group?: boolean
-}> = ({ children, group }) =>
+}> = ({ children, icon, group }) =>
   h(
     Transcript.Step,
     {},
-    h(Icon, { of: group ? layers : wrench }),
+    h(Glyph, { of: group ? 'steps' : icon ?? 'tool' }),
     h(Transcript.StepText, {}, children),
   )
 /** The channel a message came through, named on hover and keyboard focus. */
@@ -146,8 +145,47 @@ export let sheet = (c: Colors): Sheet => ({
   Transcript_Reply: { wrap: true },
   Transcript_Status: { fg: c.muted },
 })
+// A turn's steps, each led by the glyph of what it did.
+let STEPS: [string, string][] = [
+  ['search', 'Searched for “soup”'],
+  ['look', 'Looked up the details'],
+  ['list', 'Listed the files of recipes'],
+  ['read', 'Read index.html'],
+  ['edit', 'Edited index.html'],
+  ['deploy', 'Released recipes'],
+  ['send', 'Sent a note'],
+  ['tool', 'Used a tool'],
+]
+
 /** A complete example. */
 export let specimens = (): Specimen[] => [
+  [
+    'Transcript, steps',
+    h(
+      Transcript,
+      {},
+      h(
+        Transcript.Lines,
+        {},
+        h(
+          Transcript.Entry,
+          { mod: 'step' },
+          h(
+            More,
+            { mod: ['quiet', 'step'] },
+            h(More.Summary, {}, h(StepLabel, { group: true }, '8 steps')),
+            ...STEPS.map(([icon, said]) =>
+              h(
+                More,
+                { key: icon, mod: ['quiet', 'step'] },
+                h(More.Summary, {}, h(StepLabel, { icon }, said)),
+              )
+            ),
+          ),
+        ),
+      ),
+    ),
+  ],
   [
     'Transcript, variants',
     h(
@@ -211,7 +249,11 @@ export let specimens = (): Specimen[] => [
           h(
             More,
             { mod: ['quiet', 'step'] },
-            h(More.Summary, {}, h(StepLabel, {}, 'Read the recipes app')),
+            h(
+              More.Summary,
+              {},
+              h(StepLabel, { icon: 'read' }, 'Read the recipes app'),
+            ),
             h(More.Body, {}, 'Found the recipe.'),
           ),
           h(

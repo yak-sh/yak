@@ -420,13 +420,17 @@ export type ToolDefinition = {
   name?: string
   title?: string
   /** how a call reads to a person, as locale strings: `doing` while it runs
-   * and `done` once it answered, each `%{name}` filled from its arguments, and
-   * under `by` the same for each thing its arguments choose (@yaks/tools
-   * `Steps`) */
+   * and `done` once it answered, each `%{name}` filled from its arguments,
+   * `icon` the word for what it did, and under `by` the same for each thing
+   * its arguments choose (@yaks/tools `Steps`) */
   step?: {
     doing: string
     done: string
-    by?: Record<string, Record<string, { doing: string; done: string }>>
+    icon?: string
+    by?: Record<
+      string,
+      Record<string, { doing: string; done: string; icon?: string }>
+    >
   }
   inputSchema?: Record<string, unknown>
   outputSchema?: Record<string, unknown>
@@ -495,7 +499,11 @@ let GRAMMAR = {
 let PAIR = {
   type: 'object',
   required: ['doing', 'done'],
-  properties: { doing: { type: 'string' }, done: { type: 'string' } },
+  properties: {
+    doing: { type: 'string' },
+    done: { type: 'string' },
+    icon: { type: 'string', pattern: '^[a-z][a-z-]*$' },
+  },
 }
 let STEP = {
   ...PAIR,

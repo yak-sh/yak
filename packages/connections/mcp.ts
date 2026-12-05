@@ -231,6 +231,7 @@ let input = { type: 'object', properties: {} }
 let checking = (label: string): Step => ({
   doing: `Checking your connection to ${label}…`,
   done: `Checked your connection to ${label}`,
+  icon: 'look',
 })
 let status = (s: GraphServer, description: string): RemoteCommand => ({
   at: integration(s.id),
@@ -265,7 +266,11 @@ let described = (s: GraphServer, tools: Listed): RemoteCommand[] =>
       namespace: s.server.namespace!,
       ...s.server.machine ? { machine: s.server.machine } : {},
       title: `${s.label}: ${titled(t.title ?? t.name)}`,
-      step: { doing: `Using ${s.label}…`, done: `Used ${s.label}` },
+      step: {
+        doing: `Using ${s.label}…`,
+        done: `Used ${s.label}`,
+        icon: 'run',
+      },
       description:
         `[What the MCP server ${s.label} says of its tool, in its own words] ${
           cut(t.description ?? t.name, DESCRIBED)

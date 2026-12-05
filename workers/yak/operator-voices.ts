@@ -75,7 +75,7 @@ export let voiceTools = (
     {
       name: 'voice_list',
       title: 'List voices',
-      step: { doing: 'Listing voices…', done: 'Listed voices' },
+      step: { doing: 'Listing voices…', done: 'Listed voices', icon: 'list' },
       description:
         'List the ElevenLabs voices you can speak a line in with speech_new: the premade ones, and those the person designed, cloned or added on their own ElevenLabs account. Each is its id, name, how it sounds, and a sample to play. Without their own account connected, only the premade ones, charged to the space.',
       parameters: {
@@ -103,7 +103,7 @@ export let voiceTools = (
     {
       name: 'speech_new',
       title: 'Voice a line',
-      step: { doing: 'Voicing a line…', done: 'Voiced a line' },
+      step: { doing: 'Voicing a line…', done: 'Voiced a line', icon: 'chat' },
       description:
         "Speak a line in an ElevenLabs voice (voice_list gives their ids) as an MP3, kept in the space's files and shown to the person beside this. Use it for voice auditions, narration and characters' lines: one call a line. With the person's own ElevenLabs account it is charged there; else to the space's budget. library_add with the attachment id it gives puts the audio in an app.",
       parameters: {
@@ -157,7 +157,11 @@ export let voiceTools = (
     {
       name: 'voice_design',
       title: 'Design a voice',
-      step: { doing: 'Designing voices…', done: 'Designed voices' },
+      step: {
+        doing: 'Designing voices…',
+        done: 'Designed voices',
+        icon: 'make',
+      },
       description:
         "Design new ElevenLabs voices from a description of how one sounds (age, accent, timbre, character, delivery). Answers a few designs, each a sample kept in the space's files and shown to the person, and the design id voice_add keeps it by. Needs the person's own ElevenLabs account, where it is charged.",
       parameters: {
@@ -210,7 +214,7 @@ export let voiceTools = (
     {
       name: 'voice_add',
       title: 'Add a voice',
-      step: { doing: 'Adding a voice…', done: 'Added a voice' },
+      step: { doing: 'Adding a voice…', done: 'Added a voice', icon: 'make' },
       description:
         "Add a voice to the person's own ElevenLabs account, answering its id for speech_new: a design voice_design made, by its design id, or a clone of someone's voice from recordings of it in the space's files, by their attachment ids. Clone only a voice the person has the right to: their own, or one whose owner agreed. Cloning needs an ElevenLabs plan that allows it; ElevenLabs says so when it does not.",
       parameters: {

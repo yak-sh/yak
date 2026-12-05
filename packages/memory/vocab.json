@@ -151,7 +151,8 @@
       "title": "Save a memory",
       "step": {
         "doing": "Remembering this…",
-        "done": "Remembered this"
+        "done": "Remembered this",
+        "icon": "remember"
       },
       "description": "Save verbatim words or mark their entity with on. said+feedback marks that person's earliest matching words; otherwise creates a doc for absent words. id patches; omitted fields stay. Replacing standalone words requires memory_recall's $was.doc.body as was; marked comments/entries retain text. feedback names the correcting person. Returns applied bundles.",
       "input": {
@@ -210,6 +211,7 @@
       "step": {
         "doing": "Recalling notes about “%{said}”…",
         "done": "Recalled notes about “%{said}”",
+        "icon": "remember",
         "by": {
           "said": {
             "": {
@@ -267,7 +269,8 @@
       "title": "Forget a memory",
       "step": {
         "doing": "Forgetting a note…",
-        "done": "Forgot a note"
+        "done": "Forgot a note",
+        "icon": "delete"
       },
       "description": "Forget one memory by id. A memory holding its own words goes to the trash whole; a mark on an entry, comment or doc is removed and the words stay where they were said. Either comes back from the trash. Returns the applied bundle.",
       "input": {
@@ -291,7 +294,8 @@
       "title": "Where somebody said these words",
       "step": {
         "doing": "Finding where this was said…",
-        "done": "Found where this was said"
+        "done": "Found where this was said",
+        "icon": "search"
       },
       "description": "Find the earliest entity the named person wrote containing these words verbatim. Other authors' quotes do not count. Returns whole bundles; refuses when no source exists. Use its id with memory_save.on.",
       "input": {
@@ -321,7 +325,8 @@
       "title": "Read the transcript around an entry",
       "step": {
         "doing": "Looking back over the conversation…",
-        "done": "Looked back over the conversation"
+        "done": "Looked back over the conversation",
+        "icon": "read"
       },
       "description": "Return whole transcript entries around an entry, in order, including tool calls and results. before and after count entries. Refuses a non-entry id.",
       "input": {
@@ -356,7 +361,8 @@
       "title": "What an entity is aimed at",
       "step": {
         "doing": "Looking up what this is about…",
-        "done": "Looked up what this is about"
+        "done": "Looked up what this is about",
+        "icon": "look"
       },
       "description": "Read whole entities named by its components' target fields; for a comment, what it comments on. Refuses an entity with no target.",
       "input": {
@@ -381,7 +387,8 @@
       "title": "Read the discussion an entity is in",
       "step": {
         "doing": "Reading the discussion around this…",
-        "done": "Read the discussion around this"
+        "done": "Read the discussion around this",
+        "icon": "read"
       },
       "description": "Return the root target and all its comments and replies as whole bundles, oldest first. A target without comments answers alone.",
       "input": {
@@ -406,7 +413,8 @@
       "title": "Where something happened",
       "step": {
         "doing": "Finding where this happened…",
-        "done": "Found where this happened"
+        "done": "Found where this happened",
+        "icon": "search"
       },
       "description": "Return the session that wrote an entity, then its worked-on or claimed tasks, as whole bundles. Refuses an entity with no session.",
       "input": {

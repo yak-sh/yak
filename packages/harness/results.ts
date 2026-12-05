@@ -11,6 +11,7 @@ export let resultTool = (g: Graph): Tool => ({
   step: {
     doing: 'Looking through an earlier answer…',
     done: 'Looked through an earlier answer',
+    icon: 'look',
   },
   description:
     'Run a jq filter against a complete tool result kept by id. The filter runs on the whole kept answer, not on its rows: a graph answer is {"result": [rows]}, so .result[:3] gives the first three rows, where .[:3] fails. Returns {values: [...]} for the jq output stream. Third-party MCP replies retain .structuredContent and .content. Plain text is a jq string.',

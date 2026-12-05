@@ -118,6 +118,7 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
     step: {
       doing: 'Setting a reminder to come back…',
       done: 'Set a reminder to come back',
+      icon: 'make',
     },
     description:
       'Come back later, once or on a cadence, with the current permissions of the person you work for. Give say to wake your conversation; give tool and args to schedule the same tool call you would make now, without a model turn (for a script: tool code_mode, args {script: code}). Give helper for a fresh helper each run, after the call if supplied, with its outcome included for checking; its report stays with the run, and it tells them with notification_send only when they should hear. You may also give say after a tool call. Each run and its outcome is kept; failures reach your conversation and the tracker. Give at, every, or both. Model work spends from the space’s budget.',
@@ -203,6 +204,7 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
     step: {
       doing: 'Checking the reminders it set…',
       done: 'Checked the reminders it set',
+      icon: 'list',
     },
     description:
       'The wake-ups set for the person you work for that will fire again: each one’s id, when it next fires, how it recurs, its words, and when it last fired.',
@@ -224,7 +226,11 @@ export let wakeTools = (store: Store, steers: Steers): Tool[] => [
   {
     name: 'wake_cancel',
     title: 'Cancel a wake-up',
-    step: { doing: 'Cancelling a reminder…', done: 'Cancelled a reminder' },
+    step: {
+      doing: 'Cancelling a reminder…',
+      done: 'Cancelled a reminder',
+      icon: 'delete',
+    },
     description:
       'Cancel a wake-up set for the person you work for, by the id wake_set or wake_list gave, so it never fires again.',
     parameters: {
@@ -303,6 +309,7 @@ export let subscriptionTools = (
     step: {
       doing: 'Setting up a watch for changes…',
       done: 'Set up a watch for changes',
+      icon: 'make',
     },
     description:
       `Watch a query or the answer of a tool marked Subscribable for the person you work for. Give say for what to do when its rows change. Give record_only to keep changes in Activity without a model turn. Closely grouped changes for the same conversation reach it together. Use notification_send when the person should hear. App errors, helper answers and direct replies already reach their work. Give tool and args as you would call it now, or give query as graph_query's q. With mine, query the Operator store. It watches up to ${ROWS} rows.`,
@@ -372,6 +379,7 @@ export let subscriptionTools = (
     step: {
       doing: 'Checking what it watches for…',
       done: 'Checked what it watches for',
+      icon: 'list',
     },
     description:
       'What you are subscribed to for the person you work for: each subscription’s id, the tool and args it watches the answer of or its query, its words, how many rows it watches and when it last looked.',
@@ -391,6 +399,7 @@ export let subscriptionTools = (
     step: {
       doing: 'Stopping a watch for changes…',
       done: 'Stopped a watch for changes',
+      icon: 'delete',
     },
     description:
       'Cancel a subscription of the person you work for by its id from subscription_set or subscription_list. Available on the subscription owner’s own request, in a turn fixing a break, and in a turn a subscription’s firing started for that subscription alone. Use subscription_list in turns triggered by an app page or another person’s thread.',

@@ -180,8 +180,8 @@ let delegation = (
   name: fork ? 'fork' : 'spawn',
   ...fork ? { excludeFromForks: true } : {},
   step: fork == 'latest'
-    ? { doing: 'Starting work…', done: 'Started work' }
-    : { doing: 'Starting a helper…', done: 'Started a helper' },
+    ? { doing: 'Starting work…', done: 'Started work', icon: 'run' }
+    : { doing: 'Starting a helper…', done: 'Started a helper', icon: 'run' },
   description: fork == 'latest'
     ? 'Default for delegating the latest request. The fork sees your conversation through that request and reports back automatically. Give it a short title. The harness supplies its only instruction.'
     : fork

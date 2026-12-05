@@ -2,7 +2,6 @@ import { createElement as h } from 'react'
 import { fragment } from '@yaks/html/dom'
 import type { Frame } from '@yaks/sync'
 import {
-  actionOf,
   ACTIVITY_AGE,
   ACTIVITY_LINE,
   ACTIVITY_LINK,
@@ -80,10 +79,9 @@ let stepIn = (doc: Document, id: string) => {
   let render = (step: ActivityStep, now: number) => {
     let said = stepOutcome(step, now)
     if (drawn === step && outcome == said) return
-    let kind = step.action ?? actionOf(step.tool)
-    let before = drawn && (drawn.action ?? actionOf(drawn.tool))
-    if (kind != before) {
-      icon.replaceChildren(fragment(doc, h(ConnectedAction, { action: kind })))
+    let kind = step.icon ?? 'tool'
+    if (!drawn || kind != (drawn.icon ?? 'tool')) {
+      icon.replaceChildren(fragment(doc, h(ConnectedAction, { icon: kind })))
     }
     let failed = stepFailure(step)
     let name = targetOf(step)

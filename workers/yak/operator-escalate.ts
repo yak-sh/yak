@@ -327,6 +327,7 @@ export let escalate = (
   step: {
     doing: 'Asking the people of your space…',
     done: 'Asked the people of your space',
+    icon: 'ask',
   },
   description:
     "Raise what the person you are talking with needs and you cannot do with their guest's tools: a question only one of the space's people can answer, something that needs their choice, their data or their permissions, or a time a writer proposes. Say it in your own words, in a line or two: who asked and what they want, never their message pasted in. It reaches the Updates of everyone in the space whose role allows it; with `claims`, when the writer says they are one of the space's people, of that person, who confirms it is them; naming the letter or text id a writer's reply came with, of the person you sent it for. Whoever takes it up decides it with their own permissions. What the first of them to answer chooses to tell you comes back here as a note, and starts nothing; tell the writer you have passed it on, and promise nothing for the space's people. This conversation has one escalation open at a time: raising more while it is open adds what fits to it.",
@@ -630,6 +631,7 @@ export let escalationAnswer = (
   step: {
     doing: 'Answering the conversation that asked…',
     done: 'Answered the conversation that asked',
+    icon: 'chat',
   },
   description:
     "Tell the conversation that raised something with you (an escalation, from your conversation with someone who is not a member here) what you choose to say: what was decided, or what to tell its writer when they write again. It was raised with everyone who may answer it, and the first to answer answers it for the rest, who are told so. Only these words cross. That conversation has only the writer's permissions, so send nothing of the person's that the writer should not know. When you act, write back to the writer yourself, on the thread; this only tells the other conversation, and starts no turn there.",
@@ -801,7 +803,11 @@ export let oddReport = (
 ): Tool => ({
   name: 'odd_report',
   title: 'Report an odd request',
-  step: { doing: 'Flagging an odd request…', done: 'Flagged an odd request' },
+  step: {
+    doing: 'Flagging an odd request…',
+    done: 'Flagged an odd request',
+    icon: 'ask',
+  },
   description: safetyRoute + ' ' +
     `For other odd requests, say who asked, what and why it looks odd. A guest-tooled helper investigates and reports to a member whose role permits it. Report once, one investigation at a time and ${ODD_REPORTS} per day. Hold an unverified sender's or nonmember's request for a check. Serve verified members within their role.`,
   parameters: {

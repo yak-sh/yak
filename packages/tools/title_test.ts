@@ -105,9 +105,41 @@ Deno.test('a call reads as its step, filled in from its arguments and the person
       ],
     ] as const
   ) {
-    assertEquals(stepOf(tool, args, known as Record<string, string>), {
-      doing: running,
-      done: answered,
-    })
+    let { doing, done } = stepOf(tool, args, known as Record<string, string>)
+    assertEquals({ doing, done }, { doing: running, done: answered })
   }
+})
+
+Deno.test('a call wears the icon word of the step it reads as, else its tool’s', () => {
+  let files = {
+    name: 'app_files',
+    readOnly: false,
+    step: {
+      doing: 'Working on %{app}…',
+      done: 'Worked on %{app}',
+      icon: 'edit',
+      by: {
+        op: {
+          list: {
+            doing: 'Listing %{app}…',
+            done: 'Listed %{app}',
+            icon: 'list',
+          },
+          read: { doing: 'Reading %{path}…', done: 'Read %{path}' },
+        },
+      },
+    },
+  }
+  let icon = (t: Parameters<typeof stepOf>[0], args = {}) =>
+    stepOf(t, { app: 'cake', ...args }).icon
+  assertEquals(
+    [
+      icon(files, { op: 'list' }),
+      icon(files, { op: 'read', path: 'a' }),
+      icon(files, { op: 'read' }),
+      icon({ title: 'Look', readOnly: true }),
+      icon({ title: 'Do' }),
+    ],
+    ['list', 'edit', 'edit', 'look', 'tool'],
+  )
 })

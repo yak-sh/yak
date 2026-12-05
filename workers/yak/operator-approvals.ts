@@ -732,7 +732,11 @@ export let confirming = (
     {
       name: 'approval_request',
       title: 'Ask them to approve',
-      step: { doing: 'Asking you to approve…', done: 'Asked you to approve' },
+      step: {
+        doing: 'Asking you to approve…',
+        done: 'Asked you to approve',
+        icon: 'ask',
+      },
       description:
         'Carry out a call of one of your other tools after someone approves it. Use this for an unusual action prompted by someone else, such as posting on the person’s website, spending their money or deleting something. If the person explicitly asks for an action their role allows, call that tool directly. Privileged tools such as app_set for access changes, member_add and app_transfer ask for approval themselves when provenance or role requires it.',
       parameters: {

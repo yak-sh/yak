@@ -405,6 +405,7 @@
       "step": {
         "doing": "Checking the steps waiting in %{app}…",
         "done": "Checked the steps waiting in %{app}",
+        "icon": "list",
         "by": {
           "app": {
             "": {
@@ -425,7 +426,8 @@
       "title": "Answer a step",
       "step": {
         "doing": "Answering a step…",
-        "done": "Answered a step"
+        "done": "Answered a step",
+        "icon": "edit"
       },
       "description": "Answer a step from step_list with its outputs, as a worker answers a builder: each output {slot, inputs, components}, where slot is a unique name, inputs lists the binding's entity ids it used, and components are the output row's components (doc, and the app's own). A file goes to the app's ./api/blob first, and a component names the eid it answered. The workflow carries on from the outputs, and the step closes once they are written. It spends nothing.",
       "input": {
@@ -458,7 +460,8 @@
       "title": "Build now",
       "step": {
         "doing": "Generating content…",
-        "done": "Generated content"
+        "done": "Generated content",
+        "icon": "run"
       },
       "description": "Build bindings with new or changed inputs, independent of floor and staged. Current outputs are untouched unless --rebuild redoes every selected binding, or --outdated redoes bindings under an older definition. Both combine with --only and --limit. Alternate provider, model, template or native input creates a shadow variant.",
       "input": {
@@ -601,7 +604,8 @@
       "title": "Supply an existing artifact",
       "step": {
         "doing": "Adding a finished piece…",
-        "done": "Added a finished piece"
+        "done": "Added a finished piece",
+        "icon": "make"
       },
       "description": "Answer one binding's slot with an existing artifact, spending nothing. The binding is current until its own inputs change. A staged builder accepts supply; an archived builder does not.",
       "input": {
@@ -681,7 +685,8 @@
       "title": "Choose an output take",
       "step": {
         "doing": "Choosing which result to keep…",
-        "done": "Chose which result to keep"
+        "done": "Chose which result to keep",
+        "icon": "edit"
       },
       "description": "Make one retained output the take in use for its build and slot, without a call or spending. Other slots stay chosen as they are.",
       "input": {

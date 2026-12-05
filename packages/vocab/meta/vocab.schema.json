@@ -58,6 +58,11 @@
     }
   },
   "$defs": {
+    "glyphWord": {
+      "description": "A word for what a call did, such as search, read, list, edit, send or deploy (@yaks/ui Glyph lists the kit's): a skin draws its glyph.",
+      "type": "string",
+      "pattern": "^[a-z][a-z-]*$"
+    },
     "entry": {
       "description": "One $defs entry, by its marker: a component, a tool, a rule, an effect, or an ordinary subschema nothing here constrains. An entry carries one marker, never two.",
       "allOf": [
@@ -477,12 +482,13 @@
           "type": "string"
         },
         "step": {
-          "description": "How a call reads to a person, as locale strings: doing while it runs (Updating this task…), done once it answered (Updated this task), each %{name} filled from its arguments; under by, by argument then its value ('' when left out), the same for each thing the arguments choose.",
+          "description": "How a call reads to a person, as locale strings: doing while it runs (Updating this task…), done once it answered (Updated this task), each %{name} filled from its arguments; under by, by argument then its value ('' when left out), the same for each thing the arguments choose; icon, a word for what it did (search, edit, send), which a skin draws as its icon.",
           "type": "object",
           "required": ["doing", "done"],
           "properties": {
             "doing": { "type": "string" },
             "done": { "type": "string" },
+            "icon": { "$ref": "#/$defs/glyphWord" },
             "by": {
               "type": "object",
               "additionalProperties": {
@@ -492,7 +498,8 @@
                   "required": ["doing", "done"],
                   "properties": {
                     "doing": { "type": "string" },
-                    "done": { "type": "string" }
+                    "done": { "type": "string" },
+                    "icon": { "$ref": "#/$defs/glyphWord" }
                   }
                 }
               }

@@ -81,6 +81,7 @@ let listing = (ctx: Ctx): Tool => ({
   step: {
     doing: 'Checking the email of %{app}…',
     done: 'Checked the email of %{app}',
+    icon: 'look',
   },
   description:
     `List an app's email records as bundles: JSON objects with entity ids, ` +

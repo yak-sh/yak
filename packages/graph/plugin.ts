@@ -218,13 +218,17 @@ export type Tool<R = Bundle[]> = {
   scope?: ToolDefinition['scope']
   /** a short human-readable title */
   title?: string
-  /** how a call reads to a person, while it runs and once it answered, and
-   * by argument then its value ('' when left out) for each thing the
-   * arguments choose: @yaks/tools `Steps` */
+  /** how a call reads to a person, while it runs and once it answered, the
+   * word for what it did (`icon`), and by argument then its value ('' when
+   * left out) for each thing the arguments choose: @yaks/tools `Steps` */
   step?: {
     doing: string
     done: string
-    by?: Record<string, Record<string, { doing: string; done: string }>>
+    icon?: string
+    by?: Record<
+      string,
+      Record<string, { doing: string; done: string; icon?: string }>
+    >
   }
   /** what it does and when to use it — the agent reads this */
   description: string

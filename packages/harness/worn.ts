@@ -211,6 +211,7 @@ export let readOpen = (how: Wear = {}): NamedTool => ({
   step: {
     doing: 'Reading the instructions for this…',
     done: 'Read the instructions for this',
+    icon: 'read',
   },
   description:
     'Open one of the Reads your instructions list under "## Reads", in full, ' +

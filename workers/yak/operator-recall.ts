@@ -22,6 +22,7 @@ export let remembered = (b: Bundle): Said | null => {
     is: 'step',
     text: [text, ...items.map((item) => item.text)].join('\n\n'),
     node: step(
+      'remember',
       text,
       '',
       h(

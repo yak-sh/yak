@@ -65,6 +65,7 @@ export let skillRead: NamedTool = {
   step: {
     doing: 'Reading up on how to do this…',
     done: 'Read up on how to do this',
+    icon: 'read',
   },
   description:
     'Load skill instructions by exact title after its description matches ' +

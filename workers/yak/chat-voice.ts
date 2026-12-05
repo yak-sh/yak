@@ -81,7 +81,11 @@ export let roomCall = async (
 export let voiceJoin = (env: Env, store: Store, space: Space): Tool => ({
   name: 'voice_join',
   title: 'Join a voice room',
-  step: { doing: 'Joining the voice room…', done: 'Joined the voice room' },
+  step: {
+    doing: 'Joining the voice room…',
+    done: 'Joined the voice room',
+    icon: 'chat',
+  },
   description:
     `Join a voice room (a Discord voice channel) to listen and talk there: the one the person who asked is in, in the server of a chat room you were addressed in during this conversation. Use it when someone asks you to join voice, hop in a call, or talk with them out loud. Everyone in the voice room hears you and can talk to you; you leave on your own once only bots are left, or after ${MINUTES} minutes. With leave, leave the voice room you are in there.`,
   parameters: {
@@ -167,6 +171,7 @@ export let voiceNotes = (
   step: {
     doing: 'Taking notes of the call…',
     done: 'Taking notes of the call',
+    icon: 'remember',
   },
   description:
     'Take notes of a call in a voice room (a Discord voice channel) of the server of a chat room you were addressed in: when someone asks you to take notes, keep minutes or sum up a voice call, while it goes on or after it. Everything said on a call is kept as text, so notes never need its audio. On a call going on, the notes are written once it ends; on one that is over, or with now, at once. Either way they go in the Updates of everyone in the space; say so in a few words.',

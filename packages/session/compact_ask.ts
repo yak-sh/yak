@@ -121,6 +121,7 @@ export let compactAsk = async (
         step: {
           doing: 'Tidying up the conversation…',
           done: 'Tidied up the conversation',
+          icon: 'edit',
         },
       },
     },

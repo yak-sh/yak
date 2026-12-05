@@ -152,7 +152,7 @@ export let adminTools = (env: Env, dir: Directory): Tool[] => [
   {
     name: 'bug_show',
     title: 'Show a yaks.app bug',
-    step: { doing: 'Reading a bug…', done: 'Read a bug' },
+    step: { doing: 'Reading a bug…', done: 'Read a bug', icon: 'read' },
     description:
       "Read a bug in yaks.app's tracker, its marks and its newest retained occurrences in full, with the requests they ran during. Answers rows, occurrences (how many it retains) and, where older ones remain, next: pass it as after to read the next page.",
     parameters: {
@@ -193,7 +193,11 @@ export let adminTools = (env: Env, dir: Directory): Tool[] => [
   {
     name: 'admin_budget',
     title: 'Read an AI budget',
-    step: { doing: 'Reading an AI budget…', done: 'Read an AI budget' },
+    step: {
+      doing: 'Reading an AI budget…',
+      done: 'Read an AI budget',
+      icon: 'read',
+    },
     description:
       "Read the Free plan's monthly AI allowance or a space's AI budget, this month's spending, and the building credit it began the month with.",
     parameters: {

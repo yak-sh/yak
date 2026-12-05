@@ -43,7 +43,7 @@ export let imageNew = (
       'A sunburst model is for detailed work, a flare model for fast iteration.',
   }),
   title: 'Make an image',
-  step: { doing: 'Making an image…', done: 'Made an image' },
+  step: { doing: 'Making an image…', done: 'Made an image', icon: 'image' },
   run: async (args, ctx) => {
     let kept = new Map<string, File>()
     let make = accounted(

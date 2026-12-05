@@ -96,7 +96,12 @@ export let integrationNamed = (
 
 /** What a tool is called, of its `tool` component: its name, title and
  * steps (@yaks/tools `stepOf`). */
-export type Named = { name?: string; title?: string; step?: Steps }
+export type Named = {
+  name?: string
+  title?: string
+  step?: Steps
+  readOnly?: boolean
+}
 
 /** What the calls' steps are said from: each tool a call points at
  * (`call.to`) by its eid, as its `tool` component names it, and whom the
@@ -314,9 +319,12 @@ export let Shown = (file: Filed): ReactElement =>
     : h(Attachments, null, h(Filed, file))
 
 /** A file a step read or made, named in a quiet line that opens to what it
- * holds (`Shown`): "Read notes.txt". */
-export let opened = (doing: string, file: Filed): ReactElement =>
-  step(`${doing} ${file.name}`, '', h(Shown, file))
+ * holds (`Shown`): "Read notes.txt", led by the `icon` word of what it did. */
+export let opened = (
+  icon: string,
+  doing: string,
+  file: Filed,
+): ReactElement => step(icon, `${doing} ${file.name}`, '', h(Shown, file))
 
 /** The files that came with a line, under it as a chat app shows them: a
  * person's sit at the `end`, on their side. None draws nothing. */
@@ -324,17 +332,19 @@ export let files = (sent: Filed[], mod?: 'end'): ReactElement | null =>
   sent.length ? h(Attachments, { mod }, sent.map((f) => h(Filed, f))) : null
 
 /** The one way a conversation draws anything that opens: a step, by what it
- * did, opening on what it holds; `on` while it runs, `no` once it did not
- * work. A fold in a fold is the same fold. Whether it is open is its line's
- * fold state (@yaks/ux `Fold`), which a redrawn line keeps. */
+ * did, in words and by the word its icon is drawn for (@yaks/ui `Glyph`),
+ * opening on what it holds; `on` while it runs, `no` once it did not work. A
+ * fold in a fold is the same fold. Whether it is open is its line's fold
+ * state (@yaks/ux `Fold`), which a redrawn line keeps. */
 export let step = (
+  icon: string,
   name: Node,
   mod: '' | Tone,
   ...inside: Node[]
 ): ReactElement =>
   h(
     Fold,
-    { mod: ['quiet', 'step', mod], summary: h(StepLabel, {}, name) },
+    { mod: ['quiet', 'step', mod], summary: h(StepLabel, { icon }, name) },
     ...inside,
   ) as ReactElement
 
@@ -342,6 +352,7 @@ export let step = (
  * `Disclosure` `lazy`): what a model was told, say, which runs to tens of
  * kilobytes a step and is rarely opened. */
 export let lazyStep = (
+  icon: string,
   name: Node,
   mod: '' | Tone,
   ...inside: Node[]
@@ -350,7 +361,7 @@ export let lazyStep = (
     Fold,
     {
       mod: ['quiet', 'step', mod],
-      summary: h(StepLabel, {}, name),
+      summary: h(StepLabel, { icon }, name),
       lazy: true,
     },
     ...inside,
@@ -423,7 +434,12 @@ export let trouble = (said: string, detail?: unknown): ReactElement =>
     detail == null || detail === '' ||
       (typeof detail == 'object' && !Object.keys(detail).length)
       ? null
-      : step('Details', '', h(Body.Source, { mod: 'detail' }, laid(detail))),
+      : step(
+        'read',
+        'Details',
+        '',
+        h(Body.Source, { mod: 'detail' }, laid(detail)),
+      ),
   )
 
 // Who works the conversation, partway through a sentence and at its start.
@@ -448,6 +464,7 @@ let tool = (call: Bundle, beside: Beside): Said => {
   let problem = `This step did not work, so ${who(beside)} went on without it.`
   return {
     node: step(
+      said.icon ?? 'tool',
       name,
       ok == null ? 'on' : ok ? '' : 'no',
       h(More.Label, {}, 'What it asked for'),
@@ -517,7 +534,10 @@ let stopped = (): Said => ({ node: h(Notice, {}, 'Stopped.') })
  * opening on its words, so an answer never appears from nowhere. */
 export let thought = (b: Bundle): Said | undefined =>
   body(b).trim()
-    ? { node: step('Thought it through', '', markdown(body(b))), is: 'step' }
+    ? {
+      node: step('think', 'Thought it through', '', markdown(body(b))),
+      is: 'step',
+    }
     : undefined
 
 /** What a transcript's kinds are that are none of the person's words. */

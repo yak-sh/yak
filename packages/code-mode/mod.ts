@@ -484,6 +484,7 @@ let fields = {
   step: {
     doing: 'Working through several steps…',
     done: 'Worked through several steps',
+    icon: 'run',
   },
   inputSchema: {
     type: 'object',

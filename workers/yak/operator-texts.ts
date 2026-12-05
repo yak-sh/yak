@@ -442,7 +442,7 @@ export let textDoor = async (
 export let textSend = (env: Env, ctx: Ctx, space: Space): Tool => ({
   name: 'text_send',
   title: 'Send a text',
-  step: { doing: 'Texting %{person}…', done: 'Texted %{person}' },
+  step: { doing: 'Texting %{person}…', done: 'Texted %{person}', icon: 'send' },
   description:
     'Send a text message to the person you are working for, at the mobile number they agreed to be texted at. Use it when they asked to be texted; to tell them something away from the page, use notification_send, which reaches them the way they chose. Keep it short; it is signed with your name. Their reply reaches you as a new request. If they give a new mobile number, use contact_add first to show the inline consent form. Refused until they agree.',
   parameters: {

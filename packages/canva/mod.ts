@@ -222,7 +222,11 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
     name: 'canva_designs',
     title: 'Find their Canva designs',
     readOnly: true,
-    step: { doing: 'Looking through Canva…', done: 'Looked through Canva' },
+    step: {
+      doing: 'Looking through Canva…',
+      done: 'Looked through Canva',
+      icon: 'look',
+    },
     description:
       "Find designs in the Canva account of the person you work for, and ones shared with them: by words, or the most recently changed. Each comes with its edit link, where they open it in Canva's editor.",
     parameters: {
@@ -267,7 +271,11 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
     name: 'canva_design',
     title: 'Read a Canva design',
     readOnly: true,
-    step: { doing: 'Reading the design…', done: 'Read the design' },
+    step: {
+      doing: 'Reading the design…',
+      done: 'Read the design',
+      icon: 'read',
+    },
     description:
       "Read one Canva design: its title, pages and links, and the fields it marks for autofill, which canva_fill can change. Canva's API cannot read or change anything else inside a design.",
     parameters: {
@@ -289,7 +297,7 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
   }, {
     name: 'canva_create',
     title: 'Make a Canva design',
-    step: { doing: 'Making %{title}…', done: 'Made %{title}' },
+    step: { doing: 'Making %{title}…', done: 'Made %{title}', icon: 'make' },
     description:
       "Make a new, blank Canva design for the person you work for: a preset type, or a size in pixels, optionally with one of their images in it. Canva's API cannot add text or elements; they do that at its edit link. Canva deletes a blank design nobody edits within 7 days.",
     parameters: {
@@ -328,7 +336,11 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
   }, {
     name: 'canva_copy',
     title: 'Copy a Canva design',
-    step: { doing: 'Copying the design…', done: 'Copied the design' },
+    step: {
+      doing: 'Copying the design…',
+      done: 'Copied the design',
+      icon: 'make',
+    },
     description:
       'Make a copy of a Canva design, whole or only some of its pages.',
     parameters: {
@@ -361,7 +373,11 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
   }, {
     name: 'canva_resize',
     title: 'Resize a Canva design',
-    step: { doing: 'Resizing the design…', done: 'Resized the design' },
+    step: {
+      doing: 'Resizing the design…',
+      done: 'Resized the design',
+      icon: 'edit',
+    },
     description:
       "Make a resized copy of a Canva design, as a preset type or a size in pixels; the original stays as it was. Canva's API never resizes in place, and needs a plan with premium features (such as Canva Pro). Docs and emails cannot be resized.",
     parameters: {
@@ -392,7 +408,11 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
     name: 'canva_templates',
     title: 'Find their brand templates',
     readOnly: true,
-    step: { doing: 'Looking for templates…', done: 'Looked for templates' },
+    step: {
+      doing: 'Looking for templates…',
+      done: 'Looked for templates',
+      icon: 'search',
+    },
     description:
       'Find the brand templates in the Canva account of the person you work for, each with the fields canva_fill fills in. Brand templates need a Canva plan that has them.',
     parameters: {
@@ -428,7 +448,11 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
   }, {
     name: 'canva_fill',
     title: 'Fill in a Canva design',
-    step: { doing: 'Filling in the design…', done: 'Filled in the design' },
+    step: {
+      doing: 'Filling in the design…',
+      done: 'Filled in the design',
+      icon: 'edit',
+    },
     description:
       "Fill in the autofill fields of a brand template or a design, making a new design, or changing the design itself when in_place is true. This is the only way Canva's API changes what is inside a design: a field the design does not mark for autofill (canva_design lists them) cannot be changed here, nor can other text on a slide or page; for that, give them the edit link.",
     parameters: {
@@ -484,7 +508,11 @@ export let tools = (send: Send, patience: Patience = {}): Tool[] => {
   }, {
     name: 'canva_export',
     title: 'Export a Canva design',
-    step: { doing: 'Exporting the design…', done: 'Exported the design' },
+    step: {
+      doing: 'Exporting the design…',
+      done: 'Exported the design',
+      icon: 'download',
+    },
     description:
       'Export a Canva design as a file: PDF, PNG, JPG, PowerPoint, GIF or MP4. It answers download links, which work for 24 hours.',
     parameters: {

@@ -123,12 +123,15 @@ export let seed = (
     ...[
       ...o.tools ?? [],
       ...o.tools?.some((t) => t.deferred) ? [LOADER] : [],
-    ].map((t: Pick<Tool, 'name' | 'title' | 'step' | 'description'>) => ({
+    ].map((
+      t: Pick<Tool, 'name' | 'title' | 'step' | 'description' | 'readOnly'>,
+    ) => ({
       entity: { eid: toolEid(t.name) },
       [TOOL]: {
         name: t.name,
         ...t.title ? { title: t.title } : {},
         ...t.step ? { step: t.step } : {},
+        ...t.readOnly ? { readOnly: true } : {},
         description: t.description,
       },
     })),

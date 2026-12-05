@@ -11,9 +11,16 @@
 // argument's value ('' when left out). The first step whose names all fill in
 // is the one said; with none, the title is said in the tense of the call, and
 // a tool that says nothing of itself is "Use a tool".
+//
+// Beside its words a step names what it did by an `icon`, a word such as
+// `search`, `edit` or `send` (@yaks/ui `Glyph` lists the kit's): a skin draws
+// the glyph, so the word never names a picture. A step chosen by an argument
+// without one wears its tool's; a tool that names none wears `look` when it
+// only reads and `tool` otherwise.
 
-/** How a call reads: while it runs, and once it answered. */
-export type Step = { doing: string; done: string }
+/** How a call reads: while it runs, and once it answered; and the word for
+ * what it did, which a skin draws as its icon. */
+export type Step = { doing: string; done: string; icon?: string }
 
 /** A tool's step, and under `by` the step of each thing its arguments choose. */
 export type Steps = Step & { by?: Record<string, Record<string, Step>> }
@@ -44,25 +51,31 @@ let filled = (text: string, values: Record<string, unknown>) => {
 }
 
 /** How one call reads to the person: the step its arguments chose, its
- * tool's step, or its title in the tense of the call. */
+ * tool's step, or its title in the tense of the call; and its icon's word. */
 export let stepOf = (
-  t: { name?: string | null; title?: string | null; step?: Steps | null },
+  t: {
+    name?: string | null
+    title?: string | null
+    step?: Steps | null
+    readOnly?: boolean | null
+  },
   args?: Record<string, unknown> | null,
   known: Record<string, string> = {},
-): Step => {
+): Required<Step> => {
   let values = { ...args, ...known }
   let chosen = Object.entries(t.step?.by ?? {}).map(([arg, by]) =>
     by[args?.[arg] == null ? '' : String(args[arg])]
   )
+  let worn = t.step?.icon ?? (t.readOnly ? 'look' : 'tool')
   for (let s of [...chosen, t.step]) {
     if (!s) continue
     let [running, answered] = [filled(s.doing, values), filled(s.done, values)]
     if (running?.trim() && answered?.trim()) {
-      return { doing: running, done: answered }
+      return { doing: running, done: answered, icon: s.icon ?? worn }
     }
   }
   let title = titleOf(t) || 'Use a tool'
-  return { doing: doing(title), done: did(title) }
+  return { doing: doing(title), done: did(title), icon: worn }
 }
 
 // The past tense of the verbs whose past is not their base plus -ed.

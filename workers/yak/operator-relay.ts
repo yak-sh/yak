@@ -196,6 +196,7 @@ export let relayTools = (
         step: {
           doing: 'Recording your words…',
           done: 'Recorded their words',
+          icon: 'edit',
         },
         description:
           `Record one of the person's own messages in this conversation as their comment on an entity on their machine, word for word and as written by them. Use it whenever what they said is about a task, a decision or anything else there: an instruction, an answer, a correction. You choose only which message and which entity, and supply no words: ${
@@ -365,7 +366,11 @@ export let decisionRelay = (
 ): Tool => ({
   name: 'decision_relay',
   title: 'Record their answer',
-  step: { doing: 'Recording your answer…', done: 'Recorded your answer' },
+  step: {
+    doing: 'Recording your answer…',
+    done: 'Recorded your answer',
+    icon: 'edit',
+  },
   description:
     'Answer one of the person\'s open decisions with one of their own messages in this conversation, as theirs: use it whenever what they said to you answers a decision waiting on them ("go with the gothic one"), so it closes and leaves their Updates. You choose only which decision, which message and which listed choice it picks, and supply no words. Only their own words answer: never a decision they did not answer, and never your guess at what they want.',
   parameters: {

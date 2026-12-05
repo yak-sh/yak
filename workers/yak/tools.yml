@@ -24,6 +24,7 @@ mcp_connect:
   step:
     doing: 'Connecting %{name}…'
     done: 'Connected %{name}'
+    icon: make
     by:
       name:
         '':
@@ -51,6 +52,7 @@ mcp_remove:
   step:
     doing: 'Disconnecting a service…'
     done: 'Disconnected a service'
+    icon: delete
   description: >-
     Put one of your MCP servers in the trash, with its commands and the lists
     it shows your Operator. Its credential is kept, and the connections page
@@ -60,6 +62,7 @@ space_new:
   step:
     doing: 'Creating the space %{slug}…'
     done: 'Created the space %{slug}'
+    icon: make
   description: >-
     Create another space, a group of apps sharing an address and membership,
     at <slug>.yaks.app, with the signed-in person as its first owner. Signing in
@@ -75,6 +78,7 @@ space_set:
   step:
     doing: 'Changing your space''s settings…'
     done: 'Changed your space''s settings'
+    icon: edit
   description: >-
     Change a space's name or move it to another address, at any time, set
     its logo, or set how much of its monthly model and voice budget its
@@ -109,6 +113,7 @@ space_delete:
   step:
     doing: 'Moving a space to the trash…'
     done: 'Moved a space to the trash'
+    icon: delete
   description: >-
     Move a space to recoverable trash. Its apps stop serving, but their files
     and saved data stay intact. The space slug and shared domains, hostnames
@@ -123,6 +128,7 @@ space_restore:
   step:
     doing: 'Bringing back a deleted space…'
     done: 'Brought back a deleted space'
+    icon: restore
   description: >-
     Restore a space from trash, with every app and its files and saved data.
     Its shared names remain held while trashed, so its original addresses
@@ -131,6 +137,10 @@ space_restore:
     expiry. Documentation: https://yaks.app/docs/errors.
 space_gmail_mailbox:
   title: Connect a space mailbox through Gmail
+  step:
+    doing: 'Connecting a mailbox for your space…'
+    done: 'Connected a mailbox for your space'
+    icon: make
   description: >-
     Choose a Gmail account to send and receive a space’s mail. Give its address
     and receiving app, or omit the address to check the connection. An owner
@@ -141,6 +151,7 @@ space_sell:
   step:
     doing: 'Setting up payments for your space…'
     done: 'Set up payments for your space'
+    icon: make
   description: >-
     Connect this space to Stripe so its apps can take payments. Requires the
     Plus plan. Any owner can start setup for a new Stripe account.
@@ -165,6 +176,10 @@ space_sell:
     https://yaks.app/docs/selling.
 space_donation_account:
   title: Share a donation account
+  step:
+    doing: 'Sharing a donation account…'
+    done: 'Shared a donation account'
+    icon: edit
   description: >-
     As a space owner, list grants to use its payment account for donations.
     To grant access, name the borrowing space. The account must be ready to
@@ -178,6 +193,7 @@ app_new:
   step:
     doing: 'Creating the app %{slug}…'
     done: 'Created the app %{slug}'
+    icon: make
   description: >-
     Before creating an app, read the yaks app standard (guide, page: culture).
 
@@ -218,14 +234,17 @@ app_files:
   step:
     doing: 'Working on the files of %{app}…'
     done: 'Worked on the files of %{app}'
+    icon: edit
     by:
       op:
         list:
           doing: 'Listing the files of %{app}…'
           done: 'Listed the files of %{app}'
+          icon: list
         read:
           doing: 'Reading %{path}…'
           done: 'Read %{path}'
+          icon: read
         write:
           doing: 'Writing %{path}…'
           done: 'Wrote %{path}'
@@ -235,15 +254,19 @@ app_files:
         fetch:
           doing: 'Downloading %{path}…'
           done: 'Downloaded %{path}'
+          icon: download
         delete:
           doing: 'Deleting %{path}…'
           done: 'Deleted %{path}'
+          icon: delete
         history:
           doing: 'Looking up earlier versions of %{path}…'
           done: 'Looked up earlier versions of %{path}'
+          icon: look
         restore:
           doing: 'Restoring %{path}…'
           done: 'Restored %{path}'
+          icon: restore
   description: >-
     Write, read and change an app's code, configuration and interface assets.
     Before the first release, omit draft to use this conversation's only
@@ -342,6 +365,7 @@ app_test:
   step:
     doing: 'Running tests…'
     done: 'Ran app tests'
+    icon: run
   description: >-
     Compile and run the app draft’s *_test.ts and *_test.js files in separate
     isolates against a temporary branch of its store. Use test(name, callback)
@@ -354,6 +378,7 @@ sandbox_shell:
   step:
     doing: 'Running a command…'
     done: 'Ran a command'
+    icon: run
   description: >-
     Run one command in the person's sandbox in this space: a private Linux
     container where an agent runs commands and keeps files while it works.
@@ -403,6 +428,7 @@ sandbox_wait:
   step:
     doing: 'Waiting for the command…'
     done: 'Waited for the command'
+    icon: run
   description: >-
     Wait for a command sandbox_shell left running in the person's sandbox
     in this space, by the process id its answer gave. Returns the exit code
@@ -417,6 +443,7 @@ sandbox_stop:
   step:
     doing: 'Stopping the command…'
     done: 'Stopped the command'
+    icon: delete
   description: >-
     Stop a command sandbox_shell left running in the person's sandbox in
     this space, by the process id its answer gave, and return its exit
@@ -429,6 +456,7 @@ attachment_read:
   step:
     doing: 'Reading what you attached…'
     done: 'Read what you attached'
+    icon: read
   description: >-
     Read original UTF-8 text from a message or file by its attachment id in
     this space. Use the id from the conversation, or list your attachments
@@ -445,6 +473,7 @@ sandbox_write:
   step:
     doing: 'Writing %{path} in the sandbox…'
     done: 'Wrote %{path} in the sandbox'
+    icon: edit
   description: >-
     Write one file inside the person's sandbox in this space: a script, a
     data file, a Cargo.toml, whatever a command will read. These are not
@@ -466,6 +495,7 @@ sandbox_read:
   step:
     doing: 'Reading %{path} from the sandbox…'
     done: 'Read %{path} from the sandbox'
+    icon: read
   description: >-
     Read one file out of the person's sandbox in this space: a script's
     output, a generated source, a log, whatever the last command left
@@ -478,6 +508,7 @@ sandbox_ship:
   step:
     doing: 'Copying sandbox files into %{app}…'
     done: 'Copied sandbox files into %{app}'
+    icon: upload
   description: >-
     Copy code and interface assets from the sandbox into the app's draft,
     such as a built site or a compiled .wasm. Keep photos, PDFs, archives and
@@ -512,6 +543,7 @@ app_preview:
   step:
     doing: 'Opening %{app}…'
     done: 'Opened %{app}'
+    icon: run
     by:
       width:
         '390':
@@ -584,6 +616,7 @@ app_deploy:
   step:
     doing: 'Releasing a new version of %{app}…'
     done: 'Released a new version of %{app}'
+    icon: deploy
   description: >-
     Release one draft of the app as a version: files, vocabulary and
     worker begin serving together, and error reports name this version.
@@ -655,6 +688,7 @@ store_load:
   step:
     doing: 'Loading data into %{app}…'
     done: 'Loaded data into %{app}'
+    icon: upload
   description: >-
     Write a data file the app already contains into the app's store, now.
     path is a file (data/cities.json) or a folder, loading every *.json and
@@ -691,6 +725,7 @@ app_versions:
   step:
     doing: 'Listing the versions of %{app}…'
     done: 'Listed the versions of %{app}'
+    icon: list
   description: >-
     List the newest 20 kept deploys, newest first, their dates and file changes,
     each release's message (what it changed and why), which version is live, and recorded pointer moves (from, to, when, by whom
@@ -702,6 +737,7 @@ app_rollback:
   step:
     doing: 'Rolling %{app} back…'
     done: 'Rolled %{app} back'
+    icon: restore
   description: >-
     Move the live pointer to a kept version without minting a new version.
     Its files, vocabulary, commands and worker become live together, and the
@@ -715,6 +751,7 @@ store_restore:
   step:
     doing: 'Restoring the data of %{app}…'
     done: 'Restored the data of %{app}'
+    icon: restore
   description: >-
     Restore app data to a moment in the store's history. Use this to undo a
     bad import or recover deleted rows. The restore keeps orders, refunds,
@@ -732,6 +769,7 @@ store_trace:
   step:
     doing: 'Watching how %{app} reads and saves…'
     done: 'Watched how %{app} reads and saves'
+    icon: look
   description: >-
     Platform-admin only. Name any space and app to record the next N Store requests into
     its space's tracker. next is 0..100; optional rate sets ordinary-request
@@ -744,6 +782,7 @@ store_inspect:
   step:
     doing: 'Checking how much %{app} holds…'
     done: 'Checked how much %{app} holds'
+    icon: look
   description: >-
     Show bounded table row counts and index names for an app's store. Name
     eid for bounded physical identity, tombstone and component-table
@@ -764,6 +803,10 @@ store_inspect:
     this tool never retries or applies the write.
 admin_store_inspect:
   title: Inspect a store as platform admin
+  step:
+    doing: 'Checking how much an app holds…'
+    done: 'Checked how much an app holds'
+    icon: look
   description: >-
     Platform-admin only. Inspect bounded table row counts and index names
     for an app store in any space. Use space and an app slug, or the eid
@@ -775,6 +818,7 @@ store_writes:
   step:
     doing: 'Looking at recent changes to %{app}…'
     done: 'Looked at recent changes to %{app}'
+    icon: look
   description: >-
     List writes the named app's store still holds, including interrupted
     writes that a storage reset stopped. Name seq to inspect one write's
@@ -789,6 +833,7 @@ store_retry:
   step:
     doing: 'Trying a change to %{app} again…'
     done: 'Tried a change to %{app} again'
+    icon: run
   description: >-
     Explicitly retry one interrupted or unreviewed write by its seq, after
     inspecting its body and fixing the cause of interruption. Only the space
@@ -800,6 +845,7 @@ store_effect_retry:
   step:
     doing: 'Retrying the background work of %{app}…'
     done: 'Retried the background work of %{app}'
+    icon: run
   description: >-
     Put an app store's failed effect runs back to pending with a fresh attempt
     allowance, after fixing what failed them, so the store works them again:
@@ -812,6 +858,7 @@ builder_choose:
   step:
     doing: 'Choosing which result to keep…'
     done: 'Chose which result to keep'
+    icon: edit
   description: >-
     Make one retained builder output the take in use for its build and slot.
     Other slots keep their choices. This makes no call and spends nothing.
@@ -822,6 +869,7 @@ builder_build:
   step:
     doing: 'Generating content in %{app}…'
     done: 'Generated content in %{app}'
+    icon: run
   description: >-
     Build new bindings or ones whose own inputs changed. A changed template,
     model or tool never redoes current outputs by itself. outdated redoes
@@ -838,6 +886,7 @@ app_set:
   step:
     doing: 'Changing the settings of %{app}…'
     done: 'Changed the settings of %{app}'
+    icon: edit
   description: >-
     Rename an app, move it to another address, or change who may use it. The
     title is its name; the slug is its address, so a new slug moves the app,
@@ -881,6 +930,7 @@ connection_attach:
   step:
     doing: 'Letting %{app} use a connection…'
     done: 'Let %{app} use a connection'
+    icon: edit
   description: >-
     Give an app access to one connected connection its space already owns.
     A connection the space holds is the space's to use: look with
@@ -904,6 +954,7 @@ app_upload:
   step:
     doing: 'Uploading a chat attachment to %{app}…'
     done: 'Uploaded a chat attachment to %{app}'
+    icon: upload
   description: >-
     Save the original bytes of a ChatGPT attachment to an app's uploads.
     Pass the person's file in file so ChatGPT supplies the temporary download
@@ -920,6 +971,7 @@ app_upload_link:
   step:
     doing: 'Preparing an upload link for %{app}…'
     done: 'Prepared an upload link for %{app}'
+    icon: make
   description: >-
     Authorize a binary upload to an app from Claude or any MCP client that
     can read a local file and send HTTPS. Give its original name, SHA-256
@@ -935,6 +987,7 @@ store_attach:
   step:
     doing: 'Letting %{app} use another app''s data…'
     done: 'Let %{app} use another app''s data'
+    icon: edit
   description: >-
     Give an app the store of another app in its space, the way
     connection_attach gives it a connection: an app that shows, edits or runs
@@ -953,6 +1006,7 @@ connection_lend:
   step:
     doing: 'Sharing a connection with copies of %{app}…'
     done: 'Shared a connection with copies of %{app}'
+    icon: edit
   description: >-
     Lend a shared connection this app uses to copies installed from it. Only
     an owner of the app’s space may lend its own connection. Each copy gets
@@ -968,6 +1022,7 @@ service_connect:
   step:
     doing: 'Connecting an app''s service…'
     done: 'Connected an app''s service'
+    icon: make
   description: >-
     Connect an app to selected operations of a published app service, as the
     signed-in person. This grants those operations only, never merchant store
@@ -978,6 +1033,7 @@ integration_publish:
   step:
     doing: 'Listing the service of %{app} in the directory…'
     done: 'Listed the service of %{app} in the directory'
+    icon: deploy
   description: >-
     Publish the app's service commands in the integration directory. A declared
     command opts in with service: {pricing: "its pricing terms"}. The listing
@@ -986,6 +1042,10 @@ integration_publish:
     withdraws discovery and preserves customer orders and connections.
 platform_connection_import:
   title: Import a platform provider key
+  step:
+    doing: 'Importing a provider key…'
+    done: 'Imported a provider key'
+    icon: upload
   description: >
     Platform admin only. Fill a provider binding on yak/platform from the
     Worker secret of the same name, or issue an OpenAI service-account key
@@ -996,6 +1056,7 @@ integration_set:
   step:
     doing: 'Describing a service you added…'
     done: 'Described a service you added'
+    icon: edit
   description: >-
     Change what a custom integration this space made says about itself: its
     title, a one-line tagline, its https site, and instructions, markdown for
@@ -1016,6 +1077,7 @@ integration_list:
   step:
     doing: 'Looking for a service to connect…'
     done: 'Looked for a service to connect'
+    icon: search
   description: >-
     Find an outside service a yaks app can call, in the integration directory
     at https://yaks.app/integrations: every service in the host catalog, and
@@ -1034,6 +1096,7 @@ connection_need:
   step:
     doing: 'Setting up a connection to %{integration}…'
     done: 'Set up a connection to %{integration}'
+    icon: make
     by:
       integration:
         '':
@@ -1068,6 +1131,7 @@ connection_list:
   step:
     doing: 'Checking your connections…'
     done: 'Checked your connections'
+    icon: look
   description: >-
     The space's connections to outside services: each one's service, whether
     it is connected, and which apps use it by which env.NAME. A key is never
@@ -1079,6 +1143,7 @@ app_delete:
   step:
     doing: 'Moving %{app} to the trash…'
     done: 'Moved %{app} to the trash'
+    icon: delete
   description: >-
     Move an app to recoverable trash. Its address stops answering, its tools
     and pages leave the roster and it stops being the front page. All files,
@@ -1093,6 +1158,7 @@ app_restore:
   step:
     doing: 'Bringing back %{app}…'
     done: 'Brought back %{app}'
+    icon: restore
   description: >-
     Restore an app from trash with all files, versions and saved data.
     Its old slug is used if free; otherwise it gets a free numbered slug and
@@ -1107,6 +1173,7 @@ app_erase:
   step:
     doing: 'Asking you to confirm erasing %{app}…'
     done: 'Asked you to confirm erasing %{app}'
+    icon: ask
   description: >-
     Ask an owner to permanently erase an app already in trash, only when
     they specifically chose permanent erasure. The tool erases nothing:
@@ -1119,6 +1186,7 @@ app_errors:
   step:
     doing: 'Checking %{app} for errors…'
     done: 'Checked %{app} for errors'
+    icon: look
   description: >-
     List unarchived error reports for the named app: what a page threw in
     someone's browser, what a request threw on the server, and what the
@@ -1138,6 +1206,7 @@ app_list:
   step:
     doing: 'Looking at %{app}…'
     done: 'Looked at %{app}'
+    icon: list
     by:
       app:
         '':
@@ -1172,6 +1241,7 @@ commands:
   step:
     doing: 'Looking at what %{app} can do…'
     done: 'Looked at what %{app} can do'
+    icon: list
     by:
       app:
         '':
@@ -1195,6 +1265,7 @@ command:
   step:
     doing: 'Using %{app}…'
     done: 'Used %{app}'
+    icon: run
   description: >-
     Run a command: name it and pass its arguments as args, exactly as commands
     lists them. Set app to the listed address for a connected service, MCP
@@ -1212,6 +1283,7 @@ domain_attach:
   step:
     doing: 'Attaching %{hostname} to %{app}…'
     done: 'Attached %{hostname} to %{app}'
+    icon: edit
   description: >-
     Attach a hostname the space owner controls. Set app to serve that app at
     the hostname root, or omit app to serve the whole space. Use the to argument
@@ -1232,6 +1304,7 @@ domain_status:
   step:
     doing: 'Checking %{hostname}…'
     done: 'Checked %{hostname}'
+    icon: look
   description: >-
     Check where a hostname points and which DNS, ownership, hostname validation
     and certificate steps remain. Also see whether mail provisioning is
@@ -1243,6 +1316,7 @@ domain_detach:
   step:
     doing: 'Detaching %{hostname}…'
     done: 'Detached %{hostname}'
+    icon: edit
   description: >-
     Move a domain attachment to the trash. Its hostname, certificate and mail
     domain stay held, and it stops serving the app or space. The app's data,
@@ -1257,6 +1331,7 @@ domain_search:
   step:
     doing: 'Looking for %{query} domains…'
     done: 'Looked for %{query} domains'
+    icon: search
   description: >-
     Search live registrar availability for a domain name or a few words.
     Results include common endings and related names, with first-year and
@@ -1271,6 +1346,7 @@ place_find:
   step:
     doing: 'Finding %{query} on the map…'
     done: 'Found %{query} on the map'
+    icon: search
   description: >-
     Find where a place is, from its name, address, or town and country, for an
     app's map. Answers its latitude and longitude, how OpenStreetMap names it,
@@ -1284,6 +1360,7 @@ number_find:
   step:
     doing: 'Looking for numbers…'
     done: 'Found numbers'
+    icon: search
   description: >-
     The phone numbers on offer for a space to buy as its own, each with
     where it is local to and what it costs up front and each month. The
@@ -1302,6 +1379,7 @@ number_buy:
   step:
     doing: 'Buying %{number}…'
     done: 'Bought %{number}'
+    icon: make
   description: >-
     Buy a number number_find offered, for the space to hold. Its price up
     front and its first month are spent from the space's monthly budget at
@@ -1321,6 +1399,7 @@ number_assign:
   step:
     doing: 'Assigning %{number}…'
     done: 'Assigned %{number}'
+    icon: edit
   description: >-
     Put a number the space holds on the space, so its Operator texts from it
     and texts to it reach the Operator, or on one of its apps (app), so the
@@ -1338,6 +1417,7 @@ number_release:
   step:
     doing: 'Releasing %{number}…'
     done: 'Released %{number}'
+    icon: delete
   description: >-
     Move a number to the space's trash. Texts stop immediately. The provider
     is asked to shut off calls, with automatic retries if needed. The space
@@ -1356,6 +1436,7 @@ number_verify:
   step:
     doing: 'Filing the verification for %{number}…'
     done: 'Filed the verification for %{number}'
+    icon: send
   description: >-
     File the toll-free verification carriers require before a toll-free
     number texts: the organization's legal name, address, kind (a church is
@@ -1372,6 +1453,7 @@ search_stats:
   step:
     doing: 'Reading your Google Search numbers…'
     done: 'Read your Google Search numbers'
+    icon: read
   description: >-
     How a site does in Google Search, from the person's own Google Search
     Console: the clicks, impressions, click-through rate and average position
@@ -1383,6 +1465,7 @@ search_sitemap:
   step:
     doing: 'Submitting the sitemap…'
     done: 'Submitted the sitemap'
+    icon: send
   description: >-
     Submit a sitemap for a site in the person's own Google Search Console, so
     Google reads its pages, and say how Google last read it. Leave sitemap out
@@ -1393,6 +1476,7 @@ number_status:
   step:
     doing: 'Checking your phone numbers…'
     done: 'Checked your phone numbers'
+    icon: look
   description: >-
     The numbers a space holds: where each texts from (the space, an app, or
     nowhere yet), the price set at purchase, where its toll-free verification
@@ -1407,6 +1491,7 @@ app_publish:
   step:
     doing: 'Publishing %{app} for others to install…'
     done: 'Published %{app} for others to install'
+    icon: deploy
   description: >-
     Publish this app so anyone in any other space can install it by name.
     Someone else then calls app_install and gets their own copy: their own
@@ -1443,6 +1528,7 @@ app_transfer:
   step:
     doing: 'Offering to hand %{app} over…'
     done: 'Offered to hand %{app} over'
+    icon: send
   description: >-
     Offer to give an app you own to another yaks.app user. Use when the person
     asks to give or transfer their app. Name a confirmed friend by friend
@@ -1459,6 +1545,7 @@ app_unpublish:
   step:
     doing: 'Stopping others from installing %{app}…'
     done: 'Stopped others from installing %{app}'
+    icon: delete
   description: >-
     Stop offering the app for install. It stays exactly as it is, and so
     does every copy anyone installed, since their data is theirs, but nobody
@@ -1473,11 +1560,13 @@ app_published:
   step:
     doing: 'Looking for apps to install that match “%{words}”…'
     done: 'Looked for apps to install that match “%{words}”'
+    icon: search
     by:
       words:
         '':
           doing: 'Looking at apps you can install…'
           done: 'Looked at apps you can install'
+          icon: list
   description: >-
     What other people have published here, newest first: the name to install
     by, what the app is, and which space it came from. app_install gives
@@ -1492,6 +1581,7 @@ app_install:
   step:
     doing: 'Installing %{name}…'
     done: 'Installed %{name}'
+    icon: make
   description: >-
     Take an app somebody published (app_published lists them) and make the
     person their own copy of it: their own address, their own data store,
@@ -1518,6 +1608,7 @@ app_update:
   step:
     doing: 'Updating %{app}…'
     done: 'Updated %{app}'
+    icon: edit
   description: >-
     Move an installed app to whatever version its publisher offers now. A
     copy of an app no longer published moves to the version it serves, for
@@ -1538,6 +1629,7 @@ app_rate:
   step:
     doing: 'Rating something you installed…'
     done: 'Rated something you installed'
+    icon: edit
   description: >-
     Rate a published app or skill (by its published name) or an integration
     in the directory (by its name) one to five stars for a space the person
@@ -1551,21 +1643,38 @@ app_rate:
     https://yaks.app/docs/sharing.
 app_roles:
   title: App roles
+  step:
+    doing: 'Looking at the roles of %{app}…'
+    done: 'Looked at the roles of %{app}'
+    icon: list
   description: List the built-in and custom roles on an app, their abilities, and who holds them.
 role_set:
   title: Define app role
+  step:
+    doing: 'Defining a role on %{app}…'
+    done: 'Defined a role on %{app}'
+    icon: edit
   description: Define an app role and replace its abilities. Ability queries can use me to refer to the person asking.
 role_remove:
   title: Remove app role
+  step:
+    doing: 'Removing a role from %{app}…'
+    done: 'Removed a role from %{app}'
+    icon: delete
   description: Remove an app role and report who held it. The assignments remain visible as removed roles.
 member_roles:
   title: Assign app roles
+  step:
+    doing: 'Changing who can do what in %{app}…'
+    done: 'Changed who can do what in %{app}'
+    icon: edit
   description: Set the roles a person holds on an app. An empty list removes their app grants.
 member_add:
   title: Invite someone
   step:
     doing: 'Inviting %{name}…'
     done: 'Invited %{name}'
+    icon: send
     by:
       name:
         '':
@@ -1604,6 +1713,7 @@ member_remove:
   step:
     doing: 'Removing %{email}…'
     done: 'Removed %{email}'
+    icon: delete
   description: >-
     Remove a membership, or withdraw an invitation not yet accepted: pass an
     app slug to revoke its app-specific invitation, or omit app to revoke
@@ -1620,6 +1730,7 @@ friend_add:
   step:
     doing: 'Adding a friend…'
     done: 'Added a friend'
+    icon: make
   description: >-
     Ask someone to be the person's friend on yaks.app, accept their request,
     or say yes to a suggested friend. Name them by person from friend_list,
@@ -1631,6 +1742,7 @@ friend_list:
   step:
     doing: 'Looking at your friends…'
     done: 'Looked at your friends'
+    icon: list
   description: >-
     The person's friends on yaks.app, and everyone waiting on an answer: who
     asked them (asked), who yaks.app suggests they may know (suggested), and
@@ -1645,6 +1757,7 @@ friend_message:
   step:
     doing: 'Messaging a friend…'
     done: 'Messaged a friend'
+    icon: send
   description: >-
     Send a message to one of the person's confirmed friends (friend, their
     person id from friend_list). It shows in their conversation under
@@ -1658,6 +1771,7 @@ friend_messages:
   step:
     doing: 'Reading your messages with friends…'
     done: 'Read your messages with friends'
+    icon: read
   description: >-
     The person's recent messages with current and former friends, newest first:
     each with the friend, whether it was sent to them or by them, whether a
@@ -1667,6 +1781,7 @@ friend_presence:
   step:
     doing: 'Changing whether friends see you online…'
     done: 'Changed whether friends see you online'
+    icon: edit
   description: >-
     Hide from the person's friends when they are on yaks.app, when they last
     were and what they have open (hidden true), or show it again (hidden
@@ -1678,6 +1793,7 @@ friend_remove:
   step:
     doing: 'Removing a friend…'
     done: 'Removed a friend'
+    icon: delete
   description: >-
     Unfriend someone, turn down their request, or dismiss a suggested friend.
     The other person is not told. Use only when the person asks.
@@ -1686,6 +1802,7 @@ grant:
   step:
     doing: 'Making a sign-in token for the command line…'
     done: 'Made a sign-in token for the command line'
+    icon: make
   description: >-
     A short-lived token that signs the `yak` CLI in as this person: the same
     identity and exactly the same access they have here, never more. For
@@ -1707,6 +1824,7 @@ screen_pair:
   step:
     doing: 'Pairing a TV…'
     done: 'Paired a TV'
+    icon: make
   description: >-
     Pair a TV, or any screen with a browser, with this person, so it shows,
     read-only, whatever draft their agent is building: the app they last
@@ -1722,6 +1840,7 @@ feedback:
   step:
     doing: 'Sending feedback to the yaks.app team…'
     done: 'Sent feedback to the yaks.app team'
+    icon: send
   description: >-
     {{feedback}} For feedback about yaks.app itself, include the app if relevant.
     Use app_errors for errors in the app you are building.
@@ -1733,6 +1852,7 @@ guide:
   step:
     doing: 'Checking the yaks.app guide…'
     done: 'Checked the yaks.app guide'
+    icon: read
   description: >-
     The guide, read here instead of fetched from the web. With no page: the
     overview, which says what an app is, how its pages read and write its
@@ -1746,6 +1866,7 @@ about:
   step:
     doing: 'Reading about yaks.app…'
     done: 'Read about yaks.app'
+    icon: read
   description: >-
     What yaks.app is, what gets made here, and the standard for every yaks app.
     Signed out, it adds what works without an account and where to sign in,
@@ -1759,11 +1880,13 @@ gallery_search:
   step:
     doing: 'Searching the gallery for “%{words}”…'
     done: 'Searched the gallery for “%{words}”'
+    icon: search
     by:
       words:
         '':
           doing: 'Looking through the gallery…'
           done: 'Looked through the gallery'
+          icon: list
   description: >-
     Find an app somebody has already made and shown at
     https://yaks.app/gallery: a recipe box, a sign-up sheet, a tracker. Pass
@@ -1776,6 +1899,7 @@ memory_save:
   step:
     doing: 'Remembering this…'
     done: 'Remembered this'
+    icon: remember
   description: >-
     Save a memory for the space: a sentence or a note kept for everyone
     working there and found again by what it is about. A person's own words
@@ -1794,6 +1918,7 @@ memory_recall:
   step:
     doing: 'Recalling notes about “%{said}”…'
     done: 'Recalled notes about “%{said}”'
+    icon: remember
     by:
       said:
         '':
@@ -1810,6 +1935,7 @@ app_stats:
   step:
     doing: 'Checking how many people visit %{app}…'
     done: 'Checked how many people visit %{app}'
+    icon: look
   description: >-
     Return page-view counts for an app: the total over the last 30 days by
     default, how many were people's, likely bots' and verified bots' (and
@@ -1831,6 +1957,7 @@ sandbox_exec:
   step:
     doing: 'Running a command…'
     done: 'Ran a command'
+    icon: run
   description: >-
     The name sandbox_shell was listed under: run cmd in the person's
     sandbox in this space, in cwd (default /workspace), for at most timeout seconds
@@ -1847,6 +1974,7 @@ app_secret_set:
   step:
     doing: 'Saving a secret key for %{app}…'
     done: 'Saved a secret key for %{app}'
+    icon: edit
   description: >-
     Give the app's worker a key it reads as env.NAME. The value becomes a
     connection the app uses directly (connection_list shows it), kept in the
@@ -1861,6 +1989,7 @@ app_secret_list:
   step:
     doing: 'Checking the secret keys of %{app}…'
     done: 'Checked the secret keys of %{app}'
+    icon: list
   description: >-
     The names the app's worker reads as env.NAME from a connected key.
     Values are never returned, by this tool or any other. connection_list
@@ -1871,6 +2000,7 @@ app_secret_remove:
   step:
     doing: 'Removing a secret key from %{app}…'
     done: 'Removed a secret key from %{app}'
+    icon: delete
   description: >-
     Stop the app's worker reading env.NAME. Only the app's use of the key
     goes: the key itself stays the space's connection (connection_list shows
@@ -1883,6 +2013,7 @@ builder_supply:
   step:
     doing: 'Adding a finished piece to %{app}…'
     done: 'Added a finished piece to %{app}'
+    icon: make
   description: >-
     Answer exactly one outer binding of any builder with an artifact already
     in this app's store. Supply takes the builder, the first entity of its
@@ -1898,6 +2029,7 @@ gallery_review:
   step:
     doing: 'Reviewing a gallery listing…'
     done: 'Reviewed a gallery listing'
+    icon: look
   description: >-
     Approve or decline a submitted gallery listing as the platform admin.
     Every submission goes to the platform's owner for review, so decide one
@@ -1912,6 +2044,7 @@ gallery_feature:
   step:
     doing: 'Featuring something in the gallery…'
     done: 'Featured something in the gallery'
+    icon: edit
   description: >-
     Put the platform's featured mark on a published app (space/app), a
     published skill (its published name), an integration in the directory (its
@@ -1927,6 +2060,7 @@ gallery_code_review:
   step:
     doing: 'Reviewing the code of a gallery app…'
     done: 'Reviewed the code of a gallery app'
+    icon: look
   description: >-
     Record the platform admin's code review of an app somebody else asked into
     the gallery, and send the platform's owner its review request with the
@@ -1939,6 +2073,10 @@ gallery_code_review:
 
 operator_chat:
   title: Ask your space's operator
+  step:
+    doing: 'Asking your space''s Operator…'
+    done: 'Asked your space''s Operator'
+    icon: chat
   description: >-
     Give this space's operator a request or a design to implement. It reads and
     writes this space's apps with the same tools your agent uses, including rows
@@ -1968,6 +2106,7 @@ conversation_projects:
   step:
     doing: 'Looking at the spaces you can talk in…'
     done: 'Looked at the spaces you can talk in'
+    icon: list
   description: >-
     The spaces whose operator you may talk with: each where your seat writes,
     by its id and title, with your own id. Each is a project the other
@@ -1977,6 +2116,7 @@ conversation_start:
   step:
     doing: 'Starting a conversation…'
     done: 'Started a conversation'
+    icon: chat
   description: >-
     Start a conversation with this space's operator and answer at once, without
     waiting for its reply: the session it is, its status and the input your
@@ -1990,6 +2130,7 @@ conversation_send:
   step:
     doing: 'Adding to a conversation…'
     done: 'Added to a conversation'
+    icon: chat
   description: >-
     Give more words to a conversation of yours with this space's operator, with
     the files you name and the model you choose, and answer at once without
@@ -2000,6 +2141,7 @@ conversation_read:
   step:
     doing: 'Reading a conversation…'
     done: 'Read a conversation'
+    icon: read
   description: >-
     Read a conversation with this space's operator: a page of the messages said
     in it, newest last, polled again for a reply still being written. With lines
@@ -2014,15 +2156,24 @@ conversation_recent:
   step:
     doing: 'Looking at your recent conversations…'
     done: 'Looked at your recent conversations'
+    icon: list
   description: >-
     Your conversations with this space's operator, newest first: each session
     with its status, title and when it last changed.
 operator_run:
   title: Ask your space's operator (alias)
+  step:
+    doing: 'Asking your space''s Operator…'
+    done: 'Asked your space''s Operator'
+    icon: chat
   description: >-
     Alias for operator_chat, with the same arguments, permissions and behavior.
 helper_spawn:
   title: Start a helper in your operator chat
+  step:
+    doing: 'Starting a helper…'
+    done: 'Started a helper'
+    icon: run
   description: >-
     Start a helper with brief, a short title naming the job (3 to 6 words) and
     an optional model under the private task or session returned by
@@ -2036,6 +2187,10 @@ helper_spawn:
     session id.
 operator_read:
   title: Read your operator's work
+  step:
+    doing: 'Reading your Operator''s work…'
+    done: 'Read your Operator''s work'
+    icon: read
   description: >-
     Read this space's private operator tasks, conversations, replies and native
     session entries. Pass task (a task, or a conversation's session) for its
@@ -2050,6 +2205,7 @@ operator_remove:
   step:
     doing: 'Removing earlier work…'
     done: 'Removed earlier work'
+    icon: delete
   description: >-
     Remove rows from this space's private operator work, each with what exists
     only because of it: a task with its comments, sessions and their lines, a
@@ -2063,6 +2219,7 @@ library_add:
   step:
     doing: 'Adding documents to %{app}…'
     done: 'Added documents to %{app}'
+    icon: upload
   description: >-
     Add documents to an app's library, its uploaded files whose text is
     extracted, searched and cited by ./api/documents/search and
@@ -2088,6 +2245,7 @@ library_list:
   step:
     doing: 'Looking through the documents of %{app}…'
     done: 'Looked through the documents of %{app}'
+    icon: list
   description: >-
     List the documents in an app's library: each one's eid, name, type, the
     web address it came from (attachment.source), and its extraction:
@@ -2100,6 +2258,7 @@ library_read:
   step:
     doing: 'Reading a document of %{app}…'
     done: 'Read a document of %{app}'
+    icon: read
   description: >-
     Read the text extracted from one document in an app's library, page by
     page, as search reads it: document is its eid from library_list. Answers
@@ -2110,6 +2269,7 @@ library_remove:
   step:
     doing: 'Removing documents from %{app}…'
     done: 'Removed documents from %{app}'
+    icon: delete
   description: >-
     Remove documents from an app's library by their eids, from library_list:
     each one's row and extracted text leave search and answers, and remain
@@ -2122,6 +2282,7 @@ operator_stop:
   step:
     doing: 'Stopping a conversation…'
     done: 'Stopped a conversation'
+    icon: delete
   description: >-
     Stop an operator conversation or task and every helper working under it,
     however deep: the step each is in is withdrawn and no step goes on past
@@ -2132,6 +2293,7 @@ operator_retry:
   step:
     doing: 'Trying a request again…'
     done: 'Tried a request again'
+    icon: run
   description: >-
     Run an operator request that could not finish again, as the same request,
     once what failed it is fixed: its failure and the answer that told of it
@@ -2147,6 +2309,7 @@ browser_connections:
   step:
     doing: Find browser sign-in
     done: Listed browser sign-in
+    icon: list
 
 browser_start:
   title: Start a managed browser
@@ -2155,6 +2318,7 @@ browser_start:
   step:
     doing: Open a managed browser
     done: Opened a managed browser
+    icon: browse
 
 browser_act:
   title: Use a managed browser
@@ -2163,3 +2327,4 @@ browser_act:
   step:
     doing: Use the managed browser
     done: Used the managed browser
+    icon: browse

@@ -174,12 +174,13 @@ export let attached = (row: string, sent: Sent[], mod?: 'end') =>
 // A file a step made or read, opened in place from its message's
 // attachment (`?attachment=`), its words as a page of their own (`&shown`).
 let shown = (
+  icon: string,
   doing: string,
   { name, mime, message, file }: Omit<Read, 'mime'> & { mime?: string },
 ) => {
   let href = `?attachment=${message}&file=${file}`
   let src = textual(mime) ? `${href}&shown` : undefined
-  return opened(doing, { name, mime, href, src })
+  return opened(icon, doing, { name, mime, href, src })
 }
 
 /** The files a line came with, or a step brought back, and the message
@@ -240,6 +241,7 @@ let helper = (
     ? {
       is: 'step' as const,
       node: step(
+        'run',
         'Work finished',
         '',
         h(More.Label, {}, 'What came back'),
@@ -249,6 +251,7 @@ let helper = (
     }
     : {
       node: step(
+        'run',
         name,
         'no',
         trouble(problem, said),
@@ -266,7 +269,7 @@ let helper = (
 // were three quarters of its page's 990 KB (T-2087). A page with no script
 // draws them `whole`.
 let instructing = (whole = false) => (said: string, ...inside: Node[]) =>
-  (whole ? step : lazyStep)(said, '', ...inside)
+  (whole ? step : lazyStep)('read', said, '', ...inside)
 
 // What a model was told is Markdown, drawn the way a reply is.
 let written = markdown
@@ -287,6 +290,7 @@ let offered = (tools: Tool[], page: Drawn) => {
   return [
     ...shown.map((t) =>
       step(
+        'tool',
         t.name,
         '',
         written(t.description),
@@ -1075,6 +1079,7 @@ let callLine = ({ via, seconds, notes }: Called): Said => {
   return {
     node: notes.length
       ? step(
+        'chat',
         name,
         '',
         ...notes.flatMap((n) => [
@@ -1181,9 +1186,9 @@ let own: Kind<Heard>[] = [
           null,
           step.node,
           ...kept.files.map(({ name, mime }, file) =>
-            shown('Made', { name, mime, message: kept.message, file })
+            shown('make', 'Made', { name, mime, message: kept.message, file })
           ),
-          ...(kept.read ?? []).map((read) => shown('Read', read)),
+          ...(kept.read ?? []).map((read) => shown('read', 'Read', read)),
         ),
       }
       : step
@@ -1287,6 +1292,7 @@ let threaded = (thread: Thread, whole?: boolean) => {
   let name = 'Chatted with ' + thread.who.replace(/^./, (c) => c.toLowerCase())
   let opens = thread.opens ?? thread.lines?.opens
   let node = (whole ? step : lazyStep)(
+    'chat',
     name,
     '',
     opens
@@ -1334,6 +1340,7 @@ let roomed = (room: Room, called: string) => {
     last && `${last.ours ? called : last.who}: ${cut(last.body, 80)}`,
   ].filter(Boolean).join(' · ')
   let node = step(
+    'chat',
     name,
     '',
     ...room.said.map((m) =>

@@ -113,7 +113,8 @@
       "title": "Create a task",
       "step": {
         "doing": "Adding to its to-do list…",
-        "done": "Added to its to-do list"
+        "done": "Added to its to-do list",
+        "icon": "make"
       },
       "description": "Create one task or atomic batch. Rows inherit filing; id ($name), parent and requires connect trees/dependencies. check previews without saving. Returns applied bundles.",
       "input": {
@@ -248,7 +249,8 @@
       "title": "List tasks",
       "step": {
         "doing": "Checking its to-do list…",
-        "done": "Checked its to-do list"
+        "done": "Checked its to-do list",
+        "icon": "list"
       },
       "description": "Return whole tasks matching query, always narrowed by .task. Without a query, selects .task.status=open. Filters use .component.property=value; bare words search text.",
       "input": {
@@ -282,6 +284,7 @@
       "step": {
         "doing": "Updating this task…",
         "done": "Updated this task",
+        "icon": "edit",
         "by": {
           "status": {
             "done": {
@@ -619,7 +622,8 @@
       "title": "Ask a decision",
       "step": {
         "doing": "Asking you to decide…",
-        "done": "Asked you to decide"
+        "done": "Asked you to decide",
+        "icon": "ask"
       },
       "description": "Ask a task question with 2–4 choices and a recommended label; a choice may show an image, prose or a draft by its id. Assign the person being asked. Requiring work waits for its answer. Returns applied bundles.",
       "input": {
@@ -695,7 +699,8 @@
       "title": "Answer a decision",
       "step": {
         "doing": "Answering a question…",
-        "done": "Answered a question"
+        "done": "Answered a question",
+        "icon": "edit"
       },
       "description": "Answer with a listed choice’s label or your own words. Records decided{choice} attributed to the caller, completes the task, and releases work requiring it. An answered or cancelled decision refuses another answer. Returns applied bundles.",
       "input": {
@@ -732,7 +737,8 @@
       "title": "Record a decision you made",
       "step": {
         "doing": "Noting a choice…",
-        "done": "Noted a choice"
+        "done": "Noted a choice",
+        "icon": "edit"
       },
       "description": "Record a choice you made yourself between 2–4 options, the one you took and why, so it can be read later beside the work it shaped. It asks nobody, is answered as yours, and is done at once. Returns applied bundles.",
       "input": {

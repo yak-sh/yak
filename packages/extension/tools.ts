@@ -3,9 +3,10 @@
 // call by sending it to the browser (./wire.ts). A step's words fill
 // `%{arg}` from the call's arguments, as @yaks/tools `stepOf` reads them.
 
-/** How a call reads to a person, while it runs and once it answered, chosen
- * by an argument's value when `by` names one (@yaks/tools `Steps`). */
-export type Step = { doing: string; done: string }
+/** How a call reads to a person, while it runs and once it answered, and
+ * the word for what it did (`icon`), chosen by an argument's value when `by`
+ * names one (@yaks/tools `Steps`). */
+export type Step = { doing: string; done: string; icon?: string }
 
 /** One browser tool as a host declares it to its model. */
 export type BrowserTool = {
@@ -68,6 +69,7 @@ export let TOOLS: BrowserTool[] = [{
   step: {
     doing: 'Looking at the page you have open…',
     done: 'Looked at the page you have open',
+    icon: 'look',
   },
   description:
     "The tab the person is looking at in their browser: its address and title. Ask before guessing what they mean by 'this page'." +
@@ -81,6 +83,7 @@ export let TOOLS: BrowserTool[] = [{
   step: {
     doing: 'Reading the page you have open…',
     done: 'Read the page you have open',
+    icon: 'read',
   },
   description: "The visible text of the person's current tab." + ASKS + FENCED,
   parameters: none,
@@ -92,6 +95,7 @@ export let TOOLS: BrowserTool[] = [{
   step: {
     doing: 'Reading what you selected…',
     done: 'Read what you selected',
+    icon: 'read',
   },
   description:
     'The text the person has selected in their current tab, empty when they selected nothing.' +
@@ -105,6 +109,7 @@ export let TOOLS: BrowserTool[] = [{
   step: {
     doing: 'Taking a screenshot of the page…',
     done: 'Took a screenshot of the page',
+    icon: 'image',
   },
   description:
     "A screenshot of the visible part of the person's current tab, shown to you as an image. Chrome takes one only after the person clicked the extension's button on that tab, so the first on a tab may wait for them to." +
@@ -118,6 +123,7 @@ export let TOOLS: BrowserTool[] = [{
   step: {
     doing: 'Finding the links, buttons and fields on the page…',
     done: 'Found the links, buttons and fields on the page',
+    icon: 'look',
   },
   description:
     "The links, buttons and fields on the person's current tab, each with a ref (e1, e2, …) that browser_click and browser_type take, its name, and a field's value. A ref lasts until the page is replaced: list again after a step that loads a new page." +
@@ -128,7 +134,7 @@ export let TOOLS: BrowserTool[] = [{
 }, {
   name: 'browser_click',
   title: 'Click on the page',
-  step: { doing: 'Clicking %{name}…', done: 'Clicked %{name}' },
+  step: { doing: 'Clicking %{name}…', done: 'Clicked %{name}', icon: 'browse' },
   description:
     "Click a link or button on the person's current tab, by its ref from browser_elements." +
     DO_IT + ASKS + THEIRS + FENCED,
@@ -144,6 +150,7 @@ export let TOOLS: BrowserTool[] = [{
   step: {
     doing: 'Typing into %{name}…',
     done: 'Typed into %{name}',
+    icon: 'browse',
     by: {
       enter: {
         true: {
@@ -171,7 +178,7 @@ export let TOOLS: BrowserTool[] = [{
 }, {
   name: 'browser_navigate',
   title: 'Go to a page',
-  step: { doing: 'Going to %{url}…', done: 'Went to %{url}' },
+  step: { doing: 'Going to %{url}…', done: 'Went to %{url}', icon: 'browse' },
   description:
     "Open a web address in the person's current tab, leaving the page they are on, or in a new tab with new_tab. Nothing is read or done on the new site until the person allows it." +
     ASKS + THEIRS + FENCED,

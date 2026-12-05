@@ -183,6 +183,7 @@ export let apiCall = (
   step: {
     doing: 'Asking %{integration}…',
     done: 'Asked %{integration}',
+    icon: 'run',
   },
   ...ctx ? {} : { readOnly: true },
   description: [

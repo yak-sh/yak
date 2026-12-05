@@ -292,6 +292,7 @@ export let pickTools = (
     step: {
       doing: 'Picking the next pairs for you to compare…',
       done: 'Picked the next pairs for you to compare',
+      icon: 'list',
     },
     readOnly: true,
     description:
@@ -326,7 +327,11 @@ export let pickTools = (
   }, {
     name: 'trial_pick',
     title: 'Record a pick between two outputs',
-    step: { doing: 'Recording the pick…', done: 'Recorded the pick' },
+    step: {
+      doing: 'Recording the pick…',
+      done: 'Recorded the pick',
+      icon: 'edit',
+    },
     description:
       "Record this person's pick in one pair trial_pairs showed them: first, second or neither, and why if they said. Only their own words: never pick for them. Picking again in a pair changes the pick.",
     parameters: {

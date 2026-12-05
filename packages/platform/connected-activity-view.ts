@@ -1,15 +1,6 @@
 import { createElement as h } from 'react'
-import { Icon, More } from '@yaks/ui/parts'
+import { Glyph, More } from '@yaks/ui/parts'
 import { Disclosure } from '@yaks/ux/conversation'
-// @ts-types="@yaks/ui/lucide"
-import search from 'lucide/dist/esm/icons/search.mjs'
-// @ts-types="@yaks/ui/lucide"
-import pencil from 'lucide/dist/esm/icons/pencil.mjs'
-// @ts-types="@yaks/ui/lucide"
-import globe from 'lucide/dist/esm/icons/globe.mjs'
-// @ts-types="@yaks/ui/lucide"
-import play from 'lucide/dist/esm/icons/play.mjs'
-import type { Action } from './connected-activity.ts'
 
 /** The Operator's conversation panel keeps this fold with its other work. */
 export let ConnectedAgents = () =>
@@ -44,10 +35,10 @@ export let ConnectedConversation = () =>
     }),
   )
 
-let icons = { read: search, write: pencil, browser: globe, run: play }
-
-export let ConnectedAction = ({ action }: { action: Action }) =>
-  h(Icon, { of: icons[action] })
+/** What a call did, drawn as its step's icon word: the same glyph an
+ * Operator step of the same tool wears. */
+export let ConnectedAction = ({ icon }: { icon: string }) =>
+  h(Glyph, { of: icon })
 
 export let ConnectedCall = () =>
   h(

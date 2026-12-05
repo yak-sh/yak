@@ -171,8 +171,9 @@ let namingOf = async (
   return {
     tools: Object.fromEntries(
       tools.filter(Boolean).map((b) => {
-        let { name, title, step } = (comp(b, 'tool') ?? {}) as ToolNamed
-        return [b.entity.eid, { name, title, step }]
+        let { name, title, step, readOnly } =
+          (comp(b, 'tool') ?? {}) as ToolNamed
+        return [b.entity.eid, { name, title, step, readOnly }]
       }),
     ),
     person,

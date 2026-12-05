@@ -21,7 +21,6 @@ export type Conversation =
 export type Binding = { group: string; kind: Conversation }
 export type OperatorLink = { space: string; task: string }
 export type ActivityApp = { id: string; name: string }
-export type Action = 'read' | 'write' | 'browser' | 'run'
 export type Activity = Binding & {
   id: string
   agent: string
@@ -32,7 +31,9 @@ export type Activity = Binding & {
   ended?: number
   outcome?: string
   failure?: 'refused' | 'failed'
-  action?: Action
+  /** the word for what the call did, its step's (@yaks/tools `stepOf`),
+   * which the skin draws as its icon (@yaks/ui `Glyph`) */
+  icon?: string
   machine?: string
   app?: ActivityApp
   operator?: OperatorLink
@@ -74,15 +75,6 @@ export let activityAgent = (name: string) => {
       return name
   }
 }
-
-export let actionOf = (tool: string, readOnly?: boolean): Action =>
-  tool.startsWith('browser_')
-    ? 'browser'
-    : readOnly || /^(graph_(show|query|schema|trash)|search)$/.test(tool)
-    ? 'read'
-    : /^(graph_apply|app_(new|deploy|delete|restore|rename))$/.test(tool)
-    ? 'write'
-    : 'run'
 
 export let operatorLink = (
   space: string,
@@ -163,18 +155,13 @@ export let activity = (
   let name = tool?.name ?? ''
   let selectors = approved(name, args)
   let words = tool && stepOf(tool, selectors)
-  let action = selectors.op == 'write' || selectors.op == 'delete'
-    ? 'write'
-    : selectors.op
-    ? 'read'
-    : actionOf(name, tool?.readOnly)
   return {
     id,
     at,
     ...bound,
     agent: /[/:@]|\p{Cc}/u.test(agent) ? 'agent' : short(agent, 64),
     tool: short(name, 56) || 'Unknown tool',
-    action,
+    icon: words?.icon ?? 'tool',
     summary: short((finished ? words?.done : words?.doing) ?? 'Use a tool', 96),
   }
 }

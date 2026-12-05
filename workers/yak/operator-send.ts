@@ -122,7 +122,7 @@ export let sessionSend = (
 ): Tool => ({
   name: 'session_send',
   title: 'Send a note to another session',
-  step: { doing: 'Sending a note…', done: 'Sent a note' },
+  step: { doing: 'Sending a note…', done: 'Sent a note', icon: 'send' },
   description:
     `Wake another session with a note: another person's thread (its session is on its line among your other threads), one of your helpers or conversations${
       reach.handoff

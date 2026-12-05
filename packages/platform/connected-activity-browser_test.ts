@@ -35,6 +35,7 @@ test('a completion updates its open fold and a viewer lives only while open', ()
     {
       name: 'graph_query',
       title: 'Query entities',
+      step: { doing: 'Looking…', done: 'Looked', icon: 'search' },
     },
   )
   let app = { id: mint(), name: 'recipes' }
@@ -92,7 +93,7 @@ test('a completion updates its open fold and a viewer lives only while open', ()
       line?.querySelector('time')?.textContent?.match(/^\d\d:\d\d$/)?.length,
       1,
     )
-    equal(!!line?.querySelector('svg'), true)
+    equal(!!line?.querySelector('.Glyph-search'), true)
     equal(line?.textContent?.includes('Running'), true)
     equal(calls, [])
     toggle(fold, true)

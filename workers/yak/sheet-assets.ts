@@ -77,6 +77,7 @@ export let WORN = [
   'Table',
   'Tabs',
   'Icon',
+  'Glyph',
   'Logo',
   'Tip',
   'Time',

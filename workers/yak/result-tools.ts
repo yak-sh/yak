@@ -122,6 +122,7 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
   step: {
     doing: 'Looking through an earlier answer…',
     done: 'Looked through an earlier answer',
+    icon: 'look',
   },
   description: 'Run a jq filter against a complete tool result kept by id in ' +
     'this space. The filter runs on the whole kept answer, not on its rows: ' +

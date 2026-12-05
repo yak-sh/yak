@@ -415,6 +415,7 @@ export const connect = (server: Server, options: Options = {}): Connection => {
         step: {
           doing: `Using ${server.label ?? server.name}…`,
           done: `Used ${server.label ?? server.name}`,
+          icon: 'run',
         },
         description: `[${server.label ?? server.name}] ${
           t.description ?? t.name

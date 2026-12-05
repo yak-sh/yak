@@ -14,6 +14,7 @@
       "step": {
         "doing": "Updating the data in %{app}…",
         "done": "Updated the data in %{app}",
+        "icon": "edit",
         "by": {
           "app": {
             "": {
@@ -191,6 +192,7 @@
       "step": {
         "doing": "Looking through the data in %{app}…",
         "done": "Looked through the data in %{app}",
+        "icon": "look",
         "by": {
           "app": {
             "": {
@@ -248,7 +250,8 @@
       "title": "Show entities",
       "step": {
         "doing": "Looking up the details…",
-        "done": "Looked up the details"
+        "done": "Looked up the details",
+        "icon": "look"
       },
       "description": "Read whole entities by eid, human id (T-12), a short handle (#3b5bc70420 or unambiguous bare hex 3b5bc70420), or name, once each. id and ids each take one id or several, as a list or joined by commas (M-1,M-2). A query clause among the ids, such as in=<app> where graph_query takes .in=, narrows where they are read. $was.doc.body holds its SHA-256 for guarded writes. Missing ids are reported beside any matches. Backlinks: graph_query .refs=<id>; text search: search.",
       "input": {
@@ -283,7 +286,8 @@
       "title": "Read graph trash",
       "step": {
         "doing": "Looking through deleted records…",
-        "done": "Looked through deleted records"
+        "done": "Looked through deleted records",
+        "icon": "look"
       },
       "description": "Read recoverable graph deletions, grouped by deletion id and time, with their saved bundles. Omit ids to list the trash; ids selects groups containing those entity eids. id reads one group; after continues after the last group id returned. Returned bundles are saved snapshots, not live entities. graph_restore restores a deletion. Permanent purging requires the person's confirmation page.",
       "input": {
@@ -322,6 +326,7 @@
       "step": {
         "doing": "Checking what %{app} keeps…",
         "done": "Checked what %{app} keeps",
+        "icon": "look",
         "by": {
           "app": {
             "": {
@@ -363,7 +368,8 @@
       "title": "Search text",
       "step": {
         "doing": "Searching for “%{words}”…",
-        "done": "Searched for “%{words}”"
+        "done": "Searched for “%{words}”",
+        "icon": "search"
       },
       "description": "Search indexed words and, with vectors, meaning. Ranked compact bundles contain entity.eid and hit:{id,title,kind,excerpt,source}; source is text, meaning or both. In excerpts, \\u0001/\\u0002 delimit matches. graph_show reads whole entities. https://yaks.app/docs/querying",
       "input": {
@@ -393,7 +399,8 @@
       "title": "Restore graph trash",
       "step": {
         "doing": "Bringing back deleted records…",
-        "done": "Brought back deleted records"
+        "done": "Brought back deleted records",
+        "icon": "restore"
       },
       "description": "Restore one saved deletion by id, or the newest deletions containing ids (entity eids), including their deletion cascades. Supply id or ids. Restore missing entities, components and properties while preserving later live values. Returns applied bundles. Read graph_trash first to choose the deletion. Permanent purging requires the person's confirmation page.",
       "input": {

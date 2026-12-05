@@ -216,7 +216,12 @@
         "step": {
           "$id": "urn:uuid:39e64fe0-fd32-4fe8-9bcc-c030a49878e3",
           "type": "object",
-          "description": "how a call reads to a person, as locale strings: doing while it runs (Texting %{person}…) and done once it answered (Texted %{person}), each %{name} filled from the call's arguments and the person it works for; under by, by argument then its value ('' when left out), the step of each thing the arguments choose"
+          "description": "how a call reads to a person, as locale strings: doing while it runs (Texting %{person}…) and done once it answered (Texted %{person}), each %{name} filled from the call's arguments and the person it works for; icon, the word for what it did (search, edit, send), which a skin draws; under by, by argument then its value ('' when left out), the step of each thing the arguments choose"
+        },
+        "readOnly": {
+          "$id": "urn:uuid:99fca0ed-ddf9-4717-8ed0-10667b0e6408",
+          "type": "boolean",
+          "description": "the tool only reads: a call to one whose step names no icon wears look"
         },
         "description": {
           "$id": "urn:uuid:061a138b-9a0b-4a2a-be50-83a5d8fef0e9",

@@ -51,6 +51,7 @@ import { halved } from './halved.ts'
 import * as group from './Group.ts'
 import * as head from './Head.ts'
 import * as icon from './Icon.ts'
+import * as glyph from './Glyph.ts'
 import * as logo from './Logo.ts'
 import * as id from './Id.ts'
 import * as index from './Index.ts'
@@ -134,6 +135,7 @@ let modules = {
     Chips: chips,
     Address: address,
     Icon: icon,
+    Glyph: glyph,
     Logo: logo,
     Match: match,
     Value: value,
