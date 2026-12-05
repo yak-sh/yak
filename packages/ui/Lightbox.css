@@ -50,9 +50,10 @@
 .Lightbox_Image[data-zoomed] {
   cursor: grab;
 }
-.Lightbox_Close,
-.Lightbox_Prev,
-.Lightbox_Next {
+/* Inside the frame, so a skin's own placing of a button gives way. */
+.Lightbox .Lightbox_Close,
+.Lightbox .Lightbox_Prev,
+.Lightbox .Lightbox_Next {
   position: absolute;
 }
 .Lightbox_Close {
