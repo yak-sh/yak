@@ -38,7 +38,7 @@ import { door as confirmationDoor } from './confirm.ts'
 // platform's own space, read off a website session or an OAuth token. A store is named by the
 // kernel, never by a caller, so a name the listing does not hold is refused
 // rather than waking an object nobody made. A copy asks its store's plan
-// first, and only that ask reads the listing: a copy takes a page per
+// first, and only that ask looks its store up: a copy takes a page per
 // request, and a listing per page read the whole directory each time. A table
 // page goes straight to the object, which answers only a
 // table its file holds.
@@ -253,7 +253,9 @@ let copying = async (
   let space = new URL(req.url).searchParams.get('space') ?? ''
   let body = await req.text()
   let plan = planned(body)
-  if (plan && !(await listed()).some((s) => s.eid == space)) {
+  // One space looked up, not every space listed: a sweep plans each space
+  // in turn, and a listing a plan read the whole directory per space.
+  if (plan && !(space && await dir.at(space))) {
     return json(404, 'no_space', `no space is ${space || '(nothing)'}`)
   }
   // A copy of a space is one act, recorded at its plan, as graves records
