@@ -266,6 +266,7 @@ export let hashedModules = async (
           path,
           texts.get(path) ?? (await text(path))!,
           all,
+          { jsxImportSource: setup.jsxImportSource },
         ),
       ] as const
     })),

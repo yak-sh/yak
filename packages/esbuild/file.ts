@@ -31,6 +31,7 @@ let hex = (bytes: ArrayBuffer) =>
     .join('')
 
 let COMPILED = new Set(['ts', 'mts', 'cts', 'tsx', 'jsx'])
+let JSX = new Set(['tsx', 'jsx'])
 
 let sha256 = async (bytes: Uint8Array<ArrayBuffer>) =>
   hex(await crypto.subtle.digest('SHA-256', bytes))
@@ -312,7 +313,8 @@ let STATIC =
 /** What an app's script at `path` imports statically, as a release's module
  * graph names it: another of the app's `scripts` as `./<path>` from the
  * app's root, and a bare specifier as written. An address that is none of
- * the app's scripts is left out.
+ * the app's scripts is left out. A JSX file compiled with `jsxImportSource`
+ * also imports its runtime, which the compiler writes in.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -325,14 +327,24 @@ let STATIC =
  *   ),
  *   ['./lib/a.ts', 'preact'],
  * )
+ * assertEquals(
+ *   scriptLinks('a.tsx', 'let b = <b />', new Set(), {
+ *     jsxImportSource: 'preact',
+ *   }),
+ *   ['preact/jsx-runtime'],
+ * )
  * ```
  */
 export let scriptLinks = (
   path: string,
   text: string,
   scripts: ReadonlySet<string>,
+  { jsxImportSource }: FileOptions = {},
 ): string[] => {
   let out = new Set<string>()
+  if (jsxImportSource && JSX.has(kindOf(path))) {
+    out.add(`${jsxImportSource}/jsx-runtime`)
+  }
   for (let [, , spec] of text.matchAll(STATIC)) {
     if (!/^\.\.?\//.test(spec)) {
       if (!spec.startsWith('/') && !spec.includes(':')) out.add(spec)
