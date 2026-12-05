@@ -102,3 +102,13 @@ test('a screened page on a branch reads no creation stamp', () => {
     ok(cost < N, `${q}: ${cost} rows scanned for ${want}`)
   }
 })
+
+// A getter puts each eid it is asked for to the scope's screen by its id, and
+// that screen read every stamp for one entity (bug 45904d14).
+test('a screened get on a branch reads no creation stamp', () => {
+  let before = scanned()
+  let rows = side.get(['activity3'], undefined, { visibility: { entity } })
+  let cost = scanned() - before
+  equal(rows.map((b) => b.entity.eid), ['activity3'])
+  ok(cost < N, `${cost} rows scanned for 1`)
+})
