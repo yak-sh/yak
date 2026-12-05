@@ -3157,8 +3157,10 @@ export let operatorRequest = async (
   }
   if (path == '/operator/read') {
     // An id naming nothing here is answered as a missing conversation is,
-    // with the recent ones to choose from, its own words leading.
-    let summary = 'That conversation is missing.'
+    // with the recent ones to choose from, its own words leading. Another
+    // person's work reads as missing as nothing does.
+    let summary = `No operator task or conversation ${args.task} of yours ` +
+      'is in this space.'
     try {
       let read = await operatorRead(store, held, args)
       if (read) return Response.json(read)
@@ -3173,8 +3175,10 @@ export let operatorRequest = async (
         choices.join(', ')
       }. `
       : 'You have no recent tasks or conversations in this space. '
-    detail +=
-      'Call operator_read with no task to list recent work, or pass a known line ID as task.'
+    detail += 'Call operator_read with no task to list recent work, or ' +
+      'pass a known line ID as task. A task or session ID comes from ' +
+      'operator_chat or operator_run, and a helper session ID from ' +
+      'operator_helper, each in the space that call named: read it there.'
     return Response.json({
       message: `${summary}\n${detail}`,
       summary,

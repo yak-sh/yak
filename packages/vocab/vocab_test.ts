@@ -1346,6 +1346,7 @@ test('an unknown property is refused with what its component holds', () => {
         properties: {
           of: { type: 'string', ref: 'book' },
           title: { type: 'string' },
+          count: { type: 'number' },
         },
       },
       speech: {
@@ -1383,6 +1384,13 @@ test('an unknown property is refused with what its component holds', () => {
       'membership, so .book.<prop>=a,b,c equals any of a, b and c; book has ' +
       'title (string)',
   )
+  // a directive is said as its own clause, not as another component's property
+  let count = assertThrows(() => w.aim('book.count'), Unknown)
+  assertStringIncludes(
+    count.message,
+    'count is a directive, not a property: .book .count',
+  )
+  assert(!count.message.includes('loan.count'))
   assertEquals(
     unknownProps(w, 'book', ['titles']),
     'unknown property: book.titles (closest declared: book.title) — book has ' +

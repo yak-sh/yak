@@ -146,7 +146,7 @@ export let chat = async (
     session,
     text: ENDED.has(status)
       ? replyOf(mine, NAMING).text
-      : `The Operator is still working. Use operator_read with task ${task} to read its progress and answer.`,
+      : `The Operator is still working. Use operator_read with space ${space.slug} and task ${task} to read its progress and answer.`,
     status,
     cost: mine.reduce(
       (sum, b) => sum + Number(comp(b, 'cost')?.dollars ?? 0),

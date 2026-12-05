@@ -196,18 +196,29 @@ export let selector = (css: string): string =>
   css.replace(/^text=(.+)$/s, '::-p-text($1)')
     .replace(/(?<!:):(?:has-)?text\(/g, '::-p-text(')
 
-/** The interaction steps accepted by an app preview. */
+/** The interaction steps accepted by an app preview. A step it cannot read
+ * is refused with the actions there are.
+ *
+ * ```ts
+ * import { assertThrows } from '@std/assert'
+ * import { previewSteps } from '@yaks/platform/browser-visit'
+ * assertThrows(
+ *   () => previewSteps([{ click: '#go' }]),
+ *   Error,
+ *   'Invalid action in steps[0]: a step is {tap: selector}, ',
+ * )
+ * ```
+ */
 export let previewSteps = (value: unknown): Step[] => {
   if (value == null) return []
   let refused = (sent: unknown, at = 'steps') =>
     new CallError(
       'arguments',
-      `Invalid action in ${at}.`,
-      `Received ${String(JSON.stringify(sent)).slice(0, 200)} for ${at}. ` +
-        PREVIEW_STEPS_HELP + ' Each step takes {tap: selector}, ' +
+      `Invalid action in ${at}: a step is {tap: selector}, ` +
         '{type: text, into?: selector}, {press: key}, ' +
-        '{history: "back" | "forward"}, or {wait: milliseconds}. ' +
-        PREVIEW_WAIT_HELP,
+        '{history: "back" | "forward"}, or {wait: milliseconds}.',
+      `Received ${String(JSON.stringify(sent)).slice(0, 200)} for ${at}. ` +
+        PREVIEW_STEPS_HELP + ' ' + PREVIEW_WAIT_HELP,
     )
   if (!Array.isArray(value)) throw refused(value)
   if (value.length > PREVIEW_STEPS) {

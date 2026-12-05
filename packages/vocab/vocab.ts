@@ -817,6 +817,28 @@ let OPERATORS: Record<string, (path: string) => string> = {
 }
 OPERATORS.contains = (p) => OPERATORS.like(p).replace('no like', 'no contains')
 
+// The directives (@yaks/query README, Directives) a caller puts after a
+// component as if they were its properties (`.recipe.count`), each said as
+// its own clause after that component's filter. A component may declare a
+// property of the same name, so these refuse only where it does not.
+let DIRECTIVES: Record<string, (comp: string) => string> = {
+  count: (c) =>
+    `count is a directive, not a property: .${c} .count counts the ` +
+    `entities with ${c}`,
+  distinct: (c) =>
+    `distinct is a directive, not a property: .${c} .distinct=${c}.<prop> ` +
+    'lists the values a property holds',
+  tally: (c) =>
+    `tally is a directive, not a property: .${c} .tally=${c}.<prop> counts ` +
+    'each value a property holds',
+  order: (c) =>
+    `order is a directive, not a property: .${c} .order=${c}.<prop> sorts ` +
+    'by it',
+  limit: (c) =>
+    `limit is a directive, not a property: .${c} .limit=10 answers the ` +
+    'first ten',
+}
+
 // The words a template writes in place of names (`.comp.prop=value`), which a
 // caller copies as written.
 let PLACEHOLDERS = new Set(['comp', 'component', 'prop', 'property'])
@@ -1058,8 +1080,15 @@ export let unknownProps = (
   // component's description gives a better query, as with alias.name. A name
   // many components declare (`name`) says nothing about this one, so only a
   // rare one is offered.
+  // An operator word put after a component (`.task.in=a,b`), or a
+  // directive (`.recipe.count`).
+  let ops = props.flatMap((p) => {
+    let op = OPERATORS[p.toLowerCase()]
+    let directive = DIRECTIVES[p.toLowerCase()]
+    return op ? [op(`${comp}.<prop>`)] : directive ? [directive(comp)] : []
+  })
   let elsewhere = !tail || near.length || named.length || reached.length ||
-      through.length
+      through.length || ops.length
     ? []
     : props.flatMap((p) => {
       if (p == TITLE && comp != 'doc' && v.prop('doc', TITLE)) {
@@ -1075,11 +1104,6 @@ export let unknownProps = (
         ? [`Try ${paths.join(' or ')}`]
         : []
     })
-  // An operator word put after a component (`.task.in=a,b`).
-  let ops = props.flatMap((p) => {
-    let op = OPERATORS[p.toLowerCase()]
-    return op ? [op(`${comp}.<prop>`)] : []
-  })
   let exact = reached.length ? [`Try ${reached.join(' or ')}`] : elsewhere
   let fallback =
     tail && !near.length && !exact.length && !named.length && !through.length &&

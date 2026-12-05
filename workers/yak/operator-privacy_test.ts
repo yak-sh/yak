@@ -109,14 +109,25 @@ let read = async (
   return { status: response.status, body: await response.json() }
 }
 
+// operator_read's answer for `task`, the id it echoes back set aside: another
+// person's work and nothing at all read alike.
+let miss = async (person: string, task: string) =>
+  JSON.stringify(await read(person, 'read', { task })).replaceAll(task, '<id>')
+
 test('operator_read offers readable conversation IDs on a miss', async () => {
   let missed = await read(ada, 'read', { task: unknown })
   assertEquals(missed.status, 404)
   assertStringIncludes(missed.body.message, root)
+  // it names the id it looked for, and which calls give an id
+  assertEquals(
+    missed.body.summary,
+    `No operator task or conversation ${unknown} of yours is in this space.`,
+  )
+  assertStringIncludes(missed.body.detail, 'operator_chat or operator_run')
   assertEquals((await read(ada, 'read', { task: root })).status, 200)
   let foreign = await read(bea, 'read', { task: root })
-  assertEquals(foreign, await read(bea, 'read', { task: unknown }))
-  assertEquals(foreign.body.message.includes(root), false)
+  assertEquals(await miss(bea, root), await miss(bea, unknown))
+  assertEquals(foreign.body.detail.includes(root), false)
   assertStringIncludes(foreign.body.message, 'no recent tasks or conversations')
 })
 
@@ -184,10 +195,7 @@ test('request and transcript doors hide other people’s requests and tasks', as
     tasks: [],
     conversations: [],
   })
-  assertEquals(
-    await read(bea, 'read', { task }),
-    await read(bea, 'read', { task: unknown }),
-  )
+  assertEquals(await miss(bea, task), await miss(bea, unknown))
   let own = await read(ada, 'read', { task })
   assertStringIncludes(JSON.stringify(own.body.entries), secret)
   for (let path of ['stop', 'run']) {

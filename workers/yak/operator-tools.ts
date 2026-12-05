@@ -39,7 +39,11 @@ let ask = async (
       if (found) return ({ space } = found).value
     }
     if (status == 404 && !write && summary && detail) {
-      throw new CallError('missing', summary, detail)
+      let looked = args.space == null && args.task
+        ? `Looked in ${space.slug}, the space this call defaulted to, and ` +
+          'in every other space you write in. '
+        : `Looked in ${space.slug}. `
+      throw new CallError('missing', summary, looked + detail)
     }
     throw status < 500 ? rejected(status, message) : error
   }) as Record<string, unknown>

@@ -340,6 +340,11 @@ export let notMember = async (
       JSON.stringify({ space: space.slug, app: app.slug })
     )
     : []
+  // Whose identity the call carried, said to its caller: a client signed in
+  // with another account than the one holding the seat (a box agent's
+  // default checks account, a connector on a second Google account) learns
+  // which one to switch from. A caller is told only their own address.
+  let as = ctx.person ? await ctx.dir.emailAt(ctx.person) : null
   let read = fileAdvice && broad && await admin(ctx)
     ? `This call lists the app’s files for a platform admin.\napp_files ${
       JSON.stringify({ space: space.slug, app: target, op: 'list' })
@@ -353,7 +358,9 @@ export let notMember = async (
         ? `Retry with ${choices.sort().join(' or ')} as the target. `
         : '') +
       `${await yours(ctx, seats, fileAdvice)} ` +
-      'If you have access through another account, reconnect with that account. ' +
+      (as ? `This call was made as ${as}. ` : '') +
+      'If you have access through another account, make the call as that ' +
+      "account: reconnect with it, or name it with the yak CLI's --as. " +
       `To get access to ${space.slug}, ask an owner to invite you with member_add ` +
       JSON.stringify({
         space: space.slug,

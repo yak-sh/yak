@@ -470,7 +470,8 @@ test('the platform admin trashes and restores an app without a seat', async () =
     })
     await owner.tool('app_deploy', at)
     let admin = connector(k, k.owner.cookie)
-    let stranger = connector(k, (await k.account()).cookie)
+    let outsider = await k.account()
+    let stranger = connector(k, outsider.cookie)
     let directory = meta(k)
     let [parent] = await directory.query(`.space.slug=${space}`)
     let [held] = await directory.query(
@@ -488,7 +489,13 @@ test('the platform admin trashes and restores an app without a seat', async () =
       `not a member of ${space}`,
     )
     assertStringIncludes(access.message, 'app_list()')
-    assertStringIncludes(access.message, 'reconnect with that account')
+    // It names the account the call carried, so a client signed in as
+    // another (a box agent's checks account) knows which to switch from.
+    assertStringIncludes(
+      access.message,
+      `This call was made as ${outsider.email}.`,
+    )
+    assertStringIncludes(access.message, "the yak CLI's --as")
 
     // Neither reversible act grants anything to a non-admin non-member.
     await assertRejects(
