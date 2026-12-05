@@ -56,12 +56,20 @@ let before = async <T>(
   }
 }
 
+/** A caller's deadline passing before D1 answered. D1 cannot cancel the call,
+ * so it may still have run. */
+export class Expired extends Error {
+  constructor() {
+    super('D1 operation exceeded its deadline')
+  }
+}
+
 export let retry = async <T>(
   send: () => Promise<T>,
   until?: number,
   clock: Clock = system,
 ): Promise<T> => {
-  let last: unknown = new Error('D1 operation exceeded its deadline')
+  let last: unknown = new Expired()
   for (let attempt = 0;; attempt++) {
     try {
       return await (until == null ? send() : before(send, until, clock, last))

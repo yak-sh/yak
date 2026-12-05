@@ -37,9 +37,9 @@ import {
   table,
   val,
 } from '@yaks/sql'
-import { type Clock, locks, system } from '@yaks/fp'
+import { type Clock, locks, sleep, system } from '@yaks/fp'
 import { access, type D1Like, type Prepared } from './d1.ts'
-import { retryFor } from './retry.ts'
+import { Expired, retryFor, transient } from './retry.ts'
 
 /** What a vault keeps for one secret — @yaks/secrets' `Sealed`, by shape. */
 export type Sealed = {
@@ -249,9 +249,10 @@ export let d1Vault = <S extends Prepared<S>>(
   let io = access(db, undefined, clock)
   // Keep only completed setup. An invocation cancelled during D1's batch
   // can leave its promise pending forever. Concurrent setup uses ifNot.
-  let setup = async (until?: number) => {
+  // Making the tables is once per isolate, so no caller's deadline bounds it.
+  let setup = async () => {
     if (ready) return
-    await io.batch(SCHEMA, until)
+    await io.batch(SCHEMA)
     ready = true
   }
   let read = async (s: Stmt, until?: number) => {
@@ -264,7 +265,7 @@ export let d1Vault = <S extends Prepared<S>>(
       // A cold reader normally finds the tables already on disk. Only an
       // uninitialized database needs schema work before answering a read.
       if (initialized || !missingTable.test(String(e))) throw e
-      await setup(until)
+      await setup()
       return await send()
     }
   }
@@ -274,7 +275,7 @@ export let d1Vault = <S extends Prepared<S>>(
   ): Promise<Record<string, string>[]> => {
     try {
       if (!Array.isArray(s) && s.t == 'select') return await read(s, until)
-      await setup(until)
+      await setup()
       if (Array.isArray(s)) {
         await io.batch(s, until)
         return []
@@ -450,18 +451,27 @@ export let d1Vault = <S extends Prepared<S>>(
     },
     lock: (eid, fn) =>
       held(eid, async () => {
+        // The tables first, so the lease and each ask start once they stand.
+        await setup()
         let me = crypto.randomUUID()
         let until = clock.now() + LEASE
+        let failed: unknown
         for (let wait = 5;; wait = Math.min(wait * 2, 500)) {
           let now = clock.now()
-          if (now >= until) throw new Error(`${eid} is locked elsewhere`)
-          if (
-            (await run(
-              take(eid, me, now + LEASE, now),
-              Math.min(until, now + retryFor),
-            )).length
-          ) break
-          await new Promise((r) => setTimeout(r, wait))
+          if (now >= until) {
+            throw failed ?? new Error(`${eid} is locked elsewhere`)
+          }
+          // A resent ask is won again by its own holder, so one D1 did not
+          // answer in time is asked again within the lease.
+          try {
+            let ask = take(eid, me, now + LEASE, now)
+            if ((await run(ask, Math.min(until, now + retryFor))).length) break
+            failed = undefined
+          } catch (e) {
+            if (!(e instanceof Expired) && !transient(e)) throw e
+            failed = e
+          }
+          await sleep(wait, undefined, clock)
         }
         try {
           return await fn()

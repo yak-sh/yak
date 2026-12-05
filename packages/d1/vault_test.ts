@@ -18,6 +18,7 @@ import {
   type Vault,
 } from '@yaks/secrets'
 import { loadVocab } from '@yaks/vocab'
+import { sleep } from '@yaks/fp'
 import { provisionalDoc } from '@yaks/effects'
 import { col, select, table } from '@yaks/sql'
 import { prepare } from './d1.ts'
@@ -86,7 +87,7 @@ test('a cold credential snapshot reads selected keys in one trip and isolates ba
         batches++
         return db.batch(statements)
       },
-    }, () => reads++),
+    }, () => void reads++),
     k,
   )
   let snapshot = await reveals(cold, ['known', 'unreadable', 'absent'])
@@ -157,6 +158,34 @@ test('a lease held by another isolate is waited for', async () => {
   await two.lock('x', () => Promise.resolve(void order.push('two')))
   await first
   assertEquals(order, ['one in', 'one out', 'two'])
+})
+
+test('a lock waits out D1 answering late, for its tables and then its ask', async () => {
+  let time = clock()
+  let db = d1()
+  let late = (ms: number) => sleep(ms, undefined, time)
+  let asks = 0
+  // A cold isolate: the tables take 3 s, past an ask's own window, and the
+  // first ask is never answered.
+  let slow = interceptAll(
+    {
+      ...db,
+      batch: async (s) => (await late(3_000), await db.batch(s)),
+    },
+    (sql) =>
+      /^insert into "yak_vault_lock"/.test(sql) && !asks++
+        ? new Promise<void>(() => {})
+        : undefined,
+  )
+  let ran = false
+  let held = d1Vault(slow, key(), time).lock('x', () => {
+    ran = true
+    return Promise.resolve()
+  })
+  for (let span of [3_000, 2_000, 5]) await time.advance(span)
+  await held
+  assert(ran)
+  assertEquals(asks, 2)
 })
 
 let lost = () =>
