@@ -80,6 +80,11 @@ let versioned = (
   assets: Assets = {},
 ) => {
   let { path, url } = found
+  // A pack's file is served at the app's root, under its own name.
+  let pack = assets[IMPORTS]?.pack
+  if (pack && Object.hasOwn(pack.files, decoded(path))) {
+    return `${mount}${path}?v=${pack.files[decoded(path)]}${url.hash}`
+  }
   let asset = Object.hasOwn(assets, decoded(path)) && assets[decoded(path)]
   // A compiled module loads at its own path, so what it imports as written
   // resolves beside it, and the page's map names each (`imported`), unless

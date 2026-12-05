@@ -1,5 +1,5 @@
 import { equal, ok, test } from '@yaks/testing'
-import { assetMaps, withPack } from './asset-url.ts'
+import { assetMaps, assetUrl, withPack } from './asset-url.ts'
 import { type Assets, IMPORTS } from './fingerprint.ts'
 
 let P = 'https://yaks.app/__m/p.js'
@@ -40,6 +40,29 @@ test('a packed page loads its pack, its chunks and its packages, and none of its
   let preloads = [...html.matchAll(/modulepreload" href="([^"]+)"/g)]
     .map(([, href]) => href)
   equal(preloads, ['/box/chunk-x.js?v=c', P])
+})
+
+test("a page's reference to a pack's file stays at the app's root", () => {
+  let packed = withPack(assets, {
+    entries: { 'main.ts': 'pack-0.js' },
+    files: { 'pack-0.js': 'e', 'chunk-x.js': 'c' },
+    links: { 'pack-0.js': ['./chunk-x.js'], 'chunk-x.js': [] },
+  })
+  let at = (ref: string) =>
+    assetUrl(
+      ref,
+      '/box/',
+      '/box/',
+      'r',
+      () => false,
+      '/box/',
+      () => true,
+      packed,
+    )
+  equal(
+    [at('/box/chunk-x.js?v=c'), at('./main.ts')],
+    ['/box/chunk-x.js?v=c', '/box/pack-0.js?v=e'],
+  )
 })
 
 test('a pack refused, or none, leaves the page on its modules', () => {
