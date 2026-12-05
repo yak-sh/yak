@@ -79,9 +79,10 @@ import {
   sitemapPath,
   sitemapResponse,
 } from '@yaks/platform/files'
-import { assetAtPage } from '@yaks/platform/kept'
+import { assetAtPage, moduleAt } from '@yaks/platform/kept'
+import { moduleNamed, moduleServed } from '@yaks/platform/app-file'
 import { guidePage, styleGuideRead } from '@yaks/platform/app-style-guide'
-import { CLEAN_PAGE, fileBytes, prefixOf } from './files.ts'
+import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
@@ -1798,6 +1799,13 @@ let serve = async (
   }
   if (!app) return privateResponse(cors(previewWaiting(req, true)))
   signal?.throwIfAborted()
+  // A script the page loads by its compiled module's name (the draft's
+  // modules, as its release will serve them: esbuild.ts `hashedRelease`).
+  let named = moduleNamed(req, path)
+  if (named) {
+    let got = await filesDoor(env).fetch(new Request(moduleAt(named)))
+    return privateResponse(await moduleServed(req, got, false) ?? no())
+  }
   let asset = assetAtPage(req, path)
   let internal = bearing(req)
   let guide = !internal && styleGuideRead(req.method, path)
@@ -1866,7 +1874,7 @@ let serve = async (
       await res.text(),
       mount,
       mount,
-      { ...app, source: null },
+      app,
       // The preview is walled (`privateResponse`), so the browser's own
       // storage throws in it; the page gets the platform's, as a sandboxed
       // app's does, kept in the preview's own store.
@@ -1879,6 +1887,7 @@ let serve = async (
       undefined,
       app.source,
       internal ? undefined : partialsFor(env, space, app),
+      true,
     )
     // The URL already grants this preview. Its opaque-origin document
     // reads the same HTML with no credentials when a draft write arrives.

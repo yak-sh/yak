@@ -232,6 +232,10 @@ export let weavePage = async (
   hostedVersion?: string,
   linkSource = app.source,
   readPartial?: ReadPartial,
+  // Only the release's compiled modules move to their names: a draft's
+  // preview serves its scripts by name and its other files at their own
+  // paths, never below `api/assets/`, which its link has no door for.
+  modulesOnly = false,
 ) => {
   if (readPartial && /data-include/i.test(original)) {
     original = await included(new Response(original), readPartial).text()
@@ -244,6 +248,7 @@ export let weavePage = async (
     base,
     await env.releaseAssets(app.source),
   )
+  let holds = modulesOnly ? (path: string) => !!assets[path]?.module : undefined
   let links = /\.html/i.test(original)
     ? await env.pageLinks(
       linkSource,
@@ -260,7 +265,7 @@ export let weavePage = async (
       bare,
       app.source,
       base,
-      undefined,
+      holds,
       assets,
       env.client(),
     ),
@@ -273,7 +278,7 @@ export let weavePage = async (
   let page = copyPage(
     hasBase(original)
       ? html
-      : released(html, at, bare, app.source, base, undefined, assets),
+      : released(html, at, bare, app.source, base, holds, assets),
     copy,
     address,
     app.version ?? undefined,

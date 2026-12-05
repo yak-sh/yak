@@ -95,3 +95,33 @@ test('a space releasing modules previews its draft as modules, asking the compil
   await agent.tool('app_deploy', at)
   equal(asked, [])
 })
+
+test('a draft preview in a space releasing modules loads its TypeScript page script compiled', async () => {
+  let k = await fresh({ HASHED_MODULES_SPACES: '*', ESBUILD: compiler() })
+  let agent = connector(k, k.owner.cookie)
+  let at = { space: k.owner.name, app: 'kit' }
+  await agent.tool('app_new', { space: at.space, slug: at.app, title: 'Kit' })
+  await agent.tool('app_files', {
+    ...at,
+    files: [
+      {
+        path: 'index.html',
+        content: '<script type="module" src="./main.tsx"></script>',
+      },
+      { path: 'main.tsx', content: 'let n: number = 1\nconsole.log(n)' },
+    ],
+  })
+  let preview = await agent.answer('app_preview', { ...at, screenshot: false })
+  let link = new URL(String(preview.value?.url))
+  let page = await (await k.at(link.host, link.pathname)).text()
+  let src = /<script type="module" src="([^"]*main\.tsx\?v=[a-f0-9]{64})"/
+    .exec(page)?.[1]
+  equal(typeof src, 'string', page)
+  let script = await k.at(
+    link.host,
+    new URL(src!, link).pathname + new URL(src!, link).search,
+  )
+  equal(script.headers.get('content-type'), 'text/javascript; charset=utf-8')
+  equal((await script.text()).includes(': number'), false)
+  await k.stop()
+})

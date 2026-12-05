@@ -54,6 +54,43 @@ let MODULE = /^[a-f0-9]{64}$/
 export let moduleAddress = (path: string, name: string): string =>
   `${path}?v=${name}`
 
+/** The compiled module a request for a script names in its `?v=`
+ * (`moduleAddress`), or null where it names none. */
+/// moduleNamed(new Request('https://a.invalid/x/main.tsx?v=' + 'a'.repeat(64)), '/main.tsx') -> 'a'.repeat(64)
+/// moduleNamed(new Request('https://a.invalid/x/main.tsx'), '/main.tsx') -> null
+/// moduleNamed(new Request('https://a.invalid/x/a.css?v=' + 'a'.repeat(64)), '/a.css') -> null
+export let moduleNamed = (req: Request, path: string): string | null => {
+  let decoded = decodedPath(path)
+  let named = new URL(req.url).searchParams.get('v') ?? ''
+  return decoded != null && MODULE.test(named) && fence.script.test(decoded) &&
+      (req.method == 'GET' || req.method == 'HEAD')
+    ? named
+    : null
+}
+
+/** A compiled module as a browser loads it, from what Files answered for its
+ * name (@yaks/platform/kept `moduleAt`): JavaScript, kept for good, privately
+ * unless the app's files are `shared`. Null where Files holds none. */
+export let moduleServed = async (
+  req: Request,
+  got: Response,
+  shared: boolean,
+): Promise<Response | null> => {
+  if (got.status != 200) {
+    await got.body?.cancel()
+    return null
+  }
+  return new Response(req.method == 'HEAD' ? null : got.body, {
+    headers: {
+      'content-type': 'text/javascript; charset=utf-8',
+      'cache-control': shared
+        ? 'public, max-age=31536000, immutable'
+        : 'private, max-age=31536000, immutable',
+      'x-content-type-options': 'nosniff',
+    },
+  })
+}
+
 export let pageTag = async (page: string) =>
   `W/"${(await digest(page)).slice(0, 32)}"`
 
@@ -183,25 +220,10 @@ export let appFile = async (
 ) => {
   let decoded = decodedPath(path)
   if (decoded == null || fence.inside(decoded)) return missing()
-  let named = new URL(req.url).searchParams.get('v') ?? ''
-  if (
-    module && MODULE.test(named) && fence.script.test(decoded) &&
-    (req.method == 'GET' || req.method == 'HEAD')
-  ) {
-    let got = await c.time('module', () => module(named))
-    if (got.status != 200) {
-      await got.body?.cancel()
-      return missing()
-    }
-    return new Response(req.method == 'HEAD' ? null : got.body, {
-      headers: {
-        'content-type': 'text/javascript; charset=utf-8',
-        'cache-control': shared
-          ? 'public, max-age=31536000, immutable'
-          : 'private, max-age=31536000, immutable',
-        'x-content-type-options': 'nosniff',
-      },
-    })
+  let named = module && moduleNamed(req, path)
+  if (named) {
+    let got = await c.time('module', () => module!(named))
+    return await moduleServed(req, got, shared) ?? missing()
   }
   // Asked beside the page's bytes, not before them: no page waits on it.
   let gone = fence.page(path) ? redirected(req, read, cache, decoded, at) : null
