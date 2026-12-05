@@ -43,7 +43,7 @@
   margin-inline-start: var(--composer-gap);
 }
 /* The field and the files held to send, inside one edge drawn as a field's,
-   the files along its bottom; the field in it is bare (`mod: 'bare'`). */
+   the files along its bottom; the field in it is bare (`Composer.Bare`). */
 .Composer_Well {
   box-sizing: border-box;
   display: grid;

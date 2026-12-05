@@ -10,7 +10,8 @@
  * `Composer.Attach` before the field where one is needed: `[+] [field]
  * [Send]`. Files held to send sit inside the field's edge, along its bottom:
  * the field and what it holds are one `Composer.Well`, drawn as a field is,
- * and the field in it is bare (`mod: 'bare'`), the well being its box.
+ * and the field in it is `Composer.Bare`, a field with no box of its own
+ * (`Field-bare`), the well being its box.
  * Anything else before the field (who the words go to) runs the row's width
  * above it, and anything after its action (what came of sending) below it.
  * The field on one line, the choice and each press stand one height, so the
@@ -47,6 +48,7 @@ let Gather: Part = ({ over, ...p }) =>
 let Send: Part = (p) => h(Button, { ...p, mod: p.mod ?? 'go' })
 let Choice: Part = ({ as: _as, ...p }) => h(Field, { ...p, choose: true })
 let Voice: Part = (p) => h(Button, { ...p, mod: 'quiet' })
+let Bare = (p: FieldProps) => h(Field, { ...p, mod: 'bare' })
 let Attach: Part = ({ children, ...p }) =>
   h('label', p, h(Icon, { of: paperclip }), children)
 
@@ -69,7 +71,10 @@ export let Composer:
     | 'Choice',
     Part
   >
-  & { Field: FunctionComponent<FieldProps> } = Object.assign(
+  & {
+    Field: FunctionComponent<FieldProps>
+    Bare: FunctionComponent<FieldProps>
+  } = Object.assign(
     block(Gather, 'Composer', {
       Form,
       Figure: 'img',
@@ -87,6 +92,7 @@ export let Composer:
     }),
     {
       Field: el(Field, 'Composer_Field'),
+      Bare: el(Bare, 'Composer_Field'),
     },
   )
 /** What this part presents. */
@@ -156,8 +162,7 @@ export let specimens = (): Specimen[] => [
       h(
         Composer.Well,
         {},
-        h(Composer.Field, {
-          mod: 'bare',
+        h(Composer.Bare, {
           lines: true,
           placeholder: 'Message Elihu about Hollow Dice…',
         }),
