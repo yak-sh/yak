@@ -1,26 +1,30 @@
 {
   "name": "@yaks/threads",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
     "./worker": "./worker.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./worker": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./worker": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Threads serving a graph's roles, by their own connection or over a MessagePort to the graph that owns the data.",
   "dependencies": {
-    "@yaks/effects": "0.2.33",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/sync": "0.2.24",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/effects": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/sync": "0.2.34",
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
-    "@yaks/ram": "0.2.24",
-    "@yaks/testing": "0.2.30"
+    "@yaks/ram": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

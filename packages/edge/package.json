@@ -1,6 +1,6 @@
 {
   "name": "@yaks/edge",
-  "version": "0.2.24",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -8,23 +8,29 @@
     "./graph": "./graph.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"],
-    "./graph": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./graph": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Creates directed links as graph entities with content-derived eids, validates writes, and follows links through storage reads and SQL queries.",
   "dependencies": {
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/query": "0.2.32",
-    "@yaks/sql": "0.2.30",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/sql": "0.2.34",
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/ram": "0.2.24",
-    "@yaks/sqlite": "0.2.30",
-    "@yaks/testing": "0.2.30"
+    "@yaks/ram": "0.2.34",
+    "@yaks/sqlite": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

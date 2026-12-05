@@ -1,6 +1,6 @@
 {
   "name": "@yaks/stage",
-  "version": "0.2.30",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -20,21 +20,51 @@
     "./scene": "./scene.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./pace": ["browser"],
-    "./aim": ["browser"],
-    "./cam": ["browser"],
-    "./render": ["browser"],
-    "./halo": ["browser"],
-    "./flames": ["browser"],
-    "./instances": ["browser"],
-    "./ears": ["browser"],
-    "./bus": ["browser"],
-    "./sound": ["browser"],
-    "./samples": ["browser"],
-    "./fx": ["browser"],
-    "./air": ["browser"],
-    "./scene": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./pace": [
+      "browser"
+    ],
+    "./aim": [
+      "browser"
+    ],
+    "./cam": [
+      "browser"
+    ],
+    "./render": [
+      "browser"
+    ],
+    "./halo": [
+      "browser"
+    ],
+    "./flames": [
+      "browser"
+    ],
+    "./instances": [
+      "browser"
+    ],
+    "./ears": [
+      "browser"
+    ],
+    "./bus": [
+      "browser"
+    ],
+    "./sound": [
+      "browser"
+    ],
+    "./samples": [
+      "browser"
+    ],
+    "./fx": [
+      "browser"
+    ],
+    "./air": [
+      "browser"
+    ],
+    "./scene": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Three.js scenes, effects, instancing, orbit cameras, picking and positional sound over caller-supplied values.",
@@ -44,6 +74,6 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.30"
+    "@yaks/testing": "0.2.34"
   }
 }

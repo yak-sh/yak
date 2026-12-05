@@ -1,13 +1,15 @@
 {
   "name": "@yaks/model2vec",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
     "./graph": "./graph.ts"
   },
   "runs": {
-    ".": ["browser"]
+    ".": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Embeds text in-process with a Model2Vec static model: a token table read from the Hugging Face hub, averaged per text, in about a millisecond, with no native code.",
@@ -16,6 +18,6 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.30"
+    "@yaks/testing": "0.2.34"
   }
 }

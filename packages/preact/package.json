@@ -1,6 +1,6 @@
 {
   "name": "@yaks/preact",
-  "version": "0.2.24",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -10,26 +10,32 @@
     "./test-utils": "./test-utils.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./host": ["browser"],
-    "./draw": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./host": [
+      "browser"
+    ],
+    "./draw": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Renders registry-selected views with Preact and binds them to an entity store with subscriptions scoped to mounted components.",
   "dependencies": {
-    "@yaks/process": "0.2.28",
-    "@yaks/query": "0.2.32",
-    "@yaks/render": "0.2.24",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/process": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/render": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "preact": "10.29.7",
     "sucrase": "3.35.1"
   },
   "devDependencies": {
     "@preact/signals": "2.9.4",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/client": "0.2.24",
-    "@yaks/file": "0.2.28",
-    "@yaks/testing": "0.2.30",
+    "@yaks/client": "0.2.34",
+    "@yaks/file": "0.2.34",
+    "@yaks/testing": "0.2.34",
     "linkedom": "^0.18.12"
   },
   "yaksRenderer": {

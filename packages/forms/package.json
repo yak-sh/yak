@@ -12,37 +12,43 @@
     "./routes": "./routes.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"],
-    "./fill": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./fill": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
-  "description": "Form, question and registration rows, with pure functions for the next question, missing required answers and sign-up availability, the rules a registration is accepted by and the letters a completed one owes, and the door a page\u2019s form is shown and sent at.",
+  "description": "Form, question and registration rows, with pure functions for the next question, missing required answers and sign-up availability, the rules a registration is accepted by and the letters a completed one owes, and the door a page’s form is shown and sent at.",
   "dependencies": {
-    "@yaks/api": "0.2.29",
-    "@yaks/effects": "0.2.33",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/phone": "0.2.30",
-    "@yaks/ui": "0.2.30",
-    "@yaks/ux": "0.2.23",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/api": "0.2.34",
+    "@yaks/effects": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/phone": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/ux": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "preact": "10.29.7"
   },
   "devDependencies": {
-    "@yaks/doc": "0.2.24",
-    "@yaks/durable-object": "0.2.28",
-    "@yaks/kernel": "0.2.28",
-    "@yaks/mail": "0.2.23",
-    "@yaks/member": "0.2.25",
-    "@yaks/ram": "0.2.24",
-    "@yaks/testing": "0.2.30",
-    "@yaks/client": "0.2.24",
-    "@yaks/draft": "0.2.24",
-    "@yaks/tui": "0.2.24",
+    "@yaks/doc": "0.2.34",
+    "@yaks/durable-object": "0.2.34",
+    "@yaks/kernel": "0.2.34",
+    "@yaks/mail": "0.2.34",
+    "@yaks/member": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/testing": "0.2.34",
+    "@yaks/client": "0.2.34",
+    "@yaks/draft": "0.2.34",
+    "@yaks/tui": "0.2.34",
     "linkedom": "^0.18.12",
     "react": "19.3.0",
-    "@yaks/react": "0.2.33",
+    "@yaks/react": "0.2.34",
     "jsdom": "^26.1.0"
   },
   "peerDependencies": {

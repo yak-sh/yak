@@ -1,24 +1,26 @@
 {
   "name": "@yaks/ram",
-  "version": "0.2.24",
+  "version": "0.2.34",
   "type": "module",
   "exports": "./mod.ts",
   "runs": {
-    ".": ["browser"]
+    ".": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Synchronous in-memory graph storage over a Map of bundles, with queries evaluated by @yaks/match.",
   "dependencies": {
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/match": "0.2.30",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/match": "0.2.34",
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/query": "0.2.32",
-    "@yaks/sql": "0.2.30",
-    "@yaks/sqlite": "0.2.30",
-    "@yaks/testing": "0.2.30"
+    "@yaks/query": "0.2.34",
+    "@yaks/sql": "0.2.34",
+    "@yaks/sqlite": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

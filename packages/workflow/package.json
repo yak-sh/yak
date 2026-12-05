@@ -12,43 +12,53 @@
     "./effects": "./effects.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./queue": ["browser"],
-    "./work": ["browser"],
-    "./vocab": ["browser"],
-    "./views": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./queue": [
+      "browser"
+    ],
+    "./work": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./views": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Steps stored as rows, run in a write, after it commits or when a wake fires; workflows of steps, the cases moving through them, and which step made each row.",
   "dependencies": {
-    "@yaks/effects": "0.2.33",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/inspect": "0.2.30",
-    "@yaks/query": "0.2.32",
-    "@yaks/ui": "0.2.30",
-    "@yaks/ux": "0.2.23",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/effects": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/inspect": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/ux": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "preact": "10.29.7"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/doc": "0.2.24",
-    "@yaks/edge": "0.2.24",
-    "@yaks/journal": "0.2.30",
-    "@yaks/kernel": "0.2.28",
-    "@yaks/provenance": "0.2.28",
-    "@yaks/ram": "0.2.24",
-    "@yaks/render": "0.2.24",
-    "@yaks/sqlite": "0.2.30",
-    "@yaks/testing": "0.2.30",
-    "@yaks/tools": "0.2.30",
-    "@yaks/tui": "0.2.24",
-    "@yaks/wake": "0.2.24",
+    "@yaks/doc": "0.2.34",
+    "@yaks/edge": "0.2.34",
+    "@yaks/journal": "0.2.34",
+    "@yaks/kernel": "0.2.34",
+    "@yaks/provenance": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/render": "0.2.34",
+    "@yaks/sqlite": "0.2.34",
+    "@yaks/testing": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/tui": "0.2.34",
+    "@yaks/wake": "0.2.34",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",
-    "@yaks/react": "0.2.33"
+    "@yaks/react": "0.2.34"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

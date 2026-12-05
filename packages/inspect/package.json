@@ -1,6 +1,6 @@
 {
   "name": "@yaks/inspect",
-  "version": "0.2.30",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -8,40 +8,46 @@
     "./front": "./front.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./views": ["browser"],
-    "./front": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./views": [
+      "browser"
+    ],
+    "./front": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Inspect views: graph entities, vocabulary components, packages, properties, query rows and the map, drawn through the host’s shared renderer registry.",
   "dependencies": {
-    "@yaks/edge": "0.2.24",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/markdown": "0.2.30",
-    "@yaks/query": "0.2.32",
-    "@yaks/render": "0.2.24",
-    "@yaks/tui": "0.2.24",
-    "@yaks/ui": "0.2.30",
-    "@yaks/ux": "0.2.23",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/edge": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/markdown": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/render": "0.2.34",
+    "@yaks/tui": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/ux": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "preact": "10.29.7",
     "@preact/signals-core": "1.14.5"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/client": "0.2.24",
-    "@yaks/draft": "0.2.24",
-    "@yaks/filter": "0.2.23",
-    "@yaks/match": "0.2.30",
-    "@yaks/ram": "0.2.24",
-    "@yaks/testing": "0.2.30",
+    "@yaks/client": "0.2.34",
+    "@yaks/draft": "0.2.34",
+    "@yaks/filter": "0.2.34",
+    "@yaks/match": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/testing": "0.2.34",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",
     "@preact/signals": "2.9.4",
     "react-dom": "19.3.0",
-    "@yaks/react": "0.2.33"
+    "@yaks/react": "0.2.34"
   },
   "peerDependencies": {
     "react": "^18.3.0 || ^19.0.0"

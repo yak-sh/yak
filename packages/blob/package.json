@@ -1,6 +1,6 @@
 {
   "name": "@yaks/blob",
-  "version": "0.2.30",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -21,27 +21,33 @@
     "./browser": "./browser.ts"
   },
   "runs": {
-    "./object": ["workers"],
-    "./vocab": ["browser"],
-    "./browser": ["browser"]
+    "./object": [
+      "workers"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./browser": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Stores text and binary content under SHA-256 addresses, with transparent graph text reads and writes, verified artifacts and HTTP responses.",
   "dependencies": {
-    "@yaks/api": "0.2.29",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/query": "0.2.32",
-    "@yaks/ram": "0.2.24",
-    "@yaks/sql": "0.2.30",
-    "@yaks/tools": "0.2.30",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/api": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/sql": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "file-type": "21.3.4"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/fts": "0.2.30",
-    "@yaks/sqlite": "0.2.30",
-    "@yaks/testing": "0.2.30"
+    "@yaks/fts": "0.2.34",
+    "@yaks/sqlite": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

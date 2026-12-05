@@ -1,6 +1,6 @@
 {
   "name": "@yaks/vocab",
-  "version": "0.2.32",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -16,15 +16,15 @@
   "description": "Loads and checks component vocabularies expressed as JSON Schema, and reads their property types, references, display ordering, tool declarations, rules and effects.",
   "dependencies": {
     "@cfworker/json-schema": "4.1.1",
-    "@yaks/fp": "0.2.23"
+    "@yaks/fp": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/doc": "0.2.24",
-    "@yaks/edge": "0.2.24",
-    "@yaks/graph": "0.2.33",
-    "@yaks/ram": "0.2.24",
-    "@yaks/testing": "0.2.30",
+    "@yaks/doc": "0.2.34",
+    "@yaks/edge": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/testing": "0.2.34",
     "ajv": "^8.17.1"
   }
 }

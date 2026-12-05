@@ -1,6 +1,6 @@
 {
   "name": "@yaks/voxel",
-  "version": "0.2.30",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -13,14 +13,30 @@
     "./three": "./three/mod.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./mesh": ["browser"],
-    "./boxes": ["browser"],
-    "./light": ["browser"],
-    "./stream": ["browser"],
-    "./chartbook": ["browser"],
-    "./chartsheet": ["browser"],
-    "./three": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./mesh": [
+      "browser"
+    ],
+    "./boxes": [
+      "browser"
+    ],
+    "./light": [
+      "browser"
+    ],
+    "./stream": [
+      "browser"
+    ],
+    "./chartbook": [
+      "browser"
+    ],
+    "./chartsheet": [
+      "browser"
+    ],
+    "./three": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Worker-safe voxel geometry, baked lamp light, chunk detail and heightfield charts, with Three.js materials and box rigs at /three.",
@@ -30,6 +46,6 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.30"
+    "@yaks/testing": "0.2.34"
   }
 }

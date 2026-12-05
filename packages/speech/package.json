@@ -1,32 +1,38 @@
 {
   "name": "@yaks/speech",
-  "version": "0.2.33",
+  "version": "0.2.34",
   "exports": {
     ".": "./mod.ts",
     "./vocab": "./vocab.ts",
     "./ui": "./ui.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"],
-    "./ui": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./ui": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Speech to text, text to speech and speech to speech, each provider given as data: Deepgram, OpenAI and ElevenLabs, their endpoints, models, voices and prices.",
   "type": "module",
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.30",
+    "@yaks/testing": "0.2.34",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "dependencies": {
-    "@yaks/fp": "0.2.23",
-    "@yaks/model": "0.2.32",
-    "@yaks/ui": "0.2.30",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/fp": "0.2.34",
+    "@yaks/model": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "lucide": "1.31.0",
     "preact": "10.29.7"
   },

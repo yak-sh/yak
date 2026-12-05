@@ -8,11 +8,11 @@
   "license": "Apache-2.0",
   "description": "Canva for an Operator: designs found, made, copied, resized, filled in and exported through Canva's REST API, as tools.",
   "dependencies": {
-    "@yaks/session": "0.2.33",
-    "@yaks/tools": "0.2.30"
+    "@yaks/session": "0.2.34",
+    "@yaks/tools": "0.2.34"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.30",
+    "@yaks/testing": "0.2.34",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0"
   }
 }

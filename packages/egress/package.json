@@ -1,6 +1,6 @@
 {
   "name": "@yaks/egress",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,20 +11,20 @@
   "license": "Apache-2.0",
   "description": "Calls going out with a credential the caller never holds: each sentinel swapped for its connection's key, for an allowed caller and a host its integration names, a refused token refreshed once, and each call counted against its link's monthly cap.",
   "dependencies": {
-    "@yaks/blob": "0.2.30",
-    "@yaks/effects": "0.2.33",
-    "@yaks/tools": "0.2.30",
-    "@yaks/connections": "0.2.28",
-    "@yaks/graph": "0.2.33",
-    "@yaks/member": "0.2.25",
-    "@yaks/secrets": "0.2.28",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/blob": "0.2.34",
+    "@yaks/effects": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/connections": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/member": "0.2.34",
+    "@yaks/secrets": "0.2.34",
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/edge": "0.2.24",
-    "@yaks/query": "0.2.32",
-    "@yaks/ram": "0.2.24",
-    "@yaks/testing": "0.2.30"
+    "@yaks/edge": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

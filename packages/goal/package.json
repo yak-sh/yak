@@ -1,6 +1,6 @@
 {
   "name": "@yaks/goal",
-  "version": "0.2.28",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -8,20 +8,24 @@
     "./tools": "./tools.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "A standing purpose that work satisfies, and the link recording which work satisfied it.",
   "dependencies": {
-    "@yaks/graph": "0.2.33",
-    "@yaks/query": "0.2.32",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/graph": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
-    "@yaks/doc": "0.2.24",
-    "@yaks/edge": "0.2.24",
-    "@yaks/ram": "0.2.24",
-    "@yaks/testing": "0.2.30"
+    "@yaks/doc": "0.2.34",
+    "@yaks/edge": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

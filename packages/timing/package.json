@@ -1,6 +1,6 @@
 {
   "name": "@yaks/timing",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -13,37 +13,45 @@
     "./interaction-browser": "./interaction-browser.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"],
-    "./views": ["browser"],
-    "./interaction-browser": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./views": [
+      "browser"
+    ],
+    "./interaction-browser": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Timing summaries, stored span-entity traces and trace views for insight into request time and rows in tracker stores.",
   "dependencies": {
-    "@yaks/graph": "0.2.33",
-    "@yaks/inspect": "0.2.30",
-    "@yaks/match": "0.2.30",
-    "@yaks/query": "0.2.32",
-    "@yaks/render": "0.2.24",
-    "@yaks/trace": "0.2.23",
-    "@yaks/ui": "0.2.30",
-    "@yaks/ux": "0.2.23",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/graph": "0.2.34",
+    "@yaks/inspect": "0.2.34",
+    "@yaks/match": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/render": "0.2.34",
+    "@yaks/trace": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/ux": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "preact": "10.29.7"
   },
   "devDependencies": {
-    "@yaks/doc": "0.2.24",
-    "@yaks/kernel": "0.2.28",
-    "@yaks/preact": "0.2.24",
-    "@yaks/ram": "0.2.24",
-    "@yaks/testing": "0.2.30",
-    "@yaks/text": "0.2.24",
-    "@yaks/tools": "0.2.30",
-    "@yaks/tracker": "0.2.33",
+    "@yaks/doc": "0.2.34",
+    "@yaks/kernel": "0.2.34",
+    "@yaks/preact": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/testing": "0.2.34",
+    "@yaks/text": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/tracker": "0.2.34",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",
-    "@yaks/react": "0.2.33",
+    "@yaks/react": "0.2.34",
     "react-dom": "19.3.0"
   },
   "peerDependencies": {

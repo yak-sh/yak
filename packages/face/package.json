@@ -19,28 +19,34 @@
     "./import": "./import.ts"
   },
   "runs": {
-    "./vocab": ["browser"],
-    "./recipe": ["browser"],
-    "./import": ["browser"]
+    "./vocab": [
+      "browser"
+    ],
+    "./recipe": [
+      "browser"
+    ],
+    "./import": [
+      "browser"
+    ]
   },
   "dependencies": {
-    "@yaks/blob": "0.2.30",
-    "@yaks/effects": "0.2.33",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
+    "@yaks/blob": "0.2.34",
+    "@yaks/effects": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
     "@yaks/onnx": "0.2.0",
-    "@yaks/tools": "0.2.30",
-    "@yaks/vocab": "0.2.32",
-    "@yaks/embedding": "0.2.30",
-    "@yaks/query": "0.2.32",
-    "@yaks/edge": "0.2.24",
-    "@yaks/client": "0.2.24",
-    "@yaks/react": "0.2.33",
-    "@yaks/ui": "0.2.30",
-    "@yaks/ux": "0.2.23"
+    "@yaks/tools": "0.2.34",
+    "@yaks/vocab": "0.2.34",
+    "@yaks/embedding": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/edge": "0.2.34",
+    "@yaks/client": "0.2.34",
+    "@yaks/react": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/ux": "0.2.34"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.30",
+    "@yaks/testing": "0.2.34",
     "react": "19.3.0"
   },
   "peerDependencies": {

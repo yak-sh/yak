@@ -1,6 +1,6 @@
 {
   "name": "@yaks/openrouter",
-  "version": "0.2.30",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -8,20 +8,24 @@
     "./provider": "./provider.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Implements the model interface over OpenRouter's streaming Responses API, reusing the portable transport from @yaks/openai without its credentials or native tools.",
   "dependencies": {
-    "@yaks/fp": "0.2.23",
-    "@yaks/model": "0.2.32",
-    "@yaks/openai": "0.2.26",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/fp": "0.2.34",
+    "@yaks/model": "0.2.34",
+    "@yaks/openai": "0.2.34",
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/blob": "0.2.30",
-    "@yaks/testing": "0.2.30"
+    "@yaks/blob": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

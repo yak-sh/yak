@@ -1,6 +1,6 @@
 {
   "name": "@yaks/cli",
-  "version": "0.2.33",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -21,76 +21,102 @@
     "./vault": "./vault.ts"
   },
   "runs": {
-    ".": ["node"],
-    "./yak": ["node"],
-    "./main": ["node"],
-    "./config": ["node"],
-    "./host": ["node"],
-    "./install": ["node"],
-    "./page": ["node"],
-    "./release": ["node"],
-    "./grammar": ["browser"],
-    "./answer": ["browser"],
-    "./terminal": ["browser"],
-    "./dependencies": ["node"],
-    "./vault": ["node"]
+    ".": [
+      "node"
+    ],
+    "./yak": [
+      "node"
+    ],
+    "./main": [
+      "node"
+    ],
+    "./config": [
+      "node"
+    ],
+    "./host": [
+      "node"
+    ],
+    "./install": [
+      "node"
+    ],
+    "./page": [
+      "node"
+    ],
+    "./release": [
+      "node"
+    ],
+    "./grammar": [
+      "browser"
+    ],
+    "./answer": [
+      "browser"
+    ],
+    "./terminal": [
+      "browser"
+    ],
+    "./dependencies": [
+      "node"
+    ],
+    "./vault": [
+      "node"
+    ]
   },
   "license": "Apache-2.0",
   "description": "The yak command line: it opens the graph a config file names, or connects to an MCP server, and turns every tool it finds there into a subcommand parsed through that tool's own input schema.",
   "dependencies": {
     "@luca/esbuild-deno-loader": "npm:@jsr/luca__esbuild-deno-loader@0.11.1",
-    "@yaks/alias": "0.2.24",
-    "@yaks/api": "0.2.29",
-    "@yaks/blob": "0.2.30",
-    "@yaks/code": "0.2.23",
-    "@yaks/edge": "0.2.24",
-    "@yaks/effects": "0.2.33",
+    "@yaks/alias": "0.2.34",
+    "@yaks/api": "0.2.34",
+    "@yaks/blob": "0.2.34",
+    "@yaks/code": "0.2.34",
+    "@yaks/edge": "0.2.34",
+    "@yaks/effects": "0.2.34",
     "@yaks/feedback": "0.2.33",
-    "@yaks/file": "0.2.28",
-    "@yaks/fp": "0.2.23",
-    "@yaks/fts": "0.2.30",
-    "@yaks/git": "0.2.30",
-    "@yaks/graph": "0.2.33",
-    "@yaks/host": "0.2.29",
-    "@yaks/id": "0.2.23",
-    "@yaks/machine": "0.2.24",
-    "@yaks/process": "0.2.28",
-    "@yaks/query": "0.2.32",
-    "@yaks/reach": "0.2.24",
-    "@yaks/render": "0.2.24",
-    "@yaks/sandbox": "0.2.28",
-    "@yaks/secrets": "0.2.28",
-    "@yaks/sqlite": "0.2.30",
-    "@yaks/text": "0.2.24",
-    "@yaks/threads": "0.2.23",
-    "@yaks/timing": "0.2.23",
-    "@yaks/tools": "0.2.30",
-    "@yaks/trace": "0.2.23",
-    "@yaks/tracker": "0.2.33",
-    "@yaks/tui": "0.2.24",
-    "@yaks/ui": "0.2.30",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/file": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/fts": "0.2.34",
+    "@yaks/git": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/host": "0.2.34",
+    "@yaks/id": "0.2.34",
+    "@yaks/machine": "0.2.34",
+    "@yaks/process": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/reach": "0.2.34",
+    "@yaks/render": "0.2.34",
+    "@yaks/sandbox": "0.2.34",
+    "@yaks/secrets": "0.2.34",
+    "@yaks/sqlite": "0.2.34",
+    "@yaks/text": "0.2.34",
+    "@yaks/threads": "0.2.34",
+    "@yaks/timing": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/trace": "0.2.34",
+    "@yaks/tracker": "0.2.34",
+    "@yaks/tui": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "es-module-lexer": "2.3.2",
     "esbuild": "0.28.1",
     "preact": "10.29.7",
     "typescript": "6.0.3",
-    "@yaks/react": "0.2.33"
+    "@yaks/react": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/connections": "0.2.28",
-    "@yaks/doc": "0.2.24",
-    "@yaks/harness": "0.2.33",
-    "@yaks/kernel": "0.2.28",
-    "@yaks/mcp": "0.2.28",
-    "@yaks/persona": "0.2.23",
-    "@yaks/provenance": "0.2.28",
-    "@yaks/ram": "0.2.24",
-    "@yaks/session": "0.2.33",
-    "@yaks/spawn": "0.2.28",
-    "@yaks/sql": "0.2.30",
-    "@yaks/task": "0.2.23",
-    "@yaks/testing": "0.2.30",
+    "@yaks/connections": "0.2.34",
+    "@yaks/doc": "0.2.34",
+    "@yaks/harness": "0.2.34",
+    "@yaks/kernel": "0.2.34",
+    "@yaks/mcp": "0.2.34",
+    "@yaks/persona": "0.2.34",
+    "@yaks/provenance": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/session": "0.2.34",
+    "@yaks/spawn": "0.2.34",
+    "@yaks/sql": "0.2.34",
+    "@yaks/task": "0.2.34",
+    "@yaks/testing": "0.2.34",
     "smol-toml": "^1.9.1",
     "react": "19.3.0"
   },

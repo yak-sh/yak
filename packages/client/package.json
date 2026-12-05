@@ -1,6 +1,6 @@
 {
   "name": "@yaks/client",
-  "version": "0.2.24",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,33 +11,43 @@
     "./router": "./router.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./named": ["browser"],
-    "./edit-query": ["browser"],
-    "./uploads": ["browser"],
-    "./replica": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./named": [
+      "browser"
+    ],
+    "./edit-query": [
+      "browser"
+    ],
+    "./uploads": [
+      "browser"
+    ],
+    "./replica": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Assembles a browser graph with server synchronization, reactive queries, and IndexedDB persistence for local components and retained server data.",
   "dependencies": {
-    "@yaks/alias": "0.2.24",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/match": "0.2.30",
-    "@yaks/notify": "0.2.28",
-    "@yaks/query": "0.2.32",
-    "@yaks/ram": "0.2.24",
-    "@yaks/sync": "0.2.24",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/alias": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/match": "0.2.34",
+    "@yaks/notify": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/sync": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "@preact/signals-core": "1.14.5",
-    "@yaks/blob": "0.2.30"
+    "@yaks/blob": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/benchmark": "0.2.30",
-    "@yaks/id": "0.2.23",
-    "@yaks/key": "0.2.24",
-    "@yaks/testing": "0.2.30",
+    "@yaks/benchmark": "0.2.34",
+    "@yaks/id": "0.2.34",
+    "@yaks/key": "0.2.34",
+    "@yaks/testing": "0.2.34",
     "fake-indexeddb": "^6.2.2"
   }
 }

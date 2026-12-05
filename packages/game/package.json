@@ -1,6 +1,6 @@
 {
   "name": "@yaks/game",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -17,36 +17,63 @@
     "./party": "./party.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./rules": ["browser"],
-    "./controls": ["browser"],
-    "./hud": ["browser"],
-    "./screen": ["browser"],
-    "./vocab": ["browser"],
-    "./ui": ["browser"],
-    "./page": ["browser"],
-    "./friends": ["browser"],
-    "./room": ["browser"],
-    "./rooms": ["browser"],
-    "./party": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./rules": [
+      "browser"
+    ],
+    "./controls": [
+      "browser"
+    ],
+    "./hud": [
+      "browser"
+    ],
+    "./screen": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./ui": [
+      "browser"
+    ],
+    "./page": [
+      "browser"
+    ],
+    "./friends": [
+      "browser"
+    ],
+    "./room": [
+      "browser"
+    ],
+    "./rooms": [
+      "browser"
+    ],
+    "./party": [
+      "browser"
+    ]
   },
-  "resources": ["hud/*.css", "screen.css"],
+  "resources": [
+    "hud/*.css",
+    "screen.css"
+  ],
   "license": "Apache-2.0",
   "description": "Game rules, browser controls, HUD parts and live rooms over values, without a game world.",
   "dependencies": {
-    "@yaks/client": "0.2.24",
-    "@yaks/graph": "0.2.33",
-    "@yaks/platform": "0.2.30",
-    "@yaks/tui": "0.2.24",
-    "@yaks/ui": "0.2.30",
-    "@yaks/vocab": "0.2.32",
-    "@yaks/workerd": "0.2.24",
+    "@yaks/client": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/platform": "0.2.34",
+    "@yaks/tui": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/vocab": "0.2.34",
+    "@yaks/workerd": "0.2.34",
     "preact": "10.29.7",
-    "@yaks/react": "0.2.33"
+    "@yaks/react": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.30",
+    "@yaks/testing": "0.2.34",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",

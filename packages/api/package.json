@@ -1,6 +1,6 @@
 {
   "name": "@yaks/api",
-  "version": "0.2.29",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     "./headers": "./headers.ts",
@@ -21,23 +21,23 @@
   "license": "Apache-2.0",
   "description": "Serves graph writes, queries, and live query subscriptions through an HTTP and WebSocket request handler.",
   "dependencies": {
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/match": "0.2.30",
-    "@yaks/query": "0.2.32",
-    "@yaks/sql": "0.2.30",
-    "@yaks/tools": "0.2.30",
-    "@yaks/trace": "0.2.23",
-    "@yaks/vocab": "0.2.32"
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/match": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/sql": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/trace": "0.2.34",
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@std/testing": "npm:@jsr/std__testing@^1.0.0",
-    "@yaks/edge": "0.2.24",
-    "@yaks/journal": "0.2.30",
-    "@yaks/member": "0.2.25",
-    "@yaks/ram": "0.2.24",
-    "@yaks/sqlite": "0.2.30",
-    "@yaks/testing": "0.2.30"
+    "@yaks/edge": "0.2.34",
+    "@yaks/journal": "0.2.34",
+    "@yaks/member": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/sqlite": "0.2.34",
+    "@yaks/testing": "0.2.34"
   }
 }

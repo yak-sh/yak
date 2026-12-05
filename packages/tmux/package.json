@@ -1,22 +1,26 @@
 {
   "name": "@yaks/tmux",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
     "./vocab": "./vocab.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "A tmux pane as an entity: what is running in the terminal somebody is watching, and the target string tmux accepts.",
   "dependencies": {
-    "@yaks/vocab": "0.2.32"
+    "@yaks/vocab": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.30"
+    "@yaks/testing": "0.2.34"
   }
 }

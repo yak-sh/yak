@@ -1,6 +1,6 @@
 {
   "name": "@yaks/journal",
-  "version": "0.2.30",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -12,36 +12,42 @@
     "./kept": "./kept.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./vocab": ["browser"],
-    "./views": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./views": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "Records every committed graph transaction, and who wrote it, inside that same transaction: entity history and undo, and a short-lived feed that carries every commit to the other processes on the store.",
   "dependencies": {
-    "@yaks/file": "0.2.28",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/inspect": "0.2.30",
-    "@yaks/query": "0.2.32",
-    "@yaks/render": "0.2.24",
-    "@yaks/sql": "0.2.30",
-    "@yaks/tools": "0.2.30",
-    "@yaks/ui": "0.2.30",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/file": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/inspect": "0.2.34",
+    "@yaks/query": "0.2.34",
+    "@yaks/render": "0.2.34",
+    "@yaks/sql": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "lucide": "1.31.0",
     "preact": "10.29.7"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/blob": "0.2.30",
-    "@yaks/edge": "0.2.24",
-    "@yaks/effects": "0.2.33",
-    "@yaks/process": "0.2.28",
-    "@yaks/ram": "0.2.24",
-    "@yaks/sqlite": "0.2.30",
-    "@yaks/testing": "0.2.30",
-    "@yaks/text": "0.2.24",
+    "@yaks/blob": "0.2.34",
+    "@yaks/edge": "0.2.34",
+    "@yaks/effects": "0.2.34",
+    "@yaks/process": "0.2.34",
+    "@yaks/ram": "0.2.34",
+    "@yaks/sqlite": "0.2.34",
+    "@yaks/testing": "0.2.34",
+    "@yaks/text": "0.2.34",
     "react": "19.3.0"
   },
   "peerDependencies": {

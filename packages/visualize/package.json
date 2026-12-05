@@ -1,6 +1,6 @@
 {
   "name": "@yaks/visualize",
-  "version": "0.2.23",
+  "version": "0.2.34",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -17,37 +17,49 @@
     "./main": "./main.ts"
   },
   "runs": {
-    ".": ["browser"],
-    "./http": ["browser"],
-    "./front": ["browser"],
-    "./model": ["browser"],
-    "./vocab": ["browser"],
-    "./main": ["browser"]
+    ".": [
+      "browser"
+    ],
+    "./http": [
+      "browser"
+    ],
+    "./front": [
+      "browser"
+    ],
+    "./model": [
+      "browser"
+    ],
+    "./vocab": [
+      "browser"
+    ],
+    "./main": [
+      "browser"
+    ]
   },
   "license": "Apache-2.0",
   "description": "A value-free atlas of a composed platform and its subscriber-owned live causal activity, on /visualize and through agent doors.",
   "dependencies": {
-    "@yaks/api": "0.2.29",
-    "@yaks/cli": "0.2.33",
-    "@yaks/client": "0.2.24",
-    "@yaks/code": "0.2.23",
-    "@yaks/draft": "0.2.24",
-    "@yaks/fp": "0.2.23",
-    "@yaks/graph": "0.2.33",
-    "@yaks/host": "0.2.29",
-    "@yaks/tools": "0.2.30",
-    "@yaks/trace": "0.2.23",
-    "@yaks/ui": "0.2.30",
-    "@yaks/vocab": "0.2.32",
+    "@yaks/api": "0.2.34",
+    "@yaks/cli": "0.2.34",
+    "@yaks/client": "0.2.34",
+    "@yaks/code": "0.2.34",
+    "@yaks/draft": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/graph": "0.2.34",
+    "@yaks/host": "0.2.34",
+    "@yaks/tools": "0.2.34",
+    "@yaks/trace": "0.2.34",
+    "@yaks/ui": "0.2.34",
+    "@yaks/vocab": "0.2.34",
     "preact": "10.29.7",
-    "@yaks/ux": "0.2.23",
-    "@yaks/react": "0.2.33",
+    "@yaks/ux": "0.2.34",
+    "@yaks/react": "0.2.34",
     "@preact/signals-core": "1.14.5"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/connections": "0.2.28",
-    "@yaks/testing": "0.2.30",
+    "@yaks/connections": "0.2.34",
+    "@yaks/testing": "0.2.34",
     "react": "19.3.0",
     "@preact/signals": "2.9.4"
   },
