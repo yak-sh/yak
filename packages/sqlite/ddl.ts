@@ -460,7 +460,12 @@ export let indexed = (
   if (!held) indexes.set(vocab, held = indexing(vocab))
   return storage
     ? [
-      ...SPINED_INDEXES,
+      // A store whose vocabulary declares no number reads none (@yaks/sql
+      // `numbered`, @yaks/id `ids`), so an index of its NULLs is a row
+      // written for every entity and read by nothing: an app's store gave
+      // two of its 15 rows an entity to them (jeff/youtube-archive). One
+      // that stood is retired as the vocabulary's own are (`retired`).
+      ...vocab.prop('entity', 'num') ? SPINED_INDEXES : [],
       ...vocab.comp('archetype') ? [] : [pointedIndex(vocab)],
       ...held,
     ]

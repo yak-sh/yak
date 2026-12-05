@@ -60,16 +60,18 @@ the key entities. The example above uses memory only.
 
 ## How a name is stored and looked up
 
-`alias: { name }` on an incoming entity is input syntax, consumed during the
-`normalize` phase. `name` is not a stored property of the `alias` component.
-Instead the plugin creates a separate key entity holding `key{of, value}` with
-an `alias` component beside it. That key entity's id is derived from its value,
-which is what makes a name unique; one entity can have several names. Deleting
-the named entity releases its names, through the key's reference rules.
-Restoring it with `restoreTrash` from `@yaks/graph/trash` brings each name back
-when free. A name somebody took receives a free numbered suffix (`-2`, `-3`, …),
-keeping the new owner's name intact. Pass a `notice` callback to `restoreTrash`
-or `restoring` to tell the person which names changed.
+A new entity's first name stays on it as `alias{name}`, and its eid is derived
+from the name, so the name costs the entity one row rather than a second entity.
+Any further name, or a name given to an entity that already has an eid, becomes
+a separate key entity holding `key{of, value}` with an `alias` component beside
+it, its id derived from its value. Either way a name is unique in the store, and
+one entity can have several names. Names kept as key entities before names were
+kept on their entities keep working: a new entity named by one lands on its
+holder. Deleting the named entity releases its names. Restoring it with
+`restoreTrash` from `@yaks/graph/trash` brings each name back when free. A name
+somebody took receives a free numbered suffix (`-2`, `-3`, …), keeping the new
+owner's name intact. Pass a `notice` callback to `restoreTrash` or `restoring`
+to tell the person which names changed.
 
 Names can be used as bundle eids and as reference values. `g.address(names)`
 also resolves them explicitly. A live eid (one with components and no tombstone)

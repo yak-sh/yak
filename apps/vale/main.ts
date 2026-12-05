@@ -164,7 +164,7 @@ await Promise.all([
   opening.designs(['ability_design'], useAbilities),
   opening.designs(['beast_design'], useBeasts, ['combat', 'loot', 'sounds']),
   opening.designs(['den'], useDens),
-  opening.designs(['alias', 'key'], useNames),
+  opening.designs(['alias'], useNames, ['key']),
   opening.figures(),
   opening.spawnKinds(),
   itemReady,

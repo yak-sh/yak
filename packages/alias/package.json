@@ -25,7 +25,10 @@
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
+    "@yaks/archetype": "0.2.36",
     "@yaks/ram": "0.2.36",
+    "@yaks/sql": "0.2.36",
+    "@yaks/sqlite": "0.2.36",
     "@yaks/testing": "0.2.36"
   }
 }

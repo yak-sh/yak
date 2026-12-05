@@ -1053,12 +1053,18 @@ export type Alias = { eid: string }
 // The name an alias key gives and the entity it names — one reading for every
 // resolution door (client.ts find, live.ts cache); undefined for any other
 // row.
+// A name: one kept on the entity it names (`alias{name}`, whose eid is
+// `eid`), or an alias key naming another (`key{of, value}`).
 export let aliasOf = (
   c: { alias?: unknown; key?: { of?: unknown; value?: unknown } | null },
-): { name: string; eid: string } | undefined =>
-  c.alias && c.key?.value && c.key.of
+  eid?: string,
+): { name: string; eid: string } | undefined => {
+  let own = (c.alias as { name?: unknown } | null | undefined)?.name
+  if (eid && typeof own == 'string' && own) return { name: own, eid }
+  return c.alias && c.key?.value && c.key.of
     ? { name: String(c.key.value), eid: String(c.key.of) }
     : undefined
+}
 
 // A wearable voice: core text in the doc, tiers in the edges, home in
 // home (null = fleet-shared).

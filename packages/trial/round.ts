@@ -121,11 +121,15 @@ export let keyed = async (
   await Promise.all(
     all.filter((b) => b.variant || b.case).map(async (b) => {
       let start = (b.variant ? named.variant : named.case)(skill, '')
+      // A name kept on the row itself (`alias{name}`), then its alias keys.
+      let [own] = await g.get([b.entity.eid], ['alias'])
       let names = await g.read(
         line`.alias .key.of=${b.entity.eid} .fields=key.value`,
       )
-      let name = names.map((n) => String((n.key as { value?: unknown })?.value))
-        .find((n) => n.startsWith(start))
+      let name = [
+        (own?.alias as { name?: unknown } | undefined)?.name,
+        ...names.map((n) => (n.key as { value?: unknown })?.value),
+      ].map((n) => String(n ?? '')).find((n) => n && n.startsWith(start))
       if (name) keys.set(b.entity.eid, name.slice(start.length))
     }),
   )

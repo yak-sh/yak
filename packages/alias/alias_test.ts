@@ -7,7 +7,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertThrows } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { isPromise } from '@yaks/fp'
-import { aliasEid } from './comp.ts'
+import { aliasEid, namedEid } from './comp.ts'
 import { cookbookGraph } from './testing.ts'
 
 let sync = (out: Bundle[] | Promise<Bundle[]>): Bundle[] => {
@@ -29,19 +29,59 @@ let seed = (title: string): Bundle[] => [{
 
 let namedRecipe = cookbookGraph()
 
-test('the sugar becomes a key entity of its own', () => {
+test('a new entity keeps its first name, its eid derived from it', () => {
   let g = namedRecipe
   let out = sync(g.apply(seed('Lemon cakes')))
   let r = out.find((b) => b.$alias == '$r')!.entity.eid
-  assertEquals(read(g, '.alias'), [aliasEid(CAKE)])
-  assertEquals(
-    (g.read(line`.entity.eid=${aliasEid(CAKE)}`) as Bundle[])[0].key,
-    { of: r, value: CAKE },
-  )
-  // and the name is not a property on the recipe
+  assertEquals(r, namedEid(CAKE))
+  assertEquals(read(g, '.alias'), [r])
+  assertEquals(read(g, '.key'), [])
   assertEquals(
     (g.read(line`.entity.eid=${r}`) as Bundle[])[0].alias,
-    undefined,
+    { name: CAKE },
+  )
+})
+
+test('a second name, or one given to an existing entity, is a key', () => {
+  let g = cookbookGraph()
+  let r = sync(g.apply(seed('Lemon cakes')))
+    .find((b) => b.$alias == '$r')!.entity.eid
+  sync(g.apply([{ entity: { eid: r }, alias: { name: 'cakes' } }]))
+  assertEquals(
+    (g.read(line`.entity.eid=${aliasEid('cakes')}`) as Bundle[])[0].key,
+    { of: r, value: 'cakes' },
+  )
+  assertEquals(
+    g.address(['cakes', CAKE]) as Map<string, string>,
+    new Map([
+      ['cakes', r],
+      [CAKE, r],
+    ]),
+  )
+})
+
+test('a name a key entity already holds still lands on its holder', () => {
+  let g = cookbookGraph()
+  sync(g.apply([
+    { entity: { eid: 'old' }, doc: { title: 'named before' } },
+    {
+      entity: { eid: aliasEid(CAKE) },
+      key: { of: 'old', value: CAKE },
+      alias: {},
+    },
+  ]))
+  let out = sync(g.apply(seed('Lemon cakes')))
+  assertEquals(out.find((b) => b.$alias == '$r')!.entity.eid, 'old')
+  assertEquals(read(g, '.recipe'), ['old'])
+  assertThrows(
+    () =>
+      sync(g.apply([{
+        entity: { eid: 'r9' },
+        alias: { name: CAKE },
+        doc: { title: 'mine now' },
+      }])),
+    Error,
+    "is old's",
   )
 })
 

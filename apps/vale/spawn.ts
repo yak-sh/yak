@@ -8,6 +8,7 @@ import { placeOf } from './area.ts'
 import { comp, str } from './bundle.ts'
 import type { Home } from './homes.ts'
 import type { Bundle } from './net.ts'
+import { nameIn } from './names.ts'
 import { QUESTS } from './quests.ts'
 import { hashOf } from '@yaks/game'
 import { entriesOf, killsOf, levelOf, xpOf } from './rules.ts'
@@ -73,8 +74,8 @@ export let creatureNamed = (
   let want = nameOf(w)
   if (!want) return null
   let aliased = keys.flatMap((k) => {
-    let { of, value } = comp(k, 'key')
-    return typeof of == 'string' && eids.has(of) && typeof value == 'string' &&
+    let [value, of] = nameIn(k) ?? []
+    return of && value && eids.has(of) &&
         [value, value.split(':').at(-1)!].some((v) => nameOf(v) == want)
       ? [of]
       : []

@@ -11,6 +11,7 @@ import { ALIAS, aliasDoc } from './comp.ts'
 import { split } from './sugar.ts'
 import { addressed } from './refs.ts'
 import { restored } from './restore.ts'
+import { derive, named } from './named.ts'
 
 /**
  * The alias plugin:
@@ -26,8 +27,9 @@ import { restored } from './restore.ts'
  * let g = graph({ storage: ram(vocab), vocab, plugins: [keys(vocab), aliases()] })
  * ```
  *
- * It contributes {@link aliasDoc}, turns `alias{name}` on an entity into the
- * key entity it stands for, and accepts a name wherever an eid is accepted,
+ * It contributes {@link aliasDoc}, keeps a new entity's first `alias{name}`
+ * on it with its eid derived from the name (./named.ts), turns any other name
+ * into the key entity it stands for, and accepts a name wherever an eid is accepted,
  * through `graph.address(ids)` — which a write's `normalize` phase asks about
  * every id the write names, before this plugin's shorthand runs, so one bundle
  * may be addressed by a name and claim another name at the same time.
@@ -37,5 +39,6 @@ export let aliases = (): Plugin => ({
   vocab: [aliasDoc],
   address: addressed,
   restore: restored,
-  hooks: { normalize: hook([ALIAS], split()) },
+  derive: { [ALIAS]: derive },
+  hooks: { normalize: hook([ALIAS], split()), mint: hook([ALIAS], named()) },
 })

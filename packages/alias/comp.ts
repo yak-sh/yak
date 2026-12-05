@@ -28,6 +28,7 @@
 // write.
 
 import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { keyEid } from '@yaks/key'
 import { aliasDoc } from './vocab.ts'
 
@@ -46,6 +47,17 @@ export let PATH = 'key.value'
 /** The id of the key entity a name lands on, derived from the name and
  * computed here so that every caller computes it the same way. */
 export let aliasEid = (name: string): Eid => keyEid(ALIAS, name)
+
+// The alias component's own identity, as its document declares it.
+let ALIAS_ID = String(
+  (aliasDoc.$defs as Record<string, { $id?: string }>)[ALIAS].$id,
+).replace(/^urn:uuid:/, '')
+
+/** The eid of the entity a new entity's first name names: derived from the
+ * name, as a component's declared identity is (@yaks/graph `identityEid`),
+ * so the entity holds its own name and no key entity is written for it. A
+ * name a key entity holds lives at {@link aliasEid} instead. */
+export let namedEid = (name: string): Eid => identityEid(ALIAS_ID, [name])
 
 /** The name in a bundle's shorthand — a missing `alias` component, a cleared
  * one and an empty string all mean there is none. */

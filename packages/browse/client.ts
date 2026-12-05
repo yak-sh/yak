@@ -419,7 +419,7 @@ export let taskChanges = (
 // Each entity's alias among these rows, from the alias keys that name it.
 export let aliasNames = (all: Row[]) =>
   new Map(all.flatMap((r) => {
-    let a = aliasOf(r.comps)
+    let a = aliasOf(r.comps, r.eid)
     return a ? [[a.eid, a.name] as const] : []
   }))
 
@@ -457,7 +457,7 @@ export let find = (all: Row[], id: string) => {
   if (id.includes('#')) {
     throw new IdError(`${id}: expected # followed by 6–64 hex characters`)
   }
-  let named = all.map((r) => aliasOf(r.comps)).find((a) => a?.name == id)
+  let named = all.map((r) => aliasOf(r.comps, r.eid)).find((a) => a?.name == id)
   return named && all.find((r) => r.eid == named.eid)
 }
 

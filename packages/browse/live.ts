@@ -807,7 +807,7 @@ let indexId = (eid: string, r?: Comps) => {
   if (!r) return
   let num = r.entity?.num
   if (num) numEids.set(num, (numEids.get(num) ?? new Set()).add(eid))
-  let a = aliasOf(r)
+  let a = aliasOf(r, eid)
   if (a) aliasEids.set(a.name, a.eid)
   let hex = eid.replaceAll('-', '').toLowerCase()
   for (let n = 6; n <= Math.min(10, hex.length); n++) {
@@ -823,7 +823,7 @@ let unindexId = (eid: string, r?: Comps) => {
   let num = r.entity?.num
   let held = num ? numEids.get(num) : undefined
   if (held?.delete(eid) && !held.size) numEids.delete(num!)
-  let a = aliasOf(r)
+  let a = aliasOf(r, eid)
   if (a && aliasEids.get(a.name) == a.eid) aliasEids.delete(a.name)
   let hex = eid.replaceAll('-', '').toLowerCase()
   for (let n = 6; n <= Math.min(10, hex.length); n++) {

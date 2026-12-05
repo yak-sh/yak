@@ -11,7 +11,7 @@ for (let async of [false, true]) {
       throw new Error('name resolution is not a query')
     },
     get: (ids, comps) => {
-      if (ids.includes('session') || comps?.join(',') != 'key') {
+      if (ids.includes('session') || comps?.join(',') != 'key,alias') {
         throw new Error('direct identity evaluated its transcript')
       }
       return async ? Promise.resolve([]) : []

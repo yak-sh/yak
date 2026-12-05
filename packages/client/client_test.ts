@@ -4,7 +4,7 @@
 
 import { test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertThrows } from '@std/assert'
-import { aliasDoc, aliasEid, aliases } from '@yaks/alias'
+import { aliasDoc, aliases, namedEid } from '@yaks/alias'
 import { type Bundle, graph } from '@yaks/graph'
 import { ids } from '@yaks/id/graph'
 import { keyDoc, keyKeywords, keys } from '@yaks/key'
@@ -213,10 +213,7 @@ test('a page writes a name already held outside its cache', async () => {
     assertEquals(out.find((b) => b.$alias == '$again')?.entity.eid, eid)
     assertEquals(c.ent(eid)?.doc, { title: 'Better dal' })
     assertEquals(c.ent(eid)?.draft, { text: 'less salt' })
-    assertEquals(c.ent(aliasEid('recipe:dal'))?.key, {
-      of: eid,
-      value: 'recipe:dal',
-    })
+    assertEquals(eid, namedEid('recipe:dal'))
     assertEquals(sent[0][0].alias, { name: 'recipe:dal' })
     assertEquals(sent[0][0].draft, undefined)
     assertEquals(sent[0][1].note, { recipe: '$again' })

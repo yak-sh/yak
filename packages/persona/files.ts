@@ -94,7 +94,7 @@ let checkouts = async (g: Graph): Promise<Map<Eid, string>> => {
 }
 
 // The name a persona registers under as a Claude agent: its alias
-// (@yaks/alias keeps one as a `key`), reduced to claude's charset, or its
+// (@yaks/alias keeps one on it or as a `key`), reduced to claude's charset, or its
 // lowered id where it has none. An alias that is itself an id (`N-4568`, an
 // old number kept when a series was renumbered) is no name. The file is named
 // for it too, because claude keys an agent by its frontmatter `name`, and a
@@ -104,9 +104,17 @@ let names = async (g: Graph, eids: Eid[]): Promise<Map<Eid, string>> => {
   if (!eids.length || !g.vocab.comp('alias') || !g.vocab.comp('key')) {
     return out
   }
-  let keys = (await g.storage.read(
-    and(eq('key.of', value(eids)), present('alias')),
-  )).map((b) => comp(b, 'key'))
+  // A name kept on the persona itself (`alias{name}`), then its alias keys.
+  let own = (await g.get(eids, ['alias'])).flatMap((b) => {
+    let name = str(comp(b, 'alias').name)
+    return name ? [{ of: b.entity.eid, value: name }] : []
+  })
+  let keys = [
+    ...own,
+    ...(await g.storage.read(
+      and(eq('key.of', value(eids)), present('alias')),
+    )).map((b) => comp(b, 'key')),
+  ]
     .filter((k) => !parse(str(k.value)))
     .sort((a, b) => str(a.value).localeCompare(str(b.value)))
   for (let k of keys) {

@@ -52,15 +52,19 @@ let choice = (
   derive: Record<string, Derive>,
   alias: boolean,
 ): Choice | undefined => {
-  let by = comps(b).find(([name, comp]) => comp && derive[name])
-  if (!by) return undefined
-  let deriving = derive[by[0]]
-  let current = deriving(by[1] as Comp, b)
-  let name = b.entity.eid
-  if (!current) return undefined
-  let former = deriving.former?.(by[1] as Comp, b) ?? ''
-  if (alias || name == current || name == former) {
-    return { name, current, former, comp: by[0] }
+  // The first component that derives an id names the entity. One that
+  // derives nothing from what it holds (an alias tag with no name beside a
+  // key) leaves the choice to the next.
+  for (let [comp, held] of comps(b)) {
+    let deriving = held && derive[comp]
+    if (!deriving) continue
+    let current = deriving(held as Comp, b)
+    if (!current) continue
+    let name = b.entity.eid
+    let former = deriving.former?.(held as Comp, b) ?? ''
+    return alias || name == current || name == former
+      ? { name, current, former, comp }
+      : undefined
   }
 }
 

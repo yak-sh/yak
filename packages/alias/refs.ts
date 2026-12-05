@@ -23,8 +23,8 @@
 import type { Eid, ReadTx } from '@yaks/graph'
 import { after } from '@yaks/fp'
 import { alive } from '@yaks/graph/bundle'
-import { ofOf } from '@yaks/key'
-import { aliasEid } from './comp.ts'
+import { KEY, ofOf } from '@yaks/key'
+import { ALIAS, aliasEid, namedEid, nameOf } from './comp.ts'
 
 /** A batch-local `$alias` is not a stored address. All other addresses may
  * have a key, including a former identity preserved by a migration. */
@@ -48,23 +48,31 @@ export let addressed = (
   // Most references have no alias. Read only the key first: gathering the
   // referenced entity here would evaluate its computed properties just to
   // discover that its identity did not need resolving.
-  let names = ask.map((id) => [id, aliasEid(id)] as const)
-  return after(tx.get(names.map(([, key]) => key), ['key']), (keys) => {
-    let by = new Map(keys.map((b) => [b.entity.eid, b]))
-    let named = new Map(names.flatMap(([id, key]) => {
-      let of = ofOf(by.get(key))
-      return of ? [[id, of] as const] : []
-    }))
-    if (!named.size) return new Map<string, Eid>()
-    return after(tx.get([...named.keys()]), (rows) => {
-      let live = new Map(rows.map((b) => [b.entity.eid, b]))
-      let at = new Map<string, Eid>()
-      for (let [id, of] of named) {
-        // A live eid wins. An empty identity or tombstone is only a name.
-        if (alive(live.get(id))) continue
-        at.set(id, of)
-      }
-      return at
-    })
-  })
+  // A name lives at one of two eids: on the entity it names, whose eid it
+  // derived (./named.ts), or on a key entity pointing at it. One read asks
+  // both.
+  let names = ask.map((id) => [id, aliasEid(id), namedEid(id)] as const)
+  return after(
+    tx.get(names.flatMap(([, key, own]) => [key, own]), [KEY, ALIAS]),
+    (keys) => {
+      let by = new Map(keys.map((b) => [b.entity.eid, b]))
+      let named = new Map(names.flatMap(([id, key, own]) => {
+        let mine = by.get(own)
+        if (alive(mine) && nameOf(mine) == id) return [[id, own] as const]
+        let of = ofOf(by.get(key))
+        return of ? [[id, of] as const] : []
+      }))
+      if (!named.size) return new Map<string, Eid>()
+      return after(tx.get([...named.keys()]), (rows) => {
+        let live = new Map(rows.map((b) => [b.entity.eid, b]))
+        let at = new Map<string, Eid>()
+        for (let [id, of] of named) {
+          // A live eid wins. An empty identity or tombstone is only a name.
+          if (alive(live.get(id))) continue
+          at.set(id, of)
+        }
+        return at
+      })
+    },
+  )
 }

@@ -3,12 +3,13 @@ import type { Lookup } from '@yaks/cli/grammar'
 import { comp } from './bundle.ts'
 import { LEVELS } from './levels.ts'
 import type { Net } from './net.ts'
+import { nameIn } from './names.ts'
 import { GIVERS } from './quests.ts'
 import { creatureNamed } from './spawn.ts'
 
 export let commandLookup = (net: Pick<Net, 'client'>) => {
   let beasts = net.client.watch('.beast_design', { remote: false })
-  let keys = net.client.watch('.alias&.key', { remote: false })
+  let keys = net.client.watch('.alias ?key', { remote: false })
   let places = net.client.watch('.position', { remote: false })
   let lookup = {
     ids: (component: string, _prefix = '') => {
@@ -31,9 +32,8 @@ export let commandLookup = (net: Pick<Net, 'client'>) => {
           return [b.entity.eid, ...(typeof name == 'string' ? [name] : [])]
         }),
         ...keys.value.flatMap((b) => {
-          let { of, value } = comp(b, 'key')
-          return typeof of == 'string' && eids.has(of) &&
-              typeof value == 'string'
+          let [value, of] = nameIn(b) ?? []
+          return of && value && eids.has(of)
             ? [value, value.slice(value.lastIndexOf(':') + 1)]
             : []
         }),
