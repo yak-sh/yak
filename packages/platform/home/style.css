@@ -5,7 +5,7 @@
   --small: clamp(1rem, .875rem + .25vw, 1.125rem);
   --fine: clamp(.9375rem, .8125rem + .25vw, 1.0625rem);
   --measure: 45rem;
-  --phone-ratio: 9 / 16;
+  --phone-ratio: 9 / 19.5;
   --phone-width: min(11rem, calc(40dvh * (var(--phone-ratio))));
   --story-gap: clamp(2rem, 5vw, 7rem);
   --sky-ink: light-dark(#374450, #e0e6f2);
