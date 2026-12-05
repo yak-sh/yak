@@ -23,7 +23,6 @@ import {
   MODULES,
   packageKey,
   packageLinks,
-  PACKER,
   scriptLinks,
   Unexported,
 } from '@yaks/esbuild/file'
@@ -36,6 +35,7 @@ import {
 import type { Packed, PackJob } from '@yaks/esbuild/pack'
 import { reached } from './asset-url.ts'
 import { type Assets, IMPORTS, type Packing } from './fingerprint.ts'
+import { packKey, PACKS, Unpacked } from './packs.ts'
 export type { Pack, Packing } from './fingerprint.ts'
 import { script } from './files.ts'
 import { type Files, LOCK, own } from './versions.ts'
@@ -509,48 +509,6 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
   return assets
 }
 
-/** Where a page's packs are kept, each record by its key (`packKey`). */
-export let PACKS = 'packs/'
-
-/** Modules a pack would not load as they load alone (@yaks/esbuild/pack
- * `Unpackable`), as a host's packer answers it. */
-export class Unpacked extends Error {
-  override name = 'Unpacked'
-}
-
-/** What a page's pack is kept under: its roots, every module of its release
- * by its path and compiled name, and the packer's version. The same page of
- * the same modules is the same pack in any release.
- *
- * ```ts
- * import { assertEquals, assertNotEquals } from '@std/assert'
- * let image = { sha: '', original: '', type: '' }
- * let a = { ...image, module: 'm1' }
- * let assets = { 'main.ts': a, 'x.ts': { ...a, module: 'm2' } }
- * let key = await packKey(['main.ts'], assets)
- * assertEquals(key, await packKey(['main.ts'], { ...assets, 'i.png': image }))
- * assertNotEquals(key, await packKey(['main.ts'], { ...assets, 'x.ts': a }))
- * assertNotEquals(key, await packKey(['x.ts'], assets))
- * ```
- */
-export let packKey = (roots: string[], assets: Assets): Promise<string> =>
-  addressOf(JSON.stringify([
-    PACKER,
-    [...roots].sort(),
-    Object.entries(assets).flatMap(([path, { module }]) =>
-      module ? [[path, module]] : []
-    ).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),
-  ]))
-
-/** The pack record kept under `key`, or null where none is yet. */
-export let keptPack = async (
-  modules: { store: Kept },
-  key: string,
-): Promise<Packing | null> => {
-  let bytes = await modules.store.read(`${PACKS}${key}.json`)
-  return bytes ? JSON.parse(decoded(bytes)) : null
-}
-
 /** Pack the modules a page loads from `roots` in its release's `assets`
  * (@yaks/esbuild/pack), keep each file the pack makes under its own name,
  * as an app's compiled module is kept, and the record last, under
@@ -560,6 +518,7 @@ export let keptPack = async (
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
+ * import { keptPack, packKey } from '@yaks/platform/packs'
  * let kept = new Map<string, Uint8Array>()
  * let text = (s: string) => new TextEncoder().encode(s)
  * kept.set('app-modules/m.js', text("import './n.ts'"))

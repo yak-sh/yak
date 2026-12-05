@@ -35,7 +35,8 @@ import {
   pagePack,
   writeResources,
 } from './esbuild.ts'
-import { compiledModules, type Hashed, PACKS } from '@yaks/platform/hashed'
+import { compiledModules, type Hashed } from '@yaks/platform/hashed'
+import { PACKS } from '@yaks/platform/packs'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { r2Objects } from './lib/objects.ts'
 import type { Env } from './env.ts'

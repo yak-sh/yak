@@ -40,15 +40,8 @@ import { appConfig } from './config.ts'
 import { resolved } from './facets.ts'
 import { bare, lends } from './lent.ts'
 import { appDocs, manifest, owned, owns, VOCABS } from './manifest.ts'
-import {
-  type Hashed,
-  hashedModules,
-  keptPack,
-  type Modules,
-  packFor,
-  packKey,
-  Unpacked,
-} from './hashed.ts'
+import { type Hashed, hashedModules, type Modules, packFor } from './hashed.ts'
+import { keptPack, packKey, Unpacked } from './packs.ts'
 import { script } from './files.ts'
 import { LOCK } from './versions.ts'
 import { addressOf } from '@yaks/esbuild/file'

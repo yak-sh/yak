@@ -27,23 +27,22 @@
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
 import type { Assets } from '@yaks/platform/fingerprint'
+import { keptPack, packKey, pagePacks, Unpacked } from '@yaks/platform/packs'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
+import type { Packed } from '@yaks/esbuild/pack'
 import { type KeptPackage, Unexported } from '@yaks/esbuild/file'
 import {
   bareIn,
   type Hashed,
   hashedModules as hashed,
-  keptPack,
   type Modules,
   packageEntries as packaged,
   packFor,
   type Packing,
-  packKey,
   type Pinned,
   serverModules as uploaded,
   subpathsOf,
-  Unpacked,
 } from '@yaks/platform/hashed'
 import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
@@ -380,62 +379,52 @@ export let compiling = (env: Env): Modules => ({
         }`,
       )
     }
-    return await r.json()
+    // A container older than this kernel reads a pack job as a compile.
+    let packed: Partial<Packed> | null = await r.json()
+    if (!packed?.files || !packed.entries || !packed.links) {
+      throw new Error(
+        `yak-esbuild answered no pack for ${pack.roots.join(', ')}: its ` +
+          'container is older than the kernel asking',
+      )
+    }
+    return packed as Packed
   },
   origin: url(env),
 })
 
-// Each page pack record this isolate has read, by key: a record never
-// changes. A key the bucket had no record for, and that was packed from
-// here, is kept in `unpacked` with when; pages ask again after `AGAIN`, by
-// when a pack begun anywhere is usually kept.
-let packs = new Map<string, Packing>()
-let unpacked = new Map<string, number>()
-let AGAIN = 30_000
-let KEPT = 512
-
-let bounded = <V>(map: Map<string, V>) => {
-  for (let old of map.keys()) {
-    if (map.size <= KEPT) break
-    map.delete(old)
-  }
-}
+// This isolate's pages' packs (@yaks/platform/packs).
+let packing = pagePacks()
 
 /** The pack of a page's modules from `roots` (@yaks/platform/hashed
  * `packFor`), where one is kept. A page whose pack is not kept yet loads its
- * modules, and its pack is made behind it, once per isolate in `AGAIN`: a
- * release goes live on its modules and switches to its pack once kept. */
-export let pagePack = async (
+ * modules, and its pack is made behind it: a release goes live on its
+ * modules and switches to its pack once kept. */
+export let pagePack = (
+  env: Env,
+  roots: string[],
+  assets: Assets,
+): Promise<Packing | null> =>
+  env.ESBUILD
+    ? packing(roots, assets, {
+      read: (key) => keptPack(compiling(env), key),
+      start: (roots, assets) => packed(env, roots, assets),
+      hold: (work) =>
+        background(
+          work.then(() => {}, (e) => caught(e, { request: 'esbuild pack' })),
+        ),
+    })
+    : Promise.resolve(null)
+
+/** The pack of a page's modules, made now unless one is kept: what a page
+ * another Worker answers asks for (facets/kernel-worker.ts `Site.pack`). */
+export let packed = async (
   env: Env,
   roots: string[],
   assets: Assets,
 ): Promise<Packing | null> => {
-  if (!env.ESBUILD) return null
-  let key = await packKey(roots, assets)
-  let kept = packs.get(key)
-  if (kept) return kept
-  let began = unpacked.get(key)
-  if (began != null && Date.now() - began < AGAIN) return null
-  unpacked.set(key, Date.now())
-  bounded(unpacked)
   let modules = compiling(env)
-  let got = await keptPack(modules, key)
-  let keep = (pack: Packing | null) => {
-    if (!pack) return
-    packs.set(key, pack)
-    bounded(packs)
-    unpacked.delete(key)
-  }
-  if (got) {
-    keep(got)
-    return got
-  }
-  background(
-    packFor(modules, roots, assets).then(keep).catch((e) =>
-      caught(e, { request: 'esbuild pack' })
-    ),
-  )
-  return null
+  return await keptPack(modules, await packKey(roots, assets)) ??
+    await packFor(modules, roots, assets)
 }
 
 /** A package version's entries, compiled once for the platform by the

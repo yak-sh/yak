@@ -22,6 +22,7 @@ import type { Inference, InferenceReceipt, Mark } from '@yaks/model'
 import { type Env, type Inbound } from '../env.ts'
 import type { Lent } from '../kernel.ts'
 import type { EntryCache } from '@yaks/workerd/cache'
+import type { Assets } from '@yaks/platform/fingerprint'
 import type { Conversion } from '../arrival.ts'
 import type { builds } from '../builds.ts'
 import type { Explanation } from '@yaks/tracker/resolution'
@@ -281,7 +282,7 @@ export let classes: Record<string, Deferred> = {
   // so a purge with no cache to reach is a refusal to hear about.
   Site: entered(
     WorkerEntrypoint,
-    ['fetch', 'purge', 'refresh'],
+    ['fetch', 'purge', 'refresh', 'pack'],
     async (ctx: { cache?: EntryCache }, env) => ({
       fetch: async (req: Request) =>
         (await import('../site.ts')).fetch(req, env),
@@ -291,6 +292,10 @@ export let classes: Record<string, Deferred> = {
           await (await import('../remake.ts')).ask(env, { app, source })
         }
       },
+      // A page Site answered whose modules are not packed yet: packed here,
+      // where the compiler is bound.
+      pack: async (roots: string[], assets: Assets) =>
+        (await import('../esbuild.ts')).packed(env, roots, assets),
     }),
   ),
   // The use receipt for a page yak-front answered from the edge. The wake

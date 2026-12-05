@@ -254,6 +254,7 @@
     "./manifest": "./manifest.ts",
     "./released": "./released.ts",
     "./hashed": "./hashed.ts",
+    "./packs": "./packs.ts",
     "./release-index": "./release-index.ts",
     "./version-view": "./version-view.ts",
     "./versions": "./versions.ts",

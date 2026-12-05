@@ -43,6 +43,8 @@ import { passSite } from '@yaks/platform/public-site-choice'
 import { publicPage, type Site as Serving } from '@yaks/platform/public-site'
 import { fileRequest, releaseFile } from '@yaks/platform/release-file'
 import { APP_MODULES, servedModule } from '@yaks/esbuild/file'
+import { keptPack, pagePacks } from '@yaks/platform/packs'
+import type { Assets, Packing } from '@yaks/platform/fingerprint'
 import { releasedAlias } from '@yaks/platform/release-asset'
 import { type Region } from '@yaks/platform/regional-route'
 import {
@@ -69,7 +71,10 @@ type Bindings =
     | 'CF_VERSION_METADATA'
   >
   & {
-    LEGACY_SITE: { refresh(app: string, source: string): Promise<void> }
+    LEGACY_SITE: {
+      refresh(app: string, source: string): Promise<void>
+      pack(roots: string[], assets: Assets): Promise<Packing | null>
+    }
   }
 
 type ServingEnv = Bindings & Pick<Env, 'RELEASE_VIEWS' | 'FILE_CACHE' | 'CLOCK'>
@@ -208,6 +213,8 @@ let routing = (env: ServingEnv, req: Request, region?: Region): ServingDir => {
 }
 
 let partials = new Map<string, string | null>()
+// This isolate's pages' packs (@yaks/platform/packs).
+let packing = pagePacks()
 type Legacy = Bindings['LEGACY_SITE']
 let warmed = new WeakMap<Legacy, Map<string, number>>()
 type ReadFile = ReturnType<ReturnType<Serving['withFiles']>['read']>
@@ -245,6 +252,17 @@ let fileHost = (
       reporter: () => asset(env, 'report.js'),
       client,
       releaseAssets,
+      // A page's pack is read here; one not kept yet the kernel makes, where
+      // the compiler is bound.
+      pack: (roots, assets) =>
+        packing(roots, assets, {
+          read: (key) => keptPack({ store: raw }, key),
+          start: (roots, assets) => legacy.pack(roots, assets),
+          hold: (work) =>
+            background(
+              work.then(() => {}, (e) => caught(e, { request: 'page pack' })),
+            ),
+        }),
       failed: failing('page script'),
       share: sharing,
       pageLinks: async (source, at, address, assets) => {
