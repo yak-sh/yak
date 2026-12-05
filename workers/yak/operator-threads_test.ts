@@ -10,7 +10,7 @@ import {
   operatorRequest,
 } from './operator-host.ts'
 import type { Operator } from './operator.ts'
-import type { Lines } from './operator-draw.ts'
+import type { Lines, OpenedFold } from './operator-draw.ts'
 import { mountTalk } from './operator-talk-browser.ts'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
@@ -28,7 +28,10 @@ let [
   foreign,
   input,
   reply,
-] = Array.from({ length: 11 }, () => crypto.randomUUID())
+  second,
+  secondNotice,
+  secondReply,
+] = Array.from({ length: 14 }, () => crypto.randomUUID())
 let entry = (session: string, eid: string, comps: object): Bundle => ({
   entity: { eid },
   entry: { session },
@@ -42,7 +45,9 @@ await store.g.apply([
     session: {},
     operator_session: { person: owner, space },
   })),
-  ...[[chat, root], [privateChat, privateRoot]].map(([eid, parent]) => ({
+  ...[[chat, root], [second, root], [privateChat, privateRoot]].map((
+    [eid, parent],
+  ) => ({
     entity: { eid },
     session: {},
     spawned: { parent, notice: true, quiet: 300000 },
@@ -61,6 +66,14 @@ await store.g.apply([
     sending: { instructions: 'Answer calendar questions briefly.' },
   }),
   entry(chat, reply, { output: {}, content: { body: 'Tuesday is free.' } }),
+  entry(second, crypto.randomUUID(), {
+    content: { body: 'Book the room.' },
+    entry: { session: second, from: 'an outside agent' },
+  }),
+  entry(second, secondReply, {
+    output: {},
+    content: { body: 'Room 4 is booked.' },
+  }),
   entry(privateChat, crypto.randomUUID(), {
     content: { body: 'Another person’s private words.' },
   }),
@@ -97,6 +110,12 @@ await store.g.apply([
     delivery: { child: chat, outcome: 'settled', through: reply },
     content: { body: closed },
   }),
+  // A second chat closed beside it, in the same run of steps.
+  entry(root, secondNotice, {
+    notice: { child: second },
+    delivery: { child: second, outcome: 'settled', through: secondReply },
+    content: { body: 'Asked: Book the room. Done: Room 4.' },
+  }),
   // A notice pointing outside this parent must never expand another person’s entries.
   entry(root, foreign, {
     notice: {},
@@ -105,8 +124,9 @@ await store.g.apply([
   }),
 ], { trusted: true })
 let first = await read()
-// The page opening the sub-thread's fold asks for its line whole.
-let opening = (line: string) =>
+// The page opening a sub-thread's fold asks for its line, with that chat
+// whole.
+let opening = (fold: OpenedFold) =>
   conversationOf(
     store,
     '/operator',
@@ -118,11 +138,11 @@ let opening = (line: string) =>
     undefined,
     undefined,
     undefined,
-    line,
-  ).then((c) => c.lines(line))
+    fold,
+  ).then((c) => c.lines(fold.line))
 // The notice's line: the run of steps it is drawn in.
 let line = first.lines()!.lines.find((l) => l.of?.includes(notice))!.id
-let unfolded = await opening(line)
+let unfolded = await opening({ line, chat })
 await frames.tell(root)
 let delivered = take()
 let latest =
@@ -165,11 +185,11 @@ test('a sub-thread appears once at its closing notice, a step named for whom it 
   )
   assertEquals(fold.hasAttribute('data-lazy'), true)
   assertEquals(fold.textContent!.includes('Tuesday is free.'), false)
-  let chat = JSON.stringify(unfolded?.threads?.[notice]?.lines)
-  assertStringIncludes(chat, 'Check the calendar.')
-  assertStringIncludes(chat, 'Tuesday is free.')
-  assertEquals(chat.includes('Main conversation stays here'), false)
-  assertEquals(chat.includes('calendar questions briefly'), false)
+  let said = JSON.stringify(unfolded?.threads?.[notice]?.lines)
+  assertStringIncludes(said, 'Check the calendar.')
+  assertStringIncludes(said, 'Tuesday is free.')
+  assertEquals(said.includes('Main conversation stays here'), false)
+  assertEquals(said.includes('calendar questions briefly'), false)
   assertEquals(first.lines(line)?.threads?.[notice]?.lines, undefined)
   assertEquals(first.html.includes('Another person’s private words'), false)
 })
@@ -191,25 +211,42 @@ Object.defineProperty(globalThis, 'document', {
   configurable: true,
 })
 // The sub-thread's fold once it shows the chat, its line fetched.
-let foldText = () =>
-  document.querySelector(`#row-${notice} details`)!.textContent!
-let calls: string[] = []
+let foldText = (at = notice) =>
+  document.querySelector(`#row-${at} details`)!.textContent!
+let calls: OpenedFold[] = []
 let pending: ReturnType<typeof opening> | undefined
+let failing = false
 let talk = mountTalk({
   box: document.querySelector('[data-conversation]') as HTMLElement,
   words: pageDocs(operatorVocab.docs),
   person: 'ada',
-  unfold: (l: string) => (calls.push(l), pending = opening(l)),
+  unfold: (f: OpenedFold) => {
+    calls.push(f)
+    pending = failing ? Promise.reject(new Error('refused')) : opening(f)
+    return pending
+  },
+  onError: () => {},
 })
 await act(async () => {})
-let opened = document.querySelector(`#row-${notice} details`)!
-await act(async () => {
-  opened.querySelector('summary')!.dispatchEvent(
-    new page.Event('click', { bubbles: true, cancelable: true }),
-  )
-  await pending
-})
+let press = (at: string, what = 'summary') =>
+  act(async () => {
+    document.querySelector(`#row-${at} details`)!.querySelector(what)!
+      .dispatchEvent(
+        new page.Event('click', { bubbles: true, cancelable: true }),
+      )
+    await pending?.catch(() => {})
+  })
+await press(notice)
 let drawnOpen = foldText()
+// The other chat in its run, opened once its line is drawn from what the
+// page holds: first refused, then tried again.
+failing = true
+await press(secondNotice)
+let refused = foldText(secondNotice)
+failing = false
+await press(secondNotice, `[data-fold-retry]`)
+let secondOpen = foldText(secondNotice)
+let firstKept = foldText()
 await act(async () => {
   talk.read(updated.html)
   await pending
@@ -221,7 +258,13 @@ else Reflect.deleteProperty(globalThis, 'document')
 test('page and socket render the same sub-thread entries and preserve its open state on refresh', () => {
   assertEquals(socketFold, pageFold)
   assertStringIncludes(drawnOpen, 'Tuesday is free.')
-  assertEquals(calls, [line, line], 'opened, then read again')
+  assertEquals(calls, [
+    { line, chat },
+    { line, chat: second },
+    { line, chat: second },
+    { line, chat },
+    { line, chat: second },
+  ], 'each chat opened alone, the second tried again, then both read again')
   let fold = document.querySelector(`#row-${notice} details`)!
   assertEquals(fold.hasAttribute('open'), true)
   assertStringIncludes(fold.textContent!, 'Tuesday is free.')
@@ -229,6 +272,13 @@ test('page and socket render the same sub-thread entries and preserve its open s
     refresh.some((f) => f.operator.task == root && f.operator.refresh),
     true,
   )
+})
+
+test('opening a chat reads it alone whole, and another in its run is fetched as it opens', () => {
+  assertEquals(unfolded?.threads?.[secondNotice]?.lines, undefined)
+  assertStringIncludes(refused, 'This could not be opened.')
+  assertStringIncludes(secondOpen, 'Room 4 is booked.')
+  assertStringIncludes(firstKept, 'Tuesday is free.')
 })
 
 test('another space member cannot read the conversation holding the sub-thread', () => {

@@ -201,6 +201,21 @@ let kept = <K extends 'person' | 'called' | 'opens'>(
  * goes (operator-draw.ts `put`) and drawn from its entries from now on, and
  * what they are drawn with gathered. A line of the person's own words stays
  * theirs, however it came. */
+// The outside chats a page holds, with those a read sent over them: what the
+// page holds of a chat (its lines once read whole, or that they could not be
+// fetched) stays when a later read sends it without its lines, as a fold of
+// another chat in its line does (operator-host.ts `opening`).
+let threadsHeld = (
+  was: Lines['threads'] = {},
+  sent: Lines['threads'] = {},
+): Lines['threads'] => {
+  let threads = { ...was }
+  for (let [notice, thread] of Object.entries(sent)) {
+    threads[notice] = thread.lines ? thread : { ...was[notice], ...thread }
+  }
+  return threads
+}
+
 export let heard = (was: Held, sent: Lines): Held => {
   let lines = [...was.lines]
   let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
@@ -229,7 +244,7 @@ export let heard = (was: Held, sent: Lines): Held => {
       tools: { ...b.tools, ...sent.tools },
       offers: { ...b.offers, ...sent.offers },
       instructions: { ...b.instructions, ...sent.instructions },
-      threads: { ...b.threads, ...sent.threads },
+      threads: threadsHeld(b.threads, sent.threads),
       rooms: { ...b.rooms, ...sent.rooms },
       helpers: [...helpers.values()],
       ...b.ids || sent.ids ? { ids: { ...b.ids, ...sent.ids } } : {},

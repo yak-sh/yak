@@ -28,7 +28,14 @@ import { Button, Notice } from '@yaks/ui/parts'
 import { retryLoading } from '@yaks/ui/interaction'
 import { type Filed, opening, unsaid } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
-import { drawLines, type Kept, type Lines } from './operator-draw.ts'
+import {
+  CHAT_SESSION,
+  drawLines,
+  FOLD_RETRY,
+  type Kept,
+  type Lines,
+  type OpenedFold,
+} from './operator-draw.ts'
 import {
   heard,
   type Held,
@@ -103,8 +110,9 @@ export type Talking = ReturnType<typeof mountTalk>
  * `newest` takes them back; `older` is asked for a read of `take` lines when
  * the reader asks for lines the page does not hold. A fold drawn closed
  * holding only `Loading…` (@yaks/ux `Disclosure` `lazy`) in a line held as
- * the server drew it opens at once, and `unfold` fetches that line's entries,
- * from which it is drawn here from then on; a fetch that fails says so in the
+ * the server drew it opens at once, and `unfold` fetches that line's entries
+ * with the outside chat the fold opens whole (`OpenedFold`), from which it is drawn
+ * here from then on; a fetch that fails says so in the
  * fold, with a retry, and goes to `onError`.
  */
 export let mountTalk = (
@@ -127,7 +135,7 @@ export let mountTalk = (
     mentions?: string
     pane?: () => HTMLElement | null
     older?: (take: number) => void
-    unfold?: (line: string, signal: AbortSignal) => Promise<Lines | null>
+    unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>
     onError?: (error: Error) => void
     clock?: () => string
     threaded?: {
@@ -274,16 +282,39 @@ export let mountTalk = (
   }
   draw()
   // A lazy fold opened in a line held as the server drew it, which holds
-  // only `Loading…`: the line's entries fetched, and the line drawn from them
-  // as the server drew it, so the fold keeps its place and whether it is open.
-  // One whose fetch failed says so, with a retry, and one nothing can fetch
-  // says so too.
+  // only `Loading…`: the line's entries fetched, with the outside chat the
+  // fold opens (operator-draw.ts `CHAT_SESSION`) whole, and the line drawn
+  // from them as the server drew it, so the fold keeps its place and whether
+  // it is open. A line drawn from what the page holds draws its folds as they
+  // open, but for a chat whose lines it does not hold yet, which is fetched
+  // the same way. One whose fetch failed says so, with a retry, and one
+  // nothing can fetch says so too.
   let fetching = new Map<string, AbortController>()
   let folds = new Set<HTMLElement>()
   let closeFold = (body: HTMLElement) => {
     folds.delete(body)
     render(null, body)
   }
+  // A chat in a line drawn from what the page holds, marked as its lines
+  // could not be fetched, or not.
+  let failing = (chat: string, failed: boolean) => {
+    if (!held) return
+    let threads = Object.fromEntries(
+      Object.entries(held.beside.threads ?? {}).map(([notice, thread]) => {
+        if (thread.session != chat) return [notice, thread]
+        let { failed: _, ...rest } = thread
+        return [notice, failed ? { ...rest, failed } : rest]
+      }),
+    )
+    held = { ...held, beside: { ...held.beside, threads } }
+    draw()
+  }
+  // An outside chat whose lines the page does not hold.
+  let unread = (chat?: string) =>
+    !!chat &&
+    !Object.values(held?.beside.threads ?? {}).some((thread) =>
+      thread.session == chat && thread.lines
+    )
   let unfolded = (eid: string, retry = false) => {
     let fold = box.querySelector(`[data-lazy][data-disclosure="${eid}"]`)
     // The line the page holds whose row holds the fold: a fold in a run of
@@ -291,13 +322,17 @@ export let mountTalk = (
     let line = fold &&
       held?.lines.find((l) => box.querySelector(`#row-${l.id}`)?.contains(fold))
     let id = line?.id
-    // A line drawn from what the page holds draws its folds as they open.
-    if (!fold || line?.uses || (id && fetching.has(id) && !retry)) return
-    let body = fold.lastElementChild as HTMLElement
+    let body = fold?.lastElementChild as HTMLElement | undefined
+    let drawn = !!line?.uses
+    let chat = fold?.querySelector(`:scope > summary [${CHAT_SESSION}]`)
+      ?.getAttribute(CHAT_SESSION) ?? undefined
+    if (
+      !fold || !body || fetching.has(eid) && !retry || drawn && !unread(chat)
+    ) return
     if (!id || !line || !unfold) {
       // One holding only Loading that nothing can fetch would wait forever,
       // so it says so.
-      if (!body?.querySelector(`[${UNFETCHED}]`)) return
+      if (!body.querySelector(`[${UNFETCHED}]`)) return
       onError(
         new Error(
           `An opened fold of the conversation held only Loading and could not be fetched: ${
@@ -305,6 +340,7 @@ export let mountTalk = (
           }`,
         ),
       )
+      if (drawn && chat) return failing(chat, true)
       folds.add(body)
       render(
         h(Notice, { mod: 'negative' }, 'This could not be opened.'),
@@ -312,23 +348,31 @@ export let mountTalk = (
       )
       return
     }
-    fetching.get(id)?.abort()
+    fetching.get(eid)?.abort()
     let reading = new AbortController()
-    fetching.set(id, reading)
-    folds.add(body)
-    render(h(Loading, null), body)
+    fetching.set(eid, reading)
+    // What the server drew is the page's to draw over; a line drawn from
+    // what the page holds draws its chat's Loading and failure itself.
+    if (drawn && chat) failing(chat, false)
+    else {
+      folds.add(body)
+      render(h(Loading, null), body)
+    }
     retryLoading(body, () => unfolded(eid, true), reading.signal)
-    unfold(id, reading.signal).then((sent) => {
-      if (!held || reading.signal.aborted) return
-      if (!sent?.lines.some((l) => l.id == id)) {
-        throw new Error(`Line ${id} was not among the lines fetched to open`)
-      }
-      closeFold(body)
-      held = heard(held, sent)
-      put(sent.entries, () => draw())
-    }).catch((e) => {
+    unfold({ line: id, ...chat ? { chat } : {} }, reading.signal).then(
+      (sent) => {
+        if (!held || reading.signal.aborted) return
+        if (!sent?.lines.some((l) => l.id == id)) {
+          throw new Error(`Line ${id} was not among the lines fetched to open`)
+        }
+        if (!drawn) closeFold(body)
+        held = heard(held, sent)
+        put(sent.entries, () => draw())
+      },
+    ).catch((e) => {
       if (!held || reading.signal.aborted) return
       onError(e)
+      if (drawn && chat) return failing(chat, true)
       render(
         h(
           Notice,
@@ -344,9 +388,18 @@ export let mountTalk = (
       )
     }).finally(() => {
       reading.abort()
-      if (fetching.get(id) == reading) fetching.delete(id)
+      if (fetching.get(eid) == reading) fetching.delete(eid)
     })
   }
+  // A chat's Try again drawn from what the page holds (operator-draw.ts
+  // `FOLD_RETRY`) asks for its fold again.
+  box.addEventListener('click', (event) => {
+    let retry = (event.target as Element | null)?.closest?.(`[${FOLD_RETRY}]`)
+    let eid = retry?.closest('[data-disclosure]')?.getAttribute(
+      'data-disclosure',
+    )
+    if (eid) unfolded(eid, true)
+  })
   // Whether a reply is being written.
   let typing = false
   return {

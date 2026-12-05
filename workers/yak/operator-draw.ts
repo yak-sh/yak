@@ -22,6 +22,7 @@ import { createElement as h, Fragment, type ReactNode as Node } from 'react'
 import {
   Annotated,
   Body,
+  Button,
   ChannelBadge,
   Icon,
   MessageOrigin,
@@ -42,6 +43,7 @@ import {
   Disclosure,
   DisclosureMark,
   Fold as ActivityFold,
+  Loading,
   transcriptRow,
   useFold,
 } from '@yaks/ux/conversation'
@@ -1281,19 +1283,32 @@ export type Thread = {
   /** where a conversation opens, which its chat's page is under */
   opens?: string
   lines?: Lines
+  /** on a page, its lines could not be fetched as its fold opened */
+  failed?: boolean
 }
+
+/** A fold a page opens: its line's id, and the outside chat it opens there
+ * (the chat's session, `Thread.session`). */
+export type OpenedFold = { line: string; chat?: string }
+
+/** On a chat's step, the chat's session: the chat a page opening its fold
+ * asks for (operator-talk-browser.ts `mountTalk`). */
+export let CHAT_SESSION = 'data-chat-session'
+/** On a fold's Try again, which asks for what it holds again. */
+export let FOLD_RETRY = 'data-fold-retry'
 
 // A step like any other, named for whom the Operator chatted with, opening
 // on the chat itself. The notice's body is the model's recap of the chat,
 // never drawn: the chat's lines say it in the person's words. A chat runs to
 // megabytes drawn and is rarely opened, so it is drawn only once opened,
-// unless the page draws everything `whole`.
+// unless the page draws everything `whole`; until a page holds its lines, it
+// holds Loading, which the page fetches them for as it opens.
 let threaded = (thread: Thread, whole?: boolean) => {
   let name = 'Chatted with ' + thread.who.replace(/^./, (c) => c.toLowerCase())
   let opens = thread.opens ?? thread.lines?.opens
   let node = (whole ? step : lazyStep)(
     'chat',
-    name,
+    h('span', { [CHAT_SESSION]: thread.session }, name),
     '',
     opens
       ? h(
@@ -1306,7 +1321,18 @@ let threaded = (thread: Thread, whole?: boolean) => {
         ),
       )
       : null,
-    thread.lines ? rows(drawLines(thread.lines)) : null,
+    thread.lines ? rows(drawLines(thread.lines)) : thread.failed
+      ? h(
+        Notice,
+        { mod: 'negative' },
+        'This could not be opened. ',
+        h(
+          Button,
+          { type: 'button', mod: 'quiet', [FOLD_RETRY]: '' },
+          'Try again',
+        ),
+      )
+      : h(Loading, null),
   )
   return { node, text: name, is: 'step' as const }
 }

@@ -16,7 +16,7 @@ import { mountTalk, type Talking } from './operator-talk-browser.ts'
 import { pageGraph } from '@yaks/platform/page-graph'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from './operator-words.ts'
-import type { Lines } from './operator-draw.ts'
+import type { Lines, OpenedFold } from './operator-draw.ts'
 
 let task = { entity: { eid: 'task-1' } } as Bundle
 let at = '2026-11-13T12:00:00.000Z'
@@ -61,7 +61,7 @@ let page = (
   entries: Bundle[],
   heard: { take?: number }[] = [],
   take?: number,
-  unfold?: (line: string, signal: AbortSignal) => Promise<Lines | null>,
+  unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>,
   tab: 'new' | 'same' = 'new',
   chat?: Record<string, ChatMark>,
 ) => {
@@ -305,7 +305,7 @@ let telling = (fails = 0, tab: 'new' | 'same' = 'new', fetches = true) => {
     [],
     undefined,
     fetches
-      ? (line, signal) => {
+      ? ({ line }, signal) => {
         asked.push(line)
         reads.push(signal)
         let { lines } = frame('task-1', all, names, 0).operator

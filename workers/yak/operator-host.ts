@@ -99,6 +99,7 @@ import {
   type Helper,
   type Lines,
   lines as drawnLines,
+  type OpenedFold,
   PERSON,
   type Thread,
   wire,
@@ -1480,24 +1481,30 @@ type Drawn = Parameters<typeof wire>[0]
 
 // Which outside chats a read draws whole: all of them for a page with no
 // script to open a fold or a reader of every line as data, else none.
-let whole = (everyone?: Named, wanted?: true | string) => () =>
+let whole = (everyone?: Named, wanted?: true | OpenedFold) => () =>
   !!everyone || wanted === true
 
-// A fold opened (`wanted`, its line's id): the outside chats its line holds,
-// read whole into `seen`, which its lines as data carry.
+// A fold opened (`wanted`): the outside chat it opens, read whole into
+// `seen`, which its line as data carries. A run of steps can hold dozens of
+// chats, which read whole together pass a store's read budget, so only the
+// one opened is; a page drawn before folds named their chat asks for all of
+// its line's.
 let opening = async (
   store: Store,
   seen: { threads: Record<string, Thread> },
   drawn: Drawn,
   shown: Bundle[],
-  wanted: true | string | undefined,
+  wanted: true | OpenedFold | undefined,
   named: Named,
   called?: string,
   opens?: string,
 ) => {
-  if (typeof wanted != 'string') return
-  let uses = new Set(drawn.find((l) => l.id == wanted)?.uses ?? [])
-  let held = shown.filter((b) => uses.has(b.entity.eid))
+  if (wanted == null || wanted === true) return
+  let uses = new Set(drawn.find((l) => l.id == wanted.line)?.uses ?? [])
+  let held = shown.filter((b) =>
+    uses.has(b.entity.eid) &&
+    (!wanted.chat || comp(b, 'delivery')?.child == wanted.chat)
+  )
   Object.assign(
     seen.threads,
     await threadsOf(store, held, named, called, opens),
@@ -1517,7 +1524,7 @@ export let conversationOf = async (
   from?: number,
   mentions?: string,
   take?: number,
-  wanted?: true | string,
+  wanted?: true | OpenedFold,
   root?: string,
   threaded = false,
   app?: string,
@@ -1528,7 +1535,8 @@ export let conversationOf = async (
   html: string
   // drawn again only for a reader that asks for its lines as data: all of
   // them, or `only` one, which a page asks for as it opens a fold of it;
-  // the outside chats in them are whole for what was `wanted`
+  // the outside chats in them are whole for what was `wanted`, the chat a
+  // fold opens alone
   lines: (only?: string) => Lines | null
   now?: string
   waiting: Bundle[]
@@ -3090,7 +3098,14 @@ export let operatorRequest = async (
         : undefined,
       typeof args.mentions == 'string' ? args.mentions : undefined,
       typeof args.take == 'number' && args.take > 0 ? args.take : undefined,
-      typeof args.line == 'string' ? args.line : args.lines ? true : undefined,
+      typeof args.line == 'string'
+        ? {
+          line: args.line,
+          ...typeof args.chat == 'string' ? { chat: args.chat } : {},
+        }
+        : args.lines
+        ? true
+        : undefined,
       root,
       root == open || threaded && !!everyone,
       typeof args.app == 'string' && root == open ? args.app : undefined,

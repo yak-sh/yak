@@ -404,7 +404,7 @@ export let operatorAnswer = async (
     panel && !(req.method == 'GET' &&
         (q.has('talk') &&
             [...q.keys()].every((key) =>
-              ['talk', 'line', 'from', 'take'].includes(key)
+              ['talk', 'line', 'chat', 'from', 'take'].includes(key)
             ) ||
           q.has('attachment') &&
             [...q.keys()].every((key) =>
@@ -829,15 +829,17 @@ export let operatorAnswer = async (
   let appChat = panel?.app ??
     (SLUG.test(q.get('app') ?? '') ? q.get('app') : null)
   // One line of a conversation as data, for a fold the page opens of a line
-  // it holds as the server drew it (operator-talk-browser.ts `mountTalk`):
-  // read from where the page's reads start (`from`), so a line older than the
-  // newest lines is there as the page drew it.
+  // it holds (operator-talk-browser.ts `mountTalk`), with the outside chat
+  // the fold opens (`chat`) whole: read from where the page's reads start
+  // (`from`), so a line older than the newest lines is there as the page
+  // drew it.
   if (q.has('talk') && q.has('line')) {
     let { lines } = await operatorDoor(env, space, who, 'conversation', {
       at,
       open: panel ? '' : q.get('talk')!,
       ...appChat ? { app: appChat } : {},
       line: q.get('line')!,
+      ...q.has('chat') ? { chat: q.get('chat')! } : {},
       ...q.has('from') ? { from: Number(q.get('from')) } : {},
       ...Number(q.get('take')) > 0 ? { take: Number(q.get('take')) } : {},
     }).catch((e) => {
@@ -2949,9 +2951,9 @@ let talk = mountTalk({
       enabled: threaded,
     })
   }, app: given?.asking.app },
-  unfold: async (line, reading) => {
+  unfold: async (line, chat, reading) => {
     let start = selectedApp ? null : talk.from()
-    let response = await ask('${at}?talk=' + encodeURIComponent(talk.task()) + appQuery() + '&line=' + encodeURIComponent(line) + (start == null ? '' : '&from=' + encodeURIComponent(start)) + (taking ? '&take=' + taking : ''), AbortSignal.any([signal, reading]))
+    let response = await ask('${at}?talk=' + encodeURIComponent(talk.task()) + appQuery() + '&line=' + encodeURIComponent(line) + (chat ? '&chat=' + encodeURIComponent(chat) : '') + (start == null ? '' : '&from=' + encodeURIComponent(start)) + (taking ? '&take=' + taking : ''), AbortSignal.any([signal, reading]))
     if (!response.ok) throw new Error('A fold of line ' + line + ' could not be fetched: ' + response.status)
     return (await response.json()).lines
   },

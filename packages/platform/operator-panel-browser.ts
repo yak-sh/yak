@@ -116,7 +116,11 @@ export type PanelParts = {
     pane: () => HTMLElement
     older: (take: number) => void
     onError: (e: Error) => void
-    unfold: (line: string, signal: AbortSignal) => Promise<unknown>
+    /** a fold's line, with the outside chat it opens */
+    unfold: (
+      fold: { line: string; chat?: string },
+      signal: AbortSignal,
+    ) => Promise<unknown>
     threaded: { root: string; app: App; onlyApp: true }
   }) => Talk
 }
@@ -313,9 +317,13 @@ export let mountPanel = (
   let take = 0, standing = panel.standing, changed: string[] = []
   let readLine = () =>
     new URLSearchParams({ talk: '1', ...take ? { take: String(take) } : {} })
-  let unfold = async (line: string, opening: AbortSignal) => {
+  let unfold = async (
+    { line, chat }: { line: string; chat?: string },
+    opening: AbortSignal,
+  ) => {
     let query = readLine()
     query.set('line', line)
+    if (chat) query.set('chat', chat)
     let response = await sendTo(at + '?' + query, {
       signal: AbortSignal.any([signal.signal, opening]),
     })
