@@ -1250,10 +1250,11 @@ export let upload = async (
 
 // Cloudflare refuses a script that fails as it loads (a syntax error, an
 // import of a file the app never wrote, a throw at startup), naming each
-// module the failure passed through. When every one is the app's own, the
-// app's code is the agent's to fix, so the deploy is refused; a failure in
-// the wrapper, or one naming no module, is ours.
-let PLACE = /([\w./@-]+):\d+:\d+|imported from "([^"]+)"/g
+// module the failure passed through, by line and column, or by line alone
+// where the source ended. When every one is the app's own, the app's code is
+// the agent's to fix, so the deploy is refused; a failure in the wrapper, or
+// one naming no module, is ours.
+let PLACE = /([\w./@-]+):\d+(?::\d+)?|imported from "([^"]+)"/g
 
 // A module lacking an export another asked for is the one at fault, not the
 // place that asked: an app's main module with no default export fails at the

@@ -1632,6 +1632,7 @@ let refusedWith = (message: string) =>
 // agent's to fix (a CallError), the wrapper or no module at all is ours.
 let theirs = [
   'Uncaught SyntaxError: missing ) after argument list\n  at worker.js:117:27\n',
+  'Uncaught SyntaxError: Unexpected end of input\n  at lib/util.js:2\n',
   'Uncaught TypeError: x is not a function\n  at f (lib/util.js:3:9)\n  at worker.js:1:8',
   'Uncaught Error: No such module "lib/gone.js".\n  imported from "worker.js"',
   "Uncaught SyntaxError: The requested module './worker.js' does not provide an export named 'default'\n  at __yak_entry.js:1:7\n",
