@@ -18,10 +18,13 @@ import {
   present,
 } from '@yaks/query'
 import { requested } from '@yaks/session'
+import { accountFull } from '@yaks/spawn/accounts'
 
 /** What config can set. A fixer asks the native harness's default model
  * (@yaks/harness/default), like every session that names none. */
 export type Options = {
+  /** The clock used for periodic retries and plan resets (default `Date.now`). */
+  now?: () => number
   /** the effort a fixer asks for */
   effort?: string
   /** the home project; `nofix` on it mutes every fixer */
@@ -170,6 +173,8 @@ type Pass = {
   fixers: (bug: string) => Promise<Bundle[]>
   /** every fixer without an exit, with its lifecycle */
   unexited: () => Promise<Bundle[]>
+  /** The default request, and whose plan can start it in this pass. */
+  offering: () => Promise<{ using: Comp; full: boolean }>
 }
 
 /** Decide and write through one graph, a pass of bugs at a time. Gate
@@ -334,7 +339,13 @@ export let fixing = (g: Graph, options: Options = {}) => {
         said: 'Its fixer starts once the task it waits on is done.',
       }
     }
-    let using = await defaultUsing(g)
+    let { using, full } = await pass.offering()
+    if (full) {
+      return {
+        asked: [],
+        said: 'Its fixer starts when the provider has plan capacity.',
+      }
+    }
     let session = continuing ? latest.entity.eid : uuid()
     let title = str(comp(task, 'doc')?.title)
     let asked = [
@@ -393,6 +404,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let together: Promise<void> | undefined
     let running: Promise<Bundle[]> | undefined
     let lastDeploy: Promise<string> | undefined
+    let offering: ReturnType<Pass['offering']> | undefined
     let pass: Pass = {
       deployed: () => lastDeploy ??= deployed(),
       home: () => homed ??= home(g, options),
@@ -424,6 +436,11 @@ export let fixing = (g: Graph, options: Options = {}) => {
         return known
       },
       unexited: () => running ??= reading(unexited),
+      offering: () =>
+        offering ??= defaultUsing(g).then(async (using) => ({
+          using,
+          full: await accountFull(g, using, (options.now ?? Date.now)()),
+        })),
     }
     let fix = (read: () => Promise<Work | undefined>) =>
       serial(async () => {

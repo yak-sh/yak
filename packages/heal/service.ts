@@ -78,15 +78,13 @@ export type Options = FixOptions & {
    * periodic pass. */
   spaces?: () => Promise<string[]>
   /** Time between passes when no tracker answer changed, in ms (default
-   * 60000): re-check task marks and gates that open with time (cap, cooldown). */
+   * 60000): re-check task marks, fixer slots, cooldown and plan capacity. */
   every?: number
   /** Open a live tracker query and write door, `scope` naming a space's
    * tracker on yaks.app; defaults to the headless client and the poll. */
   open?: (url: string, scope?: string) => Tracker
   /** Pause between passes; defaults to an abortable sleep. */
   wait?: typeof sleep
-  /** The clock passes and failures are timed by (default `Date.now`). */
-  now?: () => number
   /** A step that failed succeeding again (default `console.warn`). */
   log?: (line: string) => void
 }

@@ -98,9 +98,12 @@ provider and model are the native harness's default (`defaultUsing` from
 `yak model pin` pinned one, else the `using` on the harness's package row), read
 when the request is written, so the graph write that changes every native
 session's model changes the fixers' too; the request fails while no default is
-set. No process starts inside the follower; the native harness answers the
-request. Anyone can write a bug's words, so the fixer runs isolated: a sandbox
-holding a snapshot of the source, without the box's shell, keys or CLI
+set. If that default uses a local command and all eligible accounts have reached
+their plan capacity, the bug's task stays available without a fixer request. The
+follower checks again on its periodic pass so eligible work starts once an
+account resets. No process starts inside the follower; the native harness
+answers the request. Anyone can write a bug's words, so the fixer runs isolated:
+a sandbox holding a snapshot of the source, without the box's shell, keys or CLI
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)). It hands
 its fix to a lander with `submit_patch`; the lander takes the task's claim and
 does the steps below that need the box. The entry names the task and the fixer's

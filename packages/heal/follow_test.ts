@@ -24,7 +24,7 @@ import { statusComputed } from '../session/state.ts'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { mailDoc } from '@yaks/mail/vocab'
 import { notifyDoc } from '@yaks/notify/vocab'
-import { modelDoc } from '@yaks/model'
+import { accountEid, limitRows, modelDoc } from '@yaks/model'
 import { processDoc } from '@yaks/process'
 import { adminDoc } from '../admin/vocab.ts'
 import { watches } from '@yaks/client'
@@ -79,7 +79,7 @@ let vocab = loadVocab([
   pick(personaDoc, 'person'),
   pick(sessionDoc, 'session', 'entry', 'claim', 'using', 'native', 'stop'),
   pick(toolsDoc, 'content', 'output', 'exception'),
-  pick(modelDoc, 'provider', 'model'),
+  pick(modelDoc, 'provider', 'model', 'account', 'rate_limit'),
   pick(processDoc, 'process', 'exit'),
   pick(healDoc, 'fixer', 'nofix'),
   pick(adminDoc, 'deployed'),
@@ -248,6 +248,56 @@ let off = async (options: Options = {}, unstamped = false) => {
   f.commits.length = 0
   return f
 }
+
+let expiry = clock(Date.parse('2026-10-17T14:00:00Z'))
+let planBound = await fixture({ now: expiry.now })
+let claude = identityEid('provider', ['claude'])
+let homes = ['/u/.claude-one', '/u/.claude-two']
+await put(planBound.g, [
+  {
+    entity: { eid: claude },
+    provider: { name: 'claude', transport: 'process' },
+  },
+  { entity: { eid: HARNESS }, using: { provider: claude, model } },
+  ...homes.map((home) => ({
+    entity: { eid: accountEid(home) },
+    account: { home, provider: claude, offered: true },
+  })),
+  ...limitRows(
+    homes.map((home, i) => ({
+      provider: 'claude',
+      window: 300,
+      account: accountEid(home),
+      used: 100,
+      resets: new Date(expiry.now() + 1_000 + i * 60_000).toISOString(),
+    })),
+    new Date(expiry.now()).toISOString(),
+  ),
+])
+
+test('a fixer waits while its local provider is full and starts after the first reset', async () => {
+  try {
+    await planBound.replay()
+    let [work] = await planBound.g.get([taskEid(bug)])
+    ok(work.task)
+    equal(work.claim, undefined)
+    equal(await count(planBound.g, 'fixer'), 0)
+    let wrote = planBound.commits.length
+    await planBound.replay()
+    equal(planBound.commits.length, wrote)
+
+    await expiry.advance(1_000)
+    await planBound.replay()
+    let [fixer] = await rows(planBound.g, 'fixer')
+    equal(
+      comp((await planBound.g.get([taskEid(bug)]))[0], 'claim')?.session,
+      fixer.entity.eid,
+    )
+    equal(await count(planBound.g, 'fixer'), 1)
+  } finally {
+    planBound.close()
+  }
+})
 
 let fresh = await fixture({}, true)
 let [freshBug] = await fresh.tracker.get([bug])

@@ -77,7 +77,6 @@ import {
 import { pull, recount, type Tail, tail } from '@yaks/session/tail'
 import { home as signedIn, moveThread } from '@yaks/session/files'
 import { accountEid, signingIn } from '@yaks/model'
-import { freest, type Reading } from '@yaks/model/route'
 import { kept } from '@yaks/session/service'
 import {
   clean,
@@ -107,27 +106,13 @@ import {
 import { owed } from '@yaks/persona'
 import { promptEntry, snapshot } from '@yaks/context'
 import { type Adapter, adapters as known } from './adapters.ts'
+import { type Account, offered } from './accounts.ts'
 import { continuing } from './brief.ts'
 import { complete } from './completion.ts'
-import {
-  type Account,
-  type Asked,
-  asked,
-  carry,
-  going,
-  offeredTo,
-  proc,
-} from './asked.ts'
+import { type Asked, asked, carry, going, proc } from './asked.ts'
 
-export {
-  type Account,
-  type Asked,
-  asked,
-  carry,
-  offeredTo,
-  requestOf,
-  spelling,
-} from './asked.ts'
+export { type Account, offeredTo } from './accounts.ts'
+export { type Asked, asked, carry, requestOf, spelling } from './asked.ts'
 
 /** How a spawn runs, all optional. */
 export type Opts = {
@@ -320,37 +305,6 @@ export let accountFor = async (
   return chosen && { eid: chosen.eid, home: chosen.home }
 }
 
-// The offered account of a CLI's provider a run is best given, all but
-// `other`'s (@yaks/model `freest`), and whether its plan is `full`.
-let offered = async (
-  g: Graph,
-  runner: NonNullable<Adapter['account']>,
-  now: number,
-  other?: string,
-): Promise<(Account & { full?: true }) | undefined> => {
-  let rows = (await offeredTo(g, runner, now)).filter((b) =>
-    b.entity.eid != other
-  )
-  let homes = new Map(
-    rows.map((b) => [b.entity.eid, String(comp(b, 'account')!.home)]),
-  )
-  let chosen = freest({
-    accounts: [...homes].map(([account, home]) => ({
-      account,
-      name: home.slice(home.lastIndexOf('/') + 1),
-    })),
-    readings: (await g.read('.rate_limit *')).map((b) =>
-      b.rate_limit as Reading
-    ),
-    now,
-  })
-  return chosen && {
-    eid: chosen.account,
-    home: homes.get(chosen.account)!,
-    ...chosen.full ? { full: chosen.full } : {},
-  }
-}
-
 // What a run its plan's limit ended is told as it carries on elsewhere.
 const MOVED = "Your account's plan limit ended your last turn, and you now " +
   'run on another account. Carry on where you left off.'
@@ -374,7 +328,9 @@ let moveOn = async (
   let env = runEnv(adapter, job, o)
   let from = signedIn(runner, { get: (name) => env[name] })
   let now = (o.clock ?? systemClock).now()
-  let to = from && await offered(g, runner, now, accountEid(from))
+  let fromAccount = from && accountEid(from)
+  let to = fromAccount &&
+    await offered(g, runner, now, (eid) => eid != fromAccount)
   if (!from || !to || to.full) return false
   let thread = comp(await one(g, session), SESSION)?.id
   if (

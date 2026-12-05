@@ -32,6 +32,7 @@
     "@yaks/provenance": "0.2.28",
     "@yaks/query": "0.2.32",
     "@yaks/session": "0.2.33",
+    "@yaks/spawn": "0.2.28",
     "@yaks/tools": "0.2.30",
     "@yaks/tracker": "0.2.33",
     "@yaks/ui": "0.2.30",

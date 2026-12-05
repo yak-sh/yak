@@ -2846,6 +2846,9 @@ importers:
       '@yaks/session':
         specifier: 0.2.33
         version: link:../session
+      '@yaks/spawn':
+        specifier: 0.2.28
+        version: link:../spawn
       '@yaks/tools':
         specifier: 0.2.30
         version: link:../tools
@@ -5266,6 +5269,9 @@ importers:
       '@yaks/file':
         specifier: 0.2.28
         version: link:../file
+      '@yaks/fp':
+        specifier: 0.2.23
+        version: link:../fp
       '@yaks/git':
         specifier: 0.2.30
         version: link:../git
@@ -5278,6 +5284,9 @@ importers:
       '@yaks/machine':
         specifier: 0.2.24
         version: link:../machine
+      '@yaks/model':
+        specifier: 0.2.32
+        version: link:../model
       '@yaks/persona':
         specifier: 0.2.23
         version: link:../persona
@@ -5312,9 +5321,6 @@ importers:
       '@yaks/mail':
         specifier: 0.2.23
         version: link:../mail
-      '@yaks/model':
-        specifier: 0.2.32
-        version: link:../model
       '@yaks/names':
         specifier: 0.2.23
         version: link:../names

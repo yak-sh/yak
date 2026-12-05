@@ -4,19 +4,15 @@
 // itself (yaks.app, handing a run to its developer's machine, ./machines.ts)
 // reads a request the way ./run.ts does.
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import { system as systemClock } from '@yaks/fp'
-import { identityEid } from '@yaks/graph/identity'
 import { edgeEid } from '@yaks/edge'
 import { firstInput, firstRequest, SESSION } from '@yaks/session'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import type { Process } from '@yaks/process'
 import type { Job } from './adapters.ts'
+import { type Account, accountOf } from './accounts.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
-
-let one = async (g: Graph, eid: string): Promise<Bundle | undefined> =>
-  (await g.get([eid]))[0]
 
 export let proc = (row: Bundle | undefined) =>
   comp(row, PROCESS) as Process | undefined
@@ -49,9 +45,6 @@ export type Asked = Job & {
    * request names one or a first run was given one ({@link accountFor}) */
   account?: Account
 }
-
-/** An account a run signs in with: its row, and its directory. */
-export type Account = { eid: string; home: string }
 
 // The efforts a model accepts, space- or comma-separated. An empty list allows
 // anything: a provider with no effort setting cannot reject one.
@@ -150,45 +143,6 @@ export let asked = async (
     },
     ...account ? { account } : {},
   }
-}
-
-// The account a request names, which must still be one offered to runs: the
-// box's default login is never one.
-let accountOf = async (g: Graph, eid: string): Promise<Account> => {
-  let a = comp(await one(g, eid), 'account')
-  if (!a?.home) throw new Error(`${eid} names no account`)
-  if (!open(a, systemClock.now())) {
-    throw new Error(`${a.home} is not offered to runs`)
-  }
-  return { eid, home: String(a.home) }
-}
-
-// An account a run may be given: offered, and its plan not yet ended.
-let open = (a: Comp, now: number) =>
-  a.offered === true && !(Date.parse(String(a.expires)) <= now)
-
-/**
- * The accounts of a CLI's provider offered to runs (`account{offered}`), the
- * only ones a spawn signs in with: one never falls back to the box's default
- * login. An account whose plan has ended (`account{expires}`) is offered no
- * longer.
- *
- * ```ts
- * import { offeredTo } from '@yaks/spawn'
- *
- * // let rows = await offeredTo(graph, 'claude')
- * ```
- */
-export let offeredTo = async (
-  g: Graph,
-  runner: string,
-  now: number = systemClock.now(),
-): Promise<Bundle[]> => {
-  let provider = identityEid('provider', [runner])
-  return (await g.read('.account *')).filter((b) => {
-    let a = comp(b, 'account')
-    return a && open(a, now) && a.provider == provider && a.home
-  })
 }
 
 /** Carry a session's job onto its next run: on the same provider thread,
