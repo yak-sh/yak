@@ -6023,9 +6023,10 @@ let lower = (
       return paging(page)
     }
   }
+  let cap = Math.max(64, (limit?.n ?? 0) * 4)
   if (
     limit && Number.isSafeInteger(limit.n) && limit.n > 0 &&
-    limit.n * 4 <= PREFIX &&
+    cap <= PREFIX &&
     newest && numbered && !after &&
     !vocab.prop('entity', 'num')?.computed && !ctx.derived['entity.num'] &&
     !sort?.ranked &&
@@ -6034,11 +6035,14 @@ let lower = (
     !reads.length && sifted.length == 1 && ctx.present &&
     facetOf(ctx, sifted[0])?.present &&
     !computed(vocab, ctx.present) && ctx.d.owned &&
-    (ctx.d.scoped || ctx.d.spine == '"entity"')
+    (ctx.d.scoped || ctx.d.spine == '"entity"') &&
+    // If reading every owner costs less than even the prefix, seek the
+    // component directly. The directory's 631 apps and 354 spaces each
+    // read 1,000 recent, unrelated entities before reading their owners.
+    ctx.crowded?.(ctx.present, cap) !== false
   ) {
     let prefix = fresh(ctx, [], '__number_prefix_')
     let hits = fresh(ctx, [], '__number_hits_')
-    let cap = Math.max(64, limit.n * 4)
     let recent = rel(ctx.d.spine, {
       cols: ['"entity".*'],
       joins: [],

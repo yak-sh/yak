@@ -11,6 +11,7 @@ import { semantic } from '../embedding/compile.ts'
 import { parse } from '@yaks/query'
 import { edgeDoc, traverse } from '@yaks/edge'
 import { storage } from './mod.ts'
+import { census } from './population.ts'
 import { stepping } from './testing.ts'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { type Bundle, graph } from '@yaks/graph'
@@ -31,7 +32,7 @@ let vocab = loadVocab([edgeDoc, {
     tombstone: { component: true },
   },
 }])
-let fixture = (n: number, recent: boolean, bare = 0) => {
+let fixture = (n: number, recent: boolean, bare = 0, numbered = n) => {
   let db = new Database(':memory:'), d = driver(db)
   let store = storage(d, vocab)
   store.install()
@@ -49,7 +50,7 @@ let fixture = (n: number, recent: boolean, bare = 0) => {
     let rows = Array.from({ length: Math.min(500, n - i) }, (_, j) => ({
       id: i + j + 101,
       eid: `old-${i + j}`,
-      num: i + j,
+      num: i + j < numbered ? i + j : null,
     }))
     d.query(insert('entity', ...rows))
     d.query(insert('doc', ...rows.map((r) => ({ entity: r.id, title: r.eid }))))
@@ -81,6 +82,7 @@ let fixture = (n: number, recent: boolean, bare = 0) => {
 let dense = [fixture(100, true), fixture(10_000, true)]
 let sparse = fixture(1000, false)
 let listing = fixture(100, false, 20_000)
+let directory = fixture(631, false, 1200, 104)
 let page = (
   f: ReturnType<typeof fixture>,
   hidden = false,
@@ -93,6 +95,7 @@ let page = (
       parse(`.doc${order} .limit=${limit}`),
       vocab,
       {
+        census: census(f.d),
         extend: [traverse(vocab), ...hooks],
         visibility: hidden ? { entity: '!hidden' } : undefined,
       },
@@ -114,6 +117,7 @@ let observedDense = dense.map((f) => ({ n: f.n, got: page(f) }))
 let observedHidden = page(dense[1], true)
 let observedSparse = page(sparse)
 let observedListing = page(listing, false, [], '', 20_000)
+let observedDirectory = page(directory, false, [], '', 250)
 let observedIdleHook = page(dense[1], false, [{
   name: 'idle-ranker',
   compile: {},
@@ -165,6 +169,14 @@ test('a page far larger than its recent prefix reads the component, not the newe
   equal(observedListing.ids.length, 100)
   equal(observedListing.ids[0], 'old-99')
   ok(observedListing.steps < 10_000, `${observedListing.steps} VM steps`)
+})
+
+test('a first page of few owners reads them even when recent entities have other components', () => {
+  equal(observedDirectory.ids, [
+    ...Array.from({ length: 104 }, (_, i) => `old-${103 - i}`),
+    ...Array.from({ length: 146 }, (_, i) => `old-${630 - i}`),
+  ])
+  ok(observedDirectory.steps < 18_000, `${observedDirectory.steps} VM steps`)
 })
 
 test('unclaimed search order hooks keep a physical numbered page bounded', () => {
