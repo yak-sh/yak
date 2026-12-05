@@ -22,6 +22,8 @@ import { page } from './site/mod.ts'
 import type { Env } from './env.ts'
 import { connector, kernel, mailed, signIn, unique } from './probe.ts'
 import { ADMIN, DEMO } from '@yaks/platform/bots'
+import { HOST_COOKIE } from '@yaks/platform/cookie'
+import { sign } from './lib/token.ts'
 
 let BROWSER =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'
@@ -180,6 +182,7 @@ test("a visit marked as an agent's check counts as a test's, whatever browser to
   assertEquals(home(HEADLESS), [])
   assertEquals(home('Googlebot/2.1'), [])
   assertEquals(home(BROWSER, '/', { asn: 32934 }), [])
+  assertEquals(home(BROWSER, '/', { asn: 396982 }), [])
   assertEquals(home(BROWSER), ['browser'])
   let came = 'yak_came=utm_source=agent-check&at=5'
   assertEquals(await script(HEADLESS, came), [['test', 'agent-check//']])
@@ -401,6 +404,38 @@ test('a click on a call to action is counted by its button, campaign and the hom
   ) assertEquals((await clicked(req, env)).status, 204)
   assertEquals(views.points.length, 1)
   assertEquals((await clicked(new Request(beacon('x').url), env)).status, 405)
+})
+
+test("a click or a home page's visit by somebody signed in is counted apart from a stranger's", async () => {
+  let views = dataset()
+  let env = { VIEWS: views, SESSION_SECRET: 'secret' } as never
+  let token = await sign({ person: 'p', space: null, exp: 4e9 }, 'secret')
+  let as = (cookie: string) => ({ cookie: `${HOST_COOKIE}=${cookie}` })
+  await clicked(beacon('start', as(token)), env)
+  await loaded(
+    new Request(`https://yaks.app${LOADED}`, beacon('/', as(token))),
+    env,
+  )
+  // A cookie that does not verify is nobody's.
+  await clicked(beacon('start', as('forged')), env)
+  assertEquals(views.points.map((p) => [p.blobs![1], p.blobs![5]]), [
+    ['click', 'signed_in'],
+    ['home_loaded', 'signed_in'],
+    ['click', 'browser'],
+  ])
+})
+
+test('each call to action a home page script adds is one the funnel counts', async () => {
+  let sky = await Deno.readTextFile(
+    new URL('../../packages/platform/home/sky.js', import.meta.url),
+  )
+  let names = [...sky.matchAll(/data-cta="([^"]+)"/g)].map((m) => m[1])
+  assertEquals(names.length > 0, true)
+  let views = dataset()
+  for (let name of names) {
+    await clicked(beacon(name), { VIEWS: views } as never)
+  }
+  assertEquals(views.points.map((p) => p.blobs![7]), names)
 })
 
 test("a home page's visit is counted by its own script, by the page it names and its visitor's campaign, and nothing else is", async () => {

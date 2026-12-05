@@ -151,7 +151,7 @@ export let sessionAt = async (
  * answers both. Nobody for a signed-out browser. */
 export let sessionPerson = async (
   req: Request,
-  env: Env,
+  env: Pick<Env, 'SESSION_SECRET'> & Host,
 ): Promise<string | null> => {
   let secret = env.SESSION_SECRET
   let token = sessionCookie(req, env)

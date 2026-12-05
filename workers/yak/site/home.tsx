@@ -342,6 +342,7 @@ export let Cost = ({ story }: { story?: boolean } = {}) => (
       <Plan
         copy={{ attr, text }}
         plan='free'
+        cta='free'
         items={['address']}
         slots={{ yours: <Yours /> }}
       />

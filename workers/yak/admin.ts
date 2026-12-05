@@ -2151,7 +2151,7 @@ let funnelPage = (
         ? h(
           Fragment,
           null,
-          h(Group, null, 'Not people, counted apart'),
+          h(Group, null, 'Not strangers, counted apart'),
           facts(
             f.apart.map((r) => [`${r.client} · ${say(r.step)}`, String(r.n)]),
           ),

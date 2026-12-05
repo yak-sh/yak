@@ -32,8 +32,9 @@
  *   and its score is not ours to read (the zone's analytics refuse
  *   `botScore`).
  * - The user agent, against `isbot`'s maintained list.
- * - No maintained list of datacenter networks fits a Worker, and the page's
- *   script tells the scrapers that run there apart anyway.
+ * - No maintained list of datacenter networks fits a Worker, but the few
+ *   clouds whose rented browsers run a page's script are listed by number
+ *   (`NETWORKS`), since the script alone does not tell them apart.
  * - Cookies and request rates would mean keeping who someone is, which a
  *   visit never does.
  *
@@ -104,14 +105,21 @@ let BROWSER = /^Mozilla\/5\.0 \([^)]+\) (AppleWebKit|Gecko)\/\d/
 
 // Networks whose every request is a machine's, whatever browser it names: an
 // ad network fetching and rendering an ad's landing page to review it, minutes
-// after the ad is made and before anyone has seen it, says it is Chrome. By
-// the autonomous system number Cloudflare reads the address as, and by the
-// organisation's name for a number not listed.
+// after the ad is made and before anyone has seen it, says it is Chrome; and
+// the clouds scrapers rent, whose browsers run a page's script as a person's
+// does: of the 47 home page visits counted by their script from 2026-11-30 to
+// 12-05, 7 came from Google Cloud, AWS and OVH (T-5779). By the autonomous
+// system number Cloudflare reads the address as, and by the organisation's
+// name for a number not listed.
 let NETWORKS = {
   asns: new Set([
     32934, // Meta (Facebook)
     63293, // Meta (Facebook)
     54115, // Meta (Facebook)
+    396982, // Google Cloud
+    16509, // Amazon Web Services
+    14618, // Amazon Web Services
+    16276, // OVH
   ]),
   orgs: /^(facebook|meta platforms)\b/i,
 }

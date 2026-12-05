@@ -129,9 +129,10 @@ export let FUNNEL = 'yaks.app'
 export let stepOf = (
   step: string,
   req?: Visited,
-  { button = '', test = false, came = '', page }: {
+  { button = '', test = false, signed = false, came = '', page }: {
     button?: string
     test?: boolean
+    signed?: boolean
     came?: string
     page?: string
   } = {},
@@ -144,7 +145,7 @@ export let stepOf = (
     path: url?.pathname ?? '',
     country: req?.cf?.country ?? '',
     from: req && url ? referred(req.headers.get('referer'), url.host) : '',
-    client: test ? 'test' : req ? classed(req) : '',
+    client: test ? 'test' : signed ? 'signed_in' : req ? classed(req) : '',
     status: 0,
   })
   p.blobs.push(

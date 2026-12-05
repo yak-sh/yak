@@ -9,6 +9,7 @@
 import type { Funnel, FunnelFollowed, FunnelSplit } from '@yaks/platform/funnel'
 import type { Env } from './env.ts'
 import { caught } from './defects.ts'
+import { sessionPerson } from './session.ts'
 import type { Host } from '@yaks/platform/host'
 import { fromOurs } from './page-report.ts'
 import { isPerson } from '@yaks/platform/visitor'
@@ -177,13 +178,16 @@ export let STAGES = [
 }[]
 
 /** Each call to action on the home page, by the name its `data-cta` gives it
- * (site/home.tsx), and what the admin calls it. The Operator's page
- * (site/operator.tsx) names its hero's and closing card's alike. */
+ * (site/home.tsx, and the sign the yak holds up in the margin, home/sky.js),
+ * and what the admin calls it. The Operator's page (site/operator.tsx) names
+ * its hero's and closing card's alike. */
 export let CTAS = [
   { name: 'start', say: 'Start free, the code or Build it, in the hero' },
   { name: 'examples', say: 'See examples' },
   { name: 'walk', say: "Start free, beside a demo's walkthrough" },
   { name: 'walk-ask', say: "Ask for your own change to a demo's step" },
+  { name: 'yak', say: 'Start Free, on the sign the yak holds up' },
+  { name: 'free', say: "The Free plan's Start Free" },
   { name: 'plus', say: "The Plus plan's Get Started" },
   { name: 'pro', say: "The Pro plan's Get Started" },
   { name: 'join', say: 'Start, in the closing card' },
@@ -209,19 +213,22 @@ export type Who = string | null | readonly (string | null)[]
  * taker is nobody's (`test`, directory.ts `stepper`), so an agent's check's
  * newcomer building is counted apart too. A step `kept` for every client is
  * written for a crawler's or an assistant's too, which the funnel counts apart
- * (`apart`): an invite link a messaging app fetched to draw its preview.
+ * (`apart`): an invite link a messaging app fetched to draw its preview. One
+ * taken by somebody `signed` in, such as an owner looking at their own home
+ * page, is no stranger's, and is counted apart as `signed_in`.
  */
 export let step = (
   env: Pick<Env, 'VIEWS'>,
   name: Step,
   req?: Request,
-  { button, who, campaign, test, page, kept }: {
+  { button, who, campaign, test, page, kept, signed }: {
     button?: string
     who?: Who
     campaign?: string
     test?: boolean
     page?: string
     kept?: boolean
+    signed?: boolean
   } = {},
 ) => {
   let check = !!req && checked(arrival(req))
@@ -231,6 +238,7 @@ export let step = (
       stepOf(name, req as Visited | undefined, {
         button,
         test: test || check || tested(who),
+        signed,
         came: campaign,
         page,
       }),
@@ -250,20 +258,29 @@ let tested = (who: Who = []) => {
 /** Where a page's script (public/cta.js) posts the call to action clicked. */
 export let CLICKED = '/api/click'
 
+// The doors' env: where steps are written, the apex, and the secret a
+// session cookie is signed with (`signed`).
+type Door = Pick<Env, 'VIEWS' | 'SESSION_SECRET'> & Host
+
+// Whether a page's post came from somebody signed in: its session cookie
+// verifies (session.ts `sessionPerson`). A beacon carries the page's cookies.
+let signed = async (req: Request, env: Door) => !!await sessionPerson(req, env)
+
 /**
  * Count a click on a call to action: a browser's post, from a page of ours, of
- * a name in CTAS. Any other post is answered alike and counts nothing.
+ * a name in CTAS, apart when somebody signed in clicked it. Any other post is
+ * answered alike and counts nothing.
  */
-export let clicked = async (
-  req: Request,
-  env: Pick<Env, 'VIEWS'> & Host,
-): Promise<Response> => {
+export let clicked = async (req: Request, env: Door): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
   let name = (await req.text()).slice(0, 64)
   if (CTAS.some((c) => c.name == name) && fromOurs(req, env)) {
-    step(env, 'click', req, { button: name })
+    step(env, 'click', req, {
+      button: name,
+      signed: await signed(req, env),
+    })
   }
   return new Response(null, { status: 204 })
 }
@@ -292,22 +309,23 @@ let badgeOf = (req: Request, path: string) => {
  * page's that an app's badge or line opened is `badge_loaded` beside `badge`,
  * naming that app. A fetch that never runs the page never posts, so a scanner
  * with a browser's user agent, which the request's step counts, adds nothing
- * here. The script sends only the path; the browser's referer says the rest.
- * Any other post is answered alike and counts nothing.
+ * here. A visit by somebody signed in is counted apart (`step`). The script
+ * sends only the path; the browser's referer says the rest. Any other post is
+ * answered alike and counts nothing.
  */
-export let loaded = async (
-  req: Request,
-  env: Pick<Env, 'VIEWS'> & Host,
-): Promise<Response> => {
+export let loaded = async (req: Request, env: Door): Promise<Response> => {
   if (req.method != 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 })
   }
   let path = (await req.text()).slice(0, 80)
   let page = VARIANTS.find((v) => v.path == path)
   if ((page || listing(path)) && fromOurs(req, env)) {
-    if (page) step(env, 'home_loaded', req, { page: page.name })
+    let them = await signed(req, env)
+    if (page) {
+      step(env, 'home_loaded', req, { page: page.name, signed: them })
+    }
     let app = badgeOf(req, path)
-    if (app) step(env, 'badge_loaded', req, { button: app })
+    if (app) step(env, 'badge_loaded', req, { button: app, signed: them })
   }
   return new Response(null, { status: 204 })
 }

@@ -197,7 +197,8 @@ let split = (s: FunnelSplit) => `  ${s.name}: ${splitSays(s)}`
 /**
  * The funnel in lines: how far strangers got, stage by stage, and where most
  * of them stop; each step people took and its share of the one it follows; then the sites, calls to action, badges followed by space, campaigns and variants, and last
- * what crawlers, agents and test accounts took, which no count above holds.
+ * what crawlers, agents, test accounts and people signed in took, which no
+ * count above holds.
  *
  * @example
  * ```ts
@@ -227,7 +228,7 @@ let split = (s: FunnelSplit) => `  ${s.name}: ${splitSays(s)}`
  *   '  Home page visits: 40',
  *   '  Calls to action clicked: 10 (25% of home)',
  *   '  Plans bought: 0',
- *   'Not people, counted apart:',
+ *   'Not strangers, counted apart:',
  *   '  test signup: 2',
  * ])
  * ```
@@ -275,7 +276,7 @@ export let funnelLines = (f: Funnel): string[] => {
     ...group('By home page variant:', f.variants, split),
     ...group(`Signed up since ${f.since}:`, f.people ?? [], cameLine),
     ...group(
-      'Not people, counted apart:',
+      'Not strangers, counted apart:',
       f.apart,
       (r) => `  ${r.client} ${r.step}: ${r.n}`,
     ),
