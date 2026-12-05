@@ -36,11 +36,13 @@ let page = () => {
     }</body></html>`,
   )
   let dialog = document.getElementById('lightbox') as HTMLDialogElement
+  Object.defineProperty(dialog, 'open', {
+    get: () => dialog.hasAttribute('open'),
+  })
   Object.assign(dialog, {
-    open: false,
-    showModal: () => dialog.open = true,
+    showModal: () => dialog.setAttribute('open', ''),
     close: () => {
-      dialog.open = false
+      dialog.removeAttribute('open')
       dialog.dispatchEvent(new Event('close'))
     },
   })
@@ -102,6 +104,21 @@ test('a picture opens over the page among its message’s pictures', () => {
   equal(seen().count, '2 of 2')
   q('[data-lightbox-close]').click()
   equal([seen().open, seen().src, states.length], [false, null, 1])
+})
+
+test('Escape closes the picture and takes back its history entry', () => {
+  let { press, seen, states, dialog } = page()
+  press('p0')
+  dialog.ownerDocument.dispatchEvent(
+    Object.assign(
+      new (dialog.ownerDocument.defaultView!.Event)('keydown', {
+        bubbles: true,
+        cancelable: true,
+      }),
+      { key: 'Escape' },
+    ),
+  )
+  equal([seen().open, states.length], [false, 1])
 })
 
 test('a lone picture has no count or steps', () => {

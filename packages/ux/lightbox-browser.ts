@@ -88,13 +88,15 @@ export let lightboxes = (doc: Document): void => {
     if (i != at) show(i)
     else draw()
   }
-  let closing = false
+  // Closed by the history going back, or the page leaving: its entry in the
+  // history is gone already, so closing takes none back.
+  let gone = false
   // While it is open it is the front layer, so Escape closes it and not
   // what it stands over (a panel asks its page to close on Escape).
   let off: (() => void) | undefined
-  let close = () => {
+  let close = (left = false) => {
     if (!dialog?.open) return
-    closing = true
+    gone = left
     dialog.close()
   }
   let bind = (box: HTMLDialogElement) => {
@@ -107,8 +109,8 @@ export let lightboxes = (doc: Document): void => {
     box.addEventListener('close', () => {
       off?.()
       off = undefined
-      if (!closing && win.history.state?.[STATE]) win.history.back()
-      closing = false
+      if (!gone && win.history.state?.[STATE]) win.history.back()
+      gone = false
       image.removeAttribute('src')
     })
     box.addEventListener('click', (event) => {
@@ -204,7 +206,10 @@ export let lightboxes = (doc: Document): void => {
       win.history.pushState({ ...win.history.state, [STATE]: true }, '')
     }
     if (!dialog.open) dialog.showModal()
-    off ??= layer(dialog, close, { opener: link, shown: () => true })
+    // The stage takes the focus, not the close button, whose tip would open
+    // over the picture and take the first Escape.
+    parts().stage.focus({ preventScroll: true })
+    off ??= layer(dialog, () => close(), { opener: link, shown: () => true })
     return true
   }
   doc.addEventListener('click', (event) => {
@@ -220,7 +225,7 @@ export let lightboxes = (doc: Document): void => {
     if (open(link)) event.preventDefault()
   }, { capture: true })
   win.addEventListener('popstate', () => {
-    if (!win.history.state?.[STATE]) close()
+    if (!win.history.state?.[STATE]) close(true)
   })
-  doc.addEventListener('yak-leave', close)
+  doc.addEventListener('yak-leave', () => close(true))
 }

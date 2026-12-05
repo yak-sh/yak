@@ -81,7 +81,7 @@ export let LightboxShell = (): ReactElement =>
   h(
     Lightbox,
     { id: 'lightbox', 'aria-label': 'Picture' },
-    h(Lightbox.Stage, null, h(Lightbox.Image, { alt: '' })),
+    h(Lightbox.Stage, { tabIndex: -1 }, h(Lightbox.Image, { alt: '' })),
     h(Lightbox.Close, {
       of: icons.close,
       label: 'Close',
