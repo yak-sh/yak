@@ -1879,6 +1879,7 @@ let published = async (
   // A space trying modules of their own (D-499) releases each script as one,
   // and packages from /__m/, without the compiler's container, when its lock
   // pins every package it names.
+  let uploadedBefore: string | undefined
   let hashed = kept || !hashing(ctx.env, space)
     ? null
     : await c.time('modules', async () => {
@@ -1895,6 +1896,7 @@ let published = async (
           : null,
       ])
       if (lock) await blobs.put(prefix + LOCK, lock)
+      uploadedBefore = before[IMPORTS]?.server
       return await hashedModules(
         ctx.env,
         files.manifest(),
@@ -1923,12 +1925,14 @@ let published = async (
         main,
         files.manifest(),
         bytesAt,
+        uploadedBefore,
       ))
     : undefined
   if (server === null) hashed = null
+  else if (server && hashed) hashed = { ...hashed, server: server.server }
   // Compile in the private release candidate. A failure leaves serving alone.
   let made: Compiled = kept || hashed
-    ? { lines: [], ...server ? { worker: server } : {} }
+    ? { lines: [], ...server ? { worker: server.worker } : {} }
     : await c.time(
       'compile',
       () =>

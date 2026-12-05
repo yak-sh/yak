@@ -42,6 +42,9 @@ export type Asset = {
     specs: Record<string, string[]>
     linked: Record<string, string>
   }
+  /** At `IMPORTS`: where the modules its server source reached are kept
+   * together (./hashed.ts `serverModules`), which the next release reads. */
+  server?: string
 }
 export type Assets = Record<string, Asset>
 

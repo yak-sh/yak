@@ -10,6 +10,7 @@
 import { type Catalog, packageOf, pins, seed } from '@yaks/esbuild'
 import type { Toolkit } from '@yaks/esbuild/compile'
 import {
+  addressOf,
   APP_MODULES,
   bareMap,
   type Compile,
@@ -74,39 +75,132 @@ export type Hashed = {
   graph: Record<string, string[]>
   /** How its module workers were linked (@yaks/esbuild/link). */
   linking?: Linking
+  /** Where the compiled modules its server source reached are kept together
+   * (`serverModules`), which the next release's upload reads at once. */
+  server?: string
 }
 
-/** A kept module's compiled text, by its node in a release's graph
- * (@yaks/esbuild/link): an app's script by its module's name, a package
- * module by its file under `MODULES_AT`. */
-let moduleText = async (modules: Modules, node: string, name: string) => {
-  let key = node.startsWith('./')
+// A kept module's key, by its node in a release's graph (@yaks/esbuild/link):
+// an app's script by its module's name, a package module by its file under
+// `MODULES_AT`.
+let moduleKey = (node: string, name: string) =>
+  node.startsWith('./')
     ? `${APP_MODULES}${name}.js`
     : MODULES + node.slice(node.lastIndexOf('/') + 1)
+
+let decoded = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+
+// A kept module's compiled text, by key.
+let textAt = async (modules: Modules, key: string) => {
   let bytes = await modules.store.read(key)
   if (!bytes) throw new Error(`compiled module ${key} is missing`)
-  return new TextDecoder().decode(bytes)
+  return decoded(bytes)
+}
+
+let moduleText = (modules: Modules, node: string, name: string) =>
+  textAt(modules, moduleKey(node, name))
+
+/** Where a server upload's modules are kept together (`Hashed.server`). */
+export let SERVER_UPLOADS = 'server-uploads/'
+
+// The modules an upload read, kept as one. A key names one text forever, so
+// a pack is never stale, only short of what a later release reaches. One
+// read of it stands in for hundreds of reads of a module at a time, each a
+// round trip behind the module that imports it. One that cannot be read is
+// read past, a module at a time.
+let packAt = async (modules: Modules, key?: string) => {
+  let bytes = key ? await modules.store.read(key).catch(() => null) : null
+  return bytes ? JSON.parse(decoded(bytes)) as Record<string, string> : {}
 }
 
 /** The modules an app's server source (`main`) reaches, from a release's
  * scripts as `hashedModules` made them, compiled one by one and linked by
- * name for a Worker's upload (@yaks/esbuild/link `serverUpload`). Undefined
- * when the source uploads as written; null when it needs the compiler's
- * container. */
-export let serverModules = (
+ * name for a Worker's upload (@yaks/esbuild/link `serverUpload`), and where
+ * their compiled texts are kept together (`server`). `previous` is where the
+ * release before kept its own: what it holds is not read again a module at a
+ * time. Undefined when the source uploads as written; null when it needs the
+ * compiler's container.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { compiled } from '@yaks/esbuild/strip'
+ * import { addressOf } from '@yaks/esbuild/file'
+ * let kept = new Map<string, Uint8Array>(), reads: string[] = []
+ * let modules = {
+ *   compile: compiled,
+ *   store: {
+ *     read: async (key: string) => (reads.push(key), kept.get(key) ?? null),
+ *     put: async (key: string, bytes: Uint8Array) => void kept.set(key, bytes),
+ *     has: async (key: string) => kept.has(key),
+ *   },
+ *   pack: () => Promise.reject(new Error('no packages')),
+ *   catalog: async () => ({}),
+ *   origin: '',
+ * }
+ * let release = async (files: Record<string, string>, previous?: string) => {
+ *   let manifest = Object.fromEntries(
+ *     await Promise.all(
+ *       Object.entries(files).map(async ([p, t]) => [p, await addressOf(t)]),
+ *     ),
+ *   )
+ *   let read = async (path: string) => files[path]
+ *   let hashed = (await hashedModules(modules, manifest, read))!
+ *   reads.length = 0
+ *   return (await serverModules(
+ *     modules, hashed, 'worker.ts', manifest, read, previous,
+ *   ))!
+ * }
+ * let files = {
+ *   'worker.ts': "import { n } from './lib/n.ts'\nexport default n",
+ *   'lib/n.ts': 'export let n: number = 1',
+ * }
+ * let first = await release(files)
+ * assertEquals(reads.length, 2)
+ * // An edit to the worker reads the pack and the worker's new module.
+ * let next = await release(
+ *   { ...files, 'worker.ts': files['worker.ts'] + ' + 1' },
+ *   first.server,
+ * )
+ * assertEquals(reads, [first.server, reads[1]])
+ * assertEquals(
+ *   next.modules.find((m) => m.name == 'lib/n.ts')!.code,
+ *   'export let n = 1',
+ * )
+ * ```
+ */
+export let serverModules = async (
   modules: Modules,
   hashed: Hashed,
   main: string,
   files: Files,
   read: (path: string) => Promise<string>,
-): Promise<Upload | null | undefined> =>
-  serverUpload(
+  previous?: string,
+): Promise<(Upload & { server: string }) | null | undefined> => {
+  let pack = await packAt(modules, previous)
+  let used: Record<string, string> = {}
+  let upload = await serverUpload(
     main,
     hashed,
     new Set(own(Object.keys(files))),
-    (node, name) => moduleText(modules, node, name),
+    async (node, name) => {
+      let key = moduleKey(node, name)
+      return used[key] = pack[key] ?? await textAt(modules, key)
+    },
     read,
   )
+  if (!upload) return upload
+  let keys = Object.keys(used).sort()
+  let server = `${SERVER_UPLOADS}${await addressOf(keys.join('\n'))}.json`
+  if (server != previous) {
+    await modules.store.put(
+      server,
+      new TextEncoder().encode(
+        JSON.stringify(Object.fromEntries(keys.map((key) => [key, used[key]]))),
+      ),
+    )
+  }
+  return { ...upload, server }
+}
 
 /** Each file's compiled module name, compiling only what `modules` has not
  * kept. `known` is what the release before used. */
@@ -393,7 +487,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
       module,
     }
   }
-  let { imports, subpaths, basis, graph, linking } = hashed
+  let { imports, subpaths, basis, graph, linking, server } = hashed
   assets[IMPORTS] = {
     sha: '',
     original: '',
@@ -403,6 +497,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     basis,
     graph,
     ...linking ? { linking } : {},
+    ...server ? { server } : {},
   }
   return assets
 }

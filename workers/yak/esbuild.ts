@@ -419,15 +419,20 @@ export let hashing = (env: Env, space: Pick<Space, 'slug'>): boolean =>
 
 /** An app's server source compiled one file at a time for its Worker's
  * upload (@yaks/platform/hashed `serverModules`), with the files it imports
- * as they are (`.wasm`, `.txt`) read raw. Undefined when it uploads as
- * written; null when the container must build it. */
+ * as they are (`.wasm`, `.txt`) read raw, and where its modules are kept
+ * together for the next release (`server`), which reads the release
+ * before's (`previous`) in place of a module at a time. Undefined when it
+ * uploads as written; null when the container must build it. */
 export let serverModules = async (
   env: Env,
   hashed: Hashed,
   main: string,
   files: Files,
   read: (path: string) => Promise<Uint8Array<ArrayBuffer> | null>,
-): Promise<Compiled['worker'] | null | undefined> => {
+  previous?: string,
+): Promise<
+  { worker: NonNullable<Compiled['worker']>; server: string } | null | undefined
+> => {
   let raw = async (path: string) => {
     let bytes = await read(path)
     if (!bytes) throw new Error(`release bytes of ${path} are missing`)
@@ -439,22 +444,26 @@ export let serverModules = async (
     main,
     files,
     async (path) => decode(await raw(path)),
+    previous,
   )
   if (!upload) return upload
   let carried = await Promise.all(upload.carry.map(async (name) => {
     return { name, bytes: await raw(name) }
   }))
   return {
-    source: main,
-    main,
-    modules: [
-      ...upload.modules.map(({ name, code }) => ({
-        name,
-        bytes: encode(code),
-        type: ESM,
-      })),
-      ...carried,
-    ],
+    worker: {
+      source: main,
+      main,
+      modules: [
+        ...upload.modules.map(({ name, code }) => ({
+          name,
+          bytes: encode(code),
+          type: ESM,
+        })),
+        ...carried,
+      ],
+    },
+    server: upload.server,
   }
 }
 
