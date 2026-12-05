@@ -13,11 +13,10 @@
  * @module
  */
 
-import type { Entry } from './Contents.ts'
+import { type Entry, FEW } from './Contents.ts'
 import { leaving, PAGE } from './navigate.ts'
 
-/** Fewer sections than this need no contents: the page shows them all. */
-export let FEW = 3
+export { FEW }
 
 /** The section in view: the last of the headings, in the page's order, that
  * has reached the band at the top of the view, else the first. */

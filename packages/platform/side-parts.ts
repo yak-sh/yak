@@ -237,8 +237,29 @@ export let spaceTile = (s: Picked, mod?: string) =>
     )
 
 /** How many of the person's Updates wait on them in each space, by slug,
- * once the page graph has said: the selector's badges. */
+ * once the page graph has said, or the server read them for the page: the
+ * selector's badges. */
 export type Counts = Map<string, number>
+
+/** What `counts` say waits in the space `slug`, or across every space where
+ * it names none; none while they are not known.
+ *
+ * ```ts
+ * import { countOf } from '@yaks/platform/side-parts'
+ * import { assertEquals } from '@std/assert'
+ * let counts = new Map([['ada', 2], ['bo', 3]])
+ * assertEquals([countOf(counts, 'ada'), countOf(counts, 'cy'), countOf(counts)], [2, 0, 5])
+ * assertEquals(countOf(undefined, 'ada'), undefined)
+ * ```
+ */
+export let countOf = (
+  counts: Counts | undefined,
+  slug?: string,
+): number | undefined =>
+  counts &&
+  (slug
+    ? counts.get(slug) ?? 0
+    : [...counts.values()].reduce((n, c) => n + c, 0))
 
 // The space selector over `all`, holding `here`: each space opens at `to`,
 // `make` follows the list, and `about` leads the line under each space's name
@@ -311,10 +332,7 @@ export let choice = (
           },
           box(s, s.owner ? '' : 'You’re a member'),
           counted
-            ? acrossBadge({
-              slug: s.slug,
-              count: counts && (counts.get(s.slug) ?? 0),
-            })
+            ? acrossBadge({ slug: s.slug, count: countOf(counts, s.slug) })
             : null,
           s.slug == here.slug ? h(Identity.Mark, {}, glyph(Check)) : null,
         )
@@ -411,9 +429,7 @@ export let sideParts = (
             icon: Inbox,
             label: 'All updates',
             names: 'All updates',
-            across: {
-              count: counts && [...counts.values()].reduce((n, c) => n + c, 0),
-            },
+            across: { count: countOf(counts) },
           },
         ],
       }

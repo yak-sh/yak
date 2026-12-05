@@ -3,6 +3,7 @@ import type { Client, Watch } from '@yaks/client'
 
 // A page graph standing in for the tab's: each line's rows, set by the test,
 // each write answered as `answer` says, and the lines watched now (`open`).
+// A line is ready once its rows are set, as a watch is once it answers.
 export let graph = (answer: (b: Bundle[]) => Promise<Bundle[]>) => {
   let rows = new Map<string, Bundle[]>()
   let open: string[] = []
@@ -12,7 +13,9 @@ export let graph = (answer: (b: Bundle[]) => Promise<Bundle[]>) => {
       get value() {
         return rows.get(line) ?? []
       },
-      ready: true,
+      get ready() {
+        return rows.has(line)
+      },
       subscribe: (fn: (b: Bundle[]) => void) => {
         let all = heard.get(line) ?? new Set()
         heard.set(line, all.add(fn))

@@ -20,7 +20,13 @@ import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client, Watch } from '@yaks/client'
 import { morph, PAGE, SHOWN, type Swapped } from '@yaks/ui/navigate'
-import { type Counts, section, sideParts, type SideView } from './side-parts.ts'
+import {
+  countOf,
+  type Counts,
+  section,
+  sideParts,
+  type SideView,
+} from './side-parts.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
 import { UPDATE_WAITING, waitingCounts } from './update-waiting.ts'
 import { switchPage } from './space-switch.ts'
@@ -60,10 +66,7 @@ let place = (
  * lists' rows the page added to it. */
 export let countAcross = (doc: ParentNode, counts: Counts): void => {
   for (let badge of doc.querySelectorAll<HTMLElement>('[data-across]')) {
-    let slug = badge.dataset.across
-    let count = slug
-      ? counts.get(slug) ?? 0
-      : [...counts.values()].reduce((n, c) => n + c, 0)
+    let count = countOf(counts, badge.dataset.across)!
     let n = count + Number(badge.dataset.plus ?? 0)
     let text = n ? String(n) : ''
     // What the lists' rows are added to as they come in (`data-plus`,

@@ -4,7 +4,8 @@
  * visits to the person's apps, from the page graph's `dayVisits` and the
  * side's apps, and, in their own space, the friends on yaks.app now, from
  * their friends' rows. Each is read only once the view holding it first
- * shows, then kept current.
+ * shows, then kept current. A line the page drew stands until its rows
+ * answer, so a line said again the same is never drawn twice.
  *
  * The slot is `[data-updates-day]`, saying what it draws for (`Day`).
  *
@@ -16,7 +17,15 @@ import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { accountWords, FRIENDS, friendsOf } from './account-rows.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
 import { dayOf, dayVisits, visitWords } from './visit-counts.ts'
-import { DAY, type Day, dayCards, dayLine, friendsLine } from './updates-day.ts'
+import {
+  DAY,
+  type Day,
+  dayCards,
+  dayLine,
+  friendsLine,
+  LINE,
+  type Said,
+} from './updates-day.ts'
 import { VIEW, VIEWED } from './talk-views.ts'
 import { pageGraph } from './page-graph.ts'
 
@@ -36,16 +45,21 @@ export let bindDay = (
     let day = graph.watch(dayVisits(space))
     let mates = friends ? graph.watch(FRIENDS) : undefined
     watched = [apps, day, ...mates ? [mates] : []]
+    // What a line says on screen: as the page drew it, or as last said.
+    let shown = (line: keyof Said) =>
+      root.querySelector(`[${LINE}="${line}"]`)?.textContent ?? ''
     let draw = () => {
       let next = root.cloneNode(false) as HTMLElement
       next.append(fragment(
         root.ownerDocument,
-        dayCards(
-          day.ready
+        dayCards({
+          visits: day.ready && apps.ready
             ? dayLine(appsOf(apps.value, space), dayOf(day.value, space))
-            : '',
-          mates?.ready ? friendsLine(friendsOf(mates.value)) : '',
-        ),
+            : shown('visits'),
+          friends: mates?.ready
+            ? friendsLine(friendsOf(mates.value))
+            : shown('friends'),
+        }),
       ))
       morph(root, next)
     }

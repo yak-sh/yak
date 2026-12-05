@@ -15,6 +15,7 @@ import {
 } from './update-rows.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import { drawnRows } from './page-graph.ts'
+import { sideApps } from './side-rows.ts'
 
 let ADA = 'person-ada'
 let SPACE = 'space-home'
@@ -61,6 +62,7 @@ let held = (cards: Update[], offers: Update[] = []) => {
   let g = graph((b) => Promise.resolve(b))
   g.set(updateCards(SPACE), updateRows(ADA, SPACE, cards))
   g.set(updateOffers(SPACE), offerRows(ADA, SPACE, offers))
+  g.set(sideApps(SPACE), [])
   return g
 }
 
@@ -154,6 +156,7 @@ test('every space’s Updates together: each card names its space, and a space w
     updateCards(CLUB),
     updateRows(ADA, CLUB, [update('theirs', '02', { needs: true })]),
   )
+  g.set(sideApps(CLUB), [])
   let watch = g.watch
   g.watch = (line) =>
     line == updateOffers(CLUB)

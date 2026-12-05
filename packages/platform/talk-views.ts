@@ -17,6 +17,11 @@
  * @module
  */
 
+/** What the chat app calls a person's one conversation with their
+ * Operator: the bar's title of its page, the same in the frame drawn before
+ * the conversation, for a newcomer who has none yet, and once it is in. */
+export let CONVERSATION = 'Conversation'
+
 /** How a view is shown: the address it stands for, the side's link lit while
  * it shows, the bar's title and what it says under it (`sub`), the
  * document's title, where the skip link goes

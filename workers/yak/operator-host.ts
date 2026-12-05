@@ -1,4 +1,5 @@
 import { goSteps } from '@yaks/platform/operator-go-step'
+import { CONVERSATION } from '@yaks/platform/talk-views'
 import { type Go } from '@yaks/platform/operator-go'
 import {
   chatMarks,
@@ -886,9 +887,6 @@ let taken = (requests: Bundle[]) =>
   requests.filter((r) =>
     !comp(r, 'operator_request')?.session && !comp(r, 'operator_answer')?.task
   )
-
-/** What the chat app calls a person's conversation with the Operator. */
-export let CONVERSATION = 'Conversation'
 
 // A conversation, a task or a request as its work is listed, standing as
 // `standing` says: while it works, since its turn under way began (of its

@@ -25,7 +25,7 @@ import { platform } from './directory-probe.ts'
 import { operatorModel, operatorService, released } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from './operator-root.ts'
-import { CONVERSATION } from './operator-host.ts'
+import { CONVERSATION } from '@yaks/platform/talk-views'
 import { asideDrawn } from './operator-rows.ts'
 import { countAcross } from '@yaks/platform/side-browser'
 import { vapidKey } from '@yaks/push'
@@ -709,7 +709,7 @@ test("the chat app says whose Operator it is, and opens another space's", () => 
     let said = (s: string) => document.querySelector(s)?.textContent?.trim()
     assertEquals(
       said('title'),
-      `Message ${at.operator} · ${at.operator} · yaks.app`,
+      `${CONVERSATION} · ${at.operator} · yaks.app`,
     )
     assertEquals(said('.Sidebar_Whose .Select_Value'), name)
     assertEquals(said('.Toolbar_Sub'), `${at.operator}, ${name}’s Operator`)

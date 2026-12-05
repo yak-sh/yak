@@ -269,15 +269,20 @@ test('a page left is drawn again at once as a kept picture, and its bootstrap ge
   assertEquals(await w.open('/checks'), page('now'))
   await w.leave('/checks', page('as last seen'))
   w.asked.length = 0
-  let opening = w.open('/checks')
-  assertEquals(w.asked, ['/checks'])
-  let drawn = (await opening)!
+  let said: Headers[] = []
+  w.site.set('/checks', (_, init) => {
+    said.push(new Headers(init?.headers))
+    return Promise.resolve(new Response(page('now')))
+  })
+  let drawn = (await w.open('/checks'))!
   assertEquals(drawn.includes('as last seen'), true)
   assertEquals(drawn.includes(`${KEPT}="1"`), true)
   assertEquals(drawn.includes('<script type="module"'), false)
-  // The network was asked once, as the picture was drawn, and the bootstrap
-  // takes that answer instead of asking again.
+  // The network was asked once, as the picture was drawn, the way the
+  // bootstrap asks, and the bootstrap takes that answer instead of asking
+  // again.
   assertEquals(w.asked, ['/checks'])
+  assertEquals(said.map((h) => h.get(FRESH)), ['1'])
   assertEquals(await w.ask('/checks', { fresh: true }), page('now'))
   assertEquals(w.asked, ['/checks'])
 })

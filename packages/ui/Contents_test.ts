@@ -3,27 +3,68 @@ import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
-import { contents } from './Contents.ts'
+import { contents, FILL, filling } from './Contents.ts'
 import { anchor, current, fill } from './contents-browser.ts'
 
+// The page's own markup, `head` and `headings`, as linkedom parses it.
+let parsed = (head: string, headings: string) =>
+  parseHTML(`<html><body>${head}<main>${headings}</main></body></html>`)
+    .document
+
 // A page of headings, and an empty contents list filled from those `from`
-// names: what each list then links to, and whether it shows.
+// names: what each list then links to, and whether it shows, filled by the
+// browser's module and by the script drawn into the page alike.
 let filled = (headings: string, from = 'h2') => {
-  let { document } = parseHTML(
-    `<html><body>${
-      renderToString(h('div', null, contents({ from })))
-    }<main>${headings}</main></body></html>`,
-  )
-  let nav = document.querySelector('.Contents') as HTMLElement
-  fill(nav, document)
-  let links = (list: Element) =>
-    [...list.querySelectorAll('a')].map((a) =>
-      `${a.getAttribute('href')} ${a.textContent}`
+  let markup = renderToString(h('div', null, contents({ from })))
+  let inline = new Function(`return ${FILL}`)()
+  let said = [fill, inline].map((filler) => {
+    let document = parsed(markup, headings)
+    let nav = document.querySelector('.Contents') as HTMLElement
+    filler(nav, document)
+    let links = (list: Element) =>
+      [...list.querySelectorAll('a')].map((a) =>
+        `${a.getAttribute('href')} ${a.textContent}`
+      )
+    let [beside, menu] = [...nav.querySelectorAll('.Contents_List')].map(
+      links,
     )
-  let [beside, menu] = [...nav.querySelectorAll('.Contents_List')].map(links)
-  assertEquals(menu, beside)
-  return { links: beside, hidden: nav.hidden }
+    assertEquals(menu, beside)
+    return {
+      links: beside,
+      hidden: nav.hidden,
+      classes: [...nav.querySelectorAll('li')].map((l) => l.className),
+      ids: [...document.querySelectorAll('main [id]')].map((e) => e.id),
+    }
+  })
+  assertEquals(said[1], said[0], 'the inline script fills as the module does')
+  return { links: said[0].links, hidden: said[0].hidden }
 }
+
+test('the script drawn after the headings fills its root’s contents as the page is parsed', () => {
+  let markup = renderToString(
+    h(
+      'div',
+      { 'data-contents-root': '' },
+      contents({ from: 'h2' }),
+      h(
+        'main',
+        null,
+        ['Logo', 'Name', 'Danger'].map((t) => h('h2', { key: t }, t)),
+      ),
+      filling(),
+    ),
+  )
+  let { document } = parseHTML(`<html><body>${markup}</body></html>`)
+  let script = document.querySelector('script')!
+  Object.defineProperty(document, 'currentScript', { value: script })
+  new Function('document', script.textContent!)(document)
+  let nav = document.querySelector('.Contents') as HTMLElement
+  assertEquals(nav.hidden, false)
+  assertEquals(
+    [...nav.querySelectorAll('.Contents_List')][0].textContent,
+    'LogoNameDanger',
+  )
+})
 
 test('a contents list is made from the headings it names, each with an anchor', () => {
   assertEquals(

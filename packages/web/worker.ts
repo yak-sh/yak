@@ -3,8 +3,8 @@
  * again draws at once (./picture.ts).
  *
  * - A top-level page a person opens that was kept is answered with its picture at
- *   once. The network request starts independently of the cache read, for
- *   the picture's bootstrap to take (`FRESH`).
+ *   once, and the page is asked of the network as the picture's bootstrap
+ *   asks it (`FRESH`), for the bootstrap to take.
  * - A page opened with no picture of its own, at an address the site's
  *   shell stands for (`shelled`), is answered with the shell the same way:
  *   the newest one a page sent.
@@ -575,26 +575,30 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     let req = e.request
     let key = keyOf(req.url)
     let began = performance.now()
-    let now = scope.fetch(req)
-    hear(e, now)
-    if (unpictured.delete(key)) return reached(now)
+    let network = () => {
+      let now = scope.fetch(req)
+      hear(e, now)
+      return reached(now)
+    }
+    if (unpictured.delete(key)) return network()
     let drawn = await kept(key).catch((e) => {
       tell(e)
       return undefined
     })
-    if (!drawn) return reached(now)
-    // A navigation preserves redirects for the browser to follow. The
-    // bootstrap needs the page at the final address.
-    let fresh = timed(
-      now.then((res) =>
-        res.type != 'opaqueredirect' ? res : scope.fetch(key, {
-          credentials: 'same-origin',
-          headers: { accept: 'text/html' },
-          cache: 'no-store',
-        })
-      ),
-      began,
-    )
+    if (!drawn) return network()
+    // The picture's bootstrap reads its page whole before writing it over
+    // the picture, at the address redirects end at, so the page is asked as
+    // the bootstrap asks it past a stopped worker (`FRESH`): a site that
+    // streams a page to a navigation answers this one whole, and the page
+    // is drawn once.
+    let asking = scope.fetch(key, {
+      mode: 'same-origin',
+      credentials: 'same-origin',
+      headers: { accept: 'text/html', [FRESH]: '1' },
+      cache: 'no-store',
+    })
+    hear(e, asking)
+    let fresh = timed(asking, began)
     // Keep the request alive until the bootstrap can take it. A picture may
     // also close before its bootstrap runs, in which case nobody takes it.
     e.waitUntil(fresh.then(() => {}, () => {}))

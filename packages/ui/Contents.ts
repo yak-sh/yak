@@ -6,9 +6,11 @@
  * this page" line, for a phone, which shows one of the two by its width.
  *
  * `contents(entries)` draws it from entries the caller has. Given none and a
- * `from` selector instead, it is an empty frame the browser fills from the
- * headings the selector names (@yaks/ui/contents `fill`). Lighting the entry
- * in view is the browser's too (@yaks/ui/contents `watch`).
+ * `from` selector instead, it is an empty frame filled from the headings the
+ * selector names: as the page is parsed, by the script `filling` draws after
+ * them, so it paints filled, and in the browser for a page brought in place
+ * (@yaks/ui/contents `fill`). Lighting the entry in view is the browser's
+ * too (@yaks/ui/contents `watch`).
  *
  * @module
  */
@@ -86,6 +88,67 @@ export let contents = (
       list(entries, on),
     ),
   )
+
+/** Fewer sections than this need no contents: the page shows them all. */
+export let FEW = 3
+
+/** What fills an empty contents list `nav` from the headings its
+ * `data-contents` names under `root`, as source: each heading an anchor of
+ * its own or one made from its words, unique on the page, and a list of
+ * fewer than `FEW` hidden. Kept literal, since it runs inline as the page is
+ * parsed (`filling`), where no helper a bundler adds is at hand. It fills as
+ * @yaks/ui/contents `fill` does, which its test holds it to. */
+export let FILL = String.raw`(nav, root) => {
+  let from = nav.dataset.contents
+  if (!from) return
+  let doc = nav.ownerDocument
+  let anchor = (words) => words.toLowerCase().normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'section'
+  let entries = [...root.querySelectorAll(from)]
+    .filter((el) => !el.closest('dialog, details:not([open]), [hidden]'))
+    .map((el) => {
+      let label = (el.textContent || '').trim().replace(/\s+/g, ' ')
+      if (!el.id) {
+        let id = anchor(label), n = 1
+        while (doc.getElementById(n == 1 ? id : id + '-' + n)) n++
+        el.id = n == 1 ? id : id + '-' + n
+      }
+      return { id: el.id, label, sub: el.tagName == 'H3' }
+    })
+  for (let list of nav.querySelectorAll('.Contents_List')) {
+    list.replaceChildren(...entries.map((e) => {
+      let item = doc.createElement('li')
+      item.className = e.sub ? 'Contents_Item Contents_Item-sub' : 'Contents_Item'
+      let link = doc.createElement('a')
+      link.className = 'Contents_Link'
+      link.href = '#' + e.id
+      link.textContent = e.label
+      item.append(link)
+      return item
+    }))
+  }
+  nav.hidden = entries.length < ${FEW}
+}`
+
+/** The script that fills each empty contents list of its root (the nearest
+ * `data-contents-root` around it, else the page) as the page is parsed:
+ * drawn after the headings, so the page paints with its contents in place
+ * rather than laying its columns out again once its modules load. */
+export let filling = (): ReactElement => {
+  let script: Record<string, unknown> = {
+    dangerouslySetInnerHTML: {
+      __html: `(() => {
+  let at = document.currentScript
+  let root = at.closest('[data-contents-root]') || document
+  for (let nav of root.querySelectorAll('.Contents[data-contents]')) {
+    (${FILL})(nav, root)
+  }
+})()`,
+    },
+  }
+  return h('script', script)
+}
 
 /** What it is, in a line. */
 export let description =

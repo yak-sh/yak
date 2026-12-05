@@ -355,12 +355,23 @@ export type MarkedApp = {
   generatedIcon?: string
 }
 
-/** The release and the platform artwork it can show. */
+/** The release and the platform artwork it can show. An app with no source
+ * is named the same whether its row says `null` or, as the graph keeps a
+ * null, nothing: the page graph's copy of a row draws the address the
+ * server drew, and the browser keeps one image.
+ *
+ * ```ts
+ * import { markVersion } from '@yaks/platform/routes'
+ * import { assertEquals } from '@std/assert'
+ * let app = { eid: 'e1', slug: 'box', title: 'Box' }
+ * assertEquals(markVersion({ ...app, source: null }), markVersion(app))
+ * ```
+ */
 export let markVersion = (
   { eid, slug, title, source, generatedIcon }: MarkedApp,
 ) => {
   let release = releaseId(source)
-  return release || source === null
+  return release || source == null
     ? `3.${release ?? ''}.${eid}.${generatedIcon ?? letter(title || slug)}`
     : null
 }

@@ -5,7 +5,12 @@
 import { createElement as h } from 'react'
 import { Sidebar } from './sidebar.ts'
 import { icons } from './icons.ts'
-import { aboutPath, sideParts, type SideView } from '@yaks/platform/side-parts'
+import {
+  aboutPath,
+  countOf,
+  sideParts,
+  type SideView,
+} from '@yaks/platform/side-parts'
 import type { Env } from './env.ts'
 import type { Space } from './directory.ts'
 import type { Who } from './session.ts'
@@ -54,7 +59,12 @@ export let talkSide = (
       here: at.here,
     },
   }
-  let parts = sideParts(view, beside.spaces ?? [], beside.apps ?? [])
+  let parts = sideParts(
+    view,
+    beside.spaces ?? [],
+    beside.apps ?? [],
+    beside.waiting,
+  )
   return h(Sidebar, {
     base: url(env),
     home: dashboardPath(space.slug),
@@ -95,7 +105,11 @@ export let talkSide = (
               icon: icons.bell,
               label: 'Updates',
               names: 'Updates',
-              across: { slug: space.slug, plus: at.plus },
+              across: {
+                slug: space.slug,
+                count: countOf(beside.waiting, space.slug),
+                plus: at.plus,
+              },
             },
           ],
         },

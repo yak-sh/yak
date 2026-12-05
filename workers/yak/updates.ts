@@ -15,6 +15,7 @@ import {
 // opens. Every space's together are at `/updates` (`allUpdatesCards`), the
 // same read across the spaces a person talks with an Operator in
 // (`updatesAcross`).
+import type { Bundle } from '@yaks/graph'
 import { bound, type Env } from './env.ts'
 import type { Space } from './directory.ts'
 import type { Who } from './session.ts'
@@ -46,10 +47,9 @@ import {
 import { appRows } from '@yaks/platform/side-rows'
 import type { MarkedApp } from '@yaks/platform/routes'
 import { drawnRows } from '@yaks/platform/page-graph'
-import { daySlot } from '@yaks/platform/updates-day'
+import { daySlot, type Said } from '@yaks/platform/updates-day'
 
 export { type Apps, bySha, chatAt, draftAt }
-import { lastDay } from './views.ts'
 import { PICTURES } from '@yaks/session/conversation'
 import { background, caught } from './defects.ts'
 import { attachmentKey } from './attachment-key.ts'
@@ -61,7 +61,7 @@ import { CallError, refused as toolRefused } from '@yaks/tools/errors'
 import { refusal } from '@yaks/api/refuse'
 import { status } from '@yaks/graph/errors'
 import { writes } from '@yaks/member'
-import { waitingBundle } from '@yaks/platform/update-waiting'
+import { waitingBundle, waitingFrom } from '@yaks/platform/update-waiting'
 import {
   actionKinds,
   answerField,
@@ -221,6 +221,32 @@ export let waitingSeats = async (dir: Directory, person: string) =>
       }),
   )
 
+/** The person's Updates badges as rows: each seat's (`waitingSeats`) with
+ * what its Operator says waits on them. It is what the page graph's
+ * `UPDATE_WAITING` answers (reach-door.ts), and what a page draws its badges
+ * from, so the two agree. A space whose Operator fails is left out, and
+ * reported. */
+export let waitingRows = async (
+  env: Env,
+  dir: Directory,
+  who: Who & { person: string },
+): Promise<Bundle[]> => {
+  let seats = await waitingSeats(dir, who.person)
+  let rows = await Promise.all(seats.map(async ({ space, role, bundle }) => {
+    try {
+      let answer = await operatorDoor(env, space, { ...who, role }, 'updates', {
+        count: true,
+      }) as { waiting: number }
+      waitingFrom(bundle).count += answer.waiting
+      return [bundle]
+    } catch (e) {
+      caught(e, { request: 'Updates count', space: space.slug })
+      return []
+    }
+  }))
+  return rows.flat()
+}
+
 /** What the directory holds for a person beside their Operator's Updates
  * in a space (`requestsOf`), and their friends' unread messages, which
  * Updates shows as the friend chat holds them and never marks read. */
@@ -235,32 +261,10 @@ export let offersIn = async (
     messageUpdates(dir, space, who, q),
   ])).flat().filter((u) => !q || matchesUpdate(q, u))
 
-/** How long the Updates page waits on the last day's visits before it is
- * drawn without them: they are a curiosity, never worth a slow page. */
-export let VISITS_WAIT = 1500
-
-/** Each app's visits in the last day, or none where they are not switched on
- * or not answered within `wait`. */
-export let visitsOf = async (
-  env: Env,
-  apps: Apps,
-  wait = VISITS_WAIT,
-): Promise<Map<string, number> | undefined> => {
-  let asked = apps.length ? lastDay(env, apps.map((a) => a.eid)) : null
-  if (!asked) return undefined
-  let timer: number | undefined
-  try {
-    return await Promise.race([
-      asked,
-      new Promise<undefined>((done) => timer = setTimeout(done, wait)),
-    ])
-  } catch (e) {
-    caught(e, { request: 'updates visits' })
-    return undefined
-  } finally {
-    clearTimeout(timer)
-  }
-}
+/** How long the Updates page waits on the day's lines beyond its other
+ * reads before it is drawn without them, for the browser to say once their
+ * rows answer: they are a curiosity, never worth a slow page. */
+export let DAY_WAIT = 500
 
 /** A snapshot of the archive or search results. Actions return here so the
  * list is read again after a write. */
@@ -292,12 +296,14 @@ export let updates = (
     lists,
     apps = [],
     news,
+    day,
   }: {
     person: string
     friends: boolean
     lists: ReactNode
     apps?: MarkedApp[]
     news?: Updates & { read?: Read[] }
+    day?: Said
   },
 ) =>
   h(
@@ -305,7 +311,7 @@ export let updates = (
     null,
     updatesControls(talkPath('updates', space.slug)),
     about(space),
-    daySlot({ person, space: space.eid, friends }),
+    daySlot({ person, space: space.eid, friends }, day),
     lists,
     listed(env, person, [space], news ?? { updates: [], waiting: 0 }, () =>
       apps, {

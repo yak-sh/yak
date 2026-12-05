@@ -141,7 +141,7 @@ import { reachWrite } from './agent.ts'
 import { inAppRows } from './tool.ts'
 import { vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
-import { acting, updatesApply, waitingSeats } from './updates.ts'
+import { acting, updatesApply, waitingRows } from './updates.ts'
 import { accountApply, accountWrites } from './account-writes.ts'
 import { reachedApply } from './reached-writes.ts'
 import { peopleWrites } from '@yaks/platform/people-rows'
@@ -412,26 +412,7 @@ export let reachDoor = async (
         return Response.json(await personRows(dir, person, line, env))
       }
       if (line == UPDATE_WAITING) {
-        let seats = await waitingSeats(dir, person)
-        let rows = await Promise.all(
-          seats.map(async ({ space, role, bundle }) => {
-            try {
-              let answer = await operatorDoor(
-                env,
-                space,
-                { ...who, role },
-                'updates',
-                { count: true },
-              ) as { waiting: number }
-              waitingFrom(bundle).count += answer.waiting
-              return [bundle]
-            } catch (e) {
-              caught(e, { request: 'Updates count', space: space.slug })
-              return []
-            }
-          }),
-        )
-        return Response.json(rows.flat())
+        return Response.json(await waitingRows(env, dir, { ...who, person }))
       }
       return Response.json(
         await read(

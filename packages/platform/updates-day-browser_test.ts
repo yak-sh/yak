@@ -3,16 +3,18 @@ import { parseHTML } from 'linkedom'
 import type { Bundle } from '@yaks/graph'
 import { bindDay } from './updates-day-browser.ts'
 import { show } from './talk-views-browser.ts'
-import { DAY, type Day } from './updates-day.ts'
+import { DAY, type Day, dayCards, type Said } from './updates-day.ts'
+import { fragment } from '@yaks/html/dom'
 import { VIEW } from './talk-views.ts'
 import { appRows, sideApps } from './side-rows.ts'
 import { dayRows, dayVisits } from './visit-counts.ts'
 import { friendRows, FRIENDS } from './account-rows.ts'
 import { graph } from './page-graph_fixture_test.ts'
 
-// A chat page holding its space's Updates hidden, their day's slot bound to
-// a page graph standing in for the tab's.
-let page = (friends: boolean) => {
+// A chat page holding its space's Updates hidden, their day's slot, holding
+// the lines the page drew (`drew`), bound to a page graph standing in for
+// the tab's.
+let page = (friends: boolean, drew: Said = {}) => {
   let day: Day = { person: 'ada', space: 'club', friends }
   let { document } = parseHTML(`<html><body>
 <section ${VIEW}="{}"><p>chat</p></section>
@@ -22,12 +24,22 @@ let page = (friends: boolean) => {
 </body></html>`)
   let doc = document as unknown as Document
   let views = [...doc.querySelectorAll<HTMLElement>(`[${VIEW}]`)]
+  let slot = doc.querySelector<HTMLElement>(`[${DAY}]`)!
+  slot.append(fragment(doc, dayCards(drew)))
   let g = graph((b: Bundle[]) => Promise.resolve(b))
-  bindDay(doc.querySelector<HTMLElement>(`[${DAY}]`)!, g)
-  let said = () =>
-    [...doc.querySelectorAll('.Update-day')].map((c) => c.textContent)
-  return { g, said, updates: () => show(doc, views, views[1]) }
+  bindDay(slot, g)
+  let cards = () => [...doc.querySelectorAll('.Update-day')]
+  let said = () => cards().map((c) => c.textContent)
+  return { g, said, cards, updates: () => show(doc, views, views[1]) }
 }
+
+let FIVE = 'In the last day, your apps had 5 visits. Recipes was the busiest.'
+let bo = friendRows('ada', [{
+  person: 'bo',
+  name: 'Bo',
+  shared: [],
+  seen: { state: 'online', spaces: [], apps: [] },
+}])
 
 let apps = appRows('ada', 'club', [
   { eid: 'r', slug: 'recipes', title: 'Recipes' },
@@ -41,19 +53,22 @@ test('Updates shown in place say the last day’s visits and the friends here, r
   equal(g.open, [sideApps('club'), dayVisits('club'), FRIENDS])
   g.set(sideApps('club'), apps)
   g.set(dayVisits('club'), dayRows('club', new Map([['r', 4], ['c', 1]])))
-  g.set(
-    FRIENDS,
-    friendRows('ada', [{
-      person: 'bo',
-      name: 'Bo',
-      shared: [],
-      seen: { state: 'online', spaces: [], apps: [] },
-    }]),
-  )
-  equal(said(), [
-    'In the last day, your apps had 5 visits. Recipes was the busiest.',
-    'Friends on yaks.app now: Bo is online.',
-  ])
+  g.set(FRIENDS, bo)
+  equal(said(), [FIVE, 'Friends on yaks.app now: Bo is online.'])
+})
+
+test('a line the page drew stands until its rows answer, and is the same card when they say it again', () => {
+  let { g, said, cards, updates } = page(true, { visits: FIVE })
+  let [drawn] = cards()
+  updates()
+  equal(said(), [FIVE])
+  g.set(sideApps('club'), apps)
+  equal(said(), [FIVE], 'the apps alone say nothing of visits')
+  g.set(dayVisits('club'), dayRows('club', new Map([['r', 4], ['c', 1]])))
+  equal(said(), [FIVE])
+  equal(cards()[0] === drawn, true)
+  g.set(FRIENDS, bo)
+  equal(said(), [FIVE, 'Friends on yaks.app now: Bo is online.'])
 })
 
 test('outside their own space, Updates say no friends, and nothing of visits not counted', () => {

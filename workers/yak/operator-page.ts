@@ -59,6 +59,7 @@ import { PROTOCOL, protocolled, upgrading } from './protocol.ts'
 import { esc, type Picked, run, script, shell } from './pages.ts'
 import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
+import { countOf, type Counts } from '@yaks/platform/side-parts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
 import { deskTemplate, frame, FRAMED } from './frame.ts'
 import { FRAME } from '@yaks/ui/navigate'
@@ -109,7 +110,16 @@ import {
   operatorSettingsView,
   type OperatorView,
 } from '@yaks/platform/operator-settings-view'
-import { ACCOUNT, accountOf } from '@yaks/platform/account-rows'
+import {
+  ACCOUNT,
+  accountOf,
+  FRIENDS,
+  friendsOf,
+} from '@yaks/platform/account-rows'
+import { dayLine, friendsLine, type Said } from '@yaks/platform/updates-day'
+import { dayOf } from '@yaks/platform/visit-counts'
+import { within } from '@yaks/fp'
+import { visitDayRows } from './views.ts'
 import { drawnRows } from '@yaks/platform/page-graph'
 import { keepCard } from '@yaks/platform/page-parts'
 import { matchesRow } from '@yaks/platform/operator-matches'
@@ -153,6 +163,7 @@ import {
   allUpdatesCards,
   allUpdatesIntro,
   type Apps,
+  DAY_WAIT,
   historyCards,
   type Seat,
   type Updates,
@@ -160,7 +171,12 @@ import {
   updatesAcross,
   updatesOf,
 } from './updates.ts'
-import { PART, type TalkView, viewAttrs } from '@yaks/platform/talk-views'
+import {
+  CONVERSATION,
+  PART,
+  type TalkView,
+  viewAttrs,
+} from '@yaks/platform/talk-views'
 import {
   answered,
   type Listed,
@@ -1221,6 +1237,10 @@ export type Beside = {
   panes?: Panes
   /** every way to reach this Operator (operator-ways.ts `waysOf`) */
   ways?: Ways
+  /** how many of the person's Updates wait on them in each space, where
+   * they were read in time for the page (manage.ts `beside`): its badges
+   * are drawn with them, as the page graph says them after */
+  waiting?: Counts
 }
 
 export { aboutPath }
@@ -1430,7 +1450,7 @@ let talkPage = (
       back: own(page.back),
       title: page.heading ?? page.title,
       sub: shown.sub,
-      updates: { plus },
+      updates: { plus, count: countOf(beside.waiting) },
       tools: page.app ? showing(page.app) : null,
       content: [conversationFrame(space), manageFrame(space), content],
       contentScroll: page.chat ? 'end' : undefined,
@@ -1962,7 +1982,8 @@ let openingParts = (
   let plain = `${chat}?${query}`
   let aside = { turn: null, helpers: [] }
   return {
-    title: space.operator,
+    // The person's one conversation is called the same before it is in.
+    title: primary ? CONVERSATION : space.operator,
     status: 200,
     listed: [],
     current: [open],
@@ -2127,9 +2148,7 @@ let chatParts = async (
   let agents = boxed && who.person && !who.visit && !talked.helper
     ? h(ConnectedAgents, null)
     : null
-  let title = fresh
-    ? `Message ${operator}`
-    : talked.title || 'Conversation unavailable'
+  let title = fresh ? CONVERSATION : talked.title || 'Conversation unavailable'
   let skip: [string, string] = fresh || talked.title
     ? ['#ask', 'Skip to the message box']
     : ['#content', 'Skip to content']
@@ -2291,10 +2310,13 @@ export let updatesPage = async (
   let base = talkPath('updates', space.slug)
   let here = updatesAt(base, filter)
   let history = !!(filter.q || filter.archived)
-  let [news, found, beside] = await Promise.all([
+  let [news, found, beside, day] = await Promise.all([
     updatesOf(env, space, who, opened && !history, dir),
     history ? updatesAcross(env, [{ space, who }], { filter, dir }) : undefined,
     side,
+    opened && !history
+      ? Promise.resolve(side).then((b) => dayIn(env, space, who, b, dir))
+      : undefined,
   ])
   if (found) {
     if (found.missed.length) throw found.missed[0].error
@@ -2333,6 +2355,7 @@ export let updatesPage = async (
           apps: beside.apps,
           friends: ownSpace(space, who, beside),
           person: who.person ?? '',
+          day,
         }),
       ),
     }, [chat]))
@@ -2366,6 +2389,38 @@ let updatesBeside = (
         friends: ownSpace(space, who, beside),
       }),
     ),
+  }
+}
+
+// The day's lines of a space's Updates (@yaks/platform/updates-day), read
+// from the rows the page graph answers them from (side.ts `personRows`), so
+// the page draws them and the browser's read says them the same: the last
+// day's visits to the apps beside it and, in the person's own space, their
+// friends on yaks.app now. A line not read within `DAY_WAIT` is left for the
+// browser.
+let dayIn = async (
+  env: Env,
+  space: Space,
+  who: Who,
+  beside: Beside,
+  dir?: Directory,
+): Promise<Said> => {
+  let apps = beside.apps ?? []
+  let mates = ownSpace(space, who, beside) && who.person && dir
+    ? personRows(dir, who.person, FRIENDS, env)
+    : undefined
+  try {
+    let [visits, friends] = await Promise.all([
+      within(visitDayRows(env, space.eid, apps.map((a) => a.eid)), DAY_WAIT),
+      mates && within(mates, DAY_WAIT),
+    ])
+    return {
+      visits: visits ? dayLine(apps, dayOf(visits, space.eid)) : undefined,
+      friends: friends ? friendsLine(friendsOf(friends)) : undefined,
+    }
+  } catch (e) {
+    caught(e, { request: 'updates day', space: space.eid })
+    return {}
   }
 }
 

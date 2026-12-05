@@ -10,6 +10,7 @@ import { supportFor } from './support-contracts.ts'
 // compiles it (T-148886).
 import { copyOf } from './directory-copy.ts'
 import { AGAIN, NAVIGATE } from '@yaks/ui/navigate'
+import { FRESH } from '@yaks/web/picture'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/platform/kept'
@@ -89,6 +90,9 @@ import {
 import { warmApp, warmApps } from './app-warm.ts'
 import { reached } from './lib/hops.ts'
 import { background, caught } from './defects.ts'
+import { within } from '@yaks/fp'
+import { waitingCounts } from '@yaks/platform/update-waiting'
+import { waitingRows } from './updates.ts'
 import { listedRows } from '@yaks/platform/space-apps'
 import { brokenOf } from './apps-reads.ts'
 import { agentsIn } from './agent-rows.ts'
@@ -462,7 +466,16 @@ export let manage = async (
   let sidebar = (contact = true) =>
     c.time(
       'sidebar',
-      () => beside(env, dir, space, who, apps().then(sideApps), contact),
+      () =>
+        beside(
+          env,
+          dir,
+          space,
+          who,
+          apps().then(sideApps),
+          contact,
+          loading(req),
+        ),
     )
   if (view == 'tasks') {
     if (!who.role || space.trashed) return nothingHere(env)
@@ -563,7 +576,11 @@ export let manage = async (
       let conversation = url.searchParams.get('conversation')
       let mode = req.headers.get('sec-fetch-mode')
       let ahead = lookingAhead(req)
-      let stream = chat == 'new' && !ahead &&
+      // A kept picture's fetch (@yaks/web/picture `FRESH`) reads the page
+      // whole before it writes it over the picture, so it is answered whole,
+      // its conversation drawn in place: the page is drawn once.
+      let whole = req.headers.has(FRESH)
+      let stream = chat == 'new' && !ahead && !whole &&
         (conversation == null || mode == 'navigate' && conversation == '1')
       let args = [
         env,
@@ -582,7 +599,7 @@ export let manage = async (
       // complete frame so the Builder's conversation can load after it draws.
       // Tabs with the earlier navigator still send the browser's fetch mode.
       if (
-        destination || conversation == null &&
+        destination || conversation == null && !whole &&
           (ahead || mode == 'cors' || req.headers.get(NAVIGATE) == '1')
       ) {
         let frame = await chatFrame(...args)
@@ -977,7 +994,15 @@ let everyUpdate = async (
       c.time(
         'sidebar',
         () =>
-          beside(env, dir, home.space, home.who, roster.then(sideApps), false),
+          beside(
+            env,
+            dir,
+            home.space,
+            home.who,
+            roster.then(sideApps),
+            false,
+            loading(req),
+          ),
       ),
       apps,
       !lookingAhead(req),
@@ -1013,11 +1038,43 @@ let sideReads = (
     administrative ?? admin({ dir, person }),
   ] as const
 
+/** How long a page waits on the person's Updates counts beyond its other
+ * reads before it is drawn with its badges hidden, for the page graph to
+ * say them (@yaks/platform/side-browser). */
+export let WAITING_WAIT = 500
+
+// Whether `req` loads a document, whose side draws the Updates badges from
+// the counts read with it (`beside`): the browser's navigation, or a kept
+// picture's fetch of the page it is replaced by (@yaks/web/picture `FRESH`).
+// Every other fetch of a page (a look ahead, the navigator's, a
+// conversation's) is laid in where the side already counts them from the
+// page graph, in the same task.
+let loading = (req: Request) =>
+  !lookingAhead(req) &&
+  (req.headers.get('sec-fetch-mode') == 'navigate' || req.headers.has(FRESH))
+
+// The person's Updates counts by space, as the page graph says them
+// (updates.ts `waitingRows`), or none when they are not in within
+// `WAITING_WAIT`.
+let waitingIn = async (
+  env: Env,
+  dir: ReturnType<typeof directory>,
+  who: Owner,
+) => {
+  try {
+    let rows = await within(waitingRows(env, dir, who), WAITING_WAIT)
+    return rows ? waitingCounts(rows) : undefined
+  } catch (e) {
+    caught(e, { request: 'Updates count' })
+  }
+}
+
 // What the chat app's side holds (operator-page.ts `Beside`), asked at once:
 // the spaces its selector offers, the apps here this person may open, what
-// they are called, whether they are the platform's admin, and every way to
-// reach its Operator. All Updates reads seats across spaces without the
-// page read that normally answers `administrative`.
+// they are called, whether they are the platform's admin, every way to
+// reach its Operator, and, for a document's load (`counted`), how many of
+// their Updates wait on them in each space. All Updates reads seats across
+// spaces without the page read that normally answers `administrative`.
 let beside = async (
   env: Env,
   dir: ReturnType<typeof directory>,
@@ -1027,22 +1084,26 @@ let beside = async (
     warmApps(env, space, mine), sideApps(mine)
   )),
   contact = true,
+  counted = false,
 ): Promise<Beside> => {
-  let [[spaces, name, panes, platformAdmin], apps, ways] = await Promise.all([
-    Promise.all(sideReads(dir, who)),
-    roster,
-    // As the page asked it ahead (`foresee`), so it is answered from there.
-    contact
-      ? chatRows(dir, walkTo(space.slug, space.eid)).then(async (rows) =>
-        (await import('./operator-ways.ts')).waysOf(
-          env,
-          space,
-          who.role == 'owner',
-          rows,
-        )
-      )
-      : undefined,
-  ])
+  let [[spaces, name, panes, platformAdmin], apps, ways, waiting] =
+    await Promise
+      .all([
+        Promise.all(sideReads(dir, who)),
+        roster,
+        // As the page asked it ahead (`foresee`), so it is answered from there.
+        contact
+          ? chatRows(dir, walkTo(space.slug, space.eid)).then(async (rows) =>
+            (await import('./operator-ways.ts')).waysOf(
+              env,
+              space,
+              who.role == 'owner',
+              rows,
+            )
+          )
+          : undefined,
+        counted ? waitingIn(env, dir, who) : undefined,
+      ])
   return {
     spaces,
     apps,
@@ -1050,6 +1111,7 @@ let beside = async (
     admin: platformAdmin,
     panes,
     ways,
+    waiting,
   }
 }
 

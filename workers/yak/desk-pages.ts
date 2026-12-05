@@ -1,4 +1,4 @@
-import { contents, Loading, Shell, Stack } from '@yaks/ui/parts'
+import { contents, filling, Loading, Shell, Stack } from '@yaks/ui/parts'
 import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
@@ -126,6 +126,7 @@ export let deskFrame = (
         className: ['Desk_Content', at.class].filter(Boolean).join(' '),
         'data-save-person': at.person,
       }, at.content),
+      filling(),
     ),
   })
 

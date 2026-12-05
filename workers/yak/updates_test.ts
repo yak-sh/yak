@@ -170,13 +170,21 @@ let across = async () => {
     assertEquals(res.status, 200)
     return Object.fromEntries(waitingCounts(await res.json() as Bundle[]))
   }
-  // What the space's own Updates badge says beside its chat, once the side's
-  // script counts it from the page graph's read.
+  // What the space's own Updates badge says beside its chat: as the page
+  // draws it, and once the side's script counts it from the page graph's
+  // read, which must say the same for the badge to paint once.
   let badge = async (space: Space) => {
-    let d = parseHTML(await (await get(chatPath(space.slug))).text()).document
-    countAcross(d, new Map(Object.entries(await waiting())))
+    let opened = await get(chatPath(space.slug), 'text/html', {
+      'sec-fetch-mode': 'navigate',
+    })
+    let d = parseHTML(await opened.text()).document
     let link = d.querySelector(`a[href="${talkPath('updates', space.slug)}"]`)
-    return Number(link?.querySelector('[data-across]')?.textContent || 0)
+    let said = () =>
+      Number(link?.querySelector('[data-across]')?.textContent || 0)
+    let drawn = said()
+    countAcross(d, new Map(Object.entries(await waiting())))
+    assertEquals(said(), drawn, 'the page drew what the page graph says')
+    return drawn
   }
   // The Operator telling them, as the kernel brings it (updates.ts `tell`).
   let tell = async (space: Space, telling: Telling) => {

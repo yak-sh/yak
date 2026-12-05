@@ -18,6 +18,7 @@
 // stranger must not learn that a private app exists by reading its name, so
 // anonymous, member and owner are each asked separately.
 
+import { FRESH } from '@yaks/web/picture'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -584,6 +585,15 @@ test('a dashboard page reads the directory in one trip', async () => {
       'script[data-operator-chat]',
     ),
   )
+  // A kept picture's fetch reads the page whole before writing it, so it
+  // gets the conversation in place, never a frame that draws it after.
+  let whole = parseHTML(
+    await (await k.at('yaks.app', chatPath(slug), {
+      headers: { cookie, 'sec-fetch-mode': 'same-origin', [FRESH]: '1' },
+    })).text(),
+  ).document
+  assert(whole.querySelector('script[data-operator-chat]'))
+  assertEquals(whole.querySelector('[data-operator-opening]'), null)
   // A page of the person's own asks only about them, at once.
   for (let view of ['profile', 'shared'] as const) {
     assertEquals(await trips(managePath(view)), '1', view)

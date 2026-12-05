@@ -27,8 +27,18 @@ export type Day = { person: string; space: string; friends: boolean }
 /** The slot the day's lines stand in, holding its `Day`. */
 export let DAY = 'data-updates-day'
 
-export let daySlot = (day: Day) =>
-  h('div', { className: 'Update_Day', [DAY]: JSON.stringify(day) })
+/** The day's lines as a page says them where it read them in time for its
+ * first paint: the visits, and the friends on yaks.app now. A line it did
+ * not read is none, for the browser to say once its rows answer. */
+export type Said = { visits?: string; friends?: string }
+
+/** The slot of `day`'s lines, holding what the page `said` of them. */
+export let daySlot = (day: Day, said: Said = {}) =>
+  h(
+    'div',
+    { className: 'Update_Day', [DAY]: JSON.stringify(day) },
+    dayCards(said),
+  )
 
 /** An app a day's visits are counted for. */
 export type Counted = { eid: string; slug: string; title?: string }
@@ -82,13 +92,18 @@ export let friendsLine = (
   return here.length ? `Friends on yaks.app now: ${here.join('. ')}.` : ''
 }
 
+/** The attribute on each of the day's cards naming its line (`Said`). */
+export let LINE = 'data-day-line'
+
 /** The day's lines as cards: the visits, then the friends on yaks.app now,
- * each only where it says something. */
-export let dayCards = (day: string, friends: string) =>
-  [day, friends].filter(Boolean).map((words) =>
-    h(
-      Card,
-      { className: 'Update Update-day' },
-      h('p', { className: 'Update_Words' }, words),
-    )
+ * each only where it says something, and saying which line it is. */
+export let dayCards = (said: Said) =>
+  (['visits', 'friends'] as const).flatMap((line) =>
+    said[line]
+      ? [h(
+        Card,
+        { key: line, className: 'Update Update-day', [LINE]: line },
+        h('p', { className: 'Update_Words' }, said[line]),
+      )]
+      : []
   )

@@ -1,8 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import type { Client } from '@yaks/client'
 import { bindApps } from './space-apps-browser.ts'
-import { brokenApps, type Listed, spaceApps } from './space-apps.ts'
+import { brokenApps, type Listed } from './space-apps.ts'
 import { AGENTS } from './agents.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import {
@@ -131,13 +130,7 @@ test('the copy buttons show once the script that works them is here', () => {
 test('until the apps are in, the page stays as the server drew it', () => {
   let root = page(appsAt(), apps(2))
   let g = graph((b: Bundle[]) => Promise.resolve(b))
-  let waiting = {
-    watch: (line: string) =>
-      line == spaceApps(SPACE)
-        ? Object.assign(Object.create(g.watch(line)), { ready: false })
-        : g.watch(line),
-  } as Pick<Client, 'watch'>
-  bindApps(root, waiting)
+  bindApps(root, g)
   g.set(brokenApps(SPACE), [])
   g.set(AGENTS, [])
   equal(names(root), ['Ark', 'Kite'])
