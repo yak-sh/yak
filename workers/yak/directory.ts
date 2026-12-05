@@ -4729,9 +4729,11 @@ export let directoryRows = (rows: {
       ])
       return release?.deploy?.version ?? kept?.version ?? null
     },
-    // When each app of a space was made and last put live, and by whom
-    // (T-151161): its `created` and `last_deploy`, read off the apps alone,
-    // never their releases. With them, what each writer is called (stamps.ts
+    // When each app of a space out of the trash was made and last put live,
+    // and by whom (T-151161): its `created` and `last_deploy`, read off the
+    // apps alone, never their releases. No page lists a trashed app's (side.ts
+    // `listedApps` lists `shelf`'s `all`), and a trash only grows, so a
+    // trashed app costs only the test that finds it trashed. With them, what each writer is called (stamps.ts
     // `writers`), so a page says every one the same way. Asked by the walk to
     // the space in one read, so a page asks it beside the read that learns its
     // space and it travels in that trip (`walkTo`).
@@ -4752,7 +4754,7 @@ export let directoryRows = (rows: {
         ].map((n) => line`${stamp}.by.${n}`),
       ]
       let made = await query(
-        line`.${sub(apps)}&?created&?last_deploy&.fields=${[
+        line`.${sub(apps)}&!trashed&?created&?last_deploy&.fields=${[
           ...who('created'),
           ...who('last_deploy'),
         ]}`,
@@ -4780,26 +4782,33 @@ export let directoryRows = (rows: {
     // first, at most `count`: its Operator's, which writes as the space
     // (operator.ts `opened`) and is named `operator`, and an agent's writing
     // for a person (@yaks/platform/instrument `agentRow`), named as itself. A
-    // person's own are left out. One read, by the walk, so a page asks it
-    // beside the read that learns the space (manage.ts `foresee`): each
+    // person's own are left out, and so are the releases of apps in the trash.
+    // Its live apps are asked by the walk, so a page asks them beside the read
+    // that learns the space (manage.ts `foresee`); their releases are read by
+    // those apps, so a release costs nothing once its app is trashed. Each
     // release's writer comes back beside it, as a bundle of its own.
     agentWork: async (
       walk: Walk,
       operator: Space['operator'],
       count = 40,
     ): Promise<Release[]> => {
-      let rows = await query(
-        line`.deploy.app.app.space${
-          sub(walk.path)
-        }&?created&.order=-created.at&.limit=${count}&.fields=${[
-          'deploy.app',
-          'deploy.version',
-          'created.at',
-          'created.by',
-          'created.by.doc.title',
-          'created.by.acts_for.person',
-        ]}`,
+      let apps = await query(
+        line`.app.space${sub(walk.path)}&!trashed&.fields=app.space`,
       )
+      let rows = apps.length
+        ? await query(
+          line`.deploy.app=${
+            apps.map((r) => r.entity.eid)
+          }&?created&.order=-created.at&.limit=${count}&.fields=${[
+            'deploy.app',
+            'deploy.version',
+            'created.at',
+            'created.by',
+            'created.by.doc.title',
+            'created.by.acts_for.person',
+          ]}`,
+        )
+        : []
       let space = await walk.eid
       let agents = new Map(
         rows.flatMap((r) =>
