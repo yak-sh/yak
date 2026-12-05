@@ -116,7 +116,6 @@ export type Spend = {
   // every command after ({@link signed}). It sits here rather than in a
   // closure because it belongs to the build, exactly as the seconds do.
   signing?: Promise<Record<string, string>>
-  preparing?: Promise<void>
   person?: string
 }
 
@@ -398,16 +397,11 @@ let bared = async (env: Keys, space: Space, holder: string) => {
   }
 }
 
-// Deno reloads this tiny, dependency-free launcher from the live platform.
-// It downloads the immutable CLI workspace only when its content changes.
-export let LAUNCHER = `#!/bin/sh
-exec deno run --quiet --no-config --reload --allow-net --allow-env --allow-read --allow-write --allow-run=deno "$YAKS_HOST/_cli/launch.ts" "$@"
-`
-
 /** The host lends its configured provider after checking the build's budget
  * and the space's count of sandboxes awake, holding this one awake in it.
  * Billing starts at first need; grants are supplied only to command invocations.
- * `time` times the container's wake as its own stage ({@link WOKE}). */
+ * `time` times the container's wake as its own stage ({@link WOKE}), which
+ * includes installing its `yak` as it starts (sandbox/index.ts). */
 export let workbench = async (
   env: Bound,
   space: Space,
@@ -445,22 +439,6 @@ export let workbench = async (
     () => retrying(env)(() => prepared(ref, ns.get(ns.idFromName(ref.id)))),
   )
   spend.since ??= now()
-  spend.preparing ??= (async () => {
-    await lent.workspace.write('/usr/local/bin/yak', LAUNCHER)
-    let result = await provider.exec(ref, 'chmod +x /usr/local/bin/yak')
-    if (result.exitCode) throw new Error(`yak launcher: ${result.stderr}`)
-    // The container owns the warm-up after this RPC returns. The launcher
-    // coordinates concurrent yak calls; ordinary commands need not wait.
-    try {
-      await lent.workspace.start('yak --help >/dev/null')
-    } catch (e) {
-      caught(e, { request: 'sandbox warm', space: space.slug })
-    }
-  })().catch((error) => {
-    spend.preparing = undefined
-    throw error
-  })
-  await spend.preparing
   return { ...lent, provider, ref }
 }
 

@@ -42,6 +42,7 @@
     "./mover": "./mover.ts",
     "./comp": "./comp.ts",
     "./host": "./host.ts",
+    "./launcher": "./launcher.ts",
     "./mail-request": "./mail-request.ts",
     "./gmail-mailbox": "./gmail-mailbox.ts",
     "./mail-senders": "./mail-senders.ts",

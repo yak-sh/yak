@@ -12,7 +12,8 @@
 import { env } from 'cloudflare:workers'
 import * as sdk from '@cloudflare/sandbox'
 import { outgoing } from '@yaks/platform/app-outbound'
-import { apex, type Host } from '@yaks/platform/host'
+import { apex, type Host, url } from '@yaks/platform/host'
+import { INSTALL, WARM } from '@yaks/platform/launcher'
 import {
   admitted,
   processStatus,
@@ -55,6 +56,25 @@ export class Workbench extends sdk.Sandbox<Env> {
             })
           ),
         exec: (command) => super.exec(command, { timeout: TIMEOUT }),
+        // The yak launcher, kept with the files, is installed again on each
+        // start in case the image or the launcher changed. The warm-up runs
+        // in the background: the launcher locks its own install, so a
+        // command that calls yak meanwhile waits for it, and others don't.
+        ready: async () => {
+          let made = await super.exec(INSTALL, { timeout: TIMEOUT })
+          if (made.exitCode) throw new Error(`yak launcher: ${made.stderr}`)
+          try {
+            await super.startProcess(WARM, {
+              timeout: TIMEOUT,
+              env: { YAKS_HOST: url(this.env) },
+            })
+          } catch (error) {
+            await this.env.KERNEL.fault(
+              `sandbox warm: ${error}`,
+              String(this.ctx.id),
+            )
+          }
+        },
       },
       () => this.archive(),
     ),

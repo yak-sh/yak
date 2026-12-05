@@ -68,10 +68,13 @@ export let sandboxes = (answer: (cmd: string) => Ran | void = () => {}) => {
     return answer(cmd) ?? {}
   }
   let box = (name: string) => ({
+    // Preparing starts the container, as the Workbench's does, restoring the
+    // files it kept.
     prepare: () => {
       if (!alive.has(name) && retained.has(name)) {
         state(name).files = new Map(retained.get(name))
       }
+      alive.add(name)
       return Promise.resolve()
     },
     purge: () => {

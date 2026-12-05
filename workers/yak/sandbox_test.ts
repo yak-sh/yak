@@ -195,11 +195,6 @@ test('the machine tools write, run and read, and a ship copies out', async () =>
   let ran = await tool('sandbox_shell').run(ctx, {
     command: 'cargo build --release --target wasm32-unknown-unknown',
   })
-  assertStringIncludes(
-    box.files.get('/usr/local/bin/yak')!,
-    '$YAKS_HOST/_cli/launch.ts',
-  )
-  assert(box.ran.includes('chmod +x /usr/local/bin/yak'))
   assertStringIncludes(ran.text, 'exited 0')
   assertStringIncludes(ran.text, 'Finished `release` profile')
   assertStringIncludes(ran.text, 'warning: unused')
@@ -356,11 +351,7 @@ test('sandbox_exec, as the directory listed it, runs its cmd and answers as sand
     timeout: 30,
   })
   assertStringIncludes(ran.text, 'exited 101\nFinished\nerror: no main')
-  assertEquals(box.ran, [
-    'chmod +x /usr/local/bin/yak',
-    'yak --help >/dev/null',
-    'cargo build',
-  ])
+  assertEquals(box.ran, ['cargo build'])
 })
 
 let fullOutput = Array.from(
@@ -559,49 +550,6 @@ test('no container bound is a sentence, not a stack trace', async () => {
   assertEquals((await dirOf(env).space('ada'))!.meter?.seconds, undefined)
   assertEquals(seconds(ctx.spend!), 0)
 })
-
-test('a lend returns a usable machine while the CLI warms', async () => {
-  let { box, env, space } = bare((cmd) =>
-    cmd == 'yak --help >/dev/null' ? { running: true } : { stdout: 'ready' }
-  )
-  let spend = spending()
-  let lent = await workbench(env, space, ADA, spend)
-  let warm = await lent.workspace.look('proc-1')
-  assert(warm)
-  assertEquals(warm.exit, undefined)
-  assert(box.files.has('/usr/local/bin/yak'))
-  assertEquals(
-    (await lent.provider.exec(lent.ref, 'echo ready')).stdout,
-    'ready',
-  )
-  assertEquals((await lent.workspace.look('proc-1'))?.exit, undefined)
-  await workbench(env, space, ADA, spend)
-  assertEquals(
-    box.ran.filter((cmd) => cmd == 'yak --help >/dev/null').length,
-    1,
-  )
-  await destroyed(env, space, ADA)
-  assertEquals([...box.alive], [])
-})
-
-for (let failure of ['rpc', 'exit']) {
-  test(`a warm-up ${failure} failure still lends a usable machine`, async () => {
-    let { box, env, space } = bare((cmd) => {
-      if (cmd == 'yak --help >/dev/null') {
-        if (failure == 'rpc') throw new Error('cannot warm the CLI')
-        return { exitCode: 1, stderr: 'download failed' }
-      }
-      return { stdout: 'ready' }
-    })
-    let lent = await workbench(env, space, ADA, spending())
-    assertEquals(
-      (await lent.provider.exec(lent.ref, 'echo ready')).stdout,
-      'ready',
-    )
-    await lent.provider.dispose(lent.ref)
-    assertEquals([...box.alive], [])
-  })
-}
 
 test('the budget refuses in a sentence, and only after it is spent', async () => {
   let { env, space } = bare()

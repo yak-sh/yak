@@ -55,8 +55,8 @@ export let CALLED = 'calls'
 export let BROWSED = 'browser'
 
 /** The stage a sandbox tool reports for waking its container: starting it,
- * restoring the files it kept, or waiting out a snapshot already underway
- * (workers/yak sandbox.ts `workbench`). A cold container is no part of the
+ * restoring the files it kept and installing its `yak`, or waiting out a
+ * snapshot already underway (workers/yak sandbox.ts `workbench`). A cold container is no part of the
  * command's latency, so the tool's budget leaves it out, and the wake is held
  * to a budget of its own, {@link WAKE}. */
 export let WOKE = 'wake'

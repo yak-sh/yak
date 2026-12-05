@@ -25,6 +25,9 @@ let fixture = () => {
   let restores = 0
   let aborted = 0
   let saving = () => {}
+  // What each start-up found in the files, and whether the next one fails.
+  let started: (string | undefined)[] = []
+  let readyFailure = false
   let fault = (stage: Stage) => {
     let failure = failures.get(stage)
     if (!failure?.left) return
@@ -33,6 +36,11 @@ let fixture = () => {
   }
   let box = {
     live: () => Promise.resolve(awake),
+    ready: () => {
+      if (readyFailure) return Promise.reject(new Error('launcher failed'))
+      started.push(files.get('/workspace/report'))
+      return Promise.resolve()
+    },
     read: async function* () {
       reads++
       yield archive
@@ -134,6 +142,10 @@ let fixture = () => {
     get restores() {
       return restores
     },
+    started,
+    failReady: (fail: boolean) => {
+      readyFailure = fail
+    },
     during: (save: () => void) => {
       saving = save
     },
@@ -185,6 +197,21 @@ test('workbench files return after idle shutdown, with older snapshots retained'
   bench.stop()
   await bench.prepare()
   equal(bench.files.get('/etc/notes'), 'edited')
+})
+
+test('a container gets ready once per start, after its files are back', async () => {
+  let bench = fixture()
+  await bench.use(() => Promise.resolve())
+  bench.files.set('/workspace/report', 'kept')
+  await bench.use(() => Promise.resolve())
+  await bench.save()
+  bench.stop()
+  bench.failReady(true)
+  await throws(() => bench.use(() => Promise.resolve()), 'launcher failed')
+  bench.failReady(false)
+  await bench.use(() => Promise.resolve())
+  await bench.use(() => Promise.resolve())
+  equal(bench.started, [undefined, 'kept'])
 })
 
 test('a failed recovery retries before allowing workspace access', async () => {

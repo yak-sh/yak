@@ -24,7 +24,11 @@ type Archive = {
   }>
   delete(keys: string[]): Promise<unknown>
 }
-type Box = {
+/** What a container does each time it starts, once its kept files are back
+ * and before any workspace call reaches it, such as installing a tool the
+ * image lacks. */
+type Ready = { ready?(): Promise<void> }
+type Box = Ready & {
   live(): boolean | Promise<boolean>
   start?(): Promise<void>
   exec(command: string): Promise<{
@@ -33,7 +37,7 @@ type Box = {
     stderr: string
   }>
 }
-type Filesystem = {
+type Filesystem = Ready & {
   live(): boolean | Promise<boolean>
   start?(): Promise<void>
   run(mode: string, ...args: string[]): Promise<string>
@@ -103,6 +107,7 @@ export let filesystem = (
   return {
     live: box.live,
     start: box.start,
+    ready: box.ready,
     run,
     read,
     restore: (name: string, size: number) =>
@@ -207,30 +212,33 @@ export let recovery = (
     fence = result.then(() => {}, () => {})
     return result
   }
+  let restored = async (woke: number) => {
+    let head = await state.get<Head>(HEAD)
+    if (head) {
+      let name = head.key.slice(prefix(id).length)
+      if (!head.key.startsWith(prefix(id)) || !archiveName.test(name)) {
+        throw new Error('workbench snapshot key is invalid')
+      }
+      let started = Date.now()
+      let phases = await box.restore(name, head.size)
+      console.info('workbench restored', {
+        bytes: head.size,
+        // Starting the container and scanning its image, before the restore.
+        started: started - woke,
+        ms: Date.now() - started,
+        phases,
+      })
+    }
+    await run('ready')
+  }
   let prepare = () =>
     prepared ??= (async () => {
       let woke = Date.now()
       let running = await box.live()
       if (!running) await box.start?.()
       let made = await run(running ? 'existing' : 'fresh')
-      if (made != 'fresh') return
-      let head = await state.get<Head>(HEAD)
-      if (head) {
-        let name = head.key.slice(prefix(id).length)
-        if (!head.key.startsWith(prefix(id)) || !archiveName.test(name)) {
-          throw new Error('workbench snapshot key is invalid')
-        }
-        let started = Date.now()
-        let phases = await box.restore(name, head.size)
-        console.info('workbench restored', {
-          bytes: head.size,
-          // Starting the container and scanning its image, before the restore.
-          started: started - woke,
-          ms: Date.now() - started,
-          phases,
-        })
-      }
-      await run('ready')
+      if (made == 'fresh') await restored(woke)
+      await box.ready?.()
     })().catch((error) => {
       prepared = undefined
       throw error
