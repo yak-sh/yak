@@ -16,7 +16,11 @@ export type Choice = { id: string; name: string; about: string }
 export type Offered = Voice & { like?: string }
 
 /** How a call may be answered: the model, and what choosing it means. */
-export type Way = { model: string; name: string; about: string }
+export type Way = { model: string; about: string }
+
+/** Who takes a hard request a call's model hands off, and what choosing it
+ * means. */
+export type Backend = { id: string; about: string }
 
 /** What a voice card offers, each list holding the one picked now (`setup`),
  * by the ids `speech{voice, pace}` holds. */
@@ -31,7 +35,7 @@ export type Offer = {
 export type Calls = {
   setup: { model: string; backend: string }
   ways: Way[]
-  backends: Choice[]
+  backends: Backend[]
 }
 
 // One of a few to pick, as a radio: its name in bold, what it means beside
@@ -131,8 +135,9 @@ export let VoiceCard = (
   )
 
 /** Where the host's admin picks how every persona's calls are answered: the
- * model that answers, and who takes a hard request it hands off. It posts
- * `voice_model` and `voice_backend`. */
+ * model that answers, and who takes a hard request it hands off, each named
+ * by its id over what choosing it means. It posts `voice_model` and
+ * `voice_backend`. */
 export let CallsCard = (
   { offer: { setup, ways, backends } }: { offer: Calls },
 ): JSX.Element =>
@@ -149,14 +154,14 @@ export let CallsCard = (
       'voice-answers',
       'Answers',
       'voice_model',
-      ways.map((w) => ({ id: w.model, name: w.name, about: w.about })),
+      ways.map((w) => ({ id: w.model, name: w.model, about: w.about })),
       setup.model,
     ),
     choices(
       'voice-backend',
       'Hard requests',
       'voice_backend',
-      backends,
+      backends.map((b) => ({ ...b, name: b.id })),
       setup.backend,
     ),
   )

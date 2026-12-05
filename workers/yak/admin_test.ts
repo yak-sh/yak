@@ -892,6 +892,7 @@ test("the admin's Calls page picks how every Operator's calls are answered, post
   assertEquals(picked('voice_model'), [
     ['claude-haiku-5-5', true],
     ['claude-sonnet-5-5', false],
+    ['claude-opus-5-5', false],
   ])
   assertEquals(picked('voice_backend'), [['operator', true]])
 })

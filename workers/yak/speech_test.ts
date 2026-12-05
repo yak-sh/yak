@@ -406,18 +406,28 @@ let bothOn = { DEEPGRAM_API_KEY: 'a', OPENAI_VOICE_KEY: 'b' }
 let call = (voice_model?: string, env: object = bothOn) =>
   calls(env, { voice_model, voice_backend: null })
 
-test('each way of answering is said plainly, the realtime one only where its provider is on', () => {
-  equal(names(call().ways), [
-    'Quickest',
-    'Conversational',
-    'Quick',
-    'Thorough',
+test('each way of answering is its model, the talking ones only where their provider is on', () => {
+  let models = (c: ReturnType<typeof call>) => c.ways.map((w) => w.model)
+  equal(models(call()), [
+    'gpt-realtime-2.1-mini',
+    'gpt-realtime-2.1',
+    'gpt-live-1.1',
+    'gpt-live-1',
+    'claude-haiku-5-5',
+    'claude-sonnet-5-5',
+    'claude-opus-5-5',
   ])
-  equal(names(call(undefined, onlyDeepgram).ways), ['Quick', 'Thorough'])
-  equal(names(call(undefined, onlyDeepgram).backends), ['Your Operator'])
+  let deepgram = call(undefined, onlyDeepgram)
+  equal(models(deepgram), [
+    'claude-haiku-5-5',
+    'claude-sonnet-5-5',
+    'claude-opus-5-5',
+  ])
+  equal(deepgram.backends.map((b) => b.id), ['operator'])
   equal(call().setup, { model: 'gpt-realtime-2.1-mini', backend: 'operator' })
   equal(offer('aura-2-draco-en').setup.model, 'claude-haiku-5-5')
-  equal(names(call('gpt-realtime-2.1').ways).at(-1), 'As set before')
+  // One picked that its provider no longer offers here stays, picked.
+  equal(models(call('gpt-live-1.1', onlyDeepgram)).at(-1), 'gpt-live-1.1')
 })
 
 test('a few speeds are offered, Normal until another is picked', () => {

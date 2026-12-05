@@ -173,8 +173,9 @@ the voice picked now and each voice it may pick, with what it is like, and the
 paces, each list holding the one picked. `sample(id)` is where a voice's sample
 plays from. It posts `voice` and `voice_speed`. `CallsCard` is where the host's
 admin picks how every persona's calls are answered (`Calls`): the ways to answer
-and who takes a hard request. It posts `voice_model` and `voice_backend`. The
-host's form holds each card, so where they go is the host's. yaks.app's Operator
-page offers what its keys reach (workers/yak/speech.ts `offered`), and its admin
-desk's Calls page sets the model and backend on the base persona every Operator
-wears (`calls`, `callsDoor`).
+and who takes a hard request, each named by its id over what choosing it means.
+It posts `voice_model` and `voice_backend`. The host's form holds each card, so
+where they go is the host's. yaks.app's Operator page offers what its keys reach
+(workers/yak/speech.ts `offered`), and its admin desk's Calls page sets the
+model and backend on the base persona every Operator wears (`calls`,
+`callsDoor`).

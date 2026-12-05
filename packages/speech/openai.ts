@@ -1,6 +1,6 @@
 // OpenAI: gpt-transcribe hears a recording and a call's turns,
 // gpt-4o-mini-tts speaks, gpt-realtime-2.1 hears and speaks in one stream,
-// answering as it goes, and gpt-live-1 hears and speaks at once, taking its
+// answering as it goes, and gpt-live-1.1 hears and speaks at once, taking its
 // own turns. Its TTS speaks 24 kHz PCM, made μ-law for a call here; the
 // talking models take and speak a telephone's μ-law themselves. Prices are
 // its list, 2026-11-05. Its transcription tells no speakers apart: only
@@ -443,7 +443,7 @@ export let OPENAI: Provider = {
     // GPT-Live: hears and speaks at once and takes its own turns, and hands
     // what needs tools to the client, whoever runs the call (`delegated`),
     // whose answer it says in its own words. It has no speeds.
-    models: ['gpt-live-1'],
+    models: ['gpt-live-1.1', 'gpt-live-1'],
     duplex: true,
     perMinute: 0.05,
     voice: 'cedar',

@@ -107,65 +107,87 @@ export let BUTLERS = ['aura-2-draco-en', 'aura-2-pandora-en']
 /** The models that answer an Operator's calls besides a provider's own
  * talking ones: the Operator's own models, the fastest first, which the
  * platform's speech hears and speaks around. */
-export let CALL_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5']
+export let CALL_MODELS = [
+  'claude-haiku-5-5',
+  'claude-sonnet-5-5',
+  'claude-opus-5-5',
+]
 
-/** How a call may be answered, in the words the admin's calls card says it:
- * the model, and what choosing it means. */
-export type Way = { model: string; name: string; about: string }
+/** How a call may be answered: the model, and what choosing it means for
+ * speed, quality and cost, as the admin's calls card says it under the id. */
+export type Way = { model: string; about: string }
 
 // The ways the admin's calls card offers, the quickest first. A model a
 // provider talks with is offered only where that provider is on. The quickest
-// on here is what nobody picked (`setupOf`).
+// on here is what nobody picked (`setupOf`). OpenAI's talking models and
+// prices are its docs', 2026-12-04:
+// https://developers.openai.com/api/docs/models/all
+// https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini
+// https://developers.openai.com/api/docs/models/gpt-realtime-2.1
+// https://developers.openai.com/api/docs/models/gpt-live-1.1
+// https://developers.openai.com/api/docs/models/gpt-live-1
+// gpt-realtime-1.5 is left out: it does not reason, and a realtime session
+// here asks for minimal reasoning (@yaks/speech/openai `session`). The
+// Operator's models' prices are @yaks/model's list (prices.json).
 let WAYS: Way[] = [
   {
     model: 'gpt-realtime-2.1-mini',
-    name: 'Quickest',
     about:
-      'Replies almost at once, like talking with a person. Speaks only in some of the voices.',
+      'Replies almost at once, and is the cheapest that talks: audio $10 in, $20 out per 1M tokens. Hands hard requests to the backend. OpenAI’s voices only.',
+  },
+  {
+    model: 'gpt-realtime-2.1',
+    about:
+      'The larger realtime model: a little slower than the mini, better with harder requests, letters and numbers, and noise. Audio $32 in, $64 out per 1M tokens. OpenAI’s voices only.',
+  },
+  {
+    model: 'gpt-live-1.1',
+    about:
+      'Listens while it talks, so you can cut in or stop to think. Hears more accurately than gpt-live-1. $0.05 a minute, the backend billed apart. OpenAI’s voices only, at its own pace.',
   },
   {
     model: 'gpt-live-1',
-    name: 'Conversational',
     about:
-      'Listens while it talks, so you can cut in or stop to think, like talking with a person. Speaks only in some of the voices, at its own pace.',
+      'The first GPT-Live, as quick and priced the same as gpt-live-1.1. OpenAI has deprecated it, and it shuts down June 1, 2027.',
   },
   {
     model: CALL_MODELS[0],
-    name: 'Quick',
-    about: 'Replies after a short pause.',
+    about:
+      'The Operator itself, quick: replies after a short pause, in any voice. $0.10 in, $0.50 out per 1M tokens, plus the platform’s hearing and speaking.',
   },
   {
     model: CALL_MODELS[1],
-    name: 'Thorough',
     about:
-      'Pauses a few seconds before each reply, and handles harder requests better.',
+      'Pauses a few seconds before each reply, and handles harder requests better. Any voice. $2 in, $10 out per 1M tokens, plus hearing and speaking.',
+  },
+  {
+    model: CALL_MODELS[2],
+    about:
+      'The largest: the longest pause before each reply, and the best at hard requests. Any voice. $4 in, $20 out per 1M tokens, plus hearing and speaking.',
   },
 ]
 
-/** Who a talking model hands a hard request to on a call, in the admin's
- * calls card's words: the Operator itself, through `ask`, or a larger model run on
- * the voice's own provider's side, offered the Operator's tools
- * (operator-calls.ts). The Operator is what nobody picked. */
-export type Backend = { id: string; name: string; about: string }
+/** Who a talking model hands a hard request to on a call, as the admin's
+ * calls card says it under the id: the Operator itself, through `ask`, or a
+ * larger model run on the voice's own provider's side, offered the
+ * Operator's tools (operator-calls.ts). The Operator is what nobody picked. */
+export type Backend = { id: string; about: string }
 
 export let BACKENDS: Backend[] = [
   {
     id: 'operator',
-    name: 'Your Operator',
     about:
-      'Hands it to your Operator, with everything it knows of you and every tool it has.',
+      'The Operator, with everything it knows of the space and every tool it has. The slowest to answer; costs its own model’s turn.',
   },
   {
     id: 'gpt-6-luna',
-    name: 'OpenAI’s quick model',
     about:
-      'Answers on OpenAI’s side with your Operator’s tools, and hands bigger work to your Operator.',
+      'Answers on OpenAI’s side with the Operator’s tools, and hands bigger work to the Operator. Quick; $0.10 in, $0.50 out per 1M tokens.',
   },
   {
     id: 'gpt-6.2-sol',
-    name: 'OpenAI’s larger model',
     about:
-      'Like the quick one, a little slower, and better at harder requests.',
+      'Like gpt-6-luna, a little slower, and better at harder requests. $2 in, $10 out per 1M tokens.',
   },
 ]
 
@@ -259,8 +281,7 @@ export let calls = (
   if (!ways.some((w) => w.model == model)) {
     ways.push({
       model,
-      name: 'As set before',
-      about: 'Kept until you pick one of the others.',
+      about: 'Not offered here now. Kept until you pick one of the others.',
     })
   }
   // A larger model on OpenAI's side only where OpenAI is on.

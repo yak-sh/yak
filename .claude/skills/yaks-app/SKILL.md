@@ -16,11 +16,11 @@ For a task changing a hosted yaks app, use its space's Operator on the box:
 yak operator_chat --space <space> --as <tunnel-owner> --provider machine-only --say @<task-brief>
 ```
 
-On the shared box, the tunnel is on Jeff's personal space and its saved
-account is `jeff`. The default agent account is for checks. The selected
-account needs access to the app's space as well as ownership of the tunnel.
-Name the app and give the task's words and feedback. Follow the returned task
-with `operator_read` in the same space and under the same account. Keep
+On the shared box, the tunnel is on Jeff's personal space and its saved account
+is `jeff`. The default agent account is for checks. The selected account needs
+access to the app's space as well as ownership of the tunnel. Name the app and
+give the task's words and feedback. Follow the returned task with
+`operator_read` in the same space and under the same account. Keep
 `--provider machine-only` when sending follow-ups.
 
 Every person's apps run here: their recipe boxes and trip plans, their sign-ins,
@@ -195,18 +195,19 @@ packages together (M-17).
 ## Deploying
 
 A push to main deploys through Cloudflare Workers Builds, which watches the
-paths listed in `@yaks/admin/watched`. A build whose kernel bytes match the serving version's (`inputs:`
-digest, wrangler.ts `kernelStep`) makes no new version, since a new version
-starts every isolate cold: it deploys the serving one under its commit. The
-build is deterministic, so keep it so: a stamp, sha or time in the bundle or
-`public/` would make every push a new version again. Nothing gates it; main's CI
-reports asynchronously and files bugs. Nobody waits for CI or a deploy to finish
-their work. Safety lives in recovery, and recovery is quick:
+paths listed in `@yaks/admin/watched`. A build whose kernel bytes match the
+serving version's (`inputs:` digest, wrangler.ts `kernelStep`) makes no new
+version, since a new version starts every isolate cold: it deploys the serving
+one under its commit. The build is deterministic, so keep it so: a stamp, sha or
+time in the bundle or `public/` would make every push a new version again.
+Nothing gates it; main's CI reports asynchronously and files bugs. Nobody waits
+for CI or a deploy to finish their work. Safety lives in recovery, and recovery
+is quick:
 
-- The box's deploy catch-up asks the hook to build a late main head when
-  Workers Builds has no build running. It retries refusals with backoff,
-  then uses `bin/build-yak production` from a clean checkout of main.
-  See [the deploy catch-up](../../../packages/admin/README.md#the-deploy-catch-up).
+- The box's deploy catch-up asks the hook to build a late main head when Workers
+  Builds has no build running. It retries refusals with backoff, then uses
+  `bin/build-yak production` from a clean checkout of main. See
+  [the deploy catch-up](../../../packages/admin/README.md#the-deploy-catch-up).
 - The same catch-up times deploys from the start of the deploy command to
   promotion, as `deployed{began, live}`, and reports `deploy slow:yak` when the
   median of the last ten passes two minutes, and `deploy down:yak` when the home
@@ -645,8 +646,8 @@ implementing packages and working apps, not just against other prose.
 ## Debugging an app
 
 Use `--space checks --as checks` for platform checks. The box's agent CLI
-defaults yaks.app connector calls to that account. Use fixture apps with
-made-up data in `checks` and dedicated test accounts for the roles you need
+defaults yaks.app connector calls to that account. Use fixture apps with made-up
+data in `checks` and dedicated test accounts for the roles you need
 (`end-to-end-checks`). `operator_chat --space checks --as checks` reaches its
 Operator. Live reports are investigated through the platform admin's read-only
 view. `--as admin` selects the platform's identity for production operations.
@@ -662,12 +663,12 @@ Operator. Its voice is its own: ask it through `operator_chat` to set the one
 for the path you are checking (a Deepgram voice for the platform's speech) and
 to put it back. The model that answers is every Operator's, the platform's
 choice: read it with `yak admin calls`, set the one you are checking
-(`gpt-realtime-2.1-mini`, `gpt-live-1`, `claude-haiku-5-5`), and put it back
-at once, as every call on yaks.app takes it meanwhile. What it said
-and heard is in its conversation (`yak admin copy checks`, the `operator_call`
-rows), and @yaks/speech `hear` reads the recording. A talking model's opening is
-checked without a phone by `talk()` against OpenAI with μ-law clips at real
-time, which is how T-161675 measured 80 of them.
+(`gpt-realtime-2.1-mini`, `gpt-live-1.1`, `claude-haiku-5-5`), and put it back
+at once, as every call on yaks.app takes it meanwhile. What it said and heard is
+in its conversation (`yak admin copy checks`, the `operator_call` rows), and
+@yaks/speech `hear` reads the recording. A talking model's opening is checked
+without a phone by `talk()` against OpenAI with μ-law clips at real time, which
+is how T-161675 measured 80 of them.
 
 - `yak admin query <space>/<app> <query>` reads a store, and
   `yak admin apply <space>/<app> <bundles>` patches, adds or deletes its rows
