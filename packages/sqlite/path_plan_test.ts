@@ -12,6 +12,7 @@ import { catalog } from './catalog.ts'
 import { storage } from './mod.ts'
 import { driver } from './native.ts'
 import { sqlitePath } from './sqlitepath.ts'
+import { stepping } from './testing.ts'
 
 let status = Deno.dlopen(sqlitePath, {
   sqlite3_stmt_status: { parameters: ['pointer', 'i32', 'i32'], result: 'i32' },
@@ -279,5 +280,63 @@ test("a person's seats and their spaces' owners cost the same as other membershi
   ok(
     large.steps < small.steps + 50,
     `${small.steps} then ${large.steps} VM steps for 10 and 250 unrelated seats`,
+  )
+})
+
+let tags = Array.from({ length: 7 }, (_, i) => `tag${i}`)
+let coldSeatVocab = loadVocab([...seated.docs, {
+  $defs: Object.fromEntries(
+    tags.map((tag) => [tag, { component: true, type: 'object' }]),
+  ),
+}])
+
+let coldSeats = (shapes: number) => {
+  let db = new Database(':memory:')
+  try {
+    let writer = storage(driver(db), coldSeatVocab)
+    writer.install()
+    let g = graph({
+      storage: writer,
+      vocab: coldSeatVocab,
+      plugins: [archetypes()],
+    })
+    g.apply([
+      { entity: { eid: 'P' }, person: {} },
+      { entity: { eid: 'marked' }, space: {}, other: {} },
+      { entity: { eid: 'unmarked' }, space: {} },
+      { entity: { eid: 'empty' }, space: {}, other: {} },
+      { entity: { eid: 'first' }, member: { space: 'marked', person: 'P' } },
+      {
+        entity: { eid: 'second' },
+        member: { space: 'unmarked', person: 'P' },
+      },
+      ...Array.from({ length: 128 }, (_, i) => ({
+        entity: { eid: `unrelated-${i}` },
+        ...Object.fromEntries(
+          tags.filter((_, bit) => (i % shapes >> bit) & 1)
+            .map((tag) => [tag, {}]),
+        ),
+      })),
+    ])
+    let meter = stepping(db)
+    let reader = storage(meter.driver, coldSeatVocab)
+    let before = meter.steps()
+    let eids = reader.rows(
+      '(.member.person=P)|(.other&.members_space.member.person=P)',
+    ).map((row) => row.eid).sort()
+    return { eids, steps: meter.steps() - before }
+  } finally {
+    db.close()
+  }
+}
+
+let cold = [1, 128].map(coldSeats)
+test('a reverse association tests component presence by key on a cold read', () => {
+  let [small, large] = cold
+  equal(small.eids, ['first', 'marked', 'second'])
+  equal(large.eids, small.eids)
+  ok(
+    large.steps < small.steps + 40,
+    `${small.steps} then ${large.steps} VM steps for 1 and 128 unrelated shapes`,
   )
 })

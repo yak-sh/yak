@@ -65,10 +65,11 @@ let statementCosts = () =>
   })
 let costs: ReturnType<typeof statementCosts> | undefined
 
-/** A Driver over a fresh in-memory database, and the virtual machine steps its
- * statements have taken: what a read costs, however few the rows it answers. */
-export let stepping = (): { driver: Driver; steps: () => number } => {
-  let db = new Database(':memory:')
+/** A Driver and the virtual machine steps its statements have taken. Pass
+ * a populated database to measure the first plan made by a fresh driver. */
+export let stepping = (
+  db = new Database(':memory:'),
+): { driver: Driver; steps: () => number } => {
   let n = 0
   let api = (costs ??= statementCosts()).symbols
   let profile = new Deno.UnsafeCallback(

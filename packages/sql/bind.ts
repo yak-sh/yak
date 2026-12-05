@@ -3232,6 +3232,17 @@ let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
     let absent = gated && indexed && none.length > 1
       ? byArchetype(ctx, { all: [], none })
       : null
+    // An owner selection already supplies the keys for a lone presence test.
+    // On a cold catalog, probe the named component at those keys. A sidebar
+    // read found its spaces from indexed seats and still loaded every
+    // archetype to check that each reached row wore space.
+    let keyed = all.length == 1 && !none.length && ctx.archetypes &&
+      !ctx.archetypes.held && [...conditions.values()].some((c) =>
+        conjunctsOf(c).some((test) =>
+          selection(ctx, test)
+        )
+      )
+    let facets = keyed ? { ...ctx, archetypes: undefined, narrowed: true } : ctx
     return [
       ...narrow,
       ...absent ? [absent] : [],
@@ -3239,7 +3250,7 @@ let conjuncts = (ctx: Ctx, clauses: Clause[]): Cond[] => {
         let f = facetOf(ctx, c)
         return !f || masked(f.comp) ||
           (f.present ? !required.has(f.comp) : !absent)
-      }).map((c) => conditions.get(c) ?? clause(ctx, c)),
+      }).map((c) => conditions.get(c) ?? clause(facets, c)),
     ]
   }
   return [...narrow, shape, ...conditions.values()]
