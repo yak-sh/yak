@@ -67,9 +67,10 @@ export let WOKE = 'wake'
 export let WAKE = 45_000
 
 /** The stage sandbox_shell reports for the time the command it was given ran
- * in the container: how long that takes is the command's own doing, up to
- * the timeout it was asked for, so the tool's budget leaves it out and holds
- * only what yaks.app spent around it. */
+ * in the container, and app_test for the time the app's test code ran: how
+ * long that takes is the caller's own doing, up to the timeout it was asked
+ * for, so the tool's budget leaves it out and holds only what yaks.app spent
+ * around it. */
 export let RAN = 'command'
 
 let stageOf = (stages = '', name: string): number => {

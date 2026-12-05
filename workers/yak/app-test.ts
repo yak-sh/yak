@@ -7,6 +7,7 @@ import {
   testProgram,
   type TestResult,
 } from '@yaks/platform/app-tests'
+import { RAN } from '@yaks/platform/operator-timing'
 import { CallError } from '@yaks/tools/errors'
 import { appStore } from './directory.ts'
 import { compileEntry } from './esbuild.ts'
@@ -140,18 +141,22 @@ export let appTest: Row = {
             main: path,
             flags: config.compatibility_flags,
           })
-          let result = await evaluate(
-            {
-              'script.js': testProgram(path, 'test.js'),
-              'test.js': module.code,
-            },
-            bridge,
-            signal,
-            {
-              bill: { space, person: ctx.person, call: mint() },
-              isolated: true,
-            },
-          )
+          // The app's own test code running, as sandbox_shell's command is:
+          // its time is the app's doing, so the call's budget leaves it out.
+          let run = () =>
+            evaluate(
+              {
+                'script.js': testProgram(path, 'test.js'),
+                'test.js': module.code,
+              },
+              bridge,
+              signal,
+              {
+                bill: { space, person: ctx.person, call: mint() },
+                isolated: true,
+              },
+            )
+          let result = await (ctx.clock ? ctx.clock.sum(RAN)(run) : run())
           tests.push(...JSON.parse(result) as TestResult[])
         } catch (error) {
           if (signal.aborted) {
