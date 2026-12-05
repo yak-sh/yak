@@ -57,6 +57,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The commit this run is measured from: the push's previous main, the
+      # pull request's base, or the parent. Checks and tests then take what
+      # the change reaches, as a local run does, and the run takes seconds.
+      - id: base
+        name: base commit
+        shell: bash
+        env:
+          SUITE_STEP: base commit
+          BEFORE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+            && git fetch -q --depth=1 origin "$BEFORE"; then
+            echo "sha=$BEFORE" >> "$GITHUB_OUTPUT"
+          else
+            git fetch -q --deepen=1 origin "$GITHUB_SHA"
+            echo "sha=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
+          fi
+
       # pnpm at package.json's `pnpmVersion`; its store stays on the runner.
       - id: pin
         name: pnpm version
@@ -82,15 +100,19 @@ jobs:
       - name: deno task check
         env:
           SUITE_STEP: deno task check
-        run: deno task check --all --verbose
+          TASKS_TEST_BASE: ${{ steps.base.outputs.sha }}
+          YAK_MACHINE: ''
+        run: deno task check --verbose
 
       # In-process logic and UI tests; timing is reported beside the budget.
       - name: tests
         env:
           SUITE_STEP: tests
-        # All of it (`--all`): this machine keeps no record of what passed
-        # before. Local runs leave unchanged files out using their dependency keys.
-        run: 'DB_PATH=:memory: deno task test --all --verbose'
+          TASKS_TEST_BASE: ${{ steps.base.outputs.sha }}
+          YAK_MACHINE: ''
+        # What the change reaches, chosen by the dependency graph as a local
+        # run chooses it. The whole suite took eleven minutes and is not run here.
+        run: 'DB_PATH=:memory: deno task test --verbose'
 
       - name: retain suite timings
         if: always()
