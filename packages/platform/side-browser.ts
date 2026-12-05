@@ -10,8 +10,10 @@
  * Updates badge on the page, the space's Updates and the phone's Menu among
  * them, is counted again (`countAcross`). The rest of the side is the page's.
  *
- * A watch that has not answered leaves what the server drew. On reconnect,
- * the badges keep their last answer while the count watch resyncs.
+ * A watch that has not answered leaves what the server drew: the badges
+ * keep the counts the page was drawn with (`SideView` `counts`) until the
+ * count watch answers. On reconnect, they keep its last answer while it
+ * resyncs.
  *
  * @module
  */

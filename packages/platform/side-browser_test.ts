@@ -283,6 +283,17 @@ test('what has not answered stays as the server drew it', () => {
   equal(said(root).badges, {})
 })
 
+test('the counts the page was drawn with stand until the page graph says them', () => {
+  let view = { ...talk, counts: { ada: 2, club: 1 } }
+  let root = drawn(view, [ada, club])
+  let counted = { all: '3', ada: '2', club: '1' }
+  equal(said(root).badges, counted)
+  drawSide(root, view, rows([ada, club], []))
+  equal(said(root).badges, counted, 'the spaces alone keep them')
+  drawSide(root, view, rows([ada, club], [], { ada: 0, club: 4 }))
+  equal(said(root).badges, { all: '4', club: '4' })
+})
+
 test('the dashboard’s selector leads each space to the setting open', () => {
   let desk: SideView = { person: ADA, here: ada, desk: { view: 'people' } }
   let root = drawn(desk, [ada])

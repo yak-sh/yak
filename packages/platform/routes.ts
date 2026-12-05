@@ -384,13 +384,16 @@ export let appMark = (at: string, app: MarkedApp): string => {
   }`
 }
 
-/** An app list's image and the mark it can paint before the image arrives. */
-export let appMarkImage = (at: string, app: MarkedApp): {
+/** An app list's image and the mark it can paint before the image arrives.
+ * An image a list shows on its first screen is `eager`: one the browser
+ * holds paints with the page, where a lazy one waits a frame for its place
+ * in view and the mark shows meanwhile. The rest stay lazy. */
+export let appMarkImage = (at: string, app: MarkedApp, eager = false): {
   backdrop: { 'data-app-mark': string; style: { '--app-mark': string } }
   image: {
     src: string
     alt: string
-    loading: 'lazy'
+    loading: 'lazy' | 'eager'
     class: string
     'data-app-mark-image': string
   }
@@ -406,7 +409,7 @@ export let appMarkImage = (at: string, app: MarkedApp): {
   image: {
     src: appMark(at, app),
     alt: '',
-    loading: 'lazy',
+    loading: eager ? 'eager' : 'lazy',
     class: 'AppMark_Image',
     'data-app-mark-image': '',
   },

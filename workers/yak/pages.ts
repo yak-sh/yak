@@ -205,7 +205,14 @@ ${
     head.includes('rel="apple-touch-icon"')
       ? ''
       : `\n<link rel="apple-touch-icon" href="${file('apple-touch-icon.png')}">`
-  }${head ? `\n${head}` : ''}
+  }${
+    // The side's list fits its rows before the page first paints, so it is
+    // never drawn whole and cropped after: in the head, holding the paint.
+    main.includes('data-fit-list')
+      ? `\n<script type="module" blocking="render" src="${
+        module('_fit-list.js')
+      }"></script>`
+      : ''}${head ? `\n${head}` : ''}
 </head>
 <body${layout ? ` class="${layout}"` : ''}><main class="${
     layouts.map((name) => name + '_Main').join(' ')
@@ -307,10 +314,6 @@ ${
       : ''}${
     main.includes('data-contents')
       ? `<script type="module" src="${module('_contents.js')}"></script>`
-      : ''
-  }${
-    main.includes('data-fit-list')
-      ? `<script type="module" src="${module('_fit-list.js')}"></script>`
       : ''
   }${
     main.includes('data-swipe')

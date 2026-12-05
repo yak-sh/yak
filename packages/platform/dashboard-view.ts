@@ -110,10 +110,14 @@ let opens = (a: Broken) =>
     ? `${a.visits} ${a.visits == 1 ? 'open' : 'opens'}`
     : ''
 
+// How many tiles a desktop's first screen holds: their icons load with the
+// page.
+let FIRST_SCREEN = 35
+
 // An app's tile: its icon, or its colored initial until the icon comes, its
 // name, and how often it was opened; a press opens it to use.
-let tile = (at: string, a: Broken) => {
-  let mark = appMarkImage(`${at}/${a.slug}`, a)
+let tile = (at: string, a: Broken, first: boolean) => {
+  let mark = appMarkImage(`${at}/${a.slug}`, a, first)
   return h(
     Card.Frame,
     {
@@ -154,7 +158,7 @@ let appsPart = (view: DashboardView, { apps, pending }: Dashboard) =>
       ? h(
         'div',
         { className: 'Dash_AppGrid' },
-        apps.map((a) => tile(view.at, a)),
+        apps.map((a, i) => tile(view.at, a, i < FIRST_SCREEN)),
       )
       : h(
         'p',

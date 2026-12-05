@@ -374,7 +374,15 @@ export type SideView = {
   }
   /** The dashboard's side: the setting open. */
   desk?: { view: Setting }
+  /** How many of the person's Updates waited on them in each space, by
+   * slug, where the page read them to draw its badges: the side draws them
+   * so until the page graph says them, rather than hiding them meanwhile. */
+  counts?: Record<string, number>
 }
+
+/** How many of the side's apps it shows before its More, at most: their
+ * icons load with the page. */
+let SHOWN_FIRST = 12
 
 /** What the side draws from the person's rows: their spaces in the
  * selector, Updates across them where they have several, and the apps of the
@@ -385,12 +393,14 @@ export type Parts = {
   apps?: Section
 }
 
-/** The side's parts drawn from `spaces` and `apps`, as `view` leads them. */
+/** The side's parts drawn from `spaces` and `apps`, as `view` leads them,
+ * badged by `counts`, else by those the page was drawn with. */
 export let sideParts = (
   view: SideView,
   spaces: Picked[],
   apps: MarkedApp[],
-  counts?: Counts,
+  counts: Counts | undefined = view.counts &&
+    new Map(Object.entries(view.counts)),
 ): Parts => {
   let { talk, desk } = view
   let here = spaces.find((s) => s.slug == view.here.slug) ?? view.here
@@ -439,13 +449,13 @@ export let sideParts = (
       label: 'Edit apps',
       heading: true,
       fit: true,
-      items: apps.map((a) => ({
+      items: apps.map((a, i) => ({
         href: aboutPath(here.slug, a.slug, talk?.open),
         current: a.slug == talk?.app,
         app: a,
         warm: talk?.at ? appWarmAt(`${talk.at}/${a.slug}`) : undefined,
         icon: LayoutGrid,
-        image: appMarkImage(`${talk?.at}/${a.slug}`, a),
+        image: appMarkImage(`${talk?.at}/${a.slug}`, a, i < SHOWN_FIRST),
         label: a.title || a.slug,
         menu: talk?.at
           ? {

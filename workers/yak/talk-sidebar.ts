@@ -58,13 +58,9 @@ export let talkSide = (
       at: `https://${spaceHost(env, space.slug)}`,
       here: at.here,
     },
+    ...beside.waiting ? { counts: Object.fromEntries(beside.waiting) } : {},
   }
-  let parts = sideParts(
-    view,
-    beside.spaces ?? [],
-    beside.apps ?? [],
-    beside.waiting,
-  )
+  let parts = sideParts(view, beside.spaces ?? [], beside.apps ?? [])
   return h(Sidebar, {
     base: url(env),
     home: dashboardPath(space.slug),

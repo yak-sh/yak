@@ -220,15 +220,17 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
   }
     return r.text().then(async (html) => {
       if (!html.trim()) return network('answered with an empty page')
-      // What the page waits on before it can paint, its sheets and the
-      // scripts its head runs in order, asked for first, so the picture stays
-      // until the page can take its place, never a blank page between.
+      // What the page waits on before it can paint, its sheets, the
+      // scripts its head runs in order and those holding its paint, asked
+      // for first, so the picture stays until the page can take its place,
+      // never a blank page between.
       step('files')
       let head = html.slice(0, html.search(/<body[\\s>]/i))
       let held = [...head.matchAll(/<(link|script)\\b[^>]*>/gi)]
         .map(([tag]) => tag)
         .filter((tag) => /rel=["']?stylesheet/i.test(tag) ||
-          (/^<script/i.test(tag) && !/\\b(type=["']?module|defer|async)\\b/i.test(tag)))
+          (/^<script/i.test(tag) && (/\\bblocking=["']?render/i.test(tag) ||
+            !/\\b(type=["']?module|defer|async)\\b/i.test(tag))))
         .map((tag) => /\\b(?:href|src)=["']?([^"' >]+)/i.exec(tag)?.[1])
         .filter(Boolean)
         .map((at) => new URL(at, url || location.href))
