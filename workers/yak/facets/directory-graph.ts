@@ -54,7 +54,8 @@ import {
   SEED_DIRECTORY,
 } from '../directory.ts'
 import { reclaimFiles } from '../file-retirement-graph.ts'
-import { caught } from '../defects.ts'
+import { background, caught } from '../defects.ts'
+import { apart } from '../lib/hops.ts'
 import type { Env } from '../env.ts'
 import { type Letter, letterRows } from '../mail.ts'
 import { KERNEL, meta as directoryStore } from '../meta.ts'
@@ -374,17 +375,19 @@ export let seatsHeard = (
       ...prior?.spaces ?? [],
       ...wrote.length ? spacesOf(await tx.get(wrote)) : [],
     ].filter((s) => !born.has(s) && !gone.has(s)))
-    await Promise.all(
-      [
-        notify,
-        leaving,
-        ...[...spaces].map((space) =>
+    // The write's answer does not wait on its Operators hearing: each reads
+    // the space's seats back from this directory, which held a write's
+    // answer a second (bug 73244693, T-5872).
+    for (let space of spaces) {
+      background(
+        apart(() =>
           tell(env, space).catch((e) =>
             caught(e, { request: 'tell seats', space })
           )
         ),
-      ],
-    )
+      )
+    }
+    await Promise.all([notify, leaving])
     return applied
   })
   return {

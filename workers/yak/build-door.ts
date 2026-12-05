@@ -167,8 +167,9 @@ export let builderOf = (env: Env, space: string) => {
 
 type Wiring = Pick<Env, 'BUILDER' | 'CLOCK'>
 
+// A signal awaited is a wait on the Operator, named so a stall says so.
 let signal = (env: Wiring, space: string, path: string) =>
-  fetchOf(env.BUILDER, space, jittered(env.CLOCK))(() =>
+  fetchOf(env.BUILDER, space, jittered(env.CLOCK), 'operator_wait')(() =>
     new Request('https://builder' + path, {
       method: 'POST',
       headers: { 'x-yak-kernel': '1' },
