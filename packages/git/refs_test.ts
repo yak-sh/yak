@@ -139,8 +139,9 @@ test('a commit over bytes in hand reads none back and publishes once they land',
     bytes.put(sha, body)
     order.push('kept')
   })
+  let reads = 0
   let objects = {
-    read: g.read,
+    read: (q: Parameters<typeof g.read>[0]) => (reads++, g.read(q)),
     apply: (rows: Bundle[]) => (order.push('apply'), g.apply(rows)),
   } as typeof g
   let l = { files: { 'a.txt': sha }, author: AUTHOR, committer: COMMITTER }
@@ -156,6 +157,8 @@ test('a commit over bytes in hand reads none back and publishes once they land',
   let { commit } = await made
   assertEquals(order, ['kept', 'apply'])
   assertEquals(bytes.reads(), 0)
+  // One graph read, the batch's own before it publishes: none for the blob.
+  assertEquals(reads, 1)
 
   // The same commit as one made over bytes the store already held.
   let other = fixture()

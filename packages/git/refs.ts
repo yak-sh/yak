@@ -197,7 +197,8 @@ export type InHand = {
 
 /** Build several objects with batched graph writes. Their bodies are kept
  * before a batch can publish pointers to them. A blob named over `held` bytes
- * is hashed from them, never read back from the store, and nothing is
+ * is hashed from them, never read back from the store nor looked up in the
+ * graph ahead of the batch, and nothing is
  * published before `kept` has landed, so the caller's puts and the batch's
  * work go on at once. */
 export let preparing = async <T>(
@@ -215,6 +216,7 @@ export let preparing = async <T>(
       : objects,
     held?.size ? inHand(bytes, held) : bytes,
     true,
+    held,
   )
   let result = await build(git)
   await git.flush()

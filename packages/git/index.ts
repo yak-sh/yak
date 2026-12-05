@@ -276,6 +276,7 @@ export let index = (
   g: Writes,
   store: Blobs,
   buffered = false,
+  inHand?: ReadonlyMap<string, Uint8Array>,
 ): Index & { flush: () => Promise<void> } => {
   // Stores a body we built, under its own address. A blob object's bytes are
   // already in the store under that same address, which is why this is only
@@ -389,6 +390,24 @@ export let index = (
   let blobs = async (shas: string[]): Promise<Map<string, Oids>> => {
     let out = new Map<string, Oids>()
     let unique = [...new Set(shas)]
+    // Bytes the caller has in hand are named from them, and their rows wait
+    // in the batch, whose one read before it publishes finds those already
+    // stored: no read of their own goes ahead of the tree that names them.
+    if (buffered && inHand?.size) {
+      let mine = unique.filter((sha) => inHand.has(sha))
+      unique = unique.filter((sha) => !inHand.has(sha))
+      for (let sha of mine) {
+        let bytes = inHand.get(sha)!
+        let oids = await ids('blob', bytes)
+        await queue({
+          oid: oids.oid,
+          bytes: 0,
+          check: true,
+          save: () => rows(oids, 'blob', bytes.length, sha),
+        })
+        out.set(sha, oids)
+      }
+    }
     for (let i = 0; i < unique.length; i += 100) {
       let part = unique.slice(i, i + 100)
       let found = await g.read(line`.gitobj.type=blob&.blob.sha=${part}`)
