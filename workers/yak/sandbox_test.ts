@@ -151,7 +151,11 @@ let bench = async (answer: (cmd: string) => Ran | void = () => {}) => {
   let scenario = await seeded({ WORKBENCH: box.WORKBENCH } as Partial<Env>)
   let { env } = scenario
   let ctx = ctxOf(env)
-  await tool('app_new').run(ctx, { slug: 'chess', title: 'Chess' })
+  await tool('app_new').run(ctx, {
+    slug: 'chess',
+    title: 'Chess',
+    access: 'public',
+  })
   return { ...scenario, ctx, box }
 }
 

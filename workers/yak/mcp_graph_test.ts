@@ -2072,7 +2072,7 @@ test('an app declares which of its own properties are searched', async () => {
       return await agent.tool('app_deploy', { app: slug })
     }
     let made = async (slug: string, vocab: unknown) => {
-      await agent.tool('app_new', { slug, title: slug })
+      await agent.tool('app_new', { slug, title: slug, access: 'public' })
       return await manifest(slug, vocab)
     }
     let recipe = (props: Record<string, unknown>) => ({

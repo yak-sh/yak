@@ -227,7 +227,11 @@ test(
       let agent = connector(k, jeff.cookie)
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
-          await agent.tool('app_new', { slug: 'cookbook', title: 'Cookbook' }),
+          await agent.tool('app_new', {
+            slug: 'cookbook',
+            title: 'Cookbook',
+            access: 'public',
+          }),
         )![1]
       let app = { space, app: 'cookbook' }
       let published = unique('cookbook')

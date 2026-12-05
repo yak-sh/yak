@@ -133,7 +133,12 @@ test('a trashed app releases its component to another app in the space', async (
     await files('first')
     await agent.tool('app_deploy', { space, app: 'first' })
     await agent.tool('app_delete', { space, app: 'first' })
-    await agent.tool('app_new', { space, slug: 'second', title: 'Second' })
+    await agent.tool('app_new', {
+      space,
+      slug: 'second',
+      title: 'Second',
+      access: 'public',
+    })
     await files('second')
     await agent.tool('app_deploy', { space, app: 'second' })
 
@@ -174,7 +179,11 @@ test('an app names no app, and the copy works at its own address', async () => {
     let his = connector(k, jeff.cookie)
     let write = (path: string, content: string) =>
       his.tool('app_files', { app: 'chores', op: 'write', path, content })
-    await his.tool('app_new', { slug: 'chores', title: 'Chores' })
+    await his.tool('app_new', {
+      slug: 'chores',
+      title: 'Chores',
+      access: 'public',
+    })
     await write(
       'index.html',
       '<!doctype html><html><head>' +

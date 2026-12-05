@@ -12,7 +12,15 @@ import { memoryBucket } from '../../packages/blob/testing.ts'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { received } from './drop.ts'
-import { kernel, type Packed, seed, signIn, unique, zipped } from './probe.ts'
+import {
+  connector,
+  kernel,
+  type Packed,
+  seed,
+  signIn,
+  unique,
+  zipped,
+} from './probe.ts'
 import { managePath } from '@yaks/platform/routes'
 import { addressed } from '@yaks/platform/versions'
 
@@ -42,6 +50,7 @@ let zip = async (name: string, entries: Packed[]) =>
 test('a dropped zip becomes an app at its own address', async () => {
   let k = await kernel()
   let jeff14 = unique('jeff14')
+  let host = `${jeff14}.yaks.app`
   try {
     let them = await seed(k, [{ slug: jeff14, apps: [] }])
     // A zip made from a folder, which is how one is made: every entry sits
@@ -52,28 +61,37 @@ test('a dropped zip becomes an app at its own address', async () => {
       { path: 'recipes/style.css', content: 'body { color: teal }' },
       { path: 'recipes/__MACOSX/._index.html', content: 'junk' },
     ])
-    let out = await drops(k, `${jeff14}.yaks.app`, file, '', them.cookie)
+    let out = await drops(k, host, file, '', them.cookie)
     assertEquals(out.status, 200)
     let page = await out.text()
     // The answer is the page: the address, and what went in.
-    assertStringIncludes(page, `https://${jeff14}.yaks.app/recipes/`)
+    assertStringIncludes(page, `https://${host}/recipes/`)
     assertStringIncludes(page, 'index.html')
     assertStringIncludes(page, 'style.css')
     assert(!page.includes('__MACOSX'), page)
-    // And the app is serving, at the address the page named, with the folder
-    // prefix gone.
-    let live = await k.at(`${jeff14}.yaks.app`, '/recipes/')
+    // A new drop is private. Its owner can open the new app and stylesheet
+    // at the reported address with the folder prefix gone.
+    let cold = await k.at(host, '/recipes/', { redirect: 'manual' })
+    assertEquals(cold.status, 303)
+    assertStringIncludes(cold.headers.get('location') ?? '', '/login?return=')
+    let headers = { cookie: them.cookie }
+    let live = await k.at(host, '/recipes/', { headers })
     assertEquals(live.status, 200)
     assertStringIncludes(await live.text(), 'Lemon cake')
-    let css = await k.at(`${jeff14}.yaks.app`, '/recipes/style.css')
+    let css = await k.at(host, '/recipes/style.css', { headers })
     assertEquals(css.status, 200)
     assertStringIncludes(await css.text(), 'teal')
 
-    // The same name again is the same app, one version later — dropping the
-    // zip twice is how a person redeploys.
+    // Dropping the same name again releases the next version and keeps the
+    // app's chosen public access.
+    await connector(k, them.cookie).tool('app_set', {
+      space: jeff14,
+      app: 'recipes',
+      access: 'public',
+    })
     let again = await drops(
       k,
-      `${jeff14}.yaks.app`,
+      host,
       await zip('recipes.zip', [
         {
           path: 'index.html',
@@ -87,7 +105,7 @@ test('a dropped zip becomes an app at its own address', async () => {
     assertEquals(again.status, 200)
     assertStringIncludes(await again.text(), 'Version 2')
     assertStringIncludes(
-      await (await k.at(`${jeff14}.yaks.app`, '/recipes/')).text(),
+      await (await k.at(host, '/recipes/')).text(),
       'Lemon drizzle',
     )
   } finally {
@@ -128,14 +146,16 @@ test('a dropped zip carries a worker and the wasm it imports', async () => {
     assertStringIncludes(await out.text(), `https://${jeff15}.yaks.app/adder/`)
     // Byte for byte, and typed as wasm — a file the door decoded as text
     // would arrive as mojibake and never compile.
-    let back = await k.at(`${jeff15}.yaks.app`, '/adder/add.wasm')
+    let headers = { cookie: them.cookie }
+    let back = await k.at(`${jeff15}.yaks.app`, '/adder/add.wasm', { headers })
     assertEquals(back.status, 200)
     assertEquals(back.headers.get('content-type'), 'application/wasm')
     assertEquals(new Uint8Array(await back.arrayBuffer()), wasm)
     // The worker is the app's inside, here as anywhere: it is deployed, not
     // served (apps.ts manifest).
     assertEquals(
-      (await k.at(`${jeff15}.yaks.app`, '/adder/worker.js')).status,
+      (await k.at(`${jeff15}.yaks.app`, '/adder/worker.js', { headers }))
+        .status,
       404,
     )
   } finally {
@@ -168,7 +188,9 @@ test('a bare index.html is an app, once it is named', async () => {
       await out.text(),
       `https://${jeff16}.yaks.app/greeting/`,
     )
-    let live = await k.at(`${jeff16}.yaks.app`, '/greeting/')
+    let live = await k.at(`${jeff16}.yaks.app`, '/greeting/', {
+      headers: { cookie: them.cookie },
+    })
     assertEquals(live.status, 200)
     assertStringIncludes(await live.text(), 'Hello')
   } finally {

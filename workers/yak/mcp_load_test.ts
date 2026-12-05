@@ -506,7 +506,11 @@ test('an app says what it holds, and keeps notes about itself', async () => {
     let agent = connector(k, jeff.cookie)
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
       .exec(
-        await agent.tool('app_new', { slug: 'recipes', title: 'Recipes' }),
+        await agent.tool('app_new', {
+          slug: 'recipes',
+          title: 'Recipes',
+          access: 'public',
+        }),
       )![1]
     let RULES = '# Recipes\n\nWeights in grams, never cups.\n' +
       'One photo per recipe, of the finished dish.'

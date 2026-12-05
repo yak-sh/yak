@@ -670,6 +670,7 @@ test(
           space: jeff54,
           slug: 'recipes',
           title: 'Recipe box',
+          access: 'public',
         }),
         /not deployed/,
       )
@@ -1632,6 +1633,7 @@ test(
         space: jeff54,
         slug: 'recipes',
         title: 'Recipes again',
+        access: 'public',
       })
       assertEquals((await asked('/recipes/')).status, 404)
       await agent.tool('app_delete', {
@@ -1728,6 +1730,7 @@ test(
         space: jeff54,
         slug: 'scratch',
         title: 'Sc',
+        access: 'public',
       })
       await agent.tool('app_files', {
         ...scratch,
