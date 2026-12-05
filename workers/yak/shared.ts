@@ -21,7 +21,8 @@ import { openShared } from './shared-files.ts'
 
 export let PREFIX = '__packages/'
 
-export let valid = (path: string) => packagePath('/' + path)
+export let valid = (path: string) =>
+  path.startsWith(PREFIX) && packagePath('/' + path)
 
 /** Where a home's tarball is, and once read, every path it holds. */
 type Home = { tarball: string; paths?: string[] }

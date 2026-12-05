@@ -162,30 +162,36 @@ test("the front routes the style guide's sheet directly to the kernel", async ()
   assertEquals(f.forwarded[0].headers.get('if-none-match'), '"kit"')
 })
 
-test('the front serves immutable public packages from Site without forwarding credentials', async () => {
-  let path = `/__packages/${'a'.repeat(64)}/entry.js`
-  let asked: Request[] = []
-  let f = front((req) => {
-    asked.push(req)
-    return new Response('export {}', {
-      headers: { ...immutable, 'access-control-allow-origin': '*' },
+for (
+  let path of [
+    `/__packages/${'a'.repeat(64)}/entry.js`,
+    `/__m/${'a'.repeat(64)}.js`,
+  ]
+) {
+  test(`the front serves immutable public packages from Site without forwarding credentials: ${path.slice(0, 6)}`, async () => {
+    let asked: Request[] = []
+    let f = front((req) => {
+      asked.push(req)
+      return new Response('export {}', {
+        headers: { ...immutable, 'access-control-allow-origin': '*' },
+      })
     })
-  })
-  let resource = 'https://yaks.app' + path
-  let answer = await f.go(resource + '?unused', {
-    headers: { cookie: 'yak_session=test', origin: 'https://ada.yaks.app' },
-  })
-  assertEquals(await answer.text(), 'export {}')
-  assertEquals(answer.headers.get('access-control-allow-origin'), '*')
-  assertEquals(asked.map((req) => [req.url, [...req.headers]]), [
-    [packageAt(path), []],
-  ])
-  assertEquals(f.forwarded.length, 0)
+    let resource = 'https://yaks.app' + path
+    let answer = await f.go(resource + '?unused', {
+      headers: { cookie: 'yak_session=test', origin: 'https://ada.yaks.app' },
+    })
+    assertEquals(await answer.text(), 'export {}')
+    assertEquals(answer.headers.get('access-control-allow-origin'), '*')
+    assertEquals(asked.map((req) => [req.url, [...req.headers]]), [
+      [packageAt(path), []],
+    ])
+    assertEquals(f.forwarded.length, 0)
 
-  let cond = await f.go(resource, { headers: { 'if-none-match': '"1"' } })
-  assertEquals(await cond.text(), 'kernel')
-  assertEquals(f.forwarded.map((req) => req.url), [resource])
-})
+    let cond = await f.go(resource, { headers: { 'if-none-match': '"1"' } })
+    assertEquals(await cond.text(), 'kernel')
+    assertEquals(f.forwarded.map((req) => req.url), [resource])
+  })
+}
 
 test('a front request returns a timeout and reports a pending kernel or Site', async () => {
   for (let service of ['kernel', 'site']) {

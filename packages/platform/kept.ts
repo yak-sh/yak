@@ -228,9 +228,17 @@ export let servableAt = (
 export let packageAt = (path: string): string =>
   generation(`https://files.invalid${path}`)
 
-/** A compiler-owned public resource, named by its package's content hash. */
+/** A compiler-owned public resource, named by its package's content hash: a
+ * pack's file under `/__packages/`, or a package module or its resource
+ * under `/__m/` (@yaks/esbuild/file `MODULES_AT`). */
+/// packagePath(`/__packages/${'a'.repeat(64)}/pack.js`) -> true
+/// packagePath(`/__m/${'a'.repeat(64)}.js`) -> true
+/// packagePath(`/__m/${'a'.repeat(64)}/fonts/a.woff2`) -> true
+/// packagePath(`/__m/${'a'.repeat(64)}.html`) -> false
+/// packagePath(`/__m/${'a'.repeat(64)}/../x.js`) -> false
 export let packagePath = (path: string): boolean =>
-  /^\/__packages\/[a-f0-9]{64}\/.+/.test(path) &&
+  /^\/__(?:packages\/[a-f0-9]{64}\/.+|m\/[a-f0-9]{64}(?:\.(?:js|css)|\/.+))$/
+    .test(path) &&
   !/[\\?#%]/.test(path) &&
   !path.slice(1).split('/').some((p) => !p || p == '.' || p == '..')
 
