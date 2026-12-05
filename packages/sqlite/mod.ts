@@ -1442,8 +1442,9 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   // is checked, so a Durable Object's directory of 43,000 moves in its
   // install. A file's spine is moved by its host's migration.
   let respining = () => !!base.number && !driver.file && sole(driver)
-  // Counts eager are made on open; lazy ones are made by the first count
-  // asked, but where they stand, what keeps them is mended on open.
+  // Counts eager are made by install; lazy ones by the first count asked, but
+  // where they stand, install mends what keeps them, as a new print
+  // (`POPULATION_VERSION`) owes.
   let counted = () => {
     if (!classified || base.counts != 'eager' && !torn(driver)) return
     unit(driver, () => population(driver))
@@ -1574,9 +1575,8 @@ let bound = (driver: Driver, vocab: Vocab, base: Opts): Store => {
   }
   let ensure = () => {
     if (driver.file || ready) return
-    if (!base.schemaReady?.()) return void install()
-    ready = true
-    counted()
+    if (base.schemaReady?.()) ready = true
+    else install()
   }
   // What a write minted: on a branch, each pointed as main sees it.
   let made = base.mode && 'branch' in base.mode

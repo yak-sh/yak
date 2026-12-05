@@ -420,23 +420,14 @@ test('a membership without its archetype index gains it, and counts as before', 
   )
 })
 
-// A lazy store whose counts stand gains a part added since when it opens,
-// before any count is asked: its every write already runs the membership's
-// triggers, and the directory asks no count (T-5719). Opened by install, or
-// by a host that says its schema stands.
-let mendedOn = (open: (d: ReturnType<typeof mem>) => void) => {
+// A lazy store whose counts stand gains a part added since when it installs,
+// as a new print owes it, before any count is asked: its every write already
+// runs the membership's triggers, and the directory asks no count.
+test('a lazy store with counts mends its membership when it installs', () => {
   let { d, store, g } = fixture()
   g.apply([{ entity: { eid: 'one' }, note: {} }])
   Number(store.rows('.note&.count')[0].n)
   d.query({ t: 'drop', kind: 'index', name: '_yaks_membership_archetype' })
-  open(d)
-  return catalogue(d).some((o) => o.name == '_yaks_membership_archetype')
-}
-test('a lazy store with counts mends its membership on open', () => {
-  assertEquals([
-    mendedOn((d) => storage(d, vocab).install()),
-    mendedOn((d) =>
-      storage(d, vocab, { schemaReady: () => true }).rows('.note')
-    ),
-  ], [true, true])
+  storage(d, vocab).install()
+  assert(catalogue(d).some((o) => o.name == '_yaks_membership_archetype'))
 })

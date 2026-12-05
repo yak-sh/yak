@@ -40,7 +40,9 @@ import {
 import { descriptor } from './catalog.ts'
 
 export const POPULATION = '_yaks_population'
-export const POPULATION_VERSION = 1
+// In every store's print (./plan.ts): raised when the parts that keep the
+// counts change, so each store installs once and mends them ({@link torn}).
+export const POPULATION_VERSION = 2
 const MEMBERSHIP = '_yaks_membership'
 
 let increment = (which: 'new' | 'old', n: number): Stmt => ({
@@ -350,7 +352,7 @@ export let population = (driver: Driver): void => {
 }
 
 /** Whether counts stand but a part that keeps them true does not, such as an
- * index or trigger added since: mended on open ({@link population}) rather
+ * index or trigger added since: mended by install ({@link population}) rather
  * than by the first count asked, which a lazy store may never ask while its
  * every write runs what stands. Counts that do not stand are left to that
  * first count, which seeds them. */
