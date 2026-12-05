@@ -222,6 +222,20 @@ test('an app with the task vocabulary points task.title at doc.title', () => {
   assertThrows(() => words.aim('task.title'), Error, '`.task&.doc.title`')
 })
 
+// @yaks/workflow shares @yaks/session's `claim` and @yaks/git's `commit`, so an
+// app depending on both gets each word once, whichever it names first.
+test('a word two dependencies lend is lent once', () => {
+  for (
+    let packages of [
+      ['@yaks/session', '@yaks/workflow'],
+      ['@yaks/workflow', '@yaks/session', '@yaks/git'],
+    ]
+  ) {
+    let words = appVocab({ packages })
+    assertEquals([!!words.def('claim'), !!words.def('commit')], [true, true])
+  }
+})
+
 // Which files an app takes is said about the app, beside `$defs`, and kept on
 // the document its doors read; a declaration that says nothing sensible is
 // refused at the deploy, not discovered at an upload.

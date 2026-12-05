@@ -145,10 +145,20 @@ export let lent = (
       ).map(([name]) => name)
     ),
   )
+  // A word two dependencies both lend (one shares it from the other, as
+  // @yaks/workflow does @yaks/session's `claim`) is lent once, by the first.
+  let given = new Set<string>()
   return packages.flatMap((pkg): Taken<'vocab'> => {
-    let names = entriesOf(pkg).filter(([name, s]) =>
-      s?.extends === true ? lending.has(name) : !held.has(name)
+    let entries = entriesOf(pkg)
+    let own = entries.filter(([name, s]) =>
+      s?.extends !== true && !held.has(name) && !given.has(name)
     ).map(([name]) => name)
+    own.forEach((name) => given.add(name))
+    let names = [
+      ...own,
+      ...entries.filter(([name, s]) => s?.extends === true && lending.has(name))
+        .map(([name]) => name),
+    ]
     return names.length
       ? [[lendingOf(pkg), {}, pkg, [...new Set(names)], ['vocab']]]
       : []
