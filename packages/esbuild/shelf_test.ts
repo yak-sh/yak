@@ -96,6 +96,49 @@ test('a kept build is used only while every source it read is unchanged', async 
   equal(next.timing.hits, 0)
 })
 
+test('a container started cold after a page uses more of a shared npm package builds only the groups that reached', async () => {
+  let two: Catalog = {
+    ...catalog,
+    '@yaks/plain': {
+      files: {
+        'package.json': JSON.stringify({ exports: { '.': './mod.js' } }),
+        'mod.js': 'export let plain = 2',
+      },
+      dependencies: {},
+      version: `sha256:${'c'.repeat(64)}`,
+    },
+  }
+  let page = (names: string) => ({
+    files: {
+      'package.json': JSON.stringify({
+        dependencies: {
+          '@yaks/kit': 'platform',
+          '@yaks/plain': 'platform',
+          tiny: '1.0.0',
+        },
+      }),
+      'main.ts': "import { kit } from '@yaks/kit'\n" +
+        "import { plain } from '@yaks/plain'\n" +
+        `import { ${names} } from 'tiny'\nconsole.log(${names}, kit, plain)`,
+    },
+    pages: ['main.ts'],
+  })
+  let kept = shelves()
+  let options = { get: registry(tiny()).get, shelves: kept, timing: true }
+  forget()
+  await compile(page('twice'), two, 'https://yaks.test', options)
+  forget()
+  let next = await compile(
+    page('twice, thrice'),
+    two,
+    'https://yaks.test',
+    options,
+  )
+  equal(next.errors, [])
+  // tiny and @yaks/kit, which imports it, again; @yaks/plain from the shelf.
+  equal([next.timing!.hits, next.timing!.misses], [1, 2])
+})
+
 test('a shelf that fails is left alone for a minute, and a missing key is no failure', async () => {
   let now = 0, asked: string[] = []
   let status = 404

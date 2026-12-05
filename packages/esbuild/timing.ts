@@ -43,10 +43,18 @@ export let spans = (report?: (ms: number) => void) => {
   }
 }
 
-/** Fixed metric names keep compiler diagnostics distinct from host stages. */
+/// header({ groups: 5, hits: 2, misses: 1 }) -> 'compiler_groups;dur=5.000;desc="1 built, 2 kept"'
+/** Fixed metric names keep compiler diagnostics distinct from host stages.
+ * The shared-group counts ride `groups` as its `desc`, saying whether its
+ * time went to building or to finding what was kept. */
 export let header = (timing: Record<string, number>) =>
   Object.entries(timing).filter(([name]) => name != 'hits' && name != 'misses')
-    .map(([name, ms]) => `compiler_${name};dur=${ms.toFixed(3)}`).join(', ')
+    .map(([name, ms]) =>
+      `compiler_${name};dur=${ms.toFixed(3)}` +
+      (name == 'groups' && 'hits' in timing
+        ? `;desc="${timing.misses} built, ${timing.hits} kept"`
+        : '')
+    ).join(', ')
 
 /** Add compiler relay timings while streaming the original answer through. */
 export let timed = (

@@ -4,7 +4,8 @@
 // (./used.ts). A dependency group's URL names all its emitted bytes and
 // resources; package cycles share a splitting build so there is one instance
 // and no cycle between content-addressed URLs. Completed groups are retained
-// under a byte budget across compiler jobs.
+// under a byte budget across compiler jobs, and on the shelf across
+// containers.
 import { analysisCache } from './analysis.ts'
 import { parse } from 'es-module-lexer/js'
 import {
@@ -27,7 +28,7 @@ import {
   packageFor,
   type Seed,
 } from './platform.ts'
-import { type Shelves, under } from './shelf.ts'
+import { type Shelf, type Shelves, under } from './shelf.ts'
 import { phase, type Report } from './timing.ts'
 import { offered, used } from './used.ts'
 
@@ -51,28 +52,6 @@ type Shared = {
   urls: Record<string, string>
   tarballs: Record<string, string>
 }
-type Cached = Shared & { reads: string[]; fingerprint: string }
-let held = new Map<string, Cached>()
-let bytes = 0
-let LIMIT = 16 << 20
-let size = (group: Shared) =>
-  Object.values(group.files).reduce((sum, text) => sum + text.length * 2, 0)
-let keep = (key: string, group: Cached) => {
-  if (held.has(key)) {
-    bytes -= size(held.get(key)!)
-    held.delete(key)
-  }
-  let n = size(group)
-  if (n > LIMIT) return
-  while (bytes + n > LIMIT) {
-    let oldest = held.keys().next().value!
-    bytes -= size(held.get(oldest)!)
-    held.delete(oldest)
-  }
-  held.set(key, group)
-  bytes += n
-}
-
 let sorted = (value: Record<string, unknown>) =>
   Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
 let digest = async (value: unknown) =>
@@ -84,6 +63,11 @@ let digest = async (value: unknown) =>
       ),
     ),
   ].map((n) => n.toString(16).padStart(2, '0')).join('')
+
+// Each group a compile built, by what decides it, in memory and on the shelf:
+// a container that starts after a page edit changed the shared npm exports
+// builds the groups that edit reached, not every group.
+let held = analysisCache<Shared>(16 << 20, digest)
 
 // Tarjan's dependency order: dependencies precede their consumers, with each
 // strongly connected component emitted as a single group.
@@ -315,6 +299,7 @@ let builds = async (
         names,
         npm,
         timing,
+        shelves && under(shelves.builds, 'groups'),
       ),
     {
       shelf: shelves && under(shelves.builds, 'groups'),
@@ -330,8 +315,8 @@ let builds = async (
 // starts takes it from the shelf in one read rather than one per group.
 let outputs = analysisCache<Shared>(16 << 20, digest)
 
-// Each group, in dependency order, from memory where its sources are
-// unchanged, or built.
+// Each group, in dependency order, from memory or the shelf where its sources
+// are unchanged, or built.
 let grouped = async (
   fs: Pick<Files, 'read' | 'tarball'>,
   setup: Seed,
@@ -340,6 +325,7 @@ let grouped = async (
   names: string[],
   npm: Carried,
   timing?: Report,
+  shelf?: Shelf,
 ): Promise<Shared> => {
   let has = new Set(names)
   let deps = (name: string) => {
@@ -427,121 +413,98 @@ let grouped = async (
       'module.js',
       (path) => `./resources/${path.slice('node_modules/'.length)}`,
     )
-    let reads = new Set<string>()
-    let files = {
-      read: (path: string) => {
-        reads.add(path)
-        return picks[path] ??
-          (path.startsWith('node_modules/') &&
-              !path.split('/').includes('..')
-            ? rewritten[path] ?? fs.read(path)
-            : null)
-      },
-    }
-    let fingerprint = (paths: string[]) =>
-      digest(paths.map((path) => [
-        path,
-        files.read(path),
+    let read = (path: string) =>
+      picks[path] ??
+        (path.startsWith('node_modules/') && !path.split('/').includes('..')
+          ? rewritten[path] ?? fs.read(path)
+          : null)
+    let compiled = await held(key, read, async (source) => {
+      let specs = Object.keys(entries).sort()
+      let points = Object.fromEntries(specs.map((spec, i) => [
+        `entry-${i}`,
+        entries[spec],
       ]))
-    let caching = phase(timing, 'cache')
-    let cached = held.get(key)
-    let hit
-    try {
-      hit = cached && cached.fingerprint == await fingerprint(cached.reads)
-    } finally {
-      caching()
-    }
-    timing?.(hit ? 'hits' : 'misses', 1)
-    if (cached && hit) {
-      held.delete(key)
-      held.set(key, cached)
-      Object.assign(result.files, cached.files)
-      Object.assign(result.urls, cached.urls)
-      Object.assign(result.tarballs, cached.tarballs)
-      continue
-    }
-    reads.clear()
-    let specs = Object.keys(entries).sort()
-    let points = Object.fromEntries(specs.map((spec, i) => [
-      `entry-${i}`,
-      entries[spec],
-    ]))
-    // An npm package module is served from its package's home.
-    let home = homes((name) => fs.tarball(name), origin)
-    let built = await bundle(files, points, {
-      ...production,
-      packages: setup.aliases,
-      moved: home.moved,
-      external: (spec) => {
-        let name = packageOf(spec)
-        if (!name || !name.startsWith('@yaks/') && !has.has(name)) return
-        if (own.has(name)) {
-          if (packaged(fs, spec)) return
+      // An npm package module is served from its package's home.
+      let home = homes((name) => fs.tarball(name), origin)
+      let emitted = await bundle(source, points, {
+        ...production,
+        packages: setup.aliases,
+        moved: home.moved,
+        external: (spec) => {
+          let name = packageOf(spec)
+          if (!name || !name.startsWith('@yaks/') && !has.has(name)) return
+          if (own.has(name)) {
+            if (packaged(fs, spec)) return
+            throw new Error(
+              `${spec}: missing browser export in the platform catalog`,
+            )
+          }
+          let url = result.urls[spec]
+          if (url) return url
           throw new Error(
-            `${spec}: missing browser export in the platform catalog`,
+            `${spec}: missing browser package or export in the platform catalog`,
           )
-        }
-        let url = result.urls[spec]
-        if (url) return url
-        throw new Error(
-          `${spec}: missing browser package or export in the platform catalog`,
-        )
-      },
-    })
-    for (let [path, text] of Object.entries(built.files)) {
-      if (!path.endsWith('.js')) continue
-      for (let imp of parse(text)[0]) {
-        if (
-          imp.n?.startsWith('.') &&
-          !(imp.n.replace(/^\.\//, '') in built.files)
-        ) {
-          throw new Error(
-            `${group.join(', ')} imports ${imp.n}, which names no emitted file`,
-          )
-        }
-        if (imp.n?.startsWith('/')) {
-          throw new Error(
-            `${group.join(', ')} imports ${imp.n}, which names no emitted file`,
-          )
-        }
-        if (imp.n && packageOf(imp.n)) {
-          throw new Error(
-            `${group.join(', ')} imports ${imp.n}, which is not installed`,
-          )
+        },
+      })
+      for (let [path, text] of Object.entries(emitted.files)) {
+        if (!path.endsWith('.js')) continue
+        for (let imp of parse(text)[0]) {
+          if (
+            imp.n?.startsWith('.') &&
+            !(imp.n.replace(/^\.\//, '') in emitted.files)
+          ) {
+            throw new Error(
+              `${
+                group.join(', ')
+              } imports ${imp.n}, which names no emitted file`,
+            )
+          }
+          if (imp.n?.startsWith('/')) {
+            throw new Error(
+              `${
+                group.join(', ')
+              } imports ${imp.n}, which names no emitted file`,
+            )
+          }
+          if (imp.n && packageOf(imp.n)) {
+            throw new Error(
+              `${group.join(', ')} imports ${imp.n}, which is not installed`,
+            )
+          }
         }
       }
-    }
-    let outputs: Record<string, string> = {
-      ...built.files,
-      ...resources,
-      // Distinct packages with identical code still own distinct module state.
-      'modules.json': JSON.stringify(
-        Object.fromEntries(specs.map((spec, i) => [
+      let outputs: Record<string, string> = {
+        ...emitted.files,
+        ...resources,
+        // Distinct packages with identical code still own distinct module state.
+        'modules.json': JSON.stringify(
+          Object.fromEntries(specs.map((spec, i) => [
+            spec,
+            `entry-${i}.js`,
+          ])),
+        ),
+      }
+      let hash = await digest(sorted(outputs))
+      let prefix = `__packages/${hash}/`
+      return {
+        files: Object.fromEntries(
+          Object.entries(outputs).map(([path, text]) => [
+            prefix + path,
+            text,
+          ]),
+        ),
+        urls: Object.fromEntries(specs.map((spec, i) => [
           spec,
-          `entry-${i}.js`,
+          `${origin}/${prefix}entry-${i}.js`,
         ])),
-      ),
-    }
-    let hash = await digest(sorted(outputs))
-    let prefix = `__packages/${hash}/`
-    let compiled: Shared = {
-      files: Object.fromEntries(
-        Object.entries(outputs).map(([path, text]) => [
-          prefix + path,
-          text,
-        ]),
-      ),
-      urls: Object.fromEntries(specs.map((spec, i) => [
-        spec,
-        `${origin}/${prefix}entry-${i}.js`,
-      ])),
-      tarballs: home.tarballs,
-    }
-    let paths = [...reads].sort()
-    keep(key, {
-      ...compiled,
-      reads: paths,
-      fingerprint: await fingerprint(paths),
+        tarballs: home.tarballs,
+      }
+    }, {
+      shelf,
+      looked: timing && ((hit, ms) => {
+        timing('cache', ms)
+        timing(hit ? 'hits' : 'misses', 1)
+      }),
     })
     Object.assign(result.files, compiled.files)
     Object.assign(result.urls, compiled.urls)
@@ -554,7 +517,6 @@ let grouped = async (
  * restarts does. */
 export let forget = (): void => {
   held.clear()
-  bytes = 0
   analysis.clear()
   kitGraphs.clear()
   kitUses.clear()
