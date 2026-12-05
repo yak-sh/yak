@@ -43,7 +43,7 @@
 }
 .Preview_Choice {
   order: 0;
-  --control-height: 2rem;
+  --control-height: var(--control-small);
   padding: 0 .5rem;
 }
 .Preview_View {

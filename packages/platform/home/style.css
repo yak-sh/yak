@@ -638,8 +638,8 @@
 }
 
 .Story_Page .Home_Pause {
-  --control-height: 1.9rem;
-  min-width: 1.9rem;
+  --control-height: var(--control-small);
+  min-width: var(--control-small);
   text-decoration: none;
 }
 

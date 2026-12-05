@@ -1,7 +1,8 @@
 /** Every control stands one height a size, whatever it is and whatever the
  * skin: read through the kit's own stylesheet, a Field, a Select, a
  * Select.Button, a Button, an IconButton and a kit page's native ones in a
- * row are each as tall as the others. */
+ * row are each as tall as the others. Under a coarse pointer both sizes
+ * rise together to 44px (2.75rem), the touch target. */
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
@@ -20,10 +21,12 @@ let natives = h(
   h('button', { type: 'button' }, 'Invite'),
   h('input', { type: 'submit', value: 'Save' }),
 )
-let rows: [string, string][] = [
-  ['Every control', 'max(2.25rem, 0px)'],
-  ['Every control, small', 'max(2rem, 0px)'],
-]
+let rows = ['Every control', 'Every control, small']
+// What each row, and the natives, stand at: by pointer, default then small.
+let want = {
+  fine: ['max(2.25rem, 0px)', 'max(2rem, 0px)'],
+  coarse: ['max(2.75rem, 2.5rem)', 'max(2.75rem, 2.5rem)'],
+}
 
 let HEIGHTS = [
   'height',
@@ -34,15 +37,19 @@ let HEIGHTS = [
   'max-block-size',
 ]
 
-// The page a browser gets: the kit's stylesheet, in `skin`, over the rows.
-let page = async (skin?: keyof typeof skins) => {
+// The page a browser gets: the kit's stylesheet, in `skin`, over the rows,
+// under a fine or a coarse pointer.
+let page = async (
+  skin: keyof typeof skins | undefined,
+  pointer: keyof typeof want,
+) => {
   let css = (await sheets({
     kits,
     theme: gouache,
     skin: skin ? skins[skin] : undefined,
   }))
     .map(([, css]) => css).join('\n')
-  let body = [...rows.map(([name]) => row(name)), natives]
+  let body = [...rows.map(row), natives]
     .map((node) => `<section>${renderToString(node)}</section>`).join('')
   let { document } = parseHTML(
     `<html data-yak-kit><head><style>${css}</style></head><body>${body}</body></html>`,
@@ -55,7 +62,18 @@ let page = async (skin?: keyof typeof skins) => {
     '--control-small',
     '--tap',
   ]
-  let rules = ([...document.querySelector('style')!.sheet!.cssRules]
+  // A media rule's own rules count where its query holds for `pointer`.
+  let holds = (media: string) =>
+    !/pointer:\s*coarse/.test(media) || pointer == 'coarse'
+  let flat = (list: CSSRuleList): CSSRule[] =>
+    [...list].flatMap((rule) =>
+      rule.type == 4
+        ? holds((rule as CSSMediaRule).media.mediaText)
+          ? flat((rule as CSSMediaRule).cssRules)
+          : []
+        : [rule]
+    )
+  let rules = (flat(document.querySelector('style')!.sheet!.cssRules)
     .filter((rule) => rule.type == 1) as CSSStyleRule[])
     .filter((rule) =>
       !/::|:(hover|active|focus|disabled)/.test(rule.selectorText) &&
@@ -100,26 +118,32 @@ let page = async (skin?: keyof typeof skins) => {
   return { document, height }
 }
 
+let pointers = Object.keys(want) as (keyof typeof want)[]
 for (let skin of [undefined, ...Object.keys(skins) as (keyof typeof skins)[]]) {
-  test(`every control in a row stands one height a size, ${skin ?? 'unskinned'}`, async () => {
-    let { document, height } = await page(skin)
-    let [def, small, native] = [...document.querySelectorAll('section')]
-    for (
-      let [section, [, want]] of [[def, rows[0]], [small, rows[1]]] as const
-    ) {
-      let controls = [
-        ...section.querySelectorAll('.Field, .Select, .Select_Button, .Button'),
-      ]
-      assertEquals(
-        controls.map((node) =>
-          ['IconButton', 'Field', 'Select', 'Select_Button', 'Button']
-            .find((name) => node.classList.contains(name))
-        ),
-        ['Field', 'Select', 'Select_Button', 'Button', 'IconButton'],
-      )
-      assertEquals(controls.map(height), controls.map(() => want))
-    }
-    let pressed = [...native.querySelectorAll('input, select, button')]
-    assertEquals(pressed.map(height), pressed.map(() => rows[0][1]))
-  })
+  for (let pointer of pointers) {
+    test(`every control in a row stands one height a size, ${skin ?? 'unskinned'}, ${pointer} pointer`, async () => {
+      let { document, height } = await page(skin, pointer)
+      let [def, small, native] = [...document.querySelectorAll('section')]
+      let [tall, short] = want[pointer]
+      for (
+        let [section, stands] of [[def, tall], [small, short]] as const
+      ) {
+        let controls = [
+          ...section.querySelectorAll(
+            '.Field, .Select, .Select_Button, .Button',
+          ),
+        ]
+        assertEquals(
+          controls.map((node) =>
+            ['IconButton', 'Field', 'Select', 'Select_Button', 'Button']
+              .find((name) => node.classList.contains(name))
+          ),
+          ['Field', 'Select', 'Select_Button', 'Button', 'IconButton'],
+        )
+        assertEquals(controls.map(height), controls.map(() => stands))
+      }
+      let pressed = [...native.querySelectorAll('input, select, button')]
+      assertEquals(pressed.map(height), pressed.map(() => tall))
+    })
+  }
 }

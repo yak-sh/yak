@@ -81,7 +81,7 @@
   display: none;
 }
 .Drop_Item {
-  --control-height: 2rem;
+  --control-height: var(--control-small);
   --control-pad-inline: .7rem;
   display: flex;
   align-items: center;

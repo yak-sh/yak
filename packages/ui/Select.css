@@ -110,8 +110,31 @@
 .Select-bare > .Select_Caret {
   inset-inline-end: 0;
 }
-/* The list it opens: the kit's menu, no narrower than the box. */
-.Select_Option[aria-selected='true'] {
-  background: var(--hover, var(--soft));
+/* The list it opens: the kit's menu, no narrower than the box. One row is
+   washed, the one under the pointer or, with the pointer on none, the one
+   the keyboard is on. The chosen one is marked with a check at its end,
+   never a wash, so it reads apart from the row about to be pressed. */
+.Select_Option:is([aria-selected='true'], [aria-current='true']) {
   font-weight: 600;
+}
+.Select_Option:is([aria-selected='true'], [aria-current='true']):not(:hover, :focus-visible, .Menu_Item-hover) {
+  background: none;
+}
+.Select_Option:is([aria-selected='true'], [aria-current='true'])::after {
+  content: '';
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-start: auto;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+@media (hover: hover) and (pointer: fine) {
+  .Select_List:has(.Select_Option:hover) .Select_Option:focus-visible:not(:hover) {
+    background: none;
+  }
+}
+.Select_List:has(.Menu_Item-hover) .Select_Option:focus-visible:not(.Menu_Item-hover) {
+  background: none;
 }

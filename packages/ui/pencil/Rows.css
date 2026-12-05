@@ -10,7 +10,7 @@
   list-style: none;
 }
 .Rows_Item {
-  --control-height: 2rem;
+  --control-height: var(--control-small);
   --control-pad-inline: 0.7rem;
   display: flex;
   flex-wrap: wrap;
