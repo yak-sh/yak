@@ -135,3 +135,29 @@ test('source-addressed images build and push once, and failures refuse the image
     await throws(() => ensure('compiler:inputs-' + failure), 'failed')
   }
 })
+
+test('registry credentials ride out an unreached Cloudflare API, and a refusal stops the image', async () => {
+  let answers: { ok: boolean; out: string; err?: string }[] = [], waits = 0
+  let ensure = () =>
+    imaged({
+      wrangler: ['wrangler'],
+      name: 'compiler:inputs-one',
+      context: '/compiler',
+      has: () => Promise.resolve(true),
+      wait: () => Promise.resolve(void waits++),
+      go: (cmd) =>
+        Promise.resolve(
+          cmd[0] == 'wrangler' ? answers.shift()! : { ok: true, out: '' },
+        ),
+    })
+  let unreached = { ok: false, out: '', err: '✘ [ERROR] fetch failed\n' }
+  answers = [unreached, unreached, { ok: true, out: credentials }]
+  equal(
+    await ensure(),
+    'registry.cloudflare.com/0f9613dfd3f0451df0bd0f12a1372ea3/compiler:inputs-one',
+  )
+  equal(waits, 2)
+  answers = [{ ok: false, out: '', err: '✘ [ERROR] Not authorized\n' }]
+  await throws(ensure, 'wrangler containers exited 1')
+  equal(waits, 2)
+})

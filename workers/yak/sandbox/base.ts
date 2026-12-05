@@ -5,6 +5,13 @@
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { command as spawnCommand } from '@yaks/process/command'
+import {
+  DEPLOY_ATTEMPTS,
+  failure,
+  retried,
+  WRANGLER,
+} from '@yaks/cloudflare/wrangler'
+import { sleep } from '@yaks/fp'
 import { createHash } from 'node:crypto'
 
 export let REGISTRY = 'registry.cloudflare.com'
@@ -19,24 +26,43 @@ export let tag = (dockerfile: string) =>
 export let pinned = (dockerfile: string) =>
   /^image = "([^"]+)"$/m.exec(dockerfile)?.[1]
 
+/** A finished command: whether it succeeded, its stdout, and its stderr,
+ * which is also passed through to this process's own as it comes. */
 type Run = (cmd: string[], input?: string) => Promise<
-  { ok: boolean; out: string }
+  { ok: boolean; out: string; err?: string }
 >
+
+let text = async (from: ReadableStream<Uint8Array>, echo = false) => {
+  let decoder = new TextDecoder(), all = ''
+  for await (let bytes of from) {
+    if (echo) {
+      for (let at = 0; at < bytes.length;) {
+        at += await system.stderr.write(bytes.subarray(at))
+      }
+    }
+    all += decoder.decode(bytes, { stream: true })
+  }
+  return all + decoder.decode()
+}
 
 let run: Run = async ([cmd, ...args], input) => {
   let child = spawnCommand(cmd, {
     args,
     stdin: input == null ? 'null' : 'piped',
     stdout: 'piped',
-    stderr: 'inherit',
+    stderr: 'piped',
   }).spawn()
   if (input != null) {
     let w = child.stdin.getWriter()
     await w.write(new TextEncoder().encode(input))
     await w.close()
   }
-  let { success, stdout } = await child.output()
-  return { ok: success, out: new TextDecoder().decode(stdout) }
+  let [status, out, err] = await Promise.all([
+    child.status,
+    text(child.stdout),
+    text(child.stderr, true),
+  ])
+  return { ok: status.success, out, err }
 }
 
 /** Whether the registry holds `ref`, asked over its own HTTP API rather than
@@ -78,6 +104,29 @@ let must = async (go: Run, cmd: string[], input?: string) => {
   let r = await go(cmd, input)
   if (!r.ok) throw new Error(`${cmd.slice(0, 3).join(' ')} failed`)
   return r.out
+}
+
+/** The registry's push and pull credentials, asked of Wrangler through a
+ * passing outage of Cloudflare's API as long as a deploy waits out one. */
+let registry = async (
+  go: Run,
+  wrangler: string[],
+  wait: typeof sleep,
+) => {
+  let args = [
+    ...['containers', 'registries', 'credentials', REGISTRY],
+    ...['--pull', '--push', '--expiration-minutes', '60', '--json'],
+  ]
+  let r = await retried(args, async () => {
+    let { ok, out, err = '' } = await go([...wrangler, ...args])
+    return { code: ok ? 0 : 1, output: err, out }
+  }, { wait, attempts: DEPLOY_ATTEMPTS })
+  if (r.code) throw failure(args, r)
+  return JSON.parse(r.out) as {
+    username: string
+    password: string
+    account_id: string
+  }
 }
 
 /**
@@ -124,6 +173,7 @@ export let imaged = async (
     pull = false,
     go = run,
     has = held,
+    wait = sleep,
   }: {
     wrangler: string[]
     context: string
@@ -134,15 +184,10 @@ export let imaged = async (
     pull?: boolean
     go?: Run
     has?: (ref: string, password: string) => Promise<boolean>
+    wait?: typeof sleep
   },
 ) => {
-  let { username, password, account_id } = JSON.parse(
-    await must(go, [
-      ...wrangler,
-      ...['containers', 'registries', 'credentials', REGISTRY],
-      ...['--pull', '--push', '--expiration-minutes', '60', '--json'],
-    ]),
-  )
+  let { username, password, account_id } = await registry(go, wrangler, wait)
   let from = ref ?? `${REGISTRY}/${account_id}/${name}`
   if (!from.startsWith(`${REGISTRY}/${account_id}/`)) {
     throw new Error(`${from} is not in this account's registry`)
@@ -184,7 +229,6 @@ export let imaged = async (
 }
 
 if (import.meta.main) {
-  let { WRANGLER } = await import('@yaks/cloudflare/wrangler')
   console.log(
     await based({ wrangler: WRANGLER, dry: system.args.includes('--dry-run') }),
   )
