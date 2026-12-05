@@ -75,7 +75,7 @@ test('query pages stop draining the cursor and share the allowance until sent', 
       sent = release
       return answer
     },
-    { page: 2_000, store: 2_600 },
+    { page: 700, store: 900 },
   )
   let read = (limit?: number) =>
     guard(() =>
@@ -88,7 +88,7 @@ test('query pages stop draining the cursor and share the allowance until sent', 
   await assertRejects(() => read(), Error, 'Try .limit=2')
   equal(yielded, 3)
   equal((await (await read(2)).json()).length, 2)
-  await assertRejects(() => read(2), Error, 'shared budget is 2,600 bytes')
+  await assertRejects(() => read(2), Error, 'shared budget is 900 bytes')
   sent()
   equal((await (await read(2)).json()).length, 2)
   sent()

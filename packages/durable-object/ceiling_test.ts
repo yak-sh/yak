@@ -132,7 +132,7 @@ test('a page the read budget stops returned the rows it yielded, and is no scan'
         rowsWritten: 0,
         toArray: () => [],
         *[Symbol.iterator]() {
-          for (let i = 0; i < 40_000; i++) yield { eid: 'e'.repeat(36) }
+          for (let i = 0; i < 100_000; i++) yield { eid: 'e'.repeat(36) }
         },
       }),
     },
