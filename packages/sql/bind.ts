@@ -454,6 +454,9 @@ type Ctx = {
   unordered?: boolean
   points?: Set<string>
   tables: Set<string>
+  /** the components a projection reads through a reference, each joined
+   * once beside the row's own tables (`reachedJoin`), by the id it lands on */
+  reached?: Map<string, Link & { root: string }>
   /** the first disjunction's entity ids, and the condition that tests them;
    * `arms` reads the same owners one archetype each, in its index's order;
    * `keyed` ones are sought by key, a few a substring index found */
@@ -2295,7 +2298,7 @@ let intersection = (parts: Query[]): Query => {
 // itself). Each is the dialect's joined source and its on condition, and,
 // where that source is a component's stored relation, the table the renderer
 // writes it from (`storedAs`).
-type Link = { source: string; on: string; table?: Source }
+type Link = { source: string; on: string; table?: Source; alias?: string }
 
 // A join source read from its component's own table, as one keyed by its
 // owner where the dialect has such a read (`Dialect.owned`): each named row is
@@ -2339,8 +2342,8 @@ let storedAs = (v: Vocab, text: string): Source | undefined => {
 }
 let joining = (ctx: Ctx, comp: string): string =>
   !ctx.spine ? ctx.d.joined?.(comp) ?? ctx.d.table(comp) : ctx.d.table(comp)
-let joinsOf = (ctx: Ctx, base = 'entity'): Link[] =>
-  [...ctx.tables]
+let joinsOf = (ctx: Ctx, base = 'entity'): Link[] => [
+  ...[...ctx.tables]
     .filter((t) => t != 'entity' && t != base && t != ctx.spine)
     .map((t) => {
       let source = base == 'entity' ? joining(ctx, t) : ctx.d.table(t)
@@ -2349,7 +2352,42 @@ let joinsOf = (ctx: Ctx, base = 'entity'): Link[] =>
         on: ctx.d.joinOn(t, base),
         table: storedAs(ctx.v, source),
       }
-    })
+    }),
+  // After the tables their references are read from.
+  ...base == 'entity'
+    ? [...ctx.reached?.values() ?? []].filter((j) => ctx.tables.has(j.root))
+    : [],
+]
+
+// SQLite joins at most 64 tables in one statement: past this many reached
+// components a projection reads the rest one property at a time.
+let REACHED = 32
+
+// The alias of `comp`'s row on the entity `target` names, for a projection
+// that reads several of its properties through the reference `root` holds:
+// one join where a lookup of each property read the same row again, so a
+// person's seats with their spaces' thirty-odd components cost a lookup for
+// every property of every space (bug 73244693). Undefined past `REACHED`.
+let reachedJoin = (
+  ctx: Ctx,
+  root: string,
+  comp: string,
+  target: string,
+): string | undefined => {
+  let joins = ctx.reached ??= new Map()
+  let key = `${comp}|${target}`
+  let held = joins.get(key)
+  if (held) return held.alias
+  if (joins.size >= REACHED) return undefined
+  let alias = `"__r${joins.size}"`
+  joins.set(key, {
+    alias,
+    root,
+    source: `${source(ctx, comp)} as ${alias}`,
+    on: `${alias}."entity" = ${target}`,
+  })
+  return alias
+}
 
 // The joins as a select holds them.
 let linked = (links: Link[]): Join[] =>
@@ -3775,7 +3813,9 @@ let resolveField = (
     }
   } else {
     let target = hops.length == 1 ? owner! : reached()
-    read = leafRead(ctx, leaf, target)
+    let row = projection && owner == null && hops.length > 1 &&
+      joinable(ctx, leaf) && reachedJoin(ctx, root.comp, leaf.comp, target)
+    read = row ? rowRead(ctx, leaf, row) : leafRead(ctx, leaf, target)
     if (keyed(ctx, leaf)) {
       let id = leaf.comp == 'entity' ? 'id' : 'entity'
       key = `(select "__pk".${q(leaf.prop)} from ${source(ctx, leaf.comp)}` +
@@ -3784,6 +3824,28 @@ let resolveField = (
   }
   if (!read) throw new Unsupported('a computed property here', pathStr)
   return { expr: read.expr, tag: read.tag, key }
+}
+
+// Whether a reached property is a stored column of its component's own row,
+// or the eid a stored reference there names (`rowRead`).
+let joinable = (ctx: Ctx, leaf: Hop): boolean => {
+  let def = ctx.v.prop(leaf.comp, leaf.prop)
+  return !!def && !def.computed && leaf.comp != 'entity' &&
+    !ctx.derived[`${leaf.comp}.${leaf.prop}`] &&
+    !(def.category == 'ref' && lands(ctx.v, leaf.comp, leaf.prop))
+}
+
+// A `joinable` property read off the row `reachedJoin` joined as `row`.
+let rowRead = (ctx: Ctx, leaf: Hop, row: string): Read => {
+  let def = ctx.v.prop(leaf.comp, leaf.prop)!
+  let col = `${row}.${q(leaf.prop)}`
+  return def.category == 'ref'
+    ? {
+      expr: `(select "__pr"."eid" from ${source(ctx, 'entity')} "__pr"` +
+        ` where "__pr"."id" = ${col})`,
+      tag: 'eid',
+    }
+    : { expr: col, tag: tagOf(def) }
 }
 
 // Whether a property's read is the eid its stored reference names, rather
