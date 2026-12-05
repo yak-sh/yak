@@ -1,5 +1,9 @@
 /** @jsxImportSource react */
-import { Button, Card, Chip, Chips } from '@yaks/ui'
+import { Button, Card, IconButton } from '@yaks/ui'
+// @ts-types="@yaks/ui/lucide"
+import chevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
+// @ts-types="@yaks/ui/lucide"
+import chevronRight from 'lucide/dist/esm/icons/chevron-right.mjs'
 import { type Feature, FEATURES } from './parts.ts'
 import { ServiceLogo } from './scenes.tsx'
 import type { Demo, Line, Scene } from './demos.ts'
@@ -73,6 +77,7 @@ let Conversation = (
   <div
     className='Home_Track'
     data-conversation={demo.slug}
+    data-name={demo.name}
     hidden={!first}
     role='group'
     aria-label='Example messages'
@@ -98,25 +103,31 @@ let Conversation = (
   </div>
 )
 
+// The demo the phone plays, named between the buttons that step to the one
+// before and after it.
 export let Picks = ({ demos }: { demos: readonly Demo[] }) => (
-  <Chips
+  <div
     className='Home_Picks'
     role='group'
     aria-label='Example apps'
     data-picks=''
     hidden
   >
-    {demos.map(({ slug, name }, i) => (
-      <Chip
-        as='button'
-        className='Home_Pick'
-        type='button'
-        data-pick={slug}
-        aria-pressed={i == 0}
-      >
-        {name}
-      </Chip>
-    ))}
+    <IconButton
+      mod='quiet'
+      of={chevronLeft}
+      label='Previous example'
+      data-step='-1'
+    />
+    <span className='Home_PickName' aria-live='polite' data-pick-name=''>
+      {demos[0].name}
+    </span>
+    <IconButton
+      mod='quiet'
+      of={chevronRight}
+      label='Next example'
+      data-step='1'
+    />
     <Button
       type='button'
       mod='quiet'
@@ -127,7 +138,7 @@ export let Picks = ({ demos }: { demos: readonly Demo[] }) => (
     >
       <span aria-hidden='true'>Ⅱ</span>
     </Button>
-  </Chips>
+  </div>
 )
 
 export let Phone = ({ told }: { told: Told }) => (

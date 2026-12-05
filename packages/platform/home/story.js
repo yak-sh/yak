@@ -218,9 +218,10 @@ let mount = (root) => {
   let demo = root.querySelector('[data-story-demo]')
   let picks = root.querySelector('[data-picks]')
   let pause = picks.querySelector('[data-pause]')
-  let buttons = [...picks.querySelectorAll('[data-pick]')]
+  let name = picks.querySelector('[data-pick-name]')
   let logs = [...demo.querySelectorAll('[data-conversation]')]
   let lines = logs.map(messages)
+  let names = logs.map((log) => log.dataset.name)
   let scenes = [...root.querySelectorAll('[data-demo-scene]')]
   let steps = [...root.querySelectorAll('[data-story-step]')]
   let illustrated = steps.map((el) => ({
@@ -300,9 +301,7 @@ let mount = (root) => {
     draw(false)
     if (!calm.matches) swipe(old, next, direction)
     old.hidden = true
-    buttons.forEach((button, at) =>
-      button.setAttribute('aria-pressed', String(at == i))
-    )
+    name.textContent = names[i]
     for (let scene of scenes) scene.hidden = scene.dataset.demoScene != slug
   }
   let wait = () => {
@@ -349,8 +348,12 @@ let mount = (root) => {
     }
   }
   picks.hidden = false
-  for (let [at, button] of buttons.entries()) {
-    button.addEventListener('click', () => (hold(), pick(at)))
+  for (let button of picks.querySelectorAll('[data-step]')) {
+    let step = Number(button.dataset.step)
+    button.addEventListener(
+      'click',
+      () => (hold(), pick((i + step + logs.length) % logs.length, step < 0)),
+    )
   }
   pause.addEventListener('click', () => play(!playing))
   let hover = (e) => {

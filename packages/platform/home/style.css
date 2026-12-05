@@ -602,39 +602,24 @@
 
 .Home_Picks {
   grid-row: 2;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: .2rem;
 }
 
-.Story_Page .Home_Pick {
-  box-sizing: border-box;
-  min-height: 1.9rem;
-  padding: .15rem .48rem;
-  border: 1px solid color-mix(in srgb, var(--muted) 34%, transparent);
-  border-radius: 1rem;
-  background: var(--card);
-  color: var(--muted);
-  font: 800 .79rem/1.15 var(--font);
-  white-space: nowrap;
-  cursor: pointer;
+.Home_Picks:has(> .Home_Pause:not([hidden])) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .Story_Page .Home_Pick:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-}
-.Story_Page .Home_Pick[aria-pressed='true'] {
-  border-color: var(--accent);
+/* One line at every width: a long name ends in an ellipsis. */
+.Home_PickName {
+  overflow: hidden;
   color: var(--accent);
-}
-
-.Story_Page .Home_Pick[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 14%, var(--card));
+  font: 800 .85rem/1.15 var(--font);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .Story_Page .Home_Pause {
