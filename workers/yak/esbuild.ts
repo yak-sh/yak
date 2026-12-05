@@ -498,10 +498,13 @@ let catalogOf = (env: Env): Promise<Catalog> =>
   sharing(catalogsRead, env.ASSETS, async () => JSON.parse(await CATALOG(env)))
 
 /** Whether `space`'s apps release their scripts as modules of their own
- * (`HASHED_MODULES_SPACES`). */
+ * (`HASHED_MODULES_SPACES`, slugs, or `*` for every space). */
+/// hashing({ HASHED_MODULES_SPACES: '*' } as Env, { slug: 'ada' }) -> true
+/// hashing({ HASHED_MODULES_SPACES: 'checks, ada' } as Env, { slug: 'ada' }) -> true
+/// hashing({ HASHED_MODULES_SPACES: 'checks' } as Env, { slug: 'ada' }) -> false
 export let hashing = (env: Env, space: Pick<Space, 'slug'>): boolean =>
   (env.HASHED_MODULES_SPACES ?? '').split(',').map((s) => s.trim())
-    .includes(space.slug)
+    .some((one) => one == '*' || one == space.slug)
 
 /** An app's server source compiled one file at a time for its Worker's
  * upload (@yaks/platform/hashed `serverModules`), with the files it imports

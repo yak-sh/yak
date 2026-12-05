@@ -104,3 +104,24 @@ fleet box; the bundled pages are the yourname space's.
 - A module that imports a path it computes is not packed. Vale's four
   `import(new URL('api/client.js', document.baseURI).href)` make a whole URL, so
   they pack (e48906dff); until then Vale's pack was refused.
+
+## Packages packed too, 2026-12-05 (T-5647)
+
+Since 94644eae9, a7393bbf7 and c451c5eaf, a page's pack also takes in the
+package modules its import map names, tree-shaken and minified as a bundle was.
+Vale packs into one file of 1.84 MB raw, and church-website into one file per
+page script plus a shared chunk. Three rounds of five cold visits from the fleet
+box, median (p95) in seconds:
+
+| app            | released as    | files in round 1 | page → last file, three rounds        |
+| -------------- | -------------- | ---------------: | ------------------------------------- |
+| vale           | bundled        |                4 | 1.78 (1.98), 2.03 (2.43), 1.79 (2.10) |
+| vale           | hashed, packed |                2 | 0.71 (2.55), 0.44 (0.66), 0.62 (0.65) |
+| church-website | bundled        |                4 | 0.96 (1.74), 0.76 (1.07), 0.49 (0.70) |
+| church-website | hashed, packed |                5 | 0.53 (2.22), 0.29 (0.52), 0.42 (0.49) |
+
+A hashed page loads faster than a bundled one once its pack is kept, so every
+space's apps release their scripts as hashed modules
+(`HASHED_MODULES_SPACES =
+"*"`). The first cold visit after a release loads the
+modules while the pack is made (4.5 s for Vale, above).
