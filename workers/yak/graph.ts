@@ -643,11 +643,12 @@ export let vocabOfStore = (name: string, declared: unknown = {}): Vocab =>
 type Uses = Record<string, string>
 // A directory request held this long is a stall worth saying (`#slow`), and
 // one said stands for those behind it for as long again and more. One that
-// only arrived late is the directory's when one piece of work it ran
-// meanwhile read BUSY rows: otherwise the time was the caller's, or the
-// network's. The directory reads about 75 rows a millisecond (a page's 1,728
-// rows took 23 ms from the gateway), so the light requests of an ordinary
-// second sum to BUSY and hold nobody for that second.
+// only arrived late is the directory's when the directory took nothing else
+// on for this long before it, and one piece of work it ran meanwhile read
+// BUSY rows: otherwise the time was the caller's, or the network's. The
+// directory reads about 75 rows a millisecond (a page's 1,728 rows took 23 ms
+// from the gateway), so the light requests of an ordinary second sum to BUSY
+// and hold nobody for that second.
 let SLOW = 1_000
 let SLOW_TOLD = 5_000
 let BUSY = 10_000
@@ -6097,12 +6098,15 @@ export class Store extends Durable {
   // on, how late it arrived, and what this object ran meanwhile
   // (lib/held.ts). A request that arrives late waited behind other work,
   // which only the work itself can name, since the object's clock stands
-  // still while it computes; it is this object's stall only when that work
-  // was heavy. A caller's clock stands still too, so its send stamp is as
-  // late as the compute it did before sending, which a late arrival with
-  // nothing heavy here is: no one piece of work read BUSY rows, however many
-  // light ones a second of traffic sums to. One report a few seconds: the
-  // requests queued behind one stall all say the same thing.
+  // still while it computes. It is this object's stall only when the object
+  // took nothing else on for a second of that wait (`quiet`), as a busy
+  // object cannot, and one piece of work it ran meanwhile read BUSY rows.
+  // Otherwise the time was spent before the request reached this object: a
+  // caller's clock stands still too, so its send stamp is as late as the
+  // compute it did before sending. Live, stores' and Builders' requests
+  // arrived a second late while the kernel's, taken between them, arrived on
+  // time. One report a few seconds: the requests queued behind one stall all
+  // say the same thing.
   #slow(request: Request): (() => void) | undefined {
     if (request.headers.get('x-store') != PLATFORM_STORE) return
     let received = this.#now()
@@ -6129,7 +6133,8 @@ export class Store extends Durable {
         now,
         doing,
       )
-      if (held < SLOW && ran.heaviest < BUSY) return
+      let quiet = this.#lately.quiet(received - arrived, received, doing)
+      if (held < SLOW && (quiet < SLOW || ran.heaviest < BUSY)) return
       this.#slowSaid = now
       this.#slowFence = fence
       let blockers = waits?.longest()
@@ -6138,6 +6143,7 @@ export class Store extends Durable {
         {
           request: `directory ${request.method} ${path}`,
           arrived_ms: String(arrived),
+          quiet_ms: String(quiet),
           held_ms: String(held),
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
           fence_blockers: blockers?.length

@@ -40,7 +40,10 @@ export let HEAVY = 512
 /**
  * An object's recent work: `begin` notes one and answers it, to count rows
  * on (`read`) and to `end`; `during` says what overlapped a window, heaviest
- * first.
+ * first; `quiet` says how long before `to`, and since `from`, the object
+ * began nothing else. A request that waited behind the object's own work
+ * waited that long, since a busy object takes nothing new on; one that
+ * arrived late while the object kept taking others on was late on its way.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -60,6 +63,12 @@ export let HEAVY = 512
  *   rows: 4300,
  *   heaviest: 4000,
  * })
+ * // A request sent at 0 and taken at 1500, after a socket message at 50.
+ * let late = work.begin('GET /query', 1500)
+ * assertEquals(work.quiet(0, 1500, late), 1450)
+ * // The object took a request on at 1400, so it was not what held this one.
+ * work.end(work.begin('GET /reads', 1400), 1410)
+ * assertEquals(work.quiet(0, 1500, late), 100)
  * ```
  */
 export let held = (keep = KEEP) => {
@@ -79,6 +88,11 @@ export let held = (keep = KEEP) => {
       }
     },
     end: (one: Ran, at: number) => void (one.end = at),
+    quiet: (from: number, to: number, except?: Ran): number =>
+      to - ran.reduce(
+        (last, r) => r != except && r.at < to && r.at > last ? r.at : last,
+        from,
+      ),
     during: (from: number, to: number, except?: Ran): During => {
       let over = ran
         .filter((r) => r != except && r.at <= to && (r.end ?? to) >= from)
