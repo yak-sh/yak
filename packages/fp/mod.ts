@@ -551,6 +551,7 @@ export type Turn = {
  * ahead that has gone untaken for `lapse` ms, or stood taken for `hold` ms,
  * in time the waiter could hear (a look more than a beat late counts
  * nothing), is passed on: its caller ended, or its request did.
+ * A waiter can observe the owner at the head whenever that head changes.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -568,20 +569,20 @@ export type Turn = {
  * assertEquals(order, ['a', 'b'])
  * ```
  */
-export let turns = (
+export let turns = <Owner = undefined>(
   clock: Clock = system,
   lapse = 1_000,
   hold = 5_000,
   beat = 10,
-): () => Turn => {
-  type Place = { taken: boolean }
+): (owner?: Owner, behind?: (owner: Owner | undefined) => void) => Turn => {
+  type Place = { taken: boolean; owner: Owner | undefined }
   let queue: Place[] = []
   let drop = (p: Place) => {
     let at = queue.indexOf(p)
     if (at >= 0) queue.splice(at, 1)
   }
-  return () => {
-    let p: Place = { taken: false }
+  return (owner, behind) => {
+    let p: Place = { taken: false, owner }
     queue.push(p)
     let { promise: ready, resolve } = resolvers<void>()
     // The turn ahead as last seen, and how long it has stood so.
@@ -597,6 +598,7 @@ export let turns = (
       let now = clock.now(), step = now - last
       last = now
       if (head != ahead || head.taken != taken) {
+        if (head != ahead) behind?.(head.owner)
         ahead = head, taken = head.taken, stood = 0
       } else if (step <= 2 * beat) stood += step
       if (stood >= (taken ? hold : lapse)) {

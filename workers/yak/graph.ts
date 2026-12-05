@@ -557,7 +557,14 @@ import {
 } from '@yaks/platform/person-lines'
 import { movedSpace } from '@yaks/platform/connections-page'
 import { GRANTS } from '@yaks/platform/agents'
-import { type Fences, fences } from '@yaks/platform/fence'
+import {
+  fenceActivity,
+  type Fences,
+  fences,
+  type FenceWaits,
+  fenceWaits,
+  fenceWrite,
+} from '@yaks/platform/fence'
 import { spaceLine } from '@yaks/platform/space-pages'
 import {
   isRetired,
@@ -1009,6 +1016,7 @@ let routes = new Set([
   '/trash/purge',
   '/trash/purge-entities',
   '/ws',
+  '/person/ws',
   '/apply',
   '/query',
   READS,
@@ -1138,9 +1146,11 @@ export class Store extends Durable {
   // request it held long says what held it (`#slow`).
   #lately = held()
   #doing = new AsyncLocalStorage<Ran>()
+  #fenceWaits = new WeakMap<Ran, FenceWaits>()
   // When this object last said a request was held, so the requests queued
   // behind one stall say it once.
   #slowSaid = -Infinity
+  #slowFence = false
   #time: Time
   #now = () => this.#time.now?.() ?? Date.now()
   #measure = (
@@ -2408,7 +2418,8 @@ export class Store extends Durable {
           if (!copy) return under(-1)
           // Effects may themselves write the directory and acquire a newer
           // fence. Only explicit synchronous mover batches reuse an epoch.
-          let fence = () => this.#fenced(copy, under)
+          let fence = () =>
+            this.#fenced(copy, under, fenceWrite(vocab, bundles))
           // A write no authorization reads raises no fence (`unfenced`), and
           // one decided inside raises it as foreseen (`deciding`). Either
           // raises it once it turns out to.
@@ -2880,7 +2891,14 @@ export class Store extends Durable {
   #fenced<T>(
     copy: ServingCopyDoor,
     write: (revision: number) => T | Promise<T>,
+    name: string,
   ) {
+    let doing = this.#doing.getStore()
+    let activity = fenceActivity(doing?.entry ?? 'store work', name, this.#now)
+    let waits = doing && this.#fenceWaits.get(doing)
+    if (doing && !waits) {
+      this.#fenceWaits.set(doing, waits = fenceWaits(this.#now))
+    }
     let release = this.#regional.hold()
     let at: number | undefined
     return fenced(
@@ -2889,11 +2907,14 @@ export class Store extends Durable {
         if (at !== undefined) this.#regionalHeld.delete(at)
         at = revision
         this.#regionalHeld.set(revision, release)
+        activity.step('regional fence', revision)
         await elapsed('regional_fence_wait', () => this.#regional.fence())
+        activity.step('write', revision)
         return await write(revision)
       },
       this.#committed,
       clockOf(this.#time),
+      { activity, waits },
     ).finally(() => {
       if (at !== undefined) this.#regionalHeld.delete(at)
       release()
@@ -4045,6 +4066,7 @@ export class Store extends Durable {
       url ? `${request!.method} ${url.pathname}` : name,
       () => this.#tracing(name, run, request),
       url && asked(url),
+      name,
     )
   }
 
@@ -4055,8 +4077,10 @@ export class Store extends Durable {
     what: string,
     run: () => T | Promise<T>,
     about?: string,
+    entry = what,
   ): Promise<T> {
     let doing = this.#lately.begin(what, this.#now())
+    doing.entry = entry
     if (about) doing.about = about
     try {
       return await this.#doing.run(doing, run)
@@ -4331,7 +4355,7 @@ export class Store extends Durable {
       if (!entry.startsWith('ws ')) return work()
       // The frame's kind names the message it is (lib/held.ts).
       let doing = this.#doing.getStore()
-      if (doing) doing.what = entry
+      if (doing) doing.what = doing.entry = entry
       return profiled(entry)
     },
   })
@@ -5406,7 +5430,9 @@ export class Store extends Durable {
                 if (revision != -1) this.#releasedFence(revision)
                 return s
               }))
-          s = copy ? await this.#fenced(copy, moved) : moved()
+          s = copy
+            ? await this.#fenced(copy, moved, `move ${rule.mark}`)
+            : moved()
           if (s.moved > (was?.moved ?? 0)) left--
         } catch (e) {
           this.#kv.clear()
@@ -5935,15 +5961,25 @@ export class Store extends Durable {
     let stands = standing()
     return () => {
       let now = this.#now(), held = now - received
-      if (arrived + held < SLOW || now - this.#slowSaid < SLOW_TOLD) return
+      if (arrived + held < SLOW) return
+      let doing = this.#doing.getStore()
+      let waits = doing && this.#fenceWaits.get(doing)
+      let fence = (waits?.total() ?? 0) >= SLOW
+      // A slow holder can answer and report before its waiter. Keep the
+      // waiter that can tell what held the turn even within that window.
+      if (now - this.#slowSaid < SLOW_TOLD && (!fence || this.#slowFence)) {
+        return
+      }
       let ran = this.#lately.during(
         received - arrived,
         now,
-        this.#doing.getStore(),
+        doing,
       )
       if (held < SLOW && ran.rows < BUSY) return
       this.#slowSaid = now
+      this.#slowFence = fence
       let path = new URL(request.url).pathname
+      let blockers = waits?.longest()
       defect(
         Error(`The directory held a request ${arrived + held} ms`),
         {
@@ -5951,6 +5987,9 @@ export class Store extends Durable {
           arrived_ms: String(arrived),
           held_ms: String(held),
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
+          fence_blockers: blockers?.length
+            ? JSON.stringify(blockers)
+            : undefined,
           ran_rows: String(ran.rows),
           ran: ran.named.join('; ') || 'nothing',
         },

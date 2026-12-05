@@ -16,6 +16,7 @@ import { evicted, jittered, opaque, retried } from '@yaks/durable-object/resets'
 import { type Clock, sleep, system, type Turn, turns, within } from '@yaks/fp'
 import { setImmediate } from 'node:timers'
 import { RETIRED } from '@yaks/platform/serving-copy'
+import type { FenceActivity, FenceWaits } from '@yaks/platform/fence'
 import {
   PAGE_ROUTE,
   type Region,
@@ -265,17 +266,23 @@ export class Unfenced extends Error {
 // unclaimed or been held for seconds (`turns`), and a turn gone so holds
 // no fence `mend` must spare.
 let raising = new Set<Turn>()
-let held = new Map<number, Turn>()
+let held = new Map<number, { turn: Turn; activity?: FenceActivity }>()
 // No writer wakes another: each takes its turn on its own clock (@yaks/fp
 // `turns`), and reads the committed revision from storage in its own request
 // before asking the copy for a fence.
-let nextTurn = turns()
-let writing = () => [...raising, ...held.values()].some((turn) => !turn.gone())
+let nextTurn = turns<FenceActivity>()
+let writing = () => {
+  for (let turn of raising) if (!turn.gone()) return true
+  for (let { turn } of held.values()) if (!turn.gone()) return true
+  return false
+}
 
 /** The directory committed a write under this fence: it holds it no longer,
  * and the next write takes its turn. */
 export let released = (revision: number) => {
-  held.get(revision)?.end()
+  let owner = held.get(revision)
+  owner?.activity?.end()
+  owner?.turn.end()
   held.delete(revision)
 }
 
@@ -297,15 +304,25 @@ export let fenced = async <T>(
   write: (revision: number) => T | Promise<T>,
   committed: () => number,
   clock: Clock = system,
-  tries = 4,
+  { tries = 4, activity, waits }: {
+    tries?: number
+    activity?: FenceActivity
+    waits?: FenceWaits
+  } = {},
 ): Promise<T> => {
   let wait = jittered(clock)
   let failed = true
-  let turn = nextTurn()
+  let watching = waits?.observe()
+  let turn = nextTurn(activity, watching?.behind)
   try {
-    await elapsed('fence_turn_wait', () => turn.ready)
+    try {
+      await elapsed('fence_turn_wait', () => turn.ready)
+    } finally {
+      watching?.end()
+    }
     for (;; tries--) {
       raising.add(turn)
+      activity?.step('copy begin')
       let revision: number
       try {
         revision = await retried(
@@ -314,7 +331,7 @@ export let fenced = async <T>(
           moving,
           wait,
         )
-        held.set(revision, turn)
+        held.set(revision, { turn, activity })
       } finally {
         raising.delete(turn)
       }
@@ -336,6 +353,7 @@ export let fenced = async <T>(
       return out
     }
   } finally {
+    activity?.end()
     turn.end()
     if (failed) await mend(copy, committed)
   }

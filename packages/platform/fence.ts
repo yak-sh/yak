@@ -113,3 +113,111 @@ export let fences = (vocab: Vocab): Fences => {
       unfenced(bundles, true),
   }
 }
+
+type FencePhase = 'queued' | 'copy begin' | 'regional fence' | 'write'
+type FenceStage = {
+  phase: FencePhase
+  at: number
+  end?: number
+  revision?: number
+}
+
+export type FenceActivity = {
+  turn: number
+  entry: string
+  write: string
+  stages: FenceStage[]
+  step: (phase: FencePhase, revision?: number) => void
+  end: () => void
+}
+
+let turn = 0
+
+/** A bounded label made of declared words, without IDs or property values. */
+export let fenceWrite = (vocab: Vocab, bundles: Bundle[]): string => {
+  let names = new Set<string>()
+  for (let bundle of bundles.slice(0, 8)) {
+    if (dead(bundle)) names.add('$delete')
+    else {
+      for (let [name] of comps(bundle)) {
+        if (vocab.comp(name)) names.add(name)
+      }
+    }
+    if (names.size >= 8) break
+  }
+  let words = [...names].slice(0, 8).join(', ').slice(0, 120)
+  return words ? `apply ${words}` : 'apply'
+}
+
+/** A directory turn and the work it did before committing or leaving. */
+export let fenceActivity = (
+  entry: string,
+  write: string,
+  now: () => number,
+): FenceActivity => {
+  let stage: FenceStage = { phase: 'queued', at: now() }
+  let stages = [stage]
+  return {
+    turn: ++turn,
+    entry,
+    write,
+    stages,
+    step: (phase: FencePhase, revision?: number) => {
+      let at = now()
+      stage.end = at
+      stages.push(stage = { phase, at, revision })
+    },
+    end: () => void (stage.end ??= now()),
+  }
+}
+
+type Blocker = Pick<FenceActivity, 'turn' | 'entry' | 'write'> & {
+  phase: FencePhase
+  at: number
+  revision?: number
+  ms: number
+}
+
+export type FenceWaits = {
+  longest: () => Blocker[]
+  total: () => number
+  observe: () => {
+    behind: (owner: FenceActivity | undefined) => void
+    end: () => void
+  }
+}
+
+/** The longest observed stretches a writer spent behind activities at the head.
+ * Clip phase times to the wait so work before it or after release adds none. */
+export let fenceWaits = (now: () => number): FenceWaits => {
+  let longest: Blocker[] = []
+  let total = 0
+  return {
+    longest: () => longest,
+    total: () => total,
+    observe: () => {
+      let ahead: FenceActivity | undefined, from = now()
+      let end = (to: number) => {
+        if (!ahead) return
+        let { turn, entry, write, stages } = ahead
+        for (let { phase, revision, at, end } of stages) {
+          let ms = Math.min(to, end ?? to) - Math.max(from, at)
+          if (ms <= 0) continue
+          total += ms
+          longest.push({ turn, entry, write, phase, at, revision, ms })
+        }
+        longest.sort((a, b) => b.ms - a.ms)
+        if (longest.length > 4) longest.length = 4
+      }
+      return {
+        behind: (owner: FenceActivity | undefined) => {
+          let at = now()
+          end(at)
+          ahead = owner
+          from = at
+        },
+        end: () => end(now()),
+      }
+    },
+  }
+}

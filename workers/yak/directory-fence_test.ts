@@ -3,14 +3,16 @@
 import { line } from '@yaks/query'
 import { backoff } from '@yaks/durable-object'
 import { d1 } from '../../packages/d1/testing.ts'
+import { resolvers } from '@yaks/fp'
 import { enqueue } from '@yaks/effects'
-import { type Bundle, graph } from '@yaks/graph'
+import { type Bundle, type Comp, graph } from '@yaks/graph'
 import { secretEid } from '@yaks/secrets'
 import { storage as sqliteStorage } from '@yaks/sqlite'
 import { select, table } from '@yaks/sql'
 import { cleanup, type Clock, clock, equal, ok, test } from '@yaks/testing'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { doorOf } from './door.ts'
+import { within } from './defects.ts'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -768,6 +770,73 @@ await proof(
       equal(f.begins.length, titles.length)
       equal((rows[0].doc as { title: string }).title, 'Seven')
       equal(f.committed().epoch, String(f.fence().revision))
+    }
+  },
+)
+
+await proof(
+  'a stalled writer reports what owned the preceding turn',
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    let begun = resolvers<void>(), reply = resolvers<void>()
+    f.onBegin(() => {
+      begun.resolve()
+      return reply.promise
+    })
+    let reports: Bundle[] = []
+    let env = {
+      ERRORS: {
+        send: (rows: Bundle[]) => Promise.resolve(void reports.push(...rows)),
+      },
+    }
+    let { order, statuses } = await within(env, {}, async () => {
+      let first = f.live(patch)
+      try {
+        await begun.promise
+        let second = f.live([{
+          entity: { eid: 'app' },
+          doc: { title: 'After' },
+        }])
+        await time.advance(1530)
+        let order = [f.begins.length, f.committed().access, unavailable(f)]
+        reply.resolve()
+        return {
+          order,
+          statuses: (await Promise.all([first, second])).map((r) => r.status),
+        }
+      } finally {
+        reply.resolve()
+      }
+    }, time)
+    await time.advance(10_000)
+    await f.settle()
+    let notes = reports.flatMap((row) => {
+      let error = row.error as Comp | undefined
+      return error?.fault == 'directory stall'
+        ? [error.tags as Record<string, string>]
+        : []
+    })
+    return () => {
+      equal(order, [1, 'public', true])
+      equal(statuses, [200, 200])
+      equal(f.committed(), { access: 'private', epoch: String(f.initial + 2) })
+      equal(f.fence().blocked, false)
+      let report = notes.find((tags) => tags.fence_blockers)
+      if (!report) {
+        throw Error(`Stall report lacked a holder: ${JSON.stringify(notes)}`)
+      }
+      equal(report.request, 'directory POST /apply')
+      let [holder] = JSON.parse(report.fence_blockers)
+      ok(Number.isInteger(holder.turn))
+      equal({ ...holder, turn: undefined }, {
+        turn: undefined,
+        entry: 'POST /apply',
+        write: 'apply app',
+        phase: 'copy begin',
+        at: 0,
+        ms: 1530,
+      })
     }
   },
 )

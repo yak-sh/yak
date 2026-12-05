@@ -14,6 +14,7 @@
  * `about` is what it was asked, such as the query a socket subscribed to. */
 export type Ran = {
   what: string
+  entry?: string
   about?: string
   at: number
   end?: number
