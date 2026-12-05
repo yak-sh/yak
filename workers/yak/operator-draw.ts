@@ -863,7 +863,7 @@ let drawing = (
       : []
     let these = unwrapped.map((l) =>
       frame(
-        chat?.[id] && (l.is == 'theirs' || l.is == null)
+        chat?.[id] && (l.is == 'theirs' || l.is == null || chat[id].work)
           ? { ...l, chat: chat[id] }
           : l,
         result ? [b, result] : [b],

@@ -447,6 +447,13 @@ test('threaded replies retain each message and give the root only the plan, pare
   )
 })
 
+test("the work that answers an app's words is marked with that app, as no message", () => {
+  let work = photoPage.lines()?.lines.filter((l) => l.chat?.work) ?? []
+  assert(work.length > 0)
+  assertEquals([...new Set(work.map((l) => l.chat?.app))], ['recipes'])
+  assertEquals(work.some((l) => l.chat?.to || l.chat?.quote), false)
+})
+
 test('an app recap uses the original request and missing report from that root', () => {
   assertStringIncludes(recalled ?? '', 'Earlier in recipes')
   assertStringIncludes(

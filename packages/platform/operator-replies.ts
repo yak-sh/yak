@@ -146,6 +146,9 @@ export type ChatMark = {
   origin?: MessageApp
   to?: string
   quote?: string
+  /** a step of the work that answers words written in `app`, which is no
+   * message itself: an app's panel shows it with that app's messages */
+  work?: true
 }
 
 export let chatApp = (
@@ -189,14 +192,20 @@ export let chatMarks = async (
   }
   // A short request can be answered by the root itself. Its ask tells which
   // inputs had arrived when the answer started.
+  // A step of the work (a call, a helper started by one) answers the same
+  // inputs as the ask that made it.
   let through = new Map<string, string>()
+  let work = new Map<string, string>()
   let last: string | undefined
+  let answers = (ask: unknown) =>
+    through.get(String(part(byId.get(String(ask)), 'ask')?.through))
   for (let b of entries) {
     if (b.intake && !b.system && !b.notice) last = b.entity.eid
     if (last) through.set(b.entity.eid, last)
+    let step = b.call && answers(part(b, 'call')?.source)
+    if (step) work.set(b.entity.eid, step)
     if (!b.output || b.notice || b.reasoning) continue
-    let ask = byId.get(String(part(b, 'output')?.source))
-    let to = through.get(String(part(ask, 'ask')?.through))
+    let to = answers(part(b, 'output')?.source)
     if (to) replies.set(b.entity.eid, to)
   }
   let outside = [...new Set(replies.values())].filter((id) => !byId.has(id))
@@ -238,6 +247,10 @@ export let chatMarks = async (
       let app = mark.app ? named.get(mark.app) : undefined
       if (app?.title) mark.origin = app
     }
+  }
+  for (let [step, to] of work) {
+    let app = marks[to]?.app
+    if (app && !marks[step]) marks[step] = { app, work: true }
   }
   return marks
 }

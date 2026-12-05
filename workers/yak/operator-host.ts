@@ -1768,7 +1768,8 @@ export let frameOf = async (
         files: await drawnFiles(store, changed),
         ...(threaded || comp(row, 'operator_session')?.person) &&
             changed.some((b) =>
-              b.intake || b.operator_call || b.output && !b.reasoning
+              b.intake || b.operator_call || b.call ||
+              b.output && !b.reasoning
             )
           ? { chat: await chatMarks(store.g, entries, store.chatApps) }
           : {},

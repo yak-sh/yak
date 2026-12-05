@@ -19,12 +19,14 @@ let quote = ({ to, quote }: ChatMark) =>
 
 // Whether the last message drawn before a thread is the one it answers:
 // passing its own earlier replies, drawn in it, and the lines that are no
-// message (a step, a notice), which carry no mark. Then the quote says
+// message (a step, a notice), which carry no mark or mark the work. Then the quote says
 // nothing the page does not show already.
 let follows = (shown: ChatLine[], thread: ChatLine[]) => {
   for (let i = shown.indexOf(thread.at(-1)!) - 1; i >= 0; i--) {
     let b = shown[i]
-    if (b.chat && !thread.includes(b)) return b.id == thread[0].chat?.to
+    if (b.chat && !b.chat.work && !thread.includes(b)) {
+      return b.id == thread[0].chat?.to
+    }
   }
   return false
 }
@@ -102,7 +104,9 @@ export let displayReplies = (
   let shownGroups = groups.flatMap(({ at, items, other }) => {
     let count = other
       ? items.reduce(
-        (sum, b) => sum + (b.thread?.length ?? Number(!!b.line.chat)),
+        (sum, b) =>
+          sum +
+          (b.thread?.length ?? Number(!!b.line.chat && !b.line.chat.work)),
         0,
       )
       : 0
