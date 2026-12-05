@@ -10,13 +10,14 @@ baseline = os.path.join(held, 'baseline.json')
 archive = os.path.join(held, 'snapshot.tar.gz')
 ready = os.path.join(held, 'ready')
 excluded = {'.yak-recovery', 'proc', 'sys', 'dev'}
-# Temporary files, package managers' download caches and the yak CLI's
-# versions: each refills itself when needed, and together they were most of a
-# 1.7 GB snapshot whose restore held a waking sandbox for two minutes.
+# Temporary files, caches and the yak CLI's versions: each refills itself
+# when needed, and together they were most of a 1.7 GB snapshot whose restore
+# held a waking sandbox for two minutes. root/.cache is the XDG cache, which
+# holds only what can be fetched or computed again, such as a 730 MB
+# Playwright browser download the image's own browser had replaced.
 regenerable = ('tmp', 'var/tmp', 'var/cache', 'var/lib/apt/lists',
-               'root/.npm/_cacache', 'root/.cache/deno', 'root/.cache/pip',
-               'root/.cache/go-build', 'root/.cargo/registry/cache',
-               'opt/yaks-cli')
+               'root/.npm/_cacache', 'root/.cache',
+               'root/.cargo/registry/cache', 'opt/yaks-cli')
 def kept(name):
     return not any(name == r or name.startswith(r + '/') for r in regenerable)
 # Kernel views, wherever they are mounted (a runtime may mount procfs under
@@ -70,6 +71,12 @@ def scan():
             walk(name)
     return found
 
+# Whether a file is as the baseline saw it. Its ctime is left out: a restore
+# rewrites every file it brings back, so with it a restored file that matches
+# the image would be kept again by every save after.
+def same(before, now):
+    return before is not None and before[:3] + before[4:] == now[:3] + now[4:]
+
 def write_baseline(before):
     with open(baseline + '.part', 'w') as out:
         json.dump(before, out)
@@ -106,7 +113,7 @@ elif mode == 'save':
         entry.size = len(content)
         out.addfile(entry, io.BytesIO(content))
         for name, metadata in current.items():
-            if before.get(name) != metadata:
+            if not same(before.get(name), metadata):
                 out.add(path(name), arcname=name, recursive=False)
     # An unstable file is not a successful checkpoint: leave the box alive.
     if scan() != current:

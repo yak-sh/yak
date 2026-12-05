@@ -54,6 +54,18 @@ export let CALLED = 'calls'
  * for, as app_preview's are, so its budget does not count them. */
 export let BROWSED = 'browser'
 
+/** The stage a sandbox tool reports for waking its container: starting it,
+ * restoring the files it kept, or waiting out a snapshot already underway
+ * (workers/yak sandbox.ts `workbench`). A cold container is no part of the
+ * command's latency, so the tool's budget leaves it out, and the wake is held
+ * to a budget of its own, {@link WAKE}. */
+export let WOKE = 'wake'
+
+/** A wake's budget. On the hosted Operator a container starts in about 9 s
+ * and restores its kept files at about 26 MB a second: a sandbox keeping up
+ * to about 900 MB of its own files wakes inside it. */
+export let WAKE = 45_000
+
 let stageOf = (stages = '', name: string): number => {
   let entry = stages.split(/,\s*/).find((e) => e.startsWith(`${name};`))
   return Math.round(Number(/;dur=([\d.]+)/.exec(entry ?? '')?.[1] ?? 0))
@@ -77,45 +89,64 @@ export let turnRows = (
   let waited = stageOf(part.stages, WAITED)
   let called = stageOf(part.stages, CALLED)
   let browsed = stageOf(part.stages, BROWSED)
+  let woke = stageOf(part.stages, WOKE)
   let ms = Math.round(part.ms)
-  if (budget == null || ms - waited - called - browsed <= budget) return [row]
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
-  let asides = [
-    waited && `${waited} ms of waits it was asked for`,
-    called && `${called} ms in the tools it called`,
-    browsed && `${browsed} ms driving its browser`,
-  ].filter(Boolean)
-  let beside = asides.length ? `, beside ${asides.join(' and ')}` : ''
-  return [
-    row,
-    ...capture({
+  // One step can serve several turns and is recorded in each: keyed by the
+  // step, it is one occurrence however many turns it served.
+  let step = key ?? row.entity.eid
+  // A slow stretch of this part, as the tracker files it.
+  let slow = (
+    seed: string,
+    what: string,
+    took: number,
+    limit: number,
+    beside: string,
+    asides: Record<string, number>,
+  ) =>
+    capture({
       name: 'Slow turn',
-      message: `${name} took ${ms} ms (budget ${budget} ms${beside})`,
+      message: `${what} took ${took} ms (budget ${limit} ms${beside})`,
     }, {
       sink: () => {},
       environment: 'production',
       commit,
       at: new Date(at + part.ms).toISOString(),
-      // One step can serve several turns and is recorded in each: keyed by
-      // the step, it is one occurrence however many turns it served.
-      eid: derivedEid(`slow|${key ?? row.entity.eid}`),
+      eid: derivedEid(seed),
       during: { entity: turn.turn, kind: 'operator turn' },
       level: 'error',
-      fault: `operator turn|${name}`,
+      fault: `operator turn|${what}`,
       tags: {
         trace: `/admin/operator-timings?turn=${turn.turn}`,
         turn: turn.turn,
         space_id: turn.space,
         session: turn.session,
         phase: part.phase,
-        ms: part.ms,
-        budget,
-        ...waited ? { waited } : {},
-        ...called ? { called } : {},
-        ...browsed ? { browsed } : {},
+        ms: took,
+        budget: limit,
+        ...asides,
         ...part.stages ? { stages: part.stages } : {},
       },
-    }),
+    })
+  let asides = Object.fromEntries(
+    Object.entries({ waited, called, browsed, woke }).filter(([, n]) => n),
+  )
+  let said = [
+    waited && `${waited} ms of waits it was asked for`,
+    called && `${called} ms in the tools it called`,
+    browsed && `${browsed} ms driving its browser`,
+    woke && `${woke} ms waking its sandbox`,
+  ].filter(Boolean)
+  let beside = said.length ? `, beside ${said.join(' and ')}` : ''
+  let own = ms - waited - called - browsed - woke
+  return [
+    row,
+    ...budget != null && own > budget
+      ? slow(`slow|${step}`, name, ms, budget, beside, asides)
+      : [],
+    ...woke > WAKE
+      ? slow(`${WOKE}|${step}`, `${name} ${WOKE}`, woke, WAKE, '', {})
+      : [],
   ]
 }
 

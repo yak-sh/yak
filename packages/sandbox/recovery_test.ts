@@ -22,7 +22,9 @@ let fixture = () => {
   let failures = new Map<Stage, { left: number; message: string }>()
   let waits: number[] = []
   let reads = 0
+  let restores = 0
   let aborted = 0
+  let saving = () => {}
   let fault = (stage: Stage) => {
     let failure = failures.get(stage)
     if (!failure?.left) return
@@ -37,6 +39,7 @@ let fixture = () => {
     },
     restore: (name: string, size: number) => {
       if (restoreFailure) return Promise.reject(new Error('restore failed'))
+      restores++
       let content = objects.get(`workbench/person-space/${name}`)!
       equal(content.length, size)
       files = new Map(JSON.parse(new TextDecoder().decode(content)))
@@ -50,6 +53,7 @@ let fixture = () => {
       }
       if (mode == 'ready') ready = true
       if (mode == 'save') {
+        saving()
         archive = new TextEncoder().encode(JSON.stringify([...files]))
         return Promise.resolve(String(archive.length))
       }
@@ -126,6 +130,12 @@ let fixture = () => {
     },
     get aborted() {
       return aborted
+    },
+    get restores() {
+      return restores
+    },
+    during: (save: () => void) => {
+      saving = save
     },
     get awake() {
       return awake
@@ -229,6 +239,24 @@ for (
 let unspecified = 'Unspecified error (0)'
 let idle = (bench: ReturnType<typeof fixture>) =>
   bench.idle(() => Promise.resolve(false), bench.stop)
+
+test('a call arriving during an idle snapshot finds the container awake', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'unique')
+  let reading: Promise<unknown> | undefined
+  bench.during(() => {
+    reading = bench.use(() =>
+      Promise.resolve(bench.files.get('/workspace/report'))
+    )
+  })
+  await idle(bench)
+  equal(await reading, 'unique')
+  equal([bench.awake, bench.restores], [true, 0])
+  bench.during(() => {})
+  await idle(bench)
+  equal(bench.awake, false)
+})
 
 test('idle shutdown retries an unspecified R2 part error in the same upload', async () => {
   let bench = fixture()
@@ -476,6 +504,7 @@ test('a woken sandbox gets back its changed files and deletions, without caches'
       'tmp/scratch': 'temporary',
       'var/cache/apt/pkg.deb': 'cached',
       'root/.npm/_cacache/blob': 'cached',
+      'root/.cache/ms-playwright/chrome': 'cached',
     })
     await Deno.remove(`${was}/etc/gone`)
     let size = await local(was).run('save')
@@ -538,5 +567,30 @@ test('a snapshot keeps every byte when an interrupted write left the baseline em
     equal(Number(await fs.run('save')) > 0, true)
   } finally {
     await Deno.remove(root, { recursive: true })
+  }
+})
+
+test('a restored file the image already has is not kept again', async () => {
+  let made = await Deno.makeTempDir()
+  try {
+    let [was, woken] = [`${made}/was`, `${made}/woken`]
+    let lib = async (root: string) => {
+      await image(root, { 'usr/lib/libx.so': 'lib' })
+      await Deno.utime(`${root}/usr/lib/libx.so`, 1e9, 1e9)
+    }
+    await image(was, { 'etc/conf': 'image' })
+    equal(await local(was).run('fresh'), 'fresh')
+    await lib(was)
+    let size = await local(was).run('save')
+    await lib(woken)
+    let fs = local(woken)
+    equal(await fs.run('fresh'), 'fresh')
+    let archive = `${woken}/.yak-recovery/snapshot.tar.gz`
+    await fs.run('restore', `file://${was}/.yak-recovery/snapshot.tar.gz`, size)
+    await fs.run('save')
+    let kept = (await sh(`tar -tzf ${archive}`)).stdout.split('\n')
+    equal(kept.includes('usr/lib/libx.so'), false)
+  } finally {
+    await Deno.remove(made, { recursive: true })
   }
 })

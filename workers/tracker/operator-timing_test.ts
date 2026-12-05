@@ -2,7 +2,7 @@ import { line } from '@yaks/query'
 import { equal, ok, test } from '@yaks/testing'
 import type { Comp } from '@yaks/graph'
 import { ram } from '@yaks/ram'
-import { stagesOf, turnRows } from '@yaks/platform/operator-timing'
+import { stagesOf, turnRows, WAKE } from '@yaks/platform/operator-timing'
 import { options, platform, store, vocab } from './core.ts'
 import { consume } from './queue.ts'
 
@@ -147,4 +147,24 @@ test('a script that drives its browser is slow only beyond that time', () => {
     (error.error as Comp).message,
     'Slow turn: tool code_mode took 10000 ms (budget 2000 ms, beside 500 ms in the tools it called and 7000 ms driving its browser)',
   )
+})
+
+test('a sandbox call is slow beyond its wake, and the wake on its own budget', () => {
+  let shell = (ms: number, wake: number) =>
+    turnRows({ turn: turn.turn }, {
+      at,
+      phase: 'tool',
+      ms,
+      name: 'sandbox_shell',
+      stages: `workbench_prepare;dur=${wake + 100}, wake;dur=${wake}`,
+    }).flatMap((row) => row.error ? [(row.error as Comp).message] : [])
+  equal(shell(WAKE, WAKE - 1000), [])
+  equal(shell(WAKE + 4000, WAKE + 1000), [
+    `Slow turn: tool sandbox_shell took ${
+      WAKE + 4000
+    } ms (budget 2000 ms, beside ${WAKE + 1000} ms waking its sandbox)`,
+    `Slow turn: tool sandbox_shell wake took ${
+      WAKE + 1000
+    } ms (budget ${WAKE} ms)`,
+  ])
 })

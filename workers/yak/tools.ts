@@ -4309,9 +4309,10 @@ let bench = async <T>(
   let no = refusedSpend(space, 'seconds', ctx.env, seconds(spend))
   if (no) throw refuse('limit', no)
   ctx.doing?.(WAKING)
-  let prepare = () => workbench(ctx.env, space, ctx.person, spend)
-  let box =
-    await (ctx.clock ? ctx.clock.time('workbench_prepare', prepare) : prepare())
+  let { clock } = ctx
+  let prepare = () =>
+    workbench(ctx.env, space, ctx.person, spend, clock && { time: clock.time })
+  let box = await (clock ? clock.time('workbench_prepare', prepare) : prepare())
   try {
     return await body(box)
   } finally {

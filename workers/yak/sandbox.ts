@@ -87,6 +87,7 @@ import { directory, type Space, stamp } from './directory.ts'
 import * as dirPart from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { AWAKE } from '@yaks/platform/plans'
+import { WOKE } from '@yaks/platform/operator-timing'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Clock } from '@yaks/fp'
@@ -405,13 +406,17 @@ exec deno run --quiet --no-config --reload --allow-net --allow-env --allow-read 
 
 /** The host lends its configured provider after checking the build's budget
  * and the space's count of sandboxes awake, holding this one awake in it.
- * Billing starts at first need; grants are supplied only to command invocations. */
+ * Billing starts at first need; grants are supplied only to command invocations.
+ * `time` times the container's wake as its own stage ({@link WOKE}). */
 export let workbench = async (
   env: Bound,
   space: Space,
   person: string,
   spend: Spend,
-  now = Date.now,
+  { now = Date.now, time = (_, work) => work() }: {
+    now?: () => number
+    time?: <T>(stage: string, work: () => Promise<T>) => Promise<T>
+  } = {},
 ) => {
   let ns = env.WORKBENCH
   if (!ns) throw new Error(NO_BOX)
@@ -435,7 +440,10 @@ export let workbench = async (
       caught(e, { request: 'sandbox sleep', space: space.slug }),
   })
   let lent = await (first ? provider.request!(ref) : provider.connect(ref))
-  await retrying(env)(() => prepared(ref, ns.get(ns.idFromName(ref.id))))
+  await time(
+    WOKE,
+    () => retrying(env)(() => prepared(ref, ns.get(ns.idFromName(ref.id)))),
+  )
   spend.since ??= now()
   spend.preparing ??= (async () => {
     await lent.workspace.write('/usr/local/bin/yak', LAUNCHER)

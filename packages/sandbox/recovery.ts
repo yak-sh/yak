@@ -209,6 +209,7 @@ export let recovery = (
   }
   let prepare = () =>
     prepared ??= (async () => {
+      let woke = Date.now()
       let running = await box.live()
       if (!running) await box.start?.()
       let made = await run(running ? 'existing' : 'fresh')
@@ -223,6 +224,8 @@ export let recovery = (
         let phases = await box.restore(name, head.size)
         console.info('workbench restored', {
           bytes: head.size,
+          // Starting the container and scanning its image, before the restore.
+          started: started - woke,
           ms: Date.now() - started,
           phases,
         })
@@ -281,9 +284,13 @@ export let recovery = (
       if (active.size) return Promise.resolve()
       let seen = activity
       return locked(async () => {
-        if (seen == activity && await box.live() && !await busy()) {
-          await stop(shutdown)
-        }
+        if (seen != activity || !await box.live() || await busy()) return
+        await save()
+        // A call that arrived during the snapshot waits for it, and finds the
+        // container still awake rather than a fresh one restoring the files.
+        if (active.size) return
+        await shutdown()
+        prepared = undefined
       })
     },
     stop: (act) => locked(() => stop(act)),

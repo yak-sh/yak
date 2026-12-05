@@ -611,11 +611,11 @@ test('the budget refuses in a sentence, and only after it is spent', async () =>
   // The first call starts the clock; a call one second past the budget is the
   // one that is refused, and the container is never asked for.
   let spend = spending()
-  await workbench(env, space, ADA, spend, now)
+  await workbench(env, space, ADA, spend, { now })
   assertEquals(spend.since, 0)
   clock = BUDGET * 1000 + 1
   let said = await assertRejects(
-    () => workbench(env, space, ADA, spend, now),
+    () => workbench(env, space, ADA, spend, { now }),
     Error,
     `each build gets ${BUDGET}`,
   )
