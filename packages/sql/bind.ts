@@ -1,4 +1,5 @@
 import { empty } from './empty.ts'
+import { falsy } from './vacant.ts'
 import { presence as simplePresence } from './presence.ts'
 // The binding pass: an @yaks/query AST plus an @yaks/vocab schema, lowered to
 // the relational representation. This is where an unrouted query becomes a
@@ -4073,6 +4074,8 @@ type Root = {
   n?: number
   /** the seekable path that drives, read from its far end (`sought`) */
   seek?: { hops: Hop[]; pred: Pred }
+  /** read from an index of only the rows holding its property (`holdersIndex`) */
+  holders?: boolean
 }
 
 let indexedRelation = (
@@ -4200,6 +4203,7 @@ let indexedRelation = (
       let driver: Root = {
         comp,
         index,
+        holders: opOf(c) == EXISTS && !hops,
         pred: hops ? undefined : c,
         n: choice?.n,
         seek: hops && { hops, pred: c },
@@ -4411,6 +4415,10 @@ let indexedRelation = (
   let driven = (root: Root): Select | undefined => {
     let src = drawn(root)
     if (!src) return
+    // A filter folded to false (`!key` where every alias has a key) reads
+    // nothing anyway, and SQLite refuses an index of only the holding rows
+    // it can no longer prove the filter needs: `no query solution`.
+    if (root.holders && falsy(s.where)) return
     let gated = root.index && gatedList(ctx, root.pred, src)
     // Physical paging must seek the driving index, rather than test its joined
     // entity after visiting every earlier row in that handler's history. The

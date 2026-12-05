@@ -21,7 +21,8 @@ let FOLDS = new Set([
   'jsonb_group_object',
 ])
 
-let falsy = (e: Expr | undefined): boolean => {
+/** Whether a filter folded to false: no row passes it. */
+export let falsy = (e: Expr | undefined): boolean => {
   if (!e) return false
   if (e.t == 'lit') return e.v === false || e.v === 0
   if (e.t == 'raw') return !e.params.length && /^\s*0\s*$/.test(e.sql)

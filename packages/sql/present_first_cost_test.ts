@@ -51,3 +51,20 @@ test('a page of a present property reads only the rows holding it', () => {
     ok(steps < N, `${page}: ${steps} VM steps`)
   }
 })
+
+// Where every alias also has a key, `!key` folds to false. The count still
+// answers its one row, and it never forces the index of named aliases on a
+// filter SQLite can't use it for: `no query solution` on
+// jeff/youtube-archive.
+test('a count whose filter folds to false answers zero', async () => {
+  let meter = stepping(), store = storage(meter.driver, vocab)
+  let g = graph({ storage: store, vocab, plugins: [archetypes()] })
+  await g.install()
+  await g.apply(Array.from({ length: 3 }, (_, i) => ({
+    entity: { eid: `k${i}` },
+    alias: {},
+    key: { value: `v${i}` },
+  })))
+  equal(store.rows('.alias.name !key&.count'), [{ value: '', n: 0 }])
+  equal(store.rows('.alias.name !key .limit=3'), [])
+})
