@@ -10,6 +10,7 @@
 import { createElement as h, type ReactNode as Kids } from 'react'
 import { At } from '@yaks/ui/At'
 import { Button } from '@yaks/ui/Button'
+import { Card } from '@yaks/ui/Card'
 import { Copy } from '@yaks/ui/Copy'
 import { Drop } from '@yaks/ui/Drop'
 import { Empty } from '@yaks/ui/Empty'
@@ -102,6 +103,41 @@ export let state = (connected: boolean, agents?: number) => ({
   hidden: agents == undefined || connected != agents > 0,
   ...agents == undefined ? { 'data-unsettled': '' } : {},
 })
+
+/** A newcomer's free-build space asks for their email (yaks.app's
+ * newcomer.ts): a card that sends them a code, which signs them in and keeps
+ * the space as theirs, back at `back`. What they were refused asks for it in
+ * these words, where their Operator reads the refusal itself. */
+export let keepCard = ({ title, says, back, className }: {
+  title: string
+  says: string
+  back: string
+  className?: string
+}) =>
+  h(
+    Form,
+    { className, method: 'post', action: '/login' },
+    h(
+      Card,
+      null,
+      h(Card.Head, null, h(Card.Title, null, title)),
+      h('p', null, says),
+      labeled(
+        'keep-email',
+        'Email',
+        h(Field, {
+          id: 'keep-email',
+          placeholder: 'you@example.com',
+          name: 'address',
+          type: 'email',
+          required: true,
+          autocomplete: 'email',
+        }),
+      ),
+      h(Form.Hidden, { name: 'return', value: back }),
+    ),
+    h(Form.Actions, null, send('Send me a code')),
+  )
 
 /** One button that sends the form it is in. */
 export let send = (label: Kids) =>

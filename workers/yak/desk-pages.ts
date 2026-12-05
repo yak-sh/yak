@@ -381,6 +381,7 @@ let peoplePage = (at: DeskPage) => {
     person: at.person,
     space: { eid: at.spaceEid, slug: at.space, title: named(picked(at)) },
     invite: at.peopleInvite,
+    ...at.peopleAsk ? { ask: at.peopleAsk } : {},
   }
   let rows = at.drawn
   return deskView(

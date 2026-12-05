@@ -12,7 +12,7 @@
  *
  * @module
  */
-import type { Client, Watch } from '@yaks/client'
+import { type Client, type Watch, WriteRefused } from '@yaks/client'
 import { hydrate, render } from '@yaks/react/draw'
 import { leaving, PAGE } from '@yaks/ui/navigate'
 import { showError } from '@yaks/ui/ErrorNotice'
@@ -97,6 +97,7 @@ export let bindPeople = (
         accepted.add(token.value)
         results.push((answer.memberAdd as { said?: string })?.said ?? 'Saved.')
       } catch (error) {
+        if (asked(error)) break
         let message = actionFailure(
           error,
           'The invitation could not be sent. Try again.',
@@ -114,6 +115,17 @@ export let bindPeople = (
   }
   let paint = () => peopleView(view, peopleRows(view, rows), sendInvites)
   let mounted = !!seed
+  // A refusal that asks the person for something (yaks.app's newcomer.ts
+  // `unkept`): the page asks for it with a field, rather than saying the
+  // words the refusal has for their Operator.
+  let asked = (error: unknown) => {
+    let ask = error instanceof WriteRefused ? error.refusal.ask : undefined
+    if (typeof ask != 'string') return false
+    view = { ...view, ask }
+    render(paint(), content)
+    mounted = true
+    return true
+  }
   if (mounted) hydrate(paint(), content)
   let draw = () => {
     let changed = false
@@ -154,6 +166,7 @@ export let bindPeople = (
         .find(Boolean)
       tell(form, said ?? 'Saved.')
     } catch (error) {
+      if (asked(error)) return
       tell(
         form,
         actionFailure(error, 'People could not be updated. Try again.'),

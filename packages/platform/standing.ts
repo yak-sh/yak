@@ -543,7 +543,7 @@ export let sandboxBusy = (
 
 // What stops a newcomer's build at its budget, spent or too little for the
 // next call: their space holds one build (newcomer.ts `oneBuild`), and what
-// lifts it is giving their email in the card above their chat (operator-page.ts
+// lifts it is giving their email in the card above their chat (page-parts.ts
 // `keepCard`, newcomer.ts `keep`), not a plan they have no way to buy yet.
 export let UNKEPT: string =
   `This free build has used what it can before you keep ` +

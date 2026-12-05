@@ -15,6 +15,7 @@
 import {
   createElement as h,
   type FormEvent,
+  Fragment,
   memo,
   type ReactNode as Kids,
   useState,
@@ -58,7 +59,15 @@ import {
   type PeopleFields,
 } from './people-rows.ts'
 import { appsOf, pickedOf, SIDE_SPACES, sideApps } from './side-rows.ts'
-import { dialog, heading, labeled, option, said, send } from './page-parts.ts'
+import {
+  dialog,
+  heading,
+  keepCard,
+  labeled,
+  option,
+  said,
+  send,
+} from './page-parts.ts'
 import { managePath } from './routes.ts'
 
 /** What the page says about itself beside the rows: whose it is, and which
@@ -67,6 +76,9 @@ export type PeopleView = {
   person: string
   space: { eid: string; slug: string; title?: string }
   invite?: PeopleFields
+  /** what a refused write asked the person for (`email`, CallError `ask`),
+   * which the page asks them for */
+  ask?: string
 }
 
 /** An app of the space, which an invitation may name. */
@@ -734,6 +746,18 @@ export let peopleView = (
   let on = (eid: string, held: Holder['held']) =>
     rows.holders.filter((p) => p.on == eid && p.held == held)
   return [
+    at.ask == 'email'
+      ? h(
+        Fragment,
+        { key: 'keep' },
+        keepCard({
+          title: 'Keep this space',
+          says:
+            "Before you invite anyone, give your email and we'll send you a code. This space and its apps become yours, free.",
+          back: managePath('people', at.space.slug),
+        }),
+      )
+      : null,
     h(Inviting, {
       key: 'inviting',
       at,

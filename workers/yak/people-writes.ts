@@ -27,11 +27,14 @@ let told = (out: { text: string; value?: unknown }, done: string) =>
     ? sentence(out.text)
     : done
 
-// A refusal as a sentence, the way the page says one.
+// A refusal as a sentence, the way the page says one, still asking for what
+// it asks (`ask`), which the page asks the person for in its own words.
 let plainly = <T>(work: Promise<T>): Promise<T> =>
   work.catch((e) => {
     throw e instanceof CallError
-      ? new CallError(e.code, sentence(e.message))
+      ? Object.assign(new CallError(e.code, sentence(e.message)), {
+        ask: e.ask,
+      })
       : e
   })
 

@@ -1062,9 +1062,11 @@ let desk = async (
   space: Space,
   who: Owner,
   view: Exclude<SpaceView, Talk | 'versions'>,
-  options: Pick<DeskPage, 'donation' | 'peopleInvite' | 'status'> & {
-    said?: Said
-  } = {},
+  options:
+    & Pick<DeskPage, 'donation' | 'peopleInvite' | 'peopleAsk' | 'status'>
+    & {
+      said?: Said
+    } = {},
 ): Promise<Response> => {
   let { said, ...shown } = options
   reached('desk', null)
@@ -1599,11 +1601,16 @@ let saved = async (
     } catch (error) {
       if (!(error instanceof CallError)) throw error
       let said = { say: sentence(error.message), no: true }
+      // A refusal that asks the person for something (newcomer.ts `unkeptTool`)
+      // is said by the card that asks for it, not in the Operator's words.
       return refusal(
         req,
         said,
         () =>
-          desk(req, env, dir, space, who, view, { said, peopleInvite: draft }),
+          desk(req, env, dir, space, who, view, {
+            ...error.ask ? { peopleAsk: error.ask } : { said },
+            peopleInvite: draft,
+          }),
       )
     }
   }

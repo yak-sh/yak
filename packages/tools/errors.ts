@@ -13,6 +13,10 @@ const REFUSAL: unique symbol = Symbol.for('yak.sh/CallError')
 
 export class CallError extends Error {
   readonly [REFUSAL] = true
+  /** What the caller can give for the call to go through, by name (`email`):
+   * an agent reads the message, and a page a person reads asks them for it
+   * in their own words, with a field. */
+  ask?: string
   /** Any copy's CallError is one; a subclass still checks its own chain. */
   static override [Symbol.hasInstance](value: unknown): boolean {
     return this == CallError

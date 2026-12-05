@@ -3,6 +3,7 @@ import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
 import { graph } from './page-graph_fixture_test.ts'
 import { bindPeople } from './people-browser.ts'
+import { managePath } from './routes.ts'
 import {
   byLine,
   DIARY,
@@ -153,6 +154,38 @@ test('a refused invitation says why, and keeps what was typed', async () => {
   equal(
     form.querySelector('[role=alert]')?.textContent,
     'That address cannot be invited.',
+  )
+})
+
+test('an invitation refused until the person gives their email asks for it with a field', async () => {
+  let at = bound(watched(), () =>
+    Promise.reject(
+      new WriteRefused([], {
+        error: 'access',
+        message: 'member_add needs their email first. Call it again.',
+        ask: 'email',
+      }),
+    ))
+  let form = at.root.querySelector<HTMLFormElement>('[data-people=memberAdd]')!
+  let email = form.querySelector<HTMLInputElement>('[name=invite]')!
+  email.value = 'friend@example.com'
+  await press(at, form)
+  equal(email.value, 'friend@example.com')
+  equal(form.querySelector('[role=alert]')?.textContent ?? '', '')
+  let keep = at.root.querySelector<HTMLFormElement>('form[action="/login"]')!
+  equal(
+    [
+      keep.querySelector('.Card_Title')?.textContent,
+      keep.querySelector<HTMLInputElement>('[name=address]')?.type,
+      keep.querySelector<HTMLInputElement>('[name=return]')?.value,
+      keep.querySelector('[type=submit]')?.textContent,
+    ],
+    [
+      'Keep this space',
+      'email',
+      managePath('people', SPACE.slug),
+      'Send me a code',
+    ],
   )
 })
 

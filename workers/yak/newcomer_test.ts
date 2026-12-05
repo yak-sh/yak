@@ -4,6 +4,7 @@
 // goes on in that space; and past an address's builds they meet the sign-in
 // card saying why. A newcomer's Operator may build and nothing else. The
 // platform admin sees each build, what it spent and who kept it.
+import { CallError } from '@yaks/tools/errors'
 import { line } from '@yaks/query'
 import {
   assert,
@@ -604,7 +605,8 @@ test('a newcomer builds, and is asked for an address before anything else', asyn
   await call(true, 'app_new')
   await call(true, 'app_files')
   let refused = await assertRejects(() => call(true, 'mail_send'))
-  assertEquals((refused as Error).message, unkeptTool('mail_send'))
+  assertEquals((refused as Error).message, unkeptTool('mail_send').message)
+  assertEquals((refused as CallError).ask, 'email')
   await call(false, 'mail_send')
   assertEquals(ran, ['app_new', 'app_files', 'mail_send'])
 })

@@ -730,6 +730,9 @@ export type DeskPage = {
   /** what was typed into the new space form, when it was refused */
   made?: { title: string; slug: string; operator?: string }
   peopleInvite?: import('@yaks/platform/people-rows').PeopleFields
+  /** what a refused People write asks the person for (CallError `ask`),
+   * which the page asks them for with a field */
+  peopleAsk?: string
   /** the rows a page drawn from the page graph's reads was drawn from, which
    * it carries for its first paint (@yaks/platform/page-graph `drawnRows`) */
   drawn?: Bundle[]

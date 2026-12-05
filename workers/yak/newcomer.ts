@@ -259,9 +259,13 @@ export let KEEP =
   'only build. Ask them to type their email into the card above this ' +
   'chat; once they have, call it again.'
 
-/** What a newcomer's Operator hears from a tool that reaches past building. */
+/** A tool that reaches past building, refused until the newcomer gives their
+ * email: the Operator reads its message, and a page asks the person for the
+ * address with a field and Send (@yaks/platform/page-parts `keepCard`). */
 export let unkeptTool = (name: string) =>
-  `${name} needs their email first. ${KEEP}`
+  Object.assign(refuse('access', `${name} needs their email first. ${KEEP}`), {
+    ask: 'email',
+  })
 
 /** The tools a newcomer's Operator may call: making, changing and looking at
  * apps in its own space. */
@@ -318,7 +322,7 @@ export let BUILDING = new Set([
 /** Every execution channel asks the same question before running a tool. */
 export let permit = async (ctx: Ctx, name: string) => {
   if (!BUILDING.has(name) && ctx.person && await ctx.dir.newcomer(ctx.person)) {
-    throw refuse('access', unkeptTool(name))
+    throw unkeptTool(name)
   }
 }
 

@@ -163,7 +163,11 @@ let tabOf = (data: unknown): Tab | undefined => {
 // said as 503, which the page's sync tries again.
 let refused = (e: unknown): Response => {
   if (e instanceof CallError) {
-    return Response.json({ error: e.code, message: e.message }, {
+    return Response.json({
+      error: e.code,
+      message: e.message,
+      ...e.ask ? { ask: e.ask } : {},
+    }, {
       status: toolRefused(e).status,
     })
   }

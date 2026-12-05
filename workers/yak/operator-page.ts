@@ -31,7 +31,7 @@ import {
 } from 'react'
 import { markup as renderToString } from '@yaks/html'
 import type { Stage } from '@yaks/web/stage'
-import { Button, Card, Empty, Field, Form, Icon, Stack } from '@yaks/ui/parts'
+import { Button, Card, Empty, Icon, Stack } from '@yaks/ui/parts'
 import { WAS } from './operator-approval-card.ts'
 import type { Env } from './env.ts'
 import {
@@ -111,6 +111,7 @@ import {
 } from '@yaks/platform/operator-settings-view'
 import { ACCOUNT, accountOf } from '@yaks/platform/account-rows'
 import { drawnRows } from '@yaks/platform/page-graph'
+import { keepCard } from '@yaks/platform/page-parts'
 import { matchesRow } from '@yaks/platform/operator-matches'
 import {
   matchesAt,
@@ -218,50 +219,9 @@ let READ = ['image/*', 'text/*', ...DOCUMENTS.map((d) => '.' + d)]
 // The most a recording heard at once may be, a minute of Opus with room to
 // spare, and the most a line said at once.
 
-// A field under its label.
-let field = (id: string, label: string, control: Node) =>
-  h(Form.Field, null, h(Form.Label, { for: id }, label), control)
-
 /** The most bytes of words drawn in place as a page (`wordsPage`), which
  * reads them whole. */
 let WORDS = 1024 * 1024
-
-/** Over a newcomer's chat (newcomer.ts): their address, which signs them in
- * by a code and keeps the space, its apps and this chat as theirs, back on
- * this page (identity.ts `landed`, newcomer.ts `keep`). */
-export let keepCard = (back: string) =>
-  h(
-    Form,
-    { className: 'Talk_Keep', method: 'post', action: '/login' },
-    h(
-      Card,
-      null,
-      h(Card.Head, null, h(Card.Title, null, 'Keep this app')),
-      h(
-        'p',
-        null,
-        "Give your email and we'll send you a code. The app and this chat become yours, free.",
-      ),
-      field(
-        'keep-email',
-        'Email',
-        h(Field, {
-          id: 'keep-email',
-          placeholder: 'you@example.com',
-          name: 'address',
-          type: 'email',
-          required: true,
-          autocomplete: 'email',
-        }),
-      ),
-      h(Form.Hidden, { name: 'return', value: back }),
-    ),
-    h(
-      Form.Actions,
-      null,
-      h(Button, { mod: 'go', type: 'submit' }, 'Send me a code'),
-    ),
-  )
 
 /**
  * Alerts on this device, offered in the conversation (alerts-browser.ts
@@ -2193,7 +2153,18 @@ let chatParts = async (
     main: [
       // The conversation is drawn by the Builder object (operator-view.ts
       // `talk`).
-      newcomer ? keepCard(here) : null,
+      // Their address, which signs them in by a code and keeps the space,
+      // its apps and this chat as theirs, back on this page (identity.ts
+      // `landed`, newcomer.ts `keep`).
+      newcomer
+        ? keepCard({
+          title: 'Keep this app',
+          says:
+            "Give your email and we'll send you a code. The app and this chat become yours, free.",
+          back: here,
+          className: 'Talk_Keep',
+        })
+        : null,
       h(ErrorNotice, { 'data-talk-error': '' }),
       talked.html ? column(talked.html) : column('', greeting),
       // Pending until the chat script mounts the conversation, which marks
