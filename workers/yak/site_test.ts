@@ -846,6 +846,7 @@ test('the pages beside the home page say where they live and count their buttons
     ctas: [
       'start',
       'examples',
+      'free',
       'plus',
       'pro',
       'join',
