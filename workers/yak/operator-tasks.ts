@@ -103,7 +103,8 @@ export let working = async (
   let graph = name == 'machine_register' || name == 'machine_remove'
     ? store.g
     : self
-  let actor = { by: reader.person }
+  // An agent asking for the person writes as itself (M-31958).
+  let actor = { by: reader.actor ?? reader.person }
   let out = await invoke(
     {
       entity: { eid: crypto.randomUUID() },

@@ -2586,7 +2586,11 @@ export let operatorRequest = async (
       await store.readable(
         await working(
           store,
-          { person, member: writes(held.role) },
+          {
+            person,
+            member: writes(held.role),
+            ...held.actor ? { actor: held.actor } : {},
+          },
           String(args.tool),
           args.args ?? {},
         ),

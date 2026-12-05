@@ -182,7 +182,9 @@ let oracles = (person: string, kept: boolean) =>
 
 /** Who reads the Operator's store: a person, and whether they write in its
  * space (`member`, @yaks/member `writes`). */
-export type Reader = { person: string; member: boolean }
+/** `actor` is the agent asking for the person where it is not their own
+ * hand (build-door.ts `Held`): what it writes is stamped as its own. */
+export type Reader = { person: string; member: boolean; actor?: string }
 
 /** What `reader` reads the Operator's store with: what is another person's
  * there is out of sight, wherever a read reaches it from. For a member, the

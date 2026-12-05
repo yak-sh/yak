@@ -427,3 +427,18 @@ test("the connector sends a call to the space's Operator, as the caller", async 
   equal(request.headers.get('x-space-eid'), space)
   equal(out, [{ entity: { eid: 'made' } }])
 })
+
+test('an agent asking for the person stamps its own writes, never theirs', async () => {
+  let agent = crypto.randomUUID()
+  let reader = { person, member: true, actor: agent }
+  let [made] = await working(store, reader, 'task_new', {
+    title: 'Fold the bulletins',
+  })
+  await working(store, reader, 'task_update', {
+    task: made.entity.eid,
+    status: 'done',
+  })
+  let [kept] = await store.g.get([made.entity.eid])
+  equal((kept.created as Comp).by, agent)
+  equal((kept.completed as Comp).by, agent)
+})
