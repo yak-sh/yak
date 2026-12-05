@@ -236,7 +236,12 @@ export let main = async () => {
   let { bearer, id } = await mint()
   let call = connector(bearer)
   try {
-    await call('app_new', { slug: app, title: 'Deploy timing', space })
+    await call('app_new', {
+      slug: app,
+      title: 'Deploy timing',
+      space,
+      access: 'public',
+    })
     try {
       await measure(call)
     } finally {

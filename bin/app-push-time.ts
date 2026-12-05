@@ -155,7 +155,12 @@ let measure = async (
   name: string,
 ) => {
   let slug = `push-${name}-${tag}`.slice(0, 40)
-  await call('app_new', { slug, title: `Push timing: ${name}`, space })
+  await call('app_new', {
+    slug,
+    title: `Push timing: ${name}`,
+    space,
+    access: 'public',
+  })
   try {
     let dir = join(repo, 'apps', slug)
     let files = await tracked(name)
