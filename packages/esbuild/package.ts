@@ -13,6 +13,7 @@
 // chunks an entry imports are named before any of them is written.
 import { parse } from 'es-module-lexer/js'
 import { initSync, parse as cjs } from 'cjs-module-lexer'
+import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
 import {
   bundle,
@@ -127,6 +128,16 @@ let SCRIPT = /\.[mc]?[jt]sx?$/
 // package imported bare, as an ES module would import it, which esbuild hands
 // `require` as an object. Its default is what a CommonJS package compiles to
 // (`commonJS`), its `module.exports`.
+// The packages `name` depends on, by its package.json, whichever kind.
+let dependsOn = (files: Source, name: string) => {
+  let pkg = JSON.parse(files.read(`node_modules/${name}/package.json`)!)
+  return new Set(
+    ['dependencies', 'peerDependencies', 'optionalDependencies'].flatMap((
+      kind,
+    ) => Object.keys(pkg[kind] ?? {})),
+  )
+}
+
 let required = (spec: string) =>
   [
     `import * as m from ${JSON.stringify(spec)}`,
@@ -185,13 +196,21 @@ export let packageModules = async (
           ? required(path.slice(REQUIRED.length, -'.js'.length))
           : files.read(path)),
   }
+  let needs = dependsOn(files, name)
   let built = await bundle(source, points, {
     ...production,
     moved,
-    alias: (spec, _, kind) =>
-      kind == 'require-call' && packageOf(spec)
+    // A require of another package is an import of it. One of a Node
+    // built-in the package does not depend on stays a call, which fails only
+    // if it runs, as it would in a page (papaparse requires `stream` only to
+    // read a Node stream): an import would have every page and worker that
+    // loads the package load the built-in.
+    alias: (spec, _, kind) => {
+      let of = kind == 'require-call' && packageOf(spec)
+      return of && (needs.has(of) || !isBuiltin(spec))
         ? `${REQUIRED}${spec}.js`
-        : undefined,
+        : undefined
+    },
     // Another package stays bare; so does this one by name, unless what it
     // names is no entry, which only this build can reach.
     external: (spec) => {

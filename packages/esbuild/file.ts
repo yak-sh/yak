@@ -16,7 +16,7 @@ import { found } from './graph.ts'
 
 /** What the compile makes, as a number: output kept under another is made
  * again. Raise it whenever the same source would compile to other bytes. */
-export let COMPILER = 1
+export let COMPILER = 2
 
 /** What compiling one of an app's files makes (./strip.ts `compiled`), as a
  * number, apart from `COMPILER`, which names every package's modules too:

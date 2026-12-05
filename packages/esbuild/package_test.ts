@@ -79,6 +79,23 @@ test('CommonJS exports its names, and requires another package as a bare import'
   assertEquals([dom.render(), dom.default.render()], [42, 42])
 })
 
+test('CommonJS requires a Node built-in it does not depend on only when it runs, and one it does as an import', async () => {
+  let csv = installed({
+    'node_modules/csv/package.json': JSON.stringify({
+      main: 'index.js',
+      dependencies: { events: '3' },
+    }),
+    'node_modules/csv/index.js': "var E = require('events'); " +
+      "exports.parse = function (s) { return s.split(',') }; " +
+      "exports.stream = function () { return require('stream').Duplex }",
+  })
+  let { entries, modules } = await packageModules(csv, 'csv', 'npm:csv@1.0.0')
+  let code = modules[entries.csv]
+  assertEquals(importsOf(code), ['events'])
+  let mod = await run(code, { events: 'export default 1' })
+  assertEquals(mod.parse('a,b'), ['a', 'b'])
+})
+
 test('a script under "type": "module" is a module that exports nothing, as Node loads it', async () => {
   let umd = installed({
     'node_modules/md/package.json': JSON.stringify({
