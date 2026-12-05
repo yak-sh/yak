@@ -1,18 +1,20 @@
-// An app's own modules packed into a few (D-499's fallback, T-5738). A page
-// of hashed modules goes live at once and loads every module it reaches
-// beside its first, but hundreds of an app's own modules at once wait at the
-// host's door; one pack of them is a few requests. A host packs after the
-// release is live, never before, and the page switches to the pack once it
-// is kept.
+// A page's modules packed into a few (D-499's fallback, T-5738, T-5647). A
+// page of hashed modules goes live at once and loads every module it reaches
+// beside its first, but hundreds of modules at once wait at the host's door,
+// and a package's entries cannot shed what the page never uses; one pack is a
+// few requests, tree-shaken. A host packs after the release is live, never
+// before, and the page switches to the pack once it is kept.
 //
 // A pack is what esbuild bundles from the page's roots over the modules as
-// compiled (./file.ts), each already JavaScript. Every bare specifier stays
-// bare, for the page's import map, so packages stay the platform's modules
-// and the pack holds only the app's own code. Every file a pack writes is
-// served at the app's root, so what a module imports that the pack does not
-// hold (`./api/client.js`, a JSON file) is written by its path from there,
-// and a module's `import.meta.url` becomes its own address there, as when it
-// loaded alone. A module that computes a path it imports from, or reads
+// compiled (./file.ts), each already JavaScript: the app's own, and the
+// package modules its import map names (`imports`, a bare specifier to an
+// address, and `packages`, each module's text by its address). A bare
+// specifier the map does not name, or names a module not given, stays bare
+// for the page's map. Every file a pack writes is served at the app's root,
+// so what an app's module imports that the pack does not hold
+// (`./api/client.js`, a JSON file) is written by its path from there, and a
+// module's `import.meta.url` becomes its own address, as when it loaded
+// alone. A module that computes a path it imports from, or reads
 // `import.meta` beyond its URL, is not packed: its page keeps its modules.
 import { parse } from 'es-module-lexer/js'
 import { bundle, Stopped } from './bundle.ts'
@@ -23,7 +25,12 @@ import { said } from './said.ts'
  * script's path from the app's root, and every module of the app by path,
  * compiled. */
 export type PackJob = {
-  pack: { roots: string[]; modules: Record<string, string> }
+  pack: {
+    roots: string[]
+    modules: Record<string, string>
+    packages?: Record<string, string>
+    imports?: Record<string, string>
+  }
 }
 
 /** A pack: the file each root became, each file's text, and what each
@@ -58,15 +65,46 @@ let at = (path: string, spec: string) => {
   }
 }
 
+// Where a package module is read in a pack, beside the app's paths: by its
+// file under `__m/`, so its imports of its package's other modules, written
+// `./<file>`, resolve beside it.
+let PACKAGE = '__m/'
+let packageKey = (address: string) =>
+  PACKAGE + address.slice(address.lastIndexOf('/') + 1)
+
+// `spec` from a package module's address, which is a whole URL or, on the
+// page's own origin, a path from its root.
+let beside = (address: string, spec: string) => {
+  let url = new URL(spec, new URL(address, 'https://origin.invalid'))
+  return url.origin == 'https://origin.invalid'
+    ? url.pathname + url.search
+    : url.href
+}
+
 // Every module the roots reach, by import or by `import()`, each with its
-// `import.meta.url` read as its own address.
-let reached = (roots: string[], modules: Record<string, string>) => {
+// `import.meta.url` read as its own address: an app's module by its path,
+// and a package module by the address the map names.
+let reached = (
+  roots: string[],
+  modules: Record<string, string>,
+  packages: Record<string, string>,
+  imports: Record<string, string>,
+) => {
+  let addresses = new Map(
+    Object.keys(packages).map((address) => [packageKey(address), address]),
+  )
+  let textOf = (key: string) =>
+    addresses.has(key)
+      ? packages[addresses.get(key)!]
+      : Object.hasOwn(modules, key) && !key.startsWith(PACKAGE)
+      ? modules[key]
+      : null
   let seen = new Map<string, string>()
   let next = [...roots]
   while (next.length) {
     let path = next.pop()!
-    if (seen.has(path) || !Object.hasOwn(modules, path)) continue
-    let js = modules[path]
+    let js = seen.has(path) ? null : textOf(path)
+    if (js == null) continue
     let lexed
     try {
       lexed = parse(js)[0]
@@ -83,10 +121,17 @@ let reached = (roots: string[], modules: Record<string, string>) => {
           throw new Unpackable(`${path} imports a module it computes`)
         }
       } else if (RELATIVE.test(spec)) next.push(at(path, spec).path)
+      else if (Object.hasOwn(imports, spec)) {
+        next.push(packageKey(imports[spec]))
+      }
     }
-    seen.set(path, moved(js, () => urlOf(`./${encodeURI(path)}`)))
+    let address = addresses.get(path)
+    seen.set(
+      path,
+      moved(js, () => urlOf(address ?? `./${encodeURI(path)}`)),
+    )
   }
-  return seen
+  return { texts: seen, addresses }
 }
 
 // What each file imports statically: another of the pack's files, or a bare
@@ -128,14 +173,14 @@ let linksOf = (files: Record<string, string>) =>
  * ```
  */
 export let packModules = async (
-  { roots, modules }: PackJob['pack'],
+  { roots, modules, packages = {}, imports = {} }: PackJob['pack'],
 ): Promise<Packed> => {
   for (let root of roots) {
     if (!Object.hasOwn(modules, root)) {
       throw new Unpackable(`${root} is no module of the app`)
     }
   }
-  let texts = reached(roots, modules)
+  let { texts, addresses } = reached(roots, modules, packages, imports)
   let names = Object.fromEntries(roots.map((root, i) => [`pack-${i}`, root]))
   // What esbuild refuses of the app's code it refuses every time: the
   // modules are not packed, and esbuild's lines say why.
@@ -144,10 +189,18 @@ export let packModules = async (
     names,
     {
       loader: 'js',
+      alias: (spec) => {
+        let key = !RELATIVE.test(spec) && Object.hasOwn(imports, spec) &&
+          packageKey(imports[spec])
+        return key && texts.has(key) ? key : undefined
+      },
       external: (spec, importer) => {
         if (!RELATIVE.test(spec)) return spec
         let to = at(importer, spec)
-        return texts.has(to.path) ? undefined : `./${to.written}`
+        if (texts.has(to.path)) return undefined
+        // A package's file the pack does not hold, at its own address.
+        let address = addresses.get(importer)
+        return address ? beside(address, spec) : `./${to.written}`
       },
     },
   ).catch((e) => {

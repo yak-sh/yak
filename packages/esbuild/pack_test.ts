@@ -1,5 +1,5 @@
 import { assertEquals, assertRejects } from '@std/assert'
-import { test } from '@yaks/testing'
+import { equal, test } from '@yaks/testing'
 import { packModules, Unpackable } from './pack.ts'
 
 // A pack of `modules` from `roots`, run: each file loads as the page would
@@ -9,8 +9,10 @@ let run = async (
   roots: string[],
   modules: Record<string, string>,
   outside: Record<string, string> = {},
+  map: { packages?: Record<string, string>; imports?: Record<string, string> } =
+    {},
 ) => {
-  let { entries, files } = await packModules({ roots, modules })
+  let { entries, files } = await packModules({ roots, modules, ...map })
   let urls = new Map<string, string>()
   let load = (text: string): string => {
     let linked = text.replace(
@@ -129,4 +131,43 @@ test('modules that compute an import or read import.meta beyond its url are not 
       Unpackable,
     )
   }
+})
+
+test('the packages its map names are packed too, shedding what the page never uses', async () => {
+  let M = 'https://yaks.app/__m/'
+  let { entries, files, links } = await packModules({
+    roots: ['main.ts'],
+    modules: {
+      'main.ts': "import { used } from 'kit'\nimport { x } from 'other'\n" +
+        'export let y = [used(), x]',
+    },
+    packages: {
+      [`${M}k1.js`]: "export { used, unused } from './k2.js'",
+      [`${M}k2.js`]: 'export let used = () => "USED"\n' +
+        'export let unused = () => "UNUSED"\n' +
+        'export let at = new URL("./f.png", import.meta.url).href',
+    },
+    imports: { kit: `${M}k1.js`, other: `${M}o.js` },
+  })
+  let main = files[entries['main.ts']]
+  equal([main.includes('USED'), main.includes('UNUSED')], [true, false])
+  equal(links[entries['main.ts']], ['other'])
+})
+
+test("a package module's URL is still its own address", async () => {
+  let got = await run(
+    ['main.ts'],
+    {
+      'main.ts': "export { at } from 'kit'",
+    },
+    {},
+    {
+      packages: {
+        'https://yaks.app/__m/k.js':
+          'export let at = new URL("./f.png", import.meta.url).href',
+      },
+      imports: { kit: 'https://yaks.app/__m/k.js' },
+    },
+  )
+  equal(got['main.ts'].at, 'https://yaks.app/__m/f.png')
 })

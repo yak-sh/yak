@@ -4,7 +4,7 @@
 // with none kept starts one. Making a pack is ./hashed.ts `packFor`, which
 // needs a compiler; this needs only the bucket.
 import { addressOf, type Kept, PACKER } from '@yaks/esbuild/file'
-import type { Assets, Packing } from './fingerprint.ts'
+import { type Assets, IMPORTS, type Packing } from './fingerprint.ts'
 
 /** Where a page's packs are kept, each record by its key (`packKey`). */
 export let PACKS = 'packs/'
@@ -15,8 +15,9 @@ export class Unpacked extends Error {
   override name = 'Unpacked'
 }
 
-/** What a page's pack is kept under: its roots, every module of its release
- * by its path and compiled name, and the packer's version. The same page of
+/** What a page's pack is kept under: its roots, what its map names, every
+ * module of its release by its path and compiled name, and the packer's
+ * version. The same page of
  * the same modules is the same pack in any release.
  *
  * ```ts
@@ -34,6 +35,7 @@ export let packKey = (roots: string[], assets: Assets): Promise<string> =>
   addressOf(JSON.stringify([
     PACKER,
     [...roots].sort(),
+    Object.entries(assets[IMPORTS]?.imports ?? {}).sort(),
     Object.entries(assets).flatMap(([path, { module }]) =>
       module ? [[path, module]] : []
     ).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0),

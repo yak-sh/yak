@@ -21,6 +21,7 @@ import {
   type KeptPackage,
   keptPackage,
   MODULES,
+  MODULES_AT,
   packageKey,
   packageLinks,
   scriptLinks,
@@ -562,9 +563,31 @@ export let packFor = async (
       ),
     ),
   )
+  // The package modules the release reaches, by address, which the pack
+  // takes in where the page's map names them.
+  let imports = assets[IMPORTS]?.imports ?? {}
+  let packages = Object.fromEntries(
+    await Promise.all(
+      Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
+        node.includes(MODULES_AT)
+          ? [
+            textAt(
+              modules,
+              MODULES + node.slice(node.lastIndexOf('/') + 1),
+            ).then((text) => [node, text] as const),
+          ]
+          : []
+      ),
+    ),
+  )
   let record: Packing
   try {
-    let packed = await modules.bundle({ roots, modules: texts })
+    let packed = await modules.bundle({
+      roots,
+      modules: texts,
+      packages,
+      imports,
+    })
     let files = Object.fromEntries(
       await Promise.all(
         Object.entries(packed.files).map(async ([file, text]) => {
