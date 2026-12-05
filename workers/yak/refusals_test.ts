@@ -15,6 +15,7 @@ import {
   cause,
   countedIn,
   forgotten,
+  hearing,
   occurrence,
   reported,
   reportOf,
@@ -105,6 +106,25 @@ test('a call heard at two boundaries is one occurrence', async () => {
     at: '2026-11-10T10:00:00.000Z',
   })
   equal(rows[0].refusal, { code: 'Refused' })
+})
+
+test("an app's own error is never kept; a tool's refusal is", async () => {
+  let kept: unknown[] = []
+  let META = {
+    apply: (rows: unknown[]) => Promise.resolve(void kept.push(...rows)),
+  }
+  let ear = hearing({ META } as unknown as Parameters<typeof hearing>[0])
+  let call = { entity: { eid: mint() } }
+  ear(
+    { code: 'app', said: "the app's own code failed to load" },
+    call,
+    'app_preview',
+  )
+  ear({ code: 'arguments', said: '`q` is required' }, call, 'graph_query')
+  await new Promise((r) => setTimeout(r, 0))
+  equal(kept.map((r) => (r as { refusal: { code: string } }).refusal.code), [
+    'arguments',
+  ])
 })
 
 let grouped = store()

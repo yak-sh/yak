@@ -24,6 +24,10 @@
 // every platform letter (@yaks/mail `mail_post`), waiting out a mail outage,
 // and `delivered{at}` says it left.
 //
+// A refusal coded `app` is no tool failing its caller: the app's own code
+// failed to load (dispatch.ts `unloaded`), and that reaches its space through
+// app_errors. So it is never kept here, and no letter lists it.
+//
 // The letter is the record: it keeps the grouped counts for good. So the same
 // firing forgets the occurrences behind them once their report has left and
 // they are `KEPT` old (`forgotten`). One never counted, or counted in a
@@ -140,7 +144,7 @@ export let occurrence = (
   },
 })
 
-/** What hears a boundary's refusals: each one written to the platform
+/** What hears a boundary's refusals: each one but an app's own error written to the platform
  * store behind the answer, never holding it up or failing it. `where` is
  * asked of each call as it is heard, since a call admits its space as it
  * runs. */
@@ -149,6 +153,7 @@ export let hearing = (
   where: (call: Bundle) => Where | Promise<Where> = () => ({}),
 ): Refused =>
 (refusal, call, tool) => {
+  if (refusal.code == 'app') return
   let now = new Date(env.CLOCK?.now() ?? Date.now()).toISOString()
   background(
     (async () => {
