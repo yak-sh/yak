@@ -266,7 +266,9 @@ test('the Updates page shows what needs the person, counts it in the side, and a
     parseHTML(await (await r).text()).document
   let fresh = await page(chatPage(p.env, space, who, 'new'))
   let buttons = (d: Document) =>
-    [...d.querySelectorAll('.Update-needs button[name=choice]')]
+    [...d.querySelectorAll(
+      '.Update-needs button[name=choice]:not([role=menuitem])',
+    )]
       .map((b) => b.textContent)
   // A chat counts what needs them in the side, and answers it in Updates.
   assertEquals(buttons(fresh), [])
@@ -434,7 +436,9 @@ test('a choice shows a picture, prose or a draft, and only its asker reads the p
     `?draft=${app}`,
   )
   assertEquals(
-    [...card.querySelectorAll('button[name=choice]')].map((b) => b.textContent),
+    [...card.querySelectorAll('button[name=choice]:not([role=menuitem])')].map((
+      b,
+    ) => b.textContent),
     ['Warm', 'Plain', 'Live'],
   )
   let get = (query: string) =>
