@@ -3170,6 +3170,10 @@ let PAGED = 250
 // An app's deploys a page at a time by version, which the unique index on
 // (app, version) holds, so each page seeks past the last. By eid no index
 // holds the order, and every page read and sorted all of them.
+// The commits an isolate has read, by SHA, newest last (`commitsAt`).
+let COMMITS = 2_000
+let commitsRead = new Map<string, NonNullable<Row['commit']>>()
+
 let byVersion: Paging<Row> = {
   order: line`&.order=deploy.version`,
   past: (last) => line`&.deploy.version>${last.deploy?.version ?? 0}`,
@@ -3213,16 +3217,37 @@ export let directoryRows = (rows: {
   // is a stall; each page is a request of its own, and others are answered
   // between them.
   let inPages = (q: Built) => directoryPages(query, q, PAGED, byId)
-  let commitNotes = async (releases: ReturnType<typeof deployOf>[]) => {
-    let ids = [...new Set(releases.flatMap((v) => v.commit ? [v.commit] : []))]
-    let commits = new Map<string, NonNullable<Row['commit']>>()
-    for (let i = 0; i < ids.length; i += 100) {
+  // The commits releases name, by SHA. A commit is its content, so one read
+  // once stands for good: an isolate keeps what it read (`COMMITS`).
+  let commitsAt = async (shas: string[]) => {
+    let out = new Map<string, NonNullable<Row['commit']>>()
+    let missing = []
+    for (let sha of new Set(shas)) {
+      let held = commitsRead.get(sha)
+      if (held) out.set(sha, held)
+      else missing.push(sha)
+    }
+    for (let i = 0; i < missing.length; i += 100) {
       for (
         let row of await query(
-          line`.entity.eid=${ids.slice(i, i + 100)}&.commit`,
+          line`.entity.eid=${missing.slice(i, i + 100)}&.commit`,
         )
-      ) commits.set(row.entity.eid, row.commit!)
+      ) {
+        out.set(row.entity.eid, row.commit!)
+        if (row.commit?.tree && row.commit.message != null) {
+          commitsRead.set(row.entity.eid, row.commit)
+          if (commitsRead.size > COMMITS) {
+            commitsRead.delete(commitsRead.keys().next().value!)
+          }
+        }
+      }
     }
+    return out
+  }
+  let noted = (
+    releases: ReturnType<typeof deployOf>[],
+    commits: Map<string, NonNullable<Row['commit']>>,
+  ) => {
     for (let v of releases) {
       if (!v.commit) continue
       let commit = commits.get(v.commit)
@@ -3234,6 +3259,11 @@ export let directoryRows = (rows: {
     }
     return releases
   }
+  let commitNotes = async (releases: ReturnType<typeof deployOf>[]) =>
+    noted(
+      releases,
+      await commitsAt(releases.flatMap((v) => v.commit ? [v.commit] : [])),
+    )
   let decided = decisions(query, pickedSeatsLine, rows.held)
   let held = (to: string, person: string) => {
     let invited = found()?.invited
@@ -4598,34 +4628,53 @@ export let directoryRows = (rows: {
       )
       return held.sort((a, b) => b.version - a.version)
     },
-    // Every version of an app, newest first, as its number and the source it
-    // was built from and nothing else: enough to count them, name them and
-    // find what each went out over (versions.ts `deployedOver`) without
-    // reading every manifest. `deploysAt` reads whole the ones a page shows.
+    // Every version of an app, newest first, as its number, the source it
+    // was built from and the commit it names, and nothing else: enough to
+    // count them, name them and find what each went out over (versions.ts
+    // `deployedOver`) without reading every manifest. `deploysAt` reads whole
+    // the ones a page shows.
     deployIndex: async (app: Pick<App, 'eid'>) =>
       (await directoryPages(
         query,
-        line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.source`,
+        line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.source,deploy.commit`,
         1000,
         byVersion,
       )).map((r) => ({
         eid: r.entity.eid,
         version: r.deploy?.version ?? 0,
         source: r.deploy?.source ?? null,
+        commit: r.deploy?.commit ?? null,
       })).sort((a, b) => b.version - a.version),
-    // Those deploys whole, by eid, with their release messages.
-    deploysAt: async (eids: string[]) => {
-      let rows = []
-      for (let i = 0; i < eids.length; i += 100) {
-        rows.push(
-          ...await query(
-            line`.entity.eid=${
-              eids.slice(i, i + 100)
-            }&.deploy&?created&?code_review`,
-          ),
-        )
+    // Those deploys whole, with their release messages. The index names each
+    // one's commit, so the commits are read beside the deploys, not after.
+    deploysAt: async (of: { eid: string; commit: string | null }[]) => {
+      let eids = of.map((v) => v.eid)
+      let [rows, commits] = await Promise.all([
+        (async () => {
+          let rows = []
+          for (let i = 0; i < eids.length; i += 100) {
+            rows.push(
+              ...await query(
+                line`.entity.eid=${
+                  eids.slice(i, i + 100)
+                }&.deploy&?created&?code_review`,
+              ),
+            )
+          }
+          return rows
+        })(),
+        commitsAt(of.flatMap((v) => v.commit ? [v.commit] : [])),
+      ])
+      let releases = rows.map(deployOf)
+      // A commit the index did not name (a release recorded since) is read
+      // now.
+      let late = releases.flatMap((v) =>
+        v.commit && !commits.has(v.commit) ? [v.commit] : []
+      )
+      for (let [sha, c] of late.length ? await commitsAt(late) : []) {
+        commits.set(sha, c)
       }
-      let held = await commitNotes(rows.map(deployOf))
+      let held = noted(releases, commits)
       return new Map(held.map((v) => [v.eid, v]))
     },
     // The list reads the newest messages even when the live pointer rolled

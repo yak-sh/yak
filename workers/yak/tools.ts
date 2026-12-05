@@ -6958,7 +6958,7 @@ let OURS: Row[] = [
       // here, or an agent's for its person (stamps.ts `writers`). An eid is
       // nobody's name.
       let [whole, writers] = await Promise.all([
-        ctx.dir.deploysAt(shown.map((v) => v.eid)),
+        ctx.dir.deploysAt(shown),
         ctx.dir.writers(
           moves.flatMap((m) => m.switched?.by ? [String(m.switched.by)] : []),
         ),
@@ -7049,7 +7049,7 @@ let OURS: Row[] = [
       let picked = backTo(all, moves, app.version ?? 0, asked)
       let wanted = [all.find((v) => v.version == app.version), picked]
       let whole = await ctx.dir.deploysAt(
-        wanted.flatMap((v) => v ? [v.eid] : []),
+        wanted.flatMap((v) => v ? [v] : []),
       )
       let [live, want] = wanted.map((v) => v && whole.get(v.eid))
       if (!want && asked == null) {
