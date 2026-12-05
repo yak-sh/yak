@@ -50,7 +50,21 @@ test('a stage says the rows stores read while it ran', async () => {
   })
   assertEquals(
     c.stages(),
-    'read;dur=0, read_rows;dur=40, scan;dur=0, ' +
-      `scan_heaviest;dur=900;desc="select 'a'  'b' from 'x'", quiet;dur=0`,
+    'read;dur=0, read_from;dur=0, read_to;dur=0, read_rows;dur=40, ' +
+      'scan;dur=0, scan_from;dur=0, scan_to;dur=0, ' +
+      `scan_heaviest;dur=900;desc="select 'a'  'b' from 'x'", ` +
+      'quiet;dur=0, quiet_from;dur=0, quiet_to;dur=0',
+  )
+})
+
+test("a stage's first run says when it began and ended", async () => {
+  let time = virtual(1000)
+  let c = clock(time.now)
+  await time.advance(5)
+  await c.time('read', () => time.advance(20))
+  await c.time('read', () => time.advance(7))
+  assertEquals(
+    c.stages(),
+    'read;dur=20, read_from;dur=5, read_to;dur=25, read;dur=7',
   )
 })

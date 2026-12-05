@@ -44,6 +44,10 @@
 // reached that stage (hops.ts `reached`): the waits overlap, and these say
 // which one the request stood on.
 //
+// Every `<stage>_from` and `<stage>_to` is when, in ms from the clock's start,
+// a timed stage's first run began and ended: what ran beside what, and which
+// one the request waited on.
+//
 // Every `<stage>_rows` is a count again: the rows stores read while a timed
 // stage ran (`time`), when it read any. Stages that run at once each count
 // the other's rows. `<stage>_heaviest` is the most rows one statement read
@@ -66,6 +70,8 @@ export let clock = (now: () => number = Date.now) => {
   let sums = new Map<string, number>()
   let tally: Tally = new Map()
   let born = now()
+  // The stages timed so far, whose first span is said once (`time`).
+  let spanned = new Set<string>()
   let mark = (name: string, ms: number, desc?: string | null) =>
     marks.push(`${name};dur=${ms}${desc ? `;desc=${desc}` : ''}`)
   let stages = () => [
@@ -113,6 +119,11 @@ export let clock = (now: () => number = Date.now) => {
         return out = await work()
       } finally {
         mark(name, now() - at, out === undefined ? null : said?.(out))
+        if (!spanned.has(name)) {
+          spanned.add(name)
+          mark(`${name}_from`, at - born)
+          mark(`${name}_to`, now() - born)
+        }
         let read = (tally.get('rows') ?? 0) - rows
         if (read) mark(`${name}_rows`, read)
         let most = heaviest(tally, heard)
