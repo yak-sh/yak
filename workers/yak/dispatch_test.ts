@@ -276,6 +276,30 @@ test('a shared page timeout correlates both sends within its one deadline', asyn
   })
 })
 
+test("a page whose caller must answer sooner ends its worker's wait by the caller's deadline", async () => {
+  let time = clock()
+  let entered = Promise.withResolvers<Request>()
+  let env = envOf(() => ({
+    fetch: (req) => {
+      entered.resolve(req)
+      return new Promise<Response>(() => {})
+    },
+  }))
+  env.CLOCK = time
+  let answer = ran(env, space, app, visit('/stalled'), who, {
+    preview: true,
+    deadline: time.now() + 4_000,
+  })
+  let req = await entered.promise
+  await time.advance(3_999)
+  assert(!req.signal.aborted)
+  await time.advance(1)
+  let res = await answer
+  assertEquals(res?.status, 504)
+  assertEquals(await res?.text(), 'The app worker did not answer in 4 seconds.')
+  assert(req.signal.aborted)
+})
+
 test('a page can keep streaming after its worker deadline', async () => {
   let time = clock()
   let req: Request | undefined

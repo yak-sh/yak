@@ -1673,6 +1673,10 @@ let target = async (req: Request, env: Env) => {
   }
 }
 
+// What a preview link keeps of its deadline to answer once its app's worker
+// has timed out.
+let ANSWER = 500
+
 let serve = async (
   req: Request,
   env: Env,
@@ -1774,9 +1778,12 @@ let serve = async (
       req.method,
       asset,
     )
-  let worker = internal || guide
-    ? null
-    : await ran(env, space, app, req, who, { preview: true })
+  let worker = internal || guide ? null : await ran(env, space, app, req, who, {
+    preview: true,
+    // The worker's own timeout files a stalled worker on its app; it has
+    // to end before the link's deadline does, with time left to answer.
+    deadline: deadline == null ? undefined : deadline - ANSWER,
+  })
   // The worker's 404 is its pass, as on the released app (apps.ts): the
   // draft's files answer behind it, and where they hold nothing either, that
   // 404 is the app's answer.

@@ -22,7 +22,9 @@ export class AppWorkerTimeout extends Error {
   dispatch?: DispatchTiming
 
   constructor(ms: number) {
-    super(`The app worker did not answer in ${ms / 1000} seconds.`)
+    super(
+      `The app worker did not answer in ${Math.round(ms / 100) / 10} seconds.`,
+    )
     this.name = 'AppWorkerTimeout'
   }
 

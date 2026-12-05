@@ -707,6 +707,10 @@ let called = <T>(
     browsers?: string[]
     shared?: boolean
     preview?: boolean
+    // When the caller must answer by (epoch ms). The worker's wait ends by
+    // then, so a caller with its own deadline still hears the worker's
+    // timeout, filed on the app, instead of missing its own.
+    deadline?: number
   } = {},
 ): Promise<T | null> => {
   let { DISPATCH: dispatch, SESSION_SECRET: secret } = env
@@ -715,9 +719,12 @@ let called = <T>(
   // lookup of a script nobody uploaded: about 110 ms the first time a name is
   // asked in a place, which is a release's first view (T-124006).
   if (app.worker === '') return Promise.resolve(null)
-  let ms = workerWaits[wait]
   let time = env.CLOCK ?? system
   let started = time.now()
+  let ms = Math.max(
+    0,
+    Math.min(workerWaits[wait], (opts.deadline ?? Infinity) - started),
+  )
   let age = () => time.now() - started
   let timeout = new AppWorkerTimeout(ms)
   let id = mint()
@@ -968,6 +975,7 @@ export let ran = async (
     browsers?: string[]
     shared?: boolean
     preview?: boolean
+    deadline?: number
   } = {},
 ): Promise<Response | null> => {
   let res
