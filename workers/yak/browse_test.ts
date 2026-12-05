@@ -636,6 +636,24 @@ test('a visit whose requested waits exceed its deadline is refused without openi
   equal(visits.length, seen)
 })
 
+test('the browse door refuses nonnumeric waits before opening a browser', async () => {
+  let seen = visits.length
+  for (
+    let [invalid, message] of [
+      [{ steps: [{ tap: 'a' }, { wait: '#invite-email' }] }, 'steps[1].wait'],
+      [{ view: { wait: 'long' } }, 'wait'],
+    ] as const
+  ) {
+    let r = await browse({ ...manage, ...invalid }, { cookie: checks.cookie })
+    equal(r.status, 400)
+    equal((await r.json()).error, {
+      code: 'arguments',
+      message: `${message} takes nonnegative milliseconds.`,
+    })
+  }
+  equal(visits.length, seen)
+})
+
 test('a missing visible element is a refusal naming the step and selector', async () => {
   let { status, body, reports } = await reportedBrowse([{
     tap: '[data-not-now]',

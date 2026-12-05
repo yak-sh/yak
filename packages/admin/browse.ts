@@ -5,6 +5,7 @@ import { CallError } from '@yaks/tools/errors'
 import {
   BROWSE_REPLY,
   type BrowseFrame,
+  checkBrowseWaits,
   waitRoom,
 } from '@yaks/platform/browser-visit'
 import {
@@ -167,8 +168,6 @@ let attempt = async (
   recovered?: (e: Error) => void | Promise<void>,
 ) => {
   let fetch = session.startsWith(FORWARDED) ? undefined : connect
-  // The reply deadline ends the visit; `stop` ends one stream of it.
-  let ends = new AbortController()
   let stop = new AbortController()
   let signal = stop.signal
   let start = time.now()
@@ -181,11 +180,9 @@ let attempt = async (
     stage = next
   }
   let replay = replayBrowse(asked)
-  let cancel = time.after(waitFor(asked), () => {
-    let expired = new Error('browse reply deadline expired')
-    ends.abort(expired)
-    stop.abort(expired)
-  })
+  let wait = waitFor(asked)
+  let deadline = new Error('browse reply deadline expired')
+  let cancel = time.after(wait, () => stop.abort(deadline))
   let idle = () => {}
   let heard = () => {
     idle()
@@ -239,45 +236,65 @@ let attempt = async (
       { fault: 'browse lost its answer' },
     )
   }
-  let missing = (cause: unknown) =>
-    !live.aborted && !(cause instanceof IncompleteBrowse)
+  let interrupted = (cause: unknown) =>
+    live.aborted || cause instanceof IncompleteBrowse
   try {
-    response = await browse(session, asked, file, signal, fetch, id)
-    headersAt = time.now()
-    await browseAnswer(response)
-    stage = 'waiting for the first browse frame'
-    // The browser beats every two seconds while the kernel reads its reply,
-    // so a gap means the stream was lost on its way here.
-    let watching = response.headers.get(PROGRESS) == '1'
-    if (watching) heard()
-    let source = response.body?.pipeThrough(
-      new TransformStream<Uint8Array, Uint8Array>({
-        transform(chunk, controller) {
-          bytes += chunk.byteLength
-          lastByte = time.now()
-          if (watching) heard()
-          controller.enqueue(chunk)
-        },
-      }),
-      { signal },
-    ) ?? null
     try {
+      response = await browse(session, asked, file, signal, fetch, id)
+      headersAt = time.now()
+      await browseAnswer(response)
+      stage = 'waiting for the first browse frame'
+      // The browser beats every two seconds while the kernel reads its reply,
+      // so a gap means the stream was lost on its way here.
+      let watching = response.headers.get(PROGRESS) == '1'
+      if (watching) heard()
+      let source = response.body?.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            bytes += chunk.byteLength
+            lastByte = time.now()
+            if (watching) heard()
+            controller.enqueue(chunk)
+          },
+        }),
+        { signal },
+      ) ?? null
       return await screenshots(source, to, signal, staged)
     } catch (cause) {
-      if (ends.signal.aborted || missing(cause)) throw cause
-      await recovered?.(lost(cause))
+      if (!interrupted(cause) && (response || !(cause instanceof TypeError))) {
+        throw cause
+      }
+      let dropped = lost(cause)
+      cancel()
       idle()
+      stop.abort(cause)
+      await recovered?.(dropped)
       stage = 'asking for the reply the kernel kept'
-      live = ends.signal
+      // The POST's timeout only ends that connection. Even with no headers,
+      // the kernel may have finished and kept the reply. Give its GET time of
+      // its own if there is little or none of the original budget left.
+      let recovery = new AbortController()
+      live = recovery.signal
+      let left = signal.reason === deadline
+        ? 0
+        : wait - Math.max(0, time.now() - start)
+      cancel = time.after(Math.max(BROWSE_IDLE, left), () =>
+        recovery.abort(
+          new Error('kept browse reply deadline expired', { cause: dropped }),
+        ))
       kept = await keptReply(session, id, fetch, time, live)
-      if (!kept) throw cause
-      return await screenshots(kept.body, to, ends.signal, staged)
+      if (!kept) throw live.aborted ? lost(dropped) : dropped
+      try {
+        let source = kept.body?.pipeThrough(
+          new TransformStream<Uint8Array, Uint8Array>(),
+          { signal: live },
+        ) ?? null
+        return await screenshots(source, to, live, staged)
+      } catch (cause) {
+        if (interrupted(cause)) throw lost(cause)
+        throw cause
+      }
     }
-  } catch (cause) {
-    if (missing(cause) && (response || !(cause instanceof TypeError))) {
-      throw cause
-    }
-    throw lost(cause)
   } finally {
     cancel()
     idle()
@@ -295,6 +312,7 @@ export let visit = async (
   recovered?: (e: Error) => void | Promise<void>,
   time = system,
 ) => {
+  checkBrowseWaits(asked.view, asked.steps)
   try {
     return await attempt(session, asked, to, file, connect, time, recovered)
   } catch (e) {

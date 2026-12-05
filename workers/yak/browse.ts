@@ -42,6 +42,7 @@ import { browserRequestId } from '@yaks/trace/browser'
 import {
   bounded,
   type BrowseVisit,
+  checkBrowseWaits,
   type Cookie,
   MOST,
   type Step,
@@ -294,9 +295,10 @@ let prepared = async (
     json(400, 'off_zone', `${at}name an https address on ${apex(env)}`)
   let url = typeof asked?.url == 'string' && ours(asked.url) && asked.url
   if (!asked || !url) return offZone()
-  let steps: Step[] = Array.isArray(asked.steps) ? asked.steps : []
+  checkBrowseWaits(asked.view, asked.steps)
+  let steps = asked.steps ?? []
   let away = steps.findIndex((step) =>
-    typeof step == 'object' && step != null && 'open' in step &&
+    'open' in step &&
     !ours(URL.parse(String(step.open), url)?.href)
   )
   if (away >= 0) return offZone(`steps[${away}].open: `)

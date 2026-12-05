@@ -310,10 +310,11 @@ stops passing bytes partway. The browser beats every two seconds, so a reply
 silent for eight seconds was lost on its way. The kernel reads every reply to
 its end whatever the hops after it do, and keeps it under the visit's id for a
 day (workers/yak/browser.ts `keptKey`). `browse` then asks for the kept reply by
-that id until the visit's deadline, so a visit whose steps already acted is
-answered without being taken again. Only a visit with no kept reply by the
-deadline is lost: a read-only one is sent again, and one with actions reports
-that the page may already show its steps.
+that id if the original connection is interrupted or times out, even before
+headers arrive. It gives the lookup a short window of its own when the original
+deadline has passed. A visit whose steps already acted is answered without being
+taken again. If the reply cannot be recovered, a read-only visit is sent again,
+and one with actions reports that the page may already show its steps.
 
 The keyboard step shrinks the window by the keyboard's height, which is what a
 phone does for a page that asks to be resized; a headless browser has no

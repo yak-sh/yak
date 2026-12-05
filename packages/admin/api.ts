@@ -180,8 +180,10 @@ let again = async (
   go: () => Promise<Response>,
   rereads = false,
   restarting?: (err: unknown) => boolean,
+  signal?: AbortSignal | null,
 ) => {
   for (let pause of reconnect.pauses) {
+    signal?.throwIfAborted()
     try {
       let r = await go()
       if (!rereads) return r
@@ -195,8 +197,9 @@ let again = async (
         throw err
       }
     }
-    await reconnect.sleep(pause)
+    await reconnect.sleep(pause, signal ?? undefined)
   }
+  signal?.throwIfAborted()
   return go()
 }
 
@@ -237,6 +240,7 @@ let sent = async (
         ),
       rereads,
       restarting,
+      init.signal,
     )
   let go = async () => {
     try {

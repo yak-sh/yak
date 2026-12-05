@@ -1,9 +1,10 @@
 import * as fs from '@yaks/file/io'
 import { streamingFetch } from '@yaks/process/http'
-import type { BrowseFrame } from '@yaks/platform/browser-visit'
+import { BROWSE_REPLY, type BrowseFrame } from '@yaks/platform/browser-visit'
 import { mockupAssets, mockupPath } from '@yaks/platform/browser-mockup'
 import {
   BROWSE_BEAT,
+  BROWSE_ID,
   BROWSE_IDLE,
   header,
   PROGRESS,
@@ -186,15 +187,166 @@ test('a visit with actions reports an incomplete answer the kernel did not keep,
 test('a gateway failure before the screenshot stream retries once with the same read-only visit', () =>
   inDir(async (dir) => {
     let calls = 0
-    let send: typeof fetch = () =>
+    let send: typeof fetch = (_, init) =>
       Promise.resolve(
-        ++calls == 1
+        init?.method == 'GET'
+          ? new Response(null, { status: 405 })
+          : ++calls == 1
           ? new Response('Admin forwarding failed', { status: 502 })
           : answer([shot('end', 1), new Uint8Array([1]), end]),
       )
     let got = await visit('session', asked, dir, undefined, send)
     equal(got.text, 'Seen')
     equal(calls, 2)
+  }))
+
+test('a deadline that cuts off the original connection can still return the same interactive visit', () =>
+  inDir(async (dir) => {
+    for (let hasHeaders of [false, true]) {
+      let time = clock()
+      let posted = Promise.withResolvers<void>()
+      let asking = Promise.withResolvers<void>()
+      let ids: (string | null)[] = []
+      let posts = 0
+      let gets = 0
+      let send: typeof fetch = (_, init) => {
+        ids.push(new Headers(init?.headers).get(BROWSE_ID))
+        if (init?.method == 'GET') {
+          if (++gets == 1) {
+            asking.resolve()
+            return Promise.resolve(notKept())
+          }
+          return Promise.resolve(
+            answer([shot('end', 1), new Uint8Array([7]), end]),
+          )
+        }
+        posts++
+        if (!hasHeaders) {
+          return new Promise((_, reject) => {
+            let signal = init!.signal!
+            signal.addEventListener('abort', () => reject(signal.reason))
+            posted.resolve()
+          })
+        }
+        return Promise.resolve(
+          new Response(
+            new ReadableStream({
+              pull() {
+                posted.resolve()
+              },
+            }),
+            { headers: { 'content-type': WIRE } },
+          ),
+        )
+      }
+      let result = visit(
+        'session',
+        {
+          ...asked,
+          view: { wait: 0 },
+          steps: [{ tap: 'button' }],
+        },
+        dir,
+        undefined,
+        send,
+        undefined,
+        time,
+      ).catch((e: Error) => e)
+      await posted.promise
+      await time.advance(15_000 + BROWSE_REPLY)
+      // Without recovery, the POST's deadline would be the tool's result.
+      let recovering = await Promise.race([
+        asking.promise.then(() => true),
+        result,
+      ])
+      equal(recovering, true)
+      await time.advance(BROWSE_BEAT)
+      let got = await result
+      if (got instanceof Error) throw got
+      equal(got.text, 'Seen')
+      equal(await fs.readFile(got.files[0]), new Uint8Array([7]))
+      equal([posts, gets], [1, 2])
+      equal(!!ids[0], true)
+      equal(new Set(ids).size, 1)
+      equal(time.pending(), 0)
+    }
+  }))
+
+test('the recovery deadline also ends a stalled kept reply without replaying actions', () =>
+  inDir(async (dir) => {
+    let time = clock()
+    let reading = Promise.withResolvers<void>()
+    let posts = 0
+    let gets = 0
+    let cancelled = false
+    let send: typeof fetch = (_, init) => {
+      if (init?.method != 'GET') {
+        posts++
+        return Promise.reject(new TypeError('connection lost before headers'))
+      }
+      gets++
+      return Promise.resolve(
+        new Response(
+          new ReadableStream({
+            pull() {
+              reading.resolve()
+            },
+            cancel() {
+              cancelled = true
+            },
+          }),
+          { headers: { 'content-type': WIRE } },
+        ),
+      )
+    }
+    let result = visit(
+      'session',
+      { ...asked, view: { wait: 0 }, steps: [{ tap: 'button' }] },
+      dir,
+      undefined,
+      send,
+      undefined,
+      time,
+    ).catch((e: Error) => e)
+    await reading.promise
+    await time.advance(15_000 + BROWSE_REPLY)
+    let failure = await result
+    equal(
+      failure instanceof Error && failure.message.includes(
+        'kept browse reply deadline expired',
+      ),
+      true,
+    )
+    equal([posts, gets], [1, 1])
+    equal(cancelled, true)
+    equal(time.pending(), 0)
+  }))
+
+test('a selector in a wait step is refused before posting or setting a deadline', () =>
+  inDir(async (dir) => {
+    let time = clock()
+    let sent = false
+    let send: typeof fetch = () => {
+      sent = true
+      return Promise.resolve(answer([end]))
+    }
+    let input = JSON.parse('{"steps":[{"tap":"a"},{"wait":"#invite-email"}]}')
+    let got = await visit(
+      'session',
+      { ...asked, ...input },
+      dir,
+      undefined,
+      send,
+      undefined,
+      time,
+    ).catch((e: Error) => e)
+    equal(got instanceof CallError && got.code, 'arguments')
+    equal(
+      got instanceof Error && got.message,
+      'steps[1].wait takes nonnegative milliseconds.',
+    )
+    equal(sent, false)
+    equal(time.pending(), 0)
   }))
 
 test('a complete result publishes its files while the HTTP body is still open', () =>

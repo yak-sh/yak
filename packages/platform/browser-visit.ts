@@ -704,6 +704,30 @@ export let MOST = RENDER + PREVIEW_STEPS * STEP
 // Allow time for the service binding and serialization outside the visit.
 export let BROWSE_REPLY = OPEN + MOST + READ + RELEASE + 2_500
 
+/** Browse accepts steps as JSON. Check waits before using them in a timer:
+ * a selector (or another non-number) can turn the whole deadline into NaN. */
+export let checkBrowseWaits = (
+  view: Partial<View> | undefined,
+  steps: Step[] | undefined,
+) => {
+  let check = (at: string, ms: number) => {
+    if (!Number.isFinite(ms) || ms < 0) {
+      throw new CallError('arguments', `${at} takes nonnegative milliseconds.`)
+    }
+  }
+  if (view?.wait !== undefined) check('wait', view.wait)
+  if (steps === undefined) return
+  if (!Array.isArray(steps)) {
+    throw new CallError('arguments', 'steps takes an array of browser steps.')
+  }
+  for (let [i, step] of steps.entries()) {
+    if (!step || typeof step != 'object' || Array.isArray(step)) {
+      throw new CallError('arguments', `steps[${i}] takes a browser step.`)
+    }
+    if ('wait' in step) check(`steps[${i}].wait`, step.wait)
+  }
+}
+
 let stepWait = (step: Step) => 'wait' in step ? Math.max(0, step.wait) : 0
 
 export let waiting = (
