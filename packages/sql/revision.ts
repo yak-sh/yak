@@ -49,6 +49,22 @@ let wrapped = new WeakSet<Driver>()
 // another connection's commit, a loaded library, a template, and DDL.
 type Scope = 'schema' | 'catalog' | 'data' | 'descriptors' | 'outside'
 
+// Whether a statement moves a descriptor, an `archetype` row: one on that
+// table's rows, or on the table itself. No reference cascades, so an entity
+// a descriptor names is never deleted under it: erasing a run its writer
+// kept, or any other entity, leaves every descriptor where it was.
+let describes = (s: Stmt): boolean =>
+  s.t == 'insert'
+    ? s.into == 'archetype'
+    : s.t == 'update'
+    ? s.table == 'archetype'
+    : s.t == 'delete'
+    ? s.from == 'archetype'
+    : s.t == 'drop'
+    ? s.kind == 'table' && s.name == 'archetype'
+    : s.t == 'alter table' &&
+      (s.table == 'archetype' || 'rename' in s && s.rename == 'archetype')
+
 let stateOf = (driver: Driver): State => {
   let at = driver.connection ?? driver
   let state = held.get(at)
@@ -79,21 +95,23 @@ export let tracked = <D extends Driver>(driver: D): D => {
   let current = stateOf(driver)
   if (wrapped.has(driver)) return driver
   wrapped.add(driver)
-  let invalidate = () => {
+  // Everything moved, and the descriptors only where `described`: a table
+  // dropped or altered moves its own rows, and `describes` says if theirs.
+  let invalidate = (described = true) => {
     current.schema++
     current.catalog++
     current.data++
-    current.descriptors++
+    if (described) current.descriptors++
     current.outside++
     current.wrote++
   }
-  // Making a table, index, trigger or view moves no table's rows, so the
-  // token of a table named moves only where the statement names it.
-  let created = () => {
+  // Making a table, index, trigger or view moves no table's rows, nor does
+  // dropping anything but a table: the token of a table named moves only
+  // where the statement names it.
+  let reshaped = () => {
     current.schema++
     current.catalog++
     current.data++
-    current.descriptors++
     current.outside++
   }
   let undo = (at: Tokens) => {
@@ -116,11 +134,7 @@ export let tracked = <D extends Driver>(driver: D): D => {
     if (s.t == 'insert') wrote(s.into)
     else if (s.t == 'update') wrote(s.table)
     else if (s.t == 'delete') wrote(s.from)
-    if (
-      s.t == 'insert' && s.into == 'archetype' ||
-      s.t == 'update' && s.table == 'archetype' ||
-      s.t == 'delete' && (s.from == 'archetype' || s.from == 'entity')
-    ) current.descriptors++
+    if (describes(s)) current.descriptors++
     let { scopes } = current
     if (s.t == 'begin' || s.t == 'savepoint') {
       let { schema, catalog, data, descriptors } = current
@@ -141,8 +155,9 @@ export let tracked = <D extends Driver>(driver: D): D => {
     else if (s.t == 'release') {
       let at = scopes.findLastIndex((v) => v.name == s.name)
       if (at >= 0) scopes.splice(at)
-    } else if (s.t.startsWith('create ')) created()
-    else if (s.t == 'alter table' || s.t == 'drop') invalidate()
+    } else if (s.t.startsWith('create ')) reshaped()
+    else if (s.t == 'drop' && s.kind != 'table') reshaped()
+    else if (s.t == 'alter table' || s.t == 'drop') invalidate(false)
     else if (
       s.t == 'insert' && s.into == 'archetype' ||
       s.t == 'delete' && (s.from == 'archetype' || s.from == 'entity') ||

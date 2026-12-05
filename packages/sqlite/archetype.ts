@@ -29,7 +29,7 @@ import {
   val,
 } from '@yaks/sql'
 import { componentTables } from './physical.ts'
-import { descriptor, setsFor } from './catalog.ts'
+import { descriptor, setsFor, standing } from './catalog.ts'
 import { pointerIndex } from './ddl.ts'
 import { catalogue } from '@yaks/sql'
 import { mintSql } from './write.ts'
@@ -442,18 +442,15 @@ export let pointable = (driver: Driver): boolean =>
  * Up to `limit` owners whose pointer says nothing true of them: none at all,
  * or a descriptor naming a table the file no longer holds. Each is a seek on
  * the pointer index ({@link pointable}), so a classified file answers none
- * without reading its spine. Classifying one always moves it out, since what
- * an owner holds names only tables the file holds.
+ * without reading its spine, and the descriptors are those the catalog holds
+ * (./catalog.ts `standing`), read for a plan once. Classifying one always
+ * moves it out, since what an owner holds names only tables the file holds.
  */
 export let strays = (driver: Driver, limit: number): Row[] => {
   let present = new Set(componentTables(driver))
-  let gone = driver.query(select({
-    cols: [col('entity'), col('tables')],
-    from: table('archetype'),
-  })).filter((r) =>
-    descriptor(driver, String(r.tables)).tables.some((t) => !present.has(t))
+  let gone = [...standing(driver)].flatMap(([id, set]) =>
+    set.tables.some((t) => !present.has(t)) ? [id] : []
   )
-    .map((r) => Number(r.entity))
   let some = (which: Expr, n: number) =>
     driver.query({ ...owned(which), limit: lit(n) })
   let rows = some(isNull(col('archetype', 'e')), limit)

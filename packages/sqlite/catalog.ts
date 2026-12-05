@@ -89,12 +89,22 @@ function snapshot(
     ),
   }))
   if (missing.length) throw new Unpointed(missing.map((r) => String(r.eid)))
+  cache.version = v
+  return cache.set = fresh(driver).descriptors!
+}
+
+// The descriptors this connection holds, read again only where one may have
+// moved since (@yaks/sql `revision`).
+let fresh = (driver: Driver) => {
+  let cache = cacheFor(driver)
   let version = revision(driver, 'descriptors')
   if (cache.descriptorVersion != version || !cache.descriptors) {
     // SQLite's data_version hears every peer commit. The table's own clock
     // distinguishes a changed descriptor from an unrelated graph write,
     // without rereading the entire catalog. Schema changes still invalidate
     // it, even when a table or its triggers were replaced outside the graph.
+    // A store owning its file keeps no clock: every statement that could
+    // move a descriptor passes through it, and only those move the revision.
     let clock = driver.file ? tableVersion(driver, 'archetype') : undefined
     let schema = revision(driver, 'schema')
     if (
@@ -117,9 +127,16 @@ function snapshot(
     cache.schemaVersion = schema
     cache.descriptorVersion = version
   }
+  return cache
+}
 
-  cache.version = v
-  return cache.set = cache.descriptors
+/** Every descriptor the file holds, as the set it describes by its entity
+ * id: the very read the catalog keeps (`catalog`), so a look at them all
+ * after an install costs the planner nothing, and none again while no
+ * statement moves one. Unlike a plan's catalog it asks nothing of owners. */
+export let standing = (driver: Driver): Map<number, Archetype> => {
+  let { ids, sets } = fresh(driver)
+  return new Map([...ids!].map(([eid, id]) => [id, sets.get(eid)!]))
 }
 
 /**

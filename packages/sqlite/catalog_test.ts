@@ -5,10 +5,10 @@ import { archetypeDoc, archetypes } from '@yaks/archetype'
 import { graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { catalog } from './catalog.ts'
-import { assertThrows } from '@std/assert'
+import { assert, assertThrows } from '@std/assert'
 import { Unpointed } from './error.ts'
 import { storage } from './mod.ts'
-import { mem, shop, spy } from './testing.ts'
+import { mem, shop, spy, stepping } from './testing.ts'
 
 let vocab = loadVocab([...shop.docs, archetypeDoc])
 test('a warm catalog costs no storage calls until its rows change', () => {
@@ -67,5 +67,66 @@ test('pointer-only changes reuse descriptors and report corrupt owners', () => {
   // the entity holding nothing it is: one new descriptor, read once.
   g.apply([{ entity: { eid: 'unclassified' }, doc: { title: 'Classified' } }])
   equal(match(), before)
+  equal(scans, 1)
+})
+
+// Erasing a run its writer kept (@yaks/graph `book`), raising a component's
+// table and seeding counts move no descriptor, so the next plan reads none,
+// however many the store holds: a Durable Object's directory read its 1,670
+// again after every run an alarm erased (T-5737). A store in memory keeps no
+// table clock, as a Durable Object keeps none.
+let tags = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7']
+let worn = loadVocab([archetypeDoc, {
+  $defs: Object.fromEntries(
+    ['entity', 'run', 'note', ...tags].map((c) => [c, {
+      component: true,
+      type: 'object',
+    }]),
+  ),
+}])
+let planned = (shapes: number) => {
+  let meter = stepping(), store = storage(meter.driver, worn)
+  store.install()
+  let g = graph({ storage: store, vocab: worn, plugins: [archetypes()] })
+  g.apply([{ entity: { eid: 'run' }, run: {} }])
+  g.apply(Array.from({ length: shapes }, (_, i) => ({
+    entity: { eid: `e${i}` },
+    ...Object.fromEntries(tags.map((t, b) => [t, i >> b & 1 ? {} : null])),
+  })))
+  let plan = () => store.rows('.note&!t0')
+  plan()
+  g.book([{ entity: { eid: 'run' }, $delete: true }])
+  g.apply([{ entity: { eid: 'e1' }, note: {} }])
+  store.rows('.count')
+  let at = meter.steps()
+  plan()
+  return meter.steps() - at
+}
+test('a plan reads no descriptor after an erasure, a raised table or a count', () => {
+  let few = planned(2), many = planned(250)
+  assert(many < few + 40, `${few} steps beside 2 shapes, ${many} beside 250`)
+})
+
+// A start whose schema moved looks for owners no descriptor describes truly
+// (./maintenance.ts `prepare`), and reads them as its first plan does: once.
+test('a start looking for strays reads the descriptors its first plan reads', () => {
+  let scans = 0
+  let d = spy(mem(), (s) => {
+    if (s == 'select "entity", "tables" from "archetype"') scans++
+  })
+  let opened = (words: typeof vocab) => {
+    let store = storage(d, words, { deferred: true })
+    store.install()
+    return store
+  }
+  graph({ storage: opened(vocab), vocab, plugins: [archetypes()] }).apply([
+    { entity: { eid: 'one' }, doc: { title: 'One' } },
+    { entity: { eid: 'two' }, doc: {}, product: {} },
+  ])
+  let moved = loadVocab([...vocab.docs, {
+    $defs: { extra: { component: true, type: 'object' } },
+  }])
+  scans = 0
+  equal(opened(moved).read('.doc&!product').map((b) => b.entity.eid), ['one'])
   equal(scans, 1)
 })
