@@ -291,9 +291,12 @@ let SCRIPT = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi
 let AHEAD = /<link\b[^>]*\brel=(["'])(?:modulepreload|prefetch)\1[^>]*>/gi
 let FRAME_SRC = /(<iframe\b[^>]*?\s)src(\s*=)/gi
 
-// This runs at the end of the picture's markup. Its styles are in before
-// this classic script reads the layout.
-let SCROLLING = `(() => {
+/** What sets each pane marked `SCROLL` to where it starts, as source, run
+ * at the end of a page's markup: a picture's, and a page's own, so a pane
+ * that starts at its end (a conversation) paints there rather than at its
+ * top and moved after. Its styles are in before this classic script reads
+ * the layout. */
+export let SCROLLING = `(() => {
   let anchor
   try { anchor = document.getElementById(decodeURIComponent(location.hash.slice(1))) }
   catch { /* a malformed fragment names no target */ }

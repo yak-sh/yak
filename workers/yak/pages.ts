@@ -100,7 +100,7 @@ import type { Domain } from '@yaks/platform/domain-pages'
 import type { Held, SpaceView } from '@yaks/platform/space-pages-view'
 import { importMap } from './page-imports.ts'
 import { type Stage, staged } from '@yaks/web/stage'
-import { BUILD, BUILD_HEADER } from '@yaks/web/picture'
+import { BUILD, BUILD_HEADER, SCROLL, SCROLLING } from '@yaks/web/picture'
 
 export type Kids = ReactNode
 
@@ -217,7 +217,9 @@ ${
 <body${layout ? ` class="${layout}"` : ''}><main class="${
     layouts.map((name) => name + '_Main').join(' ')
   }">${main}`
-  let close = `</main><div id="operator-voice" data-kept></div>${
+  let close = `</main>${
+    main.includes(`${SCROLL}="end"`) ? `<script>${SCROLLING}</script>` : ''
+  }<div id="operator-voice" data-kept></div>${
     framed ? markup(h(EntityPopup, null)) + markup(h(LightboxShell, null)) : ''
   }${
     dates ? `<script type="module" src="${module('_dates.js')}"></script>` : ''
