@@ -323,7 +323,7 @@ export let mountPanel = (
       unread = false
     }
     post('unread', { unread })
-    empty.hidden = !!box.querySelector('.Transcript_Lines')?.children.length
+    empty.hidden = !!box.querySelector('.Transcript:not([data-empty])')
     dates(doc)
   }
   let take = 0, standing = panel.standing, changed: string[] = []

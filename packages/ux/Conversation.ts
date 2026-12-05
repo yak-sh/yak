@@ -321,7 +321,9 @@ export let fit = (doc: Document): () => void => {
 }
 
 /** The lines, the newest last, with what it is doing now under them;
- * `Conversation.Box` is where a person writes to it. */
+ * `Conversation.Box` is where a person writes to it. Showing nothing at all,
+ * no line, no way to earlier ones and nothing going on, it is marked
+ * `data-empty`, for its owner's empty state. */
 export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   Box: (p: BoxProps) => JSX.Element
 } = Object.assign((
@@ -589,7 +591,17 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     { value: { state, onChange } },
     h(
       Transcript,
-      { ...rest, elRef: root },
+      {
+        ...rest,
+        elRef: root,
+        // Nothing drawn, nothing earlier to bring and nothing going on: its
+        // owner's empty state shows only then.
+        'data-empty':
+          drawn.lines.length || drawn.hidden || more || now != null ||
+            activity.length
+            ? undefined
+            : '',
+      },
       drawn.hidden || more
         ? h(
           Button,

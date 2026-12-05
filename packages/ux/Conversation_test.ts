@@ -15,6 +15,7 @@ import { parseHTML } from 'linkedom'
 import {
   Conversation,
   conversationAt,
+  type ConversationProps,
   conversed,
   conversingOf,
   Disclosure,
@@ -224,6 +225,29 @@ test('it draws the last lines it takes and counts the earlier ones', () => {
   equal(shown(some, 2).lines.map((l) => l.id), ['l3', 'l4'])
   equal(shown(some, 2, 7).hidden, 10)
   equal(shown(some).hidden, 0)
+})
+
+test('it is marked empty only while it shows no line, no earlier ones and nothing going on', () => {
+  let empty = (props: Partial<ConversationProps>) =>
+    renderToString(
+      h(Conversation, {
+        e: { entity: { eid: 'c' } },
+        onChange: () => {},
+        lines: [],
+        ...props,
+      }),
+    ).includes('data-empty')
+  equal(
+    [
+      {},
+      { lines: lines(1) },
+      { earlier: 3 },
+      { more: true },
+      { now: 'Thinking…' },
+      { lines: [{ ...lines(1)[0], transient: true }] },
+    ].map(empty),
+    [true, false, false, false, false, false],
+  )
 })
 
 test('it stays at the newest as lines arrive, until the reader scrolls up', () => {
