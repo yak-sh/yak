@@ -435,10 +435,12 @@ await routingGraph.apply([
     space: { slug: 'trashed-home', store: 'trashed-home' },
   },
   { entity: { eid: 's4' }, space: { slug: 'binned', store: 'binned' } },
-  ...['a5', 'a6', 'a7'].map((eid, n) => ({
-    entity: { eid },
-    app: { space: 's4', slug: ['live', 'old', 'kept'][n], access: 'public' },
-    ...(n ? { trashed: { at: '2026-12-01T00:00:00Z' } } : {}),
+  // An app in the trash has left its address and keeps it in `former`, as
+  // erase.ts `trash` writes it.
+  ...['live', 'old', 'kept'].map((slug, n) => ({
+    entity: { eid: `a${n + 5}` },
+    app: { space: 's4', access: 'public', ...(n ? {} : { slug }) },
+    ...(n ? { trashed: { at: '2026-12-01T00:00:00Z' }, former: { slug } } : {}),
   })),
   ...[
     ['a1', 's1', 'recipes'],
@@ -504,17 +506,18 @@ for (
 
 // Beside a named app, a page reads the apps out of the trash and the
 // address's own wherever it is: a space's trash only grows, and every call
-// into the space reads its page.
+// into the space reads its page. One in the trash has left the address, so
+// it is in the roster, for the refusal to name, but lives at no address.
 for (
-  let [slug, roster] of [
-    ['live', ['a5']],
-    ['kept', ['a5', 'a7']],
+  let [slug, roster, app] of [
+    ['live', ['a5'], 'a5'],
+    ['kept', ['a5', 'a7'], undefined],
   ] as const
 ) {
   test(`directory page: every app beside ${slug} leaves the trash out`, async () => {
     let page = await routingDir.page('binned', slug, undefined, false, true)
     assertEquals(page.roster?.map((a) => a.eid).sort(), [...roster])
-    assertEquals(page.app?.slug, slug)
+    assertEquals(page.app?.eid, app)
   })
 }
 

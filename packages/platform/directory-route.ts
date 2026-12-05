@@ -80,10 +80,13 @@ export let pageLine = (
 ): Built => {
   let at = line`.app.space.space.slug=${slug}`
   let address = line`(${sub(at)}&.app.slug=${app ?? ''})`
+  // An app in the trash has left its address and keeps it as `former.slug`
+  // (erase.ts `trash`).
+  let binned = line`(${sub(at)}&.trashed&.former.slug=${app ?? ''})`
   // Every app of the bare address; beside a named one, those out of the
   // trash, and the address's own wherever it is (directory.ts `page`).
   let which = every
-    ? app ? line`((${sub(at)}&!trashed)|${sub(address)})` : at
+    ? app ? line`((${sub(at)}&!trashed)|${sub(address)}|${sub(binned)})` : at
     : line`(${sub(address)}|(${sub(at)}&.home))`
   return line`(.space.slug=${slug}&${sub(SPACE_ABOUT)})|(${sub(which)}&${
     sub(ABOUT)
