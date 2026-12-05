@@ -17,7 +17,7 @@ import { parse } from 'es-module-lexer/js'
 import { isBuiltin } from 'node:module'
 import { posix } from 'node:path'
 import { bundle, type Options, packaged, Stopped } from './bundle.ts'
-import { REPLACED } from './container.ts'
+import { REPLACED, UNKNOWN } from './container.ts'
 import { packageOf, relative, resolved, twins } from './graph.ts'
 import { lockfile, type Pins, pins, reached, split, wanted } from './lock.ts'
 import * as npm from './npm.ts'
@@ -545,6 +545,9 @@ async (req) => {
   let job = await req.json() as Job | PackageJob | PackJob
   if ('package' in job) return await packageAnswer(job, shelves)
   if ('pack' in job) return await packAnswer(job)
+  if (!('ask' in job)) {
+    return new Response('the compiler knows no such job', { status: UNKNOWN })
+  }
   let { ask, catalog, origin, shared } = job
   let parsed = performance.now() - began
   try {

@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { serving, Stopped } from './compile.ts'
-import { KILLED, REPLACED } from './container.ts'
+import { KILLED, REPLACED, UNKNOWN } from './container.ts'
 import { forwarded } from './forward.ts'
 
 test('compiler jobs carry the kernel catalog and preserve container answers', async () => {
@@ -113,6 +113,18 @@ test('a lost esbuild subprocess retries without diagnosing a memory limit', asyn
   equal(tries, [false, true])
   equal(answer.status, REPLACED)
   equal(await answer.text(), "esbuild's process ended while building __pack.js")
+})
+
+test('a job the compiler does not know is answered as unknown, never compiled', async () => {
+  let compiled = 0
+  let serve = serving(() => (compiled++, Promise.reject(new Error('compiled'))))
+  let answer = await serve(
+    new Request('http://compiler/', {
+      method: 'POST',
+      body: JSON.stringify({ later: {} }),
+    }),
+  )
+  equal([answer.status, compiled], [UNKNOWN, 0])
 })
 
 test('unrelated compiler failures are returned without replaying the job', async () => {

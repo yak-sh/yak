@@ -30,7 +30,6 @@ import type { Assets } from '@yaks/platform/fingerprint'
 import { keptPack, packKey, pagePacks, Unpacked } from '@yaks/platform/packs'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
-import type { Packed } from '@yaks/esbuild/pack'
 import { type KeptPackage, Unexported } from '@yaks/esbuild/file'
 import {
   bareIn,
@@ -44,7 +43,7 @@ import {
   serverModules as uploaded,
   subpathsOf,
 } from '@yaks/platform/hashed'
-import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
+import { KILLED, REPLACED, UNKNOWN } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
 import { ESM, type Module } from './dispatch.ts'
 import type { Env } from './env.ts'
@@ -372,6 +371,12 @@ export let compiling = (env: Env): Modules => ({
     // The same modules never pack: the compiler says why, and no page asks
     // again.
     if (r.status == 422) throw new Unpacked(await r.text())
+    // A container older than this kernel, while a deploy rolls containers
+    // out: the page loads its modules and asks again.
+    if (r.status == UNKNOWN) {
+      await r.body?.cancel()
+      throw new Unready()
+    }
     if (!r.ok) {
       throw new Error(
         `yak-esbuild ${r.status} packing ${pack.roots.join(', ')}: ${
@@ -379,15 +384,7 @@ export let compiling = (env: Env): Modules => ({
         }`,
       )
     }
-    // A container older than this kernel reads a pack job as a compile.
-    let packed: Partial<Packed> | null = await r.json()
-    if (!packed?.files || !packed.entries || !packed.links) {
-      throw new Error(
-        `yak-esbuild answered no pack for ${pack.roots.join(', ')}: its ` +
-          'container is older than the kernel asking',
-      )
-    }
-    return packed as Packed
+    return await r.json()
   },
   origin: url(env),
 })
@@ -415,8 +412,14 @@ export let pagePack = (
     })
     : Promise.resolve(null)
 
+// A compiler that cannot pack yet (`UNKNOWN`).
+class Unready extends Error {
+  override name = 'Unready'
+}
+
 /** The pack of a page's modules, made now unless one is kept: what a page
- * another Worker answers asks for (facets/kernel-worker.ts `Site.pack`). */
+ * another Worker answers asks for (facets/kernel-worker.ts `Site.pack`).
+ * Null while the compiler cannot pack yet, and the page asks again. */
 export let packed = async (
   env: Env,
   roots: string[],
@@ -424,7 +427,10 @@ export let packed = async (
 ): Promise<Packing | null> => {
   let modules = compiling(env)
   return await keptPack(modules, await packKey(roots, assets)) ??
-    await packFor(modules, roots, assets)
+    await packFor(modules, roots, assets).catch((e) => {
+      if (e instanceof Unready) return null
+      throw e
+    })
 }
 
 /** A package version's entries, compiled once for the platform by the

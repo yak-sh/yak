@@ -191,7 +191,10 @@ channel gives no exit reason, so `compile` throws `Stopped` and the next build
 starts esbuild again. The container relay returns 507 if it observes the
 container exit after a SIGKILL. yaks.app replays either interruption once on
 another container with the same ask and catalog. If both runs are interrupted
-and the final response is 503, a release remake stays queued for another try.
+and the final response is 503, a release remake stays queued for another try. A
+job the server knows no shape of is answered 501 (`UNKNOWN`), never compiled: a
+container rolls out after the host that posts a new kind of job, and yaks.app's
+page packs ask again rather than fail.
 
 A host opts into shared browser modules with `shared: true` once it can store
 and serve `Answer.shared`. Jobs omitting this flag return fully bundled pages

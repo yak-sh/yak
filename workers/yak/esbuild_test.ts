@@ -27,11 +27,13 @@ import { unheard } from '@yaks/graph/errors'
 import * as ui from '@yaks/ui/ui'
 import type { Catalog } from '../../packages/esbuild/platform.ts'
 import { unexported } from '../../packages/esbuild/shared.ts'
+import { UNKNOWN } from '../../packages/esbuild/container.ts'
 import * as apps from './apps.ts'
 import {
   compiling,
   hashedModules,
   packageEntries,
+  packed,
   pagePack,
   writeResources,
 } from './esbuild.ts'
@@ -1678,7 +1680,8 @@ let packing = async (name: string, answer: () => Response) => {
     }) as typeof put
   })
   let page = () => pagePack(p.env, ['main.ts'], assets)
-  return { jobs, kept, page }
+  let now = () => packed(p.env, ['main.ts'], assets)
+  return { jobs, kept, page, now }
 }
 
 test('a page loads its modules until its pack is kept, made once behind it', async () => {
@@ -1698,6 +1701,15 @@ test('a page loads its modules until its pack is kept, made once behind it', asy
     roots: ['main.ts'],
     modules: { 'main.ts': 'export {}' },
   }])
+})
+
+test('a compiler older than the kernel keeps no record, and the page asks again', async () => {
+  let { jobs, now } = await packing(
+    'f'.repeat(64),
+    () => new Response('the compiler knows no such job', { status: UNKNOWN }),
+  )
+  assertEquals([await now(), await now()], [null, null])
+  assertEquals(jobs.length, 2)
 })
 
 test('modules the compiler will not pack are kept as refused, and never asked again', async () => {

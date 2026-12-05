@@ -4,6 +4,9 @@ import { timed } from './timing.ts'
 export let REPLACED = 503
 /** The runtime observed the container exit after a SIGKILL. */
 export let KILLED = 507
+/** The container knows no such job: its image is older than the host
+ * asking, as while a deploy rolls containers out after the host. */
+export let UNKNOWN = 501
 let WARM = 120_000
 let PORT = 8080
 let READY = 20_000
