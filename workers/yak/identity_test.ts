@@ -38,7 +38,7 @@ import {
 } from './probe.ts'
 import { COOKIE, cookieValue, verify } from './lib/token.ts'
 import { SENDS } from './signin.ts'
-import { NO_MAILBOX, NOT_EMAIL } from './identity.ts'
+import { NO_MAIL, NO_MAILBOX, NOT_EMAIL } from './identity.ts'
 import { ours } from './asking.ts'
 import { chatPath, dashboardPath, managePath } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
@@ -1029,6 +1029,34 @@ test("a provider's refusal of the address is said on the card, not reported", as
     equal(
       k.reported.filter((r) => JSON.stringify(r).includes('Undeliverable')),
       [],
+    )
+  } finally {
+    await k.stop()
+  }
+})
+
+// Whether a letter can leave may wait on the platform's own keys, which an
+// isolate's first ask reads for seconds, so the card never asks it: a deploy
+// with no sender answers the card at once, mints no code, and says at the
+// card's end that the letter never left.
+test('a deploy with no sender says so at the end of the card', async () => {
+  let env: Record<string, unknown> = {}
+  let k = await fresh({}, (e) => env = e as never)
+  Object.assign(env, { MAIL_DEV: '0', MAIL_VIA: 'resend' })
+  try {
+    let email = `${unique('nosender')}@yaks.app`
+    let card = await form(k, '/login', { email })
+    let page = card.body!.pipeThrough(new TextDecoderStream()).getReader()
+    let first = (await page.read()).value!
+    let rest = ''
+    for (let part; !(part = await page.read()).done;) rest += part.value
+    equal(
+      [
+        card.status,
+        /name="code"/.test(first),
+        (first + rest).includes(NO_MAIL),
+      ],
+      [200, true, true],
     )
   } finally {
     await k.stop()

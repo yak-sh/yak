@@ -870,8 +870,9 @@ export let met = async (env: Env, email: string) => {
 // texting campaign is approved) or the provider's refusal of the address
 // itself, which is the person's to fix; and answered, why it never left and
 // whether we were told, for the card that said it was sent to say
-// (signin-pages.ts `askCode`). A write that fails is reported, and nothing
-// was sent to say anything about. Answers null for a letter that left, one
+// (signin-pages.ts `askCode`). A deploy with no sender says so the same way.
+// A write that fails is reported, and nothing was sent to say anything
+// about. Answers null for a letter that left, one
 // still waiting on the mail when the card stops asking, or one never sent
 // because the address had had its letters, which the card says nothing
 // about.
@@ -890,6 +891,13 @@ let send = async (
   let text = texted(address)
   let kept = false
   try {
+    // A deploy that cannot post a letter says so in one sentence, the way
+    // sell.ts answers for a missing secret, rather than minting a code nobody
+    // can receive. Asked here, behind the card, because the sender may be a
+    // key of the platform's own (platform-keys.ts), which an isolate's first
+    // ask waits seconds to read; and before `lodge`, so the address spends
+    // none of its hour's letters (signin.ts sends) on it.
+    if (!text && !(await mailable(env))) return { why: NO_MAIL, told: false }
     let session = browserOf(req, env.SESSION_SECRET, env)
     let letters = text ? [] : await Promise.all([
       onceLink(secret(env), {
@@ -1809,14 +1817,6 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
         why: texts ? NOT_ADDRESS : NOT_EMAIL,
         status: 400,
       })
-    }
-    // A deploy that cannot post a letter says so in one sentence, the way
-    // sell.ts answers for a missing secret, rather than minting a code nobody
-    // can receive and breaking on the send. Asked before `mint`, so the
-    // address spends none of its hour's letters (signin.ts sends) on it; and
-    // the same card for every address, which is all this door ever tells.
-    if (!text && !(await mailable(env))) {
-      return signCard(env, { q, back, why: NO_MAIL, status: 503 })
     }
     // Each wait a named stage on the answer's `Server-Timing` (timing.ts),
     // with its store hops and waits, as spending the code has: this is the
