@@ -1,6 +1,6 @@
 // A person's seat reads are proportional to the seats they ask for.
 import { equal, ok, test } from '@yaks/testing'
-import { graph } from '@yaks/graph'
+import { type Bundle, graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
@@ -13,7 +13,7 @@ let ME = id(9, 0)
 
 // `n` spaces, each owned by its own person, `seated` of them with a seat of
 // ME's, and ME owning the first.
-let directory = async (n: number, seated: number) => {
+let directory = async (n: number, seated: number, more: Bundle[] = []) => {
   let { driver, steps } = stepping()
   let store = storage(driver, vocab)
   store.install()
@@ -43,7 +43,7 @@ let directory = async (n: number, seated: number) => {
           },
         }]
         : [],
-    ]).flat(),
+    ]).flat<Bundle[][]>().concat(more),
     { trusted: true },
   )
   driver.query({ t: 'analyze' })
@@ -82,6 +82,27 @@ test("a person's seats of one role are read from those seats", async () => {
   equal([seen(a.got), seen(b.got)], [['s0:owner'], ['s0:owner']])
   equal(all.got.length, 400)
   ok(b.steps * 5 < all.steps, `${b.steps} of ${all.steps} steps`)
+})
+
+test("a person's reach reads their spaces' live apps, not their trash", async () => {
+  // ME's space s0 with three live apps and `trashed` more in its trash.
+  let reach = async (trashed: number) => {
+    let apps = Array.from({ length: 3 + trashed }, (_, i) => ({
+      entity: { eid: id(4, i) },
+      app: { space: id(0, 0), slug: `a${i}`, access: 'private', version: 1 },
+      ...i >= 3 ? { trashed: { at: '2026-12-05T00:00:00Z' } } : {},
+    }))
+    let { dir, cost } = await directory(4, 1, apps)
+    return await cost(() => dir.reachable(ME))
+  }
+  let clean = await reach(0), kept = await reach(300)
+  for (let { got } of [clean, kept]) {
+    equal(got.map((r) => r.app.slug).sort(), ['a0', 'a1', 'a2'])
+  }
+  // A trashed app costs the test that finds it trashed, never its whole row:
+  // read and dropped, each cost about 115 steps.
+  let each = (kept.steps - clean.steps) / 300
+  ok(each < 40, `${clean.steps} -> ${kept.steps} steps, ${each} a trashed app`)
 })
 
 test('every seat of a person is read in proportion to those seats', async () => {

@@ -397,8 +397,7 @@ export let narrowed = (
     let role = await ownRole(space, person)
     if (!role) return []
     let sat = theirs.filter((r) => r.space.eid == space.eid).map((r) => r.app)
-    return (sat.length ? sat : await dir.apps([space]))
-      .filter((app) => !app.trashed)
+    return (sat.length ? sat : await dir.live([space]))
       .map((app) => ({ space, app, role }))
   }
   // The apps of each space that let the holder in, with the role it gave. A
@@ -406,19 +405,18 @@ export let narrowed = (
   // has already read (an Operator's step asks it with the space, operator.ts
   // `working`), an administrative one's too: the role is the one given, and
   // the apps are the space's. The rest are asked together, in one round trip,
-  // unless the request already read them (directory.ts `apps`).
+  // unless the request already read them (directory.ts `live`).
   let reachBeyond = async (person: string) => {
     let { all } = await letting
     if (!all.length) return []
     let theirs = await dir.reachable(person)
     let sat = new Set(theirs.map((r) => r.space.eid))
     let asked = all.filter((r) => !sat.has(r.space.eid))
-    let apps = asked.length ? await dir.apps(asked.map((r) => r.space)) : []
+    let apps = asked.length ? await dir.live(asked.map((r) => r.space)) : []
     return all.flatMap((r) =>
       (sat.has(r.space.eid)
         ? theirs.filter((t) => t.space.eid == r.space.eid).map((t) => t.app)
         : apps.filter((app) => app.space == r.space.eid))
-        .filter((app) => !app.trashed)
         .map((app) => ({ space: r.space, app, role: r.role }))
     )
   }

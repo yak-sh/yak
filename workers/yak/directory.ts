@@ -2942,12 +2942,16 @@ export let directory = (
 // where the request stood in its directory writes then (hops.ts `wrote`): it
 // answers until the request writes there. `apps` is every app of each space a
 // page named whole (`page` with `every`) or an Operator reaches (`reaches`),
-// by the space's eid, so a request asks a space's apps once. `invited` is the
+// by the space's eid, so a request asks a space's apps once. `live` is the
+// apps out of the trash of each space a person sits in (`reachable`), which
+// reads none of a trash that only grows. `invited` is the
 // invitations standing for the person a page asked about, by the space or app
 // each is to, so `invite` asks nothing more of them; a space or app the read
 // held with no invitation to it is known to have none.
+type Kept = Map<string, { at: number; apps: App[] }>
 type Found = {
-  apps: Map<string, { at: number; apps: App[] }>
+  apps: Kept
+  live: Kept
   invited?: {
     at: number
     person: string
@@ -2959,17 +2963,23 @@ let found = () => {
   let tally = ambient()
   if (!tally) return undefined
   let held = requests.get(tally)
-  if (!held) requests.set(tally, held = { apps: new Map() })
+  if (!held) requests.set(tally, held = { apps: new Map(), live: new Map() })
   return held
 }
 
 // The apps a read found of each of `spaces`, kept for this request's `apps`
-// of them, as of where it stood in its directory writes before reading.
-let keep = (spaces: Iterable<string>, apps: App[], since?: number) => {
+// of them (or its `live` ones), as of where it stood in its directory writes
+// before reading.
+let keep = (
+  spaces: Iterable<string>,
+  apps: App[],
+  since?: number,
+  into: 'apps' | 'live' = 'apps',
+) => {
   let mine = found()
   if (!mine || since == null) return
   for (let space of spaces) {
-    mine.apps.set(space, {
+    mine[into].set(space, {
       at: since,
       apps: apps.filter((app) => app.space == space),
     })
@@ -3985,9 +3995,26 @@ export let directoryRows = (rows: {
     },
     // The space's apps out of the trash, oldest first: what its standing
     // counts (unseen.ts `ceiling`), without the trash, which only grows.
-    live: async (space: Pick<Space, 'eid'>): Promise<App[]> =>
-      (await query(line`.app.space=${space.eid}&!trashed&${sub(ABOUT)}`))
-        .map(appOf),
+    // Of several spaces, one read, as `apps` reads them; a space this request
+    // already read is answered from that read.
+    live: async (
+      space: Pick<Space, 'eid'> | Pick<Space, 'eid'>[],
+    ): Promise<App[]> => {
+      let eids = [space].flat().map((s) => s.eid)
+      if (!eids.length) return []
+      let mine = found(), at = wrote(META_STORE)
+      let read = eids.map((eid) => {
+        let live = mine?.live.get(eid), all = mine?.apps.get(eid)
+        return live && live.at === at
+          ? live.apps
+          : all && all.at === at
+          ? all.apps.filter((app) => !app.trashed)
+          : undefined
+      })
+      if (read.every((r) => r)) return structuredClone(read.flat() as App[])
+      return (await query(line`.app.space=${eids}&!trashed&${sub(ABOUT)}`))
+        .map(appOf)
+    },
     // The space that pays as this customer of the payment provider
     // (billing.ts). It is how a
     // subscription event is attributed when its metadata does not say — a
@@ -5474,12 +5501,14 @@ export let directoryRows = (rows: {
         : appsOfSeats
       let since = wrote(META_STORE)
       // Each row with the parts `spaceOf` and `appOf` read, and no others:
-      // an app's whole row is much more than the reach says of it.
+      // an app's whole row is much more than the reach says of it. No app in
+      // the trash is reached, and a space's trash only grows, so none is read
+      // whole to be dropped.
       let rows = await query(chain([
         line`(.member.person=${person})`,
         withGrants ? line`|(.grant.person=${person})` : NONE,
         line`|(.space&(${sub(spacesIn)})&${sub(SPACE_ABOUT)})`,
-        line`|(.app&(${sub(appsIn)})&${sub(ABOUT)})`,
+        line`|(.app&(${sub(appsIn)})&!trashed&${sub(ABOUT)})`,
       ]))
       let spaces = new Map(
         rows.filter((r) => r.space).map((r) => [r.entity.eid, spaceOf(r)]),
@@ -5491,13 +5520,13 @@ export let directoryRows = (rows: {
       )
       let apps = rows.filter((r) => r.app).map(appOf)
       let grants = grantNames(rows)
-      // Every app of each space they sit in, the platform's and an empty one
-      // too, is what this request's `apps` of those spaces asks.
-      keep(roles.keys(), apps, since)
+      // Every live app of each space they sit in, the platform's and an empty
+      // one too, is what this request's `live` of those spaces asks.
+      keep(roles.keys(), apps, since, 'live')
       return [...spaces.values()].flatMap((space) => {
         if (platformSpace(space) || space.trashed) return []
         let seat = roles.get(space.eid)
-        return apps.filter((app) => app.space == space.eid && !app.trashed)
+        return apps.filter((app) => app.space == space.eid)
           .flatMap((app) => {
             let { role, guest } = appStanding(seat, grants.get(app.eid))
             return role ? [{ space, app, role, ...guest ? { guest } : {} }] : []
