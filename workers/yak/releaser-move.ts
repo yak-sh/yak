@@ -54,6 +54,7 @@ export let releaserMove = (
 export let releaserRule: Rule = {
   mark: 'yak/store/releaser/1',
   stores: [PLATFORM_STORE],
+  live: 'all',
   find:
     line`(.deploy&.created.by.person)|(.switched.by.person)|(.app&.last_deploy.by.person)&.fields=entity.eid,created.by,created.via,switched.by,switched.via,last_deploy.by,last_deploy.via`,
   move: releaserMove,
