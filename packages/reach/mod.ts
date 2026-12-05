@@ -627,6 +627,30 @@ let selectionOf = (clauses: Clause[], rides: Clause[] = []): Selection => {
 let selectors = (clauses: Clause[]) =>
   selectionOf(clauses.filter((c) => !directive(c) || c.kind == 'near'))
 
+// The eids a line's top-level `.entity.eid=` names, when it names them.
+let eidsIn = (line: string): string[] | undefined => {
+  let clauses: Clause[]
+  try {
+    clauses = parse(bareLine(line)).clauses
+  } catch {
+    return
+  }
+  for (let c of clauses) {
+    if (
+      c.kind != 'pred' || c.op != '=' || c.path.join('.') != 'entity.eid'
+    ) continue
+    let v = c.value as {
+      kind: string
+      raw?: string
+      items?: { raw?: string }[]
+    }
+    let raws = v.kind == 'list' ? (v.items ?? []).map((i) => i.raw) : [v.raw]
+    if (raws.every((r): r is string => typeof r == 'string' && r != '')) {
+      return [...new Set(raws)]
+    }
+  }
+}
+
 let intersect = ([first, ...rest]: string[][]): string[] =>
   rest.reduce((kept, set) => {
     let have = new Set(set)
@@ -1063,9 +1087,24 @@ export let reach = (words: Words): Reach => {
     members: Member[],
     line: string,
     live = false,
+    narrowed = false,
   ): Promise<unknown> => {
     if (members.length == 1) return await members[0].read(line, { live })
     let or = disjunction(line)
+    // A line that names its eids selects nothing from a member holding none
+    // of them, so it is read from the members `homes` says hold them (asked
+    // by eid, and noted for the next read) rather than from every member,
+    // most of which would start cold to search for nothing.
+    let ids = !or && !narrowed ? eidsIn(line) : undefined
+    if (ids) {
+      let heard = await heardOf(members, ids, undefined, live)
+      let holding = new Set(
+        heard.filter((h) => h.bundles.length).map((h) => h.at),
+      )
+      let kept = members.filter((m) => holding.has(m.at))
+      if (!kept.length) return aggOf(line) == 'count' ? { count: 0 } : []
+      return await read(kept, line, live, true)
+    }
     let shaped = or ? stringify(or) : line
     let agg = aggOf(shaped)
     if (agg && agg != 'count') {

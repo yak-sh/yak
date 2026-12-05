@@ -419,3 +419,22 @@ test('a read by eid asks only the members it was last found in', async () => {
   assertEquals(lent.loan, { to: 'Bo' })
   assertEquals(asked.sort(), ['me/books', 'me/loans'])
 })
+
+test('a query naming eids is read from the members that hold them', async () => {
+  let { fan, books, loans } = await setup()
+  let asked: string[] = []
+  let counted = (m: Member): Member => ({
+    ...m,
+    read: (line, opts) => (asked.push(m.at), m.read(line, opts)),
+  })
+  let idle = member('me/idle', { $defs: {} })
+  let all = [counted(books), counted(loans), counted(idle)]
+  let got = await fan.read(all, '.entity.eid=emma&.book') as Bundle[]
+  assertEquals(got.map((b) => b.book), [{ pages: 300 }])
+  asked = []
+  let again = await fan.read(all, '.entity.eid=emma&.book') as Bundle[]
+  assertEquals(again.map((b) => b.book), [{ pages: 300 }])
+  assertEquals([...new Set(asked)], ['me/books'])
+  assertEquals(await fan.read(all, '.entity.eid=wild&.book'), [])
+  assertEquals(await fan.read(all, '.entity.eid=wild&.count'), { count: 0 })
+})
