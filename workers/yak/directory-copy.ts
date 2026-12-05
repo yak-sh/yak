@@ -240,7 +240,7 @@ export class Unfenced extends Error {
 // or its isolate went with a deploy between `begin` and `finish`. A copy
 // that restarts stands fenced at a revision no write holds, above any it
 // granted (serving-copy.ts `LEASE`). `mend` lowers the copy's fence, at the
-// revision the directory has committed, while no write of this isolate holds
+// revision the directory has committed, while no write of this object holds
 // a fence: one that does may still commit above that revision, and lowers or
 // mends the fence itself when it ends. A write that fails mends as it leaves, and a signed
 // read whose answer the copy refuses at a revision it still fences asks the
@@ -265,98 +265,122 @@ export class Unfenced extends Error {
 // pass its turn or lower its fence: the turn passes on once it has gone
 // unclaimed or been held for seconds (`turns`), and a turn gone so holds
 // no fence `mend` must spare.
-let raising = new Set<Turn>()
-let held = new Map<number, { turn: Turn; activity?: FenceActivity }>()
-// No writer wakes another: each takes its turn on its own clock (@yaks/fp
-// `turns`), and reads the committed revision from storage in its own request
-// before asking the copy for a fence.
-let nextTurn = turns<FenceActivity>()
-let writing = () => {
-  for (let turn of raising) if (!turn.gone()) return true
-  for (let { turn } of held.values()) if (!turn.gone()) return true
-  return false
+//
+// The turns and fences belong to the directory object, never the isolate
+// (`fenceTurns`). The runtime can reset an object and start the next one in the
+// same isolate, as a deploy updating objects to new code does: a write of the
+// reset object never comes back, and a turn it held in module state held
+// every write of the next object for `turns`' five seconds, and kept `mend`
+// from lowering the fence it left (bug 73244693, 2026-12-05 11:08 UTC).
+
+/** One directory object's fenced writes: `fenced` takes a turn and a fence
+ * for a write, `released` ends one at its commit, and `mend` lowers a fence
+ * no write of this object holds. */
+export type FenceTurns = {
+  fenced<T>(
+    copy: ServingCopyDoor,
+    write: (revision: number) => T | Promise<T>,
+    committed: () => number,
+    clock?: Clock,
+    options?: { tries?: number; activity?: FenceActivity; waits?: FenceWaits },
+  ): Promise<T>
+  released(revision: number): void
+  mend(copy: ServingCopyDoor, committed: () => number): Promise<void>
 }
 
-/** The directory committed a write under this fence: it holds it no longer,
- * and the next write takes its turn. */
-export let released = (revision: number) => {
-  let owner = held.get(revision)
-  owner?.activity?.end()
-  owner?.turn.end()
-  held.delete(revision)
-}
-
-/** Lower an orphaned fence, if there is one. Never throws: a copy that cannot
- * answer is mended by the next read that finds the fence. */
-export let mend = async (copy: ServingCopyDoor, committed: () => number) => {
-  try {
-    if (writing()) return
-    let revision = await copy.revision?.()
-    if (revision == null || writing()) return
-    await copy.settle?.(revision, committed())
-  } catch (e) {
-    if (!moving(e)) defect(e, { request: 'serving fence mend' })
+/** The fences of one directory object, made with it. */
+export let fenceTurns = (): FenceTurns => {
+  let raising = new Set<Turn>()
+  let held = new Map<number, { turn: Turn; activity?: FenceActivity }>()
+  // No writer wakes another: each takes its turn on its own clock (@yaks/fp
+  // `turns`), and reads the committed revision from storage in its own
+  // request before asking the copy for a fence.
+  let nextTurn = turns<FenceActivity>()
+  let writing = () => {
+    for (let turn of raising) if (!turn.gone()) return true
+    for (let { turn } of held.values()) if (!turn.gone()) return true
+    return false
   }
-}
 
-export let fenced = async <T>(
-  copy: ServingCopyDoor,
-  write: (revision: number) => T | Promise<T>,
-  committed: () => number,
-  clock: Clock = system,
-  { tries = 4, activity, waits }: {
-    tries?: number
-    activity?: FenceActivity
-    waits?: FenceWaits
-  } = {},
-): Promise<T> => {
-  let wait = jittered(clock)
-  let failed = true
-  let watching = waits?.observe()
-  let turn = nextTurn(activity, watching?.behind)
-  try {
+  // The directory committed a write under this fence: it holds it no longer,
+  // and the next write takes its turn.
+  let released = (revision: number) => {
+    let owner = held.get(revision)
+    owner?.activity?.end()
+    owner?.turn.end()
+    held.delete(revision)
+  }
+
+  // Lower an orphaned fence, if there is one. Never throws: a copy that
+  // cannot answer is mended by the next read that finds the fence.
+  let mend = async (copy: ServingCopyDoor, committed: () => number) => {
     try {
-      await elapsed('fence_turn_wait', () => turn.ready)
-    } finally {
-      watching?.end()
+      if (writing()) return
+      let revision = await copy.revision?.()
+      if (revision == null || writing()) return
+      await copy.settle?.(revision, committed())
+    } catch (e) {
+      if (!moving(e)) defect(e, { request: 'serving fence mend' })
     }
-    for (;; tries--) {
-      raising.add(turn)
-      activity?.step('copy begin')
-      let revision: number
-      try {
-        revision = await retried(
-          () => copy.begin(committed()),
-          true,
-          moving,
-          wait,
-        )
-        held.set(revision, { turn, activity })
-      } finally {
-        raising.delete(turn)
-      }
-      let out: T
-      try {
-        out = await write(revision)
-      } catch (e) {
-        if (!(e instanceof Unfenced) || tries <= 1) throw e
-        continue
-      } finally {
-        // A write that lost keeps its turn for its next try.
-        held.delete(revision)
-      }
-      failed = false
-      // The fence is lowered after the write is answered: a stalled read
-      // waits on the directory meanwhile, and a read of the committed
-      // revision lowers it as well (serving-copy.ts `publish`).
-      background(apart(() => lower(copy, revision, committed, wait)))
-      return out
-    }
-  } finally {
-    activity?.end()
-    turn.end()
-    if (failed) await mend(copy, committed)
   }
+
+  let fenced: FenceTurns['fenced'] = async (
+    copy,
+    write,
+    committed,
+    clock = system,
+    { tries = 4, activity, waits } = {},
+  ) => {
+    let wait = jittered(clock)
+    let failed = true
+    let watching = waits?.observe()
+    let turn = nextTurn(activity, watching?.behind)
+    try {
+      try {
+        await elapsed('fence_turn_wait', () => turn.ready)
+      } finally {
+        watching?.end()
+      }
+      for (;; tries--) {
+        raising.add(turn)
+        activity?.step('copy begin')
+        let revision: number
+        try {
+          revision = await retried(
+            () => copy.begin(committed()),
+            true,
+            moving,
+            wait,
+          )
+          held.set(revision, { turn, activity })
+        } finally {
+          raising.delete(turn)
+        }
+        let out
+        try {
+          out = await write(revision)
+        } catch (e) {
+          if (!(e instanceof Unfenced) || tries <= 1) throw e
+          continue
+        } finally {
+          // A write that lost keeps its turn for its next try.
+          held.delete(revision)
+        }
+        failed = false
+        // The fence is lowered after the write is answered: a stalled read
+        // waits on the directory meanwhile, and a read of the committed
+        // revision lowers it as well (serving-copy.ts `publish`).
+        background(apart(() => lower(copy, revision, committed, wait, mend)))
+        return out
+      }
+    } finally {
+      activity?.end()
+      turn.end()
+      if (failed) await mend(copy, committed)
+    }
+  }
+
+  return { fenced, released, mend }
 }
 
 let lower = async (
@@ -364,6 +388,7 @@ let lower = async (
   revision: number,
   committed: () => number,
   wait: ReturnType<typeof jittered>,
+  mend: FenceTurns['mend'],
 ) => {
   try {
     // A copy at another revision is held by a newer write, or restarted.

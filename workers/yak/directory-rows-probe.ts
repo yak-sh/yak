@@ -32,7 +32,12 @@ import { assertEquals } from '@std/assert'
 import { stale, useUntil } from './used.ts'
 import { doorOf, GIT_STORE, PLATFORM_OBJECT } from './door.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { EPOCH, fenced, READS, type ServingCopyDoor } from './directory-copy.ts'
+import {
+  EPOCH,
+  fenceTurns,
+  READS,
+  type ServingCopyDoor,
+} from './directory-copy.ts'
 import type { Env, Vars } from './env.ts'
 import { vouchOf } from '@yaks/platform/app-authority'
 import {
@@ -98,6 +103,7 @@ export let rows = (
   })
   cleanup(() => fx.stop())
   let revision = 0
+  let { fenced } = fenceTurns()
   let apply = async (entities: Bundle[], req: Request, stamp = true) => {
     let v = vouchOf(req)
     let actor = v.person || v.via

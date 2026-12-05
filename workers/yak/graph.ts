@@ -23,14 +23,12 @@ import {
   COPY,
   copyOf,
   EPOCH,
-  fenced,
+  fenceTurns,
   FORMER,
   handover,
-  mend,
   READS,
   readsAnswer,
   regionalOf,
-  released,
   type ServingCopyDoor,
   servingDirectory,
   Unfenced,
@@ -1201,6 +1199,10 @@ export class Store extends Durable {
   // it to hold nothing an authorization reads (`unheld`).
   #unheld = new WeakMap<object, Set<Eid>>()
   #copyBatch = new AsyncLocalStorage<number>()
+  // This object's write turns and the fences they hold: the isolate can
+  // outlive the object, and a turn the reset one held must not hold this one
+  // (directory-copy.ts `fenceTurns`).
+  #turns = fenceTurns()
   #regionalHeld = new Map<number, () => void>()
   #regionalRoutes?: RegionalAuthority
   #bind: Bindings
@@ -2908,7 +2910,7 @@ export class Store extends Durable {
     let regional = elapsed('regional_fence_wait', () => this.#regional.fence())
     regional.catch(() => {})
     let at: number | undefined
-    return fenced(
+    return this.#turns.fenced(
       copy,
       async (revision) => {
         if (at !== undefined) this.#regionalHeld.delete(at)
@@ -2931,7 +2933,7 @@ export class Store extends Durable {
   #releasedFence(revision: number) {
     this.#regionalHeld.get(revision)?.()
     this.#regionalHeld.delete(revision)
-    released(revision)
+    this.#turns.released(revision)
   }
 
   /** The revision the directory holds committed, read past a rolled-back
@@ -7646,7 +7648,7 @@ export class Store extends Durable {
   // which kept every one waiting 670-750 ms (T-4201). `mend` never throws.
   #mending: Promise<void> | null = null
   #mend = (copy: ServingCopyDoor): Promise<void> =>
-    this.#mending ??= mend(copy, this.#committed).finally(() => {
+    this.#mending ??= this.#turns.mend(copy, this.#committed).finally(() => {
       this.#mending = null
     })
 

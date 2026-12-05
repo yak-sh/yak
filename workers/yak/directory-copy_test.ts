@@ -4,6 +4,7 @@ import {
   anonymousPage,
   COPY,
   EPOCH,
+  fenceTurns,
   FORMER,
   gathered,
   handover,
@@ -424,4 +425,29 @@ test('a handover retires the former copy before its first fence', async () => {
   calls.length = 0
   await handover({ SERVING_COPY }, () => COPY, () => moved++)!.begin(8)
   assertEquals(calls, [`begin ${COPY}`])
+})
+
+test('a write of an object the runtime reset holds no turn or fence of the next object in its isolate', async () => {
+  let reset = fenceTurns(), next = fenceTurns(), { copy } = fixture()
+  // The reset object's write asked for its fence and never came back.
+  void reset.fenced(
+    { ...copy, begin: () => new Promise(() => {}) },
+    () => 0,
+    () => 0,
+  )
+  let settled: number[] = []
+  await next.mend(
+    {
+      ...copy,
+      revision: () => Promise.resolve(3),
+      settle: (n) => Promise.resolve(!!settled.push(n)),
+    },
+    () => 2,
+  )
+  let timer
+  let held = new Promise((r) => timer = setTimeout(() => r('held'), 1000))
+  let written = next.fenced(copy, (at) => `written at ${at}`, () => 0)
+  let first = await Promise.race([written, held])
+  clearTimeout(timer)
+  assertEquals([settled, first], [[3], 'written at 1'])
 })
