@@ -146,6 +146,21 @@ test('a property named alone is refused with the forms that name it', () => {
   )
   // past a reference too
   assertThrows(() => v.aim('comment.target.title'), Unknown, '.doc.title')
+  // past a value, the path itself is what is wrong, whoever declares the word
+  let held = loadVocab({
+    $defs: {
+      call: { component: true, properties: { args: { type: 'object' } } },
+      file: { component: true, properties: { file_id: { type: 'string' } } },
+    },
+  })
+  assertThrows(
+    () => held.aim('call.args.file_id'),
+    Unknown,
+    '.call.args holds an object, not a reference, so .call.args.file_id ' +
+      'names nothing to compare: a query reads no part of a value. Test ' +
+      '.call.args for presence, or select by another property and read ' +
+      'call.args from the answer',
+  )
   // each form says what its component is, by the head of its description
   let d = loadVocab({
     $defs: {

@@ -79,6 +79,19 @@ export let unqualified = (
   }${last}`
 }
 
+// The refusal for a path that goes on past a property holding a value, not a
+// reference (`.call.args.file_id`): only a reference leads anywhere, and a
+// query reads no part of a value.
+let beyond = (path: string, held: Prop, next: string) => {
+  let what = (held.types ?? [held.scalar ?? held.category])
+    .map((t) => t == 'object' ? 'an object' : t == 'array' ? 'an array' : t)
+    .join(' or ')
+  return `.${path} holds ${what}, ` +
+    `not a reference, so .${path}.${next} names nothing to compare: a ` +
+    `query reads no part of a value. Test .${path} for presence, or select ` +
+    `by another property and read ${path} from the answer`
+}
+
 // What a description says a component is: its first clause, before the
 // colon, comma, parenthesis, dash or sentence that goes on to its parts.
 let gist = (description?: string) =>
@@ -1502,6 +1515,7 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
         refusals.set(key, { prop, message })
         throw new Unknown(prop, message)
       }
+      let passed: Prop | undefined
       for (let i = 0; i < segs.length; i += 2) {
         let [a, b] = [segs[i], segs[i + 1]]
         // Every entity has one eid, on its spine, so `eid` alone compared or
@@ -1512,6 +1526,14 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
           continue
         }
         let c = comp(a)
+        // A word past a property that is no reference is no hop: the path
+        // reached into a value (`.call.args.file_id`), which no query can.
+        if (
+          !c && passed && passed.category != 'ref' &&
+          !OPERATORS[a.toLowerCase()]
+        ) {
+          refuse(a, beyond(segs.slice(0, i).join('.'), passed, a))
+        }
         if (!c) {
           let at = homes(a)
           if (at.length && !v.kind(a)?.is.length) {
@@ -1535,6 +1557,7 @@ let composed = (docs: VocabDoc[], keywords: Keywords[]): Vocab => {
           refuse(`${a}.${b}`, unknownProps(v, out(c), [b], segs.slice(i + 2)))
         }
         hops.push({ comp: out(c), prop: p! })
+        passed = propFor(c, p!)
       }
       aimed.set(key, frozen(hops))
       if (local) (local.paths ??= new Map()).set(path, hops)

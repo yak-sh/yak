@@ -852,6 +852,17 @@ export let commandWorker = async (
     } else await opts.report?.(req, error)
     throw error
   }
+  let at = `${space.slug}/${app.slug}`
+  // A release that built no worker is the app's to fix, not ours: the
+  // command is declared to run in code nobody wrote yet.
+  if (!res && app.worker === '') {
+    throw refuse(
+      'missing',
+      `${at} has no worker, so its command at POST ${path} has nothing to ` +
+        `run in. Add worker.js beside index.html, answering POST ${path}, ` +
+        `and deploy again.`,
+    )
+  }
   if (!res) {
     let error = new Error('app worker is unavailable')
     await opts.report?.(req, error)
@@ -860,10 +871,17 @@ export let commandWorker = async (
   if (!res.ok) {
     // A refusal in the worker's own words (`{error: {message}}`) reaches
     // the caller as those words: a service's no is said to its customer.
+    // Any other 404 is a worker with no route where the command points.
     let told = failed(res.status) ? '' : await toldBy(res)
+    let body = told ? '' : await res.text()
     let error = rejected(
       res.status,
-      told || `app worker answered ${res.status}: ${await res.text()}`,
+      told ||
+        (res.status == 404
+          ? `${at}'s worker has no route at POST ${path}: it answered 404` +
+            `${body ? ` ${body}` : ''}. Answer POST ${path} in the worker, ` +
+            `or point the command's worker at a path it serves, and deploy again.`
+          : `app worker answered ${res.status}: ${body}`),
     )
     if (failed(res.status)) await opts.report?.(req, error)
     throw error

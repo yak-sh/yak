@@ -593,13 +593,13 @@ test('a command worker failure calls its reporter once', async () => {
 })
 
 test("a command worker's refusal reaches its caller in the worker's own words", async () => {
-  let said = (body: string, type = 'application/json') =>
+  let said = (body: string, type = 'application/json', status = 403) =>
     commandWorker(
       envOf(() => ({
         fetch: () =>
           Promise.resolve(
             new Response(body, {
-              status: 403,
+              status,
               headers: { 'content-type': type },
             }),
           ),
@@ -618,6 +618,34 @@ test("a command worker's refusal reaches its caller in the worker's own words", 
     await said('no', 'text/plain'),
     'app worker answered 403: no',
   )
+  assertEquals(
+    await said('{"error":"Not found"}', 'application/json', 404),
+    "jeff/recipes's worker has no route at POST /inspect: it answered 404 " +
+      '{"error":"Not found"}. Answer POST /inspect in the worker, or point ' +
+      "the command's worker at a path it serves, and deploy again.",
+  )
+})
+
+test('a command of an app that built no worker says so, and is no break', async () => {
+  let notes: Error[] = []
+  let error = await commandWorker(
+    envOf(mirror(200).get),
+    space,
+    { ...app, worker: '' },
+    who,
+    '/inspect',
+    {},
+    { report: (_, e) => (notes.push(e), Promise.resolve()) },
+  ).catch((e: Error) => e)
+  assert(error instanceof CallError)
+  assertEquals(error.code, 'missing')
+  assertEquals(
+    error.message,
+    'jeff/recipes has no worker, so its command at POST /inspect has nothing ' +
+      'to run in. Add worker.js beside index.html, answering POST /inspect, ' +
+      'and deploy again.',
+  )
+  assertEquals(notes, [])
 })
 
 test('a command failure is captured once across worker and caller, naming its command', () =>
