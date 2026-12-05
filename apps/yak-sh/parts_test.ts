@@ -1,6 +1,6 @@
 // The parts below the story: a body read as a heading's words and the pieces
 // it holds, and the parts drawn from the site's graph.
-import { equal, test } from '@yaks/testing'
+import { cleanup, equal, lend, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { start } from './page.ts'
 import { partOf } from './parts.ts'
@@ -34,7 +34,7 @@ test('the page draws its parts from the graph: numbered steps, package tables, t
     await Deno.readTextFile(new URL('index.html', dir)),
   )
   Object.defineProperty(document, 'baseURI', { value: dir.href })
-  Object.assign(globalThis, { document })
+  cleanup(lend('document', document))
   let root = document.querySelector('#page')!
   let page = await start(root, {
     fetch: (path) => fetch(new URL(path, dir)),

@@ -2,7 +2,7 @@
 // the story typed into the prompt, the drawing following the graph, and a
 // section changed from the prompt redrawn in place.
 import { line } from '@yaks/query'
-import { cleanup, equal, match, test } from '@yaks/testing'
+import { cleanup, equal, lend, match, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { start } from './page.ts'
 import { beatsOf, scriptOf, SECTIONS, SELF, SITE } from './site.ts'
@@ -32,7 +32,7 @@ let open = async (
   let window = parseHTML(await Deno.readTextFile(new URL('index.html', dir)))
   let { document } = window
   Object.defineProperty(document, 'baseURI', { value: dir.href })
-  Object.assign(globalThis, { document })
+  cleanup(lend('document', document))
   let root = document.querySelector('#page')!
   let page = await start(root, {
     fetch: (path) => fetch(new URL(path, dir)),
