@@ -130,6 +130,7 @@ let fixture = () => {
       app: appIn,
       binned: appIn,
       seats: () => Promise.resolve([]),
+      emailAt: () => Promise.resolve(null),
       // One snapshot, as directory.ts `page` reads it.
       page: async (
         slug: string,
@@ -174,7 +175,15 @@ let fixture = () => {
     }
     let checked: Pick<
       Directory,
-      'at' | 'appAt' | 'space' | 'app' | 'binned' | 'role' | 'target' | 'page'
+      | 'at'
+      | 'appAt'
+      | 'space'
+      | 'app'
+      | 'binned'
+      | 'role'
+      | 'target'
+      | 'page'
+      | 'emailAt'
     > = { ...dir, binned: dir.app }
     return checked as unknown as Directory
   }

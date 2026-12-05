@@ -20,9 +20,10 @@ let unknown = await agent.call('tools/call', { name: nobody, arguments: {} })
 let { tools: listed } = await agent.call('tools/list') as {
   tools: { name: string }[]
 }
+let gone = unique('gone')
 let missing = await agent.call('tools/call', {
   name: 'app_files',
-  arguments: { space, app: unique('gone'), op: 'list' },
+  arguments: { space, app: gone, op: 'list' },
 })
 let command = await agent.call('tools/call', {
   name: 'command',
@@ -83,7 +84,11 @@ test('an unknown tool suggests listed names and is kept as one occurrence', asyn
 
 test('a refusal inside a space keeps the space and never reaches the tracker', async () => {
   equal(missing.isError, true)
-  ok(missing.content[0].text.startsWith(`App not found in space ${space}.`))
+  ok(
+    missing.content[0].text.startsWith(
+      `App ${gone} not found in space ${space}.`,
+    ),
+  )
   ok(missing.content[0].text.includes('Active apps (closest first): notes.'))
   let rows = (await heard('app_files')).filter((r) =>
     r.tool_refusal.space == them.eids[space] && r.refusal.code == 'missing'
