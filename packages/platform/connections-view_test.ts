@@ -9,6 +9,7 @@ import {
 import { holds } from './connections-view.ts'
 import {
   connections,
+  connectionsViewOf,
   offered,
   page,
   shown,
@@ -144,4 +145,73 @@ test('an inspected page shows each MCP server by its origin, and no text on it h
   )
   equal(JSON.stringify(c).includes('s3cr3t'), false)
   equal(inspected(connections()), connections())
+})
+
+// What the card `title`'s menu offers: each item's words, and where it goes
+// or the form and `do` it sends.
+let offers = (root: HTMLElement, title: string) => {
+  let doc = root.ownerDocument
+  let card = [...root.querySelectorAll('.Cards .Card')]
+    .find((c) => c.querySelector('h2')?.textContent == title)!
+  let menu = doc.getElementById(card.getAttribute('data-context-menu')!)!
+  return [...menu.querySelectorAll('[role=menuitem]')].map((item) => {
+    let form = doc.getElementById(item.getAttribute('form') ?? '')
+    return `${item.textContent}: ${
+      item.getAttribute('href') ??
+        `${form?.tagName.toLowerCase()} ${item.getAttribute('value')}`
+    }`
+  })
+}
+
+let notes: McpServer = {
+  id: 'm',
+  name: 'Notes',
+  url: 'https://mcp.notes.test',
+  enabled: true,
+  trashed: false,
+  everyone: false,
+  status: 'connected',
+  apps: [],
+}
+
+test('each card’s menu offers what can be done with its item, a press sending the form its dialog’s button does', () => {
+  let root = page(
+    undefined,
+    connections({
+      list: [shown('weather'), { ...shown('cal', 'broken'), keyed: false }],
+      mcp: {
+        servers: [notes, { ...notes, id: 't', name: 'Old', trashed: true }],
+      },
+    }),
+  )
+  equal(offers(root, 'weather'), [
+    'Open: /manage/ada/connections#weather',
+    'Disconnect: form disconnect',
+  ])
+  equal(offers(root, 'cal'), [
+    'Open: /manage/ada/connections#cal',
+    'Reconnect: form reconnect',
+    'Disconnect: form disconnect',
+  ])
+  equal(offers(root, 'Notes'), [
+    'Open: /manage/ada/connections#mcp%3Am',
+    'Turn off: form mcp-off',
+    'Share with everyone: form mcp-everyone',
+    'Remove: form mcp-remove',
+  ])
+  equal(offers(root, 'Old'), [
+    'Open: /manage/ada/connections#mcp%3At',
+    'Restore: form mcp-restore',
+  ])
+  let sends = (at: string) =>
+    [...root.querySelectorAll(`${at} [value=mcp-off]`)]
+      .map((b) => b.getAttribute('form'))
+  equal(sends('dialog'), sends('.Menu[role=menu]'))
+})
+
+test('an inspected page’s card menus only open their items', () => {
+  let view = { ...connectionsViewOf(), inspection: '/inspect/ada' }
+  equal(offers(page(view), 'weather'), [
+    'Open: /inspect/ada?detail=weather',
+  ])
 })

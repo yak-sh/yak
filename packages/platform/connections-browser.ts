@@ -358,13 +358,18 @@ export let bindConnections = (
     ) return
     event.preventDefault()
     let body = new FormData(form, by)
-    tell(form, '')
+    // A form an item's menu sends may be out of sight, in a dialog not open:
+    // what came of it is said at the page's head.
+    let said = form.checkVisibility?.() === false
+      ? root.querySelector<HTMLElement>('[data-connections-status]')
+      : form
+    tell(said, '')
     by?.setAttribute('aria-busy', 'true')
     try {
-      tell(form, await press(body))
+      tell(said, await press(body))
     } catch (error) {
       tell(
-        form,
+        said,
         error instanceof CallError ? error.message : actionFailure(
           error,
           'The connection could not be changed. Try again.',

@@ -21,8 +21,6 @@ import {
   type ReactNode as Kids,
   useContext,
 } from 'react'
-// @ts-types="@yaks/ui/lucide"
-import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
 import { Cards } from '@yaks/ui/Cards'
@@ -34,10 +32,8 @@ import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Group } from '@yaks/ui/Group'
-import { Icon } from '@yaks/ui/Icon'
 import { Loading } from '@yaks/ui/Loading'
 import { Logo } from '@yaks/ui/Logo'
-import { Menu } from '@yaks/ui/Menu'
 import { Modal } from '@yaks/ui/Modal'
 import { More } from '@yaks/ui/More'
 import { Notice } from '@yaks/ui/Notice'
@@ -45,6 +41,14 @@ import { Rows } from '@yaks/ui/Rows'
 import { Section, Select, Stack } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { Answer, Save } from '@yaks/ux'
+import {
+  type Action,
+  ActionMenu,
+  actionProps,
+  type Actions,
+  menuOf,
+  MoreMenu,
+} from '@yaks/ux/context-menu'
 import { type Host, spaceHost } from './host.ts'
 import { FRIENDS_ACCESS } from './app-friends.ts'
 import { enabling, integrationLogo, managePath } from './routes.ts'
@@ -125,6 +129,22 @@ let ConnectionForm = ({ children, ...props }: ComponentProps<typeof Form>) => {
         (props.className ?? props.class) == 'Card_Form' ? 'end' : undefined,
       ),
   )
+}
+
+// An item's menu, or with `more` its ⋯ and menu: an inspection, which only
+// shows the page, offers nothing in it but to open the item.
+let Offered = (
+  { more, actions, ...props }: {
+    id: string
+    label: string
+    actions: Actions
+    more?: boolean
+  },
+) => {
+  let offered = useContext(Inspection) ? { open: actions.open } : actions
+  return Object.values(offered).some(Boolean)
+    ? h(more ? MoreMenu : ActionMenu, { ...props, actions: offered })
+    : null
 }
 
 // A space at its plan's connections, where another would be refused
@@ -298,6 +318,129 @@ let reconnects = (c: Shown) =>
   !c.keyed && !c.failed && !(c.each && !c.own) &&
   (c.status == 'connected' || c.status == 'broken')
 
+// Where a connection stands, which says what can be done with it: `ask`, the
+// space's side of an app that asks each person to connect their own;
+// `waiting`, one an app shares and waits on, which is connected rather than
+// removed; `again`, signed in to again in place, which `needs` doing.
+let standing = (c: Shown) => {
+  let ask = c.each && !c.own
+  let again = reconnects(c)
+  return {
+    ask,
+    again,
+    needs: again && (c.status == 'broken' || !!c.lacking.length),
+    waiting: c.status == 'needed' && !!c.apps.length && !c.each,
+    connecting: !ask && !c.keyed && !again &&
+      (c.status != 'connected' || !!c.failed),
+  }
+}
+
+// The id of the form that does `act` to the item at `key`: the button in its
+// dialog and its menu (@yaks/ux/context-menu) both send it.
+let doing = (key: string, act: string) => `do-${act}-${encodeURIComponent(key)}`
+
+// The action sending the item at `key`'s form for `act`, as its button would.
+let acting = (
+  key: string,
+  act: string,
+  label: string,
+  more: Partial<Action> = {},
+): Action => ({
+  label,
+  submits: doing(key, act),
+  sends: ['do', act],
+  ...more,
+})
+
+// The kit's button doing `a`, the page's go-ahead unless `quiet`.
+let pressed = (a: Action, quiet = true) =>
+  h(Button, { mod: !quiet && 'go', ...actionProps(a) }, a.label)
+
+// Whether a sign-in leaves for its service in a tab of its own.
+let away = (face: Pick<Face, 'broker'>) =>
+  face.broker ? { target: '_blank' } : {}
+
+/** What can be done with a connection, its dialog at `open`, declared once:
+ * its card's menu and its dialog's buttons are drawn from it. */
+export let connectionActions = (
+  c: Shown,
+  key: string,
+  open: string,
+): Actions => {
+  let is = standing(c)
+  return {
+    open: { label: 'Open', href: open },
+    signin: is.connecting ? acting(key, 'signin', 'Connect') : undefined,
+    reconnect: is.again
+      ? acting(key, 'reconnect', is.needs ? 'Reconnect' : 'Sign in again')
+      : undefined,
+    disconnect: !is.ask && !is.waiting
+      ? acting(
+        key,
+        'disconnect',
+        c.status == 'needed' ? 'Remove' : 'Disconnect',
+        { danger: true },
+      )
+      : undefined,
+  }
+}
+
+/** What can be done with a connection an app here borrows, `mine` the
+ * space's own that could replace it: use that, or connect its own. */
+export let borrowedActions = (
+  b: Borrowed,
+  key: string,
+  open: string,
+  on: boolean,
+  mine?: Shown,
+): Actions => ({
+  open: { label: 'Open', href: open },
+  own: mine
+    ? acting(key, 'attach', 'Use your own')
+    : on && !b.keyed
+    ? acting(key, 'own', 'Connect your own')
+    : undefined,
+})
+
+/** What can be done with one of the person's MCP servers: turn it on or
+ * off, share it with the space or keep it theirs, move it to the trash, or
+ * restore it from there. */
+export let serverActions = (
+  s: McpPage['servers'][number],
+  key: string,
+  open: string,
+): Actions => ({
+  open: { label: 'Open', href: open },
+  ...s.trashed ? { restore: acting(key, 'mcp-restore', 'Restore') } : {
+    power: s.enabled
+      ? acting(key, 'mcp-off', 'Turn off')
+      : acting(key, 'mcp-on', 'Turn on'),
+    share: s.machine
+      ? undefined
+      : s.everyone
+      ? acting(key, 'mcp-mine', 'Use only with me')
+      : acting(key, 'mcp-everyone', 'Share with everyone'),
+    remove: acting(key, 'mcp-remove', 'Remove', { danger: true }),
+  },
+})
+
+/** What can be done with a credential kept in the trash of the space
+ * `space`: restore it, or erase it for good. */
+export let retainedActions = (
+  one: Retained,
+  space: string,
+  key: string,
+  open: string,
+): Actions => ({
+  open: { label: 'Open', href: open },
+  restore: acting(key, 'restore-credential', 'Restore credential'),
+  erase: {
+    label: 'Erase saved credential…',
+    href: `/space/${space}/confirm/credentialerase/${one.id}`,
+    danger: true,
+  },
+})
+
 // The credential, the apps using it, and the connection's advanced settings.
 // For an app that asks each person to connect their own, the space's side
 // shows only the request.
@@ -308,8 +451,11 @@ let connection = (
   close: Record<string, unknown>,
   context: Kids,
   env: Host,
+  actions: Actions,
+  menu: string,
 ) => {
-  let ask = c.each && !c.own
+  let is = standing(c)
+  let { ask } = is
   let id = (what: string) => `${what}-${c.eid}`
   let form = (kids: Kids, at: Record<string, unknown> = {}) =>
     h(
@@ -325,46 +471,36 @@ let connection = (
     )
   let editing = (do_: string, kids: Kids) =>
     form([held('do', do_), kids], { 'data-save': id(do_) })
+  // An action's own form, its button in it where the dialog shows one, else
+  // empty and hidden, for the menu to send.
+  let sending = (a: Action | undefined, shown: boolean, quiet = true) =>
+    a?.submits
+      ? form(shown ? pressed(a, quiet) : null, {
+        id: a.submits,
+        class: 'Card_Form',
+        hidden: !shown || undefined,
+        ...a.sends?.[1] == 'disconnect' ? {} : away(c.face),
+      })
+      : null
+  let { signin, reconnect, disconnect } = actions
   let open = c.status != 'connected' || !!c.failed
   // A key is pasted here for a keyed connection this deploy can keep one for.
   let keying = !ask && on && c.keyed
   let login = siteLogin(c.face)
   let credential = credentialLabel(c.face)
-  // A connection an app shares and is waiting on is connected, not removed:
-  // removing it would only leave the app a new one waiting. A person's own,
-  // for an app that asks each person, is theirs to remove.
-  let waiting = c.status == 'needed' && c.apps.length && !c.each
-  let disconnect = ask || waiting ? null : form(
-    press('disconnect', c.status == 'needed' ? 'Remove' : 'Disconnect'),
-    { class: 'Card_Form' },
-  )
-  let signsInAgain = reconnects(c)
-  let needsReconnect = signsInAgain &&
-    (c.status == 'broken' || !!c.lacking.length)
-  let menu = signsInAgain && !needsReconnect
-    ? h(
-      Menu.Fold,
-      { 'data-menu': '' },
-      h(
-        Menu.Summary,
-        { mod: 'icon', 'aria-label': `More for ${c.face.title}` },
-        h(Icon, { of: Ellipsis }),
-      ),
-      h(
-        Menu,
-        { mod: ['below', 'end'] },
-        form([
-          signingIn(c.face, 'Sign in again', 'reconnect', true, Menu.Item),
-          h(
-            Menu.Item,
-            { type: 'submit', name: 'do', value: 'disconnect' },
-            'Disconnect',
-          ),
-        ]),
-      ),
-    )
+  // A connection signed in to again only now and then keeps that, and its
+  // disconnecting, in its head's ⋯; one needing it says so in its body.
+  let tucked = is.again && !is.needs
+  let more = tucked
+    ? h(Offered, {
+      more: true,
+      id: `${menu}-in`,
+      label: `More for ${c.face.title}`,
+      actions: { reconnect, disconnect },
+    })
     : null
-  let connecting = !ask && !c.keyed && open && !signsInAgain
+  let { connecting } = is
+  let needsReconnect = is.needs
   let purpose = c.apps.length
     ? `Connect ${c.face.title} to give ${
       APP_NAMES.format(c.apps.map((app) => app.title))
@@ -385,12 +521,7 @@ let connection = (
           ? FULLER
           : 'Sign in again to restore this connection.',
       ),
-      form(
-        connecting
-          ? signingIn(c.face, 'Connect', 'signin')
-          : signingIn(c.face, 'Reconnect', 'reconnect'),
-        { class: 'Card_Form' },
-      ),
+      sending(connecting ? signin : reconnect, true, false),
     )
     : null
   let stands = ask ? status('Each person connects their own') : status(
@@ -685,7 +816,7 @@ let connection = (
     listing,
     told,
     icon,
-    menu ? null : disconnect,
+    tucked ? null : sending(disconnect, true),
   ]
   let as = c.title || c.account
   let usage = h(
@@ -707,12 +838,14 @@ let connection = (
       title: c.face.title,
       mark: logo(c.face, env),
       status: stands,
-      actions: menu,
+      actions: more,
       close,
     }),
     h(
       Modal.Main,
       null,
+      tucked ? sending(reconnect, false) : null,
+      tucked ? sending(disconnect, false) : null,
       ...overview(c.face),
       resources(c.face),
       connect,
@@ -746,15 +879,23 @@ let borrowing = (
   on: boolean,
   action: string,
   close: Record<string, unknown>,
+  actions: Actions,
   mine?: Shown,
 ) => {
-  let form = (kids: Kids, connection = b.eid, edit = false, part = '') =>
+  let form = (
+    kids: Kids,
+    connection = b.eid,
+    edit = false,
+    part = '',
+    at: Record<string, unknown> = {},
+  ) =>
     h(
       ConnectionForm,
       {
         className: part,
         method: 'post',
         action,
+        ...at,
         ...edit
           ? {
             'data-save': `own-${b.eid}-${b.app.app}`,
@@ -767,14 +908,14 @@ let borrowing = (
       held('app', b.app.app),
       kids,
     )
-  let actions = mine
-    ? form(press('attach', 'Use your own'), mine.eid, false, 'Card_Form')
-    : on && !b.keyed
+  let { own: owning } = actions
+  let ownership = owning
     ? form(
-      signingIn(b.face, 'Connect your own', 'own'),
-      b.eid,
+      pressed(owning, !!mine),
+      mine?.eid ?? b.eid,
       false,
       'Card_Form',
+      { id: owning.submits, ...mine ? {} : away(b.face) },
     )
     : null
   let id = `own-${b.eid}-${b.app.app}`
@@ -802,7 +943,7 @@ let borrowing = (
     }),
     ...overview(b.face),
     resources(b.face),
-    actions ? h(Card.Actions, null, actions) : null,
+    ownership ? h(Card.Actions, null, ownership) : null,
     own,
     h(
       Section,
@@ -832,19 +973,29 @@ let borrowing = (
   )
 }
 
-// A card opens its dialog. It carries just the name, status and one line.
+// The id of the menu of the item at `key`.
+let menuId = (key: string) => `menu-${encodeURIComponent(key)}`
+
+// A card opens its dialog, `actions.open`, and its menu (a right-click, a
+// long press) offers the rest. It carries just the name, status and one line.
 let card = (
   env: Host,
   face: Pick<Face, 'name' | 'title' | 'logo' | 'image'>,
   line: Kids,
-  href: string,
+  key: string,
+  actions: Actions,
   stands?: Kids,
 ) =>
   h(
-    Card,
-    { key: href, mod: 'button', href },
-    heading(face.title, { mark: logo(face, env), status: stands }),
-    line ? h(Card.Sub, null, line) : null,
+    Fragment,
+    { key },
+    h(
+      Card,
+      { mod: 'button', ...actionProps(actions.open!), ...menuOf(menuId(key)) },
+      heading(face.title, { mark: logo(face, env), status: stands }),
+      line ? h(Card.Sub, null, line) : null,
+    ),
+    h(Offered, { id: menuId(key), label: face.title, actions }),
   )
 
 let serviceKey = (name: string) => `service:${name}`
@@ -1087,10 +1238,16 @@ let mcpClient = (
     ),
   )
 
-let mcpForm = (action: string, id: string, kids: Kids, part?: string) =>
+let mcpForm = (
+  action: string,
+  id: string,
+  kids: Kids,
+  part?: string,
+  at: Record<string, unknown> = {},
+) =>
   h(
     ConnectionForm,
-    { method: 'post', action, className: part },
+    { method: 'post', action, className: part, ...at },
     held('server', id),
     kids,
   )
@@ -1118,8 +1275,13 @@ let mcpDetails = (
   chooseTools: string,
   alternative: string | undefined,
   close: Record<string, unknown>,
+  actions: Actions,
 ) => {
   let form = (kids: Kids, part?: string) => mcpForm(action, s.id, kids, part)
+  // An action's own form, which its menu sends too.
+  let sending = (a: Action | undefined, kids: Kids, part?: string) =>
+    a?.submits ? mcpForm(action, s.id, kids, part, { id: a.submits }) : null
+  let { power, share, remove, restore } = actions
   let tools = () => {
     let t = m.tools?.server == s.id ? m.tools : undefined
     if (!t) {
@@ -1170,7 +1332,9 @@ let mcpDetails = (
         Modal.Main,
         null,
         h(Card.Sub, null, mcpLine(s)),
-        form(h(Form.Actions, null, press('mcp-restore', 'Restore', false))),
+        restore
+          ? sending(restore, h(Form.Actions, null, pressed(restore, false)))
+          : null,
       ),
     )
   }
@@ -1184,13 +1348,8 @@ let mcpDetails = (
       h(
         Modal.Actions,
         { 'aria-label': 'Actions' },
-        form([
-          press(
-            s.enabled ? 'mcp-off' : 'mcp-on',
-            s.enabled ? 'Turn off' : 'Turn on',
-          ),
-          press('mcp-remove', 'Remove'),
-        ], 'Card_Form'),
+        power ? sending(power, pressed(power), 'Card_Form') : null,
+        remove ? sending(remove, pressed(remove), 'Card_Form') : null,
       ),
       h(Card.Sub, null, mcpLine(s)),
       s.machine ? null : h(
@@ -1199,13 +1358,7 @@ let mcpDetails = (
         s.everyone
           ? 'The space Operator uses your sign-in or key when working with anyone in the space. '
           : 'The space Operator uses the MCP server only when working with you. ',
-        form(
-          press(
-            s.everyone ? 'mcp-mine' : 'mcp-everyone',
-            s.everyone ? 'Use only with me' : 'Share with everyone',
-          ),
-          'Card_Form',
-        ),
+        share ? sending(share, pressed(share), 'Card_Form') : null,
       ),
       s.header
         ? h(Card.Sub, null, `Its key goes in the ${s.header} header.`)
@@ -1634,6 +1787,19 @@ export let connectionsView = (
     .toSorted((a, b) => +working(a) - +working(b))
   let keyOf = (one: Shown) => keyIn(integrations, one)
   let manage = (key: string) => opening(action, key)
+  // What can be done with each item, declared once beside what it is: its
+  // card's menu and its dialog's buttons are drawn from the same.
+  let ofConnection = (one: Shown) =>
+    connectionActions(one, keyOf(one), manage(keyOf(one)))
+  let ofBorrowed = (b: Borrowed) =>
+    borrowedActions(b, b.eid, manage(b.eid), c.on, mine(b))
+  let ofServer = (s: McpPage['servers'][number]) =>
+    serverActions(s, mcpKey(s), manage(mcpKey(s)))
+  let ofRetained = (one: Retained) =>
+    retainedActions(one, at.space, retainedKey(one), manage(retainedKey(one)))
+  let opens = (label: string, href: string): Actions => ({
+    open: { label, href },
+  })
   let shown = (one: Shown) =>
     card(
       env,
@@ -1647,7 +1813,8 @@ export let connectionsView = (
         : one.apps.length
         ? `For ${one.apps.map((a) => a.title).join(', ')}`
         : one.face.tagline,
-      manage(keyOf(one)),
+      keyOf(one),
+      ofConnection(one),
       status(
         one.failed
           ? 'Not saved'
@@ -1671,7 +1838,8 @@ export let connectionsView = (
         env,
         serviceFace(s.name),
         serviceLine(s),
-        manage(serviceKey(s.name)),
+        serviceKey(s.name),
+        opens('Open', manage(serviceKey(s.name))),
         status('Connected', 'positive'),
       )
     ),
@@ -1684,7 +1852,8 @@ export let connectionsView = (
         env,
         b.face,
         `${b.app.title} borrows ${b.lender}’s`,
-        manage(b.eid),
+        b.eid,
+        ofBorrowed(b),
         status('Borrowed', 'positive'),
       )
     ),
@@ -1693,7 +1862,13 @@ export let connectionsView = (
   // featured ones, and the categories to look through.
   let cat = c.catalog
   let tile = (i: CatalogEntry) =>
-    card(env, i, i.tagline, opening(action, i.name))
+    card(
+      env,
+      i,
+      i.tagline,
+      `catalog:${i.name}`,
+      opens('Connect', opening(action, i.name)),
+    )
   let finding = h(
     ConnectionForm,
     {
@@ -1802,9 +1977,18 @@ export let connectionsView = (
       close,
       one.own ? null : to(one.status == 'needed'),
       env,
+      ofConnection(one),
+      menuId(keyOf(one)),
     )
   let serverTile = (s: McpPage['servers'][number]) =>
-    card(env, serviceFace(s.name), mcpLine(s), manage(mcpKey(s)), mcpStatus(s))
+    card(
+      env,
+      serviceFace(s.name),
+      mcpLine(s),
+      mcpKey(s),
+      ofServer(s),
+      mcpStatus(s),
+    )
   let serving = (s: McpPage['servers'][number]) => {
     let to = new URL(action, context)
     to.searchParams.set('mcp', s.id)
@@ -1820,6 +2004,7 @@ export let connectionsView = (
         ? opening(action, s.alternative.name)
         : undefined,
       close,
+      ofServer(s),
     )
   }
   let offers = offersOf(c)
@@ -1858,7 +2043,7 @@ export let connectionsView = (
     ]),
     ...c.borrowed.map((b): [string, ReactElement<Record<string, unknown>>] => [
       b.eid,
-      borrowing(b, env, c.on, action, close, mine(b)),
+      borrowing(b, env, c.on, action, close, ofBorrowed(b), mine(b)),
     ]),
     ...servers.map((s): [string, ReactElement<Record<string, unknown>>] => [
       mcpKey(s),
@@ -1880,38 +2065,38 @@ export let connectionsView = (
     ]),
     ...(c.trash ?? []).map((
       one,
-    ): [string, ReactElement<Record<string, unknown>>] => [
-      retainedKey(one),
-      h(
-        Modal.Body,
-        null,
-        h(Modal.Head, {
-          title: one.integration,
-          mark: logo(serviceFace(one.integration), env),
-          status: status('In trash'),
-          close,
-        }),
+    ): [string, ReactElement<Record<string, unknown>>] => {
+      let { restore, erase } = ofRetained(one)
+      return [
+        retainedKey(one),
         h(
-          Modal.Main,
+          Modal.Body,
           null,
-          h(Card.Sub, null, retainedLine(one)),
+          h(Modal.Head, {
+            title: one.integration,
+            mark: logo(serviceFace(one.integration), env),
+            status: status('In trash'),
+            close,
+          }),
           h(
-            ConnectionForm,
-            { method: 'post', action },
-            held('retained', one.id),
+            Modal.Main,
+            null,
+            h(Card.Sub, null, retainedLine(one)),
             h(
-              Form.Actions,
-              null,
-              press('restore-credential', 'Restore credential', false),
-              h(Button, {
-                href: `/space/${at.space}/confirm/credentialerase/${one.id}`,
-                mod: 'quiet',
-              }, 'Erase saved credential…'),
+              ConnectionForm,
+              { method: 'post', action, id: restore!.submits },
+              held('retained', one.id),
+              h(
+                Form.Actions,
+                null,
+                pressed(restore!, false),
+                pressed(erase!),
+              ),
             ),
           ),
         ),
-      ),
-    ]),
+      ]
+    }),
     ...additions,
   ]
   if (opened && !holds(c, opened)) {
@@ -1967,13 +2152,15 @@ export let connectionsView = (
             env,
             serviceFace('MCP server'),
             'Connect by its address',
-            opening(action, NEW_MCP),
+            NEW_MCP,
+            opens('Add', opening(action, NEW_MCP)),
           ),
           card(
             env,
             serviceFace('API key'),
             'For a service that isn’t listed',
-            opening(action, CUSTOM_CONNECTION),
+            CUSTOM_CONNECTION,
+            opens('Add', opening(action, CUSTOM_CONNECTION)),
           ),
         ]),
       )
@@ -2036,7 +2223,8 @@ export let connectionsView = (
               env,
               serviceFace(one.integration),
               retainedLine(one),
-              manage(retainedKey(one)),
+              retainedKey(one),
+              ofRetained(one),
               status('In trash'),
             )
           ),

@@ -657,14 +657,16 @@ test('connections: retained credentials offer restore and a separate confirmatio
     })],
   }, env).text()
   let document = parseHTML(html).document
-  let restore = document.querySelector('button[value="restore-credential"]')!
+  // Its dialog's button and its card's menu send the same form.
+  let restores = [
+    ...document.querySelectorAll('button[value="restore-credential"]'),
+  ].map((b) => b.getAttribute('form'))
+  assertEquals(restores.length, 2)
+  assertEquals(new Set(restores).size, 1)
+  let form = document.getElementById(restores[0]!)!
+  assertEquals(form.getAttribute('action'), '/manage/ada/connections?trash=1')
   assertEquals(
-    restore.closest('form')?.getAttribute('action'),
-    '/manage/ada/connections?trash=1',
-  )
-  assertEquals(
-    restore.closest('form')?.querySelector('input[name="retained"]')
-      ?.getAttribute('value'),
+    form.querySelector('input[name="retained"]')?.getAttribute('value'),
     'saved',
   )
   assertEquals(
