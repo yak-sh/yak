@@ -503,6 +503,7 @@ import { answered, KERNEL, type Meta, metaOf } from './meta.ts'
 import { BINARY } from '@yaks/vocab/wire'
 import { minted } from '@yaks/platform/page-wire'
 import {
+  background,
   bound,
   caught,
   defect,
@@ -1145,13 +1146,28 @@ let refOf = (v: unknown): string | null =>
     ? String((v as { eid: unknown }).eid)
     : null
 
-// A write's answer waits on its effects (@yaks/graph `observing`), so their
-// time is summed on its request as `apply_effects_wait` (timing.ts), apart
-// from the commit before them.
+// A write's answer waits on the effects it runs before answering (@yaks/graph
+// `observing`), so their time is summed on its request as
+// `apply_effects_wait` (timing.ts), apart from the commit before them.
 let effectsTimed = <T>(run: () => T): T => {
   let out = run()
   return (isPromise(out) ? elapsed('apply_effects_wait', () => out) : out) as T
 }
+
+// A write a request waits on answers once it commits. The directory's
+// effects call other objects (Operators, stores, the mail queue), and some of
+// those read the directory back before they answer, so a write that waited on
+// them held every request behind it (bug 73244693). There, only an effect
+// that finishes the write itself runs before the answer: a key's seal, whose
+// writer is told it is saved (@yaks/secrets). The rest run after it, kept
+// alive past the answer and counted on no request's waits (lib/hops.ts
+// `apart`). The object's own work, such as a job its alarm's write starts,
+// runs in that work as before (`answering` holds only a request's write).
+let answering = new AsyncLocalStorage<boolean>()
+let FINISHING = new Set(['@yaks/secrets'])
+let effectApart = (run: () => Promise<void>) => background(apart(run))
+let directoryApart = (plugin: string) =>
+  answering.getStore() && !FINISHING.has(plugin) ? effectApart : undefined
 
 export class Store extends Durable {
   #load: Load
@@ -2321,6 +2337,7 @@ export class Store extends Durable {
           ...options,
           clock: clockOf(this.#time),
           observing: effectsTimed,
+          ...meta ? { apart: directoryApart } : {},
           report: (error, { phase, plugin }) =>
             defect(error, { request: `${plugin} ${phase}`, store: name }),
           ...(own ? {} : {
@@ -6486,7 +6503,10 @@ export class Store extends Durable {
           if (restore) await Promise.all(this.#effectWork)
           leave = await this.#enter(base != null || restore)
           if (writing) {
-            answer = await elapsed('apply_wait', () => this.#log.write(request))
+            answer = await elapsed(
+              'apply_wait',
+              () => answering.run(true, () => this.#log.write(request)),
+            )
             // The runtime already holds the directory's response for SQLite.
             // Measure that wait here so it shows beside the apply and vault.
             if (
