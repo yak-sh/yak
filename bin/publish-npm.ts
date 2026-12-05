@@ -56,7 +56,11 @@ let published = (name: string, version: string) =>
   registry(`${NPM}/${encodeURIComponent(name)}/${version}`)
 
 let artifact = async (name: string, version: string): Promise<Artifact> => {
-  let page = await registry(`${JSR}/${encodeURIComponent(mirror(name))}`)
+  // The compatibility registry caches its package listing at the edge.
+  // Give each release a fresh listing as soon as JSR publishes it.
+  let page = await registry(
+    `${JSR}/${encodeURIComponent(mirror(name))}?version=${version}`,
+  )
   let row = page?.versions?.[version]
   if (!row) throw new Error(`${name}@${version} has no JSR tarball`)
   return {
