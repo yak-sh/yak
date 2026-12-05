@@ -699,15 +699,29 @@ export let subscriptions = (graph: Graph, opts: {
     if (!found) scopedNets.set(key, found = net<Sub>(graph.vocab))
     return sub.network = found
   }
+  // The routed subscriptions on each network, so letting go of one asks only
+  // its own network whether anyone still routes there. Scanning every held
+  // subscription for each one dropped made a socket's close quadratic in its
+  // watches: 3.8 s of CPU for one page on jeff/youtube-archive (T-4735).
+  let routers = new Map<ReturnType<typeof net<Sub>>, Set<Sub>>()
+  let routeOn = (sub: Sub, query: string | And, ids: Iterable<Eid>) => {
+    let routing = network(sub)
+    sub.routed = routing.add(sub, query, ids)
+    let on = routers.get(routing)
+    if (sub.routed) {
+      if (!on) routers.set(routing, on = new Set())
+      on.add(sub)
+    } else on?.delete(sub)
+    return sub.routed
+  }
   let dropNetwork = (sub: Sub) => {
     let routing = network(sub)
     routing.drop(sub)
     sub.routed = false
-    if (
-      [...all(), ...kept.values()].some((s) =>
-        s.routed && s.network === routing
-      )
-    ) return
+    let on = routers.get(routing)
+    on?.delete(sub)
+    if (on?.size) return
+    routers.delete(routing)
     for (let [key, found] of scopedNets) {
       if (found === routing) scopedNets.delete(key)
     }
@@ -1528,7 +1542,7 @@ export let subscriptions = (graph: Graph, opts: {
                 if (
                   held.get(sink)?.get(id) === sub && routable(sub)
                 ) {
-                  sub.routed = network(sub).add(sub, ast, sub.members)
+                  routeOn(sub, ast, sub.members)
                   if (sub.routed) join(sub, ast, bundles)
                 }
                 rememberFields(sub, bundles)
@@ -1760,7 +1774,7 @@ export let subscriptions = (graph: Graph, opts: {
       for (let e of gone) s.targets.delete(e)
       if (
         reset && routable(s)
-      ) s.routed = network(s).add(s, queryOf(s), ids)
+      ) routeOn(s, queryOf(s), ids)
       else if (s.routed) network(s).add(s, queryOf(s), ids)
       if (s.routed) join(s, s.ast ?? parse(s.query), set)
       rememberFields(s, set)
@@ -2744,6 +2758,7 @@ export let subscriptions = (graph: Graph, opts: {
       }
       for (let share of shared.values()) unshare(share)
       scopedNets.clear()
+      routers.clear()
       durableNet = net<Sub>(graph.vocab)
       peerNet = net<Sub>(graph.vocab)
       peerRows.clear()

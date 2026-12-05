@@ -247,3 +247,70 @@ let assembled = async (
   )
   return all
 }
+
+type Flight = {
+  answer: Promise<{ bytes: ArrayBuffer; status: number; headers: Headers }>
+  owners: number
+  abort: AbortController
+}
+
+/** Identical reads in flight on one Store share one answer. A read is the
+ * same when its `key` is: the caller names the line, the caller's read scope
+ * and the data revision in it, so a write between two asks parts them. The
+ * answer is read whole once and each asker gets its own copy; the shared read
+ * is cancelled only once every asker has let go. Nothing is kept once the
+ * read settles: this is no cache. Two page loads of one app asking the same
+ * three 10,000-row listings ran each twice, one behind the other, and the
+ * reads behind them passed the gateway's deadline (T-4735). */
+export let sharedReads = () => {
+  let flying = new Map<string, Flight>()
+  return async (
+    key: string,
+    request: Request,
+    read: (request: Request) => Promise<Response>,
+  ): Promise<Response> => {
+    let flight = flying.get(key)
+    if (!flight || flight.abort.signal.aborted) {
+      let abort = new AbortController()
+      let answer = (async () => {
+        let got = await read(new Request(request, { signal: abort.signal }))
+        return {
+          bytes: await got.arrayBuffer(),
+          status: got.status,
+          headers: new Headers(got.headers),
+        }
+      })()
+      let made: Flight = { answer, owners: 0, abort }
+      flight = made
+      flying.set(key, made)
+      let settle = () => {
+        if (flying.get(key) === made) flying.delete(key)
+      }
+      answer.then(settle, settle)
+    }
+    let joined = flight
+    joined.owners++
+    let signal = request.signal
+    let leave = () => {
+      if (!--joined.owners) joined.abort.abort(signal.reason)
+    }
+    signal.addEventListener('abort', leave, { once: true })
+    try {
+      let { bytes, status, headers } = await new Promise<
+        Awaited<Flight['answer']>
+      >((resolve, reject) => {
+        signal.throwIfAborted()
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        })
+        joined.answer.then(resolve, reject)
+      })
+      return new Response(
+        status == 101 || status == 204 || status == 304 ? null : bytes.slice(0),
+        { status, headers },
+      )
+    } finally {
+      signal.removeEventListener('abort', leave)
+    }
+  }
+}

@@ -17,7 +17,7 @@ import { kinded } from './app-subs.ts'
 import { storedQuery } from './client-words.ts'
 import { asking, screened } from './listing.ts'
 
-export { queryPage, subscriptionPages } from './query-page.ts'
+export { queryPage, sharedReads, subscriptionPages } from './query-page.ts'
 
 /** The storage revision also covers live queries over stored components. */
 export let storedWindow = async (

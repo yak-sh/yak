@@ -44,6 +44,7 @@ import {
   appListing,
   appRead,
   queryPage,
+  sharedReads,
   storedWindow,
   subscriptionPages,
 } from '@yaks/platform/app-read'
@@ -7848,6 +7849,9 @@ export class Store extends Durable {
         storedWindow(this.#graph, wholeLine(line), this.#callerRead(request)),
     )
 
+  // Identical app reads in flight share one answer (query-page.ts).
+  #sharedRead = sharedReads()
+
   #directoryAsked = async (
     request: Request,
     reading = this.#reading,
@@ -7865,7 +7869,19 @@ export class Store extends Durable {
       line,
       () =>
         storeKind(this.#get('name') ?? '') == 'app'
-          ? this.#appQueryPage(request, reading)
+          ? this.#sharedRead(
+            JSON.stringify([
+              line,
+              url.searchParams.get('live'),
+              url.searchParams.get('listing'),
+              this.#callerRead(request),
+              revision(this.#sql, 'data'),
+              this.#get('vocab') ?? '',
+              this.#get('uses') ?? '',
+            ]),
+            request,
+            (asked) => this.#appQueryPage(asked, reading),
+          )
           : this.#queryMemory(() => reading(request)),
     )
   }
