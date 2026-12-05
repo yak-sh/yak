@@ -14,6 +14,7 @@ import {
   bare,
   type Clause,
   compares,
+  idFragment,
   listed,
   type Pred,
   type Range,
@@ -608,6 +609,9 @@ export let compile = (ctx: Ctx, c: Clause): Arm => {
   if (c.kind == 'refs') return arm(refs(ctx, c), [], false)
   if (c.kind == 'walk') return arm(walk(ctx, c), [], false)
   if (c.kind == 'pred') {
+    // A piece of an id asks for the eids starting with it, as SQL reads it.
+    let fragment = idFragment(c)
+    if (fragment) return compile(ctx, fragment)
     if (c.path[0] == 'kind' && c.path.length == 1) {
       return kindScope(ctx, flat(c.value))
     }

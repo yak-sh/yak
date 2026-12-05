@@ -42,7 +42,13 @@
 // stands.
 
 import { vacant } from './vacant.ts'
-import { type And, map, type Pred, type Value } from '@yaks/query/core'
+import {
+  type And,
+  idFragments,
+  map,
+  type Pred,
+  type Value,
+} from '@yaks/query/core'
 import type { Presence, Vocab } from '@yaks/vocab'
 import { type Expr, type Param, type Raw, raw, type Stmt } from './ast.ts'
 import {
@@ -718,6 +724,9 @@ export let compile = (
   vocab: Vocab,
   opts: BindOpts = {},
 ): Compiled => {
+  // Before the statement is kept by shape: an id fragment's ranges are
+  // another shape than a substring test's (@yaks/query `idFragments`).
+  ast = idFragments(ast)
   let none = empty(ast, vocab, opts)
   if (none) return { ...render(none, vocab), answer: [] }
   if (!opts.unordered && !opts.storageOrder) {

@@ -119,8 +119,8 @@ export type Dialect = {
     textAffinity?: boolean,
   ) => Frag | null
   contains: (colExpr: string, value: string) => Frag | null
-  /** Owners of a selective substring of the stored identity column. */
-  eidContains?: (needle: string) => Query | undefined
+  /** Owners of the eids from `lo` to `hi`, a seek of the stored identity. */
+  eidBetween?: (lo: string, hi: string, open: boolean) => Query
   time: (
     colExpr: string,
     op: string,
@@ -504,17 +504,15 @@ export let sqlite: Dialect = {
   ne,
   cmp,
   contains,
-  eidContains: (needle) => {
-    if (!/^[a-f0-9]{8,64}$/i.test(needle)) return
-    // Hex fragments can occur anywhere, so the unique EID index cannot seek
-    // them. Scan it as a covering index: only matches need the entity row
-    // for ordering, visibility, or projection.
-    return select({
+  eidBetween: (lo, hi, open) =>
+    select({
       cols: [column('id')],
-      from: fromTable('entity', undefined, 'sqlite_autoindex_entity_1'),
-      where: cond(contains('"eid"', needle)),
-    })
-  },
+      from: fromTable('entity'),
+      where: cond({
+        sql: `"eid" >= ? and "eid" ${open ? '<' : '<='} ?`,
+        params: [lo, hi],
+      }),
+    }),
   time: (c, op, value, now, tag = 'time') => {
     // `op` is '' for equals, '!' for not-equals (none of what equals selects),
     // otherwise a comparison. What each asks of a stamp is @yaks/query's

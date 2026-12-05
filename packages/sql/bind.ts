@@ -67,6 +67,7 @@ import {
   bare,
   compares,
   directive,
+  idFragments,
   instruction,
   listed,
   parse,
@@ -1206,14 +1207,26 @@ let single = (ctx: Ctx, hop: Hop, p: Pred): Cond => {
   let keyed = !!(ctx.bounded || ctx.correlated || ctx.owner) ||
     !!ctx.few && ctx.few != p
   let point = keyed || ctx.narrowed
+  // A range of eids is the owners the identity index finds between its ends,
+  // which may drive the read: an id fragment's (@yaks/query `idFragment`)
+  // beside a kind otherwise tested every owner of the kind.
+  let span = p.value?.kind == 'range' &&
+      p.value.lo.kind == 'scalar' && p.value.hi.kind == 'scalar'
+    ? p.value
+    : undefined
   if (
-    !point && !ctx.row && !ctx.spine && !ctx.eids && !ctx.candidates &&
-    !selected && !stored?.computed && ctx.d.spine == '"entity"' &&
-    hop.comp == 'entity' && hop.prop == 'eid' && op == '~' &&
+    span && !point && !ctx.row && !ctx.spine && !ctx.eids &&
+    (!ctx.candidates || ctx.shapeCandidates) && !selected &&
+    !stored?.computed && ctx.d.spine == '"entity"' &&
+    hop.comp == 'entity' && hop.prop == 'eid' && op == '' &&
     ctx.d.col('entity', 'eid', ctx.v) == '"entity"."eid"' &&
     tagAt(ctx.v, ctx.derived, 'entity', 'eid') == 'text'
   ) {
-    let ids = ctx.d.eidContains?.(flat(p.value))
+    let ids = ctx.d.eidBetween?.(
+      flat(span.lo),
+      flat(span.hi),
+      span.exclusiveEnd,
+    )
     if (ids) return among(raw(ctx.d.ownerKey('entity')), ids)
   }
   let operands = op == '' ? literals(p.value) : undefined
@@ -4923,6 +4936,7 @@ export let prepared = (
   heard: Heard = { archetypes: opts.archetypes, extend: opts.extend },
   fields?: Map<string, Field>,
 ): Prepared => {
+  ast = idFragments(ast)
   d = storedIn(d, vocab)
   let census = filed(opts.census, opts.absent)
   let vacant = empty(ast, vocab, opts)

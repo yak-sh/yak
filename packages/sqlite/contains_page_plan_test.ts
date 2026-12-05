@@ -106,30 +106,31 @@ test('a substring holding a wildcard matches it literally', () => {
   equal(page('.note.text~="5_0" .limit=5').eids, [])
 })
 
-// A rare partial EID has no usable seek, but its scan need not visit the
-// entity rows in number order just to read their text. Only hits need rows.
+// A partial EID is the start of the ids it names (@yaks/query `idFragment`),
+// a seek of the EID index: only its hits need rows, and hex inside an id
+// names nothing.
 let idHits = [
-  { id: N * 10 + 1, eid: 'abcdef0193ACD337D00000000000000000000000', num: 1 },
-  { id: N * 10 + 2, eid: '000000000000000000000000000000193acd337d', num: 2 },
+  { id: N * 10 + 1, eid: 'abcdef0193acd337d00000000000000000000000', num: 1 },
+  { id: N * 10 + 2, eid: '93acd337d0000000000000000000000000000001', num: 2 },
   { id: N * 10 + 3, eid: '93acd337d0000000000000000000000000000002', num: 3 },
   { id: N * 10 + 4, eid: '93acd337d0000000000000000000000000000003', num: 4 },
 ]
 
-test('a projected partial EID page scans the covering index, not entity rows', () => {
+test('a projected partial EID page seeks the EID index', () => {
   d.query(insert('entity', ...idHits))
   d.query(insert('hidden', { entity: idHits[2].id }))
   d.query(insert('tombstone', { entity: idHits[3].id }))
-  let q = '.entity.eid~=93acd337d .fields=note.text .limit=10'
+  let q = '.entity.eid~=93ACD337D .fields=note.text .limit=10'
   // Apply a projection and the ordinary live-row filter, as the box does.
   let plan = d.query({ t: 'explain query plan', of: compile(parse(q), vocab) })
     .map((r) => String(r.detail)).join('\n')
   ok(
-    plan.includes('SCAN entity USING COVERING INDEX sqlite_autoindex_entity_1'),
+    plan.includes('USING COVERING INDEX sqlite_autoindex_entity_1 (eid>'),
     plan,
   )
-  ok(!plan.includes('SCAN entity USING INDEX entity_num'), plan)
-  let [older, newer, hidden] = idHits.map((hit) => hit.eid)
-  equal(page(q, false).eids, [hidden, newer, older])
-  equal(page(q + ' .after=' + newer, false).eids, [older])
-  equal(page(q).eids, [newer, older])
+  ok(!plan.includes('SCAN entity'), plan)
+  let [, older, hidden] = idHits.map((hit) => hit.eid)
+  equal(page(q, false).eids, [hidden, older])
+  equal(page(q + ' .after=' + hidden, false).eids, [older])
+  equal(page(q).eids, [older])
 })

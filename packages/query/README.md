@@ -167,6 +167,12 @@ component prefix or an operator identifies a clause. Malformed clauses throw
 | `!comp` / `!comp.prop`        | absent                                    |
 | `?comp` / `?comp.prop`        | requested when present, without filtering |
 
+On an entity's id, contains reads 6 to 64 hex digits as a piece of an id, the
+way one is copied: a handle without its `#`, a short commit SHA, the first
+groups of a UUID. `.entity.eid~=47e9678bdf` is the ids starting with it, with or
+without a UUID's dashes (`idFragment`), which an index finds; hex from inside an
+id names nothing.
+
 A quoted value is one literal, as its author typed it: commas and `..` inside
 quotes are text. Contains keeps its entire value as one scalar, quoted or not.
 The other operators read list and range structure only outside quotes.
