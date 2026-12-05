@@ -4081,9 +4081,16 @@ let indexedRelation = (
         ? (({ sql, params }) => raw(`(${sql}) as ${q(alias)}`, params))(
           merged(ctx.candidates.arms, ordered, ctx.candidates.merge),
         )
+        // A shape's owners are read from its archetype's rows; any other
+        // candidates (an OR's arms, an extension's selection) are a compound
+        // or a subquery whose one column is `id`.
         : raw(
           `(${ctx.candidates.sql}${
-            ordered ? ` order by "entity"."id" ${ordered} limit -1` : ''
+            ordered
+              ? ` order by ${
+                ctx.shapeCandidates ? '"entity"."id"' : '"id"'
+              } ${ordered} limit -1`
+              : ''
           }) as ${q(alias)}`,
           ctx.candidates.params,
         ),

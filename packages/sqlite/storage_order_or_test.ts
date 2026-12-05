@@ -22,6 +22,7 @@ let vocab = loadVocab([{
   $defs: {
     release: { component: true, properties: { by: { type: 'string' } } },
     pointer: { component: true, properties: { by: { type: 'string' } } },
+    ghost: { component: true },
     tombstone: { component: true },
   },
 }])
@@ -80,4 +81,14 @@ test('an OR page in storage order costs its page past the cursor', () => {
   let { eids, scanned } = page(`e${N / 2}`)
   equal(eids[0], `e${N / 2 + 3}`)
   ok(scanned < 50, `${scanned} rows scanned`)
+})
+
+// An arm whose component no write has raised is a selection of no owners, a
+// compound whose one column is `id`: its page sorts on that.
+test('an OR page in storage order reads past an arm no write has raised', () => {
+  let q = '(.release)|(.ghost)&.limit=2&.after=e3'
+  let s = render(
+    compile(parse(q), vocab, { storageOrder: true, absent: ['ghost'] }),
+  )
+  equal(db.prepare(s.sql).all(...s.params), [{ eid: 'e4' }, { eid: 'e5' }])
 })
