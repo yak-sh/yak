@@ -6,6 +6,7 @@ import { d1 } from '../../packages/d1/testing.ts'
 import { resolvers } from '@yaks/fp'
 import { enqueue } from '@yaks/effects'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
+import { whereaboutsEid } from '@yaks/notify/whereabouts'
 import { secretEid } from '@yaks/secrets'
 import { storage as sqliteStorage } from '@yaks/sqlite'
 import { select, table } from '@yaks/sql'
@@ -16,7 +17,9 @@ import { within } from './defects.ts'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { PAGE_PRESENCE } from '@yaks/platform/person-lines'
 import type { Rehearsal } from '@yaks/platform/mover'
+import { installPair } from '../../packages/workerd/testing.ts'
 import {
   COPY,
   EPOCH,
@@ -183,6 +186,7 @@ let fixture = async (rules: Rule[] = [], time?: Clock, vault = false) => {
     finishes,
     trail,
     settle,
+    fetch: (req: Request) => store.fetch(req),
     ask: (path: string, body?: unknown) =>
       store.fetch(
         new Request(`http://store${path}`, {
@@ -324,6 +328,51 @@ await proof(
         receipts: { fences: 0, current: true },
         seat: { fences: 1, current: false },
       })
+  },
+)
+
+await proof(
+  'socket presence commits without fencing serving checks',
+  async () => {
+    let f = await fixture()
+    let person = 'present'
+    await f.source({ $defs: {} }, [{ entity: { eid: person }, person: {} }])
+    let undo = installPair()
+    try {
+      let response = await f.fetch(
+        new Request('http://store/person/ws', {
+          headers: {
+            ...KERNEL,
+            'x-store': PLATFORM_STORE,
+            'x-yak-person': person,
+            upgrade: 'websocket',
+            [PAGE_PRESENCE]: '1',
+          },
+        }),
+      )
+      await f.settle()
+      let [page] = await f.at.query(
+        line`.entity.eid=${whereaboutsEid(person, 'apps')}&.whereabouts`,
+      )
+      let [discord] = await f.at.apply([{
+        entity: { eid: whereaboutsEid(person, 'discord') },
+        whereabouts: {
+          person,
+          channel: 'discord',
+          state: 'online',
+          at: new Date(0).toISOString(),
+        },
+      }], KERNEL)
+      return () => {
+        equal(response.status, 101)
+        equal((page?.whereabouts as Comp)?.state, 'open')
+        ok(discord.created)
+        equal(f.begins.length, 0)
+        ok(f.core().valid(f.initial))
+      }
+    } finally {
+      undo()
+    }
   },
 )
 

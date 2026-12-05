@@ -2,6 +2,7 @@
   "$id": "urn:uuid:9633882a-0d6a-4d95-a205-6049603458de",
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
+    "https://yak.sh/vocab/fence": true,
     "https://yak.sh/vocab/id": true
   },
   "title": "notify",
@@ -165,6 +166,7 @@
     "whereabouts": {
       "$id": "urn:uuid:c1ecca6a-595b-4b85-9117-bded2b8b0f23",
       "component": true,
+      "fence": "own",
       "type": "object",
       "description": "where a person is available on one channel, as it last changed: one row per person, channel and place, its eid derived from the three (@yaks/notify/whereabouts `whereaboutsEid`). A row is written when its state changes, or again while it holds once it is old enough to fade; a row older than its channel's fade says nothing.",
       "properties": {
