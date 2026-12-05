@@ -796,9 +796,15 @@ export let start = (
   ) => {
     let lap = now()
     let fetched = from != 'drawn'
+    let first = from != 'fresh'
     let tally: Tally
     try {
       if (fetched) tell(doc, LEAVE)
+      // The focus, which moves to the content below, lets go first. A focused
+      // node the change removes (the pressed link) makes the browser restyle
+      // the whole page there and then to move the focus off it: 40–75 ms of
+      // a press on a page of 4,000 elements.
+      if (first && !pop) (doc.activeElement as HTMLElement | null)?.blur?.()
       tally = change()
     } catch (error) {
       // A page half laid over is no page: the next loads as a document, and
@@ -806,7 +812,6 @@ export let start = (
       globalThis.reportError?.(error)
       return false
     }
-    let first = from != 'fresh'
     // A layer the old address opened (`#menu`, shown by `:target`) closes,
     // as it would on a new document: writing history leaves `:target` be.
     if (first) closeLayer(win.location, at)

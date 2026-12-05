@@ -624,6 +624,34 @@ test('Back swaps the page it comes to without a new history entry', async () => 
   assertEquals(b.entries, [])
 })
 
+// The page's focus on `selector`, and whether each blur found it on the page.
+let focusing = (doc: Document, selector: string) => {
+  let held: Element | null = doc.querySelector(selector)
+  let blurs: boolean[] = []
+  Object.defineProperty(doc, 'activeElement', { get: () => held ?? doc.body })
+  Object.assign(held!, {
+    blur: () => (blurs.push(held!.isConnected), held = null),
+  })
+  return blurs
+}
+
+test('a press lets go of the focus before the page changes, and Back keeps it', async () => {
+  let pages = {
+    ...site,
+    '/apps': framed('apps', '<a id="go" href="/updates">Go</a>'),
+  }
+  let b = browsing(pages)
+  let blurs = focusing(b.doc, '#go')
+  b.click('#go')
+  await b.swapped
+  assertEquals(blurs, [true], 'blurred while it stood on the page')
+  let c = browsing(pages, '/updates')
+  let kept = focusing(c.doc, 'a[href="/apps"]')
+  c.back('/apps')
+  await c.swapped
+  assertEquals(kept, [])
+})
+
 test('a page touched ahead draws in the click, then, its answer asking, its opened answer lays over it where it changed', async () => {
   let pages = { ...site }
   let b = browsing(pages)
