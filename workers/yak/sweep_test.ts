@@ -114,6 +114,42 @@ test('the platform’s owner sweeps every store, one at a time', async () => {
   )
 })
 
+// Each store the listing holds is found by its handle alone, said the same:
+// an app's own store, one named by its slugs, a sample and a visitor's.
+test('one store is looked up by its handle, as the listing says it', async () => {
+  let { scenario, dir } = await spaces()
+  await using _ = scenario
+  let { env } = scenario
+  let ada = (await dir.space('ada'))!
+  await stamp(env, {
+    entities: [
+      {
+        entity: { eid: '$cards' },
+        app: { slug: 'cards', space: ada.eid },
+        demo: { store: 'ada/cards.sample' },
+      },
+    ],
+  })
+  let cards = (await dir.app(ada, 'cards'))!
+  await stamp(env, {
+    entities: [{
+      entity: { eid: '$visit' },
+      edge: { from: ADA, to: cards.eid },
+      worked: {},
+      visit: { store: 'ada/cards/visit/v1' },
+    }],
+  })
+  let listed = await sweep.stores(env)
+  assertEquals(
+    listed.filter((s) => s.at.startsWith('ada/')).map((s) => s.at).sort(),
+    ['ada/cards', 'ada/cards sample', 'ada/cards visit', 'ada/notes'],
+  )
+  for (let s of listed) assertEquals(await sweep.storeNamed(env, s.store), s)
+  for (let name of ['', 'ada/notes', 'ada/nothing', 'ada/cards/visit/v2']) {
+    assertEquals(await sweep.storeNamed(env, name), null)
+  }
+})
+
 test('nobody else sweeps', async () => {
   let { scenario, door } = await spaces()
   await using _ = scenario

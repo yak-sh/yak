@@ -36,7 +36,7 @@ import { door as confirmationDoor } from './confirm.ts'
 //
 // The gate is the one the fee answers to (sell.ts `fees`): an owner of the
 // platform's own space, read off a website session or an OAuth token. A store is named by the
-// kernel, never by a caller, so a name the listing does not hold is refused
+// kernel, never by a caller, so a name no store holds is refused
 // rather than waking an object nobody made. A copy asks its store's plan
 // first, and only that ask looks its store up: a copy takes a page per
 // request, and a listing per page read the whole directory each time. A table
@@ -114,6 +114,28 @@ export let stores = async (env: Env): Promise<Swept[]> => {
   // Keep its final listing so each handle is asked once, the directory last.
   let last = new Map(all.map((row, i) => [row.store, i]))
   return all.filter((row, i) => last.get(row.store) == i)
+}
+
+/** The store a handle names, as `stores` lists it, or null: that one handle
+ * looked up, where the listing reads every space, app and visit. A sweep
+ * asks one store a request, so a listing per request read the whole
+ * directory once a store. */
+export let storeNamed = async (
+  env: Env,
+  name: string,
+): Promise<Swept | null> => {
+  if (name == PLATFORM_STORE) return { store: name, at: 'directory' }
+  if (name == GIT_STORE) return { store: name, at: 'git' }
+  let dir = dirOf(env)
+  let found = name ? await dir.stored(name) : null
+  let named = (at: { space: { slug: string }; app: { slug: string } }) =>
+    `${at.space.slug}/${at.app.slug}`
+  if (found) {
+    return { store: name, at: named(found) + (found.sample ? ' sample' : '') }
+  }
+  let [given] = name ? await visits(ledgerOf(env), { store: name }) : []
+  let owner = given && await dir.appAt(given.app)
+  return owner ? { store: name, at: `${named(owner)} visit` } : null
 }
 
 let account = async (
@@ -307,21 +329,17 @@ let graphing = async (
   )
 }
 
-// The app whose own store this handle names.
+// The app whose own store this handle names, never a sample's.
 let appAt = async (dir: ReturnType<typeof dirOf>, store: string) => {
-  let spaces = await dir.all()
-  let of = new Map(spaces.map((s) => [s.eid, s]))
-  return (await dir.apps(spaces)).find((app) => {
-    let space = of.get(app.space)
-    return space && storeName(space, app) == store
-  }) ?? null
+  let found = await dir.stored(store)
+  return found && !found.sample ? found.app : null
 }
 
 // An app's store read out the same way: GET lists every app's store, its
 // sample's and its visitors' (`stores`), and a POST naming `store=<name>` is
 // that store's object answering the asked page from its file as it stands.
-// A plan asked of a name the listing does not hold wakes no object, and
-// neither the git store nor the directory is an app's.
+// A plan asked of a name no store holds wakes no object, and neither the
+// git store nor the directory is an app's.
 let storeCopying = async (req: Request, env: Env): Promise<Response> => {
   let listed = async () =>
     (await stores(env)).filter((s) =>
@@ -338,7 +356,7 @@ let storeCopying = async (req: Request, env: Env): Promise<Response> => {
   let name = new URL(req.url).searchParams.get('store') ?? ''
   let body = await req.text()
   let refused = name == GIT_STORE || name == PLATFORM_STORE ||
-    planned(body) && !(await listed()).some((s) => s.store == name)
+    planned(body) && !(await storeNamed(env, name))
   if (refused) {
     return json(404, 'no_store', `no app's store is ${name || '(nothing)'}`)
   }
@@ -515,13 +533,12 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (new URL(req.url).pathname == USES_PATH) {
     return using(req, env, dir, who)
   }
-  let all = await stores(env)
-  if (req.method == 'GET') return Response.json(all)
+  if (req.method == 'GET') return Response.json(await stores(env))
   if (req.method != 'POST') {
     return json(405, 'method_not_allowed', 'list the stores, or post to one')
   }
   let name = url.searchParams.get('store') ?? ''
-  if (!all.some((s) => s.store == name)) {
+  if (!(await storeNamed(env, name))) {
     return json(404, 'no_store', `no store is named ${name || '(nothing)'}`)
   }
   let rehearse = url.searchParams.get('rehearse') == '1'

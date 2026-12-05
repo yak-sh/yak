@@ -23,6 +23,7 @@ import type { ByDay } from '@yaks/ui/chart'
 import {
   type Asked,
   type Built,
+  joined,
   type Line,
   line,
   stringify,
@@ -3966,6 +3967,28 @@ export let directoryRows = (rows: {
     },
     // One app by eid, with the space it belongs to — what an installed app's
     // pin names (`installed.of`), and how an offer is read back.
+    // The app a store handle names, by its own store or its sample's: one
+    // handle looked up where `all` and `apps` list every store, for a sweep
+    // that asks one store a request (sweep.ts `storeNamed`).
+    stored: async (name: string) => {
+      let [slug, app, ...rest] = name.split('/')
+      let rows = await query(joined([
+        line`.app.store=${name}`,
+        line`.demo.store=${name}&.app`,
+        ...slug && app && !rest.length
+          ? [line`.app.slug=${app}&.app.space.space.slug=${slug}`]
+          : [],
+      ], '|'))
+      for (let row of rows) {
+        let at = await self.appAt(row.entity.eid)
+        if (!at) continue
+        let sample = at.app.demo?.store == name
+        if (sample || storeName(at.space, at.app) == name) {
+          return { ...at, sample }
+        }
+      }
+      return null
+    },
     appAt: async (eid: string) => {
       if (!eid || eid.includes(',')) return null
       let rows = await query(

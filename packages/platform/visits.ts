@@ -59,6 +59,7 @@
  */
 import type { Level } from '@yaks/member'
 import type { Bundle, Comp } from '@yaks/graph'
+import { line } from '@yaks/query'
 import { Stale } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
 import { edgeEid, link } from '@yaks/edge'
@@ -431,11 +432,11 @@ export let crowded = async (l: Ledger, app: string, cap = CAP) => {
 }
 
 /** Every store a browser was given that nobody installed, or only those of
- * one person's browsers, or of one app: an installed one is its app's store,
- * and is reached as the app's. */
+ * one person's browsers, of one app, or the one a handle names: an installed
+ * one is its app's store, and is reached as the app's. */
 export let visits = async (
   l: Ledger,
-  only: { by?: string; app?: string } = {},
+  only: { by?: string; app?: string; store?: string } = {},
 ): Promise<Given[]> =>
   given(
     await l.query(
@@ -443,6 +444,7 @@ export let visits = async (
         '.visit !visit.adopted',
         ...only.by ? [`.edge.from.browser.by=${only.by}`] : [],
         ...only.app ? [`.edge.to=${only.app}`] : [],
+        ...only.store ? [line`.visit.store=${only.store}`] : [],
         '?edge',
       ].join(' '),
     ),
