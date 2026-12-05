@@ -1,6 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { open } from '@yaks/sqlite/db'
-import { page, plan, raised, tips } from '@yaks/durable-object'
+import { page, plan, raised, readCopy, tips } from '@yaks/durable-object'
 import { col, select, table, val } from '@yaks/sql'
 import { type Asked, copy, type Copying, ranges } from './copy.ts'
 import { assertRejects } from '@std/assert'
@@ -92,6 +92,77 @@ test('a space’s tables are read at once, and nothing past a table’s last pag
   })
   equal(asked, ['note>0', 'tag>0', 'note>2'])
   equal(lines, ['ada  2 tables, 4 rows'])
+})
+
+let batchedStore = open(':memory:')
+let bodies = ['漢'.repeat(200_000), '字'.repeat(200_000), 'c']
+let names = Array.from({ length: 20 }, (_, i) => `note${i}`)
+for (let [i, name] of names.entries()) {
+  batchedStore.query({ t: 'create table', name, cols: [{ name: 'body' }] })
+  if (i < bodies.length) {
+    batchedStore.query({
+      t: 'insert',
+      into: name,
+      cols: ['body'],
+      rows: [[val(bodies[i])]],
+    })
+  }
+}
+
+test('a copy requests several tables at once and resumes a response cut at its byte budget', async () => {
+  let requests: Asked[] = [], answered: number[] = []
+  let made = into()
+  await copy({
+    spaces: [{ eid: 'ada', slug: 'ada' }],
+    page: (_, asked) => {
+      requests.push(asked)
+      let got = readCopy(batchedStore, asked)
+      if ('error' in got) throw Error(got.error.message)
+      if ('pages' in got) answered.push(got.pages.length)
+      return Promise.resolve(got)
+    },
+    open: () => made,
+    out: () => {},
+    stopping: new AbortController().signal,
+  })
+  equal(requests.length, 4)
+  equal(requests.slice(1).map((ask) => [ask.table, ask.more?.length]), [
+    ['note0', 15],
+    ['note1', 15],
+    ['note17', 2],
+  ])
+  equal(answered, [1, 16, 3])
+  equal(
+    names.flatMap((name) =>
+      made.query(select({ cols: [col('body')], from: table(name) }))
+        .map((row) => String(row.body).length)
+    ),
+    bodies.map((body) => body.length),
+  )
+})
+
+test('a store replaced by older code answers the first page of a batch and the rest individually', async () => {
+  let requests: Asked[] = [], lines: string[] = []
+  let active = 0, peak = 0
+  await copy({
+    spaces: [{ eid: 'ada', slug: 'ada' }],
+    page: (_space, asked) => {
+      requests.push(asked)
+      let { more: _, ...legacy } = asked
+      let got = readCopy(batchedStore, legacy)
+      if ('error' in got) throw Error(got.error.message)
+      peak = Math.max(peak, ++active)
+      return Promise.resolve(got).finally(() => active--)
+    },
+    open: into,
+    out: (line) => lines.push(line),
+    stopping: new AbortController().signal,
+    pages: 3,
+  })
+  equal(requests.map((ask) => ask.table), [undefined, ...names])
+  equal(requests.filter((ask) => ask.more).map((ask) => ask.table), ['note0'])
+  equal(peak, 3)
+  equal(lines, ['ada  20 tables, 3 rows'])
 })
 
 test('a range is split by how dense its first page ran, the last ending where it did', () => {

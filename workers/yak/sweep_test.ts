@@ -191,7 +191,7 @@ test('the platform’s owner queries a space’s Operator store and trashes its 
   )
 })
 
-test('the platform’s owner reads a space’s Operator store out, a table at a time', async () => {
+test('the platform’s owner copies an Operator store with one audit record for the plan and its pages', async () => {
   let { scenario, dir } = await spaces()
   await using _ = scenario
   let { env } = scenario
@@ -220,7 +220,8 @@ test('the platform’s owner reads a space’s Operator store out, a table at a 
   }
   let listed = (await ask('')).body as { eid: string; slug: string }[]
   assertEquals(listed.find((s) => s.slug == 'ada')?.eid, ada.eid)
-  let { plan } = (await ask(`?space=${ada.eid}`, {})).body
+  let { plan, batch } = (await ask(`?space=${ada.eid}`, {})).body
+  assertEquals(batch > 1, true)
   let entity = plan.tables.find((t: { name: string }) => t.name == 'entity')
   let read = (await ask(`?space=${ada.eid}`, { table: 'entity' })).body
   assertEquals(Array.isArray(read.rows), true)
@@ -228,6 +229,15 @@ test('the platform’s owner reads a space’s Operator store out, a table at a 
     read.rows.every((r: unknown[]) => r.length == entity.cols.length + 1),
     true,
   )
+  let other = plan.tables.find((t: { name: string }) => t.name != 'entity')
+  let batched = (await ask(`?space=${ada.eid}`, {
+    table: 'entity',
+    more: [{ table: other.name }],
+  })).body.pages
+  assertEquals(batched, [
+    read,
+    (await ask(`?space=${ada.eid}`, { table: other.name })).body,
+  ])
   assertEquals((await ask('?space=nobody', {})).body.error.code, 'no_space')
   let copied = await meta(env).query('.admin_action.operation=operator_copy&*')
   assertEquals(copied.length, 1)
@@ -235,7 +245,7 @@ test('the platform’s owner reads a space’s Operator store out, a table at a 
   assertEquals((copied[0].created as { by: string }).by, JEFF)
 })
 
-test('the platform’s owner reads an app’s store out, a table at a time, and nobody else does', async () => {
+test('only the platform’s owner can copy an app’s store in single pages or batches', async () => {
   let { scenario, door } = await spaces()
   await using _ = scenario
   let ask = (who: string, query: string, body?: unknown) =>
@@ -246,7 +256,9 @@ test('the platform’s owner reads an app’s store out, a table at a time, and 
     'ada/notes.abc123',
   )
   assertEquals(listed.some((s) => s.at == 'git' || s.at == 'directory'), false)
-  let { plan } = (await ask(JEFF, '?store=ada/notes.abc123', {})).body
+  let query = '?store=ada/notes.abc123'
+  let { plan, batch } = (await ask(JEFF, query, {})).body
+  assertEquals(batch > 1, true)
   let entity = plan.tables.find((t: { name: string }) => t.name == 'entity')
   let read = (await ask(JEFF, '?store=ada/notes.abc123', { table: 'entity' }))
     .body
@@ -254,6 +266,19 @@ test('the platform’s owner reads an app’s store out, a table at a time, and 
     read.rows.every((r: unknown[]) => r.length == entity.cols.length + 1),
     true,
   )
+  let other = plan.tables.find((t: { name: string }) => t.name != 'entity')
+  let pages = { table: 'entity', more: [{ table: other.name }] }
+  assertEquals((await ask(JEFF, query, pages)).body.pages, [
+    read,
+    (await ask(JEFF, query, { table: other.name })).body,
+  ])
+  assertEquals((await ask(ADA, query, pages)).status, 403)
+  for (let extra of [null, { table: 'entity', after: { bad: true } }]) {
+    assertEquals(
+      (await ask(JEFF, query, { table: 'entity', more: [extra] })).status,
+      400,
+    )
+  }
   let refused = async (query: string, body: unknown) =>
     (await ask(JEFF, query, body)).body.error.code
   assertEquals(await refused('?store=ada/nothing', {}), 'no_store')

@@ -15,29 +15,20 @@
 // it already copied (`kept`).
 import {
   arrived,
-  type Cell,
   copied,
+  type CopyAsk as Asked,
+  type Copying,
+  type CopyPage,
   type Cursor,
   ending,
   first,
+  type PageAsk,
   type Plan,
 } from '@yaks/durable-object'
 import type { Driver } from '@yaks/sql'
 import { Interrupted } from '@yaks/tools/errors'
 
-/** One answer of the door: a space's plan and each table's last rowid, or
- * a page of one of its tables and the columns its rows hold after their
- * rowids. A door that names no tips, or no `ended`, is read a page at a time
- * to an empty page. */
-export type Copying =
-  | { plan: Plan; tips?: Record<string, number> }
-  | { rows: Cell[][]; cols?: string[]; last: Cursor; ended?: boolean }
-
-/** What a copy asks: a store's plan, or a table's rows past a rowid, up to
- * another when `until` names one. */
-export type Asked = { table?: string; after?: Cursor; until?: Cursor }
-
-type Tips = Record<string, number>
+export type { CopyAsk as Asked, Copying } from '@yaks/durable-object'
 
 /** A private destination, published on close only after every table arrived. */
 export type Target = Driver & { close: (complete: boolean) => void }
@@ -104,6 +95,62 @@ let gated = (n: number) => {
   }
 }
 
+type Waiting = { ask: PageAsk } & PromiseWithResolvers<CopyPage>
+
+/** Pending reads for a store share a trip. The store can answer a prefix that
+ * fits its byte budget, and an older store answers the first page by itself. */
+let batching = (
+  limit: number,
+  fetch: (asked: Asked) => Promise<Copying>,
+  one: (asked: PageAsk) => Promise<CopyPage>,
+) => {
+  let waiting: Waiting[] = []
+  let sending = false
+  let legacy = false
+  let send = async () => {
+    let asked = waiting.splice(0, limit)
+    try {
+      let [first, ...more] = asked.map((entry) => entry.ask)
+      let answer = await fetch(more.length ? { ...first, more } : first)
+      if (more.length && 'rows' in answer) {
+        legacy = true
+        asked[0].resolve(answer)
+        for (let entry of [...asked.slice(1), ...waiting.splice(0)]) {
+          void one(entry.ask).then(entry.resolve, entry.reject)
+        }
+        return
+      }
+      let pages = 'pages' in answer
+        ? answer.pages
+        : 'rows' in answer
+        ? [answer]
+        : []
+      if (!pages.length || pages.length > asked.length) {
+        throw Error('The store did not answer the requested copy pages')
+      }
+      waiting.unshift(...asked.slice(pages.length))
+      pages.forEach((page, i) => asked[i].resolve(page))
+    } catch (error) {
+      for (let entry of [...asked, ...waiting.splice(0)]) entry.reject(error)
+    } finally {
+      sending = false
+      flush()
+    }
+  }
+  let flush = () => {
+    if (sending || !waiting.length) return
+    sending = true
+    queueMicrotask(() => void send())
+  }
+  return (ask: PageAsk): Promise<CopyPage> => {
+    if (legacy) return one(ask)
+    let pending = Promise.withResolvers<CopyPage>()
+    waiting.push({ ask, ...pending })
+    flush()
+    return pending.promise
+  }
+}
+
 // The rowid ranges (last, end] is read in, sized by the page that covered
 // (after, last], at most `most` of them. The final one ends at `until`, which
 // a table's own read leaves open, for rows written while the copy reads.
@@ -157,12 +204,12 @@ export let copy = async (o: {
     if (o.kept?.(space.slug)) return `${space.slug}  kept: copied already`
     let asked = await gate(() => o.page(space.eid, {}))
     going()
-    let { plan, tips } = (asked ?? {}) as { plan?: Plan; tips?: Tips }
-    if (!plan) {
+    if (!asked || !('plan' in asked) || !asked.plan) {
       throw new Error(
         `its plan was answered ${JSON.stringify(asked).slice(0, 300)}`,
       )
     }
+    let { plan, tips, batch } = asked
     if (!plan.tables.length) return `${space.slug}  no store`
     let sql = o.open(space.slug)
     let rows = 0, complete = false, broke = false
@@ -170,6 +217,19 @@ export let copy = async (o: {
       going()
       if (broke) throw new Interrupted(`${space.slug}'s copy stopped`)
     }
+    let fetch = (asked: Asked) =>
+      gate(() => {
+        reading()
+        return o.page(space.eid, asked)
+      })
+    let one = async (asked: PageAsk): Promise<CopyPage> => {
+      let next = await fetch(asked)
+      if (!('rows' in next)) throw Error('The store did not answer a copy page')
+      return next
+    }
+    let start = batch != null && Number.isSafeInteger(batch) && batch > 1
+      ? batching(batch, fetch, one)
+      : one
     // A range of a table read a page at a time. Once a page says how dense
     // its rows run, what is left of the range, to its end or the table's
     // tip, is split into ranges read at once, each sized again by its own
@@ -181,9 +241,10 @@ export let copy = async (o: {
     ): Promise<void> => {
       for (;;) {
         reading()
-        let next = await gate(() =>
-          o.page(space.eid, { table: t.name, after, until })
-        ) as Extract<Copying, { rows: unknown }>
+        // First pages from many small tables share a trip. Continue long
+        // tables and their independent ranges through the parallel page door.
+        let take = after === first(t) && until == null ? start : one
+        let next = await take({ table: t.name, after, until })
         reading()
         if (next.cols && next.cols.join() != t.cols.join()) {
           throw new Reshaped(

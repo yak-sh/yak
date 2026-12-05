@@ -94,10 +94,21 @@ export let plan = (driver: Driver): Plan => {
 export let planFor = (
   driver: Driver,
   name: string,
-): Plan['tables'][number] | null => {
+): Plan['tables'][number] | null => plansFor(driver)(name)
+
+/** Resolve pages of the same file against one catalog read. */
+export let plansFor = (driver: Driver) => {
   let objects = schema(driver)
-  let o = objects.find((o) => o.name == name)
-  return o && rowed(o, ftsOf(objects)) ? tableOf(driver, o) : null
+  let fts = ftsOf(objects)
+  let tables = new Map<string, Table | null>()
+  return (name: string): Table | null => {
+    let known = tables.get(name)
+    if (known !== undefined) return known
+    let o = objects.find((o) => o.name == name)
+    let t = o && rowed(o, fts) ? tableOf(driver, o) : null
+    tables.set(name, t)
+    return t
+  }
 }
 
 type Listed = ReturnType<typeof schema>[number]

@@ -87,6 +87,13 @@ export {
   tallied,
   tips,
 } from './copy.ts'
+export {
+  type Asked as CopyAsk,
+  type Copying,
+  type CopyPage,
+  type PageAsk,
+  readCopy,
+} from './copy-pages.ts'
 export { storage, type Store } from './store.ts'
 export { type Keys, keys } from './keys.ts'
 export { job, type Jobs, jobs } from './job.ts'
