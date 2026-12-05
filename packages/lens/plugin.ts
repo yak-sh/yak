@@ -70,6 +70,21 @@ type Check = {
   canonical?: boolean
 }
 let checked = '$lensCheck'
+// Each rename's source and destination, split once per lens.
+let split = new WeakMap<
+  Lens,
+  { fc: string; fp: string; tc: string; tp: string }[]
+>()
+let renamesOf = (lens: Lens) => {
+  let held = split.get(lens)
+  if (held) return held
+  let made = lens.renames.map(({ rename: { from, to } }) => {
+    let [fc, fp] = from.split('.'), [tc, tp] = to.split('.')
+    return { fc, fp, tc, tp }
+  })
+  split.set(lens, made)
+  return made
+}
 // A transaction may gather the same facts in a different component order.
 // Identity pointers describe storage; the write's identity is its eid.
 let change = (rows: Bundle[]) =>
@@ -107,10 +122,13 @@ export let lenses = (
     if (!expansion) return rows
     let lens = expansion
     if (lens.renames.length && !lens.views.length) {
+      // A row holding none of the renamed sources is answered as it is: a
+      // listing of 10,000 rows no rename touches copied each one (T-4735).
+      let moves = renamesOf(lens)
       return rows.map((r) => {
+        if (!moves.some(({ fc }) => r[fc])) return r
         let out = { ...r }
-        for (let { rename: { from, to } } of lens.renames) {
-          let [fc, fp] = from.split('.'), [tc, tp] = to.split('.')
+        for (let { fc, fp, tc, tp } of moves) {
           let source = r[fc] as Record<string, unknown> | undefined
           let target = r[tc] as Record<string, unknown> | undefined
           let value = target && Object.hasOwn(target, tp)

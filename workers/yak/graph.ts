@@ -415,6 +415,7 @@ import {
   mentions,
   named,
   type Names,
+  refsIn,
   type Row,
   screened,
 } from '@yaks/platform/listing'
@@ -7916,11 +7917,7 @@ export class Store extends Durable {
   // the writer it minted when they first wrote here, wearing what the kernel
   // said to call them.
   #names = (rows: Bundle[], graph = this.#graph): Names | Promise<Names> => {
-    let at = new Set(graph.vocab.refProps().map(([c, p]) => `${c}.${p}`))
-    let { eids, refs } = mentions(
-      rows as Row[],
-      (comp, prop) => at.has(`${comp}.${prop}`),
-    )
+    let { eids, refs } = mentions(rows as Row[], refsIn(graph.vocab))
     if (!eids.length) return { refs, names: {} }
     let missing = eids.filter((eid) => !this.#people.has(eid))
     // Only a person is named, so the read asks for one: a query that

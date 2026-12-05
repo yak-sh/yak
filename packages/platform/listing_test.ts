@@ -4,7 +4,7 @@
 import { whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { asking, listing, mentions, named, unnamed } from './listing.ts'
+import { asking, listing, mentions, named, refsOf, unnamed } from './listing.ts'
 import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { mem } from '@yaks/sqlite/testing'
@@ -233,10 +233,10 @@ test('a reference to a person answers with a name', () => {
     // A reference to something that is not a person, and a row with none.
     { kind: 'jog', entity: { eid: 'b', num: 2 }, created: { by: 'nobody' } },
   ]
-  let ref = (comp: string, prop: string) =>
-    (comp == 'created' && (prop == 'by' || prop == 'via')) ||
-    (comp == 'jog' && prop == 'with')
-  let seen = mentions(rows, ref)
+  let seen = mentions(
+    rows,
+    refsOf([['created', 'by'], ['created', 'via'], ['jog', 'with']]),
+  )
   assertEquals(seen.eids.sort(), ['a-session', 'ada', 'nobody'])
   // Who the store knows among them is its own word; Ada is a person.
   let out = named(rows, { refs: seen.refs, names: { ada: 'Ada' } })

@@ -226,7 +226,7 @@ export let listed = (rows: Row[], asked: string): Row[] => {
 // Which properties reference is the caller's word (the vocabulary), and so is
 // who among the eids is a person (the store's rows): only the caller holds a
 // store to ask with (graph.ts).
-export type Ref = (comp: string, prop: string) => boolean
+export type Refs = ReadonlyMap<string, readonly string[]>
 
 /** Who a list of rows points at, as the store says it beside them: the
  * referencing properties the rows hold an eid in (`created.by`), and what the
@@ -236,30 +236,54 @@ export type Names = { refs: string[]; names: Record<string, string> }
 let props = (comp: unknown): comp is Row =>
   !!comp && typeof comp == 'object' && !Array.isArray(comp)
 
-// Every place the rows hold an eid in a referencing property.
-let places = function* (rows: Row[], ref: Ref) {
+/** The referencing properties of each component, from the vocabulary's
+ * `refProps` pairs. */
+/// [...refsOf([['created', 'by'], ['created', 'via']])] -> [['created', ['by', 'via']]]
+export let refsOf = (pairs: [string, string][]): Refs => {
+  let refs = new Map<string, string[]>()
+  for (let [comp, prop] of pairs) {
+    let held = refs.get(comp)
+    if (held) held.push(prop)
+    else refs.set(comp, [prop])
+  }
+  return refs
+}
+
+// Each vocabulary's referencing properties, worked out once: a listing asks
+// on every answer.
+let refsHeld = new WeakMap<object, Refs>()
+
+/** The referencing properties of each component a vocabulary declares. */
+export let refsIn = (vocab: { refProps(): [string, string][] }): Refs => {
+  let held = refsHeld.get(vocab)
+  if (!held) refsHeld.set(vocab, held = refsOf(vocab.refProps()))
+  return held
+}
+
+/** The eids the rows point at, and the properties that hold them. Only the
+ * referencing properties are looked at: a listing of 10,000 rows asked every
+ * property of every row (T-4735). */
+export let mentions = (
+  rows: Row[],
+  refs: Refs,
+): { eids: string[]; refs: string[] } => {
+  let eids = new Set<string>()
+  let held = new Set<string>()
   for (let row of rows) {
-    for (let [comp, held] of Object.entries(row)) {
-      if (!props(held)) continue
-      for (let [prop, v] of Object.entries(held)) {
-        if (typeof v == 'string' && ref(comp, prop)) yield { comp, prop, v }
+    for (let comp in row) {
+      let names = refs.get(comp)
+      if (!names) continue
+      let c = row[comp]
+      if (!props(c)) continue
+      for (let prop of names) {
+        let v = c[prop]
+        if (typeof v != 'string') continue
+        eids.add(v)
+        held.add(`${comp}.${prop}`)
       }
     }
   }
-}
-
-/** The eids the rows point at, and the properties that hold them. */
-export let mentions = (
-  rows: Row[],
-  ref: Ref,
-): { eids: string[]; refs: string[] } => {
-  let eids = new Set<string>()
-  let refs = new Set<string>()
-  for (let { comp, prop, v } of places(rows, ref)) {
-    eids.add(v)
-    refs.add(`${comp}.${prop}`)
-  }
-  return { eids: [...eids], refs: [...refs] }
+  return { eids: [...eids], refs: [...held] }
 }
 
 /** The rows, each reference to someone the store named painted `{eid,
