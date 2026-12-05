@@ -189,6 +189,7 @@ import {
   previewWaiting,
 } from '@yaks/platform/routes'
 import { tagged, waiting, watching as byDeadline } from './lib/waits.ts'
+import { apart } from './lib/hops.ts'
 import { previewHome } from './outlast-home.ts'
 
 let encode = (value: string) => new TextEncoder().encode(value)
@@ -1013,7 +1014,7 @@ let reached = async (
  * first write (`linkFor`). */
 export let watching =
   (env: Env, space: Space, app: App, person?: string | null): Tell =>
-  async (news, before) => {
+  (news, before) => {
     let { branch, ...told } = news
     if (person && news.draft) {
       background(
@@ -1027,30 +1028,62 @@ export let watching =
       )
     }
     // A link's pages are on its draft's branch; a draft with none has none.
-    if (branch == null) return
-    try {
-      told = await reached(env, space, app, told, before)
-    } catch (e) {
-      caught(e, { request: 'draft entries', space: space.slug, app: app.slug })
-    }
-    try {
-      await appStore(env.STORE, space, { ...app, branch }, env).consume(
-        '/drafted',
-        async (res) => {
-          if (!res.ok) throw await answered(res)
-          await res.arrayBuffer()
-        },
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ draft: told }),
-        },
-        { 'x-yak-kernel': '1' },
-      )
-    } catch (e) {
-      caught(e, { request: 'draft notice', space: space.slug, app: app.slug })
-    }
+    if (branch == null) return Promise.resolve()
+    // The pages hear of the write apart from it: the write has landed, and
+    // the caller waits on neither the walk to the last built state nor the
+    // app's store, which a busy store held for seconds (T-5250). Notices
+    // of one draft go out in the order its writes landed (`inTurn`).
+    background(
+      inTurn(
+        news.draft ?? news.link,
+        () => apart(() => notify(env, space, app, branch, told, before)),
+      ),
+    )
+    return Promise.resolve()
   }
+
+// Each draft's notices, one after another: a page hears its writes in order.
+let queued = new Map<string, Promise<void>>()
+let inTurn = (key: string, work: () => Promise<void>) => {
+  let next = (queued.get(key) ?? Promise.resolve()).then(work, work)
+  queued.set(key, next)
+  void next.finally(() => {
+    if (queued.get(key) == next) queued.delete(key)
+  })
+  return next
+}
+
+let notify = async (
+  env: Env,
+  space: Space,
+  app: App,
+  branch: number,
+  told: Omit<Drafted, 'branch'>,
+  before?: Draft,
+) => {
+  try {
+    told = await reached(env, space, app, told as Drafted, before)
+  } catch (e) {
+    caught(e, { request: 'draft entries', space: space.slug, app: app.slug })
+  }
+  try {
+    await appStore(env.STORE, space, { ...app, branch }, env).consume(
+      '/drafted',
+      async (res) => {
+        if (!res.ok) throw await answered(res)
+        await res.arrayBuffer()
+      },
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ draft: told }),
+      },
+      { 'x-yak-kernel': '1' },
+    )
+  } catch (e) {
+    caught(e, { request: 'draft notice', space: space.slug, app: app.slug })
+  }
+}
 
 /** A draft's preview link for the caller (`ctx.person`), with the draft
  * marked as previewed, so its writes are told to the link's pages from now
