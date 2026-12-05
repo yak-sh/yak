@@ -519,6 +519,10 @@ let living = (ctx: Ctx, p: Presence, owner = ctx.owner): Presence =>
     ? { ...p, none: [...p.none ?? [], 'tombstone'] }
     : p
 
+// The longest archetype list a bounded selection binds. Past it, each of its
+// few rows tests the components by key, a seek apiece.
+let KEYED = 16
+
 // The positive, local archetype sets a condition fully represents. Keep the
 // ids before the dialect lowers them to a bound array or literal values.
 let archetypeLists = new WeakMap<Cond, {
@@ -552,9 +556,14 @@ let byArchetype = (
   if (!ctx.archetypes || !ctx.d.archetype) return null
   // Bounded owner selections test their named components by key; a cold
   // catalog need not read unrelated descriptors for those predicates.
-  if ((ctx.bounded || ctx.candidates) && !ctx.archetypes.held) return null
+  let few = ctx.bounded || ctx.candidates
+  if (few && !ctx.archetypes.held) return null
   let ids = ctx.archetypes(living(ctx, predicate, owner))
   if (!ids) return null
+  // A list is read whole by every statement that binds it, so a few rows test
+  // a long one by key instead: an app and its space, two rows, read the
+  // directory's 1,154 archetype ids of apps and spaces (bug 73244693).
+  if (few && ids.length > KEYED) return null
   let key = ctx.d.archetype(owner)
   // An absent leaf usually admits most shapes. Its positive complement names
   // the same complete catalog with fewer values, without changing the scoped
@@ -2013,11 +2022,17 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
       !ctx.derived[c.path.join('.')]
     )
     let column = empty && ctx.d.col(empty.path[0], empty.path[1], ctx.v)
+    // An arm that names its owners, or reaches them by a walk, holds a few
+    // rows whatever the statement around it holds, and tests them by key.
+    let arm: And = { kind: 'and', clauses: flattened([x]) }
+    let bounded = ctx.bounded || owners(ctx, arm.clauses) != null ||
+      named(ctx, arm)
     return (column ? ['null', 'empty'] : [null]).map((point) => {
       let branch = {
         ...ctx,
         tables: new Set<string>(),
         candidates: undefined,
+        bounded,
       }
       if (point) {
         branch.d = {
@@ -2760,9 +2775,15 @@ let owners = (
 let named = (ctx: Ctx, ast: And): boolean => {
   let few = ctx.ext.map((e) => e.few?.(ast) ?? [])
   return flattened(ast.clauses).some((c) =>
-    ctx.ext.some((e, i) => e.compile[c.kind] && few[i].includes(c.kind))
+    ctx.ext.some((e, i) => e.compile[c.kind] && few[i].includes(c.kind)) ||
+    stepwise(ctx, c)
   )
 }
+
+// A walk this binder compiles along references from its target, its hops
+// capped, reaches a row a hop: `.app.space[<=1]<-A` is the space app A is in.
+let stepwise = (ctx: Ctx, c: Clause): boolean =>
+  c.kind == 'walk' && c.dir == '<-' && c.depth != null && !claims(ctx, 'walk')
 
 // A mandatory value filter on a stored property narrows the outer rows before
 // any derived one is read (`.session.operator=true` leaves 876 of 18,503
