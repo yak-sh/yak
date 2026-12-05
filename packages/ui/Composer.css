@@ -202,8 +202,13 @@
   display: none;
 }
 
+/* While it works, Stop stands where Send stood, so the field keeps the
+   row's room; Enter still sends. */
 .Composer[data-busy] .Composer_Stop {
   display: inline-flex;
+}
+.Composer[data-busy] .Composer_Stop ~ .Composer_Send {
+  display: none;
 }
 
 /* Where the form rides over what scrolls under it, it covers that with the
