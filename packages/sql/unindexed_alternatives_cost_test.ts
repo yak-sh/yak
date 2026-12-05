@@ -54,6 +54,7 @@ let cases = [
   [`.video.source=yt&(${vids})`, 17],
   [`.video.source=yt&(${vids})&.order=-entity.eid&.limit=10`, 10],
   [`(${ids(5, (i) => `.video.vid=id${i}`)})`, 5],
+  [`(${ids(25, (i) => `.video.source=yt&.video.vid=id${i}`)})`, 25],
   [
     `.video&(${
       ids(4, (i) => `.doc.title=t${2 * i + 1}|.video.vid=id${2 * i}`)
