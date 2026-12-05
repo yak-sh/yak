@@ -24,7 +24,13 @@ import { ordered } from '@yaks/platform/presence'
 import { canon } from './signin.ts'
 import { friendsOf, friendWhereabouts, standingsOf } from './friend-reads.ts'
 import { nameOf } from './names.ts'
-import { type Directory, directory, fetch, type Space } from './directory.ts'
+import {
+  type Directory,
+  directory,
+  fetch,
+  type Seat,
+  type Space,
+} from './directory.ts'
 import { bound, type Env } from './env.ts'
 import type { Who } from './session.ts'
 import { vouched } from './session.ts'
@@ -141,11 +147,19 @@ export let friendList = async (
   return [...ordered(listed, (f) => f.seen), ...asked]
 }
 
-// A person's own space among their owner seats, as `dir.own` chooses it
-// (the one marked theirs, else the first they own), read without the
-// marking or minting it does.
-let ownOf = (seats: { own: boolean; space: Space }[]) =>
-  seats.find((s) => s.own) ?? seats[0]
+/** Whether `space` is its owner's own among `seats`, as `dir.own` chooses it
+ * (the one marked theirs, else the first they own), read without the marking
+ * or minting it does: where their friends' requests and messages show, once. */
+export let isOwn = (seats: Seat[], space: Space): boolean => {
+  let owned = seats.filter((s) => s.role == 'owner')
+  return (owned.find((s) => s.own) ?? owned[0])?.space.eid == space.eid
+}
+
+// Whether `who` owns `space` as their own, asked before anything only that
+// space shows is read: every other space answers none.
+let atHome = async (dir: Directory, space: Space, who: Who) =>
+  !!who.person && who.role == 'owner' &&
+  isOwn(await dir.seats(who.person, 'owner'), space)
 
 /** The sign-in email of one of `person`'s confirmed friends, for the tools
  * that take a friend (`FRIEND`) where they would take an address. */
@@ -597,12 +611,8 @@ export let messageUpdates = async (
   who: Who,
   q?: string,
 ): Promise<Update[]> => {
-  let person = who.person
-  if (!person || who.role != 'owner') return []
-  // Every other space answers none, so it reads no messages.
-  if (ownOf(await dir.seats(person, 'owner'))?.space.eid != space.eid) {
-    return []
-  }
+  if (!await atHome(dir, space, who)) return []
+  let person = who.person!
   let [messages, standing] = await Promise.all([
     messagesOf(dir, person, q ? null : LIMIT),
     standingsOf(dir, person),
@@ -662,13 +672,10 @@ export let friendUpdates = async (
   space: Space,
   who: Who,
 ): Promise<Update[]> => {
-  if (!who.person || who.role != 'owner') return []
-  let [seats, friends] = await Promise.all([
-    dir.seats(who.person, 'owner'),
-    friendsOf(dir, who.person),
-  ])
-  if (ownOf(seats)?.space.eid != space.eid) return []
-  return friends.flatMap(({ person, name, standing, at }): Update[] =>
+  if (!await atHome(dir, space, who)) return []
+  return (await friendsOf(dir, who.person!)).flatMap((
+    { person, name, standing, at },
+  ): Update[] =>
     standing == 'asked' || standing == 'suggested'
       ? [{
         eid: person,

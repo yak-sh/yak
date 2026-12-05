@@ -74,7 +74,7 @@ import { foreseen, noting, prepared, woken } from './build-door.ts'
 import { DAYS } from './views.ts'
 import { admin } from './tool.ts'
 import { reachOf } from './operator-reach.ts'
-import { friendsOf as standingWith, messagesOf } from './friends.ts'
+import { friendsOf as standingWith, isOwn, messagesOf } from './friends.ts'
 import { offered } from './app-transfer.ts'
 import { json } from '@yaks/platform/refused'
 import { moved, redirect, shelf } from './apps.ts'
@@ -853,8 +853,15 @@ let rowsAhead = (
       dir.agentWork(walk, ''),
       dir.suggesting(walk, [], person),
       offered(dir, walk, person),
-      standingWith(dir, person),
-      messagesOf(dir, person),
+      // Friends' requests and messages, which only the person's own space
+      // shows (friends.ts `isOwn`).
+      Promise.all([dir.seats(person, 'owner'), at.space]).then((
+        [seats, space],
+      ) =>
+        space && isOwn(seats, space)
+          ? Promise.all([standingWith(dir, person), messagesOf(dir, person)])
+          : null
+      ),
     ]
   }
   if (view == 'billing') {

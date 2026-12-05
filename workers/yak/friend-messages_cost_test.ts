@@ -7,7 +7,7 @@ import { storage } from '@yaks/sqlite'
 import { stepping } from '../../packages/sqlite/testing.ts'
 import { platformVocab } from './vocab.ts'
 import { directoryRows, type Row } from './directory.ts'
-import { messagesOf } from './friends.ts'
+import { friendUpdates, messagesOf, messageUpdates } from './friends.ts'
 
 let vocab = platformVocab()
 let id = (kind: number, i: number) =>
@@ -23,9 +23,10 @@ let talk = async (n: number, unsaid = 0) => {
   let store = storage(driver, vocab)
   store.install()
   let g = graph({ storage: store, vocab })
+  let asked: string[] = []
   let dir = directoryRows({
     query: async (q) =>
-      (await g.read(q) as Row[]).map((row) => ({
+      (asked.push(q), await g.read(q) as Row[]).map((row) => ({
         ...row,
         policy: { revision: 0 },
       })),
@@ -56,7 +57,7 @@ let talk = async (n: number, unsaid = 0) => {
   driver.query({ t: 'analyze' })
   let before = steps()
   let said = await messagesOf(dir as never, ME, 40)
-  return { said, steps: steps() - before }
+  return { said, steps: steps() - before, g, dir, asked }
 }
 
 test("a person's newest messages cost the page, not the history", async () => {
@@ -73,4 +74,30 @@ test('messages sent before they said when fill the page after those that do', as
   equal(said.length, 40)
   equal(said.slice(19, 22).map((m) => m.words), ['m30', 'm29', 'm28'])
   equal(said.at(-1)?.words, 'm10')
+})
+
+// Every Updates page and dashboard asks for its space's share; only the
+// person's own space shows their friends' requests and messages.
+test("another space's Updates read none of a person's friends", async () => {
+  let { g, dir, asked } = await talk(300)
+  let seat = (slug: string, own: boolean) => [
+    { entity: { eid: id(7, own ? 1 : 2) }, space: { slug, store: slug } },
+    {
+      entity: { eid: id(6, own ? 1 : 2) },
+      member: { person: ME, space: id(7, own ? 1 : 2), role: 'owner', own },
+    },
+  ]
+  await g.apply([...seat('home', true), ...seat('shop', false)], {
+    trusted: true,
+  })
+  let [home, shop] = await Promise.all(['home', 'shop'].map(dir.space))
+  let who = { person: ME, role: 'owner' as const }
+  asked.length = 0
+  equal(await messageUpdates(dir as never, shop!, who), [])
+  equal(await friendUpdates(dir as never, shop!, who), [])
+  equal(asked.filter((q) => /knock|relationship/.test(q)), [])
+  equal(
+    (await messageUpdates(dir as never, home!, who)).map((u) => u.subject),
+    ['Message from You'],
+  )
 })
