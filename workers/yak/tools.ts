@@ -72,7 +72,14 @@ import type { Rows } from './draft-merge.ts'
 import { configured, deployWorker } from './deploy_worker.ts'
 import { retirementLetter } from './durable-retirement.ts'
 import { type Config, sourceOf } from './wrangler_app.ts'
-import { compiled, hashedModules, hashing, leftover } from './esbuild.ts'
+import {
+  type Compiled,
+  compiled,
+  hashedModules,
+  hashing,
+  leftover,
+  serverModules,
+} from './esbuild.ts'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { bindingLines, bindings, boundOf } from './bindings.ts'
 import {
@@ -1847,7 +1854,8 @@ let published = async (
   // somebody's live release.
   let paths = own(keys)
   let present = new Set(paths)
-  let scripted = present.has(sourceOf(parsed.config, (p) => present.has(p)))
+  let main = sourceOf(parsed.config, (p) => present.has(p))
+  let scripted = present.has(main)
   let broken = target || keep || preserve || scripted
     ? Promise.resolve([])
     : c.time('references', () =>
@@ -1864,8 +1872,8 @@ let published = async (
   broken.catch(() => {})
   // A space trying modules of their own (D-499) releases each script as one,
   // and packages from /__m/, without the compiler's container, when its lock
-  // pins every package it names and it has no worker to bundle.
-  let hashed = kept || scripted || !hashing(ctx.env, space)
+  // pins every package it names.
+  let hashed = kept || !hashing(ctx.env, space)
     ? null
     : await c.time('modules', async () => {
       let decode = (bytes: Uint8Array | null) =>
@@ -1895,26 +1903,42 @@ let published = async (
           subpaths: before[IMPORTS]?.subpaths ?? [],
           basis: before[IMPORTS]?.basis ?? '',
           graph: before[IMPORTS]?.graph ?? {},
+          linking: before[IMPORTS]?.linking,
         },
       )
     })
+  // Its server source, compiled file by file from the same modules and
+  // uploaded linked by name, or by the container when it cannot be.
+  let server = hashed && scripted
+    ? await c.time('server', () =>
+      serverModules(
+        ctx.env,
+        hashed!,
+        main,
+        files.manifest(),
+        bytesAt,
+      ))
+    : undefined
+  if (server === null) hashed = null
   // Compile in the private release candidate. A failure leaves serving alone.
-  let made = kept || hashed ? { lines: [] } : await c.time(
-    'compile',
-    () =>
-      compiled(
-        ctx,
-        space,
-        app,
-        parsed.config,
-        keys,
-        blobs,
-        files.manifest,
-        preserve,
-        recompile ? 'platform' : 'space',
-        left,
-      ),
-  )
+  let made: Compiled = kept || hashed
+    ? { lines: [], ...server ? { worker: server } : {} }
+    : await c.time(
+      'compile',
+      () =>
+        compiled(
+          ctx,
+          space,
+          app,
+          parsed.config,
+          keys,
+          blobs,
+          files.manifest,
+          preserve,
+          recompile ? 'platform' : 'space',
+          left,
+        ),
+    )
   let unloaded = await broken
   if (unloaded.length) {
     throw refuse(

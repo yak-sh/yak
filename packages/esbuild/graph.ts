@@ -52,6 +52,20 @@ let unparsed = (e: unknown) =>
 let STARTS =
   /\bnew\s+(?:Shared)?Worker\s*\(\s*new\s+URL\s*\(\s*(['"`])([^'"`$]+)\1\s*,\s*import\.meta\.url\s*\)/g
 
+/** The specifiers a script starts as Web Workers, read by their shape alone,
+ * so TypeScript reads as well as JavaScript.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   startsIn("new Worker(new URL('./grow.ts', import.meta.url), {})"),
+ *   ['./grow.ts'],
+ * )
+ * ```
+ */
+export let startsIn = (code: string): string[] =>
+  [...code.matchAll(STARTS)].map((m) => m[2])
+
 type Imported = { specifier: string; text: boolean }
 type Lexed = { imports: Imported[]; started: string[] }
 
@@ -76,7 +90,7 @@ let lexed = async (
           text: !!at?.some(([key, value]) => key == 'type' && value == 'text'),
         }]
       ),
-      started: [...js.matchAll(STARTS)].map((m) => m[2]),
+      started: startsIn(js),
     }
   } catch (e) {
     if (unparsed(e)) return NOTHING

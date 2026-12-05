@@ -306,6 +306,16 @@ let withAssets = async (
     if (!pinned.has(sha)) await raw.put(addressed(sha), bytes)
     return sha
   }
+  // A module worker is started at its entry's own address, which no map
+  // reaches: that address loads the worker as linked (@yaks/esbuild/link),
+  // served in the source's place as a compiled script is.
+  await Promise.all(
+    Object.entries(hashed?.linking?.workers ?? {}).map(async ([path, name]) => {
+      files[BUILT + path] = await write(
+        `import ${JSON.stringify(`./${path.split('/').pop()}?v=${name}`)}\n`,
+      )
+    }),
+  )
   let assets = await fingerprints(
     files,
     config,
@@ -317,9 +327,9 @@ let withAssets = async (
   // What the pages' maps name for bare specifiers, a file of the release's
   // own that no address serves.
   if (hashed) {
-    let { imports, subpaths, basis, graph } = hashed
+    let { imports, subpaths, basis, graph, linking } = hashed
     files[IMPORTS] = await write(
-      JSON.stringify({ imports, subpaths, basis, graph }),
+      JSON.stringify({ imports, subpaths, basis, graph, linking }),
     )
     assets[IMPORTS] = {
       sha: files[IMPORTS],
@@ -329,6 +339,7 @@ let withAssets = async (
       subpaths,
       basis,
       graph,
+      ...linking ? { linking } : {},
     }
   }
   let folder = rootOf('', config)

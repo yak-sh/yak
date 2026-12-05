@@ -1594,3 +1594,52 @@ test('a space trying modules releases each script as its own, named in the page 
     "from './lib/n.ts'",
   )
 })
+
+test('a module worker a hashed page starts imports its modules as linked', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts':
+      "let w = new Worker(new URL('./w/grow.ts', import.meta.url), { type: 'module' })",
+    'w/grow.ts': "import { n } from '../lib/n.ts'\nlet m: number = n",
+    'lib/n.ts': 'export let n: number = 1',
+  })
+  await s.tool('app_deploy')
+  assertEquals(s.asks, [])
+  // The worker's own address loads it as linked: no map reaches a worker.
+  let entry = await (await s.response('w/grow.ts')).text()
+  let linked = /^import "\.\/grow\.ts\?v=([a-f0-9]{64})"\n$/.exec(entry)
+  assert(linked, entry)
+  let grow = await (await s.response(`w/grow.ts?v=${linked[1]}`)).text()
+  let lib = /from '\.\.\/lib\/n\.ts\?v=([a-f0-9]{64})'/.exec(grow)
+  assert(lib, grow)
+  assertEquals(
+    await (await s.response(`lib/n.ts?v=${lib[1]}`)).text(),
+    'export let n = 1',
+  )
+})
+
+test('a hashed server source uploads its modules compiled one by one, with no container', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'worker.ts': "import { n } from './lib/n.ts'\n" +
+      'export default { fetch: () => new Response(String(n)) }',
+    'lib/n.ts': 'export let n: number = 1',
+  })
+  await s.tool('app_deploy')
+  assertEquals(s.asks, [])
+  let form = s.uploads.at(-1)!
+  let part = form.get('worker.ts') as File
+  assertEquals(part.type, 'application/javascript+module')
+  assertStringIncludes(await part.text(), "from './lib/n.ts'")
+  assertEquals(
+    await (form.get('lib/n.ts') as File).text(),
+    'export let n = 1',
+  )
+  assert((await (form.get('__yak_entry.js') as File).text())
+    .includes(`from "./worker.ts"`))
+})

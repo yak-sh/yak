@@ -16,6 +16,7 @@ import { initSync, parse as cjs } from 'cjs-module-lexer'
 import { posix } from 'node:path'
 import { bundle, type Options, packaged, type Source } from './bundle.ts'
 import { COMPILER, Unexported } from './file.ts'
+import { rewritten } from './link.ts'
 import { packageOf } from './graph.ts'
 
 /** A compiled package: each export entry's specifier and the module it is,
@@ -236,13 +237,11 @@ export let packageModules = async (
 
 // A module's imports of the build's other files, by the names they are kept
 // under.
-let linked = (code: string, names: Record<string, string>) => {
-  let out = '', at = 0
-  for (let { n, s, e, d } of parse(code)[0]) {
-    let to = n?.startsWith('./') ? names[n.slice(2)] : undefined
-    if (!to) continue
-    out += code.slice(at, s) + (d > -1 ? JSON.stringify(`./${to}`) : `./${to}`)
-    at = e
-  }
-  return out + code.slice(at)
-}
+let linked = (code: string, names: Record<string, string>) =>
+  rewritten(
+    code,
+    (n) =>
+      n.startsWith('./') && names[n.slice(2)]
+        ? `./${names[n.slice(2)]}`
+        : undefined,
+  )

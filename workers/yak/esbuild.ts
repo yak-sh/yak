@@ -36,11 +36,12 @@ import {
   type Modules,
   packageEntries as packaged,
   type Pinned,
+  serverModules as uploaded,
   subpathsOf,
 } from '@yaks/platform/hashed'
 import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
-import type { Module } from './dispatch.ts'
+import { ESM, type Module } from './dispatch.ts'
 import type { Env } from './env.ts'
 import { prefixOf } from './files.ts'
 import { r2Objects } from './lib/objects.ts'
@@ -415,6 +416,38 @@ let catalogOf = (env: Env): Promise<Catalog> =>
 export let hashing = (env: Env, space: Pick<Space, 'slug'>): boolean =>
   (env.HASHED_MODULES_SPACES ?? '').split(',').map((s) => s.trim())
     .includes(space.slug)
+
+/** An app's server source compiled one file at a time for its Worker's
+ * upload (@yaks/platform/hashed `serverModules`), with the files it imports
+ * as they are (`.wasm`, `.txt`) read raw. Undefined when it uploads as
+ * written; null when the container must build it. */
+export let serverModules = async (
+  env: Env,
+  hashed: Hashed,
+  main: string,
+  files: Files,
+  read: (path: string) => Promise<Uint8Array<ArrayBuffer> | null>,
+): Promise<Compiled['worker'] | null | undefined> => {
+  let upload = await uploaded(compiling(env), hashed, main, files)
+  if (!upload) return upload
+  let carried = await Promise.all(upload.carry.map(async (name) => {
+    let bytes = await read(name)
+    if (!bytes) throw new Error(`release bytes of ${name} are missing`)
+    return { name, bytes }
+  }))
+  return {
+    source: main,
+    main,
+    modules: [
+      ...upload.modules.map(({ name, code }) => ({
+        name,
+        bytes: encode(code),
+        type: ESM,
+      })),
+      ...carried,
+    ],
+  }
+}
 
 /** A release's scripts as modules of their own (@yaks/platform/hashed),
  * compiled and kept as yaks.app does (`compiling`). */

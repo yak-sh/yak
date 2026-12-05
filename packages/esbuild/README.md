@@ -107,6 +107,33 @@ The record also says what each module imports statically (`links`), and
 in one graph by address, which a page walks to preload every module it reaches
 beside its first (@yaks/platform/asset-url `reached`).
 
+## Linked modules
+
+A page's import map reaches neither a module worker nor a Worker's upload, so
+`./link` writes a module graph with the addresses a map would give. A **linked**
+module is kept under a name of its own: the digest of its module's name and of
+everything it reaches, edges included, so the same graph links to the same names
+in any app and an edit renames only the modules that reach it. A package module
+that reaches no bare specifier needs no linking and keeps its name.
+
+- `linkWorkers(release, {source, read, keep, previous})` finds each module
+  worker a release's scripts start (`startsIn`) and keeps every module the
+  worker reaches linked: an app's script at its own path with `?v=` naming its
+  linked module, a package module at its address. It answers a `Linking`, which
+  the next release passes back as `previous`, so only what changed is read and
+  only what nobody kept is written. yaks.app serves the worker's own address as
+  `import "./grow.ts?v=<linked>"` (workers/yak/release.ts), and
+  `yak release serve` answers it with the linked module (@yaks/platform
+  files-routes.ts).
+- `serverUpload(main, release, files, read)` is a Worker's upload of what its
+  server source reaches, each file compiled on its own: an app's script under
+  its path, a package module under `__m/`, every specifier written as the name
+  it links to. It answers undefined when nothing needs compiling, and null when
+  the container must build the source: an import with attributes, or a bare
+  specifier the map does not name.
+
+`linkNames`, `graphOf`, `resolver`, `rewritten` and `linkedTexts` are the parts.
+
 ## The compile
 
 ```ts ignore
@@ -316,7 +343,9 @@ without a shelf.
   except that no import map reaches a worker: every package it imports by name
   must be one `package.json` names. The host serves it compiled at its source's
   address. esbuild leaves `import.meta.url` as written, so in a compiled script
-  the worker's path resolves against the entry, not the file that names it.
+  the worker's path resolves against the entry, not the file that names it. A
+  release of modules compiled one by one links its workers instead (Linked
+  modules, above), and they import what the page's map names.
 
 A page script compiles to one minified file with `process.env.NODE_ENV` set to
 `"production"`, importing its **pack** (`pack`): every shared module the page

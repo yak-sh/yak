@@ -188,6 +188,13 @@ export let fileAt = async (
   }
   let config = await configOf(file)
   let root = rootOf('', config)
+  // A module worker is started at its entry's own address, which no map
+  // reaches: that address is the worker as linked (@yaks/esbuild/link).
+  if (modules && scripted.test(at)) {
+    let worker = (await modules.hashed().catch(() => null))?.linking
+      ?.workers[`${root}${at}`.slice(1)]
+    if (worker) return held(modules.store, `${worker}.js`)
+  }
   let assets = modules && (async () => {
     try {
       let hashed = await modules.hashed()

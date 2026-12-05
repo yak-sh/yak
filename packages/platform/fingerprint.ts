@@ -34,6 +34,14 @@ export type Asset = {
   /** At `IMPORTS`: what each module imports statically, which a page
    * preloads: each script by `./<path>`, each package module by address. */
   graph?: Record<string, string[]>
+  /** At `IMPORTS`: how the release's module workers were linked
+   * (@yaks/esbuild/link `Linking`), which the next release reads. */
+  linking?: {
+    workers: Record<string, string>
+    starts: Record<string, string[]>
+    specs: Record<string, string[]>
+    linked: Record<string, string>
+  }
 }
 export type Assets = Record<string, Asset>
 

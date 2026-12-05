@@ -85,9 +85,15 @@ export let parts = (
     if (next < 0) break
     let said = DEC.decode(body.subarray(head, start))
     let name = /name="([^"]*)"/.exec(said)?.[1]
+    // A part keeps the type it was sent as: a compiled `.ts` is JavaScript.
+    let type = /^content-type:\s*([^\r\n;]+)/im.exec(said)?.[1].trim()
     // The CRLF before the next delimiter belongs to it, not to the part.
     if (name) {
-      out.push({ name, bytes: body.slice(start + gap.length, next - 2) })
+      out.push({
+        name,
+        bytes: body.slice(start + gap.length, next - 2),
+        ...type ? { type } : {},
+      })
     }
     at = next
   }
@@ -158,8 +164,11 @@ export let rewrap = async (
   let worn = await tags(env, name, wait)
   if (worn.includes(WRAP)) return false
   let body = new FormData()
-  let part = (name: string, bytes: string | Uint8Array<ArrayBuffer>) =>
-    body.append(name, new Blob([bytes], { type: moduleType(name) }), name)
+  let part = (
+    name: string,
+    bytes: string | Uint8Array<ArrayBuffer>,
+    type = moduleType(name),
+  ) => body.append(name, new Blob([bytes], { type }), name)
   body.append(
     'metadata',
     new Blob([JSON.stringify({
@@ -178,7 +187,7 @@ export let rewrap = async (
     shim(was.main, was.tunneled, was.ai) +
       retirementExports([...new Set(archives)]),
   )
-  for (let m of modules) if (m.name != WRAPPER) part(m.name, m.bytes)
+  for (let m of modules) if (m.name != WRAPPER) part(m.name, m.bytes, m.type)
   await answered(
     await sent(env, `/${name}`, { method: 'PUT', body }, wait),
   )

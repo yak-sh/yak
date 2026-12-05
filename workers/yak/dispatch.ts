@@ -1049,9 +1049,14 @@ export let sent = (
 // language is a `.wasm` beside the `.js` that imports it, and an app may
 // simply split its server code in two. The upload carries every one of them.
 
-// One module of the app's script: the name it is imported by — which is the
-// app's own path for the file — and its bytes.
-export type Module = { name: string; bytes: Uint8Array<ArrayBuffer> }
+/** One module of the app's script: the name it is imported by — which is the
+ * app's own path for the file — and its bytes, typed by its name unless it
+ * says (`type`), as a compiled `.ts` is JavaScript. */
+export type Module = {
+  name: string
+  bytes: Uint8Array<ArrayBuffer>
+  type?: string
+}
 
 // What Cloudflare calls each kind of module, by the extension the app gave
 // it (wrangler's own `moduleTypeMimeType`). The type is what decides how
@@ -1068,7 +1073,8 @@ let TYPES: Record<string, string> = {
   txt: 'text/plain',
 }
 
-let ESM = TYPES.js
+/** What Cloudflare calls an ES module. */
+export let ESM = TYPES.js
 
 export let moduleType = (name: string) =>
   TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream'
@@ -1197,7 +1203,7 @@ export let upload = async (
       ]),
     ESM,
   )
-  for (let m of modules) part(m.name, m.bytes, moduleType(m.name))
+  for (let m of modules) part(m.name, m.bytes, m.type ?? moduleType(m.name))
   let worker = named(
     await answered(
       await sent(env, `/${scriptName(store)}`, {

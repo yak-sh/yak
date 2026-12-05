@@ -17,6 +17,7 @@ export {
   sources,
   specifiers,
   started,
+  startsIn,
   type Strip,
   twins,
   typed,

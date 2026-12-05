@@ -147,7 +147,11 @@ let erased = async (env: Env, t: Pending, who: Who) => {
       }
       bytes = new TextEncoder().encode(source)
     }
-    body.append(m.name, new Blob([bytes], { type: moduleType(m.name) }), m.name)
+    body.append(
+      m.name,
+      new Blob([bytes], { type: m.type ?? moduleType(m.name) }),
+      m.name,
+    )
   }
   await answered(await sent(env, `/${t.script}`, { method: 'PUT', body }))
   return completed(env, t, who)

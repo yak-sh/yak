@@ -1,0 +1,178 @@
+import { assertEquals, assertNotEquals } from '@std/assert'
+import { test } from '@yaks/testing'
+import type { Keep } from './file.ts'
+import { type Linking, linkNames, linkWorkers, serverUpload } from './link.ts'
+
+let M = 'https://y/__m/'
+
+// A release: each script's compiled text by path (its module's name is the
+// text's own), and package modules by address.
+let made = (
+  scripts: Record<string, string>,
+  packages: Record<string, string> = {},
+  imports: Record<string, string> = {},
+) => {
+  let held = new Map<string, string>()
+  let reads: string[] = []
+  let keep: Keep = {
+    has: (name) => Promise.resolve(held.has(name)),
+    put: (name, code) => (held.set(name, code), Promise.resolve()),
+  }
+  let modules = Object.fromEntries(
+    Object.entries(scripts).map(([path, code]) => [path, `n(${code})`]),
+  )
+  let read = (node: string) => {
+    reads.push(node)
+    return Promise.resolve(
+      node.startsWith('./') ? scripts[node.slice(2)] : packages[node],
+    )
+  }
+  let source = (
+    path: string,
+  ) => (reads.push(path), Promise.resolve(scripts[path]))
+  return { held, reads, keep, read, source, release: { modules, imports } }
+}
+
+let link = (
+  m: ReturnType<typeof made>,
+  previous?: { modules: Record<string, string>; linking: Linking },
+) =>
+  linkWorkers({ ...m.release }, {
+    source: m.source,
+    read: m.read,
+    keep: m.keep,
+    previous: previous && { ...m.release, ...previous },
+  })
+
+let app = {
+  'main.ts': "let w = new Worker(new URL('./w/grow.ts', import.meta.url))",
+  'w/grow.ts': "import { a } from '../lib/a.ts'\nimport { h } from 'p'",
+  'lib/a.ts': "export let a = 1\nlet late = () => import('./b.ts')",
+  'lib/b.ts': 'export let b = 2',
+}
+let pkgs = {
+  [`${M}p.js`]: "import './c.js'\nimport { q } from 'q'",
+  [`${M}c.js`]: 'export let c = 1',
+  [`${M}q.js`]: 'export let q = 1',
+}
+let map = { p: `${M}p.js`, q: `${M}q.js` }
+
+test('a worker links every module it reaches to the addresses a map would give', async () => {
+  let m = made(app, pkgs, map)
+  let linked = await link(m)
+  let entry = linked.workers['w/grow.ts']
+  let grow = m.held.get(entry)!
+  let a = linked.linked['./lib/a.ts']
+  let p = linked.linked[`${M}p.js`]
+  assertEquals(
+    grow,
+    `import { a } from '../lib/a.ts?v=${a}'\nimport { h } from '${M}${p}.js'`,
+  )
+  assertEquals(
+    m.held.get(a),
+    `export let a = 1\nlet late = () => import("./b.ts?v=${
+      linked.linked['./lib/b.ts']
+    }")`,
+  )
+  // A package module reaching no bare specifier is itself; one that does is
+  // linked, its own modules at their addresses.
+  assertEquals(linked.linked[`${M}c.js`], undefined)
+  assertEquals(m.held.get(p), `import '${M}c.js'\nimport { q } from '${M}q.js'`)
+  assertEquals(Object.keys(linked.starts), ['./main.ts'])
+})
+
+test('an edit relinks only what reaches it, and reads only what changed', async () => {
+  let first = made(app, pkgs, map)
+  let was = await link(first)
+  let edited = made({ ...app, 'lib/b.ts': 'export let b = 3' }, pkgs, map)
+  for (let [name, code] of first.held) await edited.keep.put(name, code)
+  let now = await link(edited, { modules: first.release.modules, linking: was })
+  assertEquals(
+    edited.reads.sort(),
+    ['./lib/b.ts', './lib/a.ts', './w/grow.ts', 'lib/b.ts'].sort(),
+  )
+  assertEquals(now.linked[`${M}p.js`], was.linked[`${M}p.js`])
+  assertNotEquals(now.workers['w/grow.ts'], was.workers['w/grow.ts'])
+})
+
+test('a release starting no worker links nothing and says what each script starts', async () => {
+  let m = made({ 'main.ts': 'export let n = 1' })
+  assertEquals(await link(m), {
+    workers: {},
+    starts: {},
+    specs: {},
+    linked: {},
+  })
+})
+
+test('a cycle is named together, and the same graph names the same', async () => {
+  let edges = {
+    './a.ts': { './b.ts': './b.ts' },
+    './b.ts': { './a.ts': './a.ts' },
+  }
+  let own = () => true
+  let one = await linkNames(['./a.ts'], edges, (n) => n, own)
+  let two = await linkNames(['./b.ts'], edges, (n) => n, own)
+  assertEquals(one, two)
+  assertNotEquals(one.get('./a.ts'), one.get('./b.ts'))
+})
+
+let server = (scripts: Record<string, string>, files: string[] = []) => {
+  let m = made(scripts, pkgs, map)
+  return serverUpload(
+    'worker.ts',
+    m.release,
+    new Set([...Object.keys(scripts), ...files]),
+    m.read,
+  )
+}
+
+test("a server source uploads its modules by name, linked to its packages'", async () => {
+  assertEquals(
+    await server(
+      {
+        'worker.ts':
+          "import { a } from './lib/a.ts'\nimport { h } from 'p'\nimport 'cloudflare:workers'\nimport w from './x.wasm'",
+        'lib/a.ts': "import { q } from 'q'",
+      },
+      ['x.wasm'],
+    ),
+    {
+      modules: [
+        {
+          name: 'worker.ts',
+          code:
+            "import { a } from './lib/a.ts'\nimport { h } from './__m/p.js'\nimport 'cloudflare:workers'\nimport w from './x.wasm'",
+        },
+        { name: 'lib/a.ts', code: "import { q } from '../__m/q.js'" },
+        {
+          name: '__m/p.js',
+          code: "import './c.js'\nimport { q } from './q.js'",
+        },
+        { name: '__m/q.js', code: 'export let q = 1' },
+        { name: '__m/c.js', code: 'export let c = 1' },
+      ],
+      carry: ['x.wasm'],
+    },
+  )
+})
+
+test('a server source the compiler must build, or need not, is said so', async () => {
+  assertEquals(await server({ 'worker.ts': "import 'nowhere'" }), null)
+  assertEquals(
+    await server({
+      'worker.ts': "import t from './t.txt' with { type: 'text' }",
+    }, ['t.txt']),
+    null,
+  )
+  let plain = made({ 'worker.js': "import './a.js'", 'a.js': '' })
+  assertEquals(
+    await serverUpload(
+      'worker.js',
+      plain.release,
+      new Set(['worker.js', 'a.js']),
+      plain.read,
+    ),
+    undefined,
+  )
+})

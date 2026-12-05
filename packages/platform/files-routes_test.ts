@@ -39,3 +39,10 @@ test('a module nobody kept, and a package module nobody compiled, answer nothing
   equal((await get(`/main.ts?v=${'0'.repeat(64)}`)).status, 404)
   equal((await get(`/__m/${'0'.repeat(64)}.js`)).status, 404)
 })
+
+test('a module worker loads at its own address as linked, since no map reaches it', async () => {
+  let grow = await (await get('/grow.ts')).text()
+  let lib = /from '\.(\/lib\/n\.ts\?v=[a-f0-9]{64})'/.exec(grow)
+  ok(lib, grow)
+  equal(await (await get(lib![1])).text(), 'export let n = 1\n')
+})

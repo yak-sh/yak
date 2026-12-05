@@ -24,6 +24,12 @@ import {
   scriptLinks,
   Unexported,
 } from '@yaks/esbuild/file'
+import {
+  type Linking,
+  linkWorkers,
+  serverUpload,
+  type Upload,
+} from '@yaks/esbuild/link'
 import { reached } from './asset-url.ts'
 import { type Assets, IMPORTS } from './fingerprint.ts'
 import { script } from './files.ts'
@@ -65,7 +71,40 @@ export type Hashed = {
    * script by `./<path>` (`scriptLinks`), and each package module by its
    * address (`packageLinks`). */
   graph: Record<string, string[]>
+  /** How its module workers were linked (@yaks/esbuild/link). */
+  linking?: Linking
 }
+
+/** A kept module's compiled text, by its node in a release's graph
+ * (@yaks/esbuild/link): an app's script by its module's name, a package
+ * module by its file under `MODULES_AT`. */
+let moduleText = async (modules: Modules, node: string, name: string) => {
+  let key = MODULES +
+    (node.startsWith('./')
+      ? `${name}.js`
+      : node.slice(node.lastIndexOf('/') + 1))
+  let bytes = await modules.store.read(key)
+  if (!bytes) throw new Error(`compiled module ${key} is missing`)
+  return new TextDecoder().decode(bytes)
+}
+
+/** The modules an app's server source (`main`) reaches, from a release's
+ * scripts as `hashedModules` made them, compiled one by one and linked by
+ * name for a Worker's upload (@yaks/esbuild/link `serverUpload`). Undefined
+ * when the source uploads as written; null when it needs the compiler's
+ * container. */
+export let serverModules = (
+  modules: Modules,
+  hashed: Hashed,
+  main: string,
+  files: Files,
+): Promise<Upload | null | undefined> =>
+  serverUpload(
+    main,
+    hashed,
+    new Set(own(Object.keys(files))),
+    (node, name) => moduleText(modules, node, name),
+  )
 
 /** Each file's compiled module name, compiling only what `modules` has not
  * kept. `known` is what the release before used. */
@@ -271,6 +310,16 @@ export let hashedModules = async (
       ] as const
     })),
   )
+  // Each module worker its scripts start, linked, since no map reaches one.
+  let linked = async (made: Hashed): Promise<Hashed> => ({
+    ...made,
+    linking: await linkWorkers(made, {
+      source: async (path) => texts.get(path) ?? (await text(path))!,
+      read: (node, name) => moduleText(modules, node, name),
+      keep: keptIn(modules.store),
+      previous,
+    }),
+  })
   // The release keeps the graph its scripts reach, every module in it with
   // its own entry, a leaf's empty, so one missing was never reached.
   let reach = (graph: Record<string, string[]>, imports: Hashed['imports']) =>
@@ -279,11 +328,11 @@ export let hashedModules = async (
     let graph = { ...packagesOf(standing.graph), ...ownGraph }
     let nodes = reach(graph, standing.imports)
     if (nodes.every((node) => graph[node])) {
-      return {
+      return linked({
         ...standing,
         modules: Object.fromEntries(named),
         graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
-      }
+      })
     }
   }
   let kept = await (keeping ?? keep())
@@ -294,7 +343,7 @@ export let hashedModules = async (
   let compiled = [...kept, ...subpaths.map(([, got]) => got)]
   let imports = bareMap(compiled, setup.aliases, modules.origin)
   let graph = { ...packageLinks(compiled, modules.origin), ...ownGraph }
-  return {
+  return linked({
     modules: Object.fromEntries(named),
     imports,
     subpaths: subpaths.map(([spec]) => spec),
@@ -302,7 +351,7 @@ export let hashedModules = async (
     graph: Object.fromEntries(
       reach(graph, imports).map((node) => [node, graph[node] ?? []]),
     ),
-  }
+  })
 }
 
 /** A release's modules as its pages' maps read them (./asset-url.ts
@@ -334,7 +383,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
       module,
     }
   }
-  let { imports, subpaths, basis, graph } = hashed
+  let { imports, subpaths, basis, graph, linking } = hashed
   assets[IMPORTS] = {
     sha: '',
     original: '',
@@ -343,6 +392,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     subpaths,
     basis,
     graph,
+    ...linking ? { linking } : {},
   }
   return assets
 }

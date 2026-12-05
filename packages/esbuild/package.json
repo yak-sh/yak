@@ -9,6 +9,7 @@
     "./unpack": "./unpack.ts",
     "./strip": "./strip.ts",
     "./file": "./file.ts",
+    "./link": "./link.ts",
     "./dependencies": "./dependencies.ts"
   },
   "license": "Apache-2.0",
