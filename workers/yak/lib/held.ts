@@ -10,9 +10,11 @@
 // write moved.
 
 /** One piece of work an object ran. `rows` grows while what it set off runs;
- * `most` is the most one statement of it read, and `shape` that statement. */
+ * `most` is the most one statement of it read, and `shape` that statement.
+ * `about` is what it was asked, such as the query a socket subscribed to. */
 export type Ran = {
   what: string
+  about?: string
   at: number
   end?: number
   rows: number
@@ -88,6 +90,6 @@ export let held = (keep = KEEP) => {
 let span = (r: Ran, now: number) => (r.end ?? now) - r.at
 
 let said = (r: Ran, now: number) =>
-  `${r.what} ${r.rows} rows ${span(r, now)} ms` +
+  `${r.what}${r.about ? ` ${r.about}` : ''} ${r.rows} rows ${span(r, now)} ms` +
   (r.end == null ? ' running' : '') +
   (r.shape ? `, ${r.most} in one: ${r.shape}` : '')

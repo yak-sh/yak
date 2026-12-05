@@ -507,6 +507,7 @@ import {
 } from './defects.ts'
 import { standing, tagged } from './lib/waits.ts'
 import { held, type Ran } from './lib/held.ts'
+import { mask } from '@yaks/query/core'
 import {
   apart,
   elapsed,
@@ -4339,6 +4340,12 @@ export class Store extends Durable {
   ) => {
     let input = decode(data)
     let message = 'value' in input ? input.value : null
+    // What a subscription asked, for what this object ran (lib/held.ts).
+    let doing = this.#doing.getStore()
+    if (
+      doing && message && typeof message == 'object' &&
+      'subscribe' in message && typeof message.subscribe == 'string'
+    ) doing.about = mask(message.subscribe).slice(0, 160)
     let tab = tabSaid(message)
     if (tab) {
       let held = ws.deserializeAttachment() as Paging | null
