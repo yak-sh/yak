@@ -392,6 +392,9 @@ space's own page without an assistant.
       answering and its commands have gone with it; nothing it saved was
       touched.
 
+Deleting an app already in the trash changes nothing and answers that it is
+already there, with its `app_restore` call.
+
 Restore by the app's eid from `app_delete` or the Trash section of `app_list`.
 Its old slug also works while no live app owns it. `app_restore` uses the old
 address when free; otherwise it picks the first free numbered address, such as

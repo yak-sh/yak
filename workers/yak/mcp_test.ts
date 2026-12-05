@@ -322,7 +322,7 @@ test(
       assertEquals(hints('app_delete'), {
         readOnlyHint: false,
         destructiveHint: true,
-        idempotentHint: false,
+        idempotentHint: true,
         openWorldHint: false,
       })
       // A create only adds; a letter leaves the platform for good. And an
@@ -1750,10 +1750,10 @@ test(
         `${jeff54}/scratch is in the trash`,
       )
       assertEquals((await k.at(`${jeff54}.yaks.app`, '/scratch/')).status, 404)
-      await assertRejects(
-        () => agent.tool('app_delete', scratch),
-        Error,
-        'is already in the trash',
+      // Deleting it again is done, not a conflict, and says how to undo it.
+      assertStringIncludes(
+        await agent.tool('app_delete', scratch),
+        `${jeff54}/scratch is already in the trash. app_restore(app: '`,
       )
       // File calls tell the caller where to see active and retained apps.
       let trashed = await assertRejects(

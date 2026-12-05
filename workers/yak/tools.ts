@@ -7635,6 +7635,7 @@ let OURS: Row[] = [
   {
     name: 'app_delete',
     destructive: true,
+    idempotent: true,
     // Every delete is the trash; this door erases nothing. A client that
     // still sends the retired `forever` is answered like any other call
     // (M-37853): the argument is simply not read.
@@ -7654,11 +7655,15 @@ let OURS: Row[] = [
           'The platform directory cannot be deleted.',
         )
       }
+      let restore = `app_restore(app: '${app.eid}') brings it back whole ` +
+        'until an owner confirms permanent erasure.'
+      // Deleting what is already deleted is done: the answer says so, and
+      // how to undo it, so a retry stops here (T-5745).
       if (app.trashed) {
-        throw refuse(
-          'conflict',
-          `${space.slug}/${app.slug} is already in the trash — app_restore brings it back`,
-        )
+        return {
+          text: `${space.slug}/${app.slug} is already in the trash. ${restore}`,
+          space,
+        }
       }
       // The mark, and the tool and view lists of everyone in the space
       // moving with it (erase.ts `trash`, T-33004). Nothing else: the
@@ -7670,8 +7675,7 @@ let OURS: Row[] = [
             url(space, app, ctx.env)
           } stops answering and its commands have gone ` +
           'with it; ' +
-          'its slug is free immediately. Nothing it saved was touched. app_restore(app: ' +
-          `'${app.eid}') brings it back whole until an owner confirms permanent erasure.`,
+          `its slug is free immediately. Nothing it saved was touched. ${restore}`,
         space,
       }
     },
