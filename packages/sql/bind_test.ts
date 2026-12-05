@@ -580,6 +580,16 @@ test('.refs= seeks each column and cuts its terms to what a compound may carry',
     ).sql
   assertEquals(refs(40).match(/ from "(n\d|pair)"/g)?.length, 8)
   assertEquals(refs(40), refs(2))
+  // A table the file does not hold yet is no term: no row of it names the
+  // target, and each would only cost the statement its operations.
+  let held = compile(parse('.refs=a1'), wide, { absent: ['n1', 'pair'] }).sql
+  assertEquals(held.match(/"(n\d|pair)"\."\w+" as "t"/g), [
+    '"n2"."of" as "t"',
+    '"n3"."of" as "t"',
+    '"n4"."of" as "t"',
+    '"n5"."of" as "t"',
+    '"n6"."of" as "t"',
+  ])
 })
 
 // How many terms each compound SELECT in `sql` carries: the unions at one

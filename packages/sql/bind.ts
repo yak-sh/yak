@@ -1930,14 +1930,27 @@ let backlinks = (alts: Clause[]): Clause[] => {
   return [merged, ...alts.filter((c) => !refs.includes(c as Refs))]
 }
 
-// A vocabulary's reference properties, cut to what one compound SELECT may
-// carry (compound.ts). They are fixed for a vocabulary, so they are cut once
-// rather than on every backlink read.
-let refArms = new WeakMap<Vocab, [string, string][][]>()
-let refGroups = (v: Vocab): [string, string][][] => {
+// A vocabulary's reference properties, less those of components the file
+// holds no table for (./absent.ts), which no row can name: cut to what one
+// compound SELECT may carry (compound.ts). An absent component's arm would
+// read nothing and still cost the statement its operations, and a store that
+// has written few of its components drew more than workerd's 25,000 (an
+// "out of memory" refusal) for a visitor's `.refs=`. They are fixed for a
+// vocabulary and the list of what is absent, so they are cut once rather than
+// on every backlink read.
+type Arms = [string, string][][]
+let refArms = new WeakMap<Vocab, { all?: Arms; less: WeakMap<object, Arms> }>()
+let refGroups = (v: Vocab, absent?: readonly string[]): Arms => {
   let held = refArms.get(v)
-  if (!held) refArms.set(v, held = cut(v.refProps(), ARMS))
-  return held
+  if (!held) refArms.set(v, held = { less: new WeakMap() })
+  if (!absent?.length) return held.all ??= cut(v.refProps(), ARMS)
+  let got = held.less.get(absent)
+  if (!got) {
+    let gone = new Set(absent)
+    got = cut(v.refProps().filter(([c]) => !gone.has(c)), ARMS)
+    held.less.set(absent, got)
+  }
+  return got
 }
 
 /** The share of a reference column's rows a backlink read tells SQLite one
@@ -1998,7 +2011,7 @@ let referrers = (
   values: string[],
   pairs = false,
 ): Frag | undefined => {
-  let groups = refGroups(ctx.v)
+  let groups = refGroups(ctx.v, ctx.absent)
   if (!groups[0].length) return
   let addressed = values.length == 1
     ? render(eq(col('eid'), val(values[0])), ctx.v)
