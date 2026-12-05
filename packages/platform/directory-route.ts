@@ -79,9 +79,12 @@ export let pageLine = (
   views = false,
 ): Built => {
   let at = line`.app.space.space.slug=${slug}`
+  let address = line`(${sub(at)}&.app.slug=${app ?? ''})`
+  // Every app of the bare address; beside a named one, those out of the
+  // trash, and the address's own wherever it is (directory.ts `page`).
   let which = every
-    ? at
-    : line`((${sub(at)}&.app.slug=${app ?? ''})|(${sub(at)}&.home))`
+    ? app ? line`((${sub(at)}&!trashed)|${sub(address)})` : at
+    : line`(${sub(address)}|(${sub(at)}&.home))`
   return line`(.space.slug=${slug}&${sub(SPACE_ABOUT)})|(${sub(which)}&${
     sub(ABOUT)
   }${sub(views ? line`&?release_view` : NONE)})${sub(seat)}`

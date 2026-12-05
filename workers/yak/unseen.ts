@@ -648,9 +648,11 @@ export let spot = (stack?: string | null) => {
   return ''
 }
 
-// The space's apps, asked of the directory the way apps.ts asks it.
-let appsOf = (env: Env, space: Space) =>
-  directory(bound(env.DIRECTORY, dirPart.fetch, env)).apps(space)
+// The space's apps, asked of the directory the way apps.ts asks it: every
+// one, or those out of the trash.
+let dirOf = (env: Env) => directory(bound(env.DIRECTORY, dirPart.fetch, env))
+let appsOf = (env: Env, space: Space) => dirOf(env).apps(space)
+let liveOf = (env: Env, space: Space) => dirOf(env).live(space)
 
 // One app's store in the graph's own wire, with this caller vouched: what a
 // mark is written through, and what an open item is read out of.
@@ -859,7 +861,7 @@ export let serve = async (
   app?: App,
   all = false,
   read = trackedIn,
-  apps = appsOf,
+  apps = liveOf,
   send?: Send,
 ) => {
   if (app) {
@@ -995,18 +997,20 @@ export let unseenBlock = (seen: Seen[]) =>
 // stored one, it also says what each app holds of it (held.ts), since what to
 // delete is the agent's next question. An app in the trash counts against no
 // app ceiling (tools.ts `app_new`), but its data and files count until it is
-// erased. The space's apps are read unless the caller has them (agent.ts
-// `answered`), and not at all once it has been told.
+// erased. The space's apps out of the trash are read unless the caller has
+// them (agent.ts `answered`), and not at all once it has been told; those in
+// it only when what each app holds is said.
 export let ceiling = async (
   env: Env,
   space: Space,
   roster?: Promise<App[]>,
 ) => {
   if (space.told) return ''
-  let apps = await (roster ?? appsOf(env, space))
-  let alive = apps.filter((a) => !a.trashed).length
+  let live = await (roster ?? liveOf(env, space))
+  let alive = live.filter((a) => !a.trashed).length
   let now = new Date()
   if (level(space, alive, now) == 'ok') return ''
+  let apps = await appsOf(env, space)
   let paying = await dirPart.directoryOf(env.STORE).withBudget(space)
   await stamp(env, {
     entities: [{ entity: { eid: space.eid }, notified: {} }],

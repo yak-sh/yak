@@ -3457,7 +3457,10 @@ export let directoryRows = (rows: {
     // the listing of every app answers, so the read is every app (`roster`,
     // oldest first, as `apps` says) and the listing asks nothing more. A door
     // admitting a call that names an app asks for `every` app too, for what
-    // its answer says about the space (agent.ts `answered`).
+    // its answer says about the space (agent.ts `answered`): the apps out of
+    // the trash, beside those at the address in it (directory-route.ts
+    // `pageLine`). A space's trash only grows, and every call into it would
+    // otherwise read all of it.
     page: async (
       slug: string,
       app?: string | null,
@@ -3515,7 +3518,7 @@ export let directoryRows = (rows: {
         over,
         every,
       )
-      if (mine && page.space && page.roster) {
+      if (mine && page.space && page.roster && !app) {
         mine.apps.set(page.space.eid, { at: epoch!, apps: page.roster })
       }
       // The browsers whose guest work the person claimed (attribution.ts
@@ -3592,11 +3595,14 @@ export let directoryRows = (rows: {
       if (!person) return { holding: [], page: null }
       let mine = line`members_space.member.person=${person}`
       let held = line`apps.app.slug=${app}`
+      let at = line`.app.slug=${app}&.app.space.${sub(mine)}`
       let which = every
-        ? line`.app.space.${sub(mine)}&.app.space.${sub(held)}`
-        : line`(.app.slug=${app}&.app.space.${sub(mine)})|(.home&.app.space.${
-          sub(mine)
-        }&.app.space.${sub(held)})`
+        ? line`((.app.space.${sub(mine)}&.app.space.${sub(held)}&!trashed)|(${
+          sub(at)
+        }))`
+        : line`((${sub(at)})|(.home&.app.space.${sub(mine)}&.app.space.${
+          sub(held)
+        }))`
       let rows = await query(chain([
         line`(.space&.${sub(mine)}&.${sub(held)}&${sub(SPACE_ABOUT)})|(${
           sub(which)
@@ -3977,6 +3983,11 @@ export let directoryRows = (rows: {
       return (await query(line`.app.space=${eids}&${sub(ABOUT)}`))
         .map(appOf)
     },
+    // The space's apps out of the trash, oldest first: what its standing
+    // counts (unseen.ts `ceiling`), without the trash, which only grows.
+    live: async (space: Pick<Space, 'eid'>): Promise<App[]> =>
+      (await query(line`.app.space=${space.eid}&!trashed&${sub(ABOUT)}`))
+        .map(appOf),
     // The space that pays as this customer of the payment provider
     // (billing.ts). It is how a
     // subscription event is attributed when its metadata does not say — a

@@ -434,6 +434,12 @@ await routingGraph.apply([
     entity: { eid: 's3' },
     space: { slug: 'trashed-home', store: 'trashed-home' },
   },
+  { entity: { eid: 's4' }, space: { slug: 'binned', store: 'binned' } },
+  ...['a5', 'a6', 'a7'].map((eid, n) => ({
+    entity: { eid },
+    app: { space: 's4', slug: ['live', 'old', 'kept'][n], access: 'public' },
+    ...(n ? { trashed: { at: '2026-12-01T00:00:00Z' } } : {}),
+  })),
   ...[
     ['a1', 's1', 'recipes'],
     ['a2', 's1', 'front'],
@@ -495,6 +501,27 @@ for (
     }
   })
 }
+
+// Beside a named app, a page reads the apps out of the trash and the
+// address's own wherever it is: a space's trash only grows, and every call
+// into the space reads its page.
+for (
+  let [slug, roster] of [
+    ['live', ['a5']],
+    ['kept', ['a5', 'a7']],
+  ] as const
+) {
+  test(`directory page: every app beside ${slug} leaves the trash out`, async () => {
+    let page = await routingDir.page('binned', slug, undefined, false, true)
+    assertEquals(page.roster?.map((a) => a.eid).sort(), [...roster])
+    assertEquals(page.app?.slug, slug)
+  })
+}
+
+test('directory live: a space’s apps out of the trash', async () => {
+  let live = await routingDir.live({ eid: 's4' })
+  assertEquals(live.map((a) => a.eid), ['a5'])
+})
 
 // A page read names every app of its space, so asking them again in the same
 // request costs no trip, until the request writes to the directory.
