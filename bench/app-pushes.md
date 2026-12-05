@@ -116,6 +116,31 @@ and `live` 0.64. Directory waits are 3.3 s of the 3.6 s `accept`. The git client
 spends about 0.8 s outside the server's clock (the ref advertisement, building
 the pack, TLS).
 
+## Server code and module workers as hashed modules, 2026-12-05 (T-5555, T-125012)
+
+An app with a server source now releases on the checks space's hashed path too.
+Its source and what it reaches upload to Cloudflare one compiled file at a time
+(`server`), with no compile container. A module worker its page starts is linked
+to the addresses the page's map would give. Edits are the bench's own edit to
+the page's first module script, which leaves the server code alone:
+
+| app            | before: ship → live | before: edit → live | now: ship → live | now: edit → live | edit's `server`, `worker_upload` |
+| -------------- | ------------------: | ------------------: | ---------------: | ---------------: | -------------------------------- |
+| church-website |              41.4 s |              25.2 s |     7.2 to 8.3 s |     4.6 to 7.4 s | 0.2 s, 0.4 to 0.6 s              |
+| vale           |     504, never live |              47.1 s |           30.5 s |    6.6 to 10.7 s | 2.8 s, 0.8 s                     |
+
+Vale's server source reaches 301 modules (1.6 MB) through the toolkit. Two fixes
+came out of its pushes: a JSON file imported `with { type: 'json' }` uploads as
+a module of its value, and a package module's `import.meta.url` in the upload is
+its address under `/__m/`, since a Worker gives an uploaded module none. Vale's
+ship includes the platform's first compile of its packages' subpaths (`modules`
+16.7 s). An edit spends 2.8 s in `server` reading the 301 modules from the
+bucket again for the upload.
+
+Vale's two module workers, started at their own addresses with no import map,
+link and load in Deno: `grow.ts` reaches 70 modules (480 KB) and
+`sprite-worker.ts` 5, with no bare specifier left.
+
 ## Vale with streamed receive-pack, 2026-12-04
 
 On yaks.app, a new checks fixture with 500 files and 3.46 MB of file contents
