@@ -18,9 +18,9 @@ import {
 } from './defects.ts'
 import { Pending } from '@yaks/api/log'
 import { Unsent } from '@yaks/host/senders'
-import { written } from './meta.ts'
+import { answered, written } from './meta.ts'
 import { faults, refuse as answer } from '@yaks/api/refuse'
-import { type Own, replaced } from '@yaks/durable-object'
+import { type Own, replaced, Stopped } from '@yaks/durable-object'
 
 let recorded = () => {
   let rows: Bundle[][] = []
@@ -110,12 +110,15 @@ test('nested catches retain runtime origin and its request companion', async () 
   })
 })
 
-test('a caught failure counts once per invocation, and refusals and slow services stay back', async () => {
+test('a caught failure counts once per invocation, and refusals, stopped stores and slow services stay back', async () => {
   let { rows, time, env } = recorded()
   let error = reused
+  // A stopped store's answer, as a kernel call to it relays it (preview.ts).
+  let stop = await answered(answer(new Stopped(42_000, 'written')))
   for (let i = 0; i < 4; i++) {
     await within(env, { request_id: 'invocation' }, () => {
       caught(new Refused('no'), {})
+      caught(stop, { request: 'draft notice' })
       caught(new Unsent('voip.ms is slow to answer getSubAccounts'), {})
       defect(error, { store: 'ada/notes' })
       caught(error, { request: 'outer catch' })

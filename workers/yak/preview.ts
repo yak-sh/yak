@@ -57,6 +57,7 @@ import {
   upload,
 } from './dispatch.ts'
 import { bound, type Env } from './env.ts'
+import { answered } from './meta.ts'
 import { report } from '@yaks/platform/preview-audit'
 import { fitted } from '@yaks/platform/preview-fit'
 import { WAITED } from '@yaks/platform/operator-timing'
@@ -377,7 +378,7 @@ let branching = (env: Env, space: Space, app: App) =>
             'try again in a minute',
         )
       }
-      if (!res.ok) throw new Error(`branch: ${res.status} ${await res.text()}`)
+      if (!res.ok) throw await answered(res)
       return (await res.json() as { branch: { id: number } }).branch.id
     },
     { method: 'POST', body: '{}' },
@@ -1036,7 +1037,7 @@ export let watching =
       await appStore(env.STORE, space, { ...app, branch }, env).consume(
         '/drafted',
         async (res) => {
-          if (!res.ok) throw new Error(`draft notice: ${res.status}`)
+          if (!res.ok) throw await answered(res)
           await res.arrayBuffer()
         },
         {
