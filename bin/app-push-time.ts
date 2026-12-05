@@ -6,7 +6,8 @@
 // the push's marker. The last edit's heaviest statement in each stage, by its
 // shape, rides beside the timings (`heaviest`). Each push's `Server-Timing` (git_door.ts) says where the
 // push went: `accept` is the release, and `total` minus `accept` is reading
-// and unpacking the pack. Live minus push is propagation. One row per app is
+// and unpacking the pack. The page is asked for from the push's start, since
+// a release goes live before the push answers. One row per app is
 // appended to bench/app-pushes.jsonl (or $APP_PUSH_RECORD).
 //
 //   deno run -A bin/app-push-time.ts                 # the default apps
@@ -139,6 +140,10 @@ let push = async (
   await run('git', ['add', '-A'], { cwd: repo })
   await run('git', ['commit', '-qm', message], { cwd: repo })
   let t0 = performance.now()
+  // A release goes live before the push answers (D-499), so the page is
+  // asked for from the start.
+  let going = live(slug, marker, t0)
+  going.catch(() => {})
   let { err } = await run('git', ['push', '-q', 'origin', 'HEAD:main'], {
     cwd: repo,
     env: { ...env, GIT_TRACE_CURL: '1', GIT_TRACE_CURL_NO_DATA: '1' },
@@ -146,7 +151,7 @@ let push = async (
   let wall = performance.now() - t0
   return {
     push: wall,
-    live: await live(slug, marker, t0),
+    live: await going,
     timing: pushTiming(err),
     heaviest: heaviest(err),
   }

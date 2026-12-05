@@ -1,7 +1,7 @@
 // Which app a repository is and who is cloning it, through the in-memory
 // door. Its addresses, refusals and protocol are covered through @yaks/git's
 // own interface (door_test.ts, http_test.ts).
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -873,4 +873,29 @@ test('pushes during an erasure survive it, and the erasure finishes onto them', 
   for (let n of [0, 1]) {
     assert(clone.has(await oid('blob', utf8.encode(`Pushed ${n}`))))
   }
+})
+
+test("a push's release is live before its objects are stored, and the push answers once they are", async () => {
+  let s = await busy(() => false, 0)
+  let version = async () => (await s.dir.app(s.space, 'notes'))!.version
+  let was = await version()
+  let before = (await s.tip())!
+  let stored = Promise.withResolvers<void>()
+  let holding = s.env.BLOBS.put
+  s.env.BLOBS.put = async (...args) => {
+    if (args[0].startsWith(BODY)) await stored.promise
+    return await holding.apply(s.env.BLOBS, args)
+  }
+  let answered = false
+  let pushed = pushPage(s.env, s.token, before, 'Live first')
+    .finally(() => answered = true)
+  try {
+    await until(async () => await version() == was! + 1)
+    assertEquals([answered, await s.tip()], [false, before])
+  } finally {
+    s.env.BLOBS.put = holding
+    stored.resolve()
+  }
+  let after = await pushed
+  assertEquals(await s.tip(), after)
 })

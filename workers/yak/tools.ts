@@ -1744,7 +1744,13 @@ export type DeferredRelease = {
   previous?: ReleaseRecord
   fence?: string
   final?: boolean
-  collect: (release: ReleaseRecord, finish: () => Promise<Released>) => void
+  /** Hands over the release's rows, what follows its record, and what
+   * follows its going live (versions.ts `recordLive`), before its record. */
+  collect: (
+    release: ReleaseRecord,
+    finish: () => Promise<Released>,
+    live?: () => void,
+  ) => void
   cleanup: (fence: string, unfence: () => Promise<unknown>) => void
 }
 
@@ -2392,7 +2398,9 @@ let published = async (
       : null
   )
   view.catch(() => {})
-  let sourceCommit = await deferred?.sourceCommit
+  // A push's own commit is made while its objects are stored; the rows that
+  // put the release live don't wait for it (versions.ts `recordLive`).
+  let sourceCommit = deferred?.sourceCommit
   let recording: Parameters<typeof releaseRecord> = [
     ctx.dir,
     who,
@@ -2981,10 +2989,11 @@ export let released = async (
       deferred && {
         ...deferred,
         collect: (release, finish) =>
-          deferred.collect(release, async () => {
-            background(purgePages(false))
-            return await finish()
-          }),
+          deferred.collect(
+            release,
+            finish,
+            () => background(purgePages(false)),
+          ),
       },
       releaseEid,
     )

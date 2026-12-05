@@ -31,7 +31,7 @@ import {
   released,
   wroteGitDraft,
 } from './tools.ts'
-import { recordPush } from './versions.ts'
+import { recordLive, recordPush } from './versions.ts'
 import { ownBy } from './written.ts'
 import { filesAt } from './release.ts'
 import { r2RawObjects } from './lib/objects.ts'
@@ -126,7 +126,9 @@ let releaseSpace = async (
     }))
   if (revived) throw new BadPush(revived)
   let origin = repository(`https://${spaceHost(ctx.env, space.slug)}/.git`)
-  let rows: Bundle[] = [
+  // The pushed commits go live with the releases made of them, which name
+  // them; the space's branch moves onto them once they are stored.
+  let pushed: Bundle[] = [
     origin,
     ...commits.map(({ oid, message, tree, parents }) => ({
       entity: { eid: oid },
@@ -138,11 +140,12 @@ let releaseSpace = async (
         parent: parents[0] ?? null,
       },
     })),
-    advancing(space.eid, MAIN, update.before, update.after),
   ]
+  let advanced = advancing(space.eid, MAIN, update.before, update.after)
   let storage = objectsOf(ctx.env)
   let clean: (() => Promise<unknown>)[] = []
   let finish: (() => Promise<unknown>)[] = []
+  let wentLive: (() => void)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await time('apps', () => ctx.dir.apps(space))
   // The release is made of what the push carried, in hand, while the push's
@@ -237,9 +240,10 @@ let releaseSpace = async (
               if (!fence) clean.push(unfence)
               fence = held
             },
-            collect: (release, after) => {
+            collect: (release, after, live) => {
               plans.push({ canonical: commit.oid, release })
               if (final) finish.push(after)
+              if (final && live) wentLive.push(live)
             },
           }
           await time(
@@ -258,12 +262,18 @@ let releaseSpace = async (
         releases.push(plans)
       })
     }
+    // Going live is the rows that select each release, once its files are
+    // pinned: the push's objects, its commits and the space's branch are
+    // recorded after, and the push answers once they are (D-499).
+    let live = await time('reacquire', () => reacquire(ctx, space))
+    await time('live', () => recordLive(ctx.dir, live.who, pushed, releases))
+    for (let went of wentLive) went()
     // The space's ref moves only onto stored objects.
     await time('stored', () => importing)
     let current = await time('reacquire', () => reacquire(ctx, space))
     await time(
       'record_push',
-      () => recordPush(ctx.dir, current.who, rows, releases),
+      () => recordPush(ctx.dir, current.who, advanced, releases),
     )
   } catch (error) {
     await Promise.all(clean.map((unfence) => unfence()))

@@ -271,16 +271,31 @@ export let releaseRecord = async (
     view = null,
     sourceCommit,
   } = options
-  let { head, eid, actor, rows, at, moved, appCommit, split, history } =
-    await (options.made ?? commits(dir, who, app, version, files, options))
+  // The rows that select the release are fixed before its commits are made,
+  // so a push (`sourceCommit`, which its objects being stored make) writes
+  // them without waiting for its Git history, and records that after.
+  let given = options.made && await options.made
+  let head = given?.head ?? options.head ?? await dir.deployHead(
+    app,
+    !!taken?.commit && !sourceCommit && !target,
+  )
+  let stamp = given ?? stampOf(who, options)
+  let made: Promise<Made> = given
+    ? Promise.resolve(given)
+    : commits(dir, who, app, version, files, { ...options, head, stamp })
+  made.catch(() => {})
+  let { eid, actor, rows, at, moved } = stamp
   let switchEid = mint()
-  let active: Bundle[] = [
+  let releaseView = await view
+  // The app's pointer, and the release's own rows, with what its commits
+  // name where they are made.
+  type Git = { made?: Made; canonical?: string }
+  let pointer = (git?: Git): Bundle[] => [
     {
       entity: { eid: app.eid },
       app: {
         version,
-        ...appCommit ? { commit: appCommit } : {},
-        ...split ? { git_slug: split.at.slug } : {},
+        ...gitApp(git?.made),
         declaration,
         source: app.source,
         ...taken?.legacy ? { draft: null } : {},
@@ -290,7 +305,7 @@ export let releaseRecord = async (
         ...(app.lenses ? { lenses: app.lenses } : {}),
       },
       last_deploy: moved,
-      release_view: await view,
+      release_view: releaseView,
       ...join === undefined ? {} : { join: { declared: join } },
       ...seeded ? { seeded: { at, version } } : {},
       $was: {
@@ -323,7 +338,7 @@ export let releaseRecord = async (
       },
     },
   ]
-  let historyRows = (canonical?: string): Bundle[] => [
+  let own = (git?: Git): Bundle[] => [
     ...rows,
     ...taken && !taken.legacy
       ? [{
@@ -347,13 +362,7 @@ export let releaseRecord = async (
         ...speaks ? { speaks } : { lenses: app.lenses },
         app: app.eid,
         version,
-        ...canonical && split
-          ? {
-            commit: canonical,
-            app_commit: split.sha,
-            tree: split.tree.oid,
-          }
-          : {},
+        ...gitDeploy(git?.made, git?.canonical),
         ...taken ? { draft: taken.eid } : {},
         files: JSON.stringify(files),
         worker,
@@ -361,19 +370,67 @@ export let releaseRecord = async (
         source: app.source,
         // Optional is derived; the stored mark can only raise severity.
         ...reload == 'required' ? { reload } : {},
-        ...!canonical && message ? { message } : {},
+        ...!git?.canonical && message ? { message } : {},
       },
     }],
   ]
+  let selected = (git?: Git) => [...own(git), ...pointer(git)]
+  // What its commits name, recorded after the rows that selected it: the
+  // release's row, and the app's where it is still the app's latest.
+  let committedRows = (made: Made, canonical: string, latest: boolean) => [
+    ...latest ? [{ entity: { eid: app.eid }, app: gitApp(made) }] : [],
+    ...target ? [] : [{ entity: { eid }, deploy: gitDeploy(made, canonical) }],
+  ]
   return {
-    split,
-    history,
-    git: options.git,
     actor,
-    active,
-    historyRows,
+    made,
+    /** The rows that put the release live before its commits are made:
+     * the app's pointer, and the release's own, naming the commit it is
+     * made of (`canonical`), so nothing makes it history of its own
+     * (gitobj.ts `importReleases`). */
+    pointer: pointer(),
+    own: (canonical: string) => own({ canonical }),
+    selected,
+    committedRows,
     previous: head.commit,
-    next: { ...head, newest: version, commit: appCommit, files },
+    next: made.then(({ appCommit }) => ({
+      ...head,
+      newest: version,
+      commit: appCommit,
+      files,
+    })),
+  }
+}
+
+// The app's commit on its row, and the release's commits on the release's.
+let gitApp = (made?: Made) => ({
+  ...made?.appCommit ? { commit: made.appCommit } : {},
+  ...made?.split ? { git_slug: made.split.at.slug } : {},
+})
+let gitDeploy = (made?: Made, canonical?: string) => ({
+  ...canonical ? { commit: canonical } : {},
+  ...canonical && made?.split
+    ? { app_commit: made.split.sha, tree: made.split.tree.oid }
+    : {},
+})
+
+// Who put a release live, and when, and the release's id: what its rows and
+// its commits both say. The agent writing for a person, or the person
+// (M-31958), with its session. The deploy row's `created` says the same of a
+// new release; `last_deploy` on the app answers for its latest move.
+let stampOf = (who: Who, { target, releaseEid }: Recorded) => {
+  let { who: actor, rows } = acting(who)
+  let at = new Date().toISOString()
+  return {
+    eid: target?.eid ?? releaseEid ?? mint(),
+    actor,
+    rows,
+    at,
+    moved: {
+      at,
+      by: actor.actor ?? actor.person ?? null,
+      via: actor.via ? instrumentEid(actor.via) : null,
+    },
   }
 }
 
@@ -394,7 +451,10 @@ type Recorded = {
   /** Everything the release changed and why, as its deployer wrote it. */
   message?: string
   git?: Bound
-  sourceCommit?: string
+  /** The commit a push made of what it releases, which its objects being
+   * stored make (git_receive.ts); the rows that select the release don't
+   * wait for it. */
+  sourceCommit?: string | Promise<string>
   releaseEid?: string
   head?: Awaited<ReturnType<Directory['deployHead']>>
   /** A release without a fence commits only while the app stays private. */
@@ -410,6 +470,8 @@ type Recorded = {
   /** The release's commits, which a caller may have begun (`committed`)
    * while it staged what selects the release. */
   made?: Made | Promise<Made>
+  /** Who released it, when, and its id, where its rows took them first. */
+  stamp?: ReturnType<typeof stampOf>
 }
 
 /** What the release commits, made of its files alone: who released it and
@@ -426,26 +488,18 @@ let commits = async (
     message,
     git,
     head,
-    sourceCommit,
-    releaseEid,
+    sourceCommit: pushed,
     batch,
+    ...options
   }: Recorded,
 ) => {
   head ??= await dir.deployHead(
     app,
-    !!taken?.commit && !sourceCommit && !target,
+    !!taken?.commit && !pushed && !target,
   )
-  let eid = target?.eid ?? releaseEid ?? mint()
-  // Who put it live, and when: the agent writing for a person, or the person
-  // (M-31958), with its session. The deploy row's `created` says the same of
-  // a new release; `last_deploy` on the app answers for its latest move.
-  let { who: actor, rows } = acting(who)
-  let at = new Date().toISOString()
-  let moved = {
-    at,
-    by: actor.actor ?? actor.person ?? null,
-    via: actor.via ? instrumentEid(actor.via) : null,
-  }
+  let { eid, actor, rows, at, moved } = options.stamp ??
+    stampOf(who, { target, ...options })
+  let sourceCommit = await pushed
   let appCommit = target?.appCommit ?? null
   let split: Awaited<ReturnType<typeof prepared>> | undefined
   let history = git?.STORE && git.BLOBS
@@ -535,7 +589,7 @@ export let committed = async (
 export let record = async (...args: Parameters<typeof releaseRecord>) => {
   let [dir, who, app, version, files, worker, options] = args
   let made = await (options?.made ?? committed(...args))
-  let { split, history, actor, active, historyRows } = await releaseRecord(
+  let { actor, selected } = await releaseRecord(
     dir,
     who,
     app,
@@ -544,14 +598,13 @@ export let record = async (...args: Parameters<typeof releaseRecord>) => {
     worker,
     { ...options, made },
   )
-  let { canonical } = made
+  let { canonical, split, history } = made
   for (;;) {
     try {
       return await dir.stamp({
         entities: [
           ...canonical?.rows ?? [],
-          ...historyRows(canonical?.sha),
-          ...active,
+          ...selected({ made, canonical: canonical?.sha }),
         ],
       }, vouched(actor))
     } catch (error) {
@@ -562,32 +615,49 @@ export let record = async (...args: Parameters<typeof releaseRecord>) => {
   }
 }
 
-/** Publish the app releases and the incoming space ref in one directory write. */
-export let recordPush = (
+type Pushed = { canonical: string; release: ReleaseRecord }[][]
+
+/** Record a push once its objects are stored: the space's branch moved onto
+ * its commits, and each app's commits, which its releases, already live
+ * (`recordLive`), now name. */
+export let recordPush = async (
   dir: Directory,
   who: Who,
-  rows: Bundle[],
-  releases: { canonical: string; release: ReleaseRecord }[][],
+  advanced: Bundle,
+  releases: Pushed,
+) => {
+  let apps = await Promise.all(releases.map(async (plans) => {
+    let made = await Promise.all(plans.map(({ release }) => release.made))
+    let split = made.at(-1)!.split!
+    return [
+      split.repo,
+      ...plans.flatMap(({ canonical, release }, i) => [
+        {
+          ...made[i].split!.row,
+          commit: { ...made[i].split!.row.commit, origin: canonical },
+        },
+        ...release.committedRows(made[i], canonical, i == plans.length - 1),
+      ]),
+      advancing(split.app, MAIN, plans[0].release.previous, split.sha),
+    ]
+  }))
+  return await dir.stamp({ entities: [advanced, ...apps.flat()] }, vouched(who))
+}
+
+/** Put a push's app releases live: its commits' rows, the rows that select
+ * each app's last release, and every version's own. */
+export let recordLive = (
+  dir: Directory,
+  who: Who,
+  commits: Bundle[],
+  releases: Pushed,
 ) =>
   dir.stamp({
     entities: [
-      ...rows,
-      ...releases.flatMap((plans) => {
-        let first = plans[0].release
-        let last = plans.at(-1)!.release
-        let split = last.split!
-        return [
-          split.repo,
-          ...plans.flatMap(({ canonical, release }) => [
-            {
-              ...release.split!.row,
-              commit: { ...release.split!.row.commit, origin: canonical },
-            },
-            ...release.historyRows(canonical),
-          ]),
-          advancing(split.app, MAIN, first.previous, split.sha),
-          ...last.active,
-        ]
-      }),
+      ...commits,
+      ...releases.flatMap((plans) => [
+        ...plans.flatMap(({ canonical, release }) => release.own(canonical)),
+        ...plans.at(-1)!.release.pointer,
+      ]),
     ],
   }, vouched(who))
