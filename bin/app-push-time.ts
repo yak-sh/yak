@@ -99,9 +99,16 @@ let gitEnv = (bearer: string) => ({
 
 // The files git keeps of an app: its pictures and fonts are not in git
 // (apps/.gitignore), so a push from here carries its code.
+// WITHOUT=worker.js leaves those paths, from each app's root, out of the
+// push: Vale's page alone, with no server code to bundle.
+let without = new Set(
+  (Deno.env.get('WITHOUT') ?? '').split(',').filter(Boolean),
+)
 let tracked = async (name: string) =>
   (await run('git', ['ls-files', '-z', `apps/${name}`], { cwd: root })).out
-    .split('\0').filter(Boolean)
+    .split('\0').filter((path) =>
+      path && !without.has(path.slice(`apps/${name}/`.length))
+    )
 
 // The first module script the page loads, which an edit touches.
 let script = (html: string) =>
