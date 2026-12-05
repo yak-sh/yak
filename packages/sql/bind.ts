@@ -7807,7 +7807,11 @@ let keyset = (
     if ('n' in after) return tie
     let open = spliced('(not ', exists, ' or ', tie, ')')
     return seek && numbered
-      ? spliced(seekFrom(seek, '"entity"."num"', true, num()), ' and ', open)
+      ? spliced(
+        seekFrom(seek, '"entity"."num"', true, num(), exists),
+        ' and ',
+        open,
+      )
       : open
   }
   return past(sort, atAnchor(sort, owner), exists, tie, seek)
@@ -7866,22 +7870,37 @@ let seekOf = (ctx: Ctx, cs: Clause[], sort: Sort | null): Seek | null => {
 // every row its rule had moved (T-166061). Where the query holds a value in
 // the order's column, no row past the anchor lies beyond the anchor's own
 // value, and that bound, beside the rest, is a range SQLite starts the walk
-// at. An anchor with no value, or none at all, bounds nothing: the value past
-// every other stands in (a blob sorts above any number or text, and nothing
-// sorts below the empty text in a text column or below -Infinity in a
-// numeric one).
+// at. An anchor that names nothing bounds nothing, the first page: the value
+// past every other stands in (a blob sorts above any number or text, and
+// nothing sorts below the empty text in a text column or below -Infinity in a
+// numeric one). So does an anchor with no value where the absent sort first,
+// since every row with one is past it. Where they sort last (`none`), no row
+// with a value is past it, and the bound is NULL, a range SQLite reads no row
+// of: the directory's meter paged its 3,769 apps, nearly none numbered, and
+// each page past an unnumbered app walked every numbered entity, 4,359 rows,
+// to find none (bug 73244693).
 //
 // The query's own test may bound the same side, as `.thing.rank>-1000` does
 // an ascending page, and SQLite starts a walk at only one bound of a side: of
 // two it judges alike, the one written first, which is the query's. That walk
 // read every row before the cursor (T-166104). `likelihood` tells SQLite this
 // bound is the narrow one, wherever it stands.
-let seekFrom = (seek: Seek, v: string, desc: boolean, a: Frag): Frag =>
-  spliced(
+let seekFrom = (
+  seek: Seek,
+  v: string,
+  desc: boolean,
+  a: Frag,
+  none: Frag | null,
+): Frag => {
+  let edge = desc ? "x'ff'" : seek.affinity == 'text' ? "''" : '-9e999'
+  return spliced(
     `likelihood(${v} ${desc ? '<=' : '>='} coalesce(`,
     a,
-    `, ${desc ? "x'ff'" : seek.affinity == 'text' ? "''" : '-9e999'}), 0.001)`,
+    ', ',
+    ...none ? ['case when ', none, ` then null else ${edge} end`] : [edge],
+    '), 0.001)',
   )
+}
 
 // Past the anchor in an explicit order: its value first, the tie after.
 let past = (
@@ -7907,7 +7926,10 @@ let past = (
     tie,
     '))',
   )
-  return seek ? spliced(seekFrom(seek, v, sort.desc, a), ' and ', open) : open
+  let none = sort.last ? exists : null
+  return seek
+    ? spliced(seekFrom(seek, v, sort.desc, a, none), ' and ', open)
+    : open
 }
 
 // The same keyset on a backed spine, whose eid is its id written out: the

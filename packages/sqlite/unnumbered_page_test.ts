@@ -142,3 +142,17 @@ test('pages past a cursor among numbered holders walk each once, in order', () =
 test('a page past a cursor among numbered holders reads its page', () => {
   ok(mixed.page * 20 < mixed.all, JSON.stringify(mixed))
 })
+
+// Then the store numbers many notes besides. A link past the cursor has no
+// number, so no numbered link is past it, and the page's numbered half reads
+// none of them: walking the number's index to find none read every numbered
+// entity on each page, the directory's 4,359 for each page of its apps (bug
+// 73244693).
+await g.apply(
+  Array.from({ length: N }, (_, i) => ({ entity: { eid: `n${i}` }, note: {} })),
+)
+let crowded = { page: read(past('.link&?tag')), notes: read('.note') }
+
+test('a page past an unnumbered cursor reads no numbered entity', () => {
+  ok(crowded.page * 10 < crowded.notes, JSON.stringify(crowded))
+})
