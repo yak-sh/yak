@@ -11,6 +11,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { dry } from '@yaks/model'
 import { refusalText } from '@yaks/tools/errors'
 import { kindOf, LIMIT, ordered, textOf } from './state.ts'
+import { PASS } from './turn.ts'
 import { transcriptBack } from './window.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -276,7 +277,9 @@ export type Naming = { host?: string; name?: string }
  * wrong, for the host's tracker: a refusal, a failure, a step that threw, or
  * an end with no reply. A person's stop is no fault, nor a ceiling met (a
  * spent budget says so in its own words). Every end the host is at fault for
- * `broke` it; a model that declined, was busy or is unavailable did not.
+ * `broke` it; a model that declined, was busy or is unavailable did not. A
+ * reply with no words to what no person said (the platform's own words, or a
+ * helper's report) {@link PASS}es: the model had nothing to add.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -304,6 +307,13 @@ export type Naming = { host?: string; name?: string }
  *   content: { body: 'Unknown: unknown prop: .presence' },
  * })]).fault, 'Unknown: unknown prop: .presence')
  * equal(replyOf([]).fault, 'ended without an answer')
+ * let quiet = line(5, { output: { source: 'a' }, content: { body: '' } })
+ * let report = line(4, { delivery: { child: 'h' }, content: { body: 'Done' } })
+ * let note = line(4, { system: {}, content: { body: 'Still working' } })
+ * equal(replyOf([report, quiet]), { text: '(listening)' })
+ * equal(replyOf([note, quiet]), { text: '(listening)' })
+ * let asked = line(4, { content: { body: 'Fix the app' } })
+ * equal(replyOf([asked, quiet]).fault, 'ended without an answer')
  * let refused = line(4, {
  *   result: { call: 'c' }, refusal: { code: 'arguments' },
  *   content: { body: 'Invalid tool arguments: missing command' },
@@ -336,6 +346,10 @@ export let replyOf = (
   if (kind == 'stop') return { text }
   if (kind == 'refusal' && comp(end, 'refusal')?.code == LIMIT) return { text }
   if (kind == 'output' && !end!.notice && text) return { text }
+  let words = lines.filter(given)
+  let nobodys = words.length > 0 &&
+    words.every((b) => !!b.system || !!b.delivery)
+  if (kind == 'output' && !end!.notice && nobodys) return { text: PASS }
   let told = ` The people who run ${host} have been told.`
   let broke = couldnt(`something in ${host} failed while working on it`)
   let code = String(comp(end, 'refusal')?.code)
