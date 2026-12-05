@@ -623,7 +623,10 @@ let byArchetype = (
   // A list is read whole by every statement that binds it, so a few rows test
   // a long one by key instead: an app and its space, two rows, read the
   // directory's 1,154 archetype ids of apps and spaces (bug 73244693).
-  if (few && ids.length > KEYED) return null
+  // So do the rows a stored value narrows (`narrowed`): a space's apps out of
+  // the trash, `.app.space=S&!trashed`, bound the directory's 700 archetypes
+  // that wear no `trashed` to answer for its seven apps.
+  if ((few || ctx.narrowed) && ids.length > KEYED) return null
   let key = ctx.d.archetype(owner)
   // An absent leaf usually admits most shapes. Its positive complement names
   // the same complete catalog with fewer values, without changing the scoped
@@ -2096,12 +2099,14 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
     let arm: And = { kind: 'and', clauses: flattened([x]) }
     let bounded = ctx.bounded || owners(ctx, arm.clauses) != null ||
       named(ctx, arm)
+    let narrow = ctx.narrowed || narrowed(ctx, arm.clauses)
     return (column ? ['null', 'empty'] : [null]).map((point) => {
       let branch = {
         ...ctx,
         tables: new Set<string>(),
         candidates: undefined,
         bounded,
+        narrowed: narrow,
       }
       if (point) {
         branch.d = {
@@ -2896,17 +2901,28 @@ let stepwise = (ctx: Ctx, c: Clause): boolean =>
 // A mandatory value filter on a stored property narrows the outer rows before
 // any derived one is read (`.session.operator=true` leaves 876 of 18,503
 // sessions), so a derived equality beside it tests each of those rows rather
-// than selecting every owner in the store.
+// than selecting every owner in the store. So does one reached along stored
+// references (`.app.space.space.slug=ada`): the owners referring to what
+// the value names.
 let narrowed = (ctx: Ctx, clauses: Clause[]): boolean =>
   flattened(clauses).some((c) => {
     if (
-      c.kind != 'pred' || c.not || c.where || c.path.length != 2 ||
-      blank(c.value) || !['', '<', '<=', '>', '>='].includes(opOf(c))
+      c.kind != 'pred' || c.not || c.where || c.path.length < 2 ||
+      c.path.length % 2 || blank(c.value) ||
+      !['', '<', '<=', '>', '>='].includes(opOf(c))
     ) return false
-    let [comp, prop] = c.path
-    return comp != 'entity' && !computed(ctx.v, comp) &&
+    let stored = (comp: string, prop: string) =>
+      comp != 'entity' && !computed(ctx.v, comp) &&
       !ctx.v.prop(comp, prop)?.computed && !ctx.derived[`${comp}.${prop}`] &&
       !!ctx.v.prop(comp, prop)
+    for (let at = 0; at < c.path.length; at += 2) {
+      let [comp, prop] = c.path.slice(at, at + 2)
+      let last = at + 2 == c.path.length
+      if (!stored(comp, prop) || !last && ctx.v.prop(comp, prop)?.ref == null) {
+        return false
+      }
+    }
+    return true
   })
 
 // A mandatory derived equality on values its property names few
