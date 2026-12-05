@@ -9,6 +9,7 @@
       "type": "object",
       "embed": false,
       "wire": false,
+      "index": [["name", "at"]],
       "description": "One measured part of an Operator turn. The request id joins parts across browser, Builder and session effects.",
       "properties": {
         "turn": {
