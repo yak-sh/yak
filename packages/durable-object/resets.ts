@@ -107,8 +107,12 @@ let vacated = (storage: Own): Error | null => {
   }
 }
 
-/** How often `vacating` asks whether the instance was replaced. */
-export let LOOK = 2_000
+/** How often `vacating` asks whether the instance was replaced. A request
+ * stranded on a reset instance waits up to this long before its caller sends
+ * it to the live one, and a deploy resets every object: at 2 s, Operator tool
+ * calls landing on a deploy waited 1985 and 1988 ms on the directory (bug
+ * ff114abd). The look is one `SELECT 1` in this instance's own storage. */
+export let LOOK = 200
 
 /**
  * `run`'s answer, or the runtime's words once it moves the object off this
