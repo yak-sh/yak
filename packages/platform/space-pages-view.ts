@@ -206,7 +206,7 @@ let bylineCheck = (s: SpaceSettings) =>
     h(
       Check.Note,
       null,
-      ' A small line linking to yaks.app, for visitors who would like a site like yours.',
+      ' A small line linking to yaks.app, for visitors who would like a site like yours. Whoever follows it and signs up counts as your invite, as with the badge.',
     ),
   )
 
@@ -222,6 +222,11 @@ let badgeCheck = (s: SpaceSettings) =>
       checked: s.badge !== false,
     }),
     'Show the “Made with yaks.app” badge on apps at yaks.app addresses',
+    h(
+      Check.Note,
+      null,
+      ' Whoever follows it and signs up, then or later, counts as your invite: once they build their first app, this space gets one more free month of the Plus plan.',
+    ),
   )
 
 let recognition = (view: SpaceView, slug: string, enabled: boolean) =>

@@ -146,12 +146,14 @@ passes 50,000 on Free, 1,000,000 on the Plus plan or 5,000,000 on the Pro plan.
 Operations that exceed a limit are refused, but existing apps and data are not
 deleted. Your assistant receives a notice when usage reaches 80% of a limit.
 
-Every page an app serves on the free plan wears a small "Made with yaks.app"
-badge in a corner. On a published app it opens the app's own page on yaks.app,
-where a visitor can open the app and make their own copy; on any other app it
-opens yaks.app. The platform adds it as the page is served, so the app's files
-never change, and it keeps clear of the app's buttons and fields. The Plus plan
-removes it.
+Every page an app serves at a yaks.app address wears a small "Made with
+yaks.app" badge in a corner. On a published app it opens the app's own page on
+yaks.app, where a visitor can open the app and make their own copy; on any other
+app it opens yaks.app. The platform adds it as the page is served, so the app's
+files never change, and it keeps clear of the app's buttons and fields. A
+visitor who follows it and signs up, then or later, counts as the space's
+invite: once they build their first app, the space gets one more free month of
+the Plus plan. On a paid plan, the space's settings can turn the badge off.
 
 A member who may change an app's files (an owner or editor of its space) also
 sees a small pencil in the bottom-right corner of its pages, above the badge
