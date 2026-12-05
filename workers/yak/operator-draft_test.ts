@@ -2006,7 +2006,11 @@ test(
         talk.hasAttribute('data-earlier')
     }
     let all = async () => {
-      await until(() => !earlier(), { label: 'every earlier line brought' })
+      // Seven reads of up to 301 entries, each drawn whole.
+      await until(() => !earlier(), {
+        label: 'every earlier line brought',
+        timeout: 10_000,
+      })
       await page.received()
     }
     try {
