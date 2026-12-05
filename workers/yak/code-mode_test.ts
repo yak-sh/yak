@@ -142,7 +142,7 @@ test('an execution says where its time went: its stages, and each nested call', 
       },
     },
   )
-  equal(stages, ['compile', 'reach', 'calls'])
+  equal(stages, ['compile', 'reach', 'calls', 'command'])
   equal(called.sort(), out.calls.map((c) => `echo ${c.id}`).sort())
 })
 
@@ -162,6 +162,53 @@ test('nested calls find their runner once, and again after a call that may write
   )
   equal(out.error, undefined)
   equal(found, 2)
+})
+
+test("nested calls keep their runner across writes while the caller's reach stands", async () => {
+  let poke: Tool = { ...echo, name: 'poke', readOnly: false }
+  let two = fixture([echo, poke])
+  let found = 0, moved = 0
+  let out = await execute(
+    `for (let tool of ['echo', 'poke', 'echo', 'poke', 'echo'])
+      await tools.yaks[tool]({text: tool})`,
+    two.catalog,
+    two.run,
+    two.asked,
+    evaluate,
+    strip,
+    {
+      current: () => (found++, Promise.resolve(two.run)),
+      standing: () => moved,
+    },
+  )
+  equal(out.error, undefined)
+  equal(found, 1)
+})
+
+test("a script's own time beside its nested calls is its command stage", async () => {
+  let at = 0
+  let stages: Record<string, number> = {}
+  await execute(
+    'await tools.yaks.echo({text: "a"}); return 1',
+    one.catalog,
+    one.run,
+    one.asked,
+    async (modules, bridge, signal) => {
+      at += 1000
+      await bridge.call('yaks', 'echo', JSON.stringify({ text: 'a' }))
+      at += 3000
+      return await evaluate(modules, {
+        ...bridge,
+        call: () => Promise.resolve({ content: [] }),
+      }, signal)
+    },
+    strip,
+    {
+      clock: { now: () => at, after: () => () => {} },
+      timed: { stage: (name, ms) => stages[name] = ms, call() {} },
+    },
+  )
+  equal(stages.command, 4000)
 })
 
 test('a script that names browser launches on the lent binding, and its browsers close when the run ends', async () => {

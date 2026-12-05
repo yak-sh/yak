@@ -67,7 +67,8 @@ export let WOKE = 'wake'
 export let WAKE = 45_000
 
 /** The stage sandbox_shell reports for the time the command it was given ran
- * in the container, and app_test for the time the app's test code ran: how
+ * in the container, app_test for the time the app's test code ran, and
+ * code_mode for the time its script's own code ran beside its nested calls: how
  * long that takes is the caller's own doing, up to the timeout it was asked
  * for, so the tool's budget leaves it out and holds only what yaks.app spent
  * around it. */

@@ -33,6 +33,8 @@ import { opened, operatorOf, ran } from './repl.ts'
 import type { Answer, Called, Timed } from '@yaks/code-mode'
 import { clock } from './timing.ts'
 import { sharing } from './lib/shared.ts'
+import { wrote } from './lib/hops.ts'
+import { META_STORE } from './directory.ts'
 import { url } from '@yaks/platform/host'
 import { type Env, hasScriptBrowser } from './env.ts'
 
@@ -179,6 +181,9 @@ export let coded = <T extends Options>(
             admit: (call) => ownRunner()?.admit(call) ?? apps.admit(call),
           }
         },
+        // The reach changes only with a directory write (an app made, a
+        // grant, a release): writes to an app's own store leave it standing.
+        standing: (writes) => wrote(META_STORE) ?? `${writes} writes`,
         kept: resultStore(ctx, args, local),
         hears: opts.hears,
         ...repl ? { repl: repl.eid } : {},

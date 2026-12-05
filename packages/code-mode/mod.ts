@@ -79,9 +79,10 @@ export type Called = { id: string; name: string; at: number; ms: number }
 export type Timed = {
   /** A stage of the execution, in milliseconds: `compile` (its script read
    * into modules), `reach` (finding the runner each nested call reaches),
-   * `calls` (the time at least one nested call was running) and, for a
-   * script given `browser`, `browser` (the rest of its run, which drives the
-   * pages it opens). */
+   * `calls` (the time at least one nested call was running) and the rest of
+   * its run, the script's own code: `command`, or `browser` for a script
+   * given `browser`, which drives the pages it opens. `reach` and `calls`
+   * are each the span their parallel parts cover. */
   stage(name: string, ms: number): void
   /** Each nested call that reached its tool, once its run ends. */
   call(call: Called): void
@@ -141,9 +142,12 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
   /** Execution limits advertised by this host. */
   limits?: typeof LIMITS
   /** the runner each nested call reaches, asked once for each file app and
-   * again after a call that may write, since a write can change what the
-   * caller reaches (default: the execution's `run`) */
+   * again once `standing` moves (default: the execution's `run`) */
   current?: (fileApp?: string) => Promise<Pick<Runner, 'admit'>>
+  /** where the caller's reach stands, given how many nested calls that may
+   * write have ended: while it answers the same, the runners `current` found
+   * still serve (default: that count, so any call that may write moves it) */
+  standing?: (writes: number) => unknown
   /** Record a nested call's possible effects before dispatching it. */
   beforeCall?: (set: string, tool: Tool) => Promise<void> | undefined
   /** the results the host's harness kept, read by `results.read` */
@@ -177,12 +181,25 @@ export let execute = async (
   } = opts
   let repl = opts.repl ? { repl: opts.repl } : {}
   let now = () => clock.now()
-  // The time spent finding nested calls' runners, and the time any nested
-  // call was running: parallel calls overlap, so it is the span they cover.
-  let reaching = 0, running = 0, busy = 0, since = 0
+  // The time spent finding nested calls' runners, the time any nested call
+  // was running, and the time any was underway at all: parallel calls
+  // overlap, so each is the span they cover.
+  let spanning = () => {
+    let total = 0, busy = 0, since = 0
+    return {
+      enter: () => void (busy++ || (since = now())),
+      leave: () => void (--busy || (total += now() - since)),
+      total: () => total + (busy ? now() - since : 0),
+    }
+  }
+  let reaching = spanning(), running = spanning(), bridged = spanning()
   // The runner by file app, kept until a call that may write ends.
   let runners = new Map<string | undefined, Promise<Pick<Runner, 'admit'>>>()
+  let writes = 0, stood: unknown = 0
+  let standing = opts.standing ?? ((n: number) => n)
   let runnerFor = (app?: string) => {
+    let stands = standing(writes)
+    if (stands !== stood) runners.clear(), stood = stands
     let live = runners.get(app)
     if (live) return live
     live = current(app)
@@ -196,13 +213,12 @@ export let execute = async (
     work: () => Promise<T>,
   ) => {
     let at = now()
-    if (!busy++) since = at
+    running.enter()
     try {
       return await work()
     } finally {
-      let end = now()
-      if (!--busy) running += end - since
-      opts.timed?.call({ id, name, at, ms: end - at })
+      running.leave()
+      opts.timed?.call({ id, name, at, ms: now() - at })
     }
   }
   if (
@@ -317,10 +333,10 @@ export let execute = async (
       let made: Receipt = { id, path: [set, name], pending: true }
       receipt = made
       calls.push(made)
+      bridged.enter()
       work = (async (): Promise<Result> => {
-        let reached = now()
-        let live = await runnerFor(app)
-        reaching += now() - reached
+        reaching.enter()
+        let live = await runnerFor(app).finally(reaching.leave)
         if (!active) throw new CallError('expired', ENDED)
         let admitted = live.admit(nested(id, name, input))
         if (!admitted || admitted.tool.name != name) {
@@ -330,7 +346,7 @@ export let execute = async (
         await opts.beforeCall?.(set, admitted.tool)
         if (!active) throw new CallError('expired', ENDED)
         let landed = await timedRun(id, name, () => admitted.call())
-          .finally(() => admitted.tool.readOnly || runners.clear())
+          .finally(() => admitted.tool.readOnly || writes++)
         let answer = answerOf(landed, id)
         let failed = faulted(landed, id)
         let result: Result = {
@@ -367,7 +383,7 @@ export let execute = async (
       throw e
     } finally {
       if (receipt) delete receipt.pending
-      if (work) pending.delete(work)
+      if (work) pending.delete(work), bridged.leave()
     }
   }
   let cancel = () => {}
@@ -379,7 +395,8 @@ export let execute = async (
     })
   })
   let compiling = now()
-  let browses = false, evaluating = 0, evaluated = 0
+  let browses = false, evaluated = 0, beside = 0
+  let evaluating: number | undefined
   try {
     let text = await Promise.race([
       (async () =>
@@ -403,7 +420,10 @@ export let execute = async (
             ...files
               ? { file: (app, args) => call('yaks', 'app_files', args, app) }
               : {},
-          }, controller.signal).finally(() => evaluated = now())
+          }, controller.signal).finally(() => {
+            evaluated = now()
+            beside = bridged.total()
+          })
         }),
       timeout,
     ])
@@ -434,12 +454,13 @@ export let execute = async (
     active = false
     controller.abort()
     cancel()
-    if (busy) running += now() - since
-    opts.timed?.stage('reach', reaching)
-    opts.timed?.stage('calls', running)
-    if (browses) {
-      let ran = (evaluated || now()) - evaluating
-      opts.timed?.stage('browser', Math.max(0, ran - running))
+    opts.timed?.stage('reach', reaching.total())
+    opts.timed?.stage('calls', running.total())
+    if (evaluating != null) {
+      // The script's own code: its run, beside the nested calls it waited on.
+      let ran = (evaluated || now()) - evaluating -
+        (evaluated ? beside : bridged.total())
+      opts.timed?.stage(browses ? 'browser' : 'command', Math.max(0, ran))
     }
   }
 }
