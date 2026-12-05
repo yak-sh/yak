@@ -90,6 +90,11 @@ let standing = async (env: Env) => {
   }
 }
 
+// The first platform a runtime opens builds the deployed directory's image and
+// loads the modules a release reaches, about a second that would otherwise
+// land on whichever case runs first. Pay it as the file loads.
+await standing(platform('git warm').env)
+
 // One release: the files in the bucket where a deploy pins them, then the row
 // that says the version happened — which owes the effect, run once the write
 // has answered.
