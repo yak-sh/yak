@@ -160,6 +160,10 @@ export let updateActions = (at: At, u: Update, apps: Apps): Actions => {
       }
       : undefined,
     game: game ? { label: 'Join game', href: game } : undefined,
+    copy: {
+      label: 'Copy link',
+      link: `${talkPath('updates', space.slug)}#${updateAnchor(u.eid)}`,
+    },
     dismiss: told && !u.needs && !u.dismissed
       ? { label: 'Dismiss', submits: id.dismiss }
       : undefined,

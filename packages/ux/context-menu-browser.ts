@@ -42,10 +42,9 @@ let focusable = (item: HTMLElement) =>
 
 let open = (menu: HTMLElement) => menu.matches(':popover-open')
 
-// Hand `link` to the share sheet, or put it on the clipboard where there is
+// Hand `url` to the share sheet, or put it on the clipboard where there is
 // none (a desktop browser) or the sheet was refused.
-let share = async (link: string) => {
-  let url = new URL(link, location.href).href
+let share = async (url: string) => {
   if (navigator.share) {
     try {
       return await navigator.share({ url })
@@ -72,6 +71,9 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
   let held: { cancel: () => void; x: number; y: number } | undefined
   // A long press ends in a click the menu must not see as a press on the item.
   let swallow = false
+
+  // A link made whole against the page: a path, the page's own address's.
+  let whole = (link: string) => new URL(link, doc.URL).href
 
   let menuFor = (item: Element) =>
     doc.getElementById(item.getAttribute(ITEM) ?? '')
@@ -168,9 +170,10 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     let pressed = near(e.target, '[role="menuitem"]')
     let menu = pressed?.closest<HTMLElement>('[role="menu"]')
     if (!pressed || !menu) return
-    let { copy, share: link } = pressed.dataset
+    let { copy, link: copied, share: link } = pressed.dataset
     if (copy != null) void navigator.clipboard?.writeText(copy)
-    if (link != null) void share(link)
+    if (copied != null) void navigator.clipboard?.writeText(whole(copied))
+    if (link != null) void share(whole(link))
     // The menu closes, and a dialog it opens takes its place: opened by the
     // press itself, the dialog would hold the menu open under it, its
     // invoker's popover.

@@ -38,7 +38,7 @@ export let appActions = (slug: string, around: AppAround): Actions => {
       ? { label: 'Edit data', href: `${at}/_web/data`, tab: false }
       : undefined,
     share: { label: 'Share', share: `${at}/` },
-    copy: { label: 'Copy link', copy: `${at}/` },
+    copy: { label: 'Copy link', link: `${at}/` },
     rename: around.rename
       ? { label: 'Rename', opens: around.rename }
       : undefined,

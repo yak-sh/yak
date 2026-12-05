@@ -12,7 +12,7 @@ import { contextMenus } from './context-menu-browser.ts'
 let page = () => {
   let actions = {
     open: { label: 'Open', href: '/recipes/', tab: true },
-    copy: { label: 'Copy link', copy: 'https://jo.yaks.app/recipes/' },
+    copy: { label: 'Copy link', link: '/recipes/' },
     trash: { label: 'Move to trash', opens: 'trash-recipes', danger: true },
     rename: undefined,
   }
@@ -30,6 +30,7 @@ let page = () => {
     `<html><body><ul>${renderToString(row)}</ul></body></html>`,
   )
   Object.assign(window, { innerWidth: 1000, innerHeight: 800 })
+  Object.defineProperty(document, 'URL', { value: 'https://jo.yaks.app/x' })
   let menu = document.getElementById(id)!
   let shown = false
   let dialog = false
@@ -146,7 +147,7 @@ test('a press on an item does it and closes the menu', async () => {
   try {
     let { $, menu, send, state, opened } = page()
     send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
-    send(menu.querySelector('[data-copy]')!, 'click')
+    send(menu.querySelector('[data-link]')!, 'click')
     await Promise.resolve()
     equal(copied, ['https://jo.yaks.app/recipes/'])
     equal(state().shown, false)

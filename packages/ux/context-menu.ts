@@ -18,6 +18,7 @@
  * - `submits`: sends the form of that id on the page, as its own button
  *   would, with the name and value of `sends` where the button carries one;
  * - `copy`: puts the words on the clipboard;
+ * - `link`: puts a link on the clipboard, a path made whole against the page;
  * - `share`: hands a link to the device's share sheet, or copies it where
  *   there is none;
  * - `data`: marks the press with data attributes the page's own script
@@ -64,6 +65,7 @@ export type Action = {
   /** The name and value a press sends with the form it `submits`. */
   sends?: [string, string]
   copy?: string
+  link?: string
   share?: string
   /** Data attributes, without their `data-`, the page's script answers. */
   data?: Record<string, string>
@@ -110,6 +112,7 @@ export let actionProps = (a: Action): Record<string, unknown> =>
       type: 'button',
       ...a.opens ? { popovertarget: a.opens } : {},
       ...a.copy != null ? { 'data-copy': a.copy } : {},
+      ...a.link != null ? { 'data-link': a.link } : {},
       ...a.share != null ? { 'data-share': a.share } : {},
       ...Object.fromEntries(
         Object.entries(a.data ?? {}).map(([k, v]) => [`data-${k}`, v]),

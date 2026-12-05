@@ -31,6 +31,7 @@ export let taskActions = (
   canChat = true,
 ): Actions => ({
   open: { label: 'Open', href: taskEntityPath(space, item.eid) },
+  copy: { label: 'Copy link', link: taskEntityPath(space, item.eid) },
   answer: item.kind == 'decision' && item.needs && canChat
     ? {
       label: 'Answer in Updates',
