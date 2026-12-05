@@ -149,6 +149,14 @@ let unbind = (row: Row): Row => {
 // name a common table expression past DEPTH cursors.
 let render = (s: Stmt, v?: Vocab) => renderStable(s, VARIABLES, DEPTH, v)
 
+// `rows` as they are drawn, each told to `draw` as it comes.
+let drawn = function* (rows: Iterable<Row>, draw: () => void) {
+  for (let row of rows) {
+    draw()
+    yield row
+  }
+}
+
 // Drivers for the same database share a connection and its stored vocabulary
 // (@yaks/sql `storeAs`). Erasure ends that connection even while the object lives.
 let connections = new WeakMap<DurableStorage, { v?: Vocab }>()
@@ -206,7 +214,12 @@ export let driver = (
     let matched = 0
     try {
       cursor = durable.sql.exec(sql, ...params.map(bind))
-      let rows = (queryRows(cursor, durable) ?? cursor.toArray()).map(unbind)
+      // A page the Store's read budget stops (`QueryPage`) returned the rows
+      // it yielded before the stop. Counted as none, a page of 27,134 alias
+      // ids read 108,536 rows and was told as a scan that returned nothing
+      // (bug 1d09389f).
+      let rows = (queryRows(drawn(cursor, () => returned++), durable) ??
+        cursor.toArray()).map(unbind)
       returned = rows.length
       matched = cardinality(s, rows, cursor.rowsRead ?? 0)
       if (observe && cursor.rowsRead != null && cursor.rowsWritten != null) {

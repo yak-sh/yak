@@ -7,6 +7,7 @@ import { parse } from '@yaks/query'
 import { loadVocab } from '@yaks/vocab'
 import { bounded, ceiling, type Options, Stopped } from './ceiling.ts'
 import { driver, type DurableStorage, freely } from './sql.ts'
+import { queryMemory, QueryPage } from './query-memory.ts'
 import { durable } from './testing.ts'
 
 // A ceiling on a clock the test moves, and what it told.
@@ -120,6 +121,32 @@ test('an analysis reads every row it counts, and is no scan', () => {
   equal(told, [])
   sql.query(select({ from: table('effect') }))
   equal(told, ['Scan'])
+})
+
+test('a page the read budget stops returned the rows it yielded, and is no scan', async () => {
+  let read = 0, told: string[] = []
+  let held: DurableStorage = {
+    sql: {
+      exec: () => ({
+        rowsRead: read,
+        rowsWritten: 0,
+        toArray: () => [],
+        *[Symbol.iterator]() {
+          for (let i = 0; i < 40_000; i++) yield { eid: 'e'.repeat(36) }
+        },
+      }),
+    },
+    transactionSync: (run) => run(),
+  }
+  bounded(held, { report: (error) => told.push(error.name) })
+  let sql = driver(held)
+  read = 108_536
+  let page = queryMemory(() => held, (answer) => answer)
+  await assertRejects(
+    () => page(() => Response.json(sql.query(select({ from: table('t') })))),
+    QueryPage,
+  )
+  equal(told, [])
 })
 
 test('an object past a window is told once and takes nothing until it ends', () => {
