@@ -77,3 +77,30 @@ left:
 - So an app with many modules of its own is slower unbundled however its
   packages are served. That is D-499's case for packing an app's own modules
   after it goes live; packages need no pack.
+
+## Packed after live, 2026-12-05 (T-5738)
+
+Since efdcdb50a, 6192bf35e and e48906dff, a hashed page loads its modules on the
+first visit after a release, and its own modules are packed behind it
+(@yaks/esbuild/pack); later visits load the pack. Vale packs into one file (1.0
+MB raw, 300 KB brotli), church-website into one a page script. Packages stay
+modules at `/__m/`. Three rounds of five cold visits, median (p95), from the
+fleet box; the bundled pages are the yourname space's.
+
+| app            | released as             | files in round 1 | page → last file, three rounds       |
+| -------------- | ----------------------- | ---------------: | ------------------------------------ |
+| vale           | bundled                 |                4 | 1.95 (2.5), 1.75 (2.3), 0.70 (2.1)   |
+| vale           | hashed, before its pack |              445 | 4.5 (6.2), one round                 |
+| vale           | hashed, packed          |              256 | 1.29 (3.1), 2.55 (3.4), 2.45 (2.7)   |
+| church-website | bundled                 |                4 | 1.22 (2.1), 0.84 (1.1), 0.62 (0.69)  |
+| church-website | hashed, packed          |              195 | 0.57 (0.62), 0.44 (1.3), 0.45 (0.60) |
+
+- **church-website is faster packed than bundled.** Its 190 package modules
+  answer from Site's cache, and its own two scripts are two files.
+- **Vale takes about half as long as before its pack, and still longer than its
+  bundle.** Fetched together over one connection, its 252 package modules
+  arrived by 0.45 s and its pack last, at 0.99 s, though alone the pack answers
+  in 0.15 to 0.3 s. Its round 1 is 2.8 MB raw against the bundle's 2.1 MB.
+- A module that imports a path it computes is not packed. Vale's four
+  `import(new URL('api/client.js', document.baseURI).href)` make a whole URL, so
+  they pack (e48906dff); until then Vale's pack was refused.
