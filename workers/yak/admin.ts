@@ -92,13 +92,7 @@ import { sessionAt, type Who } from './session.ts'
 import { recorded } from './admin-action.ts'
 import { drawn } from './render/mod.ts'
 import { type Ref, type Uses } from './render/directory.ts'
-import {
-  personName,
-  type Stamp,
-  stampOf,
-  type Writers,
-  writers,
-} from './stamps.ts'
+import { personName, stampOf, type Writers, writers } from './stamps.ts'
 import {
   createElement as h,
   Fragment,
@@ -281,7 +275,6 @@ let APP_TILES: CensusFields = {
     'gallery.listed_at',
     'installed.of',
   ],
-  deploys: ['deploy.app', 'created.at', 'created.by'],
   agents: ['acts_for', 'doc.title'],
 }
 /** The fields of each kind every one of `all` names, a property left out
@@ -395,7 +388,7 @@ export let gather = async (
     ...eids(shown.spaces),
     ...(shown.apps ?? []).map(appSpace),
   ])
-  let [mine, seated, deploys, meta, worked, legacy] = await Promise.all([
+  let [mine, seated, meta, worked, legacy] = await Promise.all([
     keyed(
       dir,
       eids(shown.people),
@@ -405,13 +398,6 @@ export let gather = async (
       dir,
       homes,
       (some) => line`.member.space=${some}&.fields=${TILES.seats}`,
-    ),
-    // An app's latest move live is its `last_deploy`; one from before that was
-    // kept says it by its releases.
-    keyed(
-      dir,
-      eids((shown.apps ?? []).filter((r) => !r.last_deploy)),
-      (some) => line`.deploy.app=${some}&.fields=${TILES.deploys}`,
     ),
     dir.read(line`.space.store=${PLATFORM_SPACE}&.fields=${TILES.spaces}`),
     // Spend in a space the person never sat in counts under their work too.
@@ -432,8 +418,10 @@ export let gather = async (
   let spaces = byEid(shown.spaces ?? [], meta as Row[])
   let people = byEid(shown.people ?? [])
   let sat = unique([...homes, ...mine.map(seatSpace)])
-  let stamps = [...shown.apps ?? [], ...deploys]
-    .flatMap((r) => r.created?.by ? [idOf(r.created.by)] : [])
+  // Who made each app, and who last put it live.
+  let stamps = (shown.apps ?? []).flatMap((r) =>
+    [r.created?.by, r.last_deploy?.by].flatMap((by) => by ? [idOf(by)] : [])
+  )
   let missing = (held: Map<string, Row>, all: string[]) =>
     all.filter((eid) => !held.has(eid))
   let named = missing(spaces, shown.named?.spaces ?? [])
@@ -472,7 +460,6 @@ export let gather = async (
     spaces: [...byEid([...spaces.values()], more, counted).values()],
     apps: shown.apps ?? [],
     seats: [...byEid(mine, seated).values()],
-    deploys,
     referrals: shown.referrals ?? [],
     agents: who.filter((r) => r.acts_for),
   }
@@ -674,14 +661,6 @@ export let uses = (c: Figures, now = new Date()): Map<string, Uses> => {
     return seats.length > 0 && seats.every((s) => tests.has(seatPerson(s)))
   }
   let names = new Map(c.people.map((r) => [r.entity.eid, personName(r)]))
-  // Its latest move live (`last_deploy`), or before that was kept, its newest
-  // release.
-  let deployed = new Map<string, Stamp>()
-  let newer = (app: string, at: Stamp | null) => {
-    if (at && at.at > (deployed.get(app)?.at ?? '')) deployed.set(app, at)
-  }
-  for (let r of c.deploys) newer(idOf(r.deploy!.app), stampOf(r.created))
-  for (let r of c.apps) newer(r.entity.eid, stampOf(r.last_deploy))
   let { people } = byPerson(c.work ?? legacyWork(c.spaces))
   let out = new Map<string, Uses>()
   for (let r of c.spaces) {
@@ -703,7 +682,7 @@ export let uses = (c: Figures, now = new Date()): Map<string, Uses> => {
       ...days('requesting', r.trend?.requests, now),
       storage: stored(r),
       active: r.used?.at ?? null,
-      deployed: deployed.get(r.entity.eid) ?? null,
+      deployed: stampOf(r.last_deploy),
       changed: r.changed?.at ?? null,
       errored: r.errored?.at ?? null,
       owners: (seatsIn.get(appSpace(r)) ?? [])

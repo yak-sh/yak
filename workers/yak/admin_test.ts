@@ -31,7 +31,6 @@ let EMPTY: Census = {
   spaces: [],
   apps: [],
   seats: [],
-  deploys: [],
   referrals: [],
   agents: [],
 }
@@ -105,6 +104,7 @@ let census = (): Census => ({
       used: { at: '2026-10-12T00:00:00Z' },
       changed: { at: '2026-10-11T00:00:00Z' },
       errored: { at: '2026-10-10T00:00:00Z' },
+      last_deploy: { at: '2026-10-09T00:00:00Z', by: 'bot' },
     },
     {
       entity: { eid: 'a2' },
@@ -139,18 +139,6 @@ let census = (): Census => ({
     {
       entity: { eid: 's4' },
       member: { space: 'shop', person: 'bot', role: 'viewer' },
-    },
-  ],
-  deploys: [
-    {
-      entity: { eid: 'd1' },
-      deploy: { app: 'a1', version: 1, files: '{"a.js":"sha"}' },
-      created: { at: '2026-10-02T00:00:00Z' },
-    },
-    {
-      entity: { eid: 'd2' },
-      deploy: { app: 'a1' },
-      created: { at: '2026-10-09T00:00:00Z' },
     },
   ],
 } as Census)
@@ -194,7 +182,7 @@ test('an app says when it was deployed, changed and broke, and who owns it', () 
   assertEquals(
     [a1.deployed, a1.changed, a1.errored, a1.visits, a1.owners],
     [
-      { at: '2026-10-09T00:00:00Z', by: null },
+      { at: '2026-10-09T00:00:00Z', by: 'bot' },
       '2026-10-11T00:00:00Z',
       '2026-10-10T00:00:00Z',
       7,
@@ -352,13 +340,10 @@ test('a page counts a space by its own row, reading none of its apps', async () 
   }
 })
 
-test('a page reads which app each release is of and when, never its files', async () => {
+test('a page names who last put each app it shows live', async () => {
   let [a1] = census().apps
-  let { deploys } = await gather(dir, { apps: [a1] })
-  assertEquals(
-    deploys.map((r) => [JSON.stringify(r.deploy), typeof r.created?.at]),
-    [['{"app":"a1"}', 'string'], ['{"app":"a1"}', 'string']],
-  )
+  let { people } = await gather(dir, { apps: [a1] })
+  assertEquals(people.some((r) => r.entity.eid == 'bot'), true)
 })
 
 test('the outreach facts read each space by its Operator, and its apps, from the census', async () => {
@@ -568,7 +553,6 @@ await dir.stamp({
     ...census().spaces,
     ...census().apps,
     ...census().seats,
-    ...census().deploys,
     ...inviting.people,
     ...inviting.spaces,
     ...inviting.referrals,

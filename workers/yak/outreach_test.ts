@@ -29,7 +29,6 @@ test("the platform's own accounts and test accounts get no letter; people do", (
     spaces: [home('a', 'ann'), home('b', 'admin'), home('c', 'probe')],
     apps: [],
     seats: [seat('a', 'ann'), seat('b', 'admin'), seat('c', 'probe')],
-    deploys: [],
     referrals: [],
     agents: [],
   } as unknown as Census

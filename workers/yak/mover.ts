@@ -86,7 +86,6 @@ import {
   directoryIndexMove,
 } from '@yaks/platform/directory-index-move'
 import { checkNewcomerRule } from './check-newcomer-move.ts'
-import { lastDeployRule } from './last-deploy-move.ts'
 export type MoveContext = { store: string; app?: string; space?: string }
 
 export type Rule = {
@@ -254,7 +253,6 @@ export let RULES: Rule[] = [
   },
   proGrantRule,
   trialCompMove,
-  lastDeployRule,
 ]
 
 /** The store as the mover reaches it, all of it synchronous: a batch is one

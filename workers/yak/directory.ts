@@ -1545,7 +1545,6 @@ export type CensusKind =
   | 'spaces'
   | 'apps'
   | 'seats'
-  | 'deploys'
   | 'referrals'
   | 'agents'
 /** The `.fields` paths the census reads each kind with; a kind given none is
@@ -4573,12 +4572,11 @@ export let directoryRows = (rows: {
       return all
     },
     // When each app of a space was made and last put live, and by whom
-    // (T-151161): its `created` and `last_deploy`, and for an app last
-    // deployed before `last_deploy` was kept, its newest release's `created`.
-    // With them, what each writer is called (stamps.ts `writers`), so a page
-    // says every one the same way. Asked by the walk to the space, every line
-    // at once, so a page asks it beside the read that learns its space and it
-    // travels in that trip (`walkTo`).
+    // (T-151161): its `created` and `last_deploy`, read off the apps alone,
+    // never their releases. With them, what each writer is called (stamps.ts
+    // `writers`), so a page says every one the same way. Asked by the walk to
+    // the space in one read, so a page asks it beside the read that learns its
+    // space and it travels in that trip (`walkTo`).
     provenance: async (space: Walk) => {
       let apps = line`app.space${sub(space.path)}`
       // Each stamp's writer comes back beside the row it stamps, as a bundle
@@ -4595,22 +4593,12 @@ export let directoryRows = (rows: {
           'operator.name',
         ].map((n) => line`${stamp}.by.${n}`),
       ]
-      let [made, releases] = await Promise.all([
-        query(
-          line`.${sub(apps)}&?created&?last_deploy&.fields=${[
-            ...who('created'),
-            ...who('last_deploy'),
-          ]}`,
-        ),
-        query(
-          line`.deploy.app.${
-            sub(apps)
-          }&!deploy.app.last_deploy&?created&.fields=${[
-            'deploy.app',
-            ...who('created'),
-          ]}`,
-        ),
-      ])
+      let made = await query(
+        line`.${sub(apps)}&?created&?last_deploy&.fields=${[
+          ...who('created'),
+          ...who('last_deploy'),
+        ]}`,
+      )
       let of = new Map<
         string,
         { made: Stamp | null; deployed: Stamp | null }
@@ -4627,14 +4615,7 @@ export let directoryRows = (rows: {
           deployed: stamped(r.last_deploy),
         })
       }
-      for (let r of releases) {
-        if (!r.deploy) continue
-        let app = idOf(r.deploy.app), at = stamped(r.created)
-        let was = of.get(app) ?? { made: null, deployed: null }
-        if (at && at.at > (was.deployed?.at ?? '')) was.deployed = at
-        of.set(app, was)
-      }
-      let named = [...made, ...releases].filter((r) => by.has(r.entity.eid))
+      let named = made.filter((r) => by.has(r.entity.eid))
       return { of, writers: writers(named) }
     },
     // The releases agents put out in the space at `walk` (T-3702), newest
@@ -4786,7 +4767,7 @@ export let directoryRows = (rows: {
     // always works in one space, and a person only ever sees their own.
     all: async (): Promise<Space[]> =>
       (await query(line`.space&${sub(SPACE_ABOUT)}`)).map(spaceOf),
-    // Every person, space, app, seat, release, invite and agent there is,
+    // Every person, space, app, seat, invite and agent there is,
     // each read with only the properties `fields` names for its kind, and a
     // kind it names none for not read: an outreach trial, which writes to
     // every space (outreach.ts), and nothing else, asks this. A page reads
@@ -4799,21 +4780,16 @@ export let directoryRows = (rows: {
           ? query(line`${sub(of)}&.fields=${paths}`)
           : Promise.resolve([])
       }
-      let [people, spaces, apps, seats, deploys, referrals, agents] =
-        await Promise.all([
-          read('people', line`.person`),
-          read('spaces', line`.space`),
-          read('apps', line`.app`),
-          read('seats', line`.member`),
-          // Only the releases of an app last put live before `last_deploy`
-          // was kept, as in `provenance`: the rest say no more than their
-          // app's `last_deploy` does.
-          read('deploys', line`.deploy&!deploy.app.last_deploy`),
-          read('referrals', line`.referral`),
-          // The agents a stamp may name (stamps.ts `writers`).
-          read('agents', line`.acts_for`),
-        ])
-      return { people, spaces, apps, seats, deploys, referrals, agents }
+      let [people, spaces, apps, seats, referrals, agents] = await Promise.all([
+        read('people', line`.person`),
+        read('spaces', line`.space`),
+        read('apps', line`.app`),
+        read('seats', line`.member`),
+        read('referrals', line`.referral`),
+        // The agents a stamp may name (stamps.ts `writers`).
+        read('agents', line`.acts_for`),
+      ])
+      return { people, spaces, apps, seats, referrals, agents }
     },
     // The outreach trials (outreach.ts), newest first, and the letters one
     // wrote: the admin's Letters page, and nothing else, asks these.
