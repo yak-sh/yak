@@ -117,6 +117,7 @@ import {
   sub,
   table,
   TRUE,
+  truth,
   val,
   when,
 } from './ast.ts'
@@ -2084,7 +2085,7 @@ let presence = (ctx: Ctx, cs: Clause[]): string | undefined => {
 // is what forced this shape. Each group is still one indexed `in`, so the cut
 // costs nothing that the scan it replaced did not.
 let union = (ctx: Ctx, alts: Clause[]): Cond => {
-  let branches = backlinks(alts).flatMap((x) => {
+  let arms = backlinks(alts).flatMap((x) => {
     // NULL and empty text are distinct index points. Their boolean OR after
     // a compound equality prefix otherwise reads the whole prefix in SQLite.
     let empty = flattened([x]).find((c): c is Pred =>
@@ -2125,22 +2126,23 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
       return { branch, where, joins: joinsOf(branch), x }
     })
   })
+  // An arm that holds of every row decides the OR alone, and one that holds of
+  // none adds nothing to it: neither reads the tables the other arms name. An
+  // app reader's scope names `created.by` beside `!session`, which holds in a
+  // store keeping no sessions, and on a branch, where those stamps are a
+  // compound SQLite copies whole, the dead join read 480,060 rows for 1,115
+  // (bugs 03848b85, 06af7e6a).
+  if (arms.some(({ where }) => truth(where) === true)) return TRUE
+  let branches = arms.filter(({ where }) => truth(where) !== false)
+  if (!branches.length) return FALSE
   // A correlated row, one of a few named owners, a row a bounded seek found or
   // one a page walks (`inOrder`) is already in hand: its alternatives are tests
-  // of that row, never selections of their own. Only an arm the test still
-  // holds joins its tables: one that always holds decides it alone, and one
-  // that never holds decides nothing. A screen's `!session|.created.by=…`,
-  // where no entity is a session, joined every creation stamp for nothing; on
-  // a branch, where those stamps are a compound SQLite copies whole, a read of
-  // 1,115 rows copied 65,317 three times (bug 03848b85).
+  // of that row, never selections of their own.
   if (ctx.correlated || ctx.bounded || ctx.row || ctx.walk || ctx.few) {
-    let where = or(...branches.map((b) => b.where))
-    if (where.t == 'lit') return where
-    for (let { branch, where } of branches) {
-      if (where.t == 'lit') continue
+    for (let { branch } of branches) {
       for (let table of branch.tables) ctx.tables.add(table)
     }
-    return where
+    return or(...branches.map((b) => b.where))
   }
   // An arm holding an owner selection of its own (a reverse hop's children, a
   // hit list) is sparse by construction. Tested row by row across a scan of

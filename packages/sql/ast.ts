@@ -448,7 +448,8 @@ export let NOW: Expr = fn('strftime', lit('%Y-%m-%dT%H:%M:%fZ'), lit('now'))
 
 export let TRUE: Expr = lit(true)
 export let FALSE: Expr = lit(false)
-let truth = (e: Expr): boolean | null => e.t == 'lit' ? !!e.v : null
+/** A condition's constant value, or null for one a row decides. */
+export let truth = (e: Expr): boolean | null => e.t == 'lit' ? !!e.v : null
 
 /** AND, with its identity folded away: none is TRUE, one is itself, and a
  * FALSE among them is FALSE. */
