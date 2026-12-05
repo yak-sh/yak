@@ -264,10 +264,15 @@ test('app_list reads the directory once', async () => {
     let agent = connector(k, cookie)
     let made = await agent.tool('app_new', { slug: 'listed', title: 'Listed' })
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]
-    let hops = async (args: Record<string, unknown>) => {
+    let grant = await agent.tool('grant', { space, hours: 1 })
+    let bearer = `Bearer ${/yak login (\S+)/.exec(grant)![1]}`
+    let hops = async (
+      args: Record<string, unknown>,
+      auth: Record<string, string> = { cookie },
+    ) => {
       let r = await k.at('yaks.app', '/mcp', {
         method: 'POST',
-        headers: { cookie, 'content-type': 'application/json' },
+        headers: { ...auth, 'content-type': 'application/json' },
         body: JSON.stringify({
           jsonrpc: '2.0',
           id: 1,
@@ -280,9 +285,18 @@ test('app_list reads the directory once', async () => {
       assertStringIncludes(result.content[0].text, 'Listed')
       return /hops;dur=(\d+)/.exec(r.headers.get('server-timing')!)?.[1]
     }
+    // A grant narrowed to one space, as an Operator's step is, learns its
+    // seats there first and asks the rest in one read over them.
+    let narrow = { authorization: bearer }
     assertEquals(
-      [await hops({}), await hops({ space }), await hops({ app: 'listed' })],
-      ['1', '1', '1'],
+      [
+        await hops({}),
+        await hops({ space }),
+        await hops({ app: 'listed' }),
+        await hops({}, narrow),
+        await hops({ space }, narrow),
+      ],
+      ['1', '1', '1', '2', '2'],
     )
   } finally {
     await k.stop()

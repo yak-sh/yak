@@ -2746,8 +2746,11 @@ let placed = (at: Built, offers = true) => {
 // A listing out of the rows one read answered: only what stands in the
 // person's spaces is kept, and who is in a space, and what to call them, only
 // where they own it, since that is the owner's alone (people.ts).
-let listed = (rows: ReadRow[], person: string): Listing => {
-  let seats = seatsOf(rows, person).filter((s) => !platformSpace(s.space))
+let listed = (rows: ReadRow[], person: string): Listing =>
+  listedIn(rows, seatsOf(rows, person).filter((s) => !platformSpace(s.space)))
+
+// The same over seats already known (`listingIn`).
+let listedIn = (rows: ReadRow[], seats: Seat[]): Listing => {
   let spaces = new Set(seats.map((s) => s.space.eid))
   let apps = rows.filter((r) => r.app && spaces.has(idOf(r.app.space)))
     .map(appOf)
@@ -2775,37 +2778,6 @@ let listed = (rows: ReadRow[], person: string): Listing => {
       }),
     held,
     persons: new Map([...personsOf(rows)].filter(([eid]) => named.has(eid))),
-  }
-}
-
-/** The same listing asked the long way, one question after another, over a
- * directory that cannot say it in one read (grants.ts `narrowed`). */
-export let listingOf = async (
-  dir: Directory,
-  person: string,
-): Promise<Listing> => {
-  let seats = await dir.seats(person)
-  let apps = await dir.apps(seats.map((s) => s.space))
-  let owned = seats.filter((s) => s.role == 'owner').map((s) => s.space.eid)
-  let [details, { held, persons }, freeMonthly] = await Promise.all([
-    apps.length
-      ? dir.read(chain([
-        line`.binding.app=${apps.map((a) => a.eid)}`,
-        line`.app_draft.app=${apps.map((a) => a.eid)}`,
-      ], '|'))
-      : [],
-    dir.people(owned),
-    dir.freeBudget(),
-  ])
-
-  return {
-    freeMonthly,
-    seats,
-    apps,
-    drafts: openDraftIds(apps, draftRowsByApp(details as Row[])),
-    bound: details.filter((row) => row.binding),
-    held,
-    persons,
   }
 }
 
@@ -3628,6 +3600,30 @@ export let directoryRows = (rows: {
         ], '|'),
       )
       return listed(rows, person)
+    },
+    // The listing over seats already known, in one read: every app in them
+    // and what is bound to each, their open drafts, who is in the spaces
+    // among them the caller owns, and the platform's budget. A narrowed
+    // directory's seats are not what any one read of the whole directory
+    // says (grants.ts `narrowed`), so it learns them first and asks the rest
+    // here, never app by app or kind by kind in turn.
+    listingIn: async (seats: Seat[]): Promise<Listing> => {
+      let spaces = seats.map((s) => s.space.eid)
+      let owned = seats.filter((s) => s.role == 'owner').map((s) => s.space.eid)
+      let rows = await query(
+        chain([
+          line`(${sub(FREE_BUDGET_QUERY)}&?fee)`,
+          ...spaces.length
+            ? [
+              line`(.app.space=${spaces}&${sub(ABOUT)})`,
+              line`(.app_draft.app.app.space=${spaces})`,
+              line`(.binding.app.app.space=${spaces})`,
+            ]
+            : [],
+          ...owned.length ? placed(line`=${owned}`) : [],
+        ], '|'),
+      )
+      return listedIn(rows, seats)
     },
     // A subdomain the space has left, still pointing at it (T-34658) — what
     // `former` is to an app, one level up. Asked only after `space` has

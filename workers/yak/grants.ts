@@ -31,7 +31,6 @@ import { identityEid } from '@yaks/graph/identity'
 import { type Line, line } from '@yaks/query'
 import {
   type Directory,
-  listingOf,
   type Reach,
   type Role,
   type Seat,
@@ -464,8 +463,8 @@ export let narrowed = (
         : null
     },
     // A listing is its seats here, which no one read of the whole directory
-    // says, so it is asked the long way over them.
-    listing: (person: string) => listingOf(self, person),
+    // says, so they are asked first and the rest in one read over them.
+    listing: async (person: string) => dir.listingIn(await self.seats(person)),
     spaces: async (person: string, role?: Role) => [
       ...(await dir.spaces(person, role)).filter(matches),
       ...(await also(role)).map((r) => r.space),
