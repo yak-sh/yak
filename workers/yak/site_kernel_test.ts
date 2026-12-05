@@ -405,7 +405,7 @@ test('the apex answers the crawler and the model', async () => {
       assertEquals(await again.text(), '', path)
     }
     let review = await k.at('yaks.app', '/gallery/review?t=nope')
-    assertEquals(review.status, 410)
+    assertEquals(review.status, 400)
     assertEquals(review.headers.get('cache-control'), 'private, no-store')
     await review.body?.cancel()
     let login = await k.at('yaks.app', '/login')
