@@ -5,7 +5,12 @@
 // card saying why. A newcomer's Operator may build and nothing else. The
 // platform admin sees each build, what it spent and who kept it.
 import { line } from '@yaks/query'
-import { assert, assertEquals, assertRejects } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import { parseHTML } from 'linkedom'
 import { cleanup, test } from '@yaks/testing'
 import type { Tool } from '@yaks/graph'
@@ -103,13 +108,16 @@ let chat = parseHTML(
   )).text(),
 ).document
 let card = chat.querySelector('form.Talk_Keep')
+// The person's words as their bubble draws them, Markdown: an address is a
+// link to it.
 let sitedSaid = parseHTML(
   await (await k.at(
     'yaks.app',
     new URL(sited.headers.get('location')!).pathname,
     { headers: { cookie } },
   )).text(),
-).document.body.textContent ?? ''
+).document.querySelector('.Transcript_Bubble a[href*="gracechurch"]')
+  ?.closest('.Transcript_Bubble')
 
 let landing = await k.at('yaks.app', '/login', { headers: { cookie } })
 await landing.body?.cancel()
@@ -386,11 +394,13 @@ test("a stranger's idea opens a space of their own, signed in, in its chat", () 
 
 test("a web address typed in a church page's box asks for that church's site, whole", () => {
   assertEquals(spaceOf(sited), space.slug)
-  assert(
-    sitedSaid.includes(
-      "My church's website is https://gracechurch.example/visit",
-    ),
-    sitedSaid.slice(-400),
+  assertStringIncludes(
+    sitedSaid?.textContent ?? '',
+    "My church's website is gracechurch.example",
+  )
+  assertEquals(
+    sitedSaid?.querySelector('a')?.getAttribute('href'),
+    'https://gracechurch.example/visit',
   )
 })
 

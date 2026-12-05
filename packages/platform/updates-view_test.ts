@@ -49,7 +49,7 @@ let drawn = (more: Partial<Update>) => {
 
 test("an update's menu offers what its card does, sent by the card's form", () => {
   equal(drawn({ about: 'app-notes', aboutKind: 'task' }), {
-    menu: ['See the chat', 'Open Notes', 'View task', 'Dismiss'],
+    menu: ['See the chat', 'Open Notes', 'View task', 'Copy link', 'Dismiss'],
     card: ['Dismiss', 'See the chat', 'Open Notes', 'View task'],
     sends: ['dismiss'],
   })
@@ -63,15 +63,17 @@ test("an update's menu offers what its card does, sent by the card's form", () =
       }],
     }),
     {
-      menu: ['Blue', 'Red', 'See the chat', 'View decision'],
+      menu: ['Blue', 'Red', 'See the chat', 'View decision', 'Copy link'],
       card: ['See the chat', 'View decision', 'Blue', 'Red'],
       sends: ['choose choice=Blue', 'choose choice=Red'],
     },
   )
   equal(drawn({ needs: true, friend: { person: 'p', suggested: false } }), {
-    menu: ['Add friend', 'Not now'],
+    menu: ['Add friend', 'Not now', 'Copy link'],
     card: ['Add friend', 'Not now'],
     sends: ['friend answer=approved', 'friend answer=declined'],
   })
-  equal(drawn({ friend: { person: 'p', suggested: false } }).menu, [])
+  equal(drawn({ friend: { person: 'p', suggested: false } }).menu, [
+    'Copy link',
+  ])
 })

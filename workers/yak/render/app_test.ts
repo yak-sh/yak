@@ -192,7 +192,7 @@ test('app Tile’s right-click menu, ⋯ and own link are one list of actions', 
   assertEquals(
     [...menu.querySelectorAll('[role=menuitem]')].map((i) => [
       i.textContent,
-      i.getAttribute('href') ?? i.getAttribute('data-copy') ??
+      i.getAttribute('href') ?? i.getAttribute('data-link') ??
         i.getAttribute('data-share'),
     ]),
     [

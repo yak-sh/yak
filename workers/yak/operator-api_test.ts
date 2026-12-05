@@ -293,8 +293,6 @@ test('the Operator’s settings are live on its settings page’s line: a name i
         name: 'Iris',
         voice: null,
         voice_speed: null,
-        voice_model: null,
-        voice_backend: null,
       },
     )
   } finally {

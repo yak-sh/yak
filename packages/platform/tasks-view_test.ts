@@ -12,12 +12,12 @@ let drawn = (...rows: Bundle[]) =>
     }</body></html>`,
   ).document
 
-// The words of each item of a row's menu, and where each goes.
+// The words of each item of a row's menu, and where each goes or copies.
 let menuOf = (row: Element) =>
   [...row.ownerDocument.getElementById(row.getAttribute('data-context-menu')!)!
     .querySelectorAll('[role=menuitem]')].map((a) => [
       a.textContent,
-      a.getAttribute('href'),
+      a.getAttribute('href') ?? a.getAttribute('data-link'),
     ])
 
 test('a task’s row opens its menu, whose Open goes where the row’s link does', () => {
@@ -28,7 +28,7 @@ test('a task’s row opens its menu, whose Open goes where the row’s link does
   })
   let row = page.querySelector('[data-context-menu]')!
   let link = row.querySelector('a')!.getAttribute('href')
-  equal(menuOf(row), [['Open', link]])
+  equal(menuOf(row), [['Open', link], ['Copy link', link]])
 })
 
 test('a decision waiting on the person is answered in Updates from its menu', () => {
@@ -39,5 +39,9 @@ test('a decision waiting on the person is answered in Updates from its menu', ()
     doc: { title: 'Which oven?' },
   })
   let row = page.querySelector('[data-context-menu]')!
-  equal(menuOf(row).map(([label]) => label), ['Open', 'Answer in Updates'])
+  equal(menuOf(row).map(([label]) => label), [
+    'Open',
+    'Copy link',
+    'Answer in Updates',
+  ])
 })

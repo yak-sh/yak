@@ -511,9 +511,10 @@ test('a dashboard page reads the directory in one trip', async () => {
   assertMatch(people, /directory_wait;dur=\d+/)
   assertMatch(people, /store_wait;dur=\d+/)
   // The Operator's settings page also asks its store once, beside the
-  // directory, for the settings its persona holds.
+  // directory, for the settings its persona holds, and the base persona,
+  // beside that, for the platform's call model its voices are offered by.
   let settings = await timing(managePath('operator', slug))
-  assertEquals(/hops;dur=(\d+)/.exec(settings)?.[1], '2')
+  assertEquals(/hops;dur=(\d+)/.exec(settings)?.[1], '3')
   assertMatch(settings, /operator_wait;dur=\d+/)
   // An explicit browser open sends the editor before the conversation.
   let opening = await k.at('yaks.app', chatPath(slug) + '?conversation=1', {
