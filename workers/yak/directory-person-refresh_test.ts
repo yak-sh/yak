@@ -9,9 +9,10 @@ import { Store } from './graph.ts'
 import { KERNEL } from './meta.ts'
 import { state } from './testing.ts'
 
-// A read of a person's seats: where every person line starts (side.ts).
+// The selection for one person's seats and the spaces those seats name.
 let seats = (query: string) =>
-  query.includes('as "member.space"') && query.includes('as "space.slug"')
+  query.includes(' union all ') &&
+  query.split('"member"."person" = (select').length == 3
 
 // A directory Store counting the statements `counted` picks, with its write
 // door, a person's socket watching `line`, and a restart.

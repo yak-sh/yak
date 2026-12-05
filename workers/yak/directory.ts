@@ -2622,9 +2622,7 @@ let grantNames = (rows: Row[]): Map<string, string[]> => {
   return names
 }
 
-// A person's seats, or only those in `spaces`, which read those spaces by key
-// and the person's seat in each: every seat, each space with its thirty-odd
-// parts, was 1,309 rows read for a sidebar line about one (bug 73244693).
+// A person's seats and their spaces, or the same read bounded to named spaces.
 let seatMatch = (person: string, spaces?: string[]) => {
   if (spaces) {
     return line`(.member.person=${person}&.member.space=${spaces})|(.entity.eid=${spaces}&.space)`
@@ -2647,21 +2645,17 @@ export let seatsLine = (person: string, { spaces }: Seating = {}) =>
 // What a seat's space is read with (`spaceOf`).
 let SEAT_SPACE = ['space.slug', 'space.store', ...SPACE_PARTS]
 
-// The person's seats as the directory's client reads them. Those of one role
-// are that role's seats, each bringing the space it names back as a row of
-// its own: one read in proportion to those seats, where every seat a person
-// holds was 1,309 rows read (bug 73244693), and reading their spaces
-// first is a second round trip for each sign-in (T-34138).
+// A role read selects its seats and projects their spaces in the same round
+// trip. When the selection already names both sets of entities, request their
+// components so storage gathers what each entity has. A wide field projection
+// probes each space's component tables for every seat and space it selects.
 let pickedSeatsLine = (person: string, { spaces, role }: Seating = {}) =>
   !spaces && role
     ? line`.member.person=${person}&.member.role=${role}&.fields=${[
       'member',
       ...SEAT_SPACE.map((f) => `member.space.${f}`),
     ]}`
-    : line`${sub(seatMatch(person, spaces))}&.fields=${[
-      'member',
-      ...SEAT_SPACE,
-    ]}`
+    : line`${sub(seatMatch(person, spaces))}&?member&?space&${sub(SPACE_ABOUT)}`
 
 /** A person's seats among the rows `seatsLine` read. */
 export let seatsOf = (rows: Row[], person: string, role?: Role): Seat[] => {
