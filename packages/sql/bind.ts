@@ -2176,24 +2176,44 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
   // Its arm is compiled again knowing the component its rows are read from,
   // as a statement is (`lower`), so that component is no test of each row:
   // tested, `.deploy` listed every release's owner on each page.
-  let picks = branches.map((b) => {
+  let cols = ctx.d.admitted
+    ? ['"entity".*']
+    : [`${ctx.d.ownerKey('entity')} as "id"`]
+  let selects = branches.map((b) => {
     let { branch, where, joins, x } = b
     if (owned && branch.present) {
       branch = { ...branch, tables: new Set<string>(), candidates: undefined }
       where = clause(branch, x)
       joins = joinsOf(branch)
     }
-    return render(
-      indexedRelation(branch, [x], ctx.d.spine, {
-        cols: ctx.d.admitted
-          ? ['"entity".*']
-          : [`${ctx.d.ownerKey('entity')} as "id"`],
-        joins,
-        where: owned?.after ? and(where, cond(owned.after)) : where,
-      }),
-      ctx.v,
-    )
+    return indexedRelation(branch, [x], ctx.d.spine, {
+      cols,
+      joins,
+      where: owned?.after ? and(where, cond(owned.after)) : where,
+    })
   })
+  // Arms that each read every row of one table, no index seeking any, read it
+  // once and test every alternative on each row: seventeen video ids of a
+  // collection without an index read its 12,694 videos seventeen times, 745,544
+  // rows for 17 (bug 174af31e). Nothing they join is required of every arm.
+  let scanned = scans.get(selects[0])
+  if (
+    !owned && selects.length > 1 && scanned &&
+    selects.every((s) => scans.get(s) == scanned)
+  ) {
+    let joins = [
+      ...new Map(
+        branches.flatMap((b) => b.joins).map((j) => [j.source, j]),
+      ).values(),
+    ]
+    selects = [indexedRelation(
+      branches[0].branch,
+      [{ kind: 'or', clauses: branches.map((b) => b.x) }],
+      ctx.d.spine,
+      { cols, joins, where: or(...branches.map((b) => b.where)) },
+    )]
+  }
+  let picks = selects.map((s) => render(s, ctx.v))
   let groups = cut(picks, ARMS).map((group) => ({
     sql: group.map((a) => a.sql).join(' union all '),
     params: group.flatMap((a) => a.params),
@@ -4614,8 +4634,14 @@ let indexedRelation = (
   // owners, as a count of them would, billed a row each in a Durable Object:
   // the box's 19k sessions among 3.2M entities page one at a time by walking,
   // and the platform tracker's bugs page a hundred at a time by driving.
-  return walk && ctx.walks?.(ctx.present!, page) ? walk : indexed
+  if (walk && ctx.walks?.(ctx.present!, page)) return walk
+  if (!root.index) scans.set(indexed, root.comp)
+  return indexed
 }
+
+// The statements that read every row of a component's table, no index seeking
+// any (`indexedRelation`), by that component.
+let scans = new WeakMap<Select, string>()
 
 // Alternative roads to one statement's rows, each taken only while its
 // condition holds: an arm whose condition fails stops at LIMIT 0 before it

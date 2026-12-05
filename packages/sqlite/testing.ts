@@ -65,25 +65,26 @@ let statementCosts = () =>
   })
 let costs: ReturnType<typeof statementCosts> | undefined
 
-/** A Driver and the virtual machine steps its statements have taken. Pass
- * a populated database to measure the first plan made by a fresh driver. */
+/** A Driver, the virtual machine steps its statements have taken, and the
+ * rows they stepped through in full table scans (`scanned`). Pass a populated
+ * database to measure the first plan made by a fresh driver. */
 export let stepping = (
   db = new Database(':memory:'),
-): { driver: Driver; steps: () => number } => {
-  let n = 0
+): { driver: Driver; steps: () => number; scanned: () => number } => {
+  let n = 0, scans = 0
   let api = (costs ??= statementCosts()).symbols
   let profile = new Deno.UnsafeCallback(
     { parameters: ['u32', 'pointer', 'pointer', 'pointer'], result: 'i32' },
-    (
-      _event,
-      _data,
-      statement,
-    ) => (n += api.sqlite3_stmt_status(statement, 4, 1), 0),
+    (_event, _data, statement) => {
+      n += api.sqlite3_stmt_status(statement, 4, 1)
+      scans += api.sqlite3_stmt_status(statement, 1, 1)
+      return 0
+    },
   )
   // SQLITE_TRACE_PROFILE fires once for each completed statement.
   api.sqlite3_trace_v2(db.unsafeHandle, 2, profile.pointer, null)
   db.keepCallback(profile as Deno.UnsafeCallback)
-  return { driver: driver(db), steps: () => n }
+  return { driver: driver(db), steps: () => n, scanned: () => scans }
 }
 
 const image = Symbol('schema snapshot')
