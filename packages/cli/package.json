@@ -100,7 +100,8 @@
     "esbuild": "0.28.1",
     "preact": "10.29.7",
     "typescript": "6.0.3",
-    "@yaks/react": "0.2.34"
+    "@yaks/react": "0.2.34",
+    "@yaks/sync": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

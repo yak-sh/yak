@@ -120,3 +120,25 @@ test('the publication workspace resolves sibling modules at their exact release'
     })
   })
 })
+
+test('a release can omit a workspace package used only by excluded tests', async () => {
+  let root = await fixture()
+  let config = 'packages/a/package.json'
+  let pkg = JSON.parse(await read(root, config))
+  pkg.devDependencies = { '@yaks/test-helper': '1.0.0', vitest: '^4.0.0' }
+  await Deno.writeTextFile(`${root}/${config}`, JSON.stringify(pkg))
+  await Deno.mkdir(`${root}/packages/test-helper`)
+  await Deno.writeTextFile(
+    `${root}/packages/test-helper/package.json`,
+    JSON.stringify({ name: '@yaks/test-helper', version: '1.0.0' }),
+  )
+  await project(root, ['packages/a'], async (at) => {
+    equal(JSON.parse(await read(at, config)).devDependencies, {
+      vitest: '^4.0.0',
+    })
+  })
+  equal(
+    JSON.parse(await read(root, config)).devDependencies,
+    pkg.devDependencies,
+  )
+})

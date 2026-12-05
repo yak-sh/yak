@@ -28,7 +28,8 @@
     "@yaks/edge": "0.2.34",
     "@yaks/fp": "0.2.34",
     "@yaks/graph": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/vocab": "0.2.34",
+    "@yaks/query": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

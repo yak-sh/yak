@@ -21,7 +21,9 @@
   "description": "How somebody is notified: a knock aimed at an entity, what they watch or mute, an open conversation, and where they are available right now.",
   "dependencies": {
     "@yaks/graph": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/vocab": "0.2.34",
+    "@yaks/fp": "0.2.34",
+    "@yaks/query": "0.2.34"
   },
   "devDependencies": {
     "@yaks/kernel": "0.2.34",

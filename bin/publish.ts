@@ -155,6 +155,12 @@ export let project = async <T>(
 ): Promise<T> => {
   let target = await Deno.makeTempDir({ prefix: 'yaks-publish-' })
   try {
+    let included = new Set(dirs)
+    let omitted = new Set(
+      members(source).filter((dir) => !included.has(dir)).map((dir) =>
+        JSON.parse(Deno.readTextFileSync(`${source}/${dir}/package.json`)).name
+      ),
+    )
     let copy = (path: string) =>
       cp(`${source}/${path}`, `${target}/${path}`, {
         recursive: true,
@@ -165,15 +171,26 @@ export let project = async <T>(
     )
     let packages: Config[] = []
     for (let dir of dirs) {
+      let manifest = `${target}/${dir}/package.json`
+      let pkg = JSON.parse(await Deno.readTextFile(manifest))
+      if (
+        Object.keys(pkg.devDependencies ?? {}).some((name) => omitted.has(name))
+      ) {
+        // Deno resolves manifest dev dependencies even when it excludes the
+        // tests that use them. Local test packages stay in the source checkout.
+        pkg.devDependencies = Object.fromEntries(
+          Object.entries(pkg.devDependencies).filter(([name]) =>
+            !omitted.has(name)
+          ),
+        )
+        await Deno.writeTextFile(manifest, JSON.stringify(pkg, null, 2) + '\n')
+      }
       let path = `${target}/${dir}/deno.json`
       let text = await Deno.readTextFile(path).catch((error) => {
         if (error instanceof Deno.errors.NotFound) return null
         throw error
       })
       if (text == null) continue
-      let pkg = JSON.parse(
-        await Deno.readTextFile(`${target}/${dir}/package.json`),
-      )
       let config = jsr(pkg, JSON.parse(text))
       packages.push(config)
       await Deno.writeTextFile(path, JSON.stringify(config))

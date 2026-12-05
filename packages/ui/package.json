@@ -105,7 +105,8 @@
     "@yaks/trace": "0.2.34",
     "lucide": "1.31.0",
     "preact": "10.29.7",
-    "preact-render-to-string": "6.7.0"
+    "preact-render-to-string": "6.7.0",
+    "@yaks/fp": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

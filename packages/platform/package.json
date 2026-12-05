@@ -382,6 +382,7 @@
     "@yaks/client": "0.2.34",
     "@yaks/code": "0.2.34",
     "@yaks/connections": "0.2.34",
+    "@yaks/copy": "0.2.24",
     "@yaks/data-editor": "0.2.34",
     "@yaks/doc": "0.2.34",
     "@yaks/draft": "0.2.34",
@@ -442,7 +443,9 @@
     "@yaks/react": "0.2.34",
     "react-dom": "19.3.0",
     "@yaks/html": "0.2.34",
-    "html2canvas-pro": "2.6.6"
+    "html2canvas-pro": "2.6.6",
+    "@yaks/match": "0.2.34",
+    "@yaks/wake": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

@@ -31,7 +31,8 @@
     "@yaks/graph": "0.2.34",
     "@yaks/process": "0.2.34",
     "@yaks/tools": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/vocab": "0.2.34",
+    "@yaks/query": "0.2.34"
   },
   "devDependencies": {
     "@yaks/harness": "0.2.34",

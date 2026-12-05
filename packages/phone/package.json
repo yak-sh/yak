@@ -20,7 +20,8 @@
     "@yaks/host": "0.2.34",
     "@yaks/tools": "0.2.34",
     "@yaks/vocab": "0.2.34",
-    "libphonenumber-js": "^1.13.15"
+    "libphonenumber-js": "^1.13.15",
+    "@yaks/query": "0.2.34"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

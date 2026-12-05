@@ -20,7 +20,9 @@
     "@yaks/session": "0.2.34",
     "@yaks/tools": "0.2.34",
     "@yaks/vocab": "0.2.34",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@yaks/query": "0.2.34",
+    "@yaks/yaml": "0.2.34"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.2.0",
