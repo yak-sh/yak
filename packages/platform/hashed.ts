@@ -335,6 +335,13 @@ let packagesOf = (graph: Record<string, string[]> = {}) =>
  * release has no scripts, so no map, or when the lock does not pin every
  * package the app names: they are installed first, which a release of
  * modules does not do. */
+/** The paths of a release's own scripts, which `hashedModules` makes modules
+ * of: none means it makes none. */
+export let scriptsIn = (files: Files): string[] =>
+  own(Object.keys(files)).filter((path) =>
+    script.test(path) && !path.startsWith('node_modules/')
+  )
+
 export let hashedModules = async (
   modules: Modules,
   files: Files,
@@ -347,9 +354,7 @@ export let hashedModules = async (
     if (got == null) throw new Error(`release bytes of ${path} are missing`)
     return got
   }
-  let scripts = own(Object.keys(files)).filter((path) =>
-    script.test(path) && !path.startsWith('node_modules/')
-  )
+  let scripts = scriptsIn(files)
   if (!scripts.length) return null
   let [pkg, lock, catalog] = await Promise.all([
     text('package.json'),

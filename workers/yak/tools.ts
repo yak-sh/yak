@@ -81,6 +81,7 @@ import {
   serverModules,
 } from './esbuild.ts'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
+import { scriptsIn } from '@yaks/platform/hashed'
 import { bindingLines, bindings, boundOf } from './bindings.ts'
 import {
   bodyOf,
@@ -1885,13 +1886,16 @@ let published = async (
     : await c.time('modules', async () => {
       let decode = (bytes: Uint8Array | null) =>
         bytes && new TextDecoder().decode(bytes)
-      // A push carries no lock, which the compile kept in the release it
-      // made: the serving release's goes on in this one.
+      // A draft carries no lock, which the compile kept in the release it
+      // made: the serving release's goes on in this one. A push's files
+      // carry it already (`pinnedGit`).
+      // What the serving release made modules of, which a release of no
+      // script never reads.
       let [before, lock] = await Promise.all([
-        standing.source
+        standing.source && scriptsIn(files.manifest()).length
           ? assetsIn(blobs, standing.source).catch(() => ({} as Assets))
           : {} as Assets,
-        !files.manifest()[LOCK] && standing.source
+        !files.manifest()[LOCK] && standing.source && !deferred
           ? blobs.read(`${standing.source}/${LOCK}`)
           : null,
       ])
@@ -1949,13 +1953,6 @@ let published = async (
           left,
         ),
     )
-  let unloaded = await broken
-  if (unloaded.length) {
-    throw refuse(
-      'arguments',
-      await releaseRefusal(ctx, standing, closing, unloaded),
-    )
-  }
   // The release's index is complete once the compile has written into it, and
   // nothing selects it until `record` moves the pointers, so it goes to the
   // bucket now, beside everything below rather than after it (T-124005). The
@@ -2365,6 +2362,16 @@ let published = async (
       .catch((e) =>
         caught(e, { request: 'rebind', space: space.slug, app: app.slug })
       )
+  }
+  // A page that loads a file the release lacks is refused before anything
+  // is deployed or selected; the index and the words above are kept under
+  // the candidate, which nothing selects.
+  let unloaded = await broken
+  if (unloaded.length) {
+    throw refuse(
+      'arguments',
+      await releaseRefusal(ctx, standing, closing, unloaded),
+    )
   }
   let deployed = kept
     ? { ready: true, worker: kept.worker, lines: [] }
@@ -2780,7 +2787,9 @@ export let released = async (
 ): Promise<Released> => {
   if (!target && message != null) message = releaseMessage(message)
   let c = ctx.clock ?? clock()
-  if (ctx.reopen) {
+  // A push hands over the seat it read since its last directory write
+  // (git_receive.ts), so its release reads it again only after a fence.
+  if (ctx.reopen && !deferred) {
     let current = await reacquire(ctx, space, app, true, !!who.administrative)
     space = current.space
     app = current.app!
