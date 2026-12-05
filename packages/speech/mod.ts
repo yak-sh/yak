@@ -307,7 +307,7 @@ export type Speaker = { model: string; perThousand: number }
  * import { equal } from '@yaks/testing'
  * import { ELEVENLABS, speakerOf } from '@yaks/speech'
  * equal(speakerOf(ELEVENLABS, 'eleven_flash_v2_5').perThousand, 0.04)
- * equal(speakerOf(ELEVENLABS, 'aura-2').model, 'eleven_multilingual_v2')
+ * equal(speakerOf(ELEVENLABS, 'aura-2').model, 'eleven_v4')
  * ```
  */
 export let speakerOf = (provider: Provider, model?: string | null): Speaker =>

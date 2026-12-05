@@ -254,6 +254,9 @@ export let OPENAI: Provider = {
     // $12 a million audio tokens, 1,200 a minute, and about a thousand
     // characters said a minute.
     speeds: { min: 0.25, max: 4 },
+    // Deprecated, shut down 2027-01-06; its successor, gpt-realtime-2.1-mini,
+    // speaks only through the Realtime API, never /v1/audio/speech.
+    // https://developers.openai.com/api/docs/deprecations
     models: [{ model: 'gpt-4o-mini-tts', perThousand: 0.015 }],
     request: (text, voice, format, speed, model) => ({
       path: '/v1/audio/speech',

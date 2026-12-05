@@ -1503,7 +1503,7 @@ test('ElevenLabs speaks the voice in its own key header, at the format and speed
   equal([headers['xi-api-key'], headers.authorization], ['k1', undefined])
   equal(JSON.parse(String(o.asked[0].init.body)), {
     text: 'x'.repeat(1000),
-    model_id: 'eleven_multilingual_v2',
+    model_id: 'eleven_v4',
     voice_settings: { speed: 1.2 },
   })
   equal([said.type, said.dollars], ['audio/mpeg', 0.08])
@@ -1541,7 +1541,7 @@ test("ElevenLabs hears a recording as its speakers' turns, leaving out sounds", 
     }), ELEVENLABS)
   let got = await hear({ ...o, audio: new Uint8Array([1]), type: 'audio/mpeg' })
   let form = o.asked[0].init.body as FormData
-  equal([form.get('model_id'), form.get('diarize')], ['scribe_v2', 'true'])
+  equal([form.get('model_id'), form.get('diarize')], ['scribe_v3', 'true'])
   equal(got.turns, [
     { speaker: 0, text: 'Hi there.', from: 0, to: 0.8 },
     { speaker: 1, text: 'Hello.', from: 1, to: 1.5 },
@@ -1557,7 +1557,7 @@ test('ElevenLabs receives the unchanged bytes of a streamed recording as an audi
       stream.close()
     },
   })
-  let { path, init } = ELEVENLABS.hear.request(audio, 'audio/mpeg', 'scribe_v2')
+  let { path, init } = ELEVENLABS.hear.request(audio, 'audio/mpeg', 'scribe_v3')
   equal(path, '/v1/speech-to-text')
   let form = await new Response(init.body, { headers: init.headers }).formData()
   let file = form.get('file') as File

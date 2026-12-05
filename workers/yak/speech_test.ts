@@ -49,7 +49,7 @@ let deepgram = endpoints(globalThis).open(async (req) => {
   }
   if (url.pathname == '/v1/speech-to-text' && eleven == 'platform-key') {
     let form = await req.formData()
-    if (form.get('model_id') == 'scribe_v2') {
+    if (form.get('model_id') == 'scribe_v3') {
       return Response.json({
         text: 'Book Friday',
         words: [{

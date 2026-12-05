@@ -193,12 +193,12 @@ let SPEAKERS: Way[] = [
   {
     model: 'eleven_multilingual_v2',
     about:
-      'Steady and lifelike, about twice as slow to start as Flash: 0.4 s. $0.08 per 1K characters. What apps speak with.',
+      'Steady and lifelike, about twice as slow to start as Flash: 0.4 s. $0.08 per 1K characters.',
   },
   {
     model: 'eleven_v4',
     about:
-      'The most emotive, and the slowest to start: 0.5 s. $0.08 per 1K characters.',
+      'The most emotive, and the slowest to start: 0.5 s. $0.08 per 1K characters. What apps speak with.',
   },
 ]
 

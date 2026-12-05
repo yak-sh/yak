@@ -151,7 +151,7 @@ export let ELEVENLABS: Provider = {
   authorization: (key) => key,
   protocols: () => [],
   hear: {
-    model: 'scribe_v2',
+    model: 'scribe_v3',
     perMinute: 0.20 / 60,
     speakers: true,
     // Its limit is 5 GB, sent whole in a form.
@@ -190,11 +190,11 @@ export let ELEVENLABS: Provider = {
     // (voice_settings.speed)
     speeds: { min: 0.7, max: 1.2 },
     models: [
+      { model: 'eleven_v4', perThousand: 0.08 },
       { model: 'eleven_multilingual_v2', perThousand: 0.08 },
       { model: 'eleven_flash_v2_5', perThousand: 0.04 },
       { model: 'eleven_v4_turbo', perThousand: 0.04 },
       { model: 'eleven_v3_conversational', perThousand: 0.04 },
-      { model: 'eleven_v4', perThousand: 0.08 },
     ],
     request: (text, voice, format, speed, model) => ({
       path: `/v1/text-to-speech/${encodeURIComponent(voice)}?${
