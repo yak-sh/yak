@@ -176,7 +176,10 @@ export class Archetypes {
     let eid = addressed(descriptor)
     let found = this.byEid.get(eid)
     if (found) return found
-    let set = this.intern(descriptor.map(this.naming.name))
+    let set = this.interned(descriptor.map(this.naming.name), {
+      eid,
+      descriptor,
+    })
     if (set.eid == eid) return set
     let other = Object.freeze({
       eid,
@@ -191,13 +194,26 @@ export class Archetypes {
   /** Intern a set by the names its components are held under, returning the
    * very same immutable object on repeated use. */
   intern(tables: Iterable<string>): Archetype {
+    return this.interned(tables)
+  }
+
+  // A descriptor `read` already hashed lends its eid to the set when `naming`
+  // writes the set as that descriptor does: a hash is most of a decode's cost.
+  private interned(
+    tables: Iterable<string>,
+    hashed?: Pick<Archetype, 'eid' | 'descriptor'>,
+  ): Archetype {
     let names = canonical(tables)
     let key = names.join('|')
     let found = this.bySet.get(key)
     if (found) return found
     let descriptor = canonical(names.map(this.naming.id))
+    let lent = hashed?.descriptor.length == descriptor.length &&
+        descriptor.every((d, i) => d == hashed.descriptor[i])
+      ? hashed.eid
+      : undefined
     let value = Object.freeze({
-      eid: addressed(descriptor),
+      eid: lent ?? addressed(descriptor),
       tables: Object.freeze(names),
       descriptor: Object.freeze(descriptor),
     })
