@@ -308,6 +308,15 @@ refused([
   ['.tally=.filed.project', 'with no leading dot: .tally=filed.project'],
   ['.distinct=filed.', '.distinct=filed.project'],
   ['.doc .fields>doc.title', 'Try q: ".doc .fields=doc.title"'],
+  // a refusal names its nearest form whenever one is known
+  ['.task .doc.title!=', 'Try q: ".task .doc.title"'],
+  ['.task .limit={5}', 'Try q: ".task .limit=5"'],
+  ['.task .limit>5', 'Try q: ".task .limit=5"'],
+  // and a second refusal past the first correction is placed in the fixed query
+  [
+    '.doc.title~cake .x{a=1,b=2}',
+    'With that fixed, q: ".doc.title~=cake .x{a=1,b=2}" still fails:\nnot a clause: .x{a=1; a property is queried as .x.<prop>=<value> (character 18)\n.doc.title~=cake .x{a=1,b=2}\n                 ^',
+  ],
   // an operator with spaces around it is refused with the clause it was part of
   [
     '.entity ~= mossvale',

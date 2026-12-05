@@ -212,15 +212,20 @@ class SyntaxEdit extends SyntaxIssue {
   }
 }
 
-let spelled = (token: string, one: string) => {
+let spelled = (
+  token: string,
+  one: string,
+  why = '',
+  summary = 'Expected a clause in query notation',
+) => {
   let at = [...token].findIndex((c, i) => c != one[i])
   return new SyntaxEdit(
-    `${token} is written ${one}`,
+    `${token} is written ${one}${why}`,
     0,
     token.length,
     one,
     at < 0 ? token.length : at,
-    'Expected a clause in query notation',
+    summary,
   )
 }
 
@@ -774,6 +779,12 @@ export let parseDot = (
   // than none, so a non-integer is refused rather than dropped.
   if (pathStr == 'limit') {
     if (op != '=' || !/^\d+$/.test(val)) {
+      // `.limit={5}`, `.limit="5"`, `.limit>5`: one whole number, misspelled.
+      let n = val.match(/^\W*(\d+)\W*$/)?.[1]
+      let why = ': .limit takes a whole number'
+      if (n) {
+        throw spelled(token, `.limit=${n}`, why, '.limit takes a whole number')
+      }
       throw new SyntaxIssue('.limit takes a whole number: .limit=200')
     }
     return [{ kind: 'limit', n: Number(val) }]
@@ -801,8 +812,10 @@ export let parseDot = (
     }
     if (!rawValue) {
       if (op == '=') throw spelled(token, `!${pathStr}`)
-      throw new SyntaxIssue(
-        `${token} is written .${pathStr} for presence. != needs a value.`,
+      throw spelled(
+        token,
+        `.${pathStr}`,
+        ' for presence. != needs a value.',
         '!= needs a value',
       )
     }
@@ -1302,17 +1315,18 @@ let described = (
       error = next
     }
   }
-  let start = q.slice(0, first.at).lastIndexOf('\n') + 1
-  let end = q.indexOf('\n', first.at)
-  let source = q.slice(start, end < 0 ? undefined : end)
-  let indent = source.slice(0, first.at - start).replace(/[^\t]/g, ' ')
+  // The corrections ran into a refusal with no correction of its own: say
+  // where the corrected query still fails, so one retry can fix both.
+  if (!suggestion && error != first) {
+    suggestion = `\nWith that fixed, q: ${JSON.stringify(retry.trim())} ` +
+      `still fails:\n${pointed(retry, error, error.message)}`
+  }
   if (!suggestion) {
     suggestion =
       '\nWrite each filter as .component or .component.property=value. ' +
       'Separate clauses with spaces, and use .fields=component.property to choose returned fields. ' +
       'For example, q: ".doc.title~=cake .fields=doc.title .limit=10".'
   }
-  let position = `(character ${first.at + 1})`
   let message = q[first.at] == '，'
     ? first.message.replace(
       'Unexpected comma ","',
@@ -1320,9 +1334,19 @@ let described = (
     )
     : first.message
   return new QuerySyntax(
-    `${message} ${position}\n${source}\n${indent}^${suggestion}`,
-    `${first.summary} ${position}`,
+    `${pointed(q, first, message)}${suggestion}`,
+    `${first.summary} (character ${first.at + 1})`,
   )
+}
+
+// A refusal's words, its position, and its line of the query with a caret
+// under the character it failed at.
+let pointed = (q: string, error: SyntaxEdit, message: string): string => {
+  let start = q.slice(0, error.at).lastIndexOf('\n') + 1
+  let end = q.indexOf('\n', error.at)
+  let source = q.slice(start, end < 0 ? undefined : end)
+  let indent = source.slice(0, error.at - start).replace(/[^\t]/g, ' ')
+  return `${message} (character ${error.at + 1})\n${source}\n${indent}^`
 }
 
 // The alternatives beside `|`, with every directive lifted out to the whole
