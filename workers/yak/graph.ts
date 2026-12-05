@@ -1853,25 +1853,28 @@ export class Store extends Durable {
       handle(Object.fromEntries(
         Object.entries(handlers).map(([name, run]) => [
           name,
-          async (...args: Parameters<typeof run>) => {
-            await this.#holding()
-            try {
-              if ('maintenance' in run && run.maintenance === true) {
-                return await this.#maintenance(() => run(...args))
+          // Each run is its own among what this object ran lately, apart
+          // from the alarm or request that set it off.
+          (...args: Parameters<typeof run>) =>
+            this.#ran(`effect ${name}`, async () => {
+              await this.#holding()
+              try {
+                if ('maintenance' in run && run.maintenance === true) {
+                  return await this.#maintenance(() => run(...args))
+                }
+                let result = await run(...args)
+                this.#used(true)
+                return result
+              } catch (e) {
+                // The runtime's own internal error is outside this handler, so
+                // the pool tries it again and reports it only if it persists:
+                // a minute apart, so its tries outlast a deploy moving the
+                // objects it calls, which can refuse them for minutes.
+                throw opaque(e)
+                  ? Object.assign(e, { retry: { after: Store.RETRY } })
+                  : e
               }
-              let result = await run(...args)
-              this.#used(true)
-              return result
-            } catch (e) {
-              // The runtime's own internal error is outside this handler, so
-              // the pool tries it again and reports it only if it persists:
-              // a minute apart, so its tries outlast a deploy moving the
-              // objects it calls, which can refuse them for minutes.
-              throw opaque(e)
-                ? Object.assign(e, { retry: { after: Store.RETRY } })
-                : e
-            }
-          },
+            }),
         ]),
       ))
     // Where the directory keeps a connection's credential (vault.ts). A key
@@ -4014,15 +4017,19 @@ export class Store extends Durable {
     run: () => T | Promise<T>,
     request?: Request,
   ): Promise<T> {
-    let doing = this.#lately.begin(
+    return await this.#ran(
       request ? `${request.method} ${new URL(request.url).pathname}` : name,
-      this.#now(),
+      () => this.#tracing(name, run, request),
     )
+  }
+
+  // One piece of work, named `what` among what this object ran lately
+  // (lib/held.ts): the rows it reads count to it, and so do those of what it
+  // sets off, until that names itself.
+  async #ran<T>(what: string, run: () => T | Promise<T>): Promise<T> {
+    let doing = this.#lately.begin(what, this.#now())
     try {
-      return await this.#doing.run(
-        doing,
-        () => this.#tracing(name, run, request),
-      )
+      return await this.#doing.run(doing, run)
     } finally {
       this.#lately.end(doing, this.#now())
     }
@@ -4301,17 +4308,11 @@ export class Store extends Durable {
 
   // Each job an alarm runs is its own piece of work in what this object ran
   // lately (lib/held.ts), so a request it held names the job.
-  #alarmJob = async <T>(job: string, run: () => T | Promise<T>): Promise<T> => {
-    let doing = this.#lately.begin(`alarm ${job}`, this.#now())
-    try {
-      return await this.#doing.run(
-        doing,
-        () => this.#bind.CF_ALARM_LOGS_TOKEN ? marked(job, run) : run(),
-      )
-    } finally {
-      this.#lately.end(doing, this.#now())
-    }
-  }
+  #alarmJob = <T>(job: string, run: () => T | Promise<T>): Promise<T> =>
+    this.#ran(
+      `alarm ${job}`,
+      () => this.#bind.CF_ALARM_LOGS_TOKEN ? marked(job, run) : run(),
+    )
 
   // The sockets serving now, once the store is started and no draft is
   // being prepared. A hibernated socket outlives a deploy, so one can wake
