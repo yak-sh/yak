@@ -328,16 +328,24 @@ export let walks = (
  * leaves 35 of them, walked 3.5 million moments for 5.7 s. A component no
  * entity holds is read from its owners, who are none: the walk read the box's
  * 3.8 million moments for `.bug.status=open`, with no bug stored, for 3.6 s.
- * Without a count, the walk.
+ * A store that keeps no count answers with its bounded look (`LOOK`): a
+ * Durable Object's Operator walked 148,209 moments for its pending asks, with
+ * none pending. Past the look, or with neither, the walk.
  *
  * ```ts
  * import { sorts } from '@yaks/sql'
  * import { equal } from '@yaks/testing'
- * let census = (held?: number) => ({ held: () => held, largest: () => 1.4e7 })
+ * let census = (held?: number, stored = 0) => ({
+ *   held: () => held,
+ *   largest: () => 1.4e7,
+ *   exceeds: (_: string, n: number) => stored > n,
+ * })
  * equal(sorts(census(21_606), 'session', 51), true)
  * equal(sorts(census(0), 'bug', 10), true)
  * equal(sorts(census(450_000), 'entry', 51), false)
- * equal(sorts(census(), 'session', 51), false)
+ * equal(sorts(census(undefined, 3), 'provisional', 16), true)
+ * equal(sorts(census(undefined, 21_606), 'session', 51), false)
+ * equal(sorts({ held: () => undefined, largest: () => 1.4e7 }, 'session', 51), false)
  * ```
  */
 export type Sorts = (comp: string, page: number) => boolean
@@ -347,8 +355,14 @@ export let sorts = (
   page: number,
 ): boolean => {
   let held = census?.held(comp)
-  return held != null && held ** 3 < page * census!.largest() ** 2
+  if (held != null) return held ** 3 < page * census!.largest() ** 2
+  let most = Math.min(LOOK, Math.cbrt(page * census!.largest() ** 2))
+  return census?.exceeds?.(comp, Math.floor(most)) === false
 }
+
+/** The most rows a bounded look reads where a store keeps no count: enough to
+ * tell a component of a few owners from a crowded one, and never a scan. */
+let LOOK = 4096
 
 /** Whether more than `n` rows of `comp` are stored, as `census` tells it:
  * its count where it keeps one, else its bounded look; `undefined` when it
@@ -376,8 +390,11 @@ export let crowded = (
 
 /** Which of `comps` the fewest entities hold, as `census` counts them: the
  * component a conjunction of presences is driven from, so `.call&.tool_async`
- * reads the few background calls rather than every call. `undefined` when
- * the store keeps no count of one of them.
+ * reads the few background calls rather than every call. Where the store
+ * keeps no count of one, bounded looks, each eight times the last up to
+ * `LOOK`, find one held by fewer than another: `.ask&.provisional` reads the
+ * few asks still pending rather than every ask. `undefined` when they cannot
+ * tell the components apart.
  *
  * ```ts
  * import { rarest } from '@yaks/sql'
@@ -386,6 +403,14 @@ export let crowded = (
  * let census = { held: (c: string) => n[c], largest: () => 6.9e6 }
  * equal(rarest(census, ['call', 'tool_async']), 'tool_async')
  * equal(rarest(census, ['call', 'entry']), undefined)
+ * let stored = { ask: 30_000, provisional: 3, entry: 90_000 } as Record<string, number>
+ * let looked = {
+ *   held: () => undefined,
+ *   largest: () => 1.5e5,
+ *   exceeds: (c: string, n: number) => stored[c] > n,
+ * }
+ * equal(rarest(looked, ['ask', 'provisional']), 'provisional')
+ * equal(rarest(looked, ['ask', 'entry']), undefined)
  * ```
  */
 export type Rarest = (comps: string[]) => string | undefined
@@ -394,9 +419,13 @@ export let rarest = (
   comps: string[],
 ): string | undefined => {
   let held = comps.map((c) => census?.held(c))
-  if (held.some((n) => n == null)) return
-  let least = held.indexOf(Math.min(...held as number[]))
-  return comps[least]
+  if (held.every((n) => n != null)) {
+    return comps[held.indexOf(Math.min(...held as number[]))]
+  }
+  for (let n = 64; n <= LOOK; n *= 8) {
+    let under = comps.filter((c) => crowded(census, c, n) === false)
+    if (under.length) return under.length < comps.length ? under[0] : undefined
+  }
 }
 
 // The mutable state one call to `bind` threads through: the schema, the
