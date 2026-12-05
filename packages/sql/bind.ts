@@ -5311,12 +5311,17 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   // `.used.at>=T` under `-used.at`, ends the walk there: it reads the rows the
   // bound admits and never the whole index, which is all the owners' road
   // spares it. Read from the owners, the directory's apps used in the last
-  // hour read and sorted every app for 24 of them (bug 73244693).
-  let stops = flattened(filters).some((c) =>
-    c.kind == 'pred' && !c.not && !c.where &&
-    c.path.join('.') == path.join('.') &&
-    (desc ? ['>', '>='] : ['<', '<=']).includes(opOf(c))
-  )
+  // hour read and sorted every app for 24 of them (bug 73244693). A bound
+  // need not be narrow, though, and owners no more than the newest few the
+  // owners' road tests first are read whole for less than any walk: two
+  // comments under `.created.at>2025-01-01` walked every moment (bug
+  // a2106b4d).
+  let stops =
+    flattened(filters).some((c) =>
+      c.kind == 'pred' && !c.not && !c.where &&
+      c.path.join('.') == path.join('.') &&
+      (desc ? ['>', '>='] : ['<', '<=']).includes(opOf(c))
+    ) && !!driven && ctx.crowded?.(driven, limit.n * FEW) !== false
   if (driven && tested && !stops && ctx.sorts?.(driven, limit.n)) {
     let few = lower(
       {
