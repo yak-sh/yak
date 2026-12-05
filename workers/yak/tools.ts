@@ -4343,8 +4343,16 @@ let bench = async <T>(
   try {
     return await body(box)
   } finally {
+    // The seconds are counted behind the answer: the count is a directory
+    // write, seconds on a busy directory, and none of the caller's latency
+    // (bug 860dea81).
     if (!ctx.spend) {
-      await paid(spend, (s) => countedSpend(ctx.env, space, 0, s))
+      background(
+        paid(spend, (s) => countedSpend(ctx.env, space, 0, s)).then(
+          () => {},
+          (e) => caught(e, { request: 'sandbox spend', space: space.slug }),
+        ),
+      )
     }
   }
 }
