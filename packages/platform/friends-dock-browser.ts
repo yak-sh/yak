@@ -227,12 +227,29 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     }
   }
 
+  // A friend removed, or a request withdrawn (./friends-dock-view.ts
+  // `friendActions`): the list again, without them, or why it was refused.
+  let remove = async (person: string) => {
+    at = {}
+    draw()
+    try {
+      await o.graph.mutate([{
+        entity: { eid: mint() },
+        friendRemove: { person },
+      }])
+    } catch (error) {
+      at = { refused: refusal(error, 'That could not be done. Try again.') }
+      draw()
+    }
+  }
+
   let click = (e: Event) => {
     let hit = (e.target as Element).closest?.(
-      '[data-dock-friend], [data-dock-back], [data-dock-ask]',
+      '[data-dock-friend], [data-dock-back], [data-dock-ask], [data-friend-remove]',
     ) as HTMLElement | null
     if (!hit || !root.contains(hit)) return
     if (hit.hasAttribute('data-dock-ask')) ask()
+    else if (hit.dataset.friendRemove) void remove(hit.dataset.friendRemove)
     else open(hit.dataset.dockFriend)
   }
 

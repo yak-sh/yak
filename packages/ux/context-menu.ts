@@ -19,10 +19,13 @@
  *   would;
  * - `copy`: puts the words on the clipboard;
  * - `share`: hands a link to the device's share sheet, or copies it where
- *   there is none.
+ *   there is none;
+ * - `data`: marks the press with data attributes the page's own script
+ *   answers, as it answers the item's own button (the friends dock's
+ *   `data-dock-friend`).
  *
  * ```ts
- * import { moved, opensMenu } from '@yaks/ux/context-menu'
+ * import { actionProps, moved, opensMenu } from '@yaks/ux/context-menu'
  * import { equal } from '@yaks/testing'
  *
  * equal(opensMenu({ key: 'ContextMenu', shiftKey: false }), true)
@@ -33,6 +36,12 @@
  * equal(moved('ArrowUp', 0, 3), 2)
  * equal(moved('End', 0, 3), 2)
  * equal(moved('Enter', 1, 3), undefined)
+ * // A press the page's own script answers wears its marks.
+ * equal(actionProps({ label: 'Message', data: { 'dock-friend': 'bo' } }), {
+ *   as: 'button',
+ *   type: 'button',
+ *   'data-dock-friend': 'bo',
+ * })
  * ```
  *
  * @module
@@ -54,6 +63,8 @@ export type Action = {
   submits?: string
   copy?: string
   share?: string
+  /** Data attributes, without their `data-`, the page's script answers. */
+  data?: Record<string, string>
   /** It loses something: drawn last, after a rule, in the danger ink. */
   danger?: boolean
   icon?: IconNode
@@ -93,6 +104,9 @@ export let actionProps = (a: Action): Record<string, unknown> =>
       ...a.opens ? { popovertarget: a.opens } : {},
       ...a.copy != null ? { 'data-copy': a.copy } : {},
       ...a.share != null ? { 'data-share': a.share } : {},
+      ...Object.fromEntries(
+        Object.entries(a.data ?? {}).map(([k, v]) => [`data-${k}`, v]),
+      ),
     }
 
 // What can be offered: those the page left undefined drop out, the ones that

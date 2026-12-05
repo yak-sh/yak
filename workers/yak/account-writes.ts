@@ -1,14 +1,15 @@
 // What the person writes to their own pages through the tab's page graph
 // (@yaks/platform/account-rows), done here as the person: their account's
 // name, whether friends see when they are online and the space `/manage`
-// opens first, a browser signed out, a message to a friend or one read, and a
+// opens first, a browser signed out, a message to a friend or one read, a
 // friend asked by their sign-in email, answered with the friends now
-// listed, the one asked among them. The page shows each at once and this
+// listed, the one asked among them, and a friend removed, answered with the
+// friends left. The page shows each at once and this
 // answers what it came to, or refuses it, which takes it back off the page. A
 // message is sent as the one the page names (friends.ts `sendFriend`), the
 // way the assistant's friend_message sends it, and an ask is the tool the
-// assistant calls, called as them, so the page and the assistant do each one
-// way.
+// assistant calls, called as them, as a removal is, so the page and the
+// assistant do each one way.
 import type { Bundle } from '@yaks/graph'
 import {
   ACCOUNT,
@@ -26,7 +27,13 @@ import { chose, keepName } from './names.ts'
 import { personRows } from './side.ts'
 import { TOOLS } from './tools.ts'
 
-let WRITES = ['account', 'signOut', 'friendMessage', 'friendAsk']
+let WRITES = [
+  'account',
+  'signOut',
+  'friendMessage',
+  'friendAsk',
+  'friendRemove',
+]
 
 /** Whether `bundles` are the person's writes to their own pages. */
 export let accountWrites = (bundles: unknown): bundles is Bundle[] =>
@@ -85,6 +92,11 @@ export let accountApply = async (
     } else if (b.friendAsk) {
       await tool('friend_add', {
         email: (b.friendAsk as { email: string }).email,
+      })
+      answered.push(b, ...await personRows(dir, person, FRIENDS, env))
+    } else if (b.friendRemove) {
+      await tool('friend_remove', {
+        person: (b.friendRemove as { person: string }).person,
       })
       answered.push(b, ...await personRows(dir, person, FRIENDS, env))
     }

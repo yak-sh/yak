@@ -195,7 +195,7 @@ let rowsOf = async (who: Tab, q: string) =>
 
 let [removed, remover] = await Promise.all([signIn(k), signIn(k)])
 
-test('a friend who removes you leaves the friends list, and adding them sends a new request', async () => {
+test('a friend who removes you from their tab leaves the friends list, and adding them sends a new request', async () => {
   let [me] = await rowsOf(ada, ACCOUNT)
   equal(accountOf([me])?.hidden, false)
   equal(me.entity.eid, accountEid(ada.person))
@@ -217,9 +217,12 @@ test('a friend who removes you leaves the friends list, and adding them sends a 
       friendMessage: { to: removed.person, words },
     }])
   equal((await send()).status, 200)
-  await connector(k, remover.cookie).tool('friend_remove', {
-    person: removed.person,
-  })
+  let gone = await wrote(remover, [{
+    entity: { eid: crypto.randomUUID() },
+    friendRemove: { person: removed.person },
+  }])
+  equal(gone.status, 200, JSON.stringify(gone.body))
+  equal(friendsOf(gone.body as Bundle[]), [])
   equal(friendsOf(await rowsOf(removed, FRIENDS)), [])
   equal(friendsOf(await rowsOf(remover, FRIENDS)), [])
   for (let who of [removed, remover]) {

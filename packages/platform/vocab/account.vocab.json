@@ -330,6 +330,20 @@
       "required": [
         "email"
       ]
+    },
+    "friendRemove": {
+      "$id": "urn:uuid:9d7e58e7-dece-4381-8511-ee7c80341bf4",
+      "component": true,
+      "type": "object",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:8d139494-e990-4eb1-acdd-38154bd29658",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person"
+      ]
     }
   }
 }

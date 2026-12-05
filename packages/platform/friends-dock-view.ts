@@ -5,7 +5,10 @@
  * page. The panel lists each friend, online first, with their last message
  * or when they were last on; pressed, a friend's conversation opens in its
  * place, with a box to write in; and a friend is asked by their email, in
- * a box the press beside the list's close opens.
+ * a box the press beside the list's close opens. What can be done with a
+ * friend (`friendActions`) is declared once: their row's press and their
+ * menu (a right-click or a long press on the row, @yaks/ux/context-menu, and
+ * the ⋯ in their conversation's head) are drawn from it.
  *
  * It is drawn again from the tab's page graph each time a row moves or the
  * person moves in it (./friends-dock-browser.ts), from what the tab holds,
@@ -16,12 +19,20 @@
  */
 import { createElement as h, type ReactNode } from 'react'
 import { datedRows } from '@yaks/ux/conversation'
+import {
+  ActionMenu,
+  actionProps,
+  type Actions,
+  menuOf,
+  MoreMenu,
+} from '@yaks/ux/context-menu'
 import type { IconNode } from 'lucide'
 import { Badge } from '@yaks/ui/Badge'
 import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Dock } from '@yaks/ui/Dock'
 import { Dot } from '@yaks/ui/Dot'
+import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Form } from '@yaks/ui/Form'
 import { Icon } from '@yaks/ui/Icon'
 import { Identity } from '@yaks/ui/Identity'
@@ -47,13 +58,14 @@ import { possessive } from '@yaks/text'
 export type DockView = { person: string; apex: string }
 
 /** Where the person is in the dock: the friend whose conversation is open,
- * if any, whether the box to ask a friend by email is open, and the message
- * a toast says just came, if any. */
+ * if any, whether the box to ask a friend by email is open, the message a
+ * toast says just came, if any, and why a removal was refused, if one was. */
 export type DockAt = {
   friend?: string
   name?: string
   asking?: boolean
   toast?: string
+  refused?: string
 }
 
 /** A message as the dock holds it. */
@@ -164,6 +176,34 @@ export let barLauncher = (
 
 let close = { popovertarget: PANEL, popovertargetaction: 'hide' }
 
+/** The id of the menu of the friend `person`. */
+export let friendMenuId = (person: string) => `friend-menu-${person}`
+
+/** What can be done with a friend, declared once: message them, which their
+ * row's press does too, and remove them, or withdraw the request to someone
+ * asked, who is never told. The dock's script answers each press by its
+ * marks (./friends-dock-browser.ts). */
+export let friendActions = (f: Pick<Befriended, 'person' | 'asking'>) =>
+  ({
+    message: f.asking
+      ? undefined
+      : { label: 'Message', data: { 'dock-friend': f.person } },
+    remove: {
+      label: f.asking ? 'Withdraw request' : 'Remove friend',
+      data: { 'friend-remove': f.person },
+      danger: true,
+    },
+  }) satisfies Actions
+
+// A friend's menu: what their row's right-click and long press open.
+let friendMenu = (f: Befriended) =>
+  h(ActionMenu, {
+    key: f.person,
+    id: friendMenuId(f.person),
+    label: f.name,
+    actions: friendActions(f),
+  })
+
 // A friend's initial, wearing their presence: `small` in a row of the list.
 let face = (f: Befriended, mod?: 'small') => {
   let activity = activityOf(f.seen)
@@ -188,6 +228,7 @@ let face = (f: Befriended, mod?: 'small') => {
 // to press until they say it.
 let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
   let last = mine.at(-1)
+  let { message } = friendActions(f)
   let waiting = f.asking ? 0 : unread(mine, me).length
   let note = f.asking
     ? 'Pending until they accept'
@@ -200,9 +241,10 @@ let friendRow = (f: Befriended, mine: Held[], me: string, now: number) => {
       key: f.person,
       'data-key': f.person,
       className: 'Dock_Friend',
-      ...(f.asking
-        ? { as: 'div', 'data-dock-asking': f.person }
-        : { as: 'button', type: 'button', 'data-dock-friend': f.person }),
+      ...menuOf(friendMenuId(f.person)),
+      ...(message
+        ? actionProps(message)
+        : { as: 'div', 'data-dock-asking': f.person }),
     },
     h(SideNav.Mark, null, face(f, 'small')),
     h(
@@ -264,6 +306,7 @@ let list = (
   messages: Held[],
   now: number,
   ask: boolean,
+  refused?: string,
 ) => {
   let mates = friends?.filter((f) => !f.asking) ?? []
   let here = mates.filter((f) => online(f.seen)).length
@@ -284,25 +327,30 @@ let list = (
     h(
       Dock.Body,
       null,
+      refused ? h(ErrorNotice, null, refused) : null,
       ask ? asking() : null,
       !friends ? h(Loading, null, 'Finding your friends…') : friends.length
-        ? h(
-          SideNav,
-          {
-            as: 'div',
-            mod: ['alone', 'column'],
-            className: 'Dock_Friends',
-            'aria-label': 'Friends',
-          },
-          friends.map((f) =>
-            friendRow(
-              f,
-              between(messages, view.person, f.person),
-              view.person,
-              now,
-            )
+        ? [
+          h(
+            SideNav,
+            {
+              key: 'friends',
+              as: 'div',
+              mod: ['alone', 'column'],
+              className: 'Dock_Friends',
+              'aria-label': 'Friends',
+            },
+            friends.map((f) =>
+              friendRow(
+                f,
+                between(messages, view.person, f.person),
+                view.person,
+                now,
+              )
+            ),
           ),
-        )
+          ...friends.map(friendMenu),
+        ]
         : empty(
           'No friends on yaks.app yet',
           h(
@@ -386,6 +434,13 @@ let conversation = (
           seen ? h(Identity.Note, null, seen) : null,
         ),
       ),
+      actions: canSend
+        ? h(MoreMenu, {
+          id: friendMenuId(f.person),
+          label: `What to do with ${f.name}`,
+          actions: { remove: friendActions(f).remove },
+        })
+        : null,
       close,
     }),
     h(
@@ -489,7 +544,7 @@ export let dockView = (
       },
       open
         ? conversation(view, open, messages, now, !!current)
-        : list(view, friends, messages, now, !!at.asking),
+        : list(view, friends, messages, now, !!at.asking, at.refused),
     ),
     from && toast
       ? h(

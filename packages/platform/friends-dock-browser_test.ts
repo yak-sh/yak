@@ -376,6 +376,42 @@ test('someone asked is listed after the friends, pending until they accept, with
   equal(d.root.querySelector('[data-dock-friend="person-di"]'), null)
 })
 
+test('a friend’s menu messages them, as their row does, and removes them; a refusal says why', async () => {
+  let d = await bound()
+  d.toggle('open')
+  let row = d.root.querySelector('[data-dock-friend="person-bo"]')!
+  let menu = d.root.querySelector(`#${row.getAttribute('data-context-menu')}`)!
+  equal(
+    [...menu.querySelectorAll('[role="menuitem"]')].map((i) => text(i)),
+    ['Message', 'Remove friend'],
+  )
+  d.press('#friend-menu-person-bo [data-dock-friend]')
+  equal(text(d.root.querySelector('.Dock_Who .Identity_Name')), 'bo')
+  let removed = d.g.watch('.friendRemove')
+  d.press('.Dock_Head [data-friend-remove]')
+  await flush()
+  equal(removed.value.map((r) => r.friendRemove), [{ person: 'person-bo' }])
+  equal(!!d.root.querySelector('.Dock_Friends'), true)
+
+  let p = page()
+  let g = fixture(() =>
+    Promise.reject(
+      new WriteRefused([], { error: 'arguments', message: 'Not a friend.' }),
+    )
+  )
+  g.set(FRIENDS, friendRows(ME, FRIENDS_NOW))
+  bindDock(p.root, { graph: g, drafts: typed })
+  p.root.querySelector<HTMLElement>(
+    '#friend-menu-person-cy [data-friend-remove]',
+  )!
+    .dispatchEvent(new p.window.Event('click', { bubbles: true }))
+  await flush()
+  equal(
+    text(p.root.querySelector('.Dock_Body [role="alert"]')),
+    'Not a friend.',
+  )
+})
+
 test('a message shows as sent at once, its draft spent, and a refusal puts the words back', async () => {
   let d = await bound()
   d.toggle('open')

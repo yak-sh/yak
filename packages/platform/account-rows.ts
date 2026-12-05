@@ -18,7 +18,8 @@
  * browser, or with `session: 'all'` every one; a `friendMessage{to, words}`
  * row is a message sent, its eid the message's own, so the row it shows as
  * at once is the one the directory answers; the same row written `read` is
- * the message read; and a `friendAsk{email}` row is a friend asked. The door
+ * the message read; a `friendAsk{email}` row is a friend asked; and a
+ * `friendRemove{person}` row is a friend removed, or a request withdrawn. The door
  * does each as the person (account-writes.ts) and answers what it made.
  *
  * @module
