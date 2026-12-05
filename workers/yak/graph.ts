@@ -630,9 +630,12 @@ export let vocabOfStore = (name: string, declared: unknown = {}): Vocab =>
 // (`#across`), and what each is answered with.
 type Uses = Record<string, string>
 // A directory request held this long is a stall worth saying (`#slow`), and
-// one said stands for those behind it for as long again and more.
+// one said stands for those behind it for as long again and more. One that
+// only arrived late is the directory's when what it ran meanwhile read BUSY
+// rows: otherwise the time was the caller's, or the network's.
 let SLOW = 1_000
 let SLOW_TOLD = 5_000
+let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
 
@@ -1130,7 +1133,7 @@ export class Store extends Durable {
     if (rowsRead != null) hop('rows', rowsRead)
     if (rowsRead != null && shape) heavy(rowsRead, shape)
     let doing = this.#doing.getStore()
-    if (doing && rowsRead) doing.rows += rowsRead
+    if (doing && rowsRead) this.#lately.read(doing, rowsRead, shape)
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
     let counted = this.#traceRows.getStore()
     if (counted) {
@@ -4286,7 +4289,11 @@ export class Store extends Durable {
       if (entry == 'alarm') return flushed('alarm', 'alarm')
       if (entry == 'socket') return flushed('ws message')
       if (entry == 'socket close') return profiled('ws close')
-      return entry.startsWith('ws ') ? profiled(entry) : work()
+      if (!entry.startsWith('ws ')) return work()
+      // The frame's kind names the message it is (lib/held.ts).
+      let doing = this.#doing.getStore()
+      if (doing) doing.what = entry
+      return profiled(entry)
     },
   })
 
@@ -5854,12 +5861,15 @@ export class Store extends Durable {
     )
   }
 
-  // A directory request held a second or more, from when its caller sent it
-  // to its answer: what it waited on, how late it arrived, and what this
-  // object ran meanwhile (lib/held.ts). A request that arrives late waited
-  // behind other work, which only the work itself can name, since the
-  // object's clock stands still while it computes. One report a few seconds:
-  // the requests queued behind one stall all say the same thing.
+  // A directory request this object held a second or more: what it waited
+  // on, how late it arrived, and what this object ran meanwhile
+  // (lib/held.ts). A request that arrives late waited behind other work,
+  // which only the work itself can name, since the object's clock stands
+  // still while it computes; it is this object's stall only when that work
+  // was heavy. A caller's clock stands still too, so its send stamp is as
+  // late as the compute it did before sending, which a late arrival with
+  // nothing heavy here is. One report a few seconds: the requests queued
+  // behind one stall all say the same thing.
   #slow(request: Request): (() => void) | undefined {
     if (request.headers.get('x-store') != PLATFORM_STORE) return
     let received = this.#now()
@@ -5869,6 +5879,12 @@ export class Store extends Durable {
     return () => {
       let now = this.#now(), held = now - received
       if (arrived + held < SLOW || now - this.#slowSaid < SLOW_TOLD) return
+      let ran = this.#lately.during(
+        received - arrived,
+        now,
+        this.#doing.getStore(),
+      )
+      if (held < SLOW && ran.rows < BUSY) return
       this.#slowSaid = now
       let path = new URL(request.url).pathname
       defect(
@@ -5878,11 +5894,8 @@ export class Store extends Durable {
           arrived_ms: String(arrived),
           held_ms: String(held),
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
-          ran: this.#lately.during(
-            received - arrived,
-            now,
-            this.#doing.getStore(),
-          ).join('; ') || 'nothing',
+          ran_rows: String(ran.rows),
+          ran: ran.named.join('; ') || 'nothing',
         },
         { fault: DIRECTORY_STALL },
       )

@@ -5,31 +5,55 @@
 // work that ran meanwhile is the answer: each request, alarm and socket
 // message the object took, when it began and ended on the object's clock, and
 // the rows it read, which is what its compute cost when the clock could not
-// say. A piece of work keeps counting the rows of what it set off after it
-// answered, such as the live pages a write moved.
+// say, with the statement that read the most. A piece of work keeps counting
+// the rows of what it set off after it answered, such as the live pages a
+// write moved.
 
-/** One piece of work an object ran. `rows` grows while what it set off runs. */
-export type Ran = { what: string; at: number; end?: number; rows: number }
+/** One piece of work an object ran. `rows` grows while what it set off runs;
+ * `most` is the most one statement of it read, and `shape` that statement. */
+export type Ran = {
+  what: string
+  at: number
+  end?: number
+  rows: number
+  most?: number
+  shape?: string
+}
+
+/** What overlapped a window: the heaviest few, said, and every row they
+ * read between them. */
+export type During = { named: string[]; rows: number }
 
 /** How many pieces of work an object remembers. */
 let KEEP = 128
 
-/** How many a report names. */
+/** How many a report names, and how much of a statement's shape. */
 let NAMED = 5
+let SHAPE = 200
+
+/** A statement this many rows or more is worth naming. */
+export let HEAVY = 512
 
 /**
  * An object's recent work: `begin` notes one and answers it, to count rows
- * on and to `end`; `during` names the heaviest that overlapped a window.
+ * on (`read`) and to `end`; `during` says what overlapped a window, heaviest
+ * first.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * let work = held()
- * let read = work.begin('GET /query', 0)
- * read.rows += 4000
- * work.end(read, 30)
+ * let page = work.begin('GET /query', 0)
+ * work.read(page, 4000, () => 'select apps')
+ * work.end(page, 30)
  * work.end(work.begin('POST /apply', 10), 20)
- * work.end(work.begin('ws message', 50), 60)
- * assertEquals(work.during(5, 40), ['GET /query 4000 rows 30 ms', 'POST /apply 0 rows 10 ms'])
+ * work.end(work.begin('ws subscribe', 50), 60)
+ * assertEquals(work.during(5, 40), {
+ *   named: [
+ *     'GET /query 4000 rows 30 ms, 4000 in one: select apps',
+ *     'POST /apply 0 rows 10 ms',
+ *   ],
+ *   rows: 4000,
+ * })
  * ```
  */
 export let held = (keep = KEEP) => {
@@ -41,19 +65,29 @@ export let held = (keep = KEEP) => {
       if (ran.length > keep) ran.shift()
       return one
     },
+    read: (one: Ran, rows: number, shape?: () => string) => {
+      one.rows += rows
+      if (shape && rows >= HEAVY && rows > (one.most ?? 0)) {
+        one.most = rows
+        one.shape = shape().slice(0, SHAPE)
+      }
+    },
     end: (one: Ran, at: number) => void (one.end = at),
-    /** What ran between `from` and `to`, heaviest first. */
-    during: (from: number, to: number, except?: Ran): string[] =>
-      ran
+    during: (from: number, to: number, except?: Ran): During => {
+      let over = ran
         .filter((r) => r != except && r.at <= to && (r.end ?? to) >= from)
         .sort((a, b) => b.rows - a.rows || span(b, to) - span(a, to))
-        .slice(0, NAMED)
-        .map((r) =>
-          `${r.what} ${r.rows} rows ${span(r, to)} ms${
-            r.end == null ? ' running' : ''
-          }`
-        ),
+      return {
+        named: over.slice(0, NAMED).map((r) => said(r, to)),
+        rows: over.reduce((n, r) => n + r.rows, 0),
+      }
+    },
   }
 }
 
 let span = (r: Ran, now: number) => (r.end ?? now) - r.at
+
+let said = (r: Ran, now: number) =>
+  `${r.what} ${r.rows} rows ${span(r, now)} ms` +
+  (r.end == null ? ' running' : '') +
+  (r.shape ? `, ${r.most} in one: ${r.shape}` : '')

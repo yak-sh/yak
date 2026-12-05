@@ -2759,19 +2759,21 @@ for (
   })
 }
 
-// A directory request held a second or more, sent to its answer, is filed
-// with what the directory ran meanwhile, heaviest first; the requests queued
-// behind one stall say it once.
+// A directory request the directory held a second or more is filed with what
+// the directory ran meanwhile; one that only arrived late while it ran
+// nothing heavy was held by its caller or the network, and is not.
 test('a directory request held a second says what the directory ran meanwhile', async () => {
-  let time = clock(Date.now())
-  let store = new Store(state(PLATFORM_STORE), {}, undefined, { now: time.now })
+  // A store whose every look at the clock, while it stalls, finds it later.
+  let at = Date.now(), stall = 0
+  let store = new Store(state(PLATFORM_STORE), {}, undefined, {
+    now: () => at += stall,
+  })
+  // Each its own line, so no answer comes from what the store kept.
+  let asked = 0
   let ask = (late = 0) =>
     store.fetch(
-      new Request('http://store/query?q=.space', {
-        headers: {
-          'x-store': PLATFORM_STORE,
-          [SENT]: String(time.now() - late),
-        },
+      new Request(`http://store/query?q=.space%26.limit=${++asked}`, {
+        headers: { 'x-store': PLATFORM_STORE, [SENT]: String(at - late) },
       }),
     )
   let reported: Bundle[] = []
@@ -2782,23 +2784,15 @@ test('a directory request held a second says what the directory ran meanwhile', 
   }
   await within(env, {}, async () => {
     await ask()
-    await ask(500)
+    // Well after the store started, which read a great deal.
+    at += 10_000
     await ask(1500)
-    await ask(1500)
+    stall = 500
+    await ask()
   }, clock())
-  let said = reported.map((row) => row.error as Comp)
-  equal(
-    reported.map((row) => [
-      (row.error as Comp).fault,
-      (row.exception as Comp).value,
-    ]),
-    [['directory stall', 'The directory held a request 1500 ms']],
-  )
-  let tags = said[0].tags as Record<string, string>
-  equal([tags.request, tags.arrived_ms, tags.held_ms], [
-    'directory GET /query',
-    '1500',
-    '0',
-  ])
-  ok(/^GET \/query \d+ rows 0 ms; /.test(tags.ran), tags.ran)
+  equal(reported.map((row) => (row.error as Comp).fault), ['directory stall'])
+  let tags = (reported[0].error as Comp).tags as Record<string, string>
+  equal(tags.request, 'directory GET /query')
+  ok(Number(tags.held_ms) >= 1000, tags.held_ms)
+  ok(/^GET \/query \d+ rows \d+ ms/.test(tags.ran), tags.ran)
 })
