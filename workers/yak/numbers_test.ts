@@ -712,7 +712,7 @@ test('a space buys a local voip.ms number by area code at its price and our marg
           entity: { eid: seat },
           member: { space: eids[slug], person: another.person, role },
         }],
-      })
+      }).then(() => k.settled())
     await setSeat('owner')
     let theirLogin = () =>
       k.at('yaks.app', pathOfLogin, {

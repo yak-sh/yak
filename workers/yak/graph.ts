@@ -503,7 +503,6 @@ import { answered, KERNEL, type Meta, metaOf } from './meta.ts'
 import { BINARY } from '@yaks/vocab/wire'
 import { minted } from '@yaks/platform/page-wire'
 import {
-  background,
   bound,
   caught,
   defect,
@@ -1160,14 +1159,17 @@ let effectsTimed = <T>(run: () => T): T => {
 // them held every request behind it (bug 73244693). There, only an effect
 // that finishes the write itself runs before the answer: a key's seal, whose
 // writer is told it is saved (@yaks/secrets). The rest run after it, kept
-// alive past the answer and counted on no request's waits (lib/hops.ts
-// `apart`). The object's own work, such as a job its alarm's write starts,
-// runs in that work as before (`answering` holds only a request's write).
+// alive past the answer by the object's own state, as all its work past an
+// answer is, and counted on no request's waits (lib/hops.ts `apart`). The
+// object's own work, such as a job its alarm's write starts, runs in that
+// work as before (`answering` holds only a request's write).
 let answering = new AsyncLocalStorage<boolean>()
 let FINISHING = new Set(['@yaks/secrets'])
-let effectApart = (run: () => Promise<void>) => background(apart(run))
-let directoryApart = (plugin: string) =>
-  answering.getStore() && !FINISHING.has(plugin) ? effectApart : undefined
+let directoryApart =
+  (keep: (work: Promise<void>) => void) => (plugin: string) =>
+    answering.getStore() && !FINISHING.has(plugin)
+      ? (run: () => Promise<void>) => keep(apart(run))
+      : undefined
 
 export class Store extends Durable {
   #load: Load
@@ -2337,7 +2339,9 @@ export class Store extends Durable {
           ...options,
           clock: clockOf(this.#time),
           observing: effectsTimed,
-          ...meta ? { apart: directoryApart } : {},
+          ...meta
+            ? { apart: directoryApart((work) => this.#ctx.waitUntil?.(work)) }
+            : {},
           report: (error, { phase, plugin }) =>
             defect(error, { request: `${plugin} ${phase}`, store: name }),
           ...(own ? {} : {
