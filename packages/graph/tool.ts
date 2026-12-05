@@ -5,7 +5,7 @@ import type { Actor, Bundle, Comp, Eid } from './bundle.ts'
 import type { Tool } from './plugin.ts'
 import { type NamedTool, toolName } from './tool_meta.ts'
 export { type NamedTool, offered, type ToolId, toolName } from './tool_meta.ts'
-import { unnamed } from '@yaks/id'
+import { BARE, human, parse, prefixOf, SHORT, unnamed } from '@yaks/id'
 import { alive } from './bundle.ts'
 import { minted } from './mint.ts'
 import { Refused } from './errors.ts'
@@ -13,7 +13,7 @@ import type { ReadTx } from './storage.ts'
 import type { Vocab } from '@yaks/vocab'
 import { after, each, same } from '@yaks/fp'
 import { merged } from './gather.ts'
-import { and, eq, present, want } from '@yaks/query'
+import { and, eq, limit, or, order, present, text, want } from '@yaks/query'
 
 let part = (call: Bundle, comp: string): Comp | undefined =>
   call[comp] as Comp | undefined
@@ -164,11 +164,12 @@ export let referenced = (
               )
             }
             if (!found.length) {
-              throw new Refused(
-                kind == 'entity'
-                  ? unnamed(said, graph.vocab)
-                  : `${said} names no ${kind}`,
-              )
+              if (kind == 'entity') {
+                throw new Refused(unnamed(said, graph.vocab))
+              }
+              return after(nameless(graph, said, kind), (why) => {
+                throw new Refused(why)
+              })
             }
             out[i] = found[0].entity.eid
             return out
@@ -177,6 +178,70 @@ export let referenced = (
       )
     })
   })
+
+/**
+ * The forms a reference to `kind` takes, with its id written as an example.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { loadVocab } from '@yaks/vocab'
+ * let v = loadVocab({
+ *   $defs: { task: { component: true, kind: true, prefix: 'T' } },
+ * })
+ * equal(
+ *   namedBy(v, 'task'),
+ *   'a task is named by its id (T-12), a #… handle, its eid or its exact title',
+ * )
+ * ```
+ */
+export let namedBy = (vocab: Vocab, kind: string): string => {
+  let letter = prefixOf(vocab)(kind)
+  return `a ${kind} is named by ${
+    letter ? `its id (${letter}-12), ` : ''
+  }a #… handle, its eid or its exact title`
+}
+
+// What a name no entity of `kind` holds is refused with: an id is explained
+// by @yaks/id; a name, by the forms a reference takes, one written for this
+// kind, and the titles of that kind its words find, where the store keeps a
+// search index.
+let nameless = (
+  graph: Pick<ReadTx, 'read'> & { vocab: Vocab },
+  said: string,
+  kind: string,
+): string | Promise<string> => {
+  if (SHORT.test(said) || BARE.test(said) || parse(said)) {
+    return unnamed(said, graph.vocab)
+  }
+  let forms = `${said} names no ${kind}: ${namedBy(graph.vocab, kind)}`
+  let words = said.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  if (!words.length) return forms
+  let id = human(graph.vocab)
+  let near = (found: Bundle[]) => {
+    let named = found.flatMap((b) => {
+      let title = (b.doc as Comp | undefined)?.title
+      return typeof title == 'string'
+        ? [`${JSON.stringify(title)} (${id(b)})`]
+        : []
+    })
+    return named.length ? `${forms}; nearest: ${named.join(', ')}` : forms
+  }
+  // A store with no search index refuses words, and finds nothing by them.
+  try {
+    let found = graph.read(and(
+      or(...words.map(text)),
+      present(kind),
+      want('doc'),
+      order('search'),
+      limit(3),
+    ))
+    return found instanceof Promise
+      ? found.then(near, () => forms)
+      : near(found as Bundle[])
+  } catch {
+    return forms
+  }
+}
 
 export const namedTool = <R>(tool: Tool<R>): NamedTool<R> => ({
   ...tool,

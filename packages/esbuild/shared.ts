@@ -611,8 +611,11 @@ export let external = (
       ? `${spec}: the platform's ${name} has no such browser export; it ` +
         `exports ${served.join(', ')}. Import one of those, or deploy ` +
         `again once the platform's ${name} exports it`
-      : `${spec}: missing browser package in the platform catalog; declare ` +
-        `${name} in package.json dependencies`,
+      : `${spec}: missing browser package in the platform catalog; add ` +
+        `"${name}": ${
+          spec.startsWith('@yaks/') ? '"platform"' : '"<npm version range>"'
+        } to package.json dependencies, or map ${spec} in the import map ` +
+        'of every page that loads this script',
   )
 }
 

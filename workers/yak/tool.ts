@@ -19,6 +19,7 @@ import type { Binding } from '@yaks/platform/connected-activity'
 import { CallError } from '@yaks/tools/errors'
 import { Refused } from '@yaks/graph/errors'
 import { sha256 } from '@yaks/graph/sha256'
+import { nearest } from '@yaks/vocab'
 import { restoreDrafts } from '@yaks/platform/draft-choice'
 import {
   appList,
@@ -360,28 +361,28 @@ export let notMember = async (
   )
 }
 
-// The spaces the caller holds a seat in and the next call naming one, or,
-// holding none, how to get one.
+// The spaces the caller holds a seat in and the exact next call naming one,
+// the nearest to what they `named` or else their own, or, holding none, how
+// to get one.
 let yours = async (
   ctx: Pick<Ctx, 'dir' | 'person'>,
   seats?: Seat[],
   active = false,
+  named = '',
 ) => {
   let mine = seats ?? (ctx.person ? await ctx.dir.seats(ctx.person) : [])
-  let names = listed(
-    mine.filter(({ space }) => !active || !space.trashed)
-      .map(({ space }) => space.slug),
-  )
-  if (active && names) {
-    return `Your spaces are ${names}. Pass one as space, or call ${appList()} to see their apps.`
-  }
-  if (names) {
-    return `call ${appList()} without arguments to list all your spaces, or pass one of your space slugs as space. ` +
-      `Your spaces are ${names}.`
+  let open = mine.filter(({ space }) => !active || !space.trashed)
+  let slugs = open.map(({ space }) => space.slug)
+  if (slugs.length) {
+    let pick = nearest(named, slugs, 1)[0] ??
+      open.find((s) => s.own)?.space.slug ?? slugs.toSorted()[0]
+    return `Your spaces are ${listed(slugs)}. Retry with space: ` +
+      `${JSON.stringify(pick)}, or call ${appList()} with no arguments to ` +
+      'see every app in them.'
   }
   return mine.length
     ? `Your spaces are in the trash. Call ${appList()} to see them.`
-    : `you are a member of no space yet. Call ${appList()} to open your own space, ` +
+    : `You are a member of no space yet. Call ${appList()} to open your own space, ` +
       'sign up at ' +
       "https://yaks.app, or accept an invitation to someone's space."
 }
@@ -650,7 +651,9 @@ let ownSeat = async (
         'arguments',
         `space: name one of ${
           holding.map((s) => s.slug).join(', ')
-        } — each has an app ${app}`,
+        } — each has an app ${app}. Retry with space: ${
+          JSON.stringify(holding[0].slug)
+        } and app: ${JSON.stringify(app)}.`,
       )
     }
   }
@@ -666,7 +669,9 @@ let ownSeat = async (
       'arguments',
       `space: name one of ${owned.map((s) => s.space.slug).join(', ')} — ` +
         'you own several spaces, so a call that names no space has no one ' +
-        "space to mean. Send space: '<one of your spaces>'; naming the app " +
+        `space to mean. Send space: ${
+          JSON.stringify(owned[0].space.slug)
+        } or another of them; naming the app ` +
         'alone is enough where only one of them holds it.',
     )
   }
@@ -830,7 +835,14 @@ let named = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
   if (!SLUG.test(slug)) {
     throw refuse(
       'arguments',
-      `space: pass a space slug or eid. ${appList()} lists the spaces this connection can open.`,
+      `space: pass a space slug or eid, not ${
+        JSON.stringify(slug)
+      }. ${await yours(
+        ctx,
+        seats,
+        false,
+        slug,
+      )}`,
     )
   }
   seats ??= ctx.person ? await ctx.dir.seats(ctx.person) : []
@@ -843,7 +855,7 @@ let named = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
   }
   throw refuse(
     'missing',
-    `no space ${slug} — ${await yours(ctx, seats)}`,
+    `no space ${slug}. ${await yours(ctx, seats, false, slug)}`,
   )
 }
 

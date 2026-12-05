@@ -127,8 +127,15 @@ test('an unserved toolkit import names what the platform serves of it', () => {
   )
   equal(
     refusal('@yaks/ui'),
-    '@yaks/ui: missing browser package in the platform catalog; declare ' +
-      '@yaks/ui in package.json dependencies',
+    '@yaks/ui: missing browser package in the platform catalog; add ' +
+      '"@yaks/ui": "platform" to package.json dependencies, or map @yaks/ui ' +
+      'in the import map of every page that loads this script',
+  )
+  equal(
+    refusal('preact/hooks'),
+    'preact/hooks: missing browser package in the platform catalog; add ' +
+      '"preact": "<npm version range>" to package.json dependencies, or map ' +
+      'preact/hooks in the import map of every page that loads this script',
   )
   equal(refusal('@yaks/md/site'), 'v')
   equal(refusal('left-pad'), undefined)

@@ -6,7 +6,7 @@
 // handed one that names nothing, or it mints an entity under it.
 
 import type { Graph, NamedTool } from '@yaks/graph'
-import { referenced, takes } from '@yaks/graph/call'
+import { namedBy, referenced, takes } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { TOMBSTONE } from '@yaks/graph/bundle'
 import { validateToolInput } from '@yaks/vocab/tools'
@@ -166,7 +166,13 @@ export let resolved = async (
         throw missing(
           key,
           kind,
-          `${said[i]} names ${kind == 'entity' ? 'nothing' : `no ${kind}`}`,
+          kind == 'entity'
+            ? `${said[i]} names nothing`
+            : `${said[i]} names no ${kind}: ${
+              row && row[TOMBSTONE] == null
+                ? `it names an entity that is not a ${kind}`
+                : `nothing here has that id`
+            }; ${namedBy(graph.vocab, kind)}`,
         )
       }
     }

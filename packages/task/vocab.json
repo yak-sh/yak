@@ -129,7 +129,7 @@
         "project": {
           "type": "string",
           "ref": "project",
-          "description": "Project id or name.",
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project.",
           "short": "p"
         },
         "priority": {
@@ -139,7 +139,7 @@
         "assignee": {
           "type": "string",
           "ref": "entity",
-          "description": "Assignee id or name."
+          "description": "Assignee: a person or agent by id (U-4), #… handle, eid or exact name."
         },
         "domain": {
           "type": "string",
@@ -193,7 +193,8 @@
               },
               "project": {
                 "type": "string",
-                "ref": "project"
+                "ref": "project",
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
               },
               "priority": {
                 "type": "number"
@@ -295,7 +296,7 @@
         "task": {
           "type": "string",
           "ref": "task",
-          "description": "Task id or name."
+          "description": "Task: its id (T-12), #… handle, eid or exact title."
         },
         "status": {
           "type": "string",
@@ -335,7 +336,7 @@
             "null"
           ],
           "ref": "project",
-          "description": "Project id or name.",
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project.",
           "short": "p"
         },
         "priority": {
@@ -351,7 +352,7 @@
             "null"
           ],
           "ref": "entity",
-          "description": "Assignee id or name."
+          "description": "Assignee: a person or agent by id (U-4), #… handle, eid or exact name."
         },
         "domain": {
           "type": [
@@ -424,7 +425,8 @@
             "properties": {
               "task": {
                 "type": "string",
-                "ref": "task"
+                "ref": "task",
+                "description": "Task: its id (T-12), #… handle, eid or exact title."
               },
               "status": {
                 "type": "string",
@@ -458,7 +460,8 @@
                   "string",
                   "null"
                 ],
-                "ref": "project"
+                "ref": "project",
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
               },
               "priority": {
                 "type": [
@@ -659,7 +662,7 @@
         "project": {
           "type": "string",
           "ref": "project",
-          "description": "Project id or name."
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
         },
         "priority": {
           "type": "number",
@@ -668,7 +671,7 @@
         "assignee": {
           "type": "string",
           "ref": "entity",
-          "description": "Assignee id or name."
+          "description": "Assignee: a person or agent by id (U-4), #… handle, eid or exact name."
         },
         "domain": {
           "type": "string",
@@ -699,7 +702,7 @@
         "decision": {
           "type": "string",
           "ref": "decision",
-          "description": "Decision task id or name."
+          "description": "Decision task: its id (T-12), #… handle, eid or exact title."
         },
         "choice": {
           "type": "string",
@@ -780,7 +783,7 @@
         "project": {
           "type": "string",
           "ref": "project",
-          "description": "Project id or name."
+          "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
         }
       },
       "required": [

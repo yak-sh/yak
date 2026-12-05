@@ -6,7 +6,7 @@ import {
   recentAppCalls,
   recentAppInputs,
 } from '@yaks/platform/operator-replies'
-import { Stale } from '@yaks/graph/errors'
+import { Refused, Stale } from '@yaks/graph/errors'
 import { CONTRACT_REQUEST, requestAsk } from '@yaks/platform/support-contract'
 import { requestAnswer } from '@yaks/platform/operator-record'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
@@ -3138,9 +3138,16 @@ export let operatorRequest = async (
     return Response.json(JSON.parse(String(comp(said, 'content')?.body)))
   }
   if (path == '/operator/read') {
-    let read = await operatorRead(store, held, args)
-    if (read) return Response.json(read)
+    // An id naming nothing here is answered as a missing conversation is,
+    // with the recent ones to choose from, its own words leading.
     let summary = 'That conversation is missing.'
+    try {
+      let read = await operatorRead(store, held, args)
+      if (read) return Response.json(read)
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e
+      summary = e.message
+    }
     let { tasks, conversations } = await operatorListing(store, held)
     let choices = [...tasks, ...conversations].map((r) => r.entity.eid)
     let detail = choices.length

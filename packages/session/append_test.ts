@@ -207,6 +207,8 @@ test("an entry naming no session is refused as its writer's mistake", async () =
   )
   assertEquals([status(e), e.message], [
     400,
-    "entry.session takes a session's id or name: nobody names no session",
+    "entry.session takes a session's id or name: nobody names no session: " +
+    'a session is named by its id (S-12), a #… handle, its eid or its ' +
+    'exact title',
   ])
 })

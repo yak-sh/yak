@@ -3,7 +3,7 @@
 // often it happens, and one Operator run declares it, deploys, and says so
 // beside the break on the dashboard.
 import { test, until } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { connector, fresh, meta, seed, signIn, unique } from './probe.ts'
 import { ai, type Turn } from './testing.ts'
 import type { Env } from './env.ts'
@@ -123,6 +123,13 @@ test('a break starts one Operator run that fixes the app', async () => {
       String((await agent.answer('operator_read', { space: slug })).text),
     ).tasks
     assertEquals(tasks.length, 1)
+    // A task number naming nothing is answered with the recent ones to use.
+    let unknown = await assertRejects(
+      () => agent.tool('operator_read', { space: slug, task: 'T-999999' }),
+      Error,
+      'T-999999 names nothing',
+    )
+    assertStringIncludes(unknown.message, tasks[0].entity.eid)
 
     // The app keeps what it was refused before.
     assertEquals((await write()).status, 200)

@@ -5,7 +5,7 @@
 
 import { line } from '@yaks/query'
 import { clock, test, until } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import {
   argsOf,
   type Bundle,
@@ -1189,9 +1189,13 @@ test('a write naming nothing of its kind is refused, and mints nothing', async (
       (answer.find((b) => b.refusal)!.refusal as Comp).code,
       'arguments',
     )
-    assertEquals(
+    assertStringIncludes(
       body(answer.find((b) => b.refusal)),
-      `who takes a person's id or name: ${who} names no person`,
+      `who takes a person's id or name: ${who} names no person: ${
+        who == 'c1'
+          ? 'it names an entity that is not a person;'
+          : 'a person is named by'
+      }`,
     )
   }
   assertEquals(await g.get(['ghost']), [])

@@ -1070,12 +1070,6 @@ class ElementWaitExpired extends Error {}
 let visibleElement = `
   let visible = (el) => el.getClientRects().length &&
     getComputedStyle(el).visibility === 'visible'
-`
-
-let pageElements = (textHint = '') =>
-  `(() => {
-  ${visibleElement}
-  let control = 'button, input, select, textarea, a[href], [role="button"], [role="combobox"], [role="tab"], [role="menuitem"]'
   let name = (el) => [
     el.localName,
     el.id ? '#' + CSS.escape(el.id) : '',
@@ -1083,6 +1077,30 @@ let pageElements = (textHint = '') =>
     ...el.getAttributeNames().filter(a => a.startsWith('data-'))
       .slice(0, 4).map(a => '[' + CSS.escape(a) + ']')
   ].join('').slice(0, 120)
+`
+
+// Why a matched element is hidden: the outermost box-less element holding it
+// (itself or an ancestor) and what removes its box, or its visibility.
+let hiddenElement = `
+  let hiding = (el) => {
+    if (el.getClientRects().length) {
+      return name(el) + ' (visibility: ' + getComputedStyle(el).visibility + ')'
+    }
+    let outer = el
+    while (outer.parentElement && outer.parentElement !== document.body &&
+      !outer.parentElement.getClientRects().length) outer = outer.parentElement
+    let cause = outer.hasAttribute('hidden') ? 'hidden attribute'
+      : getComputedStyle(outer).display === 'none' ? 'display: none'
+      : 'no layout box'
+    return name(el) + (outer === el ? '' : ' inside ' + name(outer)) +
+      ' (' + cause + ')'
+  }
+`
+
+let pageElements = (textHint = '') =>
+  `(() => {
+  ${visibleElement}
+  let control = 'button, input, select, textarea, a[href], [role="button"], [role="combobox"], [role="tab"], [role="menuitem"]'
   let label = (el) => (el.getAttribute('aria-label') ||
     el.getAttribute('placeholder') || el.innerText || el.getAttribute('title') || '').trim()
     .replace(/\\s+/g, ' ').slice(0, 80)
@@ -1134,6 +1152,7 @@ let textHint = (selector: string) =>
 let pageSummary = (selector: string) =>
   `(() => {
   ${visibleElement}
+  ${hiddenElement}
   let brief = (text) => (text ?? '').trim().replace(/\\s+/g, ' ').slice(0, 120)
   let wanted = ${JSON.stringify(selector)}
   let nearby = [...new Set(Array.from(wanted.matchAll(/\\[(data-[a-z0-9_-]+)/gi),
@@ -1151,7 +1170,10 @@ let pageSummary = (selector: string) =>
         ? ' The page had ' + related.length + ' element(s) with ' + nearby.join(' or ') + '.'
         : nearby.length ? ' The page had no elements with ' + nearby.join(' or ') + '.' : '')
     } else if (!Array.from(matches).some(visible)) {
-      finding = 'The selector matched ' + matches.length + ' hidden element(s).'
+      finding = 'The selector matched ' + matches.length + ' hidden element(s): ' +
+        Array.from(matches).slice(0, 3).map(hiding).join('; ') +
+        (matches.length > 3 ? '; …' : '') +
+        '. Show one first (the step that opens it), or wait for a visible element.'
     }
   } catch {
     // Puppeteer also accepts selectors beyond CSS.

@@ -1734,7 +1734,10 @@ for (let audit of [false, undefined]) {
 
 for (
   let [selector, finding] of [
-    ['[data-not-now]', 'matched 1 hidden element'],
+    [
+      '[data-not-now]',
+      'matched 1 hidden element(s): input[data-not-now] (no layout box). Show one',
+    ],
     ['button[data-reveal]', 'The page had no elements with [data-reveal].'],
     [
       '.section-top .button-row button:nth-of-type(2)',

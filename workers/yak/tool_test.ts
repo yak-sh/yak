@@ -86,7 +86,7 @@ test('a call naming no space means the app’s, the Operator’s, the person’s
       'jeff',
       'space: name one of jeff, work — you own several spaces, so a call ' +
       'that names no space has no one space to mean. Send space: ' +
-      "'<one of your spaces>'; naming the app alone is enough where only " +
+      '"jeff" or another of them; naming the app alone is enough where only ' +
       'one of them holds it.',
       'work',
       'work',
@@ -123,8 +123,8 @@ test('a space that is not there is refused with the spaces the caller has', asyn
       said(dir(spaces), 'old'),
     ]),
     [
-      'no space nottawa — call app_list() without arguments to list all your spaces, or pass one of your space slugs as space. Your spaces are nottawatownship, peterson.',
-      "no space nottawa — you are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.",
+      'no space nottawa. Your spaces are nottawatownship, peterson. Retry with space: "nottawatownship", or call app_list() with no arguments to see every app in them.',
+      "no space nottawa. You are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.",
       'this connection cannot open nottawatownship — app_list() lists the spaces it can open. Reconnect with an account or session that can open the requested space.',
       'peterson',
     ],
@@ -152,7 +152,7 @@ test('a space named by its id is the space with that id', async () => {
     )
   assertEquals(await Promise.all([seat(dir(['peterson'])), seat(dir([]))]), [
     'peterson',
-    `no space ${id} — you are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.`,
+    `no space ${id}. You are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.`,
   ])
 })
 

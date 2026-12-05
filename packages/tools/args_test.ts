@@ -228,6 +228,23 @@ test('reference arrays preserve null entries and the caller’s input', async ()
   equal(args, { group: { members: ['Ada', null] } })
 })
 
+test('a name or id naming nothing of a kind says the forms it takes', async () => {
+  let ask = await named(0)
+  for (
+    let [who, said] of [
+      [
+        'jeff/ada',
+        'jeff/ada names no person: a person is named by a #… handle, its ' +
+        'eid or its exact title',
+      ],
+      ['P-9', unnamed('P-9', vocab)],
+    ]
+  ) {
+    let error = await assertRejects(() => ask(who), CallError)
+    equal(error.message, `who takes a person's id or name: ${said}`)
+  }
+})
+
 test('a reference to a kind the store keeps none of says so, not an unknown component', async () => {
   let ask = await named(1, 'absent', false, 'project')
   await assertRejects(
