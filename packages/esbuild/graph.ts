@@ -229,6 +229,29 @@ export let twins = (path: string): string[] => {
   return (TWINS[ext] ?? []).map((twin) => stem + twin)
 }
 
+/** The file a relative import of `path` loads, as a compile finds it: the
+ * path itself, then with each of `TRIES`, then its index file; null where
+ * none is a file.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let has = (p: string) => ['lib/n.ts', 'ui/index.tsx'].includes(p)
+ * assertEquals(
+ *   ['lib/n', 'ui', 'lib/n.ts', 'lib/m'].map((p) => found(p, has)),
+ *   ['lib/n.ts', 'ui/index.tsx', 'lib/n.ts', null],
+ * )
+ * ```
+ */
+export let found = (
+  path: string,
+  has: (path: string) => boolean,
+): string | null =>
+  [
+    path,
+    ...TRIES.map((ext) => path + ext),
+    ...TRIES.map((ext) => `${path}/index${ext}`),
+  ].find(has) ?? null
+
 let candidates = (path: string) => [
   path,
   ...TRIES.map((ext) => path + ext),

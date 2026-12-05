@@ -45,6 +45,10 @@ export type Asset = {
   /** At `IMPORTS`: where the modules its server source reached are kept
    * together (./hashed.ts `serverModules`), which the next release reads. */
   server?: string
+  /** At `IMPORTS`: each path the release's scripts import that names no
+   * script but one a compile finds, with that script (./hashed.ts
+   * `Hashed.loose`), which a page's map names at its module. */
+  loose?: Record<string, string>
   /** At `IMPORTS`, for one page: its modules packed (./hashed.ts
    * `packFor`), which its scripts load in place of their own modules. */
   pack?: Pack

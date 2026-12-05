@@ -186,3 +186,12 @@ test("a package module's URL is still its own address", async () => {
   )
   equal(got['main.ts'].at, 'https://yaks.app/__m/f.png')
 })
+
+test('a module imported by a path a compile finds it at is in the pack', async () => {
+  let got = await run(['main.ts'], {
+    'main.ts': "export { n } from './lib/n'\nexport { m } from './ui'",
+    'lib/n.ts': 'export let n = 1',
+    'ui/index.ts': 'export let m = 2',
+  })
+  equal([got['main.ts'].n, got['main.ts'].m], [1, 2])
+})

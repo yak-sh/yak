@@ -333,13 +333,20 @@ let imported = (
   }
   // A release of compiled modules: each at its own path, named, and every
   // bare specifier its modules import at its package's module.
+  let moduleAt = (path: string) =>
+    packedAt(mount, path, assets) ??
+      `${mount}${encoded(path)}?v=${assets[path].module}`
   for (let [path, asset] of Object.entries(assets)) {
     if (path == IMPORTS) Object.assign(imports, asset.imports)
     else if (asset.module) {
       modules = true
-      imports[`${mount}${encoded(path)}`] = packedAt(mount, path, assets) ??
-        `${mount}${encoded(path)}?v=${asset.module}`
+      imports[`${mount}${encoded(path)}`] = moduleAt(path)
     }
+  }
+  // And each path its scripts import that a compile finds a script at, at
+  // that script's module.
+  for (let [path, at] of Object.entries(assets[IMPORTS]?.loose ?? {})) {
+    if (assets[at]?.module) imports[`${mount}${encoded(path)}`] = moduleAt(at)
   }
   // A pack's files import each other as written, from the app's root.
   for (let [file, name] of Object.entries(assets[IMPORTS]?.pack?.files ?? {})) {

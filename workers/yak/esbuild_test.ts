@@ -1692,6 +1692,30 @@ test('a hashed script imports JSON as JSON and leaves its stylesheet to the page
   )
 })
 
+test('a hashed page loads a script imported with no extension where its bundle found it', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts': "import { n } from './lib/n'\nimport { m } from './ui'\n" +
+      'let k: number = n + m',
+    'lib/n.ts': 'export let n: number = 1',
+    'ui/index.ts': 'export let m: number = 2',
+  })
+  await s.tool('app_deploy')
+  let page = await (await s.response('')).text()
+  let map = JSON.parse(
+    /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+  ).imports
+  assertEquals(map['/cookbook/lib/n'], map['/cookbook/lib/n.ts'])
+  assertEquals(map['/cookbook/ui'], map['/cookbook/ui/index.ts'])
+  assertStringIncludes(
+    page,
+    `<link rel="modulepreload" href="${map['/cookbook/lib/n.ts']}">`,
+  )
+})
+
 test('a module worker a hashed page starts imports its modules as linked', async () => {
   await using s = await scenario(compiles, true, {
     HASHED_MODULES_SPACES: 'ada',

@@ -626,6 +626,7 @@ export let hashedRelease = async (
         basis: prior[IMPORTS]?.basis ?? '',
         graph: prior[IMPORTS]?.graph ?? {},
         linking: prior[IMPORTS]?.linking,
+        loose: prior[IMPORTS]?.loose,
       },
     )
     if (made?.lock) await blobs.put(prefix + LOCK, encode(made.lock))

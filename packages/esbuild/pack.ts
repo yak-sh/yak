@@ -18,6 +18,7 @@
 // `import.meta` beyond its URL, is not packed: its page keeps its modules.
 import { parse } from 'es-module-lexer/js'
 import { bundle, Stopped } from './bundle.ts'
+import { found } from './graph.ts'
 import { moved, urlOf } from './platform.ts'
 import { said } from './said.ts'
 
@@ -123,8 +124,10 @@ let reached = (
         if (!addresses.has(path) && !ADDRESSED.test(js.slice(s, e))) {
           throw new Unpackable(`${path} imports a module it computes`)
         }
-      } else if (RELATIVE.test(spec)) next.push(at(path, spec).path)
-      else if (Object.hasOwn(imports, spec)) {
+      } else if (RELATIVE.test(spec)) {
+        let to = at(path, spec).path
+        next.push(found(to, (p) => textOf(p) != null) ?? to)
+      } else if (Object.hasOwn(imports, spec)) {
         next.push(packageKey(imports[spec]))
       }
     }
@@ -203,7 +206,7 @@ export let packModules = async (
       external: (spec, importer) => {
         if (!RELATIVE.test(spec)) return spec
         let to = at(importer, spec)
-        if (texts.has(to.path)) return undefined
+        if (found(to.path, (p) => texts.has(p))) return undefined
         // A package's file the pack does not hold, at its own address.
         let address = addresses.get(importer)
         return address ? beside(address, spec) : `./${to.written}`

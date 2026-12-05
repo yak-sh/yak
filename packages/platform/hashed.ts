@@ -27,6 +27,7 @@ import {
   keptIn,
   type KeptPackage,
   keptPackage,
+  looseImports,
   MODULES,
   MODULES_AT,
   packageKey,
@@ -107,6 +108,10 @@ export type Hashed = {
   /** Where the compiled modules its server source reached are kept together
    * (`serverModules`), which the next release's upload reads at once. */
   server?: string
+  /** Each path from the app's root its scripts import that names no script
+   * but one a compile finds (`lib/n` for lib/n.ts, @yaks/esbuild/file
+   * `looseImports`), which the page's map names at that script's module. */
+  loose?: Record<string, string>
   /** The package-lock.json the release carries in place of its own, where
    * that pinned too little: what it pinned that its package.json still
    * allows, and the rest as the registry resolves it. */
@@ -451,10 +456,20 @@ export let hashedModules = async (
   // release kept it.
   let texts = new Map(fresh)
   let all = new Set(scripts)
+  // And each path a script imports that a compile finds a script at
+  // (`./lib/n` for lib/n.ts), which the map names: the release before's
+  // still found where it read the same script, made with `loose` beside it.
+  let loose: Record<string, string> = Object.fromEntries(
+    Object.entries(previous?.loose ?? {}).filter(([path, at]) =>
+      all.has(at) && !all.has(path)
+    ),
+  )
   let ownGraph = Object.fromEntries(
     await Promise.all(scripts.map(async (path) => {
       let was = previous?.graph?.[`./${path}`]
-      if (was && previous!.modules[path] == named.get(path)) {
+      if (
+        was && previous!.loose && previous!.modules[path] == named.get(path)
+      ) {
         return [`./${path}`, was] as const
       }
       let js = output.get(path) ?? await modules.compile(
@@ -462,12 +477,14 @@ export let hashedModules = async (
         texts.get(path) ?? (await text(path))!,
         options,
       )
+      Object.assign(loose, looseImports(path, js, all))
       return [`./${path}`, scriptLinks(path, js, all)] as const
     })),
   )
   // Each module worker its scripts start, linked, since no map reaches one.
   let linked = async (hashed: Hashed): Promise<Hashed> => ({
     ...hashed,
+    loose,
     ...made ? { lock: made } : {},
     linking: await linkWorkers(hashed, {
       source: async (path) => texts.get(path) ?? (await text(path))!,
@@ -540,7 +557,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
       module,
     }
   }
-  let { imports, subpaths, basis, graph, linking, server } = hashed
+  let { imports, subpaths, basis, graph, linking, server, loose } = hashed
   assets[IMPORTS] = {
     sha: '',
     original: '',
@@ -551,6 +568,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     graph,
     ...linking ? { linking } : {},
     ...server ? { server } : {},
+    ...loose && Object.keys(loose).length ? { loose } : {},
   }
   return assets
 }

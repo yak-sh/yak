@@ -12,6 +12,7 @@
 // yaks.app kernel) names and keeps output and compiles through a host that
 // can (its compiler Worker).
 import { parse } from 'es-module-lexer/js'
+import { found } from './graph.ts'
 
 /** What the compile makes, as a number: output kept under another is made
  * again. Raise it whenever the same source would compile to other bytes. */
@@ -25,7 +26,7 @@ export let FILE_COMPILER = 2
 /** What a pack of an app's own modules makes (./pack.ts), as a number: a
  * pack kept under another is made again. Raise it whenever the same modules
  * would pack to other bytes. */
-export let PACKER = 6
+export let PACKER = 7
 
 /** How a file compiles beyond what its path says: the package an app's JSX
  * is automatic from (`preact`, `react`), or classic `React.createElement`
@@ -323,14 +324,42 @@ export let bareMap = (
   return map
 }
 
+// Each relative import of `js`, the app's script at `path`: the path it
+// names from the app's root, and the script it loads, as a compile finds it
+// (./graph.ts `found`), or null. Static imports only where `all` is false.
+type Relative = { spec: string; to: string | null; at: string | null }
+
+let relatives = (
+  path: string,
+  js: string,
+  scripts: ReadonlySet<string>,
+  all: boolean,
+): Relative[] | null => {
+  let lexed: readonly { n?: string; d: number }[]
+  try {
+    lexed = parse(js)[0]
+  } catch {
+    return null
+  }
+  return lexed.flatMap(({ n: spec, d }): Relative[] => {
+    if (spec == null || (!all && d != -1) || d == -2) return []
+    if (!/^\.\.?\//.test(spec)) return [{ spec, to: null, at: null }]
+    let to = decodeURIComponent(
+      new URL(spec, `https://app.invalid/${path}`).pathname.slice(1),
+    )
+    return [{ spec, to, at: found(to, (p) => scripts.has(p)) }]
+  })
+}
+
 /** What the app's script at `path` imports statically, read from its
  * compiled module `js`, as a release's module graph names it: another of
- * the app's `scripts` as `./<path>` from the app's root, and a bare
- * specifier as written. The module is lexed, so an import in a comment or a
- * string names nothing; it is the compiled module, so the JSX runtime the
- * compiler writes in is named and an `import type` is gone. `import('x')`
- * loads only when it runs. An address none of the app's scripts is, or a
- * module that does not lex, names nothing.
+ * the app's `scripts` as `./<path>` from the app's root, found as a compile
+ * finds it (`./lib/n` loads lib/n.ts), and a bare specifier as written. The
+ * module is lexed, so an import in a comment or a string names nothing; it
+ * is the compiled module, so the JSX runtime the compiler writes in is named
+ * and an `import type` is gone. `import('x')` loads only when it runs. An
+ * address none of the app's scripts is, or a module that does not lex, names
+ * nothing.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -338,11 +367,12 @@ export let bareMap = (
  *   scriptLinks(
  *     'ui/main.ts',
  *     "import { a } from '../lib/a.ts'\nexport * from 'preact'\n" +
+ *       "import { b } from '../lib/b'\n" +
  *       "export let n = {}\n// import { f } from './f.ts'\n" +
  *       "let later = () => import('./late.ts')",
- *     new Set(['lib/a.ts', 'ui/f.ts', 'ui/late.ts']),
+ *     new Set(['lib/a.ts', 'lib/b.tsx', 'ui/f.ts', 'ui/late.ts']),
  *   ),
- *   ['./lib/a.ts', 'preact'],
+ *   ['./lib/a.ts', 'preact', './lib/b.tsx'],
  * )
  * ```
  */
@@ -352,25 +382,38 @@ export let scriptLinks = (
   scripts: ReadonlySet<string>,
 ): string[] => {
   let out = new Set<string>()
-  let lexed: readonly { n?: string; d: number }[]
-  try {
-    lexed = parse(js)[0]
-  } catch {
-    return []
-  }
-  for (let { n: spec, d } of lexed) {
-    if (spec == null || d != -1) continue
-    if (!/^\.\.?\//.test(spec)) {
+  for (let { spec, to, at } of relatives(path, js, scripts, false) ?? []) {
+    if (to == null) {
       if (!spec.startsWith('/') && !spec.includes(':')) out.add(spec)
-      continue
-    }
-    let to = decodeURIComponent(
-      new URL(spec, `https://app.invalid/${path}`).pathname.slice(1),
-    )
-    if (scripts.has(to)) out.add(`./${to}`)
+    } else if (at) out.add(`./${at}`)
   }
   return [...out]
 }
+
+/** Each path from the app's root that the script at `path` imports, by
+ * `import` or `import()`, naming none of the app's `scripts` but one a
+ * compile finds (./graph.ts `found`), with the script it loads: what a
+ * page's map names so the browser loads it there.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   looseImports('main.ts', "import './lib/n'\nimport('./ui')\n" +
+ *     "import './lib/n.ts'", new Set(['lib/n.ts', 'ui/index.ts'])),
+ *   { 'lib/n': 'lib/n.ts', ui: 'ui/index.ts' },
+ * )
+ * ```
+ */
+export let looseImports = (
+  path: string,
+  js: string,
+  scripts: ReadonlySet<string>,
+): Record<string, string> =>
+  Object.fromEntries(
+    (relatives(path, js, scripts, true) ?? []).flatMap(({ to, at }) =>
+      to != null && at != null && at != to ? [[to, at] as const] : []
+    ),
+  )
 
 /** Each kept module of `packages` by its address under `origin`, and what it
  * imports statically: the package's other modules by their addresses, and
