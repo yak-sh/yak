@@ -46,6 +46,7 @@ import {
 import { chatRows } from './connections.ts'
 import { reachOf } from './operator-reach.ts'
 import { caught } from './defects.ts'
+import type { File as Kept } from './operator-files.ts'
 import { reached } from './lib/hops.ts'
 import {
   builderOf,
@@ -705,8 +706,14 @@ export let operatorAnswer = async (
         connected(env, person, req)
       ).catch((e) => caught(e, { request: 'operator located' }))
     let form = new FormData()
-    let files = []
+    let files: Kept[] = []
     let snapshot: Uint8Array | undefined
+    let stamp = Date.now(), stages: string[] = []
+    let stage = (name: string) => {
+      let now = Date.now()
+      stages.push(`${name};dur=${now - stamp}`)
+      stamp = now
+    }
     for await (let part of parts(req)) {
       if (
         panel && part.name == 'page_snapshot' && part.filename &&
@@ -725,6 +732,8 @@ export let operatorAnswer = async (
       if (part.name == 'file' && part.filename) {
         let bytes = await holding({ stream: fromChunks(part.body) }, 0)
         if (bytes instanceof Uint8Array && !bytes.length) continue
+        // A file's bytes stream from the request, so it is kept before the
+        // next part is read.
         files.push(
           await (await import('./operator-channels.ts')).keepFile(
             env,
@@ -743,6 +752,7 @@ export let operatorAnswer = async (
         form.set(part.name, new TextDecoder().decode(bytes))
       }
     }
+    stage('read')
     let request = String(form.get('request') || crypto.randomUUID())
     // The app open beside the chat, which the words are about, and the page
     // of yaks.app they were written on, which its box names (operator-box.ts `Ask`).
@@ -766,6 +776,7 @@ export let operatorAnswer = async (
           snapshot,
         ),
       )
+      stage('picture')
     }
     let context = panel
       ? attached && Object.fromEntries(
@@ -782,6 +793,7 @@ export let operatorAnswer = async (
     )
     // Whichever page it is sent from, it goes to the person's conversation.
     await location
+    stage('located')
     let sent = Date.now()
     let received = await operatorDoor(env, space, who, 'receive', {
       say: String(form.get('say') ?? ''),
@@ -804,6 +816,7 @@ export let operatorAnswer = async (
       phase: 'edge intake',
       at: arrived,
       ms: sent - arrived,
+      stages: stages.join(', '),
     }, {
       phase: 'store round trip',
       at: sent,
