@@ -8774,37 +8774,35 @@ let OURS: Row[] = [
         interval: price?.interval ?? null,
       }
       // The sample a stranger reads, made from what is being published. It is
-      // staged beside the offer's own write, not after it: the two are
-      // separate stores, and in a row they were most of a publish's time
-      // (bug ff114abd). The offer stands either way: a sample that could not
-      // be made is ours to fix, and strangers find the sign-in page until it
-      // is.
+      // staged after the answer, as held work (defects.ts `background`): its
+      // first write is usually a brand-new store's cold start, which alone
+      // took 1943 ms of a 2599 ms publish (bug ff114abd), and nothing the
+      // answer says depends on it. The offer stands either way: a sample that
+      // could not be made reports to the tracker and is ours to fix, and
+      // strangers find the sign-in page until it is. A sample staged for an
+      // offer whose write then failed is harmless: a stranger is shown a
+      // sample only on a published app (visits.ts `opens`), and the next
+      // publish keeps or replaces it.
       let offered: App = {
         ...app,
         published: { name, version, at: published.at, about, price },
       }
       let by = sample ? await byCaller(ctx, who) : undefined
-      let staging =
+      background(
         (sample
-          ? sampled(ctx.env, ctx.dir, space, offered, by!)
-          : unsampled(ctx.env, ctx.dir, offered).then(() => null))
-          .catch((e) => {
+          ? sampled(ctx.env, ctx.dir, space, offered, by!).then(() => {})
+          : unsampled(ctx.env, ctx.dir, offered))
+          .catch((e) =>
             caught(e, {
               tool: 'app_publish',
               space: space.slug,
               app: app.slug,
             })
-            return undefined
-          })
-      // A sample staged for an offer whose write then failed is harmless: a
-      // stranger is shown a sample only on a published app (visits.ts
-      // `opens`), and the next publish keeps or replaces it.
-      let [, demo] = await Promise.all([
-        ctx.dir.apply({
-          entities: [{ entity: { eid: app.eid }, published }],
-        }, vouched(who)),
-        staging,
-      ])
+          ),
+      )
+      await ctx.dir.apply({
+        entities: [{ entity: { eid: app.eid }, published }],
+      }, vouched(who))
       // What the answer has to carry is whether the name moved, because that
       // is the half nobody can see: a rename strands every link and every
       // instruction holding the old one.
@@ -8844,10 +8842,6 @@ let OURS: Row[] = [
       return {
         text: `published ${name} v${version} from ${space.slug}/${app.slug}` +
           (about ? ` — ${about}` : '') + said + costs +
-          (demo === undefined
-            ? '\nits sample for people who are not members could not be ' +
-              'made; yaks.app has the error, and app_publish again retries it'
-            : '') +
           `\nits page, to open it or make a copy: ${pageAt(name, ctx.env)}` +
           (shown ? `\n${shown}` : ''),
         space,
