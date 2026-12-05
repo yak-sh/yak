@@ -104,12 +104,12 @@ export let declarationOf = (
 /** The manifest the serving version shipped, before its borrowed words were
  * assigned to their homes and independent of later editable drafts. */
 export let releasedDoc = async (
-  dir: Pick<Directory, 'deploys'>,
+  dir: Pick<Directory, 'deployAt'>,
   blobs: Objects,
   app: App,
 ): Promise<VocabDoc> => {
   if (!app.version) return {}
-  let release = (await dir.deploys(app)).find((v) => v.version == app.version)
+  let release = await dir.deployAt(app, app.version)
   if (!release) throw refuse('missing', `no v${app.version} of ${app.slug}`)
   let file = VOCABS.find((name) => release.files[name])
   if (!file) return {}

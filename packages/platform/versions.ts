@@ -354,12 +354,12 @@ export let deployedOver = <V extends Pick<Version, 'eid' | 'source'>>(
  * history, not the next number down, which after a rollback is the version
  * the person already left; an app with no recorded move falls back to the
  * number. Undefined where there is no such version. */
-export let backTo = (
-  all: Version[],
+export let backTo = <V extends Pick<Version, 'eid' | 'source' | 'version'>>(
+  all: V[],
   moves: Switch[],
   now: number,
   asked?: number,
-): Version | undefined => {
+): V | undefined => {
   if (asked != null) return all.find((v) => v.version == asked)
   let live = all.find((v) => v.version == now)
   return (live && deployedOver(all, moves, live)) ??

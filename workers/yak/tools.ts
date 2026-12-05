@@ -421,7 +421,6 @@ import {
   releaseRecord,
   TURN,
   unfenced,
-  versions,
   waiting,
 } from './versions.ts'
 import {
@@ -2699,9 +2698,7 @@ export let takenBack = async (
     if (ours == null || !was.version) continue
     let { app, who, store } = await reacquire(ctx, space, was)
     if (app?.version != ours) continue
-    let want = (await versions(ctx.dir, app)).find((v) =>
-      v.version == was.version
-    )
+    let want = await ctx.dir.deployAt(app, was.version)
     if (!want) continue
     await released(ctx, space, app, who, store!, {
       target: want,
@@ -3241,8 +3238,9 @@ export let recompileRelease = async (
     let { stale } = await import('./toolkit.ts')
     if (!await stale(ctx.env, current.source!)) return
   }
-  let live = (await versions(ctx.dir, current))
-    .find((v) => v.version == current.version)
+  let live = current.version
+    ? await ctx.dir.deployAt(current, current.version)
+    : undefined
   if (!live) {
     throw new Error(
       `${space.slug}/${app.slug} serves version ${current.version}, which ` +
@@ -7049,13 +7047,21 @@ let OURS: Row[] = [
           'this recovery can only roll back the app that broke',
         )
       }
-      let all = await versions(ctx.dir, app)
-      let live = all.find((v) => v.version == app.version)
       let asked = args.version == null ? undefined : Number(args.version)
-      // "Put it back" reads the pointer's history, which a named version
-      // needs none of.
-      let moves = asked == null && live ? await ctx.dir.switches(app) : []
-      let want = backTo(all, moves, app.version ?? 0, asked)
+      // The versions by number, as app_versions counts them, and the two this
+      // reads whole: an app keeps every deploy, and reading them all to put
+      // one back grew with the app (T-5626). "Put it back" reads the
+      // pointer's history beside them, which a named version needs none of.
+      let [all, moves] = await Promise.all([
+        ctx.dir.deployIndex(app),
+        asked == null && app.version ? ctx.dir.switches(app) : [],
+      ])
+      let picked = backTo(all, moves, app.version ?? 0, asked)
+      let wanted = [all.find((v) => v.version == app.version), picked]
+      let whole = await ctx.dir.deploysAt(
+        wanted.flatMap((v) => v ? [v.eid] : []),
+      )
+      let [live, want] = wanted.map((v) => v && whole.get(v.eid))
       if (!want && asked == null) {
         throw refuse(
           'missing',
@@ -7073,11 +7079,16 @@ let OURS: Row[] = [
           }${all.length > KEEP ? ` and ${all.length - KEEP} older` : ''}`,
         )
       }
-      // What serves now is the live version's manifest, already in hand; only
-      // an app whose live version is not on record reads its release's index.
-      let now = live
-        ? await versionSource(ctx, live)
-        : await served(r2RawObjects(ctx.env.BLOBS), app, ctx.env)
+      // What serves now is the live version's files, and only an app whose
+      // live version is not on record reads its release's index. Both sides
+      // of what changed are read beside the release, which needs neither.
+      let sides = Promise.all([
+        live
+          ? versionSource(ctx, live)
+          : served(r2RawObjects(ctx.env.BLOBS), app, ctx.env),
+        versionSource(ctx, want),
+      ])
+      sides.catch(() => {})
       let { version, said } = await released(
         ctx,
         space,
@@ -7093,11 +7104,10 @@ let OURS: Row[] = [
           `version: ${live.version}) brings it back. Saved data is ` +
           'untouched; store_restore is its way back.'
         : ''
+      let [now, then] = await sides
       return {
         text: `put ${space.slug}/${app.slug} back to v${version}, live ` +
-          `now: ${url(space, app, ctx.env)} — ${
-            whatChanged(now, await versionSource(ctx, want))
-          }` +
+          `now: ${url(space, app, ctx.env)} — ${whatChanged(now, then)}` +
           left + said,
         space,
       }

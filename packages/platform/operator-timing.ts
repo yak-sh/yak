@@ -13,8 +13,10 @@ export type Part = Omit<TurnPart, keyof Turn | 'at' | 'commit' | 'budget'> & {
 // Initial budgets from the hosted Operator baseline on Jeff's spaces.
 export let FIRST_WORD = 2200
 export let TOOL = 2000
+// A rollback is a release, as a deploy is (tools.ts `released`).
 let TOOL_BUDGETS: Readonly<Record<string, number>> = {
   app_deploy: 6000,
+  app_rollback: 6000,
   app_errors: 4000,
   app_files: 4000,
   app_preview: 12_000,

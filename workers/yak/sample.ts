@@ -96,7 +96,7 @@ export let sampled = async (
     return null
   }
   let number = app.published!.version
-  let version = (await dir.deploys(app)).find((v) => v.version == number)
+  let version = await dir.deployAt(app, number)
   if (!version) throw new Error(`published v${number} has no kept release`)
   let raw = r2RawObjects(env.BLOBS)
   let files = version.source
