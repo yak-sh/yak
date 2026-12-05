@@ -8765,26 +8765,28 @@ let OURS: Row[] = [
         let no = refusedPrice(space, (await payments(ctx.env)).name, ctx.env)
         if (no) throw no
       }
-      await ctx.dir.apply({
-        entities: [{
-          entity: { eid: app.eid },
-          published: {
-            name,
-            version,
-            at: new Date().toISOString(),
-            about,
-            price_cents: price?.cents ?? null,
-            interval: price?.interval ?? null,
-          },
-        }],
-      }, vouched(who))
-      // The sample a stranger reads, made from what was just published. The
-      // offer stands either way: a sample that could not be made is ours to
-      // fix, and strangers find the sign-in page until it is.
-      let offered = (await ctx.dir.app(space, app.slug))!
-      let demo =
-        await (sample
-          ? sampled(ctx.env, ctx.dir, space, offered, await byCaller(ctx, who))
+      let published = {
+        name,
+        version,
+        at: new Date().toISOString(),
+        about,
+        price_cents: price?.cents ?? null,
+        interval: price?.interval ?? null,
+      }
+      // The sample a stranger reads, made from what is being published. It is
+      // staged beside the offer's own write, not after it: the two are
+      // separate stores, and in a row they were most of a publish's time
+      // (bug ff114abd). The offer stands either way: a sample that could not
+      // be made is ours to fix, and strangers find the sign-in page until it
+      // is.
+      let offered: App = {
+        ...app,
+        published: { name, version, at: published.at, about, price },
+      }
+      let by = sample ? await byCaller(ctx, who) : undefined
+      let staging =
+        (sample
+          ? sampled(ctx.env, ctx.dir, space, offered, by!)
           : unsampled(ctx.env, ctx.dir, offered).then(() => null))
           .catch((e) => {
             caught(e, {
@@ -8794,6 +8796,15 @@ let OURS: Row[] = [
             })
             return undefined
           })
+      // A sample staged for an offer whose write then failed is harmless: a
+      // stranger is shown a sample only on a published app (visits.ts
+      // `opens`), and the next publish keeps or replaces it.
+      let [, demo] = await Promise.all([
+        ctx.dir.apply({
+          entities: [{ entity: { eid: app.eid }, published }],
+        }, vouched(who)),
+        staging,
+      ])
       // What the answer has to carry is whether the name moved, because that
       // is the half nobody can see: a rename strands every link and every
       // instruction holding the old one.
