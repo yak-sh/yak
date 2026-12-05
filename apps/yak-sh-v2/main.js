@@ -68,8 +68,8 @@ let groups = new Map(
   ),
 )
 
-let packages
-let pkgs = () => packages ??= fetch('packages.json').then((r) => r.json())
+let workspace
+let pkgs = () => workspace ??= fetch('packages.json').then((r) => r.json())
 
 let map = async (figure, open) => draw(figure, await pkgs(), { groups, open })
 
