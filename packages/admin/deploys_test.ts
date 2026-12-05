@@ -2,6 +2,8 @@
 // commits, where a data boundary is, and which version a rollback may land on.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
+import { Interrupted } from '@yaks/tools/errors'
+import { GatewayUnavailable } from './gateway.ts'
 import { Refused } from './refusal.ts'
 import {
   boundaries,
@@ -12,6 +14,7 @@ import {
   type Deploy,
   type Deployment,
   deploymentLists,
+  deploymentReport,
   deploysIn,
   marksIn,
   rollbackTarget,
@@ -437,4 +440,33 @@ test('a gateway serving an old kernel is distinguished from a newer promotion', 
   assert(/v1\s+served\s+—/.test(report))
   assert(/v2\s+—\s+100%/.test(report))
   assert(!/v2\s+served/.test(table([deploy(2, [], { live: 100 })])))
+})
+
+test('an unreachable gateway does not discard promotion history or claim what serves', async () => {
+  let rows = [deploy(2, [], { live: 100 }), deploy(1, [])]
+  let outage = new GatewayUnavailable(Error('connection timed out'))
+  let reported: Error[] = []
+  let result = await deploymentReport(
+    Promise.resolve(rows),
+    Promise.reject(outage),
+    (error) => {
+      reported.push(error)
+      return Promise.reject(Error('tracker unavailable'))
+    },
+  )
+  assert(result.includes('Gateway not observed (unreachable)'))
+  assert(/v2\s+—\s+100%/.test(result))
+  assert(!/v[12]\s+served/.test(result))
+  assertEquals(reported, [outage])
+})
+
+test('an interrupted deploy listing does not return a partial report', async () => {
+  await assertRejects(
+    () =>
+      deploymentReport(
+        Promise.resolve([deploy(2, [], { live: 100 })]),
+        Promise.reject(new Interrupted('the gateway read was interrupted')),
+      ),
+    Interrupted,
+  )
 })

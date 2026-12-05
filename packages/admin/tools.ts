@@ -88,7 +88,13 @@ import {
 import { documentAt, mockupAt } from './browse-files.ts'
 import { visit } from './browse.ts'
 import { frameAt, type Timing } from '@yaks/platform/browser-visit'
-import { deploys, git, type Login, rollback, table } from './deploys.ts'
+import {
+  deploymentReport,
+  deploys,
+  git,
+  type Login,
+  rollback,
+} from './deploys.ts'
 import type { Copying } from './copy.ts'
 import { copyThread } from './copy_thread.ts'
 import { gateway } from './gateway.ts'
@@ -1279,11 +1285,17 @@ export let runs = (
 
     admin_deploys: verb(async (call) => {
       let login = await cloudflare(argsOf(call))
-      let [rows, observed] = await Promise.all([
+      let report = await deploymentReport(
         deploys(checkout, host.stopping, login),
         gateway(host.stopping, host.fetch),
-      ])
-      return [said(call, table(rows, observed))]
+        (error) =>
+          host.report?.(error, {
+            actor: call.$actor ?? undefined,
+            during: { entity: call.entity.eid, kind: 'call' },
+            tags: { tool: 'admin_deploys' },
+          }),
+      )
+      return [said(call, report)]
     }),
 
     admin_errors: verb(async (call, vault, _keep, graph) => {

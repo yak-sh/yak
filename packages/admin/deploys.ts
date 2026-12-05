@@ -15,7 +15,7 @@ import {
 import { type Deployment as Cloudflare, shaIn } from '@yaks/cloudflare/deployed'
 import { Refused } from './refusal.ts'
 import { output } from './subprocess.ts'
-import type { Gateway } from './gateway.ts'
+import { type Gateway, GatewayUnavailable } from './gateway.ts'
 
 // One git run in `cwd`, answered as it came — the runner @yaks/git lands with.
 // A run cut off by shutdown is no answer from git, so it is thrown as it came.
@@ -293,14 +293,22 @@ export let boundaries = (
   return out
 }
 
-export let table = (rows: Deploy[], observed?: Gateway): string => {
+export let table = (
+  rows: Deploy[],
+  observation?: Gateway | GatewayUnavailable,
+): string => {
+  let observed = observation instanceof GatewayUnavailable
+    ? undefined
+    : observation
   let first = Math.min(
     ...rows.filter((r) => r.first).map((r) => Date.parse(r.first!)),
   )
   let lines = [
     observed
       ? `Gateway observed ${observed.at}: kernel ${observed.kernel}, front ${observed.front}`
-      : 'Gateway not observed; promotion records alone do not establish what serves.',
+      : `Gateway not observed${
+        observation instanceof GatewayUnavailable ? ' (unreachable)' : ''
+      }; promotion records alone do not establish what serves.`,
     'VERSION                               GATEWAY  PROMOTED  FIRST PROMOTED            COMMIT    SUBJECT',
   ]
   if (observed && !rows.some((r) => r.id == observed.kernel && r.live > 0)) {
@@ -332,6 +340,26 @@ export let table = (rows: Deploy[], observed?: Gateway): string => {
     'Boundaries assume served migrations ran; main’s migration history also prevents older data rollbacks.',
   )
   return lines.join('\n')
+}
+
+/** Keep promotion history when the gateway is unreachable, without claiming
+ * which version is served. Shutdown and invalid responses still fail the read. */
+export let deploymentReport = async (
+  history: Promise<Deploy[]>,
+  observation: Promise<Gateway>,
+  report?: (error: GatewayUnavailable) => void | Promise<void>,
+): Promise<string> => {
+  let [rows, observed] = await Promise.all([
+    history,
+    observation.catch(async (error: unknown) => {
+      if (!(error instanceof GatewayUnavailable)) throw error
+      try {
+        await report?.(error)
+      } catch { /* a reporting failure must not discard promotion history */ }
+      return error
+    }),
+  ])
+  return table(rows, observed)
 }
 
 type Output = StepResult & { stdout: string }
