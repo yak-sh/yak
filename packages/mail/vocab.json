@@ -101,7 +101,8 @@
         "address": {
           "$id": "urn:uuid:5d5f9bd6-6b15-400f-8c26-76d5c88148ba",
           "type": "string",
-          "description": "the address itself, canonical (see canon)"
+          "description": "the address itself, canonical (see canon)",
+          "index": true
         }
       }
     },
