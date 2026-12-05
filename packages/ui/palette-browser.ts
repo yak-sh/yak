@@ -2,6 +2,7 @@
 import css from './Overlay.css' with { type: 'text' }
 import { openOverlay } from './overlays.ts'
 import { place } from './placement.ts'
+import { resizes } from './resizes.ts'
 
 /** Open a palette below its trigger, with native light dismissal and a
  * single Escape even while the search field has focus. */
@@ -25,9 +26,9 @@ export let openPalette = (
   panel.showPopover()
   let put = () => place(panel, anchor.getBoundingClientRect(), 'below')
   put()
-  let observer = new ResizeObserver(put)
-  observer.observe(panel)
   let view = doc.defaultView
+  let observer = resizes(view ?? globalThis, put)
+  observer.observe(panel)
   view?.addEventListener('resize', put)
   view?.addEventListener('scroll', put, true)
 

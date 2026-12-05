@@ -2939,9 +2939,20 @@ boxed = given && mountAsk({
 })
 if (selection) field.setSelectionRange(...selection)
 let sticky = askRoot?.querySelector('.Talk_Box')
-let foot = sticky && window.ResizeObserver && new ResizeObserver(() => askRoot.closest('[data-talk-view]').style.setProperty('--transcript-foot', sticky.offsetHeight + 'px'))
+// Written in the next frame, never in the observer's callback: the foot it
+// sets can move the box it watches, and the browser reports that loop.
+let footing = null
+let foot = sticky && window.ResizeObserver && new ResizeObserver(() => {
+  footing ??= requestAnimationFrame(() => {
+    footing = null
+    askRoot.closest('[data-talk-view]')?.style.setProperty('--transcript-foot', sticky.offsetHeight + 'px')
+  })
+})
 foot?.observe(sticky)
-signal.addEventListener('abort', () => foot?.disconnect(), { once: true })
+signal.addEventListener('abort', () => {
+  foot?.disconnect()
+  if (footing != null) cancelAnimationFrame(footing)
+}, { once: true })
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
   boxed?.about(e.detail)
   selectedApp = e.detail.app

@@ -36,6 +36,7 @@ import { type Clock, system } from '@yaks/fp'
 import { openOverlay } from './overlays.ts'
 
 import { type Align, place, placeAt } from './placement.ts'
+import { resizes } from './resizes.ts'
 export { type Align, place, placeAt } from './placement.ts'
 
 let moved = 'yak-float-move'
@@ -51,7 +52,7 @@ export let usePlaceAt = (
     if (!el || !at || typeof ResizeObserver != 'function') return
     let put = () => placeAt(el, at.x, at.y, at.align)
     put()
-    let ro = new ResizeObserver(put)
+    let ro = resizes(el.ownerDocument.defaultView ?? globalThis, put)
     ro.observe(el)
     return () => ro.disconnect()
   }, [at])
@@ -111,7 +112,7 @@ export let Float: FunctionComponent<FloatProps> = (
     let visible = el.ownerDocument.defaultView?.visualViewport
     layer.appendChild(el)
     let follow = () => put(el)
-    let ro = new ResizeObserver(follow)
+    let ro = resizes(el.ownerDocument.defaultView ?? globalThis, follow)
     ro.observe(el)
     if (trigger) ro.observe(trigger)
     parent?.addEventListener(moved, follow)

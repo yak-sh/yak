@@ -1,6 +1,7 @@
 /** Anchoring and dismissal for native details menus. @module */
 import { overlays } from './overlays.ts'
 import { place } from './placement.ts'
+import { resizes } from './resizes.ts'
 
 /** Follow menus rendered on the page and those drawn into it later. */
 export let foldMenus = (doc: Document): void => {
@@ -28,7 +29,7 @@ export let foldMenus = (doc: Document): void => {
     place(panel, trigger.getBoundingClientRect(), 'below')
   }
   let observer = typeof view?.ResizeObserver == 'function'
-    ? new view.ResizeObserver(position)
+    ? resizes(view, position)
     : undefined
   let toggle = (fold: HTMLDetailsElement) => {
     if (active?.fold == fold) return position()
