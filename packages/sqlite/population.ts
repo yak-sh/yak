@@ -519,6 +519,12 @@ export let census = (driver: Driver): Census => ({
   numbered: (comp) => {
     let at = counted(driver)
     if (!kept(driver)) return
+    // Without a number in the vocabulary the entity table keeps no
+    // (archetype, num) index, and the probe would read every holder of
+    // `comp` to learn none is numbered: 169,571 VM steps for the 33,907
+    // aliases of jeff/youtube-archive on each read after a write. Unknown
+    // costs nothing.
+    if (driver.stored?.v && !driver.stored.v.prop('entity', 'num')) return
     if (!at.numbered.has(comp)) at.numbered.set(comp, numbering(driver, comp))
     return at.numbered.get(comp)
   },

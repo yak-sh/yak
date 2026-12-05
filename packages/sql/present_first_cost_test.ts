@@ -68,3 +68,24 @@ test('a count whose filter folds to false answers zero', async () => {
   equal(store.rows('.alias.name !key&.count'), [{ value: '', n: 0 }])
   equal(store.rows('.alias.name !key .limit=3'), [])
 })
+
+// A store whose vocabulary has no entity number keeps no (archetype, num)
+// index, so the census never asks whether an alias holder is numbered: the
+// probe read every alias on the first read after each write, 169,571 VM steps
+// in jeff/youtube-archive.
+test('the first page after a write reads no alias holder for its number', async () => {
+  let meter = stepping()
+  let store = storage(meter.driver, vocab, { counts: 'eager' })
+  let g = graph({ storage: store, vocab, plugins: [archetypes()] })
+  await g.install()
+  await g.apply(Array.from({ length: N }, (_, i) => ({
+    entity: { eid: `nameless${i}` },
+    alias: {},
+  })))
+  store.rows('.alias.name !key .limit=3')
+  await g.apply([{ entity: { eid: 'later' }, alias: {} }])
+  let start = meter.steps()
+  equal(store.rows('.alias.name !key .limit=3'), [])
+  let steps = meter.steps() - start
+  ok(steps < N, `${steps} VM steps`)
+})
