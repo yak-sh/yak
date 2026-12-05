@@ -26,7 +26,8 @@
 // for the walk that plans a compile, and for code mode's scripts.
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
-import type { Assets } from '@yaks/platform/fingerprint'
+import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
+import { assetsIn } from './release.ts'
 import { keptPack, packKey, pagePacks, Unpacked } from '@yaks/platform/packs'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import { resolved } from '@yaks/esbuild/resolve'
@@ -41,6 +42,7 @@ import {
   packFor,
   type Packing,
   type Pinned,
+  scriptsIn,
   serverModules as uploaded,
   subpathsOf,
 } from '@yaks/platform/hashed'
@@ -566,6 +568,74 @@ export let hashedModules = (
   read: (path: string) => Promise<string | null>,
   previous: Hashed | null = null,
 ): Promise<Hashed | null> => hashed(compiling(env), files, read, previous)
+
+/** A release's scripts as modules of their own and its server source
+ * (`main`, where it has one) as the upload that links them (D-499), made of
+ * the files `blobs` holds under `prefix`, each listed in `manifest`, beside
+ * what the release before (`before`, its source) made. The lock the modules
+ * were made of goes into the release where its own pinned too little. Null
+ * where they cannot be made so, and the bundle compile makes the release. */
+export let hashedRelease = async (
+  env: Env,
+  blobs: Objects,
+  prefix: string,
+  manifest: () => Files,
+  main: string | null,
+  before: string | null | undefined,
+  time: <T>(stage: string, work: () => Promise<T>) => Promise<T> = (
+    _,
+    work,
+  ) => work(),
+): Promise<
+  { hashed: Hashed; worker?: NonNullable<Compiled['worker']> } | null
+> => {
+  let bytesAt = (path: string) => blobs.read(prefix + path)
+  let prior: Assets = {}
+  let hashed = await time('modules', async () => {
+    // What the release before made modules of, which a release of no
+    // script never reads.
+    prior = before && scriptsIn(manifest()).length
+      ? await assetsIn(blobs, before).catch(() => ({} as Assets))
+      : {}
+    let made = await hashedModules(
+      env,
+      manifest(),
+      async (path) => {
+        let bytes = await bytesAt(path)
+        return bytes && decode(bytes)
+      },
+      {
+        modules: Object.fromEntries(
+          Object.entries(prior).flatMap(([path, a]) =>
+            a.module ? [[path, a.module]] : []
+          ),
+        ),
+        imports: prior[IMPORTS]?.imports ?? {},
+        subpaths: prior[IMPORTS]?.subpaths ?? [],
+        basis: prior[IMPORTS]?.basis ?? '',
+        graph: prior[IMPORTS]?.graph ?? {},
+        linking: prior[IMPORTS]?.linking,
+      },
+    )
+    if (made?.lock) await blobs.put(prefix + LOCK, encode(made.lock))
+    return made
+  })
+  if (!hashed) return null
+  if (!main) return { hashed }
+  let server = await time('server', () =>
+    serverModules(
+      env,
+      hashed,
+      main,
+      manifest(),
+      bytesAt,
+      prior[IMPORTS]?.server,
+    ))
+  if (server === null) return null
+  return server
+    ? { hashed: { ...hashed, server: server.server }, worker: server.worker }
+    : { hashed }
+}
 
 /** TypeScript and JSX read as JavaScript by yak-esbuild, over the binding.
  * sucrase is in that Worker's upload rather than this one's, where every

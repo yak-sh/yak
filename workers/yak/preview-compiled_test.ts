@@ -77,3 +77,21 @@ test('a deploy releases the lock its preview installed over the last release’s
   await a.deploy()
   equal(a.asked, [['main.ts'], ['main.ts']])
 })
+
+test('a space releasing modules previews its draft as modules, asking the compiler nothing', async () => {
+  let asked: unknown[] = []
+  let k = await fresh({
+    HASHED_MODULES_SPACES: '*',
+    ESBUILD: compiler(async (req) => {
+      asked.push(await req.json())
+      return new Response('no compile', { status: 500 })
+    }),
+  })
+  let agent = connector(k, k.owner.cookie)
+  let at = { space: k.owner.name, app: 'built' }
+  await agent.tool('app_new', { space: at.space, slug: at.app, title: 'Built' })
+  await agent.tool('app_files', { ...at, files: PAGE })
+  await agent.answer('app_preview', { ...at, screenshot: false })
+  await agent.tool('app_deploy', at)
+  equal(asked, [])
+})

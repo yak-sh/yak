@@ -75,13 +75,10 @@ import { type Config, sourceOf } from './wrangler_app.ts'
 import {
   type Compiled,
   compiled,
-  hashedModules,
+  hashedRelease,
   hashing,
   leftover,
-  serverModules,
 } from './esbuild.ts'
-import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
-import { scriptsIn } from '@yaks/platform/hashed'
 import { bindingLines, bindings, boundOf } from './bindings.ts'
 import {
   bodyOf,
@@ -1879,68 +1876,29 @@ let published = async (
   // A space trying modules of their own (D-499) releases each script as one,
   // and packages from /__m/, without the compiler's container, when its lock
   // pins every package it names.
-  let uploadedBefore: string | undefined
-  let hashed = kept || !hashing(ctx.env, space)
-    ? null
-    : await c.time('modules', async () => {
-      let decode = (bytes: Uint8Array | null) =>
-        bytes && new TextDecoder().decode(bytes)
-      // A draft carries no lock, which the compile kept in the release it
-      // made: the serving release's goes on in this one. A push's files
-      // carry it already (`pinnedGit`).
-      // What the serving release made modules of, which a release of no
-      // script never reads.
-      let [before, lock] = await Promise.all([
-        standing.source && scriptsIn(files.manifest()).length
-          ? assetsIn(blobs, standing.source).catch(() => ({} as Assets))
-          : {} as Assets,
-        !files.manifest()[LOCK] && standing.source && !deferred
-          ? blobs.read(`${standing.source}/${LOCK}`)
-          : null,
-      ])
-      if (lock) await blobs.put(prefix + LOCK, lock)
-      uploadedBefore = before[IMPORTS]?.server
-      let made = await hashedModules(
-        ctx.env,
-        files.manifest(),
-        async (path) => decode(await bytesAt(path)),
-        {
-          modules: Object.fromEntries(
-            Object.entries(before).flatMap(([path, a]) =>
-              a.module ? [[path, a.module]] : []
-            ),
-          ),
-          imports: before[IMPORTS]?.imports ?? {},
-          subpaths: before[IMPORTS]?.subpaths ?? [],
-          basis: before[IMPORTS]?.basis ?? '',
-          graph: before[IMPORTS]?.graph ?? {},
-          linking: before[IMPORTS]?.linking,
-        },
-      )
-      // A lock pinning too little is the one the modules were made of now.
-      if (made?.lock) {
-        await blobs.put(prefix + LOCK, new TextEncoder().encode(made.lock))
-      }
-      return made
-    })
-  // Its server source, compiled file by file from the same modules and
-  // uploaded linked by name, or by the container when it cannot be.
-  let server = hashed && scripted
-    ? await c.time('server', () =>
-      serverModules(
-        ctx.env,
-        hashed!,
-        main,
-        files.manifest(),
-        bytesAt,
-        uploadedBefore,
-      ))
-    : undefined
-  if (server === null) hashed = null
-  else if (server && hashed) hashed = { ...hashed, server: server.server }
+  // A draft carries no lock, which the compile kept in the release it made:
+  // the serving release's goes on in this one. A push's files carry it
+  // already (`pinnedGit`).
+  let modular = !kept && hashing(ctx.env, space)
+  if (modular && !files.manifest()[LOCK] && standing.source && !deferred) {
+    let lock = await blobs.read(`${standing.source}/${LOCK}`)
+    if (lock) await blobs.put(prefix + LOCK, lock)
+  }
+  let modules = modular
+    ? await hashedRelease(
+      ctx.env,
+      blobs,
+      prefix,
+      files.manifest,
+      scripted ? main : null,
+      standing.source,
+      (stage, work) => c.time(stage, work),
+    )
+    : null
+  let hashed = modules?.hashed ?? null
   // Compile in the private release candidate. A failure leaves serving alone.
-  let made: Compiled = kept || hashed
-    ? { lines: [], ...server ? { worker: server.worker } : {} }
+  let made: Compiled = kept || modules
+    ? { lines: [], ...modules?.worker ? { worker: modules.worker } : {} }
     : await c.time(
       'compile',
       () =>

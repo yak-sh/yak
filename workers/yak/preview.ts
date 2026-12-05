@@ -63,7 +63,13 @@ import { WAITED } from '@yaks/platform/operator-timing'
 import { firstPreview, toolDraft } from '@yaks/platform/draft-choice'
 import { mode, reads, writes } from '@yaks/member'
 import { ours } from './asking.ts'
-import { compiled, pageInputs } from './esbuild.ts'
+import {
+  type Compiled,
+  compiled,
+  hashedRelease,
+  hashing,
+  pageInputs,
+} from './esbuild.ts'
 import { configured } from './deploy_worker.ts'
 import { baseOf } from '@yaks/platform/woven'
 import {
@@ -502,18 +508,34 @@ let built = async (
   let keys = Object.keys(start)
   inputs?.('preview_inputs')
   ctx.doing?.('the draft is building its preview files')
-  let made = await previewStage(ctx, 'preview_compile', () =>
-    compiled(
-      ctx,
-      space,
-      { ...app, source },
-      parsed.config,
-      keys,
-      files.files,
-      files.manifest,
-    ))
-  let carrying = ctx.clock?.since()
   let main = sourceOf(parsed.config, (path) => keys.includes(path))
+  // A space whose releases are modules of their own previews its drafts as
+  // they will release (D-499), beside the preview before; the bundle compile
+  // makes what cannot be.
+  let hashed = hashing(ctx.env, space)
+    ? await previewStage(ctx, 'preview_modules', () =>
+      hashedRelease(
+        ctx.env,
+        files.files,
+        `${source}/`,
+        files.manifest,
+        keys.includes(main) ? main : null,
+        previous ?? app.source,
+      ))
+    : null
+  let made: Compiled = hashed
+    ? { lines: [], ...hashed.worker ? { worker: hashed.worker } : {} }
+    : await previewStage(ctx, 'preview_compile', () =>
+      compiled(
+        ctx,
+        space,
+        { ...app, source },
+        parsed.config,
+        keys,
+        files.files,
+        files.manifest,
+      ))
+  let carrying = ctx.clock?.since()
   let modules = made.worker?.modules ??
     (keys.includes(main) ? await carried(read, main) : null)
   let config = { ...parsed.config, main: made.worker?.main ?? main }
@@ -537,7 +559,7 @@ let built = async (
   await previewStage(
     ctx,
     'preview_publish_files',
-    () => files.finish({}, null, { [RECORD]: text }),
+    () => files.finish({}, null, { [RECORD]: text }, hashed?.hashed),
   )
   return record
 }
