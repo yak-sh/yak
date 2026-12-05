@@ -5,6 +5,7 @@ import { knownRoles, roleGrants } from '@yaks/platform/app-roles'
 import { appRoleRows } from './directory.ts'
 import { appVocab } from './vocab.ts'
 import { DOMAIN_RENEWAL } from '@yaks/platform/plans'
+import { RAN } from '@yaks/platform/operator-timing'
 import { managedBrowserTools } from './managed-browser-tools.ts'
 import { transferTool } from './app-transfer.ts'
 import { FRIEND, friendTools, recipientOf } from './friends.ts'
@@ -4461,11 +4462,10 @@ let SANDBOX: Row[] = machineDeclared().map((t) => {
           )
           if (!file) {
             if (shell) await ctx.beforeEffect?.()
-            return await machineTools(workspace, {
-              cwd: () => CWD,
-              call: ctx.call,
-            })
-              .find((m) => m.name == t.name)!.run(args)
+            let run = async () =>
+              await machineTools(workspace, { cwd: () => CWD, call: ctx.call })
+                .find((m) => m.name == t.name)!.run(args)
+            return await (shell && ctx.clock ? ctx.clock.time(RAN, run) : run())
           }
           await provider.put(ref, file)
           return `wrote ${file.path}`

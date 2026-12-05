@@ -66,6 +66,12 @@ export let WOKE = 'wake'
  * to about 900 MB of its own files wakes inside it. */
 export let WAKE = 45_000
 
+/** The stage sandbox_shell reports for the time the command it was given ran
+ * in the container: how long that takes is the command's own doing, up to
+ * the timeout it was asked for, so the tool's budget leaves it out and holds
+ * only what yaks.app spent around it. */
+export let RAN = 'command'
+
 let stageOf = (stages = '', name: string): number => {
   let entry = stages.split(/,\s*/).find((e) => e.startsWith(`${name};`))
   return Math.round(Number(/;dur=([\d.]+)/.exec(entry ?? '')?.[1] ?? 0))
@@ -90,6 +96,7 @@ export let turnRows = (
   let called = stageOf(part.stages, CALLED)
   let browsed = stageOf(part.stages, BROWSED)
   let woke = stageOf(part.stages, WOKE)
+  let ran = stageOf(part.stages, RAN)
   let ms = Math.round(part.ms)
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   // One step can serve several turns and is recorded in each: keyed by the
@@ -129,16 +136,17 @@ export let turnRows = (
       },
     })
   let asides = Object.fromEntries(
-    Object.entries({ waited, called, browsed, woke }).filter(([, n]) => n),
+    Object.entries({ waited, called, browsed, woke, ran }).filter(([, n]) => n),
   )
   let said = [
     waited && `${waited} ms of waits it was asked for`,
     called && `${called} ms in the tools it called`,
     browsed && `${browsed} ms driving its browser`,
     woke && `${woke} ms waking its sandbox`,
+    ran && `${ran} ms running its command`,
   ].filter(Boolean)
   let beside = said.length ? `, beside ${said.join(' and ')}` : ''
-  let own = ms - waited - called - browsed - woke
+  let own = ms - waited - called - browsed - woke - ran
   return [
     row,
     ...budget != null && own > budget
