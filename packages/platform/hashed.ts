@@ -113,10 +113,12 @@ export let compiledModules = (
   files: Parameters<typeof compiledFiles>[0],
   options: FileOptions = {},
   known?: ReadonlySet<string>,
+  output?: Map<string, string>,
 ): Promise<Map<string, string>> =>
   compiledFiles(files, keptIn(modules.store, APP_MODULES), modules.compile, {
     known,
     options,
+    output,
   })
 
 /** A package version's entries, specifier to module file under
@@ -277,6 +279,8 @@ export let hashedModules = async (
   let keeping = standing ? null : keep()
   keeping?.catch(() => {})
   let known = new Set(Object.values(previous?.modules ?? {}))
+  let options = { jsxImportSource: setup.jsxImportSource }
+  let output = new Map<string, string>()
   let named = await compiledModules(
     modules,
     scripts.map((path) => ({
@@ -284,30 +288,33 @@ export let hashedModules = async (
       address: files[path],
       read: async () => (await text(path))!,
     })),
-    { jsxImportSource: setup.jsxImportSource },
+    options,
     known,
+    output,
   )
   let fresh = await Promise.all(
     scripts.filter((path) => !known.has(named.get(path)!))
       .map(async (path) => [path, (await text(path))!] as const),
   )
   let wanted = bareIn(Object.fromEntries(fresh))
-  // Each script's static imports: those the release before read, where
-  // the script is the same at the same path, and the rest read now.
+  // Each script's static imports, from its compiled module: those the
+  // release before read, where the script is the same at the same path, and
+  // the rest from what compiled now, or compiled again where another app's
+  // release kept it.
   let texts = new Map(fresh)
   let all = new Set(scripts)
   let ownGraph = Object.fromEntries(
     await Promise.all(scripts.map(async (path) => {
       let was = previous?.graph?.[`./${path}`]
-      return [
-        `./${path}`,
-        was && previous!.modules[path] == named.get(path) ? was : scriptLinks(
-          path,
-          texts.get(path) ?? (await text(path))!,
-          all,
-          { jsxImportSource: setup.jsxImportSource },
-        ),
-      ] as const
+      if (was && previous!.modules[path] == named.get(path)) {
+        return [`./${path}`, was] as const
+      }
+      let js = output.get(path) ?? await modules.compile(
+        path,
+        texts.get(path) ?? (await text(path))!,
+        options,
+      )
+      return [`./${path}`, scriptLinks(path, js, all)] as const
     })),
   )
   // Each module worker its scripts start, linked, since no map reaches one.

@@ -11,6 +11,7 @@
 // This holds no compiler, so a host whose upload cannot carry sucrase (the
 // yaks.app kernel) names and keeps output and compiles through a host that
 // can (its compiler Worker).
+import { parse } from 'es-module-lexer/js'
 
 /** What the compile makes, as a number: output kept under another is made
  * again. Raise it whenever the same source would compile to other bytes. */
@@ -31,7 +32,6 @@ let hex = (bytes: ArrayBuffer) =>
     .join('')
 
 let COMPILED = new Set(['ts', 'mts', 'cts', 'tsx', 'jsx'])
-let JSX = new Set(['tsx', 'jsx'])
 
 let sha256 = async (bytes: Uint8Array<ArrayBuffer>) =>
   hex(await crypto.subtle.digest('SHA-256', bytes))
@@ -136,9 +136,11 @@ export let compiledFiles = async (
   files: Source[],
   keep: Keep,
   compile: Compile,
-  { known = new Set<string>(), options = {} }: {
+  { known = new Set<string>(), options = {}, output }: {
     known?: ReadonlySet<string>
     options?: FileOptions
+    /** each file this call compiled, its output by path */
+    output?: Map<string, string>
   } = {},
 ): Promise<Map<string, string>> => {
   let names = new Map<string, string>()
@@ -147,8 +149,9 @@ export let compiledFiles = async (
     for (let file = queue.shift(); file; file = queue.shift()) {
       let name = await compiledName(file.path, file.address, options)
       if (!known.has(name) && !await keep.has(name)) {
-        let source = await file.read()
-        await keep.put(name, await compile(file.path, source, options))
+        let code = await compile(file.path, await file.read(), options)
+        output?.set(file.path, code)
+        await keep.put(name, code)
       }
       names.set(file.path, name)
     }
@@ -310,48 +313,43 @@ export let bareMap = (
   return map
 }
 
-// Each static import a script writes: `import … from 'x'`, `export … from
-// 'x'` and `import 'x'`. Never `import type`, which compiles to nothing, or
-// `import('x')`, which loads only when it runs.
-let STATIC =
-  /(?:^|[;\n}])\s*(?:import|export)\s+(?!type\s)(?:[^'"();]*?\bfrom\s*)?(['"])([^'"\n]+)\1/g
-
-/** What an app's script at `path` imports statically, as a release's module
- * graph names it: another of the app's `scripts` as `./<path>` from the
- * app's root, and a bare specifier as written. An address that is none of
- * the app's scripts is left out. A JSX file compiled with `jsxImportSource`
- * also imports its runtime, which the compiler writes in.
+/** What the app's script at `path` imports statically, read from its
+ * compiled module `js`, as a release's module graph names it: another of
+ * the app's `scripts` as `./<path>` from the app's root, and a bare
+ * specifier as written. The module is lexed, so an import in a comment or a
+ * string names nothing; it is the compiled module, so the JSX runtime the
+ * compiler writes in is named and an `import type` is gone. `import('x')`
+ * loads only when it runs. An address none of the app's scripts is, or a
+ * module that does not lex, names nothing.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * assertEquals(
  *   scriptLinks(
  *     'ui/main.ts',
- *     "import { a } from '../lib/a.ts'\nimport type { T } from './t.ts'\n" +
- *       "export * from 'preact'\nlet later = () => import('./late.ts')",
- *     new Set(['lib/a.ts', 'ui/t.ts', 'ui/late.ts']),
+ *     "import { a } from '../lib/a.ts'\nexport * from 'preact'\n" +
+ *       "export let n = {}\n// import { f } from './f.ts'\n" +
+ *       "let later = () => import('./late.ts')",
+ *     new Set(['lib/a.ts', 'ui/f.ts', 'ui/late.ts']),
  *   ),
  *   ['./lib/a.ts', 'preact'],
- * )
- * assertEquals(
- *   scriptLinks('a.tsx', 'let b = <b />', new Set(), {
- *     jsxImportSource: 'preact',
- *   }),
- *   ['preact/jsx-runtime'],
  * )
  * ```
  */
 export let scriptLinks = (
   path: string,
-  text: string,
+  js: string,
   scripts: ReadonlySet<string>,
-  { jsxImportSource }: FileOptions = {},
 ): string[] => {
   let out = new Set<string>()
-  if (jsxImportSource && JSX.has(kindOf(path))) {
-    out.add(`${jsxImportSource}/jsx-runtime`)
+  let lexed: readonly { n?: string; d: number }[]
+  try {
+    lexed = parse(js)[0]
+  } catch {
+    return []
   }
-  for (let [, , spec] of text.matchAll(STATIC)) {
+  for (let { n: spec, d } of lexed) {
+    if (spec == null || d != -1) continue
     if (!/^\.\.?\//.test(spec)) {
       if (!spec.startsWith('/') && !spec.includes(':')) out.add(spec)
       continue
