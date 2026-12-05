@@ -1,7 +1,8 @@
 // A person's seats in one space, or of one role, are read in proportion to
-// those seats, never to every seat they hold: a person seated in 650 spaces
-// read 1,309 rows for each sidebar and Friends line their page asked, and a
-// burst of their sockets held the directory (bug 73244693).
+// those seats, never to every seat they hold, and every seat in proportion
+// to those, never to the directory: a person's seats were 1,309 rows read
+// for each sidebar and Friends line their page asked, and a burst of their
+// sockets held the directory (bug 73244693).
 import { equal, ok, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
@@ -85,4 +86,12 @@ test("a person's seats of one role are read from those seats", async () => {
   equal([seen(a.got), seen(b.got)], [['s0:owner'], ['s0:owner']])
   equal(all.got.length, 400)
   ok(b.steps * 5 < all.steps, `${b.steps} of ${all.steps} steps`)
+})
+
+test('every seat of a person is read in proportion to those seats', async () => {
+  let small = await directory(50, 14), big = await directory(1600, 14)
+  let a = await small.cost(() => small.dir.seated(ME))
+  let b = await big.cost(() => big.dir.seated(ME))
+  equal([a.got.length, b.got.length], [14, 14])
+  ok(b.steps < a.steps * 1.5, `${a.steps} -> ${b.steps} steps`)
 })

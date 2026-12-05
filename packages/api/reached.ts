@@ -116,6 +116,16 @@ export let reached = (
   let held = new Map<Sink, Map<string, Watch>>()
   let clock = opts.clock ?? system
   let reader = opts.readBatch ?? (() => opts.read!)
+  // The lines opened in one burst share a reader, as those a change asks
+  // again do: a restart's sockets all subscribe at once, and each tab's
+  // Updates, sidebar and Friends lines read the same person's seats
+  // (bug 73244693).
+  let burst: { read: Read; at: number } | undefined
+  let opening = () => {
+    let now = clock.now()
+    if (!burst || now - burst.at >= BURST) burst = { read: reader(), at: now }
+    return burst.read
+  }
   // A newer ask, a replacement or a close makes an answer still on its way
   // nobody's.
   let ask = (
@@ -216,7 +226,7 @@ export let reached = (
     open: (sink, id, line, read, writer) => {
       // The subscription is registered before its read settles, so a later
       // unsubscribe can remove it from the socket attachment immediately.
-      void open(sink, id, line, read, writer)
+      void open(sink, id, line, read, writer, false, opening())
     },
     restore: (openings, quiet) => {
       let batch = quiet ? undefined : reader()
@@ -264,6 +274,11 @@ export let reached = (
     },
   }
 }
+
+// How long after its first open a burst's reader serves later ones. A
+// reader keeps what it read only while the graph stands as it was
+// (`readBatch`), so this bounds what it holds, never what it answers.
+let BURST = 1_000
 
 // A turn of the host's event loop: what it answers goes out first.
 let yielded = () => new Promise<void>((done) => setTimeout(done, 0))

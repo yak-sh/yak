@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 // Subscriptions over a reach: asked again whole when any member speaks, sent
 // when the answer moved, beside a graph's own registry.
-import { equal, test, tick, until } from '@yaks/testing'
+import { clock, equal, test, tick, until } from '@yaks/testing'
 import type { Bundle, Reduced } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { graph } from '@yaks/graph'
@@ -164,6 +164,26 @@ test('paced recovery yields between watches and skips a closed watch', async () 
   await restored
   equal(frames.map((f) => f.id), ['first'])
   equal(batches, 1)
+})
+
+test('lines opened in one burst share a reader, and a later open starts its own', async () => {
+  let time = clock()
+  let batches = 0
+  let subs = reached({
+    readBatch: () => (batches++, () => Promise.resolve([book('dune')])),
+    clock: time,
+  })
+  let frames: Frame[] = []
+  let sink = (f: Frame) => void frames.push(f)
+  subs.open(sink, 'updates', '.book')
+  await time.advance(400)
+  subs.open(() => {}, 'side', '.book.count')
+  subs.open(sink, 'friends', '.book')
+  await until(() => frames.length == 2)
+  equal(batches, 1)
+  await time.advance(1000)
+  subs.open(sink, 'later', '.book')
+  equal(batches, 2)
 })
 
 test('a change asks its watches again a turn apart, letting the host answer between', async () => {

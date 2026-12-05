@@ -2623,8 +2623,8 @@ let grantNames = (rows: Row[]): Map<string, string[]> => {
 }
 
 // A person's seats, or only those in `spaces`, which read those spaces by key
-// and the person's seat in each: a person seated in 650 spaces read all of
-// them, 1,309 rows, for a sidebar line about one (bug 73244693).
+// and the person's seat in each: every seat, each space with its thirty-odd
+// parts, was 1,309 rows read for a sidebar line about one (bug 73244693).
 let seatMatch = (person: string, spaces?: string[]) => {
   if (spaces) {
     return line`(.member.person=${person}&.member.space=${spaces})|(.entity.eid=${spaces}&.space)`
@@ -2650,7 +2650,7 @@ let SEAT_SPACE = ['space.slug', 'space.store', ...SPACE_PARTS]
 // The person's seats as the directory's client reads them. Those of one role
 // are that role's seats, each bringing the space it names back as a row of
 // its own: one read in proportion to those seats, where every seat a person
-// in 650 spaces holds is 1,309 rows (bug 73244693), and reading their spaces
+// holds was 1,309 rows read (bug 73244693), and reading their spaces
 // first is a second round trip for each sign-in (T-34138).
 let pickedSeatsLine = (person: string, { spaces, role }: Seating = {}) =>
   !spaces && role
