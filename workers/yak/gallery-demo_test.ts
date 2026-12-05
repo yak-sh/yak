@@ -124,6 +124,9 @@ for (let app of cases) {
       assertEquals(response.status, 200)
       await response.body?.cancel()
     }
+    // The copy's sample is staged after app_publish answers, as held work
+    // (defects.ts `background`); the listing opens to strangers once it is in.
+    await k.settled()
     let page = await k.at('yaks.app', '/gallery').then((r) => r.text())
     assertStringIncludes(page, `https://yourname.yaks.app/${app}/`)
     assertStringIncludes(page, `/install?name=private-${app}`)
