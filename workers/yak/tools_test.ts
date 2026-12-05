@@ -680,11 +680,15 @@ let signedRoundTrips = await (async () => {
       ...app,
       message: 'Release the recipes page.',
     }),
+    set: await hops('app_set', { ...app, title: 'Recipes' }),
   }
 })()
 test('a deploy through the connector asks the directory each thing once until it writes', () => {
   assert(signedRoundTrips.files <= 14, JSON.stringify(signedRoundTrips))
   assert(signedRoundTrips.deploy <= 38, JSON.stringify(signedRoundTrips))
+  // Admitted, written, the app read again, the news: its answer stands on the
+  // seat read after the write rather than reading it twice.
+  assert(signedRoundTrips.set <= 4, JSON.stringify(signedRoundTrips))
 })
 
 // And what a listing costs (T-35431, T-123502). The shape is what the exact

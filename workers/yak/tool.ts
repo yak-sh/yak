@@ -1062,6 +1062,9 @@ export let reacquire = async (
       )
       if (!trash) await awake(scope, space, who, app)
       ctx.dir = scope.dir
+      // Read after the write, this seat is what the answer stands on until
+      // the call writes again (agent.ts `answered`), which reads it no more.
+      admitted(ctx, space, who)
       if (app) ctx.activityApp?.(app)
       return {
         space,
