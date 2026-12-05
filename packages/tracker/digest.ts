@@ -7,13 +7,25 @@
 
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import { next } from '@yaks/wake'
 import { comp, type Desk, str } from './model.ts'
 import { headline, whom } from './brief.ts'
 import { fixtime, opened, span, spread } from './fixtime.ts'
 import { type Day, query } from './chart.ts'
 import { platform as PLATFORM, remoteBug } from './reading.ts'
-import { and, eq, every, fields, ge, le, present } from '@yaks/query'
+import {
+  absent,
+  and,
+  eq,
+  every,
+  fields,
+  ge,
+  le,
+  lt,
+  present,
+} from '@yaks/query'
 import {
   FRAME,
   INTERACTION,
@@ -286,25 +298,52 @@ export type Sending = {
   /** What makes this letter one of its own: the day by default, so the
    * day's firings write one; a request that asks for one names its moment. */
   key?: string
+  /** The wake's firing, to which the scheduled letter belongs. */
+  fired?: { entity: Bundle['entity']; at: string }
   /** Sections of the host's own, in Markdown, below the bugs' chart: the
    * platform's trials (workers/tracker). One that fails leaves the digest
    * without it, reported. */
   more?: (now: number) => Promise<string[]>
 }
 
+let letterEid = (store: string | undefined, to: string, key: string) =>
+  derivedEid(`tracker-digest|${JSON.stringify([store, to, key])}`)
+
+// A scheduled digest has a day as its key. Explicit requests name their
+// moment instead and do not supersede one another or a daily digest.
+let superseded = async (
+  g: Desk,
+  store: string | undefined,
+  to: string,
+  now: string,
+  eid: string,
+): Promise<Bundle[]> => {
+  let waiting = await g.read(and(
+    eq('deliver.to', to),
+    lt('mail.at', now),
+    absent('delivered'),
+    absent('bounced'),
+    fields('mail.at'),
+  ))
+  return waiting.filter((b) => {
+    let at = Date.parse(str(comp(b, 'mail').at))
+    return b.entity.eid != eid && Number.isFinite(at) &&
+      b.entity.eid == letterEid(store, to, day(at))
+  }).map((b) => ({ entity: b.entity, deliver: null }))
+}
+
 /** Write the digest due at `now` as a letter to `to`, once a day: a retried
- * firing finds the day's letter and writes nothing. */
+ * firing finds the day's letter. Only the newest scheduled digest still
+ * asks to go when the sender comes back. */
 export let send = async (
   g: Desk,
   now: number,
-  { to, from, url, store, chart, key = day(now), more }: Sending,
+  { to, from, url, store, chart, key, fired, more }: Sending,
   report: (error: unknown) => void = () => {},
 ): Promise<void> => {
   if (!to) return
-  let eid = derivedEid(
-    `tracker-digest|${JSON.stringify([store, to, key])}`,
-  )
-  let [held] = await g.get([eid])
+  let eid = letterEid(store, to, key ?? day(now))
+  let [held] = await g.get([eid], ['mail'])
   if (held?.mail) return
   let since = new Date(now - SPAN * DAY).toISOString()
   let found = new Map<string, Bundle>()
@@ -341,10 +380,27 @@ export let send = async (
     })
     : []
   if (extra.length) body = [...extra, body].join('\n\n')
-  await g.apply([{
-    entity: { eid },
-    doc: { title, body },
-    mail: { at: new Date(now).toISOString(), ...from ? { from } : {} },
-    deliver: { to },
-  }], { trusted: true })
+  let at = new Date(now).toISOString()
+  let older = fired ? await superseded(g, store, to, at, eid) : []
+  try {
+    await g.apply([
+      ...fired
+        ? [{ entity: fired.entity, $was: { fired: { at: token(fired.at) } } }]
+        : [],
+      ...older,
+      {
+        entity: { eid },
+        doc: { title, body },
+        mail: { at, ...from ? { from } : {} },
+        deliver: { to },
+        $was: { mail: { at: null } },
+      },
+    ], { trusted: true })
+  } catch (error) {
+    if (
+      !(error instanceof Stale) ||
+      !(error.eid == eid && error.comp == 'mail' ||
+        error.eid == fired?.entity.eid && error.comp == 'fired')
+    ) throw error
+  }
 }

@@ -162,9 +162,15 @@ export let effects = (
     // writes the same letter.
     bug_digest: async (e) => {
       let [row] = await host.graph.get([e.entity.eid], ['fired'])
-      let at = Date.parse(str(comp(row, 'fired').at))
+      let fired = str(comp(row, 'fired').at)
+      let at = Date.parse(fired)
       if (Number.isFinite(at)) {
-        await send(host.graph, at, options, (e) => void options.report?.(e))
+        await send(
+          host.graph,
+          at,
+          { ...options, fired: { entity: row.entity, at: fired } },
+          (e) => void options.report?.(e),
+        )
       }
     },
     bug_settle: (e) => settle(host.graph, e.entity.eid, options),

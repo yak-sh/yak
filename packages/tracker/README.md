@@ -149,7 +149,9 @@ without one), and whom each reached, a person's in bold. Each table lists
 fifteen, those that reached a person first, then the most hit (the slowest fix
 among fixes), and counts the rest; a headline is cut to one short line. A day
 owns one letter (its eid derives from the store, recipient and day), so a
-retried firing writes nothing more.
+retried firing writes nothing more. Each new scheduled digest withdraws older
+pending scheduled deliveries. When the sender returns, only the newest scheduled
+digest can still go out.
 
 Above the tables is a chart of the last fourteen days: bugs opened (red) and
 fixed (green) each day, the warnings caught that day (grey), and the median time

@@ -214,6 +214,25 @@ export let sending =
       }
       let recipient = deliver.to == null ? '' : String(deliver.to)
       if (!recipient) return fail('deliver.to names nobody')
+      // Claim the hand-over only if the letter is still addressed and untried.
+      // A write that removes `deliver` withdraws the request before hand-over.
+      let claim = async (patch: Bundle) => {
+        try {
+          await write([{
+            ...patch,
+            $was: { [DELIVER]: { to: token(deliver.to), tried: null } },
+          }])
+          return true
+        } catch (error) {
+          if (
+            error instanceof Stale && error.eid == event.entity.eid &&
+            error.comp == DELIVER &&
+            (error.prop == 'tried' ||
+              error.prop == 'to' && error.current == null)
+          ) return false
+          throw error
+        }
+      }
       return after(addressOf(tx, recipient), (to) => {
         if (!to) return fail(`no address on file for ${recipient}`)
         if (!str(mail, 'from')) return fail('the letter has no from address')
@@ -222,34 +241,20 @@ export let sending =
         // way a sent one is — a later address-book edit must never rewrite
         // where this letter went.
         if (local && at(local)(to)) {
-          return write([{
+          return claim({
             entity: event.entity,
             [MAIL]: { to },
             [DELIVER]: { waiting: null },
             [DELIVERED]: { at: now() },
-          }])
+          })
         }
         let answered = mail.reply_to == null ? '' : String(mail.reply_to)
-        // A refused guard on `deliver.tried` means another writer moved it.
-        let raced = (error: unknown) =>
-          error instanceof Stale && error.eid == event.entity.eid &&
-          error.comp == DELIVER && error.prop == 'tried'
-        // Two committed triggers can read the same untried letter. Claim the
-        // hand-over atomically before either reaches the sender.
         let stamp = now()
-        let tried = async () => {
-          try {
-            await write([{
-              entity: event.entity,
-              [DELIVER]: { tried: stamp, waiting: null },
-              $was: { [DELIVER]: { tried: token(deliver.tried) } },
-            }])
-            return true
-          } catch (error) {
-            if (raced(error)) return false
-            throw error
-          }
-        }
+        let tried = () =>
+          claim({
+            entity: event.entity,
+            [DELIVER]: { tried: stamp, waiting: null },
+          })
         // The sender knows the letter never left: give the claim back, say
         // why it waits, and throw, so the pool hands it over again after the
         // wait the sender asked for. A terminal failure keeps its receipt for
@@ -262,7 +267,11 @@ export let sending =
               $was: { [DELIVER]: { tried: token(stamp) } },
             }])
           } catch (raceError) {
-            if (!raced(raceError)) throw raceError
+            if (
+              !(raceError instanceof Stale &&
+                raceError.eid == event.entity.eid &&
+                raceError.comp == DELIVER && raceError.prop == 'tried')
+            ) throw raceError
           }
           throw error
         }

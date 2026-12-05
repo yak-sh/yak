@@ -4,7 +4,7 @@ import { assert, assertEquals, assertRejects } from '@std/assert'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { effects } from '@yaks/effects'
 import { club, clubhouse, committed, noon } from './testing.ts'
-import { message } from './send.ts'
+import { message, sending } from './send.ts'
 import { DELIVER, MAIL } from './comp.ts'
 import { type Mailbox, mailbox } from './plugin.ts'
 import { arrived } from './arrive.ts'
@@ -98,6 +98,26 @@ test('a letter with no ask is kept, not sent', async () => {
   await go()
   assertEquals(post.sent.length, 0)
   assertEquals(comp(await row(), 'delivered'), undefined)
+})
+
+test('withdrawing a send before the claim leaves the letter unsent', async () => {
+  let post = stash()
+  let entity = { eid: letter }
+  let { tx, write } = committed([{
+    entity,
+    mail: { from: 'hello@books.example' },
+    deliver: { to: ana },
+  }, { entity: { eid: ana }, email: { address: 'ana@books.example' } }])
+  await sending({ sender: post })(
+    { kind: 'created', name: MAIL, entity },
+    tx,
+    async (patches) => {
+      await write([{ entity, deliver: null }])
+      return await write(patches)
+    },
+  )
+  assertEquals(post.sent, [])
+  assertEquals((await tx.get([letter]))[0].deliver, undefined)
 })
 
 let unaddressedClub = await seeded()

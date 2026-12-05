@@ -17,6 +17,8 @@
 import type { Handler, Handlers } from '@yaks/effects'
 import { after } from '@yaks/fp'
 import type { Comp } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import type { Host } from '@yaks/host'
 import type { Built } from '@yaks/host/senders'
 import type { Options } from './options.ts'
@@ -31,8 +33,21 @@ import { work } from './work.ts'
 export let waiting = (reason: string): Handler => (event, tx, write, attempt) =>
   after(letterOf(tx, event.entity), async (letter) => {
     if (!owed(letter)) return
-    if ((letter?.deliver as Comp | undefined)?.waiting != reason) {
-      await write([{ entity: event.entity, deliver: { waiting: reason } }])
+    let deliver = letter?.deliver as Comp
+    if (deliver.waiting != reason) {
+      try {
+        await write([{
+          entity: event.entity,
+          deliver: { waiting: reason },
+          $was: { deliver: { to: token(deliver.to) } },
+        }])
+      } catch (error) {
+        if (
+          error instanceof Stale && error.eid == event.entity.eid &&
+          error.comp == 'deliver' && error.prop == 'to' && error.current == null
+        ) return
+        throw error
+      }
     }
     if (attempt?.defer) {
       await attempt.defer(60_000, reason)

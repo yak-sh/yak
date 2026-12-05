@@ -1,9 +1,17 @@
 // The digest is written when its wake fires, once a day, from the bug rows.
 import { equal, ok, test } from '@yaks/testing'
-import { fixture } from './fixture_test.ts'
-import { digest, series, wake } from './digest.ts'
+import { system } from '@yaks/fp'
+import { graph } from '@yaks/graph'
+import { effectDoc, effects as registry } from '@yaks/effects'
+import { type Sender, stash } from '@yaks/mail'
+import { effects as mail } from '@yaks/mail/effects'
+import { ram } from '@yaks/ram'
+import { loadVocab } from '@yaks/vocab'
+import { fixture, vocab } from './fixture_test.ts'
+import { digest, send, series, wake } from './digest.ts'
 import { comp, str } from './model.ts'
 import { days, query } from './chart.ts'
+import { effects } from './effects.ts'
 
 let now = Date.parse('2026-11-20T12:00:00Z')
 let bug = (eid: string, rest: object) => ({
@@ -79,25 +87,72 @@ test('the chart counts openings, fixes and warnings on their days, and its addre
   equal(days(new URLSearchParams(query(drawn))), drawn)
 })
 
-test("a firing writes the day's digest once, and the next day's is another letter", async () => {
+test('a firing writes one digest for its day and replaces only older scheduled sends', async () => {
   let jeff = crypto.randomUUID()
-  let g = fixture({ to: jeff, from: 'task@bot.yak.sh', store: 's' })
+  let config = {
+    to: jeff,
+    from: 'task@bot.yak.sh',
+    store: 's',
+    chart: places.chart,
+  }
+  let time = now, words = loadVocab([...vocab.docs, effectDoc])
+  let clock = { ...system, now: () => time }
+  let fx = registry(words, {
+    clock,
+    defer: true,
+    singleOwner: true,
+    write: (b) => g.apply(b, { trusted: true }),
+  })
+  let g = graph({
+    vocab: words,
+    storage: ram(words),
+    plugins: [fx],
+    clock,
+  })
+  let senders: Record<string, Sender> = {}
+  fx.handle({
+    ...effects({ graph: g }, config),
+    ...mail({ senders }, { sender: { via: 'post' } }),
+  })
   await g.apply([
     { entity: { eid: jeff }, email: { address: 'jeff@example.test' } },
-    ...rows,
     wake(now),
   ], { trusted: true })
-  let fire = (at: string) =>
-    g.apply([{ entity: wake(now).entity, fired: { at } }], { trusted: true })
+  let fire = async (at: string) => {
+    await g.apply([{ entity: wake(now).entity, fired: { at } }], {
+      trusted: true,
+    })
+    await fx.work(g)
+  }
   await fire('2026-11-20T12:00:00.000Z')
   await fire('2026-11-20T12:05:00.000Z')
   let letters = await g.read('.mail *')
   equal(letters.length, 1)
   equal(str(comp(letters[0], 'deliver').to), jeff)
   equal(str(comp(letters[0], 'mail').from), 'task@bot.yak.sh')
-  ok(str(comp(letters[0], 'doc').title).startsWith('Bugs, Nov 20: 1 new'))
+  ok(str(comp(letters[0], 'doc').title).startsWith('Bugs, Nov 20:'))
+  await send(g, now, { ...config, key: new Date(now).toISOString() })
   await fire('2026-11-21T12:00:00.000Z')
-  equal((await g.read('.mail')).length, 2)
+  equal((await g.read('.mail')).length, 3)
+  let waiting = await g.read('.mail .deliver .fields=mail.at')
+  equal(waiting.map((b) => comp(b, 'mail').at).sort(), [
+    '2026-11-20T12:00:00.000Z',
+    '2026-11-21T12:00:00.000Z',
+  ])
+  equal((await g.get([letters[0].entity.eid]))[0].deliver, undefined)
+  let post = senders.post = stash()
+  time += 60_000
+  await fx.work(g)
+  equal(post.sent.map((m) => m.subject).sort(), [
+    'Bugs, Nov 20: 0 new, 0 fixed, 0 open',
+    'Bugs, Nov 21: 0 new, 0 fixed, 0 open',
+  ])
+  ok(
+    post.sent.every((m) =>
+      m.to == 'jeff@example.test' &&
+      m.html.includes('https://c.example/chart.png?')
+    ),
+  )
 })
 
 test("the host's own sections lead the digest, and one that fails is reported, never the letter", async () => {
