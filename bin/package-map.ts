@@ -131,10 +131,11 @@ let browserGraph = async (html: string): Promise<Info> => {
   }
 }
 
-// Deno resolves these imports into installed files. Read the version from
-// the package it chose, including the ones the root's import map pins.
-let npmAt = async (name: string, url: string): Promise<string> => {
-  let dir = dirname(fileURLToPath(url))
+// Keep the ESM file Deno chose when the installed package supplies one.
+// A CDN resolving the package again can choose a different browser entry.
+let npmAt = async (name: string, url: string) => {
+  let file = fileURLToPath(url)
+  let dir = dirname(file)
   for (; dir != dirname(dir); dir = dirname(dir)) {
     let text = await Deno.readTextFile(`${dir}/package.json`).catch((error) => {
       if (error instanceof Deno.errors.NotFound) return null
@@ -142,7 +143,15 @@ let npmAt = async (name: string, url: string): Promise<string> => {
     })
     if (!text) continue
     let pkg = JSON.parse(text)
-    if (pkg.name == name && pkg.version) return pkg.version
+    if (pkg.name == name && pkg.version) {
+      let esm = file.endsWith('.mjs') ||
+        pkg.type == 'module' && file.endsWith('.js')
+      return {
+        at: `${name}@${pkg.version}`,
+        file: file.slice(dir.length + 1),
+        esm,
+      }
+    }
   }
   throw new Error(`could not find the installed version of ${name} at ${url}`)
 }
@@ -152,10 +161,11 @@ let npmImport = async (
   url: string,
 ): Promise<[string, string]> => {
   let name = spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/')
-  let at = `${name}@${await npmAt(name, url)}`
+  let { at, file, esm } = await npmAt(name, url)
   // lucide's icon files already are browser modules and keep their relative
   // imports when fetched raw.
   if (name == 'lucide') return ['lucide/', `${RAW}/${at}/`]
+  if (esm) return [spec, `${RAW}/${at}/${file}`]
   return [spec, `https://esm.sh/${at}${spec.slice(name.length)}?target=es2022`]
 }
 

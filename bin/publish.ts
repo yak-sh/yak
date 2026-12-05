@@ -112,8 +112,8 @@ export let jsr = (pkg: Config, config: Config): Config => {
   }
 }
 
-let subpaths = (exports: Config['exports']) =>
-  typeof exports == 'string' ? ['.'] : Object.keys(exports ?? {})
+let exported = (exports: Config['exports']) =>
+  Object.entries(typeof exports == 'string' ? { '.': exports } : exports ?? {})
 
 let specifier = (pkg: string, path: string) =>
   `${pkg}${path == '.' ? '' : path.slice(1)}`
@@ -125,7 +125,7 @@ export let imports = (configs: Config[]): Record<string, string> =>
   Object.fromEntries(
     configs.flatMap(({ name, version, exports, publish }) =>
       name && version && publish !== false
-        ? subpaths(exports).map((path) => [
+        ? exported(exports).map(([path]) => [
           specifier(name, path),
           specifier(`jsr:${name}@${version}`, path),
         ])
@@ -193,7 +193,20 @@ export let project = async <T>(
       if (text == null) continue
       let config = jsr(pkg, JSON.parse(text))
       packages.push(config)
-      await Deno.writeTextFile(path, JSON.stringify(config))
+      // A package's own aliases stay local when Deno rewrites specifiers.
+      let own = Object.fromEntries(
+        exported(config.exports).map(([key, file]) => [
+          specifier(pkg.name, key),
+          file,
+        ]),
+      )
+      await Deno.writeTextFile(
+        path,
+        JSON.stringify({
+          ...config,
+          imports: { ...config.imports, ...own },
+        }),
+      )
     }
     let config = JSON.parse(await Deno.readTextFile(`${source}/deno.json`))
     await Deno.writeTextFile(
@@ -229,7 +242,7 @@ export let shipping = async (
       .toSorted((a, b) => a.name < b.name ? -1 : 1)
       .map((c) => [
         c.name,
-        subpaths(c.exports),
+        exported(c.exports).map(([path]) => path),
       ]),
   )
 }

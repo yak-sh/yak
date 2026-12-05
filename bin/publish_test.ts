@@ -118,6 +118,10 @@ test('the publication workspace resolves sibling modules at their exact release'
       '@yaks/a': 'jsr:@yaks/a@1.0.0',
       '@yaks/a/detail': 'jsr:@yaks/a@1.0.0/detail',
     })
+    equal(JSON.parse(await read(at, 'packages/a/deno.json')).imports, {
+      '@yaks/a': './mod.ts',
+      '@yaks/a/detail': './mod.ts',
+    })
   })
 })
 
