@@ -13,6 +13,7 @@ import { desk } from '../desk-pages.ts'
 import { app } from '@yaks/platform/app-tile'
 import { registry, tile, vocab } from './mod.ts'
 import { listedRows } from '@yaks/platform/space-apps'
+import { appMark } from '@yaks/platform/routes'
 
 type Listed = Parameters<typeof tile>[0]
 let row = (node: ReactNode) => {
@@ -81,7 +82,11 @@ test('app Tile resolves by component and draws the same row served and mounted',
   ])
   assertEquals(
     served.querySelector('.Rows_Mark img')?.getAttribute('src'),
-    'https://ada.yaks.app/recipes/icon.png?display',
+    appMark('https://ada.yaks.app/recipes', {
+      eid: 'app-1',
+      slug: 'recipes',
+      title: 'Recipes',
+    }),
   )
   assertEquals(
     served.querySelector('.Rows_Main .Rows_Meta')?.textContent,
@@ -224,7 +229,7 @@ test('app Tile escapes every label and attribute once', () => {
   )
   assertEquals(
     root.querySelector('img')?.getAttribute('src'),
-    `/${text}/icon.png?display`,
+    appMark(`/${text}`, { eid: 'app-1', slug: text, title: text }),
   )
   assertEquals(root.querySelector('.Rows_Open')?.textContent, text)
   assertEquals(
