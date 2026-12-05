@@ -1405,6 +1405,11 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
   return best
 }
 
+// Whether a driver seeks a reference's equality, one hop long.
+let pointed = (ctx: Ctx, d: Root): boolean =>
+  !!d.pred && opOf(d.pred) == '' &&
+  ctx.v.prop(d.comp, d.pred.path[1])?.category == 'ref'
+
 /** The most entities a path's leaf component may be worn by for a presence
  * at its far end to be read from them (`seekable`). */
 let WORN = 1024
@@ -3882,7 +3887,15 @@ let indexedRelation = (
         n: choice?.n,
         seek: hops && { hops, pred: c },
       }
-      if ((driver.n ?? 0) > (root?.n ?? -1)) root = driver
+      // Of seeks that consume as much, a reference's equality reads the few
+      // rows that point at one entity: `.effect.handler=error_group
+      // .effect.target=E` drove from every grouping run, the tracker's whole
+      // backlog, for the one run aimed at its canary.
+      if (
+        (driver.n ?? 0) > (root?.n ?? -1) ||
+        !!root && driver.n == root.n && pointed(ctx, driver) &&
+          !pointed(ctx, root)
+      ) root = driver
       if (hops && (driver.n ?? 0) > (seeker?.n ?? -1)) seeker = driver
     }
   }
