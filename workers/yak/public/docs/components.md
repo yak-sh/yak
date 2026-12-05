@@ -423,6 +423,25 @@ a `readOnly` value without a control to change it:
     "street2": { "type": "string", "title": "Address line 2" },
     "slug":    { "type": "string", "readOnly": true }
 
+### Indexes: finding rows by a property
+
+A filter on a property reads every row of its component unless that property has
+an index, and a store pays for each row it reads. Declare `"index": true` on
+every property the app finds rows by: a key it looks up before writing, an
+outside id, a slug.
+
+    "archive_video": { "properties": {
+      "video_id": { "type": "string", "index": true },
+      "source":   { "type": "string" } } }
+
+With that, `.archive_video.video_id=dQw4w9WgXcQ` reads the one row it answers,
+and `(.archive_video.video_id=a)|(.archive_video.video_id=b)` reads two. Without
+it, each of those reads every video the app holds, once per alternative. A
+filter that always names several properties together can use one index over all
+of them, listed on the component in the order the filter narrows:
+`"index": [["source", "video_id"]]`. A reference (`ref`) is indexed already.
+Adding an index takes a deploy, which indexes the rows already stored.
+
 ### Descriptions are the app's documentation
 
 A `description` on a component says what it is and where a person sees it. On a
