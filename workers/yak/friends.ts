@@ -2,6 +2,7 @@
 // friend_list, friend_add and friend_remove, and the requests and suggestions
 // waiting on a person in their Updates. What a friendship is, and who may
 // write which side of it, is @yaks/platform/friends.
+import type { Bundle } from '@yaks/graph'
 import type { Befriended, Seen, Shared } from '@yaks/platform/account-rows'
 import { appReads, appStanding } from '@yaks/platform/app-authority'
 import { derivedEid } from '@yaks/graph/identity'
@@ -18,7 +19,7 @@ import {
   presence,
   type Row,
 } from '@yaks/notify/whereabouts'
-import { line, sub } from '@yaks/query'
+import { type Built, line, sub } from '@yaks/query'
 import { ordered } from '@yaks/platform/presence'
 import { canon } from './signin.ts'
 import { friendsOf, friendWhereabouts, standingsOf } from './friend-reads.ts'
@@ -383,11 +384,77 @@ export type Message = {
 }
 
 // What a message is: a knock aimed at the person it is for, from the person
-// who sent it, with its words.
+// who sent it, with its words, and when it was sent (`knock.at`).
 let LIMIT = 40
 
+let MESSAGE = [
+  'knock.target',
+  'knock.from',
+  'knock.at',
+  'doc.body',
+  'play_invite.url',
+  'opened',
+  'created.at',
+  'created.by',
+  'knock.target.doc.title',
+  'knock.target.email.address',
+  'knock.from.doc.title',
+  'knock.from.email.address',
+]
+let FIELDS = line`.fields=${MESSAGE}`
+
+// A message has a sender and words. The newest are told apart by those after
+// the read: asked as filters, `.doc` drove the read from every doc there is.
+let message = (r: Bundle) =>
+  !!(r.knock as { from?: unknown } | undefined)?.from && !!r.doc
+
+let sentAt = (r: Bundle) => String((r.knock as { at?: string } | undefined)?.at)
+
+// A person's messages, newest first, with the people they name. The newest
+// `limit` are read from each end's index on `knock.at`, a seek of `limit` rows
+// each, then merged: one read of both ends read every message the person
+// ever sent or got, 1,498 rows for each Updates line (T-5735). Those sent
+// before messages said when (`!knock.at`) are older than every one that does,
+// so they fill what is left.
+let messageRows = async (
+  dir: Directory,
+  person: string,
+  limit: number | null,
+): Promise<Bundle[]> => {
+  let ends =
+    line`(.knock.target=${person}|.knock.from=${person})&.knock.from&.doc&${
+      sub(FIELDS)
+    }`
+  if (limit == null) {
+    return await dir.read(line`${sub(ends)}&.order=-created.at`)
+  }
+  let newest = (end: Built) =>
+    dir.read(
+      line`${sub(end)}&.knock.at&${
+        sub(FIELDS)
+      }&.order=-knock.at&.limit=${limit}`,
+    )
+  let both = (await Promise.all([
+    newest(line`.knock.target=${person}`),
+    newest(line`.knock.from=${person}`),
+  ])).flat()
+  let sent = [
+    ...new Map(both.filter(message).map((r) => [r.entity.eid, r]))
+      .values(),
+  ].sort((a, b) => sentAt(b).localeCompare(sentAt(a)))
+    .slice(0, limit)
+  let older = sent.length < limit
+    ? await dir.read(
+      line`${sub(ends)}&!knock.at&.order=-created.at&.limit=${
+        limit - sent.length
+      }`,
+    )
+    : []
+  return [...sent, ...older, ...both.filter((r) => !r.knock)]
+}
+
 /** A person's conversation history, the newest `limit`,
- * newest first: each sent to them or by them, as `knock{target, from}` +
+ * newest first: each sent to them or by them, as `knock{target, from, at}` +
  * `doc{body}` rows. A message to them is read once they open it
  * (`opened`) or answer it: every interface's unread is this one. */
 export let messagesOf = async (
@@ -395,11 +462,7 @@ export let messagesOf = async (
   person: string,
   limit: number | null = LIMIT,
 ): Promise<Message[]> => {
-  let rows = await dir.read(
-    line`(.knock.target=${person}|.knock.from=${person})&.knock.from&.doc&.fields=knock.target,knock.from,doc.body,play_invite.url,opened,created.at,created.by,knock.target.doc.title,knock.target.email.address,knock.from.doc.title,knock.from.email.address&.order=-created.at${
-      sub(limit == null ? line`` : line`&.limit=${limit}`)
-    }`,
-  )
+  let rows = await messageRows(dir, person, limit)
   let named = new Map(
     rows.filter((r) => !r.knock).map((r) => [
       r.entity.eid,
@@ -476,7 +539,12 @@ let sent = async (
   await dir.stamp({
     entities: [{
       entity: { eid },
-      knock: { target: to, from, ...app ? { about: app } : {} },
+      knock: {
+        target: to,
+        from,
+        at: new Date().toISOString(),
+        ...app ? { about: app } : {},
+      },
       doc: { body },
       ...invite ? { play_invite: { url: invite } } : {},
     }],

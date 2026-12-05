@@ -369,6 +369,8 @@ export let BOUNDARIES = [
   // (pro-grant-move.ts, T-2445).
   'yak/store/pro-grant/1',
   'yak/store/trial-comp/1',
+  // Every message between friends says when it was sent (mover.ts, T-5735).
+  'yak/store/knock-at/1',
 ]
 
 /** The column the interruption contract emptied before `attempt.state` and

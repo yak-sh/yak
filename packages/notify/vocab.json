@@ -37,6 +37,10 @@
       "component": true,
       "type": "object",
       "notice": true,
+      "index": [
+        { "props": ["target", "at"], "present": ["at"] },
+        { "props": ["from", "at"], "present": ["at"] }
+      ],
       "properties": {
         "target": {
           "$id": "urn:uuid:b6db3189-88c6-4904-a132-f83436322fa1",
@@ -57,6 +61,12 @@
           "ref": "entity",
           "death": "keep",
           "description": "what it tells of, where that is one entity: the task a mark or an assignment moved, or the comment on it"
+        },
+        "at": {
+          "$id": "urn:uuid:6e054484-9191-47ab-9826-d2049b5225d5",
+          "type": "string",
+          "format": "date-time",
+          "description": "when it was sent, where its target's or its sender's newest are read in order: a message between friends on yaks.app"
         },
         "outcome": {
           "$id": "urn:uuid:f0ec9e19-4f25-4021-b14a-c5615a6d5746",

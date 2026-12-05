@@ -255,6 +255,19 @@ export let RULES: Rule[] = [
   },
   proGrantRule,
   trialCompMove,
+  // Every message between friends says when it was sent, so a person's
+  // newest are read from `knock.at`'s index (friends.ts `messageRows`,
+  // T-5735). Only the directory holds them.
+  {
+    mark: 'yak/store/knock-at/1',
+    stores: [PLATFORM_STORE],
+    live: 'all',
+    find: ql`.knock&!knock.at&.created.at&.fields=created.at`,
+    move: (row) => [{
+      entity: { eid: row.entity.eid },
+      knock: { at: (row.created as { at: string }).at },
+    }],
+  },
 ]
 
 /** The store as the mover reaches it, all of it synchronous: a batch is one
