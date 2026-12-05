@@ -2844,7 +2844,8 @@ export let released = async (
   for (let read of [opening, reading]) read?.catch(() => {})
   // The fence is a directory commit. Acquire a new app and caller together;
   // none of the standing from before that commit authorizes the next phase.
-  if (ctx.reopen) {
+  // A push to a live app took none, so its standing still holds.
+  if (ctx.reopen && fence != null) {
     let current = await reacquire(ctx, space, app, true, !!who.administrative)
     if (current.app!.fence != fence) {
       throw refuse('conflict', 'release changed while acquiring authorization')

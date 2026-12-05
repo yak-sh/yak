@@ -105,9 +105,11 @@ let releaseSpace = async (
   importing: Promise<unknown>,
 ) => {
   let time = timing(ctx)
-  await time('reacquire', () => reacquire(ctx, space))
-  paused(ctx, space)
-  // The space's apps are listed while the push says which of them changed.
+  // Nothing before the release writes, so the caller's seat, the space's
+  // apps and what the push changed are read together.
+  let seating = time('reacquire', () => reacquire(ctx, space))
+    .then((seat) => paused(ctx, seat.space))
+  seating.catch(() => {})
   let listing = time('apps', () => ctx.dir.apps(space))
   listing.catch(() => {})
   let { commits, changes } = await time('changes', () =>
@@ -117,8 +119,9 @@ let releaseSpace = async (
       read,
       'apps',
     ))
-  // What an erasure removed from the space's history stays removed.
-  let revived = await time('revived', () =>
+  // What an erasure removed from the space's history stays removed: proven
+  // beside the release, before anything goes live.
+  let reviving = time('revived', () =>
     revivedGit(ctx.env, space, {
       tip: update.before,
       commits: [...objects]
@@ -126,8 +129,10 @@ let releaseSpace = async (
         .map(([oid]) => oid),
       chain: commits.map(({ oid }) => oid),
       names: (commit) => namesAt(commit, read, 'apps'),
-    }))
-  if (revived) throw new BadPush(revived)
+    })).then((revived) => {
+      if (revived) throw new BadPush(revived)
+    })
+  reviving.catch(() => {})
   let origin = repository(`https://${spaceHost(ctx.env, space.slug)}/.git`)
   // The pushed commits go live with the releases made of them, which name
   // them; the space's branch moves onto them once they are stored.
@@ -151,6 +156,7 @@ let releaseSpace = async (
   let wentLive: (() => void)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
   let lookup = await listing
+  await seating
   // The release is made of what the push carried, in hand, while the push's
   // objects are stored: its files are listed from them (and the graph for
   // what it named without carrying), and only each app's own commit, made of
@@ -158,25 +164,40 @@ let releaseSpace = async (
   let carried = carriedOf(objects)
   let incoming = carried.bytes
   let bySlug = new Map(lookup.filter((a) => !a.trashed).map((a) => [a.slug, a]))
-  let targets = [...changes].map(([slug, revisions]) => {
-    let app = bySlug.get(slug)
-    if (!app) {
-      throw new BadPush(`${slug}: no app at apps/${slug}; create the app first`)
-    }
-    let versions = revisions.map(({ tree, commit }) => {
-      if (!tree) {
+  let targeted = () =>
+    [...changes].map(([slug, revisions]) => {
+      let app = bySlug.get(slug)
+      if (!app) {
         throw new BadPush(
-          `${slug}: removing an app's directory requires app_delete`,
+          `${slug}: no app at apps/${slug}; create the app first`,
         )
       }
-      return { tree, commit }
+      let versions = revisions.map(({ tree, commit }) => {
+        if (!tree) {
+          throw new BadPush(
+            `${slug}: removing an app's directory requires app_delete`,
+          )
+        }
+        return { tree, commit }
+      })
+      return { app, versions }
     })
-    return { app, versions }
-  })
+  // An app erased from the space is gone from its listing too: the erasure
+  // is what the push is refused for.
+  let targets: ReturnType<typeof targeted>
+  try {
+    targets = targeted()
+  } catch (error) {
+    await reviving
+    throw error
+  }
+  // The last seat read, which the live write is vouched by. Only a fence a
+  // release took is a directory commit to read it again after.
+  let seat: Awaited<ReturnType<typeof reacquire>> | undefined
   try {
     for (let { app, versions } of targets) {
       await refusing(app.slug, async () => {
-        let at = await time('standing', () => reacquire(ctx, space, app))
+        let at = seat = await time('standing', () => reacquire(ctx, space, app))
         let standing = at.app!
         let [parent, served] = await time('serving_files', () =>
           Promise.all([
@@ -268,7 +289,10 @@ let releaseSpace = async (
     // Going live is the rows that select each release, once its files are
     // pinned: the push's objects, its commits and the space's branch are
     // recorded after, and the push answers once they are (D-499).
-    let live = await time('reacquire', () => reacquire(ctx, space))
+    await reviving
+    let live = seat && !clean.length
+      ? seat
+      : await time('reacquire', () => reacquire(ctx, space))
     await time('live', () => recordLive(ctx.dir, live.who, pushed, releases))
     for (let went of wentLive) went()
     // The space's ref moves only onto stored objects.
