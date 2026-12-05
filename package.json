@@ -2,9 +2,7 @@
   "name": "yaks-workspace",
   "private": true,
   "type": "module",
-  "engines": {
-    "pnpm": "12.16.1"
-  },
+  "pnpmVersion": "12.16.1",
   "workspaces": [
     "packages/*",
     "workers/yak"

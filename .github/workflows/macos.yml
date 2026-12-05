@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: >-
           deno eval -q 'console.log("pnpm=" +
-          JSON.parse(Deno.readTextFileSync("package.json")).engines.pnpm)'
+          JSON.parse(Deno.readTextFileSync("package.json")).pnpmVersion)'
           >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
         with:
