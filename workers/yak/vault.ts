@@ -50,8 +50,8 @@ let keyOf = (text: string): Promise<CryptoKey> => {
   return key
 }
 
-// Each wait on the database a `vault_wait` (timing.ts), summed over the
-// request that waited.
+// Each wait on the database a `vault_wait` (timing.ts), and each wait for a
+// key's lease a `vault_lock_wait`, summed over the request that waited.
 let timed = (vault: D1Vault): D1Vault => {
   let waiting =
     <A extends unknown[], T>(fn: (...a: A) => Promise<T>) => (...a: A) =>
@@ -69,6 +69,15 @@ let timed = (vault: D1Vault): D1Vault => {
     restore: waiting(vault.restore),
     purge: waiting(vault.purge),
     erase: waiting(vault.erase),
+    lock: (eid, fn) => {
+      // Only the wait for the lease is the lock's: what runs under it is
+      // timed as itself.
+      let { promise: taken, resolve } = Promise.withResolvers<void>()
+      let out = vault.lock(eid, () => (resolve(), fn()))
+      void elapsed('vault_lock_wait', () => Promise.race([taken, out]))
+        .catch(() => {})
+      return out
+    },
   }
 }
 

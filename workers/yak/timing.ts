@@ -32,7 +32,9 @@
 // (build-door.ts `builderOf`), `copy_wait` on the serving copy (directory-copy.ts),
 // `r2_wait` on the bucket, `analytics_wait` on Cloudflare's SQL API for visit
 // counts (views.ts), `oauth_wait` on the OAuth provider's grants and clients
-// (identity.ts `grants`), `vault_wait` on the vault's database (vault.ts),
+// (identity.ts `grants`), `vault_wait` on the vault's database and
+// `vault_lock_wait` for a key's lease in it (vault.ts), `apply_effects_wait`
+// on a write's effects, which its answer waits on (graph.ts `effectsTimed`),
 // `tracker_wait` on a space's tracker (app-errors.ts), `machine_wait` on a
 // person's machine through their space's tunnel (tunnel.ts `machine`),
 // `catalog_wait` on the integration catalog a place's cache keeps

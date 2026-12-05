@@ -288,3 +288,23 @@ for (let async of [false, true]) {
     assertEquals(checked, ['book', 'always'])
   })
 }
+
+test('a host runs the effect phase through its observing, after the commit', () => {
+  let seen: string[] = []
+  let g = graph({
+    storage: memory(),
+    vocab: books,
+    observing: (run) => {
+      seen.push('begin')
+      let out = run()
+      seen.push('end')
+      return out
+    },
+    plugins: [{
+      name: 'observer',
+      hooks: { effect: (bs) => (seen.push('effect'), bs) },
+    }],
+  })
+  g.apply([{ entity: { eid: 'a' }, book: {} }])
+  assertEquals(seen, ['begin', 'effect', 'end'])
+})

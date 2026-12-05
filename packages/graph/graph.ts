@@ -330,6 +330,9 @@ export type Options = {
    * Deferred observers do not change what this apply returns; any writes they
    * make are separate operations. */
   deferEffects?: (run: () => void | Promise<void>) => void
+  /** how an apply's effects run once it commits, such as timed by its host:
+   * `run` is the whole effect phase, and what it answers is the apply's. */
+  observing?: <T>(run: () => T) => T
   /** where a failing effect is reported (default: `console.error`) */
   report?: (err: unknown, at: { phase: Phase; plugin: string }) => void
   /** how to generate an id for an entity written under an alias, when no
@@ -1530,15 +1533,11 @@ export let graph = (opts: Options): Graph => {
       let observe = (b: Bundle[]) => {
         if (checking) return b
         let defer = o.deferEffects ?? opts.deferEffects
-        if (!defer) {
-          return tracing ? timed('effect', () => effects(b)) : effects(b)
-        }
-        defer(() =>
-          after(
-            tracing ? timed('effect', () => effects(b)) : effects(b),
-            () => {},
-          )
-        )
+        let watch = opts.observing ?? ((run) => run())
+        let phase = () =>
+          watch(() => tracing ? timed('effect', () => effects(b)) : effects(b))
+        if (!defer) return phase()
+        defer(() => after(phase(), () => {}))
         return b
       }
       return isPromise(committed)

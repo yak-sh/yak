@@ -1099,6 +1099,14 @@ let refOf = (v: unknown): string | null =>
     ? String((v as { eid: unknown }).eid)
     : null
 
+// A write's answer waits on its effects (@yaks/graph `observing`), so their
+// time is summed on its request as `apply_effects_wait` (timing.ts), apart
+// from the commit before them.
+let effectsTimed = <T>(run: () => T): T => {
+  let out = run()
+  return (isPromise(out) ? elapsed('apply_effects_wait', () => out) : out) as T
+}
+
 export class Store extends Durable {
   #load: Load
   #ctx: State
@@ -2259,6 +2267,7 @@ export class Store extends Durable {
         let g = graph({
           ...options,
           clock: clockOf(this.#time),
+          observing: effectsTimed,
           report: (error, { phase, plugin }) =>
             defect(error, { request: `${plugin} ${phase}`, store: name }),
           ...(own ? {} : {
