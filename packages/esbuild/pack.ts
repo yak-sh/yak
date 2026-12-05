@@ -117,7 +117,10 @@ let reached = (
           throw new Unpackable(`${path} reads import.meta beyond its url`)
         }
       } else if (spec == null) {
-        if (!ADDRESSED.test(js.slice(s, e))) {
+        // A package's modules import bare or whole URLs, never a path from
+        // their own (@yaks/esbuild/package), so what one computes means the
+        // same from a pack.
+        if (!addresses.has(path) && !ADDRESSED.test(js.slice(s, e))) {
           throw new Unpackable(`${path} imports a module it computes`)
         }
       } else if (RELATIVE.test(spec)) next.push(at(path, spec).path)
@@ -167,7 +170,7 @@ let linksOf = (files: Record<string, string>) =>
  *   },
  * })
  * let main = files[entries['main.ts']]
- * assertEquals(/from ['"]preact['"]/.test(main), true)
+ * assertEquals(/from\s*['"]preact['"]/.test(main), true)
  * assertEquals(main.includes('"./lib/n.ts"'), true)
  * assertEquals(links[entries['main.ts']], ['preact'])
  * ```
@@ -189,6 +192,9 @@ export let packModules = async (
     names,
     {
       loader: 'js',
+      // As a page's bundle was built (./compile.ts).
+      minify: true,
+      define: { 'process.env.NODE_ENV': '"production"' },
       alias: (spec) => {
         let key = !RELATIVE.test(spec) && Object.hasOwn(imports, spec) &&
           packageKey(imports[spec])

@@ -49,7 +49,7 @@ test("a pack holds the app's own modules and leaves every package bare", async (
   let main = files[entries['main.ts']]
   assertEquals(/from\s*['"]preact['"]/.test(main), true)
   assertEquals(main.includes('export let n'), false)
-  assertEquals(main.includes('n = 2'), true)
+  assertEquals(/=2;/.test(main.replaceAll(' ', '')), true)
 })
 
 test('two roots share one instance of what both import', async () => {
@@ -86,11 +86,14 @@ test("a module's URL is its own address, as when it loaded alone", async () => {
   })
   let main = files[entries['main.ts']]
   let base = 'https://app.test/box/'
-  let u = new Function(
-    'import_meta_url',
-    main.replaceAll('import.meta.url', 'import_meta_url')
-      .replace(/export\s*\{[^}]*\};?/, 'return u'),
-  )(`${base}pack-0.js?v=x`)
+  // Run as served at the app's root: its URL is the pack file's there.
+  let served = main.replaceAll(
+    'import.meta.url',
+    JSON.stringify(`${base}pack-0.js?v=x`),
+  )
+  let { u } = await import(
+    `data:text/javascript,${encodeURIComponent(served)}`
+  )
   assertEquals(u, '/box/deep/grow.ts')
 })
 
@@ -152,6 +155,18 @@ test('the packages its map names are packed too, shedding what the page never us
   let main = files[entries['main.ts']]
   equal([main.includes('USED'), main.includes('UNUSED')], [true, false])
   equal(links[entries['main.ts']], ['other'])
+})
+
+test('a package module importing what its caller names is packed', async () => {
+  let { files } = await packModules({
+    roots: ['main.ts'],
+    modules: { 'main.ts': "export { load } from 'kit'" },
+    packages: {
+      'https://yaks.app/__m/k.js': 'export let load = (e) => import(e)',
+    },
+    imports: { kit: 'https://yaks.app/__m/k.js' },
+  })
+  assertEquals(Object.keys(files), ['pack-0.js'])
 })
 
 test("a package module's URL is still its own address", async () => {

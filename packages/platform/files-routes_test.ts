@@ -61,7 +61,10 @@ test('a packed page loads its own modules as one file, which reads its worker at
   ok(page.includes(`src="${main}"`), page)
   ok(!page.includes('modulepreload'), page)
   let packed = await (await get(main)).text()
-  ok(packed.includes('n = 1') && !packed.includes('./lib/n.ts'), packed)
+  ok(
+    /=1;/.test(packed.replaceAll(' ', '')) && !packed.includes('./lib/n.ts'),
+    packed,
+  )
   // Its worker's URL is the worker's own address, beside the page.
-  ok(packed.includes('new URL("./main.ts", import.meta.url)'), packed)
+  ok(/new URL\("\.\/main\.ts",\s*import\.meta\.url\)/.test(packed), packed)
 })
