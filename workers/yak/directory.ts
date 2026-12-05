@@ -1204,10 +1204,11 @@ export let SEED_DIRECTORY = '$seedDirectory'
 /** Ask the directory to complete its platform rows before the first write. */
 export let seeding = (store: Meta) =>
   sharing(seeded, store, async () => {
-    await store.apply([{
-      entity: { eid: SEED_DIRECTORY },
-      [SEED_DIRECTORY]: {},
-    }], KERNEL)
+    await elapsed('seed_wait', () =>
+      store.apply([{
+        entity: { eid: SEED_DIRECTORY },
+        [SEED_DIRECTORY]: {},
+      }], KERNEL))
   })
 
 /** The directory's own rows, filling only what the current transaction lacks. */

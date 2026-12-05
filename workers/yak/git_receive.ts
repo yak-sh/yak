@@ -206,16 +206,19 @@ let releaseSpace = async (
             store: appStore(ctx.env.STORE, seat.space, app, ctx.env),
           }
         let standing = at.app!
-        let [parent, served] = await time('serving_files', () =>
-          Promise.all([
-            refAt(held(meta(ctx.env)), app.eid),
-            // The serving release's manifest, which names every file it
-            // pinned: what a push need not put again.
+        // The app's own branch tip is only the parent of its commit, which
+        // follows the live write: read beside the release, not before it.
+        let parent = refAt(held(meta(ctx.env)), app.eid)
+        parent.catch(() => {})
+        // The serving release's manifest, which names every file it pinned:
+        // what a push need not put again.
+        let live = await time(
+          'serving_files',
+          async () =>
             standing.source
-              ? filesAt(r2RawObjects(ctx.env.BLOBS), standing.source)
+              ? await filesAt(r2RawObjects(ctx.env.BLOBS), standing.source)
               : {},
-          ]))
-        let live = served
+        )
         let staged = []
         // What each version pinned, which its record waits for.
         let pins: Promise<unknown>[] = []
