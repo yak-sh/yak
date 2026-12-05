@@ -50,3 +50,22 @@ test('an Activity row says what it found in a line, how it stands and when, and 
     ],
   )
 })
+
+test('an Activity row’s menu opens its conversation, as its own link does, and copies its report', () => {
+  let page = drawn(answer)
+  let row = page.querySelector('[data-context-menu]')!
+  let menu = page.getElementById(row.getAttribute('data-context-menu')!)!
+  equal(
+    [...menu.querySelectorAll('[role=menuitem]')].map((a) => [
+      a.textContent,
+      a.getAttribute('href') ?? a.getAttribute('data-copy'),
+    ]),
+    [
+      [
+        'Open conversation',
+        [...row.querySelectorAll('.More_Body a')].at(-1)!.getAttribute('href'),
+      ],
+      ['Copy report', answer.detail],
+    ],
+  )
+})

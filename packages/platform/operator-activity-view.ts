@@ -10,6 +10,7 @@ import { MarkdownInline } from '@yaks/markdown'
 import { markdown } from '@yaks/session/prose'
 import { Card, Rows, Stamp, Time } from '@yaks/ui/parts'
 import { Disclosure } from '@yaks/ux'
+import { ActionMenu, type Actions, menuOf } from '@yaks/ux/context-menu'
 import type { Activity, ActivityItem } from './operator-activity.ts'
 import { APPROVE, chatPath } from './routes.ts'
 import { Mark } from './work-standing.ts'
@@ -18,10 +19,22 @@ import { Mark } from './work-standing.ts'
 let approves = (href: string) =>
   URL.parse(href, 'https://x/')?.pathname == APPROVE
 
-let Row = ({ row, space }: { row: ActivityItem; space: string }) =>
-  h(
+/** What can be done with a row of Watching or Activity, declared once: its
+ * own link and its menu (a right-click, a long press: @yaks/ux context-menu)
+ * are drawn from it. Open the conversation it came from; copy its report. */
+export let activityActions = (row: ActivityItem, space: string): Actions => ({
+  open: row.open
+    ? { label: 'Open conversation', href: chatPath(space, row.open) }
+    : undefined,
+  copy: { label: 'Copy report', copy: row.detail ?? row.title },
+})
+
+let Row = ({ row, space }: { row: ActivityItem; space: string }) => {
+  let actions = activityActions(row, space)
+  let menu = `activity-menu-${row.id}`
+  return h(
     Rows.Item,
-    { id: row.id },
+    { id: row.id, ...menuOf(menu) },
     h(
       Disclosure,
       {
@@ -44,15 +57,17 @@ let Row = ({ row, space }: { row: ActivityItem; space: string }) =>
         ? h(Rows.Meta, null, h(Time, { at: row.at, written: true }))
         : null,
       row.detail ? markdown(row.detail, { action: approves }) : null,
-      row.open
+      actions.open
         ? h(
           Rows.Meta,
           null,
-          h('a', { href: chatPath(space, row.open) }, 'Open conversation'),
+          h('a', { href: actions.open.href }, actions.open.label),
         )
         : null,
     ),
+    h(ActionMenu, { id: menu, label: row.title, actions }),
   )
+}
 
 let list = (title: string, rows: ActivityItem[], space: string) =>
   h(

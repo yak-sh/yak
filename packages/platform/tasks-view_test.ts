@@ -1,0 +1,43 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createElement as h } from 'react'
+import { parseHTML } from 'linkedom'
+import { equal, test } from '@yaks/testing'
+import type { Bundle } from '@yaks/graph'
+import { tasksView } from './tasks-view.ts'
+
+let drawn = (...rows: Bundle[]) =>
+  parseHTML(
+    `<html><body>${
+      renderToStaticMarkup(h('div', null, tasksView('ada', 'me', rows, [])))
+    }</body></html>`,
+  ).document
+
+// The words of each item of a row's menu, and where each goes.
+let menuOf = (row: Element) =>
+  [...row.ownerDocument.getElementById(row.getAttribute('data-context-menu')!)!
+    .querySelectorAll('[role=menuitem]')].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+    ])
+
+test('a task’s row opens its menu, whose Open goes where the row’s link does', () => {
+  let page = drawn({
+    entity: { eid: 't1' },
+    task: { status: 'open' },
+    doc: { title: 'Bake bread' },
+  })
+  let row = page.querySelector('[data-context-menu]')!
+  let link = row.querySelector('a')!.getAttribute('href')
+  equal(menuOf(row), [['Open', link]])
+})
+
+test('a decision waiting on the person is answered in Updates from its menu', () => {
+  let page = drawn({
+    entity: { eid: 'd1' },
+    decision: { question: 'Which oven?' },
+    filed: { assignee: 'me' },
+    doc: { title: 'Which oven?' },
+  })
+  let row = page.querySelector('[data-context-menu]')!
+  equal(menuOf(row).map(([label]) => label), ['Open', 'Answer in Updates'])
+})

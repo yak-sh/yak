@@ -32,9 +32,9 @@ let near = (target: EventTarget | null, sel: string) => {
 }
 
 // What can hold the focus: the item, else the first thing in it that can,
-// such as its link, which the focus goes back to when its menu closes.
+// such as its link or the summary of its fold, which the focus goes back to when its menu closes.
 let FOCUSABLE =
-  'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
+  'a[href], button:not([disabled]), summary, input, select, textarea, [tabindex]:not([tabindex="-1"])'
 let focusable = (item: HTMLElement) =>
   item.matches(FOCUSABLE)
     ? item

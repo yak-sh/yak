@@ -6,6 +6,7 @@ import { Form } from '@yaks/ui/Form'
 import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 import { entityLink } from '@yaks/ux/entity-popup'
+import { ActionMenu, type Actions, menuOf } from '@yaks/ux/context-menu'
 import { markdown } from '@yaks/session/prose'
 import type { Bundle } from '@yaks/graph'
 import type { Choice } from '@yaks/task'
@@ -20,6 +21,48 @@ import {
   taskWord as word,
 } from './task-rows.ts'
 
+/** What can be done with a task, goal or decision on the Tasks page,
+ * declared once: its row's link, its menu (a right-click, a long press:
+ * @yaks/ux context-menu) and its detail's links are drawn from it. Open it;
+ * answer a decision waiting on the person in Updates, where `canChat`. */
+export let taskActions = (
+  space: string,
+  item: TaskItem,
+  canChat = true,
+): Actions => ({
+  open: { label: 'Open', href: taskEntityPath(space, item.eid) },
+  answer: item.kind == 'decision' && item.needs && canChat
+    ? {
+      label: 'Answer in Updates',
+      href: `${talkPath('updates', space)}#${updateAnchor(item.eid)}`,
+    }
+    : undefined,
+})
+
+// The id of the menu of the task `eid`.
+let menuId = (eid: string) => `task-menu-${eid}`
+
+// One row: its link opens the task over the page, its menu what else.
+let row = (space: string, item: TaskItem) => {
+  let actions = taskActions(space, item)
+  let menu = menuId(item.eid)
+  return h(
+    Rows.Item,
+    { as: 'li', key: item.eid, ...menuOf(menu) },
+    h(
+      Rows.Main,
+      null,
+      h(
+        Rows.Name,
+        null,
+        h(Rows.Open, entityLink(actions.open!.href!), item.title),
+      ),
+    ),
+    item.state ? h(State, null, item.state) : null,
+    h(ActionMenu, { id: menu, label: item.title, actions }),
+  )
+}
+
 let section = (space: string, title: string, items: TaskItem[]) =>
   h(
     Card,
@@ -28,26 +71,7 @@ let section = (space: string, title: string, items: TaskItem[]) =>
     h(
       Rows,
       { as: 'ul' },
-      items.map((item) =>
-        h(
-          Rows.Item,
-          { as: 'li', key: item.eid },
-          h(
-            Rows.Main,
-            null,
-            h(
-              Rows.Name,
-              null,
-              h(
-                Rows.Open,
-                entityLink(taskEntityPath(space, item.eid)),
-                item.title,
-              ),
-            ),
-          ),
-          item.state ? h(State, null, item.state) : null,
-        )
-      ),
+      items.map((item) => row(space, item)),
     ),
   )
 
@@ -115,6 +139,7 @@ export let taskDetail = (
   let choices = (decision?.choices ?? []) as Choice[]
   let chosen = word(part(row, 'decided')?.choice)
   let blocked = word(part(row, 'blocked')?.on)
+  let { answer } = taskActions(space, item, canChat)
   return [
     item.state ? h(State, null, item.state) : null,
     question && question != item.title ? markdown(question) : null,
@@ -136,11 +161,7 @@ export let taskDetail = (
       : null,
     chosen ? h('p', null, `Chosen · ${chosen}`) : null,
     blocked ? markdown(blocked) : null,
-    item.kind == 'decision' && item.needs && canChat
-      ? h('a', {
-        href: `${talkPath('updates', space)}#${updateAnchor(item.eid)}`,
-      }, 'Answer in Updates')
-      : null,
+    answer ? h('a', { href: answer.href }, answer.label) : null,
     conversation && canChat
       ? h(
         'a',
