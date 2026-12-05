@@ -363,6 +363,37 @@ for (let kind of ['written', 'read'] as const) {
   })
 }
 
+// What app_test does with a store (app-test.ts): make a branch, then read
+// and write the fix's test data on it.
+let tested = { read: await object(), written: await object() }
+for (let kind of ['written', 'read'] as const) {
+  test(`a store past its ${kind} rows still takes a test branch and its data`, async () => {
+    let o = tested[kind]
+    o.spend(kind)
+    let ask = (path: string, init: RequestInit = {}, more = {}) =>
+      o.store.fetch(
+        new Request(`http://store${path}`, {
+          ...init,
+          headers: { ...KERNEL, 'x-store': NAME, ...more },
+        }),
+      )
+    let made = await ask('/branches', { method: 'POST' })
+    assertEquals(made.status, 201)
+    let { branch } = await made.json() as { branch: { id: number } }
+    let on = { 'x-yak-branch': String(branch.id) }
+    let wrote = await ask('/apply', {
+      method: 'POST',
+      body: JSON.stringify([titled('t1', 'test')]),
+    }, on)
+    await wrote.body?.cancel()
+    let read = await ask('/query?q=' + encodeURIComponent('.doc'), {}, on)
+    await read.body?.cancel()
+    assertEquals([wrote.status, read.status], [200, 200])
+    let dropped = await ask(`/branches/${branch.id}`, { method: 'DELETE' })
+    assertEquals(dropped.status, 204)
+  })
+}
+
 test('the directory is told of its rows and never stopped', async () => {
   let h = held()
   let store = new Store(h.ctx, {}, undefined, { now: () => h.at.t })

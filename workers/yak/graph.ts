@@ -4933,7 +4933,10 @@ export class Store extends Durable {
   // yielded between them, then the alarm again for the rest. A page no window
   // could hold is taken, as a deploy's schema is. The versions are the
   // store's file, so the bytes it tells the directory count them.
-  #seeding = async (): Promise<number | null> => {
+  // A branch's own request (`#seeded`) runs free (`#release`) and takes each
+  // page without waiting on a window its store already spent: a store past
+  // its rows still makes the branch its fix is tested on.
+  #seeding = async (asked = false): Promise<number | null> => {
     if (!this.#versioned || !seeding(this.#sql)) return null
     let wait = 0
     let pages = this.#ctx.work?.seedPages ?? SEEDS
@@ -4942,8 +4945,12 @@ export class Store extends Durable {
       let fits = (written: number) =>
         !(wait = this.ceiling.under(SHARE, written))
       if (!this.#tx(() => this.#maintain(fits))) {
-        if (wait != Infinity) break
-        this.ceiling.take(() => this.#tx(() => this.#maintain(() => true)))
+        if (wait == Infinity) {
+          this.ceiling.take(() => this.#tx(() => this.#maintain(() => true)))
+        } else if (asked) {
+          wait = 0
+          this.#tx(() => this.#maintain(() => true))
+        } else break
       }
     }
     this.#tell()
@@ -4957,7 +4964,7 @@ export class Store extends Durable {
   // window's rows, is left to its alarm, and the branch refused for now.
   #seeded = async () => {
     let until = this.#now() + SEEDED
-    for (let next = await this.#seeding(); next != null;) {
+    for (let next = await this.#seeding(true); next != null;) {
       if (next > until) {
         await this.#arm(next, 'versions')
         throw new Unseeded()
@@ -4965,7 +4972,7 @@ export class Store extends Durable {
       await new Promise<void>((r) =>
         clockOf(this.#time).after(Math.max(0, next! - this.#now()), r)
       )
-      next = await this.#seeding()
+      next = await this.#seeding(true)
     }
   }
 
@@ -6045,8 +6052,9 @@ export class Store extends Durable {
     // A newer caller is answered on the code this object has, never by a
     // restart, which would cut every call in flight here and come back on
     // the same code (running.ts). Its refusals retry through #unskewed while
-    // Cloudflare moves it. A release's own requests run free (`#releasing`):
-    // a store past its rows, its space paying for none, still takes a deploy.
+    // Cloudflare moves it. A release's and a draft's requests run free
+    // (`#releasing`): a store past its rows, its space paying for none, still
+    // takes a deploy, and a test of the fix on its branch.
     let door = () => this.#door(request, waking, woke)
     return await (this.#release(request) ? this.#releasing(door) : door())
   }
@@ -8035,11 +8043,19 @@ export class Store extends Durable {
   // a release, and a release is never blocked by data writes.
   #releasing = <T>(body: () => T): T => this.ceiling.free(body)
 
-  // Whether the kernel sends this request for a release: staging a candidate
-  // (app_preview, app_deploy) or telling the store it was selected.
-  #release = (request: Request) =>
-    request.headers.get('x-yak-kernel') == '1' &&
-    (!!candidate(request) || new URL(request.url).pathname == '/released')
+  // Whether this request is a release's or a draft's: the kernel staging a
+  // candidate (app_preview, app_deploy), telling the store it was selected,
+  // or making, merging or dropping a draft's branch (`#branching`), and any
+  // read or write on a branch (app_test, a draft's preview). A store whose
+  // space's budget is spent still takes the fix that recovers it, tested on
+  // its branch first.
+  #release = (request: Request) => {
+    if (request.headers.has(BRANCH)) return true
+    if (request.headers.get('x-yak-kernel') != '1') return false
+    let path = new URL(request.url).pathname
+    return !!candidate(request) || path == '/released' ||
+      path.startsWith('/branches')
+  }
 
   // Everything in this object, gone, and the object born again on the spot:
   // an app made later at the same address finds a planted, empty graph rather
