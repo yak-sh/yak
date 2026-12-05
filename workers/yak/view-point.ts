@@ -2,12 +2,11 @@
 // back, and what yak-front (front/) writes for a page it answers from the edge.
 // Nothing here imports past arrival.ts, @yaks/platform/visitor and
 // variant.ts, which import at most @yaks/platform/cookie, isbot and
-// @yaks/sql/core, and @yaks/ui/navigate's `lookingAhead`, so the front Worker
-// can hold it.
+// @yaks/sql/core, and @yaks/ui/ahead, so the front Worker can hold it.
 import { arrival, cameFrom, campaign } from './arrival.ts'
 import { classed, isPerson, type Visited } from '@yaks/platform/visitor'
 import { PATHS } from './variant.ts'
-import { lookingAhead } from '@yaks/ui/navigate'
+import { lookingAhead } from '@yaks/ui/ahead'
 
 export type { Visited }
 
@@ -179,9 +178,11 @@ export let badgeFollowed = (req: Request, res: Response): string | null =>
   opened(req, res) ? cameFrom(new URL(req.url))?.app ?? null : null
 
 /** Whether this answer at the apex is a visit to a home page: a GET of `/`
- * or of a home page's own address (variant.ts) that was answered. A 304 is a
+ * or of a home page's own address (variant.ts) that was answered, and not
+ * only looked ahead at (@yaks/ui/ahead). A 304 is a
  * browser coming back to a page it holds, and is a visit too. Whose visit it
  * counts as, a person's, a test's or nobody's, is the funnel's to say
  * (funnel.ts `step`). */
 export let isHome = (req: Request, path: string, res: Response) =>
-  PATHS.includes(path) && req.method == 'GET' && res.status < 400
+  PATHS.includes(path) && req.method == 'GET' && res.status < 400 &&
+  !lookingAhead(req)

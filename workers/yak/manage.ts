@@ -9,7 +9,8 @@ import { supportFor } from './support-contracts.ts'
 // first request to `/manage`, so an isolate that only serves pages never
 // compiles it (T-148886).
 import { copyOf } from './directory-copy.ts'
-import { AGAIN, lookingAhead, NAVIGATE } from '@yaks/ui/navigate'
+import { AGAIN, NAVIGATE } from '@yaks/ui/navigate'
+import { lookingAhead } from '@yaks/ui/ahead'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/platform/kept'
 import { heard, type Said, telling, unsaid } from '@yaks/platform/cookie'

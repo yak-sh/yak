@@ -142,6 +142,11 @@ test('a home page is visited by a GET of it answered', () => {
   assertEquals(isHome(visit(BROWSER, '/gallery'), '/gallery', ok), false)
   // A home page's own address is a visit to it too (variant.ts).
   assertEquals(isHome(visit(BROWSER, '/churches'), '/churches', ok), true)
+  // A page warming its link to one looks ahead at it, and visits nothing.
+  let ahead = new Request(visit(BROWSER, '/churches'), {
+    headers: { purpose: 'prefetch' },
+  })
+  assertEquals(isHome(ahead, '/churches', ok), false)
 })
 
 // Cloudflare's browser, as `yak admin browse` drives it.

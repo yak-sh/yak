@@ -1,3 +1,4 @@
+import { warmAhead } from '@yaks/ui/ahead'
 import { run } from './yak.js'
 
 // The reading line moves through the feature sections. The chosen example
@@ -384,4 +385,5 @@ let mount = (root) => {
 
 if (typeof document != 'undefined') {
   for (let story of document.querySelectorAll('[data-story]')) mount(story)
+  warmAhead(globalThis)
 }

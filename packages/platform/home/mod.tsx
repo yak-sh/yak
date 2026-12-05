@@ -9,6 +9,7 @@ import {
   Icon,
   Plan as Offer,
 } from '@yaks/ui'
+import { WARM } from '@yaks/ui/ahead'
 import { buildingCredit, planFacts } from '../plan-details.ts'
 import { NAMES, type Tier } from '../plans.ts'
 import { amount, planAmount, planPrice } from '../price.ts'
@@ -389,6 +390,14 @@ let COLUMNS = [
   ], ['cookies', '/cookies']]],
 ] as const
 
+// The footer's pages answered per person, which a look ahead would ask to
+// sign somebody in for. Every other one is the same for everyone and kept at
+// the edge, where few visit it, so the page warms it (`warmAhead`) before a
+// press waits for it to be drawn.
+let PERSONAL = ['/login', '/agent']
+let warmed = (href: string) =>
+  !href.includes('#') && !PERSONAL.includes(href) ? { [WARM]: href } : {}
+
 /** The monthly list price on a public plan card. */
 export let PublicPlanPrice = ({ copy, plan }: { copy: Copy; plan: Tier }) => (
   <Offer.Price>
@@ -491,6 +500,7 @@ export let StoryFooter = (
                 <a
                   className='Foot_Link'
                   href={href}
+                  {...warmed(href)}
                   {...copy.text(`home.story.footer.links.${name}`)}
                 />
               </li>

@@ -40,6 +40,9 @@ import { type Clock, system } from '@yaks/fp'
 import { rayOf } from '@yaks/trace/browser'
 import type { HistoryPort } from './history.ts'
 import { type Result, result } from './interaction.ts'
+import { AHEAD, lookingAhead, WARM, warmer } from './ahead.ts'
+
+export { AHEAD, lookingAhead, WARM }
 
 /** What a swap did to the nodes on screen: those kept in place, those made
  * from the new page, those taken away. */
@@ -433,23 +436,8 @@ export type Swapped = {
   url: string
 }
 
-/** The header a page fetched ahead carries: the person has not opened it
- * yet, so the server reads it without doing what opening it does (marking
- * what it shows read, counting a view). Browsers' own prefetches say so in
- * `Sec-Purpose`, which a script cannot set. */
-export let AHEAD = 'purpose'
-
 /** A client that can put an HTML answer at its Content-Location. */
 export let NAVIGATE = 'x-yak-navigate'
-
-/** Whether a request only looks ahead at a page (`AHEAD`, or a browser's
- * own prefetch), rather than a person opening it. */
-/// lookingAhead(new Request('https://y.test/', { headers: { purpose: 'prefetch' } })) -> true
-/// lookingAhead(new Request('https://y.test/')) -> false
-export let lookingAhead = (req: Request): boolean =>
-  /prefetch/.test(
-    req.headers.get('sec-purpose') ?? req.headers.get(AHEAD) ?? '',
-  )
 
 /** How long a page held stays good enough to draw without asking for it
  * again, in milliseconds, and how many pages are held. */
@@ -468,8 +456,6 @@ export let READY = 'data-ready'
 export let HOLD = 'data-hold'
 // Bound the work a long sidebar can start in the background.
 let HOLDS = 10
-/** A link's lightweight warm URL, asked when the navigator looks ahead. */
-export let WARM = 'data-warm'
 /** The header on an answer to a look ahead (`AHEAD`) that left out what
  * opening the page does (marking what it shows read): the page is asked for
  * again once it is opened. */
@@ -709,23 +695,7 @@ export let start = (
   let here = page(win.location)
   let turn = 0
   let pages = new Map<string, Held>()
-  let warmed = new Map<string, number>()
-  let warmLink = (link: Element) => {
-    let path = link.getAttribute(WARM)
-    if (!path) return
-    let to = new URL(path, win.location.href)
-    if (to.protocol != 'https:' && to.protocol != 'http:') return
-    if (now() - (warmed.get(to.href) ?? -Infinity) < FRESH) return
-    warmed.delete(to.href)
-    warmed.set(to.href, now())
-    if (warmed.size > HELD) warmed.delete(warmed.keys().next().value!)
-    void win.fetch(to.href, {
-      method: 'HEAD',
-      mode: 'no-cors',
-      credentials: 'include',
-      keepalive: true,
-    }).catch(() => {})
-  }
+  let warmLink = warmer(win, now, FRESH, HELD)
   // Back and Forward have already moved the address: the page loads there.
   let load = (to: URL, pop = false) =>
     pop ? win.location.replace(to.href) : win.location.assign(to.href)

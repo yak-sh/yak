@@ -145,7 +145,8 @@ import {
   managePath,
   type MarkedApp,
 } from '@yaks/platform/routes'
-import { lookingAhead, NAMES } from '@yaks/ui/navigate'
+import { NAMES } from '@yaks/ui/navigate'
+import { lookingAhead } from '@yaks/ui/ahead'
 import {
   eventsOf,
   heat,

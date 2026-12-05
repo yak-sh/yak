@@ -21,9 +21,10 @@
 // The funnel counts its steps by the campaign and the home page (funnel.ts),
 // and an ad network is told of a visit its click brought (conversions.ts).
 // Nothing here imports past @yaks/platform/bots, @yaks/platform/cookie,
-// @yaks/platform/names, @yaks/platform/visitor and variant.ts, so yak-front
-// (front/) holds it.
+// @yaks/platform/names, @yaks/platform/visitor, @yaks/ui/ahead and
+// variant.ts, so yak-front (front/) holds it.
 import { isPerson } from '@yaks/platform/visitor'
+import { lookingAhead } from '@yaks/ui/ahead'
 import { CHECK } from '@yaks/platform/bots'
 import { shown, VARIANTS } from './variant.ts'
 import { cookieValue } from '@yaks/platform/cookie'
@@ -291,9 +292,10 @@ let refKept = (req: Request, res: Response, now = Date.now()) => {
 }
 
 // Whether an answer is a page a person opened: a GET or HEAD answered with
-// HTML, or sent on (a redirect, a 304) to one.
+// HTML, or sent on (a redirect, a 304) to one, that was not only looked
+// ahead at (a page warming its links, @yaks/ui/ahead).
 let opened = (req: Request, res: Response) =>
-  (req.method == 'GET' || req.method == 'HEAD') &&
+  (req.method == 'GET' || req.method == 'HEAD') && !lookingAhead(req) &&
   (res.status >= 300 && res.status < 400 ||
     res.status < 300 &&
       (res.headers.get('content-type') ?? '').startsWith('text/html'))
@@ -314,6 +316,9 @@ let opened = (req: Request, res: Response) =>
  * let again = { headers: { cookie: 'yak_came=at=5&page=church' } }
  * let church = new Request('https://yaks.app/churches', again)
  * assertEquals(keep(church, page).headers.has('set-cookie'), false)
+ * let ahead = { method: 'HEAD', headers: { purpose: 'prefetch' } }
+ * let warmed = new Request('https://yaks.app/churches', ahead)
+ * assertEquals(keep(warmed, page).headers.has('set-cookie'), false)
  * let badge = 'https://yaks.app/apps/recipes?app=6f1c1b3e-0b5e-4c4a-9d1a-2b8f8c1d7e10'
  * let kept = keep(new Request(badge), page).headers.getSetCookie()
  * assertEquals(kept.some((c) => c.startsWith('yak_ref=app=6f1c1b3e')), true)
