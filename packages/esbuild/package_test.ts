@@ -79,6 +79,21 @@ test('CommonJS exports its names, and requires another package as a bare import'
   assertEquals([dom.render(), dom.default.render()], [42, 42])
 })
 
+test('a script under "type": "module" is a module that exports nothing, as Node loads it', async () => {
+  let umd = installed({
+    'node_modules/md/package.json': JSON.stringify({
+      type: 'module',
+      exports: { '.': './index.js', './md.min.js': './md.min.js' },
+    }),
+    'node_modules/md/index.js': 'export let md = 1',
+    'node_modules/md/md.min.js':
+      '!function(e){typeof exports=="object"?e(exports):e(globalThis.md={})}(function(e){e.md=1})',
+  })
+  let { entries, modules } = await packageModules(umd, 'md', 'npm:md@1.0.0')
+  await run(modules[entries['md/md.min.js']], {})
+  assertEquals((globalThis as { md?: { md: number } }).md?.md, 1)
+})
+
 test('an npm package compiles at its exact version, and nothing it imports is installed', async () => {
   let { get, asked } = registry({
     game: {

@@ -14,7 +14,13 @@
 import { parse } from 'es-module-lexer/js'
 import { initSync, parse as cjs } from 'cjs-module-lexer'
 import { posix } from 'node:path'
-import { bundle, type Options, packaged, type Source } from './bundle.ts'
+import {
+  bundle,
+  type Options,
+  packaged,
+  type Source,
+  typedName,
+} from './bundle.ts'
 import { COMPILER, Unexported } from './file.ts'
 import { rewritten } from './link.ts'
 import { packageOf } from './graph.ts'
@@ -102,10 +108,12 @@ export let commonJS = (files: Source, path: string): string => {
 }
 
 // Whether a package file is CommonJS: `.cjs`, or JavaScript with no import
-// or export in it. TypeScript is a module.
+// or export in it that Node does not type as an ES module (a UMD script
+// under `"type": "module"` is a module that exports nothing, as Node loads
+// it). TypeScript is a module.
 let isCommonJS = (files: Source, path: string) => {
   if (path.endsWith('.cjs')) return true
-  if (!path.endsWith('.js')) return false
+  if (!path.endsWith('.js') || typedName(files, path) != path) return false
   try {
     return !parse(files.read(path) ?? '')[3]
   } catch {
