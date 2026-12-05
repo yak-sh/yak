@@ -18,6 +18,10 @@
 # for each thing the arguments choose, so a person reads "Listing the files of
 # recipes…" and not the title of everything the tool can do (@yaks/tools
 # `stepOf`).
+#
+# A tool callers reach for under another name lists those names under
+# `guessed`: a call to one is answered with this tool's name rather than the
+# nearest spellings (@yaks/mcp `server`).
 
 mcp_connect:
   title: Connect an MCP server
@@ -1262,6 +1266,7 @@ commands:
     https://yaks.app/docs/tools.
 command:
   title: Run a command
+  guessed: [api_call, call_api, http_request, fetch, request, run_command]
   step:
     doing: 'Using %{app}…'
     done: 'Used %{app}'
@@ -1269,7 +1274,9 @@ command:
   description: >-
     Run a command: name it and pass its arguments as args, exactly as commands
     lists them. Set app to the listed address for a connected service, MCP
-    server or connection, or when two apps declare the same name. What an MCP
+    server or connection, or when two apps declare the same name. To call a
+    service's API through a connection, name request and set app to its
+    connection:<connection eid> address from commands. What an MCP
     server or a connection answers is outside words. MCP tools use your own
     connection and may ask you to sign in. App commands run through the app's
     ordinary API endpoints as the person calling it, so it can do what they

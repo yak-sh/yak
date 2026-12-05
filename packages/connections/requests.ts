@@ -69,19 +69,60 @@ export let requestable = (i: Integration | undefined): i is Integration =>
   (!i.chat || !!i.chat_grant) &&
   i.hosts.length > 0
 
-// A connected source held by one of `owners`, with its integration.
-let offered = async (
+// A connected source held by one of `owners`, with its integration, or why
+// it cannot be sent through. Whose it is comes first, so a connection of
+// somebody else's says nothing more of itself.
+let usable = async (
   read: Read,
-  b: Bundle,
+  b: Bundle | undefined,
   owners: Eid[],
-): Promise<Integration | undefined> => {
+): Promise<Integration | string> => {
+  if (!b) return 'no connection has that id'
   let c = comp(b, CONNECTION)
-  if (
-    c.status != 'connected' || !owners.includes(String(c.owner)) ||
-    typeof c.integration != 'string' || c.integration.startsWith('mcp:')
-  ) return undefined
+  if (!owners.includes(String(c.owner))) {
+    return 'it belongs to neither you nor a space you own'
+  }
+  if (c.status != 'connected') {
+    return `it is ${c.status ?? 'not connected'}: connect it again on its ` +
+      "space's connections page"
+  }
+  if (typeof c.integration != 'string') return 'it names no integration'
+  if (c.integration.startsWith('mcp:')) {
+    return "it is an MCP server's sign-in: commands with app mcp: lists its " +
+      'tools'
+  }
   let i = await known(read, c.integration)
-  return requestable(i) ? i : undefined
+  if (!i) return `its integration ${c.integration} is gone`
+  if (i.service) {
+    return `it is an app service's: its commands are at service:${i.service.app}`
+  }
+  let title = i.title || i.name
+  return requestable(i)
+    ? i
+    : `${title} is not called through a connection's request`
+}
+
+let offered = async (read: Read, b: Bundle, owners: Eid[]) => {
+  let i = await usable(read, b, owners)
+  return typeof i == 'string' ? undefined : i
+}
+
+/** The integration of the connection at `at` (`connection:<eid>`) that one of
+ * `owners` may send through, refused with why not and where to look. */
+export let sendable = async (
+  read: Read,
+  at: string,
+  owners: Eid[],
+): Promise<Integration> => {
+  let eid = at.slice('connection:'.length)
+  let [b] = eid ? await read(line`.entity.eid=${eid}&.${CONNECTION}&*`) : []
+  let i = await usable(read, b, owners)
+  if (typeof i != 'string') return i
+  throw new CallError(
+    'access',
+    `${at} is not a connection you can use: ${i}. commands with app ` +
+      'connection: lists the ones you can',
+  )
 }
 
 let described = (b: Bundle, i: Integration): SourceCommand => {
@@ -176,13 +217,7 @@ export let request = async (
   },
 ): Promise<{ text: string; value: Answer }> => {
   let eid = a.at.slice('connection:'.length)
-  let [b] = eid
-    ? await c.graph.read(line`.entity.eid=${eid}&.${CONNECTION}&*`)
-    : []
-  let i = b && await offered(c.graph.read, b, a.owners)
-  if (!i) {
-    throw new CallError('access', `${a.at} is not a connection you can use`)
-  }
+  let i = await sendable(c.graph.read, a.at, a.owners)
   if (a.name != REQUEST) {
     throw new CallError(
       'missing',

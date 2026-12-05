@@ -13,6 +13,11 @@ export let ELSEWHERE: Record<string, string> = {
     "a draft's conflicts are no component: app_deploy's answer says how " +
     'many properties wait for a pick, and each is a decision in the ' +
     "person's Updates, read with conversation_inbox",
+  turn_part:
+    "an Operator turn's measured parts are kept in the platform tracker, " +
+    "never in an app's store: the admin desk shows one turn at " +
+    '/admin/operator-timings?turn=<turn eid>, and on the box tracker_turn ' +
+    'reads it',
   timing:
     "an app's store keeps no timings: graph_query's timing: true answers " +
     "with where the call's time went, and a slow page is timed in the " +

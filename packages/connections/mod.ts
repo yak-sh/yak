@@ -204,6 +204,7 @@ export {
   request,
   requestable,
   requests,
+  sendable,
   type SourceCommand,
 } from './requests.ts'
 

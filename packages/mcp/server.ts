@@ -669,7 +669,12 @@ export let server = (
       let refusal = { code: 'tool', said: err.message }
       await hear(err, refusal, asked, name)
       let warned = await advice(asked, name, refusal)
-      let near = nearest(name, tools().map(toolName), 3, { fallback: true })
+      // A name callers guess for a tool is answered with that tool, before
+      // any spelling near it.
+      let meant = tools().filter((t) => t.guessed?.includes(name))
+      let near = meant.length
+        ? meant.map(toolName)
+        : nearest(name, tools().map(toolName), 3, { fallback: true })
       let hint = near.length
         ? `Try ${near.join(', ')}. Call tools/list for the full list.`
         : undefined

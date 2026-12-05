@@ -229,6 +229,8 @@ export type Tool = {
   // `Steps`).
   step?: Steps
   description: string
+  // The names callers guess for it, as tools.yml says (@yaks/graph `Tool`).
+  guessed?: string[]
   // What this one does, as the four MCP hints (@yaks/graph `Tool`, emitted by
   // @yaks/mcp `annotated`). A host reads them to decide what it may call
   // without asking, so they say what the tool does and not what would be

@@ -4,6 +4,7 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { and, contains, eq, every, fields, list, present } from '@yaks/query'
+import { nearest } from '@yaks/vocab'
 import { SKILL } from './comp.ts'
 import { renderSkill } from './skill-text.ts'
 
@@ -188,6 +189,29 @@ export let skillCatalog = async (
   )
 }
 
+/** The refusal of a skill title nothing holds, naming the titles there are,
+ * nearest first.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { noSkill } from '@yaks/persona/skills'
+ * assertEquals(
+ *   noSkill('yaks-app', ['testing', 'yaks-app-business', 'code-style']).message,
+ *   'No skill named yaks-app; the skills are yaks-app-business, testing, code-style',
+ * )
+ * assertEquals(noSkill('yaks-app', []).message, 'No skill named yaks-app')
+ * ```
+ */
+export let noSkill = (title: string, titles: string[]): Refused => {
+  let near = nearest(title, titles, titles.length)
+  let rest = titles.filter((t) => !near.includes(t))
+  let all = [...near, ...nearest(title, rest, rest.length, { fallback: true })]
+  return new Refused(
+    `No skill named ${title}` +
+      (all.length ? `; the skills are ${all.join(', ')}` : ''),
+  )
+}
+
 /** Exact graph instructions, optionally limited to one repository. */
 export let graphSkill = async (
   g: Graph,
@@ -203,7 +227,14 @@ export let graphSkill = async (
     ))).filter(shaped),
     repository,
   )
-  if (!found.length) throw new Refused(`No skill named ${title}`)
+  if (!found.length) {
+    throw noSkill(
+      title,
+      (await skillCatalog(g, repository))
+        .filter((b) => (b[SKILL] as Comp | undefined)?.invoke != 'user')
+        .map((b) => text(b, 'doc', 'title')!),
+    )
+  }
   if (found.length > 1) {
     throw new Refused(`Skill ${title} belongs to more than one repository`)
   }

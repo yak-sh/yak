@@ -311,6 +311,7 @@ let said = (t: Sugar, env: Host): Description => {
         title: t.title,
         ...t.step ? { step: t.step } : {},
         description: hosted(t.description, env),
+        ...t.guessed ? { guessed: t.guessed } : {},
         inputSchema: inputOf(t.input, env) as Record<string, unknown>,
         // What it does, carried whole — the transport turns these four into
         // the MCP annotations (@yaks/mcp `annotated`), and a hint dropped here

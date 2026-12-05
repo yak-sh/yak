@@ -150,6 +150,14 @@ let prompts = () => {
   return out
 }
 
+// The names callers guess for a tool: a list of tool-shaped words.
+let names = (v: unknown, where: string): string[] => {
+  if (!Array.isArray(v) || !v.every((n) => /^[a-z][a-z0-9_]*$/.test(n))) {
+    refuse(`${where} is not a list of snake_case names`)
+  }
+  return v as string[]
+}
+
 // A tool's `step`: how a call reads while it runs (doing) and once it
 // answered (done), and under `by`, by argument then its value ('' when left
 // out), the same two for each thing the arguments choose.
@@ -198,6 +206,9 @@ let words = () => {
       title: said(one?.title, `${at} ${name}.title`),
       ...one?.step ? { step: stepped(one.step, `${at} ${name}.step`) } : {},
       description: said(one?.description, `${at} ${name}.description`),
+      ...one?.guessed
+        ? { guessed: names(one.guessed, `${at} ${name}.guessed`) }
+        : {},
     }
   }
   return out

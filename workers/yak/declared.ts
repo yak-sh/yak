@@ -67,6 +67,7 @@ import {
   type Kind,
   request,
   requests,
+  sendable,
 } from '@yaks/connections'
 import { ctxOf } from './connections.ts'
 import { admit, type Caller, Refused, usable } from '@yaks/egress'
@@ -389,10 +390,7 @@ let SOURCES: Record<Kind, {
           heard: true,
         }
       }
-      let [mine] = await requests(read, held, [addressed(said)!.rest])
-      if (!mine) {
-        throw refuse('access', `${said} is not a connection you can use`)
-      }
+      await sendable(read, said, held)
       let tool = (await builtIn(ctx, said)).find((t) => t.name == name)
       if (!tool) throw refuse('missing', `${said} has no command ${name}`)
       let told = await tool.run(args)

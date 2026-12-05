@@ -97,6 +97,24 @@ test('an unknown tool suggests listed tools and keeps the retry warning', async 
   equal(refusals, ['Tool books_list not found'])
 })
 
+test('a name callers guess for a tool is answered with that tool', async () => {
+  let door = server({
+    graph: shopGraph(),
+    core: false,
+    tools: [echo, { ...echo, name: 'command', guessed: ['api_call'] }],
+  })
+  let { reply } = await door.answer({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'api_call', arguments: {} },
+  }, 'legacy')
+  equal(
+    (reply as { error: { message: string } }).error.message,
+    'Tool api_call not found\nTry command. Call tools/list for the full list.',
+  )
+})
+
 test('a call to a read-only tool tells the door it only reads', async () => {
   let told = 0
   let tools: Tool[] = [echo, { ...echo, name: 'save', readOnly: false }]

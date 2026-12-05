@@ -13,6 +13,8 @@ export type Words = {
   title: string
   step?: Steps
   description: string
+  /** the names callers guess for this tool (@yaks/graph `Tool.guessed`) */
+  guessed?: string[]
 }
 
 /**
@@ -40,5 +42,6 @@ export let worded = (row: Row): Tool => {
     title: said.title,
     ...said.step ? { step: said.step } : {},
     description: fill(said.description, slots),
+    ...said.guessed ? { guessed: said.guessed } : {},
   }
 }

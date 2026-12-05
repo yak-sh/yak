@@ -187,3 +187,22 @@ test('request sends through the connection to its hosts alone, and answers witho
   await assertRejects(() => ask('https://api.texts.example/send', [ada], 'x'))
   assertEquals(sent.length, 1)
 })
+
+test('a connection nobody may send through says why, and where to look', async () => {
+  let why = (at: string, owners = [ada]) =>
+    request(c, { at, owners, name: 'request', args: { url: 'https://x' } })
+      .then(() => '', (e: Error) => e.message.split(': ').slice(1).join(': '))
+  let tail = '. commands with app connection: lists the ones you can'
+  assertEquals(
+    await why(`connection:${mint()}`),
+    'no connection has that id' + tail,
+  )
+  assertEquals(
+    await why(`connection:${bobs}`),
+    'it belongs to neither you nor a space you own' + tail,
+  )
+  assertEquals(
+    await why(`connection:${service}`),
+    `it is an app service's: its commands are at service:${shop}` + tail,
+  )
+})

@@ -11,6 +11,7 @@ import { parseSkill } from './skill-text.ts'
 import {
   folder,
   graphSkill,
+  noSkill,
   pathOf,
   repoSkills,
   skillLocations,
@@ -108,10 +109,11 @@ export let loadSkill = async (
   cwd?: string,
 ): Promise<Bundle> => {
   if (cwd == undefined) return graphSkill(g, title)
-  let found = (await skillsAt(g, cwd)).filter((b) =>
-    text(b, 'doc', 'title') == title
-  )
-  if (!found.length) throw new Refused(`No skill named ${title}`)
+  let held = await skillsAt(g, cwd)
+  let found = held.filter((b) => text(b, 'doc', 'title') == title)
+  if (!found.length) {
+    throw noSkill(title, held.map((b) => text(b, 'doc', 'title') ?? ''))
+  }
   if (found.length > 1) {
     throw new Refused(
       `Skill ${title} belongs to more than one repository; supply cwd`,
