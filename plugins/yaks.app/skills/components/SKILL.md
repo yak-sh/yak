@@ -165,11 +165,11 @@ comments.
 
     let thread = await query(`.comment.target=${recipe}&?doc`)
 
-**`alias`** — no properties of its own; `alias: { name }` is the shorthand. A
-name you choose for an entity, usable anywhere its eid is. Write it with a `$`
-eid and the write becomes idempotent: the same name written again patches the
-entity that already has it, so a seed, an import, or a page that saves itself
-every time it opens writes one row instead of many duplicates.
+**`alias`** — `name` (text). A name you choose for an entity, usable anywhere
+its eid is. Write it with a `$` eid and the write becomes idempotent: the same
+name written again patches the entity that already has it, so a seed, an import,
+or a page that saves itself every time it opens writes one row instead of many
+duplicates.
 
     await apply({ entity: { eid: '$r' },
       alias: { name: 'recipe:lemon-cakes' },
@@ -184,8 +184,9 @@ A name works wherever an eid does: in a reference property, as a bundle's own
 name for the same entity. A name belongs to one entity: a write giving a second
 entity a name that is already taken is refused, and the refusal names the entity
 that has it. When that entity is deleted, the name is free again. An entity may
-have any number of names; each is a row of its own (`key{of, value}` with
-`alias`), and `.alias` lists them.
+have any number of names. A new entity keeps its first name on itself, and its
+eid is derived from that name; any further name is a row of its own
+(`key{of, value}` with `alias`), and `.alias` lists them.
 
 **`person`** — no properties. The writer of a row. The store creates one for
 each new writer, titled with the person's display name, so `person` rows have a

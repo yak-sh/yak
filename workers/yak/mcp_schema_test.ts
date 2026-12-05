@@ -412,9 +412,9 @@ test(
           serves: 8,
         },
       })
-      // Two: the recipe, and the name it answers to — a key is an entity of
-      // its own (@yaks/key). The words name each one the data does.
-      assertStringIncludes(wrote.text, 'add_recipe: wrote 2 entities')
+      // One: a new entity keeps its first name on itself (@yaks/alias). The
+      // words name each one the data does.
+      assertStringIncludes(wrote.text, 'add_recipe: wrote 1 entity')
       for (let eid of wrote.value?.entities as string[]) {
         assertStringIncludes(wrote.text, eid)
       }

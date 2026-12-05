@@ -626,15 +626,8 @@ test('graph_query reads a standalone handle within its app and filters', async (
   }
 })
 
-test('graph_query explains how to read an entity by its alias', async () => {
+test('graph_query reads an entity by its alias', async () => {
   let ask = (q: string) => owner.answer('graph_query', { app: shelf, q })
-  let { message } = await throws(
-    () => ask(`.alias.name=${alias}`),
-    'unknown property: alias.name',
-  ) as Error
-  ok(message.includes('alias is a marker'), message)
-  ok(message.includes('.alias to test for presence'), message)
-  ok(message.includes('.entity.eid=recipe:lemon-cakes'), message)
   equal((await ask(`.entity.eid=${alias}`)).rows.map((r) => r.entity.eid), [
     recipe.entity.eid,
   ])
