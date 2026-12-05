@@ -20,6 +20,7 @@
 // answer is settled over the merged bundles, with @yaks/match: each member can
 // only order what it holds. And the vocabulary is the union of what the
 // members declare, the language a merged bundle is written in.
+import { aliases as names } from '@yaks/alias'
 import { archetypes } from '@yaks/archetype'
 import { edges, stated as statedEdges } from '@yaks/edge'
 import type { Bundle, Entity, Projection } from '@yaks/graph'
@@ -1443,8 +1444,9 @@ let isComp = (k: string) => !NOT_A_COMP.includes(k) && !k.startsWith('$')
 
 // Every `$alias` in the batch, minted here. A bundle that lands in two members
 // must land under one eid, so content-addressed ids are derived by the same
-// rules as a store, the rest are minted, and every member gets the one
-// answer. A bundle with no address at all is minted the same way.
+// rules as a store (a new entity's first name, @yaks/alias, among them), the
+// rest are minted, and every member gets the one answer. A bundle with no
+// address at all is minted the same way.
 let minted = async (
   bundles: Bundle[],
   vocab: Vocab,
@@ -1474,6 +1476,7 @@ let minted = async (
     ...(vocab.comp('archetype') ? archetypes().derive : {}),
     ...edges(vocab).derive,
     ...keys(vocab).derive,
+    ...(vocab.comp('alias') ? names().derive : {}),
   }
   // The store sees only the tombstone. Check the relation before the router
   // discards it, so an unknown relation cannot mint a fresh id for a drop.

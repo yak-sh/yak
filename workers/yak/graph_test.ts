@@ -2010,6 +2010,14 @@ test('a named row written twice is one entity, and answers to its name', async (
   let all = await (await get(store, '/query?q=.recipe', owner))
     .json() as Bundle[]
   assertEquals(all.map((b) => b.entity.eid), [once])
+  // the name stays on the entity, and a query by it finds the entity
+  let byName = await (await get(
+    store,
+    '/query?q=' + encodeURIComponent('.alias.name=recipe:lemon-cakes'),
+    owner,
+  )).json() as Bundle[]
+  assertEquals(byName.map((b) => b.entity.eid), [once])
+  assertEquals(byName[0].alias, { name: 'recipe:lemon-cakes' })
   // and a reference written by name lands on that entity
   let said = await post(store, '/apply', [{
     entity: { eid: CAKE },

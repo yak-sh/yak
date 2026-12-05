@@ -4841,6 +4841,9 @@ importers:
 
   packages/reach:
     dependencies:
+      '@yaks/alias':
+        specifier: 0.2.36
+        version: link:../alias
       '@yaks/archetype':
         specifier: 0.2.36
         version: link:../archetype

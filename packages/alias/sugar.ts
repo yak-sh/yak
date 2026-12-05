@@ -23,7 +23,7 @@ import type { Bundle, Hook } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { isAlias } from '@yaks/graph'
 import { KEY, keyed } from '@yaks/key'
-import { ALIAS, nameOf } from './comp.ts'
+import { ALIAS, namedEid, nameOf } from './comp.ts'
 
 /**
  * The `normalize` hook that turns `alias{name}` on an entity into what it
@@ -51,7 +51,11 @@ export let split = (): Hook => (bundles) => {
     }
     let eid = b.entity.eid
     let first = kept.get(eid)
-    if (isAlias(eid) && (first == null || first == name)) {
+    // A new entity's eid, or the one its name derives: a composition that
+    // gives aliases their ids before a store sees them (@yaks/reach `minted`)
+    // derives this one from the name, as the store's mint phase would.
+    let own = isAlias(eid) || eid == namedEid(name)
+    if (own && (first == null || first == name)) {
       kept.set(eid, name)
       out.push(b)
       continue

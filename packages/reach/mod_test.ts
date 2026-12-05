@@ -357,3 +357,40 @@ test('a member refusal the words say stops the read fails it, and another leaves
     ['dune', 'emma'],
   )
 })
+
+// A new entity's first name derives its eid (@yaks/alias), so the eid the
+// composition gives `$r` is the one the member keeps the name on.
+test('a new named entity keeps its name, and a query by it finds it', async () => {
+  let { keyDoc, keyKeywords, keys } = await import('@yaks/key')
+  let { aliasDoc, aliases, namedEid } = await import('@yaks/alias')
+  let own: VocabDoc = {
+    $defs: {
+      book: { component: true, properties: { pages: { type: 'number' } } },
+    },
+  }
+  let vocab = loadVocab([core, keyDoc, aliasDoc, own], [keyKeywords])
+  let g = graph({
+    storage: ram(vocab),
+    vocab,
+    plugins: [keys(vocab), aliases()],
+  })
+  g.install()
+  let books: Member = {
+    at: 'me/books',
+    read: async (line) => await g.read(whole(line)),
+    apply: (bundles, check) => g.apply(bundles, { check }) as Promise<Bundle[]>,
+    vocab: () => Promise.resolve({ ...own, $defs: { ...own.$defs } }),
+    watch: () => () => {},
+  }
+  let fan = reach({ core: loadVocab([core, keyDoc, aliasDoc], [keyKeywords]) })
+  let out = await fan.written([books], books, [{
+    entity: { eid: '$r' },
+    alias: { name: 'book:dune' },
+    book: { pages: 412 },
+  }])
+  assertEquals(out.aliases.$r, namedEid('book:dune'))
+  let [found] = await g.read(whole('.alias.name=book:dune')) as Bundle[]
+  assertEquals(found.entity.eid, namedEid('book:dune'))
+  assertEquals(found.alias, { name: 'book:dune' })
+  assertEquals(await g.read(whole('.key')), [])
+})

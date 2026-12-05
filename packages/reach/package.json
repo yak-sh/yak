@@ -8,6 +8,7 @@
   "license": "Apache-2.0",
   "description": "A graph made of graphs: a read asked of every member and merged into one bundle per eid, and a write split by component and routed to the member each word lives in.",
   "dependencies": {
+    "@yaks/alias": "0.2.36",
     "@yaks/archetype": "0.2.36",
     "@yaks/edge": "0.2.36",
     "@yaks/graph": "0.2.36",
