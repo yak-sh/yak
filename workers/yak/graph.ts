@@ -643,8 +643,11 @@ export let vocabOfStore = (name: string, declared: unknown = {}): Vocab =>
 type Uses = Record<string, string>
 // A directory request held this long is a stall worth saying (`#slow`), and
 // one said stands for those behind it for as long again and more. One that
-// only arrived late is the directory's when what it ran meanwhile read BUSY
-// rows: otherwise the time was the caller's, or the network's.
+// only arrived late is the directory's when one piece of work it ran
+// meanwhile read BUSY rows: otherwise the time was the caller's, or the
+// network's. The directory reads about 75 rows a millisecond (a page's 1,728
+// rows took 23 ms from the gateway), so the light requests of an ordinary
+// second sum to BUSY and hold nobody for that second.
 let SLOW = 1_000
 let SLOW_TOLD = 5_000
 let BUSY = 10_000
@@ -6089,8 +6092,9 @@ export class Store extends Durable {
   // still while it computes; it is this object's stall only when that work
   // was heavy. A caller's clock stands still too, so its send stamp is as
   // late as the compute it did before sending, which a late arrival with
-  // nothing heavy here is. One report a few seconds: the requests queued
-  // behind one stall all say the same thing.
+  // nothing heavy here is: no one piece of work read BUSY rows, however many
+  // light ones a second of traffic sums to. One report a few seconds: the
+  // requests queued behind one stall all say the same thing.
   #slow(request: Request): (() => void) | undefined {
     if (request.headers.get('x-store') != PLATFORM_STORE) return
     let received = this.#now()
@@ -6117,7 +6121,7 @@ export class Store extends Durable {
         now,
         doing,
       )
-      if (held < SLOW && ran.rows < BUSY) return
+      if (held < SLOW && ran.heaviest < BUSY) return
       this.#slowSaid = now
       this.#slowFence = fence
       let blockers = waits?.longest()

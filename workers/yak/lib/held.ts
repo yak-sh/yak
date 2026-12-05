@@ -23,9 +23,9 @@ export type Ran = {
   shape?: string
 }
 
-/** What overlapped a window: the heaviest few, said, and every row they
- * read between them. */
-export type During = { named: string[]; rows: number }
+/** What overlapped a window: the heaviest few, said, every row they read
+ * between them, and the most rows one of them read (`heaviest`). */
+export type During = { named: string[]; rows: number; heaviest: number }
 
 /** How many pieces of work an object remembers. */
 let KEEP = 128
@@ -48,14 +48,17 @@ export let HEAVY = 512
  * let page = work.begin('GET /query', 0)
  * work.read(page, 4000, () => 'select apps')
  * work.end(page, 30)
- * work.end(work.begin('POST /apply', 10), 20)
+ * let write = work.begin('POST /apply', 10)
+ * work.read(write, 300)
+ * work.end(write, 20)
  * work.end(work.begin('ws subscribe', 50), 60)
  * assertEquals(work.during(5, 40), {
  *   named: [
  *     'GET /query 4000 rows 30 ms, 4000 in one: select apps',
- *     'POST /apply 0 rows 10 ms',
+ *     'POST /apply 300 rows 10 ms',
  *   ],
- *   rows: 4000,
+ *   rows: 4300,
+ *   heaviest: 4000,
  * })
  * ```
  */
@@ -83,6 +86,7 @@ export let held = (keep = KEEP) => {
       return {
         named: over.slice(0, NAMED).map((r) => said(r, to)),
         rows: over.reduce((n, r) => n + r.rows, 0),
+        heaviest: over[0]?.rows ?? 0,
       }
     },
   }
