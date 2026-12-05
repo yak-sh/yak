@@ -1,4 +1,4 @@
-// How a persona speaks aloud (`speech{voice, pace, model, backend}`,
+// How a persona speaks aloud (`speech{voice, pace, model, backend, speaker}`,
 // ./vocab.json): its own, each property it lacks its base persona's, and what
 // none of them holds the host's to choose.
 
@@ -8,9 +8,10 @@ export type Speech = {
   pace?: string | null
   model?: string | null
   backend?: string | null
+  speaker?: string | null
 }
 
-let KEYS = ['voice', 'pace', 'model', 'backend'] as const
+let KEYS = ['voice', 'pace', 'model', 'backend', 'speaker'] as const
 
 /** The speech of the first row in `chain` (a persona, then the persona it is
  * worn on, and so on) that holds each property; a property none holds is

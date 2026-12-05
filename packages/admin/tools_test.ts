@@ -127,7 +127,7 @@ test('fee uses computed own account by default and --as selects another bearer',
   }
 })
 
-test("calls reads how every Operator's calls are answered, and sets the model and its backend", async () => {
+test("calls reads how every Operator's calls are answered, and sets the model, its backend and its speaker", async () => {
   let { host, kept, ask } = await box()
   try {
     await kept('own@example.com', 'own-bearer')
@@ -138,23 +138,41 @@ test("calls reads how every Operator's calls are answered, and sets the model an
         return Response.json({ voice_model: null, voice_backend: null })
       }
       let form = new URLSearchParams(String(init.body))
-      posted.push([form.get('voice_model'), form.get('voice_backend')])
+      posted.push([
+        form.get('voice_model'),
+        form.get('voice_backend'),
+        form.get('voice_speaker'),
+      ])
       return Response.json({
         voice_model: form.get('voice_model'),
         voice_backend: form.get('voice_backend') ?? 'operator',
+        voice_speaker: form.get('voice_speaker'),
       })
     }, async () => {
       equal(
         body(await ask('admin_calls')),
-        'the quickest on yaks.app · hard requests to operator',
+        'the quickest on yaks.app · hard requests to operator · spoken by the quickest',
       )
       equal(
         body(await ask('admin_calls', { model: 'gpt-live-1.1' })),
-        'gpt-live-1.1 · hard requests to operator',
+        'gpt-live-1.1 · hard requests to operator · spoken by the quickest',
       )
       await ask('admin_calls', { model: 'gpt-live-1', backend: 'gpt-6-luna' })
+      equal(
+        body(
+          await ask('admin_calls', {
+            model: 'claude-haiku-5-5',
+            speaker: 'eleven_flash_v2_5',
+          }),
+        ),
+        'claude-haiku-5-5 · hard requests to operator · spoken by eleven_flash_v2_5',
+      )
     })
-    equal(posted, [['gpt-live-1.1', null], ['gpt-live-1', 'gpt-6-luna']])
+    equal(posted, [
+      ['gpt-live-1.1', null, null],
+      ['gpt-live-1', 'gpt-6-luna', null],
+      ['claude-haiku-5-5', null, 'eleven_flash_v2_5'],
+    ])
   } finally {
     await host.close()
   }

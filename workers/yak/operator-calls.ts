@@ -1837,8 +1837,15 @@ let openCall = async (
           }))
         : c.converses({
           stream,
+          // A provider that hears no stream (ElevenLabs) speaks the call
+          // while another hears it.
           listen: (told) =>
-            turns({ ...speech, format: line.format, told, open: upgraded }),
+            turns({
+              ...speechOf(env, setup.hears) ?? speech,
+              format: line.format,
+              told,
+              open: upgraded,
+            }),
           say,
         }),
     )
@@ -1895,6 +1902,7 @@ async (text: string, signal?: AbortSignal) => {
     format,
     voice: setup.voice,
     speed: setup.speed,
+    model: setup.speaker,
     person,
     signal,
   })).body

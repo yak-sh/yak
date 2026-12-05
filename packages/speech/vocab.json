@@ -29,6 +29,11 @@
           "$id": "urn:uuid:5e354cdb-d03e-4538-8436-a1bf99b627e8",
           "type": "string",
           "description": "the larger model the talking model hands a hard request to on its provider's side"
+        },
+        "speaker": {
+          "$id": "urn:uuid:b068a052-e19a-4c25-8c05-bd97543354ed",
+          "type": "string",
+          "description": "the model that says its answers aloud where the model that answers does not talk, one of its voice's provider's"
         }
       },
       "description": "how a persona speaks aloud: a property it lacks is its base persona's, then the host's"

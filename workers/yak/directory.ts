@@ -255,6 +255,10 @@ export type Space = Metered & {
   // provider's side (speech.ts `BACKENDS`), the platform's choice too, or
   // none for its Operator.
   voice_backend?: string | null
+  // The model that says its answers aloud where the model that answers does
+  // not talk (speech.ts `SPEAKERS`), the platform's choice too, or none for
+  // the quickest of its voice's provider's.
+  voice_speaker?: string | null
   // How long, in seconds, its Operator's conversations ask the model's
   // provider to keep their cached prefix, or none for the provider's default.
   cache_retention?: number | null

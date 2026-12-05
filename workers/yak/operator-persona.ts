@@ -113,6 +113,7 @@ let settingsOf = (row: Bundle | undefined, base?: Bundle): Settings => {
     voice_speed: said.pace ?? null,
     voice_model: platform.model ?? null,
     voice_backend: platform.backend ?? null,
+    voice_speaker: platform.speaker ?? null,
     cache_retention: ((row?.cache as Comp | undefined)?.retention as number) ??
       null,
   }
@@ -196,8 +197,8 @@ export let held = async (
   let [[row], [base]] = await Promise.all([g.get([eid]), dir.get([BASE])])
   let home = (row?.persona as { home?: string } | undefined)?.home
   let own = speechFrom(row)
-  let platforms = own.model || own.backend
-    ? { model: null, backend: null }
+  let platforms = own.model || own.backend || own.speaker
+    ? { model: null, backend: null, speaker: null }
     : undefined
   if (home && !row.operator) {
     return {

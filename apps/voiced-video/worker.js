@@ -12,7 +12,7 @@ import { mp3ms, timeline } from './model.js'
 let MODEL = '@cf/zai-org/glm-5.3'
 let CANDIDATES = 3
 // What a thousand characters cost to say, in dollars, at each provider's
-// price (@yaks/speech's `perThousand`).
+// price for its first model (@yaks/speech's `speak.models`).
 let PER_THOUSAND = { elevenlabs: 0.08, deepgram: 0.03, openai: 0.015 }
 // The providers voices are auditioned from: a space's own ElevenLabs where
 // it is connected (a key, or a sign-in through its MCP server), its own

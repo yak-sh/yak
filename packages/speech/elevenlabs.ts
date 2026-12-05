@@ -1,10 +1,13 @@
-// ElevenLabs: Multilingual v2 speaks, Scribe v2 hears a recording and tells
-// its speakers apart, and an account keeps voices of its own: the premade
-// ones, voices designed from a description, and voices cloned from
-// recordings. It has no model here that hears a stream or talks. The key goes
-// in its own header, `xi-api-key`. Prices are its API pay-as-you-go list,
-// 2026-11-22: $0.08 per thousand characters spoken by Multilingual v2, and
-// $0.20 an hour heard by Scribe v2.
+// ElevenLabs: Multilingual v2 speaks unless another of its models is asked
+// for (Flash v2.5, v4 Turbo and v3 Conversational, quicker and half the
+// price; v4), Scribe v2 hears a recording and tells its speakers apart, and
+// an account keeps voices of its own: the premade ones, voices designed from
+// a description, and voices cloned from recordings. It has no model here that
+// hears a stream or talks. The key goes in its own header, `xi-api-key`.
+// Prices are its API pay-as-you-go list, 2026-12-04: $0.08 per thousand
+// characters spoken by Multilingual v2 and v4, $0.04 by Flash v2.5, v4 Turbo
+// and v3 Conversational, and $0.20 an hour heard by Scribe v2.
+// https://elevenlabs.io/docs/overview/models
 // https://elevenlabs.io/docs/api-reference/text-to-speech/convert
 // https://elevenlabs.io/docs/api-reference/speech-to-text/convert
 // https://elevenlabs.io/docs/api-reference/voices/search
@@ -131,6 +134,14 @@ let PREMADE: Voice[] = [
   ['pqHfZKP75CvOlQylNhV4', 'Bill', 'wise, mature, balanced; American'],
 ].map(([id, name, about]) => ({ id, name, about }))
 
+// Voices of its library an account speaks in by id, as it does the premade.
+// https://elevenlabs.io/voices/sd63ZkbzEI8aQTTWX7VK
+let LIBRARY: Voice[] = [{
+  id: 'sd63ZkbzEI8aQTTWX7VK',
+  name: 'Jon',
+  about: 'rich, expressive, natural and conversational; American',
+}]
+
 export let ELEVENLABS: Provider = {
   name: 'elevenlabs',
   title: 'ElevenLabs',
@@ -174,12 +185,18 @@ export let ELEVENLABS: Provider = {
   turns: [],
   speak: {
     voice: PREMADE[0].id,
-    voices: PREMADE,
+    voices: [...PREMADE, ...LIBRARY],
     // https://elevenlabs.io/docs/api-reference/text-to-speech/convert
     // (voice_settings.speed)
     speeds: { min: 0.7, max: 1.2 },
-    perThousand: 0.08,
-    request: (text, voice, format, speed) => ({
+    models: [
+      { model: 'eleven_multilingual_v2', perThousand: 0.08 },
+      { model: 'eleven_flash_v2_5', perThousand: 0.04 },
+      { model: 'eleven_v4_turbo', perThousand: 0.04 },
+      { model: 'eleven_v3_conversational', perThousand: 0.04 },
+      { model: 'eleven_v4', perThousand: 0.08 },
+    ],
+    request: (text, voice, format, speed, model) => ({
       path: `/v1/text-to-speech/${encodeURIComponent(voice)}?${
         query({ output_format: output(format) })
       }`,
@@ -188,7 +205,7 @@ export let ELEVENLABS: Provider = {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           text,
-          model_id: 'eleven_multilingual_v2',
+          model_id: model,
           ...speed == 1 ? {} : { voice_settings: { speed } },
         }),
       },

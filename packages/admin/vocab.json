@@ -318,7 +318,7 @@
       "noun": "admin",
       "verb": "calls",
       "title": "Read or set how every Operator's calls are answered",
-      "description": "The model that answers every yaks.app Operator's calls, and who takes a hard request it hands off: the platform's choice, the same for every space, beside the voice and pace each space picks for itself. Read it, or set it to a way the admin desk's Calls page lists. The selected account must have the platform role.\n\n  yak admin calls --as admin@bot.yak.sh\n  yak admin calls gpt-live-1.1 --backend operator --as admin@bot.yak.sh",
+      "description": "The model that answers every yaks.app Operator's calls, who takes a hard request it hands off, and the model that says the answers aloud where the answering model does not talk: the platform's choice, the same for every space, beside the voice and pace each space picks for itself. Read it, or set it to a way the admin desk's Calls page lists. The selected account must have the platform role.\n\n  yak admin calls --as admin@bot.yak.sh\n  yak admin calls gpt-live-1.1 --backend operator --as admin@bot.yak.sh\n  yak admin calls claude-haiku-5-5 --speaker eleven_flash_v2_5 --as admin@bot.yak.sh",
       "input": {
         "model": {
           "type": "string",
@@ -327,6 +327,10 @@
         "backend": {
           "type": "string",
           "description": "who takes a hard request: operator, or a model on the voice's provider's side, such as gpt-6-luna; the one now where absent"
+        },
+        "speaker": {
+          "type": "string",
+          "description": "the model that says a model's answers aloud in a voice of a provider with several, such as eleven_flash_v2_5; the one now where absent"
         },
         "as": {
           "type": "string",

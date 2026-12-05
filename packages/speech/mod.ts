@@ -251,19 +251,20 @@ export type Provider = {
   /** the models that hear audio as it streams, the first unless another
    * is asked for (`streamOf`) */
   turns: Stream[]
-  /** text spoken, priced by the thousand characters, in `voice` unless
-   * another of `voices` is asked for */
+  /** text spoken in `voice` unless another of `voices` is asked for, by
+   * the first of `models` unless another is (`speakerOf`) */
   speak: {
     voice: string
     voices: Voice[]
     speeds: Speeds
-    perThousand: number
-    /** `speed` is within `speeds` */
+    models: Speaker[]
+    /** `speed` is within `speeds`, `model` one of `models` */
     request: (
       text: string,
       voice: string,
       format: Format,
       speed: number,
+      model: string,
     ) => Asked
     /** what turns its audio into `format`, when it does not speak it */
     audio?: (
@@ -294,6 +295,24 @@ export type Provider = {
     made: (said: unknown) => string
   }
 }
+
+/** A model that speaks text, priced by the thousand characters. */
+export type Speaker = { model: string; perThousand: number }
+
+/**
+ * The model of `provider`'s that speaks as `model` asks: that one where it
+ * has it, else its first.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { ELEVENLABS, speakerOf } from '@yaks/speech'
+ * equal(speakerOf(ELEVENLABS, 'eleven_flash_v2_5').perThousand, 0.04)
+ * equal(speakerOf(ELEVENLABS, 'aura-2').model, 'eleven_multilingual_v2')
+ * ```
+ */
+export let speakerOf = (provider: Provider, model?: string | null): Speaker =>
+  provider.speak.models.find((m) => m.model == model) ??
+    provider.speak.models[0]
 
 /** A model that hears audio as it streams, told back a turn at a time, as
  * its provider words it. */
@@ -424,9 +443,12 @@ export let perSecond = (format: Format): number | undefined =>
     ? format.rate * 2
     : undefined
 
-/** What speaking `text` costs, in dollars. */
-export let spoken = (provider: Provider, text: string): number =>
-  text.length / 1000 * provider.speak.perThousand
+/** What speaking `text` costs, in dollars, by `model` (`speakerOf`). */
+export let spoken = (
+  provider: Provider,
+  text: string,
+  model?: string | null,
+): number => text.length / 1000 * speakerOf(provider, model).perThousand
 
 /** What hearing `seconds` of audio costs, in dollars, on a model priced by
  * the minute: a provider's `hear`, or one of its `turns`. */
@@ -545,6 +567,8 @@ export let speak = async (
     format?: Format
     /** a multiple of the provider's pace (`paced`) */
     speed?: number
+    /** one of the provider's `speak.models`, its first by default */
+    model?: string
   },
 ): Promise<Spoken> => {
   let format = o.format ?? { encoding: 'mp3' }
@@ -554,6 +578,7 @@ export let speak = async (
     o.voice ?? speak.voice,
     format,
     paced(speak.speeds, o.speed),
+    speakerOf(o.provider, o.model).model,
   )
   let response = await asking(o)(path, init)
   if (!response.body) {
@@ -568,7 +593,7 @@ export let speak = async (
       ? body.pipeThrough(trimmed(format.rate))
       : body,
     type: MEDIA[format.encoding],
-    dollars: spoken(o.provider, o.text),
+    dollars: spoken(o.provider, o.text, o.model),
   }
 }
 

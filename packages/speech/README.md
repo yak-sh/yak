@@ -13,16 +13,19 @@ argument; nothing here reads the environment.
   speaks (its 24 kHz PCM made μ-law for a call), gpt-realtime-2.1 and its mini
   hear and speak in one stream (`talk`), and gpt-live-1 hears and speaks at
   once, taking its own turns.
-- `ELEVENLABS`: Multilingual v2 speaks, Scribe v2 hears a recording and tells
-  its speakers apart, and the account keeps voices of its own, designed from a
+- `ELEVENLABS`: Multilingual v2 speaks unless Flash v2.5, v4 Turbo, v3
+  Conversational or v4 is asked for, Scribe v2 hears a recording and tells its
+  speakers apart, and the account keeps voices of its own, designed from a
   description or cloned from recordings. It hears no stream and has no model
   that talks. Its key goes in its own header, `xi-api-key` (`header`).
 
 ## Speaking and hearing
 
-- `speak({provider, key, text, voice?, format?, speed?})` answers the audio as
-  it streams (`body`), its media type, and what it cost in `dollars`. `format`
-  is `{encoding: 'mp3'}` (the default) or raw samples,
+- `speak({provider, key, text, voice?, format?, speed?, model?})` answers the
+  audio as it streams (`body`), its media type, and what it cost in `dollars`.
+  `model` is one of `provider.speak.models`, each priced by the thousand
+  characters, the first by default (`speakerOf`). `format` is
+  `{encoding: 'mp3'}` (the default) or raw samples,
   `{encoding: 'mulaw' | 'linear16', rate}`, which come without a container,
   ready for a phone call. μ-law comes without the silence a provider pads a clip
   with, but 50 ms at each end (`trimmed`), so sentences said one clip at a time
@@ -147,8 +150,8 @@ argument; nothing here reads the environment.
   from recordings (`Blob`s); both answer the new voice's id. A provider that
   makes no voices (`provider.make`) refuses, and one whose plan does not allow
   cloning refuses with its reason.
-- `spoken(provider, text)` and `heard(provider, seconds)` price speech before it
-  is asked for.
+- `spoken(provider, text, model?)` and `heard(provider, seconds)` price speech
+  before it is asked for.
 - `mulawed(from, to)` turns a stream of 16-bit PCM into μ-law at a lower rate,
   and `trimmed(rate, keep?)` takes the silence off both ends of a μ-law stream;
   `base64` and `unbase64` carry audio in JSON.
@@ -158,24 +161,26 @@ its words; `retry` is true for a 429, a 5xx, or no answer at all.
 
 ## How a persona speaks
 
-`@yaks/speech/vocab` declares `speech{voice, pace, model, backend}`, which any
-persona carries: the voice it speaks in (an id, which names its provider), how
-fast (by the host's name for a pace), the model that answers it on a call, and
-the larger model that model hands a hard request to. Each is an id the host
-knows. `speechFrom(persona, base, …)` reads it: each property is the first row's
-in the chain that holds it, so a persona without one takes its base persona's,
-and one none of them holds is absent, for the host to choose. yaks.app's
-Operator keeps its voice this way (workers/yak/operator-persona.ts).
+`@yaks/speech/vocab` declares `speech{voice, pace, model, backend, speaker}`,
+which any persona carries: the voice it speaks in (an id, which names its
+provider), how fast (by the host's name for a pace), the model that answers it
+on a call, the larger model that model hands a hard request to, and the model
+that says the answers aloud where the answering model does not talk. Each is an
+id the host knows. `speechFrom(persona, base, …)` reads it: each property is the
+first row's in the chain that holds it, so a persona without one takes its base
+persona's, and one none of them holds is absent, for the host to choose.
+yaks.app's Operator keeps its voice this way (workers/yak/operator-persona.ts).
 
 `@yaks/speech/ui` draws two cards of the kit's parts. `VoiceCard` is where a
 persona's people pick how it sounds. Its host says what is offered (`Offer`):
 the voice picked now and each voice it may pick, with what it is like, and the
 paces, each list holding the one picked. `sample(id)` is where a voice's sample
 plays from. It posts `voice` and `voice_speed`. `CallsCard` is where the host's
-admin picks how every persona's calls are answered (`Calls`): the ways to answer
-and who takes a hard request, each named by its id over what choosing it means.
-It posts `voice_model` and `voice_backend`. The host's form holds each card, so
-where they go is the host's. yaks.app's Operator page offers what its keys reach
-(workers/yak/speech.ts `offered`), and its admin desk's Calls page sets the
-model and backend on the base persona every Operator wears (`calls`,
+admin picks how every persona's calls are answered (`Calls`): the ways to
+answer, who takes a hard request, and the models that say answers where a
+provider has several, each named by its id over what choosing it means. It posts
+`voice_model`, `voice_backend` and `voice_speaker`. The host's form holds each
+card, so where they go is the host's. yaks.app's Operator page offers what its
+keys reach (workers/yak/speech.ts `offered`), and its admin desk's Calls page
+sets the model and backend on the base persona every Operator wears (`calls`,
 `callsDoor`).

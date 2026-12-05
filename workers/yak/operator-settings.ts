@@ -5,10 +5,12 @@ import type { Settings as PageSettings } from '@yaks/platform/operator-settings'
  * keeps them as its own words: the name is its `doc{title}`, the voice its
  * @yaks/speech `speech{voice, pace}`, and the cache its @yaks/model
  * `cache{retention}`; none, the platform's own. How its calls are answered,
- * `speech{model, backend}`, is its base persona's alone: the platform's. */
+ * `speech{model, backend, speaker}`, is its base persona's alone: the
+ * platform's. */
 export type Settings = PageSettings & {
   voice_model?: string | null
   voice_backend?: string | null
+  voice_speaker?: string | null
   cache_retention?: number | null
 }
 
@@ -21,6 +23,7 @@ export let worn = (space: Space, own: Settings): Space => ({
   voice_speed: own.voice_speed ?? null,
   voice_model: own.voice_model ?? null,
   voice_backend: own.voice_backend ?? null,
+  voice_speaker: own.voice_speaker ?? null,
   cache_retention: own.cache_retention ?? null,
 })
 

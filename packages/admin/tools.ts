@@ -608,19 +608,23 @@ export let runs = (
     admin_calls: verb(async (call) => {
       let a = argsOf(call)
       let model = word(a, 'model')
-      let backend = word(a, 'backend')
-      if (backend && !model) {
-        throw new CallError('model', 'name the model with its backend')
+      let backend = word(a, 'backend') ?? undefined
+      let speaker = word(a, 'speaker') ?? undefined
+      if ((backend || speaker) && !model) {
+        throw new CallError(
+          'model',
+          'name the model with its backend or speaker',
+        )
       }
       let at = await acting(a)
       let now = model
-        ? await setCalls(at.bearer, model, backend ?? undefined)
+        ? await setCalls(at.bearer, model, { backend, speaker })
         : await callsNow(at.bearer)
       return [said(
         call,
         `${now.voice_model ?? 'the quickest on yaks.app'} · hard requests to ${
           now.voice_backend ?? 'operator'
-        }`,
+        } · spoken by ${now.voice_speaker ?? 'the quickest'}`,
       )]
     }),
 

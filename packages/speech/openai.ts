@@ -254,14 +254,14 @@ export let OPENAI: Provider = {
     // $12 a million audio tokens, 1,200 a minute, and about a thousand
     // characters said a minute.
     speeds: { min: 0.25, max: 4 },
-    perThousand: 0.015,
-    request: (text, voice, format, speed) => ({
+    models: [{ model: 'gpt-4o-mini-tts', perThousand: 0.015 }],
+    request: (text, voice, format, speed, model) => ({
       path: '/v1/audio/speech',
       init: {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: 'gpt-4o-mini-tts',
+          model,
           voice,
           input: text,
           response_format: format.encoding == 'mp3' ? 'mp3' : 'pcm',

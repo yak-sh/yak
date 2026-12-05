@@ -41,6 +41,7 @@ import {
   type Provider,
   type Socket,
   speak,
+  speakerOf,
   SpeechError,
   speechFrom,
   spoken,
@@ -167,6 +168,40 @@ let WAYS: Way[] = [
   },
 ]
 
+// The models that say the Operator's answers aloud, where its voice's
+// provider has several, the quickest that keeps a person's pace first, which
+// is what nobody picked. ElevenLabs' are its docs' and its price list's,
+// 2026-12-04, and the first sound's wait as yaks.app's box heard it then:
+// https://elevenlabs.io/docs/overview/models
+// https://elevenlabs.io/pricing/api
+let SPEAKERS: Way[] = [
+  {
+    model: 'eleven_flash_v2_5',
+    about:
+      'The quickest: its first sound about 0.2 s after a sentence is ready, at the pace each Operator picks. $0.04 per 1K characters. 32 languages.',
+  },
+  {
+    model: 'eleven_v4_turbo',
+    about:
+      'As quick as Flash, more natural and expressive, in 90+ languages, but at its own pace: it ignores each Operator’s speed. $0.04 per 1K characters.',
+  },
+  {
+    model: 'eleven_v3_conversational',
+    about:
+      'Made for conversation, expressive, a little slower to start than Flash. $0.04 per 1K characters.',
+  },
+  {
+    model: 'eleven_multilingual_v2',
+    about:
+      'Steady and lifelike, about twice as slow to start as Flash: 0.4 s. $0.08 per 1K characters. What apps speak with.',
+  },
+  {
+    model: 'eleven_v4',
+    about:
+      'The most emotive, and the slowest to start: 0.5 s. $0.08 per 1K characters.',
+  },
+]
+
 /** Who a talking model hands a hard request to on a call, as the admin's
  * calls card says it under the id: the Operator itself, through `ask`, or a
  * larger model run on the voice's own provider's side, offered the
@@ -228,8 +263,19 @@ export let paceOf = (id: string) => {
   return pace
 }
 
-// The voices the settings page offers, the butler-like ones first.
-let OFFERED = [...BUTLERS, 'cedar', 'marin', 'ash', 'coral']
+// The voices the settings page offers, the butler-like ones first:
+// Deepgram's, OpenAI's, and ElevenLabs' George, Daniel, Alice and Jon.
+let OFFERED = [
+  ...BUTLERS,
+  'cedar',
+  'marin',
+  'ash',
+  'coral',
+  'JBFqnCBsd6RMkjVDRZzb',
+  'onwK4e9ZLuTAKqWW03F9',
+  'Xb7hH8MSUJpSbSDYk0k2',
+  'sd63ZkbzEI8aQTTWX7VK',
+]
 
 /** Whether `model` can speak in the voice `id`: the Operator's own models
  * speak every voice, a talking model only its provider's own. */
@@ -265,12 +311,13 @@ export let offered = (
 
 /** What the admin's calls card offers for every Operator's calls on the
  * providers on here (@yaks/speech's `CallsCard`), given the platform's
- * choice (`speech{model, backend}` on the base persona): the ways to answer
- * and who takes a hard request, each with the one picked now even where it
- * is not among them. */
+ * choice (`speech{model, backend, speaker}` on the base persona): the ways
+ * to answer, who takes a hard request, and the models that say answers in a
+ * voice of a provider with several, each with the one picked now even where
+ * it is not among them. */
 export let calls = (
   env: Speaking,
-  platform: Pick<Space, 'voice_model' | 'voice_backend'>,
+  platform: Pick<Space, 'voice_model' | 'voice_backend' | 'voice_speaker'>,
 ): Calls => {
   let { model, backend } = setupOf(env, {
     ...platform,
@@ -288,7 +335,19 @@ export let calls = (
   let backends = BACKENDS.filter((b) =>
     b.id == 'operator' || !!speechOf(env, OPENAI)
   )
-  return { setup: { model, backend }, ways, backends }
+  let speakers = SPEAKERS.filter((s) =>
+    [...SECRETS.keys()].some((p) =>
+      !!speechOf(env, p) && p.speak.models.some((m) => m.model == s.model)
+    )
+  )
+  let speaker = platform.voice_speaker ?? speakers[0]?.model ?? ''
+  if (speaker && !speakers.some((s) => s.model == speaker)) {
+    speakers.push({
+      model: speaker,
+      about: 'Not offered here now. Kept until you pick one of the others.',
+    })
+  }
+  return { setup: { model, backend, speaker }, ways, backends, speakers }
 }
 
 /** How every Operator's calls are answered now: the base persona's
@@ -296,17 +355,19 @@ export let calls = (
  * being the quickest on here and the Operator itself. */
 export let platformCalls = async (
   env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>,
-): Promise<Pick<Space, 'voice_model' | 'voice_backend'>> => {
+): Promise<Pick<Space, 'voice_model' | 'voice_backend' | 'voice_speaker'>> => {
   let { bases } = await import('./operator-persona.ts')
   let said = speechFrom((await bases(env).get([BASE]))[0])
   return {
     voice_model: said.model ?? null,
     voice_backend: said.backend ?? null,
+    voice_speaker: said.speaker ?? null,
   }
 }
 
 /** `GET /api/operator-calls` reads how every Operator's calls are answered,
- * and `POST` (`voice_model`, `voice_backend`) sets it on the base persona,
+ * and `POST` (`voice_model`, `voice_backend`, `voice_speaker`) sets it on the
+ * base persona,
  * as `by` the admin who posted: gated as the fee is, to an owner of the
  * platform (sell.ts `platformOwner`). The admin desk's Calls page
  * (admin.ts) posts here, and is sent back there. */
@@ -319,18 +380,25 @@ export let callsDoor = async (req: Request, env: Env): Promise<Response> => {
     Response.json({ error: { code, message } }, { status })
   if (req.method == 'POST') {
     let body = await req.formData()
-    let { setup, ways, backends } = calls(await keyed(env), now)
+    let { setup, ways, backends, speakers } = calls(await keyed(env), now)
     let model = String(body.get('voice_model') ?? setup.model)
     let backend = String(body.get('voice_backend') ?? setup.backend)
+    let speaker = String(body.get('voice_speaker') ?? setup.speaker) || null
     if (!ways.some((w) => w.model == model)) {
       return refused(400, 'voice_model', `${model} is not a way listed here`)
     }
     if (!backends.some((b) => b.id == backend)) {
       return refused(400, 'voice_backend', `${backend} is not one listed here`)
     }
+    if (speaker && !speakers.some((s) => s.model == speaker)) {
+      return refused(400, 'voice_speaker', `${speaker} is not one listed here`)
+    }
     let { stamp } = await import('./directory.ts')
     await stamp(env, {
-      entities: [{ entity: { eid: BASE }, speech: { model, backend } }],
+      entities: [{
+        entity: { eid: BASE },
+        speech: { model, backend, speaker },
+      }],
     }, { actor: { by: at.who.actor ?? at.who.person!, via: at.who.via } })
     if (req.headers.get('accept')?.includes('text/html')) {
       return new Response(null, {
@@ -338,7 +406,7 @@ export let callsDoor = async (req: Request, env: Env): Promise<Response> => {
         headers: { location: `${ADMIN}/calls` },
       })
     }
-    now = { voice_model: model, voice_backend: backend }
+    now = { voice_model: model, voice_backend: backend, voice_speaker: speaker }
   } else if (req.method != 'GET') {
     return refused(405, 'method_not_allowed', 'get the calls, or post them')
   }
@@ -392,11 +460,17 @@ export let modelOf = (id: string, voice: string) => {
 /** How `space`'s Operator is on a call on here: the provider it speaks
  * through, its voice, how fast it speaks, and the model that answers, which
  * hears and speaks itself when it is one of the provider's own (`talks`).
- * Nothing picked is Normal, answered the quickest way on here that speaks
- * the voice picked, in its own voice when none was. */
+ * Where it does not, the call is heard by a provider that hears a stream
+ * (`hears`: its voice's, else the first on here that does), and its answers
+ * are said by the voice's provider's model the platform picked (`speaker`),
+ * else the quickest of them listed. Nothing picked is Normal, answered the
+ * quickest way on here that speaks the voice picked, in its own voice when
+ * none was. */
 export let setupOf = (
   env: Speaking,
-  space: Pick<Space, 'voice' | 'voice_model' | 'voice_speed' | 'voice_backend'>,
+  space:
+    & Pick<Space, 'voice' | 'voice_model' | 'voice_speed' | 'voice_backend'>
+    & Partial<Pick<Space, 'voice_speaker'>>,
 ) => {
   let pace = PACES.find((p) => p.id == space.voice_speed) ?? paceOf('normal')
   let model = space.voice_model ??
@@ -411,12 +485,24 @@ export let setupOf = (
   let voice = (!talker || picked?.provider == talker ? picked : undefined) ??
     VOICES.find((v) => v.id == (own ?? BUTLERS[0])) ?? voiceOf(BUTLERS[0])
   let talk = talkerOf(voice.provider, model)
+  let { provider } = voice
+  let models = provider.speak.models.map((m) => m.model)
   return {
-    provider: voice.provider,
+    provider,
     // A voice its talking model does not speak in gives way to its own.
     voice: !talk || talk.voices.some((v) => v.id == voice.id)
       ? voice.id
       : talk.voice,
+    hears: provider.turns.length
+      ? provider
+      : [...SECRETS.keys()].find((p) => p.turns.length && speechOf(env, p)) ??
+        provider,
+    speaker: speakerOf(
+      provider,
+      [space.voice_speaker, ...SPEAKERS.map((s) => s.model)].find((m) =>
+        !!m && models.includes(m)
+      ),
+    ).model,
     pace: pace.id,
     speed: pace.speed,
     model,
@@ -756,6 +842,8 @@ export let speaking = async (
     voice?: string
     format?: Format
     speed?: number
+    /** one of `provider`'s `speak.models`, its first by default */
+    model?: string
     signal?: AbortSignal
   } = {},
 ) => {
@@ -768,7 +856,7 @@ export let speaking = async (
   return await charged(
     env,
     space,
-    spoken(on.provider, text),
+    spoken(on.provider, text, o.model),
     on.provider,
     () => speak({ ...on, ...o, text }),
     person,

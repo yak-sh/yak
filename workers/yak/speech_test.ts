@@ -297,17 +297,19 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
     voice_speed?: string,
     env = on,
   ) => {
-    let { provider, ...rest } = setupOf(env, {
+    let { provider, hears, ...rest } = setupOf(env, {
       voice,
       voice_model,
       voice_speed,
     })
-    return { provider: provider.name, ...rest }
+    return { provider: provider.name, hears: hears.name, ...rest }
   }
   // Nothing picked is Normal and the quickest way, in its own voice.
   equal(of(), {
     provider: 'openai',
     voice: 'cedar',
+    hears: 'openai',
+    speaker: 'gpt-4o-mini-tts',
     pace: 'normal',
     speed: 1.15,
     model: 'gpt-realtime-2.1-mini',
@@ -321,6 +323,8 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
     {
       provider: 'deepgram',
       voice: 'aura-2-draco-en',
+      hears: 'deepgram',
+      speaker: 'aura-2',
       pace: 'normal',
       speed: 1.15,
       model: 'claude-haiku-5-5',
@@ -335,6 +339,8 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
   equal(of('cedar', 'gpt-realtime-2.1-mini', 'relaxed'), {
     provider: 'openai',
     voice: 'cedar',
+    hears: 'openai',
+    speaker: 'gpt-4o-mini-tts',
     pace: 'relaxed',
     speed: 1,
     model: 'gpt-realtime-2.1-mini',
@@ -366,6 +372,32 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
   // larger model on its provider's side was picked.
   equal(setupOf(on, { voice_backend: 'gpt-6-sol' }).backend, 'gpt-6.2-sol')
   equal(setupOf(on, { voice_backend: 'gpt-2' }).backend, 'operator')
+})
+
+test('an ElevenLabs voice is said by the platform’s ElevenLabs model while another provider hears the call', () => {
+  let all = { ...bothOn, ELEVENLABS_API_KEY: 'c' } as never
+  let jon = 'sd63ZkbzEI8aQTTWX7VK'
+  let of = (voice_model: string, voice_speaker?: string) => {
+    let s = setupOf(all, { voice: jon, voice_model, voice_speaker })
+    return [s.provider.name, s.voice, s.hears.name, s.speaker, s.talks]
+  }
+  let said = (
+    speaker: string,
+  ) => ['elevenlabs', jon, 'deepgram', speaker, false]
+  // The quickest that keeps the pace, unless the platform picked another.
+  equal(of('claude-haiku-5-5'), said('eleven_flash_v2_5'))
+  equal(of('claude-haiku-5-5', 'eleven_v4'), said('eleven_v4'))
+  equal(of('claude-haiku-5-5', 'aura-2'), said('eleven_flash_v2_5'))
+  // A talking model speaks in its own voice instead.
+  equal(of('gpt-live-1'), [
+    'openai',
+    'cedar',
+    'openai',
+    'gpt-4o-mini-tts',
+    true,
+  ])
+  // Nothing picked answers it the quickest way that speaks it.
+  equal(setupOf(all, { voice: jon }).model, 'claude-haiku-5-5')
 })
 
 // What the settings page offers, by the names a person reads.
@@ -408,6 +440,18 @@ test('a few voices are offered, the butler-like first, with the one picked', () 
     'Draco',
     'Pandora',
   ])
+  // ElevenLabs' where it is on and the Operator's own model answers.
+  let eleven = { ...bothOn, ELEVENLABS_API_KEY: 'c' }
+  equal(names(offer(undefined, 'claude-haiku-5-5', eleven).voices).slice(-4), [
+    'George',
+    'Daniel',
+    'Alice',
+    'Jon',
+  ])
+  equal(
+    names(offer(undefined, 'gpt-live-1', eleven).voices).includes('Jon'),
+    false,
+  )
 })
 
 // What the admin's calls card offers, given the platform's choice.
@@ -433,10 +477,34 @@ test('each way of answering is its model, the talking ones only where their prov
     'claude-opus-5-5',
   ])
   equal(deepgram.backends.map((b) => b.id), ['operator'])
-  equal(call().setup, { model: 'gpt-realtime-2.1-mini', backend: 'operator' })
+  equal(call().setup, {
+    model: 'gpt-realtime-2.1-mini',
+    backend: 'operator',
+    speaker: '',
+  })
+  equal(call().speakers, [])
   equal(offer('aura-2-draco-en').setup.model, 'claude-haiku-5-5')
   // One picked that its provider no longer offers here stays, picked.
   equal(models(call('gpt-live-1.1', onlyDeepgram)).at(-1), 'gpt-live-1.1')
+})
+
+test('the models that say answers are offered where a provider on has several, the quickest picked', () => {
+  let eleven = { ...bothOn, ELEVENLABS_API_KEY: 'c' }
+  let c = calls(eleven, { voice_model: null, voice_backend: null })
+  equal(c.speakers.map((s) => s.model), [
+    'eleven_flash_v2_5',
+    'eleven_v4_turbo',
+    'eleven_v3_conversational',
+    'eleven_multilingual_v2',
+    'eleven_v4',
+  ])
+  equal(c.setup.speaker, 'eleven_flash_v2_5')
+  let picked = calls(eleven, {
+    voice_model: null,
+    voice_backend: null,
+    voice_speaker: 'eleven_v4',
+  })
+  equal(picked.setup.speaker, 'eleven_v4')
 })
 
 test('a few speeds are offered, Normal until another is picked', () => {

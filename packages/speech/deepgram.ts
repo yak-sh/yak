@@ -463,7 +463,8 @@ export let DEEPGRAM: Provider = {
     ],
     // https://developers.deepgram.com/docs/tts-voice-controls
     speeds: { min: 0.7, max: 1.5 },
-    perThousand: 0.030,
+    // Aura-2's model is named by its voice's id.
+    models: [{ model: 'aura-2', perThousand: 0.030 }],
     request: (text, voice, format, speed) => ({
       path: `/v1/speak?${
         query({

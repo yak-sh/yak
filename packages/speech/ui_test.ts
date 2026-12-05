@@ -19,7 +19,7 @@ let offer: Offer = {
   ],
 }
 let calls: Calls = {
-  setup: { model: 'quick', backend: 'big' },
+  setup: { model: 'quick', backend: 'big', speaker: 'calm' },
   ways: [
     { model: 'talky', about: 'At once' },
     { model: 'quick', about: 'After a pause' },
@@ -27,6 +27,10 @@ let calls: Calls = {
   backends: [
     { id: 'operator', about: 'It' },
     { id: 'big', about: 'Them' },
+  ],
+  speakers: [
+    { model: 'flash', about: 'Soon' },
+    { model: 'calm', about: 'Later' },
   ],
 }
 let { document } = parseHTML(renderToString(h(
@@ -60,10 +64,14 @@ test('the voice card offers its voices in order, the one picked checked', () => 
   equal(picked('voice_speed'), 'brisk')
 })
 
-test('the calls card names each way and backend by its id, over what it means', () => {
+test('the calls card names each way, backend and speaker by its id, over what it means', () => {
   equal(names('voice_model'), ['talky', 'quick'])
   equal(names('voice_backend'), ['operator', 'big'])
-  equal(['voice_model', 'voice_backend'].map(picked), ['quick', 'big'])
+  equal(names('voice_speaker'), ['flash', 'calm'])
+  equal(
+    ['voice_model', 'voice_backend', 'voice_speaker'].map(picked),
+    ['quick', 'big', 'calm'],
+  )
   equal(
     document.querySelector('[value=talky]')!.closest('label')!.textContent,
     'talky At once',

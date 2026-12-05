@@ -121,6 +121,7 @@ test('its page writes the same persona, as the person asked', async () => {
       voice_speed: 'brisk',
       voice_model: null,
       voice_backend: null,
+      voice_speaker: null,
       cache_retention: null,
     },
   )

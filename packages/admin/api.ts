@@ -487,9 +487,14 @@ export let setHouse = (
   said(posted(apex(HOUSE), { space, house: String(house) }, session))
 
 /** How every yaks.app Operator's calls are answered: the model that answers,
- * and who takes a hard request it hands off (workers/yak/speech.ts
- * `callsDoor`); none is the quickest on yaks.app and the Operator itself. */
-export type Calls = { voice_model: string | null; voice_backend: string | null }
+ * who takes a hard request it hands off, and the model that says its answers
+ * aloud where it does not talk (workers/yak/speech.ts `callsDoor`); none is
+ * the quickest on yaks.app, the Operator itself, and the quickest speaker. */
+export type Calls = {
+  voice_model: string | null
+  voice_backend: string | null
+  voice_speaker?: string | null
+}
 
 export let CALLS = '/api/operator-calls'
 
@@ -497,17 +502,18 @@ export let CALLS = '/api/operator-calls'
 export let callsNow = (session: string): Promise<Calls> =>
   said(sent(apex(CALLS), session))
 
-/** Answer them with `model`, and hand a hard request to `backend`, where
- * named; else to the one now. */
+/** Answer them with `model`, hand a hard request to `backend` and say the
+ * answers with `speaker`, each where named; else the one now. */
 export let setCalls = (
   session: string,
   model: string,
-  backend?: string,
+  { backend, speaker }: { backend?: string; speaker?: string } = {},
 ): Promise<Calls> =>
   said(
     posted(apex(CALLS), {
       voice_model: model,
       ...backend ? { voice_backend: backend } : {},
+      ...speaker ? { voice_speaker: speaker } : {},
     }, session),
   )
 

@@ -617,10 +617,12 @@ test("how every Operator's calls are answered is an owner's to set, on the base 
   assertEquals(await (await callsAt(env, { headers: { cookie } })).json(), {
     voice_model: null,
     voice_backend: null,
+    voice_speaker: null,
   })
   assertEquals(await (await callsAt(env, answering(cookie, sonnet))).json(), {
     voice_model: 'claude-sonnet-5-5',
     voice_backend: 'operator',
+    voice_speaker: null,
   })
   let [base] = await meta(env).query(line`.entity.eid=${BASE}`)
   assertEquals(base.speech, { model: 'claude-sonnet-5-5', backend: 'operator' })
@@ -629,9 +631,13 @@ test("how every Operator's calls are answered is an owner's to set, on the base 
   // A way not on here (OpenAI's key is not) is no way to answer.
   let live = 'voice_model=gpt-live-1&voice_backend=operator'
   assertEquals((await callsAt(env, answering(cookie, live))).status, 400)
+  // Nor is a speaker of a provider not on here.
+  let flash = `${sonnet}&voice_speaker=eleven_flash_v2_5`
+  assertEquals((await callsAt(env, answering(cookie, flash))).status, 400)
   assertEquals(await platformCalls(env), {
     voice_model: 'claude-sonnet-5-5',
     voice_backend: 'operator',
+    voice_speaker: null,
   })
 })
 
