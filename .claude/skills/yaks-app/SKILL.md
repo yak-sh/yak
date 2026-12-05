@@ -575,7 +575,8 @@ from that:
   to an Operator (operator_chat, the conversation tools) is the agent's words
   in the person's conversation (build-door.ts `operatorDoor`), so recall never
   quotes it as theirs. The Operator's own acts stand as the space, named by
-  its Operator (stamps.ts `writers`).
+  its Operator on every page and as the author of a release's Git commit
+  (stamps.ts `writerName`).
 - **A guest writes through a vouched via**, with no person (`session.ts`). The
   same cookie holds the browser before sign-in and the person after it.
   `attribution.ts` follows directory receipts to fill missing authors in each

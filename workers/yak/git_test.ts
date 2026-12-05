@@ -189,6 +189,29 @@ test('one canonical space commit can release two app subtrees', async () => {
   }
 })
 
+// A release the Operator put out is written as the space (operator.ts
+// `opened`), and its commit is authored by the Operator's name, as every page
+// says it (stamps.ts `writerName`), never the space's title, which a
+// personal space takes from its person.
+test("an Operator's release is authored by the Operator, not its space's title", async () => {
+  let { env } = platform('operator author')
+  let { app, space, platform: dir } = await standing(env)
+  await dir.write([{ entity: { eid: space.eid }, operator: { name: 'Elihu' } }])
+  let page = utf8.encode('page')
+  let sha = await digest(page)
+  await pins(r2Objects(env.BLOBS)).put(sha, page)
+  let split = await prepared(env, dir, {
+    eid: mint(),
+    app: app.eid,
+    version: 1,
+    files: { 'index.html': sha },
+    at: '2026-12-05T00:00:00Z',
+    by: space.eid,
+    message: 'Show the recipes.',
+  }, null)
+  assertEquals(split.author.name, 'Elihu')
+})
+
 // Every commit about this app's deploys, and what each follows — the chain a
 // clone walks, read from the directory and the object store together.
 let chain = async (env: Env, git: ReturnType<typeof metaOf>, app: App) => {

@@ -17,7 +17,9 @@ export type Stamp = { at: string; by: string | null }
 export type Writers = ReadonlyMap<string, string>
 
 type Comp = Record<string, unknown> | undefined
-type Row = Record<string, unknown> & { entity: { eid: string; num?: number } }
+type Row = Record<string, unknown> & {
+  entity: { eid: string; num?: number | null }
+}
 
 let str = (v: unknown) => typeof v == 'string' ? v : ''
 let idOf = (v: unknown) =>
@@ -42,9 +44,10 @@ export let principals = (rows: Row[]) =>
   rows.flatMap((r) => idOf((r.acts_for as Comp)?.person) ?? [])
 
 /**
- * What each writer row is called: an agent by its name, else "an agent", a
+ * What one writer row is called: an agent by its name, else "an agent", a
  * space by its Operator's name, never the space's title (a personal space is
- * titled for its person), and any other row (a person) as a person.
+ * titled for its person), and any other row (a person) by `person`, which a
+ * page gives as {@link personName} and a public history as their title alone.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -58,22 +61,19 @@ export let principals = (rows: Row[]) =>
  *   operator: { name: 'Elihu' },
  * }
  * assertEquals(
- *   [...writers([jill, claude, unnamed, space]).values()],
+ *   [jill, claude, unnamed, space].map((r) => writerName(r)),
  *   ['Jill', 'Claude', 'an agent', 'Elihu'],
  * )
  * ```
  */
+export let writerName = <R extends Row>(
+  r: R,
+  person: (r: R) => string = personName,
+) => r.acts_for ? agentName(r) ?? 'an agent' : r.space ? calledOf(r) : person(r)
+
+/** What each writer row is called ({@link writerName}), by its eid. */
 export let writers = (rows: Row[]): Map<string, string> =>
-  new Map(
-    rows.map((r) => [
-      r.entity.eid,
-      r.acts_for
-        ? agentName(r) ?? 'an agent'
-        : r.space
-        ? calledOf(r)
-        : personName(r),
-    ]),
-  )
+  new Map(rows.map((r) => [r.entity.eid, writerName(r)]))
 
 /** A written moment and its writer, drawn through the kit's date face. */
 export let stamped = <N>(

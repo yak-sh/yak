@@ -86,6 +86,7 @@ import {
   directoryIndexMove,
 } from '@yaks/platform/directory-index-move'
 import { checkNewcomerRule } from './check-newcomer-move.ts'
+import { releaserRule } from './releaser-move.ts'
 export type MoveContext = { store: string; app?: string; space?: string }
 
 export type Rule = {
@@ -229,6 +230,7 @@ export let RULES: Rule[] = [
   demoFeaturedRule,
   draftRule,
   checkNewcomerRule,
+  releaserRule,
   {
     ...directoryIndexMove,
     stores: [PLATFORM_STORE],

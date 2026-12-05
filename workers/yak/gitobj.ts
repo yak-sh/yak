@@ -40,6 +40,7 @@ import { KERNEL, type Meta, meta, metaOf } from './meta.ts'
 import type { Env } from './env.ts'
 import { changeNote, own, pins, same } from '@yaks/platform/versions'
 import { caught } from './defects.ts'
+import { writerName } from './stamps.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import {
   type Carried,
@@ -213,15 +214,19 @@ let placed = async (dir: Held, env: Bound, app: Eid) => {
   }
 }
 
-/** Who deployed, as a git author. A deploy nobody signed — a seeded app, a
- * restore — is authored by the platform that wrote it. */
+/** Who deployed, as a git author, called what every page calls them
+ * (stamps.ts `writerName`): an agent by its name, a space by its Operator, a
+ * person by their title. A deploy nobody signed — a seeded app, a restore —
+ * is authored by the platform that wrote it. */
 let author = async (dir: Held, deploy: Pick<Deploy, 'by' | 'at'>) => {
-  if (!deploy.by) return { ...COMMITTER, at: deploy.at }
-  let [row] = await dir.read(line`.entity.eid=${deploy.by}`)
-  let doc = row?.doc as Record<string, unknown> | undefined
+  let by = deploy.by
+  if (!by) return { ...COMMITTER, at: deploy.at }
+  let [row] = await dir.read(line`.entity.eid=${by}`)
+  let titled = (r: Bundle) =>
+    str((r.doc as Record<string, unknown> | undefined)?.title) || by
   return {
-    name: str(doc?.title) || deploy.by,
-    email: `${deploy.by}@${PSEUDONYM}`,
+    name: row ? writerName(row, titled) : by,
+    email: `${by}@${PSEUDONYM}`,
     at: deploy.at,
   }
 }
