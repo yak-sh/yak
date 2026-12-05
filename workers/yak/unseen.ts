@@ -705,8 +705,13 @@ export let openIn = async (
     let found = await Promise.all([
       // Published ids still name pre-tracker rows in their original app store.
       // New reports never write there; this translation preserves old handles.
+      // A failed command's answer (@yaks/effects invocation.ts) also carries
+      // `exception`, beside its `output`: that is the call's result, and the
+      // tracker occurrence its worker break filed is the one report of it.
       ...['exception', 'error'].map(async (facet) =>
-        (await at.query(ql`.${facet}&?doc&?content&!archived${sub(seen)}`))
+        (await at.query(
+          ql`.${facet}&!output&?doc&?content&!archived${sub(seen)}`,
+        ))
           .map((b) => ({ kind: facet, ...b }) as unknown as Hit)
       ),
       errorsAt(env, space, app, who, send).read(all).then((rows) =>

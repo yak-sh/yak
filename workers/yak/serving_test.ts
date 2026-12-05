@@ -1424,6 +1424,25 @@ test('a break is the platform writing about the app, not in it', async () => {
   assertEquals((await openIn(env, space, app, who)).length, 0)
 })
 
+test("a failed command's answer is not a second report of its break", async () => {
+  await using scenario = platform()
+  let { env } = scenario
+  stores(env)
+  let { space, app } = await seeded(env, 'private', scenario.dir)
+  let store = appStore(env.STORE, space, app, env)
+  // What @yaks/effects invocation.ts writes when a command fails: the call's
+  // answer, carrying `exception` beside its `output`. Its worker break went
+  // to the tracker; this row is the result, not a report.
+  await metaOf(store).apply([{
+    entity: { eid: crypto.randomUUID() },
+    output: { source: crypto.randomUUID() },
+    content: { body: 'Error: Worker exceeded CPU time limit.' },
+    exception: { type: 'Error', value: 'Worker exceeded CPU time limit.' },
+  }], KERNEL)
+  let who = { person: ADA, role: 'owner' as const }
+  assertEquals(await openIn(env, space, app, who, true), [])
+})
+
 test('a report survives a reset after its member notification was recorded', async () => {
   let time = clock(Date.now())
   let ctx = state('', false)
