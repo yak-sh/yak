@@ -629,24 +629,37 @@ export let helperFrame = (
   }
 }
 
+// The sequence before the first of these entries.
+let firstOf = (entries: Bundle[]) => {
+  let first = comp(entries.find((b) => b.entry), 'entry')?.seq
+  return first == null ? undefined : Number(first) - 1
+}
+
 /** A task as its conversation draws it: the last `take` of its lines
  * (@yaks/ux `Conversation`), drawn by the renderers `view` loads once for
  * the page and its lines as data alike (`drawn`), each eid their prose holds
- * called by its id (`seen.ids`), and what it is doing now. */
+ * called by its id (`seen.ids`), and what it is doing now. Its page's reads
+ * start after `from`, by default where its entries do. */
 export let talk = (
   task: Bundle,
   entries: Bundle[],
   names: Names,
   seen: Seen = {},
-  { view, drawn = lines(entries, names, seen, view), take, more }: {
+  {
+    view,
+    drawn = lines(entries, names, seen, view),
+    take,
+    more,
+    from = firstOf(entries),
+  }: {
     view?: View
     drawn?: Line[]
     take?: number
     more?: boolean
+    from?: number
   } = {},
 ) => {
   let working = now(entries, names)
-  let first = comp(entries.find((b) => b.entry), 'entry')?.seq
   let eid = task.entity.eid
   return renderToString(h(
     Host.Provider,
@@ -666,7 +679,7 @@ export let talk = (
         now: working,
         pending: !!working,
         doing: working ? doingOf(entries) : undefined,
-        from: first == null ? undefined : Number(first) - 1,
+        from,
         more,
         e: {
           entity: { eid: readerAt(eid) },

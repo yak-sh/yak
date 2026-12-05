@@ -1443,6 +1443,26 @@ test('words sent are drawn before the Operator takes them in, then once as its l
   )
 })
 
+// The lines before those a page holds are read by themselves: the newest
+// entries before the sequence asked for, none after it.
+test('a read of earlier lines answers those before the sequence it names', async () => {
+  let read = async (query: string) =>
+    parseHTML(
+      (await (await serve(`${base}?talk=${park}${query}`)).json()).html,
+    ).document
+  let rows = (page: Document) =>
+    [...page.querySelectorAll('.Transcript_Row')].map((r) => r.id)
+  let newest = await read('')
+  let earlier = await read('&before=2')
+  console.log('ROWS', rows(newest).length, rows(earlier).length)
+  assertEquals(rows(earlier), rows(newest).slice(0, 1))
+  assertEquals(earlier.querySelector('[data-more]'), null)
+  assertEquals(
+    earlier.querySelector('[data-from]')?.getAttribute('data-from'),
+    '0',
+  )
+})
+
 // A read answers the conversation as it stood when asked: a line a step
 // put in place meanwhile is read again, never drawn over.
 test('a line heard while the page reads the conversation stays on it', async () => {

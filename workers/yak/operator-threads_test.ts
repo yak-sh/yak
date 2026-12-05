@@ -79,7 +79,7 @@ await store.g.apply([
   }),
 ], { trusted: true })
 let named = (id: string) => Promise.resolve(id == person ? 'Ada' : 'Bea')
-let read = () => conversationOf(store, '/operator', root, named)
+let read = () => conversationOf(store, '/operator', root, { named })
 let before = await read()
 let frames = operatorFrames(
   store,
@@ -127,19 +127,9 @@ let first = await read()
 // The page opening a sub-thread's fold asks for its line, with that chat
 // whole.
 let opening = (fold: OpenedFold) =>
-  conversationOf(
-    store,
-    '/operator',
-    root,
-    named,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    fold,
-  ).then((c) => c.lines(fold.line))
+  conversationOf(store, '/operator', root, { named, wanted: fold }).then((c) =>
+    c.lines(fold.line)
+  )
 // The notice's line: the run of steps it is drawn in.
 let line = first.lines()!.lines.find((l) => l.of?.includes(notice))!.id
 let unfolded = await opening({ line, chat })

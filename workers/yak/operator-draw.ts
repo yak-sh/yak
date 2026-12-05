@@ -1289,7 +1289,13 @@ export type Thread = {
 
 /** A fold a page opens: its line's id, and the outside chat it opens there
  * (the chat's session, `Thread.session`). */
-export type OpenedFold = { line: string; chat?: string }
+export type OpenedFold = {
+  line: string
+  chat?: string
+  /** the earlier lines it came in, read again to open it (operator-talk.ts
+   * `prior`) */
+  before?: string
+}
 
 /** On a chat's step, the chat's session: the chat a page opening its fold
  * asks for (operator-talk-browser.ts `mountTalk`). */

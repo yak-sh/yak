@@ -421,7 +421,7 @@ export let operatorAnswer = async (
     panel && !(req.method == 'GET' &&
         (q.has('talk') &&
             [...q.keys()].every((key) =>
-              ['talk', 'line', 'chat', 'from', 'take'].includes(key)
+              ['talk', 'line', 'chat', 'from', 'before', 'take'].includes(key)
             ) ||
           q.has('attachment') &&
             [...q.keys()].every((key) =>
@@ -860,8 +860,8 @@ export let operatorAnswer = async (
   // One line of a conversation as data, for a fold the page opens of a line
   // it holds (operator-talk-browser.ts `mountTalk`), with the outside chat
   // the fold opens (`chat`) whole: read from where the page's reads start
-  // (`from`), so a line older than the newest lines is there as the page
-  // drew it.
+  // (`from`), or in the earlier lines it came in (`before`), so the line is
+  // there as the page drew it.
   if (q.has('talk') && q.has('line')) {
     let { lines } = await operatorDoor(env, space, who, 'conversation', {
       at,
@@ -869,8 +869,7 @@ export let operatorAnswer = async (
       ...appChat ? { app: appChat } : {},
       line: q.get('line')!,
       ...q.has('chat') ? { chat: q.get('chat')! } : {},
-      ...q.has('from') ? { from: Number(q.get('from')) } : {},
-      ...Number(q.get('take')) > 0 ? { take: Number(q.get('take')) } : {},
+      ...sequences(q),
     }).catch((e) => {
       if (e.status != 404) throw e
       return { lines: null }
@@ -879,14 +878,14 @@ export let operatorAnswer = async (
       headers: { 'cache-control': 'private, no-store' },
     })
   }
-  // One conversation read again.
+  // One conversation read again from where its page's reads start, or its
+  // lines before those the page holds.
   if (q.has('talk')) {
     let open = panel ? '' : q.get('talk')!
     let talked = await conversationOf(env, space, who, at, open, {
       lines: q.has('lines'),
       ...appChat ? { app: appChat } : {},
-      ...q.has('from') ? { from: Number(q.get('from')) } : {},
-      ...Number(q.get('take')) > 0 ? { take: Number(q.get('take')) } : {},
+      ...sequences(q),
     })
     if (!talked.title && !panel) {
       return Response.json({
@@ -918,6 +917,20 @@ export let operatorAnswer = async (
       waiting: waitsOf(listed),
     }, { headers: { 'cache-control': 'private, no-store' } })
   }
+}
+
+// Where a page's read of its conversation starts (`from`), or what it ends
+// before (`before`), and how many entries it reads (`take`).
+let sequences = (q: URLSearchParams) => {
+  let at = (key: string) =>
+    q.has(key) && Number.isFinite(Number(q.get(key)))
+      ? { [key]: Number(q.get(key)) }
+      : {}
+  return {
+    ...at('from'),
+    ...at('before'),
+    ...Number(q.get('take')) > 0 ? { take: Number(q.get('take')) } : {},
+  } as { from?: number; before?: number; take?: number }
 }
 
 // A socket, carried to the Builder object with the kernel's vouch on it and
@@ -996,8 +1009,9 @@ export let storeAnswer = async (
  * titled by whose it is, `opens` is where its helpers' conversations open,
  * by their id (the chat app's unless the admin's), `lines` answers its lines
  * as data, and `updates` the person's Updates beside it, in the same
- * request. `from` keeps entries past the initial page's oldest sequence, and
- * `take` is how many of its lines it draws. An id in
+ * request. `from` keeps entries past the initial page's oldest sequence,
+ * `before` reads the entries before that sequence instead, the earlier lines
+ * a page asks for, and `take` is how many entries it reads. An id in
  * its words opens where the reader's own server says (`mentions`, read from
  * their servers unless the caller has them). */
 export let conversationOf = async (
@@ -1013,6 +1027,7 @@ export let conversationOf = async (
     updates = false,
     activity = false,
     from,
+    before,
     mentions,
     take,
     app,
@@ -1023,6 +1038,7 @@ export let conversationOf = async (
     updates?: boolean
     activity?: boolean
     from?: number
+    before?: number
     mentions?: string | null
     take?: number
     app?: string
@@ -1081,6 +1097,7 @@ export let conversationOf = async (
       ...updates ? { updates: true, updateCounts: true } : {},
       ...activity ? { activity: true } : {},
       ...from != null ? { from } : {},
+      ...before != null ? { before } : {},
       ...opening ? { mentions: opening } : {},
       ...take ? { take } : {},
       ...app ? { app } : {},
@@ -2995,10 +3012,17 @@ document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
   talk?.focus?.(selectedApp)
 }, { signal })
 let form = document.querySelector('#ask')
-let taking = 0
 // A read of the conversation that fails is reported and tried again until it
 // reads (@yaks/ux/refresh): what the person sees stands meanwhile.
 let refresh = refreshing(() => read(), { signal })
+// The conversation read at \`query\`, or what failed, with its status and
+// what the server said, for the tracker.
+let talked = async (query, what, reading = signal) => {
+  let response = await ask('${at}?talk=' + query + appQuery(), reading)
+  if (response.ok) return response.json()
+  let said = await response.text().catch(() => '')
+  throw new Error(what + ' could not be read: ' + response.status + ' ' + said.slice(0, 500))
+}
 mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
@@ -3006,7 +3030,7 @@ let talk = mountTalk({
   person: '${who.person}',
   mentions,
   pane: () => content,
-  older: (take) => { taking = take; refresh() },
+  older: async (before, reading) => (await talked(encodeURIComponent(talk.task()) + '&before=' + encodeURIComponent(before), 'Earlier lines of the conversation', AbortSignal.any([signal, reading]))).html,
   threaded: { ...${
     script({
       root,
@@ -3015,11 +3039,12 @@ let talk = mountTalk({
       enabled: threaded,
     })
   }, app: given?.asking.app },
-  unfold: async (line, chat, reading) => {
+  // A fold's line is read where it was: in the earlier lines it came in, or
+  // from where the page's reads start.
+  unfold: async ({ line, chat, before }, reading) => {
     let start = selectedApp ? null : talk.from()
-    let response = await ask('${at}?talk=' + encodeURIComponent(talk.task()) + appQuery() + '&line=' + encodeURIComponent(line) + (chat ? '&chat=' + encodeURIComponent(chat) : '') + (start == null ? '' : '&from=' + encodeURIComponent(start)) + (taking ? '&take=' + taking : ''), AbortSignal.any([signal, reading]))
-    if (!response.ok) throw new Error('A fold of line ' + line + ' could not be fetched: ' + response.status)
-    return (await response.json()).lines
+    let where = before != null ? '&before=' + encodeURIComponent(before) : start == null ? '' : '&from=' + encodeURIComponent(start)
+    return (await talked(encodeURIComponent(talk.task()) + '&line=' + encodeURIComponent(line) + (chat ? '&chat=' + encodeURIComponent(chat) : '') + where, 'A fold of line ' + line, AbortSignal.any([signal, reading]))).lines
   },
 })
 mount?.remove()
@@ -3349,9 +3374,7 @@ let read = async () => {
     do {
       again = false, heard = []
       let from = selectedApp ? null : talk.from()
-      let response = await ask('${at}?talk=' + encodeURIComponent(open) + appQuery() + (from == null ? '' : '&from=' + encodeURIComponent(from)) + (taking ? '&take=' + taking : ''))
-      if (!response.ok) throw new Error('This page could not be brought up to date. Your conversation is saved; reload to try again.')
-      got = await response.json()
+      got = await talked(encodeURIComponent(open) + (from == null ? '' : '&from=' + encodeURIComponent(from)), 'The conversation read again')
       if (signal.aborted) return
       standing = got.standing
       if (got.html) {

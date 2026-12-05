@@ -143,14 +143,10 @@ test('the conversation shows the context the Operator and each helper were given
   let page = async (everyone?: () => Promise<null>) =>
     parseHTML(
       `<main>${
-        (await conversationOf(
-          store,
-          '/manage/claude/operator',
-          out.session,
-          undefined,
+        (await conversationOf(store, '/manage/claude/operator', out.session, {
           everyone,
-          space.operator,
-        )).html
+          called: space.operator,
+        })).html
       }</main>`,
     ).document
   let named = (d: Element) => d.querySelector(':scope > summary')!.textContent

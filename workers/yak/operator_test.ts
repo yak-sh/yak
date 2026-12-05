@@ -847,43 +847,25 @@ test('Stop on a nested helper stops it alone, and the conversation it works for 
 })
 
 test('a helper’s page says it is one, where its parent opens, and how it stands', async () => {
-  let drawn = await conversationOf(
-    watched,
-    '/chat',
-    below,
-    undefined,
-    undefined,
-    undefined,
-    '/chat',
-  )
+  let drawn = await conversationOf(watched, '/chat', below, {
+    opens: '/chat',
+  })
   assertEquals(drawn.helper?.parent, {
     eid: middle,
     href: `/chat/${middle}`,
     asked: 'Check the draft.',
   })
   assertEquals(drawn.aside?.self?.standing, 'stopped')
-  let parent = await conversationOf(
-    watched,
-    '/chat',
-    middle,
-    undefined,
-    undefined,
-    undefined,
-    '/chat',
-  )
+  let parent = await conversationOf(watched, '/chat', middle, {
+    opens: '/chat',
+  })
   assertEquals(parent.helper?.parent, {
     eid: root,
     href: `/chat/${root}`,
   })
-  let conversation = await conversationOf(
-    watched,
-    '/chat',
-    root,
-    undefined,
-    undefined,
-    undefined,
-    '/chat',
-  )
+  let conversation = await conversationOf(watched, '/chat', root, {
+    opens: '/chat',
+  })
   assertEquals(conversation.helper, undefined)
   assertStringIncludes(
     conversation.html,
@@ -940,15 +922,9 @@ test('a stopped helper reaches its conversation once, from the system, saying th
 })
 
 test('the conversation draws the helper’s report as the person’s stop', async () => {
-  let drawn = await conversationOf(
-    heldBack,
-    '/chat',
-    opened.session,
-    undefined,
-    undefined,
-    undefined,
-    '/chat',
-  )
+  let drawn = await conversationOf(heldBack, '/chat', opened.session, {
+    opens: '/chat',
+  })
   assertStringIncludes(
     drawn.html,
     `You stopped <a href="/chat/${started}">a helper</a>.`,

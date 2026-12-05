@@ -115,11 +115,13 @@ export type PanelParts = {
     person: string
     graph: (words: VocabDoc[], person: string) => Client
     pane: () => HTMLElement
-    older: (take: number) => void
+    /** the conversation's lines before the sequence `before`, as HTML */
+    older: (before: string, signal: AbortSignal) => Promise<string>
     onError: (e: Error) => void
-    /** a fold's line, with the outside chat it opens */
+    /** a fold's line, with the outside chat it opens, read in the earlier
+     * lines it came in (`before`) */
     unfold: (
-      fold: { line: string; chat?: string },
+      fold: { line: string; chat?: string; before?: string },
       signal: AbortSignal,
     ) => Promise<unknown>
     threaded: { root: string; app: App; onlyApp: true }
@@ -315,22 +317,35 @@ export let mountPanel = (
     empty.hidden = !!box.querySelector('.Transcript:not([data-empty])')
     dates(doc)
   }
-  let take = 0, standing = panel.standing, changed: string[] = []
-  let readLine = () =>
-    new URLSearchParams({ talk: '1', ...take ? { take: String(take) } : {} })
-  let unfold = async (
-    { line, chat }: { line: string; chat?: string },
-    opening: AbortSignal,
+  let standing = panel.standing, changed: string[] = []
+  // The conversation read with `query`, or what failed, with its status and
+  // what the server said, for the tracker.
+  let talked = async (
+    query: Record<string, string>,
+    what: string,
+    reading?: AbortSignal,
   ) => {
-    let query = readLine()
-    query.set('line', line)
-    if (chat) query.set('chat', chat)
-    let response = await sendTo(at + '?' + query, {
-      signal: AbortSignal.any([signal.signal, opening]),
-    })
-    if (!response.ok) throw new Error('This reply could not be opened.')
-    return (await response.json()).lines
+    let response = await sendTo(
+      at + '?' + new URLSearchParams({ talk: '1', ...query }),
+      reading
+        ? { signal: AbortSignal.any([signal.signal, reading]) }
+        : undefined,
+    )
+    if (response.ok) return await response.json()
+    let said = await response.text().catch(() => '')
+    throw new Error(
+      `${what} could not be read: ${response.status} ${said.slice(0, 500)}`,
+    )
   }
+  let unfold = async (
+    { line, chat, before }: { line: string; chat?: string; before?: string },
+    opening: AbortSignal,
+  ) =>
+    (await talked(
+      { line, ...chat ? { chat } : {}, ...before ? { before } : {} },
+      'This reply',
+      opening,
+    )).lines
   let reading: Promise<void> | undefined, again = false
   let read = async () => {
     if (reading) return void (again = true)
@@ -338,12 +353,7 @@ export let mountPanel = (
       do {
         again = false
         changed = []
-        let query = readLine()
-        let response = await sendTo(at + '?' + query)
-        if (!response.ok) {
-          throw new Error('Operator chat read: ' + response.status)
-        }
-        let got = await response.json()
+        let got = await talked({}, 'The Operator chat')
         standing = got.standing
         if (got.html) talk.read(got.html)
         problem.hidden = true
@@ -369,10 +379,9 @@ export let mountPanel = (
     pane: () => pane,
     unfold,
     onError: disconnected,
-    older: (requested) => {
-      take = requested
-      readAgain()
-    },
+    older: async (before, reading) =>
+      (await talked({ before }, 'Earlier lines of the Operator chat', reading))
+        .html,
     threaded: { root, app, onlyApp: true },
   })
   // The message being sent: its form, and the page it carries once read.

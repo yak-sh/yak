@@ -474,7 +474,8 @@ test('opening a large conversation history leaves its recent messages readable',
     await store.g.apply([{
       entity: { eid: crypto.randomUUID() },
       entry: { session: open, seq: i },
-      content: { body: 'Long earlier message. '.repeat(2400) },
+      // about 290 KB each, 13 MiB together: past a read's 12 MiB page
+      content: { body: 'Long earlier message. '.repeat(6600) },
     }])
   }
   await store.g.apply(Array.from({ length: 40 }, (_, i) => ({

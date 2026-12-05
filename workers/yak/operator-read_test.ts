@@ -44,13 +44,9 @@ await store.g.apply([
   ...step('graph_query', { q: '.doc' }, []),
 ])
 
-let { html } = await conversationOf(
-  store,
-  '/manage/clerk/operator',
-  session,
-  undefined,
-  () => Promise.resolve(null),
-)
+let { html } = await conversationOf(store, '/manage/clerk/operator', session, {
+  everyone: () => Promise.resolve(null),
+})
 let { document } = parseHTML(`<main>${html}</main>`)
 let read = [...document.querySelectorAll('.More')].filter((d) =>
   d.querySelector(':scope > summary')!.textContent!.startsWith('Read ')

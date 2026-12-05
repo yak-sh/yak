@@ -26,6 +26,7 @@ import {
 } from '@yaks/ux/conversation'
 import { Button, Notice } from '@yaks/ui/parts'
 import { retryLoading } from '@yaks/ui/interaction'
+import { refreshing } from '@yaks/ux/refresh'
 import { type Filed, opening, unsaid } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import {
@@ -39,6 +40,7 @@ import {
 import {
   heard,
   type Held,
+  prior,
   readerAt,
   removed,
   reread,
@@ -107,8 +109,9 @@ export type Talking = ReturnType<typeof mountTalk>
  * reply's words as written so far (`typed`), a whole read (`read`, the
  * `?talk=` answer's HTML) and
  * Stop pressed (`stopped`).
- * `newest` takes them back; `older` is asked for a read of the newest `take`
- * entries when the conversation wants lines the page does not hold. A fold drawn closed
+ * `newest` takes them back; `older` reads the lines before the sequence
+ * `before` (the `?talk=…&before=` answer's HTML) when the conversation wants
+ * lines the page does not hold. A fold drawn closed
  * holding only `Loading…` (@yaks/ux `Disclosure` `lazy`) in a line held as
  * the server drew it opens at once, and `unfold` fetches that line's entries
  * with the outside chat the fold opens whole (`OpenedFold`), from which it is drawn
@@ -122,7 +125,7 @@ export let mountTalk = (
     person,
     mentions,
     pane,
-    older = () => {},
+    older,
     unfold,
     onError = (e) => globalThis.reportError?.(e),
     clock = () => new Date().toISOString(),
@@ -134,7 +137,7 @@ export let mountTalk = (
     person: string
     mentions?: string
     pane?: () => HTMLElement | null
-    older?: (take: number) => void
+    older?: (before: string, signal: AbortSignal) => Promise<string>
     unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>
     onError?: (error: Error) => void
     clock?: () => string
@@ -165,33 +168,63 @@ export let mountTalk = (
     else then()
   }
   let held = parsed(box)
+  // The conversation an answer's HTML draws.
+  let parse = (html: string) => {
+    let made = box.ownerDocument.createElement('template')
+    made.innerHTML = html
+    return parsed(made.content)
+  }
+  // The lines the conversation wants (`Conversation{take}`), and those it
+  // holds.
+  let wanted = 0
+  let kept = () => held?.lines.filter((l) => !l.live && !l.transient) ?? []
   // The tab's page graph may hold this conversation's own state from an
   // earlier visit to it: the page as the server drew it now is what stands,
-  // the reader at the newest line and each fold as it was drawn.
+  // the reader at the newest line, drawing every line the server drew, and
+  // each fold as it was drawn.
+  let drew = kept().length
   put([
     ...held
-      ? [{ entity: { eid: readerAt(held.task) }, Conversation: null }]
+      ? [{
+        entity: { eid: readerAt(held.task) },
+        Conversation: drew > TAKE ? { take: drew } : null,
+      }]
       : [],
     ...[...box.querySelectorAll('[data-disclosure]')].map((fold) => ({
       entity: { eid: fold.getAttribute('data-disclosure')! },
       Disclosure: fold.hasAttribute('open') ? { open: true } : null,
     })),
   ])
-  // The lines the conversation wants (`Conversation{take}`), and the entries
-  // the last read of earlier ones asked the store for. A line can draw many
-  // entries, so it asks for as many as it holds and one more for each line
-  // wanted beyond them; an answer that brought no entry asks again for more
-  // (`read`), until one does or the store holds no earlier ones.
-  let wanted = 0, asking = 0
-  let kept = () => held?.lines.filter((l) => !l.live && !l.transient) ?? []
-  let entries = () => kept().reduce((n, l) => n + (l.of?.length ?? 1), 0)
+  // Earlier lines, read a window of the store's entries at a time (its
+  // newest before the earliest the page holds), so each read costs the same
+  // however far back the reader goes. A line can draw many entries, so a
+  // window can bring fewer lines than wanted, or none: it reads the next
+  // until it holds as many as wanted or the store holds no earlier ones. A
+  // read that fails is reported and tried again (@yaks/ux/refresh); one
+  // that answers after a read again moved where the page's lines begin is
+  // read again from there.
+  let closing = new AbortController()
   let short = () =>
     !!held && !!(held.more || held.earlier) && wanted > kept().length
-  let ask = () => {
-    asking = Math.max(asking, entries()) +
-      Math.max(TAKE, wanted - kept().length)
-    older(asking)
-  }
+  let asking = false
+  // The sequence the page's earliest lines start after.
+  let begins = () => held?.back ?? held?.from
+  let reach = refreshing(async () => {
+    let start = begins()
+    if (!older || asking || !short() || start == null) return
+    asking = true
+    let before = String(Number(start) + 1)
+    let read: Held | null
+    try {
+      read = parse(await older(before, closing.signal))
+    } finally {
+      asking = false
+    }
+    if (!held || !read) return
+    if (begins() == start) held = prior(held, read, before), draw()
+    if (begins() != start) ask()
+  }, { report: onError, signal: closing.signal })
+  let ask = () => void (!asking && short() && reach())
   let state = (task: string) =>
     front.ent(readerAt(task)) ?? { entity: { eid: readerAt(task) } }
   // What the conversation emits: where its reader is, or a fold opened or
@@ -201,7 +234,7 @@ export let mountTalk = (
     if (isOpen(b)) unfolded(b.entity.eid)
     if (held && b.entity.eid == readerAt(held.task)) {
       let { take = TAKE } = conversingOf(front.ent(b.entity.eid))
-      if (take > wanted && (wanted = take) && short()) ask()
+      if (take > wanted) wanted = take, ask()
     }
     draw()
   }
@@ -365,7 +398,11 @@ export let mountTalk = (
       render(h(Loading, null), body)
     }
     retryLoading(body, () => unfolded(eid, true), reading.signal)
-    unfold({ line: id, ...chat ? { chat } : {} }, reading.signal).then(
+    unfold({
+      line: id,
+      ...chat ? { chat } : {},
+      ...line.before ? { before: line.before } : {},
+    }, reading.signal).then(
       (sent) => {
         if (!held || reading.signal.aborted) return
         if (!sent?.lines.some((l) => l.id == id)) {
@@ -411,6 +448,7 @@ export let mountTalk = (
   return {
     close: () => {
       held = null
+      closing.abort()
       for (let reading of fetching.values()) reading.abort()
       fetching.clear()
       for (let body of folds) closeFold(body)
@@ -534,17 +572,14 @@ export let mountTalk = (
     /** the whole conversation read again, as the `?talk=` answer drew it;
      * what it answers is the person's words it left out */
     read: (html: string): string[] => {
-      let made = box.ownerDocument.createElement('template')
-      made.innerHTML = html
-      let read = parsed(made.content)
+      let read = parse(html)
       if (!read) return []
       let fresh = held?.task != read.task
-      let had = fresh ? 0 : entries()
       let { held: next, missing } = reread(held, read)
       held = next
-      if (fresh) wanted = asking = 0
-      else if (asking && short() && entries() <= had) ask()
+      if (fresh) wanted = 0
       draw(fresh)
+      ask()
       // A fold open as the server drew it again holds only Loading: its line
       // is fetched again, as when it was opened.
       for (let fold of box.querySelectorAll('[data-lazy][open]')) {

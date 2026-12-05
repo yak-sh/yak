@@ -2,7 +2,7 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { operatorMemory } from './operator-testing.ts'
-import { conversationOf } from './operator-host.ts'
+import { conversationOf, type Reading } from './operator-host.ts'
 import { TAKE } from '@yaks/ux/conversation'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { attachedOf } from './operator-files.ts'
@@ -38,29 +38,20 @@ await store.g.apply([
     output: { source: input },
   })),
 ])
-// Its newest lines as a page first draws them, and every line from the
-// first, as a page that asked for all of them reads them.
-let shown = async (from?: number, take?: number) => {
-  let page = await conversationOf(
-    store,
-    '/chat',
-    session,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    from,
-    undefined,
-    take,
-  )
+// Its newest lines as a page first draws them, every line from the first,
+// as a page that asked for all of them reads them, and the windows a page
+// reads back through them.
+let shown = async (reading: Reading = {}) => {
+  let page = await conversationOf(store, '/chat', session, reading)
   return parseHTML(page.html).document
 }
+let from = (page: Document) =>
+  Number(page.querySelector('[data-from]')?.getAttribute('data-from'))
 let newest = await shown()
-let older = await shown(
-  Number(newest.querySelector('[data-from]')?.getAttribute('data-from')),
-  TAKE * 2,
-)
-let whole = await shown(0, 400)
+let older = await shown({ from: from(newest), take: TAKE * 2 })
+let whole = await shown({ from: 0, take: 400 })
+let back = await shown({ before: from(newest) + 1 })
+let first = await shown({ before: TAKE + 1 })
 
 let newestRows = newest.querySelectorAll('.Transcript_Row').length
 let newestLinks = newest.querySelectorAll('.Attachments_Link').length
@@ -83,6 +74,17 @@ test('opening earlier history adds the preceding entries and keeps the newest on
   equal(newest.querySelector('[data-more]') != null, true)
   equal(older.querySelector('[data-more]') != null, true)
   equal(whole.querySelector('[data-more]'), null)
+})
+
+test('a window of earlier lines reads the newest entries before the one asked for, every line drawn', () => {
+  let words = (page: Document) =>
+    [...page.querySelectorAll('.Transcript_Row')].map((r) => r.id)
+  equal(words(back), words(older).slice(0, TAKE))
+  equal(from(back), from(newest) - TAKE)
+  equal(back.querySelector('[data-more]') != null, true)
+  equal(words(first), words(whole).slice(0, TAKE))
+  equal(from(first), 0)
+  equal(first.querySelector('[data-more]'), null)
 })
 
 test('loading the upload’s message draws its file there once, with its download address', () => {

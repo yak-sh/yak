@@ -689,15 +689,9 @@ test('a helper is listed as one, and the step that started it opens its conversa
     parseHTML(html).document
       .querySelector(`a[href$="/${helper}"]`)?.getAttribute('href')
   assertEquals(link(root.html), `/at/${helper}`)
-  let admin = await conversationOf(
-    store,
-    '/at',
-    rootOf(eid, person),
-    undefined,
-    undefined,
-    undefined,
-    '/admin/x/operator',
-  )
+  let admin = await conversationOf(store, '/at', rootOf(eid, person), {
+    opens: '/admin/x/operator',
+  })
   assertEquals(link(admin.html), `/admin/x/operator/${helper}`)
 })
 

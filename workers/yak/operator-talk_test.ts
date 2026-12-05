@@ -59,7 +59,7 @@ let canon = (e: Element): string =>
 // shows.
 let page = (
   entries: Bundle[],
-  heard: { take?: number }[] = [],
+  older?: (before: string) => Promise<string>,
   take?: number,
   unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>,
   tab: 'new' | 'same' = 'new',
@@ -67,7 +67,7 @@ let page = (
 ) => {
   let { document, Event } = parseHTML(
     `<html><body><main id="content"><div data-conversation>${
-      talk(task, entries, names, { chat }, { take })
+      talk(task, entries, names, { chat }, { take, more: !!older })
     }</div></main></body></html>`,
   )
   let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -84,7 +84,7 @@ let page = (
     box,
     words: docs,
     person: 'ada',
-    older: (take) => void heard.push({ take }),
+    older,
     unfold,
     onError: (e) => void errors.push(e.message),
     clock: () => at,
@@ -132,6 +132,11 @@ test('mounted over what the server drew, it changes nothing', () => {
   equal(p.box.innerHTML, p.drawn)
   equal(p.talk.task(), 'task-1')
   equal(p.talk.working(), true)
+})
+
+test('mounted over every line a read from an earlier one drew, it changes nothing', () => {
+  using p = page(words(TAKE + 2), undefined, TAKE + 2)
+  equal(p.box.innerHTML, p.drawn)
 })
 
 test("a step's lines are drawn from the entries its frame sends, as the server draws them", () => {
@@ -259,16 +264,51 @@ test("a whole read keeps the person's words the page showed, and says it left th
   equal(p.rows()[0], rowsOf(talk(task, [asked], names))[0])
 })
 
-test('the earlier lines the server did not draw are read by themselves while the page is not filled', async () => {
-  let heard: { take?: number }[] = []
-  using p = page(words(5), heard, 2)
-  equal(p.rows().length, 2)
-  equal(p.box.querySelector('[data-task] > button'), null)
+// The store's answers to a page's earlier reads (`?talk=…&before=`): the
+// newest `n` of `all` before the sequence asked for, every line drawn, and
+// the sequences asked for.
+let store = (all: Bundle[], n: number) => {
+  let asked: string[] = []
+  let older = (before: string) => {
+    asked.push(before)
+    let read = all.filter((b) =>
+      (b.entry as { seq: number }).seq < Number(before)
+    )
+      .slice(-n)
+    return Promise.resolve(
+      talk(task, read, names, {}, { take: n, more: read[0] != all[0] }),
+    )
+  }
+  return { asked, older }
+}
+
+test('earlier lines are read a window at a time before the earliest the page holds, until it holds them all', async () => {
+  let all = words(9), earlier = store(all, 3)
+  using p = page(all.slice(-2), earlier.older)
   await act(() => tick())
-  equal(heard, [{ take: 2 * TAKE }])
-  p.talk.read(talk(task, words(5), names, {}, { take: 2 * TAKE }))
-  equal(p.rows().length, 5)
+  equal(earlier.asked, ['8', '5', '2'])
+  equal(p.rows(), rowsOf(talk(task, all, names, {}, { take: 9 })))
+  equal(p.talk.from(), '7')
   equal(p.box.querySelector('[data-task] > button'), null)
+})
+
+test('a read again reads from where the page began, and keeps the earlier lines it holds', async () => {
+  let all = words(10), earlier = store(all, 4)
+  using p = page(all.slice(4, 9), earlier.older)
+  await act(() => tick())
+  p.talk.read(
+    talk(task, all.slice(4), names, {}, { take: 6, more: true }),
+  )
+  equal(p.talk.from(), '4')
+  equal(p.rows(), rowsOf(talk(task, all, names, {}, { take: 10 })))
+})
+
+test('an earlier read that fails is reported, and what the page holds stands', async () => {
+  using p = page(words(2).slice(-1), () => Promise.reject(new Error('offline')))
+  await act(() => tick())
+  p.talk.close()
+  equal(p.errors, ['offline'])
+  equal(p.rows().length, 1)
 })
 
 test("the person's words a step sent are kept when a whole read leaves them out", () => {
@@ -299,7 +339,7 @@ let telling = (fails = 0, tab: 'new' | 'same' = 'new', fetches = true) => {
   let answers: (() => void)[] = []
   let p = page(
     all,
-    [],
+    undefined,
     undefined,
     fetches
       ? ({ line }, signal) => {
@@ -421,7 +461,7 @@ test('retrying a stuck fold replaces its pending read and ignores its late failu
 test('a reply under the words it answers quotes none, past its steps too', () => {
   let to = { to: 'asked', quote: 'Find the recipe', app: 'recipes' }
   for (let lines of [[asked, answer], [asked, call, result, answer]]) {
-    using p = page(lines, [], undefined, undefined, 'new', {
+    using p = page(lines, undefined, undefined, undefined, 'new', {
       asked: { app: 'recipes' },
       answer: to,
     })
@@ -448,7 +488,7 @@ test('the app view opens its replies and folds other messages in place', () => {
     app: 'recipes',
     origin,
   }
-  using p = page(lines, [], undefined, undefined, 'new', {
+  using p = page(lines, undefined, undefined, undefined, 'new', {
     asked: { app: 'recipes', origin },
     aside: { app: 'garden' },
     progress: to,
@@ -525,4 +565,18 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
   equal(group().querySelectorAll('.Transcript_Note').length, 2)
   equal(divider().length, 2)
   equal(p.box.querySelector('#row-answer > .Transcript_Divider') != null, true)
+})
+
+test('a fold in an earlier line reads that line in the earlier lines it came in', async () => {
+  let all = [told, entry('said', 2, { content: { body: 'Hello' } })]
+  let folds: OpenedFold[] = []
+  using p = page(all.slice(1), store(all, 1).older, undefined, (fold) => {
+    folds.push(fold)
+    return Promise.resolve(null)
+  })
+  await act(() => tick())
+  p.box.querySelector('#row-told [data-lazy] summary')!.dispatchEvent(
+    new p.Event('click', { bubbles: true, cancelable: true }),
+  )
+  equal(folds, [{ line: 'told', before: '2' }])
 })

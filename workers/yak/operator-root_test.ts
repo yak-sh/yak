@@ -396,21 +396,10 @@ let [photoInput] = await store.g.read(line`.intake.item=${photoRequest}`)
 let photoReplies = await store.g.read(
   line`.entry.session=${root}&.operator_reply.to=${photoInput.entity.eid}&.order=entry.seq&*`,
 )
-let photoPage = await conversationOf(
-  store,
-  '/at',
+let photoPage = await conversationOf(store, '/at', root, {
   root,
-  undefined,
-  undefined,
-  undefined,
-  undefined,
-  undefined,
-  undefined,
-  undefined,
-  undefined,
-  root,
-  true,
-)
+  threaded: true,
+})
 let next = asked.length
 let followPhoto = await receive(store, {
   space: space.eid,

@@ -13,8 +13,8 @@
 // harness streams one in (packages/harness/streaming_test.ts): an `output`
 // whose `content` grows, drawn as a settled reply is.
 //
-// `Talk`, `heard` and `reread` are pure; operator-talk-browser.ts reads what
-// the server drew (`parsed`) and mounts it (`mountTalk`).
+// `Talk`, `heard`, `reread` and `prior` are pure; operator-talk-browser.ts
+// reads what the server drew (`parsed`) and mounts it (`mountTalk`).
 import { createElement as h, Fragment } from 'react'
 import type { ChatMark } from '@yaks/platform/operator-replies'
 import {
@@ -56,6 +56,8 @@ export type Kept = {
   /** a helper's row while the helper works (operator-draw.ts `put`) */
   live?: boolean
   transient?: boolean
+  /** the earlier read it came in (`prior`), which a fold of it reads again */
+  before?: string
 }
 
 /** What its lines are drawn with beside their entries: a frame's `Lines`
@@ -67,6 +69,9 @@ export type Held = {
   task: string
   /** the sequence the page's reads start after */
   from?: string
+  /** the sequence its earliest lines start after, once earlier ones came
+   * (`prior`): its next earlier read asks for those before it */
+  back?: string
   /** what it is doing now, in words, and whether it is still at it */
   now: string
   pending: boolean
@@ -221,14 +226,15 @@ export let heard = (was: Held, sent: Lines): Held => {
   let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
   for (let { id, uses, of, live, chat } of sent.lines) {
     let theirs = drawn.get(id)?.is == 'theirs'
-    let had = lines.find((l) => l.id == id)?.mine || theirs
+    let was = lines.find((l) => l.id == id)
     let line: Kept = {
       id,
       at: drawn.get(id)?.at,
       uses,
       ...chat ? { chat } : {},
       ...of ? { of } : {},
-      ...had ? { mine: true } : {},
+      ...was?.mine || theirs ? { mine: true } : {},
+      ...was?.before ? { before: was.before } : {},
       ...live ? { live } : {},
       ...drawn.get(id)?.tone == 'on' ? { transient: true } : {},
     }
@@ -256,10 +262,10 @@ export let heard = (was: Held, sent: Lines): Held => {
 }
 
 /** A read of the whole conversation over what the page held: the read's
- * lines, after those the page held before them when the read starts later
- * (its newest `take`); and the person's own words the page showed that the
- * read left out, put back where they were (`missing`, which the tracker
- * hears of). */
+ * lines, after those the page held before them when the read starts later,
+ * which say what came before them still; and the person's own words the
+ * page showed that the read left out, put back where they were (`missing`,
+ * which the tracker hears of). */
 export let reread = (
   was: Held | null,
   read: Held,
@@ -281,17 +287,46 @@ export let reread = (
     lines.splice(at, 0, line)
     ids.add(line.id)
   })
+  let { more: _, back: __, ...newest } = read
+  let start = before.length ? was : read
   return {
     held: {
-      ...read,
+      ...newest,
       lines,
-      earlier: Math.max(0, read.earlier - before.length),
+      earlier: start.earlier,
+      ...start.more ? { more: true } : {},
+      ...before.length && (was.back ?? was.from) != null
+        ? { back: was.back ?? was.from }
+        : {},
       from: was.from != null && read.from != null
         ? String(Math.min(Number(was.from), Number(read.from)))
         : was.from ?? read.from,
       beside: was.beside,
     },
     missing,
+  }
+}
+
+/** A read of the lines before those the page holds, which it asked for
+ * before the sequence `before` (`?talk=…&before=`): its lines put in front
+ * of them, each kept with where it was read for a fold of it to read again,
+ * and whether there are earlier ones still. Where the page's reads begin
+ * (`from`) stays, so a read again costs what it did before the reader went
+ * back. */
+export let prior = (was: Held, read: Held, before: string): Held => {
+  if (was.task != read.task) return was
+  let ids = new Set(was.lines.map((l) => l.id))
+  let { more: _, ...held } = was
+  return {
+    ...held,
+    lines: [
+      ...read.lines.filter((l) => !l.transient && !ids.has(l.id))
+        .map((l) => ({ ...l, before })),
+      ...was.lines,
+    ],
+    earlier: read.earlier,
+    ...read.more ? { more: true } : {},
+    ...read.from ?? was.back ? { back: read.from ?? was.back } : {},
   }
 }
 

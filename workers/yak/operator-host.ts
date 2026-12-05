@@ -353,9 +353,17 @@ let linesOf = async (
 let drawnOf = async (store: Store, where: Built) =>
   await filled(store, await store.g.read(q`${sub(where)}&.fields=${SLIM}`))
 
-// A session's newest lines, `most` of them, as `filled` starts from.
-let newestOf = (session: string, most: number, fields = SLIM) =>
-  q`.entry.session=${session}&.order=-entry.seq&.limit=${most}&.fields=${fields}`
+// A session's newest lines, `most` of them, as `filled` starts from: of
+// those before the sequence `before`, when given.
+let newestOf = (
+  session: string,
+  most: number,
+  fields = SLIM,
+  before?: number,
+) =>
+  q`.entry.session=${session}${
+    sub(before == null ? q`` : q`&.entry.seq<${before}`)
+  }&.order=-entry.seq&.limit=${most}&.fields=${fields}`
 
 // Lines read slim (`SLIM`), each filled with what is drawn of it: every
 // session's in one read by identity, which reads each table once.
@@ -539,17 +547,22 @@ let TAIL = 60
 
 // The browser opens one screenful of entries. One extra sequence says there
 // is older history without counting it or hydrating any of its content.
+// A page's read again reads every entry past `from`, where its newest
+// entries began; one of earlier lines reads the newest `most` before the
+// sequence `before`, so a read costs the same however far back its page has
+// gone. `from` is the sequence its entries start after.
 let historyOf = async (
   store: Store,
   session: string,
   most: number,
   from?: number,
+  before?: number,
 ) => {
   let slim = await store.g.read(
-    newestOf(session, most + 1, [...SLIM, 'entry.seq']),
+    newestOf(session, most + 1, [...SLIM, 'entry.seq'], before),
   )
   let earlier = slim[most]
-  let older = earlier && from != null &&
+  let older = earlier && from != null && before == null &&
     Number(comp(earlier, 'entry')?.seq) > from
   let entries = older
     ? await drawnOf(
@@ -560,6 +573,7 @@ let historyOf = async (
   let first = Number(comp(entries[0], 'entry')?.seq)
   return {
     entries,
+    ...entries.length ? { from: first - 1 } : {},
     more: older
       ? !!(await store.g.read(
         q`.entry.session=${session}&.entry.seq<${first}&.order=-entry.seq&.limit=1&.fields=entity.eid`,
@@ -1511,21 +1525,47 @@ let opening = async (
 let picked = (drawn: Drawn, only?: string) =>
   only == null ? drawn : drawn.filter((l) => l.id == only)
 
+/** How a conversation is read (`conversationOf`): `named` names its people,
+ * and `everyone` reads any person's, for the platform's admin; `called` is
+ * the Operator's name and `opens` where its helpers' conversations open;
+ * `from` keeps every entry past that sequence, and `before` reads the newest
+ * `take` entries before that one instead, the earlier lines a page asks for;
+ * `wanted` is a reader of its lines as data, or the fold it opens; `root`
+ * is the person's own conversation, `threaded` draws its outside chats'
+ * marks and `app` keeps that app's exchanges within reach. */
+export type Reading = {
+  named?: Named
+  everyone?: Named
+  called?: string
+  opens?: string
+  from?: number
+  before?: number
+  mentions?: string
+  take?: number
+  wanted?: true | OpenedFold
+  root?: string
+  threaded?: boolean
+  app?: string
+}
+
 export let conversationOf = async (
   store: Store,
   at: string,
   open: string,
-  named: Named = nameless,
-  everyone?: Named,
-  called?: string,
-  opens = at,
-  from?: number,
-  mentions?: string,
-  take?: number,
-  wanted?: true | OpenedFold,
-  root?: string,
-  threaded = false,
-  app?: string,
+  {
+    named = nameless,
+    everyone,
+    called,
+    opens = at,
+    from,
+    before,
+    mentions,
+    take,
+    wanted,
+    root,
+    threaded = false,
+    app,
+  }: Reading = {},
 ): Promise<{
   task: string
   begun: string
@@ -1549,13 +1589,17 @@ export let conversationOf = async (
     let eid = row.entity.eid
     let helper = !!row.spawned
     let record = !!comp(row, 'operator_session')?.record_app
-    let { entries, more } = await historyOf(
+    let { entries, more, ...began } = await historyOf(
       store,
       eid,
       Math.max(everyone || wanted === true ? SHOWN : TAKE, take ?? 0),
       from,
+      before,
     )
-    if (app && eid == root) {
+    // Earlier lines are those alone: the app's exchanges and the words
+    // arriving are the newest's.
+    let earlier = before != null
+    if (app && eid == root && !earlier) {
       entries = await withAppHistory(
         store,
         eid,
@@ -1592,7 +1636,9 @@ export let conversationOf = async (
     let names = namer(seen)
     let view = await viewOf(store, entries, !!everyone)
     seen.helpers = await lined(store, seen.helpers, names, opens)
-    let arrived = helper ? NOTHING : await arriving(store, row, entries, root)
+    let arrived = helper || earlier
+      ? NOTHING
+      : await arriving(store, row, entries, root)
     let shown = [...entries, ...arrived.lines]
     // Words sent and not yet taken in are the turn under way: the newest
     // input, which the Operator answers next.
@@ -1621,10 +1667,15 @@ export let conversationOf = async (
         : everyone
         ? await whose(row, everyone)
         : CONVERSATION,
+      // A page's read again, or of earlier lines, draws every line it read,
+      // so the page holds each line from where it began.
       html: talk({ entity: { eid } } as Bundle, working, names, seen, {
         drawn,
-        take,
+        take: from != null || earlier
+          ? Math.max(take ?? 0, drawn.length)
+          : take,
         more,
+        ...began,
       }),
       lines: (only?: string) => wire(picked(drawn, only), shown, seen),
       now: now(working, names),
@@ -3083,30 +3134,35 @@ export let operatorRequest = async (
     if (args.countsOnly === true) {
       return Response.json(await news(open))
     }
+    let sequence = (n: unknown) =>
+      typeof n == 'number' && Number.isFinite(n) ? n : undefined
     let { lines, ...talked } = await conversationOf(
       store,
       String(args.at ?? ''),
       open,
-      operator.named,
-      everyone,
-      held.called,
-      typeof args.opens == 'string' ? args.opens : undefined,
-      typeof args.from == 'number' && Number.isFinite(args.from)
-        ? args.from
-        : undefined,
-      typeof args.mentions == 'string' ? args.mentions : undefined,
-      typeof args.take == 'number' && args.take > 0 ? args.take : undefined,
-      typeof args.line == 'string'
-        ? {
-          line: args.line,
-          ...typeof args.chat == 'string' ? { chat: args.chat } : {},
-        }
-        : args.lines
-        ? true
-        : undefined,
-      root,
-      root == open || threaded && !!everyone,
-      typeof args.app == 'string' && root == open ? args.app : undefined,
+      {
+        named: operator.named,
+        everyone,
+        called: held.called,
+        opens: typeof args.opens == 'string' ? args.opens : undefined,
+        from: sequence(args.from),
+        before: sequence(args.before),
+        mentions: typeof args.mentions == 'string' ? args.mentions : undefined,
+        take: typeof args.take == 'number' && args.take > 0
+          ? args.take
+          : undefined,
+        wanted: typeof args.line == 'string'
+          ? {
+            line: args.line,
+            ...typeof args.chat == 'string' ? { chat: args.chat } : {},
+          }
+          : args.lines
+          ? true
+          : undefined,
+        root,
+        threaded: root == open || threaded && !!everyone,
+        app: typeof args.app == 'string' && root == open ? args.app : undefined,
+      },
     )
     // One line as data, for a page opening a fold of it.
     if (typeof args.line == 'string') {
