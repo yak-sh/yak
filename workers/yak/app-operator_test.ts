@@ -527,7 +527,7 @@ test('the app’s browser session opens its platform frame and sends into the sa
     seen.headers.get('content-security-policy')!,
     'frame-ancestors https://' + appHost,
   )
-  assertStringIncludes(await seen.text(), 'data-panel-context')
+  assertStringIncludes(await seen.text(), 'data-panel-close')
   let restored = await k.at(frame.hostname, frame.pathname, {
     headers: embedded,
   })
@@ -719,13 +719,13 @@ test('a panel opens from current authority during directory overload and honors 
       headers: embedded,
     })
   await platform.settled()
-  assertStringIncludes(await (await open()).text(), 'data-panel-context')
+  assertStringIncludes(await (await open()).text(), 'data-panel-close')
   await platform.deliveries()
 
   crowded = true
   let served = await open()
   assertEquals(served.status, 200)
-  assertStringIncludes(await served.text(), 'data-panel-context')
+  assertStringIncludes(await served.text(), 'data-panel-close')
   assertEquals(refused > 0, true)
 
   crowded = false
