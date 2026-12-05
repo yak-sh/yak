@@ -79,7 +79,7 @@ let ranked = (
  * changes, and files that read the changed file or list its directory.
  * Nearby and named consumers compete for the remaining time by expected cost.
  * A change to shared runtime dependencies also keeps a sample of their files.
- * Main's full run covers the farther consumers and files beyond the budget.
+ * A narrowed run with no `budget` (main's CI) keeps every file it reaches.
  * Given each path's package
  * (`owner`), the files of a changed package its distance reaches come first,
  * followed by those importing it.

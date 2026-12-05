@@ -115,6 +115,34 @@ test('local selection keeps consumer tests, checks changed sources and propagate
   equal(await failed.plan.ok, false)
 })
 
+test("--reached selects with no budget; a change's own run keeps it", async () => {
+  let budgets: boolean[] = []
+  let run = (args: string[]) =>
+    prepare(args, '/sqlite.so', {
+      edits: () => Promise.resolve({ 'a.ts': { names: ['*'], bodies: false } }),
+      changes: () => Promise.resolve(['a.ts']),
+      format: (paths) => Promise.resolve(paths),
+      find: () => Promise.resolve({ tests: ['a_test.ts'], pages: [] }),
+      chosen: (files, ...rest) => {
+        budgets.push(rest[7] === true)
+        return Promise.resolve({
+          keys: new Map(files.map((f) => [f, f])),
+          run: files,
+          affected: files,
+          sources: [],
+          beyond: 0,
+          reaches: () => false,
+          read: () => undefined,
+        })
+      },
+      check: () => Promise.resolve(true),
+    })
+  let ci = await run(['--reached', '--verbose'])
+  await run([])
+  equal(budgets, [true, false])
+  equal(ci.flags, ['--verbose'])
+})
+
 test('deployment comments still reach source checks and leave runtime consumers alone', async () => {
   let config = 'workers/yak/wrangler.toml'
   let comment = await planned([], false, true, config, { [config]: [] })

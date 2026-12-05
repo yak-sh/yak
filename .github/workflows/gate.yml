@@ -110,9 +110,12 @@ jobs:
           SUITE_STEP: tests
           TASKS_TEST_BASE: ${{ steps.base.outputs.sha }}
           YAK_MACHINE: ''
-        # What the change reaches, chosen by the dependency graph as a local
-        # run chooses it. The whole suite took eleven minutes and is not run here.
-        run: 'DB_PATH=:memory: deno task test --verbose'
+        # Every test the push reaches, chosen by the dependency graph as a
+        # local run chooses them, but with no budget (`--reached`): a local run
+        # leaves its farther consumers to this run, so this run takes them all.
+        # Tests unchanged since they passed here are still left out. The whole
+        # suite took eleven minutes and is not run here.
+        run: 'DB_PATH=:memory: deno task test --reached --verbose'
 
       - name: retain suite timings
         if: always()

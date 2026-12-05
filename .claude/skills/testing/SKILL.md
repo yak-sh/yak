@@ -52,8 +52,9 @@ the test budget. An edit inside one function of a shared fixture keeps the
 tests naming it, and its other importers compete for the budget. Farther
 consumers share the remaining budget, with declaration matches and changed packages
 first. The command also checks the changed files. A package-only run can miss
-a consumer outside that package. Main's CI runs every test after the
-push, and the closing line counts the consumers left to it. There is no
+a consumer outside that package. Main's CI runs every test the push
+reaches after the push, with no budget (`deno task test --reached`), and the
+closing line counts the consumers left to it. There is no
 pre-land gate. A check or landing wait must take less
 than ten seconds; a multi-minute command is a problem to remove, not a ritual to
 repeat. Main's CI runs after the push and files a bug when it goes red. Nobody

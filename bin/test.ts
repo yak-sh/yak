@@ -3,7 +3,8 @@
 // selects tests reached by branch and working changes. Changed tests, tests
 // naming edited code, direct consumers of other changes, and tests whose
 // recorded reads reach the change stay in the run. Nearby consumers share
-// the rest of the budget, and main's CI runs the full suite after the push.
+// the rest of the budget. Main's CI runs with `--reached`: every test the
+// push reaches, with no budget, so a farther consumer left out here runs there.
 // Cached passes leave out tests already passed unchanged.
 // Paths narrow an explicit run.
 
@@ -454,10 +455,11 @@ export let chosen = async (
   inspect = survey,
   parsed?: ReadonlyMap<string, Examples>,
   edited?: Record<string, string[]>,
+  reached = false,
 ) =>
   await choose(files, {
     edits: edited,
-    budget: SECONDS,
+    budget: reached ? undefined : SECONDS,
     cost: expected((await budget()).tests, took()),
     all,
     changed,
@@ -501,7 +503,12 @@ export let prepare = async (
   },
   resolve = sourceSurvey,
 ) => {
-  let flags = args.filter((a) => a.startsWith('--') && !OWN.test(a))
+  // `--reached` runs every test the change reaches, past the budget: main's
+  // CI, where the consumers a change's own run leaves out must run.
+  let reached = args.includes('--reached')
+  let flags = args.filter((a) =>
+    a.startsWith('--') && !OWN.test(a) && a != '--reached'
+  )
   let paths = args.filter((a) => !a.startsWith('--'))
   let tags = flags.filter((a) => a.startsWith('--tag='))
     .flatMap((a) => a.slice(6).split(','))
@@ -576,6 +583,7 @@ export let prepare = async (
       inspect,
       parsed,
       declarations,
+      reached,
     )
     if (!inspected) snapshot.resolve(undefined)
     return { flags, paths, tags, files, keys, run, beyond, ok }
