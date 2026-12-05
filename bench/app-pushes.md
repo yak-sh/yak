@@ -92,6 +92,30 @@ about 0.3 s, `import` 0.9 s beside the release, `released` 0.5 s for the plain
 app and 1.1 s for packing (`modules` 0.2 to 0.7 s), and `record_push`. Directory
 waits are 2.4 s of the 2.5 to 3.3 s `accept`.
 
+## Live before the record, 2026-12-05 (T-5548)
+
+Since 170f82f12 a push writes the directory twice. The first write (`live`)
+holds the rows that select each release, its release row naming the pushed
+commit, and the commit rows. It goes as soon as the files are pinned. Storing
+the Git objects (`import`), the app's own commit (`project`) and the space's
+branch move (`record_push`) follow, and the push answers after them. The bench
+now asks for the page from the push's start, so `live` can be shorter than
+`push`. Four edits each, the same evening, before and after the change went
+live:
+
+| app           | before: edit → live | after: edit → live | after: edit push |
+| ------------- | ------------------: | -----------------: | ---------------: |
+| allfornothing |        3.7 to 5.1 s |       2.8 to 4.1 s |     3.2 to 5.2 s |
+| packing       |        3.7 to 4.6 s |       2.9 to 4.1 s |     4.0 to 5.5 s |
+
+Where the plain app's edit goes on the way to live now, by the server's clock:
+receiving and `advances` 0.25 s, `changes` 0.41 (the space's apps listed beside
+it, 0.11), `revived` 0.08, `serving_files` 0.22, `released` 0.55 (`declare` and
+`snapshot` 0.3 each, beside `references`, `modules` and `kept`), a `reacquire`,
+and `live` 0.64. Directory waits are 3.3 s of the 3.6 s `accept`. The git client
+spends about 0.8 s outside the server's clock (the ref advertisement, building
+the pack, TLS).
+
 ## Vale with streamed receive-pack, 2026-12-04
 
 On yaks.app, a new checks fixture with 500 files and 3.46 MB of file contents
