@@ -5216,7 +5216,17 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   // A page of the component alone fills at the rate its owners come, which
   // the census tells (`walks`), and a sparse one reads and sorts its owners.
   if (driven && !tested && ctx.walks?.(driven, limit.n) === false) return
-  if (driven && tested && ctx.sorts?.(driven, limit.n)) {
+  // A bound on the ordered value at the end the walk runs toward,
+  // `.used.at>=T` under `-used.at`, ends the walk there: it reads the rows the
+  // bound admits and never the whole index, which is all the owners' road
+  // spares it. Read from the owners, the directory's apps used in the last
+  // hour read and sorted every app for 24 of them (bug 73244693).
+  let stops = flattened(filters).some((c) =>
+    c.kind == 'pred' && !c.not && !c.where &&
+    c.path.join('.') == path.join('.') &&
+    (desc ? ['>', '>='] : ['<', '<=']).includes(opOf(c))
+  )
+  if (driven && tested && !stops && ctx.sorts?.(driven, limit.n)) {
     let few = lower(
       {
         kind: 'and',
