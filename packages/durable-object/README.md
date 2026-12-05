@@ -81,6 +81,16 @@ after it spends rows so the next instance resumes with the same share remaining.
 An object whose stopping costs more than its rows is `spare()`d: told, never
 refused.
 
+An object whose rows someone pays for has a payer (`pays(payer)`, or the `pay`
+option): past a window it goes on, and the rows its charged statements spend
+past the windows are bought a step at a time (the smallest window's rows of a
+kind), after they are spent. `payer(kind, rows)` answers `true` once they are
+paid, or why not; only that refusal stops the object, as `refuse` does, until
+the window ends, and its `Stopped` says the payer's reason. A payer that fails
+is asked again at the next step, and stops nothing. A window passed and paid for
+is no failure, so it is not told as a `Runaway`. Free and taken work is never
+bought. What an instance owes under a step when it ends goes unbought.
+
 The tallies outlive the instance, so an object evicted or restarted mid-window
 goes on where it stood. `bounded` keeps them in one row of the object's
 `ctx.storage.kv` as a window's rows pass half of what it may and as they pass

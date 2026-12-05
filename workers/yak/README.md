@@ -961,7 +961,16 @@ counts its statements against a minute and an hour of rows (@yaks/durable-object
 million or 500,000 in an hour), and every object but the directory stops when it
 passes one (defects-runtime.ts `instrument`), until the window ends. At these
 prices an object costs at most about $0.20 of reads and $0.50 of writes an hour
-while stopped, plus the statement that passed it. What a stopped object answers:
+while stopped, plus the statement that passed it.
+
+An app's store is the exception: its rows are its space's to pay for, so past a
+window it goes on, and what it spends past the windows is bought from the
+space's one budget at Cloudflare's prices (graph.ts `#rowsBought`,
+@yaks/platform `rowDollars`, kept under the source `storage`), a step of 100,000
+written or 50 million read rows at a time. A person importing their own rows is
+never stopped by a count; only a space whose budget is spent stops its store,
+until the window ends, with the budget's own refusal as its message. Passing a
+window that is paid for files no bug. What a stopped object answers:
 
 - A Store's read (`/query`, `/call`, a socket's watch) is 429 with `retry-after`
   in seconds and `{error: 'Stopped', message, retry: {after}}`; the kernel

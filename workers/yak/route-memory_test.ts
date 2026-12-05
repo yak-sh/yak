@@ -288,6 +288,8 @@ test('Store admits a remembered older revision without relearning it and rereads
     0,
   ])
 
+  // Its space pays for no rows past its window (graph.ts `#rowsBought`).
+  store.ceiling.pays(() => 'spent')
   store.ceiling.count({
     shape: () => 'write count',
     rowsRead: 0,

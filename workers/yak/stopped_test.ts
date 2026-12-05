@@ -1,4 +1,5 @@
-// An object past the rows it may read or write stops until its window ends
+// An object past the rows it may read or write, and no space paying for more
+// (graph.ts `#rowsBought`), stops until its window ends
 // (@yaks/durable-object `bounded`): a read is told how long to wait, a
 // person's write is kept and lands once the window ends, and nothing it meets
 // meanwhile is marked failed. Each store spends its rows through the ceiling
@@ -165,6 +166,8 @@ test('a stopped store refuses a watch with how long to wait', async () => {
   }
   o.ctx.live.push(ws as never)
   o.spend('read')
+  // Its app's space is asked to buy the rows, and pays for none.
+  await until(() => o.ceiling.stopped(false) > 0)
   await o.store.webSocketMessage(
     ws as never,
     JSON.stringify({ subscribe: '.doc', id: 'd' }),
@@ -319,6 +322,41 @@ test('a replay the window stops waits as it was, and the writes behind it with i
     'tipping',
     'behind',
   ])
+})
+
+// What app_deploy awaits of a store (tools.ts `released`): the candidate's
+// words, uses and tools staged for selection.
+let releasing = await object()
+test("a store its data stopped still stages a release's declarations", async () => {
+  let o = releasing
+  o.spend('written')
+  let words = {
+    $defs: {
+      note: { component: true, properties: { body: { type: 'string' } } },
+    },
+  }
+  let staged = (path: string, body: unknown) =>
+    o.store.fetch(
+      new Request(`http://store${path}`, {
+        method: 'POST',
+        headers: {
+          ...KERNEL,
+          'x-store': NAME,
+          'x-yak-release': '2',
+          'x-yak-base-release': '1',
+        },
+        body: JSON.stringify(body),
+      }),
+    ).then(async (r) => (await r.body?.cancel(), r.status))
+  assertEquals(
+    await Promise.all([
+      staged('/vocab', words),
+      staged('/uses', {}),
+      staged('/tools', {}),
+    ]),
+    [200, 200, 200],
+  )
+  await assertRejects(() => o.apply([titled('n1', 'data')]), Pending)
 })
 
 test('the directory is told of its rows and never stopped', async () => {

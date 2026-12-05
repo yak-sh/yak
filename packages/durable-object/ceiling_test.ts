@@ -435,3 +435,77 @@ test('a written runaway names what wrote, never statements that only read', () =
     '110 rows written by statements too small or too many to name',
   ]])
 })
+
+// A ceiling whose rows past a window are bought, and what it was asked.
+let paying = (
+  answer: (kind: string, rows: number) => true | string | Error,
+) => {
+  let asked: string[] = []
+  let b = bound({
+    refuse: true,
+    pay: (kind, rows) => {
+      asked.push(`${kind} ${rows}`)
+      let a = answer(kind, rows)
+      return a instanceof Error ? Promise.reject(a) : Promise.resolve(a)
+    },
+  })
+  let wrote = (rows: number) => b.ran(0, 0, rows)
+  let settle = () => new Promise((done) => setTimeout(done, 0))
+  return { ...b, asked, wrote, settle }
+}
+
+test('rows past a window its payer buys stop nothing and are told as no runaway', async () => {
+  let { c, told, asked, wrote, settle } = paying(() => true)
+  wrote(900)
+  equal(asked, [])
+  wrote(900)
+  await settle()
+  equal(asked, ['written 800'])
+  equal([c.stopped(true), told], [0, []])
+  wrote(500)
+  await settle()
+  equal(asked, ['written 800'])
+  wrote(600)
+  await settle()
+  equal(asked, ['written 800', 'written 1100'])
+  c.admit(true)
+})
+
+test("a payer's refusal stops writes until the window ends, with its reason", async () => {
+  let { c, clock, wrote, settle } = paying(() => 'the budget is spent')
+  wrote(2_100)
+  await settle()
+  let stop = c.refusal(true)!
+  ok(stop instanceof Stopped)
+  equal(stop.message, 'the budget is spent — try again in 60 s')
+  equal(c.stopped(false), 0)
+  clock.at = 60_000
+  equal(c.stopped(true), 0)
+})
+
+test('a payer that fails is asked again for the same rows at the next step', async () => {
+  let fail = true
+  let { c, asked, wrote, settle } = paying(() =>
+    fail ? new Error('directory unreachable') : true
+  )
+  let error = console.error
+  console.error = () => {}
+  try {
+    wrote(2_000)
+    await settle()
+    equal(c.stopped(true), 0)
+    fail = false
+    wrote(500)
+    await settle()
+    equal(asked, ['written 1000', 'written 1500'])
+  } finally {
+    console.error = error
+  }
+})
+
+test('free work is never bought', async () => {
+  let { c, asked, wrote, settle } = paying(() => true)
+  c.free(() => wrote(5_000))
+  await settle()
+  equal(asked, [])
+})

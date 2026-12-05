@@ -486,8 +486,11 @@ import {
   mailbox,
   type Role,
   SEED_DIRECTORY,
+  stamp,
   whereaboutsAsked,
 } from './directory.ts'
+import { monthOf, rowDollars } from '@yaks/platform/meter'
+import type { Payer } from '@yaks/durable-object/ceiling'
 import { beside, computed, type Reached, reached } from '@yaks/api/reached'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { type Mark, type Stamp, type Standing } from '@yaks/platform/mover'
@@ -1629,6 +1632,9 @@ export class Store extends Durable {
     // `instrument`); an object whose id names nothing, as a platform in
     // memory makes them, is spared here by the name its store answers to.
     if (name == PLATFORM_STORE) this.ceiling.spare()
+    else if (name && storeKind(name) == 'app') {
+      this.ceiling.pays(this.#rowsBought)
+    }
     await this.#prepare(name)
     this.#atomic(() => {
       // The waking request supplies the capabilities the first binding needs.
@@ -3090,7 +3096,7 @@ export class Store extends Durable {
           deferEffects: (run) => effects.push(run),
         })
       },
-      atomic: (run, failed) => this.#atomic(run, failed),
+      atomic: (run, failed) => this.#releasing(() => this.#atomic(run, failed)),
       failed: (error, release) => {
         defect(error, {
           request: 'select release',
@@ -3629,6 +3635,56 @@ export class Store extends Durable {
         { error: error.code, message: error.message },
         error.code == 'access' ? 403 : 400,
       )
+    }
+  }
+
+  // What an app's store spends past its windows, bought from its space's one
+  // budget at what Cloudflare charges for the rows (@yaks/durable-object
+  // `pays`): a person's import of their own rows is a cost their space pays,
+  // never a count that stops it, and only a space whose budget is spent stops
+  // its store, until the window ends. The directory refuses the spend
+  // (@yaks/platform/meter-graph `spending`), and says why. A store with no
+  // space to pay from (none bound, or its app not in the directory) stops at
+  // its windows, as every object does.
+  #rowsBought: Payer = (kind, rows) => {
+    let env = this.#bind as Env
+    let eid = this.#get('app')
+    let unpaid = `this store is past its ${kind} rows for now, ` +
+      'and no space pays for more'
+    return eid && env.STORE
+      ? this.#buyRows(env, eid, kind, rows, unpaid)
+      : unpaid
+  }
+
+  #buyRows = async (
+    env: Env,
+    eid: string,
+    kind: 'read' | 'written',
+    rows: number,
+    unpaid: string,
+  ): Promise<true | string> => {
+    try {
+      let found = await this.#directory().appAt(eid)
+      if (!found) return unpaid
+      await stamp(env, {
+        entities: [{
+          entity: { eid: found.space.eid },
+          spend: {
+            month: monthOf(new Date(this.#now())),
+            models: rowDollars(kind, rows),
+            source: 'storage',
+            held: true,
+          },
+        }],
+      })
+      return true
+    } catch (error) {
+      let no = error as { name?: string; comp?: string; message?: string }
+      if (no?.name == 'Refused' && no.comp == 'spend') {
+        return String(no.message)
+      }
+      caught(error, { request: 'rows bought', store: this.#name() ?? '' })
+      throw error
     }
   }
 
@@ -4759,11 +4815,17 @@ export class Store extends Durable {
         previous ? JSON.parse(previous) : undefined,
       )
       for (let at = 0; at < rows.length; at += 30) {
-        await this.#trust(rows.slice(at, at + 30), null)
+        await this.#releasing(() => this.#trust(rows.slice(at, at + 30), null))
       }
-      this.#put('descriptions', JSON.stringify(this.#vocab.docs))
+      this.#releasing(() =>
+        this.#put('descriptions', JSON.stringify(this.#vocab.docs))
+      )
     }
-    if (!ownStore(this.#get('name') ?? '')) await this.#installAppLenses()
+    // The pass's own rows are the release's (`#releasing`); the startup work
+    // it queues below writes the app's data, and is charged.
+    if (!ownStore(this.#get('name') ?? '')) {
+      await this.#releasing(() => this.#installAppLenses())
+    }
     // Ordinary requests record startup runs for the alarm. An explicit
     // installation and the platform's own deploy pass finish their batch.
     if (startup == 'run') await this.#effects.idle()
@@ -7899,9 +7961,16 @@ export class Store extends Durable {
       request,
       word,
       (key) => this.#get(key as Word),
-      (key, value) => this.#put(key as Word, value),
+      (key, value) => this.#releasing(() => this.#put(key as Word, value)),
     )
   }
+
+  // A release's own writes to its store: the declarations it stages, its
+  // first seed, and selecting it once the directory moves its pointer. They
+  // are a few rows, the platform's and never a person's data, so they run
+  // free (@yaks/durable-object `free`): a store its data stopped still takes
+  // a release, and a release is never blocked by data writes.
+  #releasing = <T>(body: () => T): T => this.ceiling.free(body)
 
   // Everything in this object, gone, and the object born again on the spot:
   // an app made later at the same address finds a planted, empty graph rather
@@ -8105,23 +8174,27 @@ export class Store extends Durable {
       let actor = await this.#auth(request)
       let rollback = Symbol('candidate seed')
       try {
-        this.#tx(() => {
-          let next = this.#get(`vocab:${release}`)
-          if (!next) throw new Refused('candidate vocabulary is not staged')
-          this.#put('vocab', this.#prepared(next))
-          this.#build(file ? ` — missing from the draft's ${file}` : undefined)
-          this.#providing()
-          let result = this.#graph.apply(
-            signed(this.#unseeded(bundles), actor),
-            {
-              check: true,
-            },
-          )
-          if (result instanceof Promise) {
-            throw new Error('a staged seed must check synchronously')
-          }
-          throw rollback
-        })
+        this.#releasing(() =>
+          this.#tx(() => {
+            let next = this.#get(`vocab:${release}`)
+            if (!next) throw new Refused('candidate vocabulary is not staged')
+            this.#put('vocab', this.#prepared(next))
+            this.#build(
+              file ? ` — missing from the draft's ${file}` : undefined,
+            )
+            this.#providing()
+            let result = this.#graph.apply(
+              signed(this.#unseeded(bundles), actor),
+              {
+                check: true,
+              },
+            )
+            if (result instanceof Promise) {
+              throw new Error('a staged seed must check synchronously')
+            }
+            throw rollback
+          })
+        )
       } catch (e) {
         if (e !== rollback) throw e
       } finally {
@@ -8131,7 +8204,9 @@ export class Store extends Durable {
       if (this.#refused) return this.#stalled()
       if (params.get('check') != '1') {
         let from = params.get('from')
-        this.#put(`seed:${release}`, JSON.stringify({ bundles, actor, from }))
+        this.#releasing(() =>
+          this.#put(`seed:${release}`, JSON.stringify({ bundles, actor, from }))
+        )
       }
       return Response.json({ ok: true })
     } catch (e) {
@@ -8191,25 +8266,28 @@ export class Store extends Durable {
             request,
             'vocab',
             JSON.stringify(doc),
-            (key, value) => this.#put(key as Word, value),
+            (key, value) =>
+              this.#releasing(() => this.#put(key as Word, value)),
           )
         } else {
           // The declaration and its DDL roll back together on boot failure.
-          this.#atomic(() => {
-            let declared = JSON.stringify(doc)
-            stageDeclaration(
-              request,
-              'vocab',
-              declared,
-              (key, value) => this.#put(key as Word, value),
-            )
-            prepare()
-            // A declaration already bound here needs its deployment pass,
-            // while its graph and host capabilities can keep their lifetime.
-            if (this.#shape(declared).vocab != this.#vocab) {
-              this.#build()
-            }
-          })
+          this.#releasing(() =>
+            this.#atomic(() => {
+              let declared = JSON.stringify(doc)
+              stageDeclaration(
+                request,
+                'vocab',
+                declared,
+                (key, value) => this.#put(key as Word, value),
+              )
+              prepare()
+              // A declaration already bound here needs its deployment pass,
+              // while its graph and host capabilities can keep their lifetime.
+              if (this.#shape(declared).vocab != this.#vocab) {
+                this.#build()
+              }
+            })
+          )
           if (this.#refused) return this.#stalled()
           await this.#deployed('run')
         }

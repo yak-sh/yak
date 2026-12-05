@@ -11,6 +11,14 @@
 //            represented in its answer or wrote.
 //   Runaway  the object's statements together passed a window's rows.
 //
+// An object whose rows have a payer (`pays`) goes on past a window: the rows
+// it spends past them are bought, a step at a time, and only a payer's
+// refusal stops it, as `refuse` would, until the window ends. What a store
+// spends past its windows is then a cost its space pays, never a count that
+// stops a person's own work: an import of a person's own rows runs as far as
+// their budget goes, and a runaway stops where the budget does. Passing a
+// window it pays for is no failure, and is not told.
+//
 // An object that `refuse`s takes no statement from then until the window
 // ends: each is refused as `Stopped`, a 429 that says how long to wait, so a
 // caller sends it again and a pool or a queue redelivers after the wait. Past
@@ -121,16 +129,19 @@ export class Stopped extends Error {
     after: number,
     kind: Kind,
     window?: { ms: number; limit: number; spent: number },
+    why?: string,
   ) {
     super(
-      `this store is over its ${kind == 'read' ? 'read' : 'write'} limit` +
-        (window
-          ? ` of ${window.limit.toLocaleString('en-US')} rows in a ${
-            span(window.ms)
-          } window ` +
-            `(${window.spent.toLocaleString('en-US')} rows ${kind})`
-          : '') +
-        ` — try again in ${Math.ceil(after / 1000)} s`,
+      why
+        ? `${why} — try again in ${Math.ceil(after / 1000)} s`
+        : `this store is over its ${kind == 'read' ? 'read' : 'write'} limit` +
+          (window
+            ? ` of ${window.limit.toLocaleString('en-US')} rows in a ${
+              span(window.ms)
+            } window ` +
+              `(${window.spent.toLocaleString('en-US')} rows ${kind})`
+            : '') +
+          ` — try again in ${Math.ceil(after / 1000)} s`,
     )
     this.retry = { after, defer: true }
   }
@@ -163,8 +174,22 @@ export let stopped = (error: unknown): error is Stopped =>
 export type Told = { fault: string; tags: Record<string, string> }
 export type Report = (error: Scan | Runaway, told: Told) => void
 
+/** Who pays for an object's rows past its windows: asked the rows of a kind
+ * it spent past them, at the first past a window and then once they make a
+ * step (the smallest window's rows of that kind), and answering `true` once
+ * they are paid for, or why they are not. A payer that knows at once answers
+ * at once, and its refusal stops the next statement. One that fails is asked
+ * again for them at the next step. */
+export type Payer = (
+  kind: Kind,
+  rows: number,
+) => true | string | Promise<true | string>
+
 export type Options = {
   windows?: Window[]
+  /** Who buys the rows spent past a window ({@link Payer}); without one, a
+   * window passed is told, and refused where `refuse` says. */
+  pay?: Payer
   now?: () => number
   /** Where a scan and a runaway go; each is also said on the console. */
   report?: Report
@@ -227,6 +252,10 @@ export type Ceiling = {
   /** Refuse nothing from now on, and go on telling: for an object whose
    * stopping costs more than its rows. */
   spare: () => void
+  /** Have `payer` buy the rows spent past a window from now on, rather than
+   * stop at it ({@link Payer}): the object stops only once the payer
+   * refuses, until the window it is past ends. */
+  pays: (payer: Payer) => void
   /** Current window counters, including those kept by an earlier instance. */
   spent: () => Spent[]
   /** Start fresh windows after an operator repairs a runaway, except one an
@@ -285,8 +314,15 @@ let span = (ms: number) => ms >= HOUR ? `${ms / HOUR} h` : `${ms / 60_000} min`
  * ```
  */
 export let ceiling = (
-  { windows = WINDOWS, now = Date.now, report, refuse = false, kept, keep }:
-    Options = {},
+  {
+    windows = WINDOWS,
+    now = Date.now,
+    report,
+    refuse = false,
+    kept,
+    keep,
+    pay,
+  }: Options = {},
 ): Ceiling => {
   let spent = (s: Span, k: Kind) =>
     k == 'read' ? s.all.total.rowsRead : s.all.total.rowsWritten
@@ -380,6 +416,76 @@ export let ceiling = (
     open++
     return settled(work, () => freeing.run(work, body), () => open--)
   }
+  // Rows spent past the windows and not yet bought, whether a payment is
+  // out, whether the payer last paid, and its refusal and when its window
+  // ends. A step is the smallest window's rows of a kind: the payer is asked
+  // at the first rows past a window, and then a step at a time once it pays.
+  // What an instance owes under a step when it ends goes unbought.
+  let payer = pay
+  let owing: Record<Kind, number> = { read: 0, written: 0 }
+  let buying: Record<Kind, boolean> = { read: false, written: false }
+  let paying: Record<Kind, boolean> = { read: false, written: false }
+  let declined: Record<Kind, { why: string; until: number } | null> = {
+    read: null,
+    written: null,
+  }
+  let step = (k: Kind) => Math.min(...windows.map((w) => w[k]))
+  let refused = (k: Kind, at: number) => {
+    let no = declined[k]
+    if (no && at >= no.until) declined[k] = no = null
+    return no
+  }
+  // Whether a span past its rows of a kind stops the object: always, unless
+  // a payer buys them and has not refused.
+  let stops = (s: Span, k: Kind, at: number) =>
+    s.past[k] && (!payer || !!refused(k, at))
+  let buy = (k: Kind, pay: Payer) => {
+    let rows = owing[k]
+    let paid = (answer: true | string) => {
+      paying[k] = answer === true
+      if (answer === true) return
+      let at = now(), until = at
+      for (let s of live()) {
+        if (s.past[k] && at - s.since < s.ms) {
+          until = Math.max(until, s.since + s.ms)
+        }
+      }
+      declined[k] = { why: answer, until }
+    }
+    let failed = (e: unknown) => {
+      owing[k] += rows
+      console.error('storage ceiling payment failed', e)
+    }
+    owing[k] = 0
+    buying[k] = true
+    let answer
+    try {
+      answer = pay(k, rows)
+    } catch (e) {
+      buying[k] = false
+      return failed(e)
+    }
+    if (!(answer instanceof Promise)) {
+      buying[k] = false
+      return paid(answer)
+    }
+    answer.then(paid, failed).finally(() => {
+      buying[k] = false
+    })
+  }
+  // What a charged statement spent past the windows, owed to the payer.
+  let owe = (cost: Cost, at: number, pay: Payer) => {
+    for (let k of KINDS) {
+      let past = 0
+      for (let s of live()) {
+        if (at - s.since < s.ms) past = Math.max(past, spent(s, k) - s[k])
+      }
+      let rows = Math.min(amount(cost, k), past)
+      if (rows <= 0) continue
+      owing[k] += rows
+      if ((owing[k] >= step(k) || !paying[k]) && !buying[k]) buy(k, pay)
+    }
+  }
   let broken = false
   let say = (error: Scan | Runaway, told: Told) => {
     console.error('storage', told.fault, error.message, JSON.stringify(told))
@@ -398,9 +504,9 @@ export let ceiling = (
     for (let s of live()) {
       if (at - s.since >= s.ms) continue
       let end = s.since + s.ms
-      let past: Kind | null = s.past.read
+      let past: Kind | null = stops(s, 'read', at)
         ? 'read'
-        : writing && s.past.written
+        : writing && stops(s, 'written', at)
         ? 'written'
         : null
       if (past && (end > until || end == until && past == 'read')) {
@@ -481,7 +587,8 @@ export let ceiling = (
         let was = s.past[k]
         marked(s, k)
         moved = true
-        if (was || !s.past[k]) continue
+        // A window its payer buys past is no failure.
+        if (was || !s.past[k] || charged && payer) continue
         let top = finish(
           {
             ...s.all,
@@ -547,6 +654,7 @@ export let ceiling = (
         ])
       }
     }
+    if (charged && payer) owe(cost, at, payer)
     if (charged && moved) remember()
     // Told once the tallies stand: a reporter may run statements of its own.
     for (let [error, told] of tell) say(error, told)
@@ -555,11 +663,12 @@ export let ceiling = (
     if (!refuse) return null
     let { wait, kind, window } = held(writing)
     return wait && window && !freed()
-      ? new Stopped(wait, kind, {
-        ms: window.ms,
-        limit: window[kind],
-        spent: spent(window, kind),
-      })
+      ? new Stopped(
+        wait,
+        kind,
+        { ms: window.ms, limit: window[kind], spent: spent(window, kind) },
+        payer ? declined[kind]?.why : undefined,
+      )
       : null
   }
   let snapshot = (): Spent[] =>
@@ -596,6 +705,9 @@ export let ceiling = (
     },
     spare: () => {
       refuse = false
+    },
+    pays: (to) => {
+      payer = to
     },
     spent: snapshot,
     // A resume opens each window once: a window an earlier resume opened

@@ -591,8 +591,24 @@ export let SOURCES: Record<string, string> = {
   browser: 'Browser',
   scripts: 'Scripts',
   onnx: 'ONNX inference',
+  storage: 'App data',
   models: 'Other models',
 }
+
+/** What Cloudflare charges for a store's rows, read or written
+ * (https://developers.cloudflare.com/durable-objects/platform/pricing/): what
+ * an app's store spends past its windows costs its space this
+ * (@yaks/durable-object `pays`).
+ *
+ * ```ts
+ * import { rowDollars } from '@yaks/platform/meter'
+ * import { equal } from '@yaks/testing'
+ *
+ * equal([rowDollars('written', 100_000), rowDollars('read', 50e6)], [0.1, 0.05])
+ * ```
+ */
+export let rowDollars = (kind: 'read' | 'written', rows: number): number =>
+  rows * (kind == 'written' ? 1 : 0.001) / 1e6
 
 /** What Browser Rendering charges for a browser kept open `ms`. */
 export let browserDollars = (ms: number): number => ms / 1000 * 0.09 / 3600
