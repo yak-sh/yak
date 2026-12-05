@@ -99,3 +99,51 @@ test("an agent's words are recorded as the agent's, in the person's conversation
     2,
   )
 })
+
+// A task's conversation can hold far more than its Builder can: carrying it
+// on reads back to the turn its words begin, never every earlier line at once.
+let earlier = await talk('conversation_start', { prompt: 'Begin.' })
+let long = 'Earlier report. '.repeat(400)
+let history = 300
+for (let i = 0; i < history; i++) {
+  await service.store.g.apply([{
+    entity: { eid: mint() },
+    entry: { session: earlier.session },
+    intake: {},
+    content: { body: long },
+  }])
+}
+await service.drain()
+let [link] = await service.store.g.read(
+  line`.contains .edge.to=${earlier.session} .fields=edge.from`,
+)
+let most = 0
+let { read: reading } = service.store.g
+service.store.g.read = (async (...a: Parameters<typeof reading>) => {
+  let rows = await reading(...a)
+  most = Math.max(
+    most,
+    rows.filter((b) => (b.content as { body?: string })?.body == long).length,
+  )
+  return rows
+}) as typeof reading
+let run = await (await service.binding.get(space).fetch(
+  new Request('https://builder/operator/run', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-space-eid': space,
+      'x-yak-person': person,
+    },
+    body: JSON.stringify({
+      task: (link.edge as { from: string }).from,
+      say: 'Once more.',
+    }),
+  }),
+)).json()
+service.store.g.read = reading
+
+test('carrying on a long conversation answers without reading its whole history', () => {
+  equal([run.status, run.text], ['settled', 'Heard.'])
+  equal(most < history, true)
+})

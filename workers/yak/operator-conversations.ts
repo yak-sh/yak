@@ -8,7 +8,12 @@ import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Clock } from '@yaks/fp'
 import { conversations } from '@yaks/harness/conversations'
-import { replyOf, statusOf, taskSession, transcript } from '@yaks/session'
+import {
+  entryStatus,
+  replyOf,
+  taskSession,
+  transcriptBack,
+} from '@yaks/session'
 import { changes } from '@yaks/session/wait'
 import type { Space } from './directory.ts'
 import { type Args, refuse } from './tool.ts'
@@ -49,9 +54,11 @@ export let converse = async (
 
 let ENDED = new Set(['settled', 'failed', 'stopped'])
 
-/** Whether the conversation `session` has ended its turn. */
+/** Whether the conversation `session` has ended its turn, read off the
+ * entries a status looks at (@yaks/session `entryStatus`), never their
+ * bodies: a wait asks after every write the store makes. */
 export let ended = async (g: Graph, session: string) =>
-  ENDED.has(statusOf(await transcript(g, session)))
+  ENDED.has(await entryStatus(g, session))
 
 /** Until the conversation `session` ends, or `timeout` passes, read again
  * as the store writes while its own alarm works it. */
@@ -110,11 +117,17 @@ export let chat = async (
     })
   let session = String(said.session)
   await settle(session)
-  let entries = await transcript(g, session)
+  // The turn these words began, read back from the newest line to them: a
+  // task's conversation can hold more than its store's object can.
+  let { entries } = await transcriptBack(
+    g,
+    session,
+    (read) => read.some((b) => b.entity.eid == said.input),
+  )
   let mine = entries.slice(
     entries.findIndex((b) => b.entity.eid == said.input),
   )
-  let status = statusOf(entries)
+  let status = await entryStatus(g, session)
   let [link] = task ? [] : await g.read(line`.contains .edge.to=${session}`)
   task ||= String(comp(link, 'edge')?.from ?? '')
   // Report the model that answered, falling back to the selection while a
