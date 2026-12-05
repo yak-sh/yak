@@ -394,3 +394,28 @@ test('a new named entity keeps its name, and a query by it finds it', async () =
   assertEquals(found.alias, { name: 'book:dune' })
   assertEquals(await g.read(whole('.key')), [])
 })
+
+test('a read by eid asks only the members it was last found in', async () => {
+  let { fan, books, loans } = await setup()
+  let asked: string[] = []
+  let counted = (m: Member): Member => ({
+    ...m,
+    read: (line, opts) => (asked.push(m.at), m.read(line, opts)),
+  })
+  let idle = member('me/idle', { $defs: {} })
+  let all = [counted(books), counted(loans), counted(idle)]
+  await fan.composed(all, ['emma'])
+  assertEquals(asked.sort(), ['me/books', 'me/idle', 'me/loans'])
+  asked = []
+  let [emma] = await fan.composed(all, ['emma'])
+  assertEquals(emma.book, { pages: 300 })
+  assertEquals(asked, ['me/books'])
+  // A piece written through the composition is found where it landed.
+  await fan.written(all, undefined, [
+    { entity: { eid: 'emma' }, loan: { to: 'Bo' } },
+  ])
+  asked = []
+  let [lent] = await fan.composed(all, ['emma'])
+  assertEquals(lent.loan, { to: 'Bo' })
+  assertEquals(asked.sort(), ['me/books', 'me/loans'])
+})

@@ -79,6 +79,10 @@ export type Member = {
    * wearing any piece of it says so in `_stores`, and names it as the home of
    * `entity` when the spine came from it, since a `num` is its store's own. */
   remote?: boolean
+  /** Who this member reads as, where two callers may see different rows of
+   * it: where an eid was found for one caller is never where another looks
+   * (`homes`). */
+  asker?: string
 }
 
 /** Where a bundle's `entity`, and so its `num`, lives when that is a remote
@@ -156,7 +160,13 @@ export type Words = {
    * member out: it holds rows it could not send, such as a page over its
    * read budget, so an answer without them would be short. */
   stops?: (error: unknown) => boolean
+  /** The clock `homes` notes are aged by. Defaults to `Date.now`. */
+  now?: () => number
 }
+
+// How long a note of where an eid lives is trusted, and how many are kept.
+let KEPT = 60_000
+let HOMES = 4096
 
 /** A refusal of the caller's own line. */
 let refuse = (text: string) => new CallError('arguments', text)
@@ -391,6 +401,9 @@ export let withBorrowedDocs = (
 }
 
 let eidOf = (b: Bundle) => b.entity?.eid ?? ''
+
+// A member as `homes` knows it: its address, and who reads it there.
+let seat = (m: Member) => m.asker ? `${m.at} ${m.asker}` : m.at
 
 type Heard = { at: string; bundles: Bundle[] }
 
@@ -637,6 +650,32 @@ export let reach = (words: Words): Reach => {
   let union = words.union ??
     ((defs: Record<string, PropSchema>) =>
       loadVocab([...core.docs, { title: 'space', $defs: defs }]))
+  let now = words.now ?? Date.now
+
+  // Where each eid was found the last time it was asked of a set of members:
+  // the members that answered a piece of it (`ats`), and the members asked
+  // (`of`). A read by eid goes to those members alone while every one of
+  // them is among the members now asked, every member now asked was asked
+  // then, and the note is younger than `KEPT`, rather than to every member,
+  // most of which hold nothing of it and may have to start to say so (a cold
+  // Durable Object each). An eid one of them no longer answers is asked of
+  // every member again. A write through here adds the member it landed in,
+  // and a death forgets the eid. A piece written past this composition
+  // (another process) into a member that held none of the entity is missed
+  // until the note is `KEPT` old.
+  let homes = new Map<string, { ats: string[]; of: Set<string>; at: number }>()
+  let homesOf = (key: string, asking: Set<string>) => {
+    let h = homes.get(key)
+    if (!h || now() - h.at > KEPT) return undefined
+    for (let a of asking) if (!h.of.has(a)) return undefined
+    return h.ats.length && h.ats.every((a) => asking.has(a)) ? h.ats : undefined
+  }
+  let learn = (key: string, ats: string[], of: Set<string>) => {
+    homes.delete(key)
+    if (!ats.length) return
+    homes.set(key, { ats, of, at: now() })
+    if (homes.size > HOMES) homes.delete(homes.keys().next().value!)
+  }
 
   // One line, asked of every member at once. One that refuses contributes
   // nothing (the word is another's, or this one is not the caller's to read),
@@ -674,6 +713,56 @@ export let reach = (words: Words): Reach => {
     return heard
   }
 
+  // Every member's rows for these eids, in member order: each eid asked of
+  // the members `homes` says hold it, and of every member when it says
+  // nothing or they no longer answer it; where an eid asked of every member
+  // was found is noted for the next read.
+  let heardOf = async (
+    members: Member[],
+    eids: string[],
+    said: string | undefined,
+    live: boolean,
+  ): Promise<Heard[]> => {
+    let order = new Map(members.map((m, i) => [m.at, i]))
+    let ids = new Map(members.map((m) => [m.at, seat(m)]))
+    let by = new Map(members.map((m) => [seat(m), m]))
+    let of = new Set(by.keys())
+    let routes = new Map<string, string[]>()
+    let rest: string[] = []
+    for (let eid of eids) {
+      let ats = homesOf(eid, of)
+      if (!ats) rest.push(eid)
+      for (let a of ats ?? []) routes.set(a, [...routes.get(a) ?? [], eid])
+    }
+    let ask = (who: Member[], list: string[]): Promise<Heard[]> =>
+      list.length
+        ? asked(who, `.entity.eid=${list.join(',')}`, said, live)
+        : Promise.resolve([])
+    let hinted = [...routes].map(([a, list]) =>
+      ask([by.get(a)!], list).then(
+        (h) => ({ list, h }),
+        () => ({ list, h: [] as Heard[] }),
+      )
+    )
+    let [all, ...near] = await Promise.all([ask(members, rest), ...hinted])
+    let heard = [...all, ...near.flatMap((n) => n.h)]
+    let found = new Set(heard.flatMap((h) => h.bundles.map(eidOf)))
+    let missed = [
+      ...new Set(near.flatMap((n) => n.list).filter((e) => !found.has(e))),
+    ]
+    let again = await ask(members, missed)
+    heard.push(...again)
+    for (let eid of [...rest, ...missed]) {
+      learn(
+        eid,
+        [...all, ...again].filter((h) => h.bundles.some((b) => eidOf(b) == eid))
+          .map((h) => ids.get(h.at)!),
+        of,
+      )
+    }
+    return heard.sort((a, b) => order.get(a.at)! - order.get(b.at)!)
+  }
+
   // A member's own word is the most specific thing said about a row, wherever
   // it was said (@yaks/vocab kindOf), so a member's kind outranks a core kind
   // from another, and the union decides the rest. Between two members' words
@@ -709,12 +798,7 @@ export let reach = (words: Words): Reach => {
     if (!eids.length) return held
     let spaces = new Map(members.map((m) => [m.at, spaceOf(m)]))
     let remote = new Set(members.filter((m) => m.remote).map((m) => m.at))
-    let heard = await asked(
-      members,
-      `.entity.eid=${eids.join(',')}`,
-      said,
-      live,
-    )
+    let heard = await heardOf(members, [...new Set(eids)], said, live)
     for (let { at, bundles } of heard) {
       for (let row of bundles) {
         let eid = eidOf(row)
@@ -1054,7 +1138,7 @@ export let reach = (words: Words): Reach => {
     let from = !or && named.length && !p
       ? members.filter((m) => asks.has(m))
       : members
-    let bundles = await composed(
+    let { bundles } = await gatheredRows(
       from,
       eids,
       {
@@ -1313,6 +1397,17 @@ export let reach = (words: Words): Reach => {
       throw parts.length > 1 && !check ? Object.assign(e, { partial: true }) : e
     })
     let applied = outs.flat()
+    if (!check) {
+      for (let { member, entities } of parts) {
+        for (let e of entities) {
+          let h = homes.get(e.entity.eid)
+          if (dead(e)) homes.delete(e.entity.eid)
+          else if (h && !h.ats.includes(seat(member))) {
+            h.ats = [...h.ats, seat(member)]
+          }
+        }
+      }
+    }
     // Where a `$alias` landed. A member may put a bundle somewhere other than
     // the id minted for it: one carrying a name somebody already holds is a
     // patch of that entity (@yaks/alias), and the batch as applied says so.

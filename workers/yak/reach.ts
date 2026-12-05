@@ -232,6 +232,7 @@ let memberOf = (
   name: r.app.slug,
   space: r.space.slug,
   sandboxed: sandboxed(r.app),
+  asker: JSON.stringify([r.who.person, r.who.role, r.who.guest ?? false]),
   vocab: () => vocabAt(env, r.space, r.app, r.headers),
   read: async (line, { said, live = false } = {}) => {
     let asked = bareLine(line)
