@@ -277,6 +277,7 @@ export let index = (
   store: Blobs,
   buffered = false,
   inHand?: ReadonlyMap<string, Uint8Array>,
+  eager = false,
 ): Index & { flush: () => Promise<void> } => {
   // Stores a body we built, under its own address. A blob object's bytes are
   // already in the store under that same address, which is why this is only
@@ -313,24 +314,33 @@ export let index = (
   let pending = new Map<string, Pending>()
   let known = new Set<string>()
   let held = 0
-  // Find the objects already stored with one graph read. Only new objects
-  // need uploads, and their bodies must land before the graph names them. A
+  // Find the objects already stored with one graph read; only new objects
+  // are named in the graph, and their bodies land before the graph names them. A
   // release's batch (its app's tree and commit, its space's two trees and
   // commit) is a put or two each, all sent at once: a Worker holds those past
   // its six open connections until one closes, so more lanes cost nothing,
   // where three made a second round of puts behind the first.
+  //
+  // `eager` sends the puts beside the read rather than after it: a body is
+  // stored under its own address, so putting one already there changes
+  // nothing, and a draft's commit and tree are a few hundred bytes. Asked
+  // first, a slow store held every draft write for the read and then the
+  // puts (T-5250). Otherwise only what the read did not find is put.
   let publish = async () => {
     let batch = [...pending.values()]
     let checks = batch.filter((p) => p.check).map((p) => p.oid)
-    let found = checks.length
-      ? await g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
-      : []
+    let saved = new Map<string, Bundle[]>()
+    let save = (some: Pending[]) =>
+      lanes(6)(some, async (p) => {
+        saved.set(p.oid, await p.save())
+      })
+    let reading = checks.length
+      ? g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
+      : Promise.resolve([])
+    let [found] = await Promise.all([reading, eager ? save(batch) : null])
     let exists = new Set(found.map((b) => b.entity.eid))
     let fresh = batch.filter((p) => !exists.has(p.oid))
-    let saved = new Map<string, Bundle[]>()
-    await lanes(6)(fresh, async (p) => {
-      saved.set(p.oid, await p.save())
-    })
+    if (!eager) await save(fresh)
     let written = fresh.flatMap((p) => saved.get(p.oid)!)
     if (written.length) await g.apply(written)
     for (let p of batch) {

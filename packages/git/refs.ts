@@ -217,6 +217,9 @@ export let preparing = async <T>(
     held?.size ? inHand(bytes, held) : bytes,
     true,
     held,
+    // A caller putting bytes of its own is writing new work: its tree and
+    // commit are put beside the batch's read (index.ts `publish`).
+    !!kept,
   )
   let result = await build(git)
   await git.flush()
