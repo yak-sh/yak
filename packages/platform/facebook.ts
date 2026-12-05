@@ -226,7 +226,7 @@ let fetchMedia = async (
   name: string,
 ) => {
   let res = await host.fetch(url, {
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(20_000),
   })
   let mime = res.headers.get('content-type')?.split(';')[0].trim() ?? ''

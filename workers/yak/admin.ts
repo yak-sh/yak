@@ -1720,7 +1720,7 @@ let providerCredits = async (env: Env) => {
   try {
     let res = await fetch(ELEVENLABS.api + '/v1/user/subscription', {
       headers: { [ELEVENLABS.header!]: ELEVENLABS.authorization(key) },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(3000),
     })
     if (!res.ok) {

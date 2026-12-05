@@ -14,7 +14,7 @@ test('project key creation uses the project service account API', async () => {
       )
       equal(req.method, 'POST')
       equal(req.headers.get('authorization'), 'Bearer admin-credential')
-      equal(req.redirect, 'error')
+      equal(req.redirect, 'manual')
       equal(await req.json(), { name: 'platform voice' })
       return Response.json({ api_key: { value: 'sk-project-credential' } })
     },

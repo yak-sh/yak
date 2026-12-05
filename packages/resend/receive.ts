@@ -183,7 +183,7 @@ export let decoded = async (
     if (url.protocol != 'https:') {
       throw new Error('Resend attachment needs HTTPS')
     }
-    let response = await go(url.href, { redirect: 'error' })
+    let response = await go(url.href, { redirect: 'manual' })
     if (!response.ok) {
       throw new Error(`Resend attachment failed (HTTP ${response.status})`)
     }

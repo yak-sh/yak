@@ -21,7 +21,7 @@ export let projectKey = async (
       'content-type': 'application/json',
     },
     body: JSON.stringify({ name }),
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(8_000),
   }).catch(() => {
     throw new Error('OpenAI project credential request failed')
