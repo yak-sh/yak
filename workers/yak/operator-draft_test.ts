@@ -1997,23 +1997,17 @@ test(
     let words = () =>
       [...page.document.querySelectorAll('.Transcript_Bubble')]
         .map((r) => r.textContent)
-    // The page draws the newest lines; the reader asks for the earlier ones
-    // until there are none.
-    let earlier = () =>
-      page.document.querySelector('[data-task] > button') as Element | null
-    let first = () =>
-      page.document.querySelector(
-        '[data-task] .Transcript_Lines > .Transcript_Row',
-      )?.id
+    // The page draws the newest lines, and brings the earlier ones itself
+    // while they don't fill its pane, which a page no browser lays out never
+    // is, until there are none.
+    let earlier = () => {
+      let talk = page.document.querySelector('[data-task]')
+      return !talk || talk.hasAttribute('data-more') ||
+        talk.hasAttribute('data-earlier')
+    }
     let all = async () => {
-      for (let button; (button = earlier());) {
-        let start = first()
-        page.press(button)
-        await until(() => first() != start || !earlier(), {
-          label: 'earlier lines becoming visible',
-        })
-        await page.received()
-      }
+      await until(() => !earlier(), { label: 'every earlier line brought' })
+      await page.received()
     }
     try {
       await all()

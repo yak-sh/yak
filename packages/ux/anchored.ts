@@ -11,6 +11,16 @@
  * to it, those the owner says count (`counts`): a conversation counts the
  * words written to its reader, not the steps taken meanwhile.
  *
+ * Only the reader moves themselves away from the edge: a scroll is theirs
+ * within `GESTURE` of their own touch, wheel, key or press, and any other (the
+ * browser clamping the pane as the list shrank, a redraw) is a change it puts
+ * them back from. A reader whose view reaches the edge follows it, so a list
+ * that shrank to fit its pane, or never filled it, is followed.
+ *
+ * Its owner brings older items at the far edge (`older`): it is told whenever
+ * the reader's view is within a screen of that edge, a list too short to
+ * scroll included, so they come before the reader reaches it.
+ *
  * It watches what the list holds (`content`) and the place that scrolls it
  * (`pane`), and puts the reader back after every change, before it is
  * painted. The browser's own scroll anchoring is turned off on the pane while
@@ -53,7 +63,19 @@ export type AnchoredOptions = {
   /** While true it neither moves the reader nor reads where they are: the
    * list is hidden, or something is shown over it. */
   idle?: () => boolean
+  /** Told, after a change or a scroll, while the reader's view is within a
+   * screen of the edge away from the newest: its owner brings older items
+   * there if it has any. */
+  older?: () => void
 }
+
+/** How long, in ms, after the reader's own touch, wheel, key or press a
+ * scroll is theirs; each scroll in that time keeps it theirs, through a
+ * fling's glide. */
+export let GESTURE = 500
+
+// What a key typed into is: keys pressed there move no list.
+let EDITABLE = 'input, textarea, select, [contenteditable]'
 
 /** A list holding its reader. */
 export type Anchored = {
@@ -97,6 +119,9 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
   // Sliding to the edge: the end it slides to moves as the list grows.
   let sliding = false
   let unseen = false
+  // When the reader last touched, wheeled, pressed or keyed the list.
+  let touched = -Infinity
+  let clock = () => win?.performance?.now() ?? Date.now()
   let idle = () => o.idle?.() ?? false
   let key = o.key ?? ((row: Element) => row.id)
   let start = o.edge == 'start'
@@ -162,8 +187,21 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     sliding = slide
     y = pane.scrollTop
   }
-  let hold = () => {
-    if (idle()) return
+  // The owner told, once a turn, while the view is within a screen of the
+  // far edge.
+  let asking = false, stopped = false
+  let near = () => {
+    if (!o.older || asking) return
+    asking = true
+    queueMicrotask(() => {
+      asking = false
+      if (stopped || idle()) return
+      let { scrollHeight = 0, clientHeight = 0, scrollTop = 0 } = pane
+      let gap = start ? scrollHeight - clientHeight - scrollTop : scrollTop
+      if ((gap || 0) <= (clientHeight || 0)) o.older?.()
+    })
+  }
+  let place = () => {
     if (state.follow) {
       if (!edge()) toEdge(sliding)
       return
@@ -176,9 +214,25 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     let by = state.anchor && topOf(state.anchor, boxes)
     if (by && Math.abs(by) >= 1) pane.scrollTop += by
     y = pane.scrollTop
+    // Nothing left past the view: they are at the edge, and follow it.
+    if (edge()) follow(true)
+  }
+  let hold = () => {
+    if (idle()) return
+    place()
+    near()
   }
   let scrolled = () => {
     if (idle()) return
+    let t = clock()
+    if (t - touched > GESTURE) {
+      // Not the reader: the browser clamped the pane, or a slide or a hold
+      // moved it. They stay where they were.
+      if (sliding && edge()) sliding = false
+      if (!sliding) hold()
+      return
+    }
+    touched = t
     let now = pane.scrollTop
     let was = y
     let at = edge()
@@ -188,8 +242,19 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     read()
     let way = start ? -1 : 1
     follow(follows(state.follow, { was: was * way, now: now * way, end: at }))
+    near()
+  }
+  let reader = (ev: Event) => {
+    if (ev.type == 'keydown' && (ev.target as Element)?.matches?.(EDITABLE)) {
+      return
+    }
+    touched = clock()
   }
   let heard = page ? doc : pane
+  let inputs = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown']
+  for (let type of inputs) {
+    heard.addEventListener(type, reader, { passive: true })
+  }
   heard.addEventListener('scroll', scrolled, { passive: true })
   let anchoring = pane.style.overflowAnchor
   pane.style.overflowAnchor = 'none'
@@ -212,17 +277,21 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
       let smooth = slide &&
         !!win?.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
       toEdge(smooth)
+      near()
     },
     read: (to?: boolean) => {
       if (idle()) return
       read()
       follow(to ?? edge())
+      near()
     },
     hold,
     follows: () => state.follow,
     unseen: () => unseen,
     stop: () => {
+      stopped = true
       heard.removeEventListener('scroll', scrolled)
+      for (let type of inputs) heard.removeEventListener(type, reader)
       win?.removeEventListener('resize', hold)
       changes?.disconnect()
       sizes?.disconnect()

@@ -10,6 +10,7 @@
     "./conversation": "./Conversation.ts",
     "./anchor": "./anchor.ts",
     "./anchored": "./anchored.ts",
+    "./refresh": "./refresh.ts",
     "./completion": "./completion.ts",
     "./entity-popup": "./EntityPopup.ts",
     "./entity-popup-browser": "./entity-popup-browser.ts",
@@ -51,6 +52,9 @@
       "browser"
     ],
     "./anchored": [
+      "browser"
+    ],
+    "./refresh": [
       "browser"
     ],
     "./entity-popup": [

@@ -10,6 +10,7 @@ import { entityPopups, openEntity } from '@yaks/ux/entity-popup-browser'
 import { entryPresses } from './entry-actions-browser.ts'
 import { chatPath } from './routes.ts'
 import { lightboxes } from '@yaks/ux/lightbox-browser'
+import { refreshing } from '@yaks/ux/refresh'
 import {
   attentive,
   editing,
@@ -354,8 +355,12 @@ export let mountPanel = (
     } finally {
       reading = undefined
     }
+    // Asked for again as the last read ended, after it looked: once more.
+    if (again) return read()
   }
-  let readAgain = () => read().catch(disconnected)
+  // A read that fails is reported and tried again until it reads
+  // (@yaks/ux/refresh): the conversation shown stands meanwhile.
+  let readAgain = refreshing(read, { signal: signal.signal })
   let talk = mountTalk({
     box,
     words,
@@ -366,7 +371,7 @@ export let mountPanel = (
     onError: disconnected,
     older: (requested) => {
       take = requested
-      void readAgain()
+      readAgain()
     },
     threaded: { root, app, onlyApp: true },
   })
@@ -467,7 +472,7 @@ export let mountPanel = (
     try {
       if (!await spending) return fail()
       void turns.visible(request, 'acknowledgment', visible)
-      void readAgain()
+      readAgain()
     } catch (error) {
       globalThis.reportError?.(error)
       fail()
@@ -501,7 +506,7 @@ export let mountPanel = (
         body: JSON.stringify(bundles),
       })
       if (!response.ok) throw new Error(`The store answered ${response.status}`)
-      await readAgain()
+      readAgain()
     },
     failure: (say) => (error) => {
       globalThis.reportError?.(error)
@@ -510,7 +515,7 @@ export let mountPanel = (
     signal: signal.signal,
   })
   problem.querySelector('button')!.addEventListener('click', () => {
-    void readAgain()
+    readAgain()
     void drafts.flush(place)
   })
   let fallback = problem.querySelector('a')!
@@ -573,13 +578,13 @@ export let mountPanel = (
       stepped = told.n
       let step = told.step as ReplyStep | undefined
       if (step?.task == root) movePage(step.go, true)
-      if (standing != told.standing) void readAgain()
+      if (standing != told.standing) readAgain()
     } else if (told.n > stepped) {
       let step = told.step as ReplyStep | undefined
       let skipped = told.n > stepped + 1
       stepped = told.n
       if (skipped) conversation.recover()
-      if (skipped || step?.refresh || !talk.task()) void readAgain()
+      if (skipped || step?.refresh || !talk.task()) readAgain()
       else if (step && step.task == talk.task()) {
         if (step.at && reading) changed.push(step.at)
         standing = ''
@@ -623,12 +628,7 @@ export let mountPanel = (
     let was = shown
     shown = event.data.open === true
     page = pageContext(event.data.page, parentOrigin)
-    if (shown && !was) {
-      if (!problem.hidden) void readAgain()
-      requestAnimationFrame(() => {
-        pane.scrollTop = pane.scrollHeight
-      })
-    }
+    if (shown && !was && !problem.hidden) readAgain()
     newest()
   }, { signal: signal.signal })
   doc.addEventListener('click', (event) => {

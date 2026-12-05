@@ -1,10 +1,13 @@
 /**
  * A conversation's lines, newest last, as a reader follows them: it stays at
  * the newest line while lines arrive, until the reader scrolls up to read,
- * and it draws the last `take` lines it is given, more when asked. Its state
+ * and it draws the last `take` lines it is given, and earlier ones as the
+ * reader comes within a screen of the oldest drawn, or while they don't fill
+ * the pane, from its owner when it holds no more. Its state
  * is `Conversation{take, away}` on the page entity its owner names
  * (`conversationAt`): how many lines back it draws, and whether the reader
- * has scrolled away from the newest. It knows no data names: its owner
+ * has scrolled away from the newest, which only they do (./anchored.ts);
+ * Newest shows only then. It knows no data names: its owner
  * gives it lines already drawn, and what the conversation is doing now.
  *
  * `Conversation.Box` is where a person writes to it: their words are a draft
@@ -42,7 +45,7 @@ import {
 } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
-import { Button, Transcript } from '@yaks/ui/parts'
+import { Transcript } from '@yaks/ui/parts'
 import { useNow } from '@yaks/ui/Time'
 import { type DatedRow, datedRows, type Timed } from './ConversationLines.ts'
 import { type Anchored, anchored, scroller } from './anchored.ts'
@@ -65,15 +68,11 @@ import {
   UNFETCHED,
 } from './Disclosure.ts'
 
-/** How many lines it draws before it is asked for more, and how many more
- * each time: a screen or two, so moving to a page holding it lays over a few
- * thousand nodes rather than tens of thousands. A reader scrolling up to the
- * oldest drawn asks for the next. */
+/** How many lines it draws before it brings more, and how many more each
+ * time: a screen or two, so moving to a page holding it lays over a few
+ * thousand nodes rather than tens of thousands. A reader within a screen of
+ * the oldest drawn brings the next. */
 export let TAKE = 40
-
-/** How close to the oldest line drawn, in px, a reader scrolling up brings
- * the earlier ones in. */
-export let NEAR = 120
 
 /** A line, by the id it is put under (`#row-<id>`): drawn here (`node`), or
  * as it was drawn elsewhere, the server's page (`html`), kept as it is until
@@ -389,12 +388,19 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     lines,
     news,
     away,
+    // whether its last drawing had the reader away, which tells their coming
+    // back from their leaving told meanwhile (`say`)
+    drew: away,
     pane: null as HTMLElement | null,
     list: null as Anchored | null,
-    y: 0,
-    hidden: 0,
-    take,
-    asked: 0,
+    // whether there are earlier lines to bring, what it drew when it last
+    // asked for them, and what it draws now: it asks again once its owner's
+    // answer changed what it draws
+    earlier: false,
+    asked: '',
+    drawn: '',
+    // how many lines it drew when it last asked
+    rows: -1,
     older: () => {},
   })
   at.current = { ...at.current, e, onChange, state, kept, lines, news }
@@ -439,22 +445,19 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     }
   })
   // Earlier lines are put above where the reader is, who stays there
-  // (`anchored`).
+  // (`anchored`). An ask that brought no line to draw (what came folded into
+  // one already drawn) asks for twice as many next, so a run of them folded
+  // together is passed in a few asks rather than one a take.
   let older = () => {
-    // Away first, so leaving the newest line is said once, with the take.
-    at.current.away = true
-    at.current.list?.read(false)
-    onChange(
-      conversed(e, {
-        take: Math.max(take, drawn.lines.length) + TAKE,
-        away: true,
-      }),
-    )
+    let from = Math.max(take, drawn.lines.length)
+    let by = drawn.lines.length > at.current.rows ? TAKE : from
+    at.current.rows = drawn.lines.length
+    onChange(conversed(e, { take: from + by }))
   }
   at.current = {
     ...at.current,
-    hidden: drawn.hidden + Number(!!more),
-    take,
+    earlier: !!(drawn.hidden || more),
+    drawn: [drawn.lines.length, durable.length, earlier ?? 0, !!more].join(),
     older,
   }
   // Set up before the first paint, so it is first seen at the newest.
@@ -477,6 +480,12 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       },
       onUnseen: setUnread,
       idle: () => unseen() || !!covered(),
+      older: () => {
+        let { earlier, asked, drawn } = at.current
+        if (!earlier || asked == drawn) return
+        at.current.asked = drawn
+        at.current.older()
+      },
     })
     at.current.list = list
     let opened = () => {
@@ -500,22 +509,9 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
         }
       }
       line.scrollIntoView({ block: 'center', behavior: 'instant' })
-      at.current.y = p.scrollTop
       list.read()
     }
     opened()
-    let scroll = () => {
-      if (covered() || unseen()) return
-      let now = p.scrollTop
-      let was = at.current.y
-      at.current.y = now
-      // Near the oldest drawn, the next earlier lines come in, once a take.
-      let { hidden, take, asked } = at.current
-      if (now < was && now < NEAR && hidden && asked != take) {
-        at.current.asked = take
-        at.current.older()
-      }
-    }
     let hash = () => {
       if (addressed(el)) opened()
       else if (!at.current.away) newest()
@@ -556,13 +552,10 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
     }
     el.addEventListener('toggle', toggled, true)
     el.addEventListener('click', pressed)
-    let scrolls = p == paged(el.ownerDocument) ? el.ownerDocument : p
-    scrolls.addEventListener('scroll', scroll, { passive: true })
     win.addEventListener('hashchange', hash)
     return () => {
       el.removeEventListener('toggle', toggled, true)
       el.removeEventListener('click', pressed)
-      scrolls.removeEventListener('scroll', scroll)
       win.removeEventListener('hashchange', hash)
       list.stop()
       at.current.list = null
@@ -583,7 +576,8 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       durable.some((id, i) =>
         !was.durable.has(id) && (i > known || was.activity.has(id))
       )
-    let returning = at.current.away && !away
+    let returning = at.current.drew && !away
+    at.current.drew = away
     at.current.away = away
     if (away) {
       if (at.current.list?.follows()) at.current.list.read(false)
@@ -609,13 +603,6 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
             ? undefined
             : '',
       },
-      drawn.hidden || more
-        ? h(
-          Button,
-          { type: 'button', mod: 'quiet', onClick: older },
-          more ? 'Show earlier' : `Show ${drawn.hidden} earlier`,
-        )
-        : null,
       beforeLines,
       h(
         Transcript.Lines,

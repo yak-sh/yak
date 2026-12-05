@@ -45,12 +45,20 @@ let lines = (n: number, from = 0): Line[] =>
 // `keyboard` opens one that many px tall the way iOS Safari does, the page
 // panned up under it, `quiet` without telling the visual viewport, as iOS
 // at times does not. `type` and `leave` move into its field and out, and
-// `lift` lifts a finger.
+// `lift` lifts a finger. `scroll` is the reader scrolling, a wheel turned
+// first; `jolt` the browser moving the pane by itself, as it clamps it to
+// content that shrank. Below the lines stand `below` px of other things, and
+// the owner `bring`s the lines it holds once asked for `take` of them, and
+// says whether it holds more.
 let page = (
   hash = '',
   given = lines(3),
   reduced = false,
   news?: (line: Line) => boolean,
+  { below = 2700, bring }: {
+    below?: number
+    bring?: (take: number) => { lines: Line[]; more: boolean }
+  } = {},
 ) => {
   let { document, window, Event } = parseHTML(
     '<html><body><main id="pane"><div id="talk"></div></main>' +
@@ -65,7 +73,7 @@ let page = (
   let grew: (() => void)[] = []
   // The page's window is its own: what is set on linkedom's is set on
   // globalThis, for every file after this one.
-  let visible = 844, panned = 0, pageY = 0
+  let visible = 844, panned = 0, pageY = 0, clock = 0
   let view = Object.defineProperties(new EventTarget(), {
     height: { get: () => visible },
     offsetTop: { get: () => panned },
@@ -73,6 +81,7 @@ let page = (
   })
   let win = Object.assign(new EventTarget(), {
     location: { hash },
+    performance: { now: () => clock },
     matchMedia: () => ({ matches: !reduced }),
     visualViewport: view,
     innerHeight: 844,
@@ -107,7 +116,7 @@ let page = (
   let swollen = new Map<string, number>()
   let tall = (row: Element) => 100 + (swollen.get(row.id) ?? 0)
   let motion: ScrollBehavior[] = []
-  let grown = 2700, y = 0
+  let grown = below, y = 0
   let height = () => grown + rows().reduce((n, row) => n + tall(row), 0)
   let frame = () =>
     parseFloat(document.documentElement.style.getPropertyValue(VIEWPORT)) ||
@@ -150,17 +159,22 @@ let page = (
   let at = conversationAt('page', 'session')
   let root = document.getElementById('talk')!
   let status: string | null = null
-  let draw = (more: Line[] = given, now = status) => {
-    given = more
+  let more = false
+  if (bring) ({ lines: given, more } = bring(0))
+  let draw = (next: Line[] = given, now = status) => {
+    given = next
     status = now
     render(
       h(Conversation, {
         e: front.ent(at) ?? { entity: { eid: at } },
         onChange: (b: Bundle) => {
           front.mutate([b])
+          let take = conversingOf(front.ent(at)).take
+          if (bring && take) ({ lines: given, more } = bring(take))
           draw()
         },
         lines: given,
+        more,
         now,
         pane: () => pane,
         news,
@@ -183,6 +197,13 @@ let page = (
     },
     draw,
     scroll: (to: number) => {
+      clock += 1000
+      pane.dispatchEvent(new Event('wheel'))
+      pane.scrollTop = to
+      pane.dispatchEvent(new Event('scroll'))
+    },
+    jolt: (to: number) => {
+      clock += 1000
       pane.scrollTop = to
       pane.dispatchEvent(new Event('scroll'))
     },
@@ -208,6 +229,7 @@ let page = (
     frame,
     pageY: () => pageY,
     rows: () => rows().map((r) => r.id),
+    jump: () => root.querySelector('.Transcript_Newest')?.textContent ?? null,
     [Symbol.dispose]: () => {
       render(null, root)
       front.close()
@@ -445,28 +467,71 @@ test('an address naming a line opens at it, away from the newest', () => {
   equal(p.state().away, true)
 })
 
-test('it draws the last TAKE lines, and earlier ones above when asked, where the reader is', () => {
+test('it draws the last TAKE lines, and earlier ones above as the reader comes within a screen of the oldest, where they are', async () => {
   using p = page('', lines(TAKE + 5))
-  equal(p.rows().length, TAKE)
-  let more = p.root.querySelector('button')!
-  equal(more.textContent, 'Show 5 earlier')
+  p.scroll(2000)
+  await tick()
+  equal([p.rows().length, p.jump()], [TAKE, 'Newest'])
   p.scroll(430)
   equal(p.top('l9'), -30)
-  p.press(more)
+  await tick()
   equal(p.rows().length, TAKE + 5)
   equal(p.rows()[0], 'row-l0')
   equal(p.state(), { away: true, take: 2 * TAKE })
   equal(p.top('l9'), -30)
-  equal(p.root.querySelector('button')?.textContent, 'Newest')
 })
 
-test('scrolling up to the oldest line drawn brings the earlier ones in', () => {
+test('too few lines to fill the pane, it brings earlier ones from its owner without a scroll, and stays at the newest', async () => {
+  let held = lines(30)
+  let bring = (take: number) => ({
+    lines: held.slice(-Math.max(2, take)),
+    more: take < held.length,
+  })
+  using p = page('', [], false, undefined, { below: 0, bring })
+  await tick()
+  await tick()
+  equal(p.rows().length, 30)
+  equal([p.newest(), p.state().away, p.jump()], [true, false, null])
+})
+
+test('earlier lines that fold into one already drawn are passed in a few asks, each twice the last', async () => {
+  let asked: number[] = []
+  let bring = (take: number) => {
+    if (take) asked.push(take)
+    let of = Array.from({ length: Math.min(take || 2, 500) }, (_, i) => `e${i}`)
+    return {
+      lines: [{ id: 'run', of, node: h('p', {}, `${of.length} steps`) }],
+      more: take < 500,
+    }
+  }
+  using _ = page('', [], false, undefined, { below: 0, bring })
+  for (let i = 0; i < 8; i++) await tick()
+  equal(asked, [80, 160, 320, 640])
+})
+
+test('the browser moving the pane by itself is not the reader: one at the newest stays there, one scrolled up stays on their line', () => {
+  using p = page('', lines(20))
+  p.jolt(p.pane.scrollTop - 300)
+  equal([p.newest(), p.state().away, p.jump()], [true, false, null])
+  p.scroll(950)
+  p.jolt(0)
+  equal([p.top('l9'), p.state().away], [-50, true])
+})
+
+test('Newest shows only while there is something below: lines that shrink to fit the pane follow again', () => {
+  using p = page('', lines(20), false, undefined, { below: 0 })
+  p.scroll(500)
+  equal([p.state().away, p.jump()], [true, 'Newest'])
+  p.draw(lines(5))
+  equal([p.state().away, p.jump()], [false, null])
+})
+
+test('it has no button for earlier lines', () => {
   using p = page('', lines(TAKE + 5))
-  p.scroll(400)
-  equal(p.rows().length, TAKE)
-  p.scroll(40)
-  equal(p.rows().length, TAKE + 5)
-  equal(p.state().take, 2 * TAKE)
+  equal(
+    [...p.root.querySelectorAll('button')].map((b) => b.textContent),
+    [],
+  )
 })
 
 // A line's words with a mark beside them opening the fold under them, which

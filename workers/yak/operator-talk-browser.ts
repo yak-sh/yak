@@ -107,8 +107,8 @@ export type Talking = ReturnType<typeof mountTalk>
  * reply's words as written so far (`typed`), a whole read (`read`, the
  * `?talk=` answer's HTML) and
  * Stop pressed (`stopped`).
- * `newest` takes them back; `older` is asked for a read of `take` lines when
- * the reader asks for lines the page does not hold. A fold drawn closed
+ * `newest` takes them back; `older` is asked for a read of the newest `take`
+ * entries when the conversation wants lines the page does not hold. A fold drawn closed
  * holding only `Loading…` (@yaks/ux `Disclosure` `lazy`) in a line held as
  * the server drew it opens at once, and `unfold` fetches that line's entries
  * with the outside chat the fold opens whole (`OpenedFold`), from which it is drawn
@@ -177,7 +177,21 @@ export let mountTalk = (
       Disclosure: fold.hasAttribute('open') ? { open: true } : null,
     })),
   ])
-  let asked = 0
+  // The lines the conversation wants (`Conversation{take}`), and the entries
+  // the last read of earlier ones asked the store for. A line can draw many
+  // entries, so it asks for as many as it holds and one more for each line
+  // wanted beyond them; an answer that brought no entry asks again for more
+  // (`read`), until one does or the store holds no earlier ones.
+  let wanted = 0, asking = 0
+  let kept = () => held?.lines.filter((l) => !l.live && !l.transient) ?? []
+  let entries = () => kept().reduce((n, l) => n + (l.of?.length ?? 1), 0)
+  let short = () =>
+    !!held && !!(held.more || held.earlier) && wanted > kept().length
+  let ask = () => {
+    asking = Math.max(asking, entries()) +
+      Math.max(TAKE, wanted - kept().length)
+    older(asking)
+  }
   let state = (task: string) =>
     front.ent(readerAt(task)) ?? { entity: { eid: readerAt(task) } }
   // What the conversation emits: where its reader is, or a fold opened or
@@ -186,16 +200,8 @@ export let mountTalk = (
     put([b])
     if (isOpen(b)) unfolded(b.entity.eid)
     if (held && b.entity.eid == readerAt(held.task)) {
-      let { take = TAKE } = conversingOf(
-        front.ent(b.entity.eid),
-      )
-      if (
-        (held.more || held.earlier) &&
-        take > held.lines.filter((l) => !l.live && !l.transient).length &&
-        take > asked
-      ) {
-        older(asked = take)
-      }
+      let { take = TAKE } = conversingOf(front.ent(b.entity.eid))
+      if (take > wanted && (wanted = take) && short()) ask()
     }
     draw()
   }
@@ -533,8 +539,11 @@ export let mountTalk = (
       let read = parsed(made.content)
       if (!read) return []
       let fresh = held?.task != read.task
+      let had = fresh ? 0 : entries()
       let { held: next, missing } = reread(held, read)
       held = next
+      if (fresh) wanted = asking = 0
+      else if (asking && short() && entries() <= had) ask()
       draw(fresh)
       // A fold open as the server drew it again holds only Loading: its line
       // is fetched again, as when it was opened.

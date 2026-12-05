@@ -15,11 +15,13 @@
 .Attachments_Link {
   overflow-wrap: anywhere;
 }
+/* A picture is always as tall as this, loaded or not, so the lines around it
+   never move as it loads: only its width waits for it. */
 .Attachments_Image {
   display: block;
   width: auto;
   max-width: min(100%, 16rem);
-  max-height: 12rem;
+  height: 12rem;
   border-radius: .75rem;
   object-fit: cover;
 }
@@ -27,7 +29,7 @@
 a.Attachments_Picture .Attachments_Image {
   cursor: zoom-in;
 }
-/* A picture not yet loaded keeps its place, at the size it says it is. */
+/* A picture not yet loaded keeps its place, as wide as it says it is. */
 .Attachments_Image:not([src]) {
   background: var(--well, var(--card));
 }

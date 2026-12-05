@@ -18,6 +18,7 @@ import { Mark } from '@yaks/platform/work-standing'
 
 export { mountTalk } from './operator-talk-browser.ts'
 export { showError } from '@yaks/ui/ErrorNotice'
+export { refreshing } from '@yaks/ux/refresh'
 import { mountConnected as connected } from '@yaks/platform/connected-activity-browser'
 import { mountBrowserViewer } from '@yaks/platform/browser-viewer'
 

@@ -2168,7 +2168,6 @@ let chatParts = async (
           className: 'Talk_Keep',
         })
         : null,
-      h(ErrorNotice, { 'data-talk-error': '' }),
       talked.html ? column(talked.html) : column('', greeting),
       // Pending until the chat script mounts the conversation, which marks
       // how far it came: a page whose script never starts says so and is
@@ -2753,7 +2752,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
+import { asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -2833,12 +2832,6 @@ let failure = (words) => (error) => {
   failed(words)
 }
 let failedSend = 'The message could not be sent. Your draft is kept. Try again.'
-let pageError = started.closest('[data-talk-view]').querySelector('[data-talk-error]')
-let unread = (error) => {
-  if (signal.aborted) return
-  globalThis.reportError?.(error)
-  showError(pageError, 'The conversation could not refresh. Reload the page to try again.')
-}
 // The person's drafts in the Operator's store, held in the tab's page graph
 // (@yaks/platform/operator-drafts): heard as each change lands, from this
 // page or another, and answered again whenever the page graph's socket opens
@@ -2935,6 +2928,9 @@ document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
 }, { signal })
 let form = document.querySelector('#ask')
 let taking = 0
+// A read of the conversation that fails is reported and tried again until it
+// reads (@yaks/ux/refresh): what the person sees stands meanwhile.
+let refresh = refreshing(() => read(), { signal })
 mount?.setAttribute('data-yak-loading-stage', 'mounting')
 let talk = mountTalk({
   box,
@@ -2942,7 +2938,7 @@ let talk = mountTalk({
   person: '${who.person}',
   mentions,
   pane: () => content,
-  older: (take) => { taking = take; read().catch(unread) },
+  older: (take) => { taking = take; refresh() },
   threaded: { ...${
     script({
       root,
@@ -3289,7 +3285,6 @@ let read = async () => {
       if (!response.ok) throw new Error('This page could not be brought up to date. Your conversation is saved; reload to try again.')
       got = await response.json()
       if (signal.aborted) return
-      showError(pageError)
       standing = got.standing
       if (got.html) {
         let missing = talk.read(got.html)
@@ -3309,6 +3304,8 @@ let read = async () => {
     } while (behind(got))
   })()
   try { await reading } finally { reading = undefined }
+  // Asked for again as the last read ended, after it looked: read once more.
+  if (again) return read()
 }
 // Each step the Operator takes arrives on the conversation's row as the
 // lines it changed, each as the entries it draws, which the conversation
@@ -3327,8 +3324,8 @@ let offer = (o, recovered = false) => {
 let hear = (o) => {
   changing(o)
   offer(o)
-  if (!talk.task()) return void read().catch(unread)
-  if (o.refresh) return void read().catch(unread)
+  if (!talk.task()) return void refresh()
+  if (o.refresh) return void refresh()
   if (talk.task() != o.task) return
   if ('turn' in o) turning(o.turn)
   if (o.helping) helped(o.helping)
@@ -3351,14 +3348,14 @@ let unhear = conversation.hear((told) => {
     answer = told.opened
     stepped = told.n
     offer(told.step, true)
-    if (told.standing == null || told.standing !== standing) read().catch(unread)
+    if (told.standing == null || told.standing !== standing) refresh()
   } else if (told.n > stepped) {
     let skipped = told.n > stepped + 1
     stepped = told.n
     if (told.step) hear(told.step)
     if (skipped) {
       conversation.recover()
-      read().catch(unread)
+      refresh()
     }
   }
   talk.hearing(told.captions)
@@ -3380,7 +3377,7 @@ let polling = false
 let poll = async () => {
   if (signal.aborted || live || polling || !working()) return
   polling = true
-  try { await read() } catch (e) { unread(e) }
+  try { await read() } catch (e) { globalThis.reportError?.(e) }
   finally { polling = false; if (working()) after(poll, 2000) }
 }
 // It says at once whether it is open, which only a later close polls on.
@@ -3428,7 +3425,7 @@ let send = async (b) => {
     boxed.hold([])
     boxed.set({ request: crypto.randomUUID(), said: 'Message saved.' })
     let seen = turns.visible(request, 'acknowledgment', chatShowing)
-    if (here) return void (read().catch(unread), poll())
+    if (here) return void (refresh(), poll())
     await Promise.race([seen, sleep(100)])
     if (signal.aborted) return
     let app = canvas()

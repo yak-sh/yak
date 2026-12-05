@@ -3,7 +3,7 @@
 // to, draws a step's lines from the entries its frame sends as the server
 // draws them, a reply being written as a settled one, Stop at once, and a
 // whole read that leaves out the person's words keeps them.
-import { equal, test } from '@yaks/testing'
+import { equal, test, tick } from '@yaks/testing'
 import { act } from '@yaks/react/testing'
 import type { Bundle } from '@yaks/graph'
 import type { ChatMark } from '@yaks/platform/operator-replies'
@@ -259,15 +259,12 @@ test("a whole read keeps the person's words the page showed, and says it left th
   equal(p.rows()[0], rowsOf(talk(task, [asked], names))[0])
 })
 
-test('the earlier lines the server did not draw are read when the reader asks', async () => {
+test('the earlier lines the server did not draw are read by themselves while the page is not filled', async () => {
   let heard: { take?: number }[] = []
   using p = page(words(5), heard, 2)
   equal(p.rows().length, 2)
-  let more = p.box.querySelector('[data-task] > button')!
-  equal(more.textContent, 'Show 3 earlier')
-  await act(() =>
-    void more.dispatchEvent(new p.Event('click', { bubbles: true }))
-  )
+  equal(p.box.querySelector('[data-task] > button'), null)
+  await act(() => tick())
   equal(heard, [{ take: 2 * TAKE }])
   p.talk.read(talk(task, words(5), names, {}, { take: 2 * TAKE }))
   equal(p.rows().length, 5)

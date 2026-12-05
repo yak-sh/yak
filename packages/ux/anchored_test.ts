@@ -35,7 +35,9 @@ let pane = (edge: 'start' | 'end', counts?: (row: Element) => boolean) => {
   return {
     // A redraw, then the change heard, as a MutationObserver hears it.
     put: (ids: string[]) => (put(ids), held.hold()),
+    // the reader scrolling, a wheel turned first
     scroll: (to: number) => {
+      pane.dispatchEvent(new Event('wheel'))
       pane.scrollTop = to
       pane.dispatchEvent(new Event('scroll'))
     },

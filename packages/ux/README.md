@@ -136,7 +136,8 @@ try {
 | `@yaks/ux/conversation` | `Conversation` and its `Box`, their helpers and `TAKE`; `Fold`, `Folds`, `useFold`, `Disclosure`, `DisclosureMark`: alone, for a page that draws nothing else of this package                                                   |
 | `@yaks/ux/ui`           | `kit`, `ux`: the base UX kit and `{ base: kit }`                                                                                                                                                                                |
 | `@yaks/ux/completion`   | `completion`; `typed`, `placed`, `moved`, `taken`, `dismissed`, `act`, `CAP`; controller, input and transition types                                                                                                            |
-| `@yaks/ux/anchored`     | `anchored`, `Anchored`, `AnchoredOptions`: a list in a browser that keeps its reader where they were while it changes                                                                                                           |
+| `@yaks/ux/anchored`     | `anchored`, `Anchored`, `AnchoredOptions`, `GESTURE`: a list in a browser that keeps its reader where they were while it changes                                                                                                |
+| `@yaks/ux/refresh`      | `refreshing`, `PAUSES`: a list's refresh that reports a failed read and tries again, the pause growing to a minute, until it reads                                                                                              |
 | `@yaks/ux/keys`         | `walk`, `keymap`, `walkKeys`, `chord`, `land`, `items`, `front`, `typing`, `layer`; `Box`, `Move`: vim's keys walking a page, and a layer no kit part draws                                                                     |
 | `@yaks/ux/edit-keys`    | `editKey`, `editKeys`; `Key`, `Edit`, `EditKeys`: Enter keeping and Escape cancelling what is typed                                                                                                                             |
 
@@ -344,17 +345,22 @@ equal(renderToString(tree).includes('<p>Saved the village</p>'), true)
 
 A **conversation** draws a session's lines, the newest last, and follows them as
 a reader does: it stays at the newest line while lines arrive until the reader
-scrolls up to read, and draws the last `take` lines it is given (40, `TAKE`),
-with a Button above them that draws earlier ones without moving the reader, as
-scrolling up near the oldest drawn line also does. It knows no data names: its
-owner gives it `lines`, each `{id, node}` already drawn (or `{id, html}`, a line
-a server drew, kept as it is), what the conversation is doing now (`now`), and
-how many lines came before these that it was not given (`earlier`). Any other
-prop lands on the `Transcript` it draws. Each line is at `#row-<id>`: an address
-naming one opens there, and scrolling while the address names a place outside it
-(a menu over it) is not the reader's. Where the reader is, it keeps in an
-anchored list (below), so lines loading above, a picture or a fold sizing in and
-a reply streaming below never move what they were reading.
+scrolls up to read, and draws the last `take` lines it is given (40, `TAKE`).
+Earlier ones come above, without moving the reader, while the reader's view is
+within a screen of the oldest drawn line or the lines don't fill their pane:
+from those it was given, else by asking its owner for a larger `take`. It has no
+button for them. An ask that brought no new line (what came folded into one
+already drawn) asks for twice as many next. Newest shows only while the reader
+scrolled away and something is below the view. It knows no data names: its owner
+gives it `lines`, each `{id, node}` already drawn (or `{id, html}`, a line a
+server drew, kept as it is), what the conversation is doing now (`now`), how
+many lines came before these that it was not given (`earlier`), and whether
+there are more of unknown count (`more`). Any other prop lands on the
+`Transcript` it draws. Each line is at `#row-<id>`: an address naming one opens
+there, and scrolling while the address names a place outside it (a menu over it)
+is not the reader's. Where the reader is, it keeps in an anchored list (below),
+so lines loading above, a picture or a fold sizing in and a reply streaming
+below never move what they were reading.
 
 Where it scrolls in a place of its own (`pane`) rather than the page, it holds
 the page to what a person sees (`fit`): it sets `--viewport-height` on the root
@@ -441,20 +447,27 @@ begins. Earlier items put above, an image or a code block above sizing in, a
 fold opening and items arriving below all leave the item they were reading where
 it was; an item removed hands its place to the one after it. A reader at the end
 follows it, and stays at it as items arrive and a reply grows, until they scroll
-up from it.
+up from it. Only the reader leaves the end: a scroll counts as theirs within
+`GESTURE` (500 ms) of their own touch, wheel, key or press, extended by each
+scroll in that time so a fling's glide is theirs too. Any other scroll, such as
+the browser clamping the pane as the list shrank, is a change it puts them back
+from. A view that reaches the end, a list that shrank to fit included, follows
+it again.
 
-`anchored(pane, { content, rows, follow, onFollow, idle })` holds the reader of
-`pane`, the place that scrolls (or the page's scrolling element): it watches
-`content` for changes and sizes, and after each puts the reader back before it
-is painted. `rows()` gives the items in order, each known by its `id`;
+`anchored(pane, { content, rows, follow, onFollow, idle, older })` holds the
+reader of `pane`, the place that scrolls (or the page's scrolling element): it
+watches `content` for changes and sizes, and after each puts the reader back
+before it is painted. `rows()` gives the items in order, each known by its `id`;
 `onFollow` hears the reader come to the end or leave it; while `idle()` is true
-(the list hidden, or a layer over it) it moves nothing. It turns the browser's
-own scroll anchoring off on the pane while it holds it. It returns `newest`
-(take the reader to the end, sliding unless they asked for less motion), `read`
-(take where they are now as their place, after something else moved them),
-`hold`, `follows` and `stop`. It draws nothing, so a list drawn by any renderer,
-or morphed in by hand, is held the same way. `Conversation` holds its lines in
-one.
+(the list hidden, or a layer over it) it moves nothing; `older` is told, after
+each change or scroll, while the view is within a screen of the edge away from
+the newest, a list too short to scroll included, so its owner can bring older
+items before the reader gets there. It turns the browser's own scroll anchoring
+off on the pane while it holds it. It returns `newest` (take the reader to the
+end, sliding unless they asked for less motion), `read` (take where they are now
+as their place, after something else moved them), `hold`, `follows` and `stop`.
+It draws nothing, so a list drawn by any renderer, or morphed in by hand, is
+held the same way. `Conversation` holds its lines in one.
 
 ### Anchor core
 
@@ -914,6 +927,7 @@ syntax and query completion belong to [@yaks/query](../query/README.md).
 | `Order.ts`            | `Order`, rows put in order by dragging                                                     |
 | `Conversation.ts`     | `Conversation`, a session's lines followed at the newest                                   |
 | `anchored.ts`         | `anchored`, a browser list holding its reader at an item and an offset into it             |
+| `refresh.ts`          | `refreshing`, a refresh that reports a failed read and tries again until it reads          |
 | `rows.ts`             | `useRows`: a query's rows in the page's graph, read live                                   |
 | `Fields.ts`           | controlled inputs and repeat groups                                                        |
 | `Submit.ts`           | `Submit`, loading, durable drafts and submission callbacks                                 |
