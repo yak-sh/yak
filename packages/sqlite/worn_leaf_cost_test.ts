@@ -51,3 +51,32 @@ test("a person's entries cost theirs, not everyone's", () => {
   equal(large.eids, small.eids)
   ok(large.steps < small.steps * 2, `${small.steps} -> ${large.steps} steps`)
 })
+
+// A named entry looks its path up by key: the far end, read whole, is every
+// person, as an app's `.app.space.space` read the directory's 1,330 spaces to
+// test the one app an effect was about to draw.
+let named = (n: number) => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, vocab)
+  s.install()
+  s.tx((tx) =>
+    tx.patch([
+      ...Array.from({ length: n }, (_, i) => ({
+        entity: { eid: `person-${i}` },
+        person: {},
+      })),
+      { entity: { eid: 'said' }, entry: {}, created: { by: 'person-0' } },
+    ])
+  )
+  let q = '.entity.eid=said .created.by.person .fields=entity.eid'
+  s.rows(q)
+  let before = steps()
+  let eids = s.rows(q).map((r) => String(r.eid))
+  return { eids, steps: steps() - before }
+}
+
+test('a named entry tests its path by key, not by every person', () => {
+  let small = named(20), large = named(1000)
+  equal(large.eids, ['said'])
+  ok(large.steps < small.steps * 2, `${small.steps} -> ${large.steps} steps`)
+})

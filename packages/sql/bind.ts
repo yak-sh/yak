@@ -1442,6 +1442,13 @@ let sifted = (ctx: Ctx, hops: Hop[]): boolean =>
 // testing each of its 2.1 million entries for whom it was created by read
 // them all, 11 s on a cold page cache.
 let seekable = (ctx: Ctx, hops: Hop[], p: Pred): boolean => {
+  // A row already in hand (a correlated row, one of a few named owners, a row
+  // a bounded seek found or a page walks) looks its path up by key. Read from
+  // the far end, the path is every row its leaf admits: an app's
+  // `.app.space.space` read the directory's 1,330 spaces to test one app.
+  if (ctx.correlated || ctx.bounded || ctx.row || ctx.walk || ctx.few) {
+    return false
+  }
   let leaf = hops.at(-1)!
   // An unmasked archetype is a stored, indexed reference too. Seeking it
   // from the far end avoids screening every edge and its referent. Aspect
