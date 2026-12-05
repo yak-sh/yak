@@ -4246,6 +4246,8 @@ export class Store extends Durable {
   // When this incarnation began: a platform job marked begun before it was
   // begun by an instance that is gone (wake.ts `resumed`).
   #born: number
+  // Whether this incarnation's alarm has fired its dead jobs again.
+  #resumed = false
 
   // What makes this object (@yaks/durable-object `Durable`): the runtime's
   // clock going off is one slice of each of `#works`, which answer when they
@@ -4497,15 +4499,17 @@ export class Store extends Durable {
     }),
     // A platform job an instance died in the middle of fires again in this
     // ring: @yaks/wake spent its occurrence, so nothing else runs it before
-    // the next one (wake.ts `resumed`).
+    // the next one (wake.ts `resumed`). Only a run begun before this
+    // incarnation was born can have died, so one pass finds them all.
     resumed: this.#own(async () => {
-      if (this.#get('name') != PLATFORM_STORE) return null
+      if (this.#get('name') != PLATFORM_STORE || this.#resumed) return null
       await resumed(
         this.#firing,
         this.#born,
         (job, e) => this.#broke(`wake ${job}`, e),
         this.#versionAt(),
       )
+      this.#resumed = true
       return null
     }),
     wakes: this.#own(async () => {

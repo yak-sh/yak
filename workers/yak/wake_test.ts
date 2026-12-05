@@ -172,7 +172,11 @@ test('a job is marked begun on its row while it runs, and cleared after', async 
       return Promise.resolve(b)
     },
   }
-  let row = { entity: { eid: 'yak-trash' }, sweep: { kind: 'trash' } }
+  let row = {
+    entity: { eid: 'yak-trash' },
+    sweep: { kind: 'trash' },
+    wake: { every: '@daily' },
+  }
   await reporting({ META } as unknown as Env, row, () => {
     assertEquals(marks.length, 1)
     return Promise.resolve()
@@ -215,6 +219,16 @@ test('a run with more to do than a step stops, and its row fires again', async (
   )
 })
 
+// A remake's row is one per release: spent once its run finishes, it is
+// deleted, so the rows every alarm reads stay the ones still owed.
+test('a one-shot row is deleted once its run finishes, and kept while it has more', async () => {
+  assertEquals((await stepped({ at: null }, undefined)).ended, {
+    entity: { eid: 'yak-trash' },
+    $delete: true,
+  })
+  assert(((await stepped({ at: null }, MORE)).ended.wake as { at: string }).at)
+})
+
 // A run Cloudflare could not answer through every resend, on a row holding
 // `sweep`, at `now`: the marks it ends with, and what it reported.
 let down = new Unavailable(
@@ -233,6 +247,7 @@ let ran = async (
   let row = {
     entity: { eid: 'yak-kills' },
     sweep: { kind: 'kills', ...sweep },
+    wake: { every: '@hourly' },
   }
   let warn = console.warn
   console.warn = () => {}

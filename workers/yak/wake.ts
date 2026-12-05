@@ -148,7 +148,9 @@ let again = (row: Fired) =>
  * failure in the directory's exception log; one Cloudflare could not answer
  * only once no run has finished for {@link STUCK}. The run is handed `spent`,
  * true once it has gone {@link STEP}, and one that answers {@link MORE}
- * fires its row again. */
+ * fires its row again. A one-shot's row is spent once its run finishes, and
+ * deleted: a remake's (remake.ts) is one per release, and every alarm reads
+ * the rows still standing (`resumed`). Asked again, it comes back. */
 export let reporting = async (
   env: Env,
   row: Fired,
@@ -165,10 +167,11 @@ export let reporting = async (
     )
   await mark({ began })
   let ended: Marks = { began: null, since: null, reported: null }
-  let more = false
+  let more = false, finished = false
   let retry: string | undefined
   try {
     more = await run(() => now() - Date.parse(began) >= STEP) === MORE
+    finished = !more
   } catch (error) {
     if (
       !(error instanceof Unavailable) &&
@@ -188,6 +191,8 @@ export let reporting = async (
         [{ entity: row.entity, sweep: ended, wake: { at: retry } }],
         KERNEL,
       )
+      : finished && !recurring(row)
+      ? meta(env).apply([{ entity: row.entity, $delete: true }], KERNEL)
       : mark(ended, more)).catch((e) => report(job, e))
   }
 }
