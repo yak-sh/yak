@@ -235,8 +235,16 @@ export let follow = (
       // Resume a session for a commit CI blamed. A fixer is tied to its
       // original bug, so new failures from an ended fixer wait for a slot.
       let blamed = during?.kind == 'ci'
+      // One that only saw the failure holds it only while it shows work, a
+      // process up or a turn going on: a hooked session gone quiet would hold
+      // the bug with nobody on it.
+      let working = (row: Bundle) =>
+        blamed || !!row.process ||
+        ['pending', 'running', 'queued'].includes(
+          str(comp(row, 'session')?.status),
+        )
       return {
-        ...s?.session && live(s)
+        ...s?.session && live(s) && working(s)
           ? { session }
           : s?.session && !s.fixer && !s.stop && blamed
           ? { ended: session }

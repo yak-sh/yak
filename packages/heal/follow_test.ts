@@ -2279,7 +2279,7 @@ test('unmuting reopened regression starts a fresh fixer instead of continuing it
 // bug is resolved and comes back once, and the finished task stays as it was.
 let ran = { provider, model, effort: 'max' }
 let raised = async (
-  state: 'up' | 'resumable' | 'ended',
+  state: 'up' | 'resumable' | 'ended' | 'quiet',
   kind = 'ci',
   fromFixer = false,
 ) => {
@@ -2288,12 +2288,12 @@ let raised = async (
   let session = crypto.randomUUID(), work = crypto.randomUUID()
   let running = crypto.randomUUID()
   let done = { at: '2026-10-02T00:00:00Z' }
-  let up = state == 'up'
+  let up = state == 'up', quiet = state == 'quiet'
   await put(f.g, [
     {
       entity: { eid: session },
-      session: up ? {} : { ended: true },
-      ...up ? { process: { pid: 1 } } : { exit: { code: 0 } },
+      session: up || quiet ? {} : { ended: true },
+      ...up ? { process: { pid: 1 } } : quiet ? {} : { exit: { code: 0 } },
       ...fromFixer ? { fixer: { bug: work } } : {},
     },
     ...fromFixer
@@ -2404,6 +2404,14 @@ test('a bug whose session ended starts it again where it ran, once per opening',
 test('a bug a session only saw does not start it again once it ended', () => {
   let { opened, knocks, fixers, told } = witness
   equal([told, fixers.length], [[], 1])
+  equal(comp(opened, 'claim').session, fixers[0].entity.eid)
+  equal(knocks.map((k) => comp(k, 'knock').target), [project])
+})
+// A hooked session with no process and no turn going on shows no work.
+let quiet = await raised('quiet', 'call')
+test('a bug a quiet session only saw goes to a fixer, not to it', () => {
+  let { opened, knocks, fixers } = quiet
+  equal(fixers.length, 1)
   equal(comp(opened, 'claim').session, fixers[0].entity.eid)
   equal(knocks.map((k) => comp(k, 'knock').target), [project])
 })

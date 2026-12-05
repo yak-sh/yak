@@ -77,7 +77,9 @@ turned red names the session that landed the commit it blamed
 it, the opening is an input carrying the `using` its last request carried
 (@yaks/session `handing`), which starts it again on the provider, model and
 account it ran on. Any other opening names a session that only saw the failure
-(a slow read during its hook), so an ended one is not started again. Either way
+(a slow read during its hook), so an ended one is not started again, and one
+that shows no work (no process, no turn pending, running or queued, as a hooked
+session gone quiet) is not handed the bug at all: it goes to a fixer. Either way
 the bug's task is claimed for it, so no fixer starts beside it while it is at
 work or its next run is asked for. A new bug from an ended fixer waits for its
 own fixer slot. A session that cannot be started again (one never given a
