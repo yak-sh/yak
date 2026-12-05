@@ -16,7 +16,7 @@
  * - `href`: opens a page, in a new tab with `tab`;
  * - `opens`: opens the dialog (a popover) of that id on the page;
  * - `submits`: sends the form of that id on the page, as its own button
- *   would;
+ *   would, with the name and value of `sends` where the button carries one;
  * - `copy`: puts the words on the clipboard;
  * - `share`: hands a link to the device's share sheet, or copies it where
  *   there is none;
@@ -61,6 +61,8 @@ export type Action = {
   tab?: boolean
   opens?: string
   submits?: string
+  /** The name and value a press sends with the form it `submits`. */
+  sends?: [string, string]
   copy?: string
   share?: string
   /** Data attributes, without their `data-`, the page's script answers. */
@@ -97,7 +99,12 @@ export let actionProps = (a: Action): Record<string, unknown> =>
       ...a.tab === false ? { target: '_self' } : {},
     }
     : a.submits
-    ? { as: 'button', type: 'submit', form: a.submits }
+    ? {
+      as: 'button',
+      type: 'submit',
+      form: a.submits,
+      ...a.sends ? { name: a.sends[0], value: a.sends[1] } : {},
+    }
     : {
       as: 'button',
       type: 'button',
