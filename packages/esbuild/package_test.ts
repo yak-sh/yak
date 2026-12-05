@@ -192,3 +192,21 @@ test("a pattern export's subpath compiles alone, its imports of the package's ex
     Unexported,
   )
 })
+
+test('a package with no script entry, only declarations, compiles to no modules', async () => {
+  let types = installed({
+    'node_modules/@types/geojson/package.json': JSON.stringify({
+      name: '@types/geojson',
+      types: 'index.d.ts',
+    }),
+    'node_modules/@types/geojson/index.d.ts': 'export type Point = {}',
+  })
+  assertEquals(
+    await packageModules(
+      types,
+      '@types/geojson',
+      'npm:@types/geojson@7946.0.16',
+    ),
+    { entries: {}, modules: {}, imports: [], links: {} },
+  )
+})

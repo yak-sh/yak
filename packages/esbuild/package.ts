@@ -179,6 +179,9 @@ export let packageModules = async (
     entries = { [subpath]: path }
   }
   let specs = Object.keys(entries).sort()
+  // A package with no script entry (@types/geojson, only declarations, or a
+  // stylesheet kit) is no module of a page's: there is nothing to build.
+  if (!specs.length) return { entries: {}, modules: {}, imports: [], links: {} }
   let written: Record<string, string> = {}
   let points: Record<string, string> = {}
   specs.forEach((spec, i) => {

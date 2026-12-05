@@ -322,7 +322,9 @@ export let bundle = async (
   entry: string | Record<string, string>,
   options: Options = {},
 ): Promise<Built> => {
-  for (let path of typeof entry == 'string' ? [entry] : Object.values(entry)) {
+  let paths = typeof entry == 'string' ? [entry] : Object.values(entry)
+  if (!paths.length) throw new Error('nothing to build: no entries')
+  for (let path of paths) {
     if (files.read(path) == null) throw new Error(`${path}: no such file`)
   }
   try {
