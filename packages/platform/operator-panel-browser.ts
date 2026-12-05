@@ -9,6 +9,7 @@ import type { VocabDoc } from '@yaks/vocab'
 import { entityPopups, openEntity } from '@yaks/ux/entity-popup-browser'
 import { entryPresses } from './entry-actions-browser.ts'
 import { chatPath } from './routes.ts'
+import { lightboxes } from '@yaks/ux/lightbox-browser'
 import {
   attentive,
   editing,
@@ -30,6 +31,7 @@ import {
   PANEL_MESSAGE,
   pictured,
   SNAPSHOT,
+  SNAPSHOT_BYTES,
 } from './operator-panel.ts'
 
 type App = { slug: string; title: string }
@@ -179,7 +181,7 @@ export let mountPanel = (
     pending.set(id, resolve)
     let timer = setTimeout(
       () => resolve({ detail: fallback, image: null }),
-      2600,
+      3200,
     )
     post('snapshot', { id })
     let data = await promise
@@ -187,7 +189,7 @@ export let mountPanel = (
     pending.delete(id)
     let detail = pageContext(data.detail, parentOrigin) ?? fallback
     let image = data.image instanceof Blob && data.image.type == 'image/jpeg' &&
-        data.image.size <= 72_000
+        data.image.size <= SNAPSHOT_BYTES
       ? data.image
       : null
     return { detail, image }
@@ -438,7 +440,7 @@ export let mountPanel = (
       file instanceof File && !!file.name
     )
     let names = files.map((file) => file.name)
-    let shot = page && pictured(page)
+    let shot = page && pictured(page, devicePixelRatio)
     let undo = talk.sent(request, body, names, shot ? [shot] : [])
     let taking = attach(sent, request)
     submission = { form: sent, page: taking }
@@ -547,6 +549,7 @@ export let mountPanel = (
         init,
       ),
   )
+  lightboxes(doc)
   let movePage = (moves?: Go[], recovered = false) => {
     let own = (moves ?? []).filter((move) => move.app == app.slug)
     for (let move of recovered ? latestOffers(own) : own) {

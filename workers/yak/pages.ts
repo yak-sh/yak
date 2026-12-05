@@ -85,6 +85,7 @@ import { versionOf } from './running.ts'
 import { asset, links, preloads, styleHint } from './sheets.ts'
 import { FRAMED } from './frame.ts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
+import { LightboxShell } from '@yaks/ux/lightbox'
 import { type Preview, tags as previewTags } from './link-preview.ts'
 
 import { FILED } from '@yaks/api/refuse'
@@ -210,7 +211,7 @@ ${
     layouts.map((name) => name + '_Main').join(' ')
   }">${main}`
   let close = `</main><div id="operator-voice" data-kept></div>${
-    framed ? markup(h(EntityPopup, null)) : ''
+    framed ? markup(h(EntityPopup, null)) + markup(h(LightboxShell, null)) : ''
   }${
     dates ? `<script type="module" src="${module('_dates.js')}"></script>` : ''
   }${

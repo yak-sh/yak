@@ -29,26 +29,27 @@ A screen takes its behavior from here the way it takes its parts from
 table lacks goes into this package, where every screen and both hosts get it,
 never into the one screen that needs it first.
 
-| A screen needs                                                       | Use                                                                         |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| a value changed where it stands, Enter keeping it and Escape undoing | `Edit`, `Edit.Text`, `Text`                                                 |
-| a chat or log that stays at the newest line and draws earlier ones   | `Conversation` (`@yaks/ux/conversation`)                                    |
-| a box to write in whose words survive a reload and a failed send     | `Conversation.Box`, over the host's [drafts](../draft/README.md)            |
-| a form kept as a draft until its save is answered, saying why not    | `Submit` with `Fields`; `bindSave` (`@yaks/ux/save`) on a server-drawn page |
-| a list that says loading, empty or could not load from its query     | `Answer` over `useAnswered`; `useRows` for the rows alone                   |
-| an edit shown at once, put back with the refusal's words if refused  | `useStoreEdit`                                                              |
-| a fold that remembers being open                                     | `Disclosure`, `Fold`                                                        |
-| rows put in order, or an entity moved between lists, by dragging     | `Order`, `drag`                                                             |
-| a table sorted by a column                                           | `Sort` (`@yaks/ux/sort`)                                                    |
-| several values picked by typing                                      | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
-| Enter keeping and Escape cancelling in an editor of no one property  | `editKeys` (`@yaks/ux/edit-keys`)                                           |
-| one choice among several, walked by key and found by typing          | `selecting` (`@yaks/ux/select`) over @yaks/ui `Select`                      |
-| keys walking the page, and Escape closing the front layer            | `walk` and `keymap` (`@yaks/ux/keys`)                                       |
-| Escape closing a layer no kit part draws (a server's, a frame's)     | `layer` (`@yaks/ux/keys`); a kit part's own `onCancel`                      |
-| files dropped, picked or pasted, uploaded with resume                | `bindUploads` (`@yaks/ux/upload`)                                           |
-| a form's button showing the send it is waiting on                    | `@yaks/ux/sending`                                                          |
-| a sidebar opened by a sideways swipe                                 | `@yaks/ux/swipe`                                                            |
-| whole rows only, in a list too long for its space                    | `fitList` (`@yaks/ux/fit-list`)                                             |
+| A screen needs                                                        | Use                                                                         |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| a value changed where it stands, Enter keeping it and Escape undoing  | `Edit`, `Edit.Text`, `Text`                                                 |
+| a chat or log that stays at the newest line and draws earlier ones    | `Conversation` (`@yaks/ux/conversation`)                                    |
+| a box to write in whose words survive a reload and a failed send      | `Conversation.Box`, over the host's [drafts](../draft/README.md)            |
+| a form kept as a draft until its save is answered, saying why not     | `Submit` with `Fields`; `bindSave` (`@yaks/ux/save`) on a server-drawn page |
+| a list that says loading, empty or could not load from its query      | `Answer` over `useAnswered`; `useRows` for the rows alone                   |
+| an edit shown at once, put back with the refusal's words if refused   | `useStoreEdit`                                                              |
+| a fold that remembers being open                                      | `Disclosure`, `Fold`                                                        |
+| rows put in order, or an entity moved between lists, by dragging      | `Order`, `drag`                                                             |
+| a table sorted by a column                                            | `Sort` (`@yaks/ux/sort`)                                                    |
+| several values picked by typing                                       | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
+| Enter keeping and Escape cancelling in an editor of no one property   | `editKeys` (`@yaks/ux/edit-keys`)                                           |
+| one choice among several, walked by key and found by typing           | `selecting` (`@yaks/ux/select`) over @yaks/ui `Select`                      |
+| keys walking the page, and Escape closing the front layer             | `walk` and `keymap` (`@yaks/ux/keys`)                                       |
+| Escape closing a layer no kit part draws (a server's, a frame's)      | `layer` (`@yaks/ux/keys`); a kit part's own `onCancel`                      |
+| files dropped, picked or pasted, uploaded with resume                 | `bindUploads` (`@yaks/ux/upload`)                                           |
+| a form's button showing the send it is waiting on                     | `@yaks/ux/sending`                                                          |
+| a picture attachment opened over the page, zoomed and stepped through | `LightboxShell` (`@yaks/ux/lightbox`) and `lightboxes` (`-browser`)         |
+| a sidebar opened by a sideways swipe                                  | `@yaks/ux/swipe`                                                            |
+| whole rows only, in a list too long for its space                     | `fitList` (`@yaks/ux/fit-list`)                                             |
 
 ## Use
 

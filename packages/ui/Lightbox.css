@@ -1,0 +1,85 @@
+/* A picture over the whole page, fit to the screen. The stage takes every
+   touch, so a pinch zooms the picture and never the page. */
+.Lightbox {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: color-mix(in srgb, var(--bg, Canvas) 92%, transparent);
+  color: var(--text, CanvasText);
+}
+.Lightbox[open] {
+  display: block;
+}
+.Lightbox::backdrop {
+  background: transparent;
+}
+.Lightbox_Stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  padding: 3.5rem 1rem;
+  overflow: hidden;
+  touch-action: none;
+}
+.Lightbox_Image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius);
+  box-shadow: 0 .5rem 2rem color-mix(in srgb, CanvasText 18%, transparent);
+  user-select: none;
+  -webkit-user-drag: none;
+  cursor: zoom-in;
+  will-change: transform;
+}
+.Lightbox_Image[data-zoomed] {
+  cursor: grab;
+}
+.Lightbox_Close,
+.Lightbox_Prev,
+.Lightbox_Next {
+  position: absolute;
+}
+.Lightbox_Close {
+  top: .75rem;
+  right: .75rem;
+}
+.Lightbox_Prev,
+.Lightbox_Next {
+  top: 50%;
+  translate: 0 -50%;
+}
+.Lightbox_Prev {
+  left: .75rem;
+}
+.Lightbox_Next {
+  right: .75rem;
+}
+.Lightbox_Prev[hidden],
+.Lightbox_Next[hidden],
+.Lightbox_Count:empty {
+  display: none;
+}
+.Lightbox_Count {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--muted);
+  font-size: var(--small);
+}

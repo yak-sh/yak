@@ -3,6 +3,9 @@
 export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
 export let PANEL_MESSAGE = 'yaks:operator-panel'
+/** The most a page snapshot sent with a message may weigh, in bytes: the
+ * visible page at the device's pixel ratio, as a JPEG. */
+export let SNAPSHOT_BYTES = 3_000_000
 
 export type PanelProblem = 'signin' | 'connect' | 'restore'
 
@@ -25,19 +28,22 @@ export type PageContext = {
   sameAs?: string
 }
 
-/** How much a picture of a page `width` by `height` is shrunk: its longer
- * side to 540 pixels at most. */
-export let snapshotScale = (width: number, height: number): number =>
-  Math.min(1, 540 / Math.max(width, height))
+/** How many pixels a picture of a page draws per CSS pixel, on a screen of
+ * `ratio` device pixels to one: as many as the screen shows, so its words
+ * read as sharp as they do there, up to 3. */
+export let snapshotScale = (ratio = 1): number =>
+  Math.min(3, Math.max(1, ratio || 1))
 
-/** The picture of `page` a message carries, at the size it is made, before
- * it is made. None where the page did not say its size. */
+/** The picture of `page` a message carries, at the size it is made on a
+ * screen of `ratio` device pixels to one, before it is made. None where the
+ * page did not say its size. */
 export let pictured = (
   page: PageContext,
+  ratio = 1,
 ): { name: string; mime: string; width: number; height: number } | null => {
   if (!page.viewport) return null
   let { width, height } = page.viewport
-  let scale = snapshotScale(width, height)
+  let scale = snapshotScale(ratio)
   return {
     name: SNAPSHOT,
     mime: 'image/jpeg',

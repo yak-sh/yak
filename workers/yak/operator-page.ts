@@ -4,6 +4,7 @@ import {
   PANEL_MESSAGE,
   type PanelProblem,
   SNAPSHOT,
+  SNAPSHOT_BYTES,
 } from '@yaks/platform/operator-panel'
 import {
   panelProblem,
@@ -735,7 +736,7 @@ export let operatorAnswer = async (
       ) {
         snapshot = await gathered(
           part.body,
-          72_000,
+          SNAPSHOT_BYTES,
           () => refuse('arguments', 'The page snapshot is too large.'),
         )
         continue

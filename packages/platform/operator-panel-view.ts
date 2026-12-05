@@ -2,6 +2,7 @@
 import { createElement as h, type ReactNode } from 'react'
 import { Button, ErrorNotice, IconButton } from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
+import { LightboxShell } from '@yaks/ux/lightbox'
 import { closeIcon } from '@yaks/ui/modal-head'
 
 export let panelStyles: string = `
@@ -76,6 +77,7 @@ export let panelView = ({ title, chat, content, composer }: PanelView) =>
     'section',
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
     h(EntityPopup, null),
+    h(LightboxShell, null),
     h(IconButton, {
       of: closeIcon,
       label: 'Close',

@@ -1,9 +1,15 @@
-/** A reduced viewport image made in the app's own page. @module */
+/** The visible page, as the person sees it, made in the app's own page.
+ * @module */
 import paint from 'html2canvas-pro'
 import { PRIVATE } from './operator-page-context.ts'
-import { snapshotScale } from './operator-panel.ts'
+import { SNAPSHOT_BYTES, snapshotScale } from './operator-panel.ts'
 
-/** A page may omit protected assets. Form values and the chat stay out. */
+// The qualities a snapshot is kept at, the first whose bytes fit.
+let QUALITIES = [.85, .7, .5]
+
+/** The whole viewport at the device's pixel ratio, so its words read as
+ * sharp as on the screen. A page may omit protected assets. Form values and
+ * the chat stay out. */
 export let pageImage = async (doc: Document): Promise<Blob | null> => {
   let win = doc.defaultView!
   let width = win.innerWidth, height = win.innerHeight
@@ -17,7 +23,7 @@ export let pageImage = async (doc: Document): Promise<Blob | null> => {
     windowHeight: height,
     scrollX: win.scrollX,
     scrollY: win.scrollY,
-    scale: snapshotScale(width, height),
+    scale: snapshotScale(win.devicePixelRatio),
     imageTimeout: 1000,
     useCORS: true,
     logging: false,
@@ -26,8 +32,11 @@ export let pageImage = async (doc: Document): Promise<Blob | null> => {
         PRIVATE + ', iframe, yaks-corner, yaks-operator-chat',
       ),
   })
-  let jpeg = await new Promise<Blob | null>((done) =>
-    canvas.toBlob(done, 'image/jpeg', .66)
-  )
-  return jpeg && jpeg.size <= 72_000 ? jpeg : null
+  for (let quality of QUALITIES) {
+    let jpeg = await new Promise<Blob | null>((done) =>
+      canvas.toBlob(done, 'image/jpeg', quality)
+    )
+    if (jpeg && jpeg.size <= SNAPSHOT_BYTES) return jpeg
+  }
+  return null
 }

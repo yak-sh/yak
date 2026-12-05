@@ -174,7 +174,7 @@ export let operatorCorner = (
         globalThis.reportError?.(error)
         return null
       }),
-      new Promise<null>((done) => setTimeout(() => done(null), 2400)),
+      new Promise<null>((done) => setTimeout(() => done(null), 3000)),
     ])
     frame.contentWindow?.postMessage({
       name: PANEL_MESSAGE,

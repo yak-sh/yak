@@ -25,9 +25,13 @@ test('a page zoomed out sizes the sheet in screen pixels; zoomed in, none', () =
 
 test("a page's picture keeps its size before it is made", () => {
   let page = { page: 'https://a.yaks.app/', title: '' }
-  let at = (width: number, height: number) =>
-    pictured({ ...page, viewport: { width, height, device: '', theme: '' } })
-  equal([at(1080, 810)?.width, at(1080, 810)?.height], [540, 405])
-  equal([at(390, 500)?.width, at(390, 500)?.height], [390, 500])
+  let at = (width: number, height: number, ratio?: number) => {
+    let viewport = { width, height, device: '', theme: '' }
+    let shot = pictured({ ...page, viewport }, ratio)
+    return [shot?.width, shot?.height]
+  }
+  equal(at(1080, 810), [1080, 810])
+  equal(at(390, 844, 2), [780, 1688])
+  equal(at(390, 844, 4), [1170, 2532])
   equal(pictured(page), null)
 })
