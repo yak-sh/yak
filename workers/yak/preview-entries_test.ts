@@ -93,12 +93,21 @@ let fixture = async () => {
   let out = await previews[0].run(ctx, { app: 'entries', screenshot: false })
   let link = String(out.value!.url)
   let sent: { draft: Drafted }[] = []
+  // A write answers once it lands and its pages hear of it apart (T-5250),
+  // so a write here resolves once the page has heard of it.
+  let heard: (() => void)[] = []
   let name = [...sockets.keys()].find((n) => n.endsWith('@1'))!
   sockets.get(name)!.push({
-    send: (data: string) => void sent.push(JSON.parse(data)),
+    send: (data: string) => {
+      sent.push(JSON.parse(data))
+      heard.shift()?.()
+    },
   })
-  let write = (path: string, content: string) =>
-    run('app_files', { app: 'entries', path, content })
+  let write = async (path: string, content: string) => {
+    let told = new Promise<void>((resolve) => heard.push(resolve))
+    await run('app_files', { app: 'entries', path, content })
+    await told
+  }
   let request = (path: string) =>
     handler.fetch(new Request(new URL(path, link)), p.env)
   return { p, asks, sent, write, request }
