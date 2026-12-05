@@ -1,6 +1,6 @@
 {
   "name": "@yaks/claude",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,13 +11,13 @@
   "license": "Apache-2.0",
   "description": "Claude Code print mode as a one-turn model; the graph harness alone executes tools.",
   "dependencies": {
-    "@yaks/file": "0.2.34",
-    "@yaks/model": "0.2.34",
-    "@yaks/process": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/file": "0.2.35",
+    "@yaks/model": "0.2.35",
+    "@yaks/process": "0.2.35",
+    "@yaks/vocab": "0.2.35"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.34"
+    "@yaks/testing": "0.2.35"
   }
 }

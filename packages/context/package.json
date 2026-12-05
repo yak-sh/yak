@@ -1,6 +1,6 @@
 {
   "name": "@yaks/context",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -20,14 +20,14 @@
   "description": "Constructs instruction snapshots and prompt entries for graph transcripts, leaving admission, storage, and execution to the caller.",
   "dependencies": {
     "@gabrielbryk/jq-ts": "1.7.0",
-    "@yaks/file": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/process": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/file": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/process": "0.2.35",
+    "@yaks/vocab": "0.2.35"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/ram": "0.2.34",
-    "@yaks/testing": "0.2.34"
+    "@yaks/ram": "0.2.35",
+    "@yaks/testing": "0.2.35"
   }
 }

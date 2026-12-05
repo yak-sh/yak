@@ -1,6 +1,6 @@
 {
   "name": "@yaks/draft",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -29,18 +29,18 @@
   "license": "Apache-2.0",
   "description": "What a person has typed and not yet sent, kept in the graph per person and place, synced to every interface they use, and merged when two type at once.",
   "dependencies": {
-    "@yaks/fp": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/vocab": "0.2.34",
+    "@yaks/fp": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/vocab": "0.2.35",
     "preact": "10.29.7",
     "@preact/signals-core": "1.14.5"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/client": "0.2.34",
-    "@yaks/doc": "0.2.34",
-    "@yaks/ram": "0.2.34",
-    "@yaks/testing": "0.2.34",
+    "@yaks/client": "0.2.35",
+    "@yaks/doc": "0.2.35",
+    "@yaks/ram": "0.2.35",
+    "@yaks/testing": "0.2.35",
     "react": "19.3.0",
     "@preact/signals": "2.9.4"
   },

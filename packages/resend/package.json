@@ -1,6 +1,6 @@
 {
   "name": "@yaks/resend",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "exports": {
     ".": "./mod.ts",
     "./sender": "./sender.ts",
@@ -16,16 +16,16 @@
   "description": "Resend sending, signed webhook receipts and incoming messages at the portable mail boundary.",
   "type": "module",
   "dependencies": {
-    "@yaks/api": "0.2.34",
-    "@yaks/blob": "0.2.34",
-    "@yaks/fp": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/host": "0.2.34",
-    "@yaks/mail": "0.2.34",
-    "@yaks/secrets": "0.2.34"
+    "@yaks/api": "0.2.35",
+    "@yaks/blob": "0.2.35",
+    "@yaks/fp": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/host": "0.2.35",
+    "@yaks/mail": "0.2.35",
+    "@yaks/secrets": "0.2.35"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.34",
+    "@yaks/testing": "0.2.35",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0"
   }
 }

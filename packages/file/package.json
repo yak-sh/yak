@@ -1,6 +1,6 @@
 {
   "name": "@yaks/file",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -41,22 +41,22 @@
   "license": "Apache-2.0",
   "description": "Files as entities: a path read in a root (a repository's tree, or a volume a machine mounts), the lines of a file an entity sits at, and what fills each volume of a machine, day by day.",
   "dependencies": {
-    "@yaks/blob": "0.2.34",
-    "@yaks/fp": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/inspect": "0.2.34",
-    "@yaks/process": "0.2.34",
-    "@yaks/query": "0.2.34",
-    "@yaks/ui": "0.2.34",
-    "@yaks/ux": "0.2.34",
-    "@yaks/vocab": "0.2.34",
+    "@yaks/blob": "0.2.35",
+    "@yaks/fp": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/inspect": "0.2.35",
+    "@yaks/process": "0.2.35",
+    "@yaks/query": "0.2.35",
+    "@yaks/ui": "0.2.35",
+    "@yaks/ux": "0.2.35",
+    "@yaks/vocab": "0.2.35",
     "lucide": "1.31.0",
     "preact": "10.29.7"
   },
   "devDependencies": {
-    "@yaks/machine": "0.2.34",
-    "@yaks/ram": "0.2.34",
-    "@yaks/testing": "0.2.34",
+    "@yaks/machine": "0.2.35",
+    "@yaks/ram": "0.2.35",
+    "@yaks/testing": "0.2.35",
     "react": "19.3.0"
   },
   "peerDependencies": {

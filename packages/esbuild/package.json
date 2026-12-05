@@ -1,6 +1,6 @@
 {
   "name": "@yaks/esbuild",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -29,6 +29,6 @@
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
     "@types/semver": "^7.8.0",
-    "@yaks/testing": "0.2.34"
+    "@yaks/testing": "0.2.35"
   }
 }

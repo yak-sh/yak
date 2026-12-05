@@ -1,6 +1,6 @@
 {
   "name": "@yaks/dom",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts"
@@ -9,6 +9,6 @@
   "description": "A just-enough in-memory DOM for Preact to render against outside a browser, which a terminal painter (@yaks/tui) and a native painter (@yaks/native) each paint.",
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.34"
+    "@yaks/testing": "0.2.35"
   }
 }

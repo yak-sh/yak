@@ -1,6 +1,6 @@
 {
   "name": "@yaks/code-mode",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -11,10 +11,10 @@
   "license": "Apache-2.0",
   "description": "Typed tool objects from a scoped registry, bounded short script execution and recorded nested calls through an isolated evaluator.",
   "dependencies": {
-    "@yaks/fp": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/tools": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/fp": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/tools": "0.2.35",
+    "@yaks/vocab": "0.2.35"
   },
   "devDependencies": {}
 }

@@ -1,6 +1,6 @@
 {
   "name": "@yaks/design",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -18,11 +18,11 @@
   "license": "Apache-2.0",
   "description": "A proposal, the review it gets, and the architecture that stands once it is decided.",
   "dependencies": {
-    "@yaks/graph": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/graph": "0.2.35",
+    "@yaks/vocab": "0.2.35"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/testing": "0.2.34"
+    "@yaks/testing": "0.2.35"
   }
 }

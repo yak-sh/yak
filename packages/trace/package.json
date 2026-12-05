@@ -1,6 +1,6 @@
 {
   "name": "@yaks/trace",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -15,6 +15,6 @@
   "description": "Subscriber-only, bounded, value-free causal runtime activity for graphs and their consumers.",
   "dependencies": {},
   "devDependencies": {
-    "@yaks/testing": "0.2.34"
+    "@yaks/testing": "0.2.35"
   }
 }

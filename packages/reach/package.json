@@ -1,6 +1,6 @@
 {
   "name": "@yaks/reach",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts"
@@ -8,18 +8,18 @@
   "license": "Apache-2.0",
   "description": "A graph made of graphs: a read asked of every member and merged into one bundle per eid, and a write split by component and routed to the member each word lives in.",
   "dependencies": {
-    "@yaks/archetype": "0.2.34",
-    "@yaks/edge": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/key": "0.2.34",
-    "@yaks/match": "0.2.34",
-    "@yaks/query": "0.2.34",
-    "@yaks/tools": "0.2.34",
-    "@yaks/vocab": "0.2.34"
+    "@yaks/archetype": "0.2.35",
+    "@yaks/edge": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/key": "0.2.35",
+    "@yaks/match": "0.2.35",
+    "@yaks/query": "0.2.35",
+    "@yaks/tools": "0.2.35",
+    "@yaks/vocab": "0.2.35"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/ram": "0.2.34",
-    "@yaks/testing": "0.2.34"
+    "@yaks/ram": "0.2.35",
+    "@yaks/testing": "0.2.35"
   }
 }

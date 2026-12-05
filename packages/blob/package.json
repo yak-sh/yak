@@ -1,6 +1,6 @@
 {
   "name": "@yaks/blob",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -34,20 +34,20 @@
   "license": "Apache-2.0",
   "description": "Stores text and binary content under SHA-256 addresses, with transparent graph text reads and writes, verified artifacts and HTTP responses.",
   "dependencies": {
-    "@yaks/api": "0.2.34",
-    "@yaks/fp": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/query": "0.2.34",
-    "@yaks/ram": "0.2.34",
-    "@yaks/sql": "0.2.34",
-    "@yaks/tools": "0.2.34",
-    "@yaks/vocab": "0.2.34",
+    "@yaks/api": "0.2.35",
+    "@yaks/fp": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/query": "0.2.35",
+    "@yaks/ram": "0.2.35",
+    "@yaks/sql": "0.2.35",
+    "@yaks/tools": "0.2.35",
+    "@yaks/vocab": "0.2.35",
     "file-type": "21.3.4"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/fts": "0.2.34",
-    "@yaks/sqlite": "0.2.34",
-    "@yaks/testing": "0.2.34"
+    "@yaks/fts": "0.2.35",
+    "@yaks/sqlite": "0.2.35",
+    "@yaks/testing": "0.2.35"
   }
 }

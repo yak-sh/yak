@@ -1,6 +1,6 @@
 {
   "name": "@yaks/mcp",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "type": "module",
   "exports": {
     ".": "./mod.ts",
@@ -12,26 +12,26 @@
   "license": "Apache-2.0",
   "description": "Exposes a graph through generic MCP tools for writes, queries, entity inspection, schema inspection, and optional search.",
   "dependencies": {
-    "@yaks/api": "0.2.34",
-    "@yaks/file": "0.2.34",
-    "@yaks/fp": "0.2.34",
-    "@yaks/graph": "0.2.34",
-    "@yaks/persona": "0.2.34",
-    "@yaks/session": "0.2.34",
-    "@yaks/tools": "0.2.34",
-    "@yaks/vocab": "0.2.34",
+    "@yaks/api": "0.2.35",
+    "@yaks/file": "0.2.35",
+    "@yaks/fp": "0.2.35",
+    "@yaks/graph": "0.2.35",
+    "@yaks/persona": "0.2.35",
+    "@yaks/session": "0.2.35",
+    "@yaks/tools": "0.2.35",
+    "@yaks/vocab": "0.2.35",
     "yaml": "^2.9.1",
-    "@yaks/query": "0.2.34",
-    "@yaks/yaml": "0.2.34"
+    "@yaks/query": "0.2.35",
+    "@yaks/yaml": "0.2.35"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "2.2.0",
     "@modelcontextprotocol/core": "2.2.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",
-    "@yaks/cli": "0.2.34",
-    "@yaks/ram": "0.2.34",
-    "@yaks/testing": "0.2.34",
+    "@yaks/cli": "0.2.35",
+    "@yaks/ram": "0.2.35",
+    "@yaks/testing": "0.2.35",
     "ajv": "^8.17.1"
   }
 }

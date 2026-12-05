@@ -1,6 +1,6 @@
 {
   "name": "@yaks/cloudflare-mail",
-  "version": "0.2.34",
+  "version": "0.2.35",
   "exports": {
     ".": "./mod.ts",
     "./sender": "./sender.ts",
@@ -12,11 +12,11 @@
   "description": "Cloudflare Email Sending and Email Routing at the portable mail boundary.",
   "type": "module",
   "dependencies": {
-    "@yaks/host": "0.2.34",
+    "@yaks/host": "0.2.35",
     "postal-mime": "3.0.0"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.34",
+    "@yaks/testing": "0.2.35",
     "@std/assert": "npm:@jsr/std__assert@^1.0.0"
   }
 }
