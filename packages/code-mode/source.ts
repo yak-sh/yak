@@ -5,6 +5,14 @@ import { fileModule } from './files.ts'
 export let timedOut = (wallMs: number) =>
   `execution exceeded ${wallMs / 1000} seconds`
 
+/** What a call says when its execution ended before the call ran: the
+ * script returned, threw or ran out of time while the call was on its way,
+ * as when one of several calls in a `Promise.all` throws. */
+export let ENDED = 'execution has ended: this call reached its tool after ' +
+  'the script returned, threw or ran out of time, so it did not run. Read ' +
+  "the execution's error, await every tool call before returning, and run " +
+  'the calls it still needs in another code_mode call'
+
 /** What each limit says, with what to do instead. */
 export let TOO = {
   script: 'script exceeds 64 KiB; read large data with a tool inside the ' +

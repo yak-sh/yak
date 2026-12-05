@@ -4,6 +4,7 @@ import { evaluate, evaluating, repl } from '../../packages/code-mode/testing.ts'
 import {
   catalog,
   declarations,
+  ENDED,
   execute,
   type Kept,
   LIMITS,
@@ -384,9 +385,31 @@ test('deadline revokes bridge; completed scripts cannot leave new calls behind',
   ok((await out).error?.includes('30 seconds'))
   await throws(
     () => bridge!.call('yaks', 'echo', JSON.stringify({ text: 'late' })),
-    'ended',
+    ENDED,
   )
-  await throws(() => bridge!.read('result'), 'ended')
+  await throws(() => bridge!.read('result'), ENDED)
+  equal((await three.g.read('.call')).length, 0)
+})
+
+test('a call still on its way when its script throws says why it never ran', async () => {
+  let reach = Promise.withResolvers<typeof three.run>()
+  let late: Promise<unknown> | undefined
+  let out = await execute(
+    '',
+    three.catalog,
+    three.run,
+    three.asked,
+    (_, b) => {
+      late = b.call('yaks', 'echo', JSON.stringify({ text: 'late' }))
+      late.catch(() => {})
+      throw new Error('tools.yaks.bug_list is not a tool')
+    },
+    strip,
+    { current: () => reach.promise },
+  )
+  equal(out.error, 'tools.yaks.bug_list is not a tool')
+  reach.resolve(three.run)
+  await throws(() => late!, ENDED)
   equal((await three.g.read('.call')).length, 0)
 })
 

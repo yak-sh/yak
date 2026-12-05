@@ -1,7 +1,7 @@
 // Cloudflare isolates each script. The host lends only the scoped tool
 // bridge, egress, and to a script that launches one, Cloudflare's browser.
 // A REPL's cell runs the same Worker as its REPL's facet (repl-object.ts).
-import { type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
+import { ENDED, type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
 import type { Caller } from '@yaks/egress'
 import { CallError } from '@yaks/tools/errors'
 import { caught } from './defects.ts'
@@ -131,7 +131,7 @@ async (modules, bridge, signal, running = {}) => {
     }
     return browses && bill && browse ? await browse(bill, run) : await run()
   } catch (error) {
-    if (signal.aborted) throw new CallError('expired', 'execution has ended')
+    if (signal.aborted) throw new CallError('expired', ENDED)
     if (error instanceof CallError) throw error
     let message = error instanceof Error ? error.message : String(error)
     if (

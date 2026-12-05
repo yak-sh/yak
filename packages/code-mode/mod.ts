@@ -21,7 +21,7 @@ import {
 } from '@yaks/tools'
 import { catalog, declarations } from './types.ts'
 import { described } from './repl.ts'
-import { source, timedOut, TOO } from './source.ts'
+import { ENDED, source, timedOut, TOO } from './source.ts'
 import {
   browserDeclarations,
   FILE_BYTES,
@@ -29,7 +29,7 @@ import {
   type FileScope,
 } from './files.ts'
 export { catalog, declarations, type Entry } from './types.ts'
-export { TOO } from './source.ts'
+export { ENDED, TOO } from './source.ts'
 export { FILE_BYTES } from './files.ts'
 
 export let LIMITS = {
@@ -235,7 +235,7 @@ export let execute = async (
   }
   let read = async (id: string): Promise<unknown> => {
     try {
-      if (!active) throw new CallError('expired', 'execution has ended')
+      if (!active) throw new CallError('expired', ENDED)
       if (typeof id != 'string' || !id || id.length > 256) {
         throw new CallError('args', 'results.read takes a result id')
       }
@@ -244,7 +244,7 @@ export let execute = async (
       if (bytes(value) > LIMITS.systemBytes) {
         throw new CallError('limit', TOO.system)
       }
-      if (!active) throw new CallError('expired', 'execution has ended')
+      if (!active) throw new CallError('expired', ENDED)
       return value
     } catch (e) {
       await hear(e, nested(mint()), 'results.read')
@@ -263,7 +263,7 @@ export let execute = async (
     let receipt: Receipt | undefined
     let work: Promise<Result> | undefined
     try {
-      if (!active) throw new CallError('expired', 'execution has ended')
+      if (!active) throw new CallError('expired', ENDED)
       if (
         typeof set != 'string' || typeof name != 'string' ||
         typeof args != 'string'
@@ -321,14 +321,14 @@ export let execute = async (
         let reached = now()
         let live = await runnerFor(app)
         reaching += now() - reached
-        if (!active) throw new CallError('expired', 'execution has ended')
+        if (!active) throw new CallError('expired', ENDED)
         let admitted = live.admit(nested(id, name, input))
         if (!admitted || admitted.tool.name != name) {
           throw new CallError('tool', `tool ${path} is no longer available`)
         }
         await admitted.ensure()
         await opts.beforeCall?.(set, admitted.tool)
-        if (!active) throw new CallError('expired', 'execution has ended')
+        if (!active) throw new CallError('expired', ENDED)
         let landed = await timedRun(id, name, () => admitted.call())
           .finally(() => admitted.tool.readOnly || runners.clear())
         let answer = answerOf(landed, id)
