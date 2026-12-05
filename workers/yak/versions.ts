@@ -508,7 +508,11 @@ let commits = async (
     ? held(meta({ ...git, STORE: git.STORE }))
     : undefined
   if (git && history) {
-    let previous = { commit: head.commit, files: head.files }
+    let previous: { commit: string | null; files?: Files; tree?: string } = {
+      commit: head.commit,
+      files: head.files,
+      tree: head.tree ?? undefined,
+    }
     if (head.newest && (!head.commit || target && !appCommit)) {
       let { deploys } = await importReleases(git, history, app.eid)
       let newest = deploys.find((d) => d.version == head!.newest)
@@ -544,6 +548,7 @@ let commits = async (
         source,
         sourceCommit != null,
         batch,
+        previous.tree,
       )
       appCommit = split.sha
     }

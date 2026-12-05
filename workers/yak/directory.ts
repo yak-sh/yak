@@ -4689,7 +4689,7 @@ export let directoryRows = (rows: {
       withDraft = false,
     ) => {
       let releases =
-        line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.speaks,deploy.app_commit,deploy.files`
+        line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.speaks,deploy.app_commit,deploy.tree,deploy.files`
       let [newest, draft] = await Promise.all([
         one(line`${sub(releases)}&.order=-deploy.version&.limit=1`),
         withDraft
@@ -4705,6 +4705,9 @@ export let directoryRows = (rows: {
         newest: newest?.deploy?.version ?? 0,
         live: live?.entity.eid ?? null,
         commit: newest?.deploy?.app_commit ?? null,
+        // The app commit's root tree, so the next commit is folded onto it
+        // without reading the commit's body (gitobj.ts `prepared`).
+        tree: newest?.deploy?.tree ?? null,
         draft,
         files: newest?.deploy ? deployOf(newest).files : undefined,
         speaks: live?.deploy?.speaks,

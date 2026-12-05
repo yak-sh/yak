@@ -447,8 +447,17 @@ export let prepared = async (
   source?: string,
   exact = false,
   batch?: ObjectBatch,
+  parentTree?: string,
 ) => {
   let storage = objectsOf(env)
+  // The parent's root, from what this process made or from its tree as its
+  // release row names it: both its ids in one read of the keys, rather than
+  // the commit's row, its body, and then its tree's key one after another.
+  let root = parentAt(env, parent)
+  let rooted = typeof root == 'string' && parentTree
+    ? rootOf(storage.objects, root, parentTree)
+    : Promise.resolve(root)
+  rooted.catch(() => {})
   // Where the app is placed names only its rows, so its two reads go on
   // while the commit is made, and so does its author's, which only the
   // commit itself waits for.
@@ -470,7 +479,7 @@ export let prepared = async (
     message: deploy.message,
     headers: { 'yak-release': deploy.eid },
     was: previous ? () => code(previous) : undefined,
-  }, parentAt(env, parent))
+  }, await rooted)
   let { commit, tree } = received ??
     await (batch ? build(batch.git) : preparing(storage, build))
   let at = await placing
@@ -502,6 +511,23 @@ export let prepared = async (
       },
     },
   }
+}
+
+// A commit and its root tree with both their ids, or the commit alone where
+// either's SHA-256 id is not kept.
+let rootOf = async (
+  objects: Pick<Writes, 'read'>,
+  commit: string,
+  tree: string,
+): Promise<CommitTree | string> => {
+  let ids = await names(objects, [commit, tree])
+  let [commit256, tree256] = [ids.get(commit), ids.get(tree)]
+  return commit256 && tree256
+    ? {
+      commit: { oid: commit, oid256: commit256 },
+      tree: { oid: tree, oid256: tree256 },
+    }
+    : commit
 }
 
 type Split = Awaited<ReturnType<typeof prepared>>
