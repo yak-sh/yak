@@ -3,7 +3,7 @@
 // tool's own business.
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { isKept, isPlace, prefixes, shown, stale } from './app-grep.ts'
+import { isKept, isPlace, page, prefixes, shown, stale } from './app-grep.ts'
 
 let sha = 'a'.repeat(64)
 
@@ -60,4 +60,21 @@ test('shown: a match reads path:line: text', () => {
   assertEquals(shown('a/b/x.js\x002\x00let c: 1'), 'a/b/x.js:2: let c: 1')
   assertEquals(shown('a/b/x.js\x002\x007\x00text'), 'a/b/x.js:2:7: text')
   assertEquals(shown('a/b/x.js:3'), 'a/b/x.js:3')
+})
+
+test('page: an S3 listing reads its objects, folded prefixes and next token', () => {
+  let xml = `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult>
+<IsTruncated>true</IsTruncated><NextContinuationToken>t&amp;1</NextContinuationToken>
+<Contents><Key>jeff/.releases/a&amp;b.json</Key><ETag>&quot;e1&quot;</ETag></Contents>
+<Contents><Key>sha/${sha}</Key><ETag>"e2"</ETag></Contents>
+<CommonPrefixes><Prefix>jeff/</Prefix></CommonPrefixes></ListBucketResult>`
+  assertEquals(page(xml), {
+    objs: [
+      { key: 'jeff/.releases/a&b.json', etag: 'e1' },
+      { key: `sha/${sha}`, etag: 'e2' },
+    ],
+    folded: ['jeff/'],
+    next: 't&1',
+  })
+  assertEquals(page('<IsTruncated>false</IsTruncated>').next, '')
 })

@@ -1,4 +1,4 @@
-#!/usr/bin/env -S deno run --allow-net=api.cloudflare.com --allow-read --allow-write --allow-env=HOME,XDG_CACHE_HOME,OP_SERVICE_ACCOUNT_TOKEN --allow-run=op,rg
+#!/usr/bin/env -S deno run --allow-net=0f9613dfd3f0451df0bd0f12a1372ea3.r2.cloudflarestorage.com --allow-read --allow-write --allow-env=HOME,XDG_CACHE_HOME,OP_SERVICE_ACCOUNT_TOKEN --allow-run=op,rg
 // bin/app-grep — ripgrep over every yaks app's files, live and kept.
 //
 //   deno task app-grep [rg flags] PATTERN [sha/<sha> | space/.releases/...]
@@ -19,8 +19,12 @@
 // depend on (`__packages/`, shared.ts), and the objects under `git/`
 // (gitobj.ts), which name the same bytes again.
 //
-// It reads production and never writes to it: the token is 1Password's
-// "cloudflare user read-only", and the only calls are listings and gets. The
+// It reads production and never writes to it, through R2's S3 endpoint: the
+// key is 1Password's "yak-blobs R2 S3 read-only", an account token holding
+// only Workers R2 Storage Bucket Item Read on yak-blobs, and the only calls are
+// listings and gets. The Cloudflare API it once used allows 1,200 calls in five
+// minutes, which held a first run to about 220 files a minute; the S3 endpoint
+// has no such pace. The
 // copies live under ~/.cache/yak-apps and are kept between runs. Each run
 // lists only what it mirrors, at once: `sha/` as sixteen listings, one per
 // first hex digit, and each space's `.releases/` and `.declarations/`. A
@@ -31,16 +35,15 @@
 
 let ACCOUNT = '0f9613dfd3f0451df0bd0f12a1372ea3' // workers/yak/wrangler.toml
 let BUCKET = 'yak-blobs' // the BLOBS binding in workers/yak/wrangler.toml
-let TOKEN = 'op://Yak Shaving LLC/cloudflare user read-only/credential'
-let API =
-  `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/r2/buckets/${BUCKET}`
+let KEY = 'op://Yak Shaving LLC/yak-blobs R2 S3 read-only'
+let HOST = `${ACCOUNT}.r2.cloudflarestorage.com`
 
 let cache = Deno.env.get('XDG_CACHE_HOME') ?? `${Deno.env.get('HOME')}/.cache`
 export let MIRROR = `${cache}/yak-apps`
 let FILES = `${MIRROR}/files`
 let ETAGS = `${MIRROR}/etags.json`
 // How many calls a run has open at once.
-let WIDTH = 16
+let WIDTH = 64
 
 export type Obj = { key: string; etag: string }
 export type Etags = Record<string, string>
@@ -81,52 +84,109 @@ export let shown = (line: string) => {
 // works from any shell.
 let SA_TOKEN = `${Deno.env.get('HOME')}/.op/sa-token`
 
-let token = async () => {
+let secret = async (ref: string) => {
   let env: Record<string, string> = {}
   if (!Deno.env.get('OP_SERVICE_ACCOUNT_TOKEN')) {
     try {
       env.OP_SERVICE_ACCOUNT_TOKEN = Deno.readTextFileSync(SA_TOKEN).trim()
     } catch { /* op answers for itself without one */ }
   }
-  let out = await new Deno.Command('op', { args: ['read', TOKEN], env })
+  let out = await new Deno.Command('op', { args: ['read', ref], env })
     .output()
   if (!out.success) {
     throw new Error(
-      `op read failed: ${TOKEN}: ${
-        new TextDecoder().decode(out.stderr).trim()
-      }`,
+      `op read failed: ${ref}: ${new TextDecoder().decode(out.stderr).trim()}`,
     )
   }
   return new TextDecoder().decode(out.stdout).trim()
 }
 
-// The API answers 429 past its pace (1,200 calls in five minutes) and then
-// asks for a 300 s wait, so a run never outruns it: calls start at most one
-// per PACE ms, a little under the limit. A throttled call still says so,
-// waits as long as it is told, or a doubling pause, and asks again.
-let PACE = 270
-let next = 0
-let paced = async () => {
-  let now = Date.now()
-  let at = Math.max(now, next)
-  next = at + PACE
-  if (at > now) await new Promise((go) => setTimeout(go, at - now))
+// RFC 3986 encoding, as SigV4 wants it: encodeURIComponent leaves !'()* bare.
+export let uri = (x: string) =>
+  encodeURIComponent(x).replace(
+    /[!'()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+
+let bytes = (x: string) => new TextEncoder().encode(x)
+let hex = (b: ArrayBuffer) =>
+  [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+let hmac = async (key: BufferSource, data: string) =>
+  crypto.subtle.sign(
+    'HMAC',
+    await crypto.subtle.importKey(
+      'raw',
+      key,
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    ),
+    bytes(data),
+  )
+
+export type Key = { id: string; secret: string }
+
+// The headers that sign an S3 GET of `path` (each segment already encoded)
+// with `query`, at `now`: AWS Signature Version 4, region auto, as R2 takes it.
+export let signed = async (
+  key: Key,
+  host: string,
+  path: string,
+  query: Record<string, string>,
+  now = new Date(),
+) => {
+  let at = now.toISOString().replace(/[-:]|\.\d+/g, '')
+  let day = at.slice(0, 8)
+  let scope = `${day}/auto/s3/aws4_request`
+  let headers: Record<string, string> = {
+    host,
+    'x-amz-content-sha256': 'UNSIGNED-PAYLOAD',
+    'x-amz-date': at,
+  }
+  let names = Object.keys(headers).sort()
+  let canonical = [
+    'GET',
+    path,
+    Object.keys(query).sort().map((k) => `${uri(k)}=${uri(query[k])}`)
+      .join('&'),
+    ...names.map((n) => `${n}:${headers[n]}`),
+    '',
+    names.join(';'),
+    'UNSIGNED-PAYLOAD',
+  ].join('\n')
+  let toSign = [
+    'AWS4-HMAC-SHA256',
+    at,
+    scope,
+    hex(await crypto.subtle.digest('SHA-256', bytes(canonical))),
+  ].join('\n')
+  let k: BufferSource = bytes(`AWS4${key.secret}`)
+  for (let part of [day, 'auto', 's3', 'aws4_request']) k = await hmac(k, part)
+  let { host: _, ...sent } = headers
+  return {
+    ...sent,
+    authorization:
+      `AWS4-HMAC-SHA256 Credential=${key.id}/${scope}, SignedHeaders=${
+        names.join(';')
+      }, Signature=${hex(await hmac(k, toSign))}`,
+  }
 }
 
-let get = async (auth: string, path: string) => {
-  let res: Response
-  for (let tries = 0;; tries++) {
-    await paced()
-    res = await fetch(`${API}${path}`, {
-      headers: { authorization: `Bearer ${auth}` },
-    })
-    if (res.status != 429 || tries == 10) break
-    await res.body?.cancel()
-    let told = Number(res.headers.get('retry-after'))
-    let wait = told > 0 ? told * 1000 : Math.min(60_000, 1000 * 2 ** tries)
-    console.error(`app-grep: throttled, asking again in ${wait / 1000} s`)
-    await new Promise((go) => setTimeout(go, wait))
-  }
+let client = async (): Promise<Key> => ({
+  id: await secret(`${KEY}/access_key_id`),
+  secret: await secret(`${KEY}/secret_access_key`),
+})
+
+let get = async (
+  key: Key,
+  path: string,
+  query: Record<string, string> = {},
+) => {
+  let q = Object.entries(query).map(([k, v]) => `${uri(k)}=${uri(v)}`)
+    .join('&')
+  let res = await fetch(`https://${HOST}${path}${q ? `?${q}` : ''}`, {
+    headers: await signed(key, HOST, path, query),
+  })
   if (!res.ok) {
     throw new Error(
       `GET ${path}: ${res.status} ${(await res.text()).slice(0, 300)}`,
@@ -134,6 +194,37 @@ let get = async (auth: string, path: string) => {
   }
   return res
 }
+
+let unescaped = (x: string) =>
+  x.replace(
+    /&(lt|gt|quot|apos|amp|#x?[0-9a-f]+);/gi,
+    (_, e: string) =>
+      ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' } as Record<
+        string,
+        string
+      >)[e] ??
+        String.fromCodePoint(
+          e[1] == 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1)),
+        ),
+  )
+
+let tag = (xml: string, name: string) =>
+  [...xml.matchAll(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, 'g'))]
+    .map((m) => m[1])
+
+// One page of an S3 ListObjectsV2 answer: its objects (etag unquoted, as the
+// Cloudflare API gave it, so etags.json carries over), the prefixes a
+// delimiter folded, and the token for the next page.
+export let page = (xml: string) => ({
+  objs: tag(xml, 'Contents').map((c) => ({
+    key: unescaped(tag(c, 'Key')[0]),
+    etag: unescaped(tag(c, 'ETag')[0] ?? '').replaceAll('"', ''),
+  })),
+  folded: tag(xml, 'CommonPrefixes').map((c) => unescaped(tag(c, 'Prefix')[0])),
+  next: tag(xml, 'IsTruncated')[0] == 'true'
+    ? unescaped(tag(xml, 'NextContinuationToken')[0])
+    : '',
+})
 
 // Runs `go` on every item, `n` at a time.
 let pooled = async <T>(items: T[], n: number, go: (t: T) => Promise<void>) => {
@@ -145,36 +236,39 @@ let pooled = async <T>(items: T[], n: number, go: (t: T) => Promise<void>) => {
 }
 
 // The objects under a prefix, and the prefixes a delimiter folds them into.
-let listing = async (auth: string, prefix: string, delimiter = '') => {
+let listing = async (key: Key, prefix: string, delimiter = '') => {
   let objs: Obj[] = []
   let folded: string[] = []
   let cursor = ''
   do {
-    let q = new URLSearchParams({ per_page: '1000' })
-    if (prefix) q.set('prefix', prefix)
-    if (delimiter) q.set('delimiter', delimiter)
-    if (cursor) q.set('cursor', cursor)
-    let page = await (await get(auth, `/objects?${q}`)).json()
-    objs.push(...page.result.map(({ key, etag }: Obj) => ({ key, etag })))
-    folded.push(...page.result_info?.delimited ?? [])
-    cursor = page.result_info?.is_truncated ? page.result_info.cursor : ''
+    let q: Record<string, string> = { 'list-type': '2', 'max-keys': '1000' }
+    if (prefix) q.prefix = prefix
+    if (delimiter) q.delimiter = delimiter
+    if (cursor) q['continuation-token'] = cursor
+    let p = page(await (await get(key, `/${BUCKET}`, q)).text())
+    objs.push(...p.objs)
+    folded.push(...p.folded)
+    cursor = p.next
   } while (cursor)
   return { objs, folded }
 }
 
-let listed = async (auth: string) => {
-  let { folded } = await listing(auth, '', '/')
+let listed = async (key: Key) => {
+  let { folded } = await listing(key, '', '/')
   let objs: Obj[] = []
   await pooled(prefixes(folded), WIDTH, async (p) => {
-    objs.push(...(await listing(auth, p)).objs)
+    objs.push(...(await listing(key, p)).objs)
   })
   return objs.filter((o) =>
     o.key.startsWith('sha/') ? isKept(o.key) : isPlace(o.key)
   )
 }
 
-let copied = async (auth: string, o: Obj) => {
-  let res = await get(auth, `/objects/${encodeURIComponent(o.key)}`)
+let copied = async (key: Key, o: Obj) => {
+  let res = await get(
+    key,
+    `/${BUCKET}/${o.key.split('/').map(uri).join('/')}`,
+  )
   let path = `${FILES}/${o.key}`
   await Deno.mkdir(path.slice(0, path.lastIndexOf('/')), { recursive: true })
   await Deno.writeFile(path, new Uint8Array(await res.arrayBuffer()))
@@ -211,11 +305,11 @@ let removed = async (key: string) => {
 // then gets what is stale. A key that fails is never recorded at its new etag,
 // so the next run tries it again.
 let synced = async () => {
-  let auth = await token()
+  let key = await client()
   let had = read()
   let held = new Set<string>()
   let [objs] = await Promise.all([
-    listed(auth),
+    listed(key),
     (async () => {
       for await (let key of copies(FILES)) held.add(key)
     })(),
@@ -228,7 +322,7 @@ let synced = async () => {
   let failed = 0
   await pooled(todo, WIDTH, async (o) => {
     try {
-      await copied(auth, o)
+      await copied(key, o)
       if (!isKept(o.key)) had[o.key] = o.etag
     } catch (e) {
       failed++
