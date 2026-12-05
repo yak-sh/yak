@@ -290,9 +290,12 @@ export let computed = (
   // a write, each ask reading it again whole (bug 73244693).
   let owed: Bundle[] = []
   let asking: Promise<void> | undefined
+  // It yields before it looks, so it ends only after `asking` holds it: a
+  // commit of no bundles, ended at once, left `asking` held for good and
+  // every later commit owed, never asked about (bug d2f05876).
   let drain = async () => {
     try {
-      while (owed.length) {
+      do {
         await yielded()
         let bundles = owed.splice(0)
         try {
@@ -303,7 +306,7 @@ export let computed = (
         } catch (e) {
           fault(e, 'computed subscription', opts.tags)
         }
-      }
+      } while (owed.length)
     } finally {
       asking = undefined
     }

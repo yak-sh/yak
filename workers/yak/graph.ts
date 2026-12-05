@@ -556,6 +556,7 @@ import {
   presenceWatches,
 } from '@yaks/platform/person-lines'
 import { movedSpace } from '@yaks/platform/connections-page'
+import { GRANTS } from '@yaks/platform/agents'
 import { type Fences, fences } from '@yaks/platform/fence'
 import { spaceLine } from '@yaks/platform/space-pages'
 import {
@@ -2628,7 +2629,10 @@ export class Store extends Durable {
     if (directory) {
       let pending = computed(g, {
         yieldRecovery: yielded,
-        signals: (line) => movedSpace(line) != undefined,
+        // Lines a door reads something else again on (reach.ts `rereading`):
+        // commits asked about together may leave one as it was last said,
+        // after the door read what they made between.
+        signals: (line) => movedSpace(line) != undefined || line == GRANTS,
         affects: (bundles) => {
           let changes = personChanges(bundles)
           let apps = changes.scopedApps.length

@@ -1336,8 +1336,9 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
         ADA_OWNS,
       )
       // A seat taken away takes its space off the side, and Updates across
-      // spaces with it, now there is one.
-      await until(() => !side().across)
+      // spaces with it, now there is one. The directory asks a person's
+      // lines a turn apart, so the side and the counts move in turn.
+      await until(() => !side().across && !('club' in counts()))
       equal(counts(), { ada: 2 })
       equal(side().spaces, ['ada'])
       equal(badge(), null)

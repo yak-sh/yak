@@ -200,6 +200,24 @@ test('commits that land while a computed line is asked again are asked about onc
   equal([reads, seen.length], [2, 1])
 })
 
+test('a commit of no bundles leaves the commits after it asked about', async () => {
+  let vocab = loadVocab({
+    $defs: { book: { component: true, type: 'object' } },
+  })
+  let g = graph({ vocab, storage: ram(vocab) })
+  let subs = computed(g, {
+    affects: () => true,
+    read: async () => await g.read('.book'),
+  })
+  let frames: Frame[] = []
+  subs.open((f) => frames.push(f), 'all', '.book')
+  await until(() => frames.length == 1)
+  await g.apply([])
+  await tick()
+  await g.apply([book('a')])
+  await until(() => frames.at(-1)?.bundles?.length == 1)
+})
+
 test('beside a graph, a borrowed line is the reach’s and the rest the graph’s', async () => {
   let r = reach([book('loan')])
   let said: string[] = []
