@@ -82,3 +82,12 @@ test('items arriving at the edge its reader left are unseen when they count, unt
   p.put(['z', 'a', 'b', 'c', 'd', 'e', 'step1', 'f', 'g'])
   equal(p.held.unseen(), false)
 })
+
+test('an item new among those the reader knew, as items regroup, is no arrival', () => {
+  let p = pane('end')
+  p.scroll(0)
+  p.put(['a', 'bc', 'd', 'e'])
+  equal([p.held.follows(), p.held.unseen()], [false, false])
+  p.put(['a', 'bc', 'd', 'e', 'f'])
+  equal(p.held.unseen(), true)
+})

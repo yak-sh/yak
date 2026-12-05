@@ -148,15 +148,17 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     o.onUnseen?.(now)
   }
   // The list's ids are now `now`: any that came at the edge while the reader
-  // was away from it, past the ids they knew, may be unseen.
+  // was away from it, past the last of the ids they knew, may be unseen. One
+  // new among those they knew (items regrouped as earlier ones loaded) came
+  // at no edge.
   let known = (now: string[]) => {
     let was = new Set(ids)
     let had = (id: string) => was.has(id)
-    let first = start ? now.findLastIndex(had) : now.findIndex(had)
+    let last = start ? now.findIndex(had) : now.findLastIndex(had)
     let came = new Set(
-      first < 0
+      last < 0
         ? []
-        : now.filter((id, i) => !had(id) && (start ? i < first : i > first)),
+        : now.filter((id, i) => !had(id) && (start ? i < last : i > last)),
     )
     ids = now
     if (state.follow || unseen || !came.size) return
