@@ -36,7 +36,7 @@ import { clock, timed } from '../timing.ts'
 
 import { type EntryCache, purging, stored } from '@yaks/workerd/cache'
 import { appCopy } from '@yaks/platform/page-copy'
-import { fixed, immutable } from '@yaks/platform/kept'
+import { fixed, immutable, moduleAt } from '@yaks/platform/kept'
 import { addressed, releaseId } from '@yaks/platform/versions'
 import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { passSite } from '@yaks/platform/public-site-choice'
@@ -301,9 +301,20 @@ let fileHost = (
         path,
         page,
       ),
-    module: async (name) =>
-      await servedModule(raw, `${name}.js`, APP_MODULES) ??
-        new Response('not found', { status: 404 }),
+    // An app's compiled module, from the Files cache under the key Files
+    // keeps it by, so a page's preloads after the first visit read no bucket.
+    module: (name) =>
+      stored(
+        openFiles,
+        new Request(moduleAt(name)),
+        async () =>
+          await servedModule(raw, `${name}.js`, APP_MODULES) ??
+            new Response('not found', { status: 404 }),
+        {
+          hold: background,
+          failed: failing('Files cache'),
+        },
+      ),
     refresh: (_space, app) => {
       if (!app.source) return
       let seen = warmed.get(legacy) ?? new Map<string, number>()
