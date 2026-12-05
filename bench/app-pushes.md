@@ -134,8 +134,16 @@ came out of its pushes: a JSON file imported `with { type: 'json' }` uploads as
 a module of its value, and a package module's `import.meta.url` in the upload is
 its address under `/__m/`, since a Worker gives an uploaded module none. Vale's
 ship includes the platform's first compile of its packages' subpaths (`modules`
-16.7 s). An edit spends 2.8 s in `server` reading the 301 modules from the
-bucket again for the upload.
+16.7 s). An edit spent 2.8 s in `server` reading the 301 modules from the bucket
+again for the upload.
+
+Since 45b80f1a0 (T-5733) an upload keeps the module texts it read as one object
+(`server-uploads/`), and the next release reads that once. Vale, three edits,
+2026-12-05 04:15 UTC:
+
+| app  | ship → live |  edit → live | edit's `server` | edit's `worker_upload`, `released`, `record_push` |
+| ---- | ----------: | -----------: | --------------: | ------------------------------------------------- |
+| vale |      28.3 s | 5.0 to 6.7 s |  0.22 s (2.8 s) | 1.2 s, 2.3 s, 1.0 s                               |
 
 Vale's two module workers, started at their own addresses with no import map,
 link and load in Deno: `grow.ts` reaches 70 modules (480 KB) and
