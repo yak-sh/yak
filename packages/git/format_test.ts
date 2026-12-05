@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { formatConfig, formatting } from './format.ts'
 
-test('explicit formatting paths retain global and formatter exclusions', () => {
+test('an excluded path is never handed to Deno, whatever --ignore would do', () => {
   equal(
     formatting(['./source.ts', './pnpm-lock.yaml', './generated/report.md'], {
       exclude: ['generated/**'],
@@ -15,8 +15,6 @@ test('explicit formatting paths retain global and formatter exclusions', () => {
       '--ignore=generated/**',
       '--ignore=pnpm-lock.yaml',
       './source.ts',
-      './pnpm-lock.yaml',
-      './generated/report.md',
     ],
   )
 })
@@ -56,7 +54,6 @@ test('formatting reads JSONC exclusions without treating comments as paths', asy
       '--permit-no-files',
       '--ignore=generated/**',
       '--ignore=pnpm-lock.yaml',
-      './pnpm-lock.yaml',
       './code.ts',
     ],
   )
