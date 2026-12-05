@@ -45,9 +45,13 @@ let release = (key: string) =>
 // the ones it has read, per store, and the next reader of that release (the
 // edit after a deploy, a rollback, a page's file) asks the bucket for its
 // bytes alone. Each read of an index was a round trip in front of the bytes
-// (T-123988). Kept up to HELD bytes of them, the oldest let go first: an index
+// (T-123988). Kept up to HELD bytes of heap, the oldest let go first: an index
 // carries texts (`packed`), and an app of a thousand files names them all.
+// Parsed, an index takes HEAP times its encoded bytes (1.7 on 40 of
+// yak-blobs' releases), and it is the heap the isolate's limit counts.
 let HELD = 16 * 2 ** 20
+let HEAP = 2
+let heapOf = (bytes: Uint8Array) => HEAP * bytes.byteLength
 type Held = Map<string, { index: Index; size: number }>
 let held = new WeakMap<Objects, Held>()
 let cache = (raw: Objects) => {
@@ -69,15 +73,19 @@ let written = async (raw: Objects, source: string, index: Index) => {
   let bytes = encode(index)
   await raw.put(source + META, bytes)
   let all = cache(raw)
-  all.set(`${source}/`, { index, size: bytes.byteLength })
+  all.set(`${source}/`, { index, size: heapOf(bytes) })
   trim(all)
 }
 // A read under way is shared within its request (lib/shared.ts); what lands
-// is kept as a value for every request after.
+// is kept as a value for every request after, unless `keep` is false: a
+// reader passing through every release once (the daily sweep, written.ts
+// `pruned`) would otherwise fill the cache with indexes nobody reads next and
+// hold them for the isolate's life.
 let indexAt = (
   raw: Objects,
   prefix: string,
   read = raw.read,
+  keep = true,
 ): Promise<Index | null> => {
   let all = cache(raw)
   let found = all.get(prefix)
@@ -86,8 +94,8 @@ let indexAt = (
     elapsed('index_wait', async () => {
       let bytes = await read(prefix.slice(0, -1) + META)
       let index = bytes ? decode(bytes) : null
-      if (bytes && index) {
-        all.set(prefix, { index, size: bytes.byteLength })
+      if (keep && bytes && index) {
+        all.set(prefix, { index, size: heapOf(bytes) })
         trim(all)
       }
       return index
@@ -226,8 +234,13 @@ export let assetsIn = async (
     : {}
 }
 
-export let atRelease = (raw: Objects, source: string) =>
-  indexAt(raw, `${source}/`)
+/** A release's index: kept for the next reader, or with `keep: false` read
+ * once and let go. */
+export let atRelease = (
+  raw: Objects,
+  source: string,
+  { keep = true }: { keep?: boolean } = {},
+) => indexAt(raw, `${source}/`, raw.read, keep)
 
 // This app's retained content addresses. The marker holds the media type so
 // a caller cannot turn an arbitrary bucket hash into a served file.

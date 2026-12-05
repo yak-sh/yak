@@ -1266,7 +1266,7 @@ export let pruned = async (
     let erased = false
     let indexes = new Set([...sources].map((source) => source + META))
     await lanes(LANES)([...sources], async (source) => {
-      let files = await atRelease(blobs, source)
+      let files = await atRelease(blobs, source, { keep: false })
       if (!files) {
         // The census predates these reads. An erase removes bytes before
         // its directory row, and may have finished while the sweep yielded.

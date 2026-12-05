@@ -5,6 +5,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { gathered, type Objects } from '@yaks/blob'
 import {
   assetsIn,
+  atRelease,
   filesAt,
   keptAsset,
   releaseFiles,
@@ -284,3 +285,21 @@ for (let [what, files, path, status, body, trips] of views) {
     assertEquals(await first(files, path), [status, [...expected], trips])
   })
 }
+
+// The daily sweep reads every release's index once (written.ts `pruned`): one
+// read in passing is let go, so the next reader asks the bucket again, while
+// one read to keep is answered from memory after.
+test('an index read in passing is not kept, and one read to keep is', async () => {
+  let { files, held } = memory()
+  let source = 'ada/.releases/app/v1'
+  let index = { 'index.html': { key: `${source}/index.html`, sha: PAGE } }
+  held.set(source + META, bytes(JSON.stringify(index)))
+  let reads = 0
+  let raw = { ...files, read: (key: string) => (reads++, files.read(key)) }
+  assertEquals(await atRelease(raw, source, { keep: false }), index)
+  assertEquals(await atRelease(raw, source, { keep: false }), index)
+  assertEquals(reads, 2)
+  await atRelease(raw, source)
+  assertEquals(await atRelease(raw, source), index)
+  assertEquals(reads, 3)
+})
