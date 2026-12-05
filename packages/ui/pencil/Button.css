@@ -3,7 +3,7 @@
    outline drawn in pencil on ::after (--pencil, --pencil-style: each part
    starts from a solid graphite line, so none takes the line of a box it sits
    in). A hover lifts the button off the hatch and a press slides it onto it;
-   the hatch stays put. It stands --control-height tall, as a field does,
+   the hatch stays put. It stands as tall as every control (Surface.css),
    padded by --control-pad-inline, which a part that holds a row of them
    re-points.
 
@@ -13,8 +13,6 @@
    there yet, is muted and its line dashed. The fill and the ink ride
    --button-fill and --button-ink, so a part can re-point them. */
 .Button {
-  box-sizing: border-box;
-  height: var(--control-height);
   padding: 0 var(--control-pad-inline, .75rem);
   font: inherit;
   line-height: 1.25;

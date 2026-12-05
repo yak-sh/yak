@@ -1,5 +1,5 @@
-/* A select: one choice among several in a box as tall as a press beside it
-   (--control-height), its words at the start and its caret at the end, the
+/* A select: one choice among several in a box as tall as every control
+   (Surface.css), its words at the start and its caret at the end, the
    switcher's chevron a pad in from the edge. It is a press (Surface.Press
    paints it), and it stays pressed in while its list is open. */
 .Select,
@@ -10,8 +10,6 @@
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
-  height: var(--control-height, auto);
-  min-height: var(--tap);
   color: var(--text);
   font: inherit;
   line-height: 1.25;
@@ -95,8 +93,6 @@
 /* With no edge or fill, inside a part already drawn: the words and the
    caret alone. */
 .Select-bare {
-  height: auto;
-  min-height: 0;
   border: 0;
   background: none;
   box-shadow: none;

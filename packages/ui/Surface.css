@@ -86,6 +86,19 @@
   opacity: .55;
   cursor: not-allowed;
 }
+/* A control, a press or a field: every Button and IconButton, Field, Select
+   and Select.Button, and a kit page's native ones, stands one height a size
+   (--control-height, derived.css), never under the touch floor. Its border
+   and padding sit inside that height, so neither changes it, and no part or
+   skin sets its own: any two controls side by side line up. A bare one has
+   no box to stand in, and a textarea grows from it. */
+:is(.Button, .Field, .Select, .Select_Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), select:not(.Select_Native), input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='image']))):not(textarea, .Field-bare, .Select-bare) {
+  box-sizing: border-box;
+  block-size: max(var(--control-height), var(--tap));
+}
+:is(textarea.Field, :where([data-yak-kit]) textarea):not(.Field-bare) {
+  min-block-size: max(var(--control-height), var(--tap));
+}
 :where(.Surface_Well, .Field) {
   border: var(--edge-width) solid var(--edge-color);
   border-radius: var(--radius);

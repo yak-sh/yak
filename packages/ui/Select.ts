@@ -1,6 +1,6 @@
 /**
- * A select: one choice among several, shown in a box as tall as a press
- * beside it (--control-height), its words at the start and its caret (a
+ * A select: one choice among several, shown in a box as tall as every
+ * control beside it (--control-height), its words at the start and its caret (a
  * chevron up and down) at the end. It is pressed like a button, and opens a
  * list of its choices, the kit's `Menu`.
  *
@@ -23,9 +23,12 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h, type HTMLAttributes } from 'react'
 // @ts-types="./lucide.d.ts"
 import chevrons from 'lucide/dist/esm/icons/chevrons-up-down.mjs'
+// @ts-types="./lucide.d.ts"
+import plus from 'lucide/dist/esm/icons/plus.mjs'
 import { Button } from './Button.ts'
 import { Field } from './Field.ts'
 import { Icon } from './Icon.ts'
+import { IconButton } from './IconButton.ts'
 import { Identity } from './Identity.ts'
 import { Menu } from './Menu.ts'
 import { Surface } from './Surface.ts'
@@ -142,8 +145,39 @@ let open = (scheme?: 'light' | 'dark') =>
     ),
   )
 
-/** Closed and open, at the control height beside a press and a field, in a
- * row of smaller controls, as the space switcher, bare, and light and dark. */
+/** Every control in a row at one size, each as tall as the others whatever
+ * it is: a Field, a Select, a Select.Button, a Button and an IconButton. A
+ * part holding smaller ones re-points --control-height to --control-small. */
+let controls = (height?: string) =>
+  h(
+    'div',
+    { style: { '--control-height': height } } as HTMLAttributes<
+      HTMLDivElement
+    >,
+    row(
+      h(Field, { placeholder: 'Filter apps…', 'aria-label': 'Filter apps' }),
+      h(
+        Select,
+        { defaultValue: 'recent', 'aria-label': 'Sort' },
+        options('Recent', 'Name'),
+      ),
+      h(
+        Menu.Fold,
+        {},
+        h(
+          Select.Button,
+          { 'aria-label': 'Change space: Jeff' },
+          h(Identity.Avatar, { mod: 'small', 'aria-hidden': 'true' }, 'J'),
+          h(Select.Value, {}, 'Jeff'),
+        ),
+      ),
+      h(Button, { type: 'button' }, 'Save'),
+      h(IconButton, { of: plus, label: 'Add an app' }),
+    ),
+  )
+
+/** Closed and open, beside every other control at each size, as the space
+ * switcher, bare, and light and dark. */
 export let specimens = (): Specimen[] => [
   [
     'Select',
@@ -157,41 +191,8 @@ export let specimens = (): Specimen[] => [
       ),
     ),
   ],
-  [
-    'Select, beside a Field and a Button',
-    row(
-      h(Field, { placeholder: 'Filter apps…', 'aria-label': 'Filter apps' }),
-      h(
-        Select,
-        { defaultValue: 'recent', 'aria-label': 'Sort' },
-        options(
-          'Recent',
-          'Name',
-        ),
-      ),
-      h(Button, { type: 'button' }, 'Save'),
-    ),
-  ],
-  [
-    'Select, small',
-    h(
-      'div',
-      { style: { '--control-height': '2rem' } } as HTMLAttributes<
-        HTMLDivElement
-      >,
-      row(
-        h(
-          Select,
-          { defaultValue: 'editor', 'aria-label': 'Role' },
-          options(
-            'Editor',
-            'Viewer',
-          ),
-        ),
-        h(Button, { type: 'button' }, 'Invite'),
-      ),
-    ),
-  ],
+  ['Every control', controls()],
+  ['Every control, small', controls('var(--control-small)')],
   [
     'Select.Button, a space',
     h(

@@ -337,7 +337,7 @@
   .Frame_Bar {
     --toolbar-padding-block: .5rem;
     --frame-bar-gutter: 1.25rem;
-    --control-height: 2rem;
+    --control-height: var(--control-small);
     anchor-name: --frame-bar;
     position: sticky;
     top: 0;
@@ -659,7 +659,7 @@
      links are (@yaks/ui SideNav), not pressed itself, its buttons small and
      at the right, and the form that changes their roles under it. */
   .People_Member {
-    --control-height: 2rem;
+    --control-height: var(--control-small);
     --control-pad-inline: .7rem;
     container-type: inline-size; /* its actions' feedback fits beside them */
     flex-wrap: wrap;

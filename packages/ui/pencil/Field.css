@@ -1,10 +1,8 @@
 /* Pencil's field is a well: darker than the paper, a little hollow, its edge
-   drawn in pencil, as tall as a press beside it (--control-height). The
+   drawn in pencil, as tall as a press beside it (Surface.css). The
    pencil keeps what lies inside the edge as it is, so what is typed stays
    crisp. Focus draws the edge in the accent. */
 .Field {
-  box-sizing: border-box;
-  height: var(--control-height);
   min-width: 0;
   max-width: 100%;
   padding: 0 var(--control-pad-inline, .75rem);
@@ -18,8 +16,6 @@
 textarea.Field {
   field-sizing: content;
   width: 100%;
-  height: auto;
-  min-height: var(--control-height);
   max-height: 60vh;
   overflow-y: auto;
   padding-block: max(0px, calc((var(--control-height) - 1lh) / 2 - 2px));
@@ -33,8 +29,6 @@ textarea.Field {
 /* A bare field belongs inside a part already drawn: no well, no edge. */
 .Field-bare,
 .Field-bare:focus-visible {
-  height: auto;
-  min-height: 0;
   padding: 0;
   border: 0;
   border-radius: 0;

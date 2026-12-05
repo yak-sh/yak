@@ -18,7 +18,7 @@
    every skin. The columns have no gap, so an empty choice column takes no
    room; the parts beside the field keep their distance with a margin. */
 .Composer {
-  --composer-line: max(var(--control-height, 2.25rem), var(--tap, 0px));
+  --composer-line: max(var(--control-height), var(--tap, 0px));
   --composer-gap: .5rem;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

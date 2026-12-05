@@ -1,13 +1,10 @@
+/* A glyph's press: square, as wide as every control is tall (Surface.css). */
 .IconButton {
   position: relative;
   justify-content: center;
-  min-height: max(44px, var(--tap, 0px));
-  min-width: max(44px, var(--tap, 0px));
+  aspect-ratio: 1;
   padding: 0;
-}
-:where([data-yak-kit]) .IconButton {
   --button-padding: 0;
-  inline-size: var(--button-size);
 }
 
 /* Its glyph is one size wherever it stands, the head's close's size

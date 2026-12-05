@@ -15,7 +15,10 @@
    for a label, a moment said the human way, or a count. A part that steps
    back is muted, small or both; never mono to look quiet, and never dim.
    And the width of what sits beside a page (a chat, what an agent gets):
-   --side, never narrower than --side-min. */
+   --side, never narrower than --side-min.
+   And how tall a control stands (a press or a field, Surface.css): one height
+   a size, --control-height, which a part holding smaller controls re-points
+   to --control-small, and never under the touch floor. */
 :where(:root) {
   --half-gap: calc(var(--gap) / 2);
   --soft: color-mix(in srgb, var(--text) 6%, transparent);
@@ -28,6 +31,8 @@
   --h1: calc(var(--h2) * var(--scale));
   --side: 26rem;
   --side-min: 18rem;
+  --control-height: 2.25rem;
+  --control-small: 2rem;
 }
 @media (pointer: coarse) {
   :where(:root) {

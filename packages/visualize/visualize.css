@@ -36,7 +36,6 @@
   font: 10px/1.6 var(--mono);
 }
 .Atlas_Select {
-  --control-height: 36px;
   font-size: 12px;
 }
 .Atlas_VisuallyHidden {
@@ -1623,7 +1622,7 @@
     order: 3;
   }
   .Atlas_Theme_Select {
-    --control-height: 32px;
+    --control-height: var(--control-small);
     font-size: 11px;
   }
   .Atlas_Connection {

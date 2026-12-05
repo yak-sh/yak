@@ -1,5 +1,6 @@
-/* A press: a small bordered word in the accent. The variants re-point its
-   colour and its border, never its size. */
+/* A press: a small bordered word in the accent, as tall as every control
+   (Surface.css). The variants re-point its colour and its border, never its
+   size. */
 :is(.Button, :where([data-yak-kit]) :where(button:not(.Modal_Backdrop, .Tabs_Tab, .Menu_Item, .Menu_Trigger, .Tile, .Chip, [role='tab'], [role='menuitem'], [role='option']), input:is([type='button'], [type='submit'], [type='reset']))) {
   --button-ink: var(--accent);
   --button-line: var(--border2);
@@ -23,17 +24,11 @@
   padding: 2px var(--half-gap);
   cursor: pointer;
   justify-self: start;
-  min-height: var(--tap);
   white-space: nowrap;
 
   :where([data-yak-kit]) & {
     display: inline-flex;
     align-items: center;
-    box-sizing: border-box;
-    --button-size: max(44px, var(--tap));
-    min-block-size: var(--button-size);
-    block-size: auto;
-    max-block-size: none;
     padding: var(--button-padding, 2px var(--half-gap));
     font: var(--small)/1.25 var(--font);
     border: 1px solid var(--button-outline);

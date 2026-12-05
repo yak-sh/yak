@@ -103,6 +103,9 @@ A look of the app's own, skeuomorphic or plain, is its theme. Set the tokens in
   `--accent`, `--border`, `--border2`
 - type and shape: `--font`, `--size`, `--small`, `--radius`, `--shadow`, `--gap`
 - buttons: `--button-fill` and `--button-padding`
+- control height: `--control-height`, which every button, field and select
+  stands at, and `--control-small`; a row of smaller controls sets
+  `--control-height: var(--control-small)`
 
 The app's own pieces, which are not controls (a flash card, a game board, a
 ledger page), take whatever look its CSS gives them.

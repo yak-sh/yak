@@ -11,7 +11,7 @@
 .Pills_Item {
   display: inline-flex;
   align-items: center;
-  min-height: max(var(--control-height, 2.25rem), var(--tap, 0px));
+  min-height: max(var(--control-height), var(--tap, 0px));
   max-width: 100%;
   padding: 0 0.9em;
   border-radius: 999px;
@@ -102,7 +102,7 @@
   box-sizing: border-box;
   align-items: center;
   gap: 0.3rem;
-  min-height: var(--control-height, 2.25rem);
+  min-height: var(--control-height);
   padding: 0.2rem 0.3rem;
   border: var(--edge-width, 1px) solid var(--edge-color, var(--border));
   border-radius: var(--radius);

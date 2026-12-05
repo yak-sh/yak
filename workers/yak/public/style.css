@@ -1404,7 +1404,7 @@
   }
 
   .Demo_Controls {
-    --control-height: 2rem;
+    --control-height: var(--control-small);
     --control-pad-inline: .7rem;
     display: flex;
     flex-wrap: wrap;
