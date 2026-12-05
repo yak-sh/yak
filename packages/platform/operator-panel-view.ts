@@ -26,9 +26,6 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_History > .OperatorPanel_Problem { padding: 0; }
 .OperatorPanel_Problem[hidden] { display: none; }
 .OperatorPanel_Actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-/* The panel has no entry menu, so its lines keep no room for one. */
-.OperatorPanel .Transcript_Meta-actions { display: none; }
-.OperatorPanel .Transcript_Entry-actions { padding-inline-end: 0; }
 `
 
 export let panelProblem = (signIn: boolean, chat?: string) =>

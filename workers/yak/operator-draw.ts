@@ -24,7 +24,6 @@ import {
   Body,
   ChannelBadge,
   Icon,
-  Menu,
   MessageOrigin,
   More,
   Notice,
@@ -34,6 +33,8 @@ import {
   Transcript,
 } from '@yaks/ui/parts'
 import { define, type Registry } from '@yaks/render'
+import { menuOf, MoreMenu } from '@yaks/ux/context-menu'
+import { entryActions, entryMenuId } from '@yaks/platform/entry-actions'
 import { derivedEid } from '@yaks/graph/identity'
 import {
   activityRuns,
@@ -652,10 +653,11 @@ let rows = (lines: Row[], after?: string) =>
     : null
 
 /** The frame every line is drawn in, wherever it is drawn: what it says,
- * with the margin `view` draws beside it and the page's one menu
- * (`EntryMenu`). Copy, Quote and Copy
- * link need only the line; Hide and Restore need the entries it draws, so a
- * line of none (words no session has taken yet) goes without them. */
+ * with the margin `view` draws beside it, and its menu, which its ⋯, a
+ * right-click and a long press open (@yaks/platform/entry-actions). Copy,
+ * Quote and Copy link need only the line; Hide and Restore need the entries
+ * it draws, so a line of none (words no session has taken yet) goes without
+ * them. */
 export let framed = (
   line: Line,
   entries: Bundle[],
@@ -678,6 +680,13 @@ export let framed = (
     (entered.length ? entered : used).map((b) =>
       spoken(b, String(comp(b, 'content')?.body ?? ''))
     ).filter(Boolean).join('\n\n')
+  let menu = entryMenuId(line.id)
+  let actions = entryActions({
+    id: line.id,
+    text,
+    entries: ids,
+    hidden: archived.length > 0,
+  })
   return {
     ...line,
     at,
@@ -686,6 +695,7 @@ export let framed = (
       {
         mod: [line.is, 'actions', archived.length > 0 && 'hidden'],
         'data-chat': line.chat ? JSON.stringify(line.chat) : undefined,
+        ...menuOf(menu),
       },
       line.chat?.origin?.title
         ? h(MessageOrigin, { app: line.chat.origin, mine: line.is == 'theirs' })
@@ -696,64 +706,11 @@ export let framed = (
       h(
         Transcript.Meta,
         { mod: 'actions' },
-        h(Menu.Trigger, {
-          type: 'button',
-          'data-menu-trigger': ENTRY_MENU,
-          'aria-controls': ENTRY_MENU,
-          'aria-haspopup': 'menu',
-          'aria-expanded': 'false',
-          'aria-label': 'Entry actions',
-          'data-entry-id': line.id,
-          'data-entry-text': text,
-          ...ids.length
-            ? {
-              'data-archive-entries': ids.join(','),
-              'data-restore': String(archived.length > 0),
-            }
-            : {},
-        }, h(Icon, { of: icons.ellipsis })),
+        h(MoreMenu, { id: menu, label: 'Entry actions', actions }),
       ),
     ),
   }
 }
-
-/** The menu every line opens (`framed`), drawn once on a page: the
- * page fills it from the trigger, which carries the line's id,
- * its words and the entries Hide or Restore changes, if any. */
-export let ENTRY_MENU = 'entry-menu'
-export let EntryMenu = () =>
-  h(
-    Menu,
-    {
-      id: ENTRY_MENU,
-      role: 'menu',
-      hidden: true,
-      mod: 'float',
-      'aria-label': 'Entry actions',
-    },
-    h(
-      Menu.Item,
-      { type: 'button', role: 'menuitem', 'data-entry-copy': '' },
-      'Copy',
-    ),
-    h(
-      Menu.Item,
-      { type: 'button', role: 'menuitem', 'data-entry-quote': '' },
-      'Quote',
-    ),
-    h(
-      Menu.Item,
-      { type: 'button', role: 'menuitem', 'data-entry-link': '' },
-      'Copy link',
-    ),
-    h(Menu.Rule, { 'data-entry-hides': '' }),
-    h(Menu.Item, {
-      type: 'button',
-      role: 'menuitem',
-      'data-entry-hides': '',
-      'data-entry-archive': '',
-    }, 'Hide'),
-  )
 
 /** A conversation's lines, each in its frame, drawn by the renderers `view`
  * loads; each run of steps one line that opens on them (`gathered`). */

@@ -24,6 +24,7 @@ import { mountBrowserViewer } from '@yaks/platform/browser-viewer'
 export let mountConnected = (root: HTMLElement, person: string): () => void =>
   connected(root, person, { viewer: mountBrowserViewer })
 export { rememberChat } from '@yaks/platform/operator-copy-browser'
+export { entryPresses } from '@yaks/platform/entry-actions-browser'
 
 // Its message box (operator-box-browser.ts), whose words are drafts bound here, in
 // the same bundle, so a draft changed anywhere draws the box again.

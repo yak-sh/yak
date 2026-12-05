@@ -7,6 +7,8 @@ import type { BrowserDrafts } from '@yaks/draft/browser'
 import { protocols } from '@yaks/extension/wire'
 import type { VocabDoc } from '@yaks/vocab'
 import { entityPopups, openEntity } from '@yaks/ux/entity-popup-browser'
+import { entryPresses } from './entry-actions-browser.ts'
+import { chatPath } from './routes.ts'
 import {
   attentive,
   editing,
@@ -482,6 +484,33 @@ export let mountPanel = (
     place,
     drafts,
     onSend: write,
+  })
+  // A line's menu, as on the Operator's own page: Quote into this box, a
+  // link to the line there, and Hide or Restore through the panel's store.
+  entryPresses(doc, {
+    quote: (quote) => {
+      drafts.type(
+        place,
+        [drafts.text(place), quote].filter(Boolean).join('\n\n') + '\n\n',
+      )
+      ask.querySelector<HTMLElement>('textarea')?.focus()
+    },
+    link: (id) =>
+      new URL(`${chatPath(panel.slug, root)}#row-${id}`, location.origin).href,
+    archive: async (bundles) => {
+      let response = await sendTo(at + '/apply', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(bundles),
+      })
+      if (!response.ok) throw new Error(`The store answered ${response.status}`)
+      await readAgain()
+    },
+    failure: (say) => (error) => {
+      globalThis.reportError?.(error)
+      boxed.set({ error: say })
+    },
+    signal: signal.signal,
   })
   problem.querySelector('button')!.addEventListener('click', () => {
     void readAgain()

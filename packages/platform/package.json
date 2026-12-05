@@ -122,6 +122,8 @@
     "./operator-opening-browser": "./operator-opening-browser.ts",
     "./operator-early-draft": "./operator-early-draft.ts",
     "./operator-copy-browser": "./operator-copy-browser.ts",
+    "./entry-actions": "./entry-actions.ts",
+    "./entry-actions-browser": "./entry-actions-browser.ts",
     "./app-made": "./app-made.ts",
     "./app-canvas": "./app-canvas.ts",
     "./app-canvas-view": "./app-canvas-view.ts",

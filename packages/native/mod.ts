@@ -429,7 +429,11 @@ export let paint = (
   look: Look,
   around: Style = {},
 ): Node | null => {
-  if (UNSEEN.has(el.localName) || el.hasAttribute('hidden')) return null
+  // A popover is closed until a press opens it, which a paint never is.
+  if (
+    UNSEEN.has(el.localName) || el.hasAttribute('hidden') ||
+    el.hasAttribute('popover')
+  ) return null
   if (WEB.has(el.localName)) {
     return {
       kind: 'web',

@@ -579,7 +579,9 @@ export let kinds: Registry<Kind> = define<Kind>([
   kind('.refusal&!result', refused),
   kind('.output&.notice', (_, beside) => interrupted(beside)),
   kind('.output&.exception', (_, beside) => failed(beside)),
-  kind('.output', (b) => body(b) ? { node: reply(body(b)) } : undefined),
+  // Words that are only blank space (a model's break between its tool calls)
+  // draw nothing: no empty line with a menu between real ones.
+  kind('.output', (b) => body(b).trim() ? { node: reply(body(b)) } : undefined),
   kind('.failed', (_, beside) => failed(beside)),
   kind('.exception', (_, beside) => failed(beside)),
   kind('.stop', stopped),

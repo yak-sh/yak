@@ -60,27 +60,39 @@
 }
 .Transcript_Entry-actions {
   position: relative;
-  padding-inline-end: 1.8rem;
 }
+/* A line's ⋯ takes no room: it lies in the gap under its line, at the side
+   its words keep (the person's at the right, under their bubble), and shows
+   while the line is pointed at or focused, or its menu is open. On touch a
+   long press opens the same menu (@yaks/ux/context-menu). */
 .Transcript_Meta-actions {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  inset-block-start: calc(100% - .2rem);
+  inset-inline-start: 0;
   margin: 0;
   gap: 0;
+  opacity: 0;
+  pointer-events: none;
 }
-.Transcript_Meta-actions > .Menu_Trigger {
-  display: grid;
-  place-items: center;
-  inline-size: 1.6rem;
-  block-size: 1.6rem;
-  border-radius: var(--radius);
+.Transcript_Entry-theirs > .Transcript_Meta-actions {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
-.Transcript_Meta-actions > .Menu_Trigger:hover,
-.Transcript_Meta-actions > .Menu_Trigger:focus-visible,
-.Transcript_Meta-actions > .Menu_Trigger[aria-expanded='true'] {
-  background: var(--hover);
-  color: var(--text);
+.Transcript_Entry-actions:focus-within > .Transcript_Meta-actions,
+.Transcript_Meta-actions:has([aria-expanded='true']) {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .Transcript_Entry-actions:hover > .Transcript_Meta-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.Transcript_Meta-actions > .Menu_More {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+  background: var(--bg);
 }
 .Transcript_Divider {
   display: flex;

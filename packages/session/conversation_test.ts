@@ -57,6 +57,8 @@ test('each kind of entry is drawn as the person reads it', () => {
     '',
   ])
   equal(read(e('quiet', { output: {} })), null)
+  // A model's break between its calls is no line.
+  equal(read(e('blank', { output: {}, content: { body: '\n\n ' } })), null)
   // A background call's Pending line is the call's, never the person's.
   equal(
     read(

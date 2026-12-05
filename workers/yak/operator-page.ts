@@ -139,14 +139,7 @@ import {
   type HelperLine,
 } from './operator-aside.ts'
 import { Mark } from '@yaks/platform/work-standing'
-import {
-  EntryMenu,
-  framed,
-  input,
-  type Line,
-  type Lines,
-  row,
-} from './operator-draw.ts'
+import { framed, input, type Line, type Lines, row } from './operator-draw.ts'
 import { PICTURES, reply, textual, trouble } from '@yaks/session/conversation'
 import { DOCUMENTS } from '@yaks/platform/documents'
 import { phoneAddress } from './phones.ts'
@@ -1935,6 +1928,8 @@ export let panelPage = async (
       composer: h(Ask, { asking, place }),
       content: h('div', { dangerouslySetInnerHTML: { __html: talked.html } }),
     })) + `<script type="module">
+// Each line's menu (@yaks/ux/context-menu), drawn before a line may be.
+import ${script(asset(env, '_overlays.js'))}
 import { mountPanel } from ${script(asset(env, '_operator-panel.js'))}
 import { browserDrafts, dates, mountAsk, mountTalk } from ${
       script(asset(env, '_talk.js'))
@@ -2207,8 +2202,6 @@ let chatParts = async (
         'data-yak-loading-stage': 'drawn',
         'data-operator-mount': asking.request,
       }, 'Starting the conversation…'),
-      // the one menu every line's time opens
-      h(EntryMenu, {}),
       fresh
         ? h('template', { 'data-talk-starts': '' }, app && waysToStart)
         : null,
@@ -2783,7 +2776,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { asideDrawn, browserDrafts, covers, dates, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
+import { asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3226,43 +3219,19 @@ document.addEventListener('click', (e) => {
   let start = e.target.closest('[data-say]')
   if (start && boxed) typing(start.dataset.say)
 }, { signal })
-// The one menu every line opens (operator-draw.ts \`EntryMenu\`),
-// filled from the trigger: the line's id, its words, and the
-// entries Hide or Restore changes, which a line of none goes without.
-let entry = {}
-let actions = document.getElementById('entry-menu')
-actions?.addEventListener('menu-open', ({ detail }) => {
-  entry = detail.dataset
-  for (let part of actions.querySelectorAll('[data-entry-hides]')) part.hidden = !entry.archiveEntries
-  let archive = actions.querySelector('[data-entry-archive]')
-  archive.disabled = false
-  archive.textContent = entry.restore == 'true' ? 'Restore' : 'Hide'
-}, { signal })
-document.addEventListener('click', async (e) => {
-  let action = e.target.closest?.('[data-entry-copy], [data-entry-quote], [data-entry-link]')
-  if (!action) return
-  let text = entry.entryText ?? ''
-  let link = new URL(location.href ?? '${at}', location.origin)
-  if (entry.entryId) link.hash = 'row-' + entry.entryId
-  try {
-    if ('entryQuote' in action.dataset && boxed) {
-      let quote = '> [Quoted entry](' + link.href + ')\\n' + text.split('\\n').map((line) => '> ' + line).join('\\n')
-      typing([drafts.text(place), quote].filter(Boolean).join('\\n\\n') + '\\n\\n')
-    } else await navigator.clipboard.writeText('entryCopy' in action.dataset ? text : link.href)
-  } catch (error) { failure('The conversation text could not be copied. Try again.')(error) }
-}, { signal })
-// Archive and restore change marks, keeping the words on the page and in search.
-document.addEventListener('click', async (e) => {
-  let button = e.target.closest?.('[data-entry-archive]')
-  if (!button || !entry.archiveEntries) return
-  button.disabled = true
-  try {
-    let restore = entry.restore == 'true'
-    await store.apply(entry.archiveEntries.split(',').map((eid) => ({ entity: { eid }, archived: restore ? null : {} })))
-      .catch(() => { throw new Error('These entries could not be changed. Try again.') })
+// What a line's menu does that only the page can (@yaks/platform/entry-actions):
+// quote it after what the box holds, copy a link to its row, and hide or
+// restore its entries, which keeps the words on the page and in search.
+entryPresses(document, {
+  quote: (quote) => { if (boxed) typing([drafts.text(place), quote].filter(Boolean).join('\\n\\n') + '\\n\\n') },
+  link: (id) => { let link = new URL(location.href ?? '${at}', location.origin); link.hash = 'row-' + id; return link.href },
+  archive: async (bundles) => {
+    await store.apply(bundles).catch(() => { throw new Error('These entries could not be changed. Try again.') })
     await read()
-  } catch (error) { if (!signal.aborted) { failure('The conversation entry could not be updated. Try again.')(error); button.disabled = false } }
-}, { signal })
+  },
+  failure,
+  signal,
+})
 // Stop, pressed in the box, takes effect on the page at once; the Operator's
 // own word follows.
 let stop = async (b) => {

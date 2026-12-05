@@ -73,8 +73,8 @@ test('entry actions copy the person’s displayed words and preserve reply Markd
   ]
   assertEquals(
     rows(entries, namer({})).map((r) =>
-      parseHTML(r.html).document.querySelector('[data-entry-text]')!
-        .getAttribute('data-entry-text')
+      parseHTML(r.html).document.querySelector('[role="menuitem"][data-copy]')!
+        .getAttribute('data-copy')
     ),
     [input, output],
   )
@@ -99,8 +99,8 @@ test('a saved voice reply reads as prose in the transcript', () => {
     'By voice in chat',
   )
   assertEquals(
-    document.querySelector('[data-entry-text]')?.getAttribute(
-      'data-entry-text',
+    document.querySelector('[role="menuitem"][data-copy]')?.getAttribute(
+      'data-copy',
     ),
     prose,
   )
@@ -206,7 +206,7 @@ test('a view draws what it loads: the context a model was given, a margin beside
     )
   let briefless = define(DEBUG.filter((k) => !CONTEXT.includes(k)))
   assertEquals(drawn().join('').match(/The context/g)!.length, 3)
-  assertEquals(drawn(briefless).filter((s) => s.includes('context')), [])
+  assertEquals(drawn(briefless).filter((s) => /context(?!-menu)/.test(s)), [])
   assertEquals(drawn(briefless).length, 4)
   assertEquals(numbers(), Array(5).fill(undefined))
   let admin = define([...DEBUG, margins(metadata(conversation, [], [], []))])

@@ -281,7 +281,7 @@ let load = async (
   Object.defineProperty(document, 'visibilityState', { value: 'visible' })
   for (
     let part of document.querySelectorAll(
-      '#content, #entry-menu, #ask, [data-voice]',
+      '#content, #ask, [data-voice]',
     )
   ) {
     signals(part)
@@ -967,10 +967,11 @@ test('swapping between conversations and leaving for Manage lets go of each chat
   let before = tabs()
   second.focus()
   assertEquals(tabs(), before + 1)
-  let trigger = doc.querySelector('[data-menu-trigger]')!
-  second.press(trigger)
-  second.press(doc.querySelector('[data-entry-copy]')!)
-  assertEquals(second.copied, [trigger.getAttribute('data-entry-text')])
+  // A line's menu is the page's to answer, and only the page shown answers.
+  let link = doc.querySelector<HTMLElement>('[data-entry-link]')!
+  second.press(link)
+  await until(() => second.copied.length)
+  assertStringIncludes(second.copied[0], '#row-' + link.dataset.entryLink)
   assertEquals(first.copied, [])
 
   second.leave()
@@ -1380,20 +1381,19 @@ test('archive and restore while disconnected refresh the conversation once on re
   for (let archived of [true, false]) {
     let page = await load(storage(), false, park)
     try {
-      id ||= page.document.querySelector('[data-archive-entries]')!
-        .getAttribute('data-archive-entries')!
+      id ||= page.document.querySelector('[data-entry-archive]')!
+        .getAttribute('data-entry-archive')!
       await store.g.apply([{
         entity: { eid: id },
         archived: archived ? {} : null,
       }], { trusted: true })
       await page.answered()
-      let button = () =>
-        page.document.querySelector(`[data-archive-entries="${id}"]`)
-      await until(() =>
-        button()?.getAttribute('data-restore') == String(archived)
-      )
+      let restores = () =>
+        page.document.querySelector(`[data-entry-archive="${id}"]`)
+          ?.hasAttribute('data-entry-restore')
+      await until(() => restores() == archived)
       assertEquals(page.talks(), 1)
-      assertEquals(button()?.getAttribute('data-restore'), String(archived))
+      assertEquals(restores(), archived)
     } finally {
       page.leave()
     }
@@ -2041,40 +2041,36 @@ test(
   { tags: ['window'] },
 )
 
-test('entry actions copy the source and its link, quote into the existing composer and save the draft', async () => {
+test('a line’s own menu copies its words and its link, and quotes it after the draft in the box', async () => {
   let entryActions = await load(storage(), false, park)
   await entryActions.heard()
   entryActions.type('Keep this draft')
-  let actionTrigger = entryActions.document.querySelector<HTMLElement>(
-    '[data-menu-trigger]',
-  )!
-  let actionMenu = entryActions.document.getElementById(
-    actionTrigger.dataset.menuTrigger!,
-  )!
-  let copiedText = actionTrigger.getAttribute('data-entry-text')!
-  entryActions.press(actionTrigger)
-  entryActions.press(actionMenu.querySelector('[data-entry-copy]')!)
-  await until(() => entryActions.copied.length)
-  entryActions.press(actionTrigger)
-  entryActions.press(actionMenu.querySelector('[data-entry-link]')!)
-  await until(() => entryActions.copied.length == 2)
-  entryActions.press(actionTrigger)
-  entryActions.press(actionMenu.querySelector('[data-entry-quote]')!)
+  let menus = () => [
+    ...entryActions.document.querySelectorAll<HTMLElement>(
+      '.Transcript_Entry [role="menu"]',
+    ),
+  ]
+  let item = (menu: HTMLElement, which: string) =>
+    menu.querySelector<HTMLElement>(`[role="menuitem"]${which}`)!
+  let first = menus()[0]
+  // The overlays open it (@yaks/ux/context-menu-browser).
+  assert(entryActions.document.querySelector('script[src*="_overlays"]'))
+  assertEquals(
+    entryActions.document.querySelector(`[data-context-menu="${first.id}"]`)
+      ?.matches('.Transcript_Entry'),
+    true,
+  )
+  // Copy is the menu's own (@yaks/ux/context-menu-browser): it holds the
+  // line's words.
+  let copiedText = item(first, '[data-copy]').dataset.copy!
+  assert(copiedText)
+  entryActions.press(item(first, '[data-entry-link]'))
+  await until(() => entryActions.copied.length == 1)
+  entryActions.press(item(first, '[data-entry-quote]'))
   await until(async () => {
     let draft = await stored('operator:' + park)
     return draft.includes('Keep this draft') && draft.includes(copiedText)
   })
-  // The one menu serves every line: the last one's time fills it with its own.
-  let lastTrigger = [
-    ...entryActions.document.querySelectorAll<HTMLElement>(
-      '[data-menu-trigger]',
-    ),
-  ].at(-1)!
-  entryActions.press(lastTrigger)
-  let archive = actionMenu.querySelector<HTMLElement>('[data-entry-archive]')!
-  let hiding = [archive.hidden, archive.textContent]
-  entryActions.press(actionMenu.querySelector('[data-entry-copy]')!)
-  await until(() => entryActions.copied.length == 3)
   let quotedDraft = entryActions.say.value
   entryActions.leave()
   let quotedAgain = await load(storage(), false, park)
@@ -2082,17 +2078,8 @@ test('entry actions copy the source and its link, quote into the existing compos
   let quoteAfterReload = quotedAgain.say.value
   quotedAgain.leave()
 
-  assertEquals(entryActions.copied[0], copiedText)
-  assertEquals(
-    entryActions.copied[2],
-    lastTrigger.getAttribute('data-entry-text'),
-  )
-  assertEquals(hiding, [
-    !lastTrigger.dataset.archiveEntries,
-    lastTrigger.dataset.restore == 'true' ? 'Restore' : 'Hide',
-  ])
-  assertStringIncludes(entryActions.copied[1], '/' + park + '#row-')
-  let copiedLink = new URL(entryActions.copied[1])
+  assertStringIncludes(entryActions.copied[0], '/' + park + '#row-')
+  let copiedLink = new URL(entryActions.copied[0])
   let linkedPage = parseHTML(
     await (await chatPage(
       p.env,
@@ -2102,7 +2089,6 @@ test('entry actions copy the source and its link, quote into the existing compos
     )).text(),
   ).document
   assert(!!linkedPage.getElementById(copiedLink.hash.slice(1)))
-  assertEquals(actionMenu.hidden, true)
   assertStringIncludes(quotedDraft, 'Keep this draft\n\n> [Quoted entry](')
   assertStringIncludes(
     quotedDraft,

@@ -10,7 +10,6 @@ import {
   standingAt,
 } from './operator-host.ts'
 import { rows } from './operator-view.ts'
-import { ENTRY_MENU } from './operator-draw.ts'
 import { namer } from '@yaks/session/conversation'
 import { recentOf } from './operator-glance.ts'
 import { rootOf } from './operator-root.ts'
@@ -82,19 +81,28 @@ test('a person archives a span in one write without losing its words or search h
   equal(glance.includes('Pruning canary'), false)
 })
 
-test('entry actions are available for hiding and restoring entries', () => {
+test('a line’s menu hides its entries, and restores them once hidden', () => {
   equal(doc.querySelectorAll('.Transcript_Entry-hidden').length, 2)
   equal(restored.every((b) => !b.archived && !!b.content), true)
   equal(restoredDoc.querySelectorAll('.Transcript_Entry-hidden').length, 0)
   for (
-    let [page, restore] of [[doc, 'true'], [restoredDoc, 'false']] as const
+    let [page, label] of [[doc, 'Restore'], [restoredDoc, 'Hide']] as const
   ) {
-    let actions = [...page.querySelectorAll('button[data-archive-entries]')]
-    equal(actions.length, 2)
-    for (let action of actions) {
-      equal(action.getAttribute('data-restore'), restore)
-      equal(action.getAttribute('data-menu-trigger'), ENTRY_MENU)
-      equal(action.getAttribute('aria-label'), 'Entry actions')
+    let hides = [
+      ...page.querySelectorAll('[role="menuitem"][data-entry-archive]'),
+    ]
+    equal(
+      hides.map((a) => [a.textContent, a.hasAttribute('data-entry-restore')]),
+      [
+        [label, label == 'Restore'],
+        [label, label == 'Restore'],
+      ],
+    )
+    for (let hide of hides) {
+      let line = page.querySelector(
+        `[data-context-menu="${hide.closest('[role="menu"]')!.id}"]`,
+      )
+      equal(line?.matches('.Transcript_Entry'), true)
     }
   }
 })

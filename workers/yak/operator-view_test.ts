@@ -81,7 +81,7 @@ test('model and host failures omit raw errors, while tool and helper details sta
   for (let p of shown) {
     assert(!/[{}]/.test(p.textContent!), p.textContent!)
     let text = p.closest('.Transcript_Entry')!
-      .querySelector('[data-entry-text]')!.getAttribute('data-entry-text')!
+      .querySelector('[role="menuitem"][data-copy]')!.getAttribute('data-copy')!
     assertStringIncludes(text, p.textContent!)
   }
   for (let d of details) d.remove()
@@ -348,7 +348,7 @@ test('each folded line keeps its row id and menu under the shared date', () => {
   for (let r of inner) {
     let entry = r.querySelector('.Transcript_Entry')!
     assertEquals(
-      entry.querySelector('[data-entry-id]')!.getAttribute('data-entry-id'),
+      entry.querySelector('[data-entry-link]')!.getAttribute('data-entry-link'),
       r.id.slice('row-'.length),
     )
   }
