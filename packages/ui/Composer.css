@@ -43,7 +43,7 @@
   margin-inline-start: var(--composer-gap);
 }
 /* The field and the files held to send, inside one edge drawn as a field's,
-   the files along its bottom; the field in it is bare. */
+   the files along its bottom; the field in it is bare (`mod: 'bare'`). */
 .Composer_Well {
   box-sizing: border-box;
   display: grid;
@@ -81,19 +81,14 @@
   padding-block: max(0px, calc((var(--composer-line) - 1lh) / 2 - 2px));
   overflow-y: auto;
 }
-/* The field in the well is bare, a line less the well's edge tall, so the
-   well is the row's height. After the field's own sizing, which would
-   otherwise make it 2px taller whenever it is not focused, and the box
-   resize each time focus comes or goes. */
+/* The field in the well is bare (`Field-bare`): the well is its box, so
+   the kit's control height (Surface.css) is not its own, and it is a line
+   less the well's edge tall, so the well is the row's height whether it is
+   focused or not. It keeps a field's room at its sides. */
 .Composer_Well > .Composer_Field,
 .Composer_Well > .Composer_Field:focus {
   min-height: calc(var(--composer-line) - 2px);
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  filter: none;
-  outline: 0;
+  padding-inline: var(--control-pad-inline, .75rem);
 }
 .Composer_Field::placeholder {
   overflow: hidden;

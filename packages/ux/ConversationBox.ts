@@ -164,6 +164,7 @@ export let Box = (
         Composer.Well,
         {},
         h(Composer.Field, {
+          mod: 'bare',
           lines: true,
           name,
           value: text,

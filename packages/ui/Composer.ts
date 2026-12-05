@@ -9,7 +9,8 @@
  * or `Composer.Tools` holding it share the row, with a `Composer.Choice` or
  * `Composer.Attach` before the field where one is needed: `[+] [field]
  * [Send]`. Files held to send sit inside the field's edge, along its bottom:
- * the field and what it holds are one `Composer.Well`, drawn as a field is.
+ * the field and what it holds are one `Composer.Well`, drawn as a field is,
+ * and the field in it is bare (`mod: 'bare'`), the well being its box.
  * Anything else before the field (who the words go to) runs the row's width
  * above it, and anything after its action (what came of sending) below it.
  * The field on one line, the choice and each press stand one height, so the
@@ -156,6 +157,7 @@ export let specimens = (): Specimen[] => [
         Composer.Well,
         {},
         h(Composer.Field, {
+          mod: 'bare',
           lines: true,
           placeholder: 'Message Elihu about Hollow Dice…',
         }),
