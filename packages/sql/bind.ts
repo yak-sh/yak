@@ -2618,6 +2618,10 @@ let requiredOwners = (ctx: Ctx, c: Clause): string[] => {
   return comp ? [comp] : []
 }
 
+// A request to project a value (`?doc`), which admits every row: what a
+// page's rows are and in what order never turns on it.
+let wanted = (c: Clause): boolean => c.kind == 'pred' && opOf(c) == 'want'
+
 // Whether no entity a clause admits has a number, as the store tells it
 // (`Census.numbered`): a conjunction's where one of its parts', an
 // alternation's where each arm's, and a test's where the component it needs
@@ -4969,6 +4973,18 @@ let limited = (ast: And, ctx: Ctx): Frag | undefined => {
   )
 }
 
+// The one component a page of presence tests reads its holders from, as a
+// component page does (`lower`): every filter a presence, one required.
+let holders = (ctx: Ctx, filters: Clause[]): string | undefined => {
+  let facets = flattened(filters).filter((c) => !wanted(c)).map((c) =>
+    facetOf(ctx, c)
+  )
+  let required = facets.filter((f) => f?.present)
+  if (!facets.every((f) => f != null) || required.length != 1) return
+  let comp = required[0]!.comp
+  return ctx.d.scoped || readsStored(ctx.d, ctx.v, comp) ? comp : undefined
+}
+
 // A window in the default order is the numbered entities, newest number
 // first, and then the rest, newest first. Read as one ordered statement it
 // sorts every entity its filter admits before it can cut the page, and a test
@@ -4978,8 +4994,16 @@ let limited = (ast: And, ctx: Ctx): Frag | undefined => {
 // walk the number's index, which holds only them, and probe each entity's
 // tests; the rest are read from the component a test needs, in its owners'
 // order. At most twice the page is then put in order.
+//
+// A page past a cursor among one component's holders is read so too wherever
+// the census cannot say none of them has a number: sorted by the number,
+// every page of the directory's 3,769 apps read and sorted all of them (bug
+// 73244693). Each half reads on from the cursor: the numbered half below the
+// anchor's number, and none past an anchor with none; the rest below the
+// anchor's id, or all of them past an anchor with a number (`pastById`).
 let halved = (ast: And, ctx: Ctx): Frag | undefined => {
   let limit = find<Limit>(ast.clauses, 'limit')
+  let after = find<After>(ast.clauses, 'after')
   let num = ctx.v.prop('entity', 'num')
   if (
     !limit || limit.n <= 0 || !Number.isSafeInteger(limit.n) || ctx.half ||
@@ -4987,8 +5011,9 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     ctx.row || ctx.owner || ctx.eids || ctx.candidates || !ctx.d.owned ||
     !(ctx.d.scoped || ctx.d.spine == '"entity"') || !num || num.computed ||
     ctx.derived['entity.num'] || claimed(ctx.ext, ast) ||
+    (after && !('eid' in after)) ||
     ast.clauses.some((c) =>
-      ['order', 'after', 'count', 'tally', 'distinct'].includes(c.kind)
+      ['order', 'count', 'tally', 'distinct'].includes(c.kind)
     )
   ) return
   let filters = ast.clauses.filter((c) => !directive(c))
@@ -5003,12 +5028,20 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     c.kind == 'pred' && opOf(c) == '~' && needs('~', c.value) &&
     !!spun(ctx, c)
   )
-  if (!scanned) return
+  // A first page of holders is each shape's newest (`lower`), which reads
+  // about a page a shape whichever half holds them.
+  let held = scanned
+    ? spun(ctx, scanned)
+    : after
+    ? holders(ctx, filters)
+    : undefined
+  if (!held) return
+  let directives = after ? [limit, after] : [limit]
   let page = (half: Ctx['half'], has: Pred): Query => {
-    let q = lower({ kind: 'and', clauses: [...filters, has, limit] }, {
+    let q = lower({ kind: 'and', clauses: [...filters, has, ...directives] }, {
       ...ctx,
       half,
-      present: half == 'unnumbered' ? spun(ctx, scanned) : undefined,
+      present: half == 'unnumbered' ? held : undefined,
       tables: new Set(),
     }, [])
     let arm = render({
@@ -5573,15 +5606,7 @@ let lower = (
     !ctx.half && ctx.d.owned &&
     find<Limit>(cs, 'limit')
   ) {
-    let facets = flattened(filters).map((c) => facetOf(ctx, c))
-    let required = facets.filter((f) => f?.present)
-    if (facets.every((f) => f != null) && required.length == 1) {
-      let comp = required[0]!.comp
-      if (
-        ctx.d.scoped ||
-        readsStored(ctx.d, ctx.v, comp)
-      ) ctx.present = comp
-    }
+    ctx.present = holders(ctx, filters) ?? ctx.present
   }
   // A count plans its owners too: with none, a window on an indexed stamp
   // drives alone, and the platform store counted 10 asks created since an
@@ -5743,7 +5768,7 @@ let lower = (
   // page of the directory's 3,769 apps read and sorted all of them (bug
   // 73244693).
   let byId = !sort && !!(limit || after) && !(after && 'n' in after) &&
-    filters.some((c) => unnumbered(ctx, c))
+    (ctx.half == 'unnumbered' || filters.some((c) => unnumbered(ctx, c)))
   let counts = numbered && ctx.half != 'unnumbered' && !byId
   if (counts && !ordered.includes(`"entity"."num"${down}`)) {
     ordered.push(`"entity"."num"${down}`)
@@ -5783,6 +5808,8 @@ let lower = (
   // rows on it: the Operator's 1,000 newest of each held series, each with its
   // number and letter, sorted every belief its store held (bug 945f4afd).
   let newest = order ? order.value == '-entity.num' : counts
+  // What decides the page's rows: a projection request admits every row.
+  let sifted = filters.filter((c) => !wanted(c))
   let paging = (page: Frag, ...with_: Cte[]): Select =>
     finished({
       ...rel(ctx.d.spine, { cols, joins: [], where: TRUE, order: ordered }),
@@ -5807,8 +5834,8 @@ let lower = (
     !sort?.ranked &&
     !ctx.spine && !ctx.eids && !ctx.correlated &&
     !cs.some((c) => claims(ctx, c.kind)) &&
-    !reads.length && filters.length == 1 && ctx.present &&
-    facetOf(ctx, filters[0])?.present &&
+    !reads.length && sifted.length == 1 && ctx.present &&
+    facetOf(ctx, sifted[0])?.present &&
     !computed(vocab, ctx.present) && ctx.d.owned &&
     (ctx.d.scoped || ctx.d.spine == '"entity"')
   ) {
@@ -5857,8 +5884,8 @@ let lower = (
     !sort?.ranked &&
     !ctx.spine && !ctx.eids && !ctx.correlated &&
     !cs.some((c) => claims(ctx, c.kind)) &&
-    !reads.length && filters.length == 1 && ctx.present &&
-    facetOf(ctx, filters[0])?.present &&
+    !reads.length && sifted.length == 1 && ctx.present &&
+    facetOf(ctx, sifted[0])?.present &&
     !computed(vocab, ctx.present) && ctx.d.owned &&
     (ctx.d.scoped || ctx.d.spine == '"entity"')
   ) {

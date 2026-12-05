@@ -32,11 +32,12 @@ let vocab = loadVocab([archetypeDoc, {
       properties: { to: { type: 'string', ref: 'entity' } },
     },
     note: { component: true },
+    tag: { component: true },
   },
 }])
 
 // `n` is a note, numbered; `m` a note made with a link and no number, as are
-// the N links to `t` after it.
+// the N links to `t` after it, the first ten tagged.
 let N = 3000
 let db = new Database(':memory:'), d = driver(db)
 let store = storage(d, vocab, {
@@ -52,6 +53,7 @@ await g.apply([
   ...Array.from({ length: N }, (_, i) => ({
     entity: { eid: `l${i}` },
     link: { to: 't' },
+    ...i < 10 ? { tag: {} } : {},
   })),
 ])
 let eids = (q: string) => store.rows(q).map((r) => r.eid)
@@ -111,4 +113,32 @@ test('a page of entities with no number reads its page, not every match', () => 
 
 test('an entity with a number among them comes first', () => {
   equal(numbered, ['n', ...newest.slice(0, 4)])
+})
+
+// With the numbered note among them, the census cannot say no link has a
+// number, so pages keep the number's order: past a cursor each half reads on
+// from where the cursor stands, and a page reads its rows, not every link
+// sorted (bug 73244693), as when it asks to project a component too (`?tag`),
+// as the directory's reads of every app do.
+let walk = (q: string) => {
+  let walked: unknown[] = []
+  for (let after = '';;) {
+    let page = eids(`${q}&.limit=500${after}`)
+    walked.push(...page)
+    if (page.length < 500) return walked
+    after = `&.after=${page.at(-1)}`
+  }
+}
+let mixed = {
+  page: read(past('.link&?tag')),
+  all: read('.link'),
+}
+
+test('pages past a cursor among numbered holders walk each once, in order', () => {
+  let every = eids('.link&.limit=100000')
+  equal([walk('.link'), walk('.link&?tag')], [every, every])
+})
+
+test('a page past a cursor among numbered holders reads its page', () => {
+  ok(mixed.page * 20 < mixed.all, JSON.stringify(mixed))
 })
