@@ -107,6 +107,9 @@ let releaseSpace = async (
   let time = timing(ctx)
   await time('reacquire', () => reacquire(ctx, space))
   paused(ctx, space)
+  // The space's apps are listed while the push says which of them changed.
+  let listing = time('apps', () => ctx.dir.apps(space))
+  listing.catch(() => {})
   let { commits, changes } = await time('changes', () =>
     pushChanges(
       update.before,
@@ -147,7 +150,7 @@ let releaseSpace = async (
   let finish: (() => Promise<unknown>)[] = []
   let wentLive: (() => void)[] = []
   let releases: Parameters<typeof recordPush>[3] = []
-  let lookup = await time('apps', () => ctx.dir.apps(space))
+  let lookup = await listing
   // The release is made of what the push carried, in hand, while the push's
   // objects are stored: its files are listed from them (and the graph for
   // what it named without carrying), and only each app's own commit, made of
