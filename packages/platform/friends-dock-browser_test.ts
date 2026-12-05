@@ -104,6 +104,7 @@ let phone = (doc: Document, Made: typeof Event) => {
     target,
     {
       visualViewport: view,
+      innerHeight: 844,
       scrollY: 0,
       scrollTo: () => {},
       location: { href: 'https://yaks.app/settings' },
