@@ -592,8 +592,7 @@ let pressed = (o: Offer, env: Host) =>
 // An invitation opened by somebody who is not signed in as the person it is
 // for (invite.ts): who invited them to what, the app drawn as the dashboard
 // draws it, the address it went to, and the press that signs in as that
-// address and accepts, or, once the link no longer signs anyone in, the one
-// button that mails that address a code and brings them back to accept it.
+// address and accepts.
 export let invited = (o: Offer, env: Host = {}) => {
   let host = spaceHost(env, o.space.slug)
   let what = o.app ? o.app.title || o.app.slug : `${o.space.title} at ${host}`
@@ -625,18 +624,7 @@ export let invited = (o: Offer, env: Host = {}) => {
         ),
       )
       : null,
-    o.signs ? pressed(o, env) : h(
-      Form,
-      { method: 'post', action: '/login' },
-      held('address', o.email),
-      held('return', o.back),
-      h(
-        'p',
-        null,
-        `It was sent to ${o.email}. Sign in with that address to accept it.`,
-      ),
-      send('Email me a sign-in code'),
-    ),
+    pressed(o, env),
     home(env),
   )
 }

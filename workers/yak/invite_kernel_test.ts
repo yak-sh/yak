@@ -253,10 +253,12 @@ test('pressing accept on the letter signs its person in and opens the app', asyn
       [],
     )
 
-    // Pressed again, signed out, it signs nobody in.
+    // Pressed again, signed out, it signs nobody in: it asks for a sign-in
+    // and comes back.
     let again = await press()
     await again.body?.cancel()
-    assertEquals(again.status, 410)
+    assertEquals(again.status, 303)
+    assertStringIncludes(again.headers.get('location')!, '/login?return=')
     assertEquals(again.headers.get('set-cookie'), null)
   } finally {
     await k.stop()

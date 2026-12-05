@@ -252,9 +252,10 @@ while signed in with that address accepts the invitation and opens the page it
 names. Anyone else gets one Accept button, which signs them in with that address
 (making their account if they are new) and opens the page, with no sign-in code:
 the letter only reaches that address, so its link proves it. Somebody signed in
-as another account is asked which to use. The link signs in once, for seven
-days; after that it asks for a sign-in code, and calling `member_add` again
-sends a fresh one. There is nothing to install and no account to create first.
+as another account is asked which to use. Neither the invitation nor its link
+expires: the link signs in once, as it is accepted, and afterwards it opens the
+page for whoever accepted, asking them to sign in first when they are signed
+out. There is nothing to install and no account to create first.
 
 The accept link is sent only to the invited address, so the tool's answer never
 includes it. If the email cannot be sent, the invitation still stands, and
@@ -279,11 +280,12 @@ own free space with $20 of building credit, like anyone signing up free. An
 invitation into a space or an app signs someone new to yaks.app up the same way
 when they accept it.
 
-Each friend who signs up through that invite, or by accepting an invitation, and
-then builds their first app gives the inviter's own space one more free month of
-the Plus plan. Months stack, one per friend. On a space already paying for a
-subscription, the next charge moves a month later instead. The invite page
-counts how many people have signed up with it and how many built an app.
+Each friend who signs up through that invite, or who accepts an invitation
+however they signed up, and then builds their first app gives the inviter's own
+space one more free month of the Plus plan. Months stack, one per friend. On a
+space already paying for a subscription, the next charge moves a month later
+instead. The invite page counts how many people have signed up with it and how
+many built an app.
 
 ## Letting the people an app lists join it
 

@@ -9,6 +9,7 @@ import { parseHTML } from 'linkedom'
 import { managePath } from '@yaks/platform/routes'
 import type { Funnel } from '@yaks/platform/funnel'
 import {
+  accepted,
   authorizing,
   connector,
   fresh,
@@ -304,4 +305,15 @@ test('an invitation opened on a browser credits whoever sent it when somebody si
   await signUp('lu@example.com', cookie)
   await k.settled()
   equal((await referralOf('lu@example.com'))?.inviter, owner.person)
+})
+
+test('an invited person who signed up by code elsewhere credits whoever invited them on accepting, and their first app gives the month', async () => {
+  await agent.tool('member_add', { email: 'mo@example.com' })
+  let session = await signUp('mo@example.com')
+  equal(await referralOf('mo@example.com'), null)
+  await accepted(k, 'mo@example.com', session)
+  equal((await referralOf('mo@example.com'))?.inviter, owner.person)
+  await connector(k, session).answer('app_new', { slug: 'mo', title: 'Mo' })
+  await k.settled()
+  ok((await referralOf('mo@example.com'))?.rewarded)
 })

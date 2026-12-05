@@ -10,17 +10,23 @@
 // since only the letter ever holds it, so a page of theirs cannot accept on
 // the invitee's behalf. And only the invited address receives the letter, so
 // following its link proves that address the way a sign-in letter's link does
-// (link.ts, T-162634): for `DAYS` after it went, the link signs its holder in
-// as the person it names, creating their account if they are new, and accepts.
-// A browser already signed in as them accepts on opening it; anybody else is
-// shown one button, and the press does both (identity.ts `POST /invite`), so
-// a mail scanner fetching every link accepts nothing. A browser signed in as
-// somebody else is asked which account, never switched on opening. Past its
-// days, or from a letter sealed before they existed, the link only accepts,
-// and someone not signed in as the invited address is asked to sign in with
-// it by code, which brings them back here.
+// (link.ts, T-162634): while the invitation stands, the link signs its holder
+// in as the person it names, creating their account if they are new, and
+// accepts. A browser already signed in as them accepts on opening it; anybody
+// else is shown one button, and the press does both (identity.ts `POST
+// /invite`), so a mail scanner fetching every link accepts nothing. A browser
+// signed in as somebody else is asked which account, never switched on
+// opening. Accepting takes the invitation away, so the link signs in once;
+// after that it sends whoever holds the seat there, and asks anyone signed
+// out to sign in first. Neither the invitation nor its link expires.
+//
+// Accepting credits whoever sent it with the person (referral.ts `credit`),
+// however they signed up, so their first app gives the inviter the month
+// (reward.ts).
 //
 // Owner, 2026-09-22: "oh yes, one-click to accept invite is good".
+// Owner, 2026-12-04, on the link that signed in for seven days: "uh... why
+// would any link expire?"
 import type { Bundle } from '@yaks/graph'
 import { roleGrants } from '@yaks/platform/app-roles'
 import { token } from '@yaks/graph/sha256'
@@ -48,6 +54,7 @@ import { CallError } from '@yaks/tools/errors'
 import { tell } from './operator-updates.ts'
 import { apart } from './lib/hops.ts'
 import { remembered } from './arrival.ts'
+import { credit } from './referral.ts'
 
 /** Invitations one person may send in an hour. Enough to bring a whole team
  * or a class in at once, few enough that a loop aimed at strangers stops
@@ -60,13 +67,6 @@ export let CAP = 50
  * is what a stranger reads before deciding anything, and a name or a title in
  * it would be the inviter's words in the platform's voice. */
 export let SUBJECT = 'You have an invitation on yaks.app'
-
-/** Days a letter's link signs its person in for. A sign-in letter's lasts ten
- * minutes because it was asked for that minute; an invitation arrives
- * unasked and is read when its person gets to it. Past them, the link still
- * accepts for a browser signed in as them, and another letter starts the days
- * again. */
-export let DAYS = 7
 
 /// hourOf(new Date('2026-09-22T15:04:05Z')) -> '2026-09-22T15'
 export let hourOf = (at: Date) => at.toISOString().slice(0, 13)
@@ -191,7 +191,6 @@ export let send = async (
       what,
       accept,
       email: o.email,
-      days: DAYS,
     }),
   }).then(() => true).catch((e) => {
     caught(e, { invite: o.invite, space: space.slug })
@@ -211,10 +210,9 @@ export let send = async (
   return true
 }
 
-/** What the link seals: the invitation, where it is to, and the unix second
- * it stops signing anyone in. A letter sealed before T-162634 has no `exp`
- * and only accepts. */
-type Sealed = { invite: string; to: string; exp?: number }
+/** What the link seals: the invitation and where it is to. A letter sealed
+ * while links lapsed carries an `exp` too, which nothing reads. */
+type Sealed = { invite: string; to: string }
 
 /** The letter's one click. `to` rides in the seal beside the invitation, so
  * a second click after accepting still knows where to send them. */
@@ -222,14 +220,10 @@ export let acceptLink = async (
   secret: string | undefined,
   sealed: Sealed,
   env: Host,
-  now = Date.now(),
 ) => {
   if (!secret) throw new Error('SESSION_SECRET is not set')
-  let exp = sealed.exp ?? Math.floor(now / 1000) + DAYS * 86_400
   return hostUrl(env, INVITE) + '?t=' +
-    encodeURIComponent(
-      await seal('invite', { sealed: { ...sealed, exp } }, secret),
-    )
+    encodeURIComponent(await seal('invite', { sealed }, secret))
 }
 
 /** What a letter's link says, or null for anything but one sealed under this
@@ -247,16 +241,9 @@ export let unsealed = async (
     : null
   let s = v?.sealed
   return typeof s?.invite == 'string' && typeof s.to == 'string'
-    ? {
-      invite: s.invite,
-      to: s.to,
-      ...typeof s.exp == 'number' ? { exp: s.exp } : {},
-    }
+    ? { invite: s.invite, to: s.to }
     : null
 }
-
-// Whether a link still signs its person in at `now`.
-let signs = (s: Sealed, now = Date.now()) => !!s.exp && s.exp * 1000 > now
 
 /** What an invitation is to: one app of a space, or the space. */
 export type Place = { space: Space; app: App | null }
@@ -431,14 +418,23 @@ let announce = async (
   ])
 }
 
+// Accepting, and crediting whoever sent it with the person, however they
+// signed up (referral.ts `credit` writes nothing where a referral already
+// brought them in or they built an app before). A failure to credit is
+// reported, and the seat stands.
 let seated = async (
   env: Env,
   dir: Directory,
-  invite: Parameters<typeof accept>[1],
+  invite: Parameters<typeof accept>[1] & { by: string | null },
   place: Place,
   notify: typeof tell,
 ) => {
   await accept(dir, invite, place)
+  if (invite.by) {
+    await credit(dir, invite.person, { inviter: invite.by }).catch((e) =>
+      caught(e, { request: 'invitation credit', space: place.space.slug })
+    )
+  }
   background(apart(() => announce(env, dir, invite, place, notify)))
 }
 
@@ -452,7 +448,7 @@ let seated = async (
  * letter, and nothing inside the app or the space (its own icon when it is
  * private, its other apps, who else is in it) reaches anyone before they are
  * in. With it comes the one button that signs in as that address and
- * accepts (`taken`), or, past the link's days, the way to sign in by code.
+ * accepts (`taken`).
  * A mail scanner that fetches every link in a letter has no session, so it
  * is shown that page and accepts nothing.
  */
@@ -475,11 +471,21 @@ export let door = async (
   let there = () => Response.redirect(link, 303)
   if (!invite) {
     // Accepted already, or withdrawn. Whoever holds it now is sent there, so
-    // the letter's link keeps working after its first click.
-    let holds = person &&
-      (place.app
-        ? await dir.grant(place.app, person)
-        : await dir.member(place.space, person))
+    // the letter's link keeps working after its first click; somebody signed
+    // out signs in first and comes back here.
+    if (!person) {
+      return Response.redirect(
+        `${hostUrl(env, '/login')}?return=${
+          encodeURIComponent(
+            `${hostUrl(env, INVITE)}?t=${encodeURIComponent(t)}`,
+          )
+        }`,
+        303,
+      )
+    }
+    let holds = place.app
+      ? await dir.grant(place.app, person)
+      : await dir.member(place.space, person)
     return holds ? there() : closed(env)
   }
   if (person == invite.person) {
@@ -499,9 +505,7 @@ export let door = async (
   let page = invited({
     email,
     t,
-    signs: signs(sealed),
     as,
-    back: `${hostUrl(env, INVITE)}?t=${encodeURIComponent(t)}`,
     by,
     see: invite.role == 'viewer',
     space: { slug: space.slug, title: space.title },
@@ -527,9 +531,8 @@ let addressOf = async (dir: Directory, person: string) =>
  * The press (`POST /invite`): the invitation accepted for the person it
  * names, who the letter's link proved, and that person and where to land
  * them, for the sign-in door to sign them in and send them there
- * (identity.ts). Null when the link no longer signs anyone in: past its
- * days, sealed before it could, or for an invitation accepted or withdrawn
- * since, which is what makes it work once.
+ * (identity.ts). Null for an invitation accepted or withdrawn since, which
+ * is what makes it work once.
  */
 export let taken = async (
   t: string,
@@ -539,7 +542,7 @@ export let taken = async (
   notify = tell,
 ): Promise<{ person: string; link: string; by: string | null } | null> => {
   let sealed = await unsealed(t, secret)
-  if (!sealed || !signs(sealed)) return null
+  if (!sealed) return null
   let [invite, place] = await Promise.all([
     dir.invitation(sealed.invite),
     placeOf(dir, sealed.to),

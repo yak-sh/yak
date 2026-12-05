@@ -799,8 +799,8 @@ let wordsBy = (said: string) => {
 }
 
 // A first sign-in on the web is credited to what brought them in: `by`, the
-// invitation whose letter signed them in or the most recent referral link
-// their browser followed (arrival.ts `referred`), else the badge that brought
+// most recent referral link their browser followed (arrival.ts `referred`),
+// a space invitation's among them, else the badge that brought
 // a newcomer to the box, kept on them. Somebody who came in before, by a
 // letter or a text, is signing in, not up.
 let broughtIn = async (
@@ -1061,11 +1061,12 @@ let landed = async (
   let dir = dirOf(env)
   // Record the referral before handing over a newcomer's apps. If the box
   // already built one, give the reward once it belongs to the new account.
-  // The space invitation whose letter signed them in is the link they
-  // followed last; else the one their browser kept.
-  let by = proved?.first ? inviter ? { inviter } : referred(req) : null
-  let credited = proved?.first && (by || newcomer) &&
-    await c.time('referral', () => broughtIn(env, person, newcomer, by))
+  // The space invitation whose letter signed them in credited its sender
+  // as it was accepted (invite.ts `seated`); else the referral link their
+  // browser kept is credited.
+  let by = proved?.first && !inviter ? referred(req) : null
+  let credited = !!inviter || proved?.first && (by || newcomer) &&
+      await c.time('referral', () => broughtIn(env, person, newcomer, by))
   await c.time(
     'keep',
     async () =>

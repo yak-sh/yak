@@ -11,7 +11,6 @@ import { ram } from '@yaks/ram'
 import {
   accept,
   acceptLink,
-  DAYS,
   door,
   invitedWords,
   placeOf,
@@ -34,6 +33,7 @@ import type { Env } from './env.ts'
 import { platformVocab } from './vocab.ts'
 import { within } from './defects.ts'
 import { setImmediate } from 'node:timers'
+import { seal } from './lib/token.ts'
 
 let SECRET = 'secret'
 
@@ -59,7 +59,7 @@ let env = {} as Env
 // ana is invited to the diary and has not accepted; bo was never invited.
 let invited = () => {
   let invites = new Map([['ap/ana', { eid: 'inv', role: 'editor' }]])
-  let applied: unknown[] = []
+  let applied: unknown[] = [], stamped: Bundle[] = []
   let dir = {
     invite: (to: string, person: string) =>
       Promise.resolve(invites.get(`${to}/${person}`) ?? null),
@@ -81,8 +81,17 @@ let invited = () => {
     grant: () => Promise.resolve(null),
     appGrants: () => Promise.resolve([]),
     apply: (b: unknown) => Promise.resolve(void applied.push(b)),
+    // What crediting her to whoever invited her reads and writes
+    // (referral.ts `credit`): nobody brought her in yet, and she has built
+    // nothing.
+    referral: () => Promise.resolve(null),
+    built: () => Promise.resolve(false),
+    signingUp: () => Promise.resolve(false),
+    stamp: (b: { entities: Bundle[] }) =>
+      Promise.resolve(void stamped.push(...b.entities)),
   } as unknown as Directory
-  return { dir, applied }
+  let credited = () => stamped.flatMap((b) => b.referral ? [b.referral] : [])
+  return { dir, applied, credited }
 }
 
 // Her letter's link, opened before she signs in, says who invited her to
@@ -93,7 +102,6 @@ let closedTo = invited()
 let acceptedBy = invited()
 let offer: Offer = {
   email: emailOf('ana'),
-  back: link,
   by: 'Jeff',
   see: false,
   space,
@@ -227,33 +235,37 @@ test('a pending invitation commits access before redirecting while the update is
   assertEquals(announcements.length, 1)
 })
 
-// Within its days the link offers the press that signs her in; past them, or
-// sealed before they existed, it offers a code and its press signs nobody in.
-let tOf = async (exp?: number) =>
-  new URL(
-    await acceptLink(SECRET, { invite: 'inv', to: 'ap', exp }, {}),
-  ).searchParams.get('t')!
-let past = Math.floor(Date.now() / 1000) - 60
+// A link never lapses: one sealed while links lasted seven days, past them,
+// still offers the press, and the press signs her in, accepts and credits
+// whoever invited her. Accepted or withdrawn since, it asks a signed-out
+// holder to sign in and come back.
+let lapsed = await seal('invite', {
+  sealed: { invite: 'inv', to: 'ap', exp: Date.now() / 1000 - 60 },
+}, SECRET)
 let opening = invited(), pressing = invited()
-test("an invitation's link signs its person in for its days and no longer", async () => {
-  let page = async (t: string) =>
-    await (await door(t, env, opening.dir, null, SECRET)).text()
-  assertStringIncludes(await page(sealedIn), 'action="/invite"')
-  assertStringIncludes(await page(await tOf(past)), 'Email me a sign-in code')
-  let quiet = () => Promise.resolve()
+let quiet = () => Promise.resolve()
+test("an invitation's link signs its person in however old it is, and credits whoever sent it", async () => {
+  let page = await door(lapsed, env, opening.dir, null, SECRET)
+  assertStringIncludes(await page.text(), 'action="/invite"')
+  assertEquals(await taken(lapsed, env, pressing.dir, SECRET, quiet), {
+    person: 'ana',
+    link: 'https://jeff.yaks.app/diary/',
+    by: JEFF,
+  })
+  assertEquals(pressing.credited(), [{ invitee: 'ana', inviter: JEFF }])
+})
+
+test('a signed-out holder of an accepted invitation is asked to sign in and comes back', async () => {
+  let gone = new URL(
+    await acceptLink(SECRET, { invite: 'gone', to: 'ap' }, {}),
+  ).searchParams.get('t')!
+  let r = await door(gone, env, opening.dir, null, SECRET)
+  assertEquals(r.status, 303)
+  let to = new URL(r.headers.get('location')!)
+  assertEquals(to.pathname, '/login')
   assertEquals(
-    await taken(await tOf(past), env, pressing.dir, SECRET, quiet),
-    null,
-  )
-  assertEquals(pressing.applied, [])
-  let inDays = Math.floor(Date.now() / 1000) + DAYS * 86_400 - 60
-  assertEquals(
-    await taken(await tOf(inDays), env, pressing.dir, SECRET, quiet),
-    {
-      person: 'ana',
-      link: 'https://jeff.yaks.app/diary/',
-      by: JEFF,
-    },
+    new URL(to.searchParams.get('return')!).searchParams.get('t'),
+    gone,
   )
 })
 

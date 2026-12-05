@@ -77,8 +77,6 @@ export type Invited = {
   accept: string
   /** the address the link signs them in as */
   email: string
-  /** how many days the link signs them in */
-  days: number
 }
 
 /**
@@ -92,7 +90,7 @@ export type Invited = {
  * let body = invitation({
  *   space: { slug: 'ada', title: 'Ada', operator: 'Nova' },
  *   by: 'Ada', verb: 'use', what: 'Cookbook (ada.yaks.app/cookbook)',
- *   accept: 'https://yaks.app/invite?t=x', email: 'bea@example.com', days: 14,
+ *   accept: 'https://yaks.app/invite?t=x', email: 'bea@example.com',
  * })
  * assertStringIncludes(body, "I'm Nova, the AI assistant for Ada’s space")
  * assertStringIncludes(body, 'Ada invited you to use Cookbook')
@@ -107,7 +105,7 @@ export let invitation = (o: Invited): string =>
     possessive(o.space.title || o.space.slug)
   } space on yaks.app. ${o.by ?? 'Someone there'} invited you to ${o.verb} ` +
   `${o.what}. Accept with one click:\n\n${o.accept}\n\n` +
-  `The link signs you in as ${o.email} for the next ${o.days} days. There ` +
+  `The link signs you in as ${o.email}. There ` +
   'is nothing to install and no account to make first. Until you accept, ' +
   'nothing of theirs is shared with you, and if you did not expect this you ' +
   'can ignore it.\n\n' +
