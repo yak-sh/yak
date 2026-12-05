@@ -1,0 +1,44 @@
+# App cold-load timing
+
+How long a first visit to an app's page takes to fetch what its scripts need
+before they run, on yaks.app: a page released as hashed modules (D-499, the
+checks space) against the same app bundled by the compile container.
+
+```sh
+RUNS=5 deno run -A bin/app-load-time.ts https://yourname.yaks.app/vale/ https://checks.yaks.app/<app>/
+```
+
+`bin/app-load-time.ts` fetches the page, then everything it names at once
+(module scripts, modulepreloads, stylesheets), then each later round of what
+those import that nothing fetched yet, over HTTP/2 with new connections each
+run. Scripts are not run, so this is the network's part of a cold load. The
+hashed pages are kept bench pushes (`KEEP=1 bin/app-push-time.ts`); the bundled
+ones are the same apps in the yourname space, which is not hashed.
+
+## 2026-12-05, from the fleet box
+
+Median and p95 of five cold visits, after 4eb2fc5bd (a public app's compiled
+modules answer from the Files cache).
+
+| app            | released as | files in round 1 | later rounds | KB (raw) | page → last file |
+| -------------- | ----------- | ---------------: | -----------: | -------: | ---------------: |
+| vale           | bundled     |                4 |     39 (CSS) |     2090 |     0.98 s (2.8) |
+| vale           | hashed      |              445 |     39 (CSS) |     3165 |      3.3 s (4.5) |
+| church-website | bundled     |                4 |            1 |      687 |     0.49 s (1.0) |
+| church-website | hashed      |              195 |            0 |      848 |      2.1 s (2.4) |
+
+- **Preloads work.** Every module a hashed page reaches is fetched in the first
+  round (T-132707). The later rounds are a stylesheet's `@import`s, the same
+  bundled or not.
+- **A single module is fast; hundreds at once are not.** One of Vale's app
+  modules answers in 50 to 120 ms (`site_module` 4 ms from the cache). Asked for
+  together, 190 app modules and 252 package modules take a median 1 to 1.5 s
+  each to their first byte. The time goes on the number of requests, not on
+  reading them.
+- **Packages are most of the files.** Vale reaches 252 package modules and 190
+  of its own; church-website reaches about 190 package modules and 2 of its own.
+  A package entry imports the package's other entries, so a package is many
+  modules, not one. Packing an app's own modules (D-499's fallback) would leave
+  church-website's page as slow as it is.
+- Before 4eb2fc5bd, hashed Vale took 3.7 to 5.4 s: each app module was read from
+  the bucket on every request, 0.5 to 1 s apiece under load.
