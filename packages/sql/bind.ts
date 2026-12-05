@@ -4090,6 +4090,9 @@ let indexedRelation = (
   let root: Root | undefined = ctx.walk ?? undefined
   // The best seekable path beside the root, which may drive instead of it.
   let seeker: Root | undefined
+  // The best range on a stamp beside the root, which may drive instead of an
+  // equality that holds a lifetime of rows (`windowed`).
+  let ranger: Root | undefined
   if (!root && !ctx.spine && !claims(ctx, 'pred') && ctx.d.indexed) {
     let scalar = flattened(clauses).some((c) =>
       c.kind == 'pred' && !c.not &&
@@ -4154,6 +4157,10 @@ let indexedRelation = (
           !pointed(ctx, root)
       ) root = driver
       if (hops && (driver.n ?? 0) > (seeker?.n ?? -1)) seeker = driver
+      if (
+        !hops && ['<', '<=', '>', '>='].includes(opOf(c)) &&
+        (driver.n ?? 0) > (ranger?.n ?? -1)
+      ) ranger = driver
     }
   }
   // A direct mandatory predicate also bounds every OR arm. Starting at its
@@ -4628,6 +4635,51 @@ let indexedRelation = (
     return roads(ctx, s, from, root.comp, page, [
       [indexed, fewer],
       [rival, not(fewer)],
+    ])
+  }
+  // A range is no equality's few either: `.admin_action.operation=X` holds
+  // every action of that kind the platform ever recorded, 228,953 read to
+  // count the 421 a window of `.created.at` holds (bugs 56c9acc6, 7eecd554).
+  // Each is counted only as far as the other could matter, and the fewer
+  // drives: a window of few rows drives, an equality of few drives past a
+  // window of many, and past both the window drives while it holds fewer.
+  let windowed = !rival && ranger && root.index && root.pred && !root.seek &&
+      opOf(root.pred) == '' && ranger.comp != root.comp
+    ? driven(ranger)
+    : undefined
+  if (windowed) {
+    let probe = { ...ctx, tables: new Set<string>(), correlated: true }
+    let at = ranger!.pred!.path.join('.')
+    let span = select({
+      cols: [lit(1)],
+      from: raw(drawn(ranger!)!),
+      where: and(
+        ...flattened(clauses).filter((c): c is Pred =>
+          c.kind == 'pred' && !c.not && !c.where &&
+          c.path.join('.') == at && ['<', '<=', '>', '>='].includes(opOf(c))
+        ).map((c) => clause(probe, c)),
+      ),
+    })
+    let held = select({
+      cols: [lit(1)],
+      from: raw(drawn(root)!),
+      where: clause(probe, root.pred!),
+    })
+    let tally = (q: Select, n: number) => {
+      let r = render({ ...q, limit: val(n) }, ctx.v)
+      return sub(select({
+        cols: [count()],
+        from: raw(`(${r.sql}) as "__tally"`, r.params),
+      }))
+    }
+    let few = 64
+    let narrower = when([
+      [lt(tally(span, few), lit(few)), lit(1)],
+      [lt(tally(held, few), lit(few)), lit(0)],
+    ], exists({ ...held, limit: lit(1), offset: tally(span, TALLIED) }))
+    return roads(ctx, s, from, root.comp, page, [
+      [windowed, narrower],
+      [indexed, not(narrower)],
     ])
   }
   // The store's census sizes the two roads (`walks`) without reading the
