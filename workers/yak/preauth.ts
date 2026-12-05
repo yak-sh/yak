@@ -42,6 +42,7 @@ import type { Env } from './env.ts'
 import { PAGES, uriOf, whole } from './guide.ts'
 import { apex, type Host, hosted, spaceHost, url } from '@yaks/platform/host'
 import { IDEAS } from './prompts.ts'
+import { elapsed } from './lib/hops.ts'
 import { connector } from './seo.ts'
 
 // The whole world a public answer can see: the static site, which serves the
@@ -207,12 +208,35 @@ export let DOCS = docs()
 // followed once: in production the assets binding drops a page's `.html` and
 // answers 307, and a resource that came back as an empty redirect would be a
 // view that renders nothing.
-export let asset = async (site: Site, url: string) => {
+//
+// A deployment's assets never change under it, so a page read once is kept
+// for the isolate's life: the guide tool once waited 9.5 s on this binding
+// (bug d4d0dcc9), and a page the isolate already holds costs no wait at all.
+// The wait is named `assets_wait` on the call's stages, so a slow first read
+// says it was the binding.
+export let asset = async (site: Site, url: string): Promise<Response> => {
+  let key = `${site.APEX ?? ''}|${url}`
+  let kept = read.get(key)
+  if (kept) return new Response(kept.text, kept.init)
+  let page = await elapsed('assets_wait', () => fetched(site, url), url)
+  if (!page.ok) return page
+  let text = await page.text()
+  let init = { status: page.status, headers: [...page.headers] }
+  read.set(key, { text, init })
+  return new Response(text, init)
+}
+
+let read = new Map<string, { text: string; init: ResponseInit }>()
+
+let fetched = async (site: Site, url: string) => {
   let page = await site.ASSETS.fetch(new Request(url))
   let to = page.status > 299 && page.status < 400 &&
     page.headers.get('location')
-  if (to) page = await site.ASSETS.fetch(new Request(new URL(to, url).href))
-  if (!site.APEX) return page
+  if (to) {
+    await page.body?.cancel()
+    page = await site.ASSETS.fetch(new Request(new URL(to, url).href))
+  }
+  if (!site.APEX || !page.ok) return page
   return new Response(hosted(await page.text(), site), page)
 }
 
