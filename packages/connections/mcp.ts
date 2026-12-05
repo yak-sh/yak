@@ -1025,13 +1025,16 @@ export let remoteCommands = (
     ])
   }
   /** Put the person's server `id` in the trash: its tools and lists go with
-   * it, and its credential stays, so `restore` brings it all back. */
+   * it, and its credential stays, so `restore` brings it all back.
+   * One already in the trash stays there, and the call is done. */
   let remove = async (id: string) => {
-    let row = (await live()).find((r) => r.entity.eid == id)
+    let row = (await mine()).find((r) => r.entity.eid == id)
     if (!row) {
       throw refuse('missing', 'This MCP server is not connected for you.')
     }
-    await host.graph.apply([{ entity: row.entity, trashed: {} }])
+    if (!row.trashed) {
+      await host.graph.apply([{ entity: row.entity, trashed: {} }])
+    }
   }
   /** Bring the person's server `id` back out of the trash. */
   let restore = async (id: string) => {

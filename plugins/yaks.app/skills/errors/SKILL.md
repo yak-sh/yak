@@ -441,6 +441,9 @@ permanent purge, only when the person specifically chose it. A live space always
 enters trash first. Space slugs, phone numbers, domains and hostnames stay held
 while in trash; only an app's owner-scoped slug is freed.
 
+Deleting a space already in the trash changes nothing and answers that it is
+already there, with its `space_restore` call.
+
 ## Undoing mistakes
 
 Every destructive action on yaks.app can be undone, and each tool's own

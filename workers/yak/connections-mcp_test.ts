@@ -118,6 +118,12 @@ test('a person adds an MCP server with its key, chooses its tools, and removes a
   await post({ do: 'mcp-on', server: one.id })
   await post({ do: 'mcp-remove', server: one.id })
   assertEquals((await page()).servers[0].trashed, true)
+  // Removing it again is done: it stays in the trash.
+  assertEquals(
+    await post({ do: 'mcp-remove', server: one.id }),
+    { say: 'Moved to the trash. Restore it from the trash below.', no: false },
+  )
+  assertEquals((await page()).servers[0].trashed, true)
   let drawn = await (await desk({
     space: 'ada',
     apps: [],

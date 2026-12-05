@@ -503,7 +503,7 @@ export let mcpConnect: Row = {
 export let mcpRemove: Row = {
   name: 'mcp_remove',
   destructive: true,
-  idempotent: false,
+  idempotent: true,
   openWorld: false,
   input: {
     type: 'object',

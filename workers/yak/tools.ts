@@ -5078,11 +5078,15 @@ let OURS: Row[] = [
       let no = await refused(space, ctx.env)
       if (no) throw refuse('access', no)
       let forever = args.forever != null && flag(args.forever, 'forever')
+      // Deleting what is already deleted is done: the answer says so, and
+      // how to undo it, so a retry stops here (T-5749).
       if (space.trashed && !forever) {
-        throw refuse(
-          'conflict',
-          `${space.slug} is already in the trash — space_restore(space: '${space.slug}') brings it back`,
-        )
+        return {
+          text: `${space.slug} is already in the trash. ` +
+            `space_restore(space: '${space.slug}') brings it back whole; ` +
+            'only a separate confirmation can erase it from the trash.',
+          space,
+        }
       }
       let d = await doomed(ctx.dir, space)
       forever &&= !!space.trashed
@@ -9636,12 +9640,15 @@ let OURS: Row[] = [
         }
       }
       let held = app && person ? await ctx.dir.appGrants(app, person) : []
+      // Removing someone already gone is done: the answer says so, so a
+      // retry stops here (T-5749).
       if (app) {
         if (!held.length) {
-          throw refuse(
-            'missing',
-            `${email} is not a guest of ${space.slug}/${app.slug}`,
-          )
+          return {
+            text: `${email} is not a guest of ${space.slug}/${app.slug}; ` +
+              'nothing to remove',
+            space,
+          }
         }
         await ctx.dir.apply({
           entities: held.map(({ eid }) => ({ entity: { eid }, tombstone: {} })),
@@ -9653,7 +9660,10 @@ let OURS: Row[] = [
       }
       let had = person && await ctx.dir.member(space, person)
       if (!had) {
-        throw refuse('missing', `${email} is not a member of ${space.slug}`)
+        return {
+          text: `${email} is not a member of ${space.slug}; nothing to remove`,
+          space,
+        }
       }
       await ctx.dir.changeMember(had, null, vouched(who))
       // Nor do the Operators their seat let in (operator-reach.ts, T-708).

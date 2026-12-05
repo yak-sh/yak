@@ -745,15 +745,17 @@ test('an app says who may read it and who may write it', async () => {
     })
     assertEquals(gone.status, 404)
     assertMatch(await gone.text(), /No apps at this address/)
-    await assertRejects(
-      () =>
-        agent.tool('member_remove', {
+    // Taking her out again is done, not a refusal that draws retries.
+    for (let app of ['diary', undefined]) {
+      assertStringIncludes(
+        await agent.tool('member_remove', {
           space: club70,
           email: mayaEmail,
+          app,
         }),
-      Error,
-      `not a member of ${club70}`,
-    )
+        'nothing to remove',
+      )
+    }
 
     // A space is never left with nobody to say who belongs. He is found by
     // the address he signed in with — the row his sign-in wrote.

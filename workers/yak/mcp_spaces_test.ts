@@ -645,12 +645,10 @@ test('an app goes to the trash, and app_restore brings it back', async () => {
       await agent.tool('app_delete', { ...at, forever: true }),
       'is in the trash',
     )
-    // Deleting it again is not a second delete; it says where the app is.
+    // Deleting it again is done, not a second delete; it says where the app
+    // is.
     assertStringIncludes(
-      (await assertRejects(
-        () => agent.tool('app_delete', { space: binlab49, app: kept }),
-        Error,
-      )).message,
+      await agent.tool('app_delete', { space: binlab49, app: kept }),
       'is already in the trash',
     )
     // Ordinary doors see the freed address as missing and write nothing:
@@ -848,13 +846,12 @@ test(
         )).message,
         `${binspace50} is in the trash`,
       )
-      // Asking again is not a second delete; it says where the space is.
+      // Asking again is done, not a second delete; it says where the space
+      // is and how to bring it back.
       assertStringIncludes(
-        (await assertRejects(
-          () => agent.tool('space_delete', { space: binspace50 }),
-          Error,
-        )).message,
-        'is already in the trash',
+        await agent.tool('space_delete', { space: binspace50 }),
+        `${binspace50} is already in the trash. ` +
+          `space_restore(space: '${binspace50}') brings it back`,
       )
       // Every door that writes in it, or names an app of it, says where it
       // is and the way back, its apps' own app_restore included.
