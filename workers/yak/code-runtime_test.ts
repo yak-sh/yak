@@ -1,5 +1,6 @@
 import { equal, test, throws } from '@yaks/testing'
 import {
+  CUT,
   evaluator,
   type Loader,
   type Outbound,
@@ -30,7 +31,7 @@ let fixture = (run: (bridge: Bridge) => Promise<string>) => {
     }),
   }
   return {
-    evaluate: evaluator(loader, (bridge) => bridge),
+    evaluate: evaluator(loader, (bridge) => bridge, { pause: async () => {} }),
     disposed: () => disposed,
   }
 }
@@ -64,6 +65,33 @@ test('evaluator disposes the pending RPC on abort and removes its listener', asy
   reject(new Error('RPC canceled'))
   await throws(() => result, 'execution has ended')
   equal(f.disposed(), 2)
+})
+
+let reset = (flags: Record<string, boolean>) =>
+  Object.assign(
+    new Error('Durable Object reset because its code was updated.'),
+    flags,
+  )
+
+test('evaluator sends again a run the runtime reset before it started', async () => {
+  let runs = 0
+  let f = fixture(() =>
+    ++runs < 3
+      ? Promise.reject(reset({ retryable: true }))
+      : Promise.resolve('done')
+  )
+  equal(await f.evaluate({}, bridge, new AbortController().signal), 'done')
+  equal([runs, f.disposed()], [3, 3])
+})
+
+test('evaluator tells the caller a run a reset cut off may have changed state, and runs it once', async () => {
+  let runs = 0
+  let f = fixture(() => {
+    runs++
+    return Promise.reject(reset({ retryable: true, remote: true }))
+  })
+  await throws(() => f.evaluate({}, bridge, new AbortController().signal), CUT)
+  equal(runs, 1)
 })
 
 test('evaluator refuses an expired invocation before loading code', async () => {

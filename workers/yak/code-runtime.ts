@@ -3,6 +3,12 @@
 // A REPL's cell runs the same Worker as its REPL's facet (repl-object.ts).
 import { ENDED, type Evaluate, HOSTED_LIMITS } from '@yaks/code-mode'
 import type { Caller } from '@yaks/egress'
+import {
+  jittered,
+  moved,
+  retried,
+  untouched,
+} from '@yaks/durable-object/resets'
 import { CallError } from '@yaks/tools/errors'
 import { caught } from './defects.ts'
 import type { ScriptBill, ScriptTrace } from './script-spend.ts'
@@ -88,12 +94,23 @@ export type Hosting = {
   /** hold and charge a billed run's browser time, when it may launch one */
   browse?: <T>(bill: ScriptBill, work: () => Promise<T>) => Promise<T>
   repls?: Repls
+  /** how a resend of a run the runtime never started waits out its pause
+   * (@yaks/durable-object/resets `jittered` by default) */
+  pause?: (ms: number) => Promise<void>
 }
+
+/** What a run hears when the runtime moved the object it ran in while it
+ * ran, as each deploy does to every object: the work is the caller's to run
+ * again, as only the caller can tell what it already changed. */
+export let CUT = 'an update restarted the script while it ran. Tool calls ' +
+  'and requests it made before then may have taken effect: check what ' +
+  'changed, then run what is left in another code_mode call'
+let KEPT = '; the REPL keeps what its earlier cells kept'
 
 export let evaluator = (
   loader: Loader,
   target: (bridge: Bridge) => Bridge,
-  { lend = {}, permit, browse, repls }: Hosting = {},
+  { lend = {}, permit, browse, repls, pause = jittered() }: Hosting = {},
 ): CodeEvaluate =>
 async (modules, bridge, signal, running = {}) => {
   let { bill, repl } = running
@@ -129,10 +146,16 @@ async (modules, bridge, signal, running = {}) => {
         signal.removeEventListener('abort', abort)
       }
     }
-    return browses && bill && browse ? await browse(bill, run) : await run()
+    // A run the runtime says it never started is sent again; one it cut
+    // off after it started may have changed state, so its caller hears so.
+    let send = () => retried(run, true, untouched, pause)
+    return browses && bill && browse ? await browse(bill, send) : await send()
   } catch (error) {
     if (signal.aborted) throw new CallError('expired', ENDED)
     if (error instanceof CallError) throw error
+    if (moved(error)) {
+      throw new CallError('unavailable', CUT + (repl ? KEPT : ''))
+    }
     let message = error instanceof Error ? error.message : String(error)
     if (
       /CPU time|memory limit|exceeded.*limit|subrequest|syntaxerror|syntax error|no such module/i
