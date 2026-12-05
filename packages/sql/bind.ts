@@ -2414,6 +2414,13 @@ let storedAs = (v: Vocab, text: string): Source | undefined => {
 }
 let joining = (ctx: Ctx, comp: string): string =>
   !ctx.spine ? ctx.d.joined?.(comp) ?? ctx.d.table(comp) : ctx.d.table(comp)
+// Whether a join reads `comp`'s rows as `joinsOf` lists them: by its text, or
+// by the stored node that text stands for where the vocabulary renames the
+// component's table (`linked`), as every app store's does.
+let reads = (ctx: Ctx, j: Join, comp: string): boolean => {
+  let text = joining(ctx, comp)
+  return j.src.t == 'raw' ? j.src.sql == text : j.src == storedAs(ctx.v, text)
+}
 let joinsOf = (ctx: Ctx, base = 'entity'): Link[] => [
   ...[...ctx.tables]
     .filter((t) => t != 'entity' && t != base && t != ctx.spine)
@@ -4278,8 +4285,7 @@ let indexedRelation = (
       }
     }
     let drives = (j: Join) =>
-      ctx.shapeCandidates && ctx.present &&
-      j.src.t == 'raw' && j.src.sql == joining(ctx, ctx.present)
+      !!ctx.shapeCandidates && !!ctx.present && reads(ctx, j, ctx.present)
     let alias = ctx.candidates.whole ? 'entity' : '__candidates'
     let ordered = (ctx.shapeCandidates || ctx.ownerPage) &&
       ownerOrder(s.order, ctx)
@@ -4330,16 +4336,28 @@ let indexedRelation = (
           ctx.candidates.params,
         ),
       order: ordered ? [raw(`${q(alias)}."id" ${ordered}`)] : s.order,
-      joins: [
-        ...ctx.candidates.whole ? [] : [{
-          how: 'cross',
-          src: raw(from, [], 'entity'),
-          on: raw(`"__candidates"."id" = ${ctx.d.ownerKey('entity')}`),
-        } as Join],
-        ...(s.joins ?? []).map((j) =>
+      // The shape's required component is read on the candidate's key,
+      // before its entity: its own tests (`.alias.name`) then turn away a
+      // candidate before its entity and grave are read. Read after the entity,
+      // `.alias.name !key&.count` read four or five rows for each of a store's
+      // 33,907 nameless aliases to count the one name (bug 171a9054).
+      joins: ctx.candidates.whole
+        ? (s.joins ?? []).map((j) =>
           drives(j) ? { ...j, how: 'cross' as const } : j
-        ),
-      ],
+        )
+        : [
+          ...(s.joins ?? []).filter(drives).map((j): Join => ({
+            ...j,
+            how: 'cross',
+            on: raw(`${ctx.d.ownerKey(ctx.present!)} = "__candidates"."id"`),
+          })),
+          {
+            how: 'cross',
+            src: raw(from, [], 'entity'),
+            on: raw(`"__candidates"."id" = ${ctx.d.ownerKey('entity')}`),
+          },
+          ...(s.joins ?? []).filter((j) => !drives(j)),
+        ],
     }
   }
   // Where a root's rows are read: its index, or its table.
@@ -4760,9 +4778,7 @@ let roads = (
         // Each selected row came through its root's row, so that join is
         // inner. An outer one after a scoped spine is planned on a tiny
         // graph's statistics as a scan of the root's table per row.
-        how: j.src.t == 'raw' && j.src.sql == joining(ctx, comp)
-          ? 'cross'
-          : j.how,
+        how: reads(ctx, j, comp) ? 'cross' : j.how,
         src: j.src.t == 'raw' ? raw(ownedJoin(ctx, j.src.sql)) : j.src,
       })),
     ],
