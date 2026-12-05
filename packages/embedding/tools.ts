@@ -2,27 +2,22 @@
 import type { Graph } from '@yaks/graph'
 import type { Runs } from '@yaks/graph/tools'
 import { checked } from '@yaks/tools/check'
-import {
-  as,
-  col,
-  fn,
-  select,
-  type Statements,
-  statements,
-  table,
-} from '@yaks/sql'
+import { lit, select, type Statements, statements, table } from '@yaks/sql'
 import { TABLE } from './ddl.ts'
 import { state } from './native.ts'
 import { embedderOf, type Lent, type Options } from './options.ts'
 
 export type { Options }
 
-// When the newest vector was written, or null where there are none.
-let newest = (db: Statements): string | null =>
-  (db.query(select({
-    cols: [as(fn('max', col('at')), 'at')],
+// Whether any vector is stored. It reads one row and none of its columns: a
+// vector's blob spills onto overflow pages, so an aggregate over a column
+// stored after it reads every page of every vector.
+let any = (db: Statements): boolean =>
+  db.query(select({
+    cols: [lit(1)],
     from: table(TABLE),
-  }))[0]?.at as string | null) ?? null
+    limit: lit(1),
+  })).length > 0
 
 /** The implementation behind the tool ./vocab.json declares, over this
  * server's own database connection — which is why this export is a factory. */
@@ -61,8 +56,7 @@ export let runs = (
             '@yaks/embedding/graph is what raises one',
         )
       }
-      let last = newest(db)
-      if (!last) return checked(call.entity.eid, about, [])
+      if (!any(db)) return checked(call.entity.eid, about, [])
       // Where no index serves, a database only this process has open holds its
       // vectors in memory (./held.ts): no search reads them.
       let held = db.ownership == 'exclusive' &&
