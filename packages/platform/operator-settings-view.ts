@@ -226,8 +226,6 @@ let voiceOffer = (view: OperatorView, s: Settings): Offer => ({
   setup: {
     voice: s.voice ?? view.offer.setup.voice,
     pace: s.voice_speed ?? view.offer.setup.pace,
-    model: s.voice_model ?? view.offer.setup.model,
-    backend: s.voice_backend ?? view.offer.setup.backend,
   },
 })
 

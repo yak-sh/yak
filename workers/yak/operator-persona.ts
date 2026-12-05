@@ -29,20 +29,14 @@ import { fill } from '@yaks/yaml'
 import { APP_CULTURE, PERSONA } from './content.ts'
 import type { Space } from './directory.ts'
 import { type Settings, worn } from './operator-settings.ts'
+import type { Settings as PageSettings } from '@yaks/platform/operator-settings'
 import type { Env } from './env.ts'
 import { FREE, LETTERS } from '@yaks/platform/plans'
 import { planPrice } from '@yaks/platform/price'
 import { KERNEL, meta } from './meta.ts'
 import { type Host, hosted, url } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
-import {
-  backendOf,
-  choices,
-  modelOf,
-  paceOf,
-  type Speaking,
-  voiceOf,
-} from './speech.ts'
+import { choices, paceOf, type Speaking, voiceOf } from './speech.ts'
 import { speechFrom } from '@yaks/speech'
 import { BASE } from '@yaks/platform/operator-model'
 import { timePolicy } from '@yaks/platform/local-time'
@@ -107,27 +101,28 @@ let docs = (
     link(from, d.reads ? 'reads' : 'contains', key(d.key), i + 1),
   ])
 
-/** The settings persona `row` holds, its speech worn on its base's
- * (`base`). */
+/** The settings persona `row` holds, its voice and pace worn on its base's
+ * (`base`), and how its calls are answered the base's alone: the platform's
+ * choice, which its admin makes (operator-voice.ts). */
 let settingsOf = (row: Bundle | undefined, base?: Bundle): Settings => {
   let said = speechFrom(row, base)
+  let platform = speechFrom(base)
   return {
     name: ((row?.doc as Comp | undefined)?.title as string) ?? null,
     voice: said.voice ?? null,
     voice_speed: said.pace ?? null,
-    voice_model: said.model ?? null,
-    voice_backend: said.backend ?? null,
+    voice_model: platform.model ?? null,
+    voice_backend: platform.backend ?? null,
     cache_retention: ((row?.cache as Comp | undefined)?.retention as number) ??
       null,
   }
 }
 
 /** The settings a person asked for, each one offered here: a name given,
- * and a voice listed, spoken at a pace, by a way and a model that can speak
- * it. A voice's choices come with the voice. */
+ * and a voice listed, spoken at a pace. A voice's pace comes with the voice.
+ * How a call is answered is the platform's, never a person's. */
 export let checked = (set: Settings): Settings => {
-  let voice = set.voice_speed || set.voice_model || set.voice_backend ||
-      'voice' in set
+  let voice = set.voice_speed || 'voice' in set
     ? voiceOf(String(set.voice ?? '')).id
     : undefined
   return {
@@ -135,12 +130,6 @@ export let checked = (set: Settings): Settings => {
     ...voice ? { voice } : {},
     ...voice && set.voice_speed
       ? { voice_speed: paceOf(set.voice_speed).id }
-      : {},
-    ...voice && set.voice_model
-      ? { voice_model: modelOf(set.voice_model, voice) }
-      : {},
-    ...voice && set.voice_backend
-      ? { voice_backend: backendOf(set.voice_backend).id }
       : {},
   }
 }
@@ -151,22 +140,20 @@ export let checked = (set: Settings): Settings => {
 export let settingsIn = async (
   g: Reads,
   space: Eid,
-): Promise<Omit<Settings, 'cache_retention'>> => {
-  let { cache_retention: _, ...settings } = settingsOf(
+): Promise<PageSettings> => {
+  let { name, voice, voice_speed } = settingsOf(
     (await g.get([personaFor(space)]))[0],
   )
-  return settings
+  return { name, voice, voice_speed }
 }
 
-// What `set` writes on persona `eid`: only the settings it names, null
+// What `set` writes on persona `eid`: only the voice settings it names, null
 // putting one back to its base's or the platform's. A name is never null.
 let stored = (eid: Eid, set: Settings): Bundle => {
   let speech = Object.fromEntries(
     ([
       ['voice', 'voice'],
       ['pace', 'voice_speed'],
-      ['model', 'voice_model'],
-      ['backend', 'voice_backend'],
     ] as const).filter(([, k]) => k in set).map(([p, k]) => [p, set[k]]),
   )
   return {
@@ -185,27 +172,38 @@ let present = (o: Settings): Settings =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v != null))
 
 /**
- * The Operator's settings off its persona in the store `g` reads, with
- * `space` worn in them, and the write that moves a persona from before they
- * were its own words, the one shape after it:
+ * The Operator's settings off its persona in the store `g` reads, worn on
+ * the base persona the directory `dir` reads, with `space` worn in them, and
+ * the write that moves a persona from before they were its own words, the
+ * one shape after it:
  *
  * - one holding the retired `operator{}` (T-151515) has it moved onto its
  *   title, `speech{}` and `cache{}`, and `operator{}` taken off;
  * - one without a home (from before T-151515), or none at all, is given the
- *   directory row's name and the settings the row held then.
+ *   directory row's name and the settings the row held then;
+ * - one holding a model or backend of its own has them taken off: how a call
+ *   is answered is the platform's.
  *
- * A persona with a home and no `operator{}` has moved, and a second read
- * writes nothing.
+ * A persona with a home, no `operator{}` and no model or backend has moved,
+ * and a second read writes nothing.
  */
 export let held = async (
   g: Reads,
+  dir: Reads,
   space: Space,
 ): Promise<{ space: Space; copy: Bundle[] }> => {
   let eid = personaFor(space.eid)
-  let [row] = await g.get([eid])
+  let [[row], [base]] = await Promise.all([g.get([eid]), dir.get([BASE])])
   let home = (row?.persona as { home?: string } | undefined)?.home
+  let own = speechFrom(row)
+  let platforms = own.model || own.backend
+    ? { model: null, backend: null }
+    : undefined
   if (home && !row.operator) {
-    return { space: worn(space, settingsOf(row)), copy: [] }
+    return {
+      space: worn(space, settingsOf(row, base)),
+      copy: platforms ? [{ entity: { eid }, speech: platforms }] : [],
+    }
   }
   let was = present(
     (row?.operator as Settings | undefined) ?? {
@@ -219,19 +217,22 @@ export let held = async (
   let moved = stored(eid, { ...was, name: was.name || space.operator })
   let copy = {
     ...moved,
+    ...platforms ? { speech: { ...moved.speech as Comp, ...platforms } } : {},
     ...row?.operator ? { operator: null } : {},
     persona: { base: BASE, home: space.eid },
   }
-  return { space: worn(space, settingsOf(moved)), copy: [copy] }
+  return { space: worn(space, settingsOf(moved, base)), copy: [copy] }
 }
 
-/** `space` as its Operator's settings say, read off its store's persona and
- * moved there first where it was not (`held`). */
+/** `space` as its Operator's settings say, read off its store's persona,
+ * worn on the base the directory `dir` reads, and moved there first where it
+ * was not (`held`). */
 export let settled = async (
   g: Pick<Graph, 'apply'> & { storage: Reads },
+  dir: Reads,
   space: Space,
 ) => {
-  let { space: now, copy } = await held(g.storage, space)
+  let { space: now, copy } = await held(g.storage, dir, space)
   if (copy.length) await g.apply(copy, { trusted: true })
   return now
 }
@@ -244,21 +245,25 @@ export let settled = async (
  * Operator sets itself. */
 export let setting = async (
   g: Pick<Graph, 'apply'> & { storage: Reads },
+  dir: Reads,
   space: Space,
   by: string,
   set?: Settings,
   copy: (entities: Bundle[]) => Promise<unknown> = () => Promise.resolve(),
 ): Promise<Settings> => {
-  await settled(g, space)
+  await settled(g, dir, space)
   let eid = personaFor(space.eid)
   if (set && Object.keys(set).length) {
     await g.apply([{ ...stored(eid, set), $actor: { by } }], {
       trusted: true,
     })
   }
-  let [row] = await g.storage.get([eid])
+  let [[row], [base]] = await Promise.all([
+    g.storage.get([eid]),
+    dir.get([BASE]),
+  ])
   if (set?.name) await copy(named(row))
-  return settingsOf(row)
+  return settingsOf(row, base)
 }
 
 /** The directory's copy of the Operator's name, as persona `row` holds it:
@@ -282,7 +287,7 @@ export let introduced = (space: Space) =>
  * opened on the turns that ask about them. */
 export let setUp = (space: Space, env?: Speaking) => {
   let eid = short(personaFor(space.eid))
-  return `Your settings are yours to change when the person asks, on your persona ${eid} in your own graph: your name is its doc{title}, and how you speak on a call its speech{voice, pace, model, backend}. Change one with graph_apply, self true and one bundle naming only the properties asked for, such as {"entity":{"eid":"${eid}"},"speech":{"voice":"<id>"}} or {"entity":{"eid":"${eid}"},"doc":{"title":"<name>"}}; null puts a speech property back to the platform's own. A name is up to 40 characters. On a call your next line is said in the voice you set, unless the call says your provider fixes it.${
+  return `Your settings are yours to change when the person asks, on your persona ${eid} in your own graph: your name is its doc{title}, and how you sound on a call its speech{voice, pace}. Change one with graph_apply, self true and one bundle naming only the properties asked for, such as {"entity":{"eid":"${eid}"},"speech":{"voice":"<id>"}} or {"entity":{"eid":"${eid}"},"doc":{"title":"<name>"}}; null puts a speech property back to the platform's own. A name is up to 40 characters. Which model answers your calls is yaks.app's choice, the same for every Operator, and not a setting of yours. On a call your next line is said in the voice you set, unless the call says your provider fixes it.${
     env ? `\n\nThe choices on here, by id:\n${choices(env, space)}` : ''
   }`
 }
@@ -294,11 +299,12 @@ export let setUp = (space: Space, env?: Speaking) => {
  */
 export let spaced = async (
   g: Reads,
+  dir: Reads,
   from: Space,
   env?: Speaking,
 ): Promise<Bundle[]> => {
   let eid = personaFor(from.eid)
-  let { space, copy } = await held(g, from)
+  let { space, copy } = await held(g, dir, from)
   let [old] = await g.get([space.eid])
   let moving = !!old?.persona
   // Earlier Operators wore the space itself as their persona. Move that

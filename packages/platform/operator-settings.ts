@@ -25,14 +25,12 @@ import operatorSettingsJson from './vocab/operator-settings.vocab.json' with {
 /** How a person may choose to be told something away from the page. */
 export type Channel = 'push' | 'text' | 'email' | 'updates'
 
-/** The Operator's settings: its name, and how it speaks on a call, by the
+/** The Operator's settings: its name, and how it sounds on a call, by the
  * ids @yaks/speech offers; null is the platform's own. */
 export type Settings = {
   name?: string | null
   voice?: string | null
   voice_speed?: string | null
-  voice_model?: string | null
-  voice_backend?: string | null
 }
 
 /** How the person is told something away from the page: the way they chose,

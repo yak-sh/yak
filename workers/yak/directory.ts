@@ -247,11 +247,13 @@ export type Space = Metered & {
   voice?: string | null
   // How fast its Operator speaks (speech.ts `PACES`), or none for Normal.
   voice_speed?: string | null
-  // The model that answers its calls (speech.ts `setupOf`), or none for the
+  // The model that answers its calls (speech.ts `setupOf`), the platform's
+  // choice on the base persona (operator-persona.ts), or none for the
   // quickest on here.
   voice_model?: string | null
   // The larger model its talking model hands a hard request to, on the
-  // provider's side (speech.ts `BACKENDS`), or none for its Operator.
+  // provider's side (speech.ts `BACKENDS`), the platform's choice too, or
+  // none for its Operator.
   voice_backend?: string | null
   // How long, in seconds, its Operator's conversations ask the model's
   // provider to keep their cached prefix, or none for the provider's default.

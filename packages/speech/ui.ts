@@ -1,7 +1,8 @@
 // The `@yaks/speech/ui` facet: where a persona's people pick how it speaks
-// on a call (`speech{}`, ./vocab.json), drawn from the kit's parts. What it
-// offers is its host's, which knows the providers it has keys for, and so is
-// where its fields and its samples are sent.
+// on a call (`speech{}`, ./vocab.json), and where the host's admin picks the
+// model that answers every call, drawn from the kit's parts. What each offers
+// is its host's, which knows the providers it has keys for, and so is where
+// its fields and its samples are sent.
 import { createElement as h, type JSX } from 'react'
 import { Button, Card, Check, Form, Icon, More, Rows } from '@yaks/ui/parts'
 // @ts-types="@yaks/ui/lucide"
@@ -11,20 +12,25 @@ import type { Voice } from './mod.ts'
 /** One of a few to pick, in the words a person reads it in. */
 export type Choice = { id: string; name: string; about: string }
 
-/** A voice offered: the ways of answering that speak in it (their models),
- * and what it is like, said beside its name. */
-export type Offered = Voice & { ways: string[]; like?: string }
+/** A voice offered, and what it is like, said beside its name. */
+export type Offered = Voice & { like?: string }
 
 /** How a call may be answered: the model, and what choosing it means. */
 export type Way = { model: string; name: string; about: string }
 
 /** What a voice card offers, each list holding the one picked now (`setup`),
- * by the ids `speech{voice, pace, model, backend}` holds. */
+ * by the ids `speech{voice, pace}` holds. */
 export type Offer = {
-  setup: { voice: string; pace: string; model: string; backend: string }
+  setup: { voice: string; pace: string }
   voices: Offered[]
-  ways: Way[]
   paces: Choice[]
+}
+
+/** What the calls card offers, each list holding the one picked now
+ * (`setup`), by the ids `speech{model, backend}` holds. */
+export type Calls = {
+  setup: { model: string; backend: string }
+  ways: Way[]
   backends: Choice[]
 }
 
@@ -67,12 +73,10 @@ let choices = (
   )
 
 /** Where the people of `name` pick its voice from those offered, each played
- * from `sample(id)`, and, folded under one line, how fast it speaks and how
- * its calls are answered. It posts `voice`, `voice_speed`, `voice_model` and `voice_backend`; each voice
- * names in `data-ways` the ways that speak in it, so its host's script can
- * grey the rest. */
+ * from `sample(id)`, and, folded under one line, how fast it speaks. It posts
+ * `voice` and `voice_speed`. */
 export let VoiceCard = (
-  { name, offer: { setup, voices, ways, paces, backends }, sample }: {
+  { name, offer: { setup, voices, paces }, sample }: {
     name: string
     offer: Offer
     sample: (voice: string) => string
@@ -85,7 +89,7 @@ export let VoiceCard = (
     h(
       'p',
       null,
-      `How ${name} sounds and answers when you call. Play a few voices, pick one, and save.`,
+      `How ${name} sounds when you call. Play a few voices, pick one, and save.`,
     ),
     h(
       Rows,
@@ -98,7 +102,7 @@ export let VoiceCard = (
             'voice',
             v,
             v.id == setup.voice,
-            { 'data-ways': v.ways.join(' ') },
+            {},
             v.like ? ` (like ${v.like})` : '',
           ),
           h(
@@ -117,25 +121,42 @@ export let VoiceCard = (
     h(
       More,
       null,
-      h(More.Summary, null, 'Speed, answers and hard requests'),
+      h(More.Summary, null, 'Speed'),
       h(
         More.Body,
         null,
         choices('voice-speed', 'Speed', 'voice_speed', paces, setup.pace),
-        choices(
-          'voice-answers',
-          'Answers',
-          'voice_model',
-          ways.map((w) => ({ id: w.model, name: w.name, about: w.about })),
-          setup.model,
-        ),
-        choices(
-          'voice-backend',
-          'Hard requests',
-          'voice_backend',
-          backends,
-          setup.backend,
-        ),
       ),
+    ),
+  )
+
+/** Where the host's admin picks how every persona's calls are answered: the
+ * model that answers, and who takes a hard request it hands off. It posts
+ * `voice_model` and `voice_backend`. */
+export let CallsCard = (
+  { offer: { setup, ways, backends } }: { offer: Calls },
+): JSX.Element =>
+  h(
+    Card,
+    null,
+    h(Card.Head, null, h(Card.Title, null, 'Calls')),
+    h(
+      'p',
+      null,
+      'How every Operator answers a call. Each person picks only the voice and its speed.',
+    ),
+    choices(
+      'voice-answers',
+      'Answers',
+      'voice_model',
+      ways.map((w) => ({ id: w.model, name: w.name, about: w.about })),
+      setup.model,
+    ),
+    choices(
+      'voice-backend',
+      'Hard requests',
+      'voice_backend',
+      backends,
+      setup.backend,
     ),
   )

@@ -213,12 +213,12 @@ await legacy.g.apply([
   link(space.eid, 'contains', note, 3),
   { entity: { eid: session }, session: { persona: space.eid } },
 ])
-await legacy.g.apply(await spaced(legacy.g.storage, space))
+await legacy.g.apply(await spaced(legacy.g.storage, bases(env), space))
 let moved = await legacy.g.get([space.eid, personaFor(space.eid), session])
 let holdings = await legacy.g.read(
   line`.contains .edge.from=${personaFor(space.eid)}`,
 )
-let again = await spaced(legacy.g.storage, space)
+let again = await spaced(legacy.g.storage, bases(env), space)
 
 test('separating a space topic from its Operator persona preserves authored text, holdings and sessions once', async () => {
   assertEquals(moved[0].persona, undefined)

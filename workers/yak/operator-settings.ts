@@ -3,9 +3,14 @@ import type { Settings as PageSettings } from '@yaks/platform/operator-settings'
 
 /** The Operator's settings, as its page and its door speak them. Its persona
  * keeps them as its own words: the name is its `doc{title}`, the voice its
- * @yaks/speech `speech{voice, pace, model, backend}`, and the cache its
- * @yaks/model `cache{retention}`; none, the platform's own. */
-export type Settings = PageSettings & { cache_retention?: number | null }
+ * @yaks/speech `speech{voice, pace}`, and the cache its @yaks/model
+ * `cache{retention}`; none, the platform's own. How its calls are answered,
+ * `speech{model, backend}`, is its base persona's alone: the platform's. */
+export type Settings = PageSettings & {
+  voice_model?: string | null
+  voice_backend?: string | null
+  cache_retention?: number | null
+}
 
 /** `space` as its Operator's settings say: theirs where the persona holds
  * them, a setting it does not hold being the platform's own. */
@@ -21,10 +26,8 @@ export let worn = (space: Space, own: Settings): Space => ({
 
 /** The settings `space` wears (`worn`), as its settings page draws them
  * (@yaks/platform/operator-settings). */
-export let wearing = (space: Space) => ({
+export let wearing = (space: Space): PageSettings => ({
   name: space.operator,
   voice: space.voice ?? null,
   voice_speed: space.voice_speed ?? null,
-  voice_model: space.voice_model ?? null,
-  voice_backend: space.voice_backend ?? null,
 })

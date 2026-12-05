@@ -36,7 +36,7 @@ import {
   upgraded,
 } from './operator-calls.ts'
 import { SPACE } from './build-door.ts'
-import { settled } from './operator-persona.ts'
+import { bases, settled } from './operator-persona.ts'
 import { keyed } from './platform-keys.ts'
 
 /** What a minute of a call on a provider's own line costs on the phone
@@ -160,7 +160,7 @@ export let carrying = async (
     return new Response(null, { status: 204 })
   }
   joined.add(ticket.call)
-  space = await settled(operator.store.g, space)
+  space = await settled(operator.store.g, bases(env), space)
   let setup = setupOf(env, space)
   let t = lined(provider)!
   let own = setup.provider == provider && t.models.includes(setup.model)

@@ -30,20 +30,6 @@
             "string",
             "null"
           ]
-        },
-        "voice_model": {
-          "$id": "urn:uuid:bbbb3efb-590f-4284-b47b-ce514a508dc3",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "voice_backend": {
-          "$id": "urn:uuid:2a6df5ff-8548-4720-ad23-1d1c53311993",
-          "type": [
-            "string",
-            "null"
-          ]
         }
       },
       "required": [

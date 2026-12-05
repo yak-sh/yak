@@ -311,6 +311,33 @@
         "bps"
       ]
     },
+    "admin_calls": {
+      "tool": true,
+      "destructive": false,
+      "idempotent": true,
+      "noun": "admin",
+      "verb": "calls",
+      "title": "Read or set how every Operator's calls are answered",
+      "description": "The model that answers every yaks.app Operator's calls, and who takes a hard request it hands off: the platform's choice, the same for every space, beside the voice and pace each space picks for itself. Read it, or set it to a way the admin desk's Calls page lists. The selected account must have the platform role.\n\n  yak admin calls --as admin@bot.yak.sh\n  yak admin calls gpt-live-1.1 --backend operator --as admin@bot.yak.sh",
+      "input": {
+        "model": {
+          "type": "string",
+          "description": "the model that answers, by its id, such as gpt-realtime-2.1-mini or claude-haiku-5-5"
+        },
+        "backend": {
+          "type": "string",
+          "description": "who takes a hard request: operator, or a model on the voice's provider's side, such as gpt-6-luna; the one now where absent"
+        },
+        "as": {
+          "type": "string",
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+        }
+      },
+      "openWorld": true,
+      "positional": [
+        "model"
+      ]
+    },
     "admin_house": {
       "tool": true,
       "destructive": false,

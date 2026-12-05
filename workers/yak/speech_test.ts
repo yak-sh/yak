@@ -11,6 +11,7 @@ import { endpoints } from './endpoints.ts'
 import { budget } from '@yaks/platform/meter'
 import { ELEVENLABS } from '@yaks/speech'
 import {
+  calls,
   modelOf,
   offered,
   sampled,
@@ -382,10 +383,13 @@ test('a few voices are offered, the butler-like first, with the one picked', () 
     offer(undefined, undefined, onlyDeepgram).setup.voice,
     'aura-2-draco-en',
   )
-  let [draco] = offer().voices
-  equal([draco.ways, draco.like], [
-    ['claude-haiku-5-5', 'claude-sonnet-5-5'],
-    'a butler',
+  equal(offer().voices[0].like, 'a butler')
+  // Where the platform picked a talking model, only its voices.
+  equal(names(offer(undefined, 'gpt-realtime-2.1-mini').voices), [
+    'Cedar',
+    'Marin',
+    'Ash',
+    'Coral',
   ])
   // A voice picked before and not offered is still offered, picked.
   let zeus = offer('aura-2-zeus-en')
@@ -397,20 +401,23 @@ test('a few voices are offered, the butler-like first, with the one picked', () 
   ])
 })
 
+// What the admin's calls card offers, given the platform's choice.
+let bothOn = { DEEPGRAM_API_KEY: 'a', OPENAI_VOICE_KEY: 'b' }
+let call = (voice_model?: string, env: object = bothOn) =>
+  calls(env, { voice_model, voice_backend: null })
+
 test('each way of answering is said plainly, the realtime one only where its provider is on', () => {
-  equal(names(offer().ways), [
+  equal(names(call().ways), [
     'Quickest',
     'Conversational',
     'Quick',
     'Thorough',
   ])
-  equal(names(offer(undefined, undefined, onlyDeepgram).ways), [
-    'Quick',
-    'Thorough',
-  ])
-  equal(offer().setup.model, 'gpt-realtime-2.1-mini')
+  equal(names(call(undefined, onlyDeepgram).ways), ['Quick', 'Thorough'])
+  equal(names(call(undefined, onlyDeepgram).backends), ['Your Operator'])
+  equal(call().setup, { model: 'gpt-realtime-2.1-mini', backend: 'operator' })
   equal(offer('aura-2-draco-en').setup.model, 'claude-haiku-5-5')
-  equal(names(offer('cedar', 'gpt-realtime-2.1').ways).at(-1), 'As set before')
+  equal(names(call('gpt-realtime-2.1').ways).at(-1), 'As set before')
 })
 
 test('a few speeds are offered, Normal until another is picked', () => {

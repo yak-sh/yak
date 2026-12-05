@@ -33,6 +33,9 @@ import { Form, Head } from '@yaks/ui/parts'
 // The Letters page lists the outreach trials (@yaks/platform/outreach-trial):
 // what every space's Operator would email its people, one letter a space
 // beside what it was told, never sent.
+// The Calls page is where the admin picks how every Operator's calls are
+// answered (@yaks/speech/ui `CallsCard`): its form posts to a door of its
+// own (speech.ts `callsDoor`), so the desk itself still only reads.
 //
 // Only an owner of the `yak` space sees it, signed in by the platform's
 // session cookie (`staff`); anybody else is told nothing is here, and an
@@ -1165,6 +1168,7 @@ let desk = (
     | 'sessions'
     | 'spending'
     | 'operator-timings'
+    | 'calls'
     | 'support-contracts'
     | 'funnel'
     | 'visits'
@@ -1222,6 +1226,7 @@ let desk = (
       'message-square',
       'Operator timings',
     ),
+    link('calls', `${PATH}/calls`, 'phone', 'Calls'),
     link(
       'support-contracts',
       `${PATH}/support-contracts`,
@@ -2302,6 +2307,7 @@ let NAMED = new Set([
   'support-contracts',
   'spending',
   'operator-timings',
+  'calls',
   'letters',
   'funnel',
   'visits',
@@ -2596,6 +2602,22 @@ export let answer = async (
         503,
       )
     }
+  }
+  if (rest == 'calls') {
+    let { calls, platformCalls } = await import('./speech.ts')
+    let { CallsCard } = await import('@yaks/speech/ui')
+    let offer = calls(await withPlatformKeys(env), await platformCalls(env))
+    return desk(
+      d,
+      'Calls',
+      rest,
+      h(
+        Form,
+        { method: 'post', action: '/api/operator-calls' },
+        h(CallsCard, { offer }),
+        h(Button, { type: 'submit' }, 'Save'),
+      ),
+    )
   }
   if (rest == 'spending') return await spendingPage(d, dir, env, who)
   if (rest == 'visits') {

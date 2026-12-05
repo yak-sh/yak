@@ -89,7 +89,7 @@ import { ownerOf } from './operator-access.ts'
 import { NOTES, receive, requestId } from './operator-channels.ts'
 import { type Look, looks, recentText } from './operator-glance.ts'
 import { settingsAt, SPACE } from './build-door.ts'
-import { settled } from './operator-persona.ts'
+import { bases, settled } from './operator-persona.ts'
 import { keyed } from './platform-keys.ts'
 
 /** The longest a call lasts, in minutes. */
@@ -1692,7 +1692,7 @@ export let answering = async (
 ): Promise<Response> => {
   let seen = space
   env = await keyed(env)
-  space = await settled(operator.store.g, seen)
+  space = await settled(operator.store.g, bases(env), seen)
   let browser = ticket.browser
   let setup = browser ? realtimeSetup(env, space) : setupOf(env, space)
   let speech = setup && speechOf(env, setup.provider)
@@ -1886,7 +1886,7 @@ export let saying = (
 async (text: string, signal?: AbortSignal) => {
   env = await keyed(env)
   let now = setupOf(env, {
-    ...await settled(g, space),
+    ...await settled(g, bases(env), space),
     voice_model: first.model,
   })
   let setup = speechOf(env, now.provider) ? now : first

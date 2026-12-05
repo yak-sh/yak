@@ -255,10 +255,11 @@ export let operatorService = (
         let space = await directoryOf(env.STORE).at(held.space)
         if (!space) throw new Error('Operator space is missing')
         if (path == '/operator/settings') {
-          let { setting } = await import('./operator-persona.ts')
+          let { bases, setting } = await import('./operator-persona.ts')
           return Response.json(
             await setting(
               store.g,
+              bases(env),
               space,
               held.person,
               args.set,

@@ -486,6 +486,31 @@ export let setHouse = (
 ): Promise<House> =>
   said(posted(apex(HOUSE), { space, house: String(house) }, session))
 
+/** How every yaks.app Operator's calls are answered: the model that answers,
+ * and who takes a hard request it hands off (workers/yak/speech.ts
+ * `callsDoor`); none is the quickest on yaks.app and the Operator itself. */
+export type Calls = { voice_model: string | null; voice_backend: string | null }
+
+export let CALLS = '/api/operator-calls'
+
+/** How they are answered now. Only an owner of the `yak` space is answered. */
+export let callsNow = (session: string): Promise<Calls> =>
+  said(sent(apex(CALLS), session))
+
+/** Answer them with `model`, and hand a hard request to `backend`, where
+ * named; else to the one now. */
+export let setCalls = (
+  session: string,
+  model: string,
+  backend?: string,
+): Promise<Calls> =>
+  said(
+    posted(apex(CALLS), {
+      voice_model: model,
+      ...backend ? { voice_backend: backend } : {},
+    }, session),
+  )
+
 /** A space's monthly model and voice budget (workers/yak/budget.ts). */
 export type { SpaceBudget } from '@yaks/platform/budget'
 import type { FreeBudget, SpaceBudget } from '@yaks/platform/budget'

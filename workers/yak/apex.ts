@@ -234,6 +234,12 @@ let atApex = async (req: Request, env: Env, path: string) => {
   // Which spaces sell on the platform's own account (sell.ts `houses`), the
   // same owner's door for the same reason.
   if (path == '/api/house') return sell.houses(req, env)
+  // How every Operator's calls are answered (speech.ts `callsDoor`), the
+  // same owner's door for the same reason.
+  if (path == '/api/operator-calls') {
+    let { callsDoor } = await import('./speech.ts')
+    return callsDoor(req, env)
+  }
   // A space's model budget, set by the same owner (budget.ts, T-137556),
   // before the connector for the same reason as the fee's.
   if (path == '/api/budget') return budget.fetch(req, env)

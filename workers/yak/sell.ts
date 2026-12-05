@@ -1882,7 +1882,7 @@ export let priceAt = async (dir: Directory, file: Response) => {
  * ride along. A CLI sends no `Origin` at all and is unaffected.
  */
 export let fees = async (req: Request, env: Env, scoped = false) => {
-  let at = await owner(req, env, 'the fee is set')
+  let at = await platformOwner(req, env, 'the fee is set')
   if (at instanceof Response) return at
   let { dir, meta, who } = at
   let slug = scoped ? new URL(req.url).searchParams.get('space') : null
@@ -1920,9 +1920,10 @@ export let fees = async (req: Request, env: Env, scoped = false) => {
   return shown(await feeOf(dir, space))
 }
 
-// The platform's own space and the caller, where the caller owns it, which is
-// owning the platform; else the refusal, saying what only an owner does.
-let owner = async (req: Request, env: Env, what: string) => {
+/** The platform's own space and the caller, where the caller owns it, which
+ * is owning the platform; else the refusal, saying what only an owner does:
+ * the gate of every door that sets something for the whole platform. */
+export let platformOwner = async (req: Request, env: Env, what: string) => {
   let dir = dirOf(env)
   let meta = await dir.platform()
   if (!meta) {
@@ -1944,7 +1945,7 @@ let owner = async (req: Request, env: Env, what: string) => {
  * here by accident.
  */
 export let houses = async (req: Request, env: Env) => {
-  let at = await owner(req, env, 'the house is set')
+  let at = await platformOwner(req, env, 'the house is set')
   if (at instanceof Response) return at
   let { dir, who } = at
   let asked = req.method == 'POST'

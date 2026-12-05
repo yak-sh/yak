@@ -904,8 +904,8 @@ The complete list of reserved names:
     sending serves service_checkout service_quote session session_access
     session_input session_result session_resume session_run sessions_ended
     sfu shared shell signed_in signin signin_miss skill sms_consent space
-    space_logo speech_hear spend staged standing_link started starter step
-    step_due step_fire step_run stop stream_item submitted subscribed
+    space_logo speech speech_hear spend staged standing_link started starter
+    step step_due step_fire step_run stop stream_item submitted subscribed
     subscription supersedes supervises support support_contract
     support_contract_billing support_contract_pending support_contract_time
     sweep switched task test text text_post theme told tool tool_refusal

@@ -673,7 +673,7 @@ export class Builder extends Durable {
       )
     }
     if (new URL(request.url).pathname == '/operator/settings') {
-      let { setting } = await import('./operator-persona.ts')
+      let { bases, setting } = await import('./operator-persona.ts')
       let { set } = await request.json() as { set?: Settings }
       let dir = directory({
         fetch: (req: Request) => dirPart.fetch(req, this.#env),
@@ -681,6 +681,7 @@ export class Builder extends Durable {
       return Response.json(
         await setting(
           read.store.g,
+          bases(this.#env),
           space,
           person,
           set,

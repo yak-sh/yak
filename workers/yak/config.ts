@@ -68,6 +68,9 @@ export let directoryConfig: Config = {
     // on offer (shared-skill.ts), and each person's side of a friendship
     // (@yaks/platform/friends).
     ...machine(['person', 'persona', 'skill', 'relationship']),
+    // How every Operator's calls are answered, on that base persona: the
+    // platform's choice (operator-voice.ts).
+    { use: '@yaks/speech', facets: ['vocab'] },
     '@yaks/id',
     ...addressed,
     '@yaks/doc',

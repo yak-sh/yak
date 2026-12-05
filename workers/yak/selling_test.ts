@@ -20,6 +20,8 @@ import { added, asked } from './examples/shop/cart.js'
 import { delivered } from '@yaks/stripe/testing'
 import { paymentDoor } from './payment-doors.ts'
 import * as sell from './sell.ts'
+import { callsDoor, platformCalls } from './speech.ts'
+import { BASE } from '@yaks/platform/operator-model'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { packed } from '@yaks/host/payments'
 import { call, type Ctx } from './tools.ts'
@@ -589,6 +591,48 @@ test('the fee is whole basis points, and never more than the sale', async () => 
   assertEquals((await feeAt(env, setting(cookie, '10000'))).status, 200)
   assertEquals((await feeAt(env, setting(cookie, '0'))).status, 200)
   assertEquals(await sell.feeOf(dir), 0)
+})
+
+// ---- how every Operator's calls are answered -------------------------------
+
+// The same owner's door as the fee's, onto the base persona every Operator
+// wears (speech.ts `callsDoor`).
+let callsAt = (env: Env, init: RequestInit = {}) =>
+  callsDoor(new Request('https://yaks.app/api/operator-calls', init), env)
+let answering = (cookie: string, body: string): RequestInit => ({
+  method: 'POST',
+  headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+  body,
+})
+
+test("how every Operator's calls are answered is an owner's to set, on the base persona", async () => {
+  await using scenario = platform()
+  let { env } = scenario
+  await seeded(env, 'public', scenario.dir)
+  let dir = directory({ fetch: (r: Request) => dirPart.fetch(r, env) })
+  let cookie = await as(ADA)
+  let sonnet = 'voice_model=claude-sonnet-5-5&voice_backend=operator'
+  assertEquals((await callsAt(env, answering(cookie, sonnet))).status, 403)
+  await seated(env, dir)
+  assertEquals(await (await callsAt(env, { headers: { cookie } })).json(), {
+    voice_model: null,
+    voice_backend: null,
+  })
+  assertEquals(await (await callsAt(env, answering(cookie, sonnet))).json(), {
+    voice_model: 'claude-sonnet-5-5',
+    voice_backend: 'operator',
+  })
+  let [base] = await meta(env).query(line`.entity.eid=${BASE}`)
+  assertEquals(base.speech, { model: 'claude-sonnet-5-5', backend: 'operator' })
+  // The base persona is not yet seeded here, so the write makes it.
+  assertEquals((base.created as { by: string }).by, ADA)
+  // A way not on here (OpenAI's key is not) is no way to answer.
+  let live = 'voice_model=gpt-live-1&voice_backend=operator'
+  assertEquals((await callsAt(env, answering(cookie, live))).status, 400)
+  assertEquals(await platformCalls(env), {
+    voice_model: 'claude-sonnet-5-5',
+    voice_backend: 'operator',
+  })
 })
 
 // ---- an account its owner already has (T-2970) ----------------------------

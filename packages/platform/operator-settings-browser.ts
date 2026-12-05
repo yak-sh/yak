@@ -85,33 +85,15 @@ export let drawSettings = (
   let next = root.cloneNode(false) as HTMLElement
   next.append(fragment(root.ownerDocument, operatorSettingsView(view, rows)))
   morph(root, next, KEPT)
-  fit(root)
 }
 
 // What a settings form holding `body` changes of the Operator's settings.
 let settingsFrom = (body: FormData): Settings =>
   Object.fromEntries(
-    ['name', 'voice', 'voice_speed', 'voice_model', 'voice_backend']
+    ['name', 'voice', 'voice_speed']
       .filter((k) => body.has(k))
       .map((k) => [k, String(body.get(k))]),
   )
-
-// The voices the way picked cannot speak, greyed; a voice picked among them
-// gives way to the first that can.
-let fit = (root: HTMLElement) => {
-  let voice = root.querySelector('#voice')
-  if (!voice) return
-  let way = voice.querySelector<HTMLInputElement>('[name=voice_model]:checked')
-    ?.value
-  for (let v of voice.querySelectorAll<HTMLInputElement>('[name=voice]')) {
-    v.disabled = !!way && !v.dataset.ways!.split(' ').includes(way)
-  }
-  let picked = voice.querySelector<HTMLInputElement>('[name=voice]:checked')
-  if (picked?.disabled) {
-    voice.querySelector<HTMLInputElement>('[name=voice]:not(:disabled)')!
-      .checked = true
-  }
-}
 
 /** Keep the Operator settings view `root` drawn from `graph`, and write
  * through it. The answer lets go of it all. */
@@ -262,7 +244,6 @@ export let bindSettings = (
     reveal.setAttribute('aria-expanded', 'true')
     shown[0].querySelector('input')?.focus()
   }
-  let changed = () => fit(root)
   // A draft of a new number brought back shows the fields it was typed in.
   let restored = (e: Event) => {
     if ((e.target as Element).id != 'texts') return
@@ -272,16 +253,12 @@ export let bindSettings = (
     if (reveal && !reveal.hidden && (number?.value || agreed?.checked)) {
       revealed(reveal)
     }
-    fit(root)
   }
   root.addEventListener('click', click)
-  root.addEventListener('change', changed)
   root.addEventListener('save-restored', restored)
   refresh()
-  fit(root)
   return () => {
     root.removeEventListener('click', click)
-    root.removeEventListener('change', changed)
     root.removeEventListener('save-restored', restored)
     playing?.pause()
     for (let stop of off) stop()

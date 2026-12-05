@@ -870,3 +870,28 @@ test("the Visits page counts every space's and app's visits, people first and te
     sql.done()
   }
 })
+
+test("the admin's Calls page picks how every Operator's calls are answered, posting to its own door", async () => {
+  let [req, , at] = asking('/admin/calls', 'root')
+  let { document } = parseHTML(
+    await (await answer(req, env, at, admin))!.text(),
+  )
+  let picked = (name: string) =>
+    [...document.querySelectorAll(`[name=${name}]`)].map((r) => [
+      r.getAttribute('value'),
+      r.hasAttribute('checked'),
+    ])
+  assertEquals(
+    document.querySelector('[aria-current="page"]')?.textContent,
+    'Calls',
+  )
+  assertEquals(
+    document.querySelector('form')?.getAttribute('action'),
+    '/api/operator-calls',
+  )
+  assertEquals(picked('voice_model'), [
+    ['claude-haiku-5-5', true],
+    ['claude-sonnet-5-5', false],
+  ])
+  assertEquals(picked('voice_backend'), [['operator', true]])
+})

@@ -962,8 +962,8 @@ test('a renamed Operator goes by its new name in its chat app, its settings and 
 })
 
 // A Voice card saved through its door, then the settings drawn again.
-let voiced = async (voice: string, voice_model: string, speed = 'brisk') => {
-  let saved = await setting({ voice, voice_model, voice_speed: speed })
+let voiced = async (voice: string, speed = 'brisk') => {
+  let saved = await setting({ voice, voice_speed: speed })
   let { document } = parseHTML(
     await operatorBody(
       { ...p.env, DEEPGRAM_API_KEY: 'a', OPENAI_VOICE_KEY: 'b' } as never,
@@ -975,41 +975,34 @@ let voiced = async (voice: string, voice_model: string, speed = 'brisk') => {
     status: saved.status,
     voice: document.querySelector('#voice [name=voice]:checked')
       ?.getAttribute('value'),
-    model: document.querySelector('#voice [name=voice_model]:checked')
-      ?.getAttribute('value'),
     speed: document.querySelector('#voice [name=voice_speed]:checked')
       ?.getAttribute('value'),
+    models: document.querySelectorAll(
+      '#voice [name=voice_model], #voice [name=voice_backend]',
+    ).length,
   }
 }
-test('the Voice card shows back the voice, speed and model each save picked', async () => {
+test('the Voice card shows back the voice and speed each save picked, and offers no model', async () => {
   for (
-    let [voice, model, speed] of [
-      ['aura-2-pandora-en', 'claude-haiku-5-5', 'relaxed'],
-      ['fable', 'claude-sonnet-5-5', 'normal'],
-      ['cedar', 'claude-haiku-5-5', 'brisk'],
-      ['marin', 'gpt-realtime-2.1-mini', 'normal'],
+    let [voice, speed] of [
+      ['aura-2-pandora-en', 'relaxed'],
+      ['cedar', 'brisk'],
+      ['marin', 'normal'],
     ]
   ) {
-    assertEquals(await voiced(voice, model, speed), {
+    assertEquals(await voiced(voice, speed), {
       status: 200,
       voice,
-      model,
       speed,
+      models: 0,
     })
   }
-  // A voice the talking model cannot speak is refused, and the last save stays.
-  let kept = {
+  // A speed not listed is refused, and the last save stays.
+  assertEquals(await voiced('cedar', 'zippy'), {
+    status: 400,
     voice: 'marin',
-    model: 'gpt-realtime-2.1-mini',
     speed: 'normal',
-  }
-  assertEquals(await voiced('fable', 'gpt-realtime-2.1'), {
-    status: 400,
-    ...kept,
-  })
-  assertEquals(await voiced('marin', 'gpt-realtime-2.1-mini', 'zippy'), {
-    status: 400,
-    ...kept,
+    models: 0,
   })
 })
 

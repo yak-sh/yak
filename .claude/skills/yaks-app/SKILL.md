@@ -658,9 +658,12 @@ A call to the Operator is checked the same way, from a number of our own:
 idle Telnyx number the `checks` account is known by (its person's
 `phone{number}` in `yak/platform`), says each line you give it at its second,
 and writes the call's two-channel recording. The call reaches the `checks`
-Operator, whose `operator{voice, voice_model}` says how it is answered: ask it
-through `operator_chat` to set them for the path you are checking (a Deepgram
-voice, `gpt-realtime-2.1-mini`, `gpt-live-1`) and to put them back. What it said
+Operator. Its voice is its own: ask it through `operator_chat` to set the one
+for the path you are checking (a Deepgram voice for the platform's speech) and
+to put it back. The model that answers is every Operator's, the platform's
+choice: read it with `yak admin calls`, set the one you are checking
+(`gpt-realtime-2.1-mini`, `gpt-live-1`, `claude-haiku-5-5`), and put it back
+at once, as every call on yaks.app takes it meanwhile. What it said
 and heard is in its conversation (`yak admin copy checks`, the `operator_call`
 rows), and @yaks/speech `hear` reads the recording. A talking model's opening is
 checked without a phone by `talk()` against OpenAI with μ-law clips at real

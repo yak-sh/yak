@@ -2926,7 +2926,7 @@ export let operating = (
     // Only a writer's authenticated channels can reach personal accounts.
     let accounts = googleTools(env, here, space)
     accounts.catch(() => {})
-    let persona = await spaced(g.storage, space, env)
+    let persona = await spaced(g.storage, bases(env), space, env)
     if (persona.length) await g.apply(persona, { trusted: true })
     reached('persona', persona)
     let ctx = await context
@@ -3901,7 +3901,7 @@ export let operating = (
     )
     await base()
     await g.apply([
-      ...await spaced(g.storage, space, env),
+      ...await spaced(g.storage, bases(env), space, env),
       { entity: { eid: held.person }, person: {} },
     ], { trusted: true })
     return selected

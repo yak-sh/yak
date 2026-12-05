@@ -38,6 +38,7 @@ import {
   type Browse,
   type BrowseFile,
   budgetNow,
+  callsNow,
   close,
   compNow,
   doomedIn,
@@ -59,6 +60,7 @@ import {
   rpc,
   saidBy,
   setBudget,
+  setCalls,
   setComp,
   setFee,
   setFreeBudget,
@@ -598,6 +600,28 @@ export let runs = (
           }`,
         ),
       ]
+    }),
+
+    // How every yaks.app Operator's calls are answered: read it, or set the
+    // model that answers and who takes a hard request. Answered only to an
+    // owner of `yak`.
+    admin_calls: verb(async (call) => {
+      let a = argsOf(call)
+      let model = word(a, 'model')
+      let backend = word(a, 'backend')
+      if (backend && !model) {
+        throw new CallError('model', 'name the model with its backend')
+      }
+      let at = await acting(a)
+      let now = model
+        ? await setCalls(at.bearer, model, backend ?? undefined)
+        : await callsNow(at.bearer)
+      return [said(
+        call,
+        `${now.voice_model ?? 'the quickest on yaks.app'} · hard requests to ${
+          now.voice_backend ?? 'operator'
+        }`,
+      )]
     }),
 
     // What every yaks.app Operator runs on: read it, or make this graph's

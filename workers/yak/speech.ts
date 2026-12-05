@@ -42,12 +42,15 @@ import {
   type Socket,
   speak,
   SpeechError,
+  speechFrom,
   spoken,
   talkerOf,
   type Voice,
   voices,
 } from '@yaks/speech'
-import type { Offer } from '@yaks/speech/ui'
+import type { Calls, Offer } from '@yaks/speech/ui'
+import { BASE } from '@yaks/platform/operator-model'
+import { ADMIN } from '@yaks/platform/routes'
 import type { Ctx as Connecting } from '@yaks/connections'
 import type { Bundle } from '@yaks/graph'
 import type { Answer } from './apps.ts'
@@ -106,13 +109,13 @@ export let BUTLERS = ['aura-2-draco-en', 'aura-2-pandora-en']
  * platform's speech hears and speaks around. */
 export let CALL_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5']
 
-/** How a call may be answered, in the words the settings page says it to
- * someone who isn't technical: the model, and what choosing it means. */
+/** How a call may be answered, in the words the admin's calls card says it:
+ * the model, and what choosing it means. */
 export type Way = { model: string; name: string; about: string }
 
-// The ways the settings page offers, the quickest first. A model a provider
-// talks with is offered only where that provider is on. The quickest on here
-// is what nobody picked (`setupOf`).
+// The ways the admin's calls card offers, the quickest first. A model a
+// provider talks with is offered only where that provider is on. The quickest
+// on here is what nobody picked (`setupOf`).
 let WAYS: Way[] = [
   {
     model: 'gpt-realtime-2.1-mini',
@@ -139,8 +142,8 @@ let WAYS: Way[] = [
   },
 ]
 
-/** Who a talking model hands a hard request to on a call, in the settings
- * page's words: the Operator itself, through `ask`, or a larger model run on
+/** Who a talking model hands a hard request to on a call, in the admin's
+ * calls card's words: the Operator itself, through `ask`, or a larger model run on
  * the voice's own provider's side, offered the Operator's tools
  * (operator-calls.ts). The Operator is what nobody picked. */
 export type Backend = { id: string; name: string; about: string }
@@ -216,38 +219,109 @@ export let speaks = (model: string, id: string) =>
   )
 
 /** What the settings page offers for `space`'s calls on the providers on
- * here (@yaks/speech's `VoiceCard`): a few voices, each with the ways of
- * answering that speak in it, and the ways to answer, each with the one
- * picked now even where it is not among them, so a save never changes it
- * unasked. */
+ * here (@yaks/speech's `VoiceCard`): a few voices, only those the platform's
+ * way of answering speaks in where it picked one (`calls`), with the one it
+ * speaks in now even where it is not among them, so a save never changes it
+ * unasked, and the paces. */
 export let offered = (
   env: Speaking,
   space: Pick<Space, 'voice' | 'voice_model' | 'voice_speed' | 'voice_backend'>,
 ): Offer & { setup: ReturnType<typeof setupOf> } => {
   let setup = setupOf(env, space)
-  let ways = WAYS.filter((w) => answers(env, w.model))
-  if (!ways.some((w) => w.model == setup.model)) {
-    ways.push({
-      model: setup.model,
-      name: 'As set before',
-      about: 'Kept until you pick one of the others.',
-    })
-  }
-  let on = (v: Voiced) => speechOf(env, v.provider)
   let voices = VOICES.filter((v) =>
-    on(v) && (OFFERED.includes(v.id) || v.id == setup.voice)
+    v.id == setup.voice ||
+    speechOf(env, v.provider) && OFFERED.includes(v.id) &&
+      (!space.voice_model || speaks(space.voice_model, v.id))
   ).toSorted((a, b) =>
     (OFFERED.indexOf(a.id) + 1 || 99) - (OFFERED.indexOf(b.id) + 1 || 99)
   ).map((v) => ({
     ...v,
-    ways: ways.filter((w) => speaks(w.model, v.id)).map((w) => w.model),
     ...BUTLERS.includes(v.id) ? { like: 'a butler' } : {},
   }))
+  return { setup, voices, paces: PACES }
+}
+
+/** What the admin's calls card offers for every Operator's calls on the
+ * providers on here (@yaks/speech's `CallsCard`), given the platform's
+ * choice (`speech{model, backend}` on the base persona): the ways to answer
+ * and who takes a hard request, each with the one picked now even where it
+ * is not among them. */
+export let calls = (
+  env: Speaking,
+  platform: Pick<Space, 'voice_model' | 'voice_backend'>,
+): Calls => {
+  let { model, backend } = setupOf(env, {
+    ...platform,
+    voice: null,
+    voice_speed: null,
+  })
+  let ways = WAYS.filter((w) => answers(env, w.model))
+  if (!ways.some((w) => w.model == model)) {
+    ways.push({
+      model,
+      name: 'As set before',
+      about: 'Kept until you pick one of the others.',
+    })
+  }
   // A larger model on OpenAI's side only where OpenAI is on.
   let backends = BACKENDS.filter((b) =>
     b.id == 'operator' || !!speechOf(env, OPENAI)
   )
-  return { setup, voices, ways, paces: PACES, backends }
+  return { setup: { model, backend }, ways, backends }
+}
+
+/** How every Operator's calls are answered now: the base persona's
+ * `speech{model, backend}` in the directory (operator-persona.ts), none
+ * being the quickest on here and the Operator itself. */
+export let platformCalls = async (
+  env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>,
+): Promise<Pick<Space, 'voice_model' | 'voice_backend'>> => {
+  let { bases } = await import('./operator-persona.ts')
+  let said = speechFrom((await bases(env).get([BASE]))[0])
+  return {
+    voice_model: said.model ?? null,
+    voice_backend: said.backend ?? null,
+  }
+}
+
+/** `GET /api/operator-calls` reads how every Operator's calls are answered,
+ * and `POST` (`voice_model`, `voice_backend`) sets it on the base persona,
+ * as `by` the admin who posted: gated as the fee is, to an owner of the
+ * platform (sell.ts `platformOwner`). The admin desk's Calls page
+ * (admin.ts) posts here, and is sent back there. */
+export let callsDoor = async (req: Request, env: Env): Promise<Response> => {
+  let { platformOwner } = await import('./sell.ts')
+  let at = await platformOwner(req, env, 'calls are set')
+  if (at instanceof Response) return at
+  let now = await platformCalls(env)
+  let refused = (status: number, code: string, message: string) =>
+    Response.json({ error: { code, message } }, { status })
+  if (req.method == 'POST') {
+    let body = await req.formData()
+    let { setup, ways, backends } = calls(await keyed(env), now)
+    let model = String(body.get('voice_model') ?? setup.model)
+    let backend = String(body.get('voice_backend') ?? setup.backend)
+    if (!ways.some((w) => w.model == model)) {
+      return refused(400, 'voice_model', `${model} is not a way listed here`)
+    }
+    if (!backends.some((b) => b.id == backend)) {
+      return refused(400, 'voice_backend', `${backend} is not one listed here`)
+    }
+    let { stamp } = await import('./directory.ts')
+    await stamp(env, {
+      entities: [{ entity: { eid: BASE }, speech: { model, backend } }],
+    }, { actor: { by: at.who.actor ?? at.who.person!, via: at.who.via } })
+    if (req.headers.get('accept')?.includes('text/html')) {
+      return new Response(null, {
+        status: 303,
+        headers: { location: `${ADMIN}/calls` },
+      })
+    }
+    now = { voice_model: model, voice_backend: backend }
+  } else if (req.method != 'GET') {
+    return refused(405, 'method_not_allowed', 'get the calls, or post them')
+  }
+  return Response.json(now)
 }
 
 /** What an Operator may set its call settings to, one line a property of
@@ -257,15 +331,10 @@ export let choices = (
   env: Speaking,
   space: Pick<Space, 'voice' | 'voice_model' | 'voice_speed' | 'voice_backend'>,
 ) => {
-  let { voices, ways, paces, backends } = offered(env, space)
+  let { voices, paces } = offered(env, space)
   let list = (xs: { id: string; name: string }[]) =>
     xs.map((x) => `${x.id} (${x.name})`).join(', ')
-  return [
-    `voice: ${list(voices)}`,
-    `pace: ${list(paces)}`,
-    `model: ${list(ways.map((w) => ({ id: w.model, name: w.name })))}`,
-    `backend: ${list(backends)}`,
-  ].join('\n')
+  return [`voice: ${list(voices)}`, `pace: ${list(paces)}`].join('\n')
 }
 
 /** The voice named `id`, refused when no provider has one by that id. */
