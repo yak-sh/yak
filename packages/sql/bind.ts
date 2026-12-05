@@ -5450,8 +5450,7 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     let named: Pred = { kind: 'pred', path: [unnamed], op: '!', value: null }
     return inOrder({ ...ast, clauses: [named, ...ast.clauses] }, ctx)
   }
-  let sparse = (walked: Frag): Frag => {
-    let ordered = seeking(walked)
+  let sparse = (ordered: Frag): Frag => {
     let presence = indexedPresence(ctx, filters, comp, limit.n)
     if (!presence) return ordered
     let { walk, crowded } = presence
@@ -5479,7 +5478,9 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   // moment newer than the tool's last call: 440 MB off the box's disk for an
   // agent's two newest calls of a tool last called long ago (bug d811e007).
   // A path many rows hold, counted to `TALLIED`, keeps the walk, which fills
-  // its page soon.
+  // its page soon. Only an open walk is replaced: one that ends at a bound,
+  // or a page the few owners make first, reads less than a few thousand
+  // reached rows (bug d6f349d5).
   let sought = flattened(filters).flatMap((c) => {
     let hops = c.kind == 'pred' ? pathSeek(ctx, c) : undefined
     return hops ? [reaching(ctx, hops, c as Pred).owners] : []
@@ -5528,12 +5529,13 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   // owners' road tests first are read whole for less than any walk: two
   // comments under `.created.at>2025-01-01` walked every moment (bug
   // a2106b4d).
-  let stops =
-    flattened(filters).some((c) =>
-      c.kind == 'pred' && !c.not && !c.where &&
-      c.path.join('.') == path.join('.') &&
-      (desc ? ['>', '>='] : ['<', '<=']).includes(opOf(c))
-    ) && !!driven && ctx.crowded?.(driven, limit.n * FEW) !== false
+  let ends = flattened(filters).some((c) =>
+    c.kind == 'pred' && !c.not && !c.where &&
+    c.path.join('.') == path.join('.') &&
+    (desc ? ['>', '>='] : ['<', '<=']).includes(opOf(c))
+  )
+  let stops = ends && !!driven &&
+    ctx.crowded?.(driven, limit.n * FEW) !== false
   if (driven && tested && !stops && ctx.sorts?.(driven, limit.n)) {
     let few = lower(
       {
@@ -5563,7 +5565,8 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     ))
   }
   if (required) {
-    return sparse(render(page({ walk: { comp, index } }, [], limit.n), ctx.v))
+    let walked = render(page({ walk: { comp, index } }, [], limit.n), ctx.v)
+    return sparse(ends ? walked : seeking(walked))
   }
   let holding: Pred = { kind: 'pred', path, op: '!', value: null }
   // Blank, so it holds an empty text too, which the holding half may also read.
@@ -5665,12 +5668,12 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
   )
   let parts = [lead, rest(few ? or(few, full) : full)]
   if (few) parts.push(page({ walk: null }, [], not(few)))
-  return sparse(render(
+  return sparse(seeking(render(
     select({
       from: from({ t: 'compound', op: 'union', parts }),
     }),
     ctx.v,
-  ))
+  )))
 }
 
 // Only rows strictly ahead of the prefix's last value can make a page.
