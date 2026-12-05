@@ -181,6 +181,9 @@ let head = (
   return q
 }
 
+/** How many of a ranked fifo queue's oldest runs its rank orders. */
+export let QUEUE = 200
+
 /** The most attempts a run gets where its declaration does not say: the
  * first, and two more. */
 export let TRIES = 3
@@ -473,6 +476,32 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
   // The declared effects this process can run, by name.
   let handled = (id: string) =>
     ctx.slots().find((s) => s.id == id && s.effect && s.run)
+
+  // A fifo queue's head: the run a worker holds, else the one its handler's
+  // rank puts first, else the oldest. A rank is read at each choice, so a
+  // run ranked above a deferred head goes before it.
+  let foremost = async (g: Access, name: string) => {
+    let rank = handled(name)?.rank
+    if (!rank) return firstPending(g, name)
+    let runs = await g.read(
+      and(
+        eq(`${EFFECT}.handler`, name),
+        eq(`${EFFECT}.state`, 'pending'),
+        order(`${EFFECT}.at`),
+        window(QUEUE),
+      ),
+      { unordered: true },
+    )
+    let now = clock()
+    let held = runs.find((b) =>
+      running.has(b.entity.eid) ||
+      Date.parse(String((b[EFFECT] as Comp).lease_expiry)) > now
+    )
+    if (held || runs.length < 2) return held ?? runs[0]
+    let ranks = await rank(runs, g.outside)
+    let at = (i: number) => ranks[i] ?? Infinity
+    return runs[runs.reduce((best, _, i) => at(i) < at(best) ? i : best, 0)]
+  }
 
   // Whether this process works the pool, and the graph it works it on: until
   // then, what it commits is written down for somebody else.
@@ -847,7 +876,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     let first = new Map(
       await Promise.all(
         [...ordered].map(async (name) =>
-          [name, await firstPending(g, name)] as const
+          [name, await foremost(g, name)] as const
         ),
       ),
     )
@@ -954,7 +983,8 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         if (first.has(name)) {
           drained.add(name)
           let b = first.get(name)
-          // A held, deferred or local run is still the head of this queue.
+          // A held, deferred or local run heads this queue until a run
+          // ranked above it is owed.
           if (b && !running.has(b.entity.eid) && eligible(b[EFFECT] as Comp)) {
             budget--
             await examine(b)
@@ -1315,7 +1345,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         other.push(name)
         continue
       }
-      let head = await firstPending(g, name)
+      let head = await foremost(g, name)
       if (!head || running.has(head.entity.eid)) continue
       let run = head[EFFECT] as Comp
       let due = Date.parse(String(run.next)) || now

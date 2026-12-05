@@ -34,7 +34,8 @@
 // its own calls {@link spawning} from a module of its own.
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
-import type { Handlers } from '@yaks/effects'
+import { type Handlers, type Rank, ranked } from '@yaks/effects'
+import { and, eq, fields, list } from '@yaks/query'
 import { EXIT, PROCESS } from '@yaks/process'
 import {
   detached,
@@ -111,6 +112,29 @@ let comp = (b: Bundle | undefined, name: string) =>
 let one = async (g: Graph, eid: string): Promise<Bundle | undefined> =>
   (await g.get([eid]))[0]
 
+// Queued starts go by their task's priority, lower first: the task is the one
+// whose claim the session holds. A start with no prioritized task goes after.
+let priority: Rank = async (runs, tx) => {
+  let entries = await tx.get(
+    runs.map((b) => String(comp(b, 'effect')?.target)),
+    ['entry'],
+  )
+  let sessionOf = new Map(
+    entries.map((b) => [b.entity.eid, String(comp(b, 'entry')?.session)]),
+  )
+  let tasks = await tx.read(and(
+    eq('claim.session', list(...new Set(sessionOf.values()))),
+    fields('claim.session', 'filed.priority'),
+  ))
+  let ranks = new Map(
+    tasks.map((b) => [comp(b, 'claim')?.session, comp(b, 'filed')?.priority]),
+  )
+  return runs.map((b) => {
+    let rank = ranks.get(sessionOf.get(String(comp(b, 'effect')?.target)))
+    return typeof rank == 'number' ? rank : undefined
+  })
+}
+
 /**
  * The same handlers, with providers of your own added.
  *
@@ -150,7 +174,7 @@ export let spawning =
       // effect run again after its worker died finishes what it began.
       // A start the machine has no room for waits in the pool, pending, and
       // asks again (T-1463): the fleet slows down rather than falling over.
-      spawn_start: async (e, _tx, _write, attempt) => {
+      spawn_start: ranked(async (e, _tx, _write, attempt) => {
         let entry = await one(host.graph, e.entity.eid)
         if (!requestOf(entry)) return
         let session = String(comp(entry, 'entry')?.session ?? '')
@@ -174,7 +198,7 @@ export let spawning =
             return false
           }),
         )
-      },
+      }, priority),
       // Kill. A `stop` on an entry only marks the end of a transcript; only
       // a `stop` on the entity that is running a process means kill it.
       spawn_stop: async (e) => {

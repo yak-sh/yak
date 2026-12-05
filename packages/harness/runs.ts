@@ -38,7 +38,6 @@ import {
   sub,
 } from '@yaks/query'
 import { ask, askedOf, handoffOf, newestOf, usingOf } from '@yaks/session'
-import { firstPending } from '@yaks/effects'
 import { human } from '@yaks/id'
 import { changes } from '@yaks/session/wait'
 import { begin, seed, through } from './agent.ts'
@@ -238,8 +237,12 @@ let waitingStarts = async (graph: Graph, page: Bundle[]): Promise<string> => {
     (b.session as Comp).status != 'running'
   )
   if (!waiting.length || !graph.vocab.prop('effect', 'waiting')) return ''
-  let first = await firstPending(graph, 'spawn_start')
-  let reason = (first?.effect as Comp | undefined)?.waiting
+  // The queue's head is the one that last asked for room: the start it last
+  // deferred says why, whichever task's priority put it first.
+  let [head] = await graph.read(
+    line`.effect.handler=spawn_start .effect.state=pending .effect.waiting .order=-effect.next .limit=1`,
+  )
+  let reason = (head?.effect as Comp | undefined)?.waiting
   if (typeof reason != 'string') return ''
   let runs = await graph.read(and(
     eq('effect.handler', 'spawn_start'),

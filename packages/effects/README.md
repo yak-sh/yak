@@ -542,7 +542,11 @@ claim and slot, and spends no retry attempt. An optional reason is recorded in
 
 A commit-triggered effect can declare `fifo: true` to run one request at a time
 in `effect.at` order. A running or deferred head keeps its place across workers.
-Other effect handlers continue to run while it waits.
+Other effect handlers continue to run while it waits. A handler made with
+`ranked(run, rank)` orders its queue instead: `rank` gives each pending run a
+number, read whenever the head is chosen, and the lowest goes first, the oldest
+among equals. A deferred head gives way to a run ranked above it; a running one
+never does.
 
 The complete waiting and retry lifecycle is covered by the
 [deferral tests](./defer_test.ts).

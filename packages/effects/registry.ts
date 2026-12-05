@@ -119,8 +119,29 @@ export type Handler = (
   attempt?: Attempt,
 ) => unknown
 
+/** Where a `fifo` effect's pending runs stand in its queue: a number for each
+ * run, read whenever the queue's head is chosen. The lowest goes first; runs
+ * ranked alike, or not at all, go oldest first. */
+export type Rank = (
+  runs: Bundle[],
+  tx: ReadTx,
+) => Promise<(number | undefined)[]>
+
 /** The code for declared effects, by the name each is declared under. */
 export type Handlers = Record<string, Handler>
+
+/**
+ * A `fifo` effect's handler that orders its queue by `rank`.
+ *
+ * ```ts ignore
+ * fx.handle({ start: ranked(starting, (runs) => urgency(runs)) })
+ * ```
+ */
+export let ranked = (run: Handler, rank: Rank): Handler & { rank: Rank } =>
+  Object.assign(run, { rank })
+
+let rankOf = (run: Handler): Rank | undefined =>
+  'rank' in run && typeof run.rank == 'function' ? run.rank as Rank : undefined
 
 /** One registration: the component it watches, what has to happen to it, and
  * what runs. A declared effect with several triggers is several slots under
@@ -155,6 +176,8 @@ export type Slot = Policy & {
   eligible?: (eid: Eid, tx: ReadTx) => boolean | Promise<boolean>
   /** the code: always for an observer, once handled for an effect */
   run?: Handler
+  /** what orders a `fifo` effect's queue, when its code is {@link ranked} */
+  rank?: Rank
 }
 
 /** A handler or registry failure, for a {@link Report}. */
@@ -1121,7 +1144,8 @@ export let effects = (vocab: Vocab, opts: Opts = {}): Effects => {
       for (let [id, run] of Object.entries(handlers)) {
         let mine = slots.filter((s) => s.effect && s.id == id)
         if (!mine.length) throw new Error(`no effect is declared as ${id}`)
-        if (!disabled.has(id)) { for (let s of mine) s.run = run }
+        if (disabled.has(id)) continue
+        for (let s of mine) Object.assign(s, { run, rank: rankOf(run) })
       }
       return fx
     },

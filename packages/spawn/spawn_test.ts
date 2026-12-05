@@ -19,7 +19,7 @@ import {
   processes,
   selfEid,
 } from '@yaks/process'
-import { spawning } from './effects.ts'
+import { spawning, WAIT } from './effects.ts'
 import { adopting } from './service.ts'
 import {
   asked as jobOf,
@@ -699,6 +699,64 @@ test('managed starts wait for room and launch in request order', async () => {
     }
     assertEquals(starts, ['S1', 'S2', 'S3'])
     assertEquals(await owing(), [])
+  } finally {
+    Deno.removeSync(where, { recursive: true })
+  }
+})
+
+test('queued starts go by their task priority, then request order', async () => {
+  let where = dir()
+  let vocab = loadVocab([...host.docs, effectDoc], [edgeKeywords])
+  let time = clock()
+  let fx = effects(vocab, { clock: time })
+  let g = graph({
+    storage: ram(vocab),
+    vocab,
+    plugins: [sessions(), processes(), fx],
+  })
+  let roomy = false
+  let starts: string[] = []
+  fx.handle(
+    spawning({
+      adapters: { fake },
+      cwd: where,
+      dir: where,
+      clock: time,
+      admit: () => Promise.resolve(roomy),
+      launch: (g, spec, opts) => {
+        starts.push(String(opts?.eid))
+        return launched(g, spec, opts)
+      },
+    })({ graph: g, stopping: AbortSignal.abort() }),
+  )
+  let pass = () => fx.work(g, undefined, 1)
+  // A session, its request, and the task it claims at a priority, if any.
+  let queue = async (session: string, priority?: number) => {
+    await time.advance(1)
+    await g.apply([
+      OFFERED,
+      ...asking(session, `${session}-entry`, 'work'),
+      ...priority == null ? [] : [{
+        entity: { eid: `${session}-task` },
+        task: {},
+        filed: { priority },
+        claim: { session },
+      }],
+    ])
+  }
+  try {
+    await queue('routine', 3)
+    await pass()
+    assertEquals(starts, [])
+    await queue('untasked')
+    await queue('later', 3)
+    await queue('urgent', 1)
+    roomy = true
+    await pass()
+    assertEquals(starts, ['urgent'])
+    await time.advance(WAIT)
+    for (let i = 0; i < 3; i++) await pass()
+    assertEquals(starts, ['urgent', 'routine', 'later', 'untasked'])
   } finally {
     Deno.removeSync(where, { recursive: true })
   }

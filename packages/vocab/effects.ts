@@ -63,7 +63,8 @@ export type EffectDecl = {
   tries?: number
   /** `false` where running it twice is not the same as running it once */
   idempotent?: boolean
-  /** For commit-triggered effects, work only the oldest pending run. */
+  /** For commit-triggered effects, work only the oldest pending run, or the
+   * one its handler's rank puts first (@yaks/effects `ranked`). */
   fifo?: boolean
   /** what it does, in one line */
   description?: string

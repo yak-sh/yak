@@ -18,7 +18,7 @@ import { CallError } from '@yaks/tools/errors'
 import { toolsIn } from '@yaks/vocab/tools'
 import { effectsIn } from '@yaks/vocab'
 import type { VocabDoc } from '@yaks/vocab'
-import type { Effects, Handlers } from '@yaks/effects'
+import type { Effects, Handlers, Rank } from '@yaks/effects'
 import {
   answering as operationHandler,
   type Operation,
@@ -697,9 +697,18 @@ export let assemble = (
                 attempt,
               )
             }
+            // A queue's rank reads the plugin's own names, as its code does.
+            let own = (run as { rank?: Rank }).rank
+            let rank: Rank | undefined = own && ((runs, tx) => {
+              let local = host.graph.in({ label: plugin }).vocab
+              return own(
+                namesBetween(g!.vocab, local).read(runs),
+                transactionIn(tx, g!.vocab, local),
+              )
+            })
             // The concrete host uses annotations such as maintenance to
             // distinguish housekeeping from app activity.
-            code[name] = Object.assign(bound, run)
+            code[name] = Object.assign(bound, run, rank ? { rank } : {})
           }
         }
         let operations = new Set(
