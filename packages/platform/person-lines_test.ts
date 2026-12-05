@@ -45,6 +45,19 @@ test('a release that closes a draft refreshes its app and space listings', () =>
   ])
 })
 
+test('the commit a release is made of refreshes only its app and space listings', () => {
+  let change = personChanges([
+    { entity: { eid: 'this' }, app: { commit: 'c0ffee', git_slug: 'this' } },
+  ])
+  equal(change.scopedApps, ['this'])
+  equal(lines.filter((line) => change.affects(line, new Set(['one']))), [
+    sideApps('one'),
+    spaceApps('one'),
+    connectionsMoved('one'),
+    appDrafted('this'),
+  ])
+})
+
 test('a deletion alongside a release still refreshes other views', () => {
   let change = personChanges([
     { entity: { eid: 'this' }, app: { version: 2 } },

@@ -150,11 +150,14 @@ let DIRECTORY_VIEWS = [
 ]
 
 // These fields move a release or its draft without changing which apps a
-// person can reach. Only the app's draft and the listings of its own space
-// draw the release. A rename, move or access change still reaches the other
-// directory views that depend on the app.
+// person can reach, the commit it is made of (versions.ts `gitApp`) among
+// them. Only the app's draft and the listings of its own space draw the
+// release. A rename, move or access change still reaches the other directory
+// views that depend on the app.
 let RELEASE = new Set([
   'version',
+  'commit',
+  'git_slug',
   'source',
   'declaration',
   'script',
