@@ -1477,6 +1477,18 @@ let aimed = (ctx: Ctx, c: Pred): Hop[] | undefined => {
 // lookup per row that no index can drive, and a broad clause beside it (an
 // absence test's archetype list) reads every row it admits.
 let sought = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
+  let { set, owners } = reaching(ctx, hops, p)
+  let [root] = hops
+  if (sifted(ctx, hops)) return among(raw(ctx.d.ownerKey('entity')), owners)
+  return and(
+    cond(ctx.d.presence(root.comp)),
+    among(raw(refKey(ctx, root.comp, root.prop)), set),
+  )
+}
+
+// A seekable path read from its far end: `set`, the entities its root
+// reference may name, and `owners`, the root's rows that name one of them.
+let reaching = (ctx: Ctx, hops: Hop[], p: Pred) => {
   let at = (i: number) => `__s${i}`
   let rows = (i: number, where: Cond): Query =>
     select({
@@ -1489,15 +1501,7 @@ let sought = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
   for (let i = n - 1; i > 0; i--) {
     set = rows(i, among(col(field(hops[i].prop), at(i)), set))
   }
-  let [root] = hops
-  if (sifted(ctx, hops)) {
-    let owners = rows(0, among(col(field(root.prop), at(0)), set))
-    return among(raw(ctx.d.ownerKey('entity')), owners)
-  }
-  return and(
-    cond(ctx.d.presence(root.comp)),
-    among(raw(refKey(ctx, root.comp, root.prop)), set),
-  )
+  return { set, owners: rows(0, among(col(field(hops[0].prop), at(0)), set)) }
 }
 
 // The test a seekable path's leaf row passes: its property holds the value.
@@ -3806,7 +3810,14 @@ let indexedRelation = (
     }
   }
   let root:
-    | { comp: string; index?: string; pred?: Pred; n?: number }
+    | {
+      comp: string
+      index?: string
+      pred?: Pred
+      n?: number
+      /** the seekable path that drives, read from its far end (`sought`) */
+      seek?: { hops: Hop[]; pred: Pred }
+    }
     | undefined = ctx.walk ?? undefined
   if (!root && !ctx.spine && !claims(ctx, 'pred') && ctx.d.indexed) {
     let scalar = flattened(clauses).some((c) =>
@@ -3857,7 +3868,13 @@ let indexedRelation = (
           !readsStored(ctx.d, ctx.v, comp)
       ) continue
       if ((choice?.n ?? 0) > (root?.n ?? -1)) {
-        root = { comp, index, pred: hops ? undefined : c, n: choice?.n }
+        root = {
+          comp,
+          index,
+          pred: hops ? undefined : c,
+          n: choice?.n,
+          seek: hops && { hops, pred: c },
+        }
       }
     }
   }
@@ -4177,8 +4194,15 @@ let indexedRelation = (
     // A required component with an equality of its own seeks its rows by it
     // however many rows it holds, so its census measures nothing: the rows
     // that equality holds are probed instead, a bounded prefix of its index.
+    //
+    // A seek is no equality's few: `.deploy .created.by.person` seeks every
+    // row its people ever created, 296,187 of them on the platform's store to
+    // answer 1,979 releases. Many required rows send it down neither road
+    // unmeasured: it drives while it reaches no more rows than they number,
+    // and they drive otherwise, so either reads at most twice the smaller.
+    let seek = ranged || own ? undefined : root.seek
     let many = ranged || own ? undefined : ctx.crowded?.(present, cap)
-    if (many != null) {
+    if (many === false || many && !seek) {
       return many ? indexed : owning()
     }
     let dense: Cond = own && !ranged
@@ -4218,6 +4242,15 @@ let indexedRelation = (
         cols: [lit(1)],
         from: raw(src),
         where: range,
+        limit: lit(1),
+        offset: sub(headcount(ctx, present, stored)),
+      })))
+    }
+    if (seek) {
+      let reached = render(reaching(ctx, seek.hops, seek.pred).owners, ctx.v)
+      dense = not(exists(select({
+        cols: [lit(1)],
+        from: raw(`(${reached.sql}) as "__reached"`, reached.params),
         limit: lit(1),
         offset: sub(headcount(ctx, present, stored)),
       })))
