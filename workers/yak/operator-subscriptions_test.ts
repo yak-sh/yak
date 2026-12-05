@@ -256,6 +256,23 @@ await store.g.apply([{
 await heard(store, true, Date.now() - SOON)
 await service.drain()
 let [tasked] = await firedFor(byTasks)
+// A subscription's firing may end that subscription, and no other.
+let firing = async (sub: { entity: { eid: string } }, words: string) => {
+  await receive(store, {
+    space: eid,
+    person,
+    channel: 'subscription',
+    about: sub.entity.eid,
+  }, words)
+  await service.drain()
+  return results.at(-1)!
+}
+let otherRefused = await firing(byTasks, `Cancel ${short(byQuery.entity.eid)}`)
+let ownEnded = await firing(byTasks, `Cancel ${short(byTasks.entity.eid)}`)
+let [byTasksGone, byQueryKept] = await store.g.get([
+  byTasks.entity.eid,
+  byQuery.entity.eid,
+])
 await ask('Watch my apps')
 let appsRefused = results.at(-1)!
 await ask('Watch a branch')
@@ -412,10 +429,15 @@ test('a subscription turn reads its space schema and explains unavailable tools'
     refused,
     'Use app_list for the released address and graph_query',
   )
-  assertStringIncludes(refused, 'subscription_cancel is not held in this turn')
-  assertStringIncludes(
-    refused,
-    'Use subscription_list to find the subscription',
+  assertEquals(refused.includes('subscription_cancel is not held'), false)
+})
+
+test("a subscription's firing cancels that subscription, and no other", () => {
+  assertStringIncludes(otherRefused, 'can cancel only subscription')
+  assertStringIncludes(ownEnded, 'cancelled')
+  assertEquals(
+    [!byTasksGone || !!byTasksGone.tombstone, !!byQueryKept?.watch],
+    [true, true],
   )
 })
 

@@ -292,6 +292,10 @@ export let subscriptionTools = (
   store: Store,
   watching: Watching,
   holding: (name: string) => Tool | undefined,
+  // The subscription whose firing started this turn, the only one its
+  // subscription_cancel ends: its words may say to stop once it has told
+  // them, and a turn steered by the rows it read can end no other.
+  firing?: string,
 ): Tool[] => [
   {
     name: 'subscription_set',
@@ -389,7 +393,7 @@ export let subscriptionTools = (
       done: 'Stopped a watch for changes',
     },
     description:
-      'Cancel a subscription of the person you work for by its id from subscription_set or subscription_list. Available on the subscription owner’s own request or in a turn fixing a break. Use subscription_list in turns triggered by a subscription, an app page, or another person’s thread.',
+      'Cancel a subscription of the person you work for by its id from subscription_set or subscription_list. Available on the subscription owner’s own request, in a turn fixing a break, and in a turn a subscription’s firing started for that subscription alone. Use subscription_list in turns triggered by an app page or another person’s thread.',
     parameters: {
       type: 'object',
       properties: {
@@ -406,6 +410,14 @@ export let subscriptionTools = (
       let row = await theirs(store.g, person, id)
       if (!row?.watch) {
         throw refuse('missing', `There is no subscription ${id} to cancel.`)
+      }
+      if (firing && row.entity.eid != firing) {
+        throw refuse(
+          'access',
+          `This turn can cancel only subscription ${
+            short(firing)
+          }, whose firing started it. Ask the person to cancel ${id} in their chat.`,
+        )
       }
       await cancel(store.g, person, id, { trusted: true })
       return JSON.stringify({ cancelled: short(row.entity.eid) })

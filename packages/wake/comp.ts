@@ -102,6 +102,9 @@ export type Watch = {
   changes?: string | null
   /** keep successful changes as activity without waking a conversation */
   record_only?: boolean | null
+  /** why its reader refused the query at the last look, until a look reads
+   * it again */
+  refused?: string | null
 }
 
 /** The component recording one firing that did work. */

@@ -128,3 +128,27 @@ test('a look refused for its own sake fires once with why, and an outage stays d
     iso(T0),
   ])
 })
+
+test('a look refused again for the same reason fires nothing, however often a commit stirs it', async () => {
+  let h = woken(store())
+  await h.apply([{
+    entity: { eid: 'w' },
+    wake: {},
+    watch: { query: '.in=a/b' },
+  }])
+  // Each step: whether the app answers, then a stir and the look after it.
+  let fired: boolean[] = []
+  let t = T0
+  for (let there of [false, false, false, true, true, false]) {
+    await stir(h, t)
+    t += SOON
+    let ticked = await tick(h, t, {
+      watching: () => {
+        if (!there) throw new CallError('missing', 'no app a/b')
+        return [{ entity: { eid: 'p' } }]
+      },
+    })
+    fired.push(ticked.fired.length == 1)
+  }
+  equal(fired, [true, false, false, true, false, true])
+})

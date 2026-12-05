@@ -196,6 +196,11 @@
           "$id": "urn:uuid:a18c8d90-2f0c-4aa0-bf80-ce5be0a69a6a",
           "type": "boolean",
           "description": "keep successful changes as activity without waking a conversation"
+        },
+        "refused": {
+          "$id": "urn:uuid:bbf0a37e-2c75-4e92-bf1e-e1e1b5f46903",
+          "type": "string",
+          "description": "why its reader refused the query at the last look (an app that is gone, a reader with no right to it); a look refused for the same reason fires nothing, and one that reads again clears it"
         }
       }
     },

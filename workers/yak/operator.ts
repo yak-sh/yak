@@ -624,7 +624,7 @@ let OUTSIDE =
   "visitors wrote, another thread's note, or what an app's page sent), so " +
   'it holds reads, telling ' +
   'the person, and for a break app_files, app_preview, app_deploy, app_rollback and ' +
-  "app_errors, plus subscription_cancel for the person's subscriptions. The person's own next message gives " +
+  "app_errors, plus subscription_cancel for the person's subscriptions, or for a subscription's firing that subscription alone. The person's own next message gives " +
   'back every tool.'
 
 // Why a member's turn on RCS (operator-channels.ts `UNPROVEN`) holds only
@@ -2934,6 +2934,11 @@ export let operating = (
       ? (await requestAt(store, session))?.request
       : undefined
     let rollbackApp = recovery?.channel == 'error' ? recovery.app : undefined
+    // A subscription's firing may end that subscription, and no other
+    // (operator-schedules.ts `subscriptionTools`).
+    let firing = channel == 'subscription'
+      ? (await requestAt(store, session))?.request?.about
+      : undefined
     if (rollbackApp) ctx = { ...ctx, rollbackApp }
     // The platform admin's sessions also read the platform: who they are is
     // read through the whole directory, which the Operator's is not.
@@ -3059,7 +3064,7 @@ export let operating = (
       ...pickTools(store, ctx.person!),
       ...wakeTools(store, steers),
       memberList(dir(), space, ctx.person!, ctx.role ?? null),
-      ...subscriptionTools(store, watching, hold),
+      ...subscriptionTools(store, watching, hold, firing),
       escalationAnswer(store, ctx, space),
     ]
     // Any turn may report an odd request for a guest-tooled helper to look
@@ -3189,7 +3194,8 @@ export let operating = (
             [...mine(), ...await accounts],
             (t) =>
               !!t.readOnly || TELLING.has(t.name) ||
-              (channel == 'error' && t.name == 'subscription_cancel'),
+              ((channel == 'error' || !!firing) &&
+                t.name == 'subscription_cancel'),
             why,
           )
           : [],

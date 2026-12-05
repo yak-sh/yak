@@ -1151,7 +1151,7 @@ let BY: Record<
   subscription: (_, __, sub) =>
     `Your subscription ${
       sub ? short(sub.entity.eid) : '(gone)'
-    } saw its rows change. These are the words you set it with, then what changed, and what you answer stays in this chat: when they should hear of it, tell them with notification_send: `,
+    } saw its rows change, or could no longer read them. These are the words you set it with, then what changed, and what you answer stays in this chat: when they should hear of it, tell them with notification_send. When its words say to stop, or what it watches is gone for good, end it with subscription_cancel: `,
   escalated: (request, id, reply) => {
     let who = request.address ?? 'the writer'
     let said = request.answer
