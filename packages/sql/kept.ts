@@ -50,6 +50,7 @@ import {
   type Census,
   type Counts,
   crowded,
+  filed,
   type Heard,
   type Prepared,
   prepared,
@@ -226,24 +227,26 @@ let alike = (a?: readonly number[], b?: readonly number[]) =>
   a === b || !!a && !!b && a.length == b.length && a.every((x, i) => x === b[i])
 
 // Whether the catalog and the census still answer every question as they did.
-let stands = (asked: Asked[], opts: BindOpts): boolean =>
-  asked.every((a) =>
+let stands = (asked: Asked[], opts: BindOpts): boolean => {
+  let census = filed(opts.census, opts.absent)
+  return asked.every((a) =>
     'walks' in a
-      ? walks(opts.census, a.walks, a.page) === a.answer
+      ? walks(census, a.walks, a.page) === a.answer
       : 'sorts' in a
-      ? sorts(opts.census, a.sorts, a.page) === a.answer
+      ? sorts(census, a.sorts, a.page) === a.answer
       : 'crowded' in a
-      ? crowded(opts.census, a.crowded, a.n) === a.answer
+      ? crowded(census, a.crowded, a.n) === a.answer
       : 'numbered' in a
-      ? opts.census?.numbered?.(a.numbered) === a.answer
+      ? census?.numbered?.(a.numbered) === a.answer
       : 'rarest' in a
-      ? rarest(opts.census, a.rarest) === a.answer
+      ? rarest(census, a.rarest) === a.answer
       : 'counts' in a
-      ? tablesOf(opts.census?.counts?.()) === a.counts
+      ? tablesOf(census?.counts?.()) === a.counts
       : 'presence' in a
       ? !!opts.archetypes && alike(opts.archetypes(a.presence), a.ids)
       : opts.archetypes?.held === a.held
   )
+}
 
 // The tables a census's counts name, as one comparable answer.
 let tablesOf = (c: Counts | undefined) => c && `${c.population} ${c.membership}`
@@ -654,7 +657,7 @@ let proven = (
           {
             archetypes: recorded(opts.archetypes, asked),
             extend: watched(opts.extend, false),
-            ...choosing(opts.census, asked),
+            ...choosing(filed(opts.census, opts.absent), asked),
           },
         ).lower(),
         vocab,
@@ -792,7 +795,7 @@ let kept = (
       begin(ast, opts, {
         archetypes: recorded(opts.archetypes, asked),
         extend: watched(opts.extend, true),
-        ...choosing(opts.census, asked),
+        ...choosing(filed(opts.census, opts.absent), asked),
       }),
   )
   let lowered = () => within(touched, () => render(p.lower(), vocab))

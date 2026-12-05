@@ -15,6 +15,7 @@ export {
   type Census,
   type Counts,
   crowded,
+  filed,
   type Numbered,
   type Rarest,
   rarest,

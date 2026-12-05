@@ -94,3 +94,19 @@ test('an Operator with no ask pending reads its pending asks in a few rows', () 
 test('an Operator reads the ask it has pending', async () => {
   equal((await store(400, true)).eids, ['e9'])
 })
+
+test('a store that never held a pending ask reads none, its table never looked into', async () => {
+  let s = storage(stepping().driver, vocab)
+  s.install()
+  let g = graph({ storage: s, vocab, plugins: [archetypes()] })
+  await g.apply([
+    { entity: { eid: 'ada' }, person: {} },
+    { entity: { eid: 'op' }, session: {}, operator_session: { person: 'ada' } },
+    ...Array.from({ length: 80 }, (_, i) => ({
+      entity: { eid: `e${i}` },
+      entry: { session: 'op', seq: i + 1 },
+      ask: {},
+    })),
+  ])
+  equal(await g.read(q, { visibility }), [])
+})

@@ -132,12 +132,19 @@ test('classified gathers select only present tables and only their owners', () =
   asked = []
   s.rows('.doc .marker')
   // Mandatory presence drives its component, without catalog discovery: the
-  // census only looks whether the file counts populations, to drive the
-  // rarest, and this one does not.
-  assertEquals(asked.map((q) => q.sql.split(' ')[0]), ['pragma', 'select'])
+  // census looks whether the file counts populations, to drive the rarest,
+  // and, as this one does not, looks at 64 rows of each.
+  assertEquals(asked.map((q) => q.sql.split(' ')[0]), [
+    'pragma',
+    'select',
+    'select',
+    'select',
+  ])
   assert(asked[0].sql.includes(POPULATION), asked[0].sql)
-  assert(asked[1].sql.includes('from "doc"'), asked[1].sql)
-  assert(asked[1].sql.includes('"marker"'), asked[1].sql)
+  assert(asked[1].sql.endsWith('from "doc" limit 1 offset 64'), asked[1].sql)
+  assert(asked[2].sql.endsWith('from "marker" limit 1 offset 64'), asked[2].sql)
+  assert(asked[3].sql.includes('from "doc"'), asked[3].sql)
+  assert(asked[3].sql.includes('"marker"'), asked[3].sql)
   asked = []
   s.rows('.doc .marker')
   assertEquals(asked.length, 1) // asked again, the answer is kept

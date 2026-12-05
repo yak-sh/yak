@@ -271,6 +271,32 @@ export type Census = {
   counts?: () => Counts | undefined
 }
 
+/** `census` as a read over a file lacking the tables of `absent` sees it:
+ * each holds no rows, so a plan never looks into a table that is not there
+ * (./absent.ts).
+ *
+ * ```ts
+ * import { filed } from '@yaks/sql'
+ * import { equal } from '@yaks/testing'
+ * let census = { held: () => undefined, largest: () => 9, exceeds: () => true }
+ * equal(filed(census, ['ask'])!.exceeds!('ask', 64), false)
+ * equal(filed(census, ['ask'])!.exceeds!('entry', 64), true)
+ * equal(filed(census, ['ask'])!.held('ask'), 0)
+ * ```
+ */
+export let filed = (
+  census: Census | undefined,
+  absent: readonly string[] | undefined,
+): Census | undefined =>
+  census && absent?.length
+    ? {
+      ...census,
+      held: (comp) => absent.includes(comp) ? 0 : census.held(comp),
+      exceeds: (comp, n) =>
+        !absent.includes(comp) && !!census.exceeds?.(comp, n),
+    }
+    : census
+
 /** Whether any entity holding `comp` has a number, as the store tells it:
  * `false` only where none does. */
 export type Numbered = (comp: string) => boolean | undefined
@@ -391,10 +417,12 @@ export let crowded = (
 /** Which of `comps` the fewest entities hold, as `census` counts them: the
  * component a conjunction of presences is driven from, so `.call&.tool_async`
  * reads the few background calls rather than every call. Where the store
- * keeps no count of one, bounded looks, each eight times the last up to
- * `LOOK`, find one held by fewer than another: `.ask&.provisional` reads the
- * few asks still pending rather than every ask. `undefined` when they cannot
- * tell the components apart.
+ * keeps no count of one, bounded looks of 64 rows, then of 512, find one
+ * held by fewer than another: `.ask&.provisional` reads the few asks still
+ * pending rather than every ask. A look reads as many rows as it bounds, so
+ * none tells apart components of thousands: a look of 4,096 cost 5,400 VM
+ * steps for each of a transcript's components, more than driving from the
+ * wrong one did. `undefined` when the looks cannot tell them apart.
  *
  * ```ts
  * import { rarest } from '@yaks/sql'
@@ -422,7 +450,7 @@ export let rarest = (
   if (held.every((n) => n != null)) {
     return comps[held.indexOf(Math.min(...held as number[]))]
   }
-  for (let n = 64; n <= LOOK; n *= 8) {
+  for (let n of [64, 512]) {
     let under = comps.filter((c) => crowded(census, c, n) === false)
     if (under.length) return under.length < comps.length ? under[0] : undefined
   }
@@ -4732,6 +4760,7 @@ export let prepared = (
   fields?: Map<string, Field>,
 ): Prepared => {
   d = storedIn(d, vocab)
+  let census = filed(opts.census, opts.absent)
   let vacant = empty(ast, vocab, opts)
   if (vacant && !reads.length) {
     return { opts, lower: () => ({ ...vacant, from: raw(d.spine) }) }
@@ -4831,14 +4860,10 @@ export let prepared = (
     graves: opts.graves,
     counts: heard.counts ?? opts.census?.counts,
     walks: heard.walks ??
-      (opts.census && ((comp, page) => walks(opts.census, comp, page))),
+      (census && ((comp, page) => walks(census, comp, page))),
     sorts: heard.sorts ??
-      (opts.census && ((comp, page) => sorts(opts.census, comp, page))),
-    // A table the file lacks holds no rows, and is never asked for them.
-    crowded: (comp, n) =>
-      opts.absent?.includes(comp)
-        ? false
-        : (heard.crowded ?? ((c, n) => crowded(opts.census, c, n)))(comp, n),
+      (census && ((comp, page) => sorts(census, comp, page))),
+    crowded: heard.crowded ?? ((comp, n) => crowded(census, comp, n)),
     // nor any holder to have a number. The census knows only the living
     // (@yaks/sqlite's counts keep the archetypes they wear), so a read that
     // keeps the deleted asks it nothing.
@@ -4849,7 +4874,7 @@ export let prepared = (
         ? undefined
         : (heard.numbered ?? opts.census?.numbered)?.(comp),
     rarest: heard.rarest ??
-      (opts.census && ((comps) => rarest(opts.census, comps))),
+      (census && ((comps) => rarest(census, comps))),
     spine,
     correlated: scope?.correlated,
     exactIds: opts.exactIds,
