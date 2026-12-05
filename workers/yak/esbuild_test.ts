@@ -1655,7 +1655,10 @@ let packer = { [PACKED_BY]: String(PACKER) }
 
 // A page of one module, `name`, whose compiler packs as `answer` says, and
 // when its pack record is kept.
-let packing = async (name: string, answer: () => Response) => {
+let packing = async (
+  name: string,
+  answer: () => Response | Promise<Response>,
+) => {
   let jobs: unknown[] = []
   let p = platform('a probe secret', {
     ESBUILD: {
@@ -1689,13 +1692,18 @@ let packing = async (name: string, answer: () => Response) => {
 }
 
 test('a page loads its modules until its pack is kept, made once behind it', async () => {
-  let { jobs, kept, page } = await packing('d'.repeat(64), () =>
-    Response.json({
+  // The compiler answers once both pages have loaded, as one still packing.
+  let { promise: loaded, resolve: answer } = Promise.withResolvers<void>()
+  let { jobs, kept, page } = await packing('d'.repeat(64), async () => {
+    await loaded
+    return Response.json({
       entries: { 'main.ts': 'pack-0.js' },
       files: { 'pack-0.js': 'export {}' },
       links: { 'pack-0.js': [] },
-    }, { headers: packer }))
+    }, { headers: packer })
+  })
   assertEquals([await page(), await page()], [null, null])
+  answer()
   await kept
   let pack = await page()
   assertEquals(pack && 'entries' in pack && pack.entries, {
