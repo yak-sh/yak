@@ -5450,7 +5450,8 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
     let named: Pred = { kind: 'pred', path: [unnamed], op: '!', value: null }
     return inOrder({ ...ast, clauses: [named, ...ast.clauses] }, ctx)
   }
-  let sparse = (ordered: Frag): Frag => {
+  let sparse = (walked: Frag): Frag => {
+    let ordered = seeking(walked)
     let presence = indexedPresence(ctx, filters, comp, limit.n)
     if (!presence) return ordered
     let { walk, crowded } = presence
@@ -5465,6 +5466,44 @@ let inOrder = (ast: And, ctx: Ctx): Frag | undefined => {
               from: from(select({
                 from: raw(`(${ordered.sql})`, ordered.params),
                 limit: { t: 'case', arms: [[crowded, lit(-1)]], else: lit(0) },
+              })),
+            }),
+          ],
+        }),
+      }),
+      ctx.v,
+    )
+  }
+  // A path equality few rows hold, `.call.to.tool.name=X`, is read from its
+  // far end (`reaching`) and those rows sorted, where the walk passes every
+  // moment newer than the tool's last call: 440 MB off the box's disk for an
+  // agent's two newest calls of a tool last called long ago (bug d811e007).
+  // A path many rows hold, counted to `TALLIED`, keeps the walk, which fills
+  // its page soon.
+  let sought = flattened(filters).flatMap((c) => {
+    let hops = c.kind == 'pred' ? pathSeek(ctx, c) : undefined
+    return hops ? [reaching(ctx, hops, c as Pred).owners] : []
+  })[0]
+  let seeking = (walked: Frag): Frag => {
+    if (!sought) return walked
+    let reached = render(sought, ctx.v)
+    let many = exists(select({
+      cols: [lit(1)],
+      from: raw(`(${reached.sql}) as "__reached"`, reached.params),
+      limit: lit(1),
+      offset: lit(TALLIED),
+    }))
+    return render(
+      select({
+        from: from({
+          t: 'compound',
+          op: 'union all',
+          parts: [
+            page({ walk: null }, [], many),
+            select({
+              from: from(select({
+                from: raw(`(${walked.sql})`, walked.params),
+                limit: { t: 'case', arms: [[many, lit(-1)]], else: lit(0) },
               })),
             }),
           ],
