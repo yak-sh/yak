@@ -173,13 +173,13 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
       at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'
   }
   let lost = () => navigator.onLine === false ? offline() : network()
-  // The written page as it first paints: parsed, its modules run, the
-  // fonts its layout asks for and its eager images loaded.
+  // The page just written as it first paints: parsed and its modules run,
+  // which its readiness says only once DOMContentLoaded fires (it is
+  // already interactive while they run), then the fonts its layout asks
+  // for and its eager images loaded.
   let drawn = async () => {
-    if (document.readyState == 'loading') {
-      await new Promise((ready) =>
-        document.addEventListener('DOMContentLoaded', ready, { once: true }))
-    }
+    await new Promise((ready) =>
+      document.addEventListener('DOMContentLoaded', ready, { once: true }))
     void document.body?.offsetWidth
     await Promise.all([
       document.fonts?.ready,

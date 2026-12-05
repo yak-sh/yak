@@ -51,6 +51,7 @@ let opened = (
     write: (h: string) => void (said.written += h),
     close: () => {},
     images: [],
+    addEventListener: (_: string, on: () => void) => queueMicrotask(on),
     fonts: { ready: Promise.resolve() },
     // A view transition: what was written when its change was done, and
     // its fades finished.
