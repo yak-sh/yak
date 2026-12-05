@@ -9,7 +9,12 @@ import { chatApp, threadChat } from '@yaks/platform/operator-replies'
 import type { OperatorStore } from './operator-store.ts'
 import type { Press } from './operator-approvals.ts'
 import type { Bundle, Comp } from '@yaks/graph'
-import type { Hibernation, Wire } from '@yaks/durable-object'
+import {
+  type Hibernation,
+  queryMemory,
+  QueryPage,
+  type Wire,
+} from '@yaks/durable-object'
 import {
   clearStorage,
   type DurableStorage,
@@ -129,6 +134,11 @@ export class Builder extends Durable {
   #owed?: () => void
   // The answers this incarnation is giving now, until each has been read.
   #asked = 0
+  // A conversation can retain transcript rows, helper histories and its
+  // rendered reply at once. Budget the reads together, through body delivery.
+  #conversationReads = queryMemory(() => this.#ctx.storage, onceRead, {
+    admitting: (wait) => elapsed('admission_wait', wait),
+  })
   // The browsers people lend the Operator, and the calls asked of them that
   // wait for an answer: in memory, as the step waiting on one is.
   #lent: Browsers
@@ -755,15 +765,32 @@ export class Builder extends Durable {
       called: space.operator,
       ...askedBy(request.headers, person),
     }
-    let response = await operatorRequest(
-      read,
-      held,
-      new URL(request.url).pathname,
-      args,
-      () => this.#arming,
-      request.headers.get('x-yak-kernel') == '1',
-      threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
-    )
+    let operate = () =>
+      operatorRequest(
+        read,
+        held,
+        path,
+        args,
+        () => this.#arming,
+        request.headers.get('x-yak-kernel') == '1',
+        threadChat(this.#env.OPERATOR_THREAD_SPACES, spaceId),
+      )
+    if (path == '/operator/conversation') {
+      try {
+        return await this.#conversationReads(async () => {
+          let answer = await operate()
+          if (!answer) throw new Error('No conversation response')
+          return answer
+        }, { admission: 'page', signal: request.signal })
+      } catch (e) {
+        if (!(e instanceof QueryPage)) throw e
+        return no(
+          400,
+          'This conversation view is too large to read at once. Reopen it from its newest messages without loading earlier history.',
+        )
+      }
+    }
+    let response = await operate()
     if (response) {
       if (path == '/operator/receive' && response.status == 202) {
         let id = (args.options as { id?: string } | undefined)?.id

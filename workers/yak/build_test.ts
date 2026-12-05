@@ -461,6 +461,48 @@ test('a preparation leaves storage untouched and a wake takes up owed work after
   assertEquals(after.headers.has(OWED), false)
 })
 
+test('opening a large conversation history leaves its recent messages readable', async () => {
+  let o = await seeded()
+  let store = await operatorStore(o.ctx.storage)
+  let open = rootOf(o.space.eid, ADA)
+  await store.g.apply([{
+    entity: { eid: open },
+    session: { id: open },
+    operator_session: { space: o.space.eid, person: ADA, conversation: true },
+  }])
+  for (let i = 1; i <= 48; i++) {
+    await store.g.apply([{
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: open, seq: i },
+      content: { body: 'Long earlier message. '.repeat(2400) },
+    }])
+  }
+  await store.g.apply(Array.from({ length: 40 }, (_, i) => ({
+    entity: { eid: crypto.randomUUID() },
+    entry: { session: open, seq: i + 49 },
+    content: { body: `Recent message ${i + 1}` },
+  })))
+  let read = (args: { from?: number } = {}) =>
+    o.object.fetch(
+      new Request(
+        'https://builder/operator/conversation',
+        {
+          method: 'POST',
+          headers: { 'x-space-eid': o.space.eid, 'x-yak-person': ADA },
+          body: JSON.stringify({ open, ...args }),
+        },
+      ),
+    )
+  let history = await read({ from: 0 })
+  assertEquals(history.status, 400)
+  assertStringIncludes((await history.json()).message, 'too large to read')
+  let recent = await read()
+  assertEquals(recent.status, 200)
+  let { html } = await recent.json()
+  assertStringIncludes(html, 'Recent message 40')
+  assert(!html.includes('Long earlier message'))
+})
+
 test('a wake beside an answer still under way leaves the work to the wake behind that answer', async () => {
   let o = await seeded()
   let seat = holding(o, 0)
