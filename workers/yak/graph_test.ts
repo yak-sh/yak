@@ -566,7 +566,7 @@ let wide = await (async () => {
       },
     }),
   )
-  let notes = 'recipe notes '.repeat(30_000)
+  let notes = 'recipe notes '.repeat(90_000)
   let ids = Array.from({ length: 9 }, () => crypto.randomUUID())
   for (let [serves, eid] of ids.entries()) {
     let answer = await post(store, '/apply', [{

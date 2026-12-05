@@ -58,7 +58,9 @@ let perEntity = async (named: boolean) => {
 let plain = await perEntity(false)
 let named = await perEntity(true)
 
-test('a named entity costs the rows of a plain one, and one more', () => {
+// One more for the name on the entity, and one for its entry in the partial
+// index on alias.name (20e6754a6), which only named rows hold.
+test('a named entity costs the rows of a plain one, and two more', () => {
   ok(plain <= 6, `a plain entity cost ${plain} rows`)
-  equal(named - plain, 1)
+  equal(named - plain, 2)
 })

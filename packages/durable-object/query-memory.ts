@@ -193,14 +193,16 @@ export let queryMemory = (
         )
       )
       : undefined
+    // A wide read holds the whole allowance, so it may assemble up to it.
+    let most = admission == 'wide' && !nested ? store : page
     let bytes = 0
     let reservation = {
       connection: at,
       active: true,
       spend: (size: number, limit?: number) => {
         signal?.throwIfAborted()
-        if (!reservation.active || bytes + size > page) {
-          throw new QueryPage(page, bytes + size, limit)
+        if (!reservation.active || bytes + size > most) {
+          throw new QueryPage(most, bytes + size, limit)
         }
         if (used + size > store) {
           throw new QueryPage(store, used + size, undefined, true)
