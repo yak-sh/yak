@@ -146,6 +146,7 @@ import {
   apart,
   elapsed,
   forget,
+  holding,
   recall,
   type Tally,
   writing,
@@ -2831,21 +2832,16 @@ export let directory = (
   let memory = options.memory && routesOf<RoutePage>(options.memory)
   let change = <T>(bundles: Bundle[] | null, write: () => Promise<T>) =>
     options.memory ? changingRoutes(options.memory, bundles, write) : write()
+  let decoded = ({ text, revision }: Revised): ReadRow[] =>
+    (JSON.parse(text) as Row[]).map((row) => ({
+      ...row,
+      policy: { revision },
+    }))
   let query = (
     q: string,
     read = () => revised(serving, q),
   ): Promise<ReadRow[]> =>
-    recall(
-      META_STORE,
-      `${EPOCH} ${q}`,
-      read,
-      true,
-      ({ text, revision }) =>
-        (JSON.parse(text) as Row[]).map((row) => ({
-          ...row,
-          policy: { revision },
-        })),
-    )
+    recall(META_STORE, `${EPOCH} ${q}`, read, true, decoded)
   let pageQuery = (q: string, space: string, app: string | null) => {
     let regional = options.regional
     if (!regional || !regionalSpace(regional.spaces, space)) return query(q)
@@ -2872,6 +2868,8 @@ export let directory = (
   }
   let rows = directoryRows({
     query,
+    held: (q) =>
+      holding<Revised>(META_STORE, `${EPOCH} ${q}`, true)?.then(decoded),
     count: (q) =>
       recall(
         META_STORE,
@@ -2997,8 +2995,20 @@ export let inside = (tx: Tx) =>
 export let decisions = (
   read: (q: Line) => Row[] | Promise<Row[]>,
   seatQuery = seatsLine,
+  held: (q: Line) => Row[] | Promise<Row[]> | undefined = () => undefined,
 ) => {
   let one = (q: Line) => after(read(q), (rows) => rows[0])
+  // Some of a person's seats: out of every seat of theirs where the reader
+  // already holds them (a page that read them all ahead asks no more), else
+  // read as `which` says.
+  let seating = (person: string, which: Seating, role?: Role) =>
+    after(
+      held(seatQuery(person)) ?? read(seatQuery(person, which)),
+      (rows) =>
+        seatsOf(rows, person, role).filter((s) =>
+          !which.spaces || which.spaces.includes(s.space.eid)
+        ),
+    )
   let claimOwn = (
     person: string,
     seats: Seat[],
@@ -3045,20 +3055,14 @@ export let decisions = (
       ),
     // A person's seats, or those of one `role`.
     seated: (person: string, role?: Role): Seat[] | Promise<Seat[]> =>
-      !person ? [] : after(
-        read(seatQuery(person, { role })),
-        (rows) => seatsOf(rows, person, role),
-      ),
+      !person ? [] : seating(person, { role }, role),
     // A person's seats in `spaces`, read by key.
     seatedIn: (
       person: string,
       spaces: string[],
       role?: Role,
     ): Seat[] | Promise<Seat[]> =>
-      !person || !spaces.length ? [] : after(
-        read(seatQuery(person, { spaces })),
-        (rows) => seatsOf(rows, person, role),
-      ),
+      !person || !spaces.length ? [] : seating(person, { spaces }, role),
     seats: (person: string, role?: Role) =>
       after(
         self.seated(person, role),
@@ -3174,6 +3178,9 @@ export let directoryRows = (rows: {
   purgeTrashEntities?: (eids: string[]) => Promise<void>
   whereabouts?: (people: string[]) => Promise<WhereaboutsRow[]>
   query: (q: Line) => Promise<ReadRow[]>
+  /** what `query` answered at `q` earlier in this request, if it did and
+   * would answer the same again; nothing for a reader that keeps nothing */
+  held?: (q: Line) => Promise<ReadRow[]> | undefined
   git?: GitStorage
   /** how many entities a `.count` line matches, which only a reader that
    * says a number asks */
@@ -3217,7 +3224,7 @@ export let directoryRows = (rows: {
     }
     return releases
   }
-  let decided = decisions(query, pickedSeatsLine)
+  let decided = decisions(query, pickedSeatsLine, rows.held)
   let held = (to: string, person: string) => {
     let invited = found()?.invited
     return invited?.person == person && invited.at == wrote(META_STORE)

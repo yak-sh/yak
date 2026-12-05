@@ -10,6 +10,7 @@ import {
   counts,
   elapsed,
   forget,
+  holding,
   hop,
   recall,
   spansOf,
@@ -128,6 +129,20 @@ test('a fresh asking takes only a fresh answer, which answers every asking after
   await tallying(new Map(), async () => {
     assertEquals([await read(), await read(true), await read()], [1, 2, 2])
     assertEquals(await read(true), 2)
+  })
+})
+
+test('what a request holds is what it read, until it writes there', async () => {
+  let read = asking()
+  let held = () => holding<number>('ada/notes', '/vocab')
+  assertEquals(held(), undefined)
+  await tallying(new Map(), async () => {
+    assertEquals(held(), undefined)
+    await read()
+    assertEquals(await held(), 1)
+    assertEquals(holding('ada/notes', '/vocab', true), undefined)
+    await wrote('ada/notes')
+    assertEquals(held(), undefined)
   })
 })
 

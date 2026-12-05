@@ -427,20 +427,20 @@ let sentAt = (r: Bundle) => String((r.knock as { at?: string } | undefined)?.at)
 // A person's messages, newest first, with the people they name. The newest
 // `limit` are read from each end's index on `knock.at`, a seek of `limit` rows
 // each, then merged: one read of both ends read every message the person
-// ever sent or got, 1,498 rows for each Updates line (T-5735). Those sent
-// before messages said when (`!knock.at`) are older than every one that does,
-// so they fill what is left.
+// ever sent or got, 1,498 rows for each Updates line (T-5735). Every message
+// says when it was sent: `sent` writes it, and the mover writes it on those
+// from before (mover.ts `yak/store/knock-at/1`).
 let messageRows = async (
   dir: Directory,
   person: string,
   limit: number | null,
 ): Promise<Bundle[]> => {
-  let ends =
-    line`(.knock.target=${person}|.knock.from=${person})&.knock.from&.doc&${
-      sub(FIELDS)
-    }`
   if (limit == null) {
-    return await dir.read(line`${sub(ends)}&.order=-created.at`)
+    return await dir.read(
+      line`(.knock.target=${person}|.knock.from=${person})&.knock.from&.doc&${
+        sub(FIELDS)
+      }&.order=-created.at`,
+    )
   }
   let newest = (end: Built) =>
     dir.read(
@@ -457,14 +457,7 @@ let messageRows = async (
       .values(),
   ].sort((a, b) => sentAt(b).localeCompare(sentAt(a)))
     .slice(0, limit)
-  let older = sent.length < limit
-    ? await dir.read(
-      line`${sub(ends)}&!knock.at&.order=-created.at&.limit=${
-        limit - sent.length
-      }`,
-    )
-    : []
-  return [...sent, ...older, ...both.filter((r) => !r.knock)]
+  return [...sent, ...both.filter((r) => !r.knock)]
 }
 
 /** A person's conversation history, the newest `limit`,

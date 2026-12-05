@@ -16,9 +16,8 @@ let ME = id(9, 0), YOU = id(8, 0)
 let at = (i: number) =>
   new Date(Date.UTC(2026, 0, 1) + i * 60_000).toISOString()
 
-// `n` messages back and forth, the oldest `unsaid` from before messages said
-// when they were sent.
-let talk = async (n: number, unsaid = 0) => {
+// `n` messages back and forth.
+let talk = async (n: number) => {
   let { driver, steps } = stepping()
   let store = storage(driver, vocab)
   store.install()
@@ -45,7 +44,7 @@ let talk = async (n: number, unsaid = 0) => {
           knock: {
             target: mine ? YOU : ME,
             from: mine ? ME : YOU,
-            ...k < unsaid ? {} : { at: at(k) },
+            at: at(k),
           },
           doc: { body: `m${k}` },
           created: { at: at(k), by: mine ? ME : YOU },
@@ -67,13 +66,6 @@ test("a person's newest messages cost the page, not the history", async () => {
   equal(many.said[0].name, 'You')
   equal([many.said[0].outgoing, many.said[1].outgoing], [false, true])
   ok(many.steps < few.steps * 2, `${few.steps} -> ${many.steps} steps`)
-})
-
-test('messages sent before they said when fill the page after those that do', async () => {
-  let { said } = await talk(50, 30)
-  equal(said.length, 40)
-  equal(said.slice(19, 22).map((m) => m.words), ['m30', 'm29', 'm28'])
-  equal(said.at(-1)?.words, 'm10')
 })
 
 // Every Updates page and dashboard asks for its space's share; only the

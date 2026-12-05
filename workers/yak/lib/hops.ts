@@ -137,6 +137,17 @@ export let wrote = (store: string): number | undefined => {
   return tally && reads.has(tally) ? written(store, tally) : undefined
 }
 
+// Where this request keeps its reading of `store` at `key` since its last
+// write there, and what it holds there; nothing outside a request.
+let slot = (store: string, key: string) => {
+  let tally = here.getStore()
+  let held = tally && reads.get(tally)
+  let at = tally && held
+    ? `${store} ${written(store, tally)} ${key}`
+    : undefined
+  return { held, at, hit: at ? held?.get(at) : undefined }
+}
+
 /** A read of `store`, made once per request: asking the same `key` again is
  * answered from the first asking, until this request writes to that store
  * ({@link writing}), and then it is read again. A `fresh` asking is answered
@@ -165,12 +176,7 @@ export function recall<T, R>(
   fresh = false,
   decode?: (value: T) => R | Promise<R>,
 ): Promise<T | R> {
-  let tally = here.getStore()
-  let held = tally && reads.get(tally)
-  let at = tally && held
-    ? `${store} ${written(store, tally)} ${key}`
-    : undefined
-  let hit = at ? held?.get(at) : undefined
+  let { held, at, hit } = slot(store, key)
   let answer = hit && (hit.fresh || !fresh) ? hit.answer as Promise<T> : read()
   if (held && at) held.set(at, { fresh: hit?.fresh || fresh, answer })
   // Decode each caller's value without caching it. A bad body is a failed
@@ -180,6 +186,18 @@ export function recall<T, R>(
     result.catch(() => held.get(at)?.answer == answer && held.delete(at))
   }
   return result
+}
+
+/** What this request already asked of `store` at `key` and would answer an
+ * asking with ({@link recall}), or nothing: for a narrower question that a
+ * broader answer already in hand answers, rather than a trip of its own. */
+export let holding = <T>(
+  store: string,
+  key: string,
+  fresh = false,
+): Promise<T> | undefined => {
+  let { hit } = slot(store, key)
+  return hit && (hit.fresh || !fresh) ? hit.answer as Promise<T> : undefined
 }
 
 /** The two numbers a request reports: store hops, and bucket operations —
