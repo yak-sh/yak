@@ -79,6 +79,11 @@ export let LEARN = 'built'
 export let LATE = 6_000
 export let WRITTEN = 8_000
 
+/** How long a picture stays on screen over the page written in its place,
+ * at most, while that page's fonts, images and modules come in: well within
+ * the four seconds a browser gives a view transition's change. */
+export let HELD = 1_000
+
 /** What a picture's bootstrap says, beside the open timing (`opening`): the
  * door it reports a picture that fell back to (@yaks/tracker/report).
  * A `live` shell sends authorization redirects and refusals through the
@@ -168,6 +173,21 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
       at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'
   }
   let lost = () => navigator.onLine === false ? offline() : network()
+  // The written page as it first paints: parsed, its modules run, the
+  // fonts its layout asks for and its eager images loaded.
+  let drawn = async () => {
+    if (document.readyState == 'loading') {
+      await new Promise((ready) =>
+        document.addEventListener('DOMContentLoaded', ready, { once: true }))
+    }
+    void document.body?.offsetWidth
+    await Promise.all([
+      document.fonts?.ready,
+      ...[...document.images]
+        .filter((image) => image.loading != 'lazy' && !image.complete)
+        .map((image) => image.decode().catch(() => {})),
+    ])
+  }
   // A same-origin request goes past a stopped worker to the network (the
   // routes of @yaks/web/worker). The browser drew this picture from the
   // cache without the worker, so the worker holds no request for it, and
@@ -264,18 +284,37 @@ let boot = ({ opening, door, live = false }: Boot = {}) =>
       if (settled) return
       step('written')
       try { opened?.swapping() } catch {}
-      document.open()
-      document.write(html)
-      document.close()
       settled = true
       clearTimeout(late)
-      // The page written over the picture finishes parsing, or comes again
-      // from the network.
-      setTimeout(() => {
-        if (document.readyState != 'loading') return
-        tell('written page still loading after ${WRITTEN} ms')
-        reload()
-      }, ${WRITTEN})
+      let write = () => {
+        document.open()
+        document.write(html)
+        document.close()
+        // The page written over the picture finishes parsing, or comes
+        // again from the network.
+        setTimeout(() => {
+          if (document.readyState != 'loading') return
+          tell('written page still loading after ${WRITTEN} ms')
+          reload()
+        }, ${WRITTEN})
+      }
+      // A written page paints at once, before its modules have run and
+      // its fonts and images are in, where a navigation would hold its
+      // first paint for them. A view transition holds the picture on screen
+      // until they are, never longer than ${HELD} ms, and the page takes its
+      // place at once, with no fade.
+      if (document.visibilityState == 'hidden' || !document.startViewTransition) {
+        return write()
+      }
+      let swap = document.startViewTransition(() => {
+        write()
+        return Promise.race([drawn(), new Promise((on) => setTimeout(on, ${HELD}))])
+      })
+      swap.ready.then(() => {
+        for (let motion of document.getAnimations()) {
+          if (motion.effect?.pseudoElement?.startsWith('::view-transition')) motion.finish()
+        }
+      }, () => {})
     }, lost)
   }, lost).catch((e) => network('threw ' + ((e && e.message) || e)))
 })()`

@@ -8,8 +8,13 @@ import { BUILD_HEADER, FRESH_URL, LEARN, picture } from './picture.ts'
 // runs every timer it set.
 let opened = (
   answer: () => Promise<Response>,
-  o: { shell?: boolean; live?: boolean; offline?: boolean; file?: Response } =
-    {},
+  o: {
+    shell?: boolean
+    live?: boolean
+    offline?: boolean
+    file?: Response
+    transition?: boolean
+  } = {},
 ) => {
   let html = picture(
     '<!doctype html><html><head></head><body><p>kept</p></body></html>',
@@ -23,6 +28,7 @@ let opened = (
     network: [] as string[],
     worker: [] as unknown[],
     modes: [] as (RequestMode | undefined)[],
+    held: [] as string[],
   }
   let reloads = 0
   let redirects: string[] = []
@@ -44,6 +50,23 @@ let opened = (
     open: () => {},
     write: (h: string) => void (said.written += h),
     close: () => {},
+    images: [],
+    fonts: { ready: Promise.resolve() },
+    // A view transition: what was written when its change was done, and
+    // its fades finished.
+    startViewTransition: o.transition
+      ? (change: () => Promise<void>) => {
+        let done = change().then(() => said.held.push(said.written))
+        return { ready: done }
+      }
+      : undefined,
+    getAnimations: () => [
+      {
+        effect: { pseudoElement: '::view-transition-old(root)' },
+        finish: () => said.held.push('faded'),
+      },
+      { effect: {}, finish: () => said.held.push('a page’s own') },
+    ],
   }
   let navigator = {
     onLine: !o.offline,
@@ -108,6 +131,12 @@ let opened = (
     },
   }
 }
+
+test('a picture stays on screen until the page written over it is drawn, then gives way at once', async () => {
+  let o = opened(html('<p>now</p>'), { transition: true })
+  await o.settle()
+  assertEquals(o.said.held, ['<p>now</p>', 'faded'])
+})
 
 // What a picture told the tracker and its worker, and wrote.
 let told = ({ said }: ReturnType<typeof opened>) => ({
