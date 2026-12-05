@@ -394,6 +394,10 @@ let ownStore = (space: Space) =>
   `with self: true, and the platform's admin with yak admin query|apply ` +
   `${space.slug} --operator. `
 
+// The most of a space's apps a refusal names, closest first; app_list names
+// them all.
+let SHOWN = 8
+
 /** The refusal of an app a space does not hold. The caller's standing is
  * admitted first. Reuse the space's roster when admission read it already. */
 export let noApp = async (
@@ -432,8 +436,10 @@ export let noApp = async (
     }
   }
   let active = here.filter((a) => !a.trashed)
-  let held = rankedApps(String(slug), active.map((a) => a.slug))
+  let ranked = rankedApps(String(slug), active.map((a) => a.slug))
     .map(({ name }) => name)
+  let held = ranked.slice(0, SHOWN)
+  let more = ranked.length - held.length
   let renamed = active.find((app) => app.slugs.includes(String(slug)))
   let home = slug == 'site' && active.find((app) => app.home)
   let local = renamed
@@ -477,7 +483,8 @@ export let noApp = async (
     `no app ${slug} in ${space.slug}.` +
       local +
       (held.length
-        ? ` Active apps (closest first): ${held.join(', ')}. ` +
+        ? ` Active apps (closest first): ${held.join(', ')}` +
+          (more ? `, and ${more} more. ` : '. ') +
           `Retry with ${
             JSON.stringify(
               build

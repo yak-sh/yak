@@ -7835,8 +7835,10 @@ let OURS: Row[] = [
             'Omit to list all your spaces, or with app, the space holding it.',
         ),
         app: str(
-          'one app slug or <space>/<app> to list in full: email, version, ' +
-            "bindings, month's usage and everyone who can open it",
+          "one app to list in full, named by its slug ('notes') or " +
+            "<space>/<app> ('ada/notes'); its title or a former slug finds it " +
+            "too. Lists its email, version, bindings, month's usage and " +
+            'everyone who can open it',
         ),
         people: {
           type: 'boolean',

@@ -5,8 +5,8 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { CallError } from '@yaks/tools'
-import { apart, type Ctx, ownSpace, rejected, seatIn } from './tool.ts'
-import type { Directory, Space } from './directory.ts'
+import { apart, type Ctx, noApp, ownSpace, rejected, seatIn } from './tool.ts'
+import type { App, Directory, Space } from './directory.ts'
 import { narrowed } from './grants.ts'
 
 test("a door's 4xx is a refusal with its code, and a 5xx a defect", () => {
@@ -182,4 +182,18 @@ test('an app named <space>/<app> names its space and the app', () => {
       { app: '/hollow-dice' },
     ],
   )
+})
+
+test("a missing app names the space's closest few apps and counts the rest", async () => {
+  let space = { eid: 's', slug: 'checks' } as Space
+  let apps = Array.from({ length: 12 }, (_, i) => ({
+    eid: `a${i}`,
+    space: 's',
+    slug: i ? `probe-${i}` : 'notes',
+    slugs: [],
+  })) as unknown as App[]
+  let ctx = { dir: {}, person: 'p' } as unknown as Ctx
+  let said = (await noApp(ctx, space, 'note', apps, true)).detail ?? ''
+  assert(said.includes('Active apps (closest first): notes, probe-1,'), said)
+  assert(said.includes(', and 4 more. Retry with {"app":"checks/notes"}'), said)
 })
