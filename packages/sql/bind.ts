@@ -432,10 +432,15 @@ type Ctx = {
     test: Cond
     whole?: boolean
     arms?: Frag[]
+    /** how `arms` combine: an OR's may name one owner twice */
+    merge?: 'union'
     keyed?: boolean
   }
   shapeCandidates?: boolean
   numberedShapePage?: boolean
+  /** A page in storage order (`storageOrder`): an OR's arms each read in
+   * their owners' order, past the cursor (`after`), and merge (`union`). */
+  ownerPage?: { after?: Frag }
   /** A mandatory equality's index reads in the statement's order, and the
    * statement keeps a page: that seek stops at the page (`seeksPage`). */
   paged?: boolean
@@ -2070,18 +2075,32 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
     }
     return or(...branches.map((b) => b.where))
   }
-  let picks = branches.map(({ branch, where, joins, x }) =>
-    render(
+  // A page in storage order reads each arm past its cursor, which the arm's
+  // own rows seek: unbounded, the page sorted every owner of every arm, and
+  // the store mover's 50-row page of the directory's releases read all
+  // 28,127 (bug 73244693).
+  let owned = ctx.ownerPage && !ctx.d.admitted ? ctx.ownerPage : undefined
+  // Its arm is compiled again knowing the component its rows are read from,
+  // as a statement is (`lower`), so that component is no test of each row:
+  // tested, `.deploy` listed every release's owner on each page.
+  let picks = branches.map((b) => {
+    let { branch, where, joins, x } = b
+    if (owned && branch.present) {
+      branch = { ...branch, tables: new Set<string>(), candidates: undefined }
+      where = clause(branch, x)
+      joins = joinsOf(branch)
+    }
+    return render(
       indexedRelation(branch, [x], ctx.d.spine, {
         cols: ctx.d.admitted
           ? ['"entity".*']
           : [`${ctx.d.ownerKey('entity')} as "id"`],
         joins,
-        where,
+        where: owned?.after ? and(where, cond(owned.after)) : where,
       }),
       ctx.v,
     )
-  )
+  })
   let groups = cut(picks, ARMS).map((group) => ({
     sql: group.map((a) => a.sql).join(' union all '),
     params: group.flatMap((a) => a.params),
@@ -2109,7 +2128,12 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
     })`,
     params: candidates.params,
   })
-  ctx.candidates ??= { ...candidates, test, whole: !!ctx.d.admitted }
+  ctx.candidates ??= {
+    ...candidates,
+    test,
+    whole: !!ctx.d.admitted,
+    ...owned ? { arms: picks, merge: 'union' as const } : {},
+  }
   return test
 }
 
@@ -3353,9 +3377,13 @@ let shaped = (ctx: Ctx, comp: string): readonly number[] | undefined => {
 // group kept apart by a `limit` would be sorted whole by its parent instead.
 // The outermost keeps `limit -1`, which holds it apart from the statement
 // joining it, whose own order then follows the merge's.
-let merged = (arms: Frag[], dir: 'asc' | 'desc'): Frag => {
+let merged = (
+  arms: Frag[],
+  dir: 'asc' | 'desc',
+  op: 'union all' | 'union' = 'union all',
+): Frag => {
   let ordered = (parts: Frag[]): Frag => ({
-    sql: `${parts.map((p) => p.sql).join(' union all ')} order by "id" ${dir}`,
+    sql: `${parts.map((p) => p.sql).join(` ${op} `)} order by "id" ${dir}`,
     params: parts.flatMap((p) => p.params),
   })
   while (arms.length > ARMS) {
@@ -4014,7 +4042,8 @@ let indexedRelation = (
       ctx.shapeCandidates && ctx.present &&
       j.src.t == 'raw' && j.src.sql == joining(ctx, ctx.present)
     let alias = ctx.candidates.whole ? 'entity' : '__candidates'
-    let ordered = ctx.shapeCandidates && ownerOrder(s.order, ctx)
+    let ordered = (ctx.shapeCandidates || ctx.ownerPage) &&
+      ownerOrder(s.order, ctx)
     return {
       ...s,
       // A planned presence spine elided its own predicate while binding.
@@ -4046,7 +4075,7 @@ let indexedRelation = (
       // owner of all of them to sort.
       from: ordered && page != null && ctx.candidates.arms
         ? (({ sql, params }) => raw(`(${sql}) as ${q(alias)}`, params))(
-          merged(ctx.candidates.arms, ordered),
+          merged(ctx.candidates.arms, ordered, ctx.candidates.merge),
         )
         : raw(
           `(${ctx.candidates.sql}${
@@ -4080,19 +4109,24 @@ let indexedRelation = (
     if (!src) return
     let gated = root.index && gatedList(ctx, root.pred, src)
     // Physical paging must seek the driving index, rather than test its joined
-    // entity after visiting every earlier row in that handler's history.
+    // entity after visiting every earlier row in that handler's history. The
+    // owner it answers is the root's key too, which the root's rows hold in
+    // order: an OR arm merged in owner order (`ownerPage`) is read in it,
+    // never sorted.
     let rooted = s
     if (
       ctx.storageOrder && s.where &&
       !flattened(clauses).some((c) => c.kind == 'order')
     ) {
+      let rekey = (sql: string) =>
+        sql.replaceAll(ctx.d.ownerKey('entity'), ctx.d.ownerKey(root.comp))
       let w = render(s.where, ctx.v)
       rooted = {
         ...s,
-        where: raw(
-          w.sql.replaceAll(ctx.d.ownerKey('entity'), ctx.d.ownerKey(root.comp)),
-          w.params,
+        cols: s.cols?.map((c) =>
+          c.t == 'raw' ? raw(rekey(c.sql), c.params) : c
         ),
+        where: raw(rekey(w.sql), w.params),
       }
     }
     let where = root.index && rooted.where
@@ -5519,6 +5553,16 @@ let lower = (
     ctx.present = presence(ctx, filters)
   }
   ctx.paged = seeksPage(ctx, cs)
+  // Each statement says for itself whether it pages in storage order: one
+  // lowered inside another, with an order of its own, reads no cursor of its.
+  let after = find<After>(cs, 'after')
+  ctx.ownerPage = ctx.storageOrder && !spine && !find<Order>(cs, 'order') &&
+      (find<Limit>(cs, 'limit') || after)
+    ? {
+      after: after &&
+        spliced(`${ctx.d.ownerKey('entity')} > `, anchor(ctx, after)),
+    }
+    : undefined
   ctx.rooted = ctx.eids && {
     kind: 'pred',
     path: ['entity', 'eid'],
@@ -5605,7 +5649,6 @@ let lower = (
     !ctx.v.prop('entity', 'num')?.computed && !ctx.derived['entity.num'] &&
     !sort?.ranked
   let limit = find<Limit>(cs, 'limit')
-  let after = find<After>(cs, 'after')
   // Whether this store numbers its entities: @yaks/id's document declares the
   // property, so a vocabulary that loaded it has numbers and one that did not
   // has none (the spine table holds the column either way).

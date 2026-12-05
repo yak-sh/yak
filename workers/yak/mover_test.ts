@@ -323,7 +323,7 @@ test('a rehearsal says what a rule would move, and moves nothing', async () => {
 test('a failing batch unwinds, the store serves, and a fix finishes it', async () => {
   let broken = rule({
     move: (row) => {
-      if ((row.was as { word: string }).word == 'w3') throw new Error('no')
+      if ((row.was as { word: string }).word == 'w0') throw new Error('no')
       return rule().move(row)
     },
   })

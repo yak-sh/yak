@@ -6,14 +6,17 @@
  * `BOUNDARIES` entry its live release adds. */
 export type Mark = `yak/store/${string}`
 
-/** How far one rule got in one store. `after` is the last row it moved past;
- * `unspoken` is a word the rule reads that this store does not declare, so
- * it held nothing to move. */
+/** How far one rule got in one store. `past` is the last row it moved past,
+ * in the order the store holds its rows; `after` was that row newest first,
+ * as releases before stored order walked, and a walk it alone stands for
+ * starts over. `unspoken` is a word the rule reads that this store does not
+ * declare, so it held nothing to move. */
 export type Stamp = {
   moved: number
   /** Durable destination records; present only for forwarding rules. */
   forwarded?: number
   at: string
+  past?: string
   after?: string
   done?: string
   unspoken?: string

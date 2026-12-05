@@ -262,7 +262,12 @@ export let RULES: Rule[] = [
  * the caller, which runs them once the batch commits, or drops them. */
 export type Moving = {
   context?: MoveContext
-  read: (line: Line | Query) => Bundle[] | Promise<Bundle[]>
+  /** `stored` reads in the order the store holds its rows, where a page past
+   * a cursor seeks it (@yaks/graph `storageOrder`). */
+  read: (
+    line: Line | Query,
+    o?: { stored?: boolean },
+  ) => Bundle[] | Promise<Bundle[]>
   rows: (line: Line | Query) => Row[] | Promise<Row[]>
   apply: (patch: Bundle[]) => Bundle[] | Promise<Bundle[]>
   tx: <T extends Settled>(body: () => T) => T
@@ -352,7 +357,11 @@ let sync = <T>(v: T | Promise<T>): T => {
   return v as T
 }
 
-// The next page of a rule's rows, newest first, past the cursor.
+// The next page of a rule's rows past the cursor, in the order the store holds
+// them (`stored`). Newest first, each page sorted every row the rule finds to
+// keep its 50: 20 pages of the directory's 28,127 releases read 1.5 million
+// rows in one rehearsal, which held every request behind it for 4 s
+// (bug 73244693), and a live walk read its rows once a page, n²/50 in all.
 let joined = (query: Line | Query, line: Built): Line | Query =>
   typeof query == 'string'
     ? conjoin(query, line) as Line
@@ -380,7 +389,7 @@ export let batch = (
 ): Batch => {
   let rows: Bundle[]
   try {
-    rows = sync(m.read(page(rule, n, was?.after)))
+    rows = sync(m.read(page(rule, n, was?.past), { stored: true }))
   } catch (e) {
     if (!(e instanceof Unknown) || spoken(m, rule.find)) throw e
     return { rows: [], patch: [], forward: [], unspoken: e.prop }
@@ -430,7 +439,7 @@ export let step = (
       ? { forwarded: (was?.forwarded ?? 0) + prepared.forward.length }
       : {},
     at: now,
-    after: rows.at(-1)?.entity.eid ?? was?.after,
+    past: rows.at(-1)?.entity.eid ?? was?.past,
     ...(rows.length < n ? { done: now } : {}),
   }
 }
