@@ -14,7 +14,11 @@ import type {
 import { type Mode, MODES } from '@yaks/member'
 import { ownerFriend } from '@yaks/platform/friends'
 import { appStanding } from '@yaks/platform/app-authority'
-import { directoryPages } from '@yaks/platform/directory-pages'
+import {
+  byId,
+  directoryPages,
+  type Paging,
+} from '@yaks/platform/directory-pages'
 import { RECENT } from '@yaks/platform/versions'
 import type { Bound as GitStorage } from './gitobj.ts'
 import type { Written } from './written.ts'
@@ -2084,7 +2088,7 @@ export let draftRowsOf = (r: Row) => ({
 })
 
 // Rows by the app each names, each as `of` reads it: what a reader asked of
-// many apps at once answers (`deploysOf`).
+// many apps at once answers (`draftsOf`).
 let byApp = <R extends Row, T>(
   rows: R[],
   app: (row: R) => Id | undefined,
@@ -3148,6 +3152,14 @@ export let decisions = (
 // a few tens of milliseconds of the directory's compute.
 let PAGED = 250
 
+// An app's deploys a page at a time by version, which the unique index on
+// (app, version) holds, so each page seeks past the last. By eid no index
+// holds the order, and every page read and sorted all of them.
+let byVersion: Paging<Row> = {
+  order: line`&.order=deploy.version`,
+  past: (last) => line`&.deploy.version>${last.deploy?.version ?? 0}`,
+}
+
 /** Directory decisions over supplied reads and writes. The binding client
  * above owns revisions, request caching and transport recovery. */
 export let directoryRows = (rows: {
@@ -3182,16 +3194,7 @@ export let directoryRows = (rows: {
   // whole while every request behind it waits, so a read of thousands of rows
   // is a stall; each page is a request of its own, and others are answered
   // between them.
-  let inPages = async (q: Built) => {
-    let all: ReadRow[] = []
-    for (let after: string | null = null;;) {
-      let past = after ? line`&.after=${after}` : line``
-      let page = await query(line`${sub(q)}&.limit=${PAGED}${sub(past)}`)
-      all.push(...page)
-      if (page.length < PAGED) return all
-      after = page.at(-1)!.entity.eid
-    }
-  }
+  let inPages = (q: Built) => directoryPages(query, q, PAGED, byId)
   let commitNotes = async (releases: ReturnType<typeof deployOf>[]) => {
     let ids = [...new Set(releases.flatMap((v) => v.commit ? [v.commit] : []))]
     let commits = new Map<string, NonNullable<Row['commit']>>()
@@ -4415,25 +4418,41 @@ export let directoryRows = (rows: {
     integrations: (words?: string, catalog?: Catalog): Promise<Listed[]> =>
       // `listing` asks lines of text it writes itself.
       listing((q) => query(q as Line) as Promise<Bundle[]>, words, catalog),
-    // Each app's moves of its live pointer, its `switched` rows. Of many
-    // apps at once, as of each of the readers named `…Of` below, the answer
-    // is by app eid: a caller over every app (the daily sweep, written.ts
-    // `pruned`) asks once, not once per app.
+    // An app's moves of its live pointer, its `switched` rows.
     switches: async (app: Pick<App, 'eid'>) =>
-      (await self.switchesOf([app])).get(app.eid) ?? [],
-    switchesOf: async (apps: Pick<App, 'eid'>[]) =>
-      byApp(
-        await many(apps, (eids) => line`.switched.app=${eids}`),
-        (row) => row.switched?.app,
-        (row) => ({
-          ...row,
-          switched: row.switched && {
-            ...row.switched,
-            by: row.switched.by ? idOf(row.switched.by) : null,
-            via: row.switched.via ? idOf(row.switched.via) : null,
-          },
-        }),
-      ),
+      (await inPages(line`.switched.app=${app.eid}`)).map((row) => ({
+        ...row,
+        switched: row.switched && {
+          ...row.switched,
+          by: row.switched.by ? idOf(row.switched.by) : null,
+          via: row.switched.via ? idOf(row.switched.via) : null,
+        },
+      })),
+    // What an app's history still serves, for the daily sweep to mark
+    // (written.ts `pruned`): the source each deploy and each move of its live
+    // pointer names, and the files of every deploy, since none is ever buried.
+    // Only those properties, a page at a time, each page seeking past the
+    // last: the sweep reads each app's own rows once. Asked of every app at
+    // once, a page of deploys read and sorted every deploy there is, again for
+    // each page (bug 73244693).
+    pins: async (app: Pick<App, 'eid'>) => {
+      let [releases, moves] = await Promise.all([
+        directoryPages(
+          query,
+          line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.source,deploy.files`,
+          32,
+          byVersion,
+        ),
+        inPages(line`.switched.app=${app.eid}&.fields=switched.source`),
+      ])
+      return {
+        sources: [
+          ...releases.map((r) => r.deploy?.source),
+          ...moves.map((r) => r.switched?.source),
+        ].filter((s): s is string => typeof s == 'string' && !!s),
+        files: releases.map((r) => deployOf(r).files),
+      }
+    },
     // What was written into an app's files (drafts.ts): every row it keeps,
     // or one draft's alone. Never cached: a write reads its own draft back.
     written: async (app: App, draft?: string) =>
@@ -4521,8 +4540,18 @@ export let directoryRows = (rows: {
     // app; a manifest is a few hundred bytes and git derives its commit chain
     // from them (D-34942). Never cached: a deploy reads its own versions back
     // the moment it writes one.
-    deploys: async (app: Pick<App, 'eid'>, through?: number) =>
-      (await self.deploysOf([app], through)).get(app.eid) ?? [],
+    deploys: async (app: Pick<App, 'eid'>, through?: number) => {
+      let range = through == null ? NONE : line`&.deploy.version<=${through}`
+      let held = await commitNotes(
+        (await directoryPages(
+          query,
+          line`.deploy.app=${app.eid}${sub(range)}&?created&?code_review`,
+          32,
+          byVersion,
+        )).map(deployOf),
+      )
+      return held.sort((a, b) => b.version - a.version)
+    },
     // Every version of an app, newest first, as its number and the source it
     // was built from and nothing else: enough to count them, name them and
     // find what each went out over (versions.ts `deployedOver`) without
@@ -4532,6 +4561,7 @@ export let directoryRows = (rows: {
         query,
         line`.deploy.app=${app.eid}&.fields=deploy.version,deploy.source`,
         1000,
+        byVersion,
       )).map((r) => ({
         eid: r.entity.eid,
         version: r.deploy?.version ?? 0,
@@ -4600,25 +4630,6 @@ export let directoryRows = (rows: {
         self.draftRows(app, draft),
       ])
       return release?.deploy?.version ?? kept?.version ?? null
-    },
-    deploysOf: async (apps: Pick<App, 'eid'>[], through?: number) => {
-      let range = through == null ? NONE : line`&.deploy.version<=${through}`
-      let all = byApp(
-        apps.length
-          ? await directoryPages(
-            query,
-            line`.deploy.app=${apps.map((app) => app.eid)}${
-              sub(range)
-            }&?created&?code_review`,
-            32,
-          )
-          : [],
-        (row) => row.deploy?.app,
-        deployOf,
-      )
-      await commitNotes([...all.values()].flat())
-      for (let held of all.values()) held.sort((a, b) => b.version - a.version)
-      return all
     },
     // When each app of a space was made and last put live, and by whom
     // (T-151161): its `created` and `last_deploy`, read off the apps alone,

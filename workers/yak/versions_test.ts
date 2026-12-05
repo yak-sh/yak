@@ -197,14 +197,15 @@ let directory = () => {
     rows.filter((r) => r.app == app.eid).sort((a, b) => b.version - a.version)
   let written = (app: Pick<App, 'eid'>, draft?: string) =>
     writes.filter((w) => w.app == app.eid && (!draft || w.draft == draft))
-  let none = (apps: Pick<App, 'eid'>[]) =>
-    Promise.resolve(new Map(apps.map((a) => [a.eid, []])))
   let dir = {
     switches: () => Promise.resolve([]),
-    switchesOf: none,
     drafts: () => Promise.resolve([]),
-    draftsOf: none,
     deploys: (app: App) => Promise.resolve(deploys(app)),
+    pins: (app: App) =>
+      Promise.resolve({
+        sources: deploys(app).flatMap((v) => v.source ? [v.source] : []),
+        files: deploys(app).map((v) => v.files),
+      }),
     deployHead: (app: App) => {
       let all = deploys(app)
       return Promise.resolve({
@@ -213,8 +214,6 @@ let directory = () => {
         speaks: undefined,
       })
     },
-    deploysOf: (apps: App[]) =>
-      Promise.resolve(new Map(apps.map((a) => [a.eid, deploys(a)]))),
     written: (app: App, draft?: string) => Promise.resolve(written(app, draft)),
     marks: (app: App) => Promise.resolve(written(app)),
     apply,

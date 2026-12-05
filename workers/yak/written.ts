@@ -1249,25 +1249,15 @@ export let pruned = async (
 ) => {
   let named = new Set<string>()
   let unindexed: string[] = []
-  // Each referrer kind of every app in one read apiece. What lands after is
-  // younger than GRACE, which keeps its bytes whatever these say.
-  let each = apps.map((a) => a.app)
-  let [deploys, switches, drafts] = await Promise.all([
-    dir.deploysOf(each),
-    dir.switchesOf(each),
-    dir.draftsOf(each),
-  ])
   for (let { prefix, app } of apps) {
+    // Each app's referrers on their own, so what the sweep reads is each
+    // app's rows once. What lands after is younger than GRACE, which keeps
+    // its bytes whatever these say.
+    let [pins, drafts] = await Promise.all([dir.pins(app), dir.drafts(app)])
     let root = prefix.split('/')[0]
     let stage = releasesPrefix({ store: root }, app)
-    let releases = deploys.get(app.eid) ?? []
-    let moves = switches.get(app.eid) ?? []
     let sources = new Set(
-      [
-        app.source,
-        ...releases.map((v) => v.source),
-        ...moves.map((r) => r.switched?.source),
-      ]
+      [app.source, ...pins.sources]
         .filter((source): source is string =>
           typeof source == 'string' && !!source
         )
@@ -1308,9 +1298,7 @@ export let pruned = async (
       else paths.set(row.path, [row])
     }
     let gone: string[] = []
-    let open = new Set(
-      withLegacy(app, drafts.get(app.eid) ?? []).map((d) => d.eid),
-    )
+    let open = new Set(withLegacy(app, drafts).map((d) => d.eid))
     for (let rows of paths.values()) {
       let all = newest(rows)
       let keep = new Set(kept(all, now, open))
@@ -1329,8 +1317,8 @@ export let pruned = async (
     }
     // And every version the app can be put back to — all of them, since none
     // is ever buried: the oldest rollback it offers has to have its bytes.
-    for (let v of releases) {
-      for (let sha of Object.values(v.files)) named.add(sha)
+    for (let files of pins.files) {
+      for (let sha of Object.values(files)) named.add(sha)
     }
   }
   let unnamed = Object.entries(await blobs.uploaded(SHA)).filter((
