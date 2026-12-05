@@ -1252,7 +1252,8 @@ export let upload = async (
 // import of a file the app never wrote, a throw at startup), naming each
 // module the failure passed through, by line and column, or by line alone
 // where the source ended. When every one is the app's own, the app's code is
-// the agent's to fix, so the deploy is refused; a failure in the wrapper, or
+// the agent's to fix, so the deploy is refused as the app's error, `app`,
+// never as the caller's arguments or our outage; a failure in the wrapper, or
 // one naming no module, is ours.
 let PLACE = /([\w./@-]+):\d+(?::\d+)?|imported from "([^"]+)"/g
 
@@ -1275,10 +1276,10 @@ let unloaded = (modules: Module[], e: unknown) => {
   let theirs = (name: string) => modules.some((m) => m.name == name)
   return at.length && at.every(theirs)
     ? refuse(
-      'arguments',
-      `refused worker: ${
+      'app',
+      `the app's own code failed to load: ${
         said.replace(/\s+/g, ' ').trim()
-      }; the prior worker is unchanged`,
+      }; fix that file, the prior worker is unchanged`,
     )
     : e
 }

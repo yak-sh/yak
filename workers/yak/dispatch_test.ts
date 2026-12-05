@@ -1650,7 +1650,8 @@ for (let message of theirs) {
   test(`the app's own code failing to load is the agent's to fix: ${line}`, async () => {
     let e = await refusedWith(message)
     assert(e instanceof CallError, message)
-    assertEquals(e.code, 'arguments')
+    assertEquals(e.code, 'app')
+    assert(e.message.startsWith("the app's own code failed to load: "))
     assert(e.message.includes(line), e.message)
   })
 }
