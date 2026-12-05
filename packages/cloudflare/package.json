@@ -12,7 +12,8 @@
     "./staged-worker": "./staged-worker.ts",
     "./hook": "./hook.ts",
     "./wrangler": "./wrangler.ts",
-    "./scripts": "./scripts.ts"
+    "./scripts": "./scripts.ts",
+    "./r2": "./r2.ts"
   },
   "license": "Apache-2.0",
   "description": "Cloudflare's account API, its registrar, analytics, Workers Builds deploy hooks and the pinned wrangler, as every Worker door and the box's admin share them.",

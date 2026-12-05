@@ -37,8 +37,8 @@ import {
 } from '@yaks/cloudflare/wrangler'
 import { WATCHED } from '@yaks/admin/watched'
 import { pendingFixes } from '@yaks/admin/deploy-fixes'
-import { accountUrl, answered, resent } from '@yaks/cloudflare/api'
 import { workers } from '@yaks/cloudflare/staged-worker'
+import { bucket } from '@yaks/cloudflare/r2'
 import {
   bindObjectHosts,
   type ObjectHost,
@@ -98,7 +98,10 @@ let browserModules = (folder: string) =>
   ).map(({ name }) => name).sort()
 
 /** Publish the files a release's pages may still need after it leaves.
- * The same public bytes can also seed the archive from a past build. */
+ * The same public bytes can also seed the archive from a past build. A module
+ * is named by its bytes, so one already archived stays as it is: only the
+ * missing are put, since each call spends the account API's rate limit, which
+ * builds landing minutes apart share. Answers how many were put. */
 export let archiveScripts = async (
   args: string[],
   folder = join(dir, 'public', '_yak'),
@@ -107,29 +110,23 @@ export let archiveScripts = async (
   let env = namedEnvironment(envs(args))
   let config = parse(toml) as R2Config & { env?: Record<string, R2Config> }
   let bindings = env ? config.env?.[env]?.r2_buckets : config.r2_buckets
-  let bucket = bindings?.find(({ binding }) => binding == 'BLOBS')?.bucket_name
+  let name = bindings?.find(({ binding }) => binding == 'BLOBS')?.bucket_name
   let { account } = script(toml, env)
-  if (!bucket || !account) throw new Error('Release archive has no bucket')
-  let headers = await deployHeaders()
-  let files = browserModules(folder)
-  let retain = async (name: string) => {
-    let key = releaseAssetKey('/_yak/' + name)
-    let url = accountUrl(
-      { CF_ACCOUNT: account },
-      `/r2/buckets/${bucket}/objects/${key}`,
-    )
-    await answered(
-      await resent(url, {
-        method: 'PUT',
-        headers,
-        body: await openAsBlob(join(folder, name)),
-      }),
-    )
-  }
+  if (!name || !account) throw new Error('Release archive has no bucket')
+  let blobs = bucket({ CF_ACCOUNT: account }, name, await deployHeaders())
+  let kept = await blobs.keys(releaseAssetKey('/_yak/'))
+  let files = browserModules(folder).filter((file) =>
+    !kept.has(releaseAssetKey('/_yak/' + file))
+  )
   let count = files.length
   let stored = await Promise.allSettled(
     Array.from({ length: 8 }, async () => {
-      for (let name; (name = files.pop());) await retain(name)
+      for (let file; (file = files.pop());) {
+        await blobs.put(
+          releaseAssetKey('/_yak/' + file),
+          await openAsBlob(join(folder, file)),
+        )
+      }
     }),
   )
   for (let result of stored) {

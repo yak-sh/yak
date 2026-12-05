@@ -31,6 +31,9 @@ repository's.
 - `./scripts`: `putSecret({CF_ACCOUNT, token}, script, name, value)` puts a
   secret on a Worker script, which deploys its current version again with it.
   Cloudflare never answers a secret's value back.
+- `./r2`: `bucket({CF_ACCOUNT, WORKERS_API?}, name, headers)` is one R2 bucket
+  for code with no binding to it: `keys(prefix)` lists every key under a prefix,
+  a thousand to a call, and `put(key, body)` writes one object.
 - `./durable-transfer` builds the migration for the Worker receiving an existing
   namespace. It reads ownership by namespace ID, so returning the namespace or
   resuming a partial transfer uses the same operation. It also rewrites bindings

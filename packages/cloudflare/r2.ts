@@ -1,0 +1,41 @@
+// One R2 bucket through the account API, for code with no binding to it: a
+// deploy door keeping files in a bucket its Worker reads.
+import { type Account, accountUrl, answered, resent } from './api.ts'
+
+type Listed = { key: string }[]
+type Page = { result_info?: { cursor?: string; is_truncated?: boolean } }
+
+/** The objects of `name`, read and written with the caller's headers. Every
+ * call counts against the account API's rate limit, so a caller lists what is
+ * there once and puts only what is missing. */
+export let bucket = (env: Account, name: string, headers: HeadersInit) => {
+  let objects = accountUrl(
+    env,
+    `/r2/buckets/${encodeURIComponent(name)}/objects`,
+  )
+  return {
+    /** Every key under `prefix`, a thousand to a call. */
+    keys: async (prefix: string): Promise<Set<string>> => {
+      let all = new Set<string>()
+      for (let cursor: string | undefined = '';;) {
+        let url = new URL(objects)
+        url.searchParams.set('prefix', prefix)
+        url.searchParams.set('per_page', '1000')
+        if (cursor) url.searchParams.set('cursor', cursor)
+        let r = await resent(url.href, { headers })
+        // The page's cursor rides beside `result`, which `answered` returns.
+        let page = await r.clone().json().catch(() => ({})) as Page
+        for (let { key } of await answered(r) as Listed) all.add(key)
+        if (!page.result_info?.is_truncated) return all
+        cursor = page.result_info.cursor
+      }
+    },
+    put: async (key: string, body: BodyInit) =>
+      void await answered(
+        await resent(
+          `${objects}/${key.split('/').map(encodeURIComponent).join('/')}`,
+          { method: 'PUT', headers, body },
+        ),
+      ),
+  }
+}
