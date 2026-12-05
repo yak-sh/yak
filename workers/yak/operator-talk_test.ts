@@ -504,7 +504,7 @@ test('steps and sourced notices share a fold that stays open as updates arrive',
     )
   )
   equal(group().hasAttribute('open'), true)
-  equal(group().querySelector('.Transcript_Step svg') != null, true)
+  equal(group().querySelector('.Transcript_Step .Glyph') != null, true)
   let note = group().querySelector('.Transcript_Note')!
   equal(
     note.querySelector('.Transcript_Source')?.textContent,
