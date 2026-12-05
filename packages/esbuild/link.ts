@@ -358,14 +358,16 @@ let stem = (address: Node) =>
  * script whose module is the same starts and imports what it did, a package
  * module imports what it did, and a linked module it kept is not kept again.
  * Only the rest is read (`source`, a script's own text; `read`, a module's
- * compiled text by node), and only what nobody kept is written to `keep`.
+ * compiled text by node), and only what nobody kept is written to `keep`,
+ * which says where a node's linked module is kept: an app's apart from a
+ * package's.
  */
 export let linkWorkers = async (
   release: Release,
   { source, read, keep, previous }: {
     source: (path: string) => Promise<string>
     read: (node: Node, name: string) => Promise<string>
-    keep: Keep
+    keep: (node: Node) => Keep
     previous?: Release | null
   },
 ): Promise<Linking> => {
@@ -412,7 +414,7 @@ export let linkWorkers = async (
   let held = new Set(Object.values(was?.linked ?? {}))
   let missing = (await Promise.all(
     Object.entries(linked).map(async ([node, name]) =>
-      held.has(name) || await keep.has(name) ? [] : [node]
+      held.has(name) || await keep(node).has(name) ? [] : [node]
     ),
   )).flat()
   let address = (from: Node, to: Node) => {
@@ -423,7 +425,7 @@ export let linkWorkers = async (
   }
   let written = await linkedTexts(missing, edges, text, address)
   await Promise.all(
-    [...written].map(([node, code]) => keep.put(linked[node], code)),
+    [...written].map(([node, code]) => keep(node).put(linked[node], code)),
   )
   return {
     workers: Object.fromEntries(

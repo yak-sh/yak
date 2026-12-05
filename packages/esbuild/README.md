@@ -73,10 +73,13 @@ keeps a file under. The same source compiles to the same name in any app at any
 path, so a host keeps each output once for everyone.
 `compiledFiles(sources, keep, compile, {known})` names every file and compiles
 only output `keep` lacks, reading a source (`Source.read`) only then; `known`,
-the names the release before used, is taken without asking. `keptIn(store)` is a
-`Keep` over a byte store, each module at `modules/<name>.js`; yaks.app keeps
-them in its bucket and compiles through its compiler Worker
-(@yaks/platform/hashed, with workers/yak/esbuild.ts `compiling`).
+the names the release before used, is taken without asking.
+`keptIn(store, prefix)` is a `Keep` over a byte store, each module at
+`<prefix><name>.js`. An app's own scripts are kept under `APP_MODULES`, apart
+from package modules (`MODULES`), so the public `MODULES_AT` never answers one
+and an app serves its own behind its access. yaks.app keeps them in its bucket
+and compiles through its compiler Worker (@yaks/platform/hashed, with
+workers/yak/esbuild.ts `compiling`).
 
 ## A package at a time
 

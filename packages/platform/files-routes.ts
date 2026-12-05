@@ -21,6 +21,7 @@
 import type { Loaded } from '@yaks/blob'
 import { mimeOf } from '@yaks/blob'
 import {
+  APP_MODULES,
   type Kept,
   MODULES,
   MODULES_AT,
@@ -161,8 +162,11 @@ let answer = async (
 let NAMED = /^[a-f0-9]{64}$/
 
 // A kept module: `file` under `MODULES_AT`.
-let held = async (store: Pick<Kept, 'read'>, file: string) =>
-  await servedModule(store, file, MODULES) ?? missing()
+let held = async (
+  store: Pick<Kept, 'read'>,
+  file: string,
+  prefix = MODULES,
+) => await servedModule(store, file, prefix) ?? missing()
 
 /** What a request for one of the release's addresses answers. A script
  * asked for with `?v=` naming its compiled module, and a package module at
@@ -184,7 +188,7 @@ export let fileAt = async (
   if (at == null || inside(at)) return missing()
   let named = url.searchParams.get('v') ?? ''
   if (modules && NAMED.test(named) && scripted.test(at)) {
-    return held(modules.store, `${named}.js`)
+    return held(modules.store, `${named}.js`, APP_MODULES)
   }
   let config = await configOf(file)
   let root = rootOf('', config)
@@ -193,7 +197,7 @@ export let fileAt = async (
   if (modules && scripted.test(at)) {
     let worker = (await modules.hashed().catch(() => null))?.linking
       ?.workers[`${root}${at}`.slice(1)]
-    if (worker) return held(modules.store, `${worker}.js`)
+    if (worker) return held(modules.store, `${worker}.js`, APP_MODULES)
   }
   let assets = modules && (async () => {
     try {

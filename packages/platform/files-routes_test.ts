@@ -32,7 +32,9 @@ test('a page names each of its modules by its compiled name, and preloads what i
   ok((await (await get(main)).text()).includes("from './lib/n.ts'"))
   // Kept where yaks.app keeps it, by its name.
   let name = lib.split('=')[1]
-  ok(await folder(kept).has(`modules/${name}.js`))
+  ok(await folder(kept).has(`app-modules/${name}.js`))
+  // Apart from package modules: no one reads an app's at /__m/.
+  equal((await get(`/__m/${name}.js`)).status, 404)
 })
 
 test('a module nobody kept, and a package module nobody compiled, answer nothing', async () => {

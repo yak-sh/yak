@@ -73,9 +73,15 @@ export type Keep = {
   put: (name: string, code: string) => Promise<void>
 }
 
-/** Where compiled modules are kept in a byte store, whichever host: every
- * app's, under one prefix, since a name is the same output in any of them. */
+/** Where package modules are kept in a byte store, whichever host: every
+ * app's, under one prefix, since a name is the same output in any of them,
+ * and served to anyone at `MODULES_AT`. */
 export let MODULES = 'modules/'
+
+/** Where an app's own compiled scripts are kept: once for every app, as
+ * package modules are, but apart from them, so `MODULES_AT` never answers
+ * one. An app serves its own at its scripts' paths, behind its own access. */
+export let APP_MODULES = 'app-modules/'
 
 /** Where a host serves what it keeps under `MODULES`, from its one origin,
  * so every app's pages share one cache of each. */

@@ -17,8 +17,8 @@ import type { Answer, Ask } from '@yaks/esbuild'
 import { compile as compiler } from '@yaks/esbuild/compile'
 import { compiled, compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import {
+  APP_MODULES,
   type FileOptions,
-  MODULES,
   MODULES_AT,
   sourcesOf,
   Unexported,
@@ -1414,7 +1414,7 @@ test('an app file compiles once for the platform and is kept in the bucket', asy
   )
   let name = one.get('a/main.ts')!
   assertEquals([ran, two.get('b/other.ts')], [['a/main.ts'], name])
-  let kept = await r2Objects(p.env.BLOBS).read(`${MODULES}${name}.js`)
+  let kept = await r2Objects(p.env.BLOBS).read(`${APP_MODULES}${name}.js`)
   assertEquals(new TextDecoder().decode(kept!), 'export let n = 1')
 })
 

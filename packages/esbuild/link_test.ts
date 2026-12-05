@@ -40,7 +40,7 @@ let link = (
   linkWorkers({ ...m.release }, {
     source: m.source,
     read: m.read,
-    keep: m.keep,
+    keep: () => m.keep,
     previous: previous && { ...m.release, ...previous },
   })
 

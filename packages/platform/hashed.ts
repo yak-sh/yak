@@ -10,6 +10,7 @@
 import { type Catalog, packageOf, pins, seed } from '@yaks/esbuild'
 import type { Toolkit } from '@yaks/esbuild/compile'
 import {
+  APP_MODULES,
   bareMap,
   type Compile,
   compiledFiles,
@@ -79,10 +80,9 @@ export type Hashed = {
  * (@yaks/esbuild/link): an app's script by its module's name, a package
  * module by its file under `MODULES_AT`. */
 let moduleText = async (modules: Modules, node: string, name: string) => {
-  let key = MODULES +
-    (node.startsWith('./')
-      ? `${name}.js`
-      : node.slice(node.lastIndexOf('/') + 1))
+  let key = node.startsWith('./')
+    ? `${APP_MODULES}${name}.js`
+    : MODULES + node.slice(node.lastIndexOf('/') + 1)
   let bytes = await modules.store.read(key)
   if (!bytes) throw new Error(`compiled module ${key} is missing`)
   return new TextDecoder().decode(bytes)
@@ -114,7 +114,7 @@ export let compiledModules = (
   options: FileOptions = {},
   known?: ReadonlySet<string>,
 ): Promise<Map<string, string>> =>
-  compiledFiles(files, keptIn(modules.store), modules.compile, {
+  compiledFiles(files, keptIn(modules.store, APP_MODULES), modules.compile, {
     known,
     options,
   })
@@ -316,7 +316,8 @@ export let hashedModules = async (
     linking: await linkWorkers(made, {
       source: async (path) => texts.get(path) ?? (await text(path))!,
       read: (node, name) => moduleText(modules, node, name),
-      keep: keptIn(modules.store),
+      keep: (node) =>
+        keptIn(modules.store, node.startsWith('./') ? APP_MODULES : MODULES),
       previous,
     }),
   })
