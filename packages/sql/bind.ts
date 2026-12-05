@@ -2238,25 +2238,37 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
       where: owned?.after ? and(where, cond(owned.after)) : where,
     })
   })
-  // Arms that each read every row of one table, no index seeking any, read it
-  // once and test every alternative on each row: seventeen video ids of a
-  // collection without an index read its 12,694 videos seventeen times, 745,544
-  // rows for 17 (bug 174af31e). Nothing they join is required of every arm.
+  // Arms that each read the same rows, every row of one table or one range of
+  // one index, read them once and test every alternative on each row:
+  // seventeen video ids of a collection without an index read its 12,694
+  // videos seventeen times, 745,544 rows for 17 (bug 174af31e), and fourteen
+  // title words of one kind of activity read that kind's rows from its index
+  // fourteen times, 245,270 rows for 6 (bug 55fb2ba4). Nothing they join is
+  // required of every arm.
   let scanned = scans.get(selects[0])
   if (
     !owned && selects.length > 1 && scanned &&
-    selects.every((s) => scans.get(s) == scanned)
+    selects.every((s) => scans.get(s)?.key == scanned.key)
   ) {
     let joins = [
       ...new Map(
         branches.flatMap((b) => b.joins).map((j) => [j.source, j]),
       ).values(),
     ]
+    let either: Clause = { kind: 'or', clauses: branches.map((b) => b.x) }
     selects = [indexedRelation(
       branches[0].branch,
-      [{ kind: 'or', clauses: branches.map((b) => b.x) }],
+      scanned.pred ? [scanned.pred, either] : [either],
       ctx.d.spine,
-      { cols, joins, where: or(...branches.map((b) => b.where)) },
+      {
+        cols,
+        joins,
+        // The sought predicate stands alone, beside the alternatives: inside
+        // each, SQLite seeks it once for every alternative again.
+        where: scanned.pred
+          ? seekOnce(branches[0].branch, scanned.pred, branches)
+          : or(...branches.map((b) => b.where)),
+      },
     )]
   }
   let picks = selects.map((s) => render(s, ctx.v))
@@ -2294,6 +2306,25 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
     ...owned ? { arms: picks, merge: 'union' as const } : {},
   }
   return test
+}
+
+// Alternatives that each test one sought predicate, the predicate tested once
+// beside what is left of them: left in each, SQLite seeks its range again for
+// every alternative, and reads it as many times as there are.
+let seekOnce = (
+  ctx: Ctx,
+  pred: Pred,
+  branches: { where: Cond }[],
+): Cond => {
+  let known = clause({ ...ctx, tables: new Set<string>() }, pred)
+  let text = render(known, ctx.v).sql
+  let without = (where: Cond): Cond =>
+    render(where, ctx.v).sql == text
+      ? TRUE
+      : where.t == 'op' && where.op == 'and'
+      ? and(...where.parts.map(without))
+      : where
+  return and(known, or(...branches.map((b) => without(b.where))))
 }
 
 // A condition with one of its top-level conjuncts known to hold: what drives
@@ -4768,13 +4799,27 @@ let indexedRelation = (
   // the box's 19k sessions among 3.2M entities page one at a time by walking,
   // and the platform tracker's bugs page a hundred at a time by driving.
   if (walk && ctx.walks?.(ctx.present!, page)) return walk
-  if (!root.index) scans.set(indexed, root.comp)
+  if (!root.index) scans.set(indexed, { key: JSON.stringify([root.comp]) })
+  // A seek that consumes its one predicate alone, an equality on the index's
+  // first column or a range on it (`indexFor` scores 4 or 2, plus 1 for the
+  // order), reads the same rows for every arm that names it.
+  else if (
+    root.pred && !root.seek && !root.holders && (root.n ?? 0) >= 2 &&
+    (root.n ?? 0) < 6 && !gatedList(ctx, root.pred, drawn(root)!)
+  ) {
+    let { path, op, value } = root.pred
+    scans.set(indexed, {
+      key: JSON.stringify([root.comp, root.index, path, op, value]),
+      pred: root.pred,
+    })
+  }
   return indexed
 }
 
-// The statements that read every row of a component's table, no index seeking
-// any (`indexedRelation`), by that component.
-let scans = new WeakMap<Select, string>()
+// The statements that read the same rows whatever else they test
+// (`indexedRelation`): every row of a component's table, no index seeking
+// any, or the rows one predicate seeks in an index, with that predicate.
+let scans = new WeakMap<Select, { key: string; pred?: Pred }>()
 
 // Alternative roads to one statement's rows, each taken only while its
 // condition holds: an arm whose condition fails stops at LIMIT 0 before it
