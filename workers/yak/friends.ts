@@ -106,14 +106,13 @@ let presenceOf = async (
  * the most recently active (@yaks/platform/presence `ordered`), each with
  * the apps of `shared` (everything others let them into) that live in a
  * space the friend owns; and after them, those the person asked, waiting
- * on their yes (`asking`). What is shared is read only when a friend owns a
- * space it could be in: it is every seat the person holds and every app of
- * those spaces, 4,700 rows a subscription for a person seated in many spaces
- * and friends with nobody (T-5716). */
+ * on their yes (`asking`). What is shared is read within the spaces friends
+ * own alone: every seat the person holds and every app of those spaces was
+ * 4,700 rows a subscription for a person seated in many spaces (T-5716). */
 export let friendList = async (
   dir: Directory,
   person: string,
-  shared: () => Promise<Shared[]>,
+  shared: (within: string[]) => Promise<Shared[]>,
 ): Promise<Befriended[]> => {
   let all = await friendsOf(dir, person)
   let mine = all.filter((f) => f.standing == 'friend')
@@ -121,7 +120,8 @@ export let friendList = async (
     presencesOf(dir, person, mine.map((f) => f.person)),
     Promise.all(mine.map((f) => dir.seats(f.person, 'owner'))),
   ])
-  let theirs = owned.flat().length ? await shared() : []
+  let within = owned.flat().map((s) => s.space.eid)
+  let theirs = within.length ? await shared(within) : []
   let listed = mine.map((f, i) => {
     let spaces = new Set(owned[i].map((s) => s.space.slug))
     return {
@@ -531,12 +531,14 @@ export let messageUpdates = async (
 ): Promise<Update[]> => {
   let person = who.person
   if (!person || who.role != 'owner') return []
-  let [seats, messages, standing] = await Promise.all([
-    dir.seats(person, 'owner'),
+  // Every other space answers none, so it reads no messages.
+  if (ownOf(await dir.seats(person, 'owner'))?.space.eid != space.eid) {
+    return []
+  }
+  let [messages, standing] = await Promise.all([
     messagesOf(dir, person, q ? null : LIMIT),
     standingsOf(dir, person),
   ])
-  if (ownOf(seats)?.space.eid != space.eid) return []
   let subject = (name: string, n: number) =>
     `${n == 1 ? 'Message' : 'Messages'} from ${name}`
   let heard = Map.groupBy(

@@ -95,15 +95,18 @@ import { grantRows, GRANTS } from '@yaks/platform/agents'
 // The apps of other people's spaces this person may open (T-124081): each app
 // of a space they hold a seat in and do not own, and each app they are a guest
 // of. What is in the trash opens onto nothing, so it is left out, and an app
-// of a space they own is on that space's own page.
+// of a space they own is on that space's own page. `within` keeps to those
+// spaces, whose seats alone are read.
 export let shared = async (
   dir: Directory,
   person: string,
+  within?: string[],
 ) => {
-  let [seats, granted] = await Promise.all([
-    dir.seats(person),
+  let [seats, all] = await Promise.all([
+    within ? dir.seatedIn(person, within) : dir.seats(person),
     dir.granted(person),
   ])
+  let granted = within ? all.filter((g) => within.includes(g.space.eid)) : all
   let owned = new Set(
     seats.filter((s) => s.role == 'owner').map((s) => s.space.eid),
   )
@@ -226,7 +229,7 @@ export let personRows = async (
   if (line == FRIENDS) {
     return friendRows(
       person,
-      await friendList(dir, person, () => shared(dir, person)),
+      await friendList(dir, person, (within) => shared(dir, person, within)),
     )
   }
   if (line == FRIEND_MESSAGES) {
@@ -365,9 +368,8 @@ let suggestionsFor = async (dir: Directory, space: Space, who: Who) => {
 
 /** The space `eid` when `person` owns it, out of the trash. */
 export let ownedBy = async (dir: Directory, person: string, eid: string) =>
-  (await dir.seated(person)).find((s) =>
-    s.space.eid == eid && s.role == 'owner' && !s.space.trashed
-  )?.space
+  (await dir.seatedIn(person, [eid], 'owner')).find((s) => !s.space.trashed)
+    ?.space
 
 // Who is in a space and the Operators let into it (People page,
 // @yaks/platform/people-rows), by the walk to its address, which the page
@@ -454,8 +456,8 @@ let sideRows = async (
   let offered = suggestedSpace(line)
   let eid = apps ?? offers ?? listed ?? work ?? offered
   if (!eid) return []
-  let seat = (await dir.seated(person)).find((s) =>
-    s.space.eid == eid && !s.space.trashed && writes(s.role)
+  let seat = (await dir.seatedIn(person, [eid])).find((s) =>
+    !s.space.trashed && writes(s.role)
   )
   if (!seat) return []
   let { space, role } = seat

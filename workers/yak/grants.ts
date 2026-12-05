@@ -484,6 +484,12 @@ export let narrowed = (
       ...(await dir.seated(person, role)).filter((s) => matches(s.space)),
       ...(await also(role)).map(seat),
     ],
+    seatedIn: async (person: string, spaces: string[], role?: Role) => [
+      ...(await dir.seatedIn(person, spaces, role))
+        .filter((s) => matches(s.space)),
+      ...(await also(role)).map(seat)
+        .filter((s) => spaces.includes(s.space.eid)),
+    ],
     // The narrowed space is never one it was let into (operator-reach.ts
     // `reachOf` leaves it out), so its role is read without the rest. Asked
     // by eid, a space narrowed by its slug is read to say whether it is the

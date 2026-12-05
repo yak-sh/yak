@@ -2617,17 +2617,28 @@ let grantNames = (rows: Row[]): Map<string, string[]> => {
   return names
 }
 
-let seatMatch = (person: string) => {
+// A person's seats, or only those in `spaces`, which read those spaces by key
+// and the person's seat in each: a person seated in 650 spaces read all of
+// them, 1,309 rows, for a sidebar line about one (bug 73244693).
+let seatMatch = (person: string, spaces?: string[]) => {
+  if (spaces) {
+    return line`(.member.person=${person}&.member.space=${spaces})|(.entity.eid=${spaces}&.space)`
+  }
   let mine = line`.members_space.member.person=${person}`
   return line`(.member.person=${person})|(.space&${sub(mine)})`
 }
 
 /** Read the person's seats and their spaces during a write, including
- * sign-in (`seatsOf`). */
-export let seatsLine = (person: string) => line`${sub(seatMatch(person))}&*`
+ * sign-in (`seatsOf`), or only their seats in `spaces`. */
+export let seatsLine = (person: string, spaces?: string[]) =>
+  line`${sub(seatMatch(person, spaces))}&*`
 
-let pickedSeatsLine = (person: string) =>
-  line`${sub(seatMatch(person))}&.fields=${[
+// The spaces a person holds a seat of `role` in, read from their seats alone.
+let roleLine = (person: string, role: Role) =>
+  line`.member.person=${person}&.member.role=${role}&.fields=member.space`
+
+let pickedSeatsLine = (person: string, spaces?: string[]) =>
+  line`${sub(seatMatch(person, spaces))}&.fields=${[
     'member',
     'space.slug',
     'space.store',
@@ -3015,10 +3026,34 @@ export let decisions = (
             former: addresses(was.slugs.filter((s) => s != slug)),
           }],
       ),
-    seated: (person: string, role?: Role) =>
-      person
-        ? after(read(seatQuery(person)), (rows) => seatsOf(rows, person, role))
-        : [],
+    // A person's seats, or those of one `role`, which are read from the
+    // spaces their seats of that role name, never from every seat they hold.
+    seated: (person: string, role?: Role): Seat[] | Promise<Seat[]> =>
+      !person ? [] : role
+        ? after(
+          read(roleLine(person, role)),
+          (rows) =>
+            self.seatedIn(
+              person,
+              [
+                ...new Set(
+                  rows.flatMap((r) => r.member ? [idOf(r.member.space)] : []),
+                ),
+              ],
+              role,
+            ),
+        )
+        : after(read(seatQuery(person)), (rows) => seatsOf(rows, person)),
+    // A person's seats in `spaces`, read by key.
+    seatedIn: (
+      person: string,
+      spaces: string[],
+      role?: Role,
+    ): Seat[] | Promise<Seat[]> =>
+      !person || !spaces.length ? [] : after(
+        read(seatQuery(person, spaces)),
+        (rows) => seatsOf(rows, person, role),
+      ),
     seats: (person: string, role?: Role) =>
       after(
         self.seated(person, role),
@@ -5374,6 +5409,13 @@ export let directoryRows = (rows: {
     // `spoken`), which is a seat in `yak` like any other.
     seated: async (person: string, role?: Role): Promise<Seat[]> =>
       await decided.seated(person, role),
+    // Their seats in `spaces` alone, read by key: a line about one space
+    // never reads every seat.
+    seatedIn: async (
+      person: string,
+      spaces: string[],
+      role?: Role,
+    ): Promise<Seat[]> => await decided.seatedIn(person, spaces, role),
     // The eid of each space this person sits in, with their role there: all
     // of them whatever a caller goes on to keep, so that every question about
     // a person's seats is the one line, asked once.
