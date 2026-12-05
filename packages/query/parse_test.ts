@@ -275,6 +275,12 @@ refused([
   ['.entity.eid=', 'needs an entity id, for example .entity.eid=#3b5bc70420'],
   ['.eid!=', 'needs an entity id, for example .entity.eid!=#3b5bc70420'],
   ['.doc.title=', 'is written !doc.title'],
+  // a `!` with a value is no search for its characters
+  ['!entry.session=abc', 'Try q: ".entry.session!=abc"'],
+  ['.entry !task.status!=open', 'Try q: ".entry .task.status=open"'],
+  ['!task.n<3', 'Try q: ".task.n>=3"'],
+  ['!task.status=open,done', 'Try q: ".task.status!=open,done"'],
+  ['!doc.title~=cake', 'a ! marks a name alone, as in !doc.title'],
   ['.app{name:', 'a property is queried as .app.<prop>=<value>'],
   ['house_file{} .limit(500)', 'Try q: ".house_file .limit=500"'],
   [

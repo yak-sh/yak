@@ -159,6 +159,18 @@ let PATH = new RegExp(`^\\.?${WORD}$`)
 let SIGIL = new RegExp(`^(\\+!|[-!+*#$?])(${WORD})$`)
 // A prefix with a dot after it: the one spelling it had beside the one it has.
 let DOTTED = new RegExp(`^(\\+!|[-!+*#$?])\\.(?=${NAME})(.*)$`, 's')
+// An absence with a value, `!entry.session=x`: a `!` marks a component or a
+// property alone, so the value is said by the operator, `.entry.session!=x`.
+let NEGATED = new RegExp(`^!(${WORD})(!=|~=|<=|>=|<|>|=)(.*)$`, 's')
+// The operator saying the opposite of each, where one does.
+let OPPOSITE: Record<string, string> = {
+  '=': '!=',
+  '!=': '=',
+  '<': '>=',
+  '>': '<=',
+  '<=': '>',
+  '>=': '<',
+}
 // A component name alone, with the leading dot: present. The dot is what tells
 // `.env` (this entity has the component `env`) from `env` (a word to search
 // for).
@@ -455,6 +467,17 @@ let sigil = (token: string, opts: ParseOpts): Clause[] | null => {
   if (token.startsWith('.')) return null
   let dot = token.match(DOTTED)
   if (dot) throw spelled(token, dot[1] + dot[2])
+  // Read as words, it searched every text for them and found nothing: the
+  // box's transcripts took 12 s to rank `entry session` and an id (T-5564).
+  let negated = token.match(NEGATED)
+  if (negated) {
+    let [, path, op, value] = negated
+    if (OPPOSITE[op]) throw spelled(token, `.${path}${OPPOSITE[op]}${value}`)
+    throw new SyntaxIssue(
+      `${token}: a ! marks a name alone, as in !${path}, and ${op} has no opposite`,
+      'A ! marks a component or property alone',
+    )
+  }
   // Reads take a hash-prefixed id as an identity predicate. Rules and stored
   // query rewrites keep the resource spelling.
   let eid = handleEid(token)
@@ -988,9 +1011,10 @@ export type ParseOpts = {
 
 // A token that has already taken an operator, so every comma after it is part
 // of its value rather than a separator: a predicate, a written word
-// (`+doc.body=`, `*doc.body=`) or a bound variable (`$x=`).
+// (`+doc.body=`, `*doc.body=`), a bound variable (`$x=`) or an absence
+// misspelled with one (`!doc.title=`), refused whole.
 let VALUED = new RegExp(
-  `^[.+*$]?${WORD}(?:\\[[^\\]]*\\])?(?:!=|~=|<=|>=|->|<-|<|>|=)`,
+  `^[.+*$!]?${WORD}(?:\\[[^\\]]*\\])?(?:!=|~=|<=|>=|->|<-|<|>|=)`,
 )
 
 /**
