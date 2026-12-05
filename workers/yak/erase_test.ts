@@ -488,7 +488,8 @@ let idlePreview = await (async () => {
   })
   // A later platform write must preserve the independent evidence of use.
   await g.apply(touches, KERNEL)
-  return { before, after: await select(new Date()) }
+  // Which spaces, in whatever order the directory lists them.
+  return { before: before.sort(), after: (await select(new Date())).sort() }
 })()
 
 test('the idle preview ignores platform touches but keeps a space somebody used', () => {
