@@ -124,10 +124,12 @@ export let resultTools = (ctx: Ctx, local?: ResultHost): Tool[] => [{
     done: 'Looked through an earlier answer',
   },
   description: 'Run a jq filter against a complete tool result kept by id in ' +
-    'this space. Returns {values: [...]} for the jq output stream. Use .result ' +
-    'for ordinary graph answers; custom tool answers keep their exact data under ' +
-    '.structuredContent, with text in .content. Use .values for a previous query and the shape.path ' +
-    'in the saved result summary. Use .result[:3] to slice the first three graph rows. ' +
+    'this space. The filter runs on the whole kept answer, not on its rows: ' +
+    'a graph answer is {"result": [rows]}, so .result[:3] gives the first ' +
+    'three rows, where .[:3] fails. Custom tool answers keep their exact ' +
+    'data under .structuredContent, with text in .content; a kept query ' +
+    'output is {"values": [...]}. Follow the shape.path in the saved ' +
+    'result summary. Returns {values: [...]} for the jq output stream. ' +
     'Supports select, map, slices, projections, ' +
     'sort_by, group_by, length and other jq filters. Large query outputs are ' +
     'kept again with an id and preview. code_mode can also await results.read(id).',

@@ -34,6 +34,7 @@ import {
   opened,
   PER_BUILD,
   START,
+  unkeptTool,
 } from './newcomer.ts'
 import { collected } from './erase.ts'
 import { answer } from './admin.ts'
@@ -603,7 +604,7 @@ test('a newcomer builds, and is asked for an address before anything else', asyn
   await call(true, 'app_new')
   await call(true, 'app_files')
   let refused = await assertRejects(() => call(true, 'mail_send'))
-  assertEquals((refused as Error).message, KEEP)
+  assertEquals((refused as Error).message, unkeptTool('mail_send'))
   await call(false, 'mail_send')
   assertEquals(ran, ['app_new', 'app_files', 'mail_send'])
 })

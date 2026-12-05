@@ -253,10 +253,15 @@ export let unveiled = async (
 export let FULL =
   "Today's free builds are all taken. Sign up free to build in your own space."
 
-/** What a newcomer's Operator hears from a tool that reaches past building. */
+/** How a newcomer's space gets past building: the person gives their email. */
 export let KEEP =
-  'Ask them for their email first, in the card above this chat: this space ' +
-  'is a free build until they keep it, and until then it can only build.'
+  'This space is a free build until they keep it, and until then it can ' +
+  'only build. Ask them to type their email into the card above this ' +
+  'chat; once they have, call it again.'
+
+/** What a newcomer's Operator hears from a tool that reaches past building. */
+export let unkeptTool = (name: string) =>
+  `${name} needs their email first. ${KEEP}`
 
 /** The tools a newcomer's Operator may call: making, changing and looking at
  * apps in its own space. */
@@ -313,7 +318,7 @@ export let BUILDING = new Set([
 /** Every execution channel asks the same question before running a tool. */
 export let permit = async (ctx: Ctx, name: string) => {
   if (!BUILDING.has(name) && ctx.person && await ctx.dir.newcomer(ctx.person)) {
-    throw refuse('access', KEEP)
+    throw refuse('access', unkeptTool(name))
   }
 }
 
