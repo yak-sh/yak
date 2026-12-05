@@ -11,7 +11,7 @@ import { json, readBody, refuse } from '@yaks/api'
 import type { Actor, Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { cleanup } from '@yaks/testing'
-import { driver, type Measure } from '@yaks/durable-object'
+import { clearStorage, driver, type Measure } from '@yaks/durable-object'
 import type { VocabDoc } from '@yaks/vocab'
 import { line } from '@yaks/query'
 import {
@@ -276,7 +276,7 @@ export let lifecycleStores = (
         pages: pages.get(name)!,
         close: () => wire.subs.stop(),
         clear: async () => {
-          await physical?.deleteAll()
+          if (physical) await clearStorage(physical)
           memory.map.clear()
         },
         plant: () => {
@@ -287,8 +287,7 @@ export let lifecycleStores = (
           hydrated = false
           unselectable.clear()
           deployed = false
-          // `deleteAll` passed by the driver, whose caches still hold the
-          // tables it saw: the emptied storage is planted through a new one.
+          // Bind the new connection before planting the empty schema.
           if (physical) drive(physical)
           bind(true)
           return json({ ok: true })
@@ -302,7 +301,7 @@ export let lifecycleStores = (
         if (await persistence().get<boolean>('dormant')) {
           if (kernel && path == '/' && request.method == 'DELETE') {
             if (physical) {
-              await physical.deleteAll()
+              await clearStorage(physical)
               return json({ ok: true })
             }
             return await erase()

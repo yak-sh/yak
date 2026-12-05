@@ -10,7 +10,11 @@ import type { OperatorStore } from './operator-store.ts'
 import type { Press } from './operator-approvals.ts'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Hibernation, Wire } from '@yaks/durable-object'
-import { type DurableStorage, freely } from '@yaks/durable-object/sql'
+import {
+  clearStorage,
+  type DurableStorage,
+  freely,
+} from '@yaks/durable-object/sql'
 import { type Alarms, RETRY } from '@yaks/durable-object/alarm'
 import { Durable, type Spec } from '@yaks/durable-object/object'
 import { once } from '@yaks/fp'
@@ -172,7 +176,7 @@ export class Builder extends Durable {
     let ctx = this.#ctx
     this.#owed = undefined
     await ctx.storage.deleteAlarm?.()
-    await ctx.storage.deleteAll()
+    await clearStorage(ctx.storage)
     this.#operator = undefined
     this.#store = undefined
     this.#frames = undefined

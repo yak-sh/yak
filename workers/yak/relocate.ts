@@ -44,6 +44,7 @@ import {
   type Cell,
   type Chunk,
   chunks,
+  clearStorage,
   type Copied,
   copied,
   type driver,
@@ -126,7 +127,7 @@ let arrive = async (storage: Relocating, told: Told): Promise<Response> => {
     if (serving(sql) && !await storage.get('arriving')) {
       return refused('this object serves already')
     }
-    await storage.deleteAll()
+    await clearStorage(storage)
     await storage.put('arriving', true)
     copied(freely(storage, undefined, measure), told.plan)
     return Response.json({ written })
@@ -424,7 +425,7 @@ export let relocation = (o: {
       // only the mark that hands requests on stays.
       if (asked.get('forget') && moved) {
         let storage = o.storage()
-        await storage.deleteAll()
+        await clearStorage(storage)
         await storage.put('relocated', moved)
         await storage.put('dormant', true)
         return Response.json({ to: moved, forgot: true })

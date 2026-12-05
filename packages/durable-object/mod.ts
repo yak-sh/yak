@@ -51,6 +51,7 @@
  */
 
 export {
+  clearStorage,
   driver,
   type DurableSql,
   type DurableStorage,

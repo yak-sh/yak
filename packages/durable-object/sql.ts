@@ -149,9 +149,18 @@ let unbind = (row: Row): Row => {
 // name a common table expression past DEPTH cursors.
 let render = (s: Stmt, v?: Vocab) => renderStable(s, VARIABLES, DEPTH, v)
 
-// What each object's drivers write their statements with (@yaks/sql
-// `storeAs`): one for all of them, as they are one connection.
-let storedBy = new WeakMap<DurableStorage, { v?: Vocab }>()
+// Drivers for the same database share a connection and its stored vocabulary
+// (@yaks/sql `storeAs`). Erasure ends that connection even while the object lives.
+let connections = new WeakMap<DurableStorage, { v?: Vocab }>()
+
+/** Erase the database and release its connection. Open new drivers to use the
+ * empty storage so none of the old database's schema or rows stay cached. */
+export let clearStorage = async (
+  durable: DurableStorage & { deleteAll(): Promise<void> },
+): Promise<void> => {
+  await durable.deleteAll()
+  connections.delete(durable)
+}
 
 let SHOWN = 12_000
 let refused = (e: unknown, rendered: Raw) => {
@@ -183,8 +192,8 @@ export let driver = (
   let reported = false
   // What this object's statements may cost together (./ceiling.ts).
   let bound = bounded(durable)
-  let stored = storedBy.get(durable)
-  if (!stored) storedBy.set(durable, stored = {})
+  let stored = connections.get(durable)
+  if (!stored) connections.set(durable, stored = {})
   // The cursor is lazy: draining it is what runs the statement.
   let execute = (s: Stmt, counts?: Record<string, number>): Row[] => {
     // A stopped object's refusal is the caller's to wait out, not the
@@ -291,8 +300,7 @@ export let driver = (
     statistics: durable.sql.databaseSize == null
       ? undefined
       : { bytes: () => durable.sql.databaseSize! },
-    // Every driver over one object's storage is one connection.
-    connection: durable,
+    connection: stored,
   })
 }
 

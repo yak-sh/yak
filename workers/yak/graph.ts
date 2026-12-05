@@ -268,6 +268,7 @@ import {
 } from '@yaks/sqlite'
 import { columns } from '@yaks/sqlite/physical'
 import {
+  clearStorage,
   driver,
   type DurableSql,
   type DurableStorage,
@@ -6205,7 +6206,7 @@ export class Store extends Durable {
         }
       }
       if (kernel && path == '/' && request.method == 'DELETE') {
-        await this.#ctx.storage.deleteAll()
+        await clearStorage(this.#ctx.storage)
         return json({ ok: true })
       }
       return this.#missing(request)
@@ -7822,12 +7823,11 @@ export class Store extends Durable {
     return await eraseStore(this.#get('name') ?? '', {
       pages: this.#ctx.getWebSockets() as Closable[],
       close: (page) => this.#live.close(page),
-      clear: () => this.#ctx.storage.deleteAll(),
+      clear: () => clearStorage(this.#ctx.storage),
       plant: (name) => {
         this.#kv.clear()
-        // A driver's caches (the tables its file holds, server_meta among
-        // them) hold for what passed through it, and `deleteAll` did not: the
-        // emptied file is planted through a new one.
+        // The erased database's connection is gone. Bind the empty file
+        // before planting its schema.
         this.#sql = driver(this.#ctx.storage, undefined, this.#measure)
         this.#sql.query(KV)
         raise(this.#sql)
