@@ -152,6 +152,46 @@ export let trimmed = (
   })
 }
 
+/**
+ * A stream of little-endian 16-bit mono PCM at `rate` Hz as a WAV file, a
+ * file any player plays. Its length is not known as it streams, so its
+ * header says the most a WAV holds, which players read to the end.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { wav } from '@yaks/speech'
+ * let out = new Uint8Array(
+ *   await new Response(
+ *     new Response(new Uint8Array([1, 2])).body!.pipeThrough(wav(24000)),
+ *   ).arrayBuffer(),
+ * )
+ * equal([out.length, new TextDecoder().decode(out.subarray(0, 4))], [46, 'RIFF'])
+ * equal(new DataView(out.buffer).getUint32(24, true), 24000)
+ * ```
+ */
+export let wav = (rate: number): TransformStream<Uint8Array, Uint8Array> => {
+  let header = new Uint8Array(44)
+  let view = new DataView(header.buffer)
+  let text = (at: number, word: string) =>
+    [...word].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+  text(0, 'RIFF')
+  view.setUint32(4, 0xffffffff, true)
+  text(8, 'WAVE')
+  text(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, 1, true)
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  text(36, 'data')
+  view.setUint32(40, 0xffffffff - 36, true)
+  return new TransformStream({
+    start: (out) => out.enqueue(header),
+  })
+}
+
 /** Bytes as base64, the way a JSON stream carries audio. */
 export let base64 = (bytes: Uint8Array): string => {
   let s = ''

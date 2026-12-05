@@ -445,7 +445,7 @@ export let talks = (provider: Provider, model: string) =>
 
 /** The model named `id` for a call in `voice`, refused when it neither
  * answers calls here nor talks in that voice: a provider may speak voices
- * its talking model does not (OpenAI's Fable, Nova and Onyx). */
+ * its talking model does not. */
 export let modelOf = (id: string, voice: string) => {
   voiceOf(voice)
   if (speaks(id, voice)) return id
@@ -543,7 +543,8 @@ let SAMPLE =
   'Hello, I’m your Operator. Tell me what you’d like changed, and I’ll get it done.'
 let SAMPLES = 'speech/samples/1/'
 
-/** `voice` saying the sample line at `pace`, as an MP3: spoken once, charged
+/** `voice` saying the sample line at `pace`, as its provider's playable file
+ * (an MP3, or OpenAI's WAV) and its media type: spoken once, charged
  * to the space that first asked, and kept in the bucket for every space
  * after. Relaxed is the voice's own pace, kept where samples always were. */
 export let sampled = async (
@@ -554,13 +555,15 @@ export let sampled = async (
 ) => {
   let { id, provider } = voiceOf(voice)
   let { speed } = paceOf(pace)
-  let key = SAMPLES + id + (speed == 1 ? '' : `-${pace}`) + '.mp3'
+  let type = provider.speak.media?.({ encoding: 'mp3' }) ?? 'audio/mpeg'
+  let key = SAMPLES + id + (speed == 1 ? '' : `-${pace}`) +
+    (type == 'audio/wav' ? '.wav' : '.mp3')
   let kept = await env.BLOBS.get(key)
-  if (kept) return new Uint8Array(await kept.arrayBuffer())
+  if (kept) return { bytes: new Uint8Array(await kept.arrayBuffer()), type }
   let said = await speaking(env, space, SAMPLE, { voice, provider, speed })
   let bytes = new Uint8Array(await new Response(said.body).arrayBuffer())
   await env.BLOBS.put(key, bytes)
-  return bytes
+  return { bytes, type }
 }
 
 export type Speaking =
@@ -600,7 +603,7 @@ export let voicing = (
   if (own) {
     let sent = sending(provider, own)
     return {
-      provider: env.SPEECH_API ? { ...sent, api: env.SPEECH_API } : sent,
+      provider: env.SPEECH_API ? aimed(sent, env.SPEECH_API) : sent,
       key: own.key,
       own: true,
     }
@@ -717,9 +720,7 @@ export let speechOf = (
   let key = secret && env[secret]
   return typeof key == 'string' && key
     ? {
-      provider: env.SPEECH_API
-        ? { ...provider, api: env.SPEECH_API }
-        : provider,
+      provider: env.SPEECH_API ? aimed(provider, env.SPEECH_API) : provider,
       key,
     }
     : null
@@ -845,9 +846,12 @@ export let speaking = async (
     /** one of `provider`'s `speak.models`, its first by default */
     model?: string
     signal?: AbortSignal
+    /** what opens a provider's stream, where it speaks over one */
+    open?: Open
   } = {},
 ) => {
   env = await keyed(env)
+  o.open ??= upgrading(SPEAK)
   let on = voicing(env, provider, key ? { key } : undefined)
   if (!on) {
     throw new ModelError('speech_off', 'Speech is unavailable on yaks.app.')
@@ -893,7 +897,16 @@ export let hearing = async (
   )
 }
 
+// A provider aimed at `api` (SPEECH_API), its streams with it.
+let aimed = (provider: Provider, api: string): Provider => ({
+  ...provider,
+  api,
+  live: api.replace(/^http/, 'ws'),
+})
+
 // What a failure in a socket's listener is reported with.
+let SPEAK = { request: 'speech speak' }
+
 type Tags = Record<string, string>
 
 /** A socket the runtime hands a Worker, which carries frames once accepted. */
@@ -1009,7 +1022,8 @@ let MAX_AUDIO = 25 * 1024 * 1024
  * ask the app's models.
  *
  * - `POST speak` turns `{"text", "voice"?, "provider"?}` into the audio,
- *   answered `audio/mpeg`; posting that to ./api/blob keeps it.
+ *   answered `audio/mpeg` (OpenAI's as `audio/wav`); posting that to
+ *   ./api/blob keeps it.
  * - `POST hear` turns a recording into words: the audio posted as it is,
  *   answered `{"text", "turns", "seconds"}`, or `{"blob"}` the address of
  *   one the app keeps, heard in its store (hearings.ts `asking`).

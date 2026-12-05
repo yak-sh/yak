@@ -615,9 +615,10 @@ export let operatorAnswer = async (
   if (q.has('sample') && req.method == 'GET') {
     try {
       let pace = q.get('pace') ?? undefined
-      return new Response(await sampled(env, space, q.get('sample')!, pace), {
+      let { bytes, type } = await sampled(env, space, q.get('sample')!, pace)
+      return new Response(bytes, {
         headers: {
-          'content-type': 'audio/mpeg',
+          'content-type': type,
           'cache-control': 'private, max-age=86400',
         },
       })

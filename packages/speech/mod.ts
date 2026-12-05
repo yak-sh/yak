@@ -16,6 +16,7 @@ export {
   sounds,
   trimmed,
   unbase64,
+  wav,
 } from './audio.ts'
 export { query } from './query.ts'
 export { type Speech, speechFrom } from './speech-from.ts'
@@ -258,18 +259,26 @@ export type Provider = {
     voices: Voice[]
     speeds: Speeds
     models: Speaker[]
-    /** `speed` is within `speeds`, `model` one of `models` */
-    request: (
-      text: string,
-      voice: string,
-      format: Format,
-      speed: number,
-      model: string,
-    ) => Asked
+    /** a request answered with the audio; `speed` is within `speeds`,
+     * `model` one of `models` */
+    request?: (...asked: Line) => Asked
+    /** or a stream the audio comes over, where the provider speaks only
+     * on one */
+    stream?: {
+      path: (model: string) => string
+      /** what is sent as it opens, asking for the line */
+      opening: (...asked: Line) => string[]
+      /** what one of its messages means */
+      read: (
+        data: unknown,
+      ) => { audio?: Uint8Array; done?: true; error?: string }
+    }
     /** what turns its audio into `format`, when it does not speak it */
     audio?: (
       format: Format,
     ) => TransformStream<Uint8Array, Uint8Array> | undefined
+    /** the media type its audio comes as, where not `format`'s own */
+    media?: (format: Format) => string | undefined
   }
   /** the models that hear and speak in one stream, answering as they go */
   talk?: Talker[]
@@ -295,6 +304,16 @@ export type Provider = {
     made: (said: unknown) => string
   }
 }
+
+/** A line a provider is asked to speak: its text, voice, format, speed and
+ * model. */
+export type Line = [
+  text: string,
+  voice: string,
+  format: Format,
+  speed: number,
+  model: string,
+]
 
 /** A model that speaks text, priced by the thousand characters. */
 export type Speaker = { model: string; perThousand: number }
@@ -569,33 +588,102 @@ export let speak = async (
     speed?: number
     /** one of the provider's `speak.models`, its first by default */
     model?: string
+    /** what opens a stream, where the provider speaks over one */
+    open?: Open
   },
 ): Promise<Spoken> => {
   let format = o.format ?? { encoding: 'mp3' }
   let { speak } = o.provider
-  let { path, init } = speak.request(
+  let line: Line = [
     o.text,
     o.voice ?? speak.voice,
     format,
     paced(speak.speeds, o.speed),
     speakerOf(o.provider, o.model).model,
-  )
-  let response = await asking(o)(path, init)
-  if (!response.body) {
-    throw new SpeechError(`${o.provider.name} returned no audio`, 502)
-  }
+  ]
+  let said = speak.stream
+    ? await streamed(o, speak.stream, line)
+    : await requested(o, line)
   let audio = speak.audio?.(format)
-  let body = audio ? response.body.pipeThrough(audio) : response.body
+  let body = audio ? said.pipeThrough(audio) : said
   return {
     // A call's sentences are each a clip: none pauses for the provider's
     // padding around it (`trimmed`).
     body: format.encoding == 'mulaw'
       ? body.pipeThrough(trimmed(format.rate))
       : body,
-    type: MEDIA[format.encoding],
+    type: speak.media?.(format) ?? MEDIA[format.encoding],
     dollars: spoken(o.provider, o.text, o.model),
   }
 }
+
+// A line's audio, answered to a request.
+let requested = async (o: Calling, line: Line) => {
+  let { path, init } = o.provider.speak.request!(...line)
+  let response = await asking(o)(path, init)
+  if (!response.body) {
+    throw new SpeechError(`${o.provider.name} returned no audio`, 502)
+  }
+  return response.body
+}
+
+// A line's audio as it comes over a stream, once its first audio has come:
+// a refusal before then is the promise's, and one after is the audio's.
+let streamed = (
+  o: Calling & { open?: Open },
+  t: NonNullable<Provider['speak']['stream']>,
+  line: Line,
+) =>
+  new Promise<ReadableStream<Uint8Array>>((resolve, reject) => {
+    let out!: ReadableStreamDefaultController<Uint8Array>
+    let begun = false, over = false
+    let body = new ReadableStream<Uint8Array>({
+      start: (c) => void (out = c),
+      cancel: () => void (over = true, s.close()),
+    })
+    let fail = (error: unknown) => {
+      if (over) return
+      over = true
+      s.close()
+      if (begun) out.error(error)
+      else reject(error)
+    }
+    let s = stream(
+      o,
+      o.provider.live + t.path(line[4]),
+      t.opening(...line),
+      (data) => {
+        if (over) return
+        let r = t.read(data)
+        if (r.audio?.length) {
+          out.enqueue(r.audio)
+          if (!begun) begun = true, resolve(body)
+        }
+        if (r.error) {
+          return fail(
+            new SpeechError(
+              `${o.provider.name} could not speak: ${r.error}`,
+              502,
+            ),
+          )
+        }
+        if (r.done && !begun) {
+          return fail(
+            new SpeechError(`${o.provider.name} returned no audio`, 502),
+          )
+        }
+        if (r.done) {
+          over = true
+          s.close()
+          out.close()
+          resolve(body)
+        }
+      },
+      (reason) =>
+        fail(new SpeechError(`${o.provider.name} could not speak: ${reason}`)),
+    )
+    o.signal?.addEventListener('abort', () => fail(o.signal!.reason))
+  })
 
 // What a provider that tells no speakers apart heard: one speaker's turn.
 let alone = (text: string): Turn[] => text ? [{ speaker: 0, text }] : []

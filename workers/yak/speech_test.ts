@@ -35,6 +35,31 @@ let deepgram = endpoints(globalThis).open(async (req) => {
   if (url.pathname.endsWith('/balances')) {
     return Response.json({ balances: [{ amount: left }] })
   }
+  // OpenAI's realtime stream, opened as Workers open one, reading a line.
+  if (url.pathname == '/v1/realtime') {
+    let on: Record<string, ((e: { data?: unknown }) => void)[]> = {}
+    let fire = (data: object) =>
+      on.message?.forEach((f) => f({ data: JSON.stringify(data) }))
+    let auth = req.headers.get('authorization')
+    let webSocket = {
+      accept: () => {},
+      close: () => {},
+      addEventListener: (type: string, f: (e: { data?: unknown }) => void) =>
+        void (on[type] ??= []).push(f),
+      send: (data: string) => {
+        let m = JSON.parse(data)
+        if (m.type == 'session.update') {
+          voices.push(`${m.session.audio.output.voice} ${auth}`)
+        }
+        if (m.type != 'response.create') return
+        queueMicrotask(() => {
+          fire({ type: 'response.output_audio.delta', delta: 'BAU=' })
+          fire({ type: 'response.done' })
+        })
+      },
+    }
+    return Object.assign(new Response(null), { webSocket })
+  }
   if (url.pathname == '/v1/speak') {
     voices.push(url.searchParams.get('model')!)
     return new Response(new Uint8Array([1, 2, 3]))
@@ -254,12 +279,12 @@ test('a voice’s sample is spoken once and kept for every space after', async (
   left = 199.5
   voices = []
   let { p, space } = await fixture()
-  equal([...await sampled(p.env, await space(), 'aura-2-draco-en')], [
+  equal([...(await sampled(p.env, await space(), 'aura-2-draco-en')).bytes], [
     1,
     2,
     3,
   ])
-  equal([...await sampled(p.env, await space(), 'aura-2-draco-en')], [
+  equal([...(await sampled(p.env, await space(), 'aura-2-draco-en')).bytes], [
     1,
     2,
     3,
@@ -283,10 +308,11 @@ test('text spoken in a voice of another provider goes to it, with its own key', 
     '{"text":"Hello choir","voice":"cedar"}',
     'text/json',
   )
-  equal([...new Uint8Array(await spoke.arrayBuffer())], [4, 5])
+  equal(spoke.headers.get('content-type'), 'audio/wav')
+  equal([...new Uint8Array(await spoke.arrayBuffer()).subarray(44)], [4, 5])
   equal(voices, ['cedar Bearer o-key'])
-  // 11 characters at OpenAI's $0.015 a thousand.
-  equal(budget(await space()).spent.toFixed(6), '0.000165')
+  // 11 characters at OpenAI's $0.025 a thousand.
+  equal(budget(await space()).spent.toFixed(6), '0.000275')
 })
 
 test('an Operator’s setup: its voice names the provider, its pace how fast it speaks, and its model whether that provider talks', () => {
@@ -309,7 +335,7 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
     provider: 'openai',
     voice: 'cedar',
     hears: 'openai',
-    speaker: 'gpt-4o-mini-tts',
+    speaker: 'gpt-realtime-2.1-mini',
     pace: 'normal',
     speed: 1.15,
     model: 'gpt-realtime-2.1-mini',
@@ -340,7 +366,7 @@ test('an Operator’s setup: its voice names the provider, its pace how fast it 
     provider: 'openai',
     voice: 'cedar',
     hears: 'openai',
-    speaker: 'gpt-4o-mini-tts',
+    speaker: 'gpt-realtime-2.1-mini',
     pace: 'relaxed',
     speed: 1,
     model: 'gpt-realtime-2.1-mini',
@@ -393,7 +419,7 @@ test('an ElevenLabs voice is said by the platform’s ElevenLabs model while ano
     'openai',
     'cedar',
     'openai',
-    'gpt-4o-mini-tts',
+    'gpt-realtime-2.1-mini',
     true,
   ])
   // Nothing picked answers it the quickest way that speaks it.
@@ -527,7 +553,7 @@ test('a talking model is picked only with one of its own voices', () => {
   assertThrows(
     () => modelOf('gpt-realtime-2.1', 'fable'),
     Error,
-    'can’t speak in this voice',
+    'voices listed',
   )
   assertThrows(() => modelOf('gpt-9', 'cedar'), Error, 'ways listed')
 })

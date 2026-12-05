@@ -3,8 +3,10 @@ import { assertRejects, assertThrows } from '@std/assert'
 import {
   accept,
   balance,
+  base64,
   DEEPGRAM,
   ELEVENLABS,
+  type Format,
   hear,
   type Keyed,
   OPENAI,
@@ -65,8 +67,20 @@ test('each provider is asked to speak at the speed given, held within its own', 
   equal(await asked(DEEPGRAM, 1.3), '1.3')
   equal(await asked(DEEPGRAM, 2), '1.5')
   equal(await asked(DEEPGRAM, 1), null)
-  equal(await asked(OPENAI, 1.3), 1.3)
-  equal(await asked(OPENAI, 1), undefined)
+  // OpenAI speaks a line on a realtime stream, at the realtime models' pace.
+  let spoke = (speed: number) => {
+    let s = socket()
+    void speak({
+      provider: OPENAI,
+      key: 'k1',
+      text: 'Hi.',
+      speed,
+      open: s.open,
+    })
+    s.fire('open')
+    return s.json()[0].session.audio.output.speed
+  }
+  equal([spoke(1.3), spoke(1), spoke(2)], [1.3, undefined, 1.5])
   let { s } = talking(() => Promise.resolve(''), 2)
   s.fire('open')
   equal(s.json()[0].session.audio.output.speed, 1.5)
@@ -349,44 +363,101 @@ test('a stream that drops says so once', () => {
   equal(told, ['the stream failed'])
 })
 
-test('OpenAI speaks PCM made into a call’s μ-law, at its own price', async () => {
-  let pcm = new Int16Array(2400).fill(8000)
-  let o = answering(() => new Response(new Uint8Array(pcm.buffer)), OPENAI)
-  let said = await speak({
-    ...o,
+// OpenAI speaking a line on a realtime stream: what it is asked, and its
+// events fired back.
+let reading = (format?: Format) => {
+  let s = socket()
+  let saying = speak({
+    provider: OPENAI,
+    key: 'k1',
     text: 'x'.repeat(1000),
-    voice: 'fable',
-    format: { encoding: 'mulaw', rate: 8000 },
+    voice: 'marin',
+    format,
+    open: s.open,
   })
-  equal(new URL(o.asked[0].url).pathname, '/v1/audio/speech')
+  s.fire('open')
+  let event = (e: object) => s.fire('message', JSON.stringify(e))
+  let audio = (bytes: Uint8Array) =>
+    event({ type: 'response.output_audio.delta', delta: base64(bytes) })
+  return { s, saying, event, audio }
+}
+
+test('OpenAI reads a line aloud on a realtime stream, in a call’s μ-law, at its own price', async () => {
+  let { s, saying, event, audio } = reading({ encoding: 'mulaw', rate: 8000 })
+  equal(s.opened[0], {
+    url: 'wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini',
+    protocols: ['realtime', 'openai-insecure-api-key.k1'],
+  })
+  let [set, line, ask] = s.json()
   equal(
-    (o.asked[0].init.headers as Record<string, string>).authorization,
-    'Bearer k1',
+    [set.session.audio.output.voice, set.session.audio.output.format],
+    ['marin', { type: 'audio/pcmu' }],
   )
-  let body = JSON.parse(String(o.asked[0].init.body))
-  equal([body.voice, body.response_format], ['fable', 'pcm'])
-  let audio = new Uint8Array(await new Response(said.body).arrayBuffer())
-  equal([audio.length, said.type, said.dollars], [800, 'audio/basic', 0.015])
+  equal(set.session.audio.input.turn_detection, null)
+  equal(line.item.content[0].text, 'x'.repeat(1000))
+  equal(ask.type, 'response.create')
+  audio(new Uint8Array(500).fill(0x10))
+  audio(new Uint8Array(300).fill(0x10))
+  event({ type: 'response.done' })
+  let said = await saying
+  let bytes = new Uint8Array(await new Response(said.body).arrayBuffer())
+  equal([bytes.length, said.type, said.dollars], [800, 'audio/basic', 0.025])
+})
+
+test('OpenAI’s line asked for as a file comes as a WAV of its 24 kHz PCM', async () => {
+  let { s, saying, event, audio } = reading()
+  equal(s.json()[0].session.audio.output.format, {
+    type: 'audio/pcm',
+    rate: 24000,
+  })
+  audio(new Uint8Array([1, 2, 3, 4]))
+  event({ type: 'response.done' })
+  let said = await saying
+  let bytes = new Uint8Array(await new Response(said.body).arrayBuffer())
+  equal(said.type, 'audio/wav')
+  equal(new TextDecoder().decode(bytes.subarray(0, 4)), 'RIFF')
+  equal([...bytes.subarray(44)], [1, 2, 3, 4])
+})
+
+test('OpenAI’s refusal before any audio is the line’s, and one after is its audio’s', async () => {
+  let first = reading()
+  first.event({ type: 'error', error: { message: 'no voice' } })
+  await assertRejects(() => first.saying, SpeechError, 'no voice')
+  let later = reading()
+  later.audio(new Uint8Array([1, 2]))
+  let said = await later.saying
+  later.event({ type: 'error', error: { message: 'gone' } })
+  await assertRejects(
+    () => new Response(said.body).arrayBuffer(),
+    SpeechError,
+    'gone',
+  )
+  let quiet = reading()
+  quiet.event({ type: 'response.done' })
+  await assertRejects(() => quiet.saying, SpeechError, 'returned no audio')
+  let dropped = reading()
+  dropped.s.fire('close')
+  await assertRejects(() => dropped.saying, SpeechError, 'the stream closed')
 })
 
 test('a μ-law clip comes without the silence its provider padded it with', async () => {
-  // OpenAI's 24 kHz PCM: a tenth of a second of silence, a sound with a
-  // pause inside, and a quarter second of silence after.
-  let pcm = new Int16Array([
-    ...Array(2400).fill(0),
-    ...Array(300).fill(8000),
-    ...Array(300).fill(0),
-    ...Array(300).fill(8000),
-    ...Array(6000).fill(0),
+  // A tenth of a second of silence, a sound with a pause inside, and a
+  // quarter second of silence after, at a call's 8 kHz.
+  let clip = new Uint8Array([
+    ...Array(800).fill(0xff),
+    ...Array(100).fill(0x10),
+    ...Array(100).fill(0xff),
+    ...Array(100).fill(0x10),
+    ...Array(2000).fill(0xff),
   ])
-  let o = answering(() => new Response(new Uint8Array(pcm.buffer)), OPENAI)
+  let o = answering(() => new Response(clip))
   let said = await speak({
     ...o,
     text: 'Hi.',
     format: { encoding: 'mulaw', rate: 8000 },
   })
   let audio = new Uint8Array(await new Response(said.body).arrayBuffer())
-  // At the call's 8 kHz, 50 ms kept at each end: 400 + 100 + 100 + 100 + 400.
+  // 50 ms kept at each end: 400 + 100 + 100 + 100 + 400.
   equal(audio.length, 1100)
 })
 

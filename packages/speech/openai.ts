@@ -1,8 +1,8 @@
 // OpenAI: gpt-transcribe hears a recording and a call's turns,
-// gpt-4o-mini-tts speaks, gpt-realtime-2.1 hears and speaks in one stream,
-// answering as it goes, and gpt-live-1.1 hears and speaks at once, taking its
-// own turns. Its TTS speaks 24 kHz PCM, made μ-law for a call here; the
-// talking models take and speak a telephone's μ-law themselves. Prices are
+// gpt-realtime-2.1-mini speaks text on a realtime stream, gpt-realtime-2.1
+// and its mini hear and speak in one stream, answering as they go, and
+// gpt-live-1.1 hears and speaks at once, taking its own turns. Every model
+// that speaks takes and speaks a telephone's μ-law itself. Prices are
 // its list, 2026-11-05. Its transcription tells no speakers apart: only
 // gpt-4o-transcribe-diarize does, deprecated and never on a stream.
 // https://developers.openai.com/api/docs/pricing
@@ -14,15 +14,16 @@ import { listPrice, weigh } from '@yaks/model'
 import {
   audioForm,
   type Cue,
+  type Format,
   type Provider,
   type Raw,
   type Said,
   type Setup,
   type Voice,
 } from './mod.ts'
-import { base64, mulawed, unbase64 } from './audio.ts'
+import { base64, unbase64, wav } from './audio.ts'
 
-// The realtime model's voices; its TTS model speaks in the same ones.
+// The realtime models' voices.
 let VOICES: Voice[] = [
   { id: 'cedar', name: 'Cedar', about: 'masculine, natural, calm, composed' },
   { id: 'marin', name: 'Marin', about: 'feminine, natural, clear, warm' },
@@ -35,6 +36,14 @@ let VOICES: Voice[] = [
   { id: 'shimmer', name: 'Shimmer', about: 'feminine, bright, energetic' },
   { id: 'verse', name: 'Verse', about: 'masculine, expressive, dynamic' },
 ]
+
+// What a line read aloud is asked to do with it.
+let READ =
+  'Read the user’s message aloud exactly as written, word for word, in a natural voice. Add nothing, leave nothing out, and never answer or comment on it.'
+
+// The raw samples a line is spoken in: a playable file is made of 24 kHz PCM.
+let rawOf = (format: Format): Raw =>
+  format.encoding == 'mp3' ? { encoding: 'linear16', rate: 24000 } : format
 
 // Audio on the realtime stream: a call's μ-law, or 24 kHz PCM.
 let wire = (format: Raw) =>
@@ -245,37 +254,60 @@ export let OPENAI: Provider = {
   }],
   speak: {
     voice: 'cedar',
-    voices: [
-      ...VOICES,
-      { id: 'fable', name: 'Fable', about: 'masculine, British, expressive' },
-      { id: 'nova', name: 'Nova', about: 'feminine, bright, friendly' },
-      { id: 'onyx', name: 'Onyx', about: 'masculine, deep, authoritative' },
-    ],
-    // $12 a million audio tokens, 1,200 a minute, and about a thousand
-    // characters said a minute.
-    speeds: { min: 0.25, max: 4 },
-    // Deprecated, shut down 2027-01-06; its successor, gpt-realtime-2.1-mini,
-    // speaks only through the Realtime API, never /v1/audio/speech.
+    voices: VOICES,
+    speeds: { min: 0.25, max: 1.5 },
+    // gpt-4o-mini-tts shuts down 2027-01-06, and its successor speaks only
+    // on a realtime stream: asked to read the text aloud, word for word.
+    // Its audio out is $20 a million tokens, about 1,200 a minute, and about
+    // a thousand characters are said a minute, with the text in besides.
     // https://developers.openai.com/api/docs/deprecations
-    models: [{ model: 'gpt-4o-mini-tts', perThousand: 0.015 }],
-    request: (text, voice, format, speed, model) => ({
-      path: '/v1/audio/speech',
-      init: {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model,
-          voice,
-          input: text,
-          response_format: format.encoding == 'mp3' ? 'mp3' : 'pcm',
-          stream_format: 'audio',
-          ...speed == 1 ? {} : { speed },
+    // https://developers.openai.com/api/docs/guides/text-to-speech
+    models: [{ model: 'gpt-realtime-2.1-mini', perThousand: 0.025 }],
+    stream: {
+      path: (model) => `/v1/realtime?model=${encodeURIComponent(model)}`,
+      opening: (text, voice, format, speed, model) => [
+        JSON.stringify({
+          type: 'session.update',
+          session: {
+            type: 'realtime',
+            model,
+            instructions: READ,
+            output_modalities: ['audio'],
+            reasoning: { effort: 'minimal' },
+            audio: {
+              input: { turn_detection: null },
+              output: {
+                format: wire(rawOf(format)),
+                voice,
+                ...speed == 1 ? {} : { speed },
+              },
+            },
+          },
         }),
+        JSON.stringify({
+          type: 'conversation.item.create',
+          item: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text }],
+          },
+        }),
+        JSON.stringify({ type: 'response.create' }),
+      ],
+      read: (data) => {
+        let e = parsed(data)
+        if (e.type == 'response.output_audio.delta' && e.delta) {
+          return { audio: unbase64(e.delta) }
+        }
+        if (e.type == 'response.done') return { done: true }
+        if (e.type == 'error') return { error: String(e.error?.message) }
+        return {}
       },
-    }),
-    // Its raw samples are 24 kHz PCM: a call's μ-law is made from them.
-    audio: (format) =>
-      format.encoding == 'mulaw' ? mulawed(24000, format.rate) : undefined,
+    },
+    // An MP3 asked for comes as a WAV of its 24 kHz PCM; a call's μ-law and
+    // other raw samples come as the stream speaks them.
+    audio: (format) => format.encoding == 'mp3' ? wav(24000) : undefined,
+    media: (format) => format.encoding == 'mp3' ? 'audio/wav' : undefined,
   },
   talk: [{
     models: ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'],

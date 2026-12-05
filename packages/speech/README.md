@@ -9,10 +9,11 @@ argument; nothing here reads the environment.
 - `DEEPGRAM`: Nova-3 hears a recording and tells its speakers apart, Flux hears
   a call and says when a speaker's turn ends, and Aura-2 speaks. It has no model
   that talks.
-- `OPENAI`: gpt-transcribe hears a recording and a call's turns, gpt-4o-mini-tts
-  speaks (its 24 kHz PCM made μ-law for a call), gpt-realtime-2.1 and its mini
-  hear and speak in one stream (`talk`), and gpt-live-1 hears and speaks at
-  once, taking its own turns.
+- `OPENAI`: gpt-transcribe hears a recording and a call's turns,
+  gpt-realtime-2.1-mini speaks, reading a line aloud on a realtime stream (a
+  file comes as a WAV of its 24 kHz PCM, a call's μ-law as it is said),
+  gpt-realtime-2.1 and its mini hear and speak in one stream (`talk`), and
+  gpt-live-1 hears and speaks at once, taking its own turns.
 - `ELEVENLABS`: Multilingual v2 speaks unless Flash v2.5, v4 Turbo, v3
   Conversational or v4 is asked for, Scribe v2 hears a recording and tells its
   speakers apart, and the account keeps voices of its own, designed from a
@@ -32,8 +33,8 @@ argument; nothing here reads the environment.
   follow each other as closely at any speed.
 - `speed` is a multiple of the provider's own pace (1 by default), held within
   the `speeds` each provider declares for speaking and for talking
-  (`paced(speeds, speed)`): Aura-2 0.7 to 1.5, gpt-4o-mini-tts 0.25 to 4, the
-  realtime models 0.25 to 1.5; gpt-live-1 has only its own.
+  (`paced(speeds, speed)`): Aura-2 0.7 to 1.5, the realtime models 0.25 to 1.5;
+  gpt-live-1 has only its own.
 - `hear({provider, key, audio, type})` answers a recording's `text`, its
   `turns`, its length in `seconds`, and `dollars`. `provider.hear.bytes` is the
   largest recording it hears: 2 GB on Nova-3, whose `audio` may be a stream sent
