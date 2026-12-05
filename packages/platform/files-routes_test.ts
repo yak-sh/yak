@@ -1,0 +1,41 @@
+// A release served on this machine loads its scripts as yaks.app releases
+// them as modules of their own: each compiled alone at its own path, named
+// in its page's import map, and preloaded.
+import { afterAll, equal, match, ok, test } from '@yaks/testing'
+import { fileAt } from './files-routes.ts'
+import { folder, modulesOf, reader } from './released.ts'
+
+let dir = new URL('./fixtures/modules', import.meta.url).pathname
+let kept = Deno.makeTempDirSync({ prefix: 'yaks-modules-' })
+afterAll(() => Deno.remove(kept, { recursive: true }))
+let modules = modulesOf(dir, kept)
+let reporter = () => Promise.resolve({ text: '', hash: '' })
+let get = (path: string) =>
+  fileAt(reader(dir), new Request(`http://host${path}`), reporter, modules)
+
+test('a page names each of its modules by its compiled name, and preloads what its first imports', async () => {
+  let page = await (await get('/')).text()
+  let map = JSON.parse(
+    /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+  ).imports
+  let main = map['/main.ts'], lib = map['/lib/n.ts']
+  match(main, /^\/main\.ts\?v=[a-f0-9]{64}$/)
+  match(lib, /^\/lib\/n\.ts\?v=[a-f0-9]{64}$/)
+  ok(page.includes(`src="${main}"`), page)
+  ok(page.includes(`<link rel="modulepreload" href="${lib}">`), page)
+  // A module answers at its own path, its imports as written, immutable.
+  let got = await get(lib)
+  equal(
+    [got.headers.get('cache-control'), await got.text()],
+    ['public, max-age=31536000, immutable', 'export let n = 1\n'],
+  )
+  ok((await (await get(main)).text()).includes("from './lib/n.ts'"))
+  // Kept where yaks.app keeps it, by its name.
+  let name = lib.split('=')[1]
+  ok(await folder(kept).has(`modules/${name}.js`))
+})
+
+test('a module nobody kept, and a package module nobody compiled, answer nothing', async () => {
+  equal((await get(`/main.ts?v=${'0'.repeat(64)}`)).status, 404)
+  equal((await get(`/__m/${'0'.repeat(64)}.js`)).status, 404)
+})

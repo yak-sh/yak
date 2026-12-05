@@ -280,7 +280,8 @@ let imported = (
 
 /** Every module `from` reaches by static imports in a release's module
  * graph (fingerprint.ts `Asset.graph`), `from` among them: a script by
- * `./<path>`, a package module by its address, and a bare specifier
+ * `./<path>`, a package module by its address (on the page's own origin, a
+ * path from its root), and a bare specifier
  * followed to where `imports` maps it. One the map does not resolve is
  * left out.
  *
@@ -303,7 +304,8 @@ export let reached = (
 ): string[] => {
   let seen = new Set<string>()
   let visit = (node: string) => {
-    let at = node.startsWith('./') || node.includes('://')
+    let at = node.startsWith('./') || node.startsWith('/') ||
+        node.includes('://')
       ? node
       : imports[node]
     if (!at || seen.has(at)) return

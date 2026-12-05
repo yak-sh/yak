@@ -26,28 +26,18 @@
 // for the walk that plans a compile, and for code mode's scripts.
 import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
-import {
-  type Catalog,
-  packageOf,
-  pins,
-  plan,
-  seed,
-  Unplanned,
-} from '@yaks/esbuild'
+import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
+import { type KeptPackage, Unexported } from '@yaks/esbuild/file'
 import {
-  bareMap,
-  compiledFiles,
-  type FileOptions,
-  keptIn,
-  type KeptPackage,
-  keptPackage,
-  packageKey,
-  packageLinks,
-  scriptLinks,
-  type Source,
-  Unexported,
-} from '@yaks/esbuild/file'
+  bareIn,
+  type Hashed,
+  hashedModules as hashed,
+  type Modules,
+  packageEntries as packaged,
+  type Pinned,
+  subpathsOf,
+} from '@yaks/platform/hashed'
 import { KILLED, REPLACED } from '../../packages/esbuild/container.ts'
 import type { App, Space } from './directory.ts'
 import type { Module } from './dispatch.ts'
@@ -60,10 +50,8 @@ import { background, caught } from './defects.ts'
 import { Unsent } from '@yaks/host/senders'
 import { type Ctx, refuse } from './tool.ts'
 import { BUILT, type Files, LOCK, own } from '@yaks/platform/versions'
-import { script } from '@yaks/platform/files'
 import { digest } from '@yaks/graph/sha256'
 import { type Config, sourceOf } from './wrangler_app.ts'
-import { reached } from '@yaks/platform/asset-url'
 import { url } from '@yaks/platform/host'
 import { fillable, noted, valid as sharedPath } from './shared.ts'
 import { maker, RECORD, used } from './toolkit.ts'
@@ -314,35 +302,61 @@ export let compileEntry = async (
   }
 }
 
-/** Each app file's compiled module name (@yaks/esbuild/file), compiling in
- * the compiler Worker only what the platform has not kept, and keeping it in
- * the bucket once for every app. `known` is what the release before used. */
-export let compiledModules = (
-  env: Env,
-  files: Source[],
-  options: FileOptions = {},
-  known?: ReadonlySet<string>,
-): Promise<Map<string, string>> => {
-  let compiler = env.ESBUILD
-  if (!compiler) {
-    throw refuse(
-      'unavailable',
-      'this platform has no compiler bound here (ESBUILD)',
+/** How yaks.app compiles and keeps modules (@yaks/platform/hashed): each
+ * file in the compiler Worker, each package version in its container, and
+ * all of them once for every app in the bucket, served from `/__m/` on the
+ * platform's origin. */
+export let compiling = (env: Env): Modules => ({
+  compile: (path, source, options) => {
+    if (!env.ESBUILD) {
+      throw refuse(
+        'unavailable',
+        'this platform has no compiler bound here (ESBUILD)',
+      )
+    }
+    return env.ESBUILD.compiled(path, source, options)
+  },
+  store: r2Objects(env.BLOBS),
+  pack: async ({ name, version, toolkit, subpath }) => {
+    let r = await env.ESBUILD!.fetch(
+      new Request('https://esbuild.invalid/', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-yak-compiler-job': '1',
+        },
+        body: JSON.stringify({
+          package: { name, version, toolkit, subpath },
+          origin: url(env),
+        }),
+      }),
     )
-  }
-  return compiledFiles(
-    files,
-    keptIn(r2Objects(env.BLOBS)),
-    (path, source, options) => compiler.compiled(path, source, options),
-    { known, options },
-  )
-}
+    if (r.status == 404 && subpath) {
+      await r.body?.cancel()
+      throw new Unexported(subpath)
+    }
+    if (!r.ok) {
+      throw new Error(
+        `yak-esbuild ${r.status} compiling ${name}@${version}: ${
+          (await r.text()).slice(0, 400)
+        }`,
+      )
+    }
+    let compiled: CompiledPackage = await r.json()
+    for (let [sha256, tarball] of Object.entries(compiled.tarballs)) {
+      if (!fillable(sha256, tarball)) {
+        throw new Error(`${name}@${version} names a home ${tarball} fills`)
+      }
+    }
+    await noted(r2Objects(env.BLOBS), compiled.tarballs)
+    return compiled
+  },
+  catalog: () => catalogOf(env),
+  origin: url(env),
+})
 
-/** A package version's entries, specifier to module file under `/__m/`
- * (@yaks/esbuild/file `keptPackage`), compiled once for the platform by the
- * compiler's container the first time anything names it (D-499): an npm
- * package at an exact version, or a toolkit package at its version, with
- * its sources from a catalog. */
+/** A package version's entries, compiled once for the platform by the
+ * compiler's container the first time anything names it (D-499). */
 export let packageEntries = (
   env: Env,
   name: string,
@@ -350,107 +364,7 @@ export let packageEntries = (
   toolkit?: Toolkit,
   subpath?: string,
 ): Promise<KeptPackage> =>
-  keptPackage(
-    r2Objects(env.BLOBS),
-    packageKey(name, version, subpath),
-    async () => {
-      let r = await env.ESBUILD!.fetch(
-        new Request('https://esbuild.invalid/', {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-yak-compiler-job': '1',
-          },
-          body: JSON.stringify({
-            package: { name, version, toolkit, subpath },
-            origin: url(env),
-          }),
-        }),
-      )
-      if (r.status == 404 && subpath) {
-        await r.body?.cancel()
-        throw new Unexported(subpath)
-      }
-      if (!r.ok) {
-        throw new Error(
-          `yak-esbuild ${r.status} compiling ${name}@${version}: ${
-            (await r.text()).slice(0, 400)
-          }`,
-        )
-      }
-      let compiled: CompiledPackage = await r.json()
-      for (let [sha256, tarball] of Object.entries(compiled.tarballs)) {
-        if (!fillable(sha256, tarball)) {
-          throw new Error(`${name}@${version} names a home ${tarball} fills`)
-        }
-      }
-      await noted(r2Objects(env.BLOBS), compiled.tarballs)
-      return compiled
-    },
-  )
-
-// Each bare specifier a script imports by a literal, as a lexer that reads
-// TypeScript too would find it, or an import in a comment, which names a
-// module nobody compiles.
-let BARE = /\b(?:from|import)\s*\(?\s*(['"])([^'"./\s][^'"\s]*)\1/g
-let SCRIPTED = /\.(?:[mc]?[jt]sx?)$/
-
-/** The bare specifiers `files`' scripts import. */
-export let bareIn = (files: Record<string, string>): Set<string> =>
-  new Set(
-    Object.entries(files).flatMap(([path, text]) =>
-      SCRIPTED.test(path) && !path.startsWith('node_modules/')
-        ? [...text.matchAll(BARE)].map(([, , spec]) => spec)
-        : []
-    ),
-  )
-
-type Pinned = [name: string, version: string, toolkit?: Toolkit]
-
-/** Each specifier `wanted` names that is no entry of its package (a pattern
- * export's, `three/addons/controls/OrbitControls.js`, or a file of a package
- * with no exports, `lucide/dist/esm/icons/plus.mjs`), compiled alone, and
- * each one the modules it compiles to import in turn, so every module a page
- * reaches is in its map. `kept` are `packages`' own compiles. A specifier of
- * no package here, or one its package keeps from importers, names nothing.
- * `alone` compiles one at a time, as a compile behind a deploy does, since
- * they share the compiler's container. */
-let subpathsOf = async (
-  env: Env,
-  packages: Pinned[],
-  kept: (KeptPackage | undefined)[],
-  wanted: Iterable<string>,
-  alone = false,
-): Promise<[string, KeptPackage][]> => {
-  let seen = new Set<string>()
-  let found: [string, KeptPackage][] = []
-  let compile = async (spec: string) => {
-    let at = packages.findIndex(([name]) => name == packageOf(spec))
-    if (at < 0 || !kept[at] || spec in kept[at]!.entries) return
-    let [name, version, toolkit] = packages[at]
-    try {
-      return await packageEntries(env, name, version, toolkit, spec)
-    } catch (e) {
-      if (e instanceof Unexported) return
-      throw e
-    }
-  }
-  let next = [...wanted, ...kept.flatMap((k) => k?.imports ?? [])]
-  while (next.length) {
-    let round = [...new Set(next)].filter((spec) => !seen.has(spec))
-    for (let spec of round) seen.add(spec)
-    let got: (KeptPackage | undefined)[] = []
-    if (alone) { for (let spec of round) got.push(await compile(spec)) }
-    else got = await Promise.all(round.map(compile))
-    next = []
-    round.forEach((spec, i) => {
-      if (!got[i]) return
-      found.push([spec, got[i]!])
-      next.push(...got[i]!.imports)
-    })
-  }
-  return found.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-}
+  packaged(compiling(env), name, version, toolkit, subpath)
 
 /** Compile each package a release's lock pins, and each toolkit package it
  * was made of, that nobody has compiled before, behind the deploy: one at a
@@ -486,7 +400,7 @@ let packagesNamed = async (
       ),
     )
   }
-  await subpathsOf(env, named, kept, imported, true).catch((e) =>
+  await subpathsOf(compiling(env), named, kept, imported, true).catch((e) =>
     caught(e, { request: 'esbuild package subpaths' })
   )
 }
@@ -502,150 +416,14 @@ export let hashing = (env: Env, space: Pick<Space, 'slug'>): boolean =>
   (env.HASHED_MODULES_SPACES ?? '').split(',').map((s) => s.trim())
     .includes(space.slug)
 
-/** A release's scripts as modules of their own (D-499): each script's
- * compiled module name, by its path from the app's root, and what its pages'
- * map names for bare specifiers. `subpaths` are the specifiers no package
- * export names that its modules import (`subpathsOf`), carried to the next
- * release, which reads only the scripts no release before compiled. */
-export type Hashed = {
-  modules: Record<string, string>
-  imports: Record<string, string>
-  subpaths: string[]
-  /** What the map was made of: each package by its key, and the renderer's
-   * aliases. A release made of the same takes the map of the one before. */
-  basis: string
-  /** What each module imports statically, which a page preloads: each
-   * script by `./<path>` (`scriptLinks`), and each package module by its
-   * address (`packageLinks`). */
-  graph: Record<string, string[]>
-}
-
-/** Compile `files`' scripts one at a time, each once for the platform, read
- * by path with `read`, and
- * the packages its lock pins and the toolkit packages it names, each once
- * for the platform. `previous` is what the release before kept, whose
- * modules are taken at their word. Null when the release has no scripts,
- * so no map, or when the lock does not pin every package the app names: the
- * compiler's container installs them first. */
-export let hashedModules = async (
+/** A release's scripts as modules of their own (@yaks/platform/hashed),
+ * compiled and kept as yaks.app does (`compiling`). */
+export let hashedModules = (
   env: Env,
   files: Files,
   read: (path: string) => Promise<string | null>,
   previous: Hashed | null = null,
-): Promise<Hashed | null> => {
-  let text = async (path: string) => {
-    if (!Object.hasOwn(files, path)) return null
-    let got = await read(path)
-    if (got == null) throw new Error(`release bytes of ${path} are missing`)
-    return got
-  }
-  let scripts = own(Object.keys(files)).filter((path) =>
-    script.test(path) && !path.startsWith('node_modules/')
-  )
-  if (!scripts.length) return null
-  let [pkg, lock, catalog] = await Promise.all([
-    text('package.json'),
-    text(LOCK),
-    catalogOf(env),
-  ])
-  let setup = seed(pkg == null ? {} : { 'package.json': pkg }, catalog)
-  let pinned = pins(lock)
-  if (Object.keys(setup.dependencies).some((name) => !pinned[name])) {
-    return null
-  }
-  let packages: Pinned[] = [
-    ...Object.entries(pinned),
-    ...Object.entries(setup.platform).map(([name, version]) =>
-      [name, version, catalog[name]] as Pinned
-    ),
-  ]
-  let basis = JSON.stringify([
-    packages.map(([name, version]) => packageKey(name, version)).sort(),
-    setup.aliases,
-  ])
-  let standing = previous?.basis == basis ? previous : null
-  let keep = () =>
-    Promise.all(
-      packages.map(([name, version, toolkit]) =>
-        packageEntries(env, name, version, toolkit)
-      ),
-    )
-  // Each package's record is read while the app's own scripts compile: it
-  // depends on none of them. Packages the release before mapped need none.
-  let keeping = standing ? null : keep()
-  keeping?.catch(() => {})
-  let known = new Set(Object.values(previous?.modules ?? {}))
-  let named = await compiledModules(
-    env,
-    scripts.map((path) => ({
-      path,
-      address: files[path],
-      read: async () => (await text(path))!,
-    })),
-    { jsxImportSource: setup.jsxImportSource },
-    known,
-  )
-  let fresh = await Promise.all(
-    scripts.filter((path) => !known.has(named.get(path)!))
-      .map(async (path) => [path, (await text(path))!] as const),
-  )
-  let wanted = bareIn(Object.fromEntries(fresh))
-  // Each script's static imports: those the release before read, where
-  // the script is the same at the same path, and the rest read now.
-  let texts = new Map(fresh)
-  let all = new Set(scripts)
-  let ownGraph = Object.fromEntries(
-    await Promise.all(scripts.map(async (path) => {
-      let was = previous?.graph?.[`./${path}`]
-      return [
-        `./${path}`,
-        was && previous!.modules[path] == named.get(path) ? was : scriptLinks(
-          path,
-          texts.get(path) ?? (await text(path))!,
-          all,
-        ),
-      ] as const
-    })),
-  )
-  // The release keeps the graph its scripts reach, every module in it with
-  // its own entry, a leaf's empty, so one missing was never reached.
-  let reach = (graph: Record<string, string[]>, imports: Hashed['imports']) =>
-    reached(graph, imports, Object.keys(ownGraph))
-  if (standing && [...wanted].every((spec) => spec in standing.imports)) {
-    let graph = { ...packagesOf(standing.graph), ...ownGraph }
-    let nodes = reach(graph, standing.imports)
-    if (nodes.every((node) => graph[node])) {
-      return {
-        ...standing,
-        modules: Object.fromEntries(named),
-        graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
-      }
-    }
-  }
-  let kept = await (keeping ?? keep())
-  let subpaths = await subpathsOf(env, packages, kept, [
-    ...wanted,
-    ...previous?.subpaths ?? [],
-  ])
-  let compiled = [...kept, ...subpaths.map(([, got]) => got)]
-  let imports = bareMap(compiled, setup.aliases, url(env))
-  let graph = { ...packageLinks(compiled, url(env)), ...ownGraph }
-  return {
-    modules: Object.fromEntries(named),
-    imports,
-    subpaths: subpaths.map(([spec]) => spec),
-    basis,
-    graph: Object.fromEntries(
-      reach(graph, imports).map((node) => [node, graph[node] ?? []]),
-    ),
-  }
-}
-
-// A graph's package modules, which are keyed by address, not `./<path>`.
-let packagesOf = (graph: Record<string, string[]> = {}) =>
-  Object.fromEntries(
-    Object.entries(graph).filter(([key]) => !key.startsWith('./')),
-  )
+): Promise<Hashed | null> => hashed(compiling(env), files, read, previous)
 
 /** TypeScript and JSX read as JavaScript by yak-esbuild, over the binding.
  * sucrase is in that Worker's upload rather than this one's, where every

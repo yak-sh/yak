@@ -1,0 +1,347 @@
+// A release's scripts as modules of their own (D-499), whichever host makes
+// it: each script compiled alone and kept once under its compiled name
+// (@yaks/esbuild/file), each package its lock pins and each toolkit package
+// it names compiled once, one module per export entry, and what its pages'
+// import map names for the bare specifiers they import. yaks.app compiles
+// through its compiler Worker and keeps in its bucket (workers/yak/esbuild.ts
+// `compiling`); `yak release serve` compiles in its own process and keeps on
+// disk (./released.ts). A host says how in `Modules`; everything else here
+// is the same on both.
+import { type Catalog, packageOf, pins, seed } from '@yaks/esbuild'
+import type { Toolkit } from '@yaks/esbuild/compile'
+import {
+  bareMap,
+  type Compile,
+  compiledFiles,
+  type FileOptions,
+  type Kept,
+  keptIn,
+  type KeptPackage,
+  keptPackage,
+  MODULES,
+  packageKey,
+  packageLinks,
+  scriptLinks,
+  Unexported,
+} from '@yaks/esbuild/file'
+import { reached } from './asset-url.ts'
+import { type Assets, IMPORTS } from './fingerprint.ts'
+import { script } from './files.ts'
+import { type Files, LOCK, own } from './versions.ts'
+
+/** How a host compiles and keeps modules. */
+export type Modules = {
+  /** one file compiled (@yaks/esbuild/strip `compiled`, or a host that
+   * runs it) */
+  compile: Compile
+  /** where every app's modules and package records are kept, by key */
+  store: Kept & { has: (key: string) => Promise<boolean> }
+  /** one package version compiled alone (@yaks/esbuild/compile
+   * `compilePackage`, or a host that runs it); a `subpath` no export of it
+   * names throws `Unexported` */
+  pack: (
+    job: { name: string; version: string; toolkit?: Toolkit; subpath?: string },
+  ) => Promise<KeptPackage & { modules: Record<string, string> }>
+  /** the toolkit packages this host compiles @yaks dependencies from */
+  catalog: () => Promise<Catalog>
+  /** where the host serves what it keeps (`MODULES_AT` under it): the
+   * platform's one origin, or nothing for addresses on the page's own */
+  origin: string
+}
+
+/** A release's scripts as modules of their own: each script's compiled
+ * module name, by its path from the app's root, and what its pages' map
+ * names for bare specifiers. `subpaths` are the specifiers no package
+ * export names that its modules import (`subpathsOf`), carried to the next
+ * release, which reads only the scripts no release before compiled. */
+export type Hashed = {
+  modules: Record<string, string>
+  imports: Record<string, string>
+  subpaths: string[]
+  /** What the map was made of: each package by its key, and the renderer's
+   * aliases. A release made of the same takes the map of the one before. */
+  basis: string
+  /** What each module imports statically, which a page preloads: each
+   * script by `./<path>` (`scriptLinks`), and each package module by its
+   * address (`packageLinks`). */
+  graph: Record<string, string[]>
+}
+
+/** Each file's compiled module name, compiling only what `modules` has not
+ * kept. `known` is what the release before used. */
+export let compiledModules = (
+  modules: Modules,
+  files: Parameters<typeof compiledFiles>[0],
+  options: FileOptions = {},
+  known?: ReadonlySet<string>,
+): Promise<Map<string, string>> =>
+  compiledFiles(files, keptIn(modules.store), modules.compile, {
+    known,
+    options,
+  })
+
+/** A package version's entries, specifier to module file under
+ * `MODULES_AT`, compiled once for the platform the first time anything
+ * names it: an npm package at an exact version, or a toolkit package at its
+ * version, with its sources from a catalog. */
+export let packageEntries = (
+  modules: Modules,
+  name: string,
+  version: string,
+  toolkit?: Toolkit,
+  subpath?: string,
+): Promise<KeptPackage> =>
+  keptPackage(
+    modules.store,
+    packageKey(name, version, subpath),
+    () => modules.pack({ name, version, toolkit, subpath }),
+    MODULES,
+  )
+
+// Each bare specifier a script imports by a literal, as a lexer that reads
+// TypeScript too would find it, or an import in a comment, which names a
+// module nobody compiles.
+let BARE = /\b(?:from|import)\s*\(?\s*(['"])([^'"./\s][^'"\s]*)\1/g
+let SCRIPTED = /\.(?:[mc]?[jt]sx?)$/
+
+/** The bare specifiers `files`' scripts import.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   [...bareIn({
+ *     'main.ts': "import { O } from 'three/addons/O.js'\n" +
+ *       "import './view.ts'; let x = import('preact')",
+ *     'style.css': "@import 'kit';",
+ *     'node_modules/three/x.js': "import 'nope'",
+ *   })],
+ *   ['three/addons/O.js', 'preact'],
+ * )
+ * ```
+ */
+export let bareIn = (files: Record<string, string>): Set<string> =>
+  new Set(
+    Object.entries(files).flatMap(([path, text]) =>
+      SCRIPTED.test(path) && !path.startsWith('node_modules/')
+        ? [...text.matchAll(BARE)].map(([, , spec]) => spec)
+        : []
+    ),
+  )
+
+/** A package a release uses: its name, its version, and its sources where
+ * it is a toolkit package. */
+export type Pinned = [name: string, version: string, toolkit?: Toolkit]
+
+/** Each specifier `wanted` names that is no entry of its package (a pattern
+ * export's, `three/addons/controls/OrbitControls.js`, or a file of a package
+ * with no exports, `lucide/dist/esm/icons/plus.mjs`), compiled alone, and
+ * each one the modules it compiles to import in turn, so every module a page
+ * reaches is in its map. `kept` are `packages`' own compiles. A specifier of
+ * no package here, or one its package keeps from importers, names nothing.
+ * `alone` compiles one at a time, for a host whose compiles share one
+ * process. */
+export let subpathsOf = async (
+  modules: Modules,
+  packages: Pinned[],
+  kept: (KeptPackage | undefined)[],
+  wanted: Iterable<string>,
+  alone = false,
+): Promise<[string, KeptPackage][]> => {
+  let seen = new Set<string>()
+  let found: [string, KeptPackage][] = []
+  let compile = async (spec: string) => {
+    let at = packages.findIndex(([name]) => name == packageOf(spec))
+    if (at < 0 || !kept[at] || spec in kept[at]!.entries) return
+    let [name, version, toolkit] = packages[at]
+    try {
+      return await packageEntries(modules, name, version, toolkit, spec)
+    } catch (e) {
+      if (e instanceof Unexported) return
+      throw e
+    }
+  }
+  let next = [...wanted, ...kept.flatMap((k) => k?.imports ?? [])]
+  while (next.length) {
+    let round = [...new Set(next)].filter((spec) => !seen.has(spec))
+    for (let spec of round) seen.add(spec)
+    let got: (KeptPackage | undefined)[] = []
+    if (alone) { for (let spec of round) got.push(await compile(spec)) }
+    else got = await Promise.all(round.map(compile))
+    next = []
+    round.forEach((spec, i) => {
+      if (!got[i]) return
+      found.push([spec, got[i]!])
+      next.push(...got[i]!.imports)
+    })
+  }
+  return found.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+}
+
+// A graph's package modules, which are keyed by address, not `./<path>`.
+let packagesOf = (graph: Record<string, string[]> = {}) =>
+  Object.fromEntries(
+    Object.entries(graph).filter(([key]) => !key.startsWith('./')),
+  )
+
+/** Compile `files`' scripts one at a time, each once for the platform, read
+ * by path with `read`, and the packages its lock pins and the toolkit
+ * packages it names, each once for the platform. `previous` is what the
+ * release before kept, whose modules are taken at their word. Null when the
+ * release has no scripts, so no map, or when the lock does not pin every
+ * package the app names: they are installed first, which a release of
+ * modules does not do. */
+export let hashedModules = async (
+  modules: Modules,
+  files: Files,
+  read: (path: string) => Promise<string | null>,
+  previous: Hashed | null = null,
+): Promise<Hashed | null> => {
+  let text = async (path: string) => {
+    if (!Object.hasOwn(files, path)) return null
+    let got = await read(path)
+    if (got == null) throw new Error(`release bytes of ${path} are missing`)
+    return got
+  }
+  let scripts = own(Object.keys(files)).filter((path) =>
+    script.test(path) && !path.startsWith('node_modules/')
+  )
+  if (!scripts.length) return null
+  let [pkg, lock, catalog] = await Promise.all([
+    text('package.json'),
+    text(LOCK),
+    modules.catalog(),
+  ])
+  let setup = seed(pkg == null ? {} : { 'package.json': pkg }, catalog)
+  let pinned = pins(lock)
+  if (Object.keys(setup.dependencies).some((name) => !pinned[name])) {
+    return null
+  }
+  let packages: Pinned[] = [
+    ...Object.entries(pinned),
+    ...Object.entries(setup.platform).map(([name, version]) =>
+      [name, version, catalog[name]] as Pinned
+    ),
+  ]
+  let basis = JSON.stringify([
+    packages.map(([name, version]) => packageKey(name, version)).sort(),
+    setup.aliases,
+  ])
+  let standing = previous?.basis == basis ? previous : null
+  let keep = () =>
+    Promise.all(
+      packages.map(([name, version, toolkit]) =>
+        packageEntries(modules, name, version, toolkit)
+      ),
+    )
+  // Each package's record is read while the app's own scripts compile: it
+  // depends on none of them. Packages the release before mapped need none.
+  let keeping = standing ? null : keep()
+  keeping?.catch(() => {})
+  let known = new Set(Object.values(previous?.modules ?? {}))
+  let named = await compiledModules(
+    modules,
+    scripts.map((path) => ({
+      path,
+      address: files[path],
+      read: async () => (await text(path))!,
+    })),
+    { jsxImportSource: setup.jsxImportSource },
+    known,
+  )
+  let fresh = await Promise.all(
+    scripts.filter((path) => !known.has(named.get(path)!))
+      .map(async (path) => [path, (await text(path))!] as const),
+  )
+  let wanted = bareIn(Object.fromEntries(fresh))
+  // Each script's static imports: those the release before read, where
+  // the script is the same at the same path, and the rest read now.
+  let texts = new Map(fresh)
+  let all = new Set(scripts)
+  let ownGraph = Object.fromEntries(
+    await Promise.all(scripts.map(async (path) => {
+      let was = previous?.graph?.[`./${path}`]
+      return [
+        `./${path}`,
+        was && previous!.modules[path] == named.get(path) ? was : scriptLinks(
+          path,
+          texts.get(path) ?? (await text(path))!,
+          all,
+        ),
+      ] as const
+    })),
+  )
+  // The release keeps the graph its scripts reach, every module in it with
+  // its own entry, a leaf's empty, so one missing was never reached.
+  let reach = (graph: Record<string, string[]>, imports: Hashed['imports']) =>
+    reached(graph, imports, Object.keys(ownGraph))
+  if (standing && [...wanted].every((spec) => spec in standing.imports)) {
+    let graph = { ...packagesOf(standing.graph), ...ownGraph }
+    let nodes = reach(graph, standing.imports)
+    if (nodes.every((node) => graph[node])) {
+      return {
+        ...standing,
+        modules: Object.fromEntries(named),
+        graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
+      }
+    }
+  }
+  let kept = await (keeping ?? keep())
+  let subpaths = await subpathsOf(modules, packages, kept, [
+    ...wanted,
+    ...previous?.subpaths ?? [],
+  ])
+  let compiled = [...kept, ...subpaths.map(([, got]) => got)]
+  let imports = bareMap(compiled, setup.aliases, modules.origin)
+  let graph = { ...packageLinks(compiled, modules.origin), ...ownGraph }
+  return {
+    modules: Object.fromEntries(named),
+    imports,
+    subpaths: subpaths.map(([spec]) => spec),
+    basis,
+    graph: Object.fromEntries(
+      reach(graph, imports).map((node) => [node, graph[node] ?? []]),
+    ),
+  }
+}
+
+/** A release's modules as its pages' maps read them (./asset-url.ts
+ * `assetMaps`): each script under `folder`, the folder the app serves, by
+ * its path from there, and what the maps name at `IMPORTS`. A host that
+ * fingerprints its release's other files too (yaks.app) writes the same.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let hashed = {
+ *   modules: { 'public/main.ts': 'a', 'tools/x.ts': 'b' },
+ *   imports: { preact: '/__m/p.js' }, subpaths: [], basis: '', graph: {},
+ * }
+ * let assets = hashedAssets(hashed, 'public')
+ * assertEquals(assets['main.ts'].module, 'a')
+ * assertEquals(Object.keys(assets).length, 2)
+ * ```
+ */
+export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
+  let trimmed = folder.replace(/^[./]+/, '').replace(/\/$/, '')
+  let under = trimmed ? trimmed + '/' : ''
+  let assets: Assets = {}
+  for (let [path, module] of Object.entries(hashed.modules)) {
+    if (!path.startsWith(under)) continue
+    assets[path.slice(under.length)] = {
+      sha: module,
+      original: module,
+      type: 'text/javascript; charset=utf-8',
+      module,
+    }
+  }
+  let { imports, subpaths, basis, graph } = hashed
+  assets[IMPORTS] = {
+    sha: '',
+    original: '',
+    type: 'application/importmap+json',
+    imports,
+    subpaths,
+    basis,
+    graph,
+  }
+  return assets
+}

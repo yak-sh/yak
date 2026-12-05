@@ -19,7 +19,7 @@ import {
   PACKAGES,
   plainAssets,
 } from '@yaks/platform/fingerprint'
-import type { Hashed } from './esbuild.ts'
+import type { Hashed } from '@yaks/platform/hashed'
 import { rootOf, type Serving, serving } from '@yaks/platform/files'
 import { RECORD as PREVIEW_RECORD } from '@yaks/platform/preview'
 import { elapsed } from './lib/hops.ts'

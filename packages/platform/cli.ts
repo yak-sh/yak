@@ -24,6 +24,19 @@ export let commands: CliCommand[] = [{
       },
       port: { type: 'number', description: 'the port to listen on' },
       hostname: { type: 'string', description: 'the interface to bind' },
+      modules: {
+        type: 'string',
+        description:
+          'the folder compiled modules are kept in (default .yak/modules in ' +
+          'the release directory); releases sharing one compile each file ' +
+          'and package once',
+      },
+      catalog: {
+        type: 'string',
+        description:
+          'the toolkit catalog @yaks dependencies compile from, as ' +
+          'bin/compiler-packages.ts writes it',
+      },
     },
   },
   positional: ['dir'],
@@ -34,6 +47,8 @@ export let commands: CliCommand[] = [{
       db?: string
       port?: number
       hostname?: string
+      modules?: string
+      catalog?: string
     }
     return await serve(dir, at, host.stopping) ? 0 : 1
   },

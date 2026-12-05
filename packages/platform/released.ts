@@ -19,6 +19,11 @@
 // Of the effects the store's plugins declare it runs this package's own
 // (./app-effects.ts); the rest are yaks.app's Cloudflare work, which owes no
 // run here.
+//
+// Its scripts are modules of their own as yaks.app releases them
+// (./hashed.ts): compiled here, file by file with sucrase and package by
+// package with native esbuild (@yaks/esbuild/compile), and kept on disk, so
+// each page loads the same modules under the same map that yaks.app's does.
 import { compose, facet, type Role, type Served } from '@yaks/cli/host'
 import { type Config, configured, type Plug } from '@yaks/host/config'
 import { taking, wordsOf } from '@yaks/host/words'
@@ -35,6 +40,13 @@ import { appConfig } from './config.ts'
 import { resolved } from './facets.ts'
 import { bare, lends } from './lent.ts'
 import { appDocs, manifest, owned, owns, VOCABS } from './manifest.ts'
+import { type Hashed, hashedModules, type Modules } from './hashed.ts'
+import { script } from './files.ts'
+import { LOCK } from './versions.ts'
+import { addressOf } from '@yaks/esbuild/file'
+import type { Catalog } from '@yaks/esbuild'
+import { dependencies } from '@yaks/esbuild/dependencies'
+import type { Lent } from './lent.ts'
 
 /** A release directory as its store reads it: its app's name, the
  * directory's own, its manifest as one document, and the manifest's value as
@@ -54,6 +66,14 @@ export type Placing = {
   db?: string
   port?: number
   hostname?: string
+  /** where compiled modules are kept (default `.yak/modules` in the release
+   * directory); one folder shared by releases compiles each file and
+   * package once for all of them */
+  modules?: string
+  /** the toolkit catalog @yaks dependencies compile from, a JSON file
+   * (bin/compiler-packages.ts writes yaks.app's); without one, a release
+   * that names a @yaks package loads its scripts as written */
+  catalog?: string
 }
 
 // The folder in a release directory its store is kept in.
@@ -118,6 +138,103 @@ export let reader =
     }
   }
 
+/** A byte store in the folder `dir`, by key, each written whole before it
+ * is seen. */
+export let folder = (dir: string): Modules['store'] => {
+  let at = (key: string) => disk.join(dir, ...key.split('/'))
+  let read = async (key: string) => {
+    try {
+      return new Uint8Array(await disk.readFile(at(key)))
+    } catch (e) {
+      if (disk.isNotFound(e) || disk.isNotADirectory(e)) return null
+      throw e
+    }
+  }
+  return {
+    read,
+    has: async (key) => (await read(key)) != null,
+    put: async (key, bytes) => {
+      let file = at(key)
+      await disk.mkdir(disk.dirname(file), { recursive: true })
+      let tmp = `${file}.${mint()}`
+      await disk.writeFile(tmp, bytes)
+      await disk.rename(tmp, file)
+    },
+  }
+}
+
+// Folders a release's scripts are never in.
+let SKIPPED = new Set([KEPT, 'node_modules', '.git'])
+
+/** What `hashedModules` reads of the release at `dir`: each script's, its
+ * package.json's and its lock's address, by path from the directory. */
+export let sourcesIn = async (dir: string): Promise<Record<string, string>> => {
+  let files: Record<string, string> = {}
+  let walk = async (path: string) => {
+    for await (let entry of disk.readDir(disk.join(dir, path))) {
+      let at = path ? `${path}/${entry.name}` : entry.name
+      if (entry.isDirectory) {
+        if (!SKIPPED.has(entry.name)) await walk(at)
+      } else if (
+        entry.isFile &&
+        (script.test(at) || at == 'package.json' || at == LOCK)
+      ) {
+        files[at] = await addressOf(await disk.readTextFile(disk.join(dir, at)))
+      }
+    }
+  }
+  await walk('')
+  return files
+}
+
+/** The release at `dir`'s scripts as modules, compiled in this process and
+ * kept in `kept`: what they are as the directory stands, each read after
+ * the one before, whose modules are taken at their word. */
+export let modulesOf = (
+  dir: string,
+  kept: string,
+  catalog?: string,
+): NonNullable<Lent['modules']> => {
+  let store = folder(kept)
+  let catalogs: Promise<Catalog> | undefined
+  let modules: Modules = {
+    compile: async (path, source, options) =>
+      (await import('@yaks/esbuild/strip')).compiled(path, source, options),
+    store,
+    pack: async (job) =>
+      (await import('@yaks/esbuild/compile')).compilePackage({
+        package: job,
+        origin: '',
+      }),
+    catalog: () =>
+      catalogs ??= catalog
+        ? disk.readTextFile(catalog).then(JSON.parse)
+        : Promise.resolve({}),
+    origin: '',
+  }
+  let previous: Hashed | null = null
+  return {
+    store,
+    hashed: async () => {
+      let files = await sourcesIn(dir)
+      let pkg = files['package.json'] &&
+        await disk.readTextFile(disk.join(dir, 'package.json'))
+      // A @yaks package compiles from a catalog, which this host may lack.
+      if (
+        !catalog &&
+        Object.values(dependencies(pkg || null)).includes('platform')
+      ) return previous = null
+      let made = await hashedModules(
+        modules,
+        files,
+        (path) => disk.readTextFile(disk.join(dir, path)),
+        previous,
+      )
+      return previous = made
+    },
+  }
+}
+
 /** The release at `dir` opened for `roles`. `load` is how a plugin's subpath
  * becomes a module (default @yaks/cli's), so a test can hand it modules. */
 export let opened = async (
@@ -127,8 +244,9 @@ export let opened = async (
   load: Load = facet,
 ): Promise<Served> => {
   let { name, vocab, source, file } = await release(dir)
+  let { modules, catalog, ...placed } = at
   let db = at.db ?? disk.join(dir, KEPT, 'store.db')
-  let config = releaseConfig({ ...at, db })
+  let config = releaseConfig({ ...placed, db })
   let docs = appDocs(vocab)
   // Its permission and owner names resolve in the words the store composes,
   // or the release is refused in one sentence before its store opens, as a
@@ -143,7 +261,15 @@ export let opened = async (
     // them, once the store's words are composed.
     tools: (host) =>
       commands(commandsOf(source, vocab, name, host.graph.vocab.all, file)),
-    options: lends({ ...bare(name, vocab), file: reader(dir) }),
+    options: lends({
+      ...bare(name, vocab),
+      file: reader(dir),
+      modules: modulesOf(
+        dir,
+        modules ?? disk.join(dir, KEPT, 'modules'),
+        catalog,
+      ),
+    }),
   })
 }
 

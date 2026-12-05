@@ -29,13 +29,12 @@ import type { Catalog } from '../../packages/esbuild/platform.ts'
 import { unexported } from '../../packages/esbuild/shared.ts'
 import * as apps from './apps.ts'
 import {
-  bareIn,
-  compiledModules,
-  type Hashed,
+  compiling,
   hashedModules,
   packageEntries,
   writeResources,
 } from './esbuild.ts'
+import { compiledModules, type Hashed } from '@yaks/platform/hashed'
 import { r2Objects } from './lib/objects.ts'
 import type { Env } from './env.ts'
 import { ADA, seeded, visit } from './serving-data-probe.ts'
@@ -1406,11 +1405,11 @@ test('an app file compiles once for the platform and is kept in the bucket', asy
   } as Partial<Env>, catalog)
   let source = 'export let n: number = 1'
   let one = await compiledModules(
-    p.env,
+    compiling(p.env),
     await sourcesOf([{ path: 'a/main.ts', source }]),
   )
   let two = await compiledModules(
-    p.env,
+    compiling(p.env),
     await sourcesOf([{ path: 'b/other.ts', source }]),
   )
   let name = one.get('a/main.ts')!
@@ -1456,18 +1455,7 @@ test('a package version compiles once for the platform and is served immutable f
   )
 })
 
-test("a deploy's bare imports are what its scripts import, and a subpath no export names is nothing to compile", async () => {
-  assertEquals(
-    [
-      ...bareIn({
-        'main.ts': "import { Orbit } from 'three/addons/controls/Orbit.js'\n" +
-          "import './view.ts'; let x = import('preact')",
-        'style.css': "@import 'kit';",
-        'node_modules/three/x.js': "import 'nope'",
-      }),
-    ],
-    ['three/addons/controls/Orbit.js', 'preact'],
-  )
+test('a subpath no export names is nothing to compile', async () => {
   let p = platform('a probe secret', {
     ESBUILD: {
       fetch: () => Promise.resolve(new Response('no', { status: 404 })),

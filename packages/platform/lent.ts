@@ -6,6 +6,8 @@ import type { Handler } from '@yaks/effects'
 import type { Bound, Bundle, Graph, Plugin } from '@yaks/graph'
 import type { VocabDoc } from '@yaks/vocab'
 import type { PdfMetadata } from './documents.ts'
+import type { Hashed } from './hashed.ts'
+import type { Kept } from '@yaks/esbuild/file'
 
 export type Lent = {
   /** the store's name: an app's address, or the platform's own store */
@@ -33,6 +35,14 @@ export type Lent = {
    * the release's files beside its store (./files-routes.ts); yaks.app
    * serves them from R2 at its gateway instead */
   file?: (path: string) => Promise<Loaded | null>
+  /** the release's scripts as modules of their own (./hashed.ts), lent by a
+   * host that compiles them where it serves the release's files: what they
+   * are as the release stands, null where its pages load their scripts as
+   * written, and the store each module and package module is read from */
+  modules?: {
+    hashed: () => Promise<Hashed | null>
+    store: Pick<Kept, 'read'>
+  }
   /** the graph this package's own effects write the store's bookkeeping
    * through, the host's own where it lends none */
   graph?: Graph

@@ -76,7 +76,7 @@ only output `keep` lacks, reading a source (`Source.read`) only then; `known`,
 the names the release before used, is taken without asking. `keptIn(store)` is a
 `Keep` over a byte store, each module at `modules/<name>.js`; yaks.app keeps
 them in its bucket and compiles through its compiler Worker
-(workers/yak/esbuild.ts `compiledModules`).
+(@yaks/platform/hashed, with workers/yak/esbuild.ts `compiling`).
 
 ## A package at a time
 
@@ -101,7 +101,7 @@ keeps every module under `modules/`, and writes the record last.
 `servedModule(store, file)` answers a kept module or resource, immutable and
 readable from any origin; yaks.app serves them at `MODULES_AT`, `/__m/`, and
 compiles each package a deploy's lock pins, and each toolkit package it was made
-of, the first time a deploy names it (workers/yak/esbuild.ts `packageEntries`).
+of, the first time a deploy names it (@yaks/platform/hashed `packageEntries`).
 The record also says what each module imports statically (`links`), and
 `scriptLinks` says the same of an app's own script; `packageLinks` puts the two
 in one graph by address, which a page walks to preload every module it reaches

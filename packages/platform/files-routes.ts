@@ -11,13 +11,29 @@
 // `door`) into the host's own telemetry. The release is served at the root,
 // and a directory as it stands is release 0, as an app no deploy has
 // numbered is on yaks.app.
+//
+// Where the host lends `modules` (./lent.ts), the release's scripts are
+// modules of their own, as a space trying them on yaks.app releases them
+// (./hashed.ts): each page carries the import map and the preloads yaks.app
+// gives it (./asset-url.ts `assetMaps`), its module scripts load at their
+// own paths with `?v=` naming the compiled module, answered immutable, and
+// package modules answer at `/__m/` (@yaks/esbuild/file `servedModule`).
 import type { Loaded } from '@yaks/blob'
 import { mimeOf } from '@yaks/blob'
+import {
+  type Kept,
+  MODULES,
+  MODULES_AT,
+  servedModule,
+} from '@yaks/esbuild/file'
+import { assetMaps, assetUrl } from './asset-url.ts'
+import type { Assets } from './fingerprint.ts'
+import { hashedAssets } from './hashed.ts'
 import type { Route } from '@yaks/api/routed'
 import type { Context } from '@yaks/tracker/report'
 import { door, flood, thrown } from '@yaks/tracker/report'
 import { script } from '@yaks/tracker/script'
-import type { Options } from './lent.ts'
+import type { Lent, Options } from './lent.ts'
 import { loadsAsset } from './kept.ts'
 import {
   aliasLocation,
@@ -28,6 +44,7 @@ import {
   pageMove,
   resolve,
   rootOf,
+  script as scripted,
   type Serving,
   serving,
   WORKER,
@@ -61,31 +78,78 @@ let missing = () =>
     headers: { 'content-type': 'text/plain; charset=utf-8' },
   })
 
+// A module script's opening tag, and its `src`.
+let MODULE_TAG = /<script\b[^>]*\btype\s*=\s*["']?module\b[^>]*>/gi
+let SRC = /(\ssrc\s*=\s*)(["']?)([^"'\s>]+)\2/i
+
+/** A page's module scripts and import map as yaks.app sends a release of
+ * modules (./asset-url.ts `assetMaps`): each script `assets` names loads at
+ * its own path as its compiled module, and the map names every script and
+ * package module its scripts import, each preloaded. */
+export let moduled = (page: string, base: string, assets: Assets): string => {
+  let release = String(RELEASE)
+  let holds = (path: string) => !!assets[path]?.module
+  let move = (ref: string) =>
+    assetUrl(ref, AT, AT, release, undefined, base, holds, assets)
+  return assetMaps(page, AT, AT, release, undefined, base, null, holds, assets)
+    .replace(
+      MODULE_TAG,
+      (tag) => tag.replace(SRC, (_, at, q, ref) => `${at}${q}${move(ref)}${q}`),
+    )
+}
+
 /** A page of the release as it is sent: `page`, the file at `path` from the
- * served folder, given its base and the `reporter` ahead of its own code. */
-export let dressed = (page: string, path: string, reporter: Script): string =>
-  intoHead(
-    based(baseOf(AT, path, false), page),
+ * served folder, given its base and the `reporter` ahead of its own code,
+ * and its modules where the release's scripts are modules (`moduled`). */
+export let dressed = (
+  page: string,
+  path: string,
+  reporter: Script,
+  assets?: Assets,
+): string => {
+  let base = baseOf(AT, path, false)
+  return intoHead(
+    based(base, assets ? moduled(page, base, assets) : page),
     tagged(AT, RELEASE, [[reporter]]).tags,
   )
+}
+
+// What a page's modules are, as part of its tag: a digest of their names.
+let tagOf = async (assets?: Assets) => {
+  if (!assets) return ''
+  let bytes = new TextEncoder().encode(
+    JSON.stringify(Object.entries(assets).map(([path, a]) => [path, a.sha])),
+  )
+  let sum = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return '-' + Array.from(sum.slice(0, 8), (b) => b.toString(16)).join('')
+}
 
 /** The answer a release's file is, tagged by its version so a page that
- * holds it is answered 304. */
+ * holds it is answered 304. A page is tagged by its modules too, which
+ * change when a script does. */
 let answer = async (
   req: Request,
   file: Loaded,
   path: string,
   reporter: () => Promise<Script>,
   status = 200,
+  modules?: () => Promise<Assets | undefined>,
 ) => {
-  let etag = `"${file.version}"`
+  let type = mimeOf(path)
+  let page = type.startsWith('text/html')
+  let assets = page ? await modules?.() : undefined
+  let etag = `"${file.version}${await tagOf(assets)}"`
   let headers = { etag, 'cache-control': 'no-cache' }
   if (status == 200 && req.headers.get('if-none-match') == etag) {
     return new Response(null, { status: 304, headers })
   }
-  let type = mimeOf(path)
-  let body = type.startsWith('text/html')
-    ? dressed(new TextDecoder().decode(file.bytes), path, await reporter())
+  let body = page
+    ? dressed(
+      new TextDecoder().decode(file.bytes),
+      path,
+      await reporter(),
+      assets,
+    )
     : file.bytes
   return new Response(body, {
     status,
@@ -93,16 +157,46 @@ let answer = async (
   })
 }
 
-/** What a request for one of the release's addresses answers. */
+// A compiled module's name, as `?v=` names it at its source's path.
+let NAMED = /^[a-f0-9]{64}$/
+
+// A kept module: `file` under `MODULES_AT`.
+let held = async (store: Pick<Kept, 'read'>, file: string) =>
+  await servedModule(store, file, MODULES) ?? missing()
+
+/** What a request for one of the release's addresses answers. A script
+ * asked for with `?v=` naming its compiled module, and a package module at
+ * `MODULES_AT`, answer from `modules` where the host lends them; a release
+ * whose modules fail to compile is `report`ed, and its pages load their
+ * scripts as written. */
 export let fileAt = async (
   file: Read,
   req: Request,
   reporter: () => Promise<Script>,
+  modules?: Lent['modules'],
+  report?: (error: unknown) => unknown,
 ): Promise<Response> => {
-  let at = decoded(new URL(req.url).pathname)
+  let url = new URL(req.url)
+  if (modules && url.pathname.startsWith(MODULES_AT)) {
+    return held(modules.store, url.pathname.slice(MODULES_AT.length))
+  }
+  let at = decoded(url.pathname)
   if (at == null || inside(at)) return missing()
+  let named = url.searchParams.get('v') ?? ''
+  if (modules && NAMED.test(named) && scripted.test(at)) {
+    return held(modules.store, `${named}.js`)
+  }
   let config = await configOf(file)
   let root = rootOf('', config)
+  let assets = modules && (async () => {
+    try {
+      let hashed = await modules.hashed()
+      return hashed ? hashedAssets(hashed, root) : undefined
+    } catch (e) {
+      report?.(e)
+      return undefined
+    }
+  })
   // The server source is never served, even where `main` names a file inside
   // the served folder.
   if (`${root}${at}` == `/${config.main ?? WORKER}`) return missing()
@@ -123,7 +217,7 @@ export let fileAt = async (
   if (move && !await file(root + clean)) {
     return new Response(null, { status: 308, headers: { location: move } })
   }
-  return answer(req, found.file, found.path, reporter, found.status)
+  return answer(req, found.file, found.path, reporter, found.status, assets)
 }
 
 // The reporter, read once; a read that failed is asked again by the next
@@ -147,7 +241,8 @@ export let routes = (
   return [{
     method: 'GET',
     path: '/*',
-    handle: (req) => fileAt(file, req, reporting),
+    handle: (req) =>
+      fileAt(file, req, reporting, store.modules, (e) => host.report?.(e)),
     says: 'the release’s own files',
   }, {
     method: 'POST',
