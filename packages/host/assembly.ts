@@ -3,6 +3,7 @@ import type {
   Actor,
   Bundle,
   Comp,
+  Eid,
   Graph,
   GraphBranches,
   NamedTool,
@@ -124,6 +125,12 @@ export type Binding = {
     records?: Graph
     takes?: (call: Bundle) => boolean
     report?: (error: unknown, call: Bundle, tool?: string) => unknown
+    /** Whom the runner's claims name, where the host is nobody's process:
+     * an object's incarnation (default this host's actor). */
+    owner?: string
+    /** Whether a call's holder is over (default {@link Host.gone}): what lets
+     * a claim a dead holder left `running` be taken again. */
+    gone?: (holder: string) => boolean | Promise<boolean>
   }
   actor?: Actor | null
   process?: Comp
@@ -827,7 +834,12 @@ export let assemble = (
           // This host owns the calls it claims, so the start-up pass re-runs its
           // own interrupted calls and leaves alone another runner's, or those an
           // imported transcript recorded as already run.
-          ...(self ? { owner: self.by } : {}),
+          ...(own.owner ?? self
+            ? { owner: (own.owner ?? self!.by) as Eid }
+            : {}),
+          // A claim whose holder ended without answering is free again, so no
+          // call is left `running` by a process or an object that died.
+          gone: own.gone ?? host.gone,
           // This process, on every call it runs, for a tool that acts on the
           // machine rather than the graph: `yak land` fast-forwards the checkout
           // the person typed in, because the tool runs in the same process that

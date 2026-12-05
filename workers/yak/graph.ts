@@ -2513,10 +2513,16 @@ export class Store extends Durable {
       // A call is recorded as the store's own bookkeeping (`#asIs`); one in
       // a transcript is the transcript runner's, run in the order its model
       // asked (@yaks/session, models.ts).
+      // Its claims name this incarnation, and any other holder is over: one
+      // object runs at a time, so a claim an earlier incarnation left
+      // `running` (evicted, reset, cut off by a deploy) has nobody coming
+      // back to finish it, and is taken again (`#calls`).
       calls: (made) => ({
         records: this.#kernelGraph(made.graph),
         takes: (call) => !call.entry,
         report: (error) => void this.#broke('tool', error),
+        owner: this.#incarnation,
+        gone: (holder) => holder != this.#incarnation,
       }),
     })
     host = this.#host = composed.host
@@ -4397,6 +4403,11 @@ export class Store extends Durable {
   #born: number
   // Whether this incarnation's alarm has fired its dead jobs again.
   #resumed = false
+  // Whom this incarnation's tool claims name (`execution.by`).
+  #incarnation = mint()
+  // Whether this incarnation has taken up the calls earlier ones left
+  // claimed and unanswered.
+  #recovered = false
 
   // What makes this object (@yaks/durable-object `Durable`): the runtime's
   // clock going off is one slice of each of `#works`, which answer when they
@@ -4677,6 +4688,22 @@ export class Store extends Durable {
       }
       this.#workingEffects()
       return now + Store.RETRY
+    }),
+    // A call an earlier incarnation claimed and never answered owes no effect
+    // any more: its run was spent when the incarnation died. Once per
+    // incarnation, every such call is run again (@yaks/tools `drive`), so no
+    // call is left `running`.
+    calls: this.#own(() => {
+      if (this.#recovered || storeKind(this.#get('name') ?? '') != 'app') {
+        return null
+      }
+      this.#recovered = true
+      let work = apart(() => this.#host.runner.drive())
+        .catch((e) =>
+          defect(e, { request: 'call recovery', store: this.#name() })
+        )
+      this.#ctx.waitUntil?.(work)
+      return null
     }),
     direct: this.#own(
       () => expireDirect(this.#graph, this.#now()),
