@@ -237,7 +237,8 @@ test('a name or id naming nothing of a kind says the forms it takes', async () =
         'jeff/ada names no person: a person is named by a #… handle, its ' +
         'eid or its exact title',
       ],
-      ['P-9', unnamed('P-9', vocab)],
+      ['P-9', 'P-9 names no person'],
+      ['#feedface', unnamed('#feedface', vocab)],
     ]
   ) {
     let error = await assertRejects(() => ask(who), CallError)

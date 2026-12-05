@@ -210,8 +210,18 @@ let nameless = (
   said: string,
   kind: string,
 ): string | Promise<string> => {
-  if (SHORT.test(said) || BARE.test(said) || parse(said)) {
-    return unnamed(said, graph.vocab)
+  if (SHORT.test(said) || BARE.test(said)) return unnamed(said, graph.vocab)
+  // A human id is explained by the store's letters only when this kind is
+  // numbered here: a store that reads another's rows (the box tracker) may
+  // number none of them, while the id is good where they live.
+  let parsed = parse(said)
+  if (parsed) {
+    let letter = prefixOf(graph.vocab)(kind)
+    return letter && parsed.prefix == letter
+      ? unnamed(said, graph.vocab)
+      : `${said} names no ${kind}${
+        letter ? `: ${namedBy(graph.vocab, kind)}` : ''
+      }`
   }
   let forms = `${said} names no ${kind}: ${namedBy(graph.vocab, kind)}`
   let words = said.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
