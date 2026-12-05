@@ -1,0 +1,69 @@
+// An equality is no seek's few either: `.created.via=X` names every row one
+// instrument ever wrote. The platform store's releaser move asked
+// `.created.via=X .created.by.acts_for.person=Y .limit=1` and read the
+// credential's 122,988 rows to find the one its person's agents made
+// (bug 9506f67c). Where the instrument wrote few, the equality still drives.
+import { equal, ok, test } from '@yaks/testing'
+import { provenanceDoc } from '@yaks/provenance/vocab'
+import { loadVocab } from '@yaks/vocab'
+import { storage } from './mod.ts'
+import { stepping } from './testing.ts'
+
+let vocab = loadVocab([provenanceDoc, {
+  $defs: {
+    person: { component: true, type: 'object' },
+    acts_for: {
+      component: true,
+      type: 'object',
+      properties: { person: { type: 'string', ref: 'entity' } },
+    },
+  },
+}])
+
+// One row an agent wrote through the CLI, then `n` its person wrote through
+// it and `m` the agent wrote elsewhere; and what finding the first costs.
+let graph = ([n, m]: readonly [number, number], q: string) => {
+  let { driver, steps } = stepping()
+  let s = storage(driver, vocab)
+  s.install()
+  let made = (kind: string, n: number, by: string, via: string) =>
+    Array.from({ length: n }, (_, i) => ({
+      entity: { eid: `${kind}-${i}` },
+      created: { by, via },
+    }))
+  s.tx((tx) =>
+    tx.patch([
+      { entity: { eid: 'ada' }, person: {} },
+      { entity: { eid: 'agent' }, acts_for: { person: 'ada' } },
+      { entity: { eid: 'cli' } },
+      { entity: { eid: 'web' } },
+      ...made('agents', 1, 'agent', 'cli'),
+      ...made('own', n, 'ada', 'cli'),
+      ...made('elsewhere', m, 'agent', 'web'),
+    ])
+  )
+  s.rows(q)
+  let before = steps()
+  let count = s.rows(q).length
+  return { count, steps: steps() - before }
+}
+
+let q = '.created.via=cli .created.by.acts_for.person=ada .limit=1'
+
+// What grows, and the counts on either side of it: [person's, agent's].
+for (
+  let [grows, small, large] of [
+    ['everything the CLI wrote', [200, 20], [8000, 20]],
+    ['everything the agent wrote', [20, 200], [20, 8000]],
+    ['the CLI past its tally, beside many by the agent', [5000, 100], [
+      10000,
+      100,
+    ]],
+  ] as const
+) {
+  test(`${q} costs neither road's many: ${grows}`, () => {
+    let a = graph(small, q), b = graph(large, q)
+    equal([a.count, b.count], [1, 1])
+    ok(b.steps < a.steps * 2, `${a.steps} -> ${b.steps} steps`)
+  })
+}

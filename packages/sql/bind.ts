@@ -1409,6 +1409,10 @@ let indexFor = (ctx: Ctx, comp: string, prop: string, cs: Clause[]) => {
  * at its far end to be read from them (`seekable`). */
 let WORN = 1024
 
+/** The most rows an equality's probe counts against a seek beside it
+ * (`indexedRelation`): past it both are many, and the equality drives. */
+let TALLIED = 4096
+
 /** The most owners a presence spine may hold for a seekable presence path
  * beside its shape to be a test of those owners rather than the drive
  * (`sifted`). */
@@ -3745,6 +3749,17 @@ let gatedList = (
 }
 
 // Every arm owns its indexed selection; unrelated alternatives share no joins.
+// What drives a statement: a component's rows, read through an index of it
+// or its table.
+type Root = {
+  comp: string
+  index?: string
+  pred?: Pred
+  n?: number
+  /** the seekable path that drives, read from its far end (`sought`) */
+  seek?: { hops: Hop[]; pred: Pred }
+}
+
 let indexedRelation = (
   ctx: Ctx,
   clauses: Clause[],
@@ -3809,16 +3824,9 @@ let indexedRelation = (
       }
     }
   }
-  let root:
-    | {
-      comp: string
-      index?: string
-      pred?: Pred
-      n?: number
-      /** the seekable path that drives, read from its far end (`sought`) */
-      seek?: { hops: Hop[]; pred: Pred }
-    }
-    | undefined = ctx.walk ?? undefined
+  let root: Root | undefined = ctx.walk ?? undefined
+  // The best seekable path beside the root, which may drive instead of it.
+  let seeker: Root | undefined
   if (!root && !ctx.spine && !claims(ctx, 'pred') && ctx.d.indexed) {
     let scalar = flattened(clauses).some((c) =>
       c.kind == 'pred' && !c.not &&
@@ -3867,15 +3875,15 @@ let indexedRelation = (
         !index || !ctx.d.scoped &&
           !readsStored(ctx.d, ctx.v, comp)
       ) continue
-      if ((choice?.n ?? 0) > (root?.n ?? -1)) {
-        root = {
-          comp,
-          index,
-          pred: hops ? undefined : c,
-          n: choice?.n,
-          seek: hops && { hops, pred: c },
-        }
+      let driver: Root = {
+        comp,
+        index,
+        pred: hops ? undefined : c,
+        n: choice?.n,
+        seek: hops && { hops, pred: c },
       }
+      if ((driver.n ?? 0) > (root?.n ?? -1)) root = driver
+      if (hops && (driver.n ?? 0) > (seeker?.n ?? -1)) seeker = driver
     }
   }
   // A direct mandatory predicate also bounds every OR arm. Starting at its
@@ -4039,91 +4047,100 @@ let indexedRelation = (
       ],
     }
   }
-  let src = root.index
-    ? ctx.d.indexed?.(root.comp, root.index)
-    : ctx.d.scoped
-    ? ctx.d.owned?.(root.comp)
-    : ctx.d.table(root.comp)
-  if (!src) return walk ?? s
-  let gated = root.index && gatedList(ctx, root.pred, src)
-  // Physical paging must seek the driving index, rather than test its joined
-  // entity after visiting every earlier row in that handler's history.
-  if (
-    ctx.storageOrder && s.where &&
-    !flattened(clauses).some((c) => c.kind == 'order')
-  ) {
-    let w = render(s.where, ctx.v)
-    s = {
-      ...s,
-      where: raw(
-        w.sql.replaceAll(ctx.d.ownerKey('entity'), ctx.d.ownerKey(root.comp)),
-        w.params,
-      ),
+  // Where a root's rows are read: its index, or its table.
+  let drawn = (root: Root) =>
+    root.index
+      ? ctx.d.indexed?.(root.comp, root.index)
+      : ctx.d.scoped
+      ? ctx.d.owned?.(root.comp)
+      : ctx.d.table(root.comp)
+  // The statement driven from a root's rows.
+  let driven = (root: Root): Select | undefined => {
+    let src = drawn(root)
+    if (!src) return
+    let gated = root.index && gatedList(ctx, root.pred, src)
+    // Physical paging must seek the driving index, rather than test its joined
+    // entity after visiting every earlier row in that handler's history.
+    let rooted = s
+    if (
+      ctx.storageOrder && s.where &&
+      !flattened(clauses).some((c) => c.kind == 'order')
+    ) {
+      let w = render(s.where, ctx.v)
+      rooted = {
+        ...s,
+        where: raw(
+          w.sql.replaceAll(ctx.d.ownerKey('entity'), ctx.d.ownerKey(root.comp)),
+          w.params,
+        ),
+      }
+    }
+    let where = root.index && rooted.where
+      ? narrowing(ctx, rooted.where, ctx.d.ownerKey(root.comp))
+      : rooted.where
+    return {
+      ...rooted,
+      from: gated
+        ? raw(`(${gated.sql}) as ${q(root.comp)}`, gated.params)
+        : raw(src),
+      // The presence filter was elided when its table was the planned spine.
+      // An indexed predicate can replace that spine; keep requiring its rows. A
+      // seek probes each row it finds by key: it is the road taken when they
+      // are many.
+      where: ctx.present && root.comp != ctx.present
+        ? and(
+          where ?? TRUE,
+          root.index ? probed(ctx, ctx.present) : owned(ctx, ctx.present),
+        )
+        : where,
+      order: ctx.present || root.index
+        ? s.order?.map((order) =>
+          order.t == 'raw'
+            ? raw(
+              order.sql.replaceAll(
+                ctx.d.ownerKey('entity'),
+                ctx.d.ownerKey(root!.comp),
+              ),
+              order.params,
+            )
+            : order
+        )
+        : s.order,
+      joins: [
+        {
+          how: 'cross',
+          src: raw(
+            !root.index && from == '"entity"' ? from + ' not indexed' : from,
+            [],
+            'entity',
+          ),
+          // Each root row finds its entity by key, and nothing finds the root
+          // through its entity: SQLite would carry an owning set on the entity
+          // (`in (select …)`) over the equality into the root's index, and seek
+          // it once per pair of an indexed value and a member of that set.
+          on: root.index
+            ? raw(`${ctx.d.ownerKey('entity')} = +${ctx.d.ownerKey(root.comp)}`)
+            : raw(ctx.d.joinOn(root.comp, 'entity')),
+        },
+        ...o.joins.filter((j) => j.source != joining(ctx, root!.comp)).map((
+          j,
+        ): Join => ({
+          how: !root!.index &&
+              flattened(clauses).some((c) =>
+                c.kind == 'pred' && !c.not && !c.where && c.path.length == 2 &&
+                joining(ctx, c.path[0]) == j.source &&
+                needs(opOf(c), c.value)
+              )
+            ? 'cross'
+            : 'left',
+          src: raw(ownedJoin(ctx, j.source, !root!.index)),
+          on: raw(j.on),
+        })),
+      ],
     }
   }
-  let where = root.index && s.where
-    ? narrowing(ctx, s.where, ctx.d.ownerKey(root.comp))
-    : s.where
-  let indexed: Select = {
-    ...s,
-    from: gated
-      ? raw(`(${gated.sql}) as ${q(root.comp)}`, gated.params)
-      : raw(src),
-    // The presence filter was elided when its table was the planned spine.
-    // An indexed predicate can replace that spine; keep requiring its rows. A
-    // seek probes each row it finds by key: it is the road taken when they
-    // are many.
-    where: ctx.present && root.comp != ctx.present
-      ? and(
-        where ?? TRUE,
-        root.index ? probed(ctx, ctx.present) : owned(ctx, ctx.present),
-      )
-      : where,
-    order: ctx.present || root.index
-      ? s.order?.map((order) =>
-        order.t == 'raw'
-          ? raw(
-            order.sql.replaceAll(
-              ctx.d.ownerKey('entity'),
-              ctx.d.ownerKey(root!.comp),
-            ),
-            order.params,
-          )
-          : order
-      )
-      : s.order,
-    joins: [
-      {
-        how: 'cross',
-        src: raw(
-          !root.index && from == '"entity"' ? from + ' not indexed' : from,
-          [],
-          'entity',
-        ),
-        // Each root row finds its entity by key, and nothing finds the root
-        // through its entity: SQLite would carry an owning set on the entity
-        // (`in (select …)`) over the equality into the root's index, and seek
-        // it once per pair of an indexed value and a member of that set.
-        on: root.index
-          ? raw(`${ctx.d.ownerKey('entity')} = +${ctx.d.ownerKey(root.comp)}`)
-          : raw(ctx.d.joinOn(root.comp, 'entity')),
-      },
-      ...o.joins.filter((j) => j.source != joining(ctx, root!.comp)).map((
-        j,
-      ): Join => ({
-        how: !root!.index &&
-            flattened(clauses).some((c) =>
-              c.kind == 'pred' && !c.not && !c.where && c.path.length == 2 &&
-              joining(ctx, c.path[0]) == j.source &&
-              needs(opOf(c), c.value)
-            )
-          ? 'cross'
-          : 'left',
-        src: raw(ownedJoin(ctx, j.source, !root!.index)),
-        on: raw(j.on),
-      })),
-    ],
-  }
+  let indexed = driven(root)
+  if (!indexed) return walk ?? s
   if (ctx.walk) return indexed
   if (ctx.present && root.index && root.comp != ctx.present) {
     let present = ctx.present
@@ -4240,7 +4257,7 @@ let indexedRelation = (
       // billed a row for each row in a Durable Object.
       dense = not(exists(select({
         cols: [lit(1)],
-        from: raw(src),
+        from: raw(drawn(root)!),
         where: range,
         limit: lit(1),
         offset: sub(headcount(ctx, present, stored)),
@@ -4258,6 +4275,53 @@ let indexedRelation = (
     return roads(ctx, s, from, root.comp, page, [
       [owning(), not(dense)],
       [indexed, dense],
+    ])
+  }
+  // An equality is no seek's few either: `.created.via=X` holds every row one
+  // instrument ever wrote, 122,988 on the platform's store, read to find the
+  // one its person's agents made (`.created.by.acts_for.person=Y`, bug
+  // 9506f67c). The fewer drives, told apart by counting each only as far as
+  // the other could matter: an equality's few are compared with what the seek
+  // reaches, a seek's few drive past an equality's many, and past both the
+  // seek drives while it reaches no more than `TALLIED` of the equality's.
+  let rival = seeker?.seek && root.index && root.pred && !root.seek &&
+      opOf(root.pred) == '' && seeker.comp == root.comp
+    ? driven(seeker)
+    : undefined
+  if (rival) {
+    let probe = { ...ctx, tables: new Set<string>(), correlated: true }
+    let held = select({
+      cols: [lit(1)],
+      from: raw(drawn(root)!),
+      where: clause(probe, root.pred!),
+    })
+    let reached = render(
+      reaching(ctx, seeker!.seek!.hops, seeker!.seek!.pred).owners,
+      ctx.v,
+    )
+    let reach = select({
+      cols: [lit(1)],
+      from: raw(`(${reached.sql}) as "__reached"`, reached.params),
+    })
+    // How many rows a road reads, counted no further than `n`.
+    let tally = (q: Select, n: number) => {
+      let r = render({ ...q, limit: val(n) }, ctx.v)
+      return sub(select({
+        cols: [count()],
+        from: raw(`(${r.sql}) as "__tally"`, r.params),
+      }))
+    }
+    let beyond = (q: Select, n: Cond) =>
+      exists({ ...q, limit: lit(1), offset: n })
+    let few = 64
+    // Whether the equality's rows are the fewer.
+    let fewer = when([
+      [lt(tally(held, few), lit(few)), beyond(reach, tally(held, few))],
+      [lt(tally(reach, few), lit(few)), lit(0)],
+    ], beyond(reach, tally(held, TALLIED)))
+    return roads(ctx, s, from, root.comp, page, [
+      [indexed, fewer],
+      [rival, not(fewer)],
     ])
   }
   // The store's census sizes the two roads (`walks`) without reading the
