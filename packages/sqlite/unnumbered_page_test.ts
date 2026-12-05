@@ -69,6 +69,32 @@ let newest = Array.from({ length: 5 }, (_, i) => `l${N - 1 - i}`)
 // Read twice, the page's statement is kept (@yaks/sql's `compile`).
 let page = [eids('.link.to=t&.limit=5'), eids('.link.to=t&.limit=5')]
 let steps = { page: read('.link.to=t&.limit=5'), all: read('.link.to=t') }
+// Past a cursor, by a filter's index and by presence alone; and past `t`,
+// which has a number, so every match comes after it.
+let past = (q: string) => `${q}&.limit=5&.after=l${N / 2}`
+let middle = Array.from({ length: 5 }, (_, i) => `l${N / 2 - 1 - i}`)
+let pages = {
+  filtered: eids(past('.link.to=t')),
+  present: eids(past('.link')),
+  numbered: eids('.link.to=t&.limit=5&.after=t'),
+}
+let pastSteps = {
+  filtered: read(past('.link.to=t')),
+  present: read(past('.link')),
+  all: read('.link'),
+}
+
+test('a page of entities with no number continues past its cursor by id', () => {
+  equal(pages, { filtered: middle, present: middle, numbered: newest })
+})
+
+test('a page past a cursor over entities with no number reads its page', () => {
+  ok(
+    pastSteps.filtered * 20 < steps.all &&
+      pastSteps.present * 20 < pastSteps.all,
+    JSON.stringify({ ...pastSteps, filteredAll: steps.all }),
+  )
+})
 
 // Then the numbered note links to `t` too, a shape `m` already has: a number
 // again orders the page.

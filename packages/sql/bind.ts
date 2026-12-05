@@ -441,6 +441,10 @@ type Ctx = {
   /** A page in storage order (`storageOrder`): an OR's arms each read in
    * their owners' order, past the cursor (`after`), and merge (`union`). */
   ownerPage?: { after?: Frag }
+  /** A page past a cursor over rows with no number, bounded on the owner's id
+   * (`pastById`): a statement driven from a root bounds the root's key, which
+   * its index holds in the page's order. */
+  idPage?: boolean
   /** A mandatory equality's index reads in the statement's order, and the
    * statement keeps a page: that seek stops at the page (`seeksPage`). */
   paged?: boolean
@@ -4112,10 +4116,10 @@ let indexedRelation = (
     // entity after visiting every earlier row in that handler's history. The
     // owner it answers is the root's key too, which the root's rows hold in
     // order: an OR arm merged in owner order (`ownerPage`) is read in it,
-    // never sorted.
+    // never sorted. A page by id past a cursor (`idPage`) seeks the same way.
     let rooted = s
     if (
-      ctx.storageOrder && s.where &&
+      (ctx.storageOrder || ctx.idPage) && s.where &&
       !flattened(clauses).some((c) => c.kind == 'order')
     ) {
       let key = ctx.d.ownerKey('entity')
@@ -5705,18 +5709,29 @@ let lower = (
   // not be one of the rows. A complete result reads every match whatever its
   // order, and asks nothing.
   let down = !physical && (sort || limit || after) ? ' desc' : ''
-  let counts = numbered && ctx.half != 'unnumbered' &&
-    (!limit || !!sort || !!after ||
-      !filters.some((c) => unnumbered(ctx, c)))
+  // A cursor by eid keeps that order: no row has a number, so the number puts
+  // them in the order of their ids alone, and a page past the anchor is the
+  // rows with a smaller id (`pastById`). Kept sorting by the number, every
+  // page of the directory's 3,769 apps read and sorted all of them (bug
+  // 73244693).
+  let byId = !sort && !!(limit || after) && !(after && 'n' in after) &&
+    filters.some((c) => unnumbered(ctx, c))
+  let counts = numbered && ctx.half != 'unnumbered' && !byId
   if (counts && !ordered.includes(`"entity"."num"${down}`)) {
     ordered.push(`"entity"."num"${down}`)
   }
   let owner = ctx.d.ownerKey('entity')
   if (!unordered) ordered.push(`${owner}${down}`)
+  // Each statement says for itself whether it pages by id, as `ownerPage`.
+  ctx.idPage = numbered && byId && !!after && 'eid' in after
   let windowed = after
     ? and(
       where,
-      cond(keyset(ctx, sort, after, numbered, physical, seekOf(ctx, cs, sort))),
+      cond(
+        ctx.idPage
+          ? pastById(ctx, after)
+          : keyset(ctx, sort, after, numbered, physical, seekOf(ctx, cs, sort)),
+      ),
     )
     : where
   // The joins the selection itself reads, taken before a projection adds its
@@ -7385,6 +7400,22 @@ let keyset = (
   }
   return past(sort, atAnchor(sort, owner), exists, tie, seek)
 }
+
+// `.after` over rows none of which has a number, in a store that numbers
+// others: past an anchor with no number either, the rows with a smaller id;
+// past one with a number, every row, since descending puts the rows with
+// none after every number; and past an anchor that names nothing, every row,
+// the first page. One bound on the id, never an OR of cases, so the index
+// that orders the page starts its walk there.
+let pastById = (ctx: Ctx, after: After): Frag =>
+  spliced(
+    `${ctx.d.ownerKey('entity')} < coalesce((select case when ` +
+      `"__cur"."num" is null then "__cur"."id" end from ${
+        source(ctx, 'entity')
+      } as "__cur" where `,
+    anchorWhere(after),
+    `), ${Number.MAX_SAFE_INTEGER})`,
+  )
 
 // The order's column, where every row the query admits holds a value in it:
 // a test of the property beside the rest that no row without one passes
