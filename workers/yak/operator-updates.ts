@@ -421,15 +421,16 @@ export let updatesOf = async (
 }
 
 // Of `rows`, the approvals, and the decisions asking others about one, that
-// nobody answered and whose run stopped first: settled, they ask nothing
-// now (operator-approvals.ts `runEnded`), and a press settles them for good.
+// nobody answered and that are settled though nothing marked them: lapsed
+// while approvals did, or their run stopped first (operator-approvals.ts
+// `settledBy`). They ask nothing now, and a press marks them for good.
 let endedOf = async (store: Store, rows: (Bundle | undefined)[]) => {
   let asked = rows.filter((b): b is Bundle =>
     !!b && !b.decided && !b.cancelled &&
     !!(b.operator_approval || b.approval_ask)
   )
   if (!asked.length) return new Set<string>()
-  let { runEnded } = await import('./operator-approvals.ts')
+  let { settledBy } = await import('./operator-approvals.ts')
   let of = (b: Bundle) =>
     String(comp(b, 'approval_ask')?.approval ?? b.entity.eid)
   let approvals = new Map(
@@ -441,14 +442,14 @@ let endedOf = async (store: Store, rows: (Bundle | undefined)[]) => {
   let ended = await Promise.all(asked.map(async (b) => {
     let a = approvals.get(of(b))
     return !!a?.operator_approval && !a.verified && !a.declined &&
-      await runEnded(store.g, a.operator_approval as Approval)
+      !!await settledBy(store.g, a.operator_approval as Approval)
   }))
   return new Set(asked.filter((_, i) => ended[i]).map((b) => b.entity.eid))
 }
 
 // The person's Updates as their page lists them, newest first with what
-// needs them ahead, and what each tells of. Reports and approvals whose run
-// stopped stay out of Updates, including the archive and search.
+// needs them ahead, and what each tells of. Reports and settled approvals
+// stay out of Updates, including the archive and search.
 let keptOf = async (
   store: Store,
   person: string,

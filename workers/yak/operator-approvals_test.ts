@@ -172,18 +172,26 @@ test('a link is bound to its act: changed arguments open nothing', async () => {
   equal((await press(approval, 'forged', { press: true })).state, 'gone')
 })
 
-test('a link never lapses, even on a row written while links did', async () => {
+// A row written while links lapsed after seven days.
+let lapsing = async (expires: string) => {
   await named('member_add').run({ email: 'eve@x.com' })
   let { approval } = await linked()
   let [row] = await store.g.get([approval])
-  let old = {
-    ...row.operator_approval as Approval,
-    expires: '2020-01-01T00:00:00.000Z',
-  }
+  let old = { ...row.operator_approval as Approval, expires }
   await store.g.apply([{ entity: { eid: approval }, operator_approval: old }], {
     trusted: true,
   })
-  equal((await press(approval, digestOf(old), { press: true })).state, 'done')
+  return press(approval, digestOf(old), { press: true })
+}
+
+test('a link never lapses, even on a row written while links did', async () => {
+  equal((await lapsing('2026-12-11T00:00:00.000Z')).state, 'done')
+})
+
+test('a row that lapsed while links did is settled, and a press says so', async () => {
+  ran.length = 0
+  let got = await lapsing('2026-11-20T00:00:00.000Z')
+  equal([got.state, got.said, ran], ['used', SETTLED.lapsed, []])
 })
 
 test('approval_request asks for any tool the turn holds, and only those', async () => {

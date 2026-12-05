@@ -50,7 +50,8 @@
 //   Decline spends it too (`declined`), and runs nothing.
 // - It never lapses: it waits until it is answered, anywhere, or until
 //   what it acts on is settled (`SETTLED`): the Operator asks for the same
-//   act again, or the run that asked it stopped. Settled, it leaves
+//   act again, the run that asked it stopped, or it lapsed while approvals
+//   still did. Settled, it leaves
 //   Updates, and a press says why.
 // - A second press runs nothing and says how it was answered.
 // - A row whose act changed after the text went out no longer matches the
@@ -517,12 +518,25 @@ let againOf = async (
   )).flat()
 }
 
-/** Whether the run that asked approval `a` stopped before it was answered:
- * a run of its own (a helper's, not the conversation it works for) that
- * stopped or failed. One that finished waits on the person, as it asked. */
-export let runEnded = async (g: Store['g'], a: Approval) =>
-  await topOf(g, a.session) != a.session &&
-  ['stopped', 'failed'].includes(await entryStatus(g, a.session))
+// When approvals stopped lapsing: a row whose `expires` passed before
+// this had lapsed unanswered, and asks nothing now.
+let LAPSING = '2026-12-05T04:02:41Z'
+
+/** Why approval `a`, which nobody answered, is settled though nothing
+ * marked it (`SETTLED`), if it is: it lapsed while approvals did, or the
+ * run that asked it, a run of its own (a helper's, not the conversation it
+ * works for), stopped or failed first. A run that finished after asking
+ * waits on the person, as it asked. */
+export let settledBy = async (
+  g: Store['g'],
+  a: Approval,
+): Promise<string | undefined> =>
+  a.expires && a.expires < LAPSING
+    ? SETTLED.lapsed
+    : await topOf(g, a.session) != a.session &&
+        ['stopped', 'failed'].includes(await entryStatus(g, a.session))
+    ? SETTLED.ended
+    : undefined
 
 /** The decision asking `person` about the approval `eid`. */
 export let askOf = (eid: string, person: string) =>
@@ -924,11 +938,14 @@ export let approvals = (
         ? { logo: (await store.logos([integration]))[integration] ?? null }
         : {},
     }
-    if (unanswered(row) && !pressing.has(eid) && await runEnded(store.g, a)) {
-      await store.g.apply(await settling(store, space, row, SETTLED.ended), {
+    let why = unanswered(row) && !pressing.has(eid)
+      ? await settledBy(store.g, a)
+      : undefined
+    if (why) {
+      await store.g.apply(await settling(store, space, row, why), {
         trusted: true,
       })
-      return { state: 'used', ...about, was: 'settled', said: SETTLED.ended }
+      return { state: 'used', ...about, was: 'settled', said: why }
     }
     if (row.verified || row.declined || row.cancelled || pressing.has(eid)) {
       return { state: 'used', ...about, ...usedOf([row]) }
