@@ -31,7 +31,7 @@ let allowed = (url: URL) => {
   }
   if (url.hostname == 'yaks.app') {
     return url.pathname == ICONS || url.pathname == VIDEO_POSTERS ||
-      /^\/(?:mcp|invite|login\/link|api\/(?:fee|budget|comp|spaces|support|funnel|move|relocate|operator-copy|operator-graph|store-copy|graves|uses|account|tunnel)|space\/[a-z0-9-]+\/delete)$/
+      /^\/(?:mcp|invite|login\/link|api\/(?:fee|house|operator-calls|budget|comp|spaces|support|funnel|move|relocate|operator-copy|operator-graph|store-copy|graves|uses|account|tunnel)|space\/[a-z0-9-]+\/delete)$/
         .test(url.pathname)
   }
   return /^[a-z0-9][a-z0-9-]*\.yaks\.app$/.test(url.hostname) &&

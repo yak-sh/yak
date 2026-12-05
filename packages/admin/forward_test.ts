@@ -73,6 +73,12 @@ for (
     equal(sent.length, before)
   })
 }
+test('forwarding passes the house and the calls doors, which set what the whole platform does', async () => {
+  for (let door of ['/api/house?space=ann', '/api/operator-calls']) {
+    equal((await handler(request(`https://yaks.app${door}`))).status, 200)
+    equal(sent.at(-1)?.url, `https://yaks.app${door}`)
+  }
+})
 let missing = request('https://yaks.app/api/fee', '')
 test('forwarding requires an explicit credential selector', async () => {
   equal((await handler(missing)).status, 403)
