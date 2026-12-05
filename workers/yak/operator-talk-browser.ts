@@ -26,9 +26,9 @@ import {
 } from '@yaks/ux/conversation'
 import { Button, Notice } from '@yaks/ui/parts'
 import { retryLoading } from '@yaks/ui/interaction'
-import { opening, unsaid } from '@yaks/session/conversation'
+import { type Filed, opening, unsaid } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
-import { drawLines, type Lines } from './operator-draw.ts'
+import { drawLines, type Kept, type Lines } from './operator-draw.ts'
 import {
   heard,
   type Held,
@@ -199,6 +199,7 @@ export let mountTalk = (
       if (!line.uses) return { ...props, html }
       let [drawn] = drawLines({
         ...beside,
+        files: { ...beside.files, ...shownFiles },
         lines: [{ id: line.id, uses: line.uses, of: line.of, chat }],
         entries: line.uses.flatMap((eid) => front.ent(eid) ?? []),
       })
@@ -213,6 +214,8 @@ export let mountTalk = (
   // gives them (@yaks/session `inputOf` of the request the page chose) until
   // a step or a read brings that line, or the send fails (`sent`).
   let going: Held['lines'] = []
+  // The files each of those is drawn with from what the page holds.
+  let shownFiles: Record<string, Kept> = {}
   let captions: Hearing[] = []
   let sending = (talk: Held): Held => {
     let ids = new Set(talk.lines.map((l) => l.id))
@@ -497,9 +500,17 @@ export let mountTalk = (
     /** the person's words sent under `request`, with the names of the files
      * sent beside them, drawn at once; what it answers takes them back, should
      * the send fail */
-    sent: (request: string, text: string, files: string[] = []) => {
+    sent: (
+      request: string,
+      text: string,
+      files: string[] = [],
+      shown: Filed[] = [],
+    ) => {
       if (!held) return () => {}
       let eid = inputOf(request), back = false
+      if (shown.length) {
+        shownFiles[eid] = { message: request, files: shown, local: true }
+      } else delete shownFiles[eid]
       let chat = threads(held.task)
         ? { app: app?.slug, origin: app?.origin }
         : undefined
@@ -522,6 +533,7 @@ export let mountTalk = (
       return () => {
         back = true
         going = going.filter((line) => line.id != eid)
+        delete shownFiles[eid]
         draw()
       }
     },

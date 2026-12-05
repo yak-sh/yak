@@ -3,6 +3,7 @@ import {
   PANEL,
   PANEL_MESSAGE,
   type PanelProblem,
+  SNAPSHOT,
 } from '@yaks/platform/operator-panel'
 import {
   panelProblem,
@@ -788,7 +789,7 @@ export let operatorAnswer = async (
         await (await import('./operator-channels.ts')).keepFile(
           env,
           space,
-          'Page snapshot.jpg',
+          SNAPSHOT,
           'image/jpeg',
           snapshot,
         ),
@@ -1905,6 +1906,7 @@ export let panelPage = async (
     ...askingAt(env, space, here),
     at: PANEL,
     app: { slug: app.slug, title: app.title },
+    about: app.title || app.slug,
   }
   let place = 'operator:' +
     (talked.begun || (talked.title ? talked.root : 'new'))
@@ -1928,7 +1930,6 @@ export let panelPage = async (
     null,
     200,
     html(panelView({
-      operator: space.operator,
       title: app.title,
       chat: here,
       composer: h(Ask, { asking, place }),

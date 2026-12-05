@@ -25,6 +25,30 @@ export type PageContext = {
   sameAs?: string
 }
 
+/** How much a picture of a page `width` by `height` is shrunk: its longer
+ * side to 540 pixels at most. */
+export let snapshotScale = (width: number, height: number): number =>
+  Math.min(1, 540 / Math.max(width, height))
+
+/** The picture of `page` a message carries, at the size it is made, before
+ * it is made. None where the page did not say its size. */
+export let pictured = (
+  page: PageContext,
+): { name: string; mime: string; width: number; height: number } | null => {
+  if (!page.viewport) return null
+  let { width, height } = page.viewport
+  let scale = snapshotScale(width, height)
+  return {
+    name: SNAPSHOT,
+    mime: 'image/jpeg',
+    width: Math.round(width * scale),
+    height: Math.round(height * scale),
+  }
+}
+
+/** What the picture of a page is called among a message's files. */
+export let SNAPSHOT = 'Page snapshot.jpg'
+
 /** Bound the app-supplied context before drawing it or keeping it with a turn. */
 export let pageContext = (
   given: unknown,

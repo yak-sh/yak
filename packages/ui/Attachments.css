@@ -23,6 +23,10 @@
   border-radius: .75rem;
   object-fit: cover;
 }
+/* A picture not yet loaded keeps its place, at the size it says it is. */
+.Attachments_Image:not([src]) {
+  background: var(--well, var(--card));
+}
 .Attachments_File {
   display: flex;
   align-items: center;

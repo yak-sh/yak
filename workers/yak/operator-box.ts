@@ -9,7 +9,8 @@
 // page, the yak beside it (mascot.ts `Idle`), its file slot, the microphone
 // (operator-voice-browser.ts). operator-box-browser.ts mounts it (`mountAsk`).
 //
-// The file slot is the files held to send: picked by Add files, or pasted
+// The file slot is the files held to send, inside the field's edge along
+// its bottom: picked by Add files (the paperclip before the field), or pasted
 // or dropped anywhere on the box (the box's `onFiles`), each joining those
 // held, within the most the box takes (`within`), and each drawn as a sent
 // one is (@yaks/session/conversation `Filed`) with a button that takes it
@@ -35,6 +36,9 @@ export type Asking = {
   operator: string
   /** the app open beside the chat */
   app?: AppView
+  /** what the words are about, where the box sits over it (an app's
+   * panel): its placeholder names the Operator and it */
+  about?: string
   thread?: string
   /** on a helper's page, the person's conversation, where the words go */
   to?: string
@@ -136,11 +140,13 @@ export let Ask = (
     onRemove = () => {},
   }: Partial<AskProps> & { asking: Asking; place: string },
 ) => {
-  let { at, here, operator, app, to, inline, base, thread } = asking
+  let { at, here, operator, app, to, inline, base, thread, about } = asking
   // On a helper's page the words still go to the person's conversation,
   // never the helper, and the box says so along its top.
   let asked = to
     ? `Message ${operator} in your conversation`
+    : about
+    ? `Message ${operator} about ${about}…`
     : app
     ? appQuestion(app)
     : `Message ${operator}`
@@ -178,19 +184,18 @@ export let Ask = (
           )
           : null,
         h(Composer.Figure, { as: Idle, base }),
-        h(
-          Attachments,
-          { mod: 'held', 'aria-label': 'Files to send', 'aria-live': 'polite' },
-          files.map((f, i) =>
-            h(Filed, { ...f, remove: { onClick: () => onRemove(i) } })
-          ),
-        ),
         h(Drop.Said, { role: 'status' }, left),
       ],
-      tools: h(
+      held: h(
+        Attachments,
+        { mod: 'held', 'aria-label': 'Files to send', 'aria-live': 'polite' },
+        files.map((f, i) =>
+          h(Filed, { ...f, remove: { onClick: () => onRemove(i) } })
+        ),
+      ),
+      before: h(
         Composer.Attach,
         { title: 'Add files: choose, paste, or drop images or documents' },
-        h(Icon, { of: icons.plus }),
         h(Composer.Name, null, 'Add files'),
         h(Composer.File, {
           type: 'file',

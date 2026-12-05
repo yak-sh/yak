@@ -38,10 +38,12 @@ export type BoxProps = {
   /** the field's name, the words in a form posted without script */
   name?: string
   placeholder?: string
-  /** its owner's, over the field: who the words go to, files held */
+  /** its owner's, over the field: who the words go to */
   top?: ReactNode
-  /** its owner's, along its tools before Stop */
-  tools?: ReactNode
+  /** its owner's, before the field: the press that adds files */
+  before?: ReactNode
+  /** its owner's, inside the field's edge along its bottom: files held */
+  held?: ReactNode
   /** its owner's, beside Send */
   beside?: ReactNode
   /** its owner's, in the form before the box */
@@ -123,7 +125,8 @@ export let Box = (
     name,
     placeholder = 'Write a message…',
     top,
-    tools,
+    before,
+    held,
     beside,
     children,
     onFiles,
@@ -156,26 +159,31 @@ export let Box = (
       Composer,
       { 'data-busy': busy ? '' : undefined, ...taking },
       top,
-      h(Composer.Field, {
-        lines: true,
-        name,
-        value: text,
-        placeholder,
-        'aria-label': placeholder,
-        onInput: (ev: Event) =>
-          drafts.type(place, (ev.currentTarget as HTMLTextAreaElement).value),
-        onKeyDown: (ev: KeyboardEvent) => {
-          if (!sends(ev)) return
-          ev.preventDefault()
-          let form = (ev.currentTarget as HTMLTextAreaElement).form
-          if (form?.requestSubmit) form.requestSubmit()
-          else send()
-        },
-      }),
+      before,
+      h(
+        Composer.Well,
+        {},
+        h(Composer.Field, {
+          lines: true,
+          name,
+          value: text,
+          placeholder,
+          'aria-label': placeholder,
+          onInput: (ev: Event) =>
+            drafts.type(place, (ev.currentTarget as HTMLTextAreaElement).value),
+          onKeyDown: (ev: KeyboardEvent) => {
+            if (!sends(ev)) return
+            ev.preventDefault()
+            let form = (ev.currentTarget as HTMLTextAreaElement).form
+            if (form?.requestSubmit) form.requestSubmit()
+            else send()
+          },
+        }),
+        held,
+      ),
       h(
         Composer.Tools,
         {},
-        tools,
         h(
           Composer.Stop,
           { type: 'button', onClick: () => onStop(stopped(session)) },

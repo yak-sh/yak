@@ -238,6 +238,19 @@ test('a send that failed takes its words back off', () => {
   equal(p.rows(), rowsOf(talk(task, [asked, answer], names)))
 })
 
+test('a picture sent with the words keeps its size at once, and shows once made', () => {
+  using p = page([asked, answer])
+  let shot = { name: 'Page.jpg', mime: 'image/jpeg', width: 540, height: 405 }
+  let image = () => {
+    let img = parseHTML(p.rows()[2]).document.querySelector('img')!
+    return ['width', 'height', 'src'].map((name) => img.getAttribute(name))
+  }
+  p.talk.sent('request-1', 'Fix this', [], [shot])
+  equal(image(), ['540', '405', null])
+  p.talk.sent('request-1', 'Fix this', [], [{ ...shot, src: 'blob:page' }])
+  equal(image(), ['540', '405', 'blob:page'])
+})
+
 test("a whole read keeps the person's words the page showed, and says it left them out", () => {
   using p = page([asked, call])
   let missing = p.talk.read(talk(task, [call, result], names))

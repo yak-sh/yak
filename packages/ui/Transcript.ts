@@ -68,7 +68,7 @@ export let Transcript:
     Lines: 'div',
     Row: 'div',
     Content: 'div',
-    Bubble: 'p',
+    Bubble: 'div',
     Via: 'span',
     Entry: 'div',
     Meta: 'div',

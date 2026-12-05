@@ -338,8 +338,9 @@ test('the box posts its words and files as a form where no script runs', () => {
     ['post', 'multipart/form-data', '/manage/clerk/operator'],
   )
   assertEquals(
-    [...form.querySelectorAll('[name]')].map((f) => f.getAttribute('name')),
-    ['request', 'page', 'say', 'file'],
+    [...form.querySelectorAll('[name]')].map((f) => f.getAttribute('name'))
+      .sort(),
+    ['file', 'page', 'request', 'say'],
   )
   assertEquals(form.querySelector('[type=submit]')?.textContent, 'Send')
 })

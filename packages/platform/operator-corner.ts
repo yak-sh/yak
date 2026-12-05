@@ -19,7 +19,7 @@ let css = `
   right: calc(16px + env(safe-area-inset-right, 0px)) !important;
   bottom: calc(118px + env(safe-area-inset-bottom, 0px)) !important;
   width: min(26rem, calc(100vw - 32px)) !important;
-  height: min(36rem, calc(100dvh - 134px)) !important;
+  height: calc(100dvh - 134px) !important;
 }
 :host([hidden]) { display: none !important }
 .Frame {
@@ -34,10 +34,11 @@ let css = `
 }
 @media (max-width: 620px), (max-height: 440px), (max-device-width: 620px) {
   :host {
+    top: var(--operator-top, 15dvh) !important;
     right: var(--operator-right, 0px) !important;
-    bottom: var(--operator-keyboard, 0px) !important;
+    bottom: auto !important;
     width: var(--operator-width, 100%) !important;
-    height: min(38rem, var(--operator-height, 85dvh)) !important;
+    height: var(--operator-height, 85dvh) !important;
     transform: scale(var(--operator-scale, 1)) !important;
     transform-origin: bottom right !important;
   }
@@ -50,6 +51,34 @@ let css = `
   :host { display: none !important }
 }
 `
+
+/** Where a phone's sheet stands in what is seen of the page (its
+ * `visualViewport`): `share` of its height, its foot on the foot of what is
+ * seen, so above a keyboard when one is open, wherever the browser has
+ * scrolled the page to show the field. Some apps leave their layout viewport
+ * zoomed out on a phone, so the sheet is sized in screen pixels (drawn at
+ * `scale`, its foot fixed) and leaves the app and its viewport alone. None
+ * while the page is zoomed in. */
+export let sheetAt = (
+  view: Pick<
+    VisualViewport,
+    'width' | 'height' | 'offsetTop' | 'offsetLeft' | 'scale'
+  >,
+  inner: { width: number },
+  share = .85,
+): Record<string, string> | null => {
+  if (view.scale > 1) return null
+  let scale = Math.min(view.scale, 1)
+  let height = Math.round(view.height * scale * share)
+  return {
+    '--operator-top': Math.round(view.offsetTop + view.height - height) + 'px',
+    '--operator-right':
+      Math.max(0, inner.width - view.width - view.offsetLeft) + 'px',
+    '--operator-width': Math.round(view.width * scale) + 'px',
+    '--operator-height': height + 'px',
+    '--operator-scale': String(1 / scale),
+  }
+}
 
 type Corner = {
   button: HTMLButtonElement
@@ -109,6 +138,7 @@ export let operatorCorner = (
     host.hidden = !open
     button.setAttribute('aria-expanded', String(open))
     if (open) {
+      painter().catch((error) => globalThis.reportError?.(error))
       button.removeAttribute('data-unread')
       button.setAttribute('aria-label', button.title)
       off ??= openOverlay(host, () => show(false), {
@@ -124,17 +154,26 @@ export let operatorCorner = (
     } catch { /* optional storage */ }
     if (ready) post()
   }
+  // What draws the page's picture, fetched as the panel opens, so the first
+  // message's picture does not wait for it.
+  let painting: Promise<typeof import('./operator-page-image.ts')> | undefined
+  let painter = () =>
+    painting ??= import(
+      new URL(api + 'api/_operator-page-image.js', doc.baseURI).href
+    ).catch((error) => {
+      painting = undefined
+      throw error
+    })
   let capture = async (id: string) => {
     let current = context()
     let detail = snapshot.capture(
       current.page == page.page ? { ...page, ...current } : current,
     )
     let image = await Promise.race([
-      import(new URL(api + 'api/_operator-page-image.js', doc.baseURI).href)
-        .then(({ pageImage }) => pageImage(doc)).catch((error) => {
-          globalThis.reportError?.(error)
-          return null
-        }),
+      painter().then(({ pageImage }) => pageImage(doc)).catch((error) => {
+        globalThis.reportError?.(error)
+        return null
+      }),
       new Promise<null>((done) => setTimeout(() => done(null), 2400)),
     ])
     frame.contentWindow?.postMessage({
@@ -226,24 +265,10 @@ export let operatorCorner = (
   }
   let resize = () => {
     let view = win.visualViewport
-    if (!view) return
-    // Some apps leave their layout viewport zoomed out on a phone. Size the
-    // sheet in screen pixels while leaving the app and its viewport alone.
-    let scale = Math.min(view.scale, 1)
-    if (view.scale > 1) return
-    let covered = Math.max(0, win.innerHeight - view.height - view.offsetTop)
-    let right = Math.max(0, win.innerWidth - view.width - view.offsetLeft)
-    host.style.setProperty('--operator-right', right + 'px')
-    host.style.setProperty(
-      '--operator-width',
-      Math.round(view.width * scale) + 'px',
-    )
-    host.style.setProperty('--operator-scale', String(1 / scale))
-    host.style.setProperty('--operator-keyboard', covered + 'px')
-    host.style.setProperty(
-      '--operator-height',
-      Math.round(view.height * scale * .85) + 'px',
-    )
+    let at = view && sheetAt(view, { width: win.innerWidth })
+    for (let [name, value] of Object.entries(at ?? {})) {
+      host.style.setProperty(name, value)
+    }
   }
   win.addEventListener('message', tell)
   win.addEventListener('popstate', moved)
@@ -252,6 +277,7 @@ export let operatorCorner = (
   navigation?.addEventListener('currententrychange', () => setTimeout(moved))
   doc.addEventListener('yak-page', moved)
   win.visualViewport?.addEventListener('resize', resize)
+  win.visualViewport?.addEventListener('scroll', resize)
   let title = doc.querySelector('title')
   let Observe = win.MutationObserver
   if (title && Observe) {

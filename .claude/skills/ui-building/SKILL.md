@@ -187,8 +187,10 @@ something; i always have to ask."
 
 Every input with an action (a chat, a reply, a comment, an answer, a line to
 add by) is the kit's `Composer`: the field one line tall and growing, the
-choice before it if any, its button (or icon tools and the button) to its
-right, all one height so they line up. Its keys (Enter sends, Shift+Enter
+choice or the paperclip that adds files before it if any (`[+] [input]
+[Send]`), its button (or icon tools and the button) to its right, all one
+height so they line up. Files held to send sit inside the field's edge along
+its bottom (`Composer.Well`), never in a band above it. Its keys (Enter sends, Shift+Enter
 starts a line) are @yaks/ux/composer's; a page drawn on the server gets them
 from `composer-browser`. Never lay out a field and its button by hand. Jeff,
 2026-12-04: "in general, throughout the ui, multi-line inputs can always be a

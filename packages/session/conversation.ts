@@ -220,9 +220,10 @@ let Called = (
 export let reply = (text: string): ReactElement =>
   h(Transcript.Reply, {}, markdown(text))
 
-/** A person's words, on their side. `mark` sits before them: how they came. */
+/** A person's words, on their side, in Markdown as a reply is. `mark` sits
+ * before them: how they came. */
 export let yours = (text: string, mark?: Node): ReactElement =>
-  h(Transcript.Bubble, {}, mark ?? null, text)
+  h(Transcript.Bubble, {}, mark ?? null, markdown(text))
 
 /** A file as a line names it: its name, and its media type where known. */
 export type Sent = { name: string; mime?: string }
@@ -259,6 +260,9 @@ export let fileSize = (n: number): string =>
 export type Filed = Sent & {
   href?: string
   src?: string
+  /** a picture's size, which its place keeps before it loads */
+  width?: number
+  height?: number
   size?: number
   note?: string
   remove?: Record<string, unknown>
@@ -266,7 +270,7 @@ export type Filed = Sent & {
 
 /** One file, as `Filed` says. */
 export let Filed = (
-  { name, mime, href, src, size, note, remove }: Filed,
+  { name, mime, href, src, width, height, size, note, remove }: Filed,
 ): ReactElement => {
   let away = remove
     ? h(Attachments.Remove, { label: `Remove ${name}`, ...remove })
@@ -275,7 +279,13 @@ export let Filed = (
     ? h(
       Attachments.Picture,
       { href, target: href ? '_blank' : undefined },
-      h(Attachments.Image, { src: src ?? href, alt: name, loading: 'lazy' }),
+      h(Attachments.Image, {
+        src: src ?? href,
+        alt: name,
+        loading: 'lazy',
+        width,
+        height,
+      }),
       away,
     )
     : h(

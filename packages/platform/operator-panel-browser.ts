@@ -1,5 +1,7 @@
 /** The app panel's shared conversation, composer and live subscription. @module */
 import { type Client, shared } from '@yaks/client'
+import type { Filed } from '@yaks/session/conversation'
+import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { BrowserDrafts } from '@yaks/draft/browser'
 import { protocols } from '@yaks/extension/wire'
@@ -24,6 +26,8 @@ import {
   type PageContext,
   pageContext,
   PANEL_MESSAGE,
+  pictured,
+  SNAPSHOT,
 } from './operator-panel.ts'
 
 type App = { slug: string; title: string }
@@ -63,7 +67,12 @@ type Talk = {
   hearing: (heard: Hearing[]) => void
   read: (html: string) => string[]
   typed: (text: string, mark?: ChatMark, shown?: () => void) => void
-  sent: (request: string, text: string, files: string[]) => () => void
+  sent: (
+    request: string,
+    text: string,
+    files?: string[],
+    shown?: Filed[],
+  ) => () => void
   close: () => void
 }
 
@@ -136,12 +145,6 @@ export let mountPanel = (
   let box = element('[data-conversation]')
   let pane = element('#panel-history')
   let empty = element('[data-panel-empty]')
-  let context = element('[data-panel-context]')
-  let chip = element('[data-panel-title]')
-  let fold = element<HTMLDetailsElement>('[data-panel-context-fold]')
-  let info = element('[data-panel-detail]')
-  let preview = element<HTMLImageElement>('[data-panel-preview]')
-  let status = element('[data-panel-status]')
   let problem = element('[data-panel-problem]')
   let form = element<HTMLFormElement>('#ask')
   let ask = element('[data-ask]')
@@ -159,7 +162,6 @@ export let mountPanel = (
       undefined
   } catch { /* storage is optional */ }
   let page: PageContext | null = null
-  let lastPage = ''
   let post = (type: string, detail: object = {}) =>
     parent.postMessage({ name: PANEL_MESSAGE, type, ...detail }, parentOrigin)
   let pending = new Map<
@@ -188,29 +190,21 @@ export let mountPanel = (
       : null
     return { detail, image }
   }
-  let picture = ''
-  let showContext = (detail: PageContext, image: Blob | null) => {
-    if (picture) URL.revokeObjectURL(picture)
-    picture = image ? URL.createObjectURL(image) : ''
-    info.textContent = Object.entries(detail).map(([name, value]) =>
-      name + ': ' + (typeof value == 'string' ? value : JSON.stringify(value))
-    ).join('\n')
-    preview.hidden = !picture
-    if (picture) preview.src = picture
-    else preview.removeAttribute('src')
-  }
+  // The page the panel sits over goes with every message: what it says of
+  // itself, and a picture of it, unless both are what the last message
+  // carried, which this one then names (`sameAs`).
   let attach = async (form: FormData, request: string) => {
     if (!page) {
       form.delete('page')
-      return
+      return { image: null }
     }
     let { detail, image } = await snapshot()
-    if (!page || !detail) {
+    if (!detail) {
       form.delete('page')
-      return
+      return { image: null }
     }
     let { page: address, ...fields } = detail
-    let screenshot = image ? 'Page snapshot.jpg' : undefined
+    let screenshot = image ? SNAPSHOT : undefined
     let sent = { ...fields, ...screenshot ? { screenshot } : {} }
     let bytes = new Blob([
       JSON.stringify([address, sent]),
@@ -224,11 +218,10 @@ export let mountPanel = (
     form.set('page', address)
     form.set('context', JSON.stringify(context))
     if (image && !repeat) form.set('page_snapshot', image, screenshot!)
-    showContext(
-      { page: address, ...context } as PageContext,
-      repeat ? null : image,
-    )
-    return { hash, request: repeat ?? request }
+    return {
+      captured: { hash, request: repeat ?? request },
+      image: repeat ? null : image,
+    }
   }
   let failedSend =
     'The message could not be sent. Your draft is kept. Try again.'
@@ -380,23 +373,26 @@ export let mountPanel = (
     },
     threaded: { root, app, onlyApp: true },
   })
-  let submission: FormData | undefined
+  // The message being sent: its form, and the page it carries once read.
+  let submission:
+    | { form: FormData; page: ReturnType<typeof attach> }
+    | undefined
   let pageGraph = pageDrafts(space, person, graph)
   let drafts = browserDrafts(
     {
       ...pageGraph.store,
       apply: async (bundles) => {
         let sent = submission
-        if (
-          !sent || !bundles.some((row) => row.entity.eid == sent.get('request'))
-        ) {
+        let request = sent?.form.get('request')
+        if (!sent || !bundles.some((row) => row.entity.eid == request)) {
           return pageGraph.store.apply(bundles)
         }
         submission = undefined
-        sent.set('draft', JSON.stringify(bundles))
+        let { captured } = await sent.page
+        sent.form.set('draft', JSON.stringify(bundles))
         let response = await sendTo(at, {
           method: 'POST',
-          body: sent,
+          body: sent.form,
           headers: {
             [BROWSER_ZONE]: Intl.DateTimeFormat().resolvedOptions().timeZone,
           },
@@ -408,7 +404,13 @@ export let mountPanel = (
               'Your message could not be sent. Your draft is kept.',
           )
         }
-        turns.received(String(sent.get('request')))
+        turns.received(String(request))
+        if (captured) {
+          lastCapture = captured
+          try {
+            sessionStorage.setItem(captureKey, JSON.stringify(captured))
+          } catch { /* storage is optional */ }
+        }
         return response.json()
       },
     },
@@ -420,43 +422,56 @@ export let mountPanel = (
       report: disconnected,
     },
   )
+  // The words leave the box in the frame they join the conversation, with
+  // the picture of the page under them at its size, filled once it is made.
+  // A send that fails puts the words and files back.
   let write = async (bundle: Bundle) => {
     let request = bundle.entity.eid
     turns.start(request)
     let body = String((bundle.content as Comp | undefined)?.body ?? '')
-    submission = new FormData(form)
-    submission.set('request', request)
-    submission.set('say', body)
-    let files = submission.getAll('file').filter((file): file is File =>
+    let sent = new FormData(form)
+    sent.set('request', request)
+    sent.set('say', body)
+    let files = sent.getAll('file').filter((file): file is File =>
       file instanceof File && !!file.name
     )
-    let undo = talk.sent(request, body, files.map((file) => file.name))
-    boxed.set({ sending: true, error: '' })
-    status.textContent = ''
+    let names = files.map((file) => file.name)
+    let shot = page && pictured(page)
+    let undo = talk.sent(request, body, names, shot ? [shot] : [])
+    let taking = attach(sent, request)
+    submission = { form: sent, page: taking }
+    let spending = drafts.spend(place, [{ entity: { eid: request } }])
+    boxed.hold([])
+    boxed.set({ sending: true, error: '', request: crypto.randomUUID() })
+    let failed = false
+    let fail = () => {
+      failed = true
+      turns.forget(request)
+      undo()
+      boxed.hold(files)
+      boxed.set({ error: failedSend })
+    }
+    void taking.then(({ image }) => {
+      if (failed || !shot) return
+      if (!image) return void talk.sent(request, body, names)
+      let src = URL.createObjectURL(image)
+      images.add(src)
+      // The stored line names the picture after the files sent with it.
+      for (let message of [request, inputOf(request)]) {
+        attachments.set(
+          `?attachment=${message}&file=${files.length}`,
+          Promise.resolve(src),
+        )
+      }
+      talk.sent(request, body, names, [{ ...shot, src }])
+    }, () => {})
     try {
-      let captured = await attach(submission, request)
-      let saved = await drafts.spend(place, [{ entity: { eid: request } }])
-      if (!saved) {
-        turns.forget(request)
-        boxed.set({ error: failedSend })
-        return void undo()
-      }
-      lastCapture = captured
-      if (captured) {
-        try {
-          sessionStorage.setItem(captureKey, JSON.stringify(captured))
-        } catch { /* storage is optional */ }
-      }
-      boxed.hold([])
-      boxed.set({ request: crypto.randomUUID() })
-      status.textContent = 'Message saved.'
+      if (!await spending) return fail()
       void turns.visible(request, 'acknowledgment', visible)
       void readAgain()
     } catch (error) {
-      turns.forget(request)
-      undo()
       globalThis.reportError?.(error)
-      boxed.set({ error: failedSend })
+      fail()
     } finally {
       boxed.set({ sending: false })
     }
@@ -568,16 +583,6 @@ export let mountPanel = (
     }),
   )
   element('[data-panel-close]').addEventListener('click', () => post('close'))
-  fold.addEventListener('toggle', async () => {
-    if (!fold.open || !page || info.textContent) return
-    info.textContent = 'Reading page context…'
-    let { detail, image } = await snapshot()
-    if (page && detail) showContext(detail, image)
-  })
-  element('[data-panel-remove]').addEventListener('click', () => {
-    page = null
-    context.hidden = true
-  })
   globalThis.addEventListener('message', (event) => {
     if (
       event.source != parent || event.origin != parentOrigin ||
@@ -590,22 +595,7 @@ export let mountPanel = (
     if (event.data.type != 'view') return
     let was = shown
     shown = event.data.open === true
-    let next = pageContext(event.data.page, parentOrigin)
-    let signature = JSON.stringify(next)
-    if (signature != lastPage) {
-      lastPage = signature
-      page = next
-      info.textContent = ''
-      fold.open = false
-    }
-    context.hidden = !page
-    if (page) {
-      chip.textContent = [
-        page.title || new URL(page.page).pathname,
-        page.section ?? page.element,
-      ].filter(Boolean).join(' · ')
-      chip.title = page.page
-    }
+    page = pageContext(event.data.page, parentOrigin)
     if (shown && !was) {
       if (!problem.hidden) void readAgain()
       requestAnimationFrame(() => {
@@ -647,7 +637,6 @@ export let mountPanel = (
   )
   signal.signal.addEventListener('abort', () => {
     clearTimeout(renewal)
-    if (picture) URL.revokeObjectURL(picture)
     observer.disconnect()
     for (let image of images) URL.revokeObjectURL(image)
   }, { once: true })

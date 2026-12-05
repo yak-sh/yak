@@ -48,6 +48,7 @@ import {
   type Beside,
   called,
   draw,
+  type Filed,
   files,
   joined,
   type Kind,
@@ -182,8 +183,14 @@ let shown = (
 
 /** The files a line came with, or a step brought back, and the message
  * they are attached beside, which their links name (operator-files.ts
- * `filesOf`). */
-export type Kept = { message: string; files: Sent[]; read?: Read[] }
+ * `filesOf`); or, `local`, files the page holds itself, drawn as they are
+ * before they are kept (a page's picture, sent a moment ago). */
+export type Kept = {
+  message: string
+  files: Filed[]
+  read?: Read[]
+  local?: boolean
+}
 
 /** A person's input: their words, marked with the channel they came by
  * (from `room`, where a chat room's), and the files that came with them. */
@@ -196,7 +203,11 @@ export let input = (b: Bundle, body: string, kept?: Kept, room?: string) => {
     said && (sourceOf(b) != null || said != unsaid(held))
       ? yours(said, via(b, room))
       : null,
-    kept ? attached(kept.message, held, 'end') : null,
+    kept?.local
+      ? files(held, 'end')
+      : kept
+      ? attached(kept.message, held, 'end')
+      : null,
   )
 }
 

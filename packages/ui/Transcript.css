@@ -26,6 +26,10 @@
    one line, at its top, the icon centred in it, so it sits on the first
    line's middle however many lines follow, and whether it is a mark or a
    button. */
+/* Beside words drawn as Markdown, the mark floats at their first line. */
+.Transcript_Bubble > .Transcript_Via {
+  float: left;
+}
 .Transcript_Via {
   display: inline-flex;
   align-items: center;

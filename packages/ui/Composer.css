@@ -10,13 +10,14 @@
   object-fit: contain;
   pointer-events: none;
 }
-/* One row: the field takes the width, a choice before it if one is needed,
-   and what sends it (Send, or Tools holding it) at its end, on the field's
-   last line as it grows. What else comes before the field runs the row's
-   width above it. The field on one line, the choice and every press in the
-   row are one height (--composer-line), so they line up by construction in
-   every skin. The columns have no gap, so an empty choice column takes no
-   room; the parts beside the field keep their distance with a margin. */
+/* One row: the field takes the width, a choice or the press that adds
+   files before it if one is needed, and what sends it (Send, or Tools
+   holding it) at its end, on the field's last line as it grows. What else
+   comes before the field runs the row's width above it. The field on one
+   line, the choice and every press in the row are one height
+   (--composer-line), so they line up by construction in every skin. The
+   columns have no gap, so an empty first column takes no room; the parts
+   beside the field keep their distance with a margin. */
 .Composer {
   --composer-line: max(var(--control-height), var(--tap, 0px));
   --composer-gap: .5rem;
@@ -30,21 +31,53 @@
 .Composer > * {
   grid-column: 1 / -1;
 }
-.Composer > .Composer_Choice {
+.Composer > :is(.Composer_Choice, .Composer_Attach) {
   grid-column: 1;
   margin-inline-end: var(--composer-gap);
 }
-.Composer > .Composer_Field {
+.Composer > :is(.Composer_Field, .Composer_Well) {
   grid-column: 2;
 }
-.Composer > .Composer_Field ~ :is(.Composer_Tools, .Composer_Send) {
+.Composer > :is(.Composer_Field, .Composer_Well) ~ :is(.Composer_Tools, .Composer_Send) {
   grid-column: 3;
   margin-inline-start: var(--composer-gap);
 }
+/* The field and the files held to send, inside one edge drawn as a field's,
+   the files along its bottom; the field in it is bare. */
+.Composer_Well {
+  box-sizing: border-box;
+  display: grid;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--hollow, none);
+  filter: var(--well-filter, none);
+  color: var(--text);
+}
+.Composer_Well:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.Composer_Well > .Composer_Field,
+.Composer_Well > .Composer_Field:focus {
+  min-height: calc(var(--composer-line) - 2px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: none;
+  outline: 0;
+}
+.Composer_Well > .Attachments {
+  padding: 0 var(--half-gap, .5rem) var(--half-gap, .5rem);
+}
 /* One line tall, growing with each line typed up to its ceiling, where it
    scrolls. Its padding leaves one line no taller than the row, so the
-   row's height holds it. */
-.Composer > .Composer_Field {
+   row's height holds it. Its placeholder stays on one line, cut short where
+   it runs out of room. */
+:is(.Composer, .Composer_Well) > .Composer_Field {
   box-sizing: border-box;
   width: 100%;
   height: auto;
@@ -54,9 +87,14 @@
   field-sizing: content;
   resize: none;
 }
-.Composer > textarea.Composer_Field {
+:is(.Composer, .Composer_Well) > textarea.Composer_Field {
   padding-block: max(0px, calc((var(--composer-line) - 1lh) / 2 - 2px));
   overflow-y: auto;
+}
+.Composer_Field::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .Composer > .Composer_Choice {
   box-sizing: border-box;
@@ -80,8 +118,9 @@
   align-items: center;
   gap: .25rem;
 }
-/* Attach and Voice are icons, square and as tall as Send; each says what
-   it is in a Name only a screen reader reads, and in its title. */
+/* Attach (a paperclip) and Voice are icons, square and as tall as Send;
+   each says what it is in a Name only a screen reader reads, and in its
+   title. */
 .Composer_Attach,
 .Composer_Voice {
   box-sizing: border-box;

@@ -1,6 +1,7 @@
 /** A reduced viewport image made in the app's own page. @module */
 import paint from 'html2canvas-pro'
 import { PRIVATE } from './operator-page-context.ts'
+import { snapshotScale } from './operator-panel.ts'
 
 /** A page may omit protected assets. Form values and the chat stay out. */
 export let pageImage = async (doc: Document): Promise<Blob | null> => {
@@ -16,7 +17,7 @@ export let pageImage = async (doc: Document): Promise<Blob | null> => {
     windowHeight: height,
     scrollX: win.scrollX,
     scrollY: win.scrollY,
-    scale: Math.min(1, 540 / Math.max(width, height)),
+    scale: snapshotScale(width, height),
     imageTimeout: 1000,
     useCORS: true,
     logging: false,

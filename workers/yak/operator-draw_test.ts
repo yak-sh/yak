@@ -47,9 +47,13 @@ test('source references stay out of chat and task inputs, preserving the personâ
     body + '\n\nOriginal message text: message.txt (attachment user words)',
   ].map((body, i) => entry('input-' + i, i + 1, { content: { body } }))
   let painted = rows(inputs, namer(seen), seen).map((r) => r.html)
-  let words = (html: string) =>
-    parseHTML(html).document.querySelector('.Transcript_Bubble')!.textContent
-  assertEquals(painted.slice(0, 2).map(words), [body, body])
+  // The words as Markdown draws them: each line on its own.
+  let words = (html: string) => {
+    let bubble = parseHTML(html).document.querySelector('.Transcript_Bubble')!
+    for (let br of bubble.querySelectorAll('br')) br.replaceWith('\n')
+    return bubble.textContent.trim()
+  }
+  assertEquals(painted.slice(0, 2).map(words), [body.trim(), body.trim()])
   assertStringIncludes(painted[2], original)
   assertStringIncludes(
     painted[3],

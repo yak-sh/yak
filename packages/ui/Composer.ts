@@ -6,13 +6,16 @@
  * to a ceiling, where it scrolls.
  *
  * Its field (`Composer.Field`) and, after it, either `Composer.Send` alone
- * or `Composer.Tools` holding it share the row, with a `Composer.Choice`
- * before the field where one is needed; anything else before the field
- * (who the words go to, files held) runs the row's width above it, and
- * anything after its action (what came of sending) below it. The field on
- * one line, the choice and each press stand one height, so the row lines up
- * in every skin. Tools besides Send are icons: `Composer.Attach` (a label
- * around its `Composer.File`) and `Composer.Voice`, each naming itself in a
+ * or `Composer.Tools` holding it share the row, with a `Composer.Choice` or
+ * `Composer.Attach` before the field where one is needed: `[+] [field]
+ * [Send]`. Files held to send sit inside the field's edge, along its bottom:
+ * the field and what it holds are one `Composer.Well`, drawn as a field is.
+ * Anything else before the field (who the words go to) runs the row's width
+ * above it, and anything after its action (what came of sending) below it.
+ * The field on one line, the choice and each press stand one height, so the
+ * row lines up in every skin, and its placeholder stays on one line. Presses
+ * besides Send are icons: `Composer.Attach` (a paperclip, a label around its
+ * `Composer.File`) and `Composer.Voice`, each naming itself in a
  * `Composer.Name` that only a screen reader reads. Drawn `as='form'`, the
  * composer is the form itself. How it behaves (Enter sends, Shift+Enter
  * starts a line) is @yaks/ux/composer's.
@@ -32,16 +35,19 @@ import { Drop } from './Drop.ts'
 import { Field, type FieldProps } from './Field.ts'
 import { Icon } from './Icon.ts'
 // @ts-types="./lucide.d.ts"
-import plus from 'lucide/dist/esm/icons/plus.mjs'
+import paperclip from 'lucide/dist/esm/icons/paperclip.mjs'
 // @ts-types="./lucide.d.ts"
 import mic from 'lucide/dist/esm/icons/mic.mjs'
 import { Notice } from './Notice.ts'
+import { Attachments } from './Attachments.ts'
 
 let Gather: Part = ({ over, ...p }) =>
   h(Drop, { ...p, mod: ['gather', over ? 'over' : ''] })
 let Send: Part = (p) => h(Button, { ...p, mod: p.mod ?? 'go' })
 let Choice: Part = ({ as: _as, ...p }) => h(Field, { ...p, choose: true })
 let Voice: Part = (p) => h(Button, { ...p, mod: 'quiet' })
+let Attach: Part = ({ children, ...p }) =>
+  h('label', p, h(Icon, { of: paperclip }), children)
 
 /** A message field, attachments and controls for sending it. */
 export let Composer:
@@ -50,6 +56,7 @@ export let Composer:
     | 'Form'
     | 'Figure'
     | 'Tools'
+    | 'Well'
     | 'Attach'
     | 'File'
     | 'Stop'
@@ -66,7 +73,8 @@ export let Composer:
       Form,
       Figure: 'img',
       Tools: 'div',
-      Attach: 'label',
+      Well: 'div',
+      Attach,
       File: Drop.File,
       Stop: Button,
       Send: Send,
@@ -82,13 +90,14 @@ export let Composer:
   )
 /** What this part presents. */
 export let description =
-  'One row to write and send in: a field that grows from one line, its action at the right.'
+  'One row to write and send in: files added at the left, a field that grows from one line, its action at the right.'
 /** The same parts in a terminal: one row, the field taking what the
  * tools leave. */
 export let sheet = (c: Colors): Sheet => ({
   Composer: { row: true, spaced: true },
   Composer_Field: { grow: true },
   Composer_Tools: { row: true, spaced: true },
+  Composer_Well: { grow: true },
   Composer_Figure: { hidden: true },
   Composer_Status: { fg: c.muted },
   Composer_To: { fg: c.muted },
@@ -98,7 +107,6 @@ let attach = (n = 'Add files') =>
   h(
     Composer.Attach,
     { title: n },
-    h(Icon, { of: plus }),
     h(Composer.Name, {}, n),
     h(Composer.File, { type: 'file', multiple: true }),
   )
@@ -111,8 +119,8 @@ let voice = h(
 let long =
   'A reply that runs on: the field grows with each line typed\nlike this one,\nand this,\nuntil its ceiling, where it scrolls.'
 
-/** A reply, a chat with its tools, one grown, one line, one with a
- * choice, one at work and addressed. */
+/** A reply, a chat with its tools, one holding files, one grown, one line,
+ * one with a choice, one at work and addressed. */
 export let specimens = (): Specimen[] => [
   [
     'Composer',
@@ -128,14 +136,42 @@ export let specimens = (): Specimen[] => [
     h(
       Composer,
       { as: 'form' },
+      attach(),
       h(Composer.Field, { lines: true, placeholder: 'Message Elihu' }),
       h(
         Composer.Tools,
         {},
-        attach(),
         voice,
         h(Composer.Send, { type: 'button' }, 'Send'),
       ),
+    ),
+  ],
+  [
+    'Composer, holding files',
+    h(
+      Composer,
+      { as: 'form' },
+      attach(),
+      h(
+        Composer.Well,
+        {},
+        h(Composer.Field, {
+          lines: true,
+          placeholder: 'Message Elihu about Hollow Dice…',
+        }),
+        h(
+          Attachments,
+          { mod: 'held' },
+          h(
+            Attachments.File,
+            {},
+            h(Attachments.Kind, {}, 'PDF'),
+            h(Attachments.Name, {}, 'Recipe cards.pdf'),
+            h(Attachments.Remove, { label: 'Remove Recipe cards.pdf' }),
+          ),
+        ),
+      ),
+      h(Composer.Send, { type: 'button' }, 'Send'),
     ),
   ],
   [
@@ -191,11 +227,11 @@ export let specimens = (): Specimen[] => [
           src:
             'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E',
         }),
+        attach(),
         h(Composer.Field, { lines: true, placeholder: 'Write a message' }),
         h(
           Composer.Tools,
           {},
-          attach(),
           h(Composer.Stop, { type: 'button' }, 'Stop'),
           h(Composer.Send, { type: 'button' }, 'Send'),
         ),
