@@ -389,6 +389,8 @@ export let releaseRecord = async (
      * made of (`canonical`), so nothing makes it history of its own
      * (gitobj.ts `importReleases`). */
     pointer: pointer(),
+    /** the version it puts live */
+    version,
     own: (canonical: string) => own({ canonical }),
     selected,
     committedRows,

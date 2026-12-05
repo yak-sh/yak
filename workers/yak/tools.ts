@@ -2677,6 +2677,32 @@ export let paused = (ctx: Ctx, space: Space) => {
   if (no) throw refuse('limit', no)
 }
 
+/** Each app a refused space push put live, back at the version it served
+ * before (git_receive.ts): what the push put live is in no commit on the
+ * space's branch. `live` is the version the push put live, by app; an app
+ * something has moved on from it since is left where it is. */
+export let takenBack = async (
+  ctx: Ctx,
+  space: Space,
+  before: App[],
+  live: Map<string, number>,
+) => {
+  for (let was of before) {
+    let ours = live.get(was.eid)
+    if (ours == null || !was.version) continue
+    let { app, who, store } = await reacquire(ctx, space, was)
+    if (app?.version != ours) continue
+    let want = (await versions(ctx.dir, app)).find((v) =>
+      v.version == was.version
+    )
+    if (!want) continue
+    await released(ctx, space, app, who, store!, {
+      target: want,
+      expectedVersion: ours,
+    })
+  }
+}
+
 export let released = async (
   ctx: Ctx,
   space: Space,

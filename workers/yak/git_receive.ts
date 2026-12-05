@@ -29,6 +29,7 @@ import {
   paused,
   pinnedGit,
   released,
+  takenBack,
   wroteGitDraft,
 } from './tools.ts'
 import { recordLive, recordPush } from './versions.ts'
@@ -305,8 +306,8 @@ let releaseSpace = async (
       : seat
     // Live only on the branch the door saw: a push that another moved the
     // branch under while it released is refused before anything serves it.
-    // Another can still move it between here and this push's record, which
-    // then refuses it live (T-5730).
+    // One that moves it between here and this push's record has this push
+    // put back what it put live, below.
     await time('live', () =>
       recordLive(ctx.dir, live.who, [
         ...pushed,
@@ -319,7 +320,26 @@ let releaseSpace = async (
     await time(
       'record_push',
       () => recordPush(ctx.dir, current.who, advanced, releases),
-    )
+    ).catch(async (error) => {
+      // Refused live: another push moved the branch after this one went
+      // live (T-5730). What it put live is in no commit on the branch, so
+      // each app goes back to what it served, and the client pulls and
+      // pushes again.
+      if (error instanceof Stale) {
+        await takenBack(
+          ctx,
+          space,
+          targets.map(({ app }) => app),
+          new Map(
+            releases.map((plans, i) => [
+              targets[i].app.eid,
+              plans.at(-1)!.release.version,
+            ]),
+          ),
+        ).catch((e) => caught(e, { request: 'git push put back' }))
+      }
+      throw error
+    })
   } catch (error) {
     await Promise.all(clean.map((unfence) => unfence()))
     throw error
