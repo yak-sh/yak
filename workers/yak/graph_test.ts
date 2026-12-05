@@ -28,7 +28,7 @@ import type { Wire } from '@yaks/durable-object'
 import type { Checkpoint } from '../../packages/durable-object/testing.ts'
 import { durable } from './testing.ts'
 import { within } from './defects.ts'
-import { doorOf } from './door.ts'
+import { doorOf, SENT } from './door.ts'
 import { READS } from './directory-copy.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { grantEid, Store, type Time } from './graph.ts'
@@ -2758,3 +2758,47 @@ for (
     equal([ws.sent.length, ws.readyState], answered ? [1, 1] : [0, 2])
   })
 }
+
+// A directory request held a second or more, sent to its answer, is filed
+// with what the directory ran meanwhile, heaviest first; the requests queued
+// behind one stall say it once.
+test('a directory request held a second says what the directory ran meanwhile', async () => {
+  let time = clock(Date.now())
+  let store = new Store(state(PLATFORM_STORE), {}, undefined, { now: time.now })
+  let ask = (late = 0) =>
+    store.fetch(
+      new Request('http://store/query?q=.space', {
+        headers: {
+          'x-store': PLATFORM_STORE,
+          [SENT]: String(time.now() - late),
+        },
+      }),
+    )
+  let reported: Bundle[] = []
+  let env = {
+    ERRORS: {
+      send: (rows: Bundle[]) => Promise.resolve(void reported.push(...rows)),
+    },
+  }
+  await within(env, {}, async () => {
+    await ask()
+    await ask(500)
+    await ask(1500)
+    await ask(1500)
+  }, clock())
+  let said = reported.map((row) => row.error as Comp)
+  equal(
+    reported.map((row) => [
+      (row.error as Comp).fault,
+      (row.exception as Comp).value,
+    ]),
+    [['directory stall', 'The directory held a request 1500 ms']],
+  )
+  let tags = said[0].tags as Record<string, string>
+  equal([tags.request, tags.arrived_ms, tags.held_ms], [
+    'directory GET /query',
+    '1500',
+    '0',
+  ])
+  ok(/^GET \/query \d+ rows 0 ms; /.test(tags.ran), tags.ran)
+})

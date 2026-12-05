@@ -362,6 +362,11 @@ let STORE_WAIT = 'store_wait'
  * that met it. */
 export let STORE_TIMEOUT = 'store graph timeout'
 
+/** The fault a directory request held a second or more is filed under: the
+ * directory is one object every request of the platform waits on, so a
+ * second there is a second for whoever asked (graph.ts `#slow`). */
+export let DIRECTORY_STALL = 'directory stall'
+
 /// stalledOn([{ name: 'store_wait', ms: 9787, what: 'peterson/ancestry /storage' }]) -> 'peterson/ancestry'
 /// stalledOn([{ name: 'preview_target', ms: 9944 }, { name: 'store_wait', ms: 580 }]) -> undefined
 /// stalledOn([]) -> undefined

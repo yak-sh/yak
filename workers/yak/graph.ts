@@ -450,6 +450,7 @@ import { ledger } from './ledger.ts'
 import {
   ACROSS,
   BRANCH,
+  DIRECTORY_STALL,
   doorOf,
   GIT_STORE,
   HEARD,
@@ -457,6 +458,7 @@ import {
   HEED_OPERATOR,
   left,
   placed,
+  SENT,
   STATIC_QUERY,
   STORE_TIMEOUT,
   storeOf,
@@ -504,6 +506,7 @@ import {
   stopped,
 } from './defects.ts'
 import { standing, tagged } from './lib/waits.ts'
+import { held, type Ran } from './lib/held.ts'
 import {
   apart,
   elapsed,
@@ -626,6 +629,11 @@ export let vocabOfStore = (name: string, declared: unknown = {}): Vocab =>
 // The doors a store answers across the homes of the words its app borrows
 // (`#across`), and what each is answered with.
 type Uses = Record<string, string>
+// A directory request held this long is a stall worth saying (`#slow`), and
+// one said stands for those behind it for as long again and more.
+let SLOW = 1_000
+let SLOW_TOLD = 5_000
+
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
 
 // A write that may cross into a home: a batch in JSON, as a page's door sends
@@ -1104,6 +1112,13 @@ export class Store extends Durable {
   #traceRate = 0
   #traceQuota: RequestState = new Map()
   #traceRows = new AsyncLocalStorage<TraceRows>()
+  // What this object ran lately and the rows each read (lib/held.ts), so a
+  // request it held long says what held it (`#slow`).
+  #lately = held()
+  #doing = new AsyncLocalStorage<Ran>()
+  // When this object last said a request was held, so the requests queued
+  // behind one stall say it once.
+  #slowSaid = -Infinity
   #time: Time
   #now = () => this.#time.now?.() ?? Date.now()
   #measure = (
@@ -1114,6 +1129,8 @@ export class Store extends Durable {
     hop('stmts')
     if (rowsRead != null) hop('rows', rowsRead)
     if (rowsRead != null && shape) heavy(rowsRead, shape)
+    let doing = this.#doing.getStore()
+    if (doing && rowsRead) doing.rows += rowsRead
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
     let counted = this.#traceRows.getStore()
     if (counted) {
@@ -3994,6 +4011,25 @@ export class Store extends Durable {
     run: () => T | Promise<T>,
     request?: Request,
   ): Promise<T> {
+    let doing = this.#lately.begin(
+      request ? `${request.method} ${new URL(request.url).pathname}` : name,
+      this.#now(),
+    )
+    try {
+      return await this.#doing.run(
+        doing,
+        () => this.#tracing(name, run, request),
+      )
+    } finally {
+      this.#lately.end(doing, this.#now())
+    }
+  }
+
+  async #tracing<T>(
+    name: string,
+    run: () => T | Promise<T>,
+    request?: Request,
+  ): Promise<T> {
     if (
       this.#bind.STORE_TRACING == 'off' ||
       !this.#bind.ERRORS && !peek(this) && !peek()
@@ -5709,10 +5745,12 @@ export class Store extends Durable {
           routeKind(request),
           async () => {
             let forget = this.#leaving(request)
+            let slow = this.#slow(request)
             try {
               return await this.#unskewed(request, await this.#fetch(request))
             } finally {
               forget?.()
+              slow?.()
             }
           },
           request,
@@ -5814,6 +5852,41 @@ export class Store extends Durable {
         )
       }),
     )
+  }
+
+  // A directory request held a second or more, from when its caller sent it
+  // to its answer: what it waited on, how late it arrived, and what this
+  // object ran meanwhile (lib/held.ts). A request that arrives late waited
+  // behind other work, which only the work itself can name, since the
+  // object's clock stands still while it computes. One report a few seconds:
+  // the requests queued behind one stall all say the same thing.
+  #slow(request: Request): (() => void) | undefined {
+    if (request.headers.get('x-store') != PLATFORM_STORE) return
+    let received = this.#now()
+    let sent = Number(request.headers.get(SENT) ?? NaN)
+    let arrived = Number.isFinite(sent) ? Math.max(0, received - sent) : 0
+    let stands = standing()
+    return () => {
+      let now = this.#now(), held = now - received
+      if (arrived + held < SLOW || now - this.#slowSaid < SLOW_TOLD) return
+      this.#slowSaid = now
+      let path = new URL(request.url).pathname
+      defect(
+        Error(`The directory held a request ${arrived + held} ms`),
+        {
+          request: `directory ${request.method} ${path}`,
+          arrived_ms: String(arrived),
+          held_ms: String(held),
+          waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
+          ran: this.#lately.during(
+            received - arrived,
+            now,
+            this.#doing.getStore(),
+          ).join('; ') || 'nothing',
+        },
+        { fault: DIRECTORY_STALL },
+      )
+    }
   }
 
   // An ordinary page wake can open the listing reader without starting the
