@@ -51,14 +51,16 @@ export let ASIDE = 'aside'
 /** What a page keeps at its right: its name in a sentence, what the bar's
  * button wears (its icon unless the page says more), the button's optional
  * description, what the panel holds, whether the person keeps it
- * put away, the page a press on its toggle comes back to, and whether it
- * stands hidden, for a view of the page shown later (talk-views.ts). */
+ * put away and how wide they dragged it (px, else the page's own width), the
+ * page a press on its toggle comes back to, and whether it stands hidden,
+ * for a view of the page shown later (talk-views.ts). */
 export type Aside = {
   label: string
   mark?: Kids
   description?: string
   content: Kids
   shut?: boolean
+  width?: number
   back: string
   hidden?: boolean
 }
@@ -159,6 +161,23 @@ let toggle = (at: Aside) => {
     ),
   )
 }
+
+// The aside's edge, which the person drags, or moves with the arrow keys, to
+// resize it (@yaks/ux/resize), the width kept on their row as its fold is.
+let grip = (at: Aside) =>
+  h(Shell.Grip, {
+    className: 'Frame_Grip',
+    role: 'separator',
+    tabindex: 0,
+    'aria-orientation': 'vertical',
+    'aria-label': `Resize the ${at.label}`,
+    'aria-controls': ASIDE,
+    'aria-valuenow': at.width,
+    title: 'Drag to resize, double-click to reset',
+    'data-resize': 'left',
+    'data-resize-action': managePath('profile'),
+    'data-resize-name': 'aside_width',
+  })
 
 // On narrow windows the same slot opens and closes an overlay.
 let asideTools = (at: Aside) =>
@@ -282,6 +301,7 @@ export let frame = (at: {
           at.content,
         ),
       ),
+      at.aside ? grip(at.aside) : null,
       at.aside
         ? h(
           Shell.Aside,
@@ -291,6 +311,9 @@ export let frame = (at: {
             'aria-label': at.aside.label,
             'data-swipe': '',
             hidden: at.aside.hidden || undefined,
+            style: at.aside.width
+              ? { '--shell-aside': `${at.aside.width}px` }
+              : undefined,
           },
           h(
             'div',

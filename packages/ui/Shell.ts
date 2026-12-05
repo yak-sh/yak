@@ -12,7 +12,10 @@
  * An `Aside` after the `Main` column is what sits at the page's right (what
  * is happening, lists beside a conversation): a pane of its own height that
  * scrolls apart from the page, so the page centers in the width left beside
- * it. `Shell-shut` hides it and the page centers in the whole width. Narrower
+ * it. A `Grip` just before it is its edge, which a person drags to resize
+ * it (@yaks/ux/resize); it is `--shell-aside` wide, between `--shell-aside-min`
+ * and `--shell-aside-max`.
+ * `Shell-shut` hides it and the page centers in the whole width. Narrower
  * than a laptop it stands only while it is the address's target, over the
  * page from the right, and so does a shut one opened that way: a `Layer`,
  * which slides in at a phone's width.
@@ -53,6 +56,7 @@ export let Shell:
     | 'Tools'
     | 'Body'
     | 'Content'
+    | 'Grip'
     | 'Aside',
     Part
   > = block('div', 'Shell', {
@@ -72,6 +76,7 @@ export let Shell:
     Tools: 'div',
     Body: 'div',
     Content: 'div',
+    Grip: 'div',
     Aside: layer('aside', 'right'),
   })
 
@@ -97,6 +102,7 @@ export let sheet = (c: Colors): Sheet => ({
   Shell_Title: { bold: true, fg: c.text, grow: true, ellipsis: true },
   Shell_Tools: { row: true, spaced: true },
   Shell_Body: { grow: true, wrap: true },
+  Shell_Grip: { hidden: true },
   Shell_Aside: { col: true, width: 30, border: 'Shell_Edge' },
   Shell_Edge: { fg: c.border2 },
 })
@@ -139,7 +145,7 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   [
-    'Shell, Side, Brand, Find, Item, Item-on, Icon, Label, Count, Main, Bar, Title, Body, Aside',
+    'Shell, Side, Brand, Find, Item, Item-on, Icon, Label, Count, Main, Bar, Title, Body, Grip, Aside',
     h(
       Shell,
       { style: { height: '18rem', width: '40rem', maxWidth: '100%' } },
@@ -163,6 +169,12 @@ export let specimens = (): Specimen[] => [
         h(Bar, {}, h(Title, {}, 'Inbox')),
         h(Body, {}, h('p', {}, 'The page you are on.')),
       ),
+      h(Shell.Grip, {
+        role: 'separator',
+        tabindex: 0,
+        'aria-orientation': 'vertical',
+        'aria-label': 'Resize what is beside the page',
+      }),
       h(Shell.Aside, {}, h('p', {}, 'Beside the page.')),
     ),
   ],

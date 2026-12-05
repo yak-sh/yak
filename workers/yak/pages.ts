@@ -317,6 +317,10 @@ ${
       ? `<script type="module" src="${module('_swipe.js')}"></script>`
       : ''
   }${
+    main.includes('data-resize')
+      ? `<script type="module" src="${module('_resize.js')}"></script>`
+      : ''
+  }${
     main.includes('data-app-mark')
       ? `<script type="module" src="${module('_image-fallback.js')}"></script>`
       : ''

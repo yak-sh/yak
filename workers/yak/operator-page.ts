@@ -1481,6 +1481,7 @@ let talkPage = (
             lists.length ? talkBeside(lists, !!listed) : null,
           ],
           shut: beside.panes?.shut,
+          width: beside.panes?.width,
           back: page.here,
           hidden: aside != page,
         }

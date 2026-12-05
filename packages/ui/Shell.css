@@ -217,7 +217,8 @@
   flex: 0 0 var(--shell-aside, 20rem);
   display: flex;
   flex-direction: column;
-  min-width: 0;
+  min-width: var(--shell-aside-min, 16rem);
+  max-width: var(--shell-aside-max, min(40rem, 45vw));
   min-height: 0;
   height: var(--viewport-height, 100dvh);
   overflow-y: auto;
@@ -229,15 +230,58 @@
 .Shell-shut .Shell_Aside {
   display: none;
 }
+/* Its edge, which a person drags to resize it: no width of its own, but a
+   strip astride the border to take the pointer, lit while held or focused. */
+.Shell_Grip {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  width: 0;
+  touch-action: none;
+}
+.Shell_Grip::before {
+  content: '';
+  position: absolute;
+  inset: 0 -.3125rem;
+  cursor: col-resize;
+}
+.Shell_Grip::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  width: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity .12s;
+}
+.Shell_Grip:is(:hover, :focus-visible, :active)::after {
+  opacity: 1;
+}
+.Shell_Grip:focus-visible {
+  outline: none;
+}
+:root[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+.Shell-shut .Shell_Grip,
+.Shell_Grip:has(+ .Shell_Aside[hidden]) {
+  display: none;
+}
 @media (max-width: 68.75rem) {
   .Shell_Aside {
     position: fixed;
     inset: 0 0 0 auto;
     z-index: 10;
     width: min(26rem, 100vw);
+    min-width: 0;
+    max-width: none;
     height: auto;
     box-shadow: -.25rem 0 1.5rem color-mix(in srgb, var(--text) 18%,
       transparent);
+  }
+  .Shell_Grip {
+    display: none;
   }
   .Shell_Aside:not(:target, :has(:target)) {
     display: none;

@@ -1429,16 +1429,20 @@ let account = async (
     )
   }
   if (view != 'profile' && view != 'friends') return nothingHere(env)
-  // The side's fold (sidebar.ts `fold`) and the aside's (frame.ts `toggle`),
-  // pressed on any page: kept on the person's row, then that page again, or
-  // for the script that sent it, nothing more.
-  if (form.has('sidebar') || form.has('aside')) {
+  // The side's fold (sidebar.ts `fold`), the aside's (frame.ts `toggle`)
+  // and its width dragged (frame.ts `grip`), on any page: kept on the
+  // person's row, then that page again, or for the script that sent it,
+  // nothing more. A width of nothing gives the aside back the page's own.
+  if (form.has('sidebar') || form.has('aside') || form.has('aside_width')) {
+    let width = Math.round(Number(form.get('aside_width')))
     await dir.apply({
       entities: [{
         entity: { eid: who.person },
         ...form.has('sidebar')
           ? { desk_sidebar: { collapsed: form.get('sidebar') == 'collapsed' } }
-          : { desk_aside: { shut: form.get('aside') == 'shut' } },
+          : form.has('aside')
+          ? { desk_aside: { shut: form.get('aside') == 'shut' } }
+          : { desk_aside: { width: width > 0 ? width : null } },
       }],
     }, { 'x-yak-person': who.person, 'x-yak-role': 'owner' })
     if (!req.headers.get('accept')?.includes('text/html')) {

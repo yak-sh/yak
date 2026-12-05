@@ -1200,11 +1200,16 @@
       "$id": "urn:uuid:3f6aadb7-e460-4261-8438-935175f882b5",
       "component": true,
       "type": "object",
-      "description": "Whether a person keeps what sits at the right of their yaks.app pages (the conversation's helpers and lists) put away to a rail, the page centered in the whole width; open without it.",
+      "description": "How a person keeps what sits at the right of their yaks.app pages (the conversation's helpers and lists): put away to a rail, the page centered in the whole width (open without it), and how wide they dragged it, in CSS pixels (the page's own width without it).",
       "properties": {
         "shut": {
           "$id": "urn:uuid:c53cea13-4d15-4eec-b915-21fc28b01c77",
           "type": "boolean"
+        },
+        "width": {
+          "$id": "urn:uuid:2697f129-c197-43f0-995c-46befcca9bda",
+          "type": "integer",
+          "minimum": 1
         }
       },
       "$comment": "frame.ts `Aside`"

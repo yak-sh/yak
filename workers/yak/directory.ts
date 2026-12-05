@@ -199,8 +199,8 @@ export let META_STORE = PLATFORM_STORE
 // `ending` is set only when the subscription will not renew.
 /** How a person keeps the panes of their pages (frame.ts): the side
  * collapsed to its icons (`desk_sidebar{collapsed}`), and what sits at the
- * right put away (`desk_aside{shut}`). */
-export type Panes = { collapsed: boolean; shut: boolean }
+ * right put away and how wide they dragged it (`desk_aside{shut, width}`). */
+export type Panes = { collapsed: boolean; shut: boolean; width?: number }
 
 export type Plan = {
   tier: Tier
@@ -1072,7 +1072,7 @@ export type Row = MeteredRow & {
   sms_consent?: { person: Id; consent: string; at: string; space?: Id }
   operator_alerts?: { channel?: Alerting | null; declined?: string | null }
   desk_sidebar?: { collapsed?: boolean | null }
-  desk_aside?: { shut?: boolean | null }
+  desk_aside?: { shut?: boolean | null; width?: number | null }
   dismissed_suggestions?: { keys?: string[] | null }
   presence?: { hidden?: boolean | null }
   free_spaces?: { count?: number | null }
@@ -5190,12 +5190,14 @@ export let directoryRows = (rows: {
       (await one(line`.space.store=${PLATFORM_SPACE}&?role_free_spaces`))
         ?.role_free_spaces ?? {},
     // How this person keeps the panes of their pages: the side collapsed to
-    // icons, and what sits at the right put away.
+    // icons, and what sits at the right put away and how wide.
     panes: async (person: string): Promise<Panes> => {
       let row = await one(line`.entity.eid=${person}`)
+      let width = row?.desk_aside?.width
       return {
         collapsed: !!row?.desk_sidebar?.collapsed,
         shut: !!row?.desk_aside?.shut,
+        ...width ? { width } : {},
       }
     },
     // The browsers this person allowed notifications on (@yaks/push), each

@@ -49,6 +49,7 @@ never into the one screen that needs it first.
 | a form's button showing the send it is waiting on                     | `@yaks/ux/sending`                                                          |
 | a picture attachment opened over the page, zoomed and stepped through | `LightboxShell` (`@yaks/ux/lightbox`) and `lightboxes` (`-browser`)         |
 | a sidebar opened by a sideways swipe                                  | `@yaks/ux/swipe`                                                            |
+| a pane resized by dragging its edge, or by keys on its grip           | `@yaks/ux/resize`                                                           |
 | whole rows only, in a list too long for its space                     | `fitList` (`@yaks/ux/fit-list`)                                             |
 
 ## Use

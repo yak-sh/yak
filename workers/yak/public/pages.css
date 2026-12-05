@@ -392,8 +392,18 @@
     align-items: center;
     gap: var(--half-gap);
   }
-  .Frame:not(:has(.Frame_AsideBody > :not([hidden]))) :is(.Frame_Aside, .Frame_AsideTools) {
+  .Frame:not(:has(.Frame_AsideBody > :not([hidden]))) :is(.Frame_Aside, .Frame_AsideTools, .Frame_Grip) {
     display: none;
+  }
+  /* Beside the Operator's conversation, which keeps its reading width, the
+     aside takes the room the conversation leaves at its sides, until the
+     person drags its edge (frame.ts `grip`) to a width of their own. */
+  .Talk:not(.Talk-app) {
+    --frame-side: 15rem;
+    --shell-aside: clamp(20rem, calc(100vw - var(--frame-side) - 50rem), 32rem);
+  }
+  .Talk:not(.Talk-app):has(.Sidebar-rail) {
+    --frame-side: 4.5rem;
   }
   /* The overlay starts below the title bar so Close stays in the same slot.
      Beside an app, switch to the overlay sooner to leave room for the chat. */
@@ -412,6 +422,7 @@
       display: inline-flex;
     }
     .Frame_AsideFold,
+    .Frame_Grip,
     .Frame_Aside:not(:target, :has(:target)),
     .Frame:has(.Frame_Aside:is(:target, :has(:target))) .Frame_AsideOpen {
       display: none;
@@ -428,6 +439,8 @@
       top: anchor(--frame-bar bottom, var(--frame-aside-top));
       z-index: 10;
       width: min(26rem, 100vw);
+      min-width: 0;
+      max-width: none;
       height: auto;
       box-shadow: -.25rem 0 1.5rem color-mix(in srgb, var(--text) 18%,
         transparent);

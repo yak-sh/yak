@@ -453,18 +453,6 @@ test('the side collapses to its icons on every settings page, and opens again', 
 // and opened again by its toggle: the choice is the person's, kept on their
 // row, so every page of theirs draws it so.
 test('the aside is put away and opened again, and every page keeps it', async () => {
-  let toggle = (aside: string, back: string) =>
-    k.at('yaks.app', profile, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        cookie: them.cookie,
-        origin: 'https://yaks.app',
-        accept: 'text/html',
-        'content-type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({ aside, back }),
-    })
   let chat = chatPath(slug)
   let drawn = async () => {
     let { document } = parseHTML(await (await get(chat)).text())
@@ -477,13 +465,54 @@ test('the aside is put away and opened again, and every page keeps it', async ()
     ]
   }
   assertEquals(await drawn(), [false, 'true', 'Hide the conversation panel'])
-  let shut = await toggle('shut', chat)
+  let shut = await keepAside({ aside: 'shut', back: chat })
   assertEquals(shut.status, 303)
   assertEquals(shut.headers.get('location'), to(chat))
   assertEquals(await drawn(), [true, 'false', 'Show the conversation panel'])
-  await toggle('open', chat)
+  await keepAside({ aside: 'open', back: chat })
   assertEquals(await drawn(), [false, 'true', 'Hide the conversation panel'])
 })
+
+// Its edge dragged (frame.ts `grip`, @yaks/ux/resize) keeps the width on the
+// person's row, which every page draws, and the fold leaves alone; a width
+// of nothing gives it back the page's own.
+test('the aside keeps the width its edge was dragged to on every page', async () => {
+  let drawn = async (path: string) => {
+    let { document } = parseHTML(await (await get(path)).text())
+    let grip = document.querySelector('.Frame_Grip')!
+    return [
+      document.querySelector('#aside')!.getAttribute('style'),
+      grip.getAttribute('role'),
+      grip.getAttribute('aria-controls'),
+      grip.getAttribute('aria-valuenow'),
+    ]
+  }
+  let chat = chatPath(slug)
+  assertEquals(await drawn(chat), [null, 'separator', 'aside', null])
+  let kept = await keepAside({ aside_width: '432' }, '*/*')
+  assertEquals(kept.status, 204)
+  let wide = ['--shell-aside:432px', 'separator', 'aside', '432']
+  assertEquals(await drawn(chat), wide)
+  await keepAside({ aside: 'shut', back: chat })
+  await keepAside({ aside: 'open', back: chat })
+  assertEquals(await drawn(chat), wide)
+  await keepAside({ aside_width: '' }, '*/*')
+  assertEquals(await drawn(chat), [null, 'separator', 'aside', null])
+})
+
+// What the aside's toggle and grip send to keep how the person has it.
+let keepAside = (body: Record<string, string>, accept = 'text/html') =>
+  k.at('yaks.app', profile, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      cookie: them.cookie,
+      origin: 'https://yaks.app',
+      accept,
+      'content-type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams(body),
+  })
 
 // The space's Settings: its address and homepage, its name, and the way to
 // delete it; none of it the person's own name.
