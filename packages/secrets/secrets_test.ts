@@ -5,7 +5,12 @@ import { docDoc } from '@yaks/doc'
 // behind.
 
 import { clock, test, until } from '@yaks/testing'
-import { assert, assertEquals, assertNotEquals } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertNotEquals,
+  assertRejects,
+} from '@std/assert'
 import type { Clock } from '@yaks/fp'
 import { provisionalDoc } from '@yaks/effects'
 import { type Bundle, type Graph, graph } from '@yaks/graph'
@@ -529,6 +534,53 @@ test('records change one at a time, under the vault lock', async () => {
     store.update('a', (r) => Promise.resolve(void (r.n = (r.n ?? 0) + 1)))
   await Promise.all([add(), add()])
   assertEquals(await store.read('a'), { n: 2 })
+})
+
+test('a detached record answers before its write back lands, which still holds the lock', async () => {
+  let vault = ramVault()
+  let landed = Promise.withResolvers<void>()
+  let kept: Promise<unknown>[] = []
+  let slow = {
+    apply: async (bundles: Bundle[]) => {
+      await landed.promise
+      sealing(vault).apply(bundles)
+    },
+  }
+  let store = records<{ n?: number }>(
+    slow,
+    vault,
+    'count ',
+    undefined,
+    (w) => kept.push(w),
+  )
+  let add = () =>
+    store.update('a', (r) => Promise.resolve(r.n = (r.n ?? 0) + 1))
+  assertEquals(await add(), 1)
+  let second = add()
+  landed.resolve()
+  assertEquals(await second, 2)
+  await Promise.all(kept)
+  assertEquals(await store.read('a'), { n: 2 })
+})
+
+test("a detached record gives fn's failure to the caller and a failed write back to the host", async () => {
+  let vault = ramVault()
+  let heard: Promise<unknown>[] = []
+  let broken = { apply: () => Promise.reject(new Error('busy')) }
+  let store = records<{ n?: number }>(
+    broken,
+    vault,
+    'count ',
+    undefined,
+    (w) => heard.push(w.then(() => 'landed', (e) => e.message)),
+  )
+  assertEquals(await store.update('a', (r) => Promise.resolve(r.n = 1)), 1)
+  await assertRejects(
+    () => store.update('b', () => Promise.reject(new Error('refused'))),
+    Error,
+    'refused',
+  )
+  assertEquals(await Promise.all(heard), ['busy', 'landed'])
 })
 
 let recorded = setup()

@@ -265,6 +265,11 @@ export let ctxOf = (
     redirect: url(env, CALLBACK),
     document: url(env, CLIENT),
     report: (e) => caught(e, { request: 'connections' }),
+    detach: (work) =>
+      background(work.then(
+        () => {},
+        (e) => caught(e, { request: 'connections' }),
+      )),
     admit: (owner) => admitted(env as Env, owner),
   }
 }

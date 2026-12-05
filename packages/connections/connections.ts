@@ -179,6 +179,11 @@ export type Ctx = {
   /** where a failure is reported that the verb answering is not stopped by:
    * a broker's connection left behind by a disconnect */
   report?: (e: unknown) => void
+  /** keeps work alive after the answer that started it, reporting its
+   * failure: a refreshed grant's write back, so the request that needed the
+   * token is not held up by it (@yaks/secrets `records`). Without it, the
+   * answer waits for the write. */
+  detach?: (work: Promise<unknown>) => void
   /** asked before `owner` comes to hold one more connection with a key or a
    * grant: before a needed one's sign-in begins, and before its key or grant
    * is kept. It throws to refuse, as a host's plan limit does; signing in
@@ -286,6 +291,9 @@ let stillHeld = (row: Bundle): Bundle => ({
   },
 })
 
+// Where a connection's grant is kept and renewed. Only a renewal writes here
+// (a sign-in completes on staged tokens), and its caller needs only the
+// token, so the write back is the host's to finish (`detach`).
 let keeping = (c: Ctx, b: Bundle) =>
   records<Tokens & Kept>(
     {
@@ -293,6 +301,8 @@ let keeping = (c: Ctx, b: Bundle) =>
     },
     c.vault,
     '',
+    undefined,
+    c.detach,
   )
 
 // The `uses` links at one end, and the far end of one.
