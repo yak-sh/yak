@@ -99,9 +99,10 @@ export let lightboxes = (doc: Document): void => {
     gone = left
     dialog.close()
   }
+  let bound = new WeakSet<HTMLDialogElement>()
   let bind = (box: HTMLDialogElement) => {
-    if (box.dataset.bound) return
-    box.dataset.bound = ''
+    if (bound.has(box)) return
+    bound.add(box)
     let { stage, image } = parts()
     // Whether the pointer down on the stage has moved since, so letting go
     // is a drag or a pinch, not a press beside the picture.

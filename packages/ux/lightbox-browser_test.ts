@@ -104,6 +104,10 @@ test('a picture opens over the page among its message’s pictures', () => {
   equal(seen().count, '2 of 2')
   q('[data-lightbox-close]').click()
   equal([seen().open, seen().src, states.length], [false, null, 1])
+  // Opened again, it closes as once, going back one entry.
+  press('p0')
+  q('[data-lightbox-close]').click()
+  equal([seen().open, states.length], [false, 1])
 })
 
 test('Escape closes the picture and takes back its history entry', () => {
