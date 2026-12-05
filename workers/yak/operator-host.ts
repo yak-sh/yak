@@ -1033,11 +1033,11 @@ export let workOf = async (
     )
     return rows.filter((_, i) => allowed[i])
   }
+  // Each task's newest lines, as a conversation's below: fifty tasks' whole
+  // transcripts at once held more than the Builder's isolate could.
   let drawn = await Promise.all((await own(tasks)).map(async (task) => {
-    let entries = await entriesOf(
-      store,
-      (await sessionsOf(store, task.entity.eid)).slice(-1),
-    )
+    let session = (await sessionsOf(store, task.entity.eid)).at(-1)
+    let entries = session ? await linesOf(store, session.entity.eid, TAIL) : []
     return workAt(
       task.entity.eid,
       String(comp(task, 'doc')?.title ?? 'A request'),
