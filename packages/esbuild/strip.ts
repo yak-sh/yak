@@ -75,25 +75,31 @@ export let attributed = (code: string): string => {
 export let compiled = (
   path: string,
   source: string,
+  options: FileOptions = {},
+): string => attributed(stripped(path, source, options))
+
+// A module as JavaScript, its imports as written.
+let stripped = (
+  path: string,
+  source: string,
   { jsxImportSource }: FileOptions = {},
-): string => {
+) => {
   let transforms = STRIP[kindOf(path)]
-  if (!transforms) return attributed(source)
-  return attributed(
-    transform(source, {
-      transforms,
-      keepUnusedImports: true,
-      disableESTransforms: true,
-      production: true,
-      ...jsxImportSource
-        ? { jsxRuntime: 'automatic' as const, jsxImportSource }
-        : {},
-    }).code,
-  )
+  if (!transforms) return source
+  return transform(source, {
+    transforms,
+    keepUnusedImports: true,
+    disableESTransforms: true,
+    production: true,
+    ...jsxImportSource
+      ? { jsxRuntime: 'automatic' as const, jsxImportSource }
+      : {},
+  }).code
 }
 
 /** A module's source as JavaScript, by what its path says it is, its JSX
- * classic, for the walk, which reads only its imports.
+ * classic and its imports as written, for the walk, which reads only its
+ * imports.
  *
  * ```ts
  * import { assertEquals, assertThrows } from '@std/assert'
@@ -104,7 +110,8 @@ export let compiled = (
  *     "let b = React.createElement('b', null )",
  * )
  * assertEquals(strip('a.js', 'let n: = 1'), 'let n: = 1')
+ * assertEquals(strip('a.ts', "import './a.css'"), "import './a.css'")
  * assertThrows(() => strip('a.ts', 'let n: = 1'), SyntaxError)
  * ```
  */
-export let strip: Strip = (path, source) => compiled(path, source)
+export let strip: Strip = (path, source) => stripped(path, source)
