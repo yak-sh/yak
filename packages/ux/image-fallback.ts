@@ -12,7 +12,9 @@ let ready = (image: HTMLImageElement) =>
 /** Hide an image's backdrop once its current source can be shown. A swap or
  * a redraw (@yaks/ui/navigate `morph`) can keep the node and its pixels while
  * taking the mark away, as the server never drew it: it is put back while the
- * image can still be shown. */
+ * image can still be shown. An image a redraw adds, which the browser already
+ * holds, is shown as it comes in, before the frame its load event would wait
+ * for. */
 export let imageFallbacks = (doc: Document): void => {
   let scan = () =>
     doc.querySelectorAll<HTMLImageElement>(`img[${MARK}]`).forEach(ready)
@@ -26,11 +28,21 @@ export let imageFallbacks = (doc: Document): void => {
   let Observer = doc.defaultView?.MutationObserver ??
     globalThis.MutationObserver
   new Observer((changes) => {
-    for (let { target } of changes) {
+    for (let { target, addedNodes } of changes) {
       let image = target as HTMLImageElement
-      if (image.hasAttribute(MARK) && !image.hasAttribute(READY)) ready(image)
+      if (image.hasAttribute?.(MARK) && !image.hasAttribute(READY)) ready(image)
+      for (let added of addedNodes) {
+        let part = added as Element
+        if (part.nodeType != 1) continue
+        if (part.matches(`img[${MARK}]`)) ready(part as HTMLImageElement)
+        part.querySelectorAll<HTMLImageElement>(`img[${MARK}]`).forEach(ready)
+      }
     }
-  }).observe(doc.documentElement, { subtree: true, attributeFilter: [READY] })
+  }).observe(doc.documentElement, {
+    subtree: true,
+    childList: true,
+    attributeFilter: [READY],
+  })
   scan()
 }
 

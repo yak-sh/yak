@@ -44,3 +44,23 @@ test('a redraw that takes the mark from a loaded image leaves it shown', async (
   await Promise.resolve()
   assertEquals(ready(), true)
 })
+
+test('an image a redraw adds, already loaded, is shown before its load event', async () => {
+  let { document, ready } = marked()
+  let added = document.createElement('img')
+  added.setAttribute('data-app-mark-image', '')
+  Object.defineProperties(added, {
+    currentSrc: { get: () => added.src },
+    complete: { get: () => true },
+    naturalWidth: { get: () => 512 },
+  })
+  added.src = 'three.png'
+  let tile = document.createElement('div')
+  tile.append(added)
+  document.documentElement.append(tile)
+  await Promise.resolve()
+  assertEquals([ready(), added.hasAttribute('data-app-mark-ready')], [
+    false,
+    true,
+  ])
+})
