@@ -28,9 +28,11 @@ await agent.tool('app_files', {
 await agent.tool('app_deploy', at)
 let stranger = await signIn(k, `${unique('stranger')}@bot.yak.sh`)
 let [row] = await meta(k).query(`.entity.eid=${eids['stoppedprobe/notes']}`)
-// Past the rows it may read in a minute (ceiling.ts `WINDOWS`), it takes
-// nothing for 60 s.
+// Past the rows it may read in a minute (ceiling.ts `WINDOWS`), with its space
+// paying for none past it (graph.ts `#rowsBought`), it takes nothing for 60 s.
+let SPENT = "stoppedprobe's budget is spent"
 let ceiling = k.ceiling((row.app as { store: string }).store)
+ceiling.pays(() => SPENT)
 ceiling.count({
   shape: () => 'spent',
   rowsRead: 60e6,
@@ -38,14 +40,12 @@ ceiling.count({
   returned: 0,
 })
 
-test('graph_query says which read window stopped the query and when to retry', async () => {
-  let spent = ceiling.spent().find((window) => window.ms == 60_000)!
+test('graph_query says why the store stopped the query and when to retry', async () => {
   let e = await assertRejects(
     () => agent.tool('graph_query', { ...at, query: '.entity' }),
     Error,
   )
-  assertMatch(e.message, /read limit of 50,000,000 rows in a 1 min window/)
-  assert(e.message.includes(`${spent.read.toLocaleString('en-US')} rows read`))
+  assert(e.message.includes(SPENT), e.message)
   assertMatch(e.message, /try again in ([1-9]|[1-5]\d|60) s\b/)
 })
 
@@ -94,19 +94,18 @@ for (let app of ['home', 'borrower']) {
 let borrower = two.eids[`${crowded}/borrower`]
 let [held] = await meta(k).query(`.entity.eid=${borrower}`)
 
-test('app_delete says why and how long a declaration move must wait', async () => {
-  k.ceiling((held.app as { store: string }).store).count({
+// Moving declarations is the platform's own few rows (graph.ts `#releasing`),
+// so a store its data stopped still takes them.
+test('app_delete moves declarations into a store its data stopped', async () => {
+  let stopped = k.ceiling((held.app as { store: string }).store)
+  stopped.pays(() => 'the budget is spent')
+  stopped.count({
     shape: () => 'spent',
     rowsRead: 0,
     rowsWritten: 105_000,
     returned: 0,
   })
-  let args = { space: crowded, app: 'home' }
-  let e = await assertRejects(() => owner.tool('app_delete', args), Error)
-  assertMatch(
-    e.message,
-    /write limit of 100,000 rows in a 1 min window.*try again in [1-9]\d* s/,
-  )
-  let space = (await k.dir.at(two.eids[crowded]))!
-  assertEquals((await k.dir.app(space, 'home'))?.trashed, null)
+  assert(stopped.stopped(true) > 0)
+  let done = await owner.tool('app_delete', { space: crowded, app: 'home' })
+  assertMatch(JSON.stringify(done), /stoppeddelete\/home is in the trash/)
 })
