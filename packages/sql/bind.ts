@@ -1867,18 +1867,30 @@ let refsUnion = (ctx: Ctx, r: Refs): Cond => {
   let held = referrers(ctx, values, scoped && values.length > 1)
   if (!held) return FALSE
   let key = ctx.d.ownerKey('entity')
-  if (!scoped) {
-    return cond({ sql: `${key} in (${held.sql})`, params: held.params })
-  }
+  // The owners are a selection of their own (`selection`), so a backlink
+  // beside a shape drives the read: tested on each of the shape's owners
+  // instead, `.key .refs=X !alias` read 138,779 rows to return 3 (bug
+  // 3ceb7cd3).
+  let owners = among(
+    raw(key),
+    select({
+      cols: [col('o', '__backlink')],
+      from: from(raw(held.sql, held.params), '__backlink'),
+    }),
+  )
+  if (!scoped) return owners
   // One target is asked once whether it is admitted. Several are each asked
   // of the rows that point at them: an owner pointing at a target the scope
   // hides is not its backlink, though it points at another that it admits.
   if (values.length == 1) {
-    return cond({
-      sql:
-        `${key} in (${held.sql}) and exists (select 1 from ${entity} as "__refs_seen" where "__refs_seen"."eid" = ?)`,
-      params: [...held.params, values[0]],
-    })
+    return and(
+      owners,
+      cond({
+        sql:
+          `exists (select 1 from ${entity} as "__refs_seen" where "__refs_seen"."eid" = ?)`,
+        params: [values[0]],
+      }),
+    )
   }
   let visible = renderStable(
     among(col('eid', '__refs_seen'), each(values)),
