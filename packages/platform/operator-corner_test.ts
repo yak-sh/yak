@@ -1,7 +1,8 @@
 // Where a phone's panel stands in what is seen of the app's page.
 import { equal, test } from '@yaks/testing'
 import { sheetAt } from './operator-corner.ts'
-import { pictured } from './operator-panel.ts'
+import { pageContext, pictured } from './operator-panel.ts'
+import { viewportOf } from './operator-page-context.ts'
 
 let seen = (height: number, offsetTop = 0, scale = 1) =>
   sheetAt(
@@ -34,4 +35,25 @@ test("a page's picture keeps its size before it is made", () => {
   equal(at(390, 844, 2), [780, 1688])
   equal(at(390, 844, 4), [1170, 2532])
   equal(pictured(page), null)
+})
+
+test("the page's size goes with the panel's view, so its picture is sized at once", () => {
+  let phone = {
+    innerWidth: 390,
+    innerHeight: 844,
+    matchMedia: (query: string) => ({ matches: !query.includes('dark') }),
+  } as unknown as Window
+  let page = {
+    page: 'https://a.yaks.app/',
+    title: 'A',
+    viewport: viewportOf(phone),
+  }
+  let seen = pageContext(page, 'https://a.yaks.app')!
+  equal(seen.viewport, {
+    width: 390,
+    height: 844,
+    device: 'phone',
+    theme: 'light',
+  })
+  equal(pictured(seen, 3)?.width, 1170)
 })

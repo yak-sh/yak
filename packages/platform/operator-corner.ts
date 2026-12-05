@@ -4,7 +4,7 @@ import { slideAddress } from '@yaks/ui/slide'
 import { attentive, editing } from './operator-go-browser.ts'
 import { destination, goUrl, type Home } from './operator-go.ts'
 import { managed, spaced } from './routes.ts'
-import { snapshotOf } from './operator-page-context.ts'
+import { snapshotOf, viewportOf } from './operator-page-context.ts'
 import {
   type PageContext,
   PANEL_MESSAGE,
@@ -125,7 +125,8 @@ export let operatorCorner = (
       name: PANEL_MESSAGE,
       type: 'view',
       open,
-      page,
+      // Its size, so the panel draws a message's picture at once.
+      page: { ...page, viewport: viewportOf(win) },
       chat: ask,
     }, platform)
   let launch = () => {

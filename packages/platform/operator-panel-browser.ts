@@ -200,12 +200,12 @@ export let mountPanel = (
   let attach = async (form: FormData, request: string) => {
     if (!page) {
       form.delete('page')
-      return { image: null }
+      return { image: null, detail: null }
     }
     let { detail, image } = await snapshot()
     if (!detail) {
       form.delete('page')
-      return { image: null }
+      return { image: null, detail: null }
     }
     let { page: address, ...fields } = detail
     let screenshot = image ? SNAPSHOT : undefined
@@ -225,6 +225,7 @@ export let mountPanel = (
     return {
       captured: { hash, request: repeat ?? request },
       image: repeat ? null : image,
+      detail,
     }
   }
   let failedSend =
@@ -455,9 +456,11 @@ export let mountPanel = (
       boxed.hold(files)
       boxed.set({ error: failedSend })
     }
-    void taking.then(({ image }) => {
-      if (failed || !shot) return
-      if (!image) return void talk.sent(request, body, names)
+    void taking.then(({ image, detail }) => {
+      if (failed) return
+      // At the size it was made, which the page says as it is captured.
+      let made = detail && pictured(detail, devicePixelRatio)
+      if (!image || !made) return void (shot && talk.sent(request, body, names))
       let src = URL.createObjectURL(image)
       images.add(src)
       // The stored line names the picture after the files sent with it.
@@ -467,7 +470,7 @@ export let mountPanel = (
           Promise.resolve(src),
         )
       }
-      talk.sent(request, body, names, [{ ...shot, src }])
+      talk.sent(request, body, names, [{ ...made, src }])
     }, () => {})
     try {
       if (!await spending) return fail()

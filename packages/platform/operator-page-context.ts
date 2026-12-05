@@ -76,6 +76,21 @@ let errorsOf = (win: Window) => {
     .map(({ category, message }) => `${category}: ${message}`)
 }
 
+/** The window a page is seen in: its size, which a picture of it is made
+ * at, and whether it is a phone's and dark. */
+export let viewportOf = (
+  win: Window,
+): NonNullable<PageContext['viewport']> => ({
+  width: win.innerWidth,
+  height: win.innerHeight,
+  device: win.matchMedia('(max-width: 620px), (pointer: coarse)').matches
+    ? 'phone'
+    : 'desktop',
+  theme: win.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light',
+})
+
 export let snapshotOf = (doc: Document, key: string) => {
   let win = doc.defaultView!
   let view = win as Window & typeof globalThis
@@ -113,17 +128,7 @@ export let snapshotOf = (doc: Document, key: string) => {
       let surroundings = passage && el ? words(el.textContent) : ''
       return {
         ...page,
-        viewport: {
-          width,
-          height,
-          device:
-            win.matchMedia('(max-width: 620px), (pointer: coarse)').matches
-              ? 'phone'
-              : 'desktop',
-          theme: win.matchMedia('(prefers-color-scheme: dark)').matches
-            ? 'dark'
-            : 'light',
-        },
+        viewport: viewportOf(win),
         scroll: { x: Math.round(win.scrollX), y: Math.round(win.scrollY) },
         headings,
         ...(passage && el ? { selection: passage, element: pathOf(el) } : {}),
