@@ -65,11 +65,13 @@ let space = async (trashed: number) => {
 let LIVE = [id(4, 0), id(4, 1), id(4, 2)]
 
 test("a space's provenance and agents' work read its live apps", async () => {
-  let clean = await space(0), kept = await space(300)
+  let some = await space(100), kept = await space(400)
   for (let read of ['provenance', 'work'] as const) {
-    let a = await clean[read](), b = await kept[read]()
+    let a = await some[read](), b = await kept[read]()
     // A trashed app costs the test that finds it trashed, never its rows or
-    // its releases: read whole, each cost over a hundred steps.
+    // its releases: read whole, each cost over a hundred steps. Counted
+    // between two trashes, so what a read costs whatever its trash holds (the
+    // newest rows a page in order looks at first) is no trashed app's.
     let each = (b.steps - a.steps) / 300
     ok(each < 40, `${read}: ${a.steps} -> ${b.steps} steps, ${each} a trash`)
   }

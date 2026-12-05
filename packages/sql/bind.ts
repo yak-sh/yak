@@ -525,6 +525,10 @@ type Ctx = {
   narrowed?: boolean
   /** the components every row the query admits holds (`wornBy`) */
   worn?: readonly string[]
+  /** the absences the whole query asks of an entity a reference reaches,
+   * `!deploy.app.trashed`, each as its hops: a seek through that reference
+   * leaves those entities out where it finds them (`reaching`) */
+  lacks?: Hop[][]
   /** A mandatory derived equality whose owners are few (`DerivedProp.few`):
    * its selection drives, and every other clause tests the owners it names. */
   few?: Pred
@@ -1621,11 +1625,13 @@ let sought = (ctx: Ctx, hops: Hop[], p: Pred): Cond => {
 // reference may name, and `owners`, the root's rows that name one of them.
 let reaching = (ctx: Ctx, hops: Hop[], p: Pred) => {
   let at = (i: number) => `__s${i}`
+  let key = (i: number) =>
+    col(hops[i].comp == 'entity' ? 'id' : 'entity', at(i))
   let rows = (i: number, where: Cond): Query =>
     select({
-      cols: [col(hops[i].comp == 'entity' ? 'id' : 'entity', at(i))],
+      cols: [key(i)],
       from: raw(`${source(ctx, hops[i].comp)} as ${q(at(i))}`),
-      where,
+      where: and(where, ...lacking(ctx, hops, i, key(i))),
     })
   let n = hops.length - 1, leaf = hops[n]
   let set = leaf.prop ? rows(n, leafTest(ctx, leaf, p, at(n))) : rows(n, TRUE)
@@ -1633,6 +1639,51 @@ let reaching = (ctx: Ctx, hops: Hop[], p: Pred) => {
     set = rows(i, among(col(field(hops[i].prop), at(i)), set))
   }
   return { set, owners: rows(0, among(col(field(hops[0].prop), at(0)), set)) }
+}
+
+// The absences the whole query asks of the entity a seek reaches at hop `i`,
+// each tested on the row found there, so what it leaves out is never followed
+// back: `.deploy.app.app.space=S !deploy.app.trashed` reads the releases of
+// the space's live apps alone, where testing each release after reads every
+// release of its trash too.
+let lacking = (
+  ctx: Ctx,
+  hops: Hop[],
+  i: number,
+  owner: ReturnType<typeof col>,
+): Cond[] =>
+  i == 0 ? [] : (ctx.lacks ?? []).flatMap((lack) => {
+    let comp = lack.at(-1)!.comp
+    let led = lack.length == i + 1 && hops.slice(0, i).every((h, j) =>
+      h.comp == lack[j].comp && h.prop == lack[j].prop
+    )
+    return led
+      ? [not(exists(select({
+        cols: [lit(1)],
+        from: raw(`${source(ctx, comp, [])} as "__lack"`),
+        where: eq(col('entity', '__lack'), owner),
+      })))]
+      : []
+  })
+
+// An absence of a stored component on an entity a reference reaches, as its
+// hops (`Ctx.lacks`), or none.
+let lackOf = (ctx: Ctx, c: Clause): Hop[] | undefined => {
+  if (
+    c.kind != 'pred' || c.not || c.where || c.path.length < 3 ||
+    opOf(c) != '' || flat(c.value) != ''
+  ) return
+  let hops = aimed(ctx, c)
+  let leaf = hops?.at(-1)
+  if (
+    !hops || !leaf || leaf.prop || leaf.comp == 'entity' ||
+    computed(ctx.v, leaf.comp) || ctx.absent?.includes(leaf.comp) ||
+    !(ctx.d.scoped || readsStored(ctx.d, ctx.v, leaf.comp)) ||
+    !hops.slice(0, -1).every((h) =>
+      isRef(ctx.v, h.comp, h.prop) && !lands(ctx.v, h.comp, h.prop)
+    )
+  ) return
+  return hops
 }
 
 // The test a seekable path's leaf row passes: its property holds the value.
@@ -2683,6 +2734,8 @@ let reverse = (
   let sub: Ctx = {
     ...ctx,
     tables: new Set(),
+    // The query's absences are its own rows', never a child's.
+    lacks: undefined,
     owner: ctx.d.ownerKey(a.comp),
     spine: computed(ctx.v, a.comp) ? a.comp : undefined,
     // The presence spine is the outer row's; the child is a row of its own.
@@ -5153,6 +5206,10 @@ export let prepared = (
     references: opts.references,
     visibility: scope?.visibility ?? opts.visibility,
   }
+  ctx.lacks = flattened(ast.clauses).flatMap((c) => {
+    let hops = lackOf(ctx, c)
+    return hops ? [hops] : []
+  })
   let captured: BindOpts = {
     ...opts.missingIndexes ? { missingIndexes: opts.missingIndexes } : {},
     ...opts.graves ? { graves: true } : {},

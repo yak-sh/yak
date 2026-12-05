@@ -4783,32 +4783,28 @@ export let directoryRows = (rows: {
     // (operator.ts `opened`) and is named `operator`, and an agent's writing
     // for a person (@yaks/platform/instrument `agentRow`), named as itself. A
     // person's own are left out, and so are the releases of apps in the trash.
-    // Its live apps are asked by the walk, so a page asks them beside the read
-    // that learns the space (manage.ts `foresee`); their releases are read by
-    // those apps, so a release costs nothing once its app is trashed. Each
-    // release's writer comes back beside it, as a bundle of its own.
+    // One read, by the walk, so a page asks it beside the read that learns the
+    // space (manage.ts `foresee`). The store finds the space's live apps
+    // before their releases (@yaks/sql `lacking`), so a release costs nothing
+    // once its app is trashed. Each release's writer comes back beside it, as
+    // a bundle of its own.
     agentWork: async (
       walk: Walk,
       operator: Space['operator'],
       count = 40,
     ): Promise<Release[]> => {
-      let apps = await query(
-        line`.app.space${sub(walk.path)}&!trashed&.fields=app.space`,
+      let rows = await query(
+        line`.deploy.app.app.space${
+          sub(walk.path)
+        }&!deploy.app.trashed&?created&.order=-created.at&.limit=${count}&.fields=${[
+          'deploy.app',
+          'deploy.version',
+          'created.at',
+          'created.by',
+          'created.by.doc.title',
+          'created.by.acts_for.person',
+        ]}`,
       )
-      let rows = apps.length
-        ? await query(
-          line`.deploy.app=${
-            apps.map((r) => r.entity.eid)
-          }&?created&.order=-created.at&.limit=${count}&.fields=${[
-            'deploy.app',
-            'deploy.version',
-            'created.at',
-            'created.by',
-            'created.by.doc.title',
-            'created.by.acts_for.person',
-          ]}`,
-        )
-        : []
       let space = await walk.eid
       let agents = new Map(
         rows.flatMap((r) =>
