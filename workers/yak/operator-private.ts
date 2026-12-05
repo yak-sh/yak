@@ -21,6 +21,7 @@ import {
   type Standing,
 } from './operator-approvals.ts'
 import type { OperatorStore } from './operator-store.ts'
+import { WAS } from './operator-approval-card.ts'
 
 type Store = Pick<OperatorStore, 'g'>
 
@@ -36,9 +37,7 @@ let standing = (s: Standing, who?: string | null): string => {
     case 'declined':
       return `Declined: ${say}. Nothing was done.`
     case 'used':
-      return `${say}: answered already.`
-    case 'expired':
-      return `${say}: this waited too long. Ask again if you still want it.`
+      return `${say}? ${WAS[s.was ?? 'answering']}`
     case 'failed':
       return `${say}: it did not go through. ${s.said ?? ''}`.trim()
     case 'forbidden':

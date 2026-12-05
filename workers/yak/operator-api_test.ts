@@ -5,7 +5,6 @@
 // conversations. A socket stands by the seat its handshake read, and the
 // directory saying a seat moved is what reads it again.
 import { clock, equal, test, until } from '@yaks/testing'
-import { UPDATE_WAITING, waitingFrom } from '@yaks/platform/update-waiting'
 import { updateCards, updatesIn } from '@yaks/platform/update-rows'
 import { operatorDrafts } from '@yaks/platform/operator-drafts'
 import { operatorSettings } from '@yaks/platform/operator-settings'
@@ -168,7 +167,7 @@ let socket = async (
   return Object.assign(sent, { ws, subscribe })
 }
 
-test('an expired approval leaves a live Updates count without another write', async () => {
+test('a person’s Updates cards are live: a notice shows as it is written', async () => {
   let time = clock(Date.now())
   let store = operatorMemory()
   await store.g.apply([
@@ -178,38 +177,7 @@ test('an expired approval leaves a live Updates count without another write', as
       task: {},
       decision: { question: 'Send the invitation?' },
       filed: { project: space, assignee: ada.person },
-      operator_approval: { expires: new Date(time.now() + 5).toISOString() },
-    },
-  ], { trusted: true })
-  let host = operatorApi(store, state(), {
-    seat: () => Promise.resolve('owner'),
-    clock: time,
-  })
-  let seen = await socket(ada, UPDATE_WAITING, host)
-  try {
-    let counts = () =>
-      seen.flatMap((f) => (f.bundles as Bundle[] ?? []).map(waitingFrom))
-        .map(({ count }) => count)
-    equal(counts(), [1])
-    await time.advance(6)
-    await until(() => seen.length == 2)
-    equal(counts(), [1, 0])
-  } finally {
-    await host.close(seen.ws)
-  }
-})
-
-test('a person’s Updates cards are live: a notice shows as it is written, and an approval that lapses leaves', async () => {
-  let time = clock(Date.now())
-  let store = operatorMemory()
-  await store.g.apply([
-    { entity: { eid: id() }, session: {}, operator_session: ada },
-    {
-      entity: { eid: id() },
-      task: {},
-      decision: { question: 'Send the invitation?' },
-      filed: { project: space, assignee: ada.person },
-      operator_approval: { expires: new Date(time.now() + 5).toISOString() },
+      operator_approval: {},
     },
   ], { trusted: true })
   let host = operatorApi(store, state(), {
@@ -236,9 +204,6 @@ test('a person’s Updates cards are live: a notice shows as it is written, and 
     }], { trusted: true })
     await until(() => seen.length > 0)
     equal(shown(), ['Send the invitation?', 'Recipes prints again.'])
-    await time.advance(6)
-    await until(() => seen.length > 0)
-    equal(shown(), ['Recipes prints again.'])
   } finally {
     await host.close(seen.ws)
   }

@@ -371,7 +371,7 @@ ${at.yes}
 No, thank you:
 ${at.no}
 
-These links expire in one week.`,
+These links work until the request is answered.`,
 })
 
 /** The letter asking an agent to review a stranger's skill first. */

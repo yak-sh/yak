@@ -3114,7 +3114,6 @@ export let operating = (
                 : {},
             },
             (to, words) => textPerson(env, space, to, words, ctx.person),
-            Date.now,
             {
               seats: () => ctx.dir.roles(space),
               names: async (people) =>
@@ -4375,7 +4374,6 @@ export let operating = (
       return typeof told == 'string' ? told : told.text
     },
     (space, person) => dir().role({ eid: space }, person),
-    Date.now,
     async (person) => await named(person) ?? 'someone',
   )
 

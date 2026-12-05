@@ -107,7 +107,7 @@ test("an approval's Approve counts only from the account linked to its person, o
     text: 'Done: Add bo@x.com.',
   })
   equal(await answer(ROOM.approve + add, 'ann', person), {
-    text: 'Add bo@x.com: answered already.',
+    text: 'Add bo@x.com? It was approved already.',
   })
   equal(ran, ['member_add'])
 

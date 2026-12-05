@@ -300,7 +300,6 @@ test('a cold Builder reads Updates with the seat it was given and no directory r
   assertEquals(await response.json(), {
     updates: [],
     waiting: 0,
-    expires: null,
   })
   assertEquals(directory.reads(), 0)
 })

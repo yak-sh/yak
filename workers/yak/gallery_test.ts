@@ -9,7 +9,7 @@
 // to read off the log.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
-import type { App, Directory, Space } from './directory.ts'
+import type { App, Directory, Gallery, Space } from './directory.ts'
 import {
   card,
   CODE_REVIEW,
@@ -23,7 +23,6 @@ import {
   image,
   install,
   letter,
-  LIFE,
   LIST,
   listed,
   made,
@@ -33,6 +32,7 @@ import {
   said,
   screenshot,
   searched,
+  settled,
   shotAt,
   showcase,
   type Shown,
@@ -45,6 +45,7 @@ import type { Version } from '@yaks/platform/versions'
 import type { Env } from './env.ts'
 import { markup } from './html.ts'
 import { app, cards, space } from './testing.ts'
+import { seal } from './lib/token.ts'
 import { parseHTML } from 'linkedom'
 
 let counted = (n: Record<string, number> = {}) => (made: { of: string }[]) =>
@@ -366,21 +367,40 @@ test('a site page on staging keeps the demos on yaks.app', () => {
 })
 
 // The ticket carries which answer, signed, so a decline cannot be talked into
-// a listing by editing an address — and it lapses on its own after a week.
-test(
-  'a gallery ticket carries its answer for a week and no longer',
-  async () => {
-    let secret = 'gallery-secret'
-    let yes = await ticket(app(), true, secret)
-    let no = await ticket(app(), false, secret)
-    assertEquals((await ticketed(yes, secret))?.list, true)
-    assertEquals((await ticketed(no, secret))?.list, false)
-    assertEquals((await ticketed(yes, secret))?.app, 'app-eid')
-    assertEquals(await ticketed(yes, 'another-secret'), null)
-    assertEquals(await ticketed(yes, secret, Date.now() + LIFE + 1), null)
-    assertEquals(await ticketed('not-a-ticket', secret), null)
-  },
-)
+// a listing by editing an address, and it never lapses on its own.
+test('a gallery ticket carries its answer and never lapses', async () => {
+  let secret = 'gallery-secret'
+  let yes = await ticket(app(), true, secret)
+  let no = await ticket(app(), false, secret)
+  assertEquals(await ticketed(yes, secret), { app: 'app-eid', list: true })
+  assertEquals((await ticketed(no, secret))?.list, false)
+  assertEquals(await ticketed(yes, 'another-secret'), null)
+  assertEquals(await ticketed('not-a-ticket', secret), null)
+  let old = await seal('review', { app: 'app-eid', list: true, exp: 1 }, secret)
+  assertEquals(await ticketed(old, secret), { app: 'app-eid', list: true })
+})
+
+// A press on an ask already answered says what became of it.
+test('a review link on a settled ask says how it was settled', () => {
+  let at = (gallery: Gallery | null = null) => settled({ gallery }, 'Menu')
+  assertEquals(at({ askedAt: '2026-12-01T00:00:00Z', listedAt: '' }), null)
+  assertEquals(
+    at({ askedAt: 'x', listedAt: '2026-12-02T09:00:00Z' })?.title,
+    'Menu is already listed.',
+  )
+  assertEquals(
+    at({
+      askedAt: '',
+      listedAt: '',
+      decision: 'declined',
+      reviewedAt: '2026-12-03T09:00:00Z',
+      reason: 'a duplicate',
+    })?.lead,
+    'It was declined on 2026-12-03: a duplicate. Nothing was changed; its ' +
+      'owner can submit it again.',
+  )
+  assertEquals(at()?.title, 'Menu is no longer asking to be listed.')
+})
 
 // The app's own share card, out of the bytes we already hold — and an address
 // relative to the app's page, which on our page would point at our files.

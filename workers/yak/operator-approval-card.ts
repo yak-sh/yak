@@ -8,11 +8,6 @@ import { createElement as h } from 'react'
 
 type Args = Record<string, unknown>
 
-/** How long an act waits for its person's answer: long enough to be
- * answered from their Updates or an alert once they are back, not only
- * while they watch the conversation. */
-export let LIFE = 7 * 24 * 60 * 60_000
-
 /** The choices an approval offers, as a decision's (@yaks/task). */
 export let CHOICE = { approve: 'Approve', decline: 'Decline' }
 
@@ -32,6 +27,34 @@ export let asking = (a: Pick<Approval, 'person' | 'say'>, space: string) => ({
   filed: { assignee: a.person, project: space },
 })
 
+/** How an approval already answered was answered, as a later press of it
+ * says: by anyone, on any card, link or message. */
+export type Was = 'approved' | 'declined' | 'withdrawn' | 'answering'
+
+/** The line a later press of an answered approval says of it. */
+export let WAS: Record<Was, string> = {
+  approved: 'It was approved already.',
+  declined: 'It was declined already. Nothing was done.',
+  withdrawn: 'It was withdrawn. Nothing was done.',
+  answering: 'It is being answered now.',
+}
+
+/** How `rows` (an approval's row, then the decisions asking others) were
+ * answered. */
+export let wasOf = (rows: Bundle[]): Was => {
+  let [row] = rows
+  if (row.verified) return 'approved'
+  if (row.declined) return 'declined'
+  if (row.cancelled) return 'withdrawn'
+  let choice = rows.map((b) => (b.decided as { choice?: string })?.choice)
+    .find(Boolean)
+  return choice == CHOICE.approve
+    ? 'approved'
+    : choice
+    ? 'declined'
+    : 'answering'
+}
+
 /** An act waiting for a tap, as its row keeps it. */
 export type Approval = {
   person: string
@@ -45,7 +68,9 @@ export type Approval = {
    * card in their chat or on a link in the Operator's answer, which only
    * they, signed in, open */
   number?: string
-  expires: string
+  /** when it would have lapsed, on a row written while approvals did; read
+   * now only by its digest, which its link is bound to */
+  expires?: string
   /** why it waits (operator-route.ts); identity where absent */
   why?: 'identity' | 'authority'
   /** everyone who may answer it; the person alone where absent */
@@ -88,16 +113,14 @@ let CARD = {
   approved: 'Approved.',
   approving: 'Approved in your Updates. Carrying it out…',
   declined: 'Declined. Nothing was done.',
-  expired:
-    'The approval request expired. Ask the Operator to start a new request.',
   others: 'Waiting for someone whose role allows it to approve it.',
 }
 
 /** An approval as a line of its person's conversation: a card saying what
  * it would do, with Approve and Decline the page's script presses in place
- * (operator-page.ts), or, once answered here or anywhere else or expired,
- * how it stands. */
-export let approvalCard = (b: Bundle, now = Date.now()) => {
+ * (operator-page.ts), or, once answered here or anywhere else, how it
+ * stands. It waits until it is answered. */
+export let approvalCard = (b: Bundle) => {
   let a = b.operator_approval as Approval
   let choice = (b.decided as { choice?: string } | undefined)?.choice
   let state: keyof typeof CARD = b.verified
@@ -106,8 +129,6 @@ export let approvalCard = (b: Bundle, now = Date.now()) => {
     ? 'declined'
     : choice
     ? 'approving'
-    : Date.parse(a.expires) < now
-    ? 'expired'
     : approversOf(a).includes(a.person)
     ? 'waiting'
     : 'others'

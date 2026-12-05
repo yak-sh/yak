@@ -32,6 +32,7 @@ import {
 import { markup as renderToString } from '@yaks/html'
 import type { Stage } from '@yaks/web/stage'
 import { Button, Card, Empty, Field, Form, Icon, Stack } from '@yaks/ui/parts'
+import { WAS } from './operator-approval-card.ts'
 import type { Env } from './env.ts'
 import {
   type App,
@@ -3001,12 +3002,12 @@ let changing = (o) => {
 }
 // Approve or Decline on an approval's card acts in place: the card says what
 // came of it at once, and is drawn again as its row now stands.
+let WAS = ${JSON.stringify(WAS)}
 let APPROVAL = {
   done: 'Approved and done.',
   declined: 'Declined. Nothing was done.',
   failed: 'Approved, but it could not be done.',
   used: 'This was answered already.',
-  expired: 'This waited too long. Ask again if you still want it.',
   gone: 'What this was for changed or is gone. Ask again.',
   theirs: 'Only the person it is for can answer this.',
 }
@@ -3029,7 +3030,9 @@ document.addEventListener('click', async (event) => {
     if (signal.aborted) return
     if (!response.ok) throw new Error('Approval request failed (' + response.status + ')')
     let refused = answer.state == 'failed' || answer.state == 'forbidden'
-    said.textContent = refused ? '' : APPROVAL[answer.state] ?? ''
+    said.textContent = refused
+      ? ''
+      : (answer.state == 'used' && WAS[answer.was]) || APPROVAL[answer.state] || ''
     if (refused) showError(card, answer.state == 'failed'
       ? 'The approved action could not finish. Ask the Operator to try again.'
       : 'Only the person assigned to the approval can answer.')

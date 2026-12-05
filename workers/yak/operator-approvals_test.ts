@@ -1,7 +1,7 @@
 // A member's escalating act, where someone else's words may be asking for
 // it (T-3155), waits for their tap on every channel: on a link texted to
 // their number (T-1864), or given in the answer where only they, signed in,
-// open it. A call with no transcript is asked, as most cases here are. The link is spent once, lives LIFE, and is
+// open it. A call with no transcript is asked, as most cases here are. The link is spent once, never lapses, and is
 // bound to the one act and its arguments.
 import { equal, test, throws } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
@@ -22,7 +22,6 @@ import {
   type At,
   confirming,
   digestOf,
-  LIFE,
   type Turn,
   waiting,
 } from './operator-approvals.ts'
@@ -41,7 +40,6 @@ let env = { SESSION_SECRET: SECRET } as Env
 let store = operatorMemory()
 let person = crypto.randomUUID(), session = crypto.randomUUID()
 let NUMBER = '+12695550142'
-let clock = Date.now()
 await store.g.apply([{ entity: { eid: session }, session: {} }], {
   trusted: true,
 })
@@ -52,7 +50,6 @@ let ask = asker(
   { eid: crypto.randomUUID() } as Space,
   { person, session, number: NUMBER },
   (to, words) => Promise.resolve(texts.push({ to, words })),
-  () => clock,
 )
 
 // What a tool's calls were, by its name.
@@ -101,7 +98,6 @@ let press = approvals(
       { [a.tool]: a.args },
     )) as string,
   () => Promise.resolve('owner'),
-  () => clock,
 )
 
 test('an escalating call texts a link instead of running; any other runs', async () => {
@@ -133,7 +129,8 @@ test('opening spends nothing; the press runs it once; a second press runs nothin
     press(approval, digest, { press: true }),
   ])
   equal([one.state, two.state].sort(), ['done', 'used'])
-  equal((await press(approval, digest, { press: true })).state, 'used')
+  let again = await press(approval, digest, { press: true })
+  equal([again.state, again.was], ['used', 'approved'])
   equal(ran, ['app_files {"member_add":{"email":"eve@x.com","role":"owner"}}'])
   let [note] = await store.g.get([decisionRequestId(approval)])
   equal(
@@ -147,7 +144,7 @@ test('Decline spends the link and runs nothing, and the conversation hears it', 
   let { approval, digest } = await linked()
   ran.length = 0
   equal((await press(approval, digest, { decline: true })).state, 'declined')
-  equal((await press(approval, digest, { press: true })).state, 'used')
+  equal((await press(approval, digest, { press: true })).was, 'declined')
   equal(ran, [])
   let notes = await store.g.get([decisionRequestId(approval)])
   equal(
@@ -174,11 +171,18 @@ test('a link is bound to its act: changed arguments open nothing', async () => {
   equal((await press(approval, 'forged', { press: true })).state, 'gone')
 })
 
-test('a link dies after LIFE', async () => {
+test('a link never lapses, even on a row written while links did', async () => {
   await named('member_add').run({ email: 'eve@x.com' })
-  let { approval, digest } = await linked()
-  clock += LIFE + 1
-  equal((await press(approval, digest, { press: true })).state, 'expired')
+  let { approval } = await linked()
+  let [row] = await store.g.get([approval])
+  let old = {
+    ...row.operator_approval as Approval,
+    expires: '2020-01-01T00:00:00.000Z',
+  }
+  await store.g.apply([{ entity: { eid: approval }, operator_approval: old }], {
+    trusted: true,
+  })
+  equal((await press(approval, digestOf(old), { press: true })).state, 'done')
 })
 
 test('approval_request asks for any tool the turn holds, and only those', async () => {
@@ -334,7 +338,6 @@ let asking = (at: Partial<At>) =>
       { eid: place } as Space,
       { person, session, ...at },
       () => Promise.reject(new Error('nothing is texted')),
-      () => clock,
     ),
     { known },
   )[0]
@@ -374,7 +377,6 @@ test('an approval of an act naming an integration carries its logo', async () =>
     say: 'Lend it',
     args: { app: 'a', integration: 'gmail', cap: 5 },
     number: NUMBER,
-    expires: new Date(clock + LIFE).toISOString(),
   }
   let eid = crypto.randomUUID()
   await logos.g.apply([{ entity: { eid }, operator_approval: row }], {
@@ -384,7 +386,6 @@ test('an approval of an act naming an integration carries its logo', async () =>
     logos,
     () => Promise.resolve(''),
     () => Promise.resolve('owner'),
-    () => clock,
   )(
     eid,
     digestOf(row),
@@ -398,7 +399,7 @@ test('in their chat the answer carries no link: the card in the conversation is 
   let [row] = await store.g.read(
     line`.operator_approval .entry.session=${session} .order=-created.at .limit=1`,
   )
-  let drawn = () => renderToString(approvalCard(row, clock))
+  let drawn = () => renderToString(approvalCard(row))
   equal(drawn().includes('Add kim@x.com to the space as an editor?'), true)
   equal(drawn().includes('data-act="approve"'), true)
   let digest = digestOf(row.operator_approval as Approval)
@@ -467,7 +468,7 @@ test('an approval waits in their Updates, is answered there, and shows answered 
   await answered(store, press, row.entity.eid)
   equal(ran, ['app_files {"member_add":{"email":"ivy@x.com"}}'])
   ;[row] = await store.g.get([row.entity.eid])
-  equal(renderToString(approvalCard(row, clock)).includes('Approved.'), true)
+  equal(renderToString(approvalCard(row)).includes('Approved.'), true)
   let notes = await store.g.get([decisionRequestId(row.entity.eid)])
   equal(
     notes.some((n) =>
@@ -479,7 +480,7 @@ test('an approval waits in their Updates, is answered there, and shows answered 
   )
 })
 
-test('an approval answered on its card or link leaves their Updates; one that lapsed asks nothing', async () => {
+test('an approval answered on its card or link leaves their Updates; one unanswered stays', async () => {
   await asking({ chat: true }).run({ email: 'jo@x.com' })
   let row = await newest()
   let digest = digestOf(row.operator_approval as Approval)
@@ -493,11 +494,6 @@ test('an approval answered on its card or link leaves their Updates; one that la
   await asking({ chat: true }).run({ email: 'al@x.com' })
   let waits = 'Add al@x.com to the space as an editor?'
   equal((await needing()).includes(waits), true)
-  equal(
-    (await updatesOf(store, person, place, 50, {}, clock + LIFE + 1))
-      .updates.some((u) => u.words == waits),
-    false,
-  )
 })
 
 // Two owners beside the person, who may answer what the person's role does
@@ -524,7 +520,6 @@ let room = (
       { eid: place, slug: 'concept' } as Space,
       { person, session, chat: true, ...at },
       () => Promise.reject(new Error('nothing is texted')),
-      () => clock,
       {
         seats: () => Promise.resolve(seats()),
         names: (people) =>
@@ -538,7 +533,6 @@ let pressAs = approvals(
   store,
   (a, { who }) => (by.push(who), Promise.resolve(`added ${a.args.email}`)),
   () => Promise.resolve('owner'),
-  () => clock,
   (p) => Promise.resolve(NAMES[p] ?? 'someone'),
 )
 let waits = async (who: string) =>
@@ -570,7 +564,6 @@ test('an Operator app transfer waits for the owner’s tap even in a private roo
     store,
     (a) => Promise.resolve(transfer.run(a.args)),
     () => Promise.resolve('owner'),
-    () => clock,
   )
   let tap = (who: string) =>
     press(row.entity.eid, digestOf(a), { own: true, press: true, who })
@@ -617,7 +610,7 @@ test("an act beyond the person's role waits for everyone whose role allows it, a
   let row = await newest()
   let a = row.operator_approval as Approval
   equal([a.why, a.approvers], ['authority', [jeff, matt]])
-  equal(renderToString(approvalCard(row, clock)).includes('data-act'), false)
+  equal(renderToString(approvalCard(row)).includes('data-act'), false)
   let say = 'Add cy@x.com to the space as an owner?'
   equal([await waits(jeff), await waits(matt)], [[say], [say]])
   equal((await needing()).includes(say), false)
@@ -660,7 +653,7 @@ test('in a private room anyone whose role allows an act may vouch for the person
   let row = await newest()
   let a = row.operator_approval as Approval
   equal([a.why, a.approvers], [undefined, [person, jeff, matt]])
-  equal(renderToString(approvalCard(row, clock)).includes('data-act'), true)
+  equal(renderToString(approvalCard(row)).includes('data-act'), true)
   await updating(store, { person: jeff, space: place, role: 'owner' }, {
     choose: askOf(row.entity.eid, jeff),
     choice: 'Approve',
@@ -697,7 +690,6 @@ for (
           seats().find((s) => s.person == who)?.role ?? null,
         )
       },
-      () => clock,
     )
 
     seat = role

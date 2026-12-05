@@ -288,7 +288,6 @@ await approvals.g.apply([
     tool: 'example',
     args: {},
     say: 'Review the draft',
-    expires: '2099-01-01T00:00:00Z',
     approvers: [approver],
   }),
 ], { trusted: true })

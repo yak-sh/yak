@@ -861,7 +861,6 @@ test('a guest who links their account to a member is served within their role, w
       tool: 'app_new',
       args: {},
       say: 'Make the guide an app',
-      expires: new Date(Date.now() + 60_000).toISOString(),
       approvers: [person, bo],
       raised: looked,
     }),

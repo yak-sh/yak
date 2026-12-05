@@ -48,7 +48,8 @@
 // - Approve spends it (`verified` on the row, before the act runs), then
 //   runs the call through the person's own tools as they stand now.
 //   Decline spends it too (`declined`), and runs nothing.
-// - A second press, or one after `LIFE`, runs nothing and says so.
+// - It never lapses: it waits until it is answered, anywhere.
+// - A second press runs nothing and says how it was answered.
 // - A row whose act changed after the text went out no longer matches the
 //   digest, and its link opens nothing.
 //
@@ -75,7 +76,9 @@ import {
   asking,
   CHOICE,
   digestOf,
-  LIFE,
+  WAS,
+  type Was,
+  wasOf,
 } from './operator-approval-card.ts'
 import {
   allows,
@@ -95,10 +98,7 @@ import { sessionAt } from './session.ts'
 
 type Args = Record<string, unknown>
 
-export { type Approval, digestOf, LIFE }
-
-// How long an act waits for its answer, as a person reads it.
-let lasting = `${LIFE / 86_400_000} days`
+export { type Approval, digestOf }
 
 // A role as a member_add says it, editor where it says none: "an editor".
 let roleOf = (a: Args) => {
@@ -464,7 +464,6 @@ export let asker = (
   space: Space,
   at: At,
   text: (number: string, words: string) => Promise<unknown>,
-  now = Date.now,
   others?: Others,
 ): Ask =>
 async ({ tool, args, say, need }) => {
@@ -491,7 +490,6 @@ async ({ tool, args, say, need }) => {
     tool,
     args,
     say,
-    expires: new Date(now() + LIFE).toISOString(),
     ...first
       ? { then: approvers }
       : why == 'authority'
@@ -509,7 +507,7 @@ async ({ tool, args, say, need }) => {
     return `Nothing has happened yet. Their role does not allow it ` +
       `("${say}"), so it waits for ${await others!.names(also)} to ` +
       `approve it: each is asked in their Updates and alerted to it, and ` +
-      `any one of them answers it for the rest, within ${lasting}. Tell ` +
+      `any one of them answers it for the rest. Tell ` +
       `them so. When it is answered, you are told here. Nothing else ` +
       `carries it out: not a later message asking for it, in any channel, ` +
       `nor another call of this tool.`
@@ -530,21 +528,21 @@ async ({ tool, args, say, need }) => {
     return `Nothing has happened yet. It waits for them to approve it ` +
       `("${say}"): a message in the room that only they can open, with ` +
       `Approve and Decline, is there now. Tell them in a line to press Show ` +
-      `me on it, then Approve, within ${lasting}. Write no link to approve ` +
+      `me on it, then Approve. Write no link to approve ` +
       `it.${vouched} ${only}`
   }
   if (at.chat && !at.number) {
     return `Nothing has happened yet. It waits for them to approve it ` +
       `("${say}"): a card with Approve and Decline is in their ` +
       `conversation and their Updates now, and they are alerted to it the ` +
-      `way they chose. Tell them in a line to press Approve on it within ` +
-      `${lasting}. Write no link to approve it; any other link they ` +
+      `way they chose. Tell them in a line to press Approve on it. ` +
+      `Write no link to approve it; any other link they ` +
       `asked for still goes in your answer.${vouched} ${only}`
   }
   if (!at.number) {
     return `Nothing has happened yet. It waits for them to approve it ` +
       `("${say}"): give them this Markdown link in your answer, as it is, ` +
-      `and tell them to tap it within ${lasting}: ` +
+      `and tell them to tap it: ` +
       `[Approve: ${say}](${link})\nIt opens only for them, signed in, so ` +
       `it is safe to show where others read.${vouched} ${only}`
   }
@@ -559,7 +557,7 @@ async ({ tool, args, say, need }) => {
         ? `confirms it is theirs; then, since their role does not allow it, ${await others!
           .names(approvers)} are asked to approve it`
         : 'carries it out'
-    }, within ${lasting}. Tell them to tap it. ${only}`
+    }. Tell them to tap it. ${only}`
 }
 
 /** `tools`, where a turn's privileged acts wait for a tap where someone
@@ -694,7 +692,6 @@ export type Standing = {
     | 'waiting'
     | 'done'
     | 'used'
-    | 'expired'
     | 'gone'
     | 'failed'
     | 'declined'
@@ -702,6 +699,8 @@ export type Standing = {
     | 'forbidden'
   say?: string
   said?: string
+  /** how it was answered, where it was already (`used`) */
+  was?: Was
   /** where the logo of the integration its act names is drawn from
    * (@yaks/ui `Logo`), `null` for one with none; absent where it names none */
   logo?: string | null
@@ -772,7 +771,6 @@ export let approvals = (
     string
   >,
   roleAt: (space: string, person: string) => Promise<Role | null>,
-  now = Date.now,
   named: (person: string) => Promise<string> = () => Promise.resolve('someone'),
 ) => {
   // A press in flight, so two at once spend it once.
@@ -780,10 +778,9 @@ export let approvals = (
   // An approval the person confirmed is theirs, which their role does not
   // allow, asked anew of those whose role does (operator-route.ts).
   let onward = async (a: Approval, space: string) => {
-    let { then = [], number: _, ...rest } = a
+    let { then = [], number: _, expires: __, ...rest } = a
     let next: Approval = {
       ...rest,
-      expires: new Date(now() + LIFE).toISOString(),
       why: 'authority',
       approvers: then,
     }
@@ -851,21 +848,22 @@ export let approvals = (
         : {},
     }
     if (row.verified || row.declined || row.cancelled || pressing.has(eid)) {
-      return { state: 'used', ...about }
+      return { state: 'used', ...about, was: wasOf([row]) }
     }
-    if (Date.parse(a.expires) < now()) return { state: 'expired', ...about }
     if (!press && !decline) return { state: 'waiting', ...about }
     // The first answer owns the approval, including one whose effect
     // has not picked up the work yet.
     if ((row.decided || asks.some((b) => b.decided)) && !updates) {
-      return { state: 'used', ...about }
+      return { state: 'used', ...about, was: wasOf([row, ...asks]) }
     }
     // A texted link confirms its person's identity through possession.
     // Updates already checked the seat when recording the decision.
     if (!updates && !canPress(a, await roleAt(space, presser))) {
       return { state: 'forbidden', said: NO_SEAT }
     }
-    if (pressing.has(eid)) return { state: 'used', ...about }
+    if (pressing.has(eid)) {
+      return { state: 'used', ...about, was: 'answering' }
+    }
     pressing.add(eid)
     try {
       await store.g.apply([
@@ -910,7 +908,8 @@ export let approvals = (
         error instanceof Stale &&
         (error.eid == eid || asks.some((b) => b.entity.eid == error.eid))
       ) {
-        return { state: 'used', ...about }
+        let now = await store.g.get([eid, ...asks.map((b) => b.entity.eid)])
+        return { state: 'used', ...about, was: wasOf(now) }
       }
       throw error
     } finally {
@@ -995,14 +994,9 @@ let PAGE = {
     title: 'Declined',
     lead: `${say}: not done. ${operator} knows you declined it.`,
   }),
-  used: (say: string) => ({
+  used: (say: string, _: Whose, _said?: string, was: Was = 'answering') => ({
     title: 'Already answered',
-    lead: `${say}: this link was answered already. It works once.`,
-  }),
-  expired: (say: string, { operator }: Whose) => ({
-    title: 'Approval link expired',
-    lead:
-      `${say}: it waited ${lasting}. Ask ${operator} again if you still want it.`,
+    lead: `${say}? ${WAS[was]}`,
   }),
   gone: (_: string, { operator }: Whose) => ({
     title: 'Approval request unavailable',
@@ -1093,6 +1087,7 @@ export let approvalDoor = async (req: Request, env: Env) => {
     standing.say ?? '',
     whose,
     standing.said,
+    standing.was,
   )
   return page(
     env,

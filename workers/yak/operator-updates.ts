@@ -384,12 +384,6 @@ let placesOf = async (
   }))
 }
 
-// An approval nobody answered before it expired: it asks nothing now.
-let lapsed = (row: Bundle | undefined, now: number) => {
-  let a = comp(row, 'operator_approval')
-  return !!a && !row!.decided && Date.parse(String(a.expires)) < now
-}
-
 /** A person's Updates in a space, newest first with what needs them ahead,
  * at most `most` of them, and how many wait on them: what needs them, and
  * what they have not read. A history read applies its filter before
@@ -400,9 +394,8 @@ export let updatesOf = async (
   space: string,
   most = MOST,
   filter: UpdateFilter = {},
-  now = Date.now(),
-): Promise<{ updates: Update[]; waiting: number; expires: number }> => {
-  let { kept, abouts } = await keptOf(store, person, space, filter, now)
+): Promise<{ updates: Update[]; waiting: number }> => {
+  let { kept, abouts } = await keptOf(store, person, space, filter)
   let shown = kept.slice(0, most)
   let held = shown.map((s) => s.row)
   let [shows, places] = await Promise.all([
@@ -423,26 +416,22 @@ export let updatesOf = async (
       )
     ),
     waiting: waitingIn(kept),
-    expires: expiresIn(kept),
   }
 }
 
 // The person's Updates as their page lists them, newest first with what
-// needs them ahead, and what each tells of. Reports and lapsed approvals
-// stay out of Updates, including the archive and search.
+// needs them ahead, and what each tells of. Reports stay out of Updates,
+// including the archive and search.
 let keptOf = async (
   store: Store,
   person: string,
   space: string,
   { archived = false, q }: UpdateFilter,
-  now: number,
 ) => {
   let threads = (await threadsOf(store, person, space, archived || !!q))
     .filter((t) => q || t.archived == archived)
   let rows = await store.g.get(threads.map((t) => t.eid))
-  let live = threads.flatMap((t, i) =>
-    lapsed(rows[i], now) ? [] : [{ t, row: rows[i] }]
-  )
+  let live = threads.map((t, i) => ({ t, row: rows[i] }))
   let abouts = await aboutsOf(store, live.map(({ row }) => row))
   // A search reads the doc an update points to as well as its own words.
   let matching = q
@@ -473,7 +462,7 @@ export let alertUpdatesOf = async (
   person: string,
   space: string,
 ) => {
-  let { kept } = await keptOf(store, person, space, {}, Date.now())
+  let { kept } = await keptOf(store, person, space, {})
   let waiting = kept.filter(({ t, row }) =>
     t.unread && !!row?.delivered &&
     (comp(row, 'delivered')?.channel ?? 'push') == 'push' &&
@@ -495,28 +484,7 @@ export let waitingOf = async (
   store: Store,
   person: string,
   space: string,
-  now = Date.now(),
-): Promise<number> => (await waitingUntil(store, person, space, now)).count
-
-/** The count and the next approval expiry that can move it. */
-export let waitingUntil = async (
-  store: Store,
-  person: string,
-  space: string,
-  now: number,
-) => {
-  let { kept } = await keptOf(store, person, space, {}, now)
-  return { count: waitingIn(kept), expires: expiresIn(kept) }
-}
-
-// When the next approval waiting on the person lapses, which moves what
-// waits on them without a write: Infinity for none.
-let expiresIn = (kept: { t: Thread; row: Bundle | undefined }[]) =>
-  kept.reduce((next, { row, t }) => {
-    if (row?.decided || (!t.unread && t.lane != 'Needs you')) return next
-    let at = Date.parse(String(comp(row, 'operator_approval')?.expires))
-    return Number.isFinite(at) ? Math.min(next, at + 1) : next
-  }, Infinity)
+): Promise<number> => waitingIn((await keptOf(store, person, space, {})).kept)
 
 // One of the person's Updates, dismissed or not, or a refusal: nobody acts
 // on another's.
@@ -555,7 +523,7 @@ export let updateCounts = async (
   root: string,
   chat?: string,
 ): Promise<UpdateCounts> => {
-  let { kept, abouts } = await keptOf(store, person, space, {}, Date.now())
+  let { kept, abouts } = await keptOf(store, person, space, {})
   let shown = kept.slice(0, MOST)
   let waiting = waitingIn(kept)
   let needs = shown.filter(({ t }) => t.lane == 'Needs you').length

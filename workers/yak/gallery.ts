@@ -75,6 +75,7 @@ import {
   reputationOf,
   reputed,
   type Standing,
+  standing,
 } from './gallery-row.ts'
 import { configOf, keyed, prefixOf } from './files.ts'
 import { rootOf } from '@yaks/platform/files'
@@ -118,37 +119,52 @@ export let IMAGE = PICTURES
 // never reaches the platform's owner; his letter follows the review.
 export let CODE_REVIEW = INTERNAL
 
-// A week to get to it. Longer than the hour a space's death gets (erase.ts
-// LIFE), because nothing here is destroyed and nobody is waiting at a form:
-// the app goes on being an app whether or not the letter is ever opened, and a
-// week is what makes a Monday letter still good on Friday. Unconfirmed it
-// simply lapses, and the app stays asked — the tool answer and the space page
-// both keep saying so. Its review can still be decided with gallery_review.
-export let LIFE = 7 * 24 * 60 * 60_000
-
-// What the letter's links carry: which app, which answer, and the second it
-// dies. The answer rides in the ticket rather than the query string for the
-// reason `forever` does in erase.ts — the kernel signs it, so nobody can talk
-// a decline into an approval by editing an address.
-export type Ticket = { app: string; list: boolean; exp: number }
+// What the letter's links carry: which app and which answer. The answer rides
+// in the ticket rather than the query string for the reason `forever` does in
+// erase.ts — the kernel signs it, so nobody can talk a decline into an
+// approval by editing an address. A ticket never lapses: it answers the ask
+// until the ask is settled (`settled`), and a link from an older letter,
+// which also carries the second it once died, opens the same.
+export type Ticket = { app: string; list: boolean }
 
 export let ticket = (shared: Shared, list: boolean, secret: string) =>
-  seal(
-    'review',
-    { app: shared.eid, list, exp: Date.now() + LIFE } satisfies Ticket,
-    secret,
-  )
+  seal('review', { app: shared.eid, list } satisfies Ticket, secret)
 
 export let ticketed = async (
   token: string,
   secret: string,
-  now = Date.now(),
 ): Promise<Ticket | null> => {
   let t = await opened<Ticket>('review', token, secret)
-  return t && typeof t.app == 'string' && typeof t.exp == 'number' &&
-      t.exp > now
-    ? { app: t.app, list: !!t.list, exp: t.exp }
-    : null
+  return t && typeof t.app == 'string' ? { app: t.app, list: !!t.list } : null
+}
+
+/** What became of an ask no longer waiting, as a review link answers a press
+ * on it: listed, declined, or withdrawn by its owner. Null while it waits. */
+export let settled = (
+  shared: Pick<Shared, 'gallery'>,
+  title: string,
+): { title: string; lead: string } | null => {
+  let g = shared.gallery
+  let on = (at?: string) => at ? ` on ${at.slice(0, 10)}` : ''
+  if (standing(shared) == 'asked') return null
+  if (g?.listedAt) {
+    return {
+      title: `${title} is already listed.`,
+      lead: `It was listed${on(g.listedAt)}. Nothing was changed.`,
+    }
+  }
+  if (g?.decision == 'declined') {
+    return {
+      title: `${title} was already declined.`,
+      lead: `It was declined${on(g.reviewedAt)}${
+        g.reason ? `: ${g.reason}` : ''
+      }. Nothing was changed; its owner can submit it again.`,
+    }
+  }
+  return {
+    title: `${title} is no longer asking to be listed.`,
+    lead: 'Its owner withdrew the request. Nothing was changed.',
+  }
 }
 
 // The door the letter points at, with the ticket in hand.
@@ -652,7 +668,7 @@ ${at.yes}
 No, thank you:
 ${at.no}
 
-These links expire in one week.`,
+These links work until the request is answered.`,
 })
 
 // What an agent says of an app's code (gallery_code_review): approve or
@@ -935,10 +951,9 @@ export let answer = async (
   if (!ok) {
     return done(
       env,
-      'That link has expired.',
-      'A gallery link lasts a week. Nothing has changed, and the app can be ' +
-        'put forward again.',
-      410,
+      'That link is not a gallery review link.',
+      'Nothing was changed. Open the link from the letter as it was sent.',
+      400,
     )
   }
   // Signed out, which is what an agent is here: sent to sign in and handed back
@@ -980,6 +995,8 @@ export let answer = async (
   let space = at?.space ?? skill!.space
   let owner = space.title || space.slug
   let title = at?.app.title ?? skill!.skill.title
+  let over = settled(at?.app ?? skill!.skill, title)
+  if (over) return done(env, over.title, over.lead, 409)
   let said = {
     title,
     about: at ? at.app.published!.about : skill!.skill.published.about,

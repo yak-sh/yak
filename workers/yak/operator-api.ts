@@ -40,13 +40,13 @@ import {
 import { fixesSpace, fixRows } from '@yaks/platform/dashboard'
 import { trialDoc } from '@yaks/trial/vocab'
 import { line } from '@yaks/query'
-import type { Bundle, ReadOpts } from '@yaks/graph'
+import type { ReadOpts } from '@yaks/graph'
 import { mayWrite, sight } from './operator-access.ts'
 import { spaceOf } from './operator-root.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { paged } from './build-door.ts'
 import { PROTOCOL, protocolled } from './protocol.ts'
-import { updatesOf, waitingUntil } from './operator-updates.ts'
+import { updatesOf, waitingOf } from './operator-updates.ts'
 
 /** How long a socket's held seat stands unread: older, it is read again on
  * the socket's next frame or delivery, so a person whose seat was taken away
@@ -110,13 +110,6 @@ let inputs = [
   'operator_approval',
 ]
 
-// `rows`, the first saying when the answer next moves without a write
-// (`at`, Infinity for never).
-let expiring = (rows: Bundle[], at: number): Bundle[] =>
-  rows.length && Number.isFinite(at)
-    ? [{ ...rows[0], $expires: { at } }, ...rows.slice(1)]
-    : rows
-
 /** Whether the person's live read answers `line`: their Updates count, or
  * their Updates cards in the space. */
 let personal = (asked: string) =>
@@ -140,31 +133,12 @@ export let operatorApi = (
       let asked = cardsSpace(line)
       if (asked != undefined) {
         if (asked != space) return []
-        let { updates, expires } = await updatesOf(
-          store,
-          person,
-          space,
-          50,
-          {},
-          clock.now(),
-        )
-        return expiring(updateRows(person, space, updates), expires)
+        let { updates } = await updatesOf(store, person, space, 50)
+        return updateRows(person, space, updates)
       }
-      let { count, expires } = await waitingUntil(
-        store,
-        person,
-        space,
-        clock.now(),
-      )
-      return expiring(
-        [waitingBundle(person, { space, slug: '', count })],
-        expires,
-      )
+      let count = await waitingOf(store, person, space)
+      return [waitingBundle(person, { space, slug: '', count })]
     },
-    renew: (answer) =>
-      Array.isArray(answer)
-        ? (answer[0]?.$expires as { at: number } | undefined)?.at
-        : undefined,
     renewAt: renewals?.at,
     tags: { request: 'Operator Updates' },
   })
