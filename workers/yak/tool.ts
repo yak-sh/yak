@@ -488,7 +488,7 @@ export let noApp = async (
     : ''
   return new CallError(
     'missing',
-    `App not found in space ${space.slug}.`,
+    `App ${String(slug)} not found in space ${space.slug}.`,
     `no app ${slug} in ${space.slug}.` +
       local +
       (held.length
@@ -818,11 +818,25 @@ let entered = async (
     }
     if (found) return { space: await ownSpace(ctx, app, found.holding) }
   }
+  // An empty space is one left out, as a model sends a blank it means as
+  // nothing.
+  if (args.space === '') delete args.space
   if (args.space == null) {
     let { space, role } = await ownSeat(ctx, args.app)
     return { space, ...role ? { page: { role } } : {} }
   }
-  let slug = text(args.space, 'space')
+  if (typeof args.space != 'string') {
+    throw refuse(
+      'arguments',
+      `space: pass a space slug as text. ${await yours(
+        ctx,
+        undefined,
+        true,
+      )} ` +
+        'Leave space out for your own space.',
+    )
+  }
+  let slug = args.space
   let page = await ctx.dir.page(slug, app ?? null, ctx.person, over, true)
   return page.space
     ? { space: page.space, page }
@@ -992,7 +1006,11 @@ let awake = async (
         })
         : preview && role == 'owner'
         ? 'Then retry app_preview.'
-        : undefined,
+        : app
+        ? undefined
+        // A call into the space itself, app_new's: the caller's spaces that
+        // are not in the trash are as good a place, so they are named.
+        : await yours(ctx, undefined, true, space.slug),
     )
   }
   if (app?.trashed) {

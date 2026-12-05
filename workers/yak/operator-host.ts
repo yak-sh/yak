@@ -2584,10 +2584,18 @@ export let operatorRequest = async (
   await channeled(store.g, store.marks)
   let access = held
   let own = (id: string) => owns(store, id, held)
-  let missing = () =>
-    Response.json({ message: 'That conversation is missing.' }, {
-      status: 404,
-    })
+  let missing = () => {
+    let summary = 'That conversation is missing.'
+    let detail = 'Call operator_read with no task to list your recent ' +
+      'tasks and conversations in this space, and pass one of their ids. ' +
+      'A conversation started in another space is read there.'
+    return Response.json(
+      { message: `${summary}\n${detail}`, summary, detail },
+      {
+        status: 404,
+      },
+    )
+  }
   let allowedDrafts = async (bundles: Bundle[]) => {
     let allowed = await Promise.all(
       bundles.map((b) => placed(store, placeOf(b), held)),

@@ -5352,7 +5352,11 @@ let OURS: Row[] = [
     input: {
       type: 'object',
       properties: {
-        space: SPACE,
+        space: str(
+          'the space slug to make the app in, as in <space>.yaks.app: one ' +
+            'you own or write in. app_list with no arguments names your ' +
+            'spaces. Omit it for your own space, or an Operator’s own',
+        ),
         slug: str('the app slug: the short URL path segment, e.g. recipes'),
         title: str('its name'),
         access: ACCESS,
