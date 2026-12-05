@@ -4297,8 +4297,19 @@ export class Store extends Durable {
     },
   })
 
-  #alarmJob = <T>(job: string, run: () => T | Promise<T>) =>
-    this.#bind.CF_ALARM_LOGS_TOKEN ? marked(job, run) : run()
+  // Each job an alarm runs is its own piece of work in what this object ran
+  // lately (lib/held.ts), so a request it held names the job.
+  #alarmJob = async <T>(job: string, run: () => T | Promise<T>): Promise<T> => {
+    let doing = this.#lately.begin(`alarm ${job}`, this.#now())
+    try {
+      return await this.#doing.run(
+        doing,
+        () => this.#bind.CF_ALARM_LOGS_TOKEN ? marked(job, run) : run(),
+      )
+    } finally {
+      this.#lately.end(doing, this.#now())
+    }
+  }
 
   // The sockets serving now, once the store is started and no draft is
   // being prepared. A hibernated socket outlives a deploy, so one can wake

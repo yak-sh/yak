@@ -374,3 +374,48 @@ test('a membership is made again from the counts, of the archetypes worn', () =>
     populations(torn.d)!.length,
   )
 })
+
+// The last entity off an archetype takes the archetype's rows out of the
+// membership: the directory's 4,262 of them were read to update one entity
+// (T-5716). What it costs is the archetype's own rows, however many others
+// the membership holds.
+let shedding = (others: number) => {
+  let meter = stepping(), store = storage(meter.driver, worn)
+  store.install()
+  let g = graph({ storage: store, vocab: worn, plugins: [archetypes()] })
+  // Every combination of tags its own archetype, each worn by one app.
+  g.apply(Array.from({ length: others }, (_, i) => ({
+    entity: { eid: `other${i}` },
+    app: {},
+    ...Object.fromEntries(tags.map((t, b) => [t, i >> b & 1 ? {} : null])),
+  })))
+  g.apply([{ entity: { eid: 'lone' }, test: {} }])
+  Number(store.rows('.app&.count')[0].n)
+  let before = meter.steps()
+  g.apply([{ entity: { eid: 'lone' }, t0: {} }])
+  return meter.steps() - before
+}
+let few = shedding(2), many = shedding(120)
+test('an entity moving off an archetype reads its own rows, not the whole membership', () => {
+  assert(
+    many < few + 40,
+    `${few} steps beside 2 archetypes, ${many} beside 120`,
+  )
+})
+
+// A membership made before it was found by archetype is made again with it.
+let unindexed = fixture()
+unindexed.g.apply([{ entity: { eid: 'one' }, note: {} }])
+Number(unindexed.store.rows('.note&.count')[0].n)
+unindexed.d.query({
+  t: 'drop',
+  kind: 'index',
+  name: '_yaks_membership_archetype',
+})
+let recounted = Number(unindexed.store.rows('.note&.count')[0].n)
+test('a membership without its archetype index gains it, and counts as before', () => {
+  assertEquals(recounted, 1)
+  assert(
+    catalogue(unindexed.d).some((o) => o.name == '_yaks_membership_archetype'),
+  )
+})

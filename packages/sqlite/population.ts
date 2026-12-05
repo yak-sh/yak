@@ -235,6 +235,16 @@ let MEMBERS: CreateTable = {
   }],
   keys: [{ pk: ['component', 'archetype'] }],
 }
+// An archetype's rows, found by the archetype: what leaving one deletes. The
+// key leads with the component, so without it every archetype that shed its
+// last entity read the whole membership, 4,262 rows in the directory
+// (T-5716).
+let BY_ARCHETYPE: Stmt = {
+  t: 'create index',
+  name: `${MEMBERSHIP}_archetype`,
+  on: MEMBERSHIP,
+  cols: [col('archetype')],
+}
 
 // Everything the counts are made of. Each trigger moves them with the rows,
 // and the counts are only true while every one stands: a table made again
@@ -243,7 +253,7 @@ let MEMBERS: CreateTable = {
 // each deploy deleted and none created. The membership is made again from
 // the counts alone, without reading an entity.
 let COUNTING: Stmt[] = [COUNTS, ...tallying, ...burying]
-let MEMBERSHIPS: Stmt[] = [MEMBERS, ...membership]
+let MEMBERSHIPS: Stmt[] = [MEMBERS, BY_ARCHETYPE, ...membership]
 let PARTS = [...COUNTING, ...MEMBERSHIPS]
 
 /** Whether the file keeps counts, and every trigger that keeps them true:
@@ -336,7 +346,7 @@ export let population = (driver: Driver): void => {
       table('archetype', 'a'),
     ),
   )
-  for (let t of membership) driver.query(t)
+  for (let t of [BY_ARCHETYPE, ...membership]) driver.query(t)
 }
 
 export type Population = { value: string; n: number; tables: string[] }
