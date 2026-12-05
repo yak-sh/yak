@@ -43,6 +43,7 @@
           "$id": "urn:uuid:6539f08c-2fbc-46a5-99e6-af96857fe347",
           "type": "string",
           "ref": "entity",
+          "death": "cascade",
           "index": true,
           "description": "the monitor that reported the finding"
         },

@@ -638,11 +638,12 @@ export let server = (
   let misfit = (t: NamedTool, out: CallToolResult): unknown => {
     if (out.structuredContent === undefined) return undefined
     try {
-      let errors = toolCheck(schemaOf(t))(out.structuredContent)
+      let schema = schemaOf(t)
+      let errors = toolCheck(schema)(out.structuredContent)
       return errors.length
         ? new Error(
           `${t.name}'s answer does not fit its output schema: ${
-            errorsText(errors)
+            errorsText(errors, schema, out.structuredContent)
           }`,
         )
         : undefined

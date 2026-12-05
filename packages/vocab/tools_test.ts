@@ -359,6 +359,13 @@ test('a refusal says which argument wants what, in plain words', () => {
     ] as const
   ) assertEquals(argued(args), said)
   assertEquals(argued({}, wait), 'wants exactly one of process or tasks')
+  // An open object's key is admitted; what is wrong is inside it.
+  let named = { type: 'object', additionalProperties: { $ref: '#/$defs/c' } }
+  let c = { type: 'object', dependentRequired: { ref: ['death'] } }
+  assertEquals(
+    argued({ a: { ref: 'b' } }, { ...named, $defs: { c } }),
+    'a: Instance has "ref" but does not have "death"',
+  )
 })
 
 // The engine's words for why are its own; where, and what to send, are ours.

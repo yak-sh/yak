@@ -372,6 +372,7 @@
           "$id": "urn:uuid:7d53b14a-422a-4aa0-9cbc-4b920024d060",
           "type": "string",
           "ref": "provider",
+          "death": "keep",
           "description": "the provider whose CLI keeps it"
         },
         "offered": {
@@ -412,6 +413,7 @@
           "$id": "urn:uuid:a9069211-0ade-4e85-8803-a42e786b8c08",
           "type": "string",
           "ref": "account",
+          "death": "cascade",
           "description": "the account whose plan it is, where the reading came from one: a transcript or a run of that account, its status line, or a native session's request it answered",
           "identity": true
         },

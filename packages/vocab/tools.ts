@@ -285,6 +285,10 @@ export const errorsText = (
     if (e.keyword == 'properties') failed.add(next)
     if (SUMS.has(e.keyword)) continue
     if (e.keyword == 'additionalProperties') {
+      // A key the schema admits whose value fails what it admits: the units
+      // after it say where and why. Only a closed object's refusal is
+      // followed by the validator's `false` unit for the key.
+      if (errors[i + 1]?.keyword != 'false') continue
       // The units after it are about the key at fault. The validator reports
       // a declared key that failed its own schema here too; that is said once.
       skip = (u) =>
