@@ -1,5 +1,11 @@
 import { createElement as h, type ReactNode } from 'react'
-import { Button, type MessageApp, More, Quote } from '@yaks/ui/parts'
+import {
+  Button,
+  type MessageApp,
+  More,
+  Quote,
+  Transcript,
+} from '@yaks/ui/parts'
 import { type DatedRow, datedRows, type Line } from '@yaks/ux/conversation'
 import type { ChatMark } from './operator-replies.ts'
 
@@ -42,7 +48,7 @@ let drawThread = (
   let latest = lines.at(-1)!
   let { chat } = latest
   return h(
-    'div',
+    Transcript.Row,
     {
       key: `reply-${chat?.to ?? latest.id}`,
       className: 'OperatorReply',
@@ -121,7 +127,7 @@ export let displayReplies = (
     ({ at, items, count }, time) =>
       count
         ? h(
-          'div',
+          Transcript.Row,
           { key: 'other-' + items[0].line.id },
           time,
           h(
