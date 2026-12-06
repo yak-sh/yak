@@ -31,6 +31,7 @@ import { KERNEL, meta, metaOf } from './meta.ts'
 import { divided, gauged, level } from '@yaks/platform/standing'
 import { holding } from './held.ts'
 import { caught } from './defects.ts'
+import { Pending } from '@yaks/api/log'
 import { scheduleMark } from './used.ts'
 import {
   type Break,
@@ -661,7 +662,9 @@ let graphAt = (env: Env, space: Space, app: App, who: Who, send?: Send) => {
   return {
     query: (asked: Line) =>
       metaOf(store, { ...vouched(who), 'x-yak-observe': '1' }).query(asked),
-    // How many the stores say they marked.
+    // How many the stores say they marked. A store past the rows it may
+    // write keeps the stamp to apply when it recovers (@yaks/api/log
+    // `Pending`): nothing is marked yet, and what was asked still answers.
     mark: async (hits: Hit[], mark: 'notified' | 'archived') => {
       let legacy = hits.filter((h) => !h.tracked)
       let tracked = hits.filter((h) => h.tracked)
@@ -673,7 +676,10 @@ let graphAt = (env: Env, space: Space, app: App, who: Who, send?: Send) => {
               [mark]: {},
             })),
             { ...vouched(who), ...KERNEL },
-          ).then((rows) => rows.length)
+          ).then((rows) => rows.length, (e) => {
+            if (e instanceof Pending) return 0
+            throw e
+          })
           : 0,
         tracked.length
           ? errorsAt(env, space, app, who, send).mark(

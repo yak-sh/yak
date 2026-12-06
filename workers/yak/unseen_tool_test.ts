@@ -22,6 +22,7 @@ import {
 import type { Who } from './session.ts'
 import { tallying } from './lib/hops.ts'
 import type { Send } from './app-errors.ts'
+import { parked } from '@yaks/api/log'
 
 test('app_errors lists a break whose stored stack is null', async () => {
   await using p = platform('unseen-secret')
@@ -211,6 +212,41 @@ test('app_errors shows a session error from its content', async () => {
     listed.text,
     'http_400 — OpenRouter speech request failed (400)',
   )
+})
+
+// An app past the rows it may write keeps the platform's `notified` stamp
+// for later (@yaks/api/log `parked`): the listing still answers, since the
+// stamp is bookkeeping the caller never asked for.
+test('app_errors lists while its store keeps the stamp it was told', async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  stores(env)
+  await metaOf(appStore(env.STORE, space, app)).apply([
+    { entity: { eid: '$error' }, error: { code: 'http_500' } },
+  ], KERNEL)
+  let kept = 0
+  let get = env.STORE.get.bind(env.STORE)
+  env.STORE = {
+    ...env.STORE,
+    get: (name, options) => {
+      let stub = get(name, options)
+      let fetch = async (req: Request) => {
+        if (!(await req.clone().text()).includes('"notified"')) {
+          return stub.fetch(req)
+        }
+        kept++
+        return parked(1, 'this app is past the rows it may write for 32 s')
+      }
+      return Object.assign(Object.create(stub), { fetch })
+    },
+  }
+  let { text } = await call({ env, dir, person: ADA }, 'app_errors', {
+    space: 'ada',
+    app: 'cookbook',
+  })
+  assertEquals(kept, 1)
+  assertStringIncludes(text, 'http_500')
 })
 
 // The connector begins reading what a write's answer will tell as soon as the

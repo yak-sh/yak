@@ -377,11 +377,15 @@ let accountOf = async (ctx: Ctx): Promise<Hit | undefined> => {
   return { id: ctx.person, account: test ? 'test' : 'person' }
 }
 
-/** A connector failure keeps the named tool, space, app, client and account. */
+/** A connector failure keeps the named tool, space, app, client and account.
+ * A write a tool's store kept is its answer, already reported where it was
+ * held back ({@link refused}). */
 export let reporter =
   (ctx: Ctx, client?: string) =>
-  async (err: unknown, call?: Bundle, tool?: string) =>
+  async (err: unknown, call?: Bundle, tool?: string) => {
+    if (refused(err)) return
     defect(err, {
       ...toolTags(tool, (call?.call as Comp | undefined)?.args),
       client,
     }, { hit: await accountOf(ctx) })
+  }

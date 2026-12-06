@@ -12,11 +12,13 @@ import {
   delivery,
   redone,
   refusing,
+  reporter,
   responding,
   streaming,
   within,
 } from './defects.ts'
 import { Pending } from '@yaks/api/log'
+import type { Ctx } from './tools.ts'
 import { Unsent } from '@yaks/host/senders'
 import { answered, written } from './meta.ts'
 import { faults, refuse as answer } from '@yaks/api/refuse'
@@ -172,6 +174,26 @@ test('a door keeps a refusal, a hung-up caller or relayed answer at its status a
       ['store fell over', { request: 'door' }],
       ['fell over', { request: 'door' }],
     ],
+  )
+})
+
+// A tool that hands on its store's kept write answered its caller
+// (@yaks/mcp `accepted`); a tool that broke is filed with its tool's tags.
+test('a connector files a broken tool and never a kept write', async () => {
+  let { rows, time, env } = recorded()
+  let report = reporter({} as Ctx, 'claude')
+  await within(env, {}, async () => {
+    await report(new Pending('kept'), undefined, 'app_errors')
+    await report(
+      new CallError('missing', 'no such app'),
+      undefined,
+      'app_errors',
+    )
+    await report(new Error('broke'), undefined, 'app_errors')
+  }, time)
+  equal(
+    rows.map(([row]) => (row.exception as { value: string }).value),
+    ['broke'],
   )
 })
 
