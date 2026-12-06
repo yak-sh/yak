@@ -69,10 +69,23 @@ export let context = (entries: Bundle[]): Bundle[] => {
  * none (@yaks/model `model.context`, `provider.context`). */
 export let CONTEXT = 128_000
 
-/** The share of its model's context window a transcript fills before it is
- * compacted, for every model, unless a runner names another (`Deps.compactAt`):
- * half, so a summary and the lines kept after it leave room to work. */
-export let SHARE = 0.5
+/** The most tokens a request carries before its transcript is compacted,
+ * where neither the model's row nor its provider's names another
+ * (`compact_at`, @yaks/model): past it a long window costs more than a
+ * summary saves. A model whose window is smaller compacts where it fits. */
+export let COMPACT_AT = 500_000
+
+/** The tokens a request leaves free under its window beside the longest
+ * reply its model gives, for what estimates miss: no more than a tenth of a
+ * small window. */
+export let MARGIN = 4096
+
+/** The most a request may carry under `window` and still have room for a
+ * reply of `output` tokens. */
+/// fits(1_000_000, 128_000) -> 867_904
+/// fits(10_000) -> 9_000
+export let fits = (window: number, output = 0): number =>
+  window - output - Math.min(MARGIN, window / 10)
 
 /** Asks a transcript takes after a checkpoint before another may be written,
  * whatever it weighs, except a length refusal that needs an immediate cut. */
@@ -115,19 +128,38 @@ export let requestTokens = (req: Request): number =>
   tokens([req.instructions, req.tools, req.questions, req.input]) +
   itemsTokens(req.items) + itemsTokens(req.turnContext ?? [])
 
-/** The oldest lines to summarize, so that the newest ones kept weigh at most
- * `keep` (each line's weight is its place in `sizes`), cut where no result is
- * parted from its call: all of them when no such cut keeps anything. */
+/** The lines a summary leaves as they were: the newest this many, counted
+ * among what a turn reads after the drop (./pruning.ts). */
+export let KEEP = 10
+
+/** The share of the room under the limit, past what every request carries
+ * (instructions, tools, turn context), that those lines may weigh together:
+ * past it, fewer are kept, so a few huge results cannot fill it again. */
+export let KEEP_SHARE = 0.1
+
+/** The oldest lines to summarize, leaving the newest `lines` of them that
+ * weigh at most `most` together (each line's weight is its place in
+ * `sizes`), and more, up to `most`, while they weigh no more than `least`.
+ * A kept result keeps its call where the weight allows; else the cut moves
+ * past the result. All of them when no cut keeps anything. */
 /// let line = (seq: number) => ({ entity: { eid: `e${seq}` }, entry: { seq } })
-/// prefix([1, 2, 3, 4].map(line), [10, 10, 10, 10], 25).length -> 2
-/// prefix([1, 2].map(line), [10, 50], 25).length -> 2
+/// let lines = [1, 2, 3, 4, 5].map(line)
+/// prefix(lines, [10, 10, 10, 10, 10], { lines: 2, most: 100 }).length -> 3
+/// prefix(lines, [10, 10, 10, 10, 50], { lines: 2, most: 25 }).length -> 5
+/// prefix(lines, [10, 10, 10, 10, 10], { lines: 1, most: 100, least: 30 }).length -> 2
 export let prefix = (
   entries: Bundle[],
   sizes: number[],
-  keep: number,
+  { lines, most, least = 0 }: { lines: number; most: number; least?: number },
 ): Bundle[] => {
   let from = entries.length, kept = 0
-  while (from > 1 && kept + sizes[from - 1] <= keep) kept += sizes[--from]
+  let fits = (i: number) =>
+    kept + sizes[i] <= most &&
+    (entries.length - i <= lines || kept + sizes[i] <= least)
+  while (from > 1 && fits(from - 1)) kept += sizes[--from]
+  let start = paired(entries, from)
+  let reach = sizes.slice(start, from).reduce((a, b) => a + b, 0)
+  if (start > 0 && kept + reach <= most) from = start
   let end = entries.findIndex((_, i) => i >= from && paired(entries, i) == i)
   return end < 0 ? entries : entries.slice(0, end)
 }

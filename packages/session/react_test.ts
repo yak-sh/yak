@@ -34,14 +34,14 @@ import { contextDoc } from '@yaks/context'
 import { taskDoc } from '@yaks/task/vocab'
 import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { docDoc } from '@yaks/doc/vocab'
-import { kindOf, statusOf, textOf } from './state.ts'
+import { kindOf, seqOf, statusOf, textOf } from './state.ts'
 import { appendEntry } from './append.ts'
 import { sessionTools } from './children.ts'
 import { sessions } from './plugin.ts'
 import { type Deps, react, recent, ToolError, transcript } from './react.ts'
 import { running, runningAt, settle } from './run.ts'
 import { took } from './timing.ts'
-import { GAP } from './compact.ts'
+import { GAP, KEEP } from './compact.ts'
 import { PENDING } from './project.ts'
 
 // What the fake provider keeps about an ask: its own comp, the way @yaks/openai
@@ -942,6 +942,7 @@ test('a long native transcript writes a checkpoint before continuing', async () 
     await rest(g, ids.s, {
       model,
       tools: [],
+      compactAt: 0.5,
       compactModel: { model, name: 'fake-1' },
     }),
     'settled',
@@ -996,24 +997,62 @@ let counting = (reply: (req: Request) => Reply) => {
   return { model, asked }
 }
 
-test('a transcript compacts at half its model’s window, not before', async () => {
-  let g = world()
-  await windowed(g, 100_000)
-  let summarizer = counting(() => says('sum', 'The story so far.'))
-  let deps = {
-    model: counting(() => says('r', 'ok')).model,
-    tools: [],
-    mint,
-    compactModel: { model: summarizer.model, name: 'fake-1' },
+test('a transcript compacts where its window fits beside the reply, or at its row’s compact_at', async () => {
+  // Whether a transcript of about `tokens` (four characters a token) is
+  // summarized under a 100k window whose model replies with up to 20k.
+  let summarized = async (tokens: number, row: Record<string, number> = {}) => {
+    let g = world()
+    await g.apply([{
+      entity: { eid: ids.m },
+      model: { context: 100_000, output: 20_000, ...row },
+    }])
+    let summarizer = counting(() => says('sum', 'The story so far.'))
+    await appendEntry(g, ids.s, 'x'.repeat(tokens * 4))
+    await rest(g, ids.s, {
+      model: counting(() => says('r', 'ok')).model,
+      tools: [],
+      mint,
+      compactModel: { model: summarizer.model, name: 'fake-1' },
+    })
+    return summarizer.asked.length > 0
   }
-  // About 40k tokens: under half the window.
-  await appendEntry(g, ids.s, 'x'.repeat(160_000))
-  assertEquals(await rest(g, ids.s, deps), 'settled')
-  assertEquals(summarizer.asked.length, 0)
-  // About 60k: over it.
-  await appendEntry(g, ids.s, 'y'.repeat(80_000))
-  assertEquals(await rest(g, ids.s, deps), 'settled')
+  // 100k less the reply and a margin is 75,904.
+  assertEquals(await summarized(70_000), false)
+  assertEquals(await summarized(80_000), true)
+  assertEquals(await summarized(40_000, { compact_at: 50_000 }), false)
+  assertEquals(await summarized(60_000, { compact_at: 50_000 }), true)
+})
+
+test('a summary leaves the newest lines as they were', async () => {
+  let g = world()
+  await g.apply([{
+    entity: { eid: ids.m },
+    model: { context: 100_000, compact_at: 50_000 },
+  }])
+  let summarizer = counting(() => says('sum', 'The story so far.'))
+  await appendEntry(g, ids.s, 'old ' + 'x'.repeat(240_000))
+  for (let n = 0; n < 30; n++) await appendEntry(g, ids.s, `${n} words`)
+  assertEquals(
+    await rest(g, ids.s, {
+      model: counting(() => says('r', 'ok')).model,
+      tools: [],
+      mint,
+      compactModel: { model: summarizer.model, name: 'fake-1' },
+    }),
+    'settled',
+  )
   assertEquals(summarizer.asked.length, 1)
+  let entries = await transcript(g, ids.s)
+  let mark = entries.find((b) => b.checkpoint)!
+  let through = seqOf(
+    entries.find((b) => b.entity.eid == (mark.checkpoint as Comp).through)!,
+  )
+  let kept = entries.filter((b) =>
+    kindOf(b) == 'input' && !b.checkpoint && seqOf(b) > through
+  )
+  assertEquals(kept.map(textOf).map((t) => t.split(' ')[0]), [
+    ...Array.from({ length: KEEP }, (_, i) => String(30 - KEEP + i)),
+  ])
 })
 
 test('context fitting includes instructions, schemas, turn context and attachments', async () => {
@@ -1100,6 +1139,7 @@ test('a step withdrawn while it summarizes writes and reports nothing, and the n
   await react(g, ids.s, {
     ...deps,
     signal: stop.signal,
+    compactAt: 0.5,
     compactModel: {
       model: () => {
         stop.abort()
@@ -1114,6 +1154,7 @@ test('a step withdrawn while it summarizes writes and reports nothing, and the n
   assertEquals(
     await rest(g, ids.s, {
       ...deps,
+      compactAt: 0.5,
       compactModel: { model: summarizer.model, name: 'fake-1' },
     }),
     'settled',
@@ -1148,6 +1189,7 @@ test('a heavy fixed part makes a cut summarize the newest asks, not only the old
       model: counting(() => says('r', 'ok')).model,
       tools: [manual],
       mint,
+      compactAt: 0.5,
       compactModel: { model: summarizer.model, name: 'fake-1' },
     }),
     'settled',
@@ -1291,6 +1333,7 @@ test('a length refusal bypasses GAP, compacts deeply and retries once', async ()
     tools: [echo],
     mint,
     instructions: 'The stable persona.',
+    compactAt: 0.5,
     compactModel: { model: summarizer.model, name: 'fake-1' },
   }
   assertEquals(await rest(g, ids.s, deps), 'settled')
@@ -1425,6 +1468,7 @@ test('compaction restores admitted persona, skills and claimed tasks verbatim', 
     model: worker.model,
     tools: [],
     mint,
+    compactAt: 0.5,
     compactModel: { model: summarizer.model, name: 'fake-1' },
   }
   assertEquals(await rest(g, ids.s, deps), 'settled')
@@ -2585,6 +2629,7 @@ test('compaction asks keep their own usage and provenance outside parent history
     model: scripted([says('r', 'ok')], false).model,
     tools: [],
     mint,
+    compactAt: 0.5,
     compactModel: { model: summarizer, name: 'fake-1', provider: ids.p },
   }
   await rest(g, ids.s, deps)
@@ -2633,6 +2678,7 @@ test('a failed compaction records reported failure usage and never invents count
       model: scripted([], false).model,
       tools: [],
       mint,
+      compactAt: 0.5,
       compactModel: { model, name: 'fake-1' },
     })
     let own = await transcript(g, conversation)
@@ -2667,6 +2713,7 @@ test('empty compaction replies retain billed usage without runnable orphan sessi
       model: scripted([], false).model,
       tools: [],
       mint,
+      compactAt: 0.5,
       compactModel: { model, name: 'fake-1' },
     }),
     'failed',

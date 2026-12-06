@@ -80,7 +80,7 @@ let isolation = async (config: IsolationConfig = {}): Promise<Isolation> => {
 
 /** The runner, lent this machine, over the host's graph. The plugin's options
  * may name `compactAt`, the share of its model's context window a transcript
- * fills before it is compacted (half where absent), and `starts`, the most
+ * fills before it is compacted (@yaks/session `Deps.compactAt`), and `starts`, the most
  * sessions started on comments at work at once (two where absent); the model
  * a session asks by default is graph data (./default.ts `defaultUsing`), and
  * so is the one a project's work runs on (`usingFor`). `isolation`

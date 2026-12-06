@@ -90,6 +90,12 @@
           "minimum": 1,
           "description": "the context window, in tokens, assumed for a model it serves whose own row names none"
         },
+        "compact_at": {
+          "$id": "urn:uuid:db2d14f9-7db7-405c-adf9-b2b9e7e2e10a",
+          "type": "integer",
+          "minimum": 1,
+          "description": "the most tokens a request carries before its transcript is compacted, assumed for a model it serves whose own row names none"
+        },
         "offered": {
           "$id": "urn:uuid:930b1054-e9b1-4866-83a2-911863908da1",
           "type": "boolean"
@@ -187,7 +193,13 @@
           "$id": "urn:uuid:5e16c540-576f-4c92-b8f8-6c2168e5df95",
           "type": "integer",
           "minimum": 1,
-          "description": "the model's context window, in tokens: the most one request holds, its input and reply together; read from its provider's catalog, or set by hand. A transcript is compacted at a share of it"
+          "description": "the model's context window, in tokens: the most one request holds, its input and reply together; read from its provider's catalog, or set by hand. A transcript is compacted where a request fills it beside the model's longest reply, or at compact_at where that is lower"
+        },
+        "compact_at": {
+          "$id": "urn:uuid:9b06ab14-6fef-414c-ab49-45e04ee7db61",
+          "type": "integer",
+          "minimum": 1,
+          "description": "the most tokens a request carries before its transcript is compacted, where a long window costs more than a summary saves; 500,000 where neither this row nor its provider's names one (@yaks/session COMPACT_AT)"
         },
         "offered": {
           "$id": "urn:uuid:ae398525-8505-4c8a-a42f-879b55352865",

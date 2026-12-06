@@ -118,17 +118,20 @@ import {
 import {
   askingOf,
   ceiling,
+  COMPACT_AT,
   CONTEXT,
   context,
+  fits,
   GAP,
   history,
   itemsTokens,
+  KEEP,
+  KEEP_SHARE,
   limit,
   lines,
   prefix,
   recent,
   requestTokens,
-  SHARE,
   tooLong,
 } from './compact.ts'
 export { lines, recent } from './compact.ts'
@@ -336,8 +339,11 @@ export type Deps = {
     phase: string,
   ) => ModelError | undefined
   /** The share of its model's context window a transcript fills before it
-   * is compacted, the same for every model (./compact.ts `SHARE` where
-   * absent). The window is the model row's `model.context`, else its
+   * is compacted, the same for every model. Where absent, it is compacted
+   * at what the window holds beside the longest reply (./compact.ts
+   * `fits`), or at `compact_at` on the model's row,
+   * else its provider's, else ./compact.ts `COMPACT_AT`, where that is
+   * lower. The window is the model row's `model.context`, else its
    * provider's `provider.context`, else `CONTEXT` (@yaks/model). */
   compactAt?: number
   /** A share of the window selected for one route, including cold turns. */
@@ -780,6 +786,20 @@ export let retryingStep = (
     ? deps.retry(error, session, phase)
     : undefined
 
+// A model's `key` in tokens: its row's, else that of the provider named.
+let sized = async (
+  g: Graph,
+  key: string,
+  model: Comp | undefined,
+  provider?: unknown,
+): Promise<number | undefined> => {
+  let own = Number(model?.[key])
+  if (own > 0) return own
+  let [p] = provider == null ? [] : await g.get([String(provider)])
+  let theirs = Number(comp(p ?? {} as Bundle, PROVIDER)?.[key])
+  return theirs > 0 ? theirs : undefined
+}
+
 // The context window a model holds, in tokens: its row's, else that of the
 // provider named, else CONTEXT.
 let windowOf = async (
@@ -787,25 +807,23 @@ let windowOf = async (
   model: Comp | undefined,
   provider?: unknown,
 ): Promise<number> => {
-  let own = Number(model?.context)
+  let window = await sized(g, 'context', model, provider) ?? CONTEXT
   let enforced = Number(model?.enforced)
-  if (own > 0) return enforced > 0 ? Math.min(own, enforced) : own
-  let [p] = provider == null ? [] : await g.get([String(provider)])
-  let theirs = Number(comp(p ?? {} as Bundle, PROVIDER)?.context)
-  let window = theirs > 0 ? theirs : CONTEXT
   return enforced > 0 ? Math.min(window, enforced) : window
 }
 
 let sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
 
 /** The oldest lines a turn summarizes before it asks, and the result text
- * they were weighed with, or nothing while the next request fits under
- * `share` of `window`. `fixed` is what every request carries (instructions,
+ * they were weighed with, or nothing while the next request fits under the
+ * point it compacts at: `share` of `window` where one is named, else what
+ * the window holds beside the longest reply (./compact.ts `fits`), and never
+ * past `cap`. `fixed` is what every request carries (instructions,
  * tools); `reads` is the summarizer's own window, which bounds what one
  * summary reads. None follows within GAP asks of the newest checkpoint,
  * whatever the weight: a window set too small costs a summary every few
  * steps, never one per step, and a true one cannot fill within GAP steps of
- * a cut that kept half its limit. */
+ * a cut that kept a tenth of its room. */
 let compaction = async (o: {
   g: Graph
   session: Eid
@@ -818,7 +836,8 @@ let compaction = async (o: {
   fixed: number
   measured: number
   output?: number
-  share: number
+  share?: number
+  cap: number
   media?: Map<Eid, Item[]>
   resultText?: (entry: Bundle) => Promise<string>
   inputText?: (entry: Bundle) => InputText
@@ -826,8 +845,11 @@ let compaction = async (o: {
 }): Promise<
   { chunk: Bundle[]; results?: Map<Eid, string> } | undefined
 > => {
-  let most = limit(o.window, o.share)
-  let hard = limit(o.window, 0.9) - (o.output ?? 0)
+  let hard = fits(o.window, o.output)
+  let most = Math.min(
+    o.cap,
+    o.share == null ? hard : limit(o.window, o.share),
+  )
   if (!o.said.some((b) => !b.checkpoint) || !o.force && o.fixed >= hard) {
     return
   }
@@ -880,16 +902,20 @@ let compaction = async (o: {
   let scale = counted && sum(sizes) > 0
     ? Math.max(1, (weight - o.fixed) / sum(sizes))
     : 1
-  // What the kept lines may weigh: half the limit less what every request
-  // carries, so a heavy fixed part cuts deeper rather than keeping every line
-  // but the oldest; and at least enough that the cut fits the summarizer's
-  // own window.
-  let room = Math.min(most / 2, hard) - o.fixed - (o.force ? 4096 : 0)
-  let keep = Math.max(
+  // The newest KEEP lines stay, weighing at most KEEP_SHARE of the room that
+  // what every request carries leaves under the limit, so most of that room
+  // is free for new turns whatever the window; and more stay where the
+  // summarizer's own window could not read the rest.
+  let room = Math.max(
     0,
-    o.force ? room : Math.max(room, weight - o.fixed - limit(o.reads, 0.75)),
-  )
-  let chunk = prefix(o.said, sizes.map((n) => n * scale), keep)
+    Math.min(most, hard) - o.fixed - (o.force ? 4096 : 0),
+  ) * KEEP_SHARE
+  let least = o.force ? 0 : Math.max(0, weight - o.fixed - limit(o.reads, 0.75))
+  let chunk = prefix(o.said, sizes.map((n) => n * scale), {
+    lines: KEEP,
+    most: Math.max(room, least),
+    least,
+  })
   return { chunk, results }
 }
 
@@ -2276,9 +2302,9 @@ export let react = async (
     conversation: session,
   }
   // Compact once the next request would fill `compactAt` of the model's
-  // window: the oldest lines become one summary checkpoint, and the newest
-  // that fit half the limit are kept, so the steps after it have room to grow
-  // (./compact.ts). The weight is what the model holds: the provider's count
+  // window, else near it or at its `compact_at`: the oldest lines become one summary checkpoint, and the newest
+  // KEEP of them are kept, so the most immediate context is not summarized
+  // and the steps after it have room to grow (./compact.ts). The weight is what the model holds: the provider's count
   // of the newest request since the last checkpoint, which includes whatever
   // history an anchor kept there, plus the lines since; text estimates it
   // before the first count.
@@ -2305,9 +2331,11 @@ export let react = async (
       ),
       measured,
       fixed: Math.max(0, measured - historyWeight),
-      output: req.tokens,
+      output: req.tokens ?? (Number(served?.output) || undefined),
       share: deps.compactShare?.(using, modelName) ??
-        (coldTurn ? 0.9 : deps.compactAt ?? SHARE),
+        (coldTurn ? undefined : deps.compactAt),
+      cap: await sized(g, 'compact_at', served, using?.provider) ??
+        COMPACT_AT,
       media,
       resultText: deps.resultText,
       inputText: inputs,

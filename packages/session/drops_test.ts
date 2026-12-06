@@ -397,6 +397,7 @@ test('where a summary is due while the cache is warm, a session that drops does 
       })
     }
     let run = await second(WARM, wears, {
+      compactAt: 0.5,
       compactModel: { model: summarizer, name: 'fake-1' },
     }, 600)
     return { dropped: run.dropped, summaries, sent: run.sent }
