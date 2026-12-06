@@ -380,27 +380,40 @@ export let stalledOn = (waits: Wait[]): string | undefined =>
 /** When the door sent a request to a store, in ms since the epoch. */
 export let SENT = 'x-yak-sent'
 
+/** When the door gives up on a read it sent a store, in ms since the epoch:
+ * the read is cancelled then and answered with a timeout. A request without
+ * one has no deadline, so its caller leaving is never a timeout. */
+export let DEADLINE = 'x-yak-deadline'
+
+// Slack for the caller's clock and the store's, on separate machines.
+let SKEW = 1000
+
 /**
- * Watch a graph request the store is answering for its caller leaving first.
- * Once a caller leaves after waiting half the door's deadline or more, from
- * when it sent the request, `report` hears how long the request took to arrive
- * (unknown without {@link SENT}) and how long the store has held it, so a
- * timeout says whether the store's own work held it or it waited to arrive.
- * The returned function forgets the request once it is answered.
+ * Watch a graph request the store is answering for its caller giving up on it
+ * at its {@link DEADLINE}. Then `report` hears how long the request took to
+ * arrive from when it was sent (unknown without {@link SENT}) and how long the
+ * store has held it, so a timeout says whether the store's own work held it
+ * or it waited to arrive. A caller that leaves before its deadline did not
+ * time out: it stopped, failed or was reset, and says so itself. The returned
+ * function forgets the request once it is answered.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * let at = 9_000, heard: unknown[] = []
- * let caller = new AbortController()
- * let req = new Request('http://store/query', {
- *   headers: { [SENT]: '1000' },
- *   signal: caller.signal,
- * })
- * left(req, () => at, (arrived, held) => heard.push([arrived, held]))
- * at = 11_000
- * caller.abort()
- * await new Promise((r) => setTimeout(r, 0))
- * assertEquals(heard, [[8_000, 2_000]])
+ * let leaving = async (at: number) => {
+ *   let now = 9_000, heard: unknown[] = []
+ *   let caller = new AbortController()
+ *   let req = new Request('http://store/query', {
+ *     headers: { [SENT]: '1000', [DEADLINE]: '11000' },
+ *     signal: caller.signal,
+ *   })
+ *   left(req, () => now, (arrived, held) => heard.push([arrived, held]))
+ *   now = at
+ *   caller.abort()
+ *   await new Promise((r) => setTimeout(r, 0))
+ *   return heard
+ * }
+ * assertEquals(await leaving(11_000), [[8_000, 2_000]])
+ * assertEquals(await leaving(9_500), [])
  * ```
  */
 export let left = (
@@ -408,14 +421,16 @@ export let left = (
   now: () => number,
   report: (arrived: number | undefined, held: number) => void,
 ): () => void => {
+  let deadline = Number(request.headers.get(DEADLINE) ?? NaN)
+  if (!Number.isFinite(deadline)) return () => {}
   let received = now()
   let sent = Number(request.headers.get(SENT) ?? NaN)
   let arrived = Number.isFinite(sent) ? Math.max(0, received - sent) : undefined
   // After the read's own abort handlers, so the waits they end are counted.
   let leave = () =>
     setTimeout(() => {
-      let held = now() - received
-      if ((arrived ?? 0) + held >= GRAPH_WAIT / 2) report(arrived, held)
+      let at = now()
+      if (at >= deadline - SKEW) report(arrived, at - received)
     }, 0)
   if (request.signal.aborted) leave()
   else request.signal.addEventListener('abort', leave, { once: true })
@@ -529,14 +544,17 @@ export let storeOf = (
     // object starts. Cancel a late read. A write still owns its receipt and
     // may commit after this answer, so keep its one send alive.
     let write = path == '/apply'
+    let cancelled = (req: Request, signal: AbortSignal) => {
+      let read = new Request(req, {
+        signal: AbortSignal.any([signal, req.signal]),
+      })
+      read.headers.set(DEADLINE, String(Date.now() + GRAPH_WAIT))
+      return read
+    }
     let sent: Promise<Response>
     return answerBy(
       (signal) => {
-        sent = answer(
-          write ? req : new Request(req, {
-            signal: AbortSignal.any([signal, req.signal]),
-          }),
-        )
+        sent = answer(write ? req : cancelled(req, signal))
         return sent
       },
       GRAPH_WAIT,

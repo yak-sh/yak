@@ -6086,11 +6086,14 @@ export class Store extends Durable {
     return await (this.#release(request) ? this.#releasing(door) : door())
   }
 
-  // A graph request whose caller gave up on it (door.ts `left`): what this
-  // object was still waiting on and had waited on, and how late the request
-  // arrived. Beside the door's own timeout, which knows none of this, it says
-  // whether the store's work held the request or the request reached a store
-  // that was not running. A timeout with no such report never ran here.
+  // A graph request whose caller gave up on it at its deadline (door.ts
+  // `left`): what this object was still waiting on and had waited on, and how
+  // late the request arrived. Beside the door's own timeout, which knows none
+  // of this, it says whether the store's work held the request or the request
+  // reached a store that was not running. A timeout with no such report never
+  // ran here. A caller that left sooner was stopped or reset, not kept waiting:
+  // live, two reads a caller sent at one instant reached their stores 5 s late
+  // and were held 200 ms before it left (bug 9e9b3e3e, 2026-12-06 20:47 UTC).
   #leaving(request: Request): (() => void) | undefined {
     let url = new URL(request.url), path = url.pathname
     let store = request.headers.get('x-store')
