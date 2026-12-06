@@ -1471,11 +1471,13 @@ test('a name alone that names no component says what it is closest to', () => {
   assertEquals(
     said('on'), // one edit is half a two-letter word: no slip of .seat.row
     'unknown prop: .on — no component is named on, ' +
-      'and none has a property of that name',
+      'and none has a property of that name; the nearest declared: ' +
+      '.seat.row, .seat, .venue',
   )
   assertEquals(
     said('sandwich'),
     'unknown prop: .sandwich — no component is named sandwich, and none has ' +
-      'a property of that name',
+      'a property of that name; the nearest declared: .seat.booking, ' +
+      '.seat.row, .seat',
   )
 })

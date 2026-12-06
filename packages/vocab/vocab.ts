@@ -882,9 +882,14 @@ let example = (names: string[], props: (comp: string) => string[]) => {
  *   'unknown prop: .recipy (closest declared: .recipe)',
  * )
  * assertEquals(
- *   unknownName('sandwich', ['recipe']),
+ *   unknownName('sandwich', []),
  *   'unknown prop: .sandwich — no component is named sandwich, and none has ' +
  *     'a property of that name',
+ * )
+ * assertEquals(
+ *   unknownName('turn_part', ['recipe', 'part_of'], (c) => c == 'recipe' ? ['title'] : []),
+ *   'unknown prop: .turn_part — no component is named turn_part, and none ' +
+ *     'has a property of that name; the nearest declared: .part_of, .recipe, .recipe.title',
  * )
  * assertStringIncludes(unknownName('$was', []), '.updated.at and .created.at')
  * assertStringIncludes(unknownName('timing', []), "graph_query's timing: true")
@@ -921,22 +926,33 @@ export let unknownName = (
   // A slip of a component's name, else of a property's, said with its
   // component.
   let near = nearest(word, names).map((n) => `.${n}`)
-  if (!near.length) {
-    let homes = new Map<string, string[]>()
-    for (let comp of names) {
-      for (let prop of props(comp)) {
-        if (!homes.has(prop)) homes.set(prop, [])
-        homes.get(prop)!.push(comp)
-      }
+  let homes = new Map<string, string[]>()
+  for (let comp of names) {
+    for (let prop of props(comp)) {
+      if (!homes.has(prop)) homes.set(prop, [])
+      homes.get(prop)!.push(comp)
     }
+  }
+  let path = (n: string) =>
+    names.includes(n) ? `.${n}` : `.${homes.get(n)![0]}.${n}`
+  if (!near.length) {
     near = nearest(word, [...homes.keys()]).flatMap((prop) =>
       homes.get(prop)!.map((comp) => `.${comp}.${prop}`)
     ).slice(0, 3)
   }
-  return near.length
-    ? `${said} (closest declared: ${near.join(', ')})`
-    : `${said} — no component is named ${word}, and none has a property of ` +
-      `that name`
+  if (near.length) return `${said} (closest declared: ${near.join(', ')})`
+  // No slip: the declared names nearest it all the same, those sharing a
+  // word of its snake_case name first.
+  let pool = [...new Set([...names, ...homes.keys()])]
+  let words = word.toLowerCase().split('_').filter((w) => w.length >= 3)
+  let shares = (n: string) => n.split('_').some((w) => words.includes(w))
+  let closest = nearest(word, pool, pool.length, { fallback: true })
+    .toSorted((a, b) => Number(shares(b)) - Number(shares(a)))
+    .slice(0, 3).map(path)
+  return `${said} — no component is named ${word}, and none has a property ` +
+    `of that name${
+      closest.length ? `; the nearest declared: ${closest.join(', ')}` : ''
+    }`
 }
 
 /**

@@ -8025,7 +8025,7 @@ export class Store extends Durable {
       ...(said.message == null ? {} : {
         message: taught
           ? message.replace(
-            / — no component is named \w+, and none has a property of that name$/,
+            / — no component is named \w+, and none has a property of that name.*$/s,
             '',
           ) +
             teach(this.#bind, own, this.#released())

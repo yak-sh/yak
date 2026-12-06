@@ -40,7 +40,7 @@ export let ELSEWHERE: Record<string, string> = {
  * )
  * assertEquals(
  *   inAppWords('.note is a property, not a component — name it .wake.note', ['item'], props),
- *   'unknown prop: .note — no component is named note, and none has a property of that name',
+ *   'unknown prop: .note — no component is named note, and none has a property of that name; the nearest declared: .item',
  * )
  * assertEquals(
  *   inAppWords('unknown prop: ._tx', ['recipe'], props).startsWith('unknown prop: ._tx — an app'),
