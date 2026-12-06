@@ -948,7 +948,8 @@ export let renewing =
           (e as { partial?: boolean }).partial
         ) throw e
         ctx.dir = ctx.reopen()
-        reach.splice(0, reach.length, ...await again())
+        let now = await elapsed('renew_wait', again, 'reach')
+        reach.splice(0, reach.length, ...now)
       }
     }
   }

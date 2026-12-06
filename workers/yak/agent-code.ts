@@ -34,7 +34,7 @@ import { opened, operatorIn, operatorOf, ran } from './repl.ts'
 import type { Answer, Called, Timed } from '@yaks/code-mode'
 import { clock } from './timing.ts'
 import { sharing } from './lib/shared.ts'
-import { wrote } from './lib/hops.ts'
+import { ambient, wrote } from './lib/hops.ts'
 import { META_STORE } from './directory.ts'
 import { url } from '@yaks/platform/host'
 import { type Env, hasScriptBrowser } from './env.ts'
@@ -51,8 +51,9 @@ let puppeteer = (env: Env) =>
   })
 // Whether a script here may launch a browser.
 let browsing = (env: Env) => !!env.LOADER && hasScriptBrowser(env)
-// Both agent doors offer short executions over the connector's tools. Each
-// nested call reads the caller's reach anew, including apps just deployed.
+// Both agent doors offer short executions over the connector's tools. Nested
+// calls read the caller's reach, and read it anew once the request writes to
+// the directory, so an app just made or deployed is in it.
 // A host that narrows a turn once it heard words it cannot vouch for says
 // which nested answers brought them (`hears`), by its direct calls' rule,
 // and a host that confirms some calls first keeps them out of scripts
@@ -96,6 +97,26 @@ export let coded = <T extends Options>(
     })
   let unavailable = () => {
     throw refuse('unavailable', 'code mode is unavailable on this kernel')
+  }
+  // The request the caller read the reach `opts` is built over, and where it
+  // stood then in its directory writes (`current`).
+  let asking = ambient(), read = wrote(META_STORE)
+  let held: ReturnType<typeof admitting> | undefined
+  // A script's runner over `graph`, its tools those `over` lists.
+  let admitting = (now: Ctx, over: Options, graph: Graph) => {
+    let catalog = registry([{
+      name: 'yaks',
+      tools: [...appTools(listing(over)), ...resultTools(now, local)],
+    }, { name: 'mcp', tools: remoteTools }])
+    let apps = runner(ledger(graph, opts.calls), {
+      tools: catalog,
+      host: graph,
+      report: opts.report,
+      refused: opts.refused,
+    })
+    return {
+      admit: (call: Bundle) => ownRunner()?.admit(call) ?? apps.admit(call),
+    }
   }
   let offered = async (args: Args, call: string, timed?: Timed) => {
     apart(args)
@@ -153,34 +174,28 @@ export let coded = <T extends Options>(
           }
         },
         current: async (fileApp) => {
+          let drafting = files.draft == 'new' && fileApp &&
+            fileApp == files.app
+          // The caller's own reach while the request has written nothing to
+          // the directory since the caller read it: reading it again cost a
+          // script 2 s before its first call (bug bdf40021).
+          if (
+            !drafting && read != null && ambient() == asking &&
+            wrote(META_STORE) == read
+          ) {
+            return held ??= admitting(ctx, opts, opts.graph)
+          }
           let now = {
             ...ctx,
             dir: ctx.reopen?.(true) ?? ctx.dir,
-            ...(files.draft == 'new' && fileApp && fileApp == files.app
-              ? { fileDraftCall: call }
-              : {}),
+            ...drafting ? { fileDraftCall: call } : {},
           }
           let reach = await inReach(now)
           let graph = await reaching(now, reach)
           let current = Array.isArray(opts.core)
             ? connected(now, reach, graph)
             : { graph, search: searching(now, reach) }
-          let catalog = registry([{
-            name: 'yaks',
-            tools: [
-              ...appTools(listing({ ...opts, ...current })),
-              ...resultTools(now, local),
-            ],
-          }, { name: 'mcp', tools: remoteTools }])
-          let apps = runner(ledger(graph, opts.calls), {
-            tools: catalog,
-            host: graph,
-            report: opts.report,
-            refused: opts.refused,
-          })
-          return {
-            admit: (call) => ownRunner()?.admit(call) ?? apps.admit(call),
-          }
+          return admitting(now, { ...opts, ...current }, graph)
         },
         // The reach changes only with a directory write (an app made, a
         // grant, a release): writes to an app's own store leave it standing.
