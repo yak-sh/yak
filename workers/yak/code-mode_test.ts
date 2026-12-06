@@ -284,6 +284,41 @@ test('a script that names browser launches on the lent binding, and its browsers
   delete state.closedBrowsers
 })
 
+test("a script's pages each open in a window of their own, so none is a background tab", async () => {
+  // A puppeteer whose browser makes its pages the way @cloudflare/puppeteer
+  // does, through _createPageInContext, and answers with what DevTools sent.
+  let puppeteer = `export default { launch: async () => {
+    let sent = []
+    let b = {
+      newPage() { return this._createPageInContext() },
+      async createBrowserContext() { return { newPage: () => b._createPageInContext('c1') } },
+      target: () => ({ createCDPSession: async () => ({
+        send: async (method, params) => (sent.push([method, params]), { targetId: 't' + sent.length }),
+      }) }),
+      waitForTarget: async (match) => ({ page: async () => match({ _targetId: 't' + sent.length }) && sent }),
+      close: async () => {},
+    }
+    return b
+  } }`
+  let out = await execute(
+    'let b = await browser.launch(); await b.newPage(); return await (await b.createBrowserContext()).newPage()',
+    one.catalog,
+    one.run,
+    one.asked,
+    evaluating({ BROWSER: {} }),
+    strip,
+    { browser: () => Promise.resolve(puppeteer) },
+  )
+  equal(out.value, [
+    ['Target.createTarget', { url: 'about:blank', newWindow: true }],
+    ['Target.createTarget', {
+      url: 'about:blank',
+      newWindow: true,
+      browserContextId: 'c1',
+    }],
+  ])
+})
+
 test('a REPL carries top-level values, declarations and its storage from cell to cell', async () => {
   let cells = repl()
   let cell = (script: string) =>

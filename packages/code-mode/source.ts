@@ -134,6 +134,16 @@ ${
           // message, and a script awaiting the page sends none.
           let opened = await puppeteer.launch(this.env.BROWSER, {...options, keep_alive: Math.max(options?.keep_alive ?? 0, ${wallMs})});
           launched.push(opened);
+          // Chrome draws only a window's front tab: a page behind another
+          // gets no frames, so a tap or animation frame on it waits until
+          // the run ends. Every page the script opens, in any context, is
+          // made here, and each gets a window of its own.
+          let windows;
+          opened._createPageInContext = async (browserContextId) => {
+            windows ??= opened.target().createCDPSession();
+            let {targetId} = await (await windows).send('Target.createTarget', {url: 'about:blank', newWindow: true, browserContextId: browserContextId || undefined});
+            return (await opened.waitForTarget((t) => t._targetId === targetId)).page();
+          };
           return opened;
         }}`
       : 'undefined'
