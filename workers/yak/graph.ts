@@ -646,8 +646,8 @@ type Uses = Record<string, string>
 // A directory request held this long is a stall worth saying (`#slow`), and
 // one said stands for those behind it for as long again and more. One that
 // only arrived late is the directory's when the directory took nothing else
-// on for this long before it, and one piece of work it ran meanwhile read
-// BUSY rows: otherwise the time was the caller's, or the network's. The
+// on for this long before it, and one piece of work read BUSY rows in that
+// quiet: otherwise the time was the caller's, or the network's. The
 // directory reads about 75 rows a millisecond (a page's 1,728 rows took 23 ms
 // from the gateway), so the light requests of an ordinary second sum to BUSY
 // and hold nobody for that second.
@@ -1208,7 +1208,9 @@ export class Store extends Durable {
     if (rowsRead != null) hop('rows', rowsRead)
     if (rowsRead != null && shape) heavy(rowsRead, shape)
     let doing = this.#doing.getStore()
-    if (doing && rowsRead) this.#lately.read(doing, rowsRead, shape)
+    if (doing && rowsRead) {
+      this.#lately.read(doing, rowsRead, this.#now(), shape)
+    }
     if (rowsWritten != null) hop('rowsWritten', rowsWritten)
     let counted = this.#traceRows.getStore()
     if (counted) {
@@ -6123,7 +6125,9 @@ export class Store extends Durable {
   // which only the work itself can name, since the object's clock stands
   // still while it computes. It is this object's stall only when the object
   // took nothing else on for a second of that wait (`quiet`), as a busy
-  // object cannot, and one piece of work it ran meanwhile read BUSY rows.
+  // object cannot, and one piece of work read BUSY rows in that quiet. An
+  // idle object takes nothing on either, and a piece of work that awaited
+  // across the quiet, like an alarm firing wakes, read its rows outside it.
   // Otherwise the time was spent before the request reached this object: a
   // caller's clock stands still too, so its send stamp is as late as the
   // compute it did before sending. Live, stores' and Builders' requests
@@ -6157,7 +6161,8 @@ export class Store extends Durable {
         doing,
       )
       let quiet = this.#lately.quiet(received - arrived, received, doing)
-      if (held < SLOW && (quiet < SLOW || ran.heaviest < BUSY)) return
+      let busy = this.#lately.busiest(received - quiet, received, doing)
+      if (held < SLOW && (quiet < SLOW || busy < BUSY)) return
       this.#slowSaid = now
       this.#slowFence = fence
       let blockers = waits?.longest()
@@ -6167,6 +6172,7 @@ export class Store extends Durable {
           request: `directory ${request.method} ${path}`,
           arrived_ms: String(arrived),
           quiet_ms: String(quiet),
+          quiet_rows: String(busy),
           held_ms: String(held),
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
           fence_blockers: blockers?.length

@@ -7,7 +7,9 @@
 // the rows it read, which is what its compute cost when the clock could not
 // say, with the statement that read the most. A piece of work keeps counting
 // the rows of what it set off after it answered, such as the live pages a
-// write moved.
+// write moved. Each read is noted at the clock's time too, since a piece of
+// work that waited out a window, its rows read before it or after, held no
+// one in it: only what was read in the window was computed there.
 
 /** One piece of work an object ran. `rows` grows while what it set off runs;
  * `most` is the most one statement of it read, and `shape` that statement.
@@ -27,8 +29,10 @@ export type Ran = {
  * between them, and the most rows one of them read (`heaviest`). */
 export type During = { named: string[]; rows: number; heaviest: number }
 
-/** How many pieces of work an object remembers. */
+/** How many pieces of work an object remembers, and how many clock ticks
+ * of their reads. */
 let KEEP = 128
+let TICKS = 1024
 
 /** How many a report names, and how much of a statement's shape. */
 let NAMED = 5
@@ -39,20 +43,23 @@ export let HEAVY = 512
 
 /**
  * An object's recent work: `begin` notes one and answers it, to count rows
- * on (`read`) and to `end`; `during` says what overlapped a window, heaviest
- * first; `quiet` says how long before `to`, and since `from`, the object
- * began nothing else. A request that waited behind the object's own work
- * waited that long, since a busy object takes nothing new on; one that
- * arrived late while the object kept taking others on was late on its way.
+ * on (`read`, at the clock's time) and to `end`; `during` says what
+ * overlapped a window, heaviest first; `quiet` says how long before `to`, and
+ * since `from`, the object began nothing else; `busiest` says the most rows
+ * one piece of work read in a window. A request that waited behind the
+ * object's own work waited that long, since a busy object takes nothing new
+ * on; one that arrived late while the object kept taking others on was late
+ * on its way. A quiet object is busy only if it read in the quiet: one that
+ * read nothing then was idle, and a request it took late was late on its way.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * let work = held()
  * let page = work.begin('GET /query', 0)
- * work.read(page, 4000, () => 'select apps')
+ * work.read(page, 4000, 0, () => 'select apps')
  * work.end(page, 30)
  * let write = work.begin('POST /apply', 10)
- * work.read(write, 300)
+ * work.read(write, 300, 10)
  * work.end(write, 20)
  * work.end(work.begin('ws subscribe', 50), 60)
  * assertEquals(work.during(5, 40), {
@@ -69,10 +76,18 @@ export let HEAVY = 512
  * // The object took a request on at 1400, so it was not what held this one.
  * work.end(work.begin('GET /reads', 1400), 1410)
  * assertEquals(work.quiet(0, 1500, late), 100)
+ * // The page read its rows at 0, before a quiet from 50, in which nothing
+ * // read: the object was idle then. One that read in the quiet was busy.
+ * assertEquals(work.busiest(50, 1400), 0)
+ * work.read(page, 9000, 60)
+ * assertEquals(work.busiest(50, 1400), 9000)
  * ```
  */
 export let held = (keep = KEEP) => {
   let ran: Ran[] = []
+  // Rows read by clock tick: the clock stands still while the object
+  // computes, so one piece of work's reads in one stretch are one tick.
+  let ticks: { one: Ran; at: number; rows: number }[] = []
   return {
     begin: (what: string, at: number): Ran => {
       let one = { what, at, rows: 0 }
@@ -80,8 +95,11 @@ export let held = (keep = KEEP) => {
       if (ran.length > keep) ran.shift()
       return one
     },
-    read: (one: Ran, rows: number, shape?: () => string) => {
+    read: (one: Ran, rows: number, at: number, shape?: () => string) => {
       one.rows += rows
+      let last = ticks.at(-1)
+      if (last?.one == one && last.at == at) last.rows += rows
+      else if (ticks.push({ one, at, rows }) > TICKS) ticks.shift()
       if (shape && rows >= HEAVY && rows > (one.most ?? 0)) {
         one.most = rows
         one.shape = shape().slice(0, SHAPE)
@@ -93,6 +111,14 @@ export let held = (keep = KEEP) => {
         (last, r) => r != except && r.at < to && r.at > last ? r.at : last,
         from,
       ),
+    busiest: (from: number, to: number, except?: Ran): number => {
+      let read = new Map<Ran, number>()
+      for (let t of ticks) {
+        if (t.one == except || t.at < from || t.at > to) continue
+        read.set(t.one, (read.get(t.one) ?? 0) + t.rows)
+      }
+      return Math.max(0, ...read.values())
+    },
     during: (from: number, to: number, except?: Ran): During => {
       let over = ran
         .filter((r) => r != except && r.at <= to && (r.end ?? to) >= from)
