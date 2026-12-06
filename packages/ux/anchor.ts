@@ -21,7 +21,16 @@ export type ViewportState = { anchor?: Anchor; follow: boolean }
 
 /** An item as it is laid out: where it starts, measured from the view's
  * start (or any origin, the same for every box), and how tall it is. */
-export type Box = { id: string; top: number; height: number }
+export type Box = { top: number; height: number }
+
+/** A list as it is laid out, each item measured only when asked: the ids of
+ * its items in order, and the box of the item at an index, none for one not
+ * laid out (hidden, or in a closed fold). Its items stand one under the
+ * other, so a long list is searched by halving, reading a few boxes. */
+export type Laid = {
+  ids: readonly string[]
+  box: (index: number) => Box | undefined
+}
 
 /** The anchor once the list's ids went from `was` to `now`: kept while its
  * item stays, else at the start of the nearest item after it that stayed,
@@ -41,25 +50,42 @@ export let rekey = (
   return { id: after ?? before ?? now[0], offset: 0 }
 }
 
-/** The anchor of a view that begins at `top`: the first item that reaches
- * below it, and how far into that item it begins. */
+/** The anchor of a view that begins at `top`: the first item laid out that
+ * reaches below it (else the last laid out), and how far into that item it
+ * begins. */
 export let anchorAt = (
-  boxes: readonly Box[],
+  { ids, box }: Laid,
   top = 0,
 ): Anchor | undefined => {
-  let box = boxes.find((b) => b.top + b.height > top) ?? boxes.at(-1)
-  return box && { id: box.id, offset: top - box.top }
+  let anchor = (at: number, b: Box) => ({ id: ids[at], offset: top - b.top })
+  // The first laid out item reaching below `top` is in [lo, hi), or is
+  // `first`, or there is none.
+  let lo = 0, hi = ids.length, first: [number, Box] | undefined
+  while (lo < hi) {
+    let mid = (lo + hi) >> 1
+    let at = mid, b = box(at)
+    while (!b && at + 1 < hi) b = box(++at)
+    if (!b) hi = mid
+    else if (b.top + b.height > top) [hi, first] = [mid, [at, b]]
+    else lo = at + 1
+  }
+  if (first) return anchor(...first)
+  for (let at = ids.length - 1; at >= 0; at--) {
+    let b = box(at)
+    if (b) return anchor(at, b)
+  }
 }
 
-/** Where a view anchored at `anchor` begins, laid out as `boxes`, or
- * undefined when its item is not among them: as far past its item's start
- * as it was. */
+/** Where a view anchored at `anchor` begins, laid out as `laid`, or
+ * undefined when its item is not among them or not laid out: as far past
+ * its item's start as it was. */
 export let topOf = (
   anchor: Anchor,
-  boxes: readonly Box[],
+  { ids, box }: Laid,
 ): number | undefined => {
-  let box = boxes.find((b) => b.id == anchor.id)
-  return box && box.top + anchor.offset
+  let at = ids.indexOf(anchor.id)
+  let b = at < 0 ? undefined : box(at)
+  return b && b.top + anchor.offset
 }
 
 /** The item and offset `by` past `at`, among `count` items of `size(index)`

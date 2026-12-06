@@ -11,6 +11,15 @@
 .Transcript_Lines > * {
   min-width: 0;
 }
+/* A line off screen is neither laid out nor painted, so a long conversation
+   costs what is in view: opening a fold restyles and paints the lines shown,
+   not all of them. Each keeps the height it last had, guessed until first
+   seen. Painting stays inside the line, so one whose ⋯ shows in the gap
+   under it (pointed at, focused, its menu open) is drawn whole. */
+.Transcript_Lines > :not(:hover, :focus-within, :has(.Transcript_Meta-actions [aria-expanded='true'])) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 4rem;
+}
 .Transcript_Bubble {
   width: fit-content;
   max-width: 85%;

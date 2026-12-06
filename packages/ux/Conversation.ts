@@ -214,10 +214,18 @@ let addressed = (el: HTMLElement) => {
 
 // The lines a reader is held at: those drawn in its list, not the rows a
 // grouped line holds of its own.
-let rowsOf = (el: HTMLElement): Element[] =>
-  [...el.querySelectorAll('.Transcript_Lines [id^="row-"]')].filter((row) =>
-    !row.parentElement?.closest('[id^="row-"]')
+// The rows under `at` that no other row holds: its children that are rows,
+// and those a wrapper between holds (a fold of messages about other things).
+let rowsIn = (at: Element): Element[] =>
+  [...at.children].flatMap((c) => c.id.startsWith('row-') ? [c] : rowsIn(c))
+// The conversation's own rows, read down from its list of lines: a long
+// conversation is not searched node by node for them on every change.
+let rowsOf = (el: HTMLElement): Element[] => {
+  let list = [...el.children].find((c) =>
+    c.classList.contains('Transcript_Lines')
   )
+  return list ? rowsIn(list) : []
+}
 
 export let transcriptRow = (
   line: Line,
@@ -433,19 +441,24 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
   }
   let newest = (slide = false) => at.current.list?.newest(slide)
   // A line kept as the server drew it holds folds and marks no state drew:
-  // each is opened or closed as the page holds it.
+  // each is opened or closed as the page holds it. Only those lines are
+  // searched, not every fold the conversation drew.
   useLayoutEffect(() => {
     let el = root.current
     if (!el || !state) return
-    for (let fold of el.querySelectorAll('[data-disclosure]')) {
-      if (!fromServer(fold)) continue
-      let open = isOpen(state(fold.getAttribute('data-disclosure')!))
-      if (open != fold.hasAttribute('open')) fold.toggleAttribute('open', open)
-    }
-    for (let mark of el.querySelectorAll('[data-disclosure-mark]')) {
-      if (!fromServer(mark)) continue
-      let open = isOpen(state(mark.getAttribute('data-disclosure-mark')!))
-      mark.setAttribute('aria-expanded', String(open))
+    for (let id of kept) {
+      let row = el.ownerDocument.getElementById(id)
+      if (!row || !el.contains(row)) continue
+      for (let fold of row.querySelectorAll('[data-disclosure]')) {
+        let open = isOpen(state(fold.getAttribute('data-disclosure')!))
+        if (open != fold.hasAttribute('open')) {
+          fold.toggleAttribute('open', open)
+        }
+      }
+      for (let mark of row.querySelectorAll('[data-disclosure-mark]')) {
+        let open = isOpen(state(mark.getAttribute('data-disclosure-mark')!))
+        mark.setAttribute('aria-expanded', String(open))
+      }
     }
   })
   // Earlier lines are put above where the reader is, who stays there

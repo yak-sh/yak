@@ -1,22 +1,34 @@
 import { equal, test } from '@yaks/testing'
-import { anchorAt, type Box, follows, rekey, topOf, walk } from './anchor.ts'
+import {
+  anchorAt,
+  type Box,
+  follows,
+  type Laid,
+  rekey,
+  topOf,
+  walk,
+} from './anchor.ts'
 
-// Items of the given heights, stacked from `top`.
-let laid = (top: number, ...items: [string, number][]): Box[] =>
-  items.map(([id, height]) => {
-    let box = { id, top, height }
+// Items of the given heights, stacked from `top`; one of no height is not
+// laid out. Each box read is counted in `read`.
+let laid = (
+  top: number,
+  ...items: [string, number][]
+): Laid & { read: number[] } => {
+  let boxes: (Box | undefined)[] = items.map(([, height]) => {
+    let box = height ? { top, height } : undefined
     top += height
     return box
   })
+  let read: number[] = []
+  let box = (at: number) => (read.push(at), boxes[at])
+  return { ids: items.map(([id]) => id), box, read }
+}
 
 // Where the view begins once the list is laid out again, for a reader who
 // stood `top` into the list as it was.
-let after = (was: Box[], top: number, now: Box[]) => {
-  let anchor = rekey(
-    anchorAt(was, top),
-    was.map((b) => b.id),
-    now.map((b) => b.id),
-  )!
+let after = (was: Laid, top: number, now: Laid) => {
+  let anchor = rekey(anchorAt(was, top), was.ids, now.ids)!
   return { anchor, top: topOf(anchor, now) }
 }
 
@@ -64,7 +76,26 @@ test('a removed item hands the reader to the next that stayed', () => {
 test('a view above the first item keeps the gap', () => {
   equal(anchorAt(laid(40, ['a', 10]), 0), { id: 'a', offset: -40 })
   equal(topOf({ id: 'a', offset: -40 }, laid(400, ['a', 10])), 360)
-  equal(anchorAt([], 0), undefined)
+  equal(anchorAt(laid(0), 0), undefined)
+})
+
+test('a long list is anchored reading a few of its items', () => {
+  let many = laid(
+    0,
+    ...Array.from({ length: 1000 }, (_, i): [string, number] => [`r${i}`, 50]),
+  )
+  equal(anchorAt(many, 30_020), { id: 'r600', offset: 20 })
+  equal(many.read.length <= 11, true)
+  equal(anchorAt(many, 90_000), { id: 'r999', offset: 40_050 })
+})
+
+test('an item not laid out is passed over', () => {
+  let folded = laid(0, ['a', 100], ['b', 0], ['c', 0], ['d', 50], ['e', 0])
+  equal(anchorAt(folded, 120), { id: 'd', offset: 20 })
+  equal(anchorAt(folded, 20), { id: 'a', offset: 20 })
+  equal(anchorAt(folded, 500), { id: 'd', offset: 400 })
+  equal(topOf({ id: 'b', offset: 0 }, folded), undefined)
+  equal(anchorAt(laid(0, ['a', 0], ['b', 0]), 0), undefined)
 })
 
 test('a walk crosses items and stops at either end', () => {

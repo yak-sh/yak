@@ -32,8 +32,8 @@
 
 import {
   anchorAt,
-  type Box,
   follows,
+  type Laid,
   rekey,
   topOf,
   type ViewportState,
@@ -114,7 +114,7 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
   let win = doc.defaultView
   let page = pane == (doc.scrollingElement ?? doc.documentElement)
   let state: ViewportState = { follow: o.follow ?? true }
-  let ids: string[] = []
+  let ids: readonly string[] = []
   let y = pane.scrollTop
   // Sliding to the edge: the end it slides to moves as the list grows.
   let sliding = false
@@ -130,17 +130,23 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     (start
       ? pane.scrollTop <= 2
       : pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2)
-  // Each item where it is, measured from the top of what the pane shows.
-  let laid = (): Box[] => {
+  // The items, each measured from the top of what the pane shows when it is
+  // asked for: a long list is read a few rows a hold, not all of them. One
+  // with no size at all is not laid out.
+  let laid = (): Laid => {
     let top = page ? 0 : pane.getBoundingClientRect().top + pane.clientTop
-    let boxes: Box[] = []
+    let rows: Element[] = [], ids: string[] = []
     for (let el of o.rows()) {
       let id = key(el)
       if (!id) continue
-      let r = el.getBoundingClientRect()
-      boxes.push({ id, top: r.top - top, height: r.height })
+      rows.push(el)
+      ids.push(id)
     }
-    return boxes
+    let box = (at: number) => {
+      let r = rows[at].getBoundingClientRect()
+      if (r.width || r.height) return { top: r.top - top, height: r.height }
+    }
+    return { ids, box }
   }
   let see = (now: boolean) => {
     if (now == unseen) return
@@ -151,7 +157,7 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
   // was away from it, past the last of the ids they knew, may be unseen. One
   // new among those they knew (items regrouped as earlier ones loaded) came
   // at no edge.
-  let known = (now: string[]) => {
+  let known = (now: readonly string[]) => {
     let was = new Set(ids)
     let had = (id: string) => was.has(id)
     let last = start ? now.findIndex(had) : now.findLastIndex(had)
@@ -176,9 +182,9 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     o.onFollow?.(now)
   }
   let read = () => {
-    let boxes = laid()
-    state.anchor = anchorAt(boxes)
-    known(boxes.map((b) => b.id))
+    let now = laid()
+    state.anchor = anchorAt(now)
+    known(now.ids)
     y = pane.scrollTop
   }
   let toEdge = (slide: boolean) => {
@@ -209,11 +215,10 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
       return
     }
     if (!state.anchor) return read()
-    let boxes = laid()
-    let now = boxes.map((b) => b.id)
-    state.anchor = rekey(state.anchor, ids, now)
-    known(now)
-    let by = state.anchor && topOf(state.anchor, boxes)
+    let now = laid()
+    state.anchor = rekey(state.anchor, ids, now.ids)
+    known(now.ids)
+    let by = state.anchor && topOf(state.anchor, now)
     if (by && Math.abs(by) >= 1) pane.scrollTop += by
     y = pane.scrollTop
     // Nothing left past the view: they are at the edge, and follow it.
