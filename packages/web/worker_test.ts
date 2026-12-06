@@ -18,12 +18,16 @@ let key = (r: RequestInfo | URL) =>
 
 // A site's worker over caches held in memory, and a network that answers
 // each address with what `site` says of it now: a page, or an answer of its
-// own. `more` is what else the site keeps by.
+// own. `more` is what else the site keeps by; `waits` holds the caches'
+// opens, writes and reads until each promise it gives settles.
 let worker = (
   files = 2,
   more: Partial<Keeping> = {},
-  beforePut?: (name: string) => Promise<void>,
-  beforeMatch?: () => Promise<void>,
+  waits: {
+    open?: () => Promise<void>
+    put?: (name: string) => Promise<void>
+    match?: () => Promise<void>
+  } = {},
 ) => {
   let stores = new Map<string, Map<string, Response>>()
   let cache = (name: string): Cache => {
@@ -31,11 +35,11 @@ let worker = (
     stores.set(name, held)
     return {
       match: async (r: RequestInfo | URL) => {
-        if (beforeMatch) await beforeMatch()
+        await waits.match?.()
         return held.get(key(r))?.clone()
       },
       put: async (r: RequestInfo | URL, res: Response) => {
-        if (beforePut) await beforePut(name)
+        await waits.put?.(name)
         held.set(key(r), new Response(await res.arrayBuffer(), res))
       },
       delete: (r: RequestInfo | URL) => Promise.resolve(held.delete(key(r))),
@@ -44,7 +48,10 @@ let worker = (
     } as unknown as Cache
   }
   let caches = {
-    open: (name: string) => Promise.resolve(cache(name)),
+    open: async (name: string) => {
+      await waits.open?.()
+      return cache(name)
+    },
     delete: (name: string) => Promise.resolve(stores.delete(name)),
   } as unknown as CacheStorage
   let site = new Map<
@@ -429,9 +436,11 @@ test('a file named by its bytes is answered from what was kept, the newest few o
 test('a cold stylesheet starts streaming while its cache write is pending', async () => {
   let writing = Promise.withResolvers<void>()
   let release = Promise.withResolvers<void>()
-  let w = worker(2, {}, () => {
-    writing.resolve()
-    return release.promise
+  let w = worker(2, {}, {
+    put: () => {
+      writing.resolve()
+      return release.promise
+    },
   })
   let path = '/_yak/pages.css'
   w.site.set(path, 'body{color:red}')
@@ -449,15 +458,31 @@ test('a cold stylesheet starts streaming while its cache write is pending', asyn
   assertEquals(await w.ask(path), 'body{color:red}')
 })
 
+test('a file the browser reads before the kept files open is still kept', async () => {
+  let told: string[] = []
+  let opening = Promise.withResolvers<void>()
+  let w = worker(2, { broke: '/broke', fileWait: 5 }, {
+    open: () => opening.promise,
+  })
+  w.site.set('/broke', (_r, init) => {
+    told.push(JSON.parse(String(init?.body)).message)
+    return Promise.resolve(new Response(null, { status: 204 }))
+  })
+  w.site.set('/_yak/talk.js', 'talk')
+  assertEquals(await (await w.respond('/_yak/talk.js')!).text(), 'talk')
+  opening.resolve()
+  await w.settled()
+  equal(told, ["The worker's kept files were too slow: no answer in 5 ms"])
+  w.site.clear()
+  assertEquals(await w.ask('/_yak/talk.js'), 'talk')
+})
+
 test('a file the kept files hold back comes from the network, and the stall is told', async () => {
   let told: string[] = []
   let stall = Promise.withResolvers<void>()
-  let w = worker(
-    2,
-    { broke: '/broke', fileWait: 5 },
-    undefined,
-    () => stall.promise,
-  )
+  let w = worker(2, { broke: '/broke', fileWait: 5 }, {
+    match: () => stall.promise,
+  })
   w.site.set('/broke', (_r, init) => {
     told.push(JSON.parse(String(init?.body)).message)
     return Promise.resolve(new Response(null, { status: 204 }))

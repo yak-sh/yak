@@ -673,9 +673,12 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     }
     let got = await scope.fetch(req)
     if (whole(got)) {
-      let saved = files.then((files) => files.put(req, got.clone()))
       // Cache Storage consumes the whole body. Let the browser read its
-      // branch of the stream while the worker keeps the other one.
+      // branch of the stream while the worker keeps the other one, split
+      // now: once `got` is answered the browser reads it, and a response
+      // being read cannot be cloned.
+      let copy = got.clone()
+      let saved = files.then((files) => files.put(req, copy))
       if (event) {
         event.waitUntil(
           saved.catch((error) =>
