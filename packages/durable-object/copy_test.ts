@@ -198,3 +198,30 @@ test('one table of the plan is had alone, and nothing the plan leaves out', () =
   equal(planFor(from, 'text_fts'), null)
   equal(planFor(from, 'nothing'), null)
 })
+
+test('a page draws from its store only the rows that fit its bytes', () => {
+  let storage = durable(), drawn = 0, exec = storage.sql.exec
+  storage.sql.exec = (query, ...bindings) => {
+    let cursor = exec(query, ...bindings)
+    drawn = Math.max(drawn, JSON.stringify(cursor.toArray()).length)
+    return cursor
+  }
+  let d = driver(storage)
+  ddl(d, 'create table big (body)')
+  d.query({
+    t: 'insert',
+    into: 'big',
+    cols: ['body'],
+    rows: Array.from({ length: 40 }, () => [val('x'.repeat(10_000))]),
+  })
+  let t = planFor(d, 'big')!, after = first(t), pages: number[] = []
+  drawn = 0
+  while (true) {
+    let next = page(d, t, after, raised(), 2000, 25_000)
+    pages.push(next.rows.length)
+    if (next.ended) break
+    after = next.last
+  }
+  equal(pages, Array(13).fill(3).concat([1]))
+  equal(drawn < 4 * 10_100, true)
+})

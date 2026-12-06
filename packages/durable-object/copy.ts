@@ -22,6 +22,8 @@ import {
   fn,
   gt,
   le,
+  lit,
+  op,
   queryPhysical,
   select,
   table,
@@ -193,7 +195,12 @@ export let page = (
   bytes = 256 * 1024,
   until?: Cursor,
 ): { rows: Cell[][]; last: Cursor; held: Copied; ended: boolean } => {
-  let read = ranged(driver, t, after, until ?? null, limit)
+  let weights = weighed(driver, t, after, until ?? null, limit)
+  let fit = 0, weight = 0
+  while (fit < weights.length && weight <= bytes) {
+    weight += weights[fit++].weight
+  }
+  let read = fit ? ranged(driver, t, after, weights[fit - 1].at, fit) : []
   let rows: Cell[][] = [], size = 0, { rows: n, digest } = held
   for (let row of read) {
     rows.push(row)
@@ -206,10 +213,41 @@ export let page = (
     rows,
     last: rows.length ? rows[rows.length - 1][0] as Cursor : null,
     held: { rows: n, digest },
-    ended: rows.length == read.length &&
-      (read.length < limit || (until != null && rows.at(-1)?.[0] == until)),
+    ended: rows.length == weights.length &&
+      (weights.length < limit || (until != null && rows.at(-1)?.[0] == until)),
   }
 }
+
+// The next rows' keys and what each weighs, its columns' lengths, read
+// without the rows themselves: a page draws only the rows that fit its bytes,
+// so rows that are large together never reach memory at once. Drawn whole,
+// 2,000 rows of an Operator's store were more than its object could hold.
+let weighed = (
+  driver: Driver,
+  t: Plan['tables'][number],
+  after: Cursor,
+  last: Cursor,
+  limit: number,
+) =>
+  queryPhysical(
+    driver,
+    select({
+      cols: [
+        as(col(t.key ?? ROWID), 'at'),
+        as(
+          op(
+            '+',
+            ...t.cols.map((c) => fn('ifnull', fn('length', col(c)), lit(0))),
+          ),
+          'weight',
+        ),
+      ],
+      from: table(t.name),
+      where: between(t, after, last),
+      order: [col(t.key ?? ROWID)],
+      limit: val(limit),
+    }),
+  ).map((r) => ({ at: r.at as Cursor, weight: Number(r.weight) }))
 
 /** Each table's last rowid as it stands, 0 for an empty one, so a reader
  * can ask a long table in ranges at once. */
