@@ -1358,7 +1358,8 @@ let newest = (arrived: Bundle[], entries: Bundle[], session: string) => {
 
 // The person's words their conversation has not drawn yet: each request of
 // theirs since its lines begin that no other session or task took, and whose
-// line is not among those read, drawn after them as that line, under its id
+// line is not among those read nor before the newest of them, drawn after
+// them as that line, under its id
 // (`inputOf`). A page read while the Operator takes it in shows it, the line
 // put in its place replaces it, and one taken in between the two reads here
 // is still drawn. Those it has not answered (`waiting`) are the turn under
@@ -1398,6 +1399,19 @@ let arriving = async (
       !String(comp(r, 'doc')?.body ?? '').trim()
     )
   }).reverse()
+  // Words taken in before the newest line drawn are history, drawn or not:
+  // the lines drawn need not run back to `since` (an app's older exchanges,
+  // `withAppHistory`). One taken in after it came between the two reads.
+  let last = Math.max(...entries.map((b) => Number(comp(b, 'entry')?.seq)))
+  let taken = new Set(
+    (await store.g.get(requests.map((r) => inputOf(r.entity.eid)), ['entry']))
+      .flatMap((b) =>
+        b && !b.tombstone && Number(comp(b, 'entry')?.seq) < last
+          ? [b.entity.eid]
+          : []
+      ),
+  )
+  requests = requests.filter((r) => !taken.has(inputOf(r.entity.eid)))
   if (!requests.length) return NOTHING
   let answered = new Set(
     (await store.g.read(

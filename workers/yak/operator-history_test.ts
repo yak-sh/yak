@@ -6,6 +6,7 @@ import { conversationOf, type Reading } from './operator-host.ts'
 import { TAKE } from '@yaks/ux/conversation'
 import { attachmentRows } from '@yaks/blob/attachment'
 import { attachedOf } from './operator-files.ts'
+import { inputOf } from '@yaks/session/intake'
 
 let store = operatorMemory()
 let session = crypto.randomUUID()
@@ -92,4 +93,36 @@ test('loading the upload’s message draws its file there once, with its downloa
   equal(href, `?attachment=${request}&file=0`)
   equal(said, 'Read these people')
   equal(footer, null)
+})
+
+test('words taken in long ago are not drawn again as arriving, though their line is outside the lines drawn', async () => {
+  let [root, space, person, asked] = [0, 0, 0, 0].map(() => crypto.randomUUID())
+  let at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString()
+  await store.g.apply([
+    {
+      entity: { eid: root },
+      session: { id: root },
+      operator_session: { space, person, channel: 'chat' },
+    },
+    {
+      entity: { eid: asked },
+      operator_request: { space, person, channel: 'chat' },
+      doc: { title: 'Taken in', body: 'Taken in' },
+      created: { at: at(1) },
+    },
+    {
+      entity: { eid: inputOf(asked) },
+      entry: { session: root, seq: 1 },
+      intake: { item: asked },
+      content: { body: 'Taken in' },
+    },
+    ...Array.from({ length: TAKE + 1 }, (_, i) => ({
+      entity: { eid: crypto.randomUUID() },
+      entry: { session: root, seq: i + 2 },
+      content: { body: `Reply ${i}` },
+      created: { at: at(0) },
+    })),
+  ], { trusted: true })
+  let page = await conversationOf(store, '/chat', root, { root })
+  equal(page.html.includes('Taken in'), false)
 })
