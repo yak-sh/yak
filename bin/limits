@@ -126,6 +126,17 @@
 # 50 bytes/s. When disk swap was needed, even pvestatd hung on page faults
 # reading process metadata (T-5370).
 #
+# The host's monthly ZFS upkeep waits for the nightly backup. zfsutils-linux
+# trims every pool at 00:24 on a month's first Sunday and scrubs at 00:24 on
+# its second, and the backup starts at 00:40 and stages its copy on the NVMe
+# mirror. A trim of the mirror took seven hours, each read on the FireCuda
+# waited 25-35 ms throughout, and the backup's quick_check, which reads its
+# copy a page at a time, ran past its hour (T-5962). Both start at 02:00
+# instead, after the latest a backup can end (bin/backup-run.ts's 3600 s
+# timeout): each pool's org.debian:periodic-trim and periodic-scrub are
+# disable, and /etc/cron.d/yak-zfs runs them. To undo it, delete that file and
+# `zfs inherit` both properties.
+#
 # The dirty limit is the host's, for every guest on it, since the container cannot
 # write sysctls. This also clears the strict_limit an earlier version set on
 # the volume. To undo it, delete /etc/sysctl.d/61-yak-dirty.conf on the host and
@@ -242,4 +253,15 @@ cp -p "$config" "$tmp"
 sed '/^[[:space:]]*bwlimit[[:space:]]*:/d' "$config" >"$tmp"
 printf 'bwlimit: %s\n' "$4" >>"$tmp"
 mv "$tmp" "$config"
+
+for pool in $(zpool list -H -o name); do
+  zfs set org.debian:periodic-trim=disable org.debian:periodic-scrub=disable "$pool"
+done
+cat >/etc/cron.d/yak-zfs <<'CRON'
+# zfsutils-linux's monthly trim and scrub, after the yaks box's nightly backup
+# (bin/limits in the yaks repo).
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+0 2 1-7 * * root [ $(date +\%w) -eq 0 ] && for p in $(zpool list -H -o name); do zpool trim "$p"; done
+0 2 8-14 * * root [ $(date +\%w) -eq 0 ] && for p in $(zpool list -H -o name); do zpool scrub "$p"; done
+CRON
 EOF
