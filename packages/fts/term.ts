@@ -126,15 +126,15 @@ export let lifecycleSubject = (text: string): string | undefined => {
   return subject && !common(subject) ? subject : undefined
 }
 
-// Mark distinctive words in a snippet, while still searching for *all* words.
-// Keep quoted phrases intact, even those made only of common words, and a
-// common word explicitly starred. If the query has nothing else, marking one
-// word is better than a blank excerpt or an expensive snippet of all common
-// terms.
+// Mark distinctive words in a snippet, each an alternative, so a hit holding
+// only some of them (./search.ts `most`) is marked too. Keep quoted phrases
+// intact, even those made only of common words, and a common word explicitly
+// starred. If the query has nothing else, marking one word is better than a
+// blank excerpt or an expensive snippet of all common terms.
 export let excerpt = (text: string): string => {
   let words = split(text).filter((word) => word.endsWith('*') || !common(word))
   return words.length
-    ? words.map(term).filter(Boolean).join(' ')
+    ? words.map(term).filter(Boolean).join(' OR ')
     : term(split(text).find((word) => term(word)) ?? '')
 }
 

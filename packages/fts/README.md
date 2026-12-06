@@ -188,10 +188,17 @@ phrases, and a trailing `*` requests a prefix. Other FTS5 operators are quoted
 as text. The default tokenizer does not stem words.
 
 The SQL extension ANDs separate text clauses; each clause can match a different
-component index on the same entity. Ranked `find()`/`hits()` searches require
-all terms to match within one component index. Results across indexes are
-merged, with one result per entity using its best index score and corresponding
-snippet.
+component index on the same entity, so a bare word in a query is a filter. A
+ranked `find()`/`hits()` search answers first the rows holding every word within
+one component index. When those leave room under its `limit`, it fills the rest
+with the rows holding most of the distinctive words (`keywords`, the words less
+the common ones): bm25 ranks the rows holding any of them, and of its best
+`WIDE` (3) for each place left, those holding more of the words go first. A
+question names its subject in a few of its words, so a search of many words
+still answers the rows that say most of them; asking for every word answered
+nothing for half of an agent's searches over its own history. Results across
+indexes are merged, with one result per entity using its best index score and
+corresponding snippet, which marks whichever of the words the row holds.
 
 FTS5 `bm25` supplies the rank, where lower numbers are better matches. One tier
 sits above it: a hit whose stored text is exactly the words, ignoring case

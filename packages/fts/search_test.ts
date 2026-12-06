@@ -58,10 +58,7 @@ test('a deleted entity is not a hit', () => {
 
 test('words are terms, so they need not be adjacent or in order', () => {
   let db = shelf()
-  assertEquals(
-    find(db, text, 'burglar dragon').map((h) => h.entity),
-    ['book-1'],
-  )
+  assertEquals(find(db, text, 'burglar dragon')[0].entity, 'book-1')
   // The same words as a phrase say the stronger thing, and find nothing.
   assertEquals(find(db, text, '"burglar dragon"'), [])
   assertEquals(
@@ -92,10 +89,14 @@ for (
 test('ranked text search finds alternate lifecycle wording with the named subject', () => {
   for (let words of ['Aster end of life', 'Aster end-of-life EOL']) {
     let matches = find(lifecycle, text, words)
-    assertEquals(matches.map((h) => h.entity), ['book-5'])
+    assertEquals(matches[0].entity, 'book-5')
+    assert(!matches.some((h) => h.entity == 'book-6'))
     assert(matches[0].snippet.includes(`${OPEN}sunsetted${CLOSE}`))
   }
-  assertEquals(find(lifecycle, text, 'Aster "end of life"'), [])
+  assert(
+    !find(lifecycle, text, 'Aster "end of life"')
+      .some((h) => h.snippet.includes(`${OPEN}sunsetted${CLOSE}`)),
+  )
 })
 
 test('a one-letter word matches exactly unless explicitly starred', () => {
@@ -123,11 +124,12 @@ test('a search that cannot be asked finds nothing', () => {
   assertEquals(find(shelf(), text, ''), [])
 })
 
-test('common words still narrow a search but are not highlighted', () => {
+test('common words are searched for but not highlighted', () => {
   let db = shelf()
+  // The book has no "with", but holds both distinctive words.
   let [book] = find(db, text, 'a burglar with a dragon')
-  // The book has no "with", even though it contains both distinctive words.
-  assertEquals(book, undefined)
+  assertEquals(book.entity, 'book-1')
+  assert(!book.snippet.includes(`${OPEN}with${CLOSE}`), book.snippet)
   let [hit] = find(db, text, 'a burglar and a dragon')
   assert(hit.snippet.includes(`${OPEN}burglar${CLOSE}`), hit.snippet)
   assert(hit.snippet.includes(`${OPEN}dragon${CLOSE}`), hit.snippet)
@@ -198,9 +200,39 @@ test('a page of a search is the start of its whole ranking', () => {
   assertEquals(read('lore wyvern .book.price=1 .limit=2'), whole.slice(0, 2))
 })
 
+// A search of many words no row holds all of: the rows holding most of them
+// come first, each marked where it holds them.
+let most = shelf()
+for (
+  let [id, title, blurb] of [
+    [5, 'Dragon dragon dragon', 'Dragons.'],
+    [6, 'A cook and a dragon', 'The burglar cooks for it.'],
+  ] as const
+) {
+  entity(most, id, `book-${id}`)
+  most.query(insert('book', { entity: id, title, blurb, price: 1 }))
+}
+
+test('a search of many words answers the rows holding most of them first', () => {
+  let found = find(most, text, 'my burglar dragon cook bachelor')
+  assertEquals(found.slice(0, 2).map((h) => h.entity), ['book-6', 'book-1'])
+  assertEquals(found.length, 6)
+  assert(found[0].snippet.includes(`${OPEN}dragon${CLOSE}`), found[0].snippet)
+  assertEquals(find(most, text, 'burglar dragon', { limit: 1 }).length, 1)
+  assertEquals(find(most, text, 'griffin bachelor'), [])
+})
+
 test('a CPU sort finds the hits and snippets index-order pages do', () => {
   let db = shelf()
-  for (let words of ['dragon', 'drag', 'burglar chapters', 'dragon lore']) {
+  for (
+    let words of [
+      'dragon',
+      'drag',
+      'burglar chapters',
+      'dragon lore',
+      'my cook dragon',
+    ]
+  ) {
     assertEquals(
       find(db, text, words, { plan: 'sort' }),
       find(db, text, words, { plan: 'index' }),

@@ -5,7 +5,6 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import type { Meaning } from '@yaks/host'
 import { appReader, appReads } from '@yaks/platform/app-authority'
-import { keywords } from '@yaks/fts'
 import { speech } from '@yaks/platform/document-ocr'
 import { ANSWER } from './documents.ts'
 import type { Answer, Asked } from './apps.ts'
@@ -74,20 +73,15 @@ export let hits = async (
   scope = '',
 ): Promise<Hit[]> => {
   let opts = { limit: LIMIT, ...(scope ? { within: scope } : {}) }
-  // Full-text search wants every word, as a search box does; a question names
-  // its subject in a few of its words, so each of those is searched too, and a
-  // row matching several of them rises.
-  let each = keywords(words)
-  let [near, ...lists] = await Promise.all([
+  // A question names its subject in a few of its words: full-text search
+  // answers the rows holding most of them after those holding all (@yaks/fts
+  // `hits`).
+  let [near, said] = await Promise.all([
     find.meaning ? find.meaning(words, opts) : [],
     find.words(words, opts),
-    ...each.length > 1
-      ? each.slice(0, 8).map((word) => find.words(word, opts))
-      : [],
   ])
   let similar = new Map(near.map((h) => [h.entity, h.similarity]))
-  lists.push(near)
-  let rows = await graph.get(fused(lists).slice(0, LIMIT))
+  let rows = await graph.get(fused([said, near]).slice(0, LIMIT))
   let sources = await graph.get([
     ...new Set(
       rows.flatMap((b) =>

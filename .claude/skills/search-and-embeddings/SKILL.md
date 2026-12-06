@@ -30,7 +30,9 @@ another.
   indexes, one index per component (packages/fts/README.md). Words match by
   prefix, unstemmed; `bm25` ranks (lower is better), below one tier: a hit
   whose stored text is exactly the words (a title that is the name searched)
-  comes first. `.order=search` orders by it, and so does a window (`.limit`,
+  comes first. In a query, words filter: a row holds every one. A ranked search
+  (`find()`, the `search` tool) answers the rows holding every word first, then
+  fills its page with the rows holding most of the distinctive ones. `.order=search` orders by it, and so does a window (`.limit`,
   `.after`) of any query with words that states no other order. Hits carry a computed `rank` and snippets marked
   `\x01…\x02`, never HTML.
 - **Substrings:** `~=` matches a substring, which no word index finds alone. A

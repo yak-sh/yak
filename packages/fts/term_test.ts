@@ -81,10 +81,10 @@ test('excerpt retains useful terms without discarding search words', () => {
     match('a burglar with a dragon'),
     '"a" "burglar"* "with" "a" "dragon"*',
   )
-  assertEquals(excerpt('a burglar with a dragon'), '"burglar"* "dragon"*')
+  assertEquals(excerpt('a burglar with a dragon'), '"burglar"* OR "dragon"*')
   assertEquals(excerpt('a with'), term('a'))
-  assertEquals(excerpt('the "a dragon" with wings'), '"a dragon" "wings"*')
-  assertEquals(excerpt('with* wings'), '"with"* "wings"*')
+  assertEquals(excerpt('the "a dragon" with wings'), '"a dragon" OR "wings"*')
+  assertEquals(excerpt('with* wings'), '"with"* OR "wings"*')
 })
 
 test('a question keeps its distinctive words and its quoted phrases', () => {

@@ -57,7 +57,7 @@ import {
   trim,
   worded,
 } from './fields.ts'
-import { excerpt, match, named, wordings } from './term.ts'
+import { excerpt, keywords, match, named, term, wordings } from './term.ts'
 import { cut } from './snippet.ts'
 
 // One search hit: the entity, its rank, and a snippet marking the matches.
@@ -194,14 +194,16 @@ export let hits = (
     best(db, fields, match(words), { name: named(words), ...opts })
   let literal = rank(text)
   if (!literal) return null
-  let ranking = forms.length == 1 ? literal : interleave([
+  let every = forms.length == 1 ? literal : interleave([
     literal,
     ...forms.slice(1).map((words) => rank(words) ?? []),
   ], opts.limit ?? 20)
+  let ranking = [...every, ...most(db, fields, text, every, opts)]
   if (!ranking.length) return []
   let context = opts.context ?? 10
-  // Membership and rank still use the full match; the excerpt leaves common
-  // terms unmarked, so FTS5 does less work cutting large matching texts.
+  // Rank uses the full match; the excerpt leaves common terms unmarked, so
+  // FTS5 does less work cutting large matching texts. Its words are
+  // alternatives, so a row holding only some of them is marked too.
   let marked = alternatives(forms.map(excerpt))
   let ids = (rows: Candidate[]) => rows.map((r) => lit(r.owner))
   // FTS5 takes a rowid list beside a match as one seek an id, and each seek
@@ -265,6 +267,82 @@ export let hits = (
       snippet: snippets.get(`${r.arm} ${r.owner}`) ?? '',
     }]
   })
+}
+
+// How many of `most`'s candidates it re-sorts for each place it fills: the
+// rows bm25 ranks best over the alternatives, among which those holding more
+// of the words go first.
+export let WIDE = 3
+
+// The rows holding most of the words, best first, in the room the rows
+// holding every word left: what a search of many words answers when no row
+// holds them all. A question names its subject in a few of its words, and
+// asking for every one found nothing for half of an agent's searches
+// (T-6039: "my degree bachelor's major" against an entry saying "degree"
+// and "graduated"). The distinctive words (./term.ts `keywords`) are
+// alternatives; bm25 ranks the rows holding any, and of its best, those
+// holding more of the words come first. bm25 sums what each word adds, so a
+// short row saying one rare word often can outrank a row holding them all;
+// the count puts coverage first. On the box's 1.9M transcript entries the
+// alternatives' page ranked in 0.15 to 0.47 s, about what every word took.
+let most = (
+  db: Driver,
+  fields: Field[],
+  text: string,
+  every: Candidate[],
+  opts: SearchOpts,
+): Candidate[] => {
+  let limit = opts.limit ?? 20
+  let room = limit - every.length
+  let terms = [...new Set(keywords(text).map(term).filter(Boolean))]
+  let any = terms.join(' OR ')
+  if (room <= 0 || !any || any == match(text)) return []
+  let seen = new Set(every.map((c) => c.owner))
+  let pool = (best(db, fields, any, {
+    ...opts,
+    name: undefined,
+    limit: every.length + room * WIDE,
+  }) ?? []).filter((c) => !seen.has(c.owner))
+  let held = holding(db, fields, terms, pool)
+  return pool
+    .sort((a, b) =>
+      (held.get(b.owner) ?? 0) - (held.get(a.owner) ?? 0) ||
+      a.rank - b.rank || b.owner - a.owner
+    )
+    .slice(0, room)
+}
+
+// How many of `terms` each candidate holds in the index it ranked in: one
+// read a term an index, of only the candidates' rows.
+let holding = (
+  db: Driver,
+  fields: Field[],
+  terms: string[],
+  pool: Candidate[],
+): Map<number, number> => {
+  let held = new Map<number, number>()
+  if (terms.length < 2) return held
+  indexes(worded(fields), db.stored?.v).forEach((ix, i) => {
+    let ids = pool.filter((c) => c.arm == i).map((c) => c.owner)
+    if (!ids.length) return
+    let fts = tableOf(ix)
+    let owner = col('rowid', fts)
+    for (let t of terms) {
+      let rows = db.query(select({
+        cols: [as(owner, 'owner')],
+        from: table(fts),
+        where: and(
+          op('match', col(fts), val(t)),
+          withinOwners(owner, ids),
+        ),
+      }))
+      for (let r of rows) {
+        let o = Number(r.owner)
+        held.set(o, (held.get(o) ?? 0) + 1)
+      }
+    }
+  })
+  return held
 }
 
 // The same ranking over a match expression already built from the words
