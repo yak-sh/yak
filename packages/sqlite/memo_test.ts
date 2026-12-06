@@ -3,7 +3,16 @@ import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { type Bundle, graph, Refused } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { archetypeDoc } from '@yaks/archetype'
-import { col, eq, fn, val } from '@yaks/sql'
+import {
+  col,
+  type DerivedProp,
+  eq,
+  fn,
+  select,
+  sub,
+  table,
+  val,
+} from '@yaks/sql'
 import { storage } from './mod.ts'
 import { open } from './db.ts'
 import { Denied, members } from '@yaks/member'
@@ -946,4 +955,43 @@ let descendingRanking = parse('.order=-similar')
 test('local cache proof declines extension-owned rankings', () => {
   assertEquals(local(vocab, ranking), false)
   assertEquals(local(vocab, descendingRanking), false)
+})
+
+// A derived property a whole read leaves out (`whole: false`, as
+// @yaks/provenance's `authorship.writers`) changes nothing a get returns: the
+// entity a patch wrote is known without reading it back, and a held one is not
+// read again on every hit.
+test('a derived property a whole read leaves out keeps its component held', async () => {
+  let noted = loadVocab([{
+    $defs: {
+      note: {
+        component: true,
+        type: 'object',
+        properties: {
+          text: { type: 'string' },
+          length: { type: 'number', computed: true },
+        },
+      },
+    },
+  }])
+  let length: DerivedProp = {
+    tag: 'number',
+    whole: false,
+    expr: (owner) =>
+      sub(select({
+        cols: [fn('length', col('text', 'n'))],
+        from: table('note', 'n'),
+        where: eq(col('entity', 'n'), owner),
+      })),
+  }
+  let d = mem(), s = storage(d, noted, { derived: { 'note.length': length } })
+  s.install()
+  s.raise()
+  let f = { d } as Awaited<ReturnType<typeof fixture>>
+  await s.tx((tx) => tx.patch([{ entity: { eid: 'a' }, note: { text: 'hi' } }]))
+  s.get(['a'])
+  await s.tx((tx) => tx.patch([{ entity: { eid: 'a' }, note: { text: 'yo' } }]))
+  let got = () =>
+    assertEquals(s.get(['a']), [{ entity: { eid: 'a' }, note: { text: 'yo' } }])
+  assertEquals([await reads(f, got), await reads(f, got)], [0, 0])
 })

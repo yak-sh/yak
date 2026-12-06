@@ -949,18 +949,22 @@ export let memoized = (
       evict(oldest.next().value!)
     }
   }
+  // A get returns no derived property a whole read leaves out (`whole:
+  // false`), so one never makes its component's held copies stale.
   let providers = derivedOf(vocab, derived)
   let dynamic = new Set(
-    Object.entries(providers).filter(([, d]) => !storedOnly(d, vocab)).map((
-      [p],
-    ) => p.split('.')[0]),
+    Object.entries(providers).filter(([, d]) =>
+      d.whole !== false && !storedOnly(d, vocab)
+    ).map(([p]) => p.split('.')[0]),
   )
   for (let name of vocab.comps) {
     if (
       vocab.comp(name)?.computed ||
-      vocab.props(name).some((p) =>
-        vocab.prop(name, p)?.computed && !derived[`${name}.${p}`]?.stable
-      )
+      vocab.props(name).some((p) => {
+        let d = derived[`${name}.${p}`]
+        return vocab.prop(name, p)?.computed && d?.whole !== false &&
+          !d?.stable
+      })
     ) dynamic.add(name)
   }
   let writes = <R>(
@@ -1029,15 +1033,20 @@ export let memoized = (
   let typed = !!vocab.comp('archetype')
   // A component's stored properties, where what a patch gives them is what a
   // read returns: not one with a derived property, which a read works out
-  // itself, unless it is read again on every hit anyway.
+  // itself, unless it is read again on every hit anyway. A derived property
+  // a whole read leaves out (`whole: false`, ./read.ts `read1`) is not in
+  // what a read returns, so it leaves the rest exact.
   let shapes = new Map<string, Map<string, Prop> | null>()
   let shape = (name: string): Map<string, Prop> | null => {
     if (!shapes.has(name)) {
       let props = vocab.comp(name) && k.tables.has(name)
         ? vocab.props(name).map((p) => vocab.prop(name, p)!)
         : undefined
-      let exact = props && (dynamic.has(name) ||
-        !props.some((p) => p.computed || derived[`${name}.${p.prop}`]))
+      let worked = (p: Prop) => {
+        let d = derived[`${name}.${p.prop}`]
+        return d ? d.whole !== false : !!p.computed
+      }
+      let exact = props && (dynamic.has(name) || !props.some(worked))
       shapes.set(
         name,
         props && exact

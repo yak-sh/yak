@@ -23,7 +23,8 @@
     "@yaks/vocab": "0.2.36",
     "@yaks/graph": "0.2.36",
     "@yaks/fp": "0.2.36",
-    "@yaks/sql": "0.2.36"
+    "@yaks/sql": "0.2.36",
+    "@yaks/match": "0.2.36"
   },
   "devDependencies": {
     "@yaks/testing": "0.2.36",

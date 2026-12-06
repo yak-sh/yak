@@ -8,6 +8,7 @@ import { personal } from '@yaks/member'
 import { THROUGH } from '@yaks/platform/config'
 import { ram, type Store } from '@yaks/ram'
 import type { Vocab } from '@yaks/vocab'
+import { appComputed } from './vocab.ts'
 
 export let ramApp = () => {
   let stores = new WeakMap<Graph, Store>()
@@ -17,7 +18,7 @@ export let ramApp = () => {
     _prepare?: unknown,
     reset = false,
   ) => {
-    let rows = ram(vocab)
+    let rows = ram(vocab, { computed: appComputed(vocab) })
     let held = !reset && previous && stores.get(previous)
     if (held) {
       // A grave is read as a tombstone and laid again as one: patched, it

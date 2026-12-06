@@ -27,7 +27,7 @@ import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { GIT_STORE, PLATFORM_OBJECT } from './door.ts'
 import type { Env } from './env.ts'
 import { appGuard, authenticating, vouchOf } from '@yaks/platform/app-authority'
-import { appDoc, appVocab } from './vocab.ts'
+import { appComputed, appDoc, appVocab } from './vocab.ts'
 import { appListing, appRead } from '@yaks/platform/app-read'
 import { lowering, staleGrant, vouching } from '@yaks/platform/app-writes'
 import type { Hit } from '@yaks/fts'
@@ -56,7 +56,10 @@ export type Composition = {
 export let beside = (): Opened => open(':memory:')
 
 export let appWire = (vocab: Vocab, name: string, composition: Composition) => {
-  let g = composition.graph?.(vocab) ?? graph({ vocab, storage: ram(vocab) })
+  let g = composition.graph?.(vocab) ?? graph({
+    vocab,
+    storage: ram(vocab, { computed: appComputed(vocab) }),
+  })
   let owned: Opened | undefined
   let db = composition.db?.() ?? (owned = beside())
   let request = new AsyncLocalStorage<Request>()

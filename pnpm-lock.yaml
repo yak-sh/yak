@@ -4760,6 +4760,9 @@ importers:
       '@yaks/graph':
         specifier: 0.2.36
         version: link:../graph
+      '@yaks/match':
+        specifier: 0.2.36
+        version: link:../match
       '@yaks/sql':
         specifier: 0.2.36
         version: link:../sql

@@ -27,7 +27,8 @@ import { appLending } from '@yaks/platform/config'
 import type { Series } from '@yaks/graph/storage'
 import { derived as builds } from '@yaks/builders/vocab'
 import { sessionDerived } from '@yaks/session/status'
-import { writers } from '@yaks/provenance/writers'
+import { computed as written, writers } from '@yaks/provenance/writers'
+import type { Computed } from '@yaks/match'
 import {
   declaredLenses,
   lensPaths,
@@ -194,6 +195,9 @@ export let appDerived = (vocab: Vocab, reading: Derived = {}): Derived => ({
   ...builds(vocab),
   ...vocab.prop('authorship', 'writers') ? writers : {},
 })
+/** {@link appDerived}'s reads for an app's rows kept in memory (@yaks/ram). */
+export let appComputed = (vocab: Vocab): Computed =>
+  vocab.prop('authorship', 'writers') ? written : {}
 
 // A manifest's components: its $defs, save its commands and its lens steps.
 let components = (doc: VocabDoc) =>
