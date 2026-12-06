@@ -656,10 +656,11 @@ test('a deploy says how many round trips it took', async () => {
   assertEquals({ hops: written.hops, r2: written.r2 }, { hops: 5, r2: 5 })
   assertEquals(resent.r2, 0)
   assert(deploy.hops <= 33, JSON.stringify(deploy))
-  // Deploy reads the page for validation and packing, opens the stylesheet
-  // to check its references, and puts the release index, declaration, app commit and space commit.
-  // No asset has left service on this first release, so it writes no pointer.
-  assertEquals(deploy.r2, 11)
+  // Deploy reads the page once, for validation and packing alike, opens the
+  // stylesheet to check its references, and puts the release index,
+  // declaration, app commit and space commit. No asset has left service on
+  // this first release, so it writes no pointer.
+  assertEquals(deploy.r2, 10)
   assertEquals(listing.r2, 0)
   // Once the release's index is held, reading a file costs only its bytes.
   assertEquals(reread.r2, 1)

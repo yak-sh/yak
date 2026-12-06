@@ -4,9 +4,9 @@
 import {
   gathered,
   type Objects,
-  openedOf,
   prefixed,
   type Put,
+  readOnce,
   stage,
 } from '@yaks/blob'
 import { lanes } from '@yaks/fp'
@@ -569,24 +569,16 @@ export let staged = (
   incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
   built: Index | null = null,
 ) => {
-  let reader = raw
-  if (incoming?.size) {
-    let held = (key: string) =>
-      key.startsWith(SHA) ? incoming.get(key.slice(SHA.length)) : undefined
-    // The draft already pinned these bytes. The compiler and release index
-    // can read the same content from the push without reopening each pin.
-    reader = {
-      ...raw,
-      read: async (key) => held(key) ?? await raw.read(key),
-      get: async (key) => held(key) ?? await raw.get(key),
-      open: async (key) => {
-        let bytes = held(key)
-        return bytes
-          ? openedOf(bytes, key.slice(SHA.length))
-          : await raw.open(key)
-      },
-    }
-  }
+  // Bytes at a content address never change, so every reader of this release
+  // (its references, its modules, its compile and its index) shares one read
+  // of each: read four times over, a release of 150 new scripts queued 600
+  // reads behind a Worker's six connections. A push's bytes are in hand.
+  let reader = readOnce(raw, (key) => key.startsWith(SHA), {
+    seed: new Map(
+      [...incoming ?? []].map(([sha, bytes]) => [addressed(sha), bytes]),
+    ),
+    version: (key) => key.slice(SHA.length),
+  })
   let files: Files = { ...from }
   // A put at the content address is the whole write: bytes already there are
   // these bytes, so one call, never a look first, and none for bytes this
@@ -595,7 +587,7 @@ export let staged = (
   let kept = new Set(Object.values(from))
   let scans = new Map<string, Promise<number | null>>()
   let view = viewOf(reader, prefix, files, async (path, bytes) => {
-    let { sha, keep, drop } = await stage(prefixed(raw, SHA), bytes)
+    let { sha, keep, drop } = await stage(prefixed(reader, SHA), bytes)
     try {
       if (!kept.has(sha)) await keep()
     } finally {

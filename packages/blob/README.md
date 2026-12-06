@@ -88,7 +88,7 @@ host records that, and refuses the store to a config without @yaks/blob
 | `Blobs`, `memoryBlobs`, `address`, `encode`, `decode`                                                      | Store interface and text addressing                      |
 | `sqliteBlobs`, `blobSchema`, `dropSql`, `Layout`                                                           | SQLite text storage                                      |
 | `objectBlobs`, `Bucket`, `patient`                                                                         | Object storage                                           |
-| `Objects`, `Opened`, `Loaded`, `bucketObjects`, `prefixed`                                                 | A bucket keyed by name: read, delete, list               |
+| `Objects`, `Opened`, `Loaded`, `bucketObjects`, `prefixed`, `readOnce`                                     | A bucket keyed by name: read, delete, list               |
 | `parts`, `purgeParts`, `Multipart`, `Assembly`, `memoryMultipart`, `sized`, `Gone`, `Wrong`, `MOST`, `MiB` | Resumable uploads in parts, checked against their hash   |
 | `hasher`, `fold`, `START`                                                                                  | SHA-256 carried from one piece of bytes to the next      |
 | `Accepts`, `acceptsErrors`, `fits`, `takes`, `taken`                                                       | Which blobs an application takes, by size and media type |
@@ -238,6 +238,9 @@ files. Besides `has`, `put` and `get` (which throws on a miss) it has `read`
 (null on a miss), `load` (bytes and a validator in one read), `open` (metadata
 then a streamed span), `delete`, `list(prefix)` and `uploaded(prefix)`, which
 maps each key to when it landed. `list` and `uploaded` read every page.
+`readOnce(objects, fixed)` is the same store for one piece of work, reading the
+bytes at each key `fixed` names (one written once, a content address) once and
+sharing them among every reader, a read under way included.
 
 The following in-memory bucket shows both interfaces without a cloud account. An
 **Opened** object is metadata (`size`, `version`) with a `read(range?)` function

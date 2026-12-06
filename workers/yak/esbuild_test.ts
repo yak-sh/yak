@@ -1720,6 +1720,30 @@ test('a space trying modules releases each script as its own, named in the page 
   )
 })
 
+test("a release's references, modules and index share one read of each file", async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  let libs = Array.from({ length: 8 }, (_, i) => `lib/m${i}.ts`)
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts': libs.map((lib, i) => `import { m${i} } from './${lib}'`)
+      .join('\n'),
+    ...Object.fromEntries(
+      libs.map((lib, i) => [lib, `export let m${i}: number = ${i}`]),
+    ),
+  })
+  let reads: string[] = []
+  let get = s.env.BLOBS.get.bind(s.env.BLOBS)
+  s.env.BLOBS.get = ((key: string, ...rest: unknown[]) => (
+    reads.push(key), (get as (...a: unknown[]) => unknown)(key, ...rest)
+  )) as typeof get
+  await s.tool('app_deploy')
+  let bytes = reads.filter((key) => key.startsWith(SHA))
+  assertEquals(bytes.length, new Set(bytes).size, bytes.join('\n'))
+  assert(bytes.length >= libs.length, bytes.join('\n'))
+})
+
 test('a hashed script imports JSON as JSON and leaves its stylesheet to the page, as a bundle did', async () => {
   await using s = await scenario(compiles, true, {
     HASHED_MODULES_SPACES: 'ada',

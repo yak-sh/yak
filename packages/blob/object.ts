@@ -525,6 +525,70 @@ export type Objects = {
   uploaded(prefix: string): Promise<Record<string, number>>
 }
 
+/**
+ * `objects` with the bytes at each key `fixed` names (one written once and
+ * never changed, a content address) read once and shared by every reader of
+ * one piece of work, a read under way included, and bytes put there in hand
+ * kept too. `seed` is bytes already in hand, by key. Up to `room` bytes are
+ * held, and a read past that goes to the store each time; `open` streams
+ * from the store what nothing has read whole. Make one per piece of work,
+ * never at module scope: it holds reads under way, which another request
+ * must not wait on.
+ */
+export let readOnce = (
+  objects: Objects,
+  fixed: (key: string) => boolean,
+  { seed = new Map(), room = 32 << 20, version = (key) => key }: {
+    seed?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>
+    room?: number
+    /** the validator `open` gives bytes it holds */
+    version?: (key: string) => string
+  } = {},
+): Objects => {
+  let held = new Map<string, Promise<Uint8Array<ArrayBuffer> | null>>()
+  let size = 0
+  let hold = (key: string, bytes: Uint8Array<ArrayBuffer>) => {
+    if (held.has(key) || size + bytes.byteLength > room) return
+    size += bytes.byteLength
+    held.set(key, Promise.resolve(bytes))
+  }
+  for (let [key, bytes] of seed) hold(key, bytes)
+  let read = (key: string) => {
+    if (!fixed(key)) return objects.read(key)
+    let got = held.get(key)
+    if (got) return got
+    let reading = objects.read(key)
+    held.set(key, reading)
+    // What was not there is asked again, and what has no room is let go.
+    let drop = () => held.get(key) == reading && held.delete(key)
+    reading.then((bytes) => {
+      if (!bytes || size + bytes.byteLength > room) return drop()
+      size += bytes.byteLength
+    }, drop)
+    return reading
+  }
+  return {
+    ...objects,
+    read,
+    get: async (key) => {
+      let bytes = await read(key)
+      if (!bytes) throw new Error(`no object at ${key}`)
+      return bytes
+    },
+    open: async (key) => {
+      let got = fixed(key) && held.get(key)
+      let bytes = got && await got
+      return bytes ? openedOf(bytes, version(key)) : await objects.open(key)
+    },
+    put: async (key, bytes) => {
+      await objects.put(key, bytes)
+      if (fixed(key) && bytes instanceof Uint8Array) {
+        hold(key, bytes as Uint8Array<ArrayBuffer>)
+      }
+    },
+  }
+}
+
 // One walk of the prefix, every page of it, as key to when the object landed.
 // `list` is this with the times dropped, so the two answers can never disagree
 // about what is in the bucket.

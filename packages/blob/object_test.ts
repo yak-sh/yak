@@ -8,6 +8,7 @@ import {
   objectBlobs,
   ObjectChanged,
   patient,
+  readOnce,
   wholeObject,
 } from './object.ts'
 
@@ -401,3 +402,32 @@ for (let during of ['retry', 'get'] as const) {
     assertEquals(fixture.cancelled, during == 'retry' ? [] : ['client left'])
   })
 }
+
+test('fixed bytes are read once for every reader of them, and what is not there is asked again', async () => {
+  let store = bucketObjects(fake())
+  await store.put('sha/a', encode('a'))
+  let reads: string[] = [], read = store.read
+  store.read = (key) => (reads.push(key), read(key))
+  let once = readOnce(store, (key) => key.startsWith('sha/'))
+  await Promise.all([once.read('sha/a'), once.get('sha/a')])
+  let opened = await once.open('sha/a')
+  assertEquals(await new Response(await opened!.read()).text(), 'a')
+  await once.put('sha/b', encode('b'))
+  assertEquals(decode((await once.read('sha/b'))!), 'b')
+  assertEquals(await once.read('sha/c'), null)
+  await store.put('sha/c', encode('c'))
+  assertEquals(decode((await once.read('sha/c'))!), 'c')
+  await Promise.all([once.read('page'), once.read('page')])
+  assertEquals(reads, ['sha/a', 'sha/c', 'sha/c', 'page', 'page'])
+})
+
+test('past its room, fixed bytes are read from the store each time', async () => {
+  let store = bucketObjects(fake())
+  await store.put('sha/a', encode('aa'))
+  let reads = 0, read = store.read
+  store.read = (key) => (reads++, read(key))
+  let once = readOnce(store, () => true, { room: 1 })
+  await once.read('sha/a')
+  await once.read('sha/a')
+  assertEquals(reads, 2)
+})
