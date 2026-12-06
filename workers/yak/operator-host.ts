@@ -3262,7 +3262,9 @@ export let operatorRequest = async (
     detail += 'Call operator_read with no task to list recent work, or ' +
       'pass a known line ID as task. A task or session ID comes from ' +
       'operator_chat or operator_run, and a helper session ID from ' +
-      'operator_helper, each in the space that call named: read it there.'
+      'operator_helper, each in the space that call named: read it there. ' +
+      'A session ID in a tracker error or turn timing reads in the space ' +
+      'its tags or row name (space or space_id); pass that eid as space.'
     return Response.json({
       message: `${summary}\n${detail}`,
       summary,

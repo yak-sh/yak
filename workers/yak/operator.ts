@@ -3656,7 +3656,15 @@ export let operating = (
       let progress = forkProgress(step)
       if (progress) await answered(session, false, progress)
     },
-    report: (e, where) => caught(e, { request: 'operator', ...where }),
+    // A failure names the session's space beside it, which operator_read
+    // takes as its space to read that session.
+    report: (e, where) => {
+      let tag = (space?: string) =>
+        caught(e, { request: 'operator', ...where, ...space ? { space } : {} })
+      if (!where.session) return tag()
+      workingOf(store, where.session).then((w) => w?.space, () => undefined)
+        .then(tag)
+    },
     // Each refusal a tool gave the conversation, with its space
     // (refusals.ts): a connector tool's is its own call's, heard here once.
     refused: hearing(env, async (call) => {

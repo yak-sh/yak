@@ -322,7 +322,7 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
       properties: {
         space: SPACE,
         task: str(
-          "The operator task id, or a conversation's session id. Omit to list the most recent tasks and conversations.",
+          "The operator task id, or a conversation's session id, read in the space where it was started; a session id from a tracker error or turn timing reads in the space eid its tags or row name. Omit to list the most recent tasks and conversations.",
         ),
         context: {
           type: 'boolean',
