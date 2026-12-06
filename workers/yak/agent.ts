@@ -148,16 +148,16 @@ let inputOf = (schema: unknown, env: Host): unknown => {
  * door before (mcp.ts `call`) and rides on the tool now, because the door no
  * longer knows what a space is.
  *
- * Only a tool that writes carries it. Serving the block marks each break
- * `notified` and the space told, and a tool that says `readOnly` promises the
- * host it changes nothing a person would notice — so a look-up leaves the
- * news where it is, for the next write or `app_errors` to say.
+ * Only a call that writes carries it. Serving the block marks each break
+ * `notified` and the space told, and a look-up (`looks`) changes nothing a
+ * person would notice — so it leaves the news where it is, for the next
+ * write or `app_errors` to say, and spends no seat or tracker read on it.
  */
 export let answered = async (
   ctx: Ctx,
   out: Out,
   call?: Eid,
-  readOnly = false,
+  lookup = false,
 ): Promise<Bundle[]> => {
   // Nobody signed in has no space to be told what is unseen in (anon.ts): the
   // breaks in an app are its members', and a stranger is not one.
@@ -178,7 +178,7 @@ export let answered = async (
   let currentWho = kept?.who
   let c = ctx.clock ?? clock()
   if (kept) space = kept.space
-  else if (space && ctx.person && !readOnly && ctx.reopen) {
+  else if (space && ctx.person && !lookup && ctx.reopen) {
     // Output metadata is not standing. The tool may have committed a change
     // (including removing its own seat); only a fresh seat gets private news.
     try {
@@ -203,7 +203,7 @@ export let answered = async (
       caught(e, { request: `reply ${stage}`, space: space!.slug })
       return ''
     })
-  let news = !space || !ctx.person || readOnly ? '' : (await Promise.all([
+  let news = !space || !ctx.person || lookup ? '' : (await Promise.all([
     riding('breaks', async () => {
       let who = currentWho ??
         { person: ctx.person, role: await ctx.dir.role(space, ctx.person) }
@@ -284,13 +284,20 @@ export let running =
     }
     // A run in this Worker reports its stages the way an outlasting one's
     // Server-Timing does: a door that keeps no stopwatch of its own lends it
-    // one, so a slow deploy's turn part says it was the compile or the upload.
+    // one, so a slow deploy's turn part says it was the compile or the upload,
+    // and a slow answer that it was the news riding on it.
     let { staged } = ctx
     let own = call && staged && !ctx.clock ? clock() : undefined
-    let ran = t.run(own ? { ...invocation, clock: own } : invocation, args)
-    if (own) ran = ran.finally(() => staged?.(call!, own.stages()))
-    return ran.then((out) => answered(invocation, out, call, t.readOnly))
+    let timed = own ? { ...invocation, clock: own } : invocation
+    let ran = t.run(timed, args)
+      .then((out) => answered(timed, out, call, looks(t, args)))
+    return own ? ran.finally(() => staged?.(call!, own.stages())) : ran
   }
+
+/** Whether a call of `t` only looks: every call of a `readOnly` tool, and
+ * those its `looksUp` names. */
+export let looks = (t: Sugar, args: Record<string, unknown>) =>
+  !!t.readOnly || !!t.looksUp?.(args)
 
 // What the transport says about a tool beside its schemas: what it declares
 // about signing in where that is not the door's own (preauth.ts NOAUTH — every
@@ -351,7 +358,9 @@ export let sugared = (ctx: Ctx, t: Sugar): Tool => ({
     recover: async (call) => {
       let invocation = { ...ctx, call: call.entity.eid }
       let out = await t.recover!(invocation, argsOf(call))
-      return out ? answered(invocation, out, call.entity.eid, t.readOnly) : []
+      return out
+        ? answered(invocation, out, call.entity.eid, looks(t, argsOf(call)))
+        : []
     },
   },
 })

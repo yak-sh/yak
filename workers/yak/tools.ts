@@ -5565,6 +5565,7 @@ let OURS: Row[] = [
   shaped({
     name: 'app_files',
     destructive: false,
+    looksUp: (args) => !writesFiles(opOf(args)),
     openWorld: true,
     input: FILES_INPUT,
     slots: { notesLimit: String(NOTES_LIMIT) },

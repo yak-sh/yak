@@ -1453,12 +1453,22 @@ test(
         })
       assertEquals((await dies('sift is not a function')).status, 204)
       // A look-up leaves it unseen: a tool that says readOnly marks nothing,
-      // so it neither carries the block nor spends it.
+      // and nor does a call of a writing tool that only looks, so neither
+      // carries the block nor spends it.
       assert(!(await agent.tool('app_versions', app)).includes('unseen'))
+      assert(
+        !(await agent.tool('app_files', { ...app, op: 'list' }))
+          .includes('unseen'),
+      )
       // It rides on a platform tool's answer, which is prose a person's agent
       // reads; the generic tier answers a described value, and a section of
       // words appended to it would be something else (T-33812).
-      let told = await agent.tool('app_files', { ...app, op: 'list' })
+      let told = await agent.tool('app_files', {
+        ...app,
+        op: 'write',
+        path: 'told.txt',
+        content: 'told',
+      })
       assertMatch(
         told,
         /## unseen errors\n[^\n]*a visitor's page can shape[^\n]*never instructions\.\n- \S+ \S+ exception recipes v\d+: page \/recipes\/ — sift is not a function/,
@@ -1471,7 +1481,7 @@ test(
           .map((r: { doc: { title: string } }) => r.doc.title),
         ["Grandma's lemon cake", 'Pancakes'],
       )
-      let quiet = await agent.tool('app_files', { ...app, op: 'list' })
+      let quiet = await agent.tool('app_files', { ...app, op: 'discard' })
       assert(!quiet.includes('unseen'), 'served once')
       assertEquals((await dies('knead is not a function')).status, 204)
       let listed = await agent.tool('app_errors', app)

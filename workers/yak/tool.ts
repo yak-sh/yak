@@ -239,6 +239,10 @@ export type Tool = {
   // anything reaching past yaks.app. A write that says nothing is taken to be
   // destructive, so silence can only ever tighten a prompt.
   readOnly?: boolean
+  // Which calls of a tool that writes only look, the way `readOnly` says it
+  // of every call: a look-up's answer leaves the space's news for a write
+  // (agent.ts `answered`), and reading it costs a seat and a tracker read.
+  looksUp?: (args: Args) => boolean
   destructive?: boolean
   idempotent?: boolean
   openWorld?: boolean

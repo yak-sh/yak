@@ -13,7 +13,7 @@ import { type Jobs, jobs } from '@yaks/durable-object'
 import type { PreparedPreview, PreviewWork } from '@yaks/platform/preview'
 import type { Clock } from '@yaks/fp'
 import { evicted } from '@yaks/durable-object/resets'
-import { answered, running } from './agent.ts'
+import { answered, looks, running } from './agent.ts'
 import { previewJob } from './outlast-home.ts'
 import { caught, toolTags } from './defects.ts'
 import { copyOf } from './directory-copy.ts'
@@ -121,7 +121,12 @@ let ran = async (
         let invocation = { ...ctx, call: asked.call }
         let out = await t.recover?.(invocation, asked.args)
         if (!out) throw Error('An interrupted tool run has no recorded result.')
-        return await answered(invocation, out, asked.call, t.readOnly)
+        return await answered(
+          invocation,
+          out,
+          asked.call,
+          looks(t, asked.args),
+        )
       }
       let { scripted } = await import('./agent-code.ts')
       return await scripted(ctx, {
