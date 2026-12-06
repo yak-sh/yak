@@ -17,6 +17,7 @@ import {
   anonymousPage,
   anonymousRead,
   copyOf,
+  possiblePerson,
   regionalOf,
 } from './directory-copy.ts'
 import type { Region } from '@yaks/platform/regional-route'
@@ -2802,6 +2803,17 @@ let routeApp = (
       person: authenticated?.who?.person ?? cookied,
     }))
   let identity = () => ids ??= identify()
+  let reading = req.method == 'GET' || req.method == 'HEAD'
+  // The directory as a read that names nobody asks it: the serving copy
+  // first, the directory only where the copy cannot answer.
+  let strangers = () =>
+    directory(direct, {
+      git: env,
+      copy: serving,
+      time: env.CLOCK,
+      copyFirst: true,
+      memory: env.STORE,
+    })
   let step = rung({
     host: hostOf(req, env),
     method: req.method,
@@ -2827,17 +2839,9 @@ let routeApp = (
     // fill keeps its own reading, which says what it kept from a copy.
     page: async (space, app, path) => {
       let { person } = await identity()
-      let reading = req.method == 'GET' || req.method == 'HEAD'
       let recursive = edge && anonymousRead(req) && fence.loopedFromRoot(path)
-      let route = reading &&
-          (upload || !person && (!edge || recursive))
-        ? directory(direct, {
-          git: env,
-          copy: serving,
-          time: env.CLOCK,
-          copyFirst: true,
-          memory: env.STORE,
-        })
+      let route = reading && (upload || !person && (!edge || recursive))
+        ? strangers()
         : dir
       // Addressed uploads use their own Store policy and bytes. A release view
       // would also make the read queue behind the route a page render asks for.
@@ -2883,6 +2887,11 @@ let routeApp = (
       let credential = sessionReading(req, env, dir)
       return (await Promise.all([read, credential]))[0]
     },
+    // A signed-in person's own reading waits on the directory itself; what
+    // anyone is sent on by is read as a stranger's is, copy first.
+    anyone: !edge && reading && possiblePerson(req)
+      ? (space, app) => c.time('forward', () => strangers().page(space, app))
+      : undefined,
     formerly: (space) => c.time('moved', () => dir.formerly(space)),
     former: (space, app) => dir.former(space, app),
     transferred: async (space, slug) => {
@@ -3433,12 +3442,22 @@ let served = async (
     // following one waits on no directory read and is given no cookie, and
     // the visitor's query is put back on as it is served (kept-page.ts
     // `asked`).
+    // The forward may come from nobody's reading (@yaks/platform/ladder
+    // `anyone`), so the person's seat is read behind it where only a seat
+    // reads the app.
     let slash = redirect(step.href)
-    if (
-      person && req.method == 'GET' && step.app.worker !== '' &&
-      reads(mode(step.app.access), routing.role ?? null)
-    ) {
-      warmApp(env, space, step.app)
+    if (person && req.method == 'GET' && step.app.worker !== '') {
+      let { app } = step
+      let warming = (role: Role | null) =>
+        reads(mode(app.access), role) && (warmApp(env, space, app), true)
+      if (!warming(null)) {
+        background(
+          dir.role(space, person).then(
+            (role) => void warming(role),
+            (error) => caught(error, { request: 'warm app', app: app.slug }),
+          ),
+        )
+      }
     }
     if (!edge) return slash
     return keeps(step.app, '')

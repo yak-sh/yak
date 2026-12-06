@@ -88,6 +88,9 @@ export type Looks<R extends Reading> = {
   /** the directory's reading of the space and of the app, if a segment named
    * one */
   page: (space: string, app: string | null, path: string) => Promise<R>
+  /** the same reading as nobody is given it, where a host keeps one apart
+   * from who is asking, for a forward that is the same for everyone */
+  anyone?: (space: string, app: string | null, path: string) => Promise<R>
   /** the space that answered at this name before a rename moved it */
   formerly: (space: string) => Promise<{ slug: string } | null>
   /** the app of `space` that answered at this slug before a rename moved it */
@@ -199,10 +202,11 @@ let moving = (method: string, href: string) => ({
 
 /** Where `asked` stops, by what `looks` reads. */
 export let rung = async <R extends Reading>(
-  { host, method, pathname, search, mount = null }: Asked,
+  asked: Asked,
   looks: Looks<R>,
   env: Host = {},
 ): Promise<Rung<R>> => {
+  let { host, pathname } = asked
   let r = route(host, pathname, env)
   if (r.space == null) {
     return pathname == MANAGE || pathname.startsWith(`${MANAGE}/`) ||
@@ -210,11 +214,36 @@ export let rung = async <R extends Reading>(
       ? { to: 'manage' }
       : { to: 'nothing' }
   }
+  let named = { ...r, space: r.space }
   // A page any visitor could be sent is answered from the cache, with no wait
   // on the directory.
   let kept = await looks.kept()
   if (kept) return { to: 'kept', page: kept }
-  let read = await looks.page(r.space, r.app, r.path)
+  // `/<app>` is sent on the same for everyone, to its slash or wherever its
+  // name moved, so a forward comes from nobody's reading where the host has
+  // one, and waits on no read of who is asking.
+  if (r.app && r.path == '' && looks.anyone) {
+    let read = await looks.anyone(r.space, r.app, r.path)
+    let step = await stop(asked, named, read, looks, env)
+    if (step.to == 'slash' || step.to == 'sent') return step
+  }
+  return stop(
+    asked,
+    named,
+    await looks.page(r.space, r.app, r.path),
+    looks,
+    env,
+  )
+}
+
+// Where an address stops, once the directory's reading of it is in.
+let stop = async <R extends Reading>(
+  { method, pathname, search, mount = null }: Asked,
+  r: { space: string; app: string | null; path: string },
+  read: R,
+  looks: Looks<R>,
+  env: Host,
+): Promise<Rung<R>> => {
   let space = read.space as Space<R> | null
   // Not a space here, but it may be where one used to be: a rename keeps the
   // old name pointing at it, whole path and query, as a renamed app's old

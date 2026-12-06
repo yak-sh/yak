@@ -207,6 +207,39 @@ test('rung: an app is its first segment, from its slash', async () => {
   ])
 })
 
+// Which readings `pathname` asked for, and where it stopped, when the host
+// keeps nobody's reading (`anyone`) apart from the person's (`page`).
+let reads = async (pathname: string, anyone: Reading, page = anyone) => {
+  let asked: string[] = []
+  let read = (name: string, reading: Reading) => () => {
+    asked.push(name)
+    return Promise.resolve(reading)
+  }
+  let step = await rung(
+    { host: 'ada.yaks.app', method: 'GET', pathname, search: '' },
+    {
+      kept: () => Promise.resolve(null),
+      page: read('page', page),
+      anyone: read('anyone', anyone),
+      formerly: () => Promise.resolve(null),
+      former: () => Promise.resolve(null),
+    },
+  )
+  return [step.to, asked]
+}
+
+test('rung: a forward waits on nobody’s reading, a page on the person’s', async () => {
+  let at = { space: ada, app: menu, home: site }
+  assertEquals(await reads('/menu', at), ['slash', ['anyone']])
+  assertEquals(await reads('/site', { ...at, app: site }), ['sent', ['anyone']])
+  assertEquals(await reads('/menu/', at), ['app', ['page']])
+  // No app at the name, so the front page answers it, for whoever asks.
+  assertEquals(await reads('/about', { ...at, app: null }), [
+    'app',
+    ['anyone', 'page'],
+  ])
+})
+
 let nobody: Asking = { person: null, role: null }
 let viewer: Asking = { person: 'p', role: 'viewer' }
 let outsider: Asking = { person: 'p', role: null }
