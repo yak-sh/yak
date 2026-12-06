@@ -341,3 +341,44 @@ test("a stranger reads a private app's offered release, never its others", async
     await k.stop()
   }
 })
+
+// A signed-in person's app route is remembered by the isolate that read it,
+// and a release made in another isolate does not reach that memory.
+test('a file a release added answers where the route before it is remembered', async () => {
+  let k = await kernel()
+  try {
+    let space = 'routememory'
+    let app = { space, app: 'page' }
+    let { cookie, person } = await seed(k, [{ slug: space, apps: ['page'] }])
+    let agent = connector(k, cookie)
+    let at = (path: string) =>
+      k.at(`${space}.yaks.app`, path, { headers: { cookie } })
+    let ship = async (v: string) => {
+      await agent.tool('app_files', {
+        ...app,
+        files: [
+          { path: 'index.html', content: '<script type=module src=main.js>' },
+          { path: 'main.js', content: `export let v = '${v}'` },
+        ],
+      })
+      await agent.tool('app_deploy', app)
+    }
+    let script = async () =>
+      (await (await at('/page/')).text())
+        .match(/\/page\/api\/assets\/[0-9a-f]{64}\/main\.js/)![0]
+    await ship('one')
+    assertEquals((await at(await script())).status, 200)
+    // The route as this isolate remembers it, put back once the release is
+    // made, as if another isolate had made it.
+    let key = JSON.stringify([space, 'page', person])
+    let remember = (read: Parameters<typeof k.routes.read>[2]) =>
+      k.routes.read(key, Date.now, read, (r) => r.space?.eid ?? null, () => {})
+    let { value: before } = await remember(() => Promise.reject())
+    await ship('two')
+    await remember(() => Promise.resolve(before))
+    let got = await at(await script())
+    assertEquals([got.status, await got.text()], [200, "export let v = 'two'"])
+  } finally {
+    await k.stop()
+  }
+})

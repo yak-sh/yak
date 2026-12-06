@@ -1412,6 +1412,14 @@ let appDoor = async (
       return asset?.sha == sha ? asset : null
     }
     let current = await inRelease(app.source)
+    // A route this isolate remembered (@yaks/platform/route-memory) can name
+    // the release before one made elsewhere, and only what a release dropped
+    // is kept apart from it (release.ts `departed`): a file it added is in
+    // the release the directory says is live.
+    if (!current && app.remembered) {
+      app = await dir.app(space, app.slug) ?? app
+      current = await inRelease(app.source)
+    }
     let cache = sharedFiles(app) ? immutable['cache-control'] : browserImmutable
     if (current?.public) return releasedBytes(req, env, current, cache)
     if (mayUse) {

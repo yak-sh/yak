@@ -3,6 +3,7 @@
 import './runtime-resolve.ts'
 import { settingsEid as spaceEid } from '@yaks/platform/space-pages'
 import { apex } from '@yaks/platform/host'
+import { routesOf } from '@yaks/platform/route-memory'
 import { plainStarter } from '@yaks/platform/app-starter'
 import { challenge } from '@yaks/oauth'
 import { afterAll, cleanup, clock } from '@yaks/testing'
@@ -204,10 +205,14 @@ export let spaceAct = (
 export type Door = ReturnType<typeof driven>
 
 /** A kernel's door, its meta-space owner, and its cleanup. */
+type Route = Awaited<ReturnType<Directory['page']>>
 export type Kernel = Door & {
   owner: Person
   account: (email?: string) => Promise<Omit<Person, 'code'>>
   dir: Directory
+  // The routes this isolate remembers (@yaks/platform/route-memory), which a
+  // directory write made in another isolate never reaches.
+  routes: ReturnType<typeof routesOf<Route>>
   // The stand-in for Resend's Domains API a space's mail domains are set up
   // at (mail-domains.ts): what it holds, and `arrive` to mark a domain's
   // records found in DNS.
@@ -429,6 +434,7 @@ let boot = async (
       owner,
       account: account(p.env, door.host),
       dir: directoryOf(p.env.STORE, p.env),
+      routes: routesOf<Route>(p.env.STORE),
       mailDomains: domains,
       views,
       reported,
