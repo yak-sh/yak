@@ -947,7 +947,9 @@ an id, size, shape and preview. The full result remains in the transcript and
 blob-backed storage. This applies equally to shell output, graph tools and
 third-party MCP tools. Programs and connector clients receive complete answers.
 User messages and instruction snapshots are unchanged. Set `outputLimit` on
-`agent()` or `local()` to change the threshold.
+`agent()` or `local()` to change the threshold. `result_query` also reads a
+result line by its own id, the way a session reads again a result it dropped
+(@yaks/session `drop`).
 
 Read accepts `entity`, `component`, `property`, `start`, `count`, and optional
 `revision`. Search accepts the same address with a literal `query` and bounded

@@ -187,9 +187,22 @@ moments:
    one cache write; the summary follows only if what is left still passes the
    limit.
 
+Any session also says for itself what it no longer needs, with the `drop` tool
+(`sessionTools()`, ./drop.ts): a finished call, named by the id it carries, with
+every answer to it (an old screenshot, a long listing it has read), or a
+worker's report by its line id. The tool marks those lines `droppable{}` and
+answers the line each dropped result is read again by; the same two moments
+archive them, whether or not the session wears `drops{}`. The model states the
+intent and the runner picks the moment: a marked line is still sent until then.
+A person's words, the session's own replies, a call still running, a line of
+another session and a line already behind a summary are refused, each with its
+reason.
+
 A drop changes the archive marks, so the next request replays the conversation
-with no provider anchor, and a checkpoint written before it no longer stands:
-the words and replies it summarized are sent again.
+with no provider anchor. A checkpoint stands while the lines it read keep their
+marks: what it summarized, and the summaries before it. A drop after the
+checkpoint leaves it standing; one before it means the words and replies it
+summarized are sent again.
 
 A fork has `fork{from}` on its session entity. Its logical transcript contains
 the parent transcript through the referenced entry, followed by its own entries.

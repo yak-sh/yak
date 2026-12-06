@@ -163,3 +163,24 @@ test('archiving a late summary excludes a later summary drawn from it', () => {
   ]
   equal(context(entries).map((b) => b.entity.eid), ['line-1', 'line-2'])
 })
+
+test('a line archived after what a summary summarized leaves the summary standing', () => {
+  let entries = [
+    line(1, { content: { body: 'summarized' } }),
+    line(2, { call: { id: 'c', to: 'tool' } }),
+    line(3, { result: { call: 'line-2' }, content: { body: 'a screenshot' } }),
+  ]
+  let summary = line(4, {
+    checkpoint: { through: 'line-1', seq: 1, pruning: pruning(entries, 1) },
+    content: { body: 'summary' },
+  })
+  let dropped = entries.map((b) =>
+    b.call || b.result ? { ...b, archived: {} } : b
+  )
+  equal(context([...dropped, summary]).map((b) => b.entity.eid), ['line-4'])
+  let behind = [{ ...entries[0], archived: {} }, ...entries.slice(1)]
+  equal(context([...behind, summary]).map((b) => b.entity.eid), [
+    'line-2',
+    'line-3',
+  ])
+})

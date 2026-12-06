@@ -4,23 +4,36 @@ import { sha256 } from '@yaks/graph/sha256'
 import { groupBy } from '@yaks/fp'
 import { kindOf, ordered, seqOf, sourceOf } from './state.ts'
 
-/** A snapshot of the archive marks in a model context. */
-export let pruning = (entries: Bundle[]): string | undefined => {
-  let ids = entries.filter((b) => b.archived)
-    .map((b) => b.entity.eid).sort()
+/** A snapshot of the archive marks in a model context. With `through`, of
+ * those a summary written through that seq read: the lines it summarized, and
+ * every summary before it (`at`, the summary's own seq), whose words it drew
+ * on. A line dropped after `through` leaves that summary standing. */
+export let pruning = (
+  entries: Bundle[],
+  through = Infinity,
+  at = Infinity,
+): string | undefined => {
+  let ids = entries.filter((b) =>
+    b.archived && (seqOf(b) <= through || (!!b.checkpoint && seqOf(b) < at))
+  ).map((b) => b.entity.eid).sort()
   return ids.length ? sha256(JSON.stringify(ids)) : undefined
+}
+
+/** The seq a summary summarized through: its `checkpoint.seq`, else all
+ * before it. */
+export let summarized = (b: Bundle): number => {
+  let seq = (b.checkpoint as Comp | undefined)?.seq
+  return seq == null ? seqOf(b) : Number(seq)
 }
 
 /** A summary is usable only with the same omissions it summarized. This also
  * invalidates summaries of earlier summaries after an archive or restore. */
-export let checkpointOf = (entries: Bundle[]): Bundle | undefined => {
-  let fingerprint = pruning(entries)
-  return entries.findLast((b) => {
-    let mark = b.checkpoint as Comp | undefined
-    return mark && !b.archived &&
-      mark.pruning === fingerprint
-  })
-}
+let holds = (entries: Bundle[], b: Bundle): boolean =>
+  (b.checkpoint as Comp).pruning === pruning(entries, summarized(b), seqOf(b))
+
+/** The summary in force: the newest that still {@link holds}. */
+export let checkpointOf = (entries: Bundle[]): Bundle | undefined =>
+  entries.findLast((b) => b.checkpoint && !b.archived && holds(entries, b))
 
 /** A call and its answers travel together, even when an archive cuts the pair. */
 export let unarchived = (entries: Bundle[]): Bundle[] => {
@@ -32,14 +45,9 @@ export let unarchived = (entries: Bundle[]): Bundle[] => {
         : [],
     ]),
   )
-  let fingerprint = pruning(entries)
   let invalid = new Set(
-    entries.filter((b) =>
-      b.checkpoint && (
-        b.archived || (b.checkpoint as Comp).pruning !==
-          fingerprint
-      )
-    ).map((b) => b.entity.eid),
+    entries.filter((b) => b.checkpoint && (b.archived || !holds(entries, b)))
+      .map((b) => b.entity.eid),
   )
   return entries.filter((b) =>
     !b.archived && !invalid.has(b.entity.eid) && !calls.has(b.entity.eid) &&
@@ -73,7 +81,7 @@ export let replied = (
 /** A worker's report: the end of a child session as its parent was told it
  * (`delivery`), or what a session it started wrote to it through the bus
  * (`attention{worker}`). Never words a person wrote. */
-let report = (b: Bundle): boolean =>
+export let report = (b: Bundle): boolean =>
   !!b.delivery || (b.attention as Comp | undefined)?.worker != null
 
 /** What a session that drops leaves out of its next request, among `lines`

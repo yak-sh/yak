@@ -1412,6 +1412,13 @@
       "properties": {},
       "description": "on a session, or on the persona it wears: its requests leave out what it has replied past. When a request starts after the provider’s cache of the one before has expired, each of its earlier calls with their results, and each worker’s report (`delivery`, `attention{worker}`), that came before the request its newest reply answered is marked `archived`, with no model call; where a summary checkpoint is due while the cache is warm, the same is done first. A person’s words and the session’s own replies always stay, and an archived entry keeps its row"
     },
+    "droppable": {
+      "$id": "urn:uuid:d63af924-ac51-43c1-9324-6ec599a5bab7",
+      "component": true,
+      "type": "object",
+      "properties": {},
+      "description": "on a line of a session's transcript: the session no longer needs it in what it sends (its `drop` tool, on a finished call with every answer to it, or a worker's report). The line is marked `archived` at the next moment a drop costs least: a request that starts after the provider's cache has expired, or, while it is warm, before a summary checkpoint falls due. Until then it is still sent"
+    },
     "tool_async": {
       "$id": "urn:uuid:dafafece-9011-4204-bd7b-c634715055eb",
       "component": true,

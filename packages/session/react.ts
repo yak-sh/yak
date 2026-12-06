@@ -935,31 +935,35 @@ let dropping = async (g: Graph, session: Eid): Promise<boolean> => {
   return !!worn?.drops
 }
 
-/** Leave out of a dropping session's next request what it has replied past:
- * `archived{}` on each of its own earlier calls with their answers and each
- * worker's report (./pruning.ts `answered`). No model is asked, every row stays where
- * `result_query` and the graph read it, and a fork's inherited lines are its
- * parent's to drop. Answers how many it marked. */
+/** Leave out of a session's next request what it said it no longer needs
+ * (`droppable{}`, ./drop.ts) and, where it drops and does not project them
+ * instead (`projects`, `Deps.elideCold`), what it has replied past: each of
+ * its own earlier calls with their answers and each worker's report
+ * (./pruning.ts `answered`). Each is marked `archived{}`: no model is asked,
+ * every row stays where `result_query` and the graph read it, and a fork's
+ * inherited lines are its parent's to drop. Answers how many it marked. */
 let drop = async (
   g: Graph,
   session: Eid,
   entries: Bundle[],
   drops: Deps['drops'] = (s) => dropping(g, s),
+  projects = false,
 ): Promise<number> => {
-  let before = replied(entries, session)
-  if (before == null || !g.vocab.comp('archived')) return 0
-  if (!await drops(session)) return 0
+  if (!g.vocab.comp('archived')) return 0
+  let own = eq('entry.session', session)
+  let marked = g.vocab.comp('droppable')
+    ? await g.read(and(own, present('droppable'), absent('archived')))
+    : []
+  let before = projects ? undefined : replied(entries, session)
   let kinds = DROPPED.filter((n) => g.vocab.comp(n)).map((n) => present(n))
-  let gone = answered(
-    await g.read(
-      and(eq('entry.session', session), absent('archived'), or(...kinds)),
-    ),
-    before,
-  )
+  let past = before != null && await drops(session)
+    ? answered(await g.read(and(own, absent('archived'), or(...kinds))), before)
+    : []
+  let gone = [...new Set([...marked, ...past].map((b) => b.entity.eid))]
   if (gone.length) {
     await g.apply(
-      gone.map((b) => ({
-        entity: { eid: b.entity.eid },
+      gone.map((eid) => ({
+        entity: { eid },
         archived: {},
         $actor: { via: session },
       })),
@@ -2072,13 +2076,13 @@ export let react = async (
     coldTurn ? nextElision(entries, session) : previousElision,
   )
   // Once the provider's cache is cold a request pays for its whole context
-  // whatever it sends, so a session that drops (`drops`) leaves out what it
-  // has replied past at no cost in cache and with no model call. The step is
-  // then taken again on what is left.
+  // whatever it sends, so what the session marked `droppable`, and what a
+  // session that drops (`drops`) has replied past, leave at no cost in cache
+  // and with no model call; a session that elides cold turns projects the
+  // latter instead. The step is then taken again on what is left.
   if (
-    !deps.elideCold && !dropped && !(unfinished && executor) &&
-    cold(entries, session) &&
-    await drop(g, session, entries, deps.drops)
+    !dropped && !(unfinished && executor) && cold(entries, session) &&
+    await drop(g, session, entries, deps.drops, deps.elideCold)
   ) return react(g, session, deps, undefined, true)
   let checkpoint = checkpointOf(entries)
   let from = unfinished && executor
@@ -2346,9 +2350,10 @@ export let react = async (
     : undefined
   // A summary is of what came before the anchor too.
   if (summarizing && anchored) return whole()
-  // Where a summary is due while the cache is warm, a session that drops
-  // does that first and pays one cache write; the summary follows only if
-  // what is left still fills the share.
+  // Where a summary is due while the cache is warm, a session drops what it
+  // marked, and what it has replied past where it drops, first and pays one
+  // cache write; the summary follows only if what is left still fills the
+  // share.
   if (summarizing && !dropped && await drop(g, session, entries, deps.drops)) {
     return react(g, session, deps, undefined, true)
   }
@@ -2381,7 +2386,7 @@ export let react = async (
             checkpoint: {
               through: through.entity.eid,
               seq: seqOf(through),
-              pruning: pruning(entries),
+              pruning: pruning(entries, seqOf(through)),
               tasks: snapshot(held),
             },
             notice: {},
