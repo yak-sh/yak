@@ -96,6 +96,9 @@ export type RoundFile = {
     from?: string | null
     /** the model this variant's attempts ask, in place of the round's */
     using?: Using
+    /** the rows adopting it writes where the fleet reads it, by eid
+     * (`variant{sets}`) */
+    sets?: Bundle[]
   }[]
   cases?: {
     key: string
@@ -371,6 +374,7 @@ export let rows = (file: RoundFile): Bundle[] => {
         source: v.source,
         licence: v.licence,
         from: v.from && variant(v.from),
+        sets: v.sets,
       }),
       ...v.using ? { using: using(v.using) } : {},
       doc: { title: v.title },

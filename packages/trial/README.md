@@ -247,6 +247,28 @@ runs:
 
 - A variant's `using` names the model its attempts ask in place of the round's.
   A model comparison is two variants with one body.
+- A variant's `sets` are the rows adopting it writes where the fleet reads it,
+  each an entity patch by eid: a persona's `doc{body}` or the `contains` on an
+  edge to one of its documents, the model a role reads (a project's
+  `helper{provider, model, effort}`, a persona's or a step's
+  `using{provider, model, effort}`), or a technique's switch. `[]` sets nothing.
+  A variant with no `sets` is adopted as its skill's text, which no session
+  wears, so a behavior round's variant that should change what runs says where.
+
+  ```jsonc
+  {
+    "key": "next",
+    "title": "Next model",
+    "body": "…",
+    "using": { "provider": "claude", "model": "claude-opus-5-5" },
+    "sets": [
+      {
+        "entity": { "eid": "<the project's eid>" },
+        "helper": { "model": "<the model's eid>" }
+      }
+    ]
+  }
+  ```
 - `bar{against, drop, rise}` is stamped on the round when it loads. A file that
   changes the bar states it again with a new stamp.
 - The tally reads the verdict of each other variant against `against` from the
@@ -301,9 +323,14 @@ a round file. Its variants are the persona as worn, the persona without each
 document it contains (one variant apiece), and, with `--guided <file>`, the
 persona as a model's migration guidance prunes it
 (`{"drop": [ids], "add": "text"}`). Its bar names the whole persona as current.
-Each variant's key carries the persona's id and a hash of its text
-(`N-1@6c20ed0e.-M-96`), so a later ablation never rewrites an earlier one's
-variants. Run the cheapest cases first (`--cases nan-summary,digest-schedule`).
+Each variant's `sets` edit the persona where it lives: a variant without a
+document takes `contains` off the edge that includes it (from the persona, its
+base or a persona it includes), and the guided variant does that for each
+document it drops and adds its text after the persona's own. Adopting one
+changes what every session wearing the persona is told. Each variant's key
+carries the persona's id and a hash of its text (`N-1@6c20ed0e.-M-96`), so a
+later ablation never rewrites an earlier one's variants. Run the cheapest cases
+first (`--cases nan-summary,digest-schedule`).
 
 A run of the five standing cases on GPT-6.2 Sol at low effort, under N-1's
 12k-token persona, used 319k input tokens (75k cached) and 0.8k output tokens:
@@ -349,13 +376,14 @@ Every adoption, by `trial_adopt` or on a round's win, is a row beside the change
 it made (./adopt.ts):
 
 ```
-adoption{what, round, target, from, to, before, after, verdict, reverts, at, by, via} + doc{title}
+adoption{what, round, target, from, to, before, after, verdict, sets, restores, reverts, at, by, via} + doc{title}
 ```
 
 - `what`: `instruction` (a skill round's text), `persona` (a behavior round's
   setup), `model` (the variants asked different models) or `best` (a contest's
   result became its case's best).
-- `target`: the skill whose `content{body}` was written, or the case.
+- `target`: the first entity its `sets` wrote, the skill whose `content{body}`
+  was written, or the case.
 - `from` and `to`: the variant or result replaced and the one adopted. In a
   behavior round `from` is the setup its bar names as current; in a skill round
   it is the skill's adopted variant before.
@@ -363,12 +391,16 @@ adoption{what, round, target, from, to, before, after, verdict, reverts, at, by,
 - `verdict`: what the round said of `to` then: passes against the current
   setup's, the rise in tokens, and both instructions' size, or a contest's call
   on each dimension.
+- `sets` and `restores`: the variant's rows as written, and the rows that put
+  back what they wrote over, read just before: each property's value then,
+  `null` where it had none (./adoption.ts `restoring`).
 - `doc{title}`: what changed in a few words, `Shorter, for pitching`.
 
 `trial_revert` undoes one by writing the change backwards as its own adoption,
-which `reverts` the first: the skill's text goes back to `before` and the
-variant loses `adopted`, or the result loses `best`, so the one before stands
-again. Whether an adoption is reverted is read from the rows.
+which `reverts` the first: its `restores` are written, or the skill's text goes
+back to `before`, and the variant loses `adopted`; or the result loses `best`,
+so the one before stands again. The revert's own `sets` and `restores` are the
+first's swapped. Whether an adoption is reverted is read from the rows.
 
 `yak trial adopted [since]` says the adoptions since a moment (a week by
 default), newest first, a line each. The Tuesday retro carries these lines.

@@ -1,13 +1,17 @@
 /**
  * Adoptions: each change a trial decided, kept as a row a person can audit.
  *
- * Adopting a round's variant sets its skill's instructions to the variant's
- * text and marks the variant `adopted{skill}`; adopting a contest's candidate
+ * Adopting a round's variant writes its `sets` where the fleet reads them (a
+ * persona's documents, the model a role reads, a technique's switch), or,
+ * where it has none, sets its skill's instructions to the variant's text; and
+ * marks the variant `adopted{skill}`. Adopting a contest's candidate
  * marks it its case's `best{case}`. Either writes
  * `adoption{what, round, target, from, to, before, after, verdict}` beside
  * it, titled with what changed in a few words, so the change, the text before
  * and after, and the verdict that decided it stay readable after the skill
- * moves on. Who adopted it and when are its stamps.
+ * moves on. An adoption of `sets` keeps them, and the rows that put back what
+ * they wrote over (./adoption.ts `restoring`), read just before. Who adopted
+ * it and when are its stamps.
  *
  * A revert is the same change backwards (./adoption.ts `reverting`).
  *
@@ -25,7 +29,7 @@ import { behaviorOf } from './behavior.ts'
 import { outcome, rubricOf, standing } from './contest.ts'
 import { find, gather, keyed, unreturned } from './round.ts'
 import { barOf, verdicts, winner } from './verdict.ts'
-import { verdictLine, type What } from './adoption.ts'
+import { restoring, verdictLine, type What } from './adoption.ts'
 
 /** The rows that adopt: `clear` takes off a mark first, so it is stamped
  * anew by whoever writes `rows`; `said` is what to tell them. */
@@ -103,7 +107,8 @@ export let adopting = async (
   )
   if (!v) throw new Refused(`${round} compared no variant ${word}`)
   let after = str(comp(v, 'variant').body)
-  if (!after.trim()) {
+  let sets = comp(v, 'variant').sets as Bundle[] | undefined
+  if (!sets && !after.trim()) {
     throw new Refused(
       `${
         label(v)
@@ -136,31 +141,44 @@ export let adopting = async (
   let verdict = found
     ? (({ variant: _, fewer: __, ...rest }) => rest)(found)
     : undefined
+  let restores = sets &&
+    restoring(sets, await graph.get(sets.map((b) => b.entity.eid)))
   return {
     clear: [{ entity: v.entity, adopted: null }],
     rows: [
-      { entity: { eid: skill }, content: { body: after } },
+      ...sets ?? [{ entity: { eid: skill }, content: { body: after } }],
       { entity: v.entity, adopted: { skill } },
       {
         entity: { eid },
         adoption: {
           what,
           round: r,
-          target: skill,
+          target: sets?.[0]?.entity.eid ?? skill,
           ...from ? { from: from.entity.eid } : {},
           to: v.entity.eid,
           before,
           after,
           ...verdict ? { verdict } : {},
+          ...sets ? { sets, restores } : {},
         },
         doc: {
           title: `${title(v) || label(v)}, for ${title(held) || skill}`,
         },
       },
     ],
-    said: `${
-      label(v)
-    } is now the skill's text, its next version. Where the skill is published, publish it again to offer this version; it is reviewed first.`,
+    said: sets
+      ? `${label(v)} is in place: ${
+        sets.length
+          ? `${sets.length} row${
+            sets.length == 1 ? '' : 's'
+          } written where the fleet reads ${
+            sets.length == 1 ? 'it' : 'them'
+          }, and trial_revert puts back what they replaced.`
+          : 'it changes nothing that runs.'
+      }`
+      : `${
+        label(v)
+      } is now the skill's text, its next version. Where the skill is published, publish it again to offer this version; it is reviewed first.`,
   }
 }
 

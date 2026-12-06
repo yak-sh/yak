@@ -298,6 +298,15 @@
           "ref": "variant",
           "death": "detach",
           "description": "the variant this one was changed from, in a later round"
+        },
+        "sets": {
+          "$id": "urn:uuid:72eff389-ad19-43ca-ac97-04df163472ec",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "the rows adopting it writes where the fleet reads it, each an entity patch: a persona's text or the `contains` on an edge to one of its documents, the model a role reads (a project's `helper{provider, model, effort}`, a persona's or a step's `using{provider, model, effort}`), or a technique's switch. Empty sets nothing; absent, adopting it sets its skill's text"
         }
       }
     },
@@ -370,7 +379,7 @@
           "type": "string",
           "ref": "entity",
           "death": "keep",
-          "description": "what was written: the skill whose text it set, or the case whose best it set"
+          "description": "what was written: the first entity its `sets` wrote, the skill whose text it set, or the case whose best it set"
         },
         "from": {
           "$id": "urn:uuid:902f1143-e3d5-45fd-80f6-f7ce398b0ae1",
@@ -407,6 +416,24 @@
           "ref": "adoption",
           "death": "keep",
           "description": "the adoption this one undoes"
+        },
+        "sets": {
+          "$id": "urn:uuid:6cce4eab-239b-4875-8da1-7cfb5d827b43",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "the rows it wrote where the fleet reads them, its variant's `sets`; absent where it set a skill's text or a case's best"
+        },
+        "restores": {
+          "$id": "urn:uuid:e0b40970-724c-49a7-89f1-5cbd840c95d9",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "the rows that put back what `sets` wrote over, read just before: each property's value then, `null` where it had none. A revert writes them"
         },
         "at": {
           "$id": "urn:uuid:e9b4fee9-de9f-49de-b4c3-c4a81fc47323",
@@ -1373,7 +1400,7 @@
         "done": "Kept the winning version",
         "icon": "edit"
       },
-      "description": "Make one of a round's variants the text of the skill the round develops: the skill's instructions become the variant's text, and the variant is marked as the skill's next version. Choose the winner people preferred (trial_tally names it). Where the skill is published, its listing keeps the version it published until it is published again, which asks for the new version's review. Of a contest (trial_contest), it makes the candidate's result the case's standing best, and names no variant.",
+      "description": "Adopt one of a round's variants: a variant with `sets` (a persona's documents, the model a role reads, a technique's switch) has them written where the fleet reads them, so what runs changes; any other becomes the text of the skill the round develops. Either way the variant is marked as the skill's next version. Choose the winner people preferred (trial_tally names it). Where the skill is published, its listing keeps the version it published until it is published again, which asks for the new version's review. Of a contest (trial_contest), it makes the candidate's result the case's standing best, and names no variant.",
       "input": {
         "round": {
           "type": "string",
@@ -1402,7 +1429,7 @@
         "done": "Undid the adoption",
         "icon": "edit"
       },
-      "description": "Undo one adoption (trial_adopt, or one made on a round's win): a skill's instructions go back to the text before it and the variant it adopted is no longer the skill's version, or the result it made a case's best is no longer the best. Writes its own adoption row, which names the one it reverts.",
+      "description": "Undo one adoption (trial_adopt, or one made on a round's win): what its rows wrote is put back as it stood before, or a skill's instructions go back to the text before it, and the variant it adopted is no longer the skill's version, or the result it made a case's best is no longer the best. Writes its own adoption row, which names the one it reverts.",
       "input": {
         "adoption": {
           "type": "string",

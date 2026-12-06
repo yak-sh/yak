@@ -235,12 +235,30 @@ export let commands: CliCommand[] = [{
   run: async (args, host, context) => {
     let { readTextFile } = await import('@yaks/file/io')
     let { human } = await import('@yaks/id')
-    let { voice, wear } = await import('@yaks/persona')
+    let { voice, wear, wearLayers } = await import('@yaks/persona')
+    let { and, eq, list, present } = await import('@yaks/query')
     let { ablated } = await import('./ablate.ts')
     let said = String(args.persona)
     let eid = (await host.graph.address([said])).get(said) ?? said
     let worn = await wear(host.storage, host.vocab)(eid)
     if (!worn) throw new Error(`no persona is ${said}`)
+    // The edge including each document, from this persona, its bases or a
+    // persona it includes: what adopting a variant without it takes off.
+    let personas = new Set([
+      ...(await wearLayers(host.storage, host.vocab)(eid))
+        .map((l) => l.persona.entity.eid),
+      ...worn.contains.filter((b) => b.persona).map((b) => b.entity.eid),
+    ])
+    let docs = worn.contains.map((b) => b.entity.eid)
+    let linked = docs.length
+      ? await host.graph.read(
+        and(eq('edge.to', list(...docs)), present('contains')),
+      )
+      : []
+    let edges = new Map(linked.flatMap((b) => {
+      let { from, to } = b.edge as { from: string; to: string }
+      return personas.has(from) ? [[to, b.entity.eid] as const] : []
+    }))
     let say = voice(host.vocab)
     let hash = new Uint8Array(
       await crypto.subtle.digest(
@@ -257,6 +275,7 @@ export let commands: CliCommand[] = [{
       worn,
       say,
       id: human(host.vocab),
+      edges,
       version,
       suite: await read(args.suite),
       key: typeof args.key == 'string'

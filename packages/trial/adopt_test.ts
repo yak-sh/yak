@@ -1,13 +1,17 @@
 // A behavior round adopts its own win once it owes nothing: of the variants
 // no worse than the setup its bar names, the one with the smallest
-// instructions, recorded with the verdict that decided it, and only once.
+// instructions, recorded with the verdict that decided it, and only once. A
+// variant's `sets` are written where the fleet reads them.
 
 import { equal, ok, test } from '@yaks/testing'
-import type { Graph } from '@yaks/graph'
-import { adoptWin } from './adopt.ts'
+import { type Graph, mint } from '@yaks/graph'
+import { voice, wear } from '@yaks/persona'
+import { ablated } from './ablate.ts'
+import { adopting, adoptWin } from './adopt.ts'
+import { reverting } from './adoption.ts'
 import { gather, load } from './round.ts'
 import type { RoundFile } from './skill.ts'
-import { open } from './testing.ts'
+import { open, vocab } from './testing.ts'
 
 // deno-lint-ignore no-explicit-any
 type Any = any
@@ -117,4 +121,82 @@ test('a round that owes attempts, or whose variants are worse, adopts nothing', 
   })
   equal(worse.said, undefined)
   equal(await adoptions(worse.g), [])
+})
+
+// Adopting changes what the fleet runs: an ablation's win takes the document
+// off the persona as it is worn, and its revert puts it back.
+test('an ablation win edits the persona as worn, and its revert restores it', async () => {
+  let g = await open()
+  let [p, a, b, ea, eb] = [mint(), mint(), mint(), mint(), mint()]
+  await g.apply([
+    {
+      entity: { eid: p },
+      persona: {},
+      doc: { title: 'Tester', body: 'Be kind.' },
+    },
+    { entity: { eid: a }, doc: { title: 'Alpha', body: 'Alpha. '.repeat(80) } },
+    { entity: { eid: b }, doc: { title: 'Beta', body: 'Beta.' } },
+    { entity: { eid: ea }, edge: { from: p, to: a }, contains: {} },
+    { entity: { eid: eb }, edge: { from: p, to: b }, contains: {} },
+  ])
+  let say = voice(vocab)
+  let worn = async () => say((await wear(g.storage, vocab)(p))!)
+  let file = ablated({
+    worn: (await wear(g.storage, vocab)(p))!,
+    say,
+    id: (d) => String((d.doc as Any).title),
+    edges: new Map([[a, ea], [b, eb]]),
+    version: 'Tester@1',
+    suite: round({}),
+    key: 'ablate',
+    drop: 0.1,
+    rise: 0.2,
+  })
+  file.plan = undefined
+  file.attempts = file.variants!.flatMap((v) =>
+    Array.from({ length: 60 }, (_, i) => ({
+      key: `${v.key}.${i}`,
+      case: i % 2 ? 'b' : 'a',
+      variant: v.key,
+      persona: false,
+      run: Math.floor(i / 2) + 1,
+      output: { behavior: 'pass' },
+      usage: { input: 100, output: 0 },
+    }))
+  )
+  let { round: r } = await load(g, file)
+  ok((await adoptWin(g, r))?.includes('1 row written'))
+  ok(!(await worn()).includes('Alpha.'))
+  ok((await worn()).includes('Beta.'))
+  let [adoption] = await adoptions(g)
+  equal(adoption.adoption.restores, [{ entity: { eid: ea }, contains: {} }])
+  await g.apply(reverting(adoption))
+  ok((await worn()).includes('Alpha.'))
+})
+
+test('a model win sets the model where the role reads it, and its revert puts the old one back', async () => {
+  let g = await open()
+  let [project, persona, sol, opus] = [mint(), mint(), mint(), mint()]
+  await g.apply([{
+    entity: { eid: project },
+    helper: { persona, model: sol },
+  }])
+  let file = round({
+    now: { body: 'x'.repeat(400) },
+    next: { body: 'x'.repeat(400), model: 'opus' },
+  })
+  file.variants![1].sets = [{
+    entity: { eid: project },
+    helper: { model: opus, effort: 'low' },
+  }]
+  let { round: r } = await load(g, file)
+  let made = await adopting(g, r, 'next')
+  await g.apply(made.clear)
+  await g.apply(made.rows)
+  let helper = async () => ((await g.get([project]))[0] as Any).helper
+  equal(await helper(), { persona, model: opus, effort: 'low' })
+  let [adoption] = await adoptions(g)
+  equal(adoption.adoption.what, 'model')
+  await g.apply(reverting(adoption))
+  equal(await helper(), { persona, model: sol })
 })
