@@ -257,6 +257,7 @@ export let heard = (was: Held, sent: Lines): Held => {
       rooms: { ...b.rooms, ...sent.rooms },
       helpers: [...helpers.values()],
       ...b.ids || sent.ids ? { ids: { ...b.ids, ...sent.ids } } : {},
+      ...b.files || sent.files ? { files: { ...b.files, ...sent.files } } : {},
       ...kept('person', sent, b),
       ...kept('called', sent, b),
       ...kept('opens', sent, b),

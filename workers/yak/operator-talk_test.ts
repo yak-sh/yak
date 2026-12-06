@@ -271,6 +271,25 @@ test('a picture sent with the words keeps its size at once, shows once made, and
   equal(image(), ['540', '405', 'blob:page'])
 })
 
+test('the files a line came with stay as later frames draw it again', () => {
+  using p = page([asked, answer])
+  let mine = entry(inputOf('request-1'), 5, { content: { body: 'Fix this' } })
+  let files = {
+    [inputOf('request-1')]: {
+      message: 'request-1',
+      files: [{ name: 'Page.jpg', mime: 'image/jpeg' }],
+    },
+  }
+  let src = () =>
+    p.box.querySelector(`#row-${inputOf('request-1')} img`)?.getAttribute('src')
+  p.talk.heard(
+    frame('task-1', [asked, answer, mine], names, 2, { files }).operator,
+  )
+  equal(src(), '?attachment=request-1&file=0')
+  p.talk.heard(frame('task-1', [asked, answer, mine], names, 2).operator)
+  equal(src(), '?attachment=request-1&file=0')
+})
+
 test("a whole read keeps the person's words the page showed, and says it left them out", () => {
   using p = page([asked, call])
   let missing = p.talk.read(talk(task, [call, result], names, {}, { from: 0 }))
