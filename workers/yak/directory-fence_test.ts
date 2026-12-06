@@ -830,8 +830,12 @@ await proof(
   },
 )
 
+// A copy's `begin` is one row of SQL, so time spent on it is the runtime's,
+// such as starting the copy after a deploy (graph.ts `#slow`):
+// neither the write calling it nor one waiting its turn behind is held by the
+// directory.
 await proof(
-  'a stalled writer reports what owned the preceding turn',
+  "writes held only by a slow copy fence are not the directory's stall",
   async () => {
     let time = clock()
     let f = await fixture([], time)
@@ -878,21 +882,7 @@ await proof(
       equal(statuses, [200, 200])
       equal(f.committed(), { access: 'private', epoch: String(f.initial + 2) })
       equal(f.fence().blocked, false)
-      let report = notes.find((tags) => tags.fence_blockers)
-      if (!report) {
-        throw Error(`Stall report lacked a holder: ${JSON.stringify(notes)}`)
-      }
-      equal(report.request, 'directory POST /apply')
-      let [holder] = JSON.parse(report.fence_blockers)
-      ok(Number.isInteger(holder.turn))
-      equal({ ...holder, turn: undefined }, {
-        turn: undefined,
-        entry: 'POST /apply',
-        write: 'apply app',
-        phase: 'copy begin',
-        at: 0,
-        ms: 1530,
-      })
+      equal(notes, [])
     }
   },
 )

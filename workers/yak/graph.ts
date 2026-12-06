@@ -2975,6 +2975,7 @@ export class Store extends Durable {
     if (doing && !waits) {
       this.#fenceWaits.set(doing, waits = fenceWaits(this.#now))
     }
+    waits?.mine(activity)
     // The regional copies are fenced beside the write's turn, not in it: a
     // trip to each region holding a lease, across an ocean, which every write
     // queued behind this one would wait on too. The hold taken first keeps
@@ -6132,8 +6133,14 @@ export class Store extends Durable {
   // caller's clock stands still too, so its send stamp is as late as the
   // compute it did before sending. Live, stores' and Builders' requests
   // arrived a second late while the kernel's, taken between them, arrived on
-  // time. One report a few seconds: the requests queued behind one stall all
-  // say the same thing.
+  // time. The time a request spent on the serving copy's fence, its own
+  // writes' and the turns' it waited behind, is the copy's, not this object's
+  // hold: the copy's `begin` is one row of SQL, so that time is the runtime's,
+  // starting the copy's object as it does after the kernel deploys, or moving
+  // it. Live, a write waited 1,259 ms on a fence the copy ran in 88 (bug
+  // 73244693, 2026-12-06 04:38 UTC). A copy that never answers leaves the
+  // write's caller without one, which `#leaving` reports. One report a few
+  // seconds: the requests queued behind one stall all say the same thing.
   #slow(request: Request): (() => void) | undefined {
     if (request.headers.get('x-store') != PLATFORM_STORE) return
     let received = this.#now()
@@ -6141,14 +6148,16 @@ export class Store extends Durable {
     let arrived = Number.isFinite(sent) ? Math.max(0, received - sent) : 0
     let stands = standing()
     return () => {
-      let now = this.#now(), held = now - received
+      let now = this.#now()
+      let doing = this.#doing.getStore()
+      let waits = doing && this.#fenceWaits.get(doing)
+      let copied = waits?.spent('copy begin') ?? 0
+      let held = now - received - copied
       if (arrived + held < SLOW) return
       let url = new URL(request.url), path = url.pathname
       // Both repair doors are called by a fill after the reader was answered.
       // Failures of the repair itself are reported by `mend`.
       if (mending(request, url)) return
-      let doing = this.#doing.getStore()
-      let waits = doing && this.#fenceWaits.get(doing)
       let fence = (waits?.total() ?? 0) >= SLOW
       // A slow holder can answer and report before its waiter. Keep the
       // waiter that can tell what held the turn even within that window.
@@ -6174,6 +6183,7 @@ export class Store extends Durable {
           quiet_ms: String(quiet),
           quiet_rows: String(busy),
           held_ms: String(held),
+          copy_ms: String(copied),
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
           fence_blockers: blockers?.length
             ? JSON.stringify(blockers)

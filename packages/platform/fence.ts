@@ -181,6 +181,11 @@ type Blocker = Pick<FenceActivity, 'turn' | 'entry' | 'write'> & {
 export type FenceWaits = {
   longest: () => Blocker[]
   total: () => number
+  /** A write of this request's own, whose phases `spent` counts. */
+  mine: (activity: FenceActivity) => void
+  /** The time spent in `phase`, by this request's own writes and by the
+   * turns it waited behind. */
+  spent: (phase: FencePhase) => number
   observe: () => {
     behind: (owner: FenceActivity | undefined) => void
     end: () => void
@@ -192,9 +197,17 @@ export type FenceWaits = {
 export let fenceWaits = (now: () => number): FenceWaits => {
   let longest: Blocker[] = []
   let total = 0
+  let behind = new Map<FencePhase, number>()
+  let mine: FenceActivity[] = []
   return {
     longest: () => longest,
     total: () => total,
+    mine: (activity) => void mine.push(activity),
+    spent: (phase) =>
+      mine.flatMap((a) => a.stages).reduce(
+        (sum, s) => s.phase == phase ? sum + (s.end ?? now()) - s.at : sum,
+        behind.get(phase) ?? 0,
+      ),
     observe: () => {
       let ahead: FenceActivity | undefined, from = now()
       let end = (to: number) => {
@@ -204,6 +217,7 @@ export let fenceWaits = (now: () => number): FenceWaits => {
           let ms = Math.min(to, end ?? to) - Math.max(from, at)
           if (ms <= 0) continue
           total += ms
+          behind.set(phase, (behind.get(phase) ?? 0) + ms)
           longest.push({ turn, entry, write, phase, at, revision, ms })
         }
         longest.sort((a, b) => b.ms - a.ms)

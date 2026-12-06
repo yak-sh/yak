@@ -2,7 +2,7 @@ import { turns } from '@yaks/fp'
 import { clock, equal, test } from '@yaks/testing'
 import { type FenceActivity, fenceActivity, fenceWaits } from './fence.ts'
 
-test('a fence wait measures each head and only the phases that overlap it', async () => {
+test("a fence wait measures each head and only the phases that overlap it, and a request's own", async () => {
   let time = clock()
   let take = turns<FenceActivity>(time)
   let first = fenceActivity('GET /person/ws', 'apply whereabouts', time.now)
@@ -32,9 +32,16 @@ test('a fence wait measures each head and only the phases that overlap it', asyn
   await time.advance(10)
   await three.ready
   observer.end()
+  let own = fenceActivity('POST /apply', 'apply app', time.now)
+  waits.mine(own)
+  own.step('copy begin')
+  await time.advance(50)
+  own.step('write', 16)
+  own.end()
   three.end()
 
   equal(waits.total(), 1220)
+  equal(waits.spent('copy begin'), 650)
   equal(waits.longest(), [
     {
       turn: first.turn,
