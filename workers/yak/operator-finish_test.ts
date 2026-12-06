@@ -5,7 +5,8 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { messages } from '@yaks/anthropic'
-import { listPrice } from '@yaks/model'
+import { listPrice, MODEL } from '@yaks/model'
+import { identityEid } from '@yaks/graph/identity'
 import { platform } from './directory-probe.ts'
 import { directoryOf } from './directory.ts'
 import { chatted, operatorMemory } from './operator-testing.ts'
@@ -111,7 +112,14 @@ let guide = {
   parameters: { type: 'object', properties: {} },
   run: () => Promise.resolve('nothing'),
 }
-let operator = operating(operatorMemory(), env, {
+// A long conversation compacts at 100k, as the model's row says, well inside
+// the 200k window the API lists.
+let store = operatorMemory()
+await store.g.apply([{
+  entity: { eid: identityEid(MODEL, ['claude-sonnet-5-5']) },
+  [MODEL]: { compact_at: 100_000 },
+}], { trusted: true })
+let operator = operating(store, env, {
   model: messages({ key: () => 'k', fetch }),
   name: 'claude-sonnet-5-5',
   // One price for every model its provider is asked, so the next model a
