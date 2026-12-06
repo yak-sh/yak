@@ -33,12 +33,13 @@ let comp = (row: Bundle | undefined, name: string) =>
 let textKey = (file: File) => JSON.stringify([file.key, file.mime, file.name])
 // The picture a page took of itself as the person wrote (operator-files.ts
 // `File.captured`) is context beside their words, never something they sent
-// to say anything (plugins/yaks.app/persona/conversation.md).
+// to say anything. What to do with it rides with the picture, so only an ask
+// that carries one pays for saying it.
 let PAGE_PICTURE = 'the page they had open'
 let pictureOf = (file: File) =>
   `The page they had open as they wrote, ${file.captured} (attachment ${
     attachmentId(file)
-  }), which their page sent on its own: context, not part of their message`
+  }), which their page sent on its own: context, not part of their message. Look at it only when their words point at the page ("this", "here", "why is it doing that"); otherwise don't describe it, comment on it or act on what it shows`
 let prose = (file: File, text: string): Item => ({
   kind: 'user',
   from: file.captured == null ? 'the attached document' : PAGE_PICTURE,

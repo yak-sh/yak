@@ -524,12 +524,16 @@ test('a later turn whose selected model cannot read an earlier file receives its
 
 test("the page's own picture reaches the model as context beside the words, not something they sent", () => {
   let picture = shotAsk.items.find((i) => i.kind == 'image')
-  assertEquals(
-    picture && 'label' in picture ? picture.label : '',
-    `From the page they had open:\nThe page they had open as they wrote, Dues (attachment ${
-      shot.key.split('/').at(-1)
-    }), which their page sent on its own: context, not part of their message`,
-  )
+  let label = picture && 'label' in picture ? picture.label : ''
+  for (
+    let said of [
+      `From the page they had open:\nThe page they had open as they wrote, Dues (attachment ${
+        shot.key.split('/').at(-1)
+      })`,
+      'context, not part of their message',
+      'only when their words point at the page',
+    ]
+  ) assertStringIncludes(label, said)
 })
 
 test('a run refuses unavailable providers, unlisted models and another persons attachment', async () => {
