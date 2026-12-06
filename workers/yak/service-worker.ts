@@ -29,7 +29,7 @@ keeping(globalThis as unknown as Scope, {
   databases: 'yaks-page:',
   opens,
   address: plainAddress,
-  shelled: (url) => framed(new URL(url).pathname),
+  shelled: framed,
   shellOnly: { [ADMIN]: openingShell(look) },
   opening: (source) =>
     `(${keptDraftScript()}, ${openScript(OPEN_PATH, source)})`,

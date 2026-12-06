@@ -608,21 +608,29 @@ export let spaced = (path: string): Managed | null => {
   if (talks(two)) return { space: one, view: two }
   return OPEN.test(two) ? { moved: chatPath(one, two) } : null
 }
-/** Whether `path` is a page a signed-in person opens in the frame: a space's
- * page, every space's Updates, a settings page, or an address moved to one;
- * never a store's door, a logo or a manifest.
+/** The query naming one of a conversation's files at its page's address
+ * (`?attachment=<message>&file=<i>`): the file, never the page. */
+export let ATTACHMENT = 'attachment'
+/** Whether `address` (a path, with its query or not, or a whole URL) is a
+ * page a signed-in person opens in the frame: a space's page, every space's
+ * Updates, a settings page, or an address moved to one; never a store's
+ * door, a logo, a manifest or a conversation's file.
  *
  * ```ts
  * import { framed } from '@yaks/platform/routes'
  * import { assertEquals } from '@std/assert'
  * assertEquals(framed('/ada/updates'), true)
  * assertEquals(framed('/manage/account/friends'), true)
+ * assertEquals(framed('https://yaks.app/ada/operator?talk=1'), true)
  * assertEquals(framed('/manage/ada/logo/' + 'a'.repeat(64)), false)
+ * assertEquals(framed('/ada/operator?attachment=a&file=0'), false)
  * assertEquals(framed('/pricing'), false)
  * ```
  */
-export let framed = (path: string): boolean => {
-  let at = managed(path) ?? spaced(path)
+export let framed = (address: string): boolean => {
+  let url = new URL(address, 'https://yaks.app')
+  if (url.searchParams.has(ATTACHMENT)) return false
+  let at = managed(url.pathname) ?? spaced(url.pathname)
   return !!at && !('door' in at && at.door || 'logo' in at && at.logo ||
     'manifest' in at && at.manifest)
 }
