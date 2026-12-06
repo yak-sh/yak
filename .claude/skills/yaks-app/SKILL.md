@@ -154,6 +154,13 @@ packages together (M-17).
   the app's own `api/` at the apex's `/home/api/` (site.ts `HOME_API`, the tags'
   `data-yak-api`), since `/api/` there is the apex's. A release check sets no
   cookie (apps.ts `checking`), so it leaves a stranger a stranger at `/login`.
+- **A tab's page graph socket**: held by its person's `PageGraph` object
+  (reach-door.ts `pageGraph`), to which the kernel hands the upgrade once it
+  has signed the tab in. Cloudflare sheds a stateless invocation held for
+  minutes (outcome `loadShed`: 161 of 217 reach sockets in an hour, T-4523),
+  so a socket that lives as long as a tab never ends in the kernel. An object
+  holding one is billed for its wall time, so it is one per person, not per
+  tab.
 - **The connector**: `mcp.ts` and `tools.ts`, the tools Claude and ChatGPT call;
   `prompts/` and `public/docs/` are what those assistants read.
 - **Spending**: `models.ts` and `meter.ts`, one model and voice budget per space

@@ -73,21 +73,31 @@ let repo = fileURLToPath(new URL('../../', import.meta.url))
 let deployHeaders = once(() => credentials(WRANGLER, dir))
 let cloudflare = reads(dir, deployHeaders)
 
-let servingOwners = async (args: string[]): Promise<ObjectOwners> => {
-  if (!siblings(args).length || args.includes('--dry-run')) return {}
+// Which hosts own the kernel's objects, and the object bindings the serving
+// kernel has (`bound`), which a host may bind (object-hosts.ts
+// `objectHostConfig`).
+let servingObjects = async (
+  args: string[],
+): Promise<{ owners: ObjectOwners; bound: string[] }> => {
+  let none = { owners: {}, bound: [] }
+  if (!siblings(args).length || args.includes('--dry-run')) return none
   let { account, name } = script(
     io.readTextFileSync(join(dir, 'wrangler.toml')),
     namedEnvironment(envs(args)),
   )
-  if (!account || !name) return {}
+  if (!account || !name) return none
   let api = workers(account, await deployHeaders())
   let bindings = await api.bindings(name).catch((error) => {
     if (error?.status == 404) return []
     throw error
   })
-  if (!bindings.some((binding) => binding.namespace_id)) return {}
+  let objects = bindings.filter((binding) => binding.namespace_id)
+  if (!objects.length) return none
   let namespaces = await api.namespaces()
-  return objectOwners(name, namespaces, bindings)
+  return {
+    owners: objectOwners(name, namespaces, bindings),
+    bound: objects.map((binding) => binding.name),
+  }
 }
 
 type R2Config = { r2_buckets?: { binding: string; bucket_name: string }[] }
@@ -1391,6 +1401,7 @@ let uploadObjectHost = async (
   { kind, output, graph }: Awaited<ReturnType<typeof hostModules>>,
   argv: string[],
   owners: ObjectOwners,
+  bound: string[],
   executor: string | undefined,
   run: (args: string[], unpinned?: boolean) => Promise<number>,
   urgent: (served: Served, graph?: string) => Promise<string | null>,
@@ -1399,7 +1410,7 @@ let uploadObjectHost = async (
   let text = io.readTextFileSync(path)
   let env = namedEnvironment(envs(argv))
   let { name: kernel } = script(text, env)
-  let config = objectHostConfig(parse(text), env, kernel!, kind, owners)
+  let config = objectHostConfig(parse(text), env, kernel!, kind, owners, bound)
   if (executor && !env) {
     config.services.push({ binding: 'MODEL', service: executor })
   }
@@ -1905,7 +1916,8 @@ if (import.meta.main) {
   let readied = made.dependencies.then(() => {
     // Choose after pnpm has installed: a cold checkout has this pin now too.
   })
-  let owners = early(readied.then(() => servingOwners(argv)))
+  let serving = early(readied.then(() => servingObjects(argv)))
+  let owners = early(serving.then((serving) => serving.owners))
   // The probe's answer goes to whichever Worker owns the Store namespace.
   let probed = early(
     guarded ? owners.then(() => updateMode(argv)) : Promise.resolve([]),
@@ -2011,6 +2023,7 @@ if (import.meta.main) {
           output: bundle.output,
           executor: served.value,
           owners: current,
+          bound: (await serving).bound,
           hosts: hosted,
           graph: bundle.meta && !current.Store && !argv.includes('--dry-run')
             ? await graphDigest(dir, bundle.meta)
@@ -2066,6 +2079,7 @@ if (import.meta.main) {
                 host,
                 argv,
                 built.owners,
+                built.bound,
                 built.executor,
                 run,
                 urgent,

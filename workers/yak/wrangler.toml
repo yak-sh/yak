@@ -247,6 +247,13 @@ class_name = "UploadPermissions"
 name = "WIRE"
 class_name = "Wire"
 
+# One object per signed-in person, holding each of their tabs' page graph
+# sockets (reach-door.ts `pageGraph`): Cloudflare sheds a stateless invocation
+# held for a socket's life, and every shed dropped the tab's whole page graph.
+[[durable_objects.bindings]]
+name = "PAGE_GRAPH"
+class_name = "PageGraph"
+
 # One object per SPACE, holding its Operator's store and running its work
 # (build.ts). Its class keeps the name it was first deployed under.
 [[durable_objects.bindings]]
@@ -395,6 +402,10 @@ new_sqlite_classes = ["BrowserMachine"]
 [[migrations]]
 tag = "v16"
 new_sqlite_classes = ["UploadPermissions"]
+
+[[migrations]]
+tag = "v17"
+new_sqlite_classes = ["PageGraph"]
 
 # Outbound mail as a binding rather than the REST API (T-33684): Cloudflare
 # Email Sending, authorized by this deploy instead of by a token, so nothing
@@ -806,6 +817,10 @@ name = "WIRE"
 class_name = "Wire"
 
 [[env.staging.durable_objects.bindings]]
+name = "PAGE_GRAPH"
+class_name = "PageGraph"
+
+[[env.staging.durable_objects.bindings]]
 name = "BUILDER"
 class_name = "Builder"
 
@@ -917,6 +932,10 @@ new_sqlite_classes = ["BrowserMachine"]
 [[env.staging.migrations]]
 tag = "v16"
 new_sqlite_classes = ["UploadPermissions"]
+
+[[env.staging.migrations]]
+tag = "v17"
+new_sqlite_classes = ["PageGraph"]
 
 [[env.staging.send_email]]
 name = "MAIL"

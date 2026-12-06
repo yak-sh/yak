@@ -4,7 +4,8 @@
 // reaches (reach.ts), as the browser's own session. A read is the reach's one
 // answer, a write is the agent door's (agent.ts `reachWrite`, `$app` and all),
 // and a watch is the reach's live watch, each subscription on the tab's one
-// socket.
+// socket. That socket is held by its person's object (`pageGraph`), never by
+// the kernel's invocation, which Cloudflare sheds when it is held for long.
 //
 // The person's side (@yaks/platform/side-rows) and their Updates badges are
 // reads of the person the directory answers, live on its `/person/ws`; their
@@ -124,6 +125,7 @@ import { workerUpgrade } from '@yaks/workerd'
 import { inReach } from './declared.ts'
 import {
   builderOf,
+  carried,
   operatorDoor,
   seated,
   settingsAt,
@@ -131,15 +133,21 @@ import {
 } from './build-door.ts'
 import { wearing } from './operator-settings.ts'
 import { caught } from './defects.ts'
-import { type Directory, type Seat, url as appUrl } from './directory.ts'
-import { storeOf } from './door.ts'
+import {
+  type Directory,
+  directoryAt,
+  type Seat,
+  url as appUrl,
+} from './directory.ts'
+import { fetchOf, storeOf } from './door.ts'
+import { jittered } from '@yaks/durable-object/resets'
 import type { Env } from './env.ts'
 import { upgrading } from './protocol.ts'
 import { KERNEL, meta } from './meta.ts'
 import { type Reach, read, rereading, socketsOf, watch } from './reach.ts'
 import { reachWrite } from './agent.ts'
 import { inAppRows } from './tool.ts'
-import { vouched, type Who } from './session.ts'
+import { nobody, vouched, type Who } from './session.ts'
 import type { Clock } from './timing.ts'
 import { acting, updatesApply, waitingRows } from './updates.ts'
 import { accountApply, accountWrites } from './account-writes.ts'
@@ -179,26 +187,8 @@ let refused = (e: unknown): Response => {
   return new Response(null, { status: 503 })
 }
 
-/** The page graph's door for `who`, signed in with the browser's session. */
-export let reachDoor = async (
-  req: Request,
-  env: Env,
-  dir: Directory,
-  who: Who,
-  c: Clock,
-  reopen?: () => Directory,
-): Promise<Response> => {
-  let url = new URL(req.url)
-  let door = url.pathname.slice(REACH.length)
-  let { person } = who
-  // A tab drawn for someone else than the browser is now signed in as.
-  let tab = req.headers.get(TAB_PERSON) ?? url.searchParams.get(TAB_PERSON)
-  if (!person || (tab && tab != person)) {
-    return Response.json(
-      { error: 'Unauthorized', message: 'Sign in again.' },
-      { status: 401 },
-    )
-  }
+// What the door and its socket read for `who`, signed in as `person`.
+let reading = (env: Env, dir: Directory, who: Who, person: string) => {
   let caller = { env, dir, person }
   let reach = async (): Promise<Reach[]> =>
     (await inReach(caller)).map((r) => ({
@@ -281,7 +271,68 @@ export let reachDoor = async (
       ask,
     ),
   ]
+  return {
+    caller,
+    reach,
+    seatIn,
+    settingsOf,
+    visitsOf,
+    once,
+    readOnce,
+    owning,
+    connectionsAt,
+  }
+}
+
+let signIn = () =>
+  Response.json(
+    { error: 'Unauthorized', message: 'Sign in again.' },
+    { status: 401 },
+  )
+
+/** Who a page graph's socket is for, as the kernel read the browser's
+ * session, said to the object that holds the socket (`pageGraph`) as JSON, so
+ * all of it travels. The kernel carries the upgrade with none of the
+ * browser's own `x-yak-` words (build-door.ts `carried`). */
+export let WHO = 'x-yak-who'
+
+/** The page graph's door for `who`, signed in with the browser's session. */
+export let reachDoor = async (
+  req: Request,
+  env: Env,
+  dir: Directory,
+  who: Who,
+  c: Clock,
+  reopen?: () => Directory,
+): Promise<Response> => {
+  let url = new URL(req.url)
+  let door = url.pathname.slice(REACH.length)
+  let { person } = who
+  // A tab drawn for someone else than the browser is now signed in as.
+  let tab = req.headers.get(TAB_PERSON) ?? url.searchParams.get(TAB_PERSON)
+  if (!person || (tab && tab != person)) return signIn()
+  let {
+    caller,
+    reach,
+    seatIn,
+    settingsOf,
+    visitsOf,
+    once,
+    readOnce,
+    owning,
+    connectionsAt,
+  } = reading(env, dir, who, person)
   try {
+    // The tab's socket is held by its person's object, never by this
+    // invocation: Cloudflare sheds a stateless one held for minutes, and
+    // every shed dropped the tab's whole page graph (T-4523).
+    if (door == '/ws' && upgrading(req)) {
+      return await fetchOf(env.PAGE_GRAPH, person, jittered(env.CLOCK))(() => {
+        let out = carried(req.url, req)
+        out.headers.set(WHO, encodeURIComponent(JSON.stringify(who)))
+        return out
+      })
+    }
     if (door == DRAFT_PREVIEW && req.method == 'GET') {
       let { previewDraft } = await import('./app-draft-door.ts')
       return await previewDraft({ ...caller, reopen }, url.searchParams)
@@ -589,248 +640,6 @@ export let reachDoor = async (
         ),
       )
     }
-    if (door == '/ws' && upgrading(req)) {
-      let stores: Promise<Reach[]> | undefined
-      // The tab's lines at one store share one socket there: the directory
-      // and each space's Operator see a socket per tab, not per line.
-      let watching = socketsOf()
-      let { socket, response } = workerUpgrade(req)
-      // Where the tab is (@yaks/notify/tab), as the page graph last said it,
-      // said on to each Operator whose conversation the tab watches, which
-      // keeps it as the person's whereabouts there (build.ts).
-      let tab: Tab | undefined
-      let sayers = new Set<(tab: Tab) => void>()
-      socket.addEventListener('message', (e) => {
-        let said = tabOf(e.data)
-        if (!said) return
-        tab = said
-        for (let say of sayers) say(said)
-      })
-      // Each socket that says the tab is told only what changed of it: the
-      // friends watch's directory socket (on every framed page) and each
-      // Operator's conversation alike hear its visibility, focus or idle
-      // moving, never the same tab said again.
-      let sayTab = (say: (frame: unknown) => void) => {
-        let last: Tab | undefined
-        let told = (next: Tab) => {
-          if (
-            next.visible == last?.visible && next.focused == last.focused &&
-            next.idle == last.idle
-          ) {
-            return
-          }
-          last = next
-          say({ tab: next })
-        }
-        if (tab) told(tab)
-        sayers.add(told)
-        return () => void sayers.delete(told)
-      }
-      // A line the space's Operator store answers of the person, on the
-      // tab's socket there, opened with the seat read here: the object takes
-      // the kernel's word for it (build-door.ts `seated`), so a socket that
-      // opens again, as every tab's does when the object takes new code,
-      // costs the directory nothing. One the object closed because the seat
-      // moved opens again with the seat read anew, and not at all once it is
-      // gone. A space they do not write in is answered with nothing.
-      let operating = (
-        space: string,
-        line: string,
-        sink: (frame: Kept) => void,
-        saying?: (say: (frame: unknown) => void) => () => void,
-      ) => {
-        let closed = false
-        let stop: (() => void) | undefined
-        seatIn(space).then((seat) => {
-          if (closed) return
-          if (!seat) return sink({ bundles: [], reset: true })
-          let ask = builderOf(env, space)
-          let held = (seat: Seat) =>
-            seated(seat.space, { ...who, role: seat.role })
-          stop = watching(
-            doorOf((req) => ask(() => req)),
-            seat.space.slug,
-            line,
-            sink,
-            held(seat),
-            '/api/waiting/ws',
-            saying,
-            async () => {
-              let now = await seatIn(space)
-              return now && held(now)
-            },
-          )
-        }, (error) => closed || sink({ refused: error }))
-        return () => {
-          closed = true
-          stop?.()
-        }
-      }
-      attach(
-        watched({
-          watch: (line, sink) => {
-            if (line == ACTIVITY_LINE) {
-              if (!env.WIRE || req.headers.get('origin') != url.origin) {
-                sink({ bundles: [], reset: true })
-                return () => {}
-              }
-              let ask = wireOf(env, person)
-              return watching(
-                doorOf((req) => ask(() => req)),
-                'connected activity',
-                line,
-                sink,
-                {},
-                ACTIVITY_WS,
-              )
-            }
-            // A read of the person the directory answers live.
-            let personal = (emit: (frame: Kept) => void, of = line) =>
-              watching(
-                meta(env).door ?? storeOf(env.STORE, PLATFORM_STORE),
-                'directory',
-                of,
-                emit,
-                {
-                  ...vouched(who),
-                  ...KERNEL,
-                  ...of == FRIENDS ? { [PAGE_PRESENCE]: '1' } : {},
-                },
-                '/person/ws',
-                of == FRIENDS ? sayTab : undefined,
-              )
-            // What no store holds of a space's payments, read again each
-            // time the directory says its row moved.
-            let paid = paymentPart(line)
-            if (paid && paid.part != 'allowances') {
-              let { part, space: eid } = paid
-              let asked = 0
-              return personal((frame) => {
-                if (frame.refused) return sink(frame)
-                let mine = ++asked
-                let row = frame.bundles?.find((b) => b.paymentAccount)
-                ownedSpace(dir, person, eid).then(async (space) =>
-                  space && row
-                    ? await paymentRead(
-                      env,
-                      dir,
-                      {
-                        ...space,
-                        ...row.paymentAccount as Partial<typeof space>,
-                      },
-                      part,
-                      row.donations as Parameters<typeof paymentRead>[4],
-                    )
-                    : []
-                ).then(
-                  (bundles) => mine == asked && sink({ bundles, reset: true }),
-                  (error) => mine == asked && sink({ refused: error }),
-                )
-              })
-            }
-            if (line != UPDATE_WAITING && personLine(line)) {
-              return personal(sink)
-            }
-            if (once(line)) {
-              let closed = false
-              readOnce(line).then(
-                (bundles) => closed || sink({ bundles, reset: true }),
-                (error) => closed || sink({ refused: error }),
-              )
-              return () => {
-                closed = true
-              }
-            }
-            // The person's agents, which no store holds: read again each
-            // time the directory says their grants moved.
-            if (line == AGENTS) {
-              return rereading(
-                () => agentsIn(env, dir, person),
-                (moved) => personal(moved, GRANTS),
-                sink,
-              )
-            }
-            // What an app beside the chat is made of, read again as it moves.
-            let app = makingApp(line)
-            if (app != undefined) return watchMaking(env, dir, who, app, sink)
-            if (line == UPDATE_WAITING) {
-              return watchWaiting(
-                personal,
-                (seat) => (emit) =>
-                  operating(waitingFrom(seat).space, line, emit),
-                sink,
-              )
-            }
-            // Visits, which no store holds: read again whole each time the
-            // space's apps move, the latest read the one that stands.
-            let visits = visitsOf(line)
-            if (visits) {
-              let asked = 0
-              let stop = personal((frame) => {
-                if (frame.refused) return sink(frame)
-                let mine = ++asked
-                let latest = () => mine == asked
-                visits.read().then(
-                  (rows) => latest() && sink({ bundles: rows, reset: true }),
-                  (refused) => latest() && sink({ refused }),
-                )
-              }, sideApps(visits.space))
-              return () => {
-                asked = NaN
-                stop()
-              }
-            }
-            // The Connections page, which no store answers: read again
-            // whole each time the directory says it moved, as a read of the
-            // person (`connectionsMoved`): the space's connections and the
-            // person's, the links its apps call out through, its apps, and
-            // the person's MCP servers.
-            let page = pageAsked(line)
-            if (page) {
-              let closed = false
-              let stop: (() => void) | undefined
-              owning(page.space).then((seat) => {
-                if (closed) return
-                if (!seat) return sink({ bundles: [], reset: true })
-                stop = rereading(
-                  () => connectionsAt(seat, page.ask),
-                  (moved) => personal(moved, connectionsMoved(seat.space.eid)),
-                  sink,
-                )
-              }, (error) => closed || sink({ refused: error }))
-              return () => {
-                closed = true
-                stop?.()
-              }
-            }
-            // What the space's Operator store answers of the person; a
-            // conversation of theirs there carries where the tab is.
-            let talk = talkAsked(line)
-            let operator = cardsSpace(line) ?? draftsSpace(line) ??
-              settingsSpace(line) ?? matchesAsked(line)?.space ??
-              fixesSpace(line) ?? talk?.space
-            if (operator != undefined) {
-              return operating(operator, line, sink, talk && sayTab)
-            }
-            let closed = false
-            let stop: (() => void) | undefined
-            ;(stores ??= reach()).then((members) => {
-              if (!closed) stop = watch(env, members, line, sink)
-            }, (error) => {
-              stores = undefined
-              if (!closed) sink({ refused: error })
-            })
-            return () => {
-              closed = true
-              stop?.()
-            }
-          },
-          tags: TAGS,
-        }),
-        socket,
-      )
-      return response
-    }
     return Response.json(
       { error: 'NotFound', message: `No ${door} here` },
       { status: 404 },
@@ -839,3 +648,276 @@ export let reachDoor = async (
     return refused(e)
   }
 }
+
+// The tab's socket for `who`, signed in as `person`, as its person's object
+// holds it (`pageGraph`): each line the page graph watches, across every
+// store the person reaches, on the one socket.
+let socketFor = (
+  req: Request,
+  env: Env,
+  dir: Directory,
+  who: Who,
+  person: string,
+): Response => {
+  let url = new URL(req.url)
+  let { reach, seatIn, visitsOf, once, readOnce, owning, connectionsAt } =
+    reading(env, dir, who, person)
+  let stores: Promise<Reach[]> | undefined
+  // The tab's lines at one store share one socket there: the directory
+  // and each space's Operator see a socket per tab, not per line.
+  let watching = socketsOf()
+  let { socket, response } = workerUpgrade(req)
+  // Where the tab is (@yaks/notify/tab), as the page graph last said it,
+  // said on to each Operator whose conversation the tab watches, which
+  // keeps it as the person's whereabouts there (build.ts).
+  let tab: Tab | undefined
+  let sayers = new Set<(tab: Tab) => void>()
+  socket.addEventListener('message', (e) => {
+    let said = tabOf(e.data)
+    if (!said) return
+    tab = said
+    for (let say of sayers) say(said)
+  })
+  // Each socket that says the tab is told only what changed of it: the
+  // friends watch's directory socket (on every framed page) and each
+  // Operator's conversation alike hear its visibility, focus or idle
+  // moving, never the same tab said again.
+  let sayTab = (say: (frame: unknown) => void) => {
+    let last: Tab | undefined
+    let told = (next: Tab) => {
+      if (
+        next.visible == last?.visible && next.focused == last.focused &&
+        next.idle == last.idle
+      ) {
+        return
+      }
+      last = next
+      say({ tab: next })
+    }
+    if (tab) told(tab)
+    sayers.add(told)
+    return () => void sayers.delete(told)
+  }
+  // A line the space's Operator store answers of the person, on the
+  // tab's socket there, opened with the seat read here: the object takes
+  // the kernel's word for it (build-door.ts `seated`), so a socket that
+  // opens again, as every tab's does when the object takes new code,
+  // costs the directory nothing. One the object closed because the seat
+  // moved opens again with the seat read anew, and not at all once it is
+  // gone. A space they do not write in is answered with nothing.
+  let operating = (
+    space: string,
+    line: string,
+    sink: (frame: Kept) => void,
+    saying?: (say: (frame: unknown) => void) => () => void,
+  ) => {
+    let closed = false
+    let stop: (() => void) | undefined
+    seatIn(space).then((seat) => {
+      if (closed) return
+      if (!seat) return sink({ bundles: [], reset: true })
+      let ask = builderOf(env, space)
+      let held = (seat: Seat) => seated(seat.space, { ...who, role: seat.role })
+      stop = watching(
+        doorOf((req) => ask(() => req)),
+        seat.space.slug,
+        line,
+        sink,
+        held(seat),
+        '/api/waiting/ws',
+        saying,
+        async () => {
+          let now = await seatIn(space)
+          return now && held(now)
+        },
+      )
+    }, (error) => closed || sink({ refused: error }))
+    return () => {
+      closed = true
+      stop?.()
+    }
+  }
+  attach(
+    watched({
+      watch: (line, sink) => {
+        if (line == ACTIVITY_LINE) {
+          if (!env.WIRE || req.headers.get('origin') != url.origin) {
+            sink({ bundles: [], reset: true })
+            return () => {}
+          }
+          let ask = wireOf(env, person)
+          return watching(
+            doorOf((req) => ask(() => req)),
+            'connected activity',
+            line,
+            sink,
+            {},
+            ACTIVITY_WS,
+          )
+        }
+        // A read of the person the directory answers live.
+        let personal = (emit: (frame: Kept) => void, of = line) =>
+          watching(
+            meta(env).door ?? storeOf(env.STORE, PLATFORM_STORE),
+            'directory',
+            of,
+            emit,
+            {
+              ...vouched(who),
+              ...KERNEL,
+              ...of == FRIENDS ? { [PAGE_PRESENCE]: '1' } : {},
+            },
+            '/person/ws',
+            of == FRIENDS ? sayTab : undefined,
+          )
+        // What no store holds of a space's payments, read again each
+        // time the directory says its row moved.
+        let paid = paymentPart(line)
+        if (paid && paid.part != 'allowances') {
+          let { part, space: eid } = paid
+          let asked = 0
+          return personal((frame) => {
+            if (frame.refused) return sink(frame)
+            let mine = ++asked
+            let row = frame.bundles?.find((b) => b.paymentAccount)
+            ownedSpace(dir, person, eid).then(async (space) =>
+              space && row
+                ? await paymentRead(
+                  env,
+                  dir,
+                  {
+                    ...space,
+                    ...row.paymentAccount as Partial<typeof space>,
+                  },
+                  part,
+                  row.donations as Parameters<typeof paymentRead>[4],
+                )
+                : []
+            ).then(
+              (bundles) => mine == asked && sink({ bundles, reset: true }),
+              (error) => mine == asked && sink({ refused: error }),
+            )
+          })
+        }
+        if (line != UPDATE_WAITING && personLine(line)) {
+          return personal(sink)
+        }
+        if (once(line)) {
+          let closed = false
+          readOnce(line).then(
+            (bundles) => closed || sink({ bundles, reset: true }),
+            (error) => closed || sink({ refused: error }),
+          )
+          return () => {
+            closed = true
+          }
+        }
+        // The person's agents, which no store holds: read again each
+        // time the directory says their grants moved.
+        if (line == AGENTS) {
+          return rereading(
+            () => agentsIn(env, dir, person),
+            (moved) => personal(moved, GRANTS),
+            sink,
+          )
+        }
+        // What an app beside the chat is made of, read again as it moves.
+        let app = makingApp(line)
+        if (app != undefined) return watchMaking(env, dir, who, app, sink)
+        if (line == UPDATE_WAITING) {
+          return watchWaiting(
+            personal,
+            (seat) => (emit) => operating(waitingFrom(seat).space, line, emit),
+            sink,
+          )
+        }
+        // Visits, which no store holds: read again whole each time the
+        // space's apps move, the latest read the one that stands.
+        let visits = visitsOf(line)
+        if (visits) {
+          let asked = 0
+          let stop = personal((frame) => {
+            if (frame.refused) return sink(frame)
+            let mine = ++asked
+            let latest = () => mine == asked
+            visits.read().then(
+              (rows) => latest() && sink({ bundles: rows, reset: true }),
+              (refused) => latest() && sink({ refused }),
+            )
+          }, sideApps(visits.space))
+          return () => {
+            asked = NaN
+            stop()
+          }
+        }
+        // The Connections page, which no store answers: read again
+        // whole each time the directory says it moved, as a read of the
+        // person (`connectionsMoved`): the space's connections and the
+        // person's, the links its apps call out through, its apps, and
+        // the person's MCP servers.
+        let page = pageAsked(line)
+        if (page) {
+          let closed = false
+          let stop: (() => void) | undefined
+          owning(page.space).then((seat) => {
+            if (closed) return
+            if (!seat) return sink({ bundles: [], reset: true })
+            stop = rereading(
+              () => connectionsAt(seat, page.ask),
+              (moved) => personal(moved, connectionsMoved(seat.space.eid)),
+              sink,
+            )
+          }, (error) => closed || sink({ refused: error }))
+          return () => {
+            closed = true
+            stop?.()
+          }
+        }
+        // What the space's Operator store answers of the person; a
+        // conversation of theirs there carries where the tab is.
+        let talk = talkAsked(line)
+        let operator = cardsSpace(line) ?? draftsSpace(line) ??
+          settingsSpace(line) ?? matchesAsked(line)?.space ??
+          fixesSpace(line) ?? talk?.space
+        if (operator != undefined) {
+          return operating(operator, line, sink, talk && sayTab)
+        }
+        let closed = false
+        let stop: (() => void) | undefined
+        ;(stores ??= reach()).then((members) => {
+          if (!closed) stop = watch(env, members, line, sink)
+        }, (error) => {
+          stores = undefined
+          if (!closed) sink({ refused: error })
+        })
+        return () => {
+          closed = true
+          stop?.()
+        }
+      },
+      tags: TAGS,
+    }),
+    socket,
+  )
+  return response
+}
+
+/** The object a person's page graph sockets are held in, one per person
+ * (facets/kernel-worker.ts `PageGraph`): the kernel signs the tab in and hands
+ * its upgrade here with who it is for (`reachDoor`), and the object answers
+ * the 101 and holds the socket and every socket it opens on for the tab's
+ * life. Only the kernel reaches it. */
+export let pageGraph = (env: Env) => ({
+  fetch: (req: Request): Promise<Response> => {
+    let said = req.headers.get(WHO)
+    let who = said ? JSON.parse(decodeURIComponent(said)) as Who : nobody
+    if (!who.person || !upgrading(req)) return Promise.resolve(signIn())
+    try {
+      return Promise.resolve(
+        socketFor(req, env, directoryAt(env, env), who, who.person),
+      )
+    } catch (e) {
+      return Promise.resolve(refused(e))
+    }
+  },
+})

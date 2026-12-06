@@ -108,6 +108,7 @@ import { parseHTML } from 'linkedom'
 import { PAGE } from '@yaks/ui/navigate'
 import { ADA, ADA_OWNS, as, platform, seeded } from './serving-probe.ts'
 import { manage } from './manage.ts'
+import { pageGraph, WHO } from './reach-door.ts'
 import { PLATFORM_OBJECT } from './door.ts'
 import { KERNEL } from './meta.ts'
 import { SEAT, seatOf, SPACE } from './build-door.ts'
@@ -893,6 +894,46 @@ let linked = (
   server.close = end
   return Object.assign(client, { close: end })
 }
+
+test('a tab’s socket is held by its person’s object, for whom its session says, whatever else the browser says', async () => {
+  await using runtime = platform()
+  let { env } = runtime
+  await seeded(env)
+  let held: [string, unknown][] = []
+  let graphs = env.PAGE_GRAPH
+  env.PAGE_GRAPH = {
+    idFromName: graphs.idFromName,
+    get: (id) => ({
+      fetch: (req) => {
+        let who = JSON.parse(decodeURIComponent(req.headers.get(WHO)!))
+        held.push([String(id), who.person])
+        return graphs.get(id).fetch(req)
+      },
+    }),
+  }
+  let undo = installPair()
+  try {
+    let upgrade = (headers: Record<string, string>) =>
+      new Request(`https://yaks.app${REACH}/ws`, {
+        headers: { upgrade: 'websocket', ...headers },
+      })
+    let claimed = encodeURIComponent(JSON.stringify({ person: 'mallory' }))
+    let res = await manage(
+      upgrade({
+        cookie: await as(ADA),
+        [WHO]: claimed,
+        'x-yak-person': 'mallory',
+      }),
+      env,
+    )
+    equal(res.status, 101)
+    equal(held, [[ADA, ADA]])
+    let unsigned = await pageGraph(env).fetch(upgrade({ [WHO]: '' }))
+    equal(unsigned.status, 401)
+  } finally {
+    undo()
+  }
+})
 
 test('a page socket pushes presence to confirmed friends through hibernation and the last tab closing', async () => {
   await using runtime = platform()

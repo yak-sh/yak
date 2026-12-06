@@ -182,6 +182,14 @@ export let classes: Record<string, Deferred> = {
       made(await instrumented(import('../stream.ts').then((m) => m.Wire))),
   },
   Builder,
+  // A person's page graph sockets (reach-door.ts `pageGraph`): the kernel
+  // hands each tab's upgrade here, so no stateless invocation holds a socket
+  // for the tab's life, which Cloudflare sheds.
+  PageGraph: entered(
+    DurableObject,
+    ['fetch'],
+    async (_ctx, env) => (await import('../reach-door.ts')).pageGraph(env),
+  ),
 
   // Independent of yak/platform: only a missed directory deadline reads here
   // (public-directory.ts).

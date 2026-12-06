@@ -8,17 +8,21 @@ import { supportFor } from './support-contracts.ts'
 // and their forms saved. apps.ts serves a space's pages and loads this on the
 // first request to `/manage`, so an isolate that only serves pages never
 // compiles it (T-148886).
-import { copyOf } from './directory-copy.ts'
 import { AGAIN, NAVIGATE } from '@yaks/ui/navigate'
 import { FRESH } from '@yaks/web/picture'
 import { lookingAhead } from '@yaks/ui/ahead'
 import { apex, spaceHost, url as hostUrl } from '@yaks/platform/host'
 import { browserImmutable } from '@yaks/platform/kept'
 import { heard, type Said, telling, unsaid } from '@yaks/platform/cookie'
-import { directory, type Seat, type Space, walkTo } from './directory.ts'
+import {
+  directory,
+  directoryAt,
+  type Seat,
+  type Space,
+  walkTo,
+} from './directory.ts'
 import { paid } from '@yaks/platform/plans'
-import * as dirPart from './directory.ts'
-import { bound, type Env } from './env.ts'
+import type { Env } from './env.ts'
 import type { Beside } from './operator-page.ts'
 import { pilled, standing } from './gallery-row.ts'
 import { buyDomain, renewDomain } from './billing.ts'
@@ -191,12 +195,7 @@ export let manage = async (
   c: Clock = clock(),
 ): Promise<Response> => {
   let url = new URL(req.url)
-  let dirOf = () =>
-    directory(bound(env.DIRECTORY, dirPart.fetch, env), {
-      git: env,
-      copy: copyOf(env),
-      time: env.CLOCK,
-    })
+  let dirOf = () => directoryAt(env, env)
   // The page graph's door (reach-door.ts), as the browser's own session.
   if (url.pathname.startsWith(`${REACH}/`)) {
     let { reachDoor } = await import('./reach-door.ts')

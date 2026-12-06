@@ -5711,9 +5711,10 @@ export let directoryRows = (rows: {
 }
 
 /** The directory a signed-in page reads, with its fenced serving copy available
- * if the primary stalls. */
-export let directoryAt = (env: Env): Directory =>
+ * if the primary stalls, and an app's files through `git` when given. */
+export let directoryAt = (env: Env, git?: GitStorage): Directory =>
   directory(bound(env.DIRECTORY, fetch, env), {
+    ...git ? { git } : {},
     copy: copyOf(env),
     time: env.CLOCK,
   })

@@ -91,13 +91,18 @@ let shared = [
 
 /** Compose an object host from the kernel's environment. It serves no
  * routes. Kernel assets and workflows stay with the Worker that serves
- * them, and each object namespace keeps its own lifecycle. */
+ * them, and each object namespace keeps its own lifecycle. A host goes live
+ * before the kernel, so of the kernel's own objects it binds only those the
+ * serving kernel binds (`standing`, by binding name, when given): a class the
+ * kernel's deploy is creating has no namespace to bind yet, and joins the
+ * host's next deploy. */
 export let objectHostConfig = (
   config: HostConfig,
   env: string | undefined,
   kernel: string,
   kind: ObjectHost,
   owners: ObjectOwners,
+  standing?: string[],
 ) => {
   let from = env ? config.env?.[env] ?? config : config
   let name = objectScript(kernel, kind)
@@ -115,10 +120,11 @@ export let objectHostConfig = (
       ? [{ binding: 'GIT_PACKS', service: kernel, entrypoint: 'GitPacks' }]
       : [],
   ]
-  let bindings = from.durable_objects?.bindings?.map((binding) => {
+  let bindings = from.durable_objects?.bindings?.flatMap((binding) => {
     let { script_name, ...rest } = binding
     let at = owners[binding.class_name as ObjectHost] ?? script_name ?? kernel
-    return { ...rest, ...at != name ? { script_name: at } : {} }
+    if (at == kernel && standing && !standing.includes(binding.name)) return []
+    return [{ ...rest, ...at != name ? { script_name: at } : {} }]
   })
   let vars: Record<string, unknown> = {
     ...from.vars,

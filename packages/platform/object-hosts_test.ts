@@ -92,3 +92,22 @@ test('the Builder owns its update policy and binds to peer and kernel services',
   }])
   assertEquals(config.queues, { producers: [{ queue: 'errors' }] })
 })
+
+test('a host binds only the kernel objects the serving kernel binds', () => {
+  let config = {
+    durable_objects: {
+      bindings: [
+        local(),
+        { name: 'OUTLAST', class_name: 'Outlast' },
+        { name: 'PAGE_GRAPH', class_name: 'PageGraph' },
+      ],
+    },
+  }
+  let bound = (standing?: string[]) =>
+    objectHostConfig(config, undefined, 'yak', 'Store', {
+      Store: 'yak-store',
+    }, standing).durable_objects.bindings?.map((b) => b.name)
+  assertEquals(bound(['STORE', 'OUTLAST']), ['STORE', 'OUTLAST'])
+  assertEquals(bound(['OUTLAST']), ['STORE', 'OUTLAST'])
+  assertEquals(bound(), ['STORE', 'OUTLAST', 'PAGE_GRAPH'])
+})

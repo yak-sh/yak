@@ -427,6 +427,15 @@ export let bindings = (secret: string, vars: Vars = {}) => {
         fetch: (r: Request) => Promise.resolve(wire(String(n)).fetch(r)),
       }),
     },
+    // The object holding a person's page graph sockets, as the runtime
+    // answers it: a fetch of the object's own handler over this env.
+    PAGE_GRAPH: {
+      idFromName: (n: string) => n,
+      get: () => ({
+        fetch: async (r: Request) =>
+          (await import('./reach-door.ts')).pageGraph(env).fetch(r),
+      }),
+    },
     ...vars,
   } as unknown as Env
   // These bindings finish their work inside each request; no background

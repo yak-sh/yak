@@ -18,6 +18,7 @@ export let {
   GitPacks,
   Wire,
   Builder,
+  PageGraph,
   Purger,
   PublicDirectory,
   Outlast,

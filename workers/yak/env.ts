@@ -122,6 +122,9 @@ export type Env = {
   // The person's own MCP stream (stream.ts): one object per signed-in
   // person, holding what an open connector is listening to.
   WIRE: Namespace
+  // The person's page graph sockets (reach-door.ts `pageGraph`): one object
+  // per signed-in person, holding each of their tabs' sockets.
+  PAGE_GRAPH: Namespace
   // A space's Operator (build.ts): one object per space, holding its store
   // and running its work, with the space's pages listening on sockets.
   BUILDER: Namespace
