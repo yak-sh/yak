@@ -222,10 +222,45 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     if (by && Math.abs(by) >= 1) pane.scrollTop += by
     y = pane.scrollTop
     // Nothing left past the view: they are at the edge, and follow it.
-    if (edge()) follow(true)
+    if (edge() && !fresh.size) follow(true)
+  }
+  // Rows put in that the browser has not laid out yet. Until it has, a row
+  // drawn with `content-visibility: auto` (@yaks/ui Transcript) stands at
+  // its guessed height, so a list read meanwhile is shorter than it will
+  // be, and the browser clamps the pane to it. Its first size, reported
+  // once it is laid out whole, holds the reader again, in the frame it is
+  // painted in; meanwhile, a reader at the clamped edge is not taken to
+  // follow it.
+  let fresh = new Set<Element>()
+  let watch = (records: MutationRecord[]) => {
+    if (!sizes || !records.length) return
+    let added = new Set(records.flatMap((r) => [...r.addedNodes]))
+    let isNew = (row: Element) => {
+      for (
+        let at: Node | null = row;
+        at && at != o.content;
+        at = at.parentNode
+      ) {
+        if (added.has(at)) return true
+      }
+      return false
+    }
+    for (let row of o.rows()) {
+      if (fresh.has(row) || !isNew(row)) continue
+      let r = row.getBoundingClientRect()
+      if (!r.width && !r.height) continue
+      fresh.add(row)
+      sizes.observe(row)
+    }
+  }
+  let sized = () => {
+    for (let row of fresh) sizes?.unobserve(row)
+    fresh.clear()
+    hold()
   }
   let hold = () => {
     if (idle()) return
+    watch(changes?.takeRecords?.() ?? [])
     place()
     near()
   }
@@ -265,13 +300,19 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
   heard.addEventListener('scroll', scrolled, { passive: true })
   let anchoring = pane.style.overflowAnchor
   pane.style.overflowAnchor = 'none'
-  let changes = win?.MutationObserver ? new win.MutationObserver(hold) : null
+  let changes = win?.MutationObserver
+    ? new win.MutationObserver((records) => {
+      if (idle()) return
+      watch(records)
+      hold()
+    })
+    : null
   changes?.observe(o.content, {
     childList: true,
     subtree: true,
     characterData: true,
   })
-  let sizes = win?.ResizeObserver ? new win.ResizeObserver(hold) : null
+  let sizes = win?.ResizeObserver ? new win.ResizeObserver(sized) : null
   sizes?.observe(o.content)
   if (!page) sizes?.observe(pane)
   win?.addEventListener('resize', hold)

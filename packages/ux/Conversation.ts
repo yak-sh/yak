@@ -238,20 +238,24 @@ export let transcriptRow = (
     'data-transient': line.transient ? '' : undefined,
     'data-before': before,
   }
-  return line.html == null
-    ? h(
-      Folds,
-      { key: line.id, line: line.id },
-      h(Transcript.Row, props, divider, h(Transcript.Content, {}, line.node)),
-    )
-    : h(
+  // A line drawn as the server drew it, or from its entries, is one row: a
+  // read or a frame that draws it the other way swaps its content and keeps
+  // the row, which keeps its place and height in the list.
+  return h(
+    Folds,
+    { key: line.id, line: line.id },
+    h(
       Transcript.Row,
-      { ...props, key: line.id },
+      props,
       divider,
-      h(Transcript.Content, {
-        dangerouslySetInnerHTML: { __html: line.html },
-      }),
-    )
+      line.html == null
+        ? h(Transcript.Content, { key: 'node' }, line.node)
+        : h(Transcript.Content, {
+          key: 'html',
+          dangerouslySetInnerHTML: { __html: line.html },
+        }),
+    ),
+  )
 }
 
 let activityRows = (lines: Line[], visible: Set<string>) => {

@@ -290,6 +290,18 @@ test('it stays at the newest as lines arrive, until the reader scrolls up', () =
   equal(p.newest(), true)
 })
 
+test('a line drawn as the server drew it, then from its entries, keeps its row', () => {
+  using p = page()
+  let [first, ...rest] = lines(3)
+  p.draw([{ id: first.id, html: '<p>line 0</p>' }, ...rest])
+  let row = p.root.querySelector(`#row-${first.id}`)
+  p.draw([first, ...rest])
+  equal(
+    [p.root.querySelector(`#row-${first.id}`) == row, row?.textContent],
+    [true, 'line 0'],
+  )
+})
+
 test('standing hidden, it leaves the pane it shares as another view has it', () => {
   using p = page()
   p.root.toggleAttribute('hidden', true)
