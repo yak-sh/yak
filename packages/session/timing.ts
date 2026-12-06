@@ -8,10 +8,11 @@ export let duration = (ms: number): string => {
     : `${Math.floor(seconds / 60)}m${seconds % 60}s`
 }
 
-/** Timing is appended after bounded output, never inside a truncation window. */
+/** Timing is appended after bounded output, never inside a truncation window.
+ * It only measures: what a slow call asks of its reader is the reader's
+ * persona's to say. */
 export let took = (text: string, ms: number): string =>
-  `${text}${text ? '\n' : ''}took ${duration(ms)}` +
-  (ms > 60_000 ? ' — over 60s: report this slow command' : '')
+  `${text}${text ? '\n' : ''}took ${duration(ms)}`
 
 type TimingRow = {
   eid: string

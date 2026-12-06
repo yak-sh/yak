@@ -1,9 +1,9 @@
 import { test } from '@yaks/testing'
-import { assertEquals, assertMatch } from '@std/assert'
+import { assertEquals } from '@std/assert'
 import { duration, took, toolTiming } from './timing.ts'
 import { project } from './project.ts'
 
-test('wall-clock formats quick calls and flags only commands over a minute', () => {
+test('wall-clock formats quick and slow calls alike', () => {
   assertEquals(duration(12.3), '12ms')
   assertEquals(duration(999), '999ms')
   assertEquals(took('', 850), 'took 850ms')
@@ -11,7 +11,7 @@ test('wall-clock formats quick calls and flags only commands over a minute', () 
   assertEquals(duration(60_000), '1m0s')
   assertEquals(duration(252_000), '4m12s')
   assertEquals(took('', 60_000), 'took 1m0s')
-  assertMatch(took('failed', 60_001), /failed\ntook 1m0s — over 60s/)
+  assertEquals(took('failed', 61_000), 'failed\ntook 1m1s')
 })
 
 test('tool account sums measured calls once, ranks three, and ignores old results', () => {
@@ -53,8 +53,7 @@ test('portable timing survives result bounding without changing raw JSON', () =>
   assertEquals(items.at(-1), {
     kind: 'result',
     id: 'provider-call',
-    output:
-      'From the tool:\nbounded preview\ntook 4m12s — over 60s: report this slow command',
+    output: 'From the tool:\nbounded preview\ntook 4m12s',
   })
   assertEquals(entries[1].content?.body, '{"ok":true}')
 })
