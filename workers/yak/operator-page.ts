@@ -2343,16 +2343,13 @@ export let updatesPage = async (
   // cards fetch through their usual browser doors when shown.
   let base = talkPath('updates', space.slug)
   let here = updatesAt(base, filter)
-  let history = !!(filter.q || filter.archived)
-  let [news, found, beside, day] = await Promise.all([
-    updatesOf(env, space, who, opened && !history, dir),
-    history ? updatesAcross(env, [{ space, who }], { filter, dir }) : undefined,
-    side,
-    opened && !history
-      ? Promise.resolve(side).then((b) => dayIn(env, space, who, b, dir))
-      : undefined,
-  ])
-  if (found) {
+  // History reads only what it draws: the inbox, the directory's offers and
+  // the day's lines are the visible Updates', never drawn here.
+  if (filter.q || filter.archived) {
+    let [found, beside] = await Promise.all([
+      updatesAcross(env, [{ space, who }], { filter, dir }),
+      side,
+    ])
     if (found.missed.length) throw found.missed[0].error
     return c.measure('render', () =>
       talkPage(env, space, who, beside, {
@@ -2371,6 +2368,13 @@ export let updatesPage = async (
         ),
       }))
   }
+  let [news, beside, day] = await Promise.all([
+    updatesOf(env, space, who, opened, dir),
+    side,
+    opened
+      ? Promise.resolve(side).then((b) => dayIn(env, space, who, b, dir))
+      : undefined,
+  ])
   let chat = openingParts(env, space, who, 'new', beside)
   return c.measure('render', () =>
     talkPage(env, space, who, beside, {
@@ -2525,24 +2529,16 @@ export let allUpdatesPage = async (
   let history = filter.q || filter.archived ? { here, filter } : undefined
   let cards = Promise.all([
     updatesAcross(env, seats, { seen: opened, filter, dir }),
-    history
-      ? updatesOf(env, space, who, false, dir).catch((error) => {
-        caught(error, {
-          request: 'all updates inbox count',
-          space: space.slug,
-        })
-        return undefined
-      })
-      : undefined,
     apps,
-  ]).then(([news, inbox, shelves]) => {
+  ]).then(([news, shelves]) => {
     for (let { space, error } of news.missed) {
       caught(error, { request: 'all updates', space: space.slug })
     }
-    let waiting = (inbox ?? news).updates.filter((u) =>
-      u.needs && u.space.eid == space.eid
-    )
-      .length
+    // History draws no inbox, so it adds nothing to the installed page's
+    // icon, as one space's history does (`updatesPage`).
+    let waiting = history
+      ? 0
+      : news.updates.filter((u) => u.needs && u.space.eid == space.eid).length
     return html([
       allUpdatesCards(
         env,

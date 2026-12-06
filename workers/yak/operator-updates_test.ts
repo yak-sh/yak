@@ -677,6 +677,52 @@ test('search finds older notices in either list beyond the inbox’s display lim
   )
 })
 
+// What each page asks the Operator's Updates door, by its arguments.
+let askedBy = async (page: () => Promise<Response>) => {
+  let binding = p.env.BUILDER
+  let asked: unknown[] = []
+  p.env.BUILDER = {
+    ...binding,
+    get: (name) => {
+      let stub = binding.get(name)
+      return {
+        fetch: async (req: globalThis.Request) => {
+          if (new URL(req.url).pathname.endsWith('/updates')) {
+            asked.push(await req.clone().json())
+          }
+          return stub.fetch(req)
+        },
+      }
+    },
+  }
+  try {
+    await (await page()).text()
+  } finally {
+    p.env.BUILDER = binding
+  }
+  return asked
+}
+
+test('history asks the Operator only for what it draws', async () => {
+  let space = (await directoryOf(p.env.STORE).at(eid))!
+  let who = { person: ada, role: 'owner' as const, space: eid }
+  let seat = { space, who }
+  let archived = { archived: true }
+  let none = Promise.resolve(new Map())
+  assertEquals(
+    await askedBy(() => updatesPage(p.env, space, who, {}, archived)),
+    [archived],
+  )
+  assertEquals(
+    await askedBy(() =>
+      allUpdatesPage(p.env, seat, [seat], {}, none, true, clock(), undefined, {
+        q: 'footpath',
+      })
+    ),
+    [{ q: 'footpath' }],
+  )
+})
+
 test('a run nobody watches that fails on yaks.app tells its person so, plainly, once', async () => {
   failing = true
   await receive(
