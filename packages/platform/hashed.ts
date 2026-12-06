@@ -403,7 +403,8 @@ let keptPackages = (modules: Modules, packages: Pinned[]) =>
  * compiled and kept as that release would keep it. A toolkit package's
  * version is its source's digest, so a platform release that changes one
  * leaves it to be compiled; this does that at the platform's release, before
- * an app's deploy waits on it. One kept already costs a read.
+ * an app's deploy waits on it. One kept already costs a read, and one the
+ * host's catalog does not hold is no toolkit of its to keep.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -427,7 +428,9 @@ let keptPackages = (modules: Modules, packages: Pinned[]) =>
  *   catalog: async () => ({ '@yaks/ui': toolkit, '@yaks/cli': toolkit }),
  *   origin: '',
  * }
- * let pkg = JSON.stringify({ dependencies: { '@yaks/ui': 'platform' } })
+ * let pkg = JSON.stringify({
+ *   dependencies: { '@yaks/ui': 'platform', '@yaks/ux': 'platform' },
+ * })
  * await keptToolkit(modules, pkg)
  * await keptToolkit(modules, pkg)
  * assertEquals(packed, ['@yaks/ui'])
@@ -438,7 +441,15 @@ export let keptToolkit = async (
   pkg: string,
 ): Promise<void> => {
   let catalog = await modules.catalog()
-  let { platform } = seed({ 'package.json': pkg }, catalog)
+  let dependencies = Object.fromEntries(
+    Object.entries(JSON.parse(pkg).dependencies ?? {}).filter(([name]) =>
+      Object.hasOwn(catalog, name)
+    ),
+  )
+  let { platform } = seed(
+    { 'package.json': JSON.stringify({ dependencies }) },
+    catalog,
+  )
   await keptPackages(
     modules,
     Object.entries(platform).map(([name, version]) =>
