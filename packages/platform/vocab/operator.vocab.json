@@ -410,6 +410,11 @@
           "type": "string",
           "description": "The tab of the app open beside the chat that was in front of the person, on the chat channel: keeps (Data), does (Commands), runs (Workflow) or preview (Preview), the preview with which of the two it showed, as preview:draft or preview:live."
         },
+        "zone": {
+          "$id": "urn:uuid:5b1a5490-fb40-423f-b8ab-d29db8ad5e54",
+          "type": "string",
+          "description": "The IANA time zone of the browser the words were written in, on the chat channel: the person's clock for the turn that answers them."
+        },
         "about": {
           "$id": "urn:uuid:1b4512bb-f0ab-45c6-b412-df8937ade54e",
           "type": "string",

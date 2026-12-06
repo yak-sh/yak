@@ -139,6 +139,10 @@ export type Request = {
   // The tab of the app beside the chat in front of the person, on the
   // `chat` channel (operator-view.ts `paneOf`).
   pane?: string
+  // The time zone of the browser the words were written in, on the `chat`
+  // channel: the person's clock for the turn that answers them, before the
+  // directory has kept it (located.ts `connected`).
+  zone?: string
   // What the app's page said beside the words, on the `chat` channel for
   // its corner's note and on the `page` channel: the passage, the release.
   context?: Record<string, unknown>

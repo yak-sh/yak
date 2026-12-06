@@ -45,7 +45,7 @@ import {
 } from './directory.ts'
 import { chatRows } from './connections.ts'
 import { reachOf } from './operator-reach.ts'
-import { caught } from './defects.ts'
+import { background, caught } from './defects.ts'
 import type { File as Kept } from './operator-files.ts'
 import { reached } from './lib/hops.ts'
 import {
@@ -66,7 +66,7 @@ import { deskTemplate, frame, FRAMED } from './frame.ts'
 import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/platform/operator-early-draft'
-import { BROWSER_ZONE } from '@yaks/platform/local-time'
+import { BROWSER_ZONE, timeZone } from '@yaks/platform/local-time'
 import {
   backTo,
   chatPath,
@@ -698,13 +698,6 @@ export let operatorAnswer = async (
     )
   }
   if (req.method == 'POST') {
-    // Keep the browser clock while reading the message so even its first
-    // turn can use it. A directory fault leaves the message sendable.
-    let person = who.person
-    let location = person &&
-      import('./located.ts').then(({ connected }) =>
-        connected(env, person, req)
-      ).catch((e) => caught(e, { request: 'operator located' }))
     let form = new FormData()
     let files: Kept[] = []
     let snapshot: Uint8Array | undefined
@@ -791,9 +784,11 @@ export let operatorAnswer = async (
         : chatPath(space.slug),
       url,
     )
+    // The browser's clock rides with the words, so even the first turn
+    // answering them has it, and the directory keeps it beside the answer,
+    // never before it (located.ts `connected`).
+    let zone = timeZone(req.headers.get(BROWSER_ZONE))
     // Whichever page it is sent from, it goes to the person's conversation.
-    await location
-    stage('located')
     let sent = Date.now()
     let received = await operatorDoor(env, space, who, 'receive', {
       say: String(form.get('say') ?? ''),
@@ -804,6 +799,7 @@ export let operatorAnswer = async (
         ...thread ? { resume: thread } : {},
         ...SLUG.test(app) ? { app, ...pane ? { pane } : {} } : {},
         ...context ? { context } : {},
+        ...zone ? { zone } : {},
         // Sent from the New app screen (desk-pages.ts `asking`).
         ...form.has('new_app') ? { new_app: true } : {},
       },
@@ -822,6 +818,14 @@ export let operatorAnswer = async (
       at: sent,
       ms: Date.now() - sent,
     })
+    let person = who.person
+    if (person) {
+      background(
+        import('./located.ts').then(({ connected }) =>
+          connected(env, person, req)
+        ).catch((e) => caught(e, { request: 'operator located' })),
+      )
+    }
     if (panel || form.has('draft')) return Response.json(received)
     let to = thread && SLUG.test(app)
       ? aboutPath(space.slug, app, request)

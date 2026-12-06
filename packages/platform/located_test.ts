@@ -240,4 +240,12 @@ test('their browser sets the clock, their connection still supplies the place', 
     '8:00 AM GMT-04:00 (America/Detroit)',
   ))
   ok((await locatedItem(dir, 'ada', now)).includes('current: Chicago, IL, US'))
+  ok(
+    (await locatedItem(dir, 'ada', now, 'Asia/Tokyo')).includes('(Asia/Tokyo)'),
+  )
+  ok(
+    (await locatedItem(dir, 'ada', now, 'bad zone')).includes(
+      '(America/Detroit)',
+    ),
+  )
 })

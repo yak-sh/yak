@@ -3474,9 +3474,10 @@ export let operating = (
         )
         return [{ kind: 'instruction', text }]
       }
-      let [{ space, ctx, held: o }, [row]] = await Promise.all([
+      let [{ space, ctx, held: o }, [row], asked] = await Promise.all([
         workFor(session),
         g.read(q`.entity.eid=${session}&.fields=session.topic`),
+        requestAt(store, session),
       ])
       let failed = (request: string) => (e: unknown) => {
         defect(e, { request, session, space: o.space })
@@ -3510,7 +3511,9 @@ export let operating = (
           failed('operator whereabouts'),
         ),
         // Their local clock and places (located.ts).
-        kernelDir(env).then((dir) => locatedItem(dir, o.person)).catch((e) => {
+        kernelDir(env).then((dir) =>
+          locatedItem(dir, o.person, Date.now(), asked?.request?.zone)
+        ).catch((e) => {
           failed('operator located')(e)
           return clockItem(undefined)
         }),

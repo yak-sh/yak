@@ -149,6 +149,35 @@ test('a new turn gets the person’s latest browser clock and relevant-zone guid
   }
 })
 
+test('the words carry their browser clock to the turn that answers them, before the directory keeps it', async () => {
+  let { env, dir } = platform('operator-said-time')
+  let person = crypto.randomUUID()
+  await dir.stamp({ entities: [{ entity: { eid: person }, person: {} }] })
+  let space = await owned({ dir, person }, 'said-time-home')
+  let store = operatorMemory()
+  let turns: Ask[] = []
+  let operator = operating(
+    store,
+    env,
+    operatorModel((req) => {
+      turns.push(req)
+      return Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: [{ kind: 'assistant', text: 'Here is the time.' }],
+      })
+    }),
+  )
+  handleChannels(operator, env, { chat: () => Promise.resolve({}) })
+  await receive(
+    store,
+    { space, person, channel: 'chat', zone: 'Asia/Kathmandu' },
+    'What time is it for me?',
+  )
+  await drain(store)
+  ok(JSON.stringify(turns.at(-1)?.turnContext).includes('(Asia/Kathmandu)'))
+})
+
 test('the first private reply asks once, and the name they give follows them', async () => {
   let { env, dir } = platform('operator-person-name')
   let person = crypto.randomUUID()

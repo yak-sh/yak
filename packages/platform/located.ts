@@ -399,16 +399,18 @@ export let zoneOf = async (
   return localZone(placed(readings, now), browser)
 }
 
-/** Each turn gets the person's clock and the places they have shared. */
+/** Each turn gets the person's clock and the places they have shared. The
+ * zone of the browser their words came from, `said`, outranks the one kept. */
 export let locatedItem = async (
   dir: Dir,
   person: string,
   now = Date.now(),
+  said?: string,
 ): Promise<string> => {
   let { browser, readings } = await locationOf(dir, person)
   let places = placed(readings, now)
   return [
-    clockItem(localZone(places, browser), now),
+    clockItem(localZone(places, timeZone(said) ?? browser), now),
     places.length &&
     'Where the person you are talking with is, roughly, for them alone: ' +
       'where they are now for "near me" and the weather, home or work for a ' +
