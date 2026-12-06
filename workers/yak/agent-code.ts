@@ -26,6 +26,7 @@ import {
 import { type ResultHost, resultStore, resultTools } from './result-tools.ts'
 import type { Graph, NamedTool, Tool } from '@yaks/graph'
 import { outlasted, type ScriptRun } from './outlast.ts'
+import { runKey } from './outlast-home.ts'
 import { connectedTools } from './connected-mcp.ts'
 import { admitted, hearing } from './refusals.ts'
 import { reporter } from './defects.ts'
@@ -275,7 +276,7 @@ export let coded = <T extends Options>(
       ) {
         return await outlasted(
           ctx.env.OUTLAST,
-          `code_mode|${call.entity.eid}`,
+          runKey(ctx.person, 'code_mode', call.entity.eid),
           {
             tool: 'code_mode',
             call: call.entity.eid,

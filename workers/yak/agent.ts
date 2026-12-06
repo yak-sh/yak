@@ -106,6 +106,7 @@ import { inReach } from './declared.ts'
 import { AIM, NARROW, pageFor, UNDO } from './guide.ts'
 import { caught } from './defects.ts'
 import { outlasted } from './outlast.ts'
+import { runKey } from './outlast-home.ts'
 import { attachmentCore } from './attachment-core.ts'
 import { manifest, VOCABS } from '@yaks/platform/manifest'
 import { r2RawObjects } from './lib/objects.ts'
@@ -258,9 +259,12 @@ export let running =
         () =>
           outlasted(
             objects,
-            `${ctx.person}|${t.name}|${
-              operator ? `${operator.space}|${ctx.who?.instrument ?? ''}|` : ''
-            }${key}`,
+            runKey(
+              ctx.person,
+              t.name,
+              ...operator ? [operator.space, ctx.who?.instrument ?? ''] : [],
+              key,
+            ),
             {
               tool: t.name,
               args,
