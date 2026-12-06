@@ -4760,13 +4760,16 @@ importers:
       '@yaks/graph':
         specifier: 0.2.36
         version: link:../graph
+      '@yaks/sql':
+        specifier: 0.2.36
+        version: link:../sql
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab
     devDependencies:
-      '@yaks/ram':
+      '@yaks/sqlite':
         specifier: 0.2.36
-        version: link:../ram
+        version: link:../sqlite
       '@yaks/testing':
         specifier: 0.2.36
         version: link:../testing

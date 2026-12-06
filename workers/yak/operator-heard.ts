@@ -1,7 +1,7 @@
 // App answers are trusted when every row has known writers. A browser
 // stamp can stand for a member who later claimed it.
 import { type Bundle, type Comp, type Graph, isAlias } from '@yaks/graph'
-import { conjoin, line, whole } from '@yaks/query'
+import { type Built, conjoin, line, sub, whole } from '@yaks/query'
 import { deliveryField } from '@yaks/mail'
 import { authors } from '@yaks/provenance/authorship'
 import { idOf } from '@yaks/platform/listing'
@@ -25,12 +25,28 @@ let worded = (eids: string[]) => eids.some(isAlias)
 let answering = (out: Bundle[]) =>
   out.some((b) => (b.output as Comp | undefined)?.source != null)
 
+// What a row's writers are read with: their stamps, and the writers its store
+// reads out of its spans or, for a delivered row, the spans themselves.
+let WRITERS =
+  line`created,updated,authorship.writers,delivered,mail.to,mail.message_id`
+let SPANS = line`created,updated,authorship,delivered,mail.to,mail.message_id`
+
 let unsigned = (s?: Stamp | null) => !s?.by && !s?.via
 
-let writersOf = (row: Bundle): Stamp[] =>
-  row.delivered
-    ? authors(row, (path, span) => !unsigned(span) || !deliveryField(row, path))
-    : authors(row)
+// A row's writers as its store read them (`authorship.writers`,
+// @yaks/provenance/writers), or its stamps when it holds no attribution. A
+// delivered row's are its spans', save the unsigned ones on the fields its
+// delivery wrote, so those rows read their spans.
+let writersOf = (row: Bundle): Stamp[] => {
+  let held = row.authorship as { writers?: Stamp[] } | undefined
+  if (row.delivered) {
+    return authors(
+      row,
+      (path, span) => !unsigned(span) || !deliveryField(row, path),
+    )
+  }
+  return held?.writers ?? authors(row)
+}
 
 /** Whether the Operator's own store answered words, or a row that is
  * hearsay. Reads may project away a notice's source and hearsay mark, so
@@ -52,6 +68,7 @@ export let heardIn = async (g: Pick<Graph, 'read'>, out: Bundle[]) => {
 
 /** Whether an app answer includes words whose writers cannot all be vouched
  * for. A projected row may omit its stamps, so read them again by identity,
+ * each row's distinct writers rather than its spans (a delivered row's spans),
  * in the one app the answer was read from (`within`, attachment-core.ts
  * `readIn`) when it was: asked of every store in reach, the read woke each
  * cold store to answer nothing, 3 s after a script's reads of one app had
@@ -68,11 +85,22 @@ export let unvouched = async (
   let eids = eidsOf(out)
   if (!eids.length) return false
   if (worded(eids) || answering(out)) return true
-  let asked =
-    line`.entity.eid=${eids}&.fields=created,updated,authorship,delivered,mail.to,mail.message_id`
-  let rows = await g.read(
-    within ? whole(conjoin(asked, `.in=${within}`)) : asked,
-  )
+  let read = async (ids: string[], fields: Built) => {
+    let asked = line`.entity.eid=${ids}&.fields=${sub(fields)}`
+    return await g.read(within ? whole(conjoin(asked, `.in=${within}`)) : asked)
+  }
+  let spans = (ids: string[]) => read(ids, SPANS)
+  // A store still on the code before `authorship.writers` refuses the word,
+  // and reads its spans instead.
+  // TODO(T-5207): drop the fallback once every store serves the new code.
+  let rows = await read(eids, WRITERS).catch(() => spans(eids))
+  let delivered = rows.filter((b) => b.delivered).map((b) => b.entity.eid)
+  if (delivered.length) {
+    let spanned = new Map(
+      (await spans(delivered)).map((b) => [b.entity.eid, b]),
+    )
+    rows = rows.map((b) => spanned.get(b.entity.eid) ?? b)
+  }
   if (
     rows.length < eids.length || rows.some((b) => unsigned(b.created as Stamp))
   ) {

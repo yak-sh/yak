@@ -112,3 +112,31 @@ test('a row read from one app is vouched for there, not across the reach', async
   )
   assertEquals(asked.map((q) => q.includes('.in=jeff/railway')), [true])
 })
+
+// Its writers are read from the store as writers, not spans: 650 rows' spans
+// were 2.9 MB, and the read held a script 3.6 s (bug bdf40021). A delivered
+// row's spans are still read, which say what its delivery wrote.
+test("a row's writers vouch for it without its spans, a delivered row's with them", async () => {
+  let stranger = crypto.randomUUID()
+  let check = async (rows: Record<string, unknown>[]) => {
+    let asked: string[] = []
+    let read = (q: unknown) => {
+      asked.push(String(q))
+      return Promise.resolve(rows.map((r) => ({
+        entity: { eid: 'row' },
+        created: { at: 1, by: person },
+        ...r,
+      })))
+    }
+    let out = [{ entity: { eid: 'row' } }]
+    let heard = await unvouched({ read }, dir, [], person, eid, out)
+    return [heard, asked.map((q) => /authorship\.writers/.test(q))]
+  }
+  let writers = (by: string) => ({ authorship: { writers: [{ by }] } })
+  assertEquals(await check([writers(person)]), [false, [true]])
+  assertEquals(await check([writers(stranger)]), [true, [true]])
+  assertEquals(await check([{ delivered: {}, ...writers(person) }]), [
+    false,
+    [true, false],
+  ])
+})

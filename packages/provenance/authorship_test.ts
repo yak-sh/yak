@@ -1,10 +1,12 @@
 import { equal, ok, test, throws } from '@yaks/testing'
 import { type Bundle, type Comp, graph, signed } from '@yaks/graph'
-import { ram } from '@yaks/ram'
+import { storage } from '@yaks/sqlite'
+import { open } from '@yaks/sqlite/db'
 import { loadVocab } from '@yaks/vocab'
 import { authors, retained } from './authorship.ts'
 import { authorship } from './tracker.ts'
 import { provenanceDoc } from './vocab.ts'
+import { writers as derived } from './writers.ts'
 
 let vocab = loadVocab([provenanceDoc, {
   $defs: {
@@ -18,7 +20,9 @@ let vocab = loadVocab([provenanceDoc, {
     },
   },
 }])
-let g = graph({ vocab, storage: ram(vocab), plugins: [authorship(vocab)] })
+let store = storage(open(':memory:'), vocab, { derived })
+store.install()
+let g = graph({ vocab, storage: store, plugins: [authorship(vocab)] })
 let owner = '00000000-0000-4000-8000-000000000001'
 let stranger = '00000000-0000-4000-8000-000000000002'
 let visitor = '00000000-0000-4000-8000-000000000003'
@@ -76,6 +80,21 @@ test('every surviving writer remains after later member edits', async () => {
   )
 })
 
+// The store reads a row's writers without its spans, as `authors` reads them
+// from the spans.
+test('a row read for its writers names those its spans name', async () => {
+  let rows = await g.read('.authorship&.fields=authorship.writers')
+  let spans = await g.read('.authorship&.fields=authorship')
+  let identity = (as: { by?: unknown; via?: unknown }[]) =>
+    as.map(({ by, via }) => JSON.stringify([by ?? null, via ?? null])).sort()
+  equal(rows.length, spans.length)
+  ok(rows.length > 10)
+  for (let [i, row] of rows.entries()) {
+    let writers = (row.authorship as { writers: Comp[] }).writers
+    equal(identity(writers), identity(authors(spans[i])), row.entity.eid)
+  }
+})
+
 test('removed words stop contributing even when the stranger created the row', async () => {
   for (let eid of ['removed', 'replaced', 'trimmed', 'deleted']) {
     equal(await writers(eid), [owner])
@@ -95,13 +114,8 @@ test('first writes share a range across words and attribute primitive leaves', a
   let [row] = await g.get(['punctuation'])
   equal(row.authorship, {
     fields: {
-      '["note","body"]': [{ by: owner, via: undefined, from: 4, to: 15 }],
-      '["note","data","count"]': [{
-        by: owner,
-        via: undefined,
-        from: 0,
-        to: 1,
-      }],
+      '["note","body"]': [{ by: owner, from: 4, to: 15 }],
+      '["note","data","count"]': [{ by: owner, from: 0, to: 1 }],
     },
   })
 })

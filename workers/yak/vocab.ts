@@ -27,6 +27,7 @@ import { appLending } from '@yaks/platform/config'
 import type { Series } from '@yaks/graph/storage'
 import { derived as builds } from '@yaks/builders/vocab'
 import { sessionDerived } from '@yaks/session/status'
+import { writers } from '@yaks/provenance/writers'
 import {
   declaredLenses,
   lensPaths,
@@ -191,6 +192,7 @@ export let gitVocab = (): Vocab => storeWords('git').vocab
 export let appDerived = (vocab: Vocab, reading: Derived = {}): Derived => ({
   ...sessionDerived(vocab, reading),
   ...builds(vocab),
+  ...vocab.prop('authorship', 'writers') ? writers : {},
 })
 
 // A manifest's components: its $defs, save its commands and its lens steps.

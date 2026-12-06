@@ -100,6 +100,23 @@
               }
             }
           }
+        },
+        "writers": {
+          "$id": "urn:uuid:382b7dd1-ef99-4aa0-ae66-1bdff1568da6",
+          "type": "array",
+          "computed": true,
+          "description": "each distinct writer of the values the entity still holds, as {by, via}: what its fields' spans name, read without the spans",
+          "items": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "type": "string"
+              },
+              "via": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     }
