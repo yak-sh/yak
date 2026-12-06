@@ -96,6 +96,7 @@ let wake = () => import('./wake.ts')
 let hooks = () => import('./hooks.ts')
 let resume = () => import('./resume.ts')
 let cache = () => import('./cache.ts')
+let compaction = () => import('./compaction.ts')
 let personas = () => import('@yaks/persona')
 let help = () => import('./help.ts')
 
@@ -278,6 +279,16 @@ export let runs = (
       until: typeof args.until == 'string' ? args.until : undefined,
       session: typeof args.session == 'string' ? args.session : undefined,
       requests: args.requests == true,
+    })
+    return [valued(call, value)]
+  },
+
+  session_compaction: async (call, graph): Promise<Bundle[]> => {
+    let args = argsOf(call)
+    let value = await (await compaction()).compactionRead(graph, {
+      from: typeof args.from == 'string' ? args.from : undefined,
+      until: typeof args.until == 'string' ? args.until : undefined,
+      session: typeof args.session == 'string' ? args.session : undefined,
     })
     return [valued(call, value)]
   },

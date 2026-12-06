@@ -1249,6 +1249,34 @@
       },
       "readOnly": true
     },
+    "session_compaction": {
+      "tool": true,
+      "surfaces": [
+        "cli"
+      ],
+      "noun": "session",
+      "verb": "compaction",
+      "title": "Report how native sessions kept their context",
+      "description": "Report, for each native session started in [from, until) by its created.at, its asks, the most input tokens one request carried (usage.input_tokens), its summaries (checkpoint lines), its drop calls and its lines marked droppable and archived, with totals and the median peak. Imported transcripts are left out. No date bounds reads every session. Returns JSON in content.body and output.value; no stored rollup.",
+      "input": {
+        "from": {
+          "type": "string",
+          "format": "date-time",
+          "description": "inclusive time a session started, e.g. 2026-10-01T20:10:00Z or 3 hours ago"
+        },
+        "until": {
+          "type": "string",
+          "format": "date-time",
+          "description": "exclusive time a session started, e.g. 2026-10-01T20:10:00Z or 3 hours ago"
+        },
+        "session": {
+          "type": "string",
+          "ref": "session",
+          "description": "only this session; pass its id"
+        }
+      },
+      "readOnly": true
+    },
     "session_check": {
       "tool": true,
       "noun": "session",
