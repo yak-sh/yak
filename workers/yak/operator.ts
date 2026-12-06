@@ -597,7 +597,9 @@ let ownNamed = new Set([
 // The tools most turns use, sent whole with every ask. Every other tool the
 // Operator holds is sent once it loads it (@yaks/session `tool_load`), and
 // costs each ask until then a line of that tool's list, so the request does
-// not grow with the platform.
+// not grow with the platform. code_mode is among them so bulk work starts
+// with a script, not a load; the graph tools are sent with short
+// descriptions (`DIRECT`) to make room for it.
 let CORE = new Set([
   'fork',
   'spawn',
@@ -610,6 +612,7 @@ let CORE = new Set([
   skillRead.name,
   'read_open',
   'escalate',
+  'code_mode',
 ])
 // What a break's turn changes beyond its reads: the files of the app that
 // broke, checked and released, and its errors archived once the fix is seen
@@ -855,16 +858,31 @@ let deferred = (tools: Tool[]): Tool[] =>
     t.deferred != null || CORE.has(t.name) ? t : { ...t, deferred: true }
   )
 
+// What the Operator is told of a graph tool it holds whole, in place of the
+// tool's own description: enough for a direct call, with bulk work sent into
+// code_mode. code_mode's declarations (called with search and no script)
+// carry each tool's whole description.
+let DIRECT: Record<string, string> = {
+  graph_query:
+    'Read rows by query, for small, focused answers. For bulk reads, imports or reconciles, call this inside code_mode, filter, join and compare the rows there, and return a concise summary. ' +
+    'q is the whole query: .component.property=value with & (and), | (or), != ~= (part of a value) < >, bare search words, .component to require one, !component to exclude one, ' +
+    'e.g. .doc.title~=soup&.created.at>2026-11-01 .order=-created.at .limit=5 .fields=doc.title. ' +
+    'Name only components graph_schema lists, and qualify each property with its component. .in=<app> reads one app, .count counts, and .after=<last entity.eid> reads the next page. ' +
+    "code_mode with search 'graph_query' and no script gives the whole grammar.",
+  graph_apply:
+    'Write rows in one atomic call, for single edits. For bulk changes, imports or reconciles, call this inside code_mode, build the bundles from source data and existing rows in the script, write batches and return counts. ' +
+    'bundles: [{"doc":{"title":"Example"}}] makes a row; an existing entity.eid patches one, and a $name as entity.eid names a new row for the rest of the call. ' +
+    'edits set fields, edit text or trash by id; links add or remove relations; check previews the batch. Send only the fields you change. ' +
+    'Where a new row cannot be routed, app: "<space>/<app>" names its app. store_restore undoes a mistake. ' +
+    "code_mode with search 'graph_apply' and no script gives the whole description.",
+}
+
 // Large answers stay inside code_mode; focused direct calls remain useful.
 let BULK: Record<string, string> = {
   graph_schema:
     'For bulk work or a schema index, call this inside code_mode and return only the relevant component names and properties. ',
-  graph_query:
-    'For bulk reads, imports or reconciles, call this inside code_mode; filter, join and compare the rows there and return a concise summary. Direct calls are for small, focused answers. ',
   graph_show:
     'For many entities or large bodies, call this inside code_mode and return only the fields you need. ',
-  graph_apply:
-    'For bulk changes, imports or reconciles, call this inside code_mode; generate bundles from source data and existing rows in the script, write batches and return counts. Direct calls are for single edits. ',
 }
 
 // What a tool's description says when a subscription can watch its answer.
@@ -1207,7 +1225,7 @@ export let operatorRoster = async (
     name: t.name,
     ...t.title ? { title: t.title } : {},
     ...t.step ? { step: t.step } : {},
-    description: (BULK[t.name] ?? '') + t.description,
+    description: DIRECT[t.name] ?? (BULK[t.name] ?? '') + t.description,
     // Its run resolves each id where the tool reads (`invoke`), never
     // first in the conversation's store.
     parameters: unreferenced(inputSchemaOf(t)),

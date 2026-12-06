@@ -64,6 +64,11 @@ test(`an Operator ask carries under ${CEILING} tokens before the person's words`
   ok(tokens(first) < CEILING, `${tokens(first)} tokens`)
 })
 
+test('an Operator ask carries code_mode whole, so a script needs no tool_load first', () => {
+  let [first] = asked
+  ok(names(first).includes('code_mode'))
+})
+
 test('the Operator is sent tools it loads with the next ask, and lists the rest', () => {
   let [first, next] = asked
   for (let name of ['number_find', 'app_files']) {
