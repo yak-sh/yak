@@ -329,7 +329,9 @@ test(
       let told = await agent.tool('app_files', {
         space: jeff53,
         app: 'recipes',
-        op: 'list',
+        op: 'write',
+        path: 'told.txt',
+        content: 'told',
       })
       assertMatch(
         told,

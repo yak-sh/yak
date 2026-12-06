@@ -1464,19 +1464,28 @@ test('the free tier: a warning once, then the refusals', async () => {
     })
 
     // The line rides the unseen channel, once — the reply after is quiet. A
-    // look-up leaves it unsaid: only a tool that writes carries the channel.
+    // look-up leaves it unsaid: only a call that writes carries the channel.
     let listed = await agent.tool('app_list', { space: brim36 })
     assert(!listed.includes('## ceiling'))
     // The listing's line for the space names the ceiling it is near.
     assertStringIncludes(listed, '40,500 of 50,000 request units')
     assertStringIncludes(listed, 'near the limit for request units')
-    let files = { space: brim36, app: 'one', op: 'list' }
-    let said = await agent.tool('app_files', files)
+    let files = { space: brim36, app: 'one' }
+    assert(
+      !(await agent.tool('app_files', { ...files, op: 'list' }))
+        .includes('## ceiling'),
+    )
+    let said = await agent.tool('app_files', {
+      ...files,
+      op: 'write',
+      path: 'said.txt',
+      content: 'said',
+    })
     // In the same line the listing says for the space.
     assertStringIncludes(said, `## ceiling\n${brim36}: This month`)
     assertStringIncludes(said, '40,500 of 50,000 request units')
     assertStringIncludes(said, 'near the limit for request units')
-    let again = await agent.tool('app_files', files)
+    let again = await agent.tool('app_files', { ...files, op: 'discard' })
     assert(!again.includes('## ceiling'), 'the ceiling line is said once')
 
     // Four more apps make five, which is the tier. The fifth is fine.

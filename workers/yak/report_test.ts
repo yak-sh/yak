@@ -120,12 +120,29 @@ test('a page reports its own breaks, and the agent hears', async () => {
     // Junk is the sender's bug, not a break in the app: nothing is written.
     assertEquals((await report('not a report')).status, 204)
 
-    // Both reach the agent, once, on its next reply.
+    // A look-up leaves them unseen: its words are the list, and the list as
+    // data is the files.
+    let list = await agent.answer('app_files', { ...app, op: 'list' })
+    assert(!list.text.includes('unseen'))
+    let entries = list.value?.files
+    assert(Array.isArray(entries))
+    assertEquals(entries.map((file) => file.path), [
+      'bare.html',
+      'index.html',
+      'theme.css',
+      'thrown.html',
+    ])
+
+    // Both reach the agent, once, on its next reply that writes…
     // …on a platform tool's answer, which is prose (T-33812): the generic
     // tier answers a described value, and words appended to it would be
     // something else.
-    let list = await agent.answer('app_files', { ...app, op: 'list' })
-    let told = list.text
+    let told = await agent.tool('app_files', {
+      ...app,
+      op: 'write',
+      path: 'told.txt',
+      content: 'told',
+    })
     assertMatch(
       told,
       /exception recipes v\d+: page \/recipes\/ — boom is not a/,
@@ -139,17 +156,8 @@ test('a page reports its own breaks, and the agent hears', async () => {
       2,
       'two, and only two',
     )
-    // The words carry more than the list; the list as data is the files.
-    let entries = list.value?.files
-    assert(Array.isArray(entries))
-    assertEquals(entries.map((file) => file.path), [
-      'bare.html',
-      'index.html',
-      'theme.css',
-      'thrown.html',
-    ])
     assert(
-      !(await agent.tool('app_files', { ...app, op: 'list' })).includes(
+      !(await agent.tool('app_files', { ...app, op: 'discard' })).includes(
         'unseen',
       ),
       'served once',
