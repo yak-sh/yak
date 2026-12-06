@@ -310,7 +310,9 @@ let networkWait = (open: Open, milestone: string): number | undefined => {
 // but never judged against a budget. So is
 // a milestone whose budget the visitor's network spent alone delivering the
 // page it waits on: every byte after it waits as long, and nothing on the
-// page runs before it arrives.
+// page runs before it arrives. Unless the server's own time alone spent it
+// too: that wait is never the network's, as on an open just after a deploy
+// whose gateway took 5.7 s of an 18 s open (T-3836).
 let slowOpen = (
   seen: Batch,
   { sink, commit, environment, opened, app }: Reporting,
@@ -319,7 +321,10 @@ let slowOpen = (
   if (!open || !opened || open.unseen) return []
   let offset = requestOffset(open)
   return openMilestones(open).flatMap(({ name, ms: elapsed, budget }) => {
-    if (elapsed == null || (networkWait(open, name) ?? 0) > budget) return []
+    if (elapsed == null) return []
+    let excused = (networkWait(open, name) ?? 0) > budget &&
+      (open.gateway ?? 0) <= budget
+    if (excused) return []
     let ms = elapsed - offset
     if (ms <= budget) return []
     let kind = openName(opened.page, open, name)

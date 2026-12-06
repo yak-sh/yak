@@ -300,6 +300,19 @@ test('a cold open whose network alone spent the budget before the first byte is 
   equal(await graded(timing(4600)), [5724, 7624])
 })
 
+test('a cold open whose server alone spent the budget is filed, however slow its network', async () => {
+  let graded = async (gateway: number) => {
+    let b = coldHome(17245.8, 18100, 20000, {
+      serverTiming: [{ name: 'gateway', duration: gateway }],
+    })
+    let rows = await reported(b, { page: 'login' })
+    return incidents(rows).map(({ tags }) => Math.round(tags.ms))
+  }
+  equal(await graded(5732), [11724, 13624])
+  equal(await graded(3000), [11724])
+  equal(await graded(2000), [])
+})
+
 test('a cold open whose network spent the budget delivering the page body is counted, not filed', async () => {
   let graded = async (responseEnd: number) => {
     let b = coldHome(6635.8, 12100, 14000, {
