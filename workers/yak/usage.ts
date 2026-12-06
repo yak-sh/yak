@@ -43,7 +43,7 @@ import {
   type App,
   directory,
   type Space,
-  stamp,
+  stampInPages,
   storeName,
 } from './directory.ts'
 import {
@@ -553,9 +553,11 @@ export let sweep = async (env: Env, now = new Date()) => {
     now,
   })
   // A reading is maintenance, not use. Keep the existing last-write stamps;
-  // spends and app byte reports still refresh them at their own doors.
-  if (turned.length) await stamp(env, { entities: turned }, { stamp: false })
-  if (entities.length) await stamp(env, { entities }, { stamp: false })
+  // spends and app byte reports still refresh them at their own doors. Each
+  // reading stands alone, so they are written a page at a time, and the
+  // directory answers others between pages; a month's turn goes first.
+  await stampInPages(env, turned, { stamp: false })
+  await stampInPages(env, entities, { stamp: false })
   await capsTold(env, dir, spaces.map((s) => s.space), now)
   let account = answer && accountOf(answer, at, accountSince)
   if (answer && account) await accountAlert(env, account, hourOf(answer, now))

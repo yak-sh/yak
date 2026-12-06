@@ -1540,6 +1540,21 @@ export let stamp = async (
   return applied
 }
 
+// `stamp` for rows that each stand alone, like the meter's readings, a page
+// at a time (`PAGED`): each page is a write of its own, and the requests
+// waiting on the directory are answered between them. The directory computes
+// one write whole, so a write of thousands of rows is a stall: the hourly
+// meter's readings, written in one, held a request 2,291 ms (bug 73244693).
+export let stampInPages = async (
+  env: { STORE: Namespace },
+  entities: Bundle[],
+  opts: { stamp?: boolean; actor?: Actor } = {},
+) => {
+  for (let i = 0; i < entities.length; i += PAGED) {
+    await stamp(env, { entities: entities.slice(i, i + PAGED) }, opts)
+  }
+}
+
 // A listing carries the components the filter names (@yaks/graph `wanted`),
 // so every read here asks for what it reads: a space with its title, plan and
 // meter, an app with its title, the address its store is named by, and its

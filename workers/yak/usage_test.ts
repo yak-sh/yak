@@ -796,6 +796,32 @@ test('every space and app is read, however many pages they fill', async () => {
   assertEquals(new Set(apps.map((a) => a.eid)).size, apps.length)
 })
 
+// The meter writes its readings a page at a time (directory.ts
+// `stampInPages`); every one lands, however many pages they fill.
+test('every reading is written, however many pages they fill', async () => {
+  let { env } = platform('every-reading')
+  let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })
+  let [space] = await dir.apply({
+    entities: [{ entity: { eid: '$s' }, space: { slug: 'cy', store: 'cy' } }],
+  }, { 'x-yak-role': 'owner' })
+  let apps = await dir.apply({
+    entities: Array.from({ length: 600 }, (_, i) => ({
+      entity: { eid: `$a${i}` },
+      app: { space: space.entity.eid, slug: `a${i}`, store: `cy/a${i}` },
+    })),
+  }, { 'x-yak-role': 'owner' })
+  await dirPart.stampInPages(
+    env,
+    apps.map((a, i) => ({ entity: a.entity, meter: { requests: i } })),
+    { stamp: false },
+  )
+  let read = (await dir.allApps()).filter((a) => a.space == space.entity.eid)
+  assertEquals(
+    read.map((a) => a.meter?.requests).sort((a, b) => a! - b!),
+    apps.map((_, i) => i),
+  )
+})
+
 test('each reading writes a row its days, and a space its apps added up', async () => {
   let app = (eid: string, slug: string) =>
     ({ eid, slug, meter: null }) as unknown as dirPart.App
