@@ -26,6 +26,7 @@ import { imaged, preparedDriver, type Snapshot } from './testing.ts'
 import { META } from './layout.ts'
 import { analyzedAt, installation } from './meta.ts'
 import { storage } from './mod.ts'
+import { SMALL } from './ddl.ts'
 import {
   build as buildAt,
   type Chore,
@@ -445,11 +446,12 @@ test('statistics are due as soon as an index is built', () => {
 })
 
 // A file that counts its tables' rows (./ddl.ts `counted`), whose receipt
-// owes `big`, `small` (remembered empty, now one row) and a dropped table their
-// statistics, a table of one row taking none:
-// the receipt after each window, and the statistics written.
+// owes `big` (grown to SMALL rows), `small` (remembered empty, now one row)
+// and a dropped table their statistics, a table of fewer than SMALL rows
+// taking none: the receipt after each window, and the statistics written.
 let [, tallying] = stage((db) => {
   let file = Object.assign(db, { statistics: 'sampled' as const })
+  rows(file, 'big', SMALL, lit(1), tiny.big + 1)
   analyzedAt(file, 'print', {
     bytes: 1,
     empty: ['small'],
@@ -461,19 +463,24 @@ let [, tallying] = stage((db) => {
 }, files)
 
 test('a table with no index is counted a window at a time, its count its statistics', () => {
+  // A window of `tiny.count` rows each, until one reads fewer.
+  let windows = Array.from(
+    { length: Math.floor(SMALL / tiny.count) },
+    (_, i) => (i + 1) * tiny.count,
+  )
   assertEquals(tallying, [
     [
-      {
+      ...windows.map((n) => ({
         bytes: 1,
         empty: ['small'],
         owed: ['big', 'small', 'gone'],
-        counting: { table: 'big', rows: 2, after: 2 },
-      },
+        counting: { table: 'big', rows: n, after: n },
+      })),
       { bytes: 1, empty: ['small'], owed: ['small', 'gone'] },
       { bytes: 1, empty: ['small'], owed: ['gone'] },
       { bytes: 1, empty: ['small'], owed: [] },
     ],
-    [{ tbl: 'big', idx: null, stat: '3' }],
+    [{ tbl: 'big', idx: null, stat: String(SMALL) }],
   ])
 })
 

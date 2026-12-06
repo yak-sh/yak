@@ -864,10 +864,8 @@ test('a file owes the sizes its planner reads it by, and its upkeep finds them',
   let d = open(path)
   try {
     whole(d, shop)
-    d.query(insert('entity', { id: 1, eid: 'a' }, { id: 2, eid: 'b' }, {
-      id: 3,
-      eid: 'c',
-    }))
+    let ids = Array.from({ length: SMALL }, (_, i) => i + 1)
+    d.query(insert('entity', ...ids.map((id) => ({ id, eid: `e${id}` }))))
     d.query(insert('product', { entity: 1, sku: 'x' }, { entity: 2, sku: 'y' }))
     // Installation owes the analysis, holding the write lock for none of it;
     // a read never analyzes tables to discover them.
@@ -875,12 +873,13 @@ test('a file owes the sizes its planner reads it by, and its upkeep finds them',
     assertEquals(objects(d, { name: 'sqlite_stat1' }), [])
     while (work(d));
     // The first word of a `stat` is the table's row count, whether the row is
-    // an index's or the table's own.
+    // an index's or the table's own. One of fewer than SMALL rows has none.
     let rows = (t: string) =>
-      String(scan(d, 'sqlite_stat1', by({ tbl: t }), ['stat'])[0]?.stat)
-        .split(' ')[0]
-    assertEquals(rows('entity'), '3')
-    assertEquals(rows('product'), '2')
+      scan(d, 'sqlite_stat1', by({ tbl: t }), ['stat']).map((r) =>
+        String(r.stat).split(' ')[0]
+      )[0]
+    assertEquals(rows('entity'), String(SMALL))
+    assertEquals(rows('product'), undefined)
   } finally {
     d.close()
     Deno.removeSync(path)
@@ -1116,36 +1115,37 @@ test('statistics owe a table analyzed at a few rows once it doubles', () => {
   assertEquals(analyzed(d, previous), { ...previous, owed: ['doubled'] })
 })
 
-// So an analysis never writes one: a table of one row is left unanalyzed,
-// remembered as empty, and owed once it holds a second.
-test('statistics are never taken of a table holding one row', () => {
+// So an analysis never writes one: a table of fewer than SMALL rows is left
+// unanalyzed, remembered as empty, and owed once it holds that many. A store
+// analyzed as it was made, `entity` at two rows, scanned it for every row it
+// joined by key once it held 660 (bug 79a23127).
+test('statistics are never taken of a table holding fewer than SMALL rows', () => {
   let d = Object.assign(mem(), { statistics: { bytes: () => 1 } })
   d.query({
     t: 'create table',
-    name: 'one',
+    name: 'few',
     cols: [{ name: 'id', type: 'integer', pk: true }],
   })
-  d.query(insert('one', { id: 1 }))
+  let held = 0
+  let fill = (to: number) => {
+    while (held < to) d.query(insert('few', { id: ++held }))
+  }
   let stat = () =>
     d.query({ t: 'pragma', name: 'table_list', arg: 'sqlite_stat1' }).length
       ? scan(d, 'sqlite_stat1', undefined, ['tbl', 'stat'])
       : []
-  let previous = { bytes: 1, empty: [], owed: ['one'] }
-  assertEquals(analyzing(d, previous, 1), {
-    ...previous,
-    empty: ['one'],
-    owed: [],
-  })
-  assertEquals(stat(), [])
-  let empty = { ...previous, empty: ['one'], owed: [] }
-  assertEquals(analyzed(d, empty, true), undefined)
-  d.query(insert('one', { id: 2 }))
-  assertEquals(analyzed(d, empty, true), { ...previous, owed: ['one'] })
-  assertEquals(analyzing(d, { ...previous, owed: ['one'] }, 1), {
-    ...previous,
-    owed: [],
-  })
-  assertEquals(stat(), [{ tbl: 'one', stat: '2' }])
+  let owed = { bytes: 1, empty: [], owed: ['few'] }
+  let empty = { ...owed, empty: ['few'], owed: [] }
+  for (let rows of [1, 2, SMALL - 1]) {
+    fill(rows)
+    assertEquals(analyzing(d, owed, 1), empty, `${rows} rows`)
+    assertEquals(stat(), [], `${rows} rows`)
+    assertEquals(analyzed(d, empty, true), undefined, `${rows} rows`)
+  }
+  fill(SMALL)
+  assertEquals(analyzed(d, empty, true), owed)
+  assertEquals(analyzing(d, owed, 1), { ...owed, owed: [] })
+  assertEquals(stat(), [{ tbl: 'few', stat: String(SMALL) }])
 })
 
 // A Durable Object's statistics list Cloudflare's own tables, and its

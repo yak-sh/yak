@@ -325,7 +325,8 @@ let chore = (
 export let statistics: Daily = {
   name: 'statistics',
   // 2: tables whose statistics say they hold a few rows (./ddl.ts `small`).
-  revision: 2,
+  // 3: no table is analyzed while it holds fewer than SMALL rows.
+  revision: 3,
   run: (driver) => {
     let receipt = installation(driver)
     let owed = analyzed(driver, receipt?.statistics)

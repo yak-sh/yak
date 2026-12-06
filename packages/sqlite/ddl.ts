@@ -1137,10 +1137,12 @@ export let SAMPLE = 400
  * connection restart. A table empty at its last analysis that holds rows now
  * is owed, and so, after a schema change, is a populated table or index
  * without statistics. Existing complete statistics are adopted once by
- * installations predating receipts. A table holding at most one row is never
- * analyzed: it is remembered as empty and checked with a count of two rows at
- * most. Each whose statistics say it holds fewer than {@link SMALL} rows is
- * checked for twice as many ({@link small}).
+ * installations predating receipts. A table holding fewer than {@link SMALL}
+ * rows is never analyzed: it is remembered as empty and checked with a count
+ * of that many rows at most, and SQLite, finding no statistics for it, probes
+ * it by its key however many it holds by the next decision. Each whose
+ * statistics say it holds fewer than {@link SMALL} rows, written before or by
+ * a copy's far end, is checked for twice as many ({@link small}).
  *
  * Optimize decides none of it: empty tables get no stat1 row, so it names
  * them on every run, and it names as often a table whose row count it guesses
@@ -1203,8 +1205,9 @@ let populated = (driver: Driver, probes: readonly Probe[]): string[] => {
   return filled
 }
 
-// Each of `names` probed for more than `past` rows.
-let past = (names: readonly string[], n = 1): Probe[] =>
+// Each of `names` probed for more than `n` rows: by default, for the
+// {@link SMALL} rows a table holds before it is analyzed.
+let past = (names: readonly string[], n = SMALL - 1): Probe[] =>
   names.map((name) => [name, n])
 
 // Below SQLite's column limit and a Durable Object's, for one statement's
@@ -1219,7 +1222,8 @@ let extant = (driver: Driver, name: string) =>
 let holds = (driver: Driver, name: string) =>
   populated(driver, past([name], 0)).length > 0
 
-// Whether a table holds a second row: two billed rows at most.
+// Whether a table holds enough rows to analyze ({@link SMALL}): that many
+// billed rows at most.
 let many = (driver: Driver, name: string) =>
   populated(driver, past([name])).length > 0
 
@@ -1233,11 +1237,14 @@ let many = (driver: Driver, name: string) =>
  * (bug b5285b5d), and `last_deploy`, analyzed at two or three rows and grown
  * to 232, made the admin's list of 399 apps read 100,189 (bug 16830a75). A
  * Durable Object may not write `sqlite_stat1`, so no statement mends such a
- * row; only an analysis of the table once it holds more does. Each decision
- * reads them here and owes an analysis to each holding twice the rows its
- * statistics say ({@link doubled}). Analysis never writes a one-row statistic
- * ({@link analyzing}), but a copy's far end, or an analysis from before, may
- * have, and no receipt knows of it. The engine's own tables are left out: a
+ * row; only an analysis of the table once it holds more does, and decisions
+ * are a day apart: `entity`, analyzed at two rows as a store was made and
+ * grown to 660 within the hour, made each read joining it by key scan it, 650
+ * times over for 650 rows (bug 79a23127). Each decision reads them here and
+ * owes an analysis to each holding twice the rows its statistics say ({@link
+ * doubled}). Analysis never writes such a statistic ({@link analyzing}), but
+ * a copy's far end, or an analysis from before, may have, and no receipt
+ * knows of it. The engine's own tables are left out: a
  * Durable Object's statistics list `_cf_KV` and `_cf_METADATA`, which its
  * authorizer refuses to any statement of the object's (bug c95c5a57).
  */
@@ -1339,7 +1346,7 @@ let owing = (
   // Adopt the statistics that stand, and owe the populated tables lacking
   // them: one with statistics for some of its indexes held rows when it was
   // analyzed, and one with none that is not owed already is remembered as
-  // empty while it holds at most one row.
+  // empty while it holds fewer than SMALL rows.
   if (
     previous ? bytes < previous.bytes * 10 : taken.has('entity')
   ) {
@@ -1366,8 +1373,8 @@ let owing = (
     }
   }
   if (!holds(driver, 'entity')) return
-  // Tenfold growth, or no statistics to adopt: every table that holds more
-  // than a row afresh, found at two billed rows a table, and the bytes stored
+  // Tenfold growth, or no statistics to adopt: every table that holds SMALL
+  // rows afresh, found at that many billed rows a table, and the bytes stored
   // now are what the next growth is measured from.
   let all = names.map((r) => r.name)
   let filled = populated(driver, past(all))
@@ -1381,9 +1388,9 @@ let owing = (
 /**
  * Analyze up to `n` of the tables `statistics` owes, one `ANALYZE` each, and
  * answer the receipt that follows: those tables no longer owed, and each
- * that holds at most one row remembered as empty and left unanalyzed, since
- * statistics saying it holds one would have SQLite scan it for every probe
- * once it holds more ({@link small}). A table dropped since it was owed is no
+ * that holds fewer than {@link SMALL} rows remembered as empty and left
+ * unanalyzed, since statistics saying it holds that few would have SQLite
+ * scan it for every probe once it holds more ({@link small}). A table dropped since it was owed is no
  * longer owed. Each statement reads that table's index rows, so a caller
  * bounds `n` to keep a window short.
  */
@@ -1463,8 +1470,8 @@ export let tally = (
  * The receipt that follows a window of counting ({@link tally}), in the unit
  * that writes it: the count so far, or once it is `done`, the table's
  * statistics written as `ANALYZE` writes a table with no index's (its count,
- * or no row for a table of at most one row, remembered as empty, {@link
- * analyzing}), and the table no longer
+ * or no row for a table of fewer than {@link SMALL} rows, remembered as
+ * empty, {@link analyzing}), and the table no longer
  * owed. A receipt that moved since the window read it is answered as it
  * stands, and the next window reads again.
  */
@@ -1481,7 +1488,7 @@ export let tallied = (
   if (!done) return { ...statistics, counting }
   let empty = statistics.empty.filter((e) => e != name)
   if (extant(driver, name)) {
-    let rows = counting.rows > 1 ? counting.rows : 0
+    let rows = counting.rows >= SMALL ? counting.rows : 0
     stated(driver, name, rows)
     if (!rows) empty.push(name)
   }
