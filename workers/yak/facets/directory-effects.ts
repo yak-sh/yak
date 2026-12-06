@@ -1,7 +1,9 @@
 // The directory's own schedules, seeded by one start-up run a release: each
 // domain's calendar job, tagged with the sweep that does it (sweep-vocab.ts),
-// and the wrap pass brought forward to the release's moment, since a release
-// owes every app worker its wrapper (rewrap.ts). One run and one write for all
+// the wrap pass brought forward to the release's moment, since a release
+// owes every app worker its wrapper (rewrap.ts), and the toolkit pass, since
+// a release that changed a toolkit package owes apps its compile (jobs.ts
+// `toolkit`). One run and one write for all
 // of them, where a run each would cost the release its pool bookkeeping five
 // times over. And the month an invite gives once its invitee builds their
 // first app (reward.ts).
@@ -81,6 +83,17 @@ export let schedules: Wake[] = [{
   wake: { every: WRAP, note: "Put this release's wrapper on app workers" },
   sweep: { kind: 'wrap' },
 }]
+
+/** The one-shot row that keeps a release's toolkit compiled (jobs.ts
+ * `toolkit`), written at each release's start-up. */
+export let toolkit = (now: number): Wake => ({
+  entity: { eid: derivedEid('toolkit pass') },
+  wake: {
+    at: new Date(now).toISOString(),
+    note: "Compile this release's toolkit packages before a deploy needs them",
+  },
+  sweep: { kind: 'toolkit' },
+})
 
 /** The directory's own decisions over its store's graph, as its door answers
  * them, for a handler that runs inside it. */
@@ -180,7 +193,7 @@ export let effects = (_host: unknown, options: Options): Handlers => {
       let now = Date.now()
       await seeded(at.graph, schedules, now)
       let [wrap] = await at.graph.read(line`.entity.eid=${ROW} ?wake`)
-      await at.graph.apply(forward(wrap, now))
+      await at.graph.apply([...forward(wrap, now), toolkit(now)])
     },
     collect_mcp_orphans: () => retireOrphans(at.graph),
     erase_mcp_credentials: async ({ entity }, tx, write) => {

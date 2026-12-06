@@ -219,6 +219,7 @@ export let directoryConfig: Config = {
     'yak/git',
     { use: 'yak/wrap', facets: ['graph'] },
     { use: 'yak/remake', facets: ['graph'] },
+    { use: 'yak/toolkit', facets: ['graph'] },
     { use: 'yak/kills', facets: ['graph'] },
     {
       use: 'yak/plan-trial',

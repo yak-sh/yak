@@ -247,6 +247,7 @@
     "./plan-trial-graph": "./plan-trial-graph.ts",
     "./wrap-graph": "./wrap-graph.ts",
     "./remake-graph": "./remake-graph.ts",
+    "./toolkit-graph": "./toolkit-graph.ts",
     "./documents": "./documents.ts",
     "./document-ocr": "./document-ocr.ts",
     "./document-graph": "./document-graph.ts",

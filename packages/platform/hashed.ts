@@ -352,6 +352,63 @@ export let subpathsOf = async (
   return found.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
 }
 
+/** Each of `packages` compiled once for the platform and kept, at once
+ * (`packageEntries`). */
+let keptPackages = (modules: Modules, packages: Pinned[]) =>
+  Promise.all(
+    packages.map(([name, version, toolkit]) =>
+      packageEntries(modules, name, version, toolkit)
+    ),
+  )
+
+/** The toolkit packages a release of `pkg` (its package.json) uses, each
+ * compiled and kept as that release would keep it. A toolkit package's
+ * version is its source's digest, so a platform release that changes one
+ * leaves it to be compiled; this does that at the platform's release, before
+ * an app's deploy waits on it. One kept already costs a read.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let kept = new Map<string, Uint8Array>(), packed: string[] = []
+ * let toolkit = {
+ *   files: { 'package.json': '{}' },
+ *   dependencies: {},
+ *   version: 'sha256:' + 'a'.repeat(64),
+ * }
+ * let modules = {
+ *   compile: (_: string, source: string) => source,
+ *   store: {
+ *     read: async (key: string) => kept.get(key) ?? null,
+ *     put: async (key: string, bytes: Uint8Array) => void kept.set(key, bytes),
+ *     has: async (key: string) => kept.has(key),
+ *   },
+ *   pack: async ({ name }: { name: string }) => (packed.push(name), {
+ *     entries: { [name]: 'm.js' }, modules: { 'm.js': '' }, imports: [],
+ *     links: {},
+ *   }),
+ *   catalog: async () => ({ '@yaks/ui': toolkit, '@yaks/cli': toolkit }),
+ *   origin: '',
+ * }
+ * let pkg = JSON.stringify({ dependencies: { '@yaks/ui': 'platform' } })
+ * await keptToolkit(modules, pkg)
+ * await keptToolkit(modules, pkg)
+ * assertEquals(packed, ['@yaks/ui'])
+ * ```
+ */
+export let keptToolkit = async (
+  modules: Modules,
+  pkg: string,
+): Promise<void> => {
+  let catalog = await modules.catalog()
+  let { platform } = seed({ 'package.json': pkg }, catalog)
+  await keptPackages(
+    modules,
+    Object.entries(platform).map(([name, version]) =>
+      [name, version, catalog[name]] as Pinned
+    ),
+  )
+}
+
 // A graph's package modules, which are keyed by address, not `./<path>`.
 let packagesOf = (graph: Record<string, string[]> = {}) =>
   Object.fromEntries(
@@ -421,12 +478,7 @@ export let hashedModules = async (
     setup.aliases,
   ])
   let standing = previous?.basis == basis ? previous : null
-  let keep = () =>
-    Promise.all(
-      packages.map(([name, version, toolkit]) =>
-        packageEntries(modules, name, version, toolkit)
-      ),
-    )
+  let keep = () => keptPackages(modules, packages)
   // Each package's record is read while the app's own scripts compile: it
   // depends on none of them. Packages the release before mapped need none.
   let keeping = standing ? null : keep()

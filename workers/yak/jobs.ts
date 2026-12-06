@@ -121,6 +121,16 @@ export let jobs: Record<string, Job> = {
         wake: { at: new Date(Date.now() + AGAIN).toISOString() },
       }], KERNEL)
     }),
+  // The toolkit pass, fired at each release (facets/directory-effects.ts
+  // `sweep_install`): the toolkit packages the kit starter names, and theirs,
+  // compiled and kept before an app's deploy waits on them.
+  toolkit: (env, row) =>
+    reporting(env, row, async () => {
+      let { compiling } = await import('./esbuild.ts')
+      let { keptToolkit } = await import('@yaks/platform/hashed')
+      let { kitStarter } = await import('@yaks/platform/app-starter')
+      await keptToolkit(compiling(env), kitStarter('')['package.json'])
+    }),
   // The remake sweep, fired by a release's remake row (remake.ts).
   remake: (env, row) =>
     reporting(env, row, async () => {
