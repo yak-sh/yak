@@ -59,11 +59,16 @@ test('every public method answers, out of the site and nothing else', async () =
   assert(ideas.messages[0].content.text.includes('https://yaks.app/login'))
   // Nothing so far read anything at all; the one read that follows is the
   // page the caller named, from the address the listing already gave them.
+  // A page read once is kept for the isolate's life, keyed by its apex, so
+  // the read goes to an apex no other test reads: whatever ran first in this
+  // runtime, this site is the first asked.
   assertEquals(s.asked, [])
-  let read = await answer('resources/read', { uri: uriOf('querying') }, s) as {
+  let cold = { ...site(), APEX: 'preauth-read.test' }
+  let uri = uriOf('querying', cold)
+  let read = await answer('resources/read', { uri }, cold) as {
     contents: { text: string }[]
   }
-  assertEquals(s.asked, [uriOf('querying')])
+  assertEquals(cold.asked, [uri])
   assertEquals(read.contents[0].text, '# /docs/querying.md')
 })
 
