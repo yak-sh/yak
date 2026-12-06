@@ -70,6 +70,15 @@ export let ticket = async (
 // `watched`).
 let DEADLINE = 30_000
 
+// A path as a person reads it; one that is not percent-encoded stays as sent.
+let readable = (path: string) => {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
 let sent = async (
   env: Env,
   space: Space,
@@ -82,7 +91,9 @@ let sent = async (
   let url = new URL(`https://tracker.internal${path}`)
   url.searchParams.set('scope', space.eid)
   let tracker = env.TRACKER
-  // Named on the request's Server-Timing as `tracker_wait` (timing.ts).
+  // Named on the request's Server-Timing as `tracker_wait` (timing.ts),
+  // with the space and path it asked, so a slow one says whose tracker.
+  let what = `${space.slug} ${readable(path)}`.slice(0, 120)
   let response = await elapsed('tracker_wait', () =>
     tracker.fetch(
       new Request(url, {
@@ -93,7 +104,7 @@ let sent = async (
         },
         signal: AbortSignal.timeout(DEADLINE),
       }),
-    ))
+    ), what)
   if (!response.ok) {
     throw Error(`tracker refused app errors (${response.status})`)
   }
