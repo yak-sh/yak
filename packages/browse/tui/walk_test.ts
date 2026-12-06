@@ -1,6 +1,6 @@
 // Vim's keys in the terminal: the one App, painted, walked by where each item
 // sits (@yaks/ux/keys), its keydowns sent by the terminal's interaction.
-import './doc.ts'
+import { terminal } from './doc.ts'
 import { until } from '../testing.ts'
 import '../domain-host.tsx'
 import { equal, ok, test } from '@yaks/testing'
@@ -19,6 +19,8 @@ import { bindHistory } from '../history.ts'
 import { cache, config, mode, owner } from '../live.ts'
 import { host } from '../host_testing.ts'
 import { paint } from './testing.ts'
+
+terminal()
 
 let one = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 let two = 'bbbbbbbb-aaaa-4aaa-8aaa-aaaaaaaaaaaa'

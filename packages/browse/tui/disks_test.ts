@@ -1,4 +1,4 @@
-import './doc.ts'
+import { terminal } from './doc.ts'
 import '../testing.ts'
 import { equal, ok, test, until } from '@yaks/testing'
 import { createElement as h } from 'react'
@@ -13,6 +13,8 @@ import { cache, config } from '../live.ts'
 import { host, reader } from '../host_testing.ts'
 import { inspectIo } from '../components/inspect.tsx'
 import { pane } from './testing.ts'
+
+terminal()
 
 let volume = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 let eid = occupancyOf(volume, '2026-10-27')

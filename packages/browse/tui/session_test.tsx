@@ -8,7 +8,7 @@ import '../domain-host.tsx'
 // tries to speak.
 import { test } from '@yaks/testing'
 import '../testing.ts' // learns the vocabulary
-import './doc.ts' // installs the fake document — before anything renders
+import { terminal } from './doc.ts'
 import { render } from '@yaks/react/draw'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { ansi, TElement } from '@yaks/tui'
@@ -20,6 +20,8 @@ import { EntryBody, type EntryLine } from '../components/views/Entry.tsx'
 import { pane } from './testing.ts'
 import { Branches } from '@yaks/kernel/Comments'
 import { cache, ent } from '../live.ts'
+
+terminal()
 
 // The whole tree as the terminal would receive it — every line, status
 // included, so a body sitting on the last line is never mistaken for chrome.

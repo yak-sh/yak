@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 // A decision's choices draw what they show, each by what it is: one tree,
 // read as the browser's elements and as the terminal paints it.
-import '../tui/doc.ts'
+import { terminal } from '../tui/doc.ts'
 import { test, until } from '../testing.ts'
 import { assertEquals } from '@std/assert'
 import { createElement as h } from 'react'
@@ -14,6 +14,8 @@ import { pageEid } from '@yaks/page'
 import { Decision } from './Decision.tsx'
 import { pane } from '../tui/testing.ts'
 import '../domain-host.tsx'
+
+terminal()
 
 let draft = pageEid('https://draft.example/')
 let row = (eid: string, comps: Record<string, object>) => ({

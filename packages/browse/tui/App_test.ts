@@ -1,5 +1,5 @@
 // The Browse App, its history and native events in a terminal.
-import './doc.ts'
+import { terminal } from './doc.ts'
 import '../testing.ts'
 import '../domain-host.tsx'
 import { equal, ok, test } from '@yaks/testing'
@@ -27,6 +27,8 @@ import { contributedViews, InspectPage } from '../components/inspect.tsx'
 import { PagePart } from '../components/inspect.tsx'
 import { onFailure } from '../failure.ts'
 import { pane } from './testing.ts'
+
+terminal()
 
 let eid = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 test('terminal CLI routes ids, map and queries to Browse pages', () => {
