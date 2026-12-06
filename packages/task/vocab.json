@@ -116,7 +116,7 @@
         "done": "Added to its to-do list",
         "icon": "make"
       },
-      "description": "Create one task or atomic batch. Rows inherit filing; id ($name), parent and requires connect trees/dependencies. check previews without saving. Returns applied bundles.",
+      "description": "Create one task, an atomic batch, or a chain of steps. Rows inherit filing; id ($name), parent and requires connect trees/dependencies; steps chain in order. check previews without saving. Returns applied bundles.",
       "input": {
         "title": {
           "type": "string",
@@ -235,6 +235,56 @@
             "additionalProperties": false
           },
           "description": "Tasks to create together; shared top-level fields are defaults."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string",
+                "ref": "project",
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+              },
+              "priority": {
+                "type": "number"
+              },
+              "assignee": {
+                "type": "string",
+                "ref": "entity"
+              },
+              "domain": {
+                "type": "string"
+              },
+              "accept": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blocked": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Ordered steps, one task each, each requiring the one before; a title or a row. With title they go under that task, else under parent. The test for a step: can it be completed in isolation? Then it is a step of its own, never a numbered line in a body; opening a page or signing in is not."
         }
       },
       "positional": [
@@ -680,6 +730,56 @@
         "domain": {
           "type": "string",
           "description": "Area of work."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string",
+                "ref": "project",
+                "description": "Project: its id (P-3), #… handle, eid or exact title (\"Card box\"); a space/app path names no project."
+              },
+              "priority": {
+                "type": "number"
+              },
+              "assignee": {
+                "type": "string",
+                "ref": "entity"
+              },
+              "domain": {
+                "type": "string"
+              },
+              "accept": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blocked": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Ordered steps the answer releases, one task each: the first requires the decision, each later one the one before. Filed like the decision unless a step says otherwise."
         }
       },
       "required": [

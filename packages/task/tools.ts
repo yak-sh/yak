@@ -118,7 +118,58 @@ let fields = (args: Args): Record<string, Comp | null> => {
   }
 }
 
+/** A step: its title alone, or a task row without the links the chain makes. */
+type Step = string | Args
+
+/**
+ * Steps as the plan rows that write them: one task per step, each later one
+ * requiring the one before, the first requiring `after`, every one under
+ * `parent`. A step takes `defaults` (where the work is filed) unless it says
+ * otherwise. A chain is how work that is done in order is filed: a step that
+ * can be completed in isolation is its own task, never a line in another's
+ * body (M-112).
+ */
+let chain = (
+  steps: Step[],
+  defaults: Args,
+  { parent, after = [] }: { parent?: unknown; after?: unknown[] },
+): Args[] => {
+  let ids = steps.map((_, i) => `$step-${i + 1}`)
+  return steps.map((step, i) => ({
+    ...picked(defaults, PLACES),
+    ...(typeof step == 'string' ? { title: step } : step),
+    id: ids[i],
+    ...(parent ? { parent } : {}),
+    requires: i ? [ids[i - 1]] : after,
+  }))
+}
+
+// `steps` as the rows they write. Given a title, the task it names is written
+// with them and holds them; otherwise they go under `parent`, and the first
+// takes the plan's `requires`.
+let chained = (args: Args): Args => {
+  let steps = args.steps as Step[] | undefined
+  if (!steps) return args
+  if (args.tasks) throw new Refused('Pass steps or tasks, not both')
+  let { steps: _, ...rest } = args
+  if (typeof args.title != 'string') {
+    return {
+      tasks: chain(steps, rest, {
+        parent: args.parent,
+        after: args.requires as unknown[],
+      }),
+    }
+  }
+  return {
+    tasks: [
+      { ...rest, id: '$task' },
+      ...chain(steps, rest, { parent: '$task' }),
+    ],
+  }
+}
+
 let plans = (args: Args): Bundle[] => {
+  args = chained(args)
   let tasks = args.tasks as Args[] | undefined
   let rows = tasks ?? [args]
   let named = rows.flatMap((item) => item.id ? [String(item.id)] : [])
@@ -248,7 +299,14 @@ let decision = (args: Args, pick: unknown, why?: string): Bundle[] => {
     ...(filed ? { filed } : {}),
   }
   check(made)
-  return [made, ...shows('$decision', choices)]
+  let steps = args.steps as Step[] | undefined
+  return [
+    made,
+    ...shows('$decision', choices),
+    ...(steps?.length
+      ? plans({ tasks: chain(steps, args, { after: ['$decision'] }) })
+      : []),
+  ]
 }
 
 /** The implementations behind ./vocab.json. Scalar changes are data; partial

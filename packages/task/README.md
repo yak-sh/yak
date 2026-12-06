@@ -221,7 +221,7 @@ yak task update T-42 done
 
 | MCP name      | Behavior                                                             |
 | ------------- | -------------------------------------------------------------------- |
-| `task_new`    | Creates one task or an atomic plan with parent and dependency links. |
+| `task_new`    | Creates one task, an atomic plan, or a chain of steps, with links.   |
 | `task_list`   | Reads matching task bundles; it does not write them.                 |
 | `task_update` | Updates one task or a batch, including body edits and filing fields. |
 
@@ -253,6 +253,32 @@ The CLI takes the same array with
 @tasks.json`. `check: true` (CLI `--check`)
 previews the whole plan. The result includes resolved ids beside the local
 aliases, ready for later calls.
+
+### File a chain of steps
+
+Work done in order is a chain: pass `steps`, an ordered list of titles or rows,
+and `task_new` writes one task per step, each later one requiring the one
+before. With `title`, that task is written too and contains every step; without
+one, the steps go under `parent` and the first takes `requires`. Steps take the
+top-level filing as defaults:
+
+```json
+{
+  "title": "Take donations at Locust Grove",
+  "assignee": "U-1",
+  "steps": ["Connect Stripe", { "title": "Verify the bank", "body": "…" }]
+}
+```
+
+The test for a step is whether it can be completed in isolation. If it can, it
+is its own step, never a numbered line in another task's body; opening a page or
+signing in is not. `decision_new` takes `steps` too: the work its answer
+releases, the first requiring the decision. On the command line, repeat the
+option:
+
+```sh
+yak task new "Take donations" --steps "Connect Stripe" --steps "Verify the bank"
+```
 
 ### Edit tasks
 

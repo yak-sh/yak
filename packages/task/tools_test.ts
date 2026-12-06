@@ -5,6 +5,7 @@ import { statusOf } from './words.ts'
 import { Refused } from '@yaks/graph/errors'
 import { store, team, teamGraph } from './testing.ts'
 import { listing, runs } from './tools.ts'
+import { line } from '@yaks/query'
 
 // The runs, built the way a host builds them: a facet is a factory.
 let tools = runs()
@@ -248,4 +249,86 @@ test('decision_record keeps a choice already made: the options, the pick and why
   assertEquals(comp(row, 'decided').choice, '2D')
   assertEquals(comp(row, 'doc').body, 'A board game reads best from above')
   assertEquals(statusOf(team, row), 'done')
+})
+
+// The graph's tasks as titles, and its links as `from relation to` by title.
+let drawn = async (g: Graph) => {
+  let titles = new Map(
+    (await g.read('.doc ?doc')).map((
+      b,
+    ) => [b.entity.eid, comp(b, 'doc').title]),
+  )
+  let named = (eid: unknown) => titles.get(String(eid)) ?? String(eid)
+  let links = await g.read('.edge ?edge ?requires ?contains')
+  return links.map((b) =>
+    [
+      named(comp(b, 'edge').from),
+      b.requires ? 'requires' : 'contains',
+      named(comp(b, 'edge').to),
+    ].join(' ')
+  ).sort()
+}
+
+let filed = async (g: Graph, title: string) =>
+  comp((await g.read(line`.doc.title=${title} ?filed`))[0], 'filed')
+
+test('steps under a title: one task each, each requiring the one before', async () => {
+  let { g } = teamGraph()
+  await g.apply(
+    await tools.task_new!(...asked({
+      title: 'Take donations',
+      priority: 2,
+      domain: 'box',
+      steps: ['Connect Stripe', { title: 'Verify the bank', priority: 1 }],
+    })) as Bundle[],
+  )
+  assertEquals(await drawn(g), [
+    'Take donations contains Connect Stripe',
+    'Take donations contains Verify the bank',
+    'Verify the bank requires Connect Stripe',
+  ])
+  assertEquals(await filed(g, 'Connect Stripe'), { priority: 2, domain: 'box' })
+  assertEquals((await filed(g, 'Verify the bank')).priority, 1)
+})
+
+test('steps without a title go under parent, the first taking requires', async () => {
+  let { g } = teamGraph()
+  await g.apply([
+    { entity: { eid: 'goal' }, task: {}, doc: { title: 'Launch' } },
+    { entity: { eid: 'dns' }, task: {}, doc: { title: 'Pick DNS' } },
+  ])
+  await g.apply(
+    await tools.task_new!(...asked({
+      parent: 'goal',
+      requires: ['dns'],
+      steps: ['Point the domain', 'Check the certificate'],
+    })) as Bundle[],
+  )
+  assertEquals(await drawn(g), [
+    'Check the certificate requires Point the domain',
+    'Launch contains Check the certificate',
+    'Launch contains Point the domain',
+    'Point the domain requires Pick DNS',
+  ])
+})
+
+test('decision_new steps wait on the answer, filed like the decision', async () => {
+  let { g } = teamGraph()
+  await g.apply(
+    tools.decision_new!(...asked({
+      question: 'Which provider?',
+      choices: [
+        { label: 'A', description: 'one' },
+        { label: 'B', description: 'two' },
+      ],
+      recommended: 'A',
+      domain: 'box',
+      steps: ['Sign up', 'Paste the key'],
+    })) as Bundle[],
+  )
+  assertEquals(await drawn(g), [
+    'Paste the key requires Sign up',
+    'Sign up requires Which provider?',
+  ])
+  assertEquals((await filed(g, 'Paste the key')).domain, 'box')
 })
