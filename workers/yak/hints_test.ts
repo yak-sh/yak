@@ -116,6 +116,7 @@ test('what deletes, overwrites, cancels or revokes says it destroys', () => {
       'role_set',
       'domain_detach',
       'friend_remove',
+      'friend_message',
       'number_assign',
       'number_release',
       'operator_stop',

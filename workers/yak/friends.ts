@@ -339,7 +339,9 @@ export let friendTools: ToolRow[] = [
   {
     name: 'friend_message',
     role: 'self',
-    destructive: false,
+    // Words in another person's Updates: no second call takes them back,
+    // like mail_send.
+    destructive: true,
     input: {
       type: 'object',
       properties: {
