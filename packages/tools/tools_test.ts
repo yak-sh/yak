@@ -35,7 +35,9 @@ import {
   Interrupted,
   pending,
   runner,
+  said,
   texts,
+  told,
   toolDoc,
   toolEid,
   UnfinishedCall,
@@ -339,6 +341,23 @@ test('a direct tool reply carries what its caller is owed beside its data', asyn
   let [call] = await g.read('.call&*')
   await r.run(call.entity.eid)
   assertEquals(replies, 1)
+})
+
+test('words told to the caller are answered and never written', async () => {
+  let secret: Tool = {
+    ...echo,
+    run: (call) => [told(call, 'https://key'), said(call, 'id 7')],
+  }
+  let { g, r } = world([secret])
+  await r.ensure()
+  let asked = called('example_echo', { value: 'hi' })
+  let answer = answerOf(await r.call(asked), asked.entity.eid)
+  assertEquals(worded(answer), 'https://key\nid 7')
+  let kept = JSON.stringify(await g.read('*'))
+  assertEquals([kept.includes('https://key'), kept.includes('id 7')], [
+    false,
+    true,
+  ])
 })
 
 test('a cut call is answered without the reply it is still reading', async () => {

@@ -25,7 +25,7 @@ export {
   type Level,
 } from './check.ts'
 export { CallError, parsed, unreferenced } from './args.ts'
-export { said } from './said.ts'
+export { said, TOLD, told } from './said.ts'
 export { persist } from './persist.ts'
 export {
   answerOf,

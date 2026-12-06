@@ -207,6 +207,12 @@ keeps the completed answer in memory and retries persistence with backoff; it
 does not invoke the tool again. The first refusal is reported through `report`.
 Until persistence succeeds, a process crash can lose that in-memory answer.
 
+Words for the caller alone, such as a credential the tool just minted, are
+`told(call, body)` rather than `said`: the runner hands them back with the
+answer and writes them nowhere, neither as a row nor in the result's
+`content.body`. Only the caller that ran the call hears them; recalling the call
+later, or a call a rule ran, finds the rest of the answer without them.
+
 ## Reads, rehearsals, and failures
 
 A `readOnly` tool returns bundles without writing them again; the runner still

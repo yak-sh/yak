@@ -10,3 +10,15 @@ export let said = (call: Bundle, body: string | string[]): Bundle => ({
   content: { body: typeof body == 'string' ? body : body.join('\n') },
   output: { source: call.entity.eid },
 })
+
+/** The eid of words {@link told} to the caller alone. */
+export let TOLD = '$told'
+
+/** Words for the caller alone, such as a credential a tool just minted: the
+ * runner hands them back with the answer and never writes them, neither as a
+ * row nor on the call's result, so a later read of the call does not find
+ * them. Said beside {@link said}, the rest of the answer is kept as usual. */
+export let told = (call: Bundle, body: string | string[]): Bundle => ({
+  ...said(call, body),
+  entity: { eid: TOLD },
+})

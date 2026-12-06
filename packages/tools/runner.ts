@@ -77,6 +77,7 @@ import { Busy, CallError, UnfinishedCall } from './errors.ts'
 export { UnfinishedCall } from './errors.ts'
 import { persist } from './persist.ts'
 import { invoke } from './invoke.ts'
+import { TOLD } from './said.ts'
 import {
   answerOf,
   measuring,
@@ -634,13 +635,16 @@ export let runner = (g: Graph, opts: Opts): Runner => {
       keep = keeps(tool, state),
       code?: string,
     ): Promise<Bundle[]> => {
+      // Words told to the caller alone go back with the answer, unwritten.
+      let told = made.filter((b) => b.entity.eid == TOLD)
+      made = made.filter((b) => b.entity.eid != TOLD)
       let words: Bundle[] = []
       let end = (said: Bundle[]) => ending(call, started, state, words = said)
       let ended: Bundle[]
       ;[ended, made] = opts.onResult
         ? ridden(made, state, end)
         : [end(made), made]
-      if (unrecorded) return [...made, ...ended]
+      if (unrecorded) return [...told, ...made, ...ended]
       let bundles = [
         ...(keep ? made : []),
         ...ended,
@@ -669,7 +673,7 @@ export let runner = (g: Graph, opts: Opts): Runner => {
         (e) => opts.report?.(e, call, tool.name),
         clock,
       )
-      return keep ? landed : [...made, ...landed]
+      return keep ? [...told, ...landed] : [...told, ...made, ...landed]
     }
     let wrote: Bundle[] = []
     let answered: Bundle[]

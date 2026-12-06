@@ -536,5 +536,5 @@ export let results = (
   return { rules: plans, held, ending }
 }
 
-export { said } from './said.ts'
+export { said, TOLD, told } from './said.ts'
 export { display } from './display.ts'

@@ -12,7 +12,7 @@ import type { Runs } from '@yaks/graph/tools'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
 import { CallError } from '@yaks/tools/errors'
 import { Interrupted } from '@yaks/tools/errors'
-import { said } from '@yaks/tools/result'
+import { said, told } from '@yaks/tools/result'
 import { valued } from '@yaks/tools/value'
 import type { Host } from '@yaks/host'
 import { person } from '@yaks/cli/host'
@@ -461,10 +461,10 @@ export let runs = (
         await website(at),
         typeof a.days == 'number' ? a.days : undefined,
       )
+      // The URL and password are credentials: told to the caller, never kept.
       return [
+        told(call, [got.url, `password  ${got.password}`]),
         said(call, [
-          got.url,
-          `password  ${got.password}`,
           `id        ${got.id}`,
           `expires   ${got.expires}`,
           ...got.links.length > 1 ? [`standing  ${got.links.join(' ')}`] : [],
