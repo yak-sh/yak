@@ -18,10 +18,10 @@ And `./strip`, sucrase reading TypeScript and JSX as JavaScript for the walk,
 and `compiled`, one module as a browser runs it, which a host whose upload
 cannot carry sucrase reaches elsewhere (yaks.app's kernel asks its compiler
 Worker); `./file`, the name a compiled module is kept under and `compiledFiles`,
-which compiles only what nobody kept (below); `./unpack`, the host's when it
-fills an npm package's home (below); and `./dependencies`, `dependencies` and
-`Unplanned` alone, for a host that reads an app's package.json without walking
-its modules.
+which compiles only what the release before did not use (below); `./unpack`, the
+host's when it fills an npm package's home (below); and `./dependencies`,
+`dependencies` and `Unplanned` alone, for a host that reads an app's
+package.json without walking its modules.
 
 An **ask** (`Ask`) is what a compile is handed: the text of every file it reads,
 and the entries to build. An **answer** (`Answer`) is what it returns: one
@@ -70,16 +70,21 @@ whitespace.
 of the compiler's version (`COMPILER`), the file's kind, the options and the
 source's address, the SHA-256 of its bytes (`addressOf`), which a host already
 keeps a file under. The same source compiles to the same name in any app at any
-path, so a host keeps each output once for everyone.
-`compiledFiles(sources, keep, compile, {known})` names every file and compiles
-only output `keep` lacks, reading a source (`Source.read`) only then; `known`,
-the names the release before used, is taken without asking.
-`keptIn(store, prefix)` is a `Keep` over a byte store, each module at
-`<prefix><name>.js`. An app's own scripts are kept under `APP_MODULES`, apart
+path. `compiledFiles(sources, compile, {known})` names every file and compiles
+each name `known` lacks, reading a source (`Source.read`) only then; `known`,
+the names the release before used, is taken without asking. What it compiled
+(`fresh`) a host keeps as one batch, `keptBatch(store, fresh)`: one write named
+by the names it holds, since a Worker holds six connections and a write a module
+queued behind them. An app's own scripts are kept under `APP_MODULES`, apart
 from package modules (`MODULES`), so the public `MODULES_AT` never answers one
-and an app serves its own behind its access. yaks.app keeps them in its bucket
-and compiles through its compiler Worker (@yaks/platform/hashed, with
-workers/yak/esbuild.ts `compiling`).
+and an app serves its own behind its access. An `AppModule` is a module's name
+and the batch holding it, or none for one kept alone under its name (every
+module from before batches, and every linked worker module); `appModules(store)`
+reads them for one piece of work, each batch once, and `servedAppModule` answers
+one. A page loads a script at its own path with `moduleQuery`, naming both, so a
+page open before a later release still finds every module it names. yaks.app
+keeps them in its bucket and compiles through its compiler Worker
+(@yaks/platform/hashed, with workers/yak/esbuild.ts `compiling`).
 
 ## A package at a time
 

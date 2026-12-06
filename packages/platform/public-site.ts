@@ -27,6 +27,7 @@ import { EDGE_REGION, regionOf } from './regional-route.ts'
 import { installFile, installVersion } from './install-icons.ts'
 import { storeName } from './names.ts'
 import { versionedAsset } from './release-asset.ts'
+import type { AppModule } from '@yaks/esbuild/file'
 
 type PageApp = Parameters<typeof weavePage>[4]
 type Space = Parameters<typeof badged>[0] & {
@@ -81,8 +82,8 @@ export type Site = Host & {
       page: Response,
     ): Promise<Response>
     refresh(space: Space, app: App): void
-    /** A compiled module by its name (@yaks/esbuild/file). */
-    module(name: string): Promise<Response>
+    /** A compiled module by its name and batch (@yaks/esbuild/file). */
+    module(module: AppModule): Promise<Response>
   }
 }
 
@@ -217,7 +218,7 @@ export let publicPage = async (
       manifest: (got) => paintedManifest(req, got, app),
       iconCache: () => Promise.resolve(fileCache(app)),
       refresh: () => serving.refresh(space, app),
-      module: (name) => serving.module(name),
+      module: (module) => serving.module(module),
       weave: (original, base, tags, words) =>
         weavePage(
           serving.host,

@@ -43,7 +43,7 @@ import { readView, type ServingIndex } from '@yaks/platform/release-index'
 import { passSite } from '@yaks/platform/public-site-choice'
 import { publicPage, type Site as Serving } from '@yaks/platform/public-site'
 import { fileRequest, releaseFile } from '@yaks/platform/release-file'
-import { APP_MODULES, servedModule } from '@yaks/esbuild/file'
+import { servedAppModule } from '@yaks/esbuild/file'
 import { keptPack, pagePacks } from '@yaks/platform/packs'
 import type { Assets, Packing } from '@yaks/platform/fingerprint'
 import { releasedAlias } from '@yaks/platform/release-asset'
@@ -328,12 +328,12 @@ let fileHost = (
       ),
     // An app's compiled module, from the Files cache under the key Files
     // keeps it by, so a page's preloads after the first visit read no bucket.
-    module: (name) =>
+    module: (module) =>
       stored(
         openFiles,
-        new Request(moduleAt(name)),
+        new Request(moduleAt(module)),
         async () =>
-          await servedModule(raw, `${name}.js`, APP_MODULES) ??
+          await servedAppModule(raw, module) ??
             new Response('not found', { status: 404 }),
         {
           hold: background,

@@ -19,8 +19,10 @@ import { compiled, compiled as compiledFile, strip } from '@yaks/esbuild/strip'
 import {
   APP_MODULES,
   type FileOptions,
+  heldIn,
   MODULES_AT,
   PACKER,
+  servedAppModule,
   sourcesOf,
   Unexported,
 } from '@yaks/esbuild/file'
@@ -1411,7 +1413,7 @@ test('compiler assets cannot replace an app-owned path', async () => {
   assertEquals(writes, [])
 })
 
-test('an app file compiles once for the platform and is kept in the bucket', async () => {
+test("a release's new files compile once and are kept in the bucket in one write", async () => {
   let ran: string[] = []
   let p = platform('a probe secret', {
     ESBUILD: {
@@ -1422,19 +1424,28 @@ test('an app file compiles once for the platform and is kept in the bucket', asy
       ),
     },
   } as Partial<Env>, catalog)
-  let source = 'export let n: number = 1'
-  let one = await compiledModules(
-    compiling(p.env),
-    await sourcesOf([{ path: 'a/main.ts', source }]),
+  let puts: string[] = []
+  let put = p.env.BLOBS.put.bind(p.env.BLOBS)
+  p.env.BLOBS.put = ((...args: Parameters<typeof put>) => (
+    puts.push(args[0]), put(...args)
+  )) as typeof put
+  let sources = await sourcesOf([
+    { path: 'main.ts', source: "import './n.ts'\nlet a: number = 1" },
+    { path: 'n.ts', source: 'export let n: number = 1' },
+  ])
+  let one = await compiledModules(compiling(p.env), sources)
+  let name = one.names.get('n.ts')!
+  assertEquals([ran.toSorted(), puts.length], [['main.ts', 'n.ts'], 1])
+  let two = await compiledModules(compiling(p.env), sources, {}, {
+    modules: Object.fromEntries(one.names),
+    batches: one.batches,
+  })
+  assertEquals([ran.length, puts.length, two.batches], [2, 1, one.batches])
+  let served = await servedAppModule(
+    r2Objects(p.env.BLOBS),
+    heldIn(two.batches, name),
   )
-  let two = await compiledModules(
-    compiling(p.env),
-    await sourcesOf([{ path: 'b/other.ts', source }]),
-  )
-  let name = one.get('a/main.ts')!
-  assertEquals([ran, two.get('b/other.ts')], [['a/main.ts'], name])
-  let kept = await r2Objects(p.env.BLOBS).read(`${APP_MODULES}${name}.js`)
-  assertEquals(new TextDecoder().decode(kept!), 'export let n = 1')
+  assertEquals(await served?.text(), 'export let n = 1')
 })
 
 test('a package version compiles once for the platform and is served immutable from /__m/', async () => {
@@ -1688,8 +1699,12 @@ test('a space trying modules releases each script as its own, named in the page 
     /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
   ).imports
   let main = map['/cookbook/main.ts'], lib = map['/cookbook/lib/n.ts']
-  assert(/^\/cookbook\/main\.ts\?v=[a-f0-9]{64}$/.test(main), main)
-  assert(/^\/cookbook\/lib\/n\.ts\?v=[a-f0-9]{64}$/.test(lib), lib)
+  // Each named with the batch its release kept both in.
+  let named =
+    /^\/cookbook\/(?:main|lib\/n)\.ts\?v=[a-f0-9]{64}&in=([a-f0-9]{64})$/
+  assert(named.test(main), main)
+  assert(named.test(lib), lib)
+  assertEquals(named.exec(main)![1], named.exec(lib)![1])
   assertStringIncludes(page, `src="${main}"`)
   // What main.ts imports is asked for beside it, not after it arrives.
   assertStringIncludes(page, `<link rel="modulepreload" href="${lib}">`)

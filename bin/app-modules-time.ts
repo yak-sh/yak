@@ -11,7 +11,7 @@
 //   deno run -A bin/app-modules-time.ts vale/main.ts packing/main.ts
 import { join } from '@std/path'
 import { compiled, strip } from '@yaks/esbuild/strip'
-import { compiledFiles, type Keep, sourcesOf } from '@yaks/esbuild/file'
+import { compiledFiles, keptBatch, sourcesOf } from '@yaks/esbuild/file'
 
 let root = new URL('..', import.meta.url).pathname
 let scratch = await Deno.makeTempDir()
@@ -65,13 +65,15 @@ for (let entry of entries) {
   let t = performance.now()
   for (let i = 0; i < 20; i++) strip(p, text)
   let largest = +((performance.now() - t) / 20).toFixed(1)
-  // Every file compiled on its own and kept (@yaks/esbuild/file), into a
-  // keep that starts empty; then one edit to the largest own file, with the
-  // names the first pass kept known, as a release after it would.
-  let held = new Map<string, string>()
-  let keep: Keep = {
-    has: (name) => Promise.resolve(held.has(name)),
-    put: (name, code) => (held.set(name, code), Promise.resolve()),
+  // Every file compiled on its own and kept as one batch (@yaks/esbuild/file),
+  // into a keep that starts empty; then one edit to the largest own file,
+  // with the names the first pass made known, as a release after it would.
+  let held = new Map<string, Uint8Array>()
+  let store = {
+    put: (
+      key: string,
+      bytes: Uint8Array,
+    ) => (held.set(key, bytes), Promise.resolve()),
   }
   // Each file's address is what a host already keeps it under, so it is
   // made before the clock starts.
@@ -85,12 +87,14 @@ for (let entry of entries) {
     })),
   )
   t = performance.now()
-  let names = await compiledFiles(sources, keep, compiled)
+  let { names, fresh } = await compiledFiles(sources, compiled)
+  await keptBatch(store, fresh)
   let cold = ms(t)
   t = performance.now()
-  await compiledFiles(editedSources, keep, compiled, {
+  let edited = await compiledFiles(editedSources, compiled, {
     known: new Set(names.values()),
   })
+  await keptBatch(store, edited.fresh)
   let edit = ms(t)
   console.log(JSON.stringify({
     entry,
@@ -105,7 +109,7 @@ for (let entry of entries) {
         ms: largest,
       },
     },
-    files: { cold, edit, kept: held.size },
+    files: { cold, edit, kept: fresh.size + edited.fresh.size },
   }))
 }
 await Deno.remove(scratch, { recursive: true })

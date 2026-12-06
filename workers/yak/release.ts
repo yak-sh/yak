@@ -340,7 +340,8 @@ let withAssets = async (
   // What the pages' maps name for bare specifiers, a file of the release's
   // own that no address serves.
   if (hashed) {
-    let { imports, subpaths, basis, graph, linking, server, loose } = hashed
+    let { imports, subpaths, basis, graph, linking, server, loose, batches } =
+      hashed
     files[IMPORTS] = await write(
       JSON.stringify({
         imports,
@@ -350,6 +351,7 @@ let withAssets = async (
         linking,
         server,
         loose,
+        batches,
       }),
     )
     assets[IMPORTS] = {
@@ -363,6 +365,7 @@ let withAssets = async (
       ...linking ? { linking } : {},
       ...server ? { server } : {},
       ...loose ? { loose } : {},
+      ...batches ? { batches } : {},
     }
   }
   let folder = rootOf('', config)

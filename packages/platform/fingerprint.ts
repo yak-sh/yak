@@ -45,6 +45,10 @@ export type Asset = {
   /** At `IMPORTS`: where the modules its server source reached are kept
    * together (./hashed.ts `serverModules`), which the next release reads. */
   server?: string
+  /** At `IMPORTS`: each module the release keeps in a batch, by name, and
+   * that batch (./hashed.ts `Hashed.batches`), which a page names beside the
+   * module it loads (@yaks/esbuild/file `moduleQuery`). */
+  batches?: Record<string, string>
   /** At `IMPORTS`: each path the release's scripts import that names no
    * script but one a compile finds, with that script (./hashed.ts
    * `Hashed.loose`), which a page's map names at its module. */

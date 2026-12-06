@@ -9,6 +9,7 @@ import { parse as parseRedirects, sentOn } from './file-redirects.ts'
 import { copyHeaders, type PageCopy } from './page-copy.ts'
 import { guidePage, styleGuideRead } from './app-style-guide.ts'
 import type { ReadPartial } from './partials.ts'
+import { type AppModule, queried } from '@yaks/esbuild/file'
 
 type ReadFile = (
   path: string,
@@ -39,32 +40,22 @@ type PageFiles = {
   guide?: { title: string; address: string; read: ReadPartial }
   sandbox?: () => Promise<string>
   openPage?: () => void
-  /** A compiled module by its name (@yaks/esbuild/file), for a script asked
-   * for at its path with `?v=` naming it. */
-  module?: (name: string) => Promise<Response>
+  /** A compiled module by its name and batch (@yaks/esbuild/file), for a
+   * script asked for at its path with its query naming it. */
+  module?: (module: AppModule) => Promise<Response>
 }
 
-// A compiled module's name, as `?v=` names it at its source's path.
-let MODULE = /^[a-f0-9]{64}$/
-
-/** The address a script is loaded at as the compiled module `name`: its
- * own path, so the imports it was written with resolve beside it, and the
- * name in its query, which no other version of it shares. */
-/// moduleAddress('/app/view.ts', 'ab') -> '/app/view.ts?v=ab'
-export let moduleAddress = (path: string, name: string): string =>
-  `${path}?v=${name}`
-
-/** The compiled module a request for a script names in its `?v=`
- * (`moduleAddress`), or null where it names none. */
-/// moduleNamed(new Request('https://a.invalid/x/main.tsx?v=' + 'a'.repeat(64)), '/main.tsx') -> 'a'.repeat(64)
+/** The compiled module a request for a script names in its query
+ * (@yaks/esbuild/file `moduleQuery`), or null where it names none. */
+/// moduleNamed(new Request('https://a.invalid/x/main.tsx?v=' + 'a'.repeat(64)), '/main.tsx') -> { name: 'a'.repeat(64) }
+/// moduleNamed(new Request('https://a.invalid/x/main.tsx?v=' + 'a'.repeat(64) + '&in=' + 'b'.repeat(64)), '/main.tsx') -> { name: 'a'.repeat(64), batch: 'b'.repeat(64) }
 /// moduleNamed(new Request('https://a.invalid/x/main.tsx'), '/main.tsx') -> null
 /// moduleNamed(new Request('https://a.invalid/x/a.css?v=' + 'a'.repeat(64)), '/a.css') -> null
-export let moduleNamed = (req: Request, path: string): string | null => {
+export let moduleNamed = (req: Request, path: string): AppModule | null => {
   let decoded = decodedPath(path)
-  let named = new URL(req.url).searchParams.get('v') ?? ''
-  return decoded != null && MODULE.test(named) && fence.script.test(decoded) &&
+  return decoded != null && fence.script.test(decoded) &&
       (req.method == 'GET' || req.method == 'HEAD')
-    ? named
+    ? queried(new URL(req.url).searchParams)
     : null
 }
 

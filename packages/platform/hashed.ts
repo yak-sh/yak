@@ -1,8 +1,8 @@
 // A release's scripts as modules of their own (D-499), whichever host makes
-// it: each script compiled alone and kept once under its compiled name
-// (@yaks/esbuild/file), each package its lock pins and each toolkit package
-// it names compiled once, one module per export entry, and what its pages'
-// import map names for the bare specifiers they import. yaks.app compiles
+// it: each script compiled alone under its compiled name, those a release
+// compiles kept together in one batch (@yaks/esbuild/file), each package its
+// lock pins and each toolkit package it names compiled once, one module per
+// export entry, and what its pages' import map names for the bare specifiers they import. yaks.app compiles
 // through its compiler Worker and keeps in its bucket (workers/yak/esbuild.ts
 // `compiling`); `yak release serve` compiles in its own process and keeps on
 // disk (./released.ts). A host says how in `Modules`; everything else here
@@ -19,11 +19,14 @@ import type { Toolkit } from '@yaks/esbuild/compile'
 import {
   addressOf,
   APP_MODULES,
+  appModules,
   bareMap,
   type Compile,
   compiledFiles,
   type FileOptions,
+  heldIn,
   type Kept,
+  keptBatch,
   keptIn,
   type KeptPackage,
   keptPackage,
@@ -108,6 +111,10 @@ export type Hashed = {
   /** Where the compiled modules its server source reached are kept together
    * (`serverModules`), which the next release's upload reads at once. */
   server?: string
+  /** Each of its modules kept in a batch (@yaks/esbuild/file `keptBatch`),
+   * by name, and that batch: those it compiled, kept in its own, and those
+   * the release before kept in one. A module not named here is kept alone. */
+  batches?: Record<string, string>
   /** Each path from the app's root its scripts import that names no script
    * but one a compile finds (`lib/n` for lib/n.ts, @yaks/esbuild/file
    * `looseImports`), which the page's map names at that script's module. */
@@ -118,9 +125,9 @@ export type Hashed = {
   lock?: string
 }
 
-// A kept module's key, by its node in a release's graph (@yaks/esbuild/link):
-// an app's script by its module's name, a package module by its file under
-// `MODULES_AT`.
+// What names a module in a server upload's pack, by its node in a release's
+// graph (@yaks/esbuild/link): an app's script by its module's name, a package
+// module by its file under `MODULES_AT`.
 let moduleKey = (node: string, name: string) =>
   node.startsWith('./')
     ? `${APP_MODULES}${name}.js`
@@ -128,15 +135,30 @@ let moduleKey = (node: string, name: string) =>
 
 let decoded = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
-// A kept module's compiled text, by key.
-let textAt = async (modules: { store: Kept }, key: string) => {
-  let bytes = await modules.store.read(key)
-  if (!bytes) throw new Error(`compiled module ${key} is missing`)
+// A kept package module's compiled text, by its file under `MODULES_AT`.
+let packageText = async (modules: { store: Kept }, file: string) => {
+  let bytes = await modules.store.read(MODULES + file)
+  if (!bytes) throw new Error(`compiled module ${MODULES}${file} is missing`)
   return decoded(bytes)
 }
 
-let moduleText = (modules: Modules, node: string, name: string) =>
-  textAt(modules, moduleKey(node, name))
+// Each kept module's compiled text by its node in a release's graph, as one
+// piece of work reads them: an app's script from where the release keeps it
+// (`Hashed.batches`), each batch read once, a package module by its file.
+let moduleTexts = (
+  modules: { store: Kept },
+  batches?: Record<string, string>,
+) => {
+  let own = appModules(modules.store)
+  return async (node: string, name: string) => {
+    if (!node.startsWith('./')) {
+      return packageText(modules, node.slice(node.lastIndexOf('/') + 1))
+    }
+    let text = await own(heldIn(batches, name))
+    if (text == null) throw new Error(`compiled module ${name} is missing`)
+    return text
+  }
+}
 
 /** Where a server upload's modules are kept together (`Hashed.server`). */
 export let SERVER_UPLOADS = 'server-uploads/'
@@ -193,7 +215,8 @@ let packAt = async (modules: Modules, key?: string) => {
  *   'lib/n.ts': 'export let n: number = 1',
  * }
  * let first = await release(files)
- * assertEquals(reads.length, 2)
+ * // Both modules are read from the one batch their release kept.
+ * assertEquals(reads.length, 1)
  * // An edit to the worker reads the pack and the worker's new module.
  * let next = await release(
  *   { ...files, 'worker.ts': files['worker.ts'] + ' + 1' },
@@ -215,6 +238,7 @@ export let serverModules = async (
   previous?: string,
 ): Promise<(Upload & { server: string }) | null | undefined> => {
   let pack = await packAt(modules, previous)
+  let text = moduleTexts(modules, hashed.batches)
   let used: Record<string, string> = {}
   let upload = await serverUpload(
     main,
@@ -222,7 +246,7 @@ export let serverModules = async (
     new Set(own(Object.keys(files))),
     async (node, name) => {
       let key = moduleKey(node, name)
-      return used[key] = pack[key] ?? await textAt(modules, key)
+      return used[key] = pack[key] ?? await text(node, name)
     },
     read,
   )
@@ -240,20 +264,34 @@ export let serverModules = async (
   return { ...upload, server }
 }
 
-/** Each file's compiled module name, compiling only what `modules` has not
- * kept. `known` is what the release before used. */
-export let compiledModules = (
+/** Each file's compiled module name, compiling only what the release
+ * before (`previous`) did not use, and keeping what compiled as one batch
+ * (@yaks/esbuild/file `keptBatch`): one write, however many compiled.
+ * `batches` says where each module kept in a batch is, the release before's
+ * carried; `fresh` is each module compiled now, by name. */
+export let compiledModules = async (
   modules: Modules,
   files: Parameters<typeof compiledFiles>[0],
   options: FileOptions = {},
-  known?: ReadonlySet<string>,
-  output?: Map<string, string>,
-): Promise<Map<string, string>> =>
-  compiledFiles(files, keptIn(modules.store, APP_MODULES), modules.compile, {
+  previous?: Pick<Hashed, 'modules' | 'batches'> | null,
+): Promise<{
+  names: Map<string, string>
+  fresh: Map<string, string>
+  batches: Record<string, string>
+}> => {
+  let known = new Set(Object.values(previous?.modules ?? {}))
+  let { names, fresh } = await compiledFiles(files, modules.compile, {
     known,
     options,
-    output,
   })
+  let batch = await keptBatch(modules.store, fresh)
+  let batches: Record<string, string> = {}
+  for (let name of names.values()) {
+    let at = fresh.has(name) ? batch : previous?.batches?.[name]
+    if (at) batches[name] = at
+  }
+  return { names, fresh, batches }
+}
 
 /** A package version's entries, specifier to module file under
  * `MODULES_AT`, compiled once for the platform the first time anything
@@ -415,10 +453,10 @@ let packagesOf = (graph: Record<string, string[]> = {}) =>
     Object.entries(graph).filter(([key]) => !key.startsWith('./')),
   )
 
-/** Compile `files`' scripts one at a time, each once for the platform, read
- * by path with `read`, and the packages its lock pins and the toolkit
- * packages it names, each once for the platform. `previous` is what the
- * release before kept, whose modules are taken at their word. Null when the
+/** Compile `files`' scripts one at a time, read by path with `read`, those
+ * compiled now kept as one batch, and the packages its lock pins and the
+ * toolkit packages it names, each once for the platform. `previous` is what
+ * the release before kept, whose modules are taken at their word. Null when the
  * release has no scripts, so no map, or when the lock does not pin every
  * package the app names: they are installed first, which a release of
  * modules does not do. */
@@ -483,10 +521,8 @@ export let hashedModules = async (
   // depends on none of them. Packages the release before mapped need none.
   let keeping = standing ? null : keep()
   keeping?.catch(() => {})
-  let known = new Set(Object.values(previous?.modules ?? {}))
   let options = { jsxImportSource: setup.jsxImportSource }
-  let output = new Map<string, string>()
-  let named = await compiledModules(
+  let { names: named, fresh: output, batches } = await compiledModules(
     modules,
     scripts.map((path) => ({
       path,
@@ -494,18 +530,17 @@ export let hashedModules = async (
       read: async () => (await text(path))!,
     })),
     options,
-    known,
-    output,
+    previous,
   )
   let fresh = await Promise.all(
-    scripts.filter((path) => !known.has(named.get(path)!))
+    scripts.filter((path) => output.has(named.get(path)!))
       .map(async (path) => [path, (await text(path))!] as const),
   )
   let wanted = bareIn(Object.fromEntries(fresh))
   // Each script's static imports, from its compiled module: those the
   // release before read, where the script is the same at the same path, and
-  // the rest from what compiled now, or compiled again where another app's
-  // release kept it.
+  // the rest from what compiled now, or compiled again where the release
+  // before compiled it.
   let texts = new Map(fresh)
   let all = new Set(scripts)
   // And each path a script imports that a compile finds a script at
@@ -524,7 +559,7 @@ export let hashedModules = async (
       ) {
         return [`./${path}`, was] as const
       }
-      let js = output.get(path) ?? await modules.compile(
+      let js = output.get(named.get(path)!) ?? await modules.compile(
         path,
         texts.get(path) ?? (await text(path))!,
         options,
@@ -537,10 +572,11 @@ export let hashedModules = async (
   let linked = async (hashed: Hashed): Promise<Hashed> => ({
     ...hashed,
     loose,
+    batches,
     ...made ? { lock: made } : {},
     linking: await linkWorkers(hashed, {
       source: async (path) => texts.get(path) ?? (await text(path))!,
-      read: (node, name) => moduleText(modules, node, name),
+      read: moduleTexts(modules, batches),
       keep: (node) =>
         keptIn(modules.store, node.startsWith('./') ? APP_MODULES : MODULES),
       previous,
@@ -609,7 +645,8 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
       module,
     }
   }
-  let { imports, subpaths, basis, graph, linking, server, loose } = hashed
+  let { imports, subpaths, basis, graph, linking, server, loose, batches } =
+    hashed
   assets[IMPORTS] = {
     sha: '',
     original: '',
@@ -621,6 +658,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     ...linking ? { linking } : {},
     ...server ? { server } : {},
     ...loose && Object.keys(loose).length ? { loose } : {},
+    ...batches && Object.keys(batches).length ? { batches } : {},
   }
   return assets
 }
@@ -665,15 +703,12 @@ export let packFor = async (
 ): Promise<Packing | null> => {
   if (!modules.bundle) return null
   let key = await packKey(roots, assets)
+  let text = moduleTexts(modules, assets[IMPORTS]?.batches)
   let texts = Object.fromEntries(
     await Promise.all(
       Object.entries(assets).flatMap(([path, { module }]) =>
         module
-          ? [
-            textAt(modules, `${APP_MODULES}${module}.js`).then((
-              text,
-            ) => [path, text] as const),
-          ]
+          ? [text(`./${path}`, module).then((code) => [path, code] as const)]
           : []
       ),
     ),
@@ -685,12 +720,7 @@ export let packFor = async (
     await Promise.all(
       Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
         node.includes(MODULES_AT)
-          ? [
-            textAt(
-              modules,
-              MODULES + node.slice(node.lastIndexOf('/') + 1),
-            ).then((text) => [node, text] as const),
-          ]
+          ? [text(node, '').then((code) => [node, code] as const)]
           : []
       ),
     ),

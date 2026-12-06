@@ -21,10 +21,11 @@
 import type { Loaded } from '@yaks/blob'
 import { mimeOf } from '@yaks/blob'
 import {
-  APP_MODULES,
+  type AppModule,
   type Kept,
-  MODULES,
   MODULES_AT,
+  queried,
+  servedAppModule,
   servedModule,
 } from '@yaks/esbuild/file'
 import { assetMaps, assetUrl, pageRoots, withPack } from './asset-url.ts'
@@ -165,18 +166,16 @@ let answer = async (
   })
 }
 
-// A compiled module's name, as `?v=` names it at its source's path.
-let NAMED = /^[a-f0-9]{64}$/
-
-// A kept module: `file` under `MODULES_AT`.
-let held = async (
-  store: Pick<Kept, 'read'>,
-  file: string,
-  prefix = MODULES,
-) => await servedModule(store, file, prefix) ?? missing()
+// A kept package module, `file` under `MODULES_AT`, or an app's compiled
+// module.
+let held = async (store: Pick<Kept, 'read'>, file: string | AppModule) =>
+  await (typeof file == 'string'
+    ? servedModule(store, file)
+    : servedAppModule(store, file)) ?? missing()
 
 /** What a request for one of the release's addresses answers. A script
- * asked for with `?v=` naming its compiled module, and a package module at
+ * asked for with its query naming its compiled module (@yaks/esbuild/file
+ * `moduleQuery`), and a package module at
  * `MODULES_AT`, answer from `modules` where the host lends them; a release
  * whose modules fail to compile is `report`ed, and its pages load their
  * scripts as written. */
@@ -193,10 +192,8 @@ export let fileAt = async (
   }
   let at = decoded(url.pathname)
   if (at == null || inside(at)) return missing()
-  let named = url.searchParams.get('v') ?? ''
-  if (modules && NAMED.test(named) && scripted.test(at)) {
-    return held(modules.store, `${named}.js`, APP_MODULES)
-  }
+  let named = queried(url.searchParams)
+  if (modules && named && scripted.test(at)) return held(modules.store, named)
   let config = await configOf(file)
   let root = rootOf('', config)
   // A module worker is started at its entry's own address, which no map
@@ -204,7 +201,7 @@ export let fileAt = async (
   if (modules && scripted.test(at)) {
     let worker = (await modules.hashed().catch(() => null))?.linking
       ?.workers[`${root}${at}`.slice(1)]
-    if (worker) return held(modules.store, `${worker}.js`, APP_MODULES)
+    if (worker) return held(modules.store, { name: worker })
   }
   let assets = modules && (async () => {
     try {

@@ -357,9 +357,9 @@ export let compileEntry = async (
 }
 
 /** How yaks.app compiles and keeps modules (@yaks/platform/hashed): each
- * file in the compiler Worker, each package version in its container, and
- * all of them once for every app in the bucket, served from `/__m/` on the
- * platform's origin. */
+ * file in the compiler Worker, those a release compiles kept in the bucket as
+ * one batch, and each package version in its container, kept once for every
+ * app in the bucket and served from `/__m/` on the platform's origin. */
 export let compiling = (env: Env): Modules => ({
   compile: (path, source, options) => {
     if (!env.ESBUILD) {
@@ -661,6 +661,7 @@ export let hashedRelease = async (
         graph: prior[IMPORTS]?.graph ?? {},
         linking: prior[IMPORTS]?.linking,
         loose: prior[IMPORTS]?.loose,
+        batches: prior[IMPORTS]?.batches,
       },
     )
     if (made?.lock) await blobs.put(prefix + LOCK, encode(made.lock))

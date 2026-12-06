@@ -2,24 +2,16 @@ import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import {
   addressOf,
+  type AppModule,
   compiledFiles,
   compiledName,
-  type Keep,
+  keptBatch,
   keptPackage,
+  servedAppModule,
   servedModule,
   sourcesOf,
 } from './file.ts'
 import { compiled } from './strip.ts'
-
-let kept = () => {
-  let held = new Map<string, string>()
-  let asked: string[] = []
-  let keep: Keep = {
-    has: (name) => (asked.push(name), Promise.resolve(held.has(name))),
-    put: (name, code) => (held.set(name, code), Promise.resolve()),
-  }
-  return { held, asked, keep }
-}
 
 let counting = () => {
   let ran: string[] = []
@@ -32,42 +24,37 @@ let counting = () => {
   }
 }
 
-test('a file is compiled once, whichever app or path holds it', async () => {
-  let { held, keep } = kept()
+test('a source two paths hold compiles once, under one name', async () => {
   let { ran, compile } = counting()
-  let one = await compiledFiles(
-    await sourcesOf([{ path: 'a/x.ts', source: 'export let n: number = 1' }]),
-    keep,
+  let { names, fresh } = await compiledFiles(
+    await sourcesOf([
+      { path: 'a/x.ts', source: 'export let n: number = 1' },
+      { path: 'b/y.ts', source: 'export let n: number = 1' },
+    ]),
     compile,
   )
-  let two = await compiledFiles(
-    await sourcesOf([{ path: 'b/y.ts', source: 'export let n: number = 1' }]),
-    keep,
-    compile,
-  )
-  assertEquals(ran, ['a/x.ts'])
-  assertEquals(one.get('a/x.ts'), two.get('b/y.ts'))
-  assertEquals(held.get(one.get('a/x.ts')!), 'export let n = 1')
+  assertEquals(ran.length, 1)
+  assertEquals(names.get('a/x.ts'), names.get('b/y.ts'))
+  assertEquals([...fresh.values()], ['export let n = 1'])
 })
 
 test('output the release before kept is taken at its word', async () => {
-  let { asked, keep } = kept()
   let { ran, compile } = counting()
   let files = [
     { path: 'main.ts', source: "import './view.ts'\nlet a: number = 1" },
     { path: 'view.ts', source: 'export let b = 2' },
   ]
-  let before = await compiledFiles(await sourcesOf(files), keep, compile)
-  asked.length = ran.length = 0
+  let before = await compiledFiles(await sourcesOf(files), compile)
+  ran.length = 0
   let edited = [files[0], { path: 'view.ts', source: 'export let b = 3' }]
-  let after = await compiledFiles(await sourcesOf(edited), keep, compile, {
-    known: new Set(before.values()),
+  let after = await compiledFiles(await sourcesOf(edited), compile, {
+    known: new Set(before.names.values()),
   })
   assertEquals(ran, ['view.ts'])
-  assertEquals(asked, [after.get('view.ts')])
-  assertEquals(after.get('main.ts'), before.get('main.ts'))
+  assertEquals([...after.fresh.keys()], [after.names.get('view.ts')])
+  assertEquals(after.names.get('main.ts'), before.names.get('main.ts'))
   assertEquals(
-    after.get('view.ts'),
+    after.names.get('view.ts'),
     await compiledName('view.ts', await addressOf('export let b = 3')),
   )
 })
@@ -107,4 +94,24 @@ test('a package version compiles once, and its record is written after its modul
   assertEquals(served?.headers.get('access-control-allow-origin'), '*')
   assertEquals(await servedModule(store, '../secret.js'), null)
   assertEquals(await servedModule(store, `${'b'.repeat(64)}.js`), null)
+})
+
+test('a release keeps what it compiled in one write, and serves each module from it or alone', async () => {
+  let store = bytes()
+  let writes: string[] = []
+  let put = store.put
+  store.put = (key, value) => (writes.push(key), put(key, value))
+  let a = 'a'.repeat(64), b = 'b'.repeat(64), old = 'c'.repeat(64)
+  let batch = await keptBatch(
+    store,
+    new Map([[a, 'export let a = 1'], [b, 'export let b = 2']]),
+  )
+  assertEquals(writes.length, 1)
+  await put(`app-modules/${old}.js`, new TextEncoder().encode('export {}'))
+  let text = async (module: AppModule) =>
+    await (await servedAppModule(store, module))?.text() ?? null
+  assertEquals(await text({ name: b, batch }), 'export let b = 2')
+  assertEquals(await text({ name: old }), 'export {}')
+  assertEquals(await text({ name: old, batch }), null)
+  assertEquals(await text({ name: '../secret', batch }), null)
 })

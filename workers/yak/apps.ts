@@ -970,7 +970,7 @@ let asset = (
   return appFile(req, path, at, c, {
     cache: keeping(app),
     fromWorker: bearing(req),
-    module: (name) => files.door(env).fetch(new Request(moduleAt(name))),
+    module: (module) => files.door(env).fetch(new Request(moduleAt(module))),
     rooted: !!app.rooted,
     shared: sharedFiles(app),
     read: (name, range, method, asset) =>

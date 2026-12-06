@@ -11,6 +11,7 @@ import {
 import { esc } from './escape.ts'
 import { installFile } from './install-icons.ts'
 import type { LinkRewriter } from './page-links.ts'
+import { heldIn, moduleQuery } from '@yaks/esbuild/file'
 
 /** Where a release asset's reference to the app's API belongs. A release
  * holds the app's files and never its API, but a module's `./api/client.js`
@@ -65,6 +66,11 @@ export let withPack = (assets: Assets, pack: Packing | null): Assets =>
     ? { ...assets, [IMPORTS]: { ...assets[IMPORTS], pack } }
     : assets
 
+// Where the script at `path` loads as its compiled module, at `at`, its own
+// address: named, with the batch its release keeps it in.
+let moduleHref = (at: string, path: string, assets: Assets) =>
+  at + moduleQuery(heldIn(assets[IMPORTS]?.batches, assets[path].module!))
+
 // Where the page's pack (fingerprint.ts `Pack`) serves the script at
 // `path`, or null where it holds none: a file at the app's root, named.
 let packedAt = (mount: string, path: string, assets: Assets) => {
@@ -92,7 +98,7 @@ let versioned = (
   if (asset && asset.module) {
     return `${
       packedAt(mount, decoded(path), assets) ??
-        `${mount}${path}?v=${asset.module}`
+        moduleHref(`${mount}${path}`, decoded(path), assets)
     }${url.hash}`
   }
   let sha = asset && asset.sha
@@ -335,7 +341,7 @@ let imported = (
   // bare specifier its modules import at its package's module.
   let moduleAt = (path: string) =>
     packedAt(mount, path, assets) ??
-      `${mount}${encoded(path)}?v=${assets[path].module}`
+      moduleHref(`${mount}${encoded(path)}`, path, assets)
   for (let [path, asset] of Object.entries(assets)) {
     if (path == IMPORTS) Object.assign(imports, asset.imports)
     else if (asset.module) {
@@ -442,11 +448,11 @@ let reaches = (
   })
   return reached(graph, imports, roots).flatMap((node) => {
     if (roots.includes(node)) return []
-    let module = node.startsWith('./') && assets[node.slice(2)]?.module
+    let path = node.slice(2)
     let href = !node.startsWith('./')
       ? node
-      : module
-      ? `${mount}${encoded(node.slice(2))}?v=${module}`
+      : assets[path]?.module
+      ? moduleHref(`${mount}${encoded(path)}`, path, assets)
       : null
     return href ? [`<link rel="modulepreload" href="${esc(href)}">`] : []
   }).join('')

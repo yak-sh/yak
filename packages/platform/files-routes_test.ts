@@ -2,6 +2,7 @@
 // them as modules of their own: each compiled alone at its own path, named
 // in its page's import map, and preloaded.
 import { afterAll, equal, match, ok, test } from '@yaks/testing'
+import { queried, servedAppModule } from '@yaks/esbuild/file'
 import { fileAt } from './files-routes.ts'
 import { folder, modulesOf, reader } from './released.ts'
 
@@ -21,10 +22,15 @@ test('a page names each of its modules by its compiled name, and preloads what i
     /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
   ).imports
   let main = map['/main.ts'], lib = map['/lib/n.ts']
-  match(main, /^\/main\.ts\?v=[a-f0-9]{64}$/)
-  match(lib, /^\/lib\/n\.ts\?v=[a-f0-9]{64}$/)
+  match(main, /^\/main\.ts\?v=[a-f0-9]{64}&in=[a-f0-9]{64}$/)
+  match(lib, /^\/lib\/n\.ts\?v=[a-f0-9]{64}&in=[a-f0-9]{64}$/)
   ok(page.includes(`src="${main}"`), page)
-  ok(page.includes(`<link rel="modulepreload" href="${lib}">`), page)
+  ok(
+    page.includes(
+      `<link rel="modulepreload" href="${lib.replace('&', '&amp;')}">`,
+    ),
+    page,
+  )
   // A module answers at its own path, its imports as written, immutable.
   let got = await get(lib)
   equal(
@@ -32,11 +38,12 @@ test('a page names each of its modules by its compiled name, and preloads what i
     ['public, max-age=31536000, immutable', 'export let n = 1\n'],
   )
   ok((await (await get(main)).text()).includes("from './lib/n.ts'"))
-  // Kept where yaks.app keeps it, by its name.
-  let name = lib.split('=')[1]
-  ok(await folder(kept).has(`app-modules/${name}.js`))
-  // Apart from package modules: no one reads an app's at /__m/.
+  // Kept where yaks.app keeps it, with the rest its release compiled in the
+  // batch its address names, which nobody reads at /__m/.
+  let { name, batch } = queried(new URL(lib, 'http://host').searchParams)!
+  ok(await servedAppModule(folder(kept), { name, batch }))
   equal((await get(`/__m/${name}.js`)).status, 404)
+  equal((await get(`/__m/${batch}.json`)).status, 404)
 })
 
 test('a module nobody kept, and a package module nobody compiled, answer nothing', async () => {

@@ -14,7 +14,7 @@ import { type Clock, clock, timed } from './timing.ts'
 // gateway and the named Files entrypoint use the same local cache.
 import { r2RawObjects, releaseIndex, servedObjects } from './lib/objects.ts'
 import { filesIn } from './release.ts'
-import { APP_MODULES, MODULES_AT, servedModule } from '@yaks/esbuild/file'
+import { MODULES_AT, servedAppModule, servedModule } from '@yaks/esbuild/file'
 import { rangedOpen, type Representation } from '@yaks/blob'
 import { servable } from '@yaks/blob/upload'
 import {
@@ -31,6 +31,7 @@ import {
   blobAt,
   immutable,
   keptAt,
+  moduleAsked,
   SERVABILITY_AGE,
   servableAt,
 } from '@yaks/platform/kept'
@@ -625,13 +626,7 @@ let fileFetch = (req: Request, env: Env, c: Clock): Promise<Response> => {
   }
   if (url.pathname.startsWith('/blob/')) return blob(req, env, url.pathname)
   if (url.pathname.startsWith('/kept/')) return kept(req, env, url.pathname)
-  if (url.pathname.startsWith('/modules/')) {
-    return servedModule(
-      r2RawObjects(env.BLOBS),
-      url.pathname.slice('/modules/'.length),
-      APP_MODULES,
-    ).then((r) => r ?? new Response('not found', { status: 404 }))
-  }
+  if (url.pathname.startsWith('/modules/')) return appModule(env, url)
   if (url.pathname.startsWith(MODULES_AT)) {
     return servedModule(
       r2RawObjects(env.BLOBS),
@@ -648,6 +643,13 @@ let fileFetch = (req: Request, env: Env, c: Clock): Promise<Response> => {
       env.RELEASE_VIEWS?.get(prefix)?.config ?? configOf(blobs, prefix),
     draw: (svg, eid) => drawn(env, svg, eid),
   }, c)
+}
+
+// An app's compiled module, from its batch or alone, as `moduleAt` names it.
+let appModule = async (env: Env, url: URL) => {
+  let module = moduleAsked(url)
+  return (module && await servedAppModule(r2RawObjects(env.BLOBS), module)) ??
+    new Response('not found', { status: 404 })
 }
 
 // Only content-addressed bytes cross this cached door. The gateway already

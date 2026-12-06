@@ -184,13 +184,32 @@ export let fileAt = (
 export let blobAt = (eid: string, sha: string): string =>
   generation(`https://files.invalid/blob/${eid}/${sha}`)
 
-/** Where Files keeps a compiled module (@yaks/esbuild/file), by its name:
- * the same bytes for every app that holds its source, so no app is in the
- * key. The gateway checks access to the app that asked before it asks.
+/** Where Files keeps a compiled module (@yaks/esbuild/file `AppModule`), by
+ * its name and the batch holding it: the same bytes for every app that holds
+ * its source, so no app is in the key. The gateway checks access to the app
+ * that asked before it asks.
  */
-/// moduleAt('ab') -> 'https://files.invalid/modules/ab.js?g=4'
-export let moduleAt = (name: string): string =>
-  generation(`https://files.invalid/modules/${name}.js`)
+/// moduleAt({ name: 'ab' }) -> 'https://files.invalid/modules/ab.js?g=4'
+/// moduleAt({ name: 'ab', batch: 'cd' }) -> 'https://files.invalid/modules/ab.js?in=cd&g=4'
+export let moduleAt = (
+  { name, batch }: { name: string; batch?: string },
+): string =>
+  generation(
+    `https://files.invalid/modules/${name}.js${batch ? `?in=${batch}` : ''}`,
+  )
+
+/** The compiled module a request Files was handed names (`moduleAt`), or
+ * null where it names none. */
+/// moduleAsked(new URL(moduleAt({ name: 'ab', batch: 'cd' }))) -> { name: 'ab', batch: 'cd' }
+/// moduleAsked(new URL(moduleAt({ name: 'ab' }))) -> { name: 'ab' }
+/// moduleAsked(new URL('https://files.invalid/blob/a/ab')) -> null
+export let moduleAsked = (
+  url: URL,
+): { name: string; batch?: string } | null => {
+  let name = /^\/modules\/([^/]+)\.js$/.exec(url.pathname)?.[1]
+  let batch = url.searchParams.get('in')
+  return name == null ? null : batch ? { name, batch } : { name }
+}
 
 /** Where Files keeps an object the platform keeps about an app under a name
  * written once, such as a release's declaration. Where in the bucket it lives

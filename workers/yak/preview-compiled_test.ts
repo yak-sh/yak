@@ -114,8 +114,9 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
   let preview = await agent.answer('app_preview', { ...at, screenshot: false })
   let link = new URL(String(preview.value?.url))
   let page = await (await k.at(link.host, link.pathname)).text()
-  let src = /<script type="module" src="([^"]*main\.tsx\?v=[a-f0-9]{64})"/
-    .exec(page)?.[1]
+  let src =
+    /<script type="module" src="([^"]*main\.tsx\?v=[a-f0-9]{64}(?:&in=[a-f0-9]{64})?)"/
+      .exec(page)?.[1]
   equal(typeof src, 'string', page)
   let script = await k.at(
     link.host,

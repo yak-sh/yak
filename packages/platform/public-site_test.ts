@@ -50,7 +50,7 @@ test('public Site asks the route before sharing current release bytes', async ()
       asset: () => Promise.resolve(null),
       alias: (_req, _app, _at, _path, page) => Promise.resolve(page),
       refresh: () => {},
-      module: (name) =>
+      module: ({ name }) =>
         Promise.resolve(
           name == compiled
             ? new Response('export let view = 1')

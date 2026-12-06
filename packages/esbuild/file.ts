@@ -2,11 +2,12 @@
 // JavaScript a browser runs (./strip.ts `compiled`), every import kept as
 // written and every line where it was, so a stack trace names the source's
 // own line. A file compiles the same wherever it is and whichever app holds
-// it, so its output is kept once, under the name `compiledName` gives it: the
-// source's address (the SHA-256 of its bytes, the name a host already keeps
-// it under), what kind of file it is, the options, and the compiler's
-// version. A file seen before, anywhere on the platform, costs a lookup, and
-// one the release before used costs nothing, not even a read of its source.
+// it, so its output is named by `compiledName`: the source's address (the
+// SHA-256 of its bytes, the name a host already keeps it under), what kind of
+// file it is, the options, and the compiler's version. One the release before
+// used costs nothing, not even a read of its source; the rest compile, and
+// are kept together as one batch, which the address a page loads each at
+// names (`moduleQuery`).
 //
 // This holds no compiler, so a host whose upload cannot carry sucrase (the
 // yaks.app kernel) names and keeps output and compiles through a host that
@@ -91,7 +92,8 @@ export let MODULES = 'modules/'
 
 /** Where an app's own compiled scripts are kept: once for every app, as
  * package modules are, but apart from them, so `MODULES_AT` never answers
- * one. An app serves its own at its scripts' paths, behind its own access. */
+ * one. An app serves its own at its scripts' paths, behind its own access.
+ * The modules a release compiles are kept there together (`keptBatch`). */
 export let APP_MODULES = 'app-modules/'
 
 /** Where a host serves what it keeps under `MODULES`, from its one origin,
@@ -138,37 +140,151 @@ export type Compile = (
   options: FileOptions,
 ) => string | Promise<string>
 
-/** Each file's compiled name, compiling and keeping only output nobody kept
- * before. `known` names output kept already (the release before's), taken at
- * its word, its source never read; any other name costs one `has`, and a miss
- * a read, a compile and a `put`. Six at once, as a Worker holds six
- * connections. */
+/** Each file's compiled name, and the output of each compiled now, by name
+ * (`fresh`). Only a name `known` lacks compiles: `known` names output kept
+ * already (the release before's), taken at its word, its source never read.
+ * Six at once, as a Worker holds six connections and the compiler's binding
+ * is one. Nothing is kept here: a host keeps `fresh` as one batch
+ * (`keptBatch`), since a write a module queued behind those six made a
+ * deploy of a hundred new scripts spend seconds writing. */
 export let compiledFiles = async (
   files: Source[],
-  keep: Keep,
   compile: Compile,
-  { known = new Set<string>(), options = {}, output }: {
+  { known = new Set<string>(), options = {} }: {
     known?: ReadonlySet<string>
     options?: FileOptions
-    /** each file this call compiled, its output by path */
-    output?: Map<string, string>
   } = {},
-): Promise<Map<string, string>> => {
+): Promise<{ names: Map<string, string>; fresh: Map<string, string> }> => {
   let names = new Map<string, string>()
+  let fresh = new Map<string, string>()
+  let taken = new Set<string>()
   let queue = [...files]
   let work = async () => {
     for (let file = queue.shift(); file; file = queue.shift()) {
       let name = await compiledName(file.path, file.address, options)
-      if (!known.has(name) && !await keep.has(name)) {
-        let code = await compile(file.path, await file.read(), options)
-        output?.set(file.path, code)
-        await keep.put(name, code)
-      }
       names.set(file.path, name)
+      if (known.has(name) || taken.has(name)) continue
+      taken.add(name)
+      fresh.set(name, await compile(file.path, await file.read(), options))
     }
   }
   await Promise.all(Array.from({ length: 6 }, work))
-  return names
+  return { names, fresh }
+}
+
+/** Where an app's compiled module is kept: its name, and the batch its
+ * release kept it in (`keptBatch`), or none for one kept alone under its
+ * name, as every module of a release before batches is, and every linked
+ * worker module (./link.ts) still is. */
+export type AppModule = { name: string; batch?: string }
+
+// A module's name or a batch's: a SHA-256 in hex.
+let NAMED = /^[a-f0-9]{64}$/
+
+let encode = (text: string) => new TextEncoder().encode(text)
+let decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+
+// Where a module is kept alone, and where a batch is, beside them.
+let aloneKey = (name: string) => `${APP_MODULES}${name}.js`
+let batchKey = (batch: string) => `${APP_MODULES}${batch}.json`
+
+let valid = ({ name, batch }: AppModule) =>
+  NAMED.test(name) && (batch == null || NAMED.test(batch))
+
+/** Keep `codes`, compiled modules by name, as one batch: one write, named by
+ * the names it holds, so the same modules make the same batch. Its name, or
+ * undefined where there is nothing to keep.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let kept = new Map<string, Uint8Array>()
+ * let store = {
+ *   read: async (key: string) => kept.get(key) ?? null,
+ *   put: async (key: string, bytes: Uint8Array) => void kept.set(key, bytes),
+ * }
+ * let a = 'a'.repeat(64), b = 'b'.repeat(64)
+ * let batch = await keptBatch(store, new Map([[a, 'export let a = 1']]))
+ * assertEquals(kept.size, 1)
+ * assertEquals(await keptBatch(store, new Map()), undefined)
+ * let read = appModules(store)
+ * assertEquals(await read({ name: a, batch }), 'export let a = 1')
+ * assertEquals(await read({ name: b, batch }), null)
+ * assertEquals(await read({ name: a }), null)
+ * ```
+ */
+export let keptBatch = async (
+  store: Pick<Kept, 'put'>,
+  codes: ReadonlyMap<string, string>,
+): Promise<string | undefined> => {
+  if (!codes.size) return undefined
+  let names = [...codes.keys()].sort()
+  let batch = await addressOf(names.join('\n'))
+  await store.put(
+    batchKey(batch),
+    encode(JSON.stringify(Object.fromEntries(
+      names.map((name) => [name, codes.get(name)!]),
+    ))),
+  )
+  return batch
+}
+
+/** An app's compiled modules, as one piece of work reads them: each from
+ * the batch holding it, every batch read once, or alone under its name.
+ * Null for a module nobody kept there. */
+export let appModules = (
+  store: Pick<Kept, 'read'>,
+): (module: AppModule) => Promise<string | null> => {
+  let batches = new Map<string, Promise<Record<string, string> | null>>()
+  return async ({ name, batch }) => {
+    if (!batch) {
+      let bytes = await store.read(aloneKey(name))
+      return bytes && decode(bytes)
+    }
+    let held = batches.get(batch)
+    if (!held) {
+      held = store.read(batchKey(batch)).then((bytes) =>
+        bytes && JSON.parse(decode(bytes))
+      )
+      batches.set(batch, held)
+    }
+    let codes = await held
+    return codes && Object.hasOwn(codes, name) ? codes[name] : null
+  }
+}
+
+/** Where a release's `batches` (each of its modules kept in a batch, by
+ * name) say its module `name` is kept. */
+export let heldIn = (
+  batches: Readonly<Record<string, string>> | undefined,
+  name: string,
+): AppModule =>
+  batches && Object.hasOwn(batches, name)
+    ? { name, batch: batches[name] }
+    : { name }
+
+/** The query a script is loaded with as an app's compiled module, at its own
+ * path: its name, and the batch holding it, so a page loaded before a later
+ * release still finds every module it names.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let name = 'a'.repeat(64), batch = 'b'.repeat(64)
+ * let at = (q: string) => queried(new URLSearchParams(q))
+ * assertEquals(at(moduleQuery({ name, batch })), { name, batch })
+ * assertEquals(at(moduleQuery({ name })), { name })
+ * assertEquals(at(`?v=${name}&in=x`), null)
+ * assertEquals(at('?v=1'), null)
+ * ```
+ */
+export let moduleQuery = ({ name, batch }: AppModule): string =>
+  `?v=${name}${batch ? `&in=${batch}` : ''}`
+
+/** The app's compiled module a script's query names (`moduleQuery`), or
+ * null where it names none. */
+export let queried = (search: URLSearchParams): AppModule | null => {
+  let name = search.get('v') ?? '', batch = search.get('in')
+  let module = batch == null ? { name } : { name, batch }
+  return valid(module) ? module : null
 }
 
 /** What names a package's compile: `name@version`, and after it the rest of
@@ -264,6 +380,18 @@ let TYPES: Record<string, string> = {
 let SERVED =
   /^[a-f0-9]{64}(?:\.(?:js|css)|\/(?:[\w@+~-][\w.@+~-]*\/)*[\w@+~-][\w.@+~-]*)$/
 
+// A kept file as every page loads it: immutable, since a name is written
+// once, and readable from any origin.
+let served = (file: string, bytes: Uint8Array) =>
+  new Response(bytes as Uint8Array<ArrayBuffer>, {
+    headers: {
+      'content-type': TYPES[kindOf(file)] ?? 'text/plain; charset=utf-8',
+      'cache-control': 'public, max-age=31536000, immutable',
+      'access-control-allow-origin': '*',
+      'x-content-type-options': 'nosniff',
+    },
+  })
+
 /** A kept module, or a package's resource, at `file` under `MODULES_AT`, for
  * every app and every page: immutable, since a name is written once, and
  * readable from any origin. Null when nothing is kept there. */
@@ -274,15 +402,23 @@ export let servedModule = async (
 ): Promise<Response | null> => {
   if (!SERVED.test(file)) return null
   let bytes = await store.read(prefix + file)
-  if (!bytes) return null
-  return new Response(bytes as Uint8Array<ArrayBuffer>, {
-    headers: {
-      'content-type': TYPES[kindOf(file)] ?? 'text/plain; charset=utf-8',
-      'cache-control': 'public, max-age=31536000, immutable',
-      'access-control-allow-origin': '*',
-      'x-content-type-options': 'nosniff',
-    },
-  })
+  return bytes && served(file, bytes)
+}
+
+/** An app's compiled module, from its batch or alone (`appModules`), served
+ * as `servedModule` serves a package's. Null where none is kept, or where
+ * `module` names none. */
+export let servedAppModule = async (
+  store: Pick<Kept, 'read'>,
+  module: AppModule,
+): Promise<Response | null> => {
+  if (!valid(module)) return null
+  if (!module.batch) {
+    let bytes = await store.read(aloneKey(module.name))
+    return bytes && served('.js', bytes)
+  }
+  let code = await appModules(store)(module)
+  return code == null ? null : served('.js', encode(code))
 }
 
 /** What a page's import map names for the bare specifiers its modules
