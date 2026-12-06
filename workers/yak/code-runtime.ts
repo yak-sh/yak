@@ -101,8 +101,11 @@ export type Hosting = {
 
 /** What a run hears when the runtime moved the object it ran in while it
  * ran, as each deploy does to every object: the work is the caller's to run
- * again, as only the caller can tell what it already changed. */
-export let CUT = 'an update restarted the script while it ran. Tool calls ' +
+ * again, as only the caller can tell what it already changed. yaks.app
+ * deploys many times a day, so the caller hears this is routine and not a
+ * fault to report (an Operator filed one as `platform_bug`). */
+export let CUT = 'a yaks.app update restarted the script while it ran. ' +
+  'Updates are routine, so this is not a fault to report. Tool calls ' +
   'and requests it made before then may have taken effect: check what ' +
   'changed, then run what is left in another code_mode call'
 let KEPT = '; the REPL keeps what its earlier cells kept'
