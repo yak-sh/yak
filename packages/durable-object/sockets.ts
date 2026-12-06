@@ -695,23 +695,38 @@ export let sockets = (
         delivering = false
       }
     }
-    let transport = !opts.authorize ? ws : {
-      get bufferedAmount() {
-        return ws.bufferedAmount
-      },
-      send: (data: string) => {
-        if (waiting.length + sending >= 64) {
-          finish(ws)
-          ws.close?.(1012, 'authorization delivery backlog')
-          return
-        }
-        waiting.push(data)
-        if (delivering) return
-        delivering = true
-        let pending = Promise.resolve().then(deliver)
-        ctx.waitUntil?.(pending)
-      },
+    // A page that fell behind its frames (@yaks/api `queue`) is let go here
+    // as when it closes, and its socket closed.
+    let close = (code?: number, reason?: string) => {
+      finish(ws)
+      try {
+        ws.close?.(code, reason)
+      } catch { /* closed */ }
     }
+    let transport = !opts.authorize
+      ? {
+        get bufferedAmount() {
+          return ws.bufferedAmount
+        },
+        send: (data: string) => ws.send(data),
+        close,
+      }
+      : {
+        get bufferedAmount() {
+          return ws.bufferedAmount
+        },
+        close,
+        send: (data: string) => {
+          if (waiting.length + sending >= 64) {
+            return close(1012, 'authorization delivery backlog')
+          }
+          waiting.push(data)
+          if (delivering) return
+          delivering = true
+          let pending = Promise.resolve().then(deliver)
+          ctx.waitUntil?.(pending)
+        },
+      }
     let fresh = queue(transport, timer, () => open(ws), {
       owed: held?.owed,
       sent: (frames, token) => {

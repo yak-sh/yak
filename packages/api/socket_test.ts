@@ -6,7 +6,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { fake, req, shopGraph } from './testing.ts'
 import { api } from './route.ts'
-import { attach, queue, sink } from './socket.ts'
+import { attach, BEHIND, PATIENCE, queue, sink, WAITING } from './socket.ts'
 import { type Subs, subscriptions } from './subs.ts'
 
 let ids = (frames: { bundles?: { entity: { eid: string } }[] }[]) =>
@@ -581,4 +581,32 @@ test('an upgraded /ws socket answers clock probes with epoch timestamps', async 
   assert(typeof reply.received == 'number' && reply.received >= before)
   assert(typeof reply.sent == 'number' && reply.sent >= reply.received)
   assert(reply.sent <= Date.now())
+})
+
+test('a socket whose page stops acknowledging is closed and its frames let go', () => {
+  let behind = (waits: number, after: number, acks = false) => {
+    let t = 0, sent: string[] = [], closed: unknown[] = []
+    let q = queue(
+      {
+        send: (data) => void sent.push(data),
+        close: (...why) => void closed.push(why),
+      },
+      () => {},
+      () => true,
+      { now: () => t },
+    )
+    q.enable()
+    q.send({ id: 's', bundles: [] })
+    for (let i = 0; i < waits; i++) {
+      t += after
+      if (acks) q.ack(JSON.parse(sent.at(-1)!).ack)
+      q.send({ id: 's', gone: [String(i)] })
+    }
+    return { sent: sent.length, closed }
+  }
+  let shut = [[BEHIND, 'fell behind']]
+  assertEquals(behind(2, PATIENCE / 2), { sent: 1, closed: [] })
+  assertEquals(behind(3, PATIENCE / 2), { sent: 1, closed: shut })
+  assertEquals(behind(WAITING + 1, 0), { sent: 1, closed: shut })
+  assertEquals(behind(5, PATIENCE, true), { sent: 6, closed: [] })
 })

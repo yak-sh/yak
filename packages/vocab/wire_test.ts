@@ -2,7 +2,7 @@
 // references have meaning only in a binary envelope, never in ordinary JSON.
 import { equal, test, throws } from '@yaks/testing'
 import { loadVocab } from './mod.ts'
-import { binary, decode, stringify, unpack } from './wire.ts'
+import { binary, decode, once, stringify, unpack } from './wire.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -81,4 +81,24 @@ test('binary envelopes refuse truncated headers, invalid JSON/UTF8 and invalid b
   ) {
     await throws(() => decode(vocab, { entity, payload: { data: ref } }, data))
   }
+})
+
+test('a value given to once is written once, however many frames carry it', () => {
+  let said = ['hello', '"quoted" \u0000 text'], reads = 0
+  let lines = once({
+    get said() {
+      return reads++, said
+    },
+    data,
+  })
+  let step = once({ lines, at: 3 })
+  let frames = ['a', 'b'].map((id) => ({ id, step, go: [{ lines }] }))
+  let plain = { said, data }
+  equal(
+    frames.map(stringify),
+    ['a', 'b'].map((id) =>
+      stringify({ id, step: { lines: plain, at: 3 }, go: [{ lines: plain }] })
+    ),
+  )
+  equal(reads, 1)
 })

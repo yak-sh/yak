@@ -55,6 +55,14 @@ let BUFFER = 8 * 1024
 let TICK = 16
 let BATCH = 32
 let BATCH_BYTES = 1024 * 1024
+/** How long a socket may leave its last frame unacknowledged while more
+ * wait behind it, and how many may wait: past either, its page is not reading
+ * (a frozen tab, a sleeping device), so the socket closes and the page reopens
+ * it and reads afresh, rather than its host holding every frame since. */
+export let PATIENCE = 30_000
+export let WAITING = 256
+/** The close code a socket that fell behind closes with: try again later. */
+export let BEHIND = 1013
 let MAX_MESSAGE = 64 * 1024
 let utf8 = new TextEncoder()
 let gates = new WeakMap<
@@ -167,7 +175,7 @@ let peerOnly = (frame: Frame): frame is Frame & { relay: Bundle[] } =>
 /** A replaceable frame queue for a socket, including hibernatable sockets
  * whose incoming messages are delivered by a Durable Object method. */
 export let queue = (
-  socket: Pick<Socket, 'send' | 'bufferedAmount'>,
+  socket: Pick<Socket, 'send' | 'bufferedAmount' | 'close'>,
   timer: (fn: () => void, ms: number) => void = (fn, ms) => {
     setTimeout(fn, ms)
   },
@@ -177,6 +185,8 @@ export let queue = (
     sent?: (frames: Frame[], token: string) => void
     acked?: (owed?: string) => void
     fits?: (frames: Frame[]) => boolean
+    /** the clock {@link PATIENCE} is read on */
+    now?: () => number
   } = {},
 ): {
   send: Sink
@@ -190,7 +200,10 @@ export let queue = (
   let closed = false
   let enabled = false
   let frames = false
+  let now = resume.now ?? Date.now
   let owed = resume.owed
+  // When the frame `owed` names left, or the queue woke owing it.
+  let since = now()
   let relays = new WeakMap<Frame, ReturnType<typeof coalescer>>()
   let size = (text: string) =>
     text.length > BATCH_BYTES ? Infinity : utf8.encode(text).byteLength
@@ -234,6 +247,7 @@ export let queue = (
       if (enabled && !peerOnly(frame)) {
         let token = crypto.randomUUID()
         owed = token
+        since = now()
         let { group, text } = frames
           ? grouped(frame, token)
           : { group: [frame], text: stringify({ ...frame, ack: token }) }
@@ -247,8 +261,16 @@ export let queue = (
       schedule()
     }
   }
+  // A page that stopped reading: close its socket and let go of its frames.
+  let behind = () =>
+    waiting.length >= WAITING ||
+    !!owed && waiting.length > 0 && now() - since > PATIENCE
   let send: Sink = (frame) => {
     if (closed) return
+    if (behind()) {
+      close()
+      return socket.close?.(BEHIND, 'fell behind')
+    }
     // Wait one tick to send the newest peer positions in one frame. A
     // membership or durable frame flushes the preceding relays first, so
     // their order relative to joins and leaves does not change.
@@ -271,6 +293,11 @@ export let queue = (
     waiting.push(frame)
     flush()
   }
+  let close = () => {
+    closed = true
+    waiting = []
+    owed = undefined
+  }
   return {
     send,
     flush,
@@ -285,11 +312,7 @@ export let queue = (
       flush()
       resume.acked?.(owed)
     },
-    close: () => {
-      closed = true
-      waiting = []
-      owed = undefined
-    },
+    close,
   }
 }
 

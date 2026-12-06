@@ -4,16 +4,50 @@
 import type { Vocab } from './vocab.ts'
 import { isBinary } from './vocab.ts'
 
+// The values `once` was given, each with its JSON once it was first written.
+let kept = new WeakMap<object, string | null>()
+// What stands in a value's place until its kept JSON is put back.
+let MARK = `\u0000${crypto.randomUUID()}:`
+let marks = new RegExp(
+  JSON.stringify(MARK).slice(0, -1).replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') +
+    '(\\d+)"',
+  'g',
+)
+
+/** Have {@link stringify} write `value` once, wherever it is carried: the
+ * part many frames share (a step sent to every socket watching it) is turned
+ * into JSON for the first and spliced into the rest. Keep it unchanged after:
+ * its JSON stays what it was when first written. */
+export let once = <T extends object>(value: T): T => {
+  if (!kept.has(value)) kept.set(value, null)
+  return value
+}
+
 /** JSON for a bundle or frame, preserving Uint8Array values as base64 tags. */
-export let stringify = (value: unknown): string =>
-  JSON.stringify(value, (_key, v) => {
-    if (!(v instanceof Uint8Array)) return v
-    let text = ''
-    for (let at = 0; at < v.length; at += 8192) {
-      text += String.fromCharCode(...v.subarray(at, at + 8192))
+export let stringify = (value: unknown): string => {
+  let spliced: string[] = []
+  let text = JSON.stringify(value, (key, v) => {
+    if (v instanceof Uint8Array) {
+      let text = ''
+      for (let at = 0; at < v.length; at += 8192) {
+        text += String.fromCharCode(...v.subarray(at, at + 8192))
+      }
+      return { $bytes: btoa(text), encoding: 'base64' }
     }
-    return { $bytes: btoa(text), encoding: 'base64' }
+    // The value being written is written here; one inside it is kept.
+    if (key === '' || !v || typeof v != 'object' || !kept.has(v)) return v
+    let json = kept.get(v) ?? stringify(v)
+    kept.set(v, json)
+    return MARK + (spliced.push(json) - 1)
   })
+  if (!spliced.length) return text
+  // Joined, not replaced: each frame's text holds the kept JSON, not a copy.
+  let parts = text.split(marks), out = parts[0]
+  for (let i = 1; i < parts.length; i += 2) {
+    out += spliced[Number(parts[i])] + parts[i + 1]
+  }
+  return out
+}
 
 let object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v == 'object' && !Array.isArray(v) &&

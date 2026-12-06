@@ -73,6 +73,7 @@ import { channeled } from './channel-move.ts'
 import type { OperatorStore } from './operator-store.ts'
 import type { Walked, Walkthrough } from './walkthrough.ts'
 import { transcript } from '@yaks/session/transcript'
+import { once } from '@yaks/vocab/wire'
 import { toldOf } from '@yaks/session/told'
 import { dispatchStatus } from '@yaks/session/admission'
 import { labelOf, type Tool } from '@yaks/model'
@@ -2284,11 +2285,15 @@ export let operatorFrames = (
         // Each page keeps the frame for the conversation it shows: a helper's
         // step goes to the conversation that started it and to its own, each
         // saying where the session stands after it.
+        // A frame is written once for every socket it goes to (`once`): its
+        // lines, too, which a page's own moves (`go`) carry beside them.
         let at = stand(session, made.seq)
         for (let frame of made.own ? [made.frame, made.own] : [made.frame]) {
+          let { lines } = frame.operator as { lines?: object }
+          if (lines && typeof lines == 'object') once(lines)
           step(
             watches,
-            { ...frame.operator, at, ...caption ? { caption } : {} },
+            once({ ...frame.operator, at, ...caption ? { caption } : {} }),
             session,
             made.go,
             caption,
