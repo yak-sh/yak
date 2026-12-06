@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { mint } from '@yaks/graph'
 import {
   exports as loopback,
@@ -38,6 +39,33 @@ export let lending = (env: Env): import('../code-runtime.ts').Lend => {
   }
 }
 
+type Bridge = Parameters<
+  Parameters<typeof import('../code-runtime.ts').evaluator>[1]
+>[0]
+
+/** A script's way back to its caller's tools, as the script's Worker calls
+ * it over RPC. workerd runs such a call with no AsyncLocalStorage of the
+ * request that made the target, so each call runs in the request's context,
+ * taken when the target is made. Without it a nested call's waits were on no
+ * tally (lib/hops.ts), so an Operator turn could not say where a script's
+ * nested reads spent their time (bug bdf40021), and the request's read memo
+ * and directory writes were not the call's. */
+export let bridging = (bridge: Bridge) => {
+  let snapshot = AsyncLocalStorage.snapshot()
+  let within = <T>(run: () => T): T => snapshot(run) as T
+  return new class extends RpcTarget {
+    call(set: string, name: string, args: string) {
+      return within(() => bridge.call(set, name, args))
+    }
+    read(id: string) {
+      return within(() => bridge.read(id))
+    }
+    file(app: string, args: string) {
+      return within(() => bridge.file!(app, args))
+    }
+  }()
+}
+
 // Agent entrypoints share the same isolated code evaluator, loaded with the
 // first of them.
 export let agentEnv = async () => {
@@ -51,18 +79,7 @@ export let agentEnv = async () => {
       ? {
         CODE_MODE: evaluator(
           env.LOADER,
-          (bridge) =>
-            new class extends RpcTarget {
-              call(set: string, name: string, args: string) {
-                return bridge.call(set, name, args)
-              }
-              read(id: string) {
-                return bridge.read(id)
-              }
-              file(app: string, args: string) {
-                return bridge.file!(app, args)
-              }
-            }(),
+          bridging,
           {
             lend: lending(env),
             permit: (bill) => reserveScript(env, bill),
