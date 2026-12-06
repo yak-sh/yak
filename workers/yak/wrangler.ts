@@ -666,12 +666,14 @@ let servingOf = (
   return { version, annotation, served }
 }
 
-/** Why Store objects take a deploy's code at once rather than by
+/** Why a Worker's objects take a deploy's code at once rather than by
  * wrangler.toml's deferred deadline, or null: platform fixes marked in Git
- * since the serving commit, or a Store runtime (its `graph:` digest) unlike
- * the serving one. An immediate update restarts every live Store and cuts
- * the calls in flight, so an ordinary deploy defers. Whichever Worker owns
- * the Store namespace asks: the kernel's step, or the Store host's. */
+ * since the serving commit, or, for the Worker that owns the Store namespace
+ * (given `graph`), a Store runtime (its `graph:` digest) unlike the serving
+ * one. An immediate update restarts every live object and cuts the calls in
+ * flight, so an ordinary deploy defers. Every Worker that owns objects asks:
+ * the kernel's step, whose Outlast and Repl objects run code_mode, and each
+ * object host's. */
 export let urgency = async (
   served: Served,
   graph?: string,
@@ -1917,17 +1919,15 @@ if (import.meta.main) {
   })
   let serving = early(readied.then(() => servingObjects(argv)))
   let owners = early(serving.then((serving) => serving.owners))
-  // The probe's answer goes to whichever Worker owns the Store namespace.
-  let probed = early(
-    guarded ? owners.then(() => updateMode(argv)) : Promise.resolve([]),
-  )
+  // The probe's answer and the fixes Git marks go to every Worker that owns
+  // objects: the kernel, and each object host.
   let mode = early(
-    owners.then(async (owners) => owners.Store ? [] : await probed),
+    guarded ? owners.then(() => updateMode(argv)) : Promise.resolve([]),
   )
   let fixesSince = (serving?: string) =>
     pendingFixes((...args) => git(dir, ...args), serving)
   let urgent = async (served: Served, graph?: string) =>
-    (await probed).length
+    (await mode).length
       ? 'production is failing'
       : await urgency(served, graph, fixesSince)
   let inspected = inspect()
@@ -2060,7 +2060,7 @@ if (import.meta.main) {
               built,
               cloudflare,
               dir,
-              built.owners.Store ? undefined : fixesSince,
+              fixesSince,
             ).then(async (args) => {
               if (
                 built.output && command(args) == 'deploy' &&

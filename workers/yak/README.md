@@ -140,7 +140,9 @@ change (the `graph:` line of its version's message), a platform fix marked with
 box API. The Builder host defers updates until an object hibernates, with up to
 30 minutes for active Operator turns, and takes a marked platform fix or a
 failing recipe box API immediately, as the Operator's code_mode runs in it. A
-restarted Builder resumes checkpointed work.
+restarted Builder resumes checkpointed work. The kernel's own objects take
+updates at once for the same two reasons, as a connector's code_mode runs in its
+Outlast objects and a REPL's cells in its Repl objects.
 
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
 Each host bundles beside the kernel and uploads only when its bundle or
