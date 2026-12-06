@@ -87,6 +87,23 @@ test('the Operator is sent tools it loads with the next ask, and lists the rest'
   )
 })
 
+test("each Operator ask carries a meter line: its window, and spend as a share of the space's budget", () => {
+  let meter = (req: Ask) =>
+    req.turnContext?.flatMap((i) =>
+      i.kind == 'instruction' && i.text.includes('Meter:') ? [i.text] : []
+    ) ?? []
+  equal(asked.map((r) => meter(r).length), asked.map(() => 1))
+  let [line] = meter(asked[1])
+  for (
+    let said of [
+      'context window',
+      "of request-home's model budget is left this month",
+      'this conversation has spent',
+    ]
+  ) ok(line.includes(said), line)
+  ok(!line.includes('$'), line)
+})
+
 test('an Operator ends a turn that keeps repeating the same refused tool call', async () => {
   let store = operatorMemory()
   let requests = 0

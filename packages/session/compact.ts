@@ -87,6 +87,19 @@ export let MARGIN = 4096
 export let fits = (window: number, output = 0): number =>
   window - output - Math.min(MARGIN, window / 10)
 
+/** Where a transcript is compacted: `share` of `window` where one is named,
+ * else what the window holds beside the longest reply, and never past `cap`. */
+/// compactPoint(1_000_000, { output: 128_000, cap: 500_000 }) -> 500_000
+/// compactPoint(100_000, { share: 0.5, cap: 500_000 }) -> 50_000
+export let compactPoint = (
+  window: number,
+  o: { share?: number; output?: number; cap: number },
+): number =>
+  Math.min(
+    o.cap,
+    o.share == null ? fits(window, o.output) : limit(window, o.share),
+  )
+
 /** Asks a transcript takes after a checkpoint before another may be written,
  * whatever it weighs, except a length refusal that needs an immediate cut. */
 export let GAP = 4

@@ -95,6 +95,7 @@ export * from './readers.ts'
 export * from './children.ts'
 export { forkAnswer, forkProgress, forkReceipt } from './fork.ts'
 export { CONTEXT, tokens as estimateTokens } from './compact.ts'
+export { type Figures, meterLine, money } from './meter.ts'
 export * from './answer.ts'
 export { calledIn, noticeParent, raiseNotice } from './child-notice.ts'
 

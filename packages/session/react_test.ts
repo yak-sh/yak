@@ -43,6 +43,7 @@ import { running, runningAt, settle } from './run.ts'
 import { took } from './timing.ts'
 import { GAP, KEEP } from './compact.ts'
 import { PENDING } from './project.ts'
+import { meterLine } from './meter.ts'
 
 // What the fake provider keeps about an ask: its own comp, the way @yaks/openai
 // keeps `openai{response_id}`.
@@ -297,6 +298,53 @@ test('an anchor the provider no longer holds is answered by the whole conversati
   assertEquals(!!refused?.ask, true)
 })
 
+// The meter lines a request carried, in its items or beside them.
+let metered = (r: Request) =>
+  [...r.items, ...r.turnContext ?? []].flatMap((i) =>
+    i.kind == 'instruction' && i.text.includes('Meter:')
+      ? [i.text.slice(i.text.indexOf('Meter:'))]
+      : []
+  )
+
+test('each turn tells its model the context its provider counted, the window and the spend', async () => {
+  let g = world()
+  await windowed(g, 200_000)
+  let { model, asked } = scripted([
+    { ...calls(['c1', 'hi']), usage: { input_tokens: 41_203 }, cost: 0.42 },
+    says('r2', 'done'),
+  ])
+  assertEquals(await rest(g, ids.s, { model, tools: [echo], mint }), 'settled')
+  assertEquals(asked.map(metered), [
+    [meterLine({ window: 200_000 })],
+    [meterLine({ context: 41_203, window: 200_000, spent: 0.42 })],
+  ])
+})
+
+test("a host words the meter line from the turn's figures, beside the transcript", async () => {
+  let g = world()
+  await windowed(g, 200_000)
+  let { model, asked } = scripted([says('r1', 'hello')])
+  let figures: unknown[] = []
+  assertEquals(
+    await rest(g, ids.s, {
+      model,
+      tools: [echo],
+      mint,
+      requestInstructions: () => Promise.resolve({ instructions: 'Be brief.' }),
+      meter: (_, f) => {
+        figures.push(f)
+        return Promise.resolve('Meter: 9% of the budget is left.')
+      },
+    }),
+    'settled',
+  )
+  assertEquals(figures, [{ context: undefined, window: 200_000 }])
+  assertEquals(
+    asked.map((r) => metered({ ...r, items: [] })),
+    [['Meter: 9% of the budget is left.']],
+  )
+})
+
 test('an anchored turn sends only what its conversation lacks, and continues only while the host instructions stand', async () => {
   let g = world()
   let { model, asked } = scripted([
@@ -320,12 +368,15 @@ test('an anchored turn sends only what its conversation lacks, and continues onl
       Promise.resolve([{ kind: 'instruction', text: 'Help' }]),
     turnItems: () => Promise.resolve([{ kind: 'instruction', text: here }]),
   }
+  // The host's context each request carried, beside the meter line.
   let sent = () =>
     asked.map((a) => [
       a.anchor,
       a.held,
-      a.turnContext?.map((i) =>
-        i.kind == 'instruction' && i.text.split('\n').at(-1)
+      a.turnContext?.flatMap((i) =>
+        i.kind == 'instruction' && !i.text.includes('Meter:')
+          ? [i.text.split('\n').at(-1)]
+          : []
       ),
     ])
   assertEquals(await rest(g, ids.s, deps), 'settled')
@@ -1691,7 +1742,7 @@ test('a forced overflow cut also restores admitted context above the summary', a
 
 test('media transcripts compact only through a text model without persona instructions', async () => {
   let g = world()
-  await windowed(g, 40)
+  await windowed(g, 200)
   let media = scripted([says('media', 'Audio ready.')], false)
   let text = scripted([says('summary', 'Remember the blue bridge.')], false)
   let persona = 'PRIVATE PERSONA: never forward this'
@@ -1722,7 +1773,7 @@ test('media transcripts compact only through a text model without persona instru
 
 test('an over-budget media transcript without a summarizer never asks for a summary', async () => {
   let g = world()
-  await windowed(g, 40)
+  await windowed(g, 200)
   let media = scripted([says('media', 'Audio ready.')], false)
   await g.apply([{
     entity: { eid: 'later' },
@@ -1921,12 +1972,12 @@ test('a summary the provider keeps failing ends the transcript, never loops', as
     ]
   ) {
     let g = world()
-    await windowed(g, 20)
+    await windowed(g, 100)
     await rest(g, ids.s, {
       model: scripted([says('r1', 'hi')]).model,
       tools: [],
     })
-    await appendEntry(g, ids.s, 'Remember the blue bridge. '.repeat(4))
+    await appendEntry(g, ids.s, 'Remember the blue bridge. '.repeat(16))
     // A summarizer that would answer on its tenth call, if it got one.
     let { model, seen } = failing(error)
     let summarizer: Model = (req) =>

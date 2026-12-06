@@ -546,6 +546,24 @@ test('shared instructions keep an hour while the rolling breakpoint excludes tur
   ok(Date.parse(out.cacheExpiresAt!) - before < 305_000)
 })
 
+test('without shared instructions the rolling breakpoint still excludes turn context', async () => {
+  let { sent, fetch } = api(() => sse(reply()))
+  await messages({ key: () => 'k', fetch })(ask({
+    items: [{ kind: 'user', text: 'Find the yak.' }],
+    turnContext: [{ kind: 'instruction', text: 'Meter: 1%.' }],
+  }))
+  let body = sent[0].body
+  equal(body.cache_control, undefined)
+  equal(body.messages.at(-1).content, [
+    {
+      type: 'text',
+      text: 'Find the yak.',
+      cache_control: { type: 'ephemeral' },
+    },
+    { type: 'text', text: 'Meter: 1%.' },
+  ])
+})
+
 test('scoped Claude tools are introduced after the shared system prefix', async () => {
   let { sent, fetch } = api(() => sse(reply()))
   await messages({ key: () => 'k', fetch })(ask({

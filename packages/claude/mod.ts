@@ -61,7 +61,7 @@ export let input = (req: Request): string =>
     type: 'user',
     message: {
       role: 'user',
-      content: req.items.map((item) => ({
+      content: [...req.items, ...req.turnContext ?? []].map((item) => ({
         type: 'text',
         text: JSON.stringify(item),
       })),
@@ -422,7 +422,8 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       )
     }
     if (
-      req.input || req.items.some((i) => 'bytes' in i) ||
+      req.input ||
+      [...req.items, ...req.turnContext ?? []].some((i) => 'bytes' in i) ||
       req.modalities?.some((m) => m != 'text')
     ) {
       throw new ModelError(

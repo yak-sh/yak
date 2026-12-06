@@ -19,7 +19,8 @@ import { url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { planned } from '@yaks/platform/standing'
+import { planned, share } from '@yaks/platform/standing'
+import { budget, visiting } from '@yaks/platform/meter'
 import { operatorRefusal } from '@yaks/platform/refusal-loop'
 import { line as q, whole as wholeLine } from '@yaks/query'
 import { inputSource } from './operator-provenance.ts'
@@ -51,6 +52,7 @@ import {
   inputOf,
   type Intake,
   kindOf,
+  meterLine,
   recall,
   running,
   seqOf,
@@ -3492,6 +3494,32 @@ export let operating = (
     // refuses a word it no longer speaks, so even its refusal is ours.
     // The turn also reads the latest plan, the writer's app map and the
     // other threads in its rooms (operator-threads.ts).
+    // The meter line, with spend as a share of the budget the turns spend,
+    // the space's or a visitor's share of it, since the budget's dollars are
+    // never shown (@yaks/platform/standing `share`). Without the space read,
+    // the line says the figures alone (M-37965).
+    meter: async (session, figures) => {
+      let { spent, ...rest } = figures
+      try {
+        let [s, whose] = await Promise.all([
+          workFor(session).then((w) => w.space),
+          whoseIn(session),
+        ])
+        let b = whose.visitor ? visiting(s) : budget(s)
+        let whole = whose.visitor
+          ? `the share of ${s.slug}'s model budget its visitors may spend`
+          : `${s.slug}'s model budget`
+        return meterLine(rest, [
+          `${share(b.limit - b.spent, b.limit)} of ${whole} is left this month`,
+          ...spent == null
+            ? []
+            : [`this conversation has spent ${share(spent, b.limit)} of it`],
+        ])
+      } catch (e) {
+        defect(e, { request: 'operator meter', session })
+        return meterLine(rest)
+      }
+    },
     turnItems: async (_, __, { session, background }) => {
       if (background) {
         let work = await workFor(session)

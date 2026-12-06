@@ -194,12 +194,16 @@ let caching = (req: Request) => {
     ...hour(req) ? { ttl: '1h' } : {},
   }
   let prefix = req.cachePrefix
+  // Context for this request alone sits past the rolling breakpoint, so the
+  // next request finds the conversation cached without it.
   if (!prefix || !req.instructions) {
-    return {
-      cache_control: rolling,
-      system: system(req),
-      messages: conversation(req),
-    }
+    return req.turnContext?.length
+      ? { system: system(req), messages: conversation(req, rolling) }
+      : {
+        cache_control: rolling,
+        system: system(req),
+        messages: conversation(req),
+      }
   }
   let shared: CacheControl = {
     type: 'ephemeral',

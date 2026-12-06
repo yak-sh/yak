@@ -60,6 +60,23 @@ consumer can use the same report without a box-specific adapter. Both are
 exported by `@yaks/session`; there is no second consumer needing aggregation in
 `@yaks/model` yet.
 
+## The meter line
+
+Each model turn carries one line beside the transcript, in the request's
+`turnContext`, so the cached conversation never changes for it:
+
+```text
+Meter: the last request held 41,203 of a 200,000-token context window (21%); the oldest lines are summarized past 100,000 tokens; this session has spent $0.42.
+```
+
+The context is the input the provider counted for the newest request since the
+last checkpoint, the window is the model's (`windowOf`), the summary point is
+present where a summarizer is set, and the spend sums the session's `cost` rows.
+`meterLine(figures, more)` words it; a host words it its own way through
+`Deps.meter`, as the Operator gives spend as a share of its space's budget. The
+model reads it to choose for itself to fork, script or drop before a summary
+must.
+
 ## Storage model
 
 <a id="the-transcript"></a>

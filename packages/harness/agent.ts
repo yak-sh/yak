@@ -263,6 +263,8 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   inputBody?: (entry: Bundle, body: string) => string
   requestItems?: Deps['requestItems']
   turnItems?: Deps['turnItems']
+  /** the turn's meter line from its figures (@yaks/session `Deps.meter`) */
+  meter?: Deps['meter']
   /** defects, apart from refusals (default `console.error`) */
   report?: (error: unknown, where: Where) => void
   /** each refusal a tool call met, apart from defects (@yaks/session
@@ -662,6 +664,7 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
     contextItems: opts.context,
     requestItems: opts.requestItems,
     turnItems: opts.turnItems,
+    meter: opts.meter,
     resultText: opts.resultText ??
       ((entry) => outputView(h.g, entry, opts.outputLimit)),
     report: (error, session, phase) => report(error, { session, phase }),

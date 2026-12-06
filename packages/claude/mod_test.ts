@@ -67,6 +67,13 @@ test("a step's message begins with the last step's, which the cache holds", () =
   assertEquals(blocks({ ...req, items: later }).slice(0, before.length), before)
 })
 
+test("a request's turn context follows its transcript", () => {
+  let meter = { kind: 'instruction' as const, text: 'Meter: 1%.' }
+  let blocks = JSON.parse(input({ ...req, turnContext: [meter] })).message
+    .content.map((b: { text: string }) => JSON.parse(b.text))
+  assertEquals(blocks, [...req.items, meter])
+})
+
 test('a call names its tool bare or as the CLI lists it, and an unoffered one goes to the harness as asked', () => {
   let called = (name: string) =>
     items({ content: [{ type: 'tool_use', name, id: 'x', input: {} }] })

@@ -95,6 +95,17 @@ test('a conversation is sent as chat messages', async () => {
   })
 })
 
+test("a request's turn context follows its conversation", async () => {
+  let { asked, model } = binding({ response: 'ok' })
+  await model(ask([{ kind: 'user', text: 'hi' }], {
+    turnContext: [{ kind: 'instruction', text: 'Meter: 1%.' }],
+  }))
+  assertEquals((asked[0].input as { messages: unknown[] }).messages, [
+    { role: 'user', content: 'hi' },
+    { role: 'system', content: 'Meter: 1%.' },
+  ])
+})
+
 test("the binding's own answer: words, calls given ids, usage", async () => {
   let texts: string[] = []
   let { model } = binding({

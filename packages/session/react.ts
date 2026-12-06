@@ -119,6 +119,7 @@ import {
   askingOf,
   ceiling,
   COMPACT_AT,
+  compactPoint,
   CONTEXT,
   context,
   fits,
@@ -147,6 +148,7 @@ import { attemptState } from './attempt.ts'
 import { given, origins } from './answer.ts'
 import type { Attempt } from '@yaks/effects'
 import { StepHandoff } from './draining.ts'
+import { contextOf, type Figures, meterLine } from './meter.ts'
 
 /** The caller, supplied by react rather than by model arguments, and a
  * signal that aborts when the process running the transcript is leaving: a
@@ -454,6 +456,10 @@ export type Deps = {
     entries: Bundle[],
     current: { session: Eid; background?: boolean },
   ) => Promise<Item[]>
+  /** The turn's meter line (./meter.ts), from its figures: `meterLine` of
+   * them by default. A host words them its own way or adds its own, as the
+   * Operator words spend as a share of its space's budget. */
+  meter?: (session: Eid, figures: Figures) => Promise<string>
   /** Unexpected model/tool defects, separate from expected refusals. */
   report?: (error: unknown, session: Eid, phase: string) => void
   /** Each refusal a tool call met, apart from defects (@yaks/tools
@@ -814,6 +820,41 @@ let windowOf = async (
 
 let sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
 
+// The turn's meter line: the context the provider counted for the newest
+// request, the model's window and where a summary begins in it (where a
+// summarizer is set), and what the session's
+// requests cost, read from their rows since an anchored turn reads only the
+// lines after its anchor.
+let metered = async (
+  g: Graph,
+  session: Eid,
+  entries: Bundle[],
+  o: {
+    model?: Comp
+    provider: unknown
+    point?: { share?: number; output?: number; cap: number }
+    word: Deps['meter']
+  },
+): Promise<string> => {
+  let [window, costs] = await Promise.all([
+    windowOf(g, o.model, o.provider),
+    g.vocab.prop('cost', 'dollars')
+      ? g.rows(
+        query`.entry.session=${session}&.cost&.fields=cost.dollars`,
+      )
+      : [],
+  ])
+  let dollars = costs.map((r) => Number(r['cost.dollars']))
+    .filter(Number.isFinite)
+  let figures: Figures = {
+    context: contextOf(entries),
+    window,
+    ...o.point ? { summary: compactPoint(window, o.point) } : {},
+    ...dollars.length ? { spent: sum(dollars) } : {},
+  }
+  return o.word ? await o.word(session, figures) : meterLine(figures)
+}
+
 /** The oldest lines a turn summarizes before it asks, and the result text
  * they were weighed with, or nothing while the next request fits under the
  * point it compacts at: `share` of `window` where one is named, else what
@@ -846,10 +887,7 @@ let compaction = async (o: {
   { chunk: Bundle[]; results?: Map<Eid, string> } | undefined
 > => {
   let hard = fits(o.window, o.output)
-  let most = Math.min(
-    o.cap,
-    o.share == null ? hard : limit(o.window, o.share),
-  )
+  let most = compactPoint(o.window, o)
   if (!o.said.some((b) => !b.checkpoint) || !o.force && o.fixed >= hard) {
     return
   }
@@ -2177,6 +2215,24 @@ export let react = async (
   let media: Map<Eid, Item[]> | undefined
   let dynamic: Item[]
   let moment: Item[]
+  // The meter line (./meter.ts) always travels beside the transcript, never
+  // in it: it changes every request, and the conversation stays cached.
+  let gauge: Item
+  let summarizer = deps.compactWithCurrent?.(using)
+    ? resolved
+    : deps.compactModel
+  // Where this turn compacts (./compact.ts `compactPoint`), with a
+  // summarizer to compact through.
+  let point = summarizer
+    ? {
+      output: (sending?.tokens ? Number(sending.tokens) : undefined) ??
+        (Number(served?.output) || undefined),
+      share: deps.compactShare?.(using, modelName) ??
+        (coldTurn ? undefined : deps.compactAt),
+      cap: await sized(g, 'compact_at', served, using?.provider) ??
+        COMPACT_AT,
+    }
+    : undefined
   try {
     media = deps.contextItems
       ? await deps.contextItems(window, entries, {
@@ -2188,12 +2244,19 @@ export let react = async (
     dynamic = deps.requestItems
       ? await deps.requestItems(window, entries, { session, tools }) ?? []
       : []
-    moment = (deps.turnItems
-      ? await deps.turnItems(window, entries, {
-        session,
-        background: !!from,
-      }) ?? []
-      : []).map((item) => message(item, item.from ?? 'the system'))
+    let [own, meter] = await Promise.all([
+      deps.turnItems
+        ? deps.turnItems(window, entries, { session, background: !!from })
+        : undefined,
+      metered(g, session, entries, {
+        model: served,
+        provider: using?.provider,
+        point,
+        word: deps.meter,
+      }),
+    ])
+    moment = (own ?? []).map((item) => message(item, item.from ?? 'the system'))
+    gauge = message({ kind: 'instruction', text: meter }, 'the system')
   } catch (error) {
     if (error instanceof Stale) throw error
     let retry = retryingStep(deps, error, session, 'context')
@@ -2259,6 +2322,7 @@ export let react = async (
       turnItems.length,
       ...fresh,
       ...moment.filter((_, i) => !held.has(current[i])),
+      gauge,
     )
     holds = [
       ...new Set([
@@ -2297,6 +2361,7 @@ export let react = async (
           ...dynamic.map((item) => message(item, item.from ?? 'the system')),
           ...beforeNewest(transcriptItems, moment),
         ]),
+        turnContext: [gauge],
       },
     tools: schemas(tools, entries, await sentBefore(g, entries, tools)).map((
       { name, description, parameters },
@@ -2312,9 +2377,6 @@ export let react = async (
   // of the newest request since the last checkpoint, which includes whatever
   // history an anchor kept there, plus the lines since; text estimates it
   // before the first count.
-  let summarizer = deps.compactWithCurrent?.(using)
-    ? resolved
-    : deps.compactModel
   let measured = summarizer ? requestTokens(req) : 0
   let cut = summarizer
     ? {
@@ -2335,11 +2397,7 @@ export let react = async (
       ),
       measured,
       fixed: Math.max(0, measured - historyWeight),
-      output: req.tokens ?? (Number(served?.output) || undefined),
-      share: deps.compactShare?.(using, modelName) ??
-        (coldTurn ? undefined : deps.compactAt),
-      cap: await sized(g, 'compact_at', served, using?.provider) ??
-        COMPACT_AT,
+      ...point!,
       media,
       resultText: deps.resultText,
       inputText: inputs,
@@ -2434,7 +2492,7 @@ export let react = async (
       ...!turnItems
         ? [
           ...itemLines(dynamic).map(([, n]): Part => ['skills', n]),
-          ...itemLines(moment).map(([, n]): Part => ['turn', n]),
+          ...itemLines([...moment, gauge]).map(([, n]): Part => ['turn', n]),
         ]
         : [],
     ],

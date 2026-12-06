@@ -173,7 +173,7 @@ let messages = (req: Request): Message[] => {
     ? [{ role: 'system', content: req.instructions }]
     : []
   let names = new Map<string, string>()
-  for (let i of req.items) {
+  for (let i of [...req.items, ...req.turnContext ?? []]) {
     let last = out.at(-1)
     if (i.kind == 'image') {
       out.push({
