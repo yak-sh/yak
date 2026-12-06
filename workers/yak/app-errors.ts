@@ -147,6 +147,11 @@ let opened = async (
  * tracker: what a listing or a reply needs without waking any app's store. */
 export let errorsIn = (env: Env, space: Space, who: Who, send?: Send) => ({
   read: (all: boolean) => opened(env, space, who, line`.during.app`, all, send),
+  // The open occurrences whose eid starts with this hex (a handle without its
+  // `#`, or a whole eid), seen or not: the tracker's eid index finds them, so
+  // naming one never reads the rest of the space's errors.
+  starting: (hex: string) =>
+    opened(env, space, who, line`.during.app .entity.eid~=${hex}`, true, send),
 })
 
 export let errorsAt = (

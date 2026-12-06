@@ -233,7 +233,12 @@ export let platformFault = async (
     commit: string | null
   } | undefined
 > => {
-  let rows = await errorsIn(env, space, who).read(true)
+  // A tracked occurrence answers only to its eid or its handle ({@link
+  // names}), both the start of its eid, so the tracker is asked for those
+  // eids alone.
+  let hex = addressId(word).replace(/^#/, '').replaceAll('-', '')
+  if (!/^[0-9a-f]{6,64}$/i.test(hex)) return undefined
+  let rows = await errorsIn(env, space, who).starting(hex)
   let row = rows.find((r) => names(word, trackedHit(r)))
   if (!row) return undefined
   let { tags = {}, at, commit } = row.error as {
