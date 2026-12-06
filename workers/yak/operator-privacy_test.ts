@@ -194,6 +194,8 @@ test('request and transcript doors hide other people’s requests and tasks', as
   assertEquals((await read(bea, 'read')).body, {
     tasks: [],
     conversations: [],
+    wakes: [],
+    subscriptions: [],
   })
   assertEquals(await miss(bea, task), await miss(bea, unknown))
   let own = await read(ada, 'read', { task })
