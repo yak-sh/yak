@@ -6,13 +6,22 @@ import { isBinary } from './vocab.ts'
 
 // The values `once` was given, each with its JSON once it was first written.
 let kept = new WeakMap<object, string | null>()
-// What stands in a value's place until its kept JSON is put back.
-let MARK = `\u0000${crypto.randomUUID()}:`
-let marks = new RegExp(
-  JSON.stringify(MARK).slice(0, -1).replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') +
-    '(\\d+)"',
-  'g',
-)
+// What stands in a value's place until its kept JSON is put back, and the
+// pattern that finds it. Minted at the first splice, never as the module
+// loads: Cloudflare refuses random values in global scope, and every request
+// of a Worker importing this failed with 'Disallowed operation called within
+// global scope' (bugs 6966a845, e0b82aab).
+let marking: { mark: string; marks: RegExp } | undefined
+let marked = () => {
+  if (marking) return marking
+  let mark = `\u0000${crypto.randomUUID()}:`
+  let marks = new RegExp(
+    JSON.stringify(mark).slice(0, -1).replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') +
+      '(\\d+)"',
+    'g',
+  )
+  return marking = { mark, marks }
+}
 
 /** Have {@link stringify} write `value` once, wherever it is carried: the
  * part many frames share (a step sent to every socket watching it) is turned
@@ -38,11 +47,11 @@ export let stringify = (value: unknown): string => {
     if (key === '' || !v || typeof v != 'object' || !kept.has(v)) return v
     let json = kept.get(v) ?? stringify(v)
     kept.set(v, json)
-    return MARK + (spliced.push(json) - 1)
+    return marked().mark + (spliced.push(json) - 1)
   })
   if (!spliced.length) return text
   // Joined, not replaced: each frame's text holds the kept JSON, not a copy.
-  let parts = text.split(marks), out = parts[0]
+  let parts = text.split(marked().marks), out = parts[0]
   for (let i = 1; i < parts.length; i += 2) {
     out += spliced[Number(parts[i])] + parts[i + 1]
   }
