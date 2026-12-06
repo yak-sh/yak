@@ -1238,9 +1238,9 @@ test('a platform fix in the pending range updates objects at promotion even when
     pendingFixes((command, flag, range) =>
       Promise.resolve({
         code: 0,
-        out: command == 'log' && flag.includes('Fixes-Platform-Bug') &&
+        out: command == 'log' && flag == '--format=%B' &&
             range == `${serving}..HEAD`
-          ? 'T-4355'
+          ? 'Fix it\n\nFixes-Platform-Bug: T-4355\n\nCo-Authored-By: A <a@b>\n'
           : '',
       }), base)
   let args = await kernelDeploy('newer commit', `${serving} older`, { fixes })
