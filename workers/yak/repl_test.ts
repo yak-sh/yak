@@ -1,17 +1,12 @@
 import { equal, test, throws } from '@yaks/testing'
 import { mint } from '@yaks/graph'
 import { whole } from '@yaks/query'
-import { LASTS, opened, type Operator, ran } from './repl.ts'
+import { LASTS, opened, operatorIn, ran } from './repl.ts'
 import { operatorMemory } from './operator-testing.ts'
 
 let store = () => {
   let { g } = operatorMemory()
-  let operator: Operator = {
-    read: async (q) => await g.read(whole(q)),
-    apply: async (bundles, by) =>
-      await g.apply(bundles.map((b) => ({ ...b, $actor: { by } }))),
-  }
-  return { g, operator }
+  return { g, operator: operatorIn(g) }
 }
 let person = mint()
 

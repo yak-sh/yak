@@ -3,8 +3,8 @@
 // `cell{repl, script, answer}` for each script run in it. What the cells keep
 // (their top-level values, `storage`) lives in the REPL's own object
 // (repl-object.ts), which drops it at `until`.
-import { type Bundle, mint } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { type Bundle, type Graph, mint } from '@yaks/graph'
+import { line, whole } from '@yaks/query'
 import type { Answer } from '@yaks/code-mode'
 import { builderOf } from './build-door.ts'
 import type { Env } from './env.ts'
@@ -42,6 +42,15 @@ export let operatorOf = (env: Env, space: string): Operator => {
     apply: (bundles, by) => ask({ bundles, by }),
   }
 }
+
+/** The Operator store a turn already holds, read and written as the kernel's
+ * door does (build.ts `GRAPH`), with no round trip out of its object and
+ * back in. */
+export let operatorIn = (g: Graph): Operator => ({
+  read: async (q) => await g.read(whole(q)),
+  apply: async (bundles, by) =>
+    await g.apply(bundles.map((b) => ({ ...b, $actor: { by } }))),
+})
 
 let until = (now: number) => new Date(now + LASTS).toISOString()
 

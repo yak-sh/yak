@@ -29,7 +29,7 @@ import { outlasted, type ScriptRun } from './outlast.ts'
 import { connectedTools } from './connected-mcp.ts'
 import { admitted, hearing } from './refusals.ts'
 import { reporter } from './defects.ts'
-import { opened, operatorOf, ran } from './repl.ts'
+import { opened, operatorIn, operatorOf, ran } from './repl.ts'
 import type { Answer, Called, Timed } from '@yaks/code-mode'
 import { clock } from './timing.ts'
 import { sharing } from './lib/shared.ts'
@@ -222,7 +222,12 @@ export let coded = <T extends Options>(
     if (!ctx.env.REPLS || !ctx.person) {
       throw refuse('unavailable', 'REPLs are unavailable here')
     }
-    let operator = operatorOf(ctx.env, (await spaced()).eid)
+    // An Operator's turn holds its own store (`local`): a REPL in its space
+    // is a row written there, never a round trip out of its object and back.
+    let { eid: space } = await spaced()
+    let operator = local?.space == space
+      ? operatorIn(local.graph)
+      : operatorOf(ctx.env, space)
     let eid = await opened(operator, args.repl, {
       person: ctx.person,
       app,

@@ -13,9 +13,13 @@ import { drain } from './operator-store.ts'
 import { handleChannels, receive } from './operator-channels.ts'
 import { rootOf } from './operator-root.ts'
 
+// A REPL's cells run in their own object, which the test evaluator stands in
+// for, so the binding is never asked.
+let REPLS = { idFromName: () => '', get: () => ({}) } as never
 let { env } = platform('operator-code', {
   CODE_MODE: evaluate,
   ESBUILD: compiler(),
+  REPLS,
 })
 let owner = crypto.randomUUID()
 let dir = directoryOf(env.STORE)
@@ -62,6 +66,8 @@ let respond = (req: Request): Item[] => {
   answers.push(last.output)
   return answers.length == 1
     ? call('code_mode', { script })
+    : answers.length == 2
+    ? call('code_mode', { script: 'return 1', repl: 'new' })
     : say('Created the app and its first note.')
 }
 let operator = operating(
@@ -85,7 +91,7 @@ await drain(store)
 let root = rootOf(space.eid, owner)
 let [fork] = await store.g.read(line`.spawned.parent=${root}`)
 let calls = await store.g.read(line`.call.to=${toolEid('code_mode')} &*`)
-let bulk = calls.find((b) => ((b.call as Comp).args as Comp)?.script)
+let bulk = calls.find((b) => ((b.call as Comp).args as Comp)?.script == script)
 let nested = await store.g.read(line`.call.source=${bulk!.entity.eid} &*`)
 
 test('root and fork offer the same code mode; the fork discovers and runs connector tools in bulk', () => {
@@ -116,6 +122,20 @@ test('nested Operator calls keep their source and the fork writer', () => {
     equal((b.created as Comp).by, space.eid)
     equal((b.created as Comp).via, fork.entity.eid)
   }
+})
+
+test("an Operator turn's REPL and its cell are rows of the Operator's own store", async () => {
+  let out = JSON.parse(
+    answers[2].replace(/^From [^\n]+:\n/, '').replace(
+      /\ntook [^\n]*$/,
+      '',
+    ),
+  )
+  equal(out.value, 1)
+  let [repl] = await store.g.read(line`.entity.eid=${out.repl}&.repl`)
+  ok(repl)
+  let [cell] = await store.g.read(line`.cell.repl=${out.repl}&*`)
+  match(cell, { cell: { script: 'return 1', answer: { value: 1 } } })
 })
 
 test('a memory saved in code mode belongs to the member whose fork saved it', async () => {
