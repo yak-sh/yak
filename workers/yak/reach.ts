@@ -17,7 +17,7 @@ import { applyBatches } from '@yaks/api'
 import { durable, INTENT, Pending } from '@yaks/api/log'
 import { FILED } from '@yaks/api/refuse'
 import { misfit, Refused, STATUS, status } from '@yaks/graph/errors'
-import { claimConflict } from '@yaks/tools/errors'
+import { CallError, claimConflict } from '@yaks/tools/errors'
 import {
   type App,
   appStore,
@@ -42,6 +42,7 @@ import {
   lentDocs,
   packagesOf,
   platformVocab,
+  taught,
 } from './vocab.ts'
 import { type Clock, once, system } from '@yaks/fp'
 import { type Asked, bareLine, type Line } from '@yaks/query'
@@ -594,7 +595,23 @@ export let read = <Q extends string>(
   line: Q & Asked<Q>,
   live = false,
 ): Promise<unknown> =>
-  fan().read(membersOf(env, reach).members, line as Line, live)
+  fan().read(membersOf(env, reach).members, line as Line, live).catch(
+    (error) => {
+      throw schooled(env, error)
+    },
+  )
+
+// A word none of the reach's stores declares is refused by the reach itself,
+// once (@yaks/reach `speakers`), so no store's read door is there to say where
+// a word of the caller's own comes from: this door says it instead
+// (vocab.ts `taught`).
+let schooled = (env: Env, error: unknown): unknown => {
+  if (!(error instanceof CallError)) return error
+  let summary = taught(error.summary, env)
+  return summary == error.summary
+    ? error
+    : new CallError(error.code, summary, error.detail)
+}
 
 /** The read, live (@yaks/reach `watch`): `sink` is sent each frame its
  * answer moves by, until what it returns is called. */
@@ -603,7 +620,17 @@ export let watch = (
   reach: Reach[],
   line: string,
   sink: (frame: Frame) => void,
-): () => void => fan().watch(membersOf(env, reach).members, line, sink)
+): () => void =>
+  fan().watch(
+    membersOf(env, reach).members,
+    line,
+    (frame) =>
+      sink(
+        'refused' in frame
+          ? { ...frame, refused: schooled(env, frame.refused) }
+          : frame,
+      ),
+  )
 
 /** These eids, whole, out of every store that holds a piece of one. */
 export let composed = (

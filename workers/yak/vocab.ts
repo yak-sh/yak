@@ -5,6 +5,7 @@ import { refuse } from './tool.ts'
 import { type Host, url } from '@yaks/platform/host'
 import {
   changed,
+  grammarWord,
   kept as durableValue,
   type Keywords,
   type KindDecl,
@@ -17,6 +18,7 @@ import {
   type Vocab,
   type VocabDoc,
 } from '@yaks/vocab'
+import { ELSEWHERE } from '@yaks/platform/app-words'
 import { blobKeywords } from '@yaks/blob'
 import { edgeKeywords } from '@yaks/edge'
 import { keyKeywords } from '@yaks/key'
@@ -240,6 +242,28 @@ export let teach = (env: Host = {}, own?: string[], released = true) =>
   ` · how to declare one: call guide with page components, or ${
     url(env, '/docs.md')
   }`
+
+/** A refusal of an undeclared word, `unknown prop: .recipe`, ended with where
+ * a word of the caller's own comes from (`teach`): true and useless on its
+ * own otherwise. A word the platform says elsewhere, a word of the query
+ * grammar, any other refusal, and one already taught are left as they are. */
+export let taught = (
+  message: string,
+  env: Host = {},
+  own?: string[],
+  released = true,
+): string => {
+  let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
+  let teaches = /^unknown (prop: \.\w|component)/.test(message) &&
+    !(word && (ELSEWHERE[word] || grammarWord(word))) &&
+    !message.includes(url(env, '/docs.md'))
+  return teaches
+    ? message.replace(
+      / — no component is named \w+, and none has a property of that name.*$/s,
+      '',
+    ) + teach(env, own, released)
+    : message
+}
 
 // The words that name a property's type, and the JSON Schema each is. A
 // manifest writes the schema; these are for reading one back in a sentence — a

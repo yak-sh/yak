@@ -400,7 +400,7 @@ import {
   sub,
   whole as wholeLine,
 } from '@yaks/query'
-import { grammarWord, loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
+import { loadVocab, type Vocab, type VocabDoc } from '@yaks/vocab'
 import { type Anatomy, anatomy } from '@yaks/code/anatomy'
 import { workerAnatomy } from './anatomy.ts'
 import { answerOf, toolEid } from '@yaks/tools/result'
@@ -601,10 +601,10 @@ import {
 } from '@yaks/api/log'
 import { type Door, door } from '@yaks/api/receipts'
 import { keyed } from './writes.ts'
-import { apex, url } from '@yaks/platform/host'
+import { apex } from '@yaks/platform/host'
 import { faceInput } from '@yaks/platform/face-input'
 import { IMAGE_INPUT_LIMIT, photoThumbnail } from '@yaks/platform/blob-images'
-import { ELSEWHERE, inAppWords } from '@yaks/platform/app-words'
+import { inAppWords } from '@yaks/platform/app-words'
 
 import {
   appDerived,
@@ -618,6 +618,7 @@ import {
   metaKeywords,
   numbered,
   platformVocab,
+  taught,
   teach,
   widened,
 } from './vocab.ts'
@@ -8022,21 +8023,11 @@ export class Store extends Durable {
       own,
       (c) => vocab.props(c),
     )
-    let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
-    let taught = /^unknown (prop: \.\w|component)/.test(message) &&
-      !(word && (ELSEWHERE[word] || grammarWord(word))) &&
-      !message.includes(url(this.#bind, '/docs.md'))
     return Response.json({
       ...said,
-      ...(said.message == null ? {} : {
-        message: taught
-          ? message.replace(
-            / — no component is named \w+, and none has a property of that name.*$/s,
-            '',
-          ) +
-            teach(this.#bind, own, this.#released())
-          : message,
-      }),
+      ...(said.message == null
+        ? {}
+        : { message: taught(message, this.#bind, own, this.#released()) }),
     }, { status: answer.status, headers: answer.headers })
   }
 
