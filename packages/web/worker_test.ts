@@ -472,12 +472,12 @@ test('a file the browser reads before the kept files open is still kept', async 
   assertEquals(await (await w.respond('/_yak/talk.js')!).text(), 'talk')
   opening.resolve()
   await w.settled()
-  equal(told, ["The worker's kept files were too slow: no answer in 5 ms"])
+  equal(told, [])
   w.site.clear()
   assertEquals(await w.ask('/_yak/talk.js'), 'talk')
 })
 
-test('a file the kept files hold back comes from the network, and the stall is told', async () => {
+test('a file the kept files hold back comes from the network, and the stall is not told', async () => {
   let told: string[] = []
   let stall = Promise.withResolvers<void>()
   let w = worker(2, { broke: '/broke', fileWait: 5 }, {
@@ -489,7 +489,7 @@ test('a file the kept files hold back comes from the network, and the stall is t
   })
   w.site.set('/_yak/talk.js', 'talk')
   assertEquals(await w.ask('/_yak/talk.js'), 'talk')
-  equal(told, ["The worker's kept files were too slow: no answer in 5 ms"])
+  equal(told, [])
   stall.resolve()
   await w.settled()
 })

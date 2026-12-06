@@ -289,6 +289,7 @@ let PUSHED = 10_000
 // How long a file waits on the kept files. Safari's Cache Storage can stall
 // for minutes, and a module held that long never runs: on 28 November an
 // Operator conversation drawn just after a release never started its chat.
+// Opening it cold after a release commonly takes one to two seconds.
 let FILE_WAIT = 1_000
 
 /** Keep `scope`'s pages and files (see the module), now and as it runs. A
@@ -644,8 +645,10 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     res.ok && !res.redirected &&
     !/\bno-store\b/.test(res.headers.get('cache-control') ?? '')
   // A file is answered from what was kept, or from the network once the
-  // kept files are slower than `fileWait`, which is told: the cache only
-  // saves the trip, so the page never waits on it.
+  // kept files are slower than `fileWait`: the cache only saves the trip, so
+  // the page never waits on it. A slow cache is Safari's Cache Storage
+  // opening cold, which the network answers, so it is not told; a read that
+  // fails is.
   let fileWait = opts.fileWait ?? FILE_WAIT
   let file = async (req: Request, event?: FetchLike) => {
     let files = caches.open(FILES)
@@ -664,13 +667,6 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       ),
     ]).finally(() => clearTimeout(late))
     if (kept) return kept
-    if (kept === null) {
-      let told = tell(
-        Error(`no answer in ${fileWait} ms`),
-        "The worker's kept files were too slow",
-      )
-      if (told) event?.waitUntil(told)
-    }
     let got = await scope.fetch(req)
     if (whole(got)) {
       // Cache Storage consumes the whole body. Let the browser read its
