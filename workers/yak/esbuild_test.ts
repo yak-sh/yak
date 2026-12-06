@@ -43,6 +43,7 @@ import {
   packageEntries,
   packed,
   pagePack,
+  toolkitCompiled,
   writeResources,
 } from './esbuild.ts'
 import {
@@ -1471,6 +1472,41 @@ test('a package version compiles once for the platform and is served immutable f
       'public, max-age=31536000, immutable',
     ],
   )
+})
+
+test('a new kernel compiles its toolkit once, before any release names it', async () => {
+  let jobs: unknown[] = []
+  let entry = `${'d'.repeat(64)}.js`
+  let p = platform('a probe secret', {
+    ESBUILD: {
+      fetch: async (req: Request) => (
+        jobs.push((await req.json()).package),
+          Response.json({
+            entries: { '@yaks/client': entry },
+            modules: { [entry]: 'export let query = () => []' },
+            imports: [],
+            links: { [entry]: [] },
+            tarballs: {},
+          })
+      ),
+      strip,
+      compiled,
+    },
+  } as Partial<Env>, catalog)
+  await toolkitCompiled(p.env)
+  await toolkitCompiled(p.env)
+  assertEquals(jobs, [{
+    name: '@yaks/client',
+    version: 'client-source-sha',
+    toolkit: catalog['@yaks/client'],
+  }])
+  let { entries } = await packageEntries(
+    p.env,
+    '@yaks/client',
+    'client-source-sha',
+    catalog['@yaks/client'],
+  )
+  assertEquals([entries, jobs.length], [{ '@yaks/client': entry }, 1])
 })
 
 test('a subpath no export names is nothing to compile', async () => {

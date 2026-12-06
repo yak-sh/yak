@@ -7,9 +7,10 @@
 // has already deployed production. An unreadable log claims neither.
 //
 // The subscription reports failures, and when the build uploaded the serving
-// kernel, warms recently used app Stores and takes the apex's pages the old
-// kernel drew out of Site's cache, which keeps them a day
-// (@yaks/platform/kept `APEX`). Reading the directory's current rows works
+// kernel, warms recently used app Stores, compiles the toolkit packages its
+// catalog names that nobody has compiled yet (esbuild.ts `toolkitCompiled`),
+// and takes the apex's pages the old kernel drew out of Site's cache, which
+// keeps them a day (@yaks/platform/kept `APEX`). Reading the directory's current rows works
 // while its object is still serving the previous code.
 //
 // Every failed build goes to the tracker before the event is acknowledged.
@@ -34,6 +35,7 @@ import { type Breaks, metaBreaks } from './unseen.ts'
 import { accountUrl, resent } from '@yaks/cloudflare/api'
 import { purge } from '@yaks/workerd/purge'
 import { SITE_TAG } from '@yaks/platform/kept'
+import { toolkitCompiled } from './esbuild.ts'
 
 /** The part of a Workers Builds event this reads. */
 export type Built = {
@@ -423,9 +425,11 @@ export let uploaded = (build: Built, worker: string, timestamp?: string) => {
     version <= Date.parse(payload?.stoppedAt ?? '')
 }
 
-// What a new kernel starts with: recently used Stores awake, and the apex's
-// pages it draws in place of the old kernel's. A purge that fails leaves the
-// event unacknowledged, to be tried again.
+// What a new kernel starts with: recently used Stores awake, its toolkit
+// compiled before a release names it, and the apex's pages it draws in place
+// of the old kernel's. A purge that fails leaves the event unacknowledged, to
+// be tried again; a package that fails to compile is reported, and the first
+// release that names it compiles it.
 let started = (env: Env) => {
   let dir = meta(env)
   return Promise.all([
@@ -434,6 +438,9 @@ let started = (env: Env) => {
       (q) => dir.query(q),
       (error, store) => caught(error, { request: 'deploy store wake', store }),
       env.CLOCK?.now(),
+    ),
+    toolkitCompiled(env).catch((error) =>
+      caught(error, { request: 'deploy toolkit compile' })
     ),
     purge(env.PURGER, [SITE_TAG]),
   ])

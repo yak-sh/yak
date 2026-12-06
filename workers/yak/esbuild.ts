@@ -484,28 +484,47 @@ export let packageEntries = (
   packaged(compiling(env), name, version, toolkit, subpath)
 
 /** Compile each package a release's lock pins, and each toolkit package it
- * was made of, that nobody has compiled before, behind the deploy: one at a
- * time, since they share the compiler's container. A specifier the app
- * imports that is no entry of its package (a pattern export's,
- * `three/addons/controls/OrbitControls.js`) is compiled alone. */
-let packagesNamed = async (
+ * was made of, that nobody has compiled before, behind the deploy. */
+let releasePackages = async (
   env: Env,
   lock: string | null,
   record: Record<string, string>,
-  imported: Set<string> = new Set(),
+  imported: Set<string>,
 ) => {
   if (!env.ESBUILD) return
-  let catalog: Record<string, Toolkit> = Object.keys(record).length
-    ? JSON.parse(await CATALOG(env))
-    : {}
-  let named: Pinned[] = [
+  let catalog = Object.keys(record).length ? await catalogOf(env) : {}
+  await packagesNamed(env, [
     ...Object.entries(pins(lock)),
     ...Object.entries(record).flatMap(([name, version]) =>
       catalog[name]?.version == version
         ? [[name, version, catalog[name]] as Pinned]
         : []
     ),
-  ]
+  ], imported)
+}
+
+/** Compile each toolkit package the serving catalog names that nobody has
+ * compiled before, as a new kernel starts (builds.ts `started`): a release
+ * that names a toolkit version first finds it kept, rather than packing it
+ * in the container and putting each of its modules on its way to live. */
+export let toolkitCompiled = async (env: Env) => {
+  if (!env.ESBUILD) return
+  let catalog = await catalogOf(env)
+  await packagesNamed(
+    env,
+    Object.entries(catalog).map(([name, kit]) => [name, kit.version, kit]),
+  )
+}
+
+/** Compile each of `named` that nobody has compiled before: one at a time,
+ * since they share the compiler's container. A specifier imported that is no
+ * entry of its package (a pattern export's,
+ * `three/addons/controls/OrbitControls.js`) is compiled alone. */
+let packagesNamed = async (
+  env: Env,
+  named: Pinned[],
+  imported: Set<string> = new Set(),
+) => {
   let kept: (KeptPackage | undefined)[] = []
   for (let [name, version, toolkit] of named) {
     kept.push(
@@ -994,7 +1013,7 @@ export let compiled = async (
     !retained && used(ctx.env, current.files['package.json'] ?? null).then(
       (record) => {
         background(
-          packagesNamed(
+          releasePackages(
             ctx.env,
             current.files[LOCK] ?? null,
             record,
