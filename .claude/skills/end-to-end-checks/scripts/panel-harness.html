@@ -1,0 +1,70 @@
+<!doctype html>
+<!--
+  An app's in-app Operator panel, framed by a page on yaks.app so its steps
+  can read and drive it (SKILL.md, "A live page in a browser"):
+
+    yak admin browse 'https://yaks.app/panel-harness?app=https://checks.yaks.app/menu/' \
+      --html .claude/skills/end-to-end-checks/scripts/panel-harness.html \
+      --width 1280 --height 800 --touch=false --as checks --steps @steps.json
+
+  The panel lands on yaks.app (/_operator-panel), this page's origin, so an
+  eval step reaches it as document.querySelector('iframe').contentDocument.
+  This page stands in for the app page around it: it answers the panel's
+  messages (window.postMessage, which the panel calls as its parent) with the
+  page it sits over, open, and a made-up picture of that page for each
+  message sent. window.out lists what the panel told it.
+-->
+<html><head><meta charset="utf-8"><title>Operator panel</title>
+<style>
+body { margin: 0; background: #eee }
+iframe { position: fixed; right: 16px; top: 16px; width: 416px; height: 666px; border: 1px solid #ccc; border-radius: 16px; background: #fffbf5 }
+</style>
+</head><body>
+<script>
+window.out = []
+let app = new URL(new URLSearchParams(location.search).get('app'))
+let page = {
+  page: app.href,
+  title: 'A page of ' + app.pathname,
+  viewport: { width: 1280, height: 800, device: 'desktop', theme: 'light' },
+  scroll: { x: 0, y: 0 },
+}
+let frame = document.createElement('iframe')
+let tell = (data) =>
+  frame.contentWindow.dispatchEvent(
+    new MessageEvent('message', { data, origin: app.origin, source: window }),
+  )
+let picture = () => new Promise((done) => {
+  let c = document.createElement('canvas')
+  c.width = 1280, c.height = 800
+  let g = c.getContext('2d')
+  g.fillStyle = '#faf5ee', g.fillRect(0, 0, 1280, 800)
+  g.fillStyle = '#3a2a20', g.font = 'bold 56px serif'
+  g.fillText(page.title + ' ' + new Date().toISOString(), 80, 120)
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `hsl(${i * 9},50%,70%)`
+    g.fillRect(80 + (i % 8) * 140, 200 + Math.floor(i / 8) * 110, 120, 90)
+  }
+  c.toBlob(done, 'image/jpeg', 0.8)
+})
+window.postMessage = (message) => {
+  if (message?.name != 'yaks:operator-panel') return
+  window.out.push([Math.round(performance.now()), message.type])
+  if (message.type == 'ready') {
+    tell({ name: message.name, type: 'view', open: true, page, chat: '' })
+  }
+  if (message.type == 'snapshot') {
+    setTimeout(async () =>
+      tell({
+        name: message.name,
+        type: 'snapshot',
+        id: message.id,
+        detail: page,
+        image: await picture(),
+      }), 400)
+  }
+}
+frame.src = new URL('api/operator/panel', app).href
+document.body.append(frame)
+</script>
+</body></html>

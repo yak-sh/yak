@@ -353,6 +353,15 @@ origin. To send from it:
    frame. `type` and `{"press": "Enter"}` then reach the box, and `--record`
    films what follows Send.
 
+To read what the panel does (its scroll, its rows, when a read lands), frame
+it from a page on yaks.app instead: the panel's own origin, so an `eval`
+step reaches `document.querySelector('iframe').contentDocument`.
+[scripts/panel-harness.html](scripts/panel-harness.html) is that page, and
+says how to open it. It answers the panel as the app page would, with a
+made-up picture of the page for each message sent. An `eval` step can then
+start a log in the panel (a `setInterval` and a `MutationObserver` noting
+its pane's `scrollTop` and rows) and a later one return it.
+
 The answer has a `timing` line for the page's load and one for each click
 the navigator swapped in place (`yak-page`, @yaks/web/navigate). Each line
 gives the time from click to the drawn frame, where the page came from
