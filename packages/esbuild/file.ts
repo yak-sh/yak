@@ -233,23 +233,54 @@ export let keptBatch = async (
  * Null for a module nobody kept there. */
 export let appModules = (
   store: Pick<Kept, 'read'>,
-): (module: AppModule) => Promise<string | null> => {
-  let batches = new Map<string, Promise<Record<string, string> | null>>()
-  return async ({ name, batch }) => {
-    if (!batch) {
-      let bytes = await store.read(aloneKey(name))
-      return bytes && decode(bytes)
-    }
-    let held = batches.get(batch)
-    if (!held) {
-      held = store.read(batchKey(batch)).then((bytes) =>
-        bytes && JSON.parse(decode(bytes))
-      )
-      batches.set(batch, held)
-    }
-    let codes = await held
-    return codes && Object.hasOwn(codes, name) ? codes[name] : null
+): (module: AppModule) => Promise<string | null> =>
+async ({ name, batch }) => {
+  if (!batch) {
+    let bytes = await store.read(aloneKey(name))
+    return bytes && decode(bytes)
   }
+  let codes = await batchAt(store, batch)
+  return codes && Object.hasOwn(codes, name) ? codes[name] : null
+}
+
+// The batches this isolate has read, newest last, up to `HELD` bytes of
+// them: a page's first visit asks for each of its modules apart, and every
+// one that misses the Files cache would read and parse its whole batch
+// again. A batch is named by the names it holds, and each name by its
+// code, so a batch read from any store is the same batch. One not found is
+// not held, as shared groups are not (workers/yak/shared-files.ts).
+let batchesRead = new Map<
+  string,
+  { codes: Promise<Codes | null>; size: number }
+>()
+let HELD = 16 << 20
+type Codes = Record<string, string>
+let batchAt = (store: Pick<Kept, 'read'>, batch: string) => {
+  let hit = batchesRead.get(batch)
+  if (hit) {
+    batchesRead.delete(batch)
+    batchesRead.set(batch, hit)
+    return hit.codes
+  }
+  let entry = {
+    size: 0,
+    codes: store.read(batchKey(batch)).then((bytes) => {
+      entry.size = (bytes?.byteLength ?? 0) * 2
+      return bytes && JSON.parse(decode(bytes)) as Codes
+    }),
+  }
+  let drop = () => batchesRead.get(batch) == entry && batchesRead.delete(batch)
+  batchesRead.set(batch, entry)
+  entry.codes.then((codes) => {
+    if (!codes) return drop()
+    let size = [...batchesRead.values()].reduce((n, e) => n + e.size, 0)
+    for (let [key, held] of batchesRead) {
+      if (size <= HELD || key == batch) break
+      batchesRead.delete(key)
+      size -= held.size
+    }
+  }, drop)
+  return entry.codes
 }
 
 /** Where a release's `batches` (each of its modules kept in a batch, by

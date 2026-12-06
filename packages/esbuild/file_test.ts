@@ -115,3 +115,26 @@ test('a release keeps what it compiled in one write, and serves each module from
   assertEquals(await text({ name: old, batch }), null)
   assertEquals(await text({ name: '../secret', batch }), null)
 })
+
+test("a page's modules, asked for apart, read their batch once", async () => {
+  let store = bytes()
+  let reads = 0
+  let read = store.read
+  store.read = (key) => (reads++, read(key))
+  let a = 'd'.repeat(64), b = 'e'.repeat(64)
+  let batch = await keptBatch(
+    store,
+    new Map([[a, 'export let a = 1'], [b, 'export let b = 2']]),
+  )
+  let texts = await Promise.all(
+    [a, b, a].map(async (name) =>
+      await (await servedAppModule(store, { name, batch }))?.text()
+    ),
+  )
+  assertEquals(texts, [
+    'export let a = 1',
+    'export let b = 2',
+    'export let a = 1',
+  ])
+  assertEquals(reads, 1)
+})
