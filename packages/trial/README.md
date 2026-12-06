@@ -152,6 +152,75 @@ zero additional model tokens.
 Behavior trials are optional measurements. The test suite and landing flow do
 not run them. Use a missed action to decide what context to improve.
 
+### The standing suite and its bar
+
+Every new model, persona change or technique runs on the same cases before
+anyone adopts it: the standing suite, `suites/standing.json`. It is a round file
+of behavior cases under the skill `standing`, and loading it lands each case at
+`case:standing:<key>`. A comparison round names those keys. It gives the current
+setup as one variant and the candidate as another, and states its bar before it
+runs:
+
+```jsonc
+{
+  "key": "sol-vs-next",
+  "skill": "standing",
+  "behavior": true,
+  "output": ["behavior"],
+  "using": { "provider": "openai", "model": "gpt-6.2-sol", "effort": "low" },
+  "bar": { "against": "now", "drop": 0.1, "rise": 0.2 },
+  "variants": [
+    { "key": "now", "title": "Now", "body": "…" },
+    {
+      "key": "next",
+      "title": "Next model",
+      "body": "…",
+      "using": { "provider": "claude", "model": "claude-opus-5-5" }
+    }
+  ],
+  "plan": {
+    "variants": ["now", "next"],
+    "cases": ["sprig-preview", "nan-summary"],
+    "personas": [false],
+    "runs": 10
+  }
+}
+```
+
+- A variant's `using` names the model its attempts ask in place of the round's.
+  A model comparison is two variants with one body.
+- `bar{against, drop, rise}` is stamped on the round when it loads. A file that
+  changes the bar states it again with a new stamp.
+- The tally reads the verdict of each other variant against `against` from the
+  rows (./verdict.ts):
+  - **Passes**: a non-inferiority test on the pass share, the 95% Newcombe
+    interval of the difference, with an incomplete attempt counted as a miss.
+    - The interval stays above `-drop`: no worse.
+    - It stays below `-drop`: worse.
+    - Otherwise: can't tell, with about how many attempts per arm would tell at
+      these shares.
+  - **Tokens**: the mean input and output per attempt against `rise`.
+  - **Instructions**: each variant's instructions in tokens. The context ratchet
+    wants the smallest instructions that are no worse.
+  - **Fewer**: the cases a variant passed less often.
+  - A bar stamped after an attempt returned gives no verdict.
+
+Nothing waits on a verdict. It informs whoever adopts the model or the text.
+
+`yak trial ablate <persona> --suite packages/trial/suites/standing.json` prints
+a round file. Its variants are the persona as worn, the persona without each
+document it contains (one variant apiece), and, with `--guided <file>`, the
+persona as a model's migration guidance prunes it
+(`{"drop": [ids], "add": "text"}`). Its bar names the whole persona as current.
+Each variant's key carries the persona's id and a hash of its text
+(`N-1@6c20ed0e.-M-96`), so a later ablation never rewrites an earlier one's
+variants. Run the cheapest cases first (`--cases nan-summary,digest-schedule`).
+
+A run of the five standing cases on GPT-6.2 Sol at low effort, under N-1's
+12k-token persona, used 319k input tokens (75k cached) and 0.8k output tokens:
+$0.50 at list price on the Codex plan, in 22 seconds. The same cases under one
+line of instructions used 59% fewer tokens.
+
 ## Skill trials
 
 A skill is developed by rounds. Writers are each handed one candidate text of

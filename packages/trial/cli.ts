@@ -183,6 +183,97 @@ export let commands: CliCommand[] = [{
     return 0
   },
 }, {
+  name: 'trial_ablate',
+  noun: 'trial',
+  verb: 'ablate',
+  description:
+    "Write a behavior round file that sets a persona as worn against the same persona without each document it contains, one variant apiece, and against the persona as a model's guidance prunes it. Its cases and model are the suite file's, and its bar names the whole persona as current: a deletion is kept only where its variant is no worse (`yak trial tally`). Prints the file; load it with `yak trial load`.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['persona', 'suite'],
+    properties: {
+      persona: { type: 'string', description: 'the persona, by id (N-1)' },
+      suite: {
+        type: 'string',
+        description:
+          'the round file whose cases and model it reuses (packages/trial/suites/standing.json)',
+      },
+      key: {
+        type: 'string',
+        description: 'the round key (default ablate-<persona>-<version>)',
+      },
+      cases: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "the suite's cases to run, by key (default all; the cheapest first)",
+      },
+      runs: {
+        type: 'integer',
+        minimum: 1,
+        description: 'attempts per variant and case (default 1)',
+      },
+      drop: {
+        type: 'number',
+        description:
+          'the largest fall in pass share that is no worse (default 0.1)',
+      },
+      rise: {
+        type: 'number',
+        description:
+          'the largest rise in tokens per attempt that is no worse (default 0.2)',
+      },
+      guided: {
+        type: 'string',
+        description:
+          'a JSON file of a model\'s guidance: {"drop": [document ids], "add": "text"}',
+      },
+    },
+  },
+  positional: ['persona'],
+  run: async (args, host, context) => {
+    let { readTextFile } = await import('@yaks/file/io')
+    let { human } = await import('@yaks/id')
+    let { voice, wear } = await import('@yaks/persona')
+    let { ablated } = await import('./ablate.ts')
+    let said = String(args.persona)
+    let eid = (await host.graph.address([said])).get(said) ?? said
+    let worn = await wear(host.storage, host.vocab)(eid)
+    if (!worn) throw new Error(`no persona is ${said}`)
+    let say = voice(host.vocab)
+    let hash = new Uint8Array(
+      await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(say(worn)),
+      ),
+    )
+    let version = `${said}@${
+      [...hash.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    }`
+    let read = async (path: unknown) =>
+      typeof path == 'string' ? JSON.parse(await readTextFile(path)) : undefined
+    let file = ablated({
+      worn,
+      say,
+      id: human(host.vocab),
+      version,
+      suite: await read(args.suite),
+      key: typeof args.key == 'string'
+        ? args.key
+        : `ablate-${version.replace('@', '-')}`,
+      cases: Array.isArray(args.cases)
+        ? args.cases.flatMap((c) => String(c).split(','))
+        : undefined,
+      runs: Number(args.runs) || 1,
+      drop: typeof args.drop == 'number' ? args.drop : 0.1,
+      rise: typeof args.rise == 'number' ? args.rise : 0.2,
+      guided: await read(args.guided),
+    })
+    context.out(JSON.stringify(file, null, 2))
+    return 0
+  },
+}, {
   name: 'trial_run',
   noun: 'trial',
   verb: 'run',

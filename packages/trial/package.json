@@ -19,7 +19,9 @@
     "./cli": "./cli.ts",
     "./main": "./main.ts",
     "./arrive": "./arrive.ts",
-    "./match": "./match.ts"
+    "./match": "./match.ts",
+    "./verdict": "./verdict.ts",
+    "./ablate": "./ablate.ts"
   },
   "runs": {
     "./vocab": [

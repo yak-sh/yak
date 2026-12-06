@@ -1,0 +1,238 @@
+/** Whether a behavior round's variants did worse than the setup it stated
+ * as current, by the bar it stated before the run: `bar{against, drop,
+ * rise}` on the round. Read from the round's rows, never stored.
+ *
+ * Passes are compared by a non-inferiority test on the pass share: the 95%
+ * Newcombe interval of (variant − current). Its lower bound above `-drop` is
+ * no worse; its upper bound below `-drop` is worse; anything between is too
+ * close to call at the attempts made. Tokens compare the mean of input and
+ * output per attempt against `rise`.
+ * @module
+ */
+import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { tokens as sized } from './mod.ts'
+
+let Z = 1.96
+/** the most attempts per arm `more` looks for */
+let FURTHEST = 5000
+
+/** One proportion's 95% Wilson score interval. */
+/// wilson(8, 10).map((x) => +x.toFixed(3)) -> [0.49, 0.943]
+/// wilson(0, 0) -> [0, 1]
+export let wilson = (k: number, n: number): [number, number] => {
+  if (!n) return [0, 1]
+  let p = k / n, z2 = Z * Z
+  let mid = (p + z2 / (2 * n)) / (1 + z2 / n)
+  let half = Z * Math.sqrt(p * (1 - p) / n + z2 / (4 * n * n)) / (1 + z2 / n)
+  return [Math.max(0, mid - half), Math.min(1, mid + half)]
+}
+
+/** The 95% Newcombe (hybrid score) interval on the difference of two
+ * proportions, a − b. */
+/// newcombe([10, 10], [10, 10]).map((x) => +x.toFixed(3)) -> [-0.278, 0.278]
+export let newcombe = (
+  [ka, na]: [number, number],
+  [kb, nb]: [number, number],
+): [number, number] => {
+  let pa = ka / na, pb = kb / nb, d = pa - pb
+  let [la, ua] = wilson(ka, na), [lb, ub] = wilson(kb, nb)
+  return [
+    d - Math.sqrt((pa - la) ** 2 + (ub - pb) ** 2),
+    d + Math.sqrt((ua - pa) ** 2 + (pb - lb) ** 2),
+  ]
+}
+
+export type Call = 'no worse' | 'worse' | "can't tell"
+
+/** What an interval says against a margin. */
+export let call = ([lo, hi]: [number, number], drop: number): Call =>
+  lo > -drop ? 'no worse' : hi < -drop ? 'worse' : "can't tell"
+
+/** The fewest attempts per arm at which shares like these would be called,
+ * or undefined where none up to `FURTHEST` would. */
+/// more([8, 10], [8, 10], 0.1) -> 124
+export let more = (
+  a: [number, number],
+  b: [number, number],
+  drop: number,
+): number | undefined => {
+  let at = (n: number) =>
+    call(newcombe([a[0] / a[1] * n, n], [b[0] / b[1] * n, n]), drop)
+  if (at(FURTHEST) == "can't tell") return
+  let lo = Math.max(a[1], b[1]), hi = FURTHEST
+  while (lo < hi) {
+    let mid = Math.floor((lo + hi) / 2)
+    if (at(mid) == "can't tell") lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+export type Bar = { against: Eid; drop: number; rise: number; at?: string }
+
+/** One variant's attempts that returned: passed of tried, the tokens each
+ * spent, and the same by case. */
+export type Arm = {
+  passed: number
+  tried: number
+  tokens: number[]
+  cases: Map<Eid, [number, number]>
+}
+
+export type Verdict = {
+  variant: Eid
+  passes: { arm: [number, number]; against: [number, number] }
+  interval: [number, number]
+  call: Call
+  /** with "can't tell": the attempts per arm that would tell, at these shares */
+  needs?: number
+  /** the rise in mean tokens per attempt, as a share of the current setup's */
+  rise?: number
+  tokens: 'no worse' | 'worse' | 'unknown'
+  /** the instructions' size in tokens, the variant's and the current
+   * setup's: the context ratchet wants the smallest that is no worse */
+  size: [number, number]
+  /** cases the variant passed a smaller share of */
+  fewer: Eid[]
+}
+
+let comp = (b: Bundle | undefined, key: string) => (b?.[key] ?? {}) as Comp
+
+/** Each variant's returned attempts, by variant eid. */
+export let arms = (all: Bundle[]): Map<Eid, Arm> => {
+  let by = new Map<Eid, Arm>()
+  for (let row of all) {
+    let w = comp(row, 'writing')
+    let said = (w.output as Comp | undefined)?.behavior
+    if (said == null) continue
+    let variant = String(w.variant), kase = String(w.case)
+    let arm: Arm = by.get(variant) ??
+      { passed: 0, tried: 0, tokens: [], cases: new Map() }
+    by.set(variant, arm)
+    let pass = said == 'pass' ? 1 : 0
+    arm.passed += pass
+    arm.tried++
+    let [k, n] = arm.cases.get(kase) ?? [0, 0]
+    arm.cases.set(kase, [k + pass, n + 1])
+    let u = comp(row, 'usage')
+    if (typeof u.input_tokens == 'number') {
+      arm.tokens.push(u.input_tokens + Number(u.output_tokens ?? 0))
+    }
+  }
+  return by
+}
+
+let mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+
+/** The bar a round stated, and whether it was stated before any attempt
+ * returned. */
+export let barOf = (
+  head: Bundle,
+  all: Bundle[],
+): { bar?: Bar; late: boolean } => {
+  let b = head.bar as Comp | undefined
+  if (!b) return { late: false }
+  let bar: Bar = {
+    against: String(b.against),
+    drop: Number(b.drop ?? 0),
+    rise: Number(b.rise ?? 0),
+    ...b.at ? { at: String(b.at) } : {},
+  }
+  let first = all.map((r) => comp(r, 'writing').at).filter((at) => at)
+    .map(String).sort()[0]
+  return { bar, late: !!bar.at && !!first && bar.at > first }
+}
+
+/** Each variant of a round against the one its bar names as current. */
+export let verdicts = (bar: Bar, all: Bundle[]): Verdict[] => {
+  let by = arms(all)
+  let base = by.get(bar.against)
+  if (!base?.tried) return []
+  let against: [number, number] = [base.passed, base.tried]
+  let body = new Map(
+    all.filter((b) => b.variant).map((b) => [
+      b.entity.eid,
+      sized(String(comp(b, 'variant').body ?? '')),
+    ]),
+  )
+  return [...by].filter(([v, arm]) => v != bar.against && arm.tried)
+    .map(([variant, arm]) => {
+      let mine: [number, number] = [arm.passed, arm.tried]
+      let interval = newcombe(mine, against)
+      let said = call(interval, bar.drop)
+      let rise = arm.tokens.length && base.tokens.length
+        ? mean(arm.tokens) / mean(base.tokens) - 1
+        : undefined
+      let needs = said == "can't tell"
+        ? more(mine, against, bar.drop)
+        : undefined
+      return {
+        variant,
+        passes: { arm: mine, against },
+        interval,
+        call: said,
+        ...needs ? { needs } : {},
+        ...rise == null ? {} : { rise },
+        tokens: rise == null
+          ? 'unknown'
+          : rise > bar.rise
+          ? 'worse'
+          : 'no worse',
+        size: [body.get(variant) ?? 0, body.get(bar.against) ?? 0],
+        fewer: [...arm.cases].filter(([kase, [k, n]]) => {
+          let [bk, bn] = base.cases.get(kase) ?? [0, 0]
+          return bn > 0 && k / n < bk / bn
+        }).map(([kase]) => kase),
+      }
+    })
+}
+
+let pct = (x: number) => `${Math.round(x * 100)}%`
+
+/** A round's verdicts as text, each variant and case named by `label`. */
+export let verdictTally = (
+  head: Bundle,
+  all: Bundle[],
+  label: (eid: Eid) => string,
+): string => {
+  let { bar, late } = barOf(head, all)
+  if (!bar) return ''
+  let heading = `Against ${
+    label(bar.against)
+  }: no worse is a fall in passes under ${
+    pct(bar.drop)
+  } (95% interval) and a rise in tokens under ${pct(bar.rise)}`
+  if (late) {
+    return `${heading}\nThe bar was set after attempts returned (${bar.at}): no verdict.`
+  }
+  let lines = verdicts(bar, all).map((v) => {
+    let [k, n] = v.passes.arm, [bk, bn] = v.passes.against
+    let [lo, hi] = v.interval
+    return [
+      `${
+        label(v.variant)
+      } — passes ${v.call}: ${k}/${n} against ${bk}/${bn}, difference ${
+        pct(lo)
+      } to ${pct(hi)}${
+        v.call == "can't tell"
+          ? v.needs
+            ? `; about ${v.needs} attempts each would tell`
+            : '; no number of attempts at these shares would tell'
+          : ''
+      }`,
+      `  tokens ${v.tokens}${
+        v.rise == null
+          ? ''
+          : `: ${v.rise >= 0 ? '+' : ''}${pct(v.rise)} per attempt`
+      }; instructions ${v.size[0]} tokens against ${v.size[1]}`,
+      ...v.fewer.length
+        ? [`  passed less often on ${v.fewer.map(label).join(', ')}`]
+        : [],
+    ].join('\n')
+  })
+  return [
+    heading,
+    ...lines.length ? lines : ['nothing returned yet to compare'],
+  ]
+    .join('\n')
+}

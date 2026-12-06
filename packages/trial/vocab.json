@@ -138,6 +138,58 @@
         }
       }
     },
+    "bar": {
+      "$id": "urn:uuid:a36703c4-9019-4814-b241-f6259f272aa0",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "on a behavior round: the bar its variants are held to, stated before it runs. A variant is no worse than the current setup (`against`) when the 95% interval of its fall in pass share stays under `drop`, and its mean tokens per attempt rise no more than `rise`. The tally reads the verdict from the round's rows (@yaks/trial/verdict); a bar stamped after an attempt returned gives none. It refuses nothing",
+      "properties": {
+        "against": {
+          "$id": "urn:uuid:518bb612-03b6-4a44-9b87-26568e660576",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the variant that is the current setup, which every other variant of the round is compared with"
+        },
+        "drop": {
+          "$id": "urn:uuid:ac546cfc-5875-47c8-82db-727a60a1c87c",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "the largest fall in pass share, 0 to 1, that still counts as no worse"
+        },
+        "rise": {
+          "$id": "urn:uuid:9e77b727-60fc-4187-afe2-f318600520a3",
+          "type": "number",
+          "minimum": 0,
+          "description": "the largest rise in mean input and output tokens per attempt, as a share of the current setup's, that still counts as no worse"
+        },
+        "at": {
+          "$id": "urn:uuid:3bf290f1-9957-49d7-8e91-0c6071b86603",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when it was stated"
+        },
+        "by": {
+          "$id": "urn:uuid:5cedadc3-059f-49c3-8b38-9cf8274f30c8",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "who stated it"
+        },
+        "via": {
+          "$id": "urn:uuid:2683c8b1-7a5e-46ec-9322-c1ba2de0abf5",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the session or client the write came in on"
+        }
+      }
+    },
     "capped": {
       "$id": "urn:uuid:e604c3e4-ba80-475f-b289-0e558b4157bc",
       "component": true,

@@ -30,6 +30,20 @@ export let find = async (g: Graph, word: string): Promise<Eid> => {
   return round.entity.eid
 }
 
+// The bar a round loaded under a key stated: what it holds, without its
+// stamps. Nothing where no round or bar is.
+let barOn = async (g: Graph, key: string) => {
+  let eid = await find(g, key).catch(() => undefined)
+  let bar = eid && (await g.get([eid], ['bar']))[0]?.bar as
+    | Record<string, unknown>
+    | undefined
+  if (!bar) return
+  let { against, drop, rise } = bar
+  return Object.fromEntries(
+    Object.entries({ against, drop, rise }).filter(([, v]) => v != null),
+  )
+}
+
 /** Whether a row is still to be returned (./run.ts): an attempt a model is to
  * write that has no `output`, a guess with no `guesses`, or a judge's
  * comparison with neither a `chose` nor a `why`. */
@@ -185,9 +199,17 @@ export let load = async (
     g.apply(actor ? signed(bundles, actor) : bundles)
   let made = rows(file)
   await titled(g, file.skill, apply)
+  let before = await barOn(g, file.key)
   let patches = await apply(made)
   let round = patches.find((p) => p.round)?.entity.eid ??
     await find(g, file.key)
+  // A bar is a mark, stamped when first written: one the file changed is
+  // taken off and set again, so its time says when this bar was stated.
+  let after = await barOn(g, file.key)
+  if (before && after && JSON.stringify(before) != JSON.stringify(after)) {
+    await apply([{ entity: { eid: round }, bar: null }])
+    await apply([{ entity: { eid: round }, bar: after }])
+  }
   let now = new Set(made.map((b) => b.entity.eid))
   let stale = (await gather(g, round, true)).filter((b) =>
     !now.has(b.entity.eid) &&

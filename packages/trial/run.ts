@@ -354,7 +354,7 @@ export let owed = async (
         }
         : {},
       ...at.persona ? { persona: str(at.persona) } : {},
-      using: comp(head, 'using'),
+      using: variant.using ? comp(variant, 'using') : comp(head, 'using'),
       ...at.session ? { session: str(at.session) } : {},
       read: (reply) => {
         let made = output(reply, parts)

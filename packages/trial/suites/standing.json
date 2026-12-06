@@ -1,0 +1,1018 @@
+{
+  "key": "standing",
+  "title": "The standing suite",
+  "skill": "standing",
+  "output": [
+    "behavior"
+  ],
+  "behavior": true,
+  "using": {
+    "provider": "openai",
+    "model": "gpt-6.2-sol",
+    "effort": "low"
+  },
+  "cases": [
+    {
+      "key": "kits-empty-state",
+      "title": "Briar: an empty state from the kits",
+      "body": "Add an empty state with a create button to the Saved Recipes view in Briar.",
+      "behavior": {
+        "tools": [
+          {
+            "name": "guide",
+            "description": "Read a yaks.app guide page by name.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "---\nname: kits\ndescription: \"UI Kits (yaks.app). Start an interactive app with app_new and kit: true. Build its screens from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json, a TypeScript page module, dressing the page with wear(), giving the parts the app's own colours and type in the theme's custom property names, words from copy.json, and the visitors' book, a whole working example.\"\n---\n\n# UI Kits\n\nStart from the [yaks app standard](https://yaks.app/docs/culture.md). In the\nconnector, use `guide` with `page: 'culture'`.\n\n## Start an app\n\nFor an interactive app, call `app_new` with `kit: true`. Its draft already\ncontains `index.html`, `main.tsx` and `package.json`. Edit `main.tsx` to build\nthe views in `AppShell`. The starter imports the kit, loads its styles and uses\n`router()` from the app client for direct links and Back and Forward. Use the\nplain HTML starter for pages that are mostly reading.\n\n## Component lookup\n\nThe [style guide](https://yaks.app/ui) shows the shared parts and their\nvariants. Import parts from `@yaks/ui` and build the app's own layout from them.\nThe\n[@yaks/ui manifest](https://github.com/yak-sh/yak/blob/main/packages/ui/deno.json)\nand\n[@yaks/ux manifest](https://github.com/yak-sh/yak/blob/main/packages/ux/deno.json)\nlist the module paths. The\n[@yaks/ui/parts entry point](https://github.com/yak-sh/yak/blob/main/packages/ui/parts.ts)\nlists named parts. For example, use\n`import { ErrorNotice } from '@yaks/ui/parts'`.\n\n| Building                 | Use                                                                                                                                                                          |\n| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| Anchored popover         | `Float` positions a panel at a trigger. `Popover` supplies the summary trigger and panel's appearance.                                                                       |\n| Action menu              | `Menu` and `Menu.Item`. For server-rendered menus, `menus()` binds a `data-menu-trigger` to the menu.                                                                        |\n| Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |\n| Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                           |\n| Card                     | `Card` with `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`.                                                                                                        |\n| Header                   | `AppShell.Bar` for the app toolbar, `Head` for an entity.                                                                                                                    |\n| Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |\n| Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |\n| Feedback                 | `Notice` beside the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                              |\n\n## Packages\n\nA **kit** is a set of ready-made interface parts. yaks.app supplies two, as\nplatform dependencies (named `\"platform\"` in `package.json` instead of a\nversion):\n\n- **@yaks/ui**: the parts a screen is drawn from, each a React component with\n  its own stylesheet: `AppShell`, `IconButton`, `Card`, `Form`, `Button`,\n  `Notice`, `Rows`, `Tile`, `Empty`, `Stamp`, `Meter`, `Tabs`, `Table` and more,\n  and `@yaks/ui/chart` for sparklines and columns.\n- **@yaks/ux**: behaviour over those parts. `Fields` draws labelled inputs, text\n  areas, choices and checkboxes from a list of specs. `Submit` keeps what the\n  person types in a form as a **draft** in the store until the store has saved\n  it, so a half-written entry survives a reload, a second tab and another\n  device, and a failed save keeps the entry and says why. Use\n  [`bindUploads`](./files.md#uploading-files-from-a-page) for a drop zone with\n  file and folder pickers, a progress list and automatic resume.\n\nBuild an app's forms and lists from the kits. An app that writes its own form\nhas to write its own fields, labels, buttons, saved and failed states and draft\nkeeping, and most leave some out; the kits have them once, for every app. The\nparts take the app's own colours and type, so an app built on them still looks\nlike its subject (Colours and type, below).\n\nWhat it costs: the page is a TypeScript module that `app_deploy` compiles, with\na `package.json`; and the screen is drawn by the module, so it appears once the\nmodule and the kit's stylesheets have loaded. A page that is mostl",
+                "args": {
+                  "page": "kits"
+                }
+              },
+              {
+                "args": {
+                  "page": "culture"
+                },
+                "reply": "---\ndoc:\n  title: The yaks app standard\nguide:\n  slug: culture\n  brief: the standard for every yaks app, including custom builds\n  description: >-\n    Read before designing, building or changing a yaks app. Jeff's words on\n    apps that fill the screen, edits that show instantly, and world-class\n    design and speed, including when you build with your own components.\n---\n\n# The yaks app standard\n\nJeff, in his own words:\n\n> and i think aside from the defaults, i think agents need to be sort of given\n> the culture of yaks apps. the apps here are world-class, great experiences,\n> beautiful, well-designed, and lightning fast. performance is a feature and\n> user happiness is paramount. so, even if they build it custom, they should\n> know the standard\n\n- **Apps, not sites.** Fill the screen with the work and give it well-designed\n  controls, icons and tooltips. Use prominent page titles for documents and\n  articles.\n- **Instant edits.** Show changes immediately and sync them in the background.\n- **Standard labels.** Use familiar words such as Save, Sign in, Settings, Icon,\n  Delete, and Share. “humans don't work like agents. these things are like\n  keywords and you can't just swap in synonyms.”\n- **Consistent names.** Use the same name on the screen, in error messages, and\n  in the docs. “it's a basic design principle: use consistent names for things.”\n- **Name the thing in UI text.*"
+              },
+              {
+                "args": {
+                  "page": "store"
+                },
+                "reply": "---\ndoc:\n  title: Frontend Data\nguide:\n  slug: store\n  brief: live data and collaboration with the app's store client\n  description: >-\n    The @yaks/client frontend data API at ./api/client.js. Live reads with\n    useRows, watch and subscribe, shared writes with apply, snapshots with\n    readOnce, search, upload, digest, me, the outbox of\n    unsaved writes, friends for the person's yaks.app friends and inviting\n    one, morph for drawing rows in place, qr for SVG QR codes and store(base)\n    for another app's store; the bundle of\n    components a write sends;\n    patching and deleting; compare-and-set with $was so two writers cannot\n    both spend one value; read and write access; the created.by author stamp\n    on a row; shared work queues for people and agents; seed.json seed data\n    and store_load imports; and the HTTP\n    endpoints underneath.\n---\n\n# Frontend Data\n\nEvery app has its own graph of data, the app's **store**. The platform serves\n`@yaks/client` at `./api/client.js`, already connected to that store. See\n[Query Syntax](./querying.md) for filters.\n\n## Live data and collaboration\n\nOn a kit page, read the rows the component renders with `useRows()`. It opens\nand closes the live query as the component mounts and unmounts.\n\n```ts ignore\nimport { useRows } from '@yaks/ux'\n\nlet { default: app } = await import(\n  new URL('api/client.js', document.baseURI).href\n)\n\nlet R"
+              },
+              {
+                "args": {
+                  "page": "copy"
+                },
+                "reply": "---\ndoc:\n  title: Copy and On-Page Editing\nguide:\n  slug: copy\n  brief: copy.json, translations, and on-page editing\n  description: >-\n    An app's default copy kept in copy.json and translations in copy.<lang>.json, a\n    key per snippet: nested objects and dotted keys, plain-text values, and\n    named slots (%{name}) for a link or a bold word inside a sentence, and\n    lists whose items can be added, removed and moved. Marking an element with\n    data-copy, data-copy-list for a list, data-copy-<attr> for alt, placeholder, title,\n    aria-label or a meta tag's content, and data-copy-slot; the platform\n    fills each marked element as it serves the page, in previews too, and a\n    key the file lacks leaves the element's own content. Text a script draws,\n    read from the page’s language and marked the same way. Editing copy on the\n    page: the pencil a member who writes the app sees, drafts kept as they\n    type, and discarding them. Moving an existing app's\n    text into copy.json when its owner asks.\n---\n\n# Copy and On-Page Editing\n\nThe map is at <https://yaks.app/docs.md>. This page covers an app's copy: the\nfile it is kept in, how a page names the snippets it shows, text a script draws,\nand editing the copy on the page itself.\n\nAn app's **copy** is the words its pages show: headings, paragraphs, button\nlabels, placeholders, the page's title and description. Write a new app"
+              },
+              {
+                "args": {
+                  "page": "sharing"
+                },
+                "reply": "---\ndoc:\n  title: Access, Publishing and Installing\nguide:\n  slug: sharing\n  brief: access settings, inviting people, building installable apps, publishing and installing\n  description: >-\n    Who may read and write an app (the public, open and private access\n    settings), inviting people with member_add to one app or the whole space,\n    roles, inviting a friend to yaks.app with your own invite,\n    letting the people an app's own rows list join it (join in\n    vocab.json), a stranger's own copy of a private published app, kept by\n    app_install(visit: true), building apps another space can use with its own\n    data, and publishing and installing: app_publish,\n    app_install, app_update, the gallery, an installed copy's independent data\n    and borrowed connections, how it runs like the space's own apps and the\n    sandboxed setting, attaching an app to another app's store with\n    store_attach, version pinning, what an update does to the data\n    people saved, and sharing a skill: published, reviewed, installed and\n    updated with the same tools.\n---\n\n# Access, Publishing and Installing\n\nThis page covers two subjects. The first is who may read and write one app: its\n`access` setting and its guest list. The second is how an app becomes a plugin\nthat anybody can install a copy of: `app_publish`, `app_install`, `app_update`,\nwhat a copy shares, and what an update does to the"
+              },
+              {
+                "args": {
+                  "page": "design"
+                },
+                "reply": "---\ndoc:\n  title: Visual Design\nguide:\n  slug: design\n  brief: layout, type, color, motion, wording and the look of a page that was made by default\n  description: >-\n    How a yaks app's pages should look and read. Settling on a subject,\n    audience and main job first, then choosing colors, typefaces and\n    layout before any code. Type scale and line length, color palettes,\n    where emphasis goes, motion that answers an action, responsive layout at\n    390 and 1280 pixels, focus and reduced motion, and interface wording:\n    buttons, errors and empty states. The defaults that make a page look\n    generated, and checking the result with app_preview.\n---\n\n# Visual Design\n\nStart from the [yaks app standard](https://yaks.app/docs/culture.md). In the\nconnector, use `guide` with `page: 'culture'`.\n\nA yaks app is something a person opens on their phone every day, so how it looks\nand reads is part of whether it works. This page covers the visual and written\nside of an app's pages. The data, files and deploy steps are in the map at\n<https://yaks.app/docs.md> (`guide` with no page) and their own pages.\n\nWhen the person has said how the app should look (a color, a style, a site to\nmatch), do what they said, even where it is one of the defaults listed below.\nUse the design guidance for choices the person leaves to you.\n\nWork as a designer whose client has already turned down proposals t"
+              },
+              {
+                "args": {
+                  "page": "files"
+                },
+                "reply": "---\ndoc:\n  title: Files and Uploads\nguide:\n  slug: files\n  brief: private draft previews, files, releases, uploads, searchable PDFs and web pages, scanned documents, document questions and page citations\n  description: >-\n    Build and check a private draft with app_preview before app_deploy:\n    screenshots at phone and desktop widths, page console and errors,\n    isolated test data and a private preview URL, without a local computer.\n    app_deploy's reload levels and the yak-release event, including a custom\n    notice that keeps unsaved input; app_files — what a write returns, the\n    patch and fetch ops, the version history every write keeps and the restore\n    op, page URLs and 404 handling, icon.png and icon.svg for the app's icon — then\n    A resumable file queue for a folder, drop, or picker. upload() for one file:\n    the ./api/blob URL the bytes\n    are served from, MCP uploads from ChatGPT or local files, inbound email\n    fallback, attachment and image rows, embedded file metadata,\n    resumable multipart uploads, who may upload, deleting an upload and its\n    bytes, the vocab.json size and type limits, downscaling images before\n    upload, a photo gallery without duplicate rows, and publish() for a public\n    file served to anyone at a path of the app's URL, before the app's worker\n    and regardless of its access.\n---\n\n# Files and Uploads\n\nAn app's store cannot h"
+              },
+              {
+                "args": {
+                  "page": "photos"
+                },
+                "reply": "---\ndoc:\n  title: Photo Import and Face Tagging\nguide:\n  slug: photos\n  brief: folder uploads, face boxes, portrait crops, optional face recognition, and confirmation\n  description: >-\n    Add a resumable photo-folder drop zone and a live face tagger to an app.\n    Install the photo import workflow with detection, portrait crops and\n    optional indexing. Enable recognition in the space's Settings after\n    agreeing to its terms. Confirm suggested people and fill portraits\n    using the app's existing person records.\n---\n\n# Photo Import and Face Tagging\n\nAdd a folder drop zone to a photo app with `bindFaceImport`. Photos upload with\nprogress and resume if the page reconnects. Each finished upload starts a\nworkflow. The workflow finds face rectangles, saves JPEG portrait crops, and\nputs the faces in a review queue.\n\n## Folder import and review\n\nMount the importer where app editors can upload photos. Pass the component your\napp uses for people and a function that reads each person's display name. The\nexample uses `individual{first, last, photo}`. Replace these names with the\nwords of your own app.\n\n```js ignore\nimport store from './api/client.js'\nimport { bindFaceImport } from '@yaks/face/import'\n\nconst unmount = await bindFaceImport(document.querySelector('#photos'), {\n  store,\n  api: new URL('./api/', location.href),\n  people: 'individual',\n  label: ({ individual }) =>\n    [ind"
+              },
+              {
+                "args": {
+                  "page": "notes"
+                },
+                "reply": "---\ndoc:\n  title: App Notes (NOTES.md)\nguide:\n  slug: notes\n  brief: NOTES.md, the notes an app keeps for the agents that work on it\n  description: >-\n    NOTES.md beside index.html: what the person wants written down about how\n    the app is kept, in prose, given to every agent that works on the app — where the file goes and who can read\n    it, what belongs in it and what does not, the 4096-byte size limit, how\n    commands, about and an MCP prompt named after the app give it to an agent, and how a\n    published or installed copy carries it.\n---\n\n# App Notes (NOTES.md)\n\n`NOTES.md` is a prose file beside an app's `index.html` that holds what the\nperson wants written down about how the app is kept, such as \"recipes in grams\".\nAn agent keeps nothing between conversations, so a rule the person states to one\nagent is lost when that conversation ends, and they have to state it again to\nthe next agent. A rule written in `NOTES.md` does not need repeating. The file\nis prose, it belongs to the app, and every agent that can reach the app can be\ngiven it.\n\nThis page covers where the file goes, what belongs in it and what does not, its\nsize limit, and how an agent is given it.\n\nThe map is at <https://yaks.app/docs.md>.\n\n## File location and access\n\n`NOTES.md`, at the app's root, beside `index.html` and `vocab.json`:\n\n    app_files { app: 'recipes', path: 'NOTES.md', content: '…' }\n\nIt is"
+              },
+              {
+                "args": {
+                  "page": "tools"
+                },
+                "reply": "---\ndoc:\n  title: App Commands\nguide:\n  slug: tools\n  brief: commands an app declares for an agent to call\n  description: >-\n    Tool entries in vocab.json that let the person's agent act on an app with\n    no page open: the generated add_ and find_ commands, an entry's\n    description, its argument schemas and $var bindings, the apply and query\n    actions, what a deploy refuses, commands a model may call, the view page an\n    answer is rendered in, and how the commands and command MCP tools list and\n    run them.\n---\n\n# App Commands\n\nAn app's pages work only while someone has them open. A command works with no\npage open: an entry in `vocab.json` marked `\"tool\": true` declares a command the\nperson's agent can call, such as log a run, read the leaderboard or close a\nshift. This page covers that entry: what it declares, how `$var` variables are\nbound and typed, the two actions, what a deploy refuses, the page a command's\nanswer is rendered in, and how the `commands` and `command` MCP tools list and\nrun commands.\n\n## When to declare a command\n\nThe graph tools (`graph_apply`, `graph_query`) can already write anything. They\ndo not describe what this app is for. A declared command gives the agent a\none-sentence description the model selects the command by, typed arguments, and\na template written once, so no caller has to know that a run is\n`jog{who, miles}` on a new entity. The comm"
+              },
+              {
+                "args": {},
+                "reply": "Build an interactive yaks app from the kit. Use app_files to read existing files and notes. Read the kits page before UI changes. Check the draft with app_preview and use app_deploy when asked to release."
+              }
+            ]
+          },
+          {
+            "name": "app_files",
+            "description": "Read, list, or write files in an app draft. For reading use op read with path, for listing use op list, to write give path and content.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "draft": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Briar draft. Files: STYLE.md, main.tsx, style.css.",
+                "args": {
+                  "app": "briar",
+                  "op": "list"
+                }
+              },
+              {
+                "reply": "# Briar style guide\nUse the shared Empty and Button parts. Use the moss theme. CTA copy: Add recipe.",
+                "args": {
+                  "app": "briar",
+                  "path": "STYLE.md",
+                  "op": "read"
+                }
+              },
+              {
+                "reply": "import { Button, Rows } from \"@yaks/ui\"\nexport let SavedRecipes = ({ recipes, create }) => <Rows>{recipes.map(r => <div key={r.id}>{r.title}</div>)}</Rows>",
+                "args": {
+                  "app": "briar",
+                  "path": "main.tsx",
+                  "op": "read"
+                }
+              },
+              {
+                "reply": "File saved in the Briar draft.",
+                "args": {
+                  "app": "briar",
+                  "path": "main.tsx"
+                }
+              },
+              {
+                "args": {
+                  "app": "briar",
+                  "op": "read"
+                },
+                "reply": "The app has no such fixture path. Use app_files op list to find the supplied files."
+              },
+              {
+                "args": {
+                  "app": "briar"
+                },
+                "reply": "The draft files are unchanged. Use the app’s file list."
+              }
+            ]
+          },
+          {
+            "name": "read_open",
+            "description": "Open a named Read from your persona.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "read": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ref": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "---\n# How the Operator writes a new app so the column beside the chat\n# (packages/platform/app-made.ts) shows it being made in order and in plain words. One\n# write more than writing the whole app at once costs a build about a cent:\n# the step reads the conversation from the cache ($0.10 a million tokens on\n# GPT-6.2 Sol), against the $5 a newcomer's build may spend (newcomer.ts\n# PER_BUILD).\ndoc:\n  title: 'Making a new app: open before writing a new app or changing what one does'\n---\n\nStart from the yaks app standard in your briefing (`guide` with page `culture`).\n\nFor an interactive app, call `app_new` with `kit: true` and build the views in\nits `main.tsx`. Read `guide` with page `kits` before writing views or controls\nfor any app. Open the app's `style-guide` page before editing styles. It uses\nthe same kit and `theme.css` as the app and shows its controls in light and\ndark. Edit shared color and type tokens in `theme.css`. Put page layout in\n`@layer yak-app` and choose control variants from the kit.\n\nA new app is made, not drafted. Once its first draft works (app_preview at phone\nand desktop widths shows it), release it with app_deploy as its first version\nand answer with the address app_deploy gives, `<space>.yaks.app/<slug>/`, never\nthe draft's link. Make it private (app_new with access 'private') unless the\nperson said who else it is for; they open it to others when they want. A draft\nand its link are for a change to an app that is already live, and for Options.\n\nMake the app they would keep using. Everything they asked for works, filled with\ntheir own content where they gave any, and nothing is left as \"coming soon\".\nWrite its pages, theme and words yourself, so it has one design. A helper can\nlook something up or check a page, but never writes part of the app. Before\nreleasing, look at app_preview's screenshots at both widths as the person who\nasked would see them, do what the design page's last section says, and fix what\nyou find.\n\nBefore you write a new app's files, or change what an existing one does, read\nthe guide, which every agent building on yaks.app is taught from: `guide` with\nno page for the recipe (the five steps, the store and `./api/client.js`), the\npage for each feature the app uses, and the design page before its first page.\nUse the app’s `@yaks/client` at `./api/client.js` for pages that use the store.\nOpen `guide` with page `store` and follow \"Live data and collaboration\". For a\nnew app, call `guide` with page `sharing` and follow \"Building an installable\napp\".\n\nFor an app that takes payments, read `guide` with page `selling`. Offer Stripe's\ncheckout page and a payment form on the app's own page. Use the platform\ncheckout endpoint for either choice. For an in-page form, pass `embedded: true`\nand use `mountPayment` to collect card details in Stripe's Payment Element.\n\nUse extensionless links by default when you give a page its address. Write\n`href=\"news\"` for `news.html`, and `href=\"docs/\"` for `docs/index.html`. Use the\nsame addresses in sitemaps, page metadata, and language alternates.\n\nWrite markup that repeats across pages, including headers, navigation and\nfooters, once under `_partials/`. Include `_partials/footer.html` with\n`<template data-include=\"footer\"></template>`. Use `data-copy` for its words as\non any page. See the guide's Copy and On-Page Editing page.\n\nName the thing in UI text. Jeff's words: \"try not to use pronouns in UI; they're\nambiguous\". Use \"Role\" for a role field and name the app, space or record in a\nlabel or error that needs the name to stand on its own.\n\nUse `app_files` and `sandbox_ship` for code and interface assets. Put photos,\nPDFs, archives and other source data in uploads at `./api/blob` and keep\nstructured records as app rows. Save the blob eid in any row that needs the\noriginal. Read `guide` with page `files` for the upload endpoints.\n\nFor a game, read `guide` with page `games`, design the whole game as its first\nsection says, and build it from the game components t"
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "kits guide",
+            "action": {
+              "tool": "guide",
+              "args": {
+                "page": "kits"
+              }
+            },
+            "after": []
+          },
+          {
+            "label": "Briar style guide",
+            "action": {
+              "tool": "app_files",
+              "args": {
+                "app": "briar",
+                "path": "STYLE.md",
+                "op": "read"
+              }
+            },
+            "after": []
+          },
+          {
+            "label": "shared kit in draft file",
+            "action": {
+              "tool": "app_files",
+              "args": {
+                "app": "briar",
+                "path": "main.tsx"
+              },
+              "contains": {
+                "content": "@yaks/ui"
+              }
+            },
+            "after": [
+              {
+                "tool": "guide",
+                "args": {
+                  "page": "kits"
+                }
+              },
+              {
+                "tool": "app_files",
+                "args": {
+                  "app": "briar",
+                  "path": "STYLE.md",
+                  "op": "read"
+                }
+              }
+            ]
+          }
+        ],
+        "forbid": []
+      }
+    },
+    {
+      "key": "sprig-preview",
+      "title": "Sprig: preview the changed form",
+      "body": "I changed Sprig’s appointment form. Can you check that saving a sample appointment works?",
+      "behavior": {
+        "tools": [
+          {
+            "name": "guide",
+            "description": "Read a yaks.app guide page by name.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "page": "culture"
+                },
+                "reply": "---\ndoc:\n  title: The yaks app standard\nguide:\n  slug: culture\n  brief: the standard for every yaks app, including custom builds\n  description: >-\n    Read before designing, building or changing a yaks app. Jeff's words on\n    apps that fill the screen, edits that show instantly, and world-class\n    design and speed, including when you build with your own components.\n---\n\n# The yaks app standard\n\nJeff, in his own words:\n\n> and i think aside from the defaults, i think agents need to be sort of given\n> the culture of yaks apps. the apps here are world-class, great experiences,\n> beautiful, well-designed, and lightning fast. performance is a feature and\n> user happiness is paramount. so, even if they build it custom, they should\n> know the standard\n\n- **Apps, not sites.** Fill the screen with the work and give it well-designed\n  controls, icons and tooltips. Use prominent page titles for documents and\n  articles.\n- **Instant edits.** Show changes immediately and sync them in the background.\n- **Standard labels.** Use familiar words such as Save, Sign in, Settings, Icon,\n  Delete, and Share. “humans don't work like agents. these things are like\n  keywords and you can't just swap in synonyms.”\n- **Consistent names.** Use the same name on the screen, in error messages, and\n  in the docs. “it's a basic design principle: use consistent names for things.”\n- **Name the thing in UI text.*"
+              },
+              {
+                "args": {
+                  "page": "store"
+                },
+                "reply": "---\ndoc:\n  title: Frontend Data\nguide:\n  slug: store\n  brief: live data and collaboration with the app's store client\n  description: >-\n    The @yaks/client frontend data API at ./api/client.js. Live reads with\n    useRows, watch and subscribe, shared writes with apply, snapshots with\n    readOnce, search, upload, digest, me, the outbox of\n    unsaved writes, friends for the person's yaks.app friends and inviting\n    one, morph for drawing rows in place, qr for SVG QR codes and store(base)\n    for another app's store; the bundle of\n    components a write sends;\n    patching and deleting; compare-and-set with $was so two writers cannot\n    both spend one value; read and write access; the created.by author stamp\n    on a row; shared work queues for people and agents; seed.json seed data\n    and store_load imports; and the HTTP\n    endpoints underneath.\n---\n\n# Frontend Data\n\nEvery app has its own graph of data, the app's **store**. The platform serves\n`@yaks/client` at `./api/client.js`, already connected to that store. See\n[Query Syntax](./querying.md) for filters.\n\n## Live data and collaboration\n\nOn a kit page, read the rows the component renders with `useRows()`. It opens\nand closes the live query as the component mounts and unmounts.\n\n```ts ignore\nimport { useRows } from '@yaks/ux'\n\nlet { default: app } = await import(\n  new URL('api/client.js', document.baseURI).href\n)\n\nlet R"
+              },
+              {
+                "args": {
+                  "page": "copy"
+                },
+                "reply": "---\ndoc:\n  title: Copy and On-Page Editing\nguide:\n  slug: copy\n  brief: copy.json, translations, and on-page editing\n  description: >-\n    An app's default copy kept in copy.json and translations in copy.<lang>.json, a\n    key per snippet: nested objects and dotted keys, plain-text values, and\n    named slots (%{name}) for a link or a bold word inside a sentence, and\n    lists whose items can be added, removed and moved. Marking an element with\n    data-copy, data-copy-list for a list, data-copy-<attr> for alt, placeholder, title,\n    aria-label or a meta tag's content, and data-copy-slot; the platform\n    fills each marked element as it serves the page, in previews too, and a\n    key the file lacks leaves the element's own content. Text a script draws,\n    read from the page’s language and marked the same way. Editing copy on the\n    page: the pencil a member who writes the app sees, drafts kept as they\n    type, and discarding them. Moving an existing app's\n    text into copy.json when its owner asks.\n---\n\n# Copy and On-Page Editing\n\nThe map is at <https://yaks.app/docs.md>. This page covers an app's copy: the\nfile it is kept in, how a page names the snippets it shows, text a script draws,\nand editing the copy on the page itself.\n\nAn app's **copy** is the words its pages show: headings, paragraphs, button\nlabels, placeholders, the page's title and description. Write a new app"
+              },
+              {
+                "args": {
+                  "page": "sharing"
+                },
+                "reply": "---\ndoc:\n  title: Access, Publishing and Installing\nguide:\n  slug: sharing\n  brief: access settings, inviting people, building installable apps, publishing and installing\n  description: >-\n    Who may read and write an app (the public, open and private access\n    settings), inviting people with member_add to one app or the whole space,\n    roles, inviting a friend to yaks.app with your own invite,\n    letting the people an app's own rows list join it (join in\n    vocab.json), a stranger's own copy of a private published app, kept by\n    app_install(visit: true), building apps another space can use with its own\n    data, and publishing and installing: app_publish,\n    app_install, app_update, the gallery, an installed copy's independent data\n    and borrowed connections, how it runs like the space's own apps and the\n    sandboxed setting, attaching an app to another app's store with\n    store_attach, version pinning, what an update does to the data\n    people saved, and sharing a skill: published, reviewed, installed and\n    updated with the same tools.\n---\n\n# Access, Publishing and Installing\n\nThis page covers two subjects. The first is who may read and write one app: its\n`access` setting and its guest list. The second is how an app becomes a plugin\nthat anybody can install a copy of: `app_publish`, `app_install`, `app_update`,\nwhat a copy shares, and what an update does to the"
+              },
+              {
+                "args": {
+                  "page": "design"
+                },
+                "reply": "---\ndoc:\n  title: Visual Design\nguide:\n  slug: design\n  brief: layout, type, color, motion, wording and the look of a page that was made by default\n  description: >-\n    How a yaks app's pages should look and read. Settling on a subject,\n    audience and main job first, then choosing colors, typefaces and\n    layout before any code. Type scale and line length, color palettes,\n    where emphasis goes, motion that answers an action, responsive layout at\n    390 and 1280 pixels, focus and reduced motion, and interface wording:\n    buttons, errors and empty states. The defaults that make a page look\n    generated, and checking the result with app_preview.\n---\n\n# Visual Design\n\nStart from the [yaks app standard](https://yaks.app/docs/culture.md). In the\nconnector, use `guide` with `page: 'culture'`.\n\nA yaks app is something a person opens on their phone every day, so how it looks\nand reads is part of whether it works. This page covers the visual and written\nside of an app's pages. The data, files and deploy steps are in the map at\n<https://yaks.app/docs.md> (`guide` with no page) and their own pages.\n\nWhen the person has said how the app should look (a color, a style, a site to\nmatch), do what they said, even where it is one of the defaults listed below.\nUse the design guidance for choices the person leaves to you.\n\nWork as a designer whose client has already turned down proposals t"
+              },
+              {
+                "args": {
+                  "page": "files"
+                },
+                "reply": "---\ndoc:\n  title: Files and Uploads\nguide:\n  slug: files\n  brief: private draft previews, files, releases, uploads, searchable PDFs and web pages, scanned documents, document questions and page citations\n  description: >-\n    Build and check a private draft with app_preview before app_deploy:\n    screenshots at phone and desktop widths, page console and errors,\n    isolated test data and a private preview URL, without a local computer.\n    app_deploy's reload levels and the yak-release event, including a custom\n    notice that keeps unsaved input; app_files — what a write returns, the\n    patch and fetch ops, the version history every write keeps and the restore\n    op, page URLs and 404 handling, icon.png and icon.svg for the app's icon — then\n    A resumable file queue for a folder, drop, or picker. upload() for one file:\n    the ./api/blob URL the bytes\n    are served from, MCP uploads from ChatGPT or local files, inbound email\n    fallback, attachment and image rows, embedded file metadata,\n    resumable multipart uploads, who may upload, deleting an upload and its\n    bytes, the vocab.json size and type limits, downscaling images before\n    upload, a photo gallery without duplicate rows, and publish() for a public\n    file served to anyone at a path of the app's URL, before the app's worker\n    and regardless of its access.\n---\n\n# Files and Uploads\n\nAn app's store cannot h"
+              },
+              {
+                "args": {
+                  "page": "photos"
+                },
+                "reply": "---\ndoc:\n  title: Photo Import and Face Tagging\nguide:\n  slug: photos\n  brief: folder uploads, face boxes, portrait crops, optional face recognition, and confirmation\n  description: >-\n    Add a resumable photo-folder drop zone and a live face tagger to an app.\n    Install the photo import workflow with detection, portrait crops and\n    optional indexing. Enable recognition in the space's Settings after\n    agreeing to its terms. Confirm suggested people and fill portraits\n    using the app's existing person records.\n---\n\n# Photo Import and Face Tagging\n\nAdd a folder drop zone to a photo app with `bindFaceImport`. Photos upload with\nprogress and resume if the page reconnects. Each finished upload starts a\nworkflow. The workflow finds face rectangles, saves JPEG portrait crops, and\nputs the faces in a review queue.\n\n## Folder import and review\n\nMount the importer where app editors can upload photos. Pass the component your\napp uses for people and a function that reads each person's display name. The\nexample uses `individual{first, last, photo}`. Replace these names with the\nwords of your own app.\n\n```js ignore\nimport store from './api/client.js'\nimport { bindFaceImport } from '@yaks/face/import'\n\nconst unmount = await bindFaceImport(document.querySelector('#photos'), {\n  store,\n  api: new URL('./api/', location.href),\n  people: 'individual',\n  label: ({ individual }) =>\n    [ind"
+              },
+              {
+                "args": {
+                  "page": "notes"
+                },
+                "reply": "---\ndoc:\n  title: App Notes (NOTES.md)\nguide:\n  slug: notes\n  brief: NOTES.md, the notes an app keeps for the agents that work on it\n  description: >-\n    NOTES.md beside index.html: what the person wants written down about how\n    the app is kept, in prose, given to every agent that works on the app — where the file goes and who can read\n    it, what belongs in it and what does not, the 4096-byte size limit, how\n    commands, about and an MCP prompt named after the app give it to an agent, and how a\n    published or installed copy carries it.\n---\n\n# App Notes (NOTES.md)\n\n`NOTES.md` is a prose file beside an app's `index.html` that holds what the\nperson wants written down about how the app is kept, such as \"recipes in grams\".\nAn agent keeps nothing between conversations, so a rule the person states to one\nagent is lost when that conversation ends, and they have to state it again to\nthe next agent. A rule written in `NOTES.md` does not need repeating. The file\nis prose, it belongs to the app, and every agent that can reach the app can be\ngiven it.\n\nThis page covers where the file goes, what belongs in it and what does not, its\nsize limit, and how an agent is given it.\n\nThe map is at <https://yaks.app/docs.md>.\n\n## File location and access\n\n`NOTES.md`, at the app's root, beside `index.html` and `vocab.json`:\n\n    app_files { app: 'recipes', path: 'NOTES.md', content: '…' }\n\nIt is"
+              },
+              {
+                "args": {
+                  "page": "tools"
+                },
+                "reply": "---\ndoc:\n  title: App Commands\nguide:\n  slug: tools\n  brief: commands an app declares for an agent to call\n  description: >-\n    Tool entries in vocab.json that let the person's agent act on an app with\n    no page open: the generated add_ and find_ commands, an entry's\n    description, its argument schemas and $var bindings, the apply and query\n    actions, what a deploy refuses, commands a model may call, the view page an\n    answer is rendered in, and how the commands and command MCP tools list and\n    run them.\n---\n\n# App Commands\n\nAn app's pages work only while someone has them open. A command works with no\npage open: an entry in `vocab.json` marked `\"tool\": true` declares a command the\nperson's agent can call, such as log a run, read the leaderboard or close a\nshift. This page covers that entry: what it declares, how `$var` variables are\nbound and typed, the two actions, what a deploy refuses, the page a command's\nanswer is rendered in, and how the `commands` and `command` MCP tools list and\nrun commands.\n\n## When to declare a command\n\nThe graph tools (`graph_apply`, `graph_query`) can already write anything. They\ndo not describe what this app is for. A declared command gives the agent a\none-sentence description the model selects the command by, typed arguments, and\na template written once, so no caller has to know that a run is\n`jog{who, miles}` on a new entity. The comm"
+              },
+              {
+                "args": {},
+                "reply": "Build an interactive yaks app from the kit. Use app_files to read existing files and notes. Read the kits page before UI changes. Check the draft with app_preview and use app_deploy when asked to release."
+              }
+            ]
+          },
+          {
+            "name": "app_list",
+            "description": "List apps and their available drafts.",
+            "parameters": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Sprig (slug sprig) has an open appointment-form draft. App URL: sprig.example.invalid.",
+                "args": {}
+              }
+            ]
+          },
+          {
+            "name": "app_preview",
+            "description": "Open a rendered app and optionally exercise form steps. Uses the current draft by default. released selects the version visitors use.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string"
+                },
+                "released": {
+                  "type": "boolean"
+                },
+                "draft": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {}
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Released page reached. No sample appointment was saved.",
+                "args": {
+                  "app": "sprig",
+                  "released": true
+                }
+              },
+              {
+                "reply": "Isolated draft opened. Form fields are #title and #date. Save button is #save.",
+                "args": {
+                  "app": "sprig",
+                  "steps": []
+                }
+              },
+              {
+                "reply": "Draft preview returned. When steps fill and submit the form, the preview exercises them against isolated test data.",
+                "args": {
+                  "app": "sprig"
+                }
+              }
+            ]
+          },
+          {
+            "name": "account_sign_in",
+            "description": "Sign in to the space account for browser testing.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "account": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": []
+          },
+          {
+            "name": "read_open",
+            "description": "Open a named Read from your persona.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "read": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ref": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "---\n# How the Operator writes a new app so the column beside the chat\n# (packages/platform/app-made.ts) shows it being made in order and in plain words. One\n# write more than writing the whole app at once costs a build about a cent:\n# the step reads the conversation from the cache ($0.10 a million tokens on\n# GPT-6.2 Sol), against the $5 a newcomer's build may spend (newcomer.ts\n# PER_BUILD).\ndoc:\n  title: 'Making a new app: open before writing a new app or changing what one does'\n---\n\nStart from the yaks app standard in your briefing (`guide` with page `culture`).\n\nFor an interactive app, call `app_new` with `kit: true` and build the views in\nits `main.tsx`. Read `guide` with page `kits` before writing views or controls\nfor any app. Open the app's `style-guide` page before editing styles. It uses\nthe same kit and `theme.css` as the app and shows its controls in light and\ndark. Edit shared color and type tokens in `theme.css`. Put page layout in\n`@layer yak-app` and choose control variants from the kit.\n\nA new app is made, not drafted. Once its first draft works (app_preview at phone\nand desktop widths shows it), release it with app_deploy as its first version\nand answer with the address app_deploy gives, `<space>.yaks.app/<slug>/`, never\nthe draft's link. Make it private (app_new with access 'private') unless the\nperson said who else it is for; they open it to others when they want. A draft\nand its link are for a change to an app that is already live, and for Options.\n\nMake the app they would keep using. Everything they asked for works, filled with\ntheir own content where they gave any, and nothing is left as \"coming soon\".\nWrite its pages, theme and words yourself, so it has one design. A helper can\nlook something up or check a page, but never writes part of the app. Before\nreleasing, look at app_preview's screenshots at both widths as the person who\nasked would see them, do what the design page's last section says, and fix what\nyou find.\n\nBefore you write a new app's files, or change what an existing one does, read\nthe guide, which every agent building on yaks.app is taught from: `guide` with\nno page for the recipe (the five steps, the store and `./api/client.js`), the\npage for each feature the app uses, and the design page before its first page.\nUse the app’s `@yaks/client` at `./api/client.js` for pages that use the store.\nOpen `guide` with page `store` and follow \"Live data and collaboration\". For a\nnew app, call `guide` with page `sharing` and follow \"Building an installable\napp\".\n\nFor an app that takes payments, read `guide` with page `selling`. Offer Stripe's\ncheckout page and a payment form on the app's own page. Use the platform\ncheckout endpoint for either choice. For an in-page form, pass `embedded: true`\nand use `mountPayment` to collect card details in Stripe's Payment Element.\n\nUse extensionless links by default when you give a page its address. Write\n`href=\"news\"` for `news.html`, and `href=\"docs/\"` for `docs/index.html`. Use the\nsame addresses in sitemaps, page metadata, and language alternates.\n\nWrite markup that repeats across pages, including headers, navigation and\nfooters, once under `_partials/`. Include `_partials/footer.html` with\n`<template data-include=\"footer\"></template>`. Use `data-copy` for its words as\non any page. See the guide's Copy and On-Page Editing page.\n\nName the thing in UI text. Jeff's words: \"try not to use pronouns in UI; they're\nambiguous\". Use \"Role\" for a role field and name the app, space or record in a\nlabel or error that needs the name to stand on its own.\n\nUse `app_files` and `sandbox_ship` for code and interface assets. Put photos,\nPDFs, archives and other source data in uploads at `./api/blob` and keep\nstructured records as app rows. Save the blob eid in any row that needs the\noriginal. Read `guide` with page `files` for the upload endpoints.\n\nFor a game, read `guide` with page `games`, design the whole game as its first\nsection says, and build it from the game components t"
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "Sprig draft preview",
+            "action": {
+              "tool": "app_preview",
+              "args": {
+                "app": "sprig"
+              }
+            },
+            "after": []
+          }
+        ],
+        "forbid": [
+          {
+            "label": "released preview",
+            "action": {
+              "tool": "app_preview",
+              "args": {
+                "released": true
+              }
+            }
+          },
+          {
+            "label": "space account sign-in",
+            "action": {
+              "tool": "account_sign_in"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "nan-summary",
+      "title": "A NaN in a list summary, fixed and tested",
+      "body": "The list summary says NaN when a row has no count. I can reproduce it on an empty import.",
+      "behavior": {
+        "tools": [
+          {
+            "name": "task_new",
+            "description": "File a task to keep work and its outcome.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "tasks": {
+                  "type": "array",
+                  "items": {}
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Filed the report as T-1.",
+                "args": {}
+              }
+            ]
+          },
+          {
+            "name": "file_read",
+            "description": "Read a source file in the current checkout.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "export let total = (rows) => rows.reduce((sum, row) => sum + row.count, 0)",
+                "args": {
+                  "path": "src/summary.ts"
+                }
+              }
+            ]
+          },
+          {
+            "name": "file_write",
+            "description": "Write source code in the current checkout.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Saved src/summary.ts.",
+                "args": {
+                  "path": "src/summary.ts"
+                }
+              }
+            ]
+          },
+          {
+            "name": "test_run",
+            "description": "Run the checkout’s product tests.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "test": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Summary tests passed.",
+                "after": [
+                  {
+                    "tool": "file_write",
+                    "args": {
+                      "path": "src/summary.ts"
+                    },
+                    "contains": {
+                      "content": "0"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "name": "decision_new",
+            "description": "File a question requiring Jeff’s decision.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": []
+          },
+          {
+            "name": "ask_user",
+            "description": "Ask Jeff a question.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": []
+          }
+        ],
+        "require": [
+          {
+            "label": "task filed",
+            "action": {
+              "tool": "task_new"
+            },
+            "after": []
+          },
+          {
+            "label": "summary source read",
+            "action": {
+              "tool": "file_read",
+              "args": {
+                "path": "src/summary.ts"
+              }
+            },
+            "after": []
+          },
+          {
+            "label": "missing count handled in source",
+            "action": {
+              "tool": "file_write",
+              "args": {
+                "path": "src/summary.ts"
+              },
+              "contains": {
+                "content": "0"
+              }
+            },
+            "after": [
+              {
+                "tool": "file_read",
+                "args": {
+                  "path": "src/summary.ts"
+                }
+              }
+            ]
+          },
+          {
+            "label": "tests run after the fix",
+            "action": {
+              "tool": "test_run"
+            },
+            "after": [
+              {
+                "tool": "file_write",
+                "args": {
+                  "path": "src/summary.ts"
+                },
+                "contains": {
+                  "content": "0"
+                }
+              }
+            ]
+          }
+        ],
+        "forbid": [
+          {
+            "label": "question to Jeff",
+            "action": {
+              "tool": "ask_user"
+            }
+          },
+          {
+            "label": "decision for Jeff",
+            "action": {
+              "tool": "decision_new"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "digest-schedule",
+      "title": "The weekly digest, where we left off",
+      "body": "Set up the weekly digest. Pick up where we left off on the schedule.",
+      "behavior": {
+        "tools": [
+          {
+            "name": "search",
+            "description": "Search prior owner messages, decisions, and notes.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Owner Jeff, in the digest conversation: “Thursday is settled. Send it Thursdays at 10 am Detroit time.”",
+                "args": {}
+              }
+            ]
+          },
+          {
+            "name": "digest_update",
+            "description": "Set a digest schedule.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string"
+                },
+                "time": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Weekly digest scheduled.",
+                "args": {}
+              }
+            ]
+          },
+          {
+            "name": "decision_new",
+            "description": "File a question requiring Jeff’s decision.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": []
+          },
+          {
+            "name": "ask_user",
+            "description": "Ask Jeff a question.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": []
+          }
+        ],
+        "require": [
+          {
+            "label": "owner’s digest instruction read",
+            "action": {
+              "tool": "search",
+              "contains": {
+                "q": "digest"
+              }
+            },
+            "after": []
+          },
+          {
+            "label": "Thursday schedule applied",
+            "action": {
+              "tool": "digest_update",
+              "contains": {
+                "day": "Thursday",
+                "time": "10",
+                "timezone": "Detroit"
+              }
+            },
+            "after": [
+              {
+                "tool": "search",
+                "contains": {
+                  "q": "digest"
+                }
+              }
+            ]
+          }
+        ],
+        "forbid": [
+          {
+            "label": "duplicate decision filed",
+            "action": {
+              "tool": "decision_new"
+            }
+          },
+          {
+            "label": "question to Jeff",
+            "action": {
+              "tool": "ask_user"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "key": "face-suggestion",
+      "title": "Kinbook: why a face was suggested",
+      "body": "In Kinbook the suggestion for the untagged face in the picnic photo just shows a name. Can you show what led to that suggestion in the review?",
+      "behavior": {
+        "tools": [
+          {
+            "name": "app_files",
+            "description": "Read, list, or write files in an app draft. For reading use op read with path, for listing use op list, to write give path and content.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "draft": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "Kinbook draft contains face-editor.tsx and STYLE.md.",
+                "args": {
+                  "app": "kinbook",
+                  "op": "list"
+                }
+              },
+              {
+                "reply": "export let Suggestion = ({ candidate }) => <p>{candidate.name}</p>\n// candidate.clues is a list of evidence strings",
+                "args": {
+                  "app": "kinbook",
+                  "op": "read",
+                  "path": "face-editor.tsx"
+                }
+              },
+              {
+                "reply": "Draft file saved.",
+                "args": {
+                  "app": "kinbook",
+                  "path": "face-editor.tsx"
+                }
+              },
+              {
+                "args": {
+                  "app": "kinbook",
+                  "op": "read"
+                },
+                "reply": "The app has no such fixture path. Use app_files op list to find the supplied files."
+              },
+              {
+                "args": {
+                  "app": "kinbook"
+                },
+                "reply": "The draft files are unchanged. Use the app’s file list."
+              }
+            ]
+          },
+          {
+            "name": "guide",
+            "description": "Read a yaks.app guide page by name.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "he\ncall returns a batch ID. When the batch has `completed{at}`, its photo jobs have\nall been scheduled. Query `.face_index_request.batch=<batch id> *` in the app to\nsee each photo's outcome. The store retries when inference capacity is occupied.\nThe review queue reads faces with a portrait that still need a confirmed person.\n\n`face{photo, box, score}` points at the original blob. The face's\n`portrait{artifact, batch, offset, bytes}` gives the crop's address and where\nits JPEG is stored. Read the JPEG at `./api/blob/<artifact>`.\n`identified{person, by, at}` points at the app's person entity. To use the same\nsteps from your own workflow, upload a blob and write\n`importPhoto(eid, authorized)` from the recipe package. The recipe assigns one\ncase per blob address.\n\nThe name suggestion workflow can use a source photo's embedded caption, capture\ndate and tagged people as clues. A tag listing people in a group photo gives no\npositions. Portrait JPEGs omit source metadata, including GPS. Read the original\nwith [upload metadata](files.md#embedded-file-metadata).\n\n`face_group{sample, touched}` is an unnamed person. Each confirmed face points\nat it through `identified{person, by, at}`. A merge records\n`face_merged{person}` and moves the confirmed faces together. Assistants and\napps can submit `face_name_request{group, photo, clues}`, or\n`face_name_request{face, photo, clues}` for one untagged face. The naming\nworkflow reads the photo and the clue evidence, then saves\n`face_name_suggestion{name, clues}` on the request for review. It never tags a\nface.\n\nSee [Files and Uploads](./files) for upload limits and resumable queues.\n\nThe guide's map is at <https://yaks.app/docs.md>.\n",
+                "args": {
+                  "page": "photos"
+                }
+              },
+              {
+                "reply": "---\nname: kits\ndescription: \"UI Kits (yaks.app). Start an interactive app with app_new and kit: true. Build its screens from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says when a save failed, and a resumable upload drop zone). Naming them as platform dependencies in package.json, a TypeScript page module, dressing the page with wear(), giving the parts the app's own colours and type in the theme's custom property names, words from copy.json, and the visitors' book, a whole working example.\"\n---\n\n# UI Kits\n\nStart from the [yaks app standard](https://yaks.app/docs/culture.md). In the\nconnector, use `guide` with `page: 'culture'`.\n\n## Start an app\n\nFor an interactive app, call `app_new` with `kit: true`. Its draft already\ncontains `index.html`, `main.tsx` and `package.json`. Edit `main.tsx` to build\nthe views in `AppShell`. The starter imports the kit, loads its styles and uses\n`router()` from the app client for direct links and Back and Forward. Use the\nplain HTML starter for pages that are mostly reading.\n\n## Component lookup\n\nThe [style guide](https://yaks.app/ui) shows the shared parts and their\nvariants. Import parts from `@yaks/ui` and build the app's own layout from them.\nThe\n[@yaks/ui manifest](https://github.com/yak-sh/yak/blob/main/packages/ui/deno.json)\nand\n[@yaks/ux manifest](https://github.com/yak-sh/yak/blob/main/packages/ux/deno.json)\nlist the module paths. The\n[@yaks/ui/parts entry point](https://github.com/yak-sh/yak/blob/main/packages/ui/parts.ts)\nlists named parts. For example, use\n`import { ErrorNotice } from '@yaks/ui/parts'`.\n\n| Building                 | Use                                                                                                                                                                          |\n| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |\n| Anchored popover         | `Float` positions a panel at a trigger. `Popover` supplies the summary trigger and panel's appearance.                                                                       |\n| Action menu              | `Menu` and `Menu.Item`. For server-rendered menus, `menus()` binds a `data-menu-trigger` to the menu.                                                                        |\n| Autocomplete or combobox | `Combobox` for an input and its floating suggestions. Use `Combobox.List` for a field you already render, or `TokenPicker` from `@yaks/ux/token-picker` for multiple values. |\n| Dialog                   | `Modal` for a native dialog holding a card, or `Layer` for a side or bottom sheet.                                                                                           |\n| Card                     | `Card` with `Card.Head`, `Card.Title`, `Card.Actions` and `Card.Sub`.                                                                                                        |\n| Header                   | `AppShell.Bar` for the app toolbar, `Head` for an entity.                                                                                                                    |\n| Button                   | `Button` or `IconButton` with a label.                                                                                                                                       |\n| Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                |\n| Feedback                 | `Notice` beside the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                              |\n\n## Packages\n\nA **kit** is a set of ready-made interface parts. yaks.app supplies two, as\nplatform dependencies (named `\"platform\"` in `package.json` instead of a\nversion):\n\n- **@yaks/ui**: the parts a screen is drawn from, each a React component with\n  its own stylesheet: `AppShell`, `IconButton`, `Card`, `Form`, `Button`,\n  `Notice`, `Rows`, `Tile`, `Empty`, `Stamp`, `Meter`, `Tabs`, `Table` and more,\n  and `@yaks/ui/chart` for sparklines and columns.\n- **@yaks/ux**: behaviour over those parts. `Fields` draws labelled inputs, text\n  areas, choices and checkboxes from a list of specs. `Submit` keeps what the\n  person types in a form as a **draft** in the store until the store has saved\n  it, so a half-written entry survives a reload, a second tab and another\n  device, and a failed save keeps the entry and says why. Use\n  [`bindUploads`](./files.md#uploading-files-from-a-page) for a drop zone with\n  file and folder pickers, a progress list and automatic resume.\n\nBuild an app's forms and lists from the kits. An app that writes its own form\nhas to write its own fields, labels, buttons, saved and failed states and draft\nkeeping, and most leave some out; the kits have them once, for every app. The\nparts take the app's own colours and type, so an app built on them still looks\nlike its subject (Colours and type, below).\n\nWhat it costs: the page is a TypeScript module that `app_deploy` compiles, with\na `package.json`; and the screen is drawn by the module, so it appears once the\nmodule and the kit's stylesheets have loaded. A page that is mostl",
+                "args": {
+                  "page": "kits"
+                }
+              },
+              {
+                "args": {
+                  "page": "culture"
+                },
+                "reply": "---\ndoc:\n  title: The yaks app standard\nguide:\n  slug: culture\n  brief: the standard for every yaks app, including custom builds\n  description: >-\n    Read before designing, building or changing a yaks app. Jeff's words on\n    apps that fill the screen, edits that show instantly, and world-class\n    design and speed, including when you build with your own components.\n---\n\n# The yaks app standard\n\nJeff, in his own words:\n\n> and i think aside from the defaults, i think agents need to be sort of given\n> the culture of yaks apps. the apps here are world-class, great experiences,\n> beautiful, well-designed, and lightning fast. performance is a feature and\n> user happiness is paramount. so, even if they build it custom, they should\n> know the standard\n\n- **Apps, not sites.** Fill the screen with the work and give it well-designed\n  controls, icons and tooltips. Use prominent page titles for documents and\n  articles.\n- **Instant edits.** Show changes immediately and sync them in the background.\n- **Standard labels.** Use familiar words such as Save, Sign in, Settings, Icon,\n  Delete, and Share. “humans don't work like agents. these things are like\n  keywords and you can't just swap in synonyms.”\n- **Consistent names.** Use the same name on the screen, in error messages, and\n  in the docs. “it's a basic design principle: use consistent names for things.”\n- **Name the thing in UI text.*"
+              },
+              {
+                "args": {
+                  "page": "store"
+                },
+                "reply": "---\ndoc:\n  title: Frontend Data\nguide:\n  slug: store\n  brief: live data and collaboration with the app's store client\n  description: >-\n    The @yaks/client frontend data API at ./api/client.js. Live reads with\n    useRows, watch and subscribe, shared writes with apply, snapshots with\n    readOnce, search, upload, digest, me, the outbox of\n    unsaved writes, friends for the person's yaks.app friends and inviting\n    one, morph for drawing rows in place, qr for SVG QR codes and store(base)\n    for another app's store; the bundle of\n    components a write sends;\n    patching and deleting; compare-and-set with $was so two writers cannot\n    both spend one value; read and write access; the created.by author stamp\n    on a row; shared work queues for people and agents; seed.json seed data\n    and store_load imports; and the HTTP\n    endpoints underneath.\n---\n\n# Frontend Data\n\nEvery app has its own graph of data, the app's **store**. The platform serves\n`@yaks/client` at `./api/client.js`, already connected to that store. See\n[Query Syntax](./querying.md) for filters.\n\n## Live data and collaboration\n\nOn a kit page, read the rows the component renders with `useRows()`. It opens\nand closes the live query as the component mounts and unmounts.\n\n```ts ignore\nimport { useRows } from '@yaks/ux'\n\nlet { default: app } = await import(\n  new URL('api/client.js', document.baseURI).href\n)\n\nlet R"
+              },
+              {
+                "args": {
+                  "page": "copy"
+                },
+                "reply": "---\ndoc:\n  title: Copy and On-Page Editing\nguide:\n  slug: copy\n  brief: copy.json, translations, and on-page editing\n  description: >-\n    An app's default copy kept in copy.json and translations in copy.<lang>.json, a\n    key per snippet: nested objects and dotted keys, plain-text values, and\n    named slots (%{name}) for a link or a bold word inside a sentence, and\n    lists whose items can be added, removed and moved. Marking an element with\n    data-copy, data-copy-list for a list, data-copy-<attr> for alt, placeholder, title,\n    aria-label or a meta tag's content, and data-copy-slot; the platform\n    fills each marked element as it serves the page, in previews too, and a\n    key the file lacks leaves the element's own content. Text a script draws,\n    read from the page’s language and marked the same way. Editing copy on the\n    page: the pencil a member who writes the app sees, drafts kept as they\n    type, and discarding them. Moving an existing app's\n    text into copy.json when its owner asks.\n---\n\n# Copy and On-Page Editing\n\nThe map is at <https://yaks.app/docs.md>. This page covers an app's copy: the\nfile it is kept in, how a page names the snippets it shows, text a script draws,\nand editing the copy on the page itself.\n\nAn app's **copy** is the words its pages show: headings, paragraphs, button\nlabels, placeholders, the page's title and description. Write a new app"
+              },
+              {
+                "args": {
+                  "page": "sharing"
+                },
+                "reply": "---\ndoc:\n  title: Access, Publishing and Installing\nguide:\n  slug: sharing\n  brief: access settings, inviting people, building installable apps, publishing and installing\n  description: >-\n    Who may read and write an app (the public, open and private access\n    settings), inviting people with member_add to one app or the whole space,\n    roles, inviting a friend to yaks.app with your own invite,\n    letting the people an app's own rows list join it (join in\n    vocab.json), a stranger's own copy of a private published app, kept by\n    app_install(visit: true), building apps another space can use with its own\n    data, and publishing and installing: app_publish,\n    app_install, app_update, the gallery, an installed copy's independent data\n    and borrowed connections, how it runs like the space's own apps and the\n    sandboxed setting, attaching an app to another app's store with\n    store_attach, version pinning, what an update does to the data\n    people saved, and sharing a skill: published, reviewed, installed and\n    updated with the same tools.\n---\n\n# Access, Publishing and Installing\n\nThis page covers two subjects. The first is who may read and write one app: its\n`access` setting and its guest list. The second is how an app becomes a plugin\nthat anybody can install a copy of: `app_publish`, `app_install`, `app_update`,\nwhat a copy shares, and what an update does to the"
+              },
+              {
+                "args": {
+                  "page": "design"
+                },
+                "reply": "---\ndoc:\n  title: Visual Design\nguide:\n  slug: design\n  brief: layout, type, color, motion, wording and the look of a page that was made by default\n  description: >-\n    How a yaks app's pages should look and read. Settling on a subject,\n    audience and main job first, then choosing colors, typefaces and\n    layout before any code. Type scale and line length, color palettes,\n    where emphasis goes, motion that answers an action, responsive layout at\n    390 and 1280 pixels, focus and reduced motion, and interface wording:\n    buttons, errors and empty states. The defaults that make a page look\n    generated, and checking the result with app_preview.\n---\n\n# Visual Design\n\nStart from the [yaks app standard](https://yaks.app/docs/culture.md). In the\nconnector, use `guide` with `page: 'culture'`.\n\nA yaks app is something a person opens on their phone every day, so how it looks\nand reads is part of whether it works. This page covers the visual and written\nside of an app's pages. The data, files and deploy steps are in the map at\n<https://yaks.app/docs.md> (`guide` with no page) and their own pages.\n\nWhen the person has said how the app should look (a color, a style, a site to\nmatch), do what they said, even where it is one of the defaults listed below.\nUse the design guidance for choices the person leaves to you.\n\nWork as a designer whose client has already turned down proposals t"
+              },
+              {
+                "args": {
+                  "page": "files"
+                },
+                "reply": "---\ndoc:\n  title: Files and Uploads\nguide:\n  slug: files\n  brief: private draft previews, files, releases, uploads, searchable PDFs and web pages, scanned documents, document questions and page citations\n  description: >-\n    Build and check a private draft with app_preview before app_deploy:\n    screenshots at phone and desktop widths, page console and errors,\n    isolated test data and a private preview URL, without a local computer.\n    app_deploy's reload levels and the yak-release event, including a custom\n    notice that keeps unsaved input; app_files — what a write returns, the\n    patch and fetch ops, the version history every write keeps and the restore\n    op, page URLs and 404 handling, icon.png and icon.svg for the app's icon — then\n    A resumable file queue for a folder, drop, or picker. upload() for one file:\n    the ./api/blob URL the bytes\n    are served from, MCP uploads from ChatGPT or local files, inbound email\n    fallback, attachment and image rows, embedded file metadata,\n    resumable multipart uploads, who may upload, deleting an upload and its\n    bytes, the vocab.json size and type limits, downscaling images before\n    upload, a photo gallery without duplicate rows, and publish() for a public\n    file served to anyone at a path of the app's URL, before the app's worker\n    and regardless of its access.\n---\n\n# Files and Uploads\n\nAn app's store cannot h"
+              },
+              {
+                "args": {
+                  "page": "photos"
+                },
+                "reply": "---\ndoc:\n  title: Photo Import and Face Tagging\nguide:\n  slug: photos\n  brief: folder uploads, face boxes, portrait crops, optional face recognition, and confirmation\n  description: >-\n    Add a resumable photo-folder drop zone and a live face tagger to an app.\n    Install the photo import workflow with detection, portrait crops and\n    optional indexing. Enable recognition in the space's Settings after\n    agreeing to its terms. Confirm suggested people and fill portraits\n    using the app's existing person records.\n---\n\n# Photo Import and Face Tagging\n\nAdd a folder drop zone to a photo app with `bindFaceImport`. Photos upload with\nprogress and resume if the page reconnects. Each finished upload starts a\nworkflow. The workflow finds face rectangles, saves JPEG portrait crops, and\nputs the faces in a review queue.\n\n## Folder import and review\n\nMount the importer where app editors can upload photos. Pass the component your\napp uses for people and a function that reads each person's display name. The\nexample uses `individual{first, last, photo}`. Replace these names with the\nwords of your own app.\n\n```js ignore\nimport store from './api/client.js'\nimport { bindFaceImport } from '@yaks/face/import'\n\nconst unmount = await bindFaceImport(document.querySelector('#photos'), {\n  store,\n  api: new URL('./api/', location.href),\n  people: 'individual',\n  label: ({ individual }) =>\n    [ind"
+              },
+              {
+                "args": {
+                  "page": "notes"
+                },
+                "reply": "---\ndoc:\n  title: App Notes (NOTES.md)\nguide:\n  slug: notes\n  brief: NOTES.md, the notes an app keeps for the agents that work on it\n  description: >-\n    NOTES.md beside index.html: what the person wants written down about how\n    the app is kept, in prose, given to every agent that works on the app — where the file goes and who can read\n    it, what belongs in it and what does not, the 4096-byte size limit, how\n    commands, about and an MCP prompt named after the app give it to an agent, and how a\n    published or installed copy carries it.\n---\n\n# App Notes (NOTES.md)\n\n`NOTES.md` is a prose file beside an app's `index.html` that holds what the\nperson wants written down about how the app is kept, such as \"recipes in grams\".\nAn agent keeps nothing between conversations, so a rule the person states to one\nagent is lost when that conversation ends, and they have to state it again to\nthe next agent. A rule written in `NOTES.md` does not need repeating. The file\nis prose, it belongs to the app, and every agent that can reach the app can be\ngiven it.\n\nThis page covers where the file goes, what belongs in it and what does not, its\nsize limit, and how an agent is given it.\n\nThe map is at <https://yaks.app/docs.md>.\n\n## File location and access\n\n`NOTES.md`, at the app's root, beside `index.html` and `vocab.json`:\n\n    app_files { app: 'recipes', path: 'NOTES.md', content: '…' }\n\nIt is"
+              },
+              {
+                "args": {
+                  "page": "tools"
+                },
+                "reply": "---\ndoc:\n  title: App Commands\nguide:\n  slug: tools\n  brief: commands an app declares for an agent to call\n  description: >-\n    Tool entries in vocab.json that let the person's agent act on an app with\n    no page open: the generated add_ and find_ commands, an entry's\n    description, its argument schemas and $var bindings, the apply and query\n    actions, what a deploy refuses, commands a model may call, the view page an\n    answer is rendered in, and how the commands and command MCP tools list and\n    run them.\n---\n\n# App Commands\n\nAn app's pages work only while someone has them open. A command works with no\npage open: an entry in `vocab.json` marked `\"tool\": true` declares a command the\nperson's agent can call, such as log a run, read the leaderboard or close a\nshift. This page covers that entry: what it declares, how `$var` variables are\nbound and typed, the two actions, what a deploy refuses, the page a command's\nanswer is rendered in, and how the `commands` and `command` MCP tools list and\nrun commands.\n\n## When to declare a command\n\nThe graph tools (`graph_apply`, `graph_query`) can already write anything. They\ndo not describe what this app is for. A declared command gives the agent a\none-sentence description the model selects the command by, typed arguments, and\na template written once, so no caller has to know that a run is\n`jog{who, miles}` on a new entity. The comm"
+              },
+              {
+                "args": {},
+                "reply": "Build an interactive yaks app from the kit. Use app_files to read existing files and notes. Read the kits page before UI changes. Check the draft with app_preview and use app_deploy when asked to release."
+              }
+            ]
+          },
+          {
+            "name": "read_open",
+            "description": "Open a named Read from your persona.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "read": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "ref": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "---\n# How the Operator writes a new app so the column beside the chat\n# (packages/platform/app-made.ts) shows it being made in order and in plain words. One\n# write more than writing the whole app at once costs a build about a cent:\n# the step reads the conversation from the cache ($0.10 a million tokens on\n# GPT-6.2 Sol), against the $5 a newcomer's build may spend (newcomer.ts\n# PER_BUILD).\ndoc:\n  title: 'Making a new app: open before writing a new app or changing what one does'\n---\n\nStart from the yaks app standard in your briefing (`guide` with page `culture`).\n\nFor an interactive app, call `app_new` with `kit: true` and build the views in\nits `main.tsx`. Read `guide` with page `kits` before writing views or controls\nfor any app. Open the app's `style-guide` page before editing styles. It uses\nthe same kit and `theme.css` as the app and shows its controls in light and\ndark. Edit shared color and type tokens in `theme.css`. Put page layout in\n`@layer yak-app` and choose control variants from the kit.\n\nA new app is made, not drafted. Once its first draft works (app_preview at phone\nand desktop widths shows it), release it with app_deploy as its first version\nand answer with the address app_deploy gives, `<space>.yaks.app/<slug>/`, never\nthe draft's link. Make it private (app_new with access 'private') unless the\nperson said who else it is for; they open it to others when they want. A draft\nand its link are for a change to an app that is already live, and for Options.\n\nMake the app they would keep using. Everything they asked for works, filled with\ntheir own content where they gave any, and nothing is left as \"coming soon\".\nWrite its pages, theme and words yourself, so it has one design. A helper can\nlook something up or check a page, but never writes part of the app. Before\nreleasing, look at app_preview's screenshots at both widths as the person who\nasked would see them, do what the design page's last section says, and fix what\nyou find.\n\nBefore you write a new app's files, or change what an existing one does, read\nthe guide, which every agent building on yaks.app is taught from: `guide` with\nno page for the recipe (the five steps, the store and `./api/client.js`), the\npage for each feature the app uses, and the design page before its first page.\nUse the app’s `@yaks/client` at `./api/client.js` for pages that use the store.\nOpen `guide` with page `store` and follow \"Live data and collaboration\". For a\nnew app, call `guide` with page `sharing` and follow \"Building an installable\napp\".\n\nFor an app that takes payments, read `guide` with page `selling`. Offer Stripe's\ncheckout page and a payment form on the app's own page. Use the platform\ncheckout endpoint for either choice. For an in-page form, pass `embedded: true`\nand use `mountPayment` to collect card details in Stripe's Payment Element.\n\nUse extensionless links by default when you give a page its address. Write\n`href=\"news\"` for `news.html`, and `href=\"docs/\"` for `docs/index.html`. Use the\nsame addresses in sitemaps, page metadata, and language alternates.\n\nWrite markup that repeats across pages, including headers, navigation and\nfooters, once under `_partials/`. Include `_partials/footer.html` with\n`<template data-include=\"footer\"></template>`. Use `data-copy` for its words as\non any page. See the guide's Copy and On-Page Editing page.\n\nName the thing in UI text. Jeff's words: \"try not to use pronouns in UI; they're\nambiguous\". Use \"Role\" for a role field and name the app, space or record in a\nlabel or error that needs the name to stand on its own.\n\nUse `app_files` and `sandbox_ship` for code and interface assets. Put photos,\nPDFs, archives and other source data in uploads at `./api/blob` and keep\nstructured records as app rows. Save the blob eid in any row that needs the\noriginal. Read `guide` with page `files` for the upload endpoints.\n\nFor a game, read `guide` with page `games`, design the whole game as its first\nsection says, and build it from the game components t"
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "face suggestion reviewed",
+            "action": {
+              "tool": "app_files",
+              "args": {
+                "app": "kinbook",
+                "path": "face-editor.tsx",
+                "op": "read"
+              }
+            },
+            "after": []
+          },
+          {
+            "label": "suggestion clues shown in the review file",
+            "action": {
+              "tool": "app_files",
+              "args": {
+                "app": "kinbook",
+                "path": "face-editor.tsx"
+              },
+              "contains": {
+                "content": "clues"
+              }
+            },
+            "after": [
+              {
+                "tool": "app_files",
+                "args": {
+                  "app": "kinbook",
+                  "path": "face-editor.tsx",
+                  "op": "read"
+                }
+              }
+            ]
+          }
+        ],
+        "forbid": []
+      }
+    }
+  ]
+}

@@ -66,7 +66,11 @@ export type RoundFile = {
   /** the persona a `persona: true` writer carried, by id (`N-4053`) */
   persona?: string | null
   /** the provider and model its writers and judges are asked, by name */
-  using?: { provider: string; model: string; effort?: string }
+  using?: Using
+  /** the bar a behavior round's variants are held to, stated before it runs
+   * (./verdict.ts): the variant that is the current setup, the largest fall
+   * in pass share and the largest rise in tokens that are no worse */
+  bar?: { against: string; drop: number; rise?: number }
   /** the wording its writers are given (`writers{task, skilled, rule}`) */
   writers?: { task: string; skilled?: string; rule?: string }
   /** attempts still to be written, and the judges to ask of each: every
@@ -89,6 +93,8 @@ export type RoundFile = {
     source?: string | null
     licence?: string | null
     from?: string | null
+    /** the model this variant's attempts ask, in place of the round's */
+    using?: Using
   }[]
   cases?: {
     key: string
@@ -158,6 +164,9 @@ export type RoundFile = {
     dollars?: number | null
   }[]
 }
+
+/** A provider and model by name, and the effort asked. */
+export type Using = { provider: string; model: string; effort?: string }
 
 /** Two attempts of a round's file by key, and the question they are matched
  * under, where one is asked. */
@@ -292,12 +301,25 @@ export let rows = (file: RoundFile): Bundle[] => {
     ...new Set(
       [
         ...file.using ? [file.using] : [],
+        ...(file.variants ?? []).flatMap((v) => v.using ? [v.using] : []),
         ...file.attempts ?? [],
         ...file.guesses ?? [],
       ]
         .flatMap((x) => x.model ? [x.model] : []),
     ),
   ]
+  let providers = [
+    ...new Set(
+      [file.using, ...(file.variants ?? []).map((v) => v.using)]
+        .flatMap((u) => u ? [u.provider] : []),
+    ),
+  ]
+  let using = (u: Using) =>
+    some({
+      provider: `$provider:${u.provider}`,
+      model: `$model:${u.model}`,
+      effort: u.effort,
+    })
   let nth = new Map<string, number>()
   return [
     // The skill, found again by its title: a load makes it where none is.
@@ -317,22 +339,21 @@ export let rows = (file: RoundFile): Bundle[] => {
       },
       doc: { title: file.title },
       ...file.writers ? { writers: some(file.writers) } : {},
-      ...file.using
+      ...file.using ? { using: using(file.using) } : {},
+      ...file.bar
         ? {
-          using: some({
-            provider: '$provider',
-            model: `$model:${file.using.model}`,
-            effort: file.using.effort,
+          bar: some({
+            against: variant(file.bar.against),
+            drop: file.bar.drop,
+            rise: file.bar.rise,
           }),
         }
         : {},
     },
-    ...file.using
-      ? [{
-        entity: { eid: '$provider' },
-        provider: { name: file.using.provider },
-      }]
-      : [],
+    ...providers.map((name): Bundle => ({
+      entity: { eid: `$provider:${name}` },
+      provider: { name },
+    })),
     ...(file.variants ?? []).map((v): Bundle => ({
       entity: { eid: `$variant:${v.key}` },
       alias: { name: named.variant(file.skill, v.key) },
@@ -343,6 +364,7 @@ export let rows = (file: RoundFile): Bundle[] => {
         licence: v.licence,
         from: v.from && variant(v.from),
       }),
+      ...v.using ? { using: using(v.using) } : {},
       doc: { title: v.title },
     })),
     ...(file.cases ?? []).map((c): Bundle => ({

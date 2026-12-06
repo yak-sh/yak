@@ -19,6 +19,7 @@ import { actorOf, signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
 import { said } from '@yaks/tools/result'
 import { behaviorOf, behaviorTally } from './behavior.ts'
+import { verdictTally } from './verdict.ts'
 import { type Match, matched, ranking } from './match.ts'
 import { find, gather, keyed, load } from './round.ts'
 import { type Asking, owes, owing, spent } from './run.ts'
@@ -231,14 +232,18 @@ export let runs = (o: Options = {}): Runs => ({
   },
   trial_tally: async (call, graph) => {
     let eid = await find(graph, String(argsOf(call).round))
-    let [head] = await graph.get([eid], ['round'])
+    let [head] = await graph.get([eid], ['round', 'bar'])
     let all = await gather(graph, eid, behaviorOf(head))
     let round = head?.round as { skill?: unknown }
+    let label = await keyed(graph, all)
+    let rows = new Map(all.map((b) => [b.entity.eid, b]))
+    let named = (e: Eid) => rows.has(e) ? label(rows.get(e)!) : e
     return [
       said(
         call,
         behaviorOf(head)
-          ? behaviorTally(all, await keyed(graph, all))
+          ? [behaviorTally(all, label), verdictTally(head, all, named)]
+            .filter((s) => s).join('\n\n')
           : round?.skill
           ? tally(all, await keyed(graph, all))
           : ranking(all, Number(argsOf(call).few) || 4),
