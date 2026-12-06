@@ -186,7 +186,7 @@ let info = async (env: Env, space: Space, row: Bundle | undefined) => {
 
 export let gmailMailboxTool: Omit<Tool, 'title' | 'description'> = {
   name: 'space_gmail_mailbox',
-  destructive: false,
+  destructive: true,
   idempotent: true,
   openWorld: true,
   role: 'owner',

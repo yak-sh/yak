@@ -4431,11 +4431,11 @@ let HINTS: Record<
   // (sandbox.ts BUDGET).
   shell: { destructive: true, openWorld: true, slots: { budget: `${BUDGET}` } },
   wait: { readOnly: true },
-  stop: { destructive: false, idempotent: true },
+  // Stopping cancels the command's run.
+  stop: { destructive: true, idempotent: true },
   read: { readOnly: true },
-  // A path that already holds something is overwritten, but nothing of the
-  // app lives in the sandbox: only sandbox_ship copies out of it.
-  write: { destructive: false, idempotent: true },
+  // A path that already holds something is overwritten.
+  write: { destructive: true, idempotent: true },
 }
 
 // What space_set's `logo` takes the logo off with.
@@ -4966,7 +4966,7 @@ let OURS: Row[] = [
   {
     name: 'space_set',
     role: 'owner',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -5131,7 +5131,7 @@ let OURS: Row[] = [
   },
   {
     name: 'space_delete',
-    destructive: false,
+    destructive: true,
     input: {
       type: 'object',
       properties: {
@@ -5345,7 +5345,7 @@ let OURS: Row[] = [
   {
     name: 'space_donation_account',
     role: 'owner',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -5564,7 +5564,7 @@ let OURS: Row[] = [
   },
   shaped({
     name: 'app_files',
-    destructive: false,
+    destructive: true,
     looksUp: (args) => !writesFiles(opOf(args)),
     openWorld: true,
     input: FILES_INPUT,
@@ -6483,7 +6483,7 @@ let OURS: Row[] = [
   },
   {
     name: 'sandbox_ship',
-    destructive: false,
+    destructive: true,
     openWorld: true,
     outlasts: sandboxJob,
     input: {
@@ -6659,7 +6659,7 @@ let OURS: Row[] = [
     // `app_deploy`): a vocab.json's component and its tool, so the sentence
     // follows the example rather than keeping a copy of it.
     slots: { vocab: EXAMPLE, tools: TOOLS_EXAMPLE },
-    destructive: false,
+    destructive: true,
     openWorld: true,
     input: {
       type: 'object',
@@ -6881,8 +6881,9 @@ let OURS: Row[] = [
   // for on purpose, whenever a dataset needs to go in.
   {
     name: 'store_load',
-    // It patches rows already there in place, and store_restore takes it back.
-    destructive: false,
+    // It overwrites rows already there in place; store_restore is the way
+    // back, and a way back does not make an overwrite safe to call unasked.
+    destructive: true,
     input: {
       type: 'object',
       properties: {
@@ -7086,7 +7087,7 @@ let OURS: Row[] = [
   },
   {
     name: 'app_rollback',
-    destructive: false,
+    destructive: true,
     openWorld: true,
     input: {
       type: 'object',
@@ -7181,9 +7182,10 @@ let OURS: Row[] = [
   // app is made of: a rollback puts the files back, this puts the data back.
   {
     name: 'store_restore',
-    // A restore records where the store stood first, so restoring again
-    // undoes it, and the same moment asked twice lands the same store.
-    destructive: false,
+    // A restore overwrites the store's rows with an earlier moment. It
+    // records where the store stood first, so restoring again undoes it, and
+    // the same moment asked twice lands the same store.
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -7404,7 +7406,7 @@ let OURS: Row[] = [
   },
   {
     name: 'app_set',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -8655,7 +8657,7 @@ let OURS: Row[] = [
   {
     name: 'domain_detach',
     role: 'owner',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     openWorld: true,
     input: {
@@ -8923,7 +8925,7 @@ let OURS: Row[] = [
   },
   {
     name: 'app_unpublish',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     openWorld: true,
     input: {
@@ -9367,9 +9369,10 @@ let OURS: Row[] = [
   },
   {
     name: 'app_update',
-    // The copy's files are replaced by the publisher's current ones, as a new
-    // version app_rollback takes back. Their data is untouched.
-    destructive: false,
+    // The copy's files are replaced by the publisher's current ones, so
+    // whatever was written into the copy is overwritten; app_rollback takes
+    // it back. Their data is untouched.
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -9709,7 +9712,7 @@ let OURS: Row[] = [
   {
     name: 'member_remove',
     role: 'owner',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',

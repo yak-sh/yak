@@ -377,7 +377,7 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
   },
   {
     name: 'operator_stop',
-    destructive: false,
+    destructive: true,
     input: {
       type: 'object',
       properties: {

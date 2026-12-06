@@ -4,6 +4,7 @@
   "$defs": {
     "session_spawn": {
       "tool": true,
+      "destructive": false,
       "noun": "session",
       "verb": "spawn",
       "title": "Start an agent on a task",
@@ -62,6 +63,7 @@
     },
     "session_stop": {
       "tool": true,
+      "destructive": true,
       "noun": "session",
       "verb": "stop",
       "title": "Stop a managed session",
@@ -137,6 +139,7 @@
     },
     "machine_register": {
       "tool": true,
+      "destructive": false,
       "noun": "machine",
       "verb": "register",
       "title": "Register a machine",
@@ -181,6 +184,7 @@
     },
     "session_take": {
       "tool": true,
+      "destructive": false,
       "noun": "session",
       "verb": "take",
       "title": "Take the next session asked of a machine",
@@ -195,6 +199,7 @@
     },
     "session_log": {
       "tool": true,
+      "destructive": false,
       "noun": "session",
       "verb": "log",
       "title": "Hand back a machine's run of a session",

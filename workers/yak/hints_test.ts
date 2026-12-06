@@ -14,6 +14,8 @@ import { read } from '@yaks/yaml'
 import { WORDS } from './content.ts'
 import { UNDO } from './guide.ts'
 import { PUBLISHED } from './published.ts'
+import { packageTools } from './package-tools.ts'
+import type { Ctx } from './tool.ts'
 import { TOOLS } from './tools.ts'
 import { platformVocab } from './vocab.ts'
 
@@ -80,6 +82,56 @@ test('a read tool is never destructive, and every write says which', () => {
       t.readOnly || t.destructive != null,
       `${t.name} writes and never says whether it destroys`,
     )
+  }
+})
+
+// OpenAI's guidelines 6.3, which Claude's directory reads the same way: a
+// write that deletes, overwrites, cancels or revokes access is destructive,
+// and a way to undo it does not make it otherwise (T-6165).
+test('what deletes, overwrites, cancels or revokes says it destroys', () => {
+  let hinted = new Map(
+    [...ROSTER, ...packageTools({} as Ctx)].map((t) => [t.name, annotated(t)]),
+  )
+  for (
+    let name of [
+      'space_delete',
+      'space_set',
+      'app_delete',
+      'app_set',
+      'app_files',
+      'app_deploy',
+      'app_rollback',
+      'app_update',
+      'app_unpublish',
+      'app_transfer',
+      'app_secret_set',
+      'app_secret_remove',
+      'store_load',
+      'store_restore',
+      'sandbox_ship',
+      'sandbox_write',
+      'sandbox_stop',
+      'member_remove',
+      'member_roles',
+      'role_set',
+      'domain_detach',
+      'friend_remove',
+      'number_assign',
+      'number_release',
+      'operator_stop',
+      'mcp_remove',
+      'integration_set',
+      'integration_publish',
+      'task_update',
+      'goal_update',
+      'face_merge_group',
+      'session_stop',
+    ]
+  ) assertEquals(hinted.get(name)?.destructiveHint, true, name)
+  for (
+    let name of ['app_new', 'app_restore', 'space_restore', 'session_spawn']
+  ) {
+    assertEquals(hinted.get(name)?.destructiveHint, false, name)
   }
 })
 

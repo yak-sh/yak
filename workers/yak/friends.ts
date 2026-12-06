@@ -298,7 +298,7 @@ export let friendTools: ToolRow[] = [
   {
     name: 'friend_remove',
     role: 'self',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: { type: 'object', properties: { person: PERSON, email: EMAIL } },
     run: async (ctx, args) => {

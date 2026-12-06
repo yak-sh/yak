@@ -274,7 +274,7 @@ export let managedBrowserTools: Row[] = [
   {
     name: 'browser_act',
     openWorld: true,
-    destructive: false,
+    destructive: true,
     input: {
       type: 'object',
       required: ['run', 'action'],

@@ -556,7 +556,7 @@ export let numberTools: Row[] = [
   {
     name: 'number_assign',
     role: 'owner',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -629,7 +629,7 @@ export let numberTools: Row[] = [
     // Reversible release first; only a person's confirmation returns it early.
     name: 'number_release',
     role: 'owner',
-    destructive: false,
+    destructive: true,
     input: {
       type: 'object',
       properties: { space: SPACE, number: NUMBER },

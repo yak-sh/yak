@@ -753,7 +753,7 @@
       "tool": true,
       "title": "Merge an unnamed person",
       "description": "Move every confirmed face in the group to one person or unnamed group.",
-      "destructive": false,
+      "destructive": true,
       "idempotent": true,
       "input": {
         "group": {

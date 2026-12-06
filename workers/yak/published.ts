@@ -177,7 +177,7 @@ let ROWS: Row[] = [
   // worker as itself under the secret's name (connection_need `direct`).
   {
     name: 'app_secret_set',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -255,7 +255,7 @@ let ROWS: Row[] = [
   // versions can be restored there, or purged through their confirmation page.
   {
     name: 'app_secret_remove',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',

@@ -277,7 +277,7 @@
     },
     "task_update": {
       "tool": true,
-      "destructive": false,
+      "destructive": true,
       "noun": "task",
       "verb": "update",
       "title": "Update a task",

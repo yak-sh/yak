@@ -86,7 +86,7 @@ export let appRoleTools = <C, S>(
     {
       name: 'role_set',
       role: 'owner',
-      destructive: false,
+      destructive: true,
       input: {
         type: 'object',
         properties: {
@@ -217,7 +217,7 @@ export let appRoleTools = <C, S>(
     {
       name: 'member_roles',
       role: 'owner',
-      destructive: false,
+      destructive: true,
       idempotent: true,
       input: {
         type: 'object',

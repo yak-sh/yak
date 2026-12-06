@@ -84,7 +84,7 @@ export let transferEmail = async (
 
 export let transferTool: ToolRow = {
   name: 'app_transfer',
-  destructive: false,
+  destructive: true,
   idempotent: true,
   role: 'owner',
   input: {

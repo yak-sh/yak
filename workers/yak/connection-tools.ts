@@ -286,7 +286,7 @@ let CONNECTIONS: Row[] = [
   },
   {
     name: 'integration_publish',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',
@@ -344,7 +344,7 @@ let CONNECTIONS: Row[] = [
   },
   {
     name: 'integration_set',
-    destructive: false,
+    destructive: true,
     idempotent: true,
     input: {
       type: 'object',

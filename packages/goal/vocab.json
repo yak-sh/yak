@@ -105,7 +105,7 @@
     },
     "goal_update": {
       "tool": true,
-      "destructive": false,
+      "destructive": true,
       "noun": "goal",
       "verb": "update",
       "title": "Update a goal",
