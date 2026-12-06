@@ -45,7 +45,10 @@
 #
 # The whole run is memory capped (bin/capped, from bin/backup-run.ts), and its disk
 # is capped with the rest of the box's bulk work (bin/limits). A whole night to
-# a local remote took 21 minutes.
+# a local remote took 21 minutes. Its reads of the staging copy on the NVMe
+# mirror have no cap: quick_check reads pages out of order, ZFS reads a whole
+# record for each page that misses its cache, and under a 50 MB/s cap the
+# check of the 22 GB graph ran past the hour (T-5962).
 #
 # Cron-safe: fallback tool paths, no interactivity, every failure exits nonzero,
 # which the supervisor reports to the tracker.
