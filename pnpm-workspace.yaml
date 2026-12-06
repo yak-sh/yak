@@ -27,6 +27,9 @@ allowBuilds:
 # the node's markup instead. Its `focus()` and `blur()` send `focusin` and
 # `focusout` too, bubbling, as a browser does for React's onFocus and onBlur.
 patchedDependencies:
+  # Hand `protocolTimeout` from launch and connect to the DevTools connection,
+  # which Cloudflare's launch drops, leaving every command 180 seconds.
+  '@cloudflare/puppeteer@1.4.0': patches/@cloudflare__puppeteer@1.4.0.patch
   # Inspect the children of PDF forms before asking OCR to read them.
   '@hyzyla/pdfium@3.0.0': patches/@hyzyla__pdfium@3.0.0.patch
   linkedom@0.18.15: patches/linkedom@0.18.15.patch
