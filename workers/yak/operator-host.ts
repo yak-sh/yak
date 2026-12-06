@@ -48,6 +48,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import { signed } from '@yaks/graph/provenance'
 import { sha256, token } from '@yaks/graph/sha256'
 import { short } from '@yaks/id'
+import { held as wakesFor } from '@yaks/wake'
 import { writes } from '@yaks/member'
 import { eids } from '@yaks/markdown/structural'
 import {
@@ -3215,7 +3216,7 @@ export let operatorRequest = async (
     if (!access.administrative && mine.some((m) => !m)) {
       return Response.json({
         message:
-          'One or more IDs are unavailable in this space. Call operator_read with this space and no task, then pass only IDs of your own tasks, sessions or lines as ids. To remove a subscription, pass its ID from subscription_list.',
+          'One or more IDs are unavailable in this space. Call operator_read with this space and no task: it lists your tasks, conversations, wake-ups and subscriptions here, and reading one of them with operator_read lists its lines. Pass only those IDs as ids.',
       }, { status: 404 })
     }
     return Response.json({ removed: await remove(store, ids) })
@@ -3281,6 +3282,8 @@ export type OperatorRead = {
   entries?: Bundle[]
   earlier?: { count: number; before: string }
   waiting?: Bundle[]
+  wakes?: Bundle[]
+  subscriptions?: Bundle[]
 }
 
 // How many of a conversation's newest lines operator_read answers.
@@ -3299,16 +3302,23 @@ let operatorListing = async (store: Store, held: OperatorReader) => {
     )
     return rows.filter((_, i) => allowed[i])
   }
-  let [tasks, conversations] = await Promise.all([
+  let [tasks, conversations, set] = await Promise.all([
     mine(q`.task ?doc .order=-created.at .limit=20`),
     mine(q`.operator_session ?session ?updated .order=-updated.at .limit=20`),
+    wakesFor(store.g, held.person),
   ])
-  return { tasks, conversations }
+  return {
+    tasks,
+    conversations,
+    wakes: set.filter((b) => !b.watch),
+    subscriptions: set.filter((b) => b.watch),
+  }
 }
 
 /**
  * operator_read: this space's newest tasks and conversations that `held`
- * may read (the platform's admin every person's), or one of them as
+ * may read (the platform's admin every person's), with the wake-ups and
+ * subscriptions set for `held` that will fire again, or one of them as
  * @yaks/harness's `conversation_read` reads it whole, found as the chat
  * app finds it (a task, a conversation, a helper, any line of one, or a
  * request no session has taken yet, which reads alone as it waits): a task

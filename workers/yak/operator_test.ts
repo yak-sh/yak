@@ -191,6 +191,29 @@ test('operator_read lists the conversations and reads one by its session, as its
   )
   assertEquals(talked.entries, history.entries)
 })
+test('operator_read lists the wake-ups and subscriptions set for its reader, which operator_remove takes', async () => {
+  let at = new Date(Date.now() + 3_600_000).toISOString()
+  let set = (person: string, watch?: object) => ({
+    entity: { eid: crypto.randomUUID() },
+    wake: { for: person, at, note: 'look' },
+    ...watch ? { watch } : {},
+  })
+  let [wake, watch, other] = [
+    set(f.held.person),
+    set(f.held.person, { query: '.task' }),
+    set(crypto.randomUUID()),
+  ]
+  await f.store.g.apply([wake, watch, other], { trusted: true })
+  let read = (await operatorRead(f.store, f.held, {}))!
+  assertEquals(
+    [read.wakes, read.subscriptions].map((l) => l?.map((b) => b.entity.eid)),
+    [[wake.entity.eid], [watch.entity.eid]],
+  )
+  await f.store.g.apply(
+    [wake, watch, other].map((b) => ({ entity: b.entity, $delete: true })),
+    { trusted: true },
+  )
+})
 test('a caught-up task read keeps its task, comments and sessions', () => {
   assertEquals(caughtUp, { ...history, entries: [] })
 })

@@ -2202,7 +2202,8 @@ operator_read:
     Read this space's private operator tasks, conversations, replies and native
     session entries. Pass task (a task, or a conversation's session) for its
     lines, a conversation's newest 64, or omit it for the twenty latest tasks and
-    conversations. While a conversation has lines before those answered, its
+    conversations, with your wake-ups and subscriptions that will fire again.
+    While a conversation has lines before those answered, its
     earlier says how many and the before to pass for the 64 preceding them.
     To follow new entries in a task or conversation, pass since as a timestamp.
     Repeat with the newest entry time and deduplicate by entry id.
@@ -2217,7 +2218,9 @@ operator_remove:
     Remove rows from this space's private operator work, each with what exists
     only because of it: a task with its comments, sessions and their lines, a
     conversation's session with its own lines, a line, or a wake-up or
-    subscription with the turns it fired and what they told in Updates. You
+    subscription with the turns it fired and what they told in Updates. Their
+    ids come from operator_read: with no task it lists your tasks,
+    conversations, wake-ups and subscriptions, and with a task its lines. You
     remove your own; the platform's admin anyone's. Answers the eids removed.
     To undo: an owner of the space puts the Operator back to a moment before it
     with store_restore(operator: true), within 30 days.

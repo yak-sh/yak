@@ -364,7 +364,7 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
           type: 'array',
           items: { type: 'string' },
           description:
-            "The tasks, conversations' sessions, lines, wake-ups or subscriptions to remove, by eid or short id.",
+            "The tasks, conversations' sessions, lines, wake-ups or subscriptions to remove, by eid or short id, as operator_read lists them.",
         },
       },
       required: ['ids'],
