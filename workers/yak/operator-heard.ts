@@ -89,15 +89,11 @@ export let unvouched = async (
     let asked = line`.entity.eid=${ids}&.fields=${sub(fields)}`
     return await g.read(within ? whole(conjoin(asked, `.in=${within}`)) : asked)
   }
-  let spans = (ids: string[]) => read(ids, SPANS)
-  // A store still on the code before `authorship.writers` refuses the word,
-  // and reads its spans instead.
-  // TODO(T-5207): drop the fallback once every store serves the new code.
-  let rows = await read(eids, WRITERS).catch(() => spans(eids))
+  let rows = await read(eids, WRITERS)
   let delivered = rows.filter((b) => b.delivered).map((b) => b.entity.eid)
   if (delivered.length) {
     let spanned = new Map(
-      (await spans(delivered)).map((b) => [b.entity.eid, b]),
+      (await read(delivered, SPANS)).map((b) => [b.entity.eid, b]),
     )
     rows = rows.map((b) => spanned.get(b.entity.eid) ?? b)
   }
