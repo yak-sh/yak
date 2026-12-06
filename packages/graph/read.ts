@@ -378,17 +378,29 @@ export let reader = (opts: {
         },
       )
     }
-    return continuing(exact(id), (rows) =>
-      rows.length ? cursor : continuing(
-        address([id], undefined, opts, 'cursor'),
-        (found) => {
-          let eid = found.get(id)
-          return eid
-            ? continuing(exact(eid), (rows) =>
-              rows.length ? { kind: 'after', eid } : missing())
-            : missing()
-        },
-      ))
+    // An anchor with no number is said to have none, so the page reads no
+    // numbered row past it (@yaks/sql `halved`).
+    let anchored = (rows: Bundle[], eid: Eid): After =>
+      vocab.prop('entity', 'num') &&
+        (rows[0].entity as { num?: number | null }).num == null
+        ? { kind: 'after', eid, unnumbered: true }
+        : { kind: 'after', eid }
+    return continuing(
+      exact(id),
+      (rows) =>
+        rows.length ? anchored(rows, id) : continuing(
+          address([id], undefined, opts, 'cursor'),
+          (found) => {
+            let eid = found.get(id)
+            return eid
+              ? continuing(
+                exact(eid),
+                (rows) => rows.length ? anchored(rows, eid) : missing(),
+              )
+              : missing()
+          },
+        ),
+    )
   }
 
   let paged = (query: Query, readOpts?: ReadOpts): Query | Promise<Query> => {

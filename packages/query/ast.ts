@@ -83,9 +83,13 @@ export type Fields = { kind: 'fields'; fields: FieldSel[] }
 export type Every = { kind: 'every' }
 export type Limit = { kind: 'limit'; n: number }
 // The paging cursor names an entity by number or eid, never an order key.
+// `unnumbered` says the anchor stands and holds no number, as the reader that
+// looked it up found it (@yaks/graph `anchor`): in the default order no
+// numbered row comes after it.
 export type After = { kind: 'after'; n: number } | {
   kind: 'after'
   eid: string
+  unnumbered?: true
 }
 // A qualifier: one argument of the bracket a path may carry (`.p[<=3]`,
 // `.p[key=v]`, `.p[word]`). The bracket binds to the path and is read before

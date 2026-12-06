@@ -5461,6 +5461,10 @@ let holders = (ctx: Ctx, filters: Clause[]): string | undefined => {
 // 73244693). Each half reads on from the cursor: the numbered half below the
 // anchor's number, and none past an anchor with none; the rest below the
 // anchor's id, or all of them past an anchor with a number (`pastById`).
+// Past an anchor its reader found with no number (`After.unnumbered`) the
+// numbered half is not read at all: bound below NULL it found nothing, but
+// still sought each of the component's archetypes, 3,352 rows of each page of
+// the directory's apps.
 let halved = (ast: And, ctx: Ctx): Frag | undefined => {
   let limit = find<Limit>(ast.clauses, 'limit')
   let after = find<After>(ast.clauses, 'after')
@@ -5518,12 +5522,13 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     op,
     value: op == '=' ? { kind: 'scalar', raw: '' } : null,
   })
+  let rest = page('unnumbered', at('='))
   return render(
-    select({
+    after && 'unnumbered' in after ? rest : select({
       from: from({
         t: 'compound',
         op: 'union all',
-        parts: [page('numbered', at('!')), page('unnumbered', at('='))],
+        parts: [page('numbered', at('!')), rest],
       }),
     }),
     ctx.v,

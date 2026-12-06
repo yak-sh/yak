@@ -6,7 +6,7 @@ import { equal, ok, test } from '@yaks/testing'
 import './sqlitepath.ts'
 import { Database } from './legacy.ts'
 import { archetypeDoc, archetypes } from '@yaks/archetype'
-import { graph } from '@yaks/graph'
+import { type Bundle, graph } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { compile, render } from '@yaks/sql'
 import { parse } from '@yaks/query'
@@ -33,13 +33,25 @@ let vocab = loadVocab([archetypeDoc, {
     },
     note: { component: true },
     tag: { component: true },
+    ...Object.fromEntries(
+      Array.from({ length: 8 }, (_, i) => [`c${i}`, { component: true }]),
+    ),
   },
 }])
 
 // `n` is a note, numbered; `m` a note made with a link and no number, as are
 // the N links to `t` after it, the first ten tagged.
 let N = 3000
-let db = new Database(':memory:'), d = driver(db)
+let db = new Database(':memory:')
+// Every statement prepared, so a read through the graph can be counted.
+let prepared: ReturnType<Database['prepare']>[] = []
+let prepare = db.prepare.bind(db)
+db.prepare = (sql: string) => {
+  let stmt = prepare(sql)
+  prepared.push(stmt)
+  return stmt
+}
+let d = driver(db)
 let store = storage(d, vocab, {
   number: { note: 'N' },
   counts: 'eager',
@@ -155,4 +167,45 @@ let crowded = { page: read(past('.link&?tag')), notes: read('.note') }
 
 test('a page past an unnumbered cursor reads no numbered entity', () => {
   ok(crowded.page * 10 < crowded.notes, JSON.stringify(crowded))
+})
+
+// Then links of 256 shapes, each its own archetype, so a page of links tests
+// the archetype list. Past a link the graph finds with no number, the page
+// reads no numbered half: bound below NULL it found nothing, but sought each
+// archetype for it, 3,352 rows of each page of the directory's apps (bug
+// 73244693).
+await g.apply(Array.from({ length: 256 }, (_, i) => ({
+  entity: { eid: `s${i}` },
+  link: { to: 't' },
+  ...Object.fromEntries(
+    Array.from({ length: 8 }, (_, k) => k).filter((k) => (i >> k) & 1)
+      .map((k) => [`c${k}`, {}]),
+  ),
+})))
+let counted = async (read: () => unknown) => {
+  let steps = () =>
+    prepared.reduce((n, s) => {
+      try {
+        return n + status(s.unsafeHandle, 4, 1)
+      } catch {
+        return n
+      }
+    }, 0)
+  steps()
+  let rows = await read()
+  return { rows, steps: steps() }
+}
+const shaped = '.link&?tag&.limit=5&.after=s100'
+let viaGraph = await counted(() =>
+  (g.read(shaped) as Bundle[]).map((r) => r.entity.eid)
+)
+let viaStore = await counted(() => eids(shaped))
+
+test('a page past a cursor found with no number reads its rows', () => {
+  equal(viaGraph.rows, viaStore.rows)
+  equal(viaGraph.rows, ['s99', 's98', 's97', 's96', 's95'])
+  ok(
+    viaGraph.steps * 4 < viaStore.steps,
+    JSON.stringify({ viaGraph, viaStore }),
+  )
 })
