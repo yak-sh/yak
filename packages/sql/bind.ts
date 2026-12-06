@@ -4459,9 +4459,17 @@ let indexedRelation = (
       // ordered compound: the page stops after about as many index entries as
       // it keeps, plus one per archetype, where `archetype in (…)` reads every
       // owner of all of them to sort.
+      //
+      // A later page starts each archetype's owners at its cursor: bounded
+      // only after the merge, the arms read every owner before it, 100,632
+      // rows for a page of 256 (bug e4a6acad).
       from: ordered && page != null && ctx.candidates.arms
         ? (({ sql, params }) => raw(`(${sql}) as ${q(alias)}`, params))(
-          merged(ctx.candidates.arms, ordered, ctx.candidates.merge),
+          merged(
+            armsPast(ctx, ctx.candidates.arms, clauses, ordered),
+            ordered,
+            ctx.candidates.merge,
+          ),
         )
         // A shape's owners are read from its archetype's rows; any other
         // candidates (an OR's arms, an extension's selection) are a compound
@@ -8001,6 +8009,29 @@ let pastById = (ctx: Ctx, after: After): Frag =>
     anchorWhere(after),
     `), ${Number.MAX_SAFE_INTEGER})`,
   )
+
+// A shape's arms, each read in its owners' order `dir` and begun at the
+// page's cursor: one bound on the owner's id that each archetype's index
+// seeks. The keyset still decides the page; past an anchor that names nothing,
+// the bound is open, as the keyset is on the first page.
+let armsPast = (
+  ctx: Ctx,
+  arms: Frag[],
+  clauses: Clause[],
+  dir: 'asc' | 'desc',
+): Frag[] => {
+  let after = find<After>(clauses, 'after')
+  if (
+    !ctx.shapeCandidates || ctx.spine || !after || !('eid' in after) ||
+    find<Order>(clauses, 'order')
+  ) return arms
+  let bound = spliced(
+    `${ctx.d.ownerKey('entity')} ${dir == 'desc' ? '<' : '>'} coalesce(`,
+    anchor(ctx, after),
+    `, ${dir == 'desc' ? Number.MAX_SAFE_INTEGER : -1})`,
+  )
+  return arms.map((arm) => spliced(arm, ' and ', bound))
+}
 
 // The order's column, where every row the query admits holds a value in it:
 // a test of the property beside the rest that no row without one passes

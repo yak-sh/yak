@@ -139,3 +139,17 @@ test('a page of absences passes no grave', () => {
     `${few.vm} instructions beside 50 graves, ${many.vm} beside 600`,
   )
 })
+
+// A later page starts each archetype's owners at its cursor: bounded only
+// after the merge, it read every owner newer than the cursor, 100,632 rows
+// for a page of 256 (bug e4a6acad).
+test('a later page over several archetypes does not grow with the owners before it', () => {
+  let read = (n: number) =>
+    spread(n)('.doc !screened .limit=5 .after=spread-10', { entity: '!secret' })
+  let small = read(50), large = read(400)
+  equal(large.eids, [9, 8, 7, 6, 5].map((i) => `spread-${i}`))
+  ok(
+    large.vm < small.vm * 1.2,
+    `${small.vm} instructions past 40 owners, ${large.vm} past 390`,
+  )
+})
