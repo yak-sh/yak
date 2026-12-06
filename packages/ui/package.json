@@ -44,6 +44,7 @@
     "./Composer": "./Composer.ts",
     "./Dot": "./Dot.ts",
     "./Dock": "./Dock.ts",
+    "./Setup": "./Setup.ts",
     "./Loading": "./Loading.ts",
     "./Transcript": "./Transcript.ts",
     "./Empty": "./Empty.ts",

@@ -56,6 +56,7 @@ export let WORN = [
   'Layer',
   'Modal',
   'Dock',
+  'Setup',
   'Dot',
   'State',
   'Badge',

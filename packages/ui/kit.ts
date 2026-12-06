@@ -68,6 +68,7 @@ import * as errorNotice from './ErrorNotice.ts'
 import * as palette from './Palette.ts'
 import * as layer from './Layer.ts'
 import * as dock from './Dock.ts'
+import * as setup from './Setup.ts'
 import * as overlay from './Overlay.ts'
 import * as pager from './Pager.ts'
 import * as pairs from './Pairs.ts'
@@ -211,6 +212,7 @@ let modules = {
     Panes: panes,
     Layer: layer,
     Dock: dock,
+    Setup: setup,
     Overlay: overlay,
     Peek: peek,
     Palette: palette,

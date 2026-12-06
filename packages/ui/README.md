@@ -20,6 +20,7 @@ guide.
 | Tabs                     | `Tabs` for a row of tabs, `TabSet` when it also holds panels.                                                                                                                                                                                                                                     |
 | Text with a send button  | `Composer`: one row, `Composer.Attach` (a paperclip) at its left, `Composer.Field` (a textarea with `lines`, one line tall and growing) and `Composer.Send` at its right; icons in `Composer.Tools`; files held inside the field's edge in a `Composer.Well`. Its keys are `@yaks/ux/composer`'s. |
 | Feedback                 | `Notice` for feedback next to the action. Use `Toast` when the action disappears. `Dock.Toast` is the dock's message preview.                                                                                                                                                                     |
+| Steps left to set up     | `Setup`: a card of steps, each opening to its directions and a `Button` to where it is done; `Setup-corner` pins it at the window's corner.                                                                                                                                                       |
 
 These are looks. What a screen does (staying at the newest line, keeping a
 draft, showing an edit at once, walking by keys) comes from

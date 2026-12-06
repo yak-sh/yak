@@ -20,7 +20,10 @@
 //
 // A signed-in person's page holds their friends one press away over it
 // (@yaks/platform/friends-dock-view): the dock at the window's corner, and on
-// a phone its launcher in the bar, both drawn from the tab's page graph.
+// a phone its launcher in the bar, both drawn from the tab's page graph. A
+// page of a space holds a slot for what an owner must still set up there
+// (@yaks/platform/blockers-view), a card above the dock's launcher that the
+// tab's page graph fills, and leaves empty for anyone else.
 import { createElement as h, type ReactNode as Kids } from 'react'
 import {
   Button,
@@ -42,6 +45,7 @@ import {
   dock,
   type DockView,
 } from '@yaks/platform/friends-dock-view'
+import { blockersSlot, type BlockersView } from '@yaks/platform/blockers-view'
 import { acrossBadge } from './sidebar.ts'
 import type { Across } from '@yaks/platform/side-parts'
 
@@ -241,6 +245,8 @@ export let frame = (at: {
   skip?: [string, string]
   // whose friends the page holds over it, for a signed-in person's page
   friends?: DockView
+  // the space whose blockers the page holds a slot for, and whose tab it is
+  blockers?: BlockersView
 }) => {
   let [to, said] = at.skip ?? ['#content', 'Skip to content']
   return [
@@ -324,6 +330,7 @@ export let frame = (at: {
         : null,
       at.beside,
     ),
+    at.blockers ? blockersSlot(at.blockers) : null,
     at.friends ? dock(at.friends) : null,
   ]
 }

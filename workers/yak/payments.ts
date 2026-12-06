@@ -193,3 +193,6 @@ export let openCheckout = async (
 
 /** The name a seller's row gives its provider (`seller{via}`). */
 export let via = config.via
+
+/** What people call the provider. */
+export let providerTitle = config.title

@@ -1,0 +1,44 @@
+{
+  "$id": "urn:uuid:13b55738-653d-4e23-87d8-68be36f8be8d",
+  "$defs": {
+    "need": {
+      "$id": "urn:uuid:38377fd2-d939-4021-8937-adc8cecf3d68",
+      "component": true,
+      "type": "object",
+      "description": "What a space must set up before something in it works, asked for by whoever needs it: of the space, for the app that needs it (none for the space itself), and what is needed. `of` is a setup the platform can tell is done: 'payments' is done once the space's seller can take payments (seller.ready). A key or a sign-in is asked as a needed connection (connection_need), never as a need. Whether it is still needed is computed, never kept (@yaks/platform/blockers).",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:805cf8f3-fca8-4ee7-b319-42c1a4a4934a",
+          "type": "string",
+          "ref": "space",
+          "death": "cascade"
+        },
+        "app": {
+          "$id": "urn:uuid:8ed995b9-c686-4146-8a72-6bb7db974cbc",
+          "type": "string",
+          "ref": "app",
+          "death": "cascade"
+        },
+        "of": {
+          "$id": "urn:uuid:e2202b8e-60e8-43ec-993a-89e62adc9647",
+          "type": "string",
+          "enum": ["payments"]
+        }
+      },
+      "required": ["space", "of"]
+    },
+    "directions": {
+      "$id": "urn:uuid:ebefbfbe-abda-43d0-8199-7c11aa8c67e6",
+      "component": true,
+      "type": "object",
+      "description": "Markdown for the person who acts on a request (a need, or a needed connection), written by whoever asked: what to do once they leave yaks.app, and links to the documents it takes. Shown with the request, labelled apart from what the platform says about the service.",
+      "properties": {
+        "body": {
+          "$id": "urn:uuid:fdd4ad85-92a9-4172-9148-33982986d2ef",
+          "type": "string"
+        }
+      },
+      "required": ["body"]
+    }
+  }
+}

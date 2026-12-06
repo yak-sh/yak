@@ -11,6 +11,7 @@ import presenceJson from './vocab/presence.vocab.json' with { type: 'json' }
 import gmailMailboxJson from './vocab/gmail-mailbox.vocab.json' with {
   type: 'json',
 }
+import needsJson from './vocab/needs.vocab.json' with { type: 'json' }
 import sweepInstallJson from './vocab/sweep-install.vocab.json' with {
   type: 'json',
 }
@@ -35,6 +36,9 @@ export let docs: VocabDoc[] = [
   directoryDoc,
   presenceDoc,
   gmailMailboxJson as VocabDoc,
+  // What a space must set up, asked for by whoever needs it, and the
+  // asker's directions (./blockers.ts).
+  needsJson as VocabDoc,
   previewDoc,
   referralDoc,
   sweepDoc,

@@ -238,6 +238,10 @@ ${
       ? `<script type="module" src="${module('_friends.js')}"></script>`
       : ''
   }${
+    main.includes('data-blockers=')
+      ? `<script type="module" src="${module('_blockers.js')}"></script>`
+      : ''
+  }${
     main.includes('data-friends-dock=')
       ? `<script type="module" src="${module('_dock.js')}"></script>`
       : ''

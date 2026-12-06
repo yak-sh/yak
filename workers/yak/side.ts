@@ -2,11 +2,12 @@ import { caught } from './defects.ts'
 // What the person's own pages draw, read from the directory: the sidebar's
 // spaces and apps (@yaks/platform/side-rows), their account, browsers and
 // friends (@yaks/platform/account-rows), the apps a space's Apps page lists
-// (@yaks/platform/space-apps), and a space's month against its allowances
-// (@yaks/platform/payment-rows). A page asks it as it is drawn
-// (manage.ts `beside`), and the directory answers the same as a live read of
-// the person (graph.ts `/person/ws`), so the side the page drew and the one
-// its rows redraw agree.
+// (@yaks/platform/space-apps), a space's month against its allowances
+// (@yaks/platform/payment-rows), and what an owner must set up in a space
+// before something works (@yaks/platform/blockers). A page asks it as it is
+// drawn (manage.ts `beside`), and the directory answers the same as a live
+// read of the person (graph.ts `/person/ws`), so the side the page drew and
+// the one its rows redraw agree.
 import {
   ALERTING,
   alertingRow,
@@ -83,7 +84,7 @@ import { shelf } from './apps.ts'
 import { kernels } from '@yaks/platform/ladder'
 import { allowancesRow, paymentPart } from '@yaks/platform/payment-rows'
 import { donationsOf } from '@yaks/platform/donation-loans'
-import { via as paymentProvider } from './payments.ts'
+import { providerTitle, via as paymentProvider } from './payments.ts'
 import { draftedApp, draftedRow } from '@yaks/platform/app-canvas'
 import { withLegacy } from '@yaks/platform/draft-choice'
 import { movedRow, movedSpace } from '@yaks/platform/connections-page'
@@ -91,6 +92,11 @@ import { gauges } from '@yaks/platform/standing'
 import { budget, spent } from '@yaks/platform/meter'
 import type { Who } from './session.ts'
 import { grantRows, GRANTS } from '@yaks/platform/agents'
+import {
+  blockerRows,
+  blockersRead,
+  blockersSpace,
+} from '@yaks/platform/blockers'
 
 // The apps of other people's spaces this person may open (T-124081): each app
 // of a space they hold a seat in and do not own, and each app they are a guest
@@ -280,6 +286,21 @@ export let personRows = async (
   }
   let people = holdersSpace(line) ?? admittedSpace(line)
   if (people) return await peopleRows(dir, person, line, people, env)
+  // What an owner must set up before something in the space works; none
+  // to anyone else.
+  let blocked = blockersSpace(line)
+  if (blocked) {
+    let space = await ownedBy(dir, person, blocked)
+    if (!space) return []
+    let all = await blockersRead(
+      (q) => dir.read(q),
+      space,
+      dir.apps(space),
+      providerTitle,
+      env,
+    )
+    return blockerRows(person, blocked, all)
+  }
   return await sideRows(dir, person, line, env)
 }
 

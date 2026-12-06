@@ -407,8 +407,9 @@ export let phoneConfig: Config = {
  * and a plan whose price is unset is not on sale. The secrets are the
  * owner's to set (README.md); a door whose secret is unset answers 503.
  */
-export let payments: Config & { via: string } = {
+export let payments: Config & { via: string; title: string } = {
   via: 'stripe',
+  title: 'Stripe',
   plugins: [{
     use: '@yaks/stripe',
     facets: ['graph'],
@@ -440,6 +441,7 @@ export let payments: Config & { via: string } = {
 
 export let sandboxPayments: typeof payments = {
   via: payments.via,
+  title: payments.title,
   plugins: [{
     use: '@yaks/stripe',
     facets: ['graph'],

@@ -1479,6 +1479,9 @@ let talkPage = (
       friends: who.person && !who.visit
         ? { person: who.person, apex: apex(env) }
         : undefined,
+      blockers: who.person && !who.visit
+        ? { space: space.eid, slug: space.slug, person: who.person }
+        : undefined,
       side: talkSide(env, space, who, beside, {
         plus,
         current: page.current,

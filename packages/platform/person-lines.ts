@@ -10,8 +10,9 @@
  * Settings, Domains and Trash pages' (./space-pages.ts), where an app's
  * drafts stand (./app-canvas.ts `appDrafted`), the grants they hold
  * (./agents.ts `GRANTS`), when a space's Connections page moved
- * (./connections-page.ts `connectionsMoved`), and a space's Dashboard's
- * agents' work and suggestions (./dashboard.ts).
+ * (./connections-page.ts `connectionsMoved`), a space's Dashboard's
+ * agents' work and suggestions (./dashboard.ts), and what an owner must set
+ * up in a space before something works (./blockers.ts).
  *
  * @module
  */
@@ -31,6 +32,7 @@ import { GRANTS } from './agents.ts'
 import { movedSpace } from './connections-page.ts'
 import { confirmedFriends } from './friends.ts'
 import { suggestedSpace, workSpace } from './dashboard.ts'
+import { blockersSpace } from './blockers.ts'
 
 /** A directory socket following the lifetime of a signed-in page. */
 export let PAGE_PRESENCE = 'x-yak-page-presence'
@@ -42,13 +44,13 @@ export let personLine = (line: string): boolean =>
   listedSpace(line) != undefined || peopleLine(line) || paymentLine(line) ||
   !!spaceLine(line) || draftedApp(line) != undefined || line == GRANTS ||
   movedSpace(line) != undefined || workSpace(line) != undefined ||
-  suggestedSpace(line) != undefined
+  suggestedSpace(line) != undefined || blockersSpace(line) != undefined
 
 /** The space whose release files or version a personal watch draws. */
 export let releaseSpace = (line: string): string | undefined =>
   appsSpace(line) ?? listedSpace(line) ?? offersSpace(line) ??
     spaceLine(line)?.space ?? movedSpace(line) ?? workSpace(line) ??
-    suggestedSpace(line)
+    suggestedSpace(line) ?? blockersSpace(line)
 
 type Watch = (line: string, read?: ReadOpts) => boolean
 
@@ -138,6 +140,9 @@ let DIRECTORY_VIEWS = [
   'fee',
   'budget',
   'starter',
+  // What a space must set up, and the asker's directions (blockers).
+  'need',
+  'directions',
   // A space's domains and phone numbers (space-pages).
   'hostname',
   'domain_order',
@@ -246,6 +251,11 @@ export let personChanges = (bundles: Bundle[]) => {
       if (movedSpace(line) != undefined) {
         // A borrowing space can draw credentials held by another space.
         return connections || !!scope?.owners.size
+      }
+      // A space's blockers move with its connections as well as its
+      // seller, needs and apps.
+      if (blockersSpace(line) != undefined) {
+        return other || connections || !!scope?.owners.size
       }
       if (
         line == CHAT_LINKS && linked.length &&

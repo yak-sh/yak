@@ -172,6 +172,14 @@ export let ASSETS: Asset[] = [
     ...paged,
     named: true,
   },
+  // What an owner must still set up in the space a page is of
+  // (@yaks/platform/blockers-browser).
+  {
+    name: '_blockers.js',
+    bundle: of('@yaks/platform/blockers-browser'),
+    ...operator,
+    named: true,
+  },
   // Friends over every signed-in page (@yaks/platform/friends-dock-browser).
   {
     name: '_dock.js',

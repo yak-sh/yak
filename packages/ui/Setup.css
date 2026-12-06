@@ -1,0 +1,123 @@
+/* What a person must do before something works: a raised card whose head is
+   a line saying how many steps are left, opening the list of them; each step
+   a row opening in place to its directions and the button to where it is
+   done. Its outline and what it is raised off are a raised surface's
+   (Surface.css). */
+.Setup {
+  display: grid;
+  box-sizing: border-box;
+  width: min(23rem, 100%);
+  margin: 0;
+  padding: 0;
+  background: var(--card-fill, var(--card));
+}
+.Setup_Head {
+  display: flex;
+  align-items: center;
+  gap: var(--half-gap);
+  min-height: var(--tap);
+  padding: 0 var(--gap);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.Setup_Head::-webkit-details-marker,
+.Setup_Line::-webkit-details-marker {
+  display: none;
+}
+/* A chevron at the head's far side, pointing where the card goes as it
+   opens. */
+.Setup_Head::after {
+  content: '';
+  flex: none;
+  width: .4em;
+  height: .4em;
+  margin-left: auto;
+  border: solid var(--muted);
+  border-width: 2px 2px 0 0;
+  transform: rotate(-45deg);
+  transition: transform .15s;
+}
+.Setup[open] > .Setup_Head::after {
+  transform: rotate(135deg);
+}
+.Setup[open] > .Setup_Head {
+  border-bottom: 1px solid var(--border2);
+}
+.Setup_List {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.Setup_Item + .Setup_Item {
+  border-top: 1px solid var(--border2);
+}
+.Setup_Line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--half-gap) var(--gap);
+  min-height: var(--tap);
+  padding: var(--half-gap) var(--gap);
+  cursor: pointer;
+  list-style: none;
+}
+.Setup_Line:hover {
+  background: var(--hover);
+}
+.Setup_Text {
+  display: grid;
+  min-width: 0;
+}
+.Setup_Name {
+  overflow-wrap: anywhere;
+}
+.Setup_Unblocks {
+  color: var(--muted);
+  font-size: var(--small);
+}
+.Setup_Detail {
+  display: grid;
+  gap: var(--gap);
+  padding: 0 var(--gap) var(--gap);
+}
+.Setup_Directions {
+  display: grid;
+  gap: var(--half-gap);
+  overflow-wrap: anywhere;
+}
+.Setup_Directions > * {
+  margin: 0;
+}
+.Setup_Label {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 700;
+}
+.Setup_Detail > .Button {
+  justify-self: start;
+}
+
+/* Pinned at the window's foot at its right, above the Dock's launcher, and
+   growing upward as it opens; only its list scrolls. At a phone's width the
+   launcher rides the page's bar, so the card sits at the foot. */
+.Setup-corner {
+  position: fixed;
+  right: 1rem;
+  bottom: 4.25rem;
+  z-index: 59;
+  width: min(23rem, 100vw - 2rem);
+  max-height: calc(100dvh - 6rem);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.Setup-corner > .Setup_List {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 700px) {
+  .Setup-corner {
+    bottom: 1rem;
+  }
+}
