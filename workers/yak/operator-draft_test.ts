@@ -1400,13 +1400,18 @@ test('archive and restore while disconnected refresh the conversation once on re
   }
 })
 
-// The person's words are on the page from the moment they are sent: a read
-// while the Operator has yet to take them in draws them where their line
-// will be, and that line takes their place, once.
+// The person's words are on the page from the moment they are sent, with
+// the files sent beside them: a read while the Operator has yet to take
+// them in draws them where their line will be, and that line takes their
+// place, once.
 test('words sent are drawn before the Operator takes them in, then once as its line', async () => {
   let body = new FormData()
   body.set('say', 'Ask the shelter about tables')
   body.set('request', crypto.randomUUID())
+  body.set(
+    'file',
+    new File(['six tables'], 'tables.txt', { type: 'text/plain' }),
+  )
   await serve(base, { method: 'POST', body })
   let reading = async () =>
     (await (await serve(`${base}?talk=${park}`)).json()) as {
@@ -1431,6 +1436,7 @@ test('words sent are drawn before the Operator takes them in, then once as its l
   await p.settled()
   let taken = await read()
   let line = `id="row-${inputOf(String(body.get('request')))}"`
+  let file = `?attachment=${body.get('request')}&amp;file=0`
   assertEquals(
     [waiting, taken].map((html) => [
       [...parseHTML(html).document.querySelectorAll('.Transcript_Bubble')]
@@ -1438,8 +1444,9 @@ test('words sent are drawn before the Operator takes them in, then once as its l
           node,
         ) => node.textContent == 'Ask the shelter about tables').length,
       html.includes(line),
+      html.includes(file),
     ]),
-    [[1, true], [1, true]],
+    [[1, true, true], [1, true, true]],
   )
 })
 

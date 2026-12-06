@@ -1,10 +1,11 @@
 /**
- * Pictures and files, each a `Picture` (an `Image`) or a `File` (its `Kind`
+ * Pictures and files side by side, in a row that scrolls sideways when they
+ * run out of room, each a `Picture` (an `Image`) or a `File` (its `Kind`
  * and `Name`), linking to its original when given its `href`. A `Frame`
  * shows a file of words as it is, where it is named. `Attachments-held`
  * is files held to send, not sent yet (a message box's): small, each with its
  * `Size`, a `Note` where one is needed and a `Remove` that takes it back,
- * the cross a pill takes back by (`Pills.Remove`).
+ * the cross a pill takes back by (`Pills.Remove`), over a picture's corner.
  *
  * @module
  */
@@ -153,6 +154,6 @@ export let wordsPage = (text: string): string =>
 
 /** The same interface on a native host. */
 export let native = (c: Colors): Native => ({
-  Attachments: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  Attachments: { flexDirection: 'row', gap: 8 },
   Attachments_File: { color: c.link },
 })

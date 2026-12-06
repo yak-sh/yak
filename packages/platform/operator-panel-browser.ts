@@ -1,7 +1,6 @@
 /** The app panel's shared conversation, composer and live subscription. @module */
 import { type Client, shared } from '@yaks/client'
 import type { Filed } from '@yaks/session/conversation'
-import { inputOf } from '@yaks/session/intake'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { BrowserDrafts } from '@yaks/draft/browser'
 import { protocols } from '@yaks/extension/wire'
@@ -469,13 +468,7 @@ export let mountPanel = (
       if (!image || !made) return void (shot && talk.sent(request, body, names))
       let src = URL.createObjectURL(image)
       images.add(src)
-      // The stored line names the picture after the files sent with it.
-      for (let message of [request, inputOf(request)]) {
-        attachments.set(
-          `?attachment=${message}&file=${files.length}`,
-          Promise.resolve(src),
-        )
-      }
+      // The line keeps this picture however the server draws it again.
       talk.sent(request, body, names, [{ ...made, src }])
     }, () => {})
     try {

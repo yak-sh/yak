@@ -34,6 +34,10 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* A message's files under its words, a little apart from them. */
+.Transcript_Entry > * + .Attachments {
+  margin-block-start: .5rem;
+}
 /* The channel a message came by, before its first word: a box as tall as
    one line, at its top, the icon centred in it, so it sits on the first
    line's middle however many lines follow, and whether it is a mark or a

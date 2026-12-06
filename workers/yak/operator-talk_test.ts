@@ -245,7 +245,7 @@ test('a send that failed takes its words back off', () => {
   equal(p.rows(), rowsOf(talk(task, [asked, answer], names)))
 })
 
-test('a picture sent with the words keeps its size at once, and shows once made', () => {
+test('a picture sent with the words keeps its size at once, shows once made, and stays as the store draws the line', () => {
   using p = page([asked, answer])
   let shot = { name: 'Page.jpg', mime: 'image/jpeg', width: 540, height: 405 }
   let image = () => {
@@ -255,6 +255,19 @@ test('a picture sent with the words keeps its size at once, and shows once made'
   p.talk.sent('request-1', 'Fix this', [], [shot])
   equal(image(), ['540', '405', null])
   p.talk.sent('request-1', 'Fix this', [], [{ ...shot, src: 'blob:page' }])
+  equal(image(), ['540', '405', 'blob:page'])
+  let shown = p.box.querySelector('img')
+  let mine = entry(inputOf('request-1'), 5, { content: { body: 'Fix this' } })
+  let files = {
+    [inputOf('request-1')]: {
+      message: 'request-1',
+      files: [{ name: 'Page.jpg', mime: 'image/jpeg' }],
+    },
+  }
+  p.talk.read(talk(task, [asked, answer, mine], names, { files }))
+  equal(image(), ['540', '405', 'blob:page'])
+  equal(p.box.querySelector('img'), shown)
+  p.talk.heard(frame('task-1', [asked, answer, mine], names, 2).operator)
   equal(image(), ['540', '405', 'blob:page'])
 })
 

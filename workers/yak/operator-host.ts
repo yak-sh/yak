@@ -1614,8 +1614,16 @@ export let conversationOf = async (
       withHelpers(entries, helped.helpers),
       named,
     )
+    let arrived = helper || earlier
+      ? NOTHING
+      : await arriving(store, row, entries, root)
     let seen = {
       ...helped,
+      // Words not yet taken in are drawn with the files they came with.
+      files: {
+        ...helped.files,
+        ...await drawnFiles(store, arrived.lines),
+      },
       threads: await threadsOf(
         store,
         entries,
@@ -1636,9 +1644,6 @@ export let conversationOf = async (
     let names = namer(seen)
     let view = await viewOf(store, entries, !!everyone)
     seen.helpers = await lined(store, seen.helpers, names, opens)
-    let arrived = helper || earlier
-      ? NOTHING
-      : await arriving(store, row, entries, root)
     let shown = [...entries, ...arrived.lines]
     // Words sent and not yet taken in are the turn under way: the newest
     // input, which the Operator answers next.

@@ -329,7 +329,9 @@ export let opened = (
 /** The files that came with a line, under it as a chat app shows them: a
  * person's sit at the `end`, on their side. None draws nothing. */
 export let files = (sent: Filed[], mod?: 'end'): ReactElement | null =>
-  sent.length ? h(Attachments, { mod }, sent.map((f) => h(Filed, f))) : null
+  sent.length
+    ? h(Attachments, { mod }, sent.map((f, i) => h(Filed, { key: i, ...f })))
+    : null
 
 /** The one way a conversation draws anything that opens: a step, by what it
  * did, in words and by the word its icon is drawn for (@yaks/ui `Glyph`),

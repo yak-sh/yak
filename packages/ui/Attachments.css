@@ -1,19 +1,30 @@
+/* Side by side in one row, which scrolls sideways when they run out of
+   room rather than wrapping. */
 .Attachments {
   display: flex;
-  flex-wrap: wrap;
+  align-items: flex-start;
   gap: .5rem;
   margin: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   font-size: var(--small);
 }
-/* A person's own, on their side. */
+.Attachments > * {
+  flex: none;
+}
+/* A person's own, on their side: the row's right edge at their bubble's. */
 .Attachments-end {
-  justify-content: flex-end;
   width: fit-content;
   max-width: 85%;
   margin-left: auto;
 }
 .Attachments_Link {
   overflow-wrap: anywhere;
+}
+/* As wide as its picture, which is no wider than this. */
+.Attachments_Picture {
+  display: block;
+  max-width: 16rem;
 }
 /* A picture is always as tall as this, loaded or not, so the lines around it
    never move as it loads: only its width waits for it. */
@@ -77,24 +88,39 @@ a.Attachments_Picture .Attachments_Image {
   flex-basis: 100%;
 }
 /* Files held to send, along a message box's top: small, each with a way to
-   take it back at its corner. */
+   take it back at its corner. A picture's lies over it, showing while it is
+   pointed at or focused, and always where nothing points (touch). */
+.Attachments-held {
+  align-items: center;
+}
 .Attachments-held .Attachments_Picture,
 .Attachments-held .Attachments_File {
   position: relative;
-  flex-wrap: wrap;
 }
 .Attachments-held .Attachments_File {
+  flex-wrap: wrap;
   padding-right: 2rem;
 }
 .Attachments-held .Attachments_Image {
   width: 3.5rem;
   height: 3.5rem;
 }
-.Attachments_Remove {
+.Attachments-held .Attachments_Remove {
   position: absolute;
   top: .2rem;
   right: .2rem;
   --remove-fill: var(--card);
+}
+.Attachments-held .Attachments_Picture > .Attachments_Remove {
+  opacity: 0;
+}
+.Attachments-held .Attachments_Picture:is(:hover, :focus-within) > .Attachments_Remove {
+  opacity: 1;
+}
+@media (hover: none) {
+  .Attachments-held .Attachments_Picture > .Attachments_Remove {
+    opacity: 1;
+  }
 }
 .Attachments:empty {
   display: none;

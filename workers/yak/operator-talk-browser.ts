@@ -242,16 +242,21 @@ export let mountTalk = (
     draw()
   }
   // Each line a step sent, drawn from its entries as the server draws it.
+  // The person's words sent with files this page holds (a page's picture)
+  // stay drawn from their entry however the line comes back, so the
+  // picture shown at once stays, never swapped for the server's copy.
   let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
     lines.map((line) => {
       let { id, of, live, transient, html, chat, at, seq } = line
       let props = { id, of, chat, at, seq, transient: live || transient }
-      if (!line.uses) return { ...props, html }
+      let uses = line.uses ??
+        (shownFiles[id] && front.ent(id) ? [id] : undefined)
+      if (!uses) return { ...props, html }
       let [drawn] = drawLines({
         ...beside,
         files: { ...beside.files, ...shownFiles },
-        lines: [{ id: line.id, uses: line.uses, of: line.of, chat }],
-        entries: line.uses.flatMap((eid) => front.ent(eid) ?? []),
+        lines: [{ id, uses, of, chat }],
+        entries: uses.flatMap((eid) => front.ent(eid) ?? []),
       })
       return {
         ...props,

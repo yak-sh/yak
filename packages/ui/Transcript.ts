@@ -1,6 +1,6 @@
 import { More, native as more } from './More.ts'
 import { native as pairs } from './Pairs.ts'
-import { native as attachments } from './Attachments.ts'
+import { Attachments, native as attachments } from './Attachments.ts'
 import { native as notice } from './Notice.ts'
 import { native as body } from './Body.ts'
 /**
@@ -157,6 +157,11 @@ let STEPS: [string, string][] = [
   ['tool', 'Used a tool'],
 ]
 
+// A page's picture, wider than it is tall, drawn here so the guide loads
+// nothing.
+let PAGE =
+  'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22100%22/%3E'
+
 /** A complete example. */
 export let specimens = (): Specimen[] => [
   [
@@ -210,6 +215,47 @@ export let specimens = (): Specimen[] => [
         Transcript.Activity,
         {},
         h(Transcript.Status, { role: 'status' }, 'Working'),
+      ),
+    ),
+  ],
+  [
+    'Transcript, files',
+    h(
+      Transcript,
+      {},
+      h(
+        Transcript.Lines,
+        {},
+        h(
+          Transcript.Entry,
+          { mod: 'theirs' },
+          h(Transcript.Bubble, {}, 'Why is this list cut off?'),
+          h(
+            Attachments,
+            { mod: 'end' },
+            h(
+              Attachments.Picture,
+              { href: '#' },
+              h(Attachments.Image, { alt: 'Page snapshot.jpg', src: PAGE }),
+            ),
+          ),
+        ),
+        h(
+          Transcript.Entry,
+          {},
+          h(Transcript.Reply, {}, 'Here are both versions.'),
+          h(
+            Attachments,
+            {},
+            ...['Before', 'After'].map((name) =>
+              h(
+                Attachments.Picture,
+                { key: name, href: '#' },
+                h(Attachments.Image, { alt: `${name}.jpg`, src: PAGE }),
+              )
+            ),
+          ),
+        ),
       ),
     ),
   ],
