@@ -881,7 +881,7 @@ The complete list of reserved names:
     document_text domain_choice domain_courtesy domain_credit_used
     domain_order domain_refunded domain_refused domain_registered
     domain_renewal domain_renewal_paid domain_renewals_due domain_transfer
-    domain_transfer_answer donation_loan draft draft_rows draft_writer
+    domain_transfer_answer donation_loan draft draft_rows draft_writer drops
     durable_retirement edge effect email entity entry error event exception
     execution exit face face_copy face_embed_request face_embed_work
     face_embedded face_group face_import face_index_batch face_index_expand

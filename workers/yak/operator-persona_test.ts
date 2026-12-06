@@ -149,6 +149,11 @@ test("the base's files say the platform's own numbers", async () => {
   assert(!String(first.instructions).includes('{{'))
 })
 
+test('the base drops what an Operator has replied past', async () => {
+  let [base] = await bases(env).get([BASE])
+  assertEquals(base.drops, {})
+})
+
 test('a plan change reaches the Operator in turn context', async () => {
   assertStringIncludes(
     promptOf(first),

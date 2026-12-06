@@ -5,6 +5,9 @@
 # in order, and `reads` the ones it names by id and title for a turn to open
 # with read_open (@yaks/harness `readOpen`), each the file of that name.
 persona: {}
+# What it has replied past leaves its context, with no model call
+# (@yaks/session `drops`).
+drops: {}
 doc:
   title: yaks.app Operator
 contains:

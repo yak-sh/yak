@@ -90,7 +90,7 @@ import {
 } from './model_selection.ts'
 import { type EntrySource, entrySource, type SourceRequest } from './detail.ts'
 import { inheritedInstructions } from './legacy_instructions.ts'
-import { offeredTo, type Wear, wornBy, wornLayers } from './worn.ts'
+import { dropsFor, offeredTo, type Wear, wornBy, wornLayers } from './worn.ts'
 import { PART } from '@yaks/persona'
 import { type RuntimeAction, runtimeAction, runtimeRows } from './runtime.ts'
 import { recoverSettled } from './unfinished.ts'
@@ -645,6 +645,10 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
       if (!worn && !reads) return kept(inherited, added)
       return opened([worn, added].filter(Boolean).join(PART))
     },
+    // A persona or a base under it may say the transcript drops.
+    ...opts.wear
+      ? { drops: (session) => dropsFor(h.g, session, opts.wear) }
+      : {},
     ...opts.wear?.tools
       ? { resolveTools: (session) => offeredTo(h.g, session, opts.wear) }
       : {},

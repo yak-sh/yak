@@ -350,6 +350,10 @@ export type Deps = {
   compactWithCurrent?: (using: Comp | undefined) => boolean
   /** Project old turn context out of a cold request without archiving it. */
   elideCold?: boolean
+  /** Whether a transcript drops (`drops`), for a host whose personas wear
+   * bases this graph does not keep; by default, `drops` on the session or on
+   * the persona it wears. */
+  drops?: (session: Eid) => boolean | Promise<boolean>
   /** Project a background turn from its first unanswered input. A mixed
    * turn that also answers a foreground input keeps its ordinary context. */
   background?: (entry: Bundle) => boolean
@@ -894,9 +898,10 @@ let compaction = async (o: {
 let DROPPED = [CALL, 'result', 'tool_progress', 'delivery', 'attention']
 
 // Whether a session drops: `drops` on its own row, else on the persona it
-// wears. Data, so every runner and the yaks.app Operator turn it on one way.
+// wears. Data, so every runner turns it on one way; a host whose personas
+// wear bases kept elsewhere reads those too (`Deps.drops`).
 let dropping = async (g: Graph, session: Eid): Promise<boolean> => {
-  if (!g.vocab.comp('drops') || !g.vocab.comp('archived')) return false
+  if (!g.vocab.comp('drops')) return false
   let [row] = await g.get([session], ['session', 'drops'])
   if (row?.drops) return true
   let persona = comp(row ?? {} as Bundle, 'session')?.persona
@@ -913,9 +918,11 @@ let drop = async (
   g: Graph,
   session: Eid,
   entries: Bundle[],
+  drops: Deps['drops'] = (s) => dropping(g, s),
 ): Promise<number> => {
   let before = replied(entries, session)
-  if (before == null || !await dropping(g, session)) return 0
+  if (before == null || !g.vocab.comp('archived')) return 0
+  if (!await drops(session)) return 0
   let kinds = DROPPED.filter((n) => g.vocab.comp(n)).map((n) => present(n))
   let gone = answered(
     await g.read(
@@ -2045,7 +2052,7 @@ export let react = async (
   if (
     !deps.elideCold && !dropped && !(unfinished && executor) &&
     cold(entries, session) &&
-    await drop(g, session, entries)
+    await drop(g, session, entries, deps.drops)
   ) return react(g, session, deps, undefined, true)
   let checkpoint = checkpointOf(entries)
   let from = unfinished && executor
@@ -2314,7 +2321,7 @@ export let react = async (
   // Where a summary is due while the cache is warm, a session that drops
   // does that first and pays one cache write; the summary follows only if
   // what is left still fills the share.
-  if (summarizing && !dropped && await drop(g, session, entries)) {
+  if (summarizing && !dropped && await drop(g, session, entries, deps.drops)) {
     return react(g, session, deps, undefined, true)
   }
   if (summarizing && !checkpoint) {

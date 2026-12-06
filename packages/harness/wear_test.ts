@@ -8,6 +8,7 @@ import { link } from '@yaks/edge'
 import type { Request } from '@yaks/model'
 import { toolEid } from '@yaks/tools/result'
 import { agent, begin } from './agent.ts'
+import { dropsFor } from './worn.ts'
 import { harness } from './testing.ts'
 
 let h = await harness()
@@ -230,4 +231,12 @@ test('a persona containing no tool leaves the runner its own', () => {
 
 test('a line that selected its own tools keeps them', () => {
   equal(kept, ['search'])
+})
+
+test('a transcript drops where a base kept elsewhere says so', async () => {
+  let wear = { bases: bases.g.storage }
+  equal(await dropsFor(h.g, session, wear), false)
+  await bases.g.apply([{ entity: { eid: 'platform' }, drops: {} }])
+  equal(await dropsFor(h.g, session, wear), true)
+  equal(await dropsFor(h.g, session), false)
 })

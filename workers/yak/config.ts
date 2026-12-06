@@ -184,13 +184,14 @@ export let directoryConfig: Config = {
     { use: '@yaks/git', words: ['ref', 'repository', 'commit'] },
     '@yaks/platform',
     // The model every Operator runs on (@yaks/platform/operator-model): the
-    // base persona's `using`, naming a model row that carries its price.
+    // base persona's `using`, naming a model row that carries its price, and
+    // its `drops`: what an Operator has replied past leaves its context.
     {
       use: '@yaks/model',
       facets: ['vocab'],
       words: ['cost', 'model', 'price', 'provider'],
     },
-    { use: '@yaks/session', facets: ['vocab'], words: ['using'] },
+    { use: '@yaks/session', facets: ['vocab'], words: ['using', 'drops'] },
     {
       use: 'yak/app',
       words: [

@@ -153,6 +153,25 @@ export let offeredTo = async (
 ): Promise<string[] | undefined> =>
   offer(await worn(g, await openedAs(g, session), how.bases))
 
+/** Whether a transcript drops (@yaks/session `drops`): it says so itself,
+ * or its persona ({@link openedAs}) or a base under it does, each base read
+ * where it is kept. */
+export let dropsFor = async (
+  g: Graph,
+  session: Eid,
+  how: Wear = {},
+): Promise<boolean> => {
+  if (!g.vocab.comp('drops')) return false
+  let [[row], as] = await Promise.all([
+    g.get([session], ['drops']),
+    openedAs(g, session),
+  ])
+  if (row?.drops) return true
+  if (!as.persona) return false
+  let layers = await wearLayers(g.storage, g.vocab, how.bases)(as.persona)
+  return layers.some((l) => !!l.persona.drops)
+}
+
 // What a Read is called by: its id as the persona's text draws it, its short
 // handle, its eid, or its title.
 let callsOf = (g: Graph, b: Bundle): string[] =>

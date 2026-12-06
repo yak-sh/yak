@@ -156,8 +156,11 @@ provider that keys its prompt cache by conversation reads the unchanged prefix
 from it.
 
 A session that wears `drops{}`, or whose persona does, shrinks without a
-summary. It leaves out what it has replied past: each of its own calls with its
-result, and each worker's report, that came before the request its newest reply
+summary. A host whose personas wear bases kept in another graph says whether a
+session drops through `Deps.drops`; @yaks/harness reads the persona and each
+base under it, so the yaks.app Operator drops because its base persona says so.
+It leaves out what it has replied past: each of its own calls with its result,
+and each worker's report, that came before the request its newest reply
 answered. That reply is what keeps what the session took from them. A worker's
 report is the end of a child as its parent was told it (`delivery`), or what a
 session it started wrote to it through the bus (`attention{worker}`). A person's
