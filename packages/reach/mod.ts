@@ -44,6 +44,7 @@ import { CallError } from '@yaks/tools/errors'
 import {
   loadVocab,
   type PropSchema,
+  unknownName,
   type Vocab,
   type VocabDoc,
 } from '@yaks/vocab'
@@ -1009,6 +1010,21 @@ export let reach = (words: Words): Reach => {
     }
   }
 
+  // The members a line's word is asked of: those that declare it, and all of
+  // them for a word every member speaks, the core's. A word no member
+  // declares is the caller's line refused here, once, never asked of each
+  // member to refuse it.
+  let speakers = (
+    name: string,
+    { words, vocab }: Spoken,
+    members: Member[],
+  ): Member[] => {
+    let declared = words.get(name)
+    if (declared) return declared
+    if (core.all.includes(name) || vocab.all.includes(name)) return members
+    throw refuse(unknownName(name, vocab.all, vocab.props))
+  }
+
   // The line's `.fields` projection in the union's words, or none. A path
   // those words cannot read is the caller's line refused, as a member
   // refuses it.
@@ -1121,13 +1137,11 @@ export let reach = (words: Words): Reach => {
       !AGGS.includes(firstWord(s)) && !(orders.order && orderWord(s)) &&
       firstWord(s) != 'fields'
     )
-    // Which members a word is asked of: the ones whose vocabulary declares
-    // it, and every member for a word nobody declares, which is the core's
-    // and spoken everywhere.
-    let { words, apart, vocab } = await spoken(members)
+    let said = await spoken(members)
+    let { words, apart, vocab } = said
     let sorted = sorting(orders, vocab)
     let p = planned(line, vocab)
-    let speak = (name: string) => words.get(name) ?? members
+    let speak = (name: string) => speakers(name, said, members)
     let need = [...parts].filter(([, part]) => !part.asks)
     let lines: [Member[], string][] = need.length
       ? need.map((
@@ -1541,8 +1555,8 @@ export let reach = (words: Words): Reach => {
     let live = members.filter((m) => m.watch)
     let or = disjunction(line)
     if (or) {
-      let { words } = await spoken(live)
-      let homes = (name?: string) => name && words.get(name) || live
+      let said = await spoken(live)
+      let homes = (name?: string) => name ? speakers(name, said, live) : live
       let watch = (s: Selection): [Member, string][] =>
         s.kind == 'ask'
           ? homes(s.name).map((m) => [m, s.line])
@@ -1559,11 +1573,11 @@ export let reach = (words: Words): Reach => {
       ![...RIDERS, ...AGGS].includes(firstWord(s))
     )
     if (!parts.size) return live.map((m) => [m, rides.join('&') || '.entity'])
-    let { words } = await spoken(live)
+    let said = await spoken(live)
     return [...parts].flatMap(([name, part]) => {
       let segs = part.asks ? [`.${name}`] : part.segs
       let one = [...segs, ...rides].join('&')
-      return (words.get(name) ?? live).map((m) => [m, one] as [Member, string])
+      return speakers(name, said, live).map((m) => [m, one] as [Member, string])
     })
   }
 

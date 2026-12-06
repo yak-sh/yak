@@ -132,7 +132,7 @@ import {
   SPACE,
 } from './build-door.ts'
 import { wearing } from './operator-settings.ts'
-import { caught } from './defects.ts'
+import { caught, defect } from './defects.ts'
 import {
   type Directory,
   directoryAt,
@@ -882,10 +882,19 @@ let socketFor = (
         if (operator != undefined) {
           return operating(operator, line, sink, talk && sayTab)
         }
+        // Every line a tab watches is yaks.app's own page code, never a
+        // customer's, so one its stores refuse is the platform's bug: filed
+        // here, not left to each store to file as its own app's.
+        let told = (frame: Kept) => {
+          if ('refused' in frame) {
+            defect(frame.refused, { ...TAGS, request: `reach watch ${line}` })
+          }
+          sink(frame)
+        }
         let closed = false
         let stop: (() => void) | undefined
         ;(stores ??= reach()).then((members) => {
-          if (!closed) stop = watch(env, members, line, sink)
+          if (!closed) stop = watch(env, members, line, told)
         }, (error) => {
           stores = undefined
           if (!closed) sink({ refused: error })

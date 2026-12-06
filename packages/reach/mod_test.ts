@@ -323,6 +323,32 @@ test('a watch of one member is its own, and a line every member refuses is refus
   none.stop()
 })
 
+test('a word no member declares is refused once, and no member is asked it', async () => {
+  let { fan, books, loans } = await setup()
+  let asked: string[] = []
+  let told = (m: Member): Member => ({
+    ...m,
+    read: (line, ...rest) => (asked.push(line), m.read(line, ...rest)),
+    watch: (line, sink) => (asked.push(line), m.watch!(line, sink)),
+  })
+  let both = [told(books), told(loans)]
+  for (let line of ['.blocker.space=grove', '(.blocker|.book)']) {
+    await assertRejects(
+      () => fan.read(both, line),
+      Error,
+      'unknown prop: .blocker',
+    )
+    let watch = watching(fan, both, line)
+    await until(() => watch.frames.length)
+    assertEquals(String(watch.frames[0].refused).includes('.blocker'), true)
+    watch.stop()
+  }
+  assertEquals(asked, [])
+  // A core word is asked of everyone.
+  assertEquals(eids(await fan.read(both, '.doc')), [])
+  assertEquals(asked.length, 2)
+})
+
 test('a watch says each member revision under its address, and a read again says what its news had said', async () => {
   let { fan, both, books } = await setup()
   let own = watching(fan, [books], '.book')

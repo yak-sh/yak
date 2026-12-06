@@ -5920,9 +5920,12 @@ export class Store extends Durable {
   // A watch the store refused in its own words, the page's code wrong about
   // them (an unknown word, a line that does not parse), filed as the app's
   // break the way its query door files the same line (apps.ts `mistake`).
-  // Only an app's pages open a socket to its store, through its door's
-  // `/api/ws`, so a watch here is always the page's. Any other refusal stays
-  // the caller's; a failure of ours was already reported (@yaks/api `fault`).
+  // An app's pages open a socket to its store through its door's `/api/ws`;
+  // a person's tab reaches it too (reach-door.ts), but asks it only words it
+  // declares, a word none of its stores declares refused by the reach
+  // (@yaks/reach `speakers`). So a word refused here is the page's. Any
+  // other refusal stays the caller's; a failure of ours was already
+  // reported (@yaks/api `fault`).
   #mistook(error: unknown, held: string) {
     let app = this.#said('app')
     let query = this.#watched.get(held) ?? held
