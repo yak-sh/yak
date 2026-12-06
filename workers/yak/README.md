@@ -138,8 +138,9 @@ the kernel's deploy used (wrangler.ts `urgency`): a Store runtime or vocabulary
 change (the `graph:` line of its version's message), a platform fix marked with
 `Fixes-Platform-Bug: <bug eid>` since its serving commit, or a failing recipe
 box API. The Builder host defers updates until an object hibernates, with up to
-30 minutes for active Operator turns. A restarted Builder resumes checkpointed
-work.
+30 minutes for active Operator turns, and takes a marked platform fix or a
+failing recipe box API immediately, as the Operator's code_mode runs in it. A
+restarted Builder resumes checkpointed work.
 
 Workers Builds resolves each namespace's owner from the kernel's binding ID.
 Each host bundles beside the kernel and uploads only when its bundle or

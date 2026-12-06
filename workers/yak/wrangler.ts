@@ -1345,9 +1345,8 @@ let hostsOf = (argv: string[], owners: ObjectOwners): ObjectHost[] => {
   )
 }
 
-/** A host's modules, bundled beside the kernel's, and for a host that
- * decides its own updates (`urgent`), the digest of the Store runtime they
- * carry. */
+/** A host's modules, bundled beside the kernel's, and for a host whose
+ * objects run the Store's runtime (`runtime`), the digest of that runtime. */
 let hostModules = async (kind: ObjectHost) => {
   let output = scratch(dir, kind.toLowerCase() + '-')
   let meta = join(output, 'metafile.json')
@@ -1359,7 +1358,7 @@ let hostModules = async (kind: ObjectHost) => {
         meta,
         objectHosts[kind].entry,
       ]))
-    let graph = objectHosts[kind].urgent
+    let graph = objectHosts[kind].runtime
       ? await graphDigest(dir, meta)
       : undefined
     return { kind, output, graph }
@@ -1425,7 +1424,7 @@ let uploadObjectHost = async (
         commit: argv[argv.indexOf('--message') + 1]?.slice(0, 40),
         graph,
       },
-      objectHosts[kind].urgent ? (served) => urgent(served, graph) : undefined,
+      (served) => urgent(served, graph),
     )
     return step ? await run(step, true) : 0
   } finally {
