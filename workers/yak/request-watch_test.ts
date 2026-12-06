@@ -68,6 +68,32 @@ test('a request standing only on a stalled store files under the store timeout',
   store.resolve(new Response('late'))
 })
 
+test('a request that spent its time elsewhere and asked a store late is not filed under the store', async () => {
+  let f = fixture(), store = Promise.withResolvers<Response>()
+  let result = f.run(
+    'https://yourname.yaks.app/recipes/api/query',
+    async () => {
+      await elapsed(
+        'directory_retry_wait',
+        () => new Promise<void>((done) => f.time.after(49_000, done)),
+      )
+      return elapsed(
+        'store_wait',
+        () => store.promise,
+        'yourname/recipes /query',
+      )
+    },
+  )
+  await f.time.advance(50_000)
+  equal((await result).status, 504)
+  let { fault, tags } = f.rows[0][0].error as {
+    fault: string
+    tags: Record<string, string>
+  }
+  equal([fault, tags.store], ['request timeout', undefined])
+  store.resolve(new Response('late'))
+})
+
 test('a request answers a moment before its caller stops waiting', async () => {
   let f = fixture(), vault = Promise.withResolvers<Response>()
   let result = f.run(

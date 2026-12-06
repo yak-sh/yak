@@ -367,13 +367,17 @@ export let STORE_TIMEOUT = 'store graph timeout'
  * second there is a second for whoever asked (graph.ts `#slow`). */
 export let DIRECTORY_STALL = 'directory stall'
 
-/// stalledOn([{ name: 'store_wait', ms: 9787, what: 'peterson/ancestry /storage' }]) -> 'peterson/ancestry'
-/// stalledOn([{ name: 'preview_target', ms: 9944 }, { name: 'store_wait', ms: 580 }]) -> undefined
-/// stalledOn([]) -> undefined
-/** The store a stalled request stands on, when every wait it has pending is
- * an app store's. */
-export let stalledOn = (waits: Wait[]): string | undefined =>
-  waits.length && waits.every(({ name }) => name == STORE_WAIT)
+/// stalledOn([{ name: 'store_wait', ms: 9787, what: 'peterson/ancestry /storage' }], 10000) -> 'peterson/ancestry'
+/// stalledOn([{ name: 'preview_target', ms: 9944 }, { name: 'store_wait', ms: 580 }], 10000) -> undefined
+/// stalledOn([{ name: 'store_wait', ms: 584, what: 'yourname/recipes /query' }], 20000) -> undefined
+/// stalledOn([], 10000) -> undefined
+/** The store a request that ran out of time stalled on: every wait it has
+ * pending is an app store's, and that store has held most of the request's
+ * `elapsed` ms. A store asked late, after the request spent its time
+ * elsewhere (a directory moving with a deploy), is not what held it. */
+export let stalledOn = (waits: Wait[], elapsed: number): string | undefined =>
+  waits.length &&
+    waits.every(({ name, ms }) => name == STORE_WAIT && ms * 2 >= elapsed)
     ? waits[0].what?.split(' ')[0] ?? 'unknown'
     : undefined
 

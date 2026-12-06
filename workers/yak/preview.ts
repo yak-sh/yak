@@ -1929,10 +1929,11 @@ export let fetch = (req: Request, env: Env): Promise<Response> =>
           waiting: tagged(waits, 'handler'),
           waited: tagged(waited, 'none'),
         }
-        // A link that stands only on an app's store met that store stalled,
-        // such as one the runtime has not started again after a deploy: the
-        // store's bug, filed with every other door that waited on it.
-        let store = stalledOn(waits)
+        // A link an app's store held for most of its time met that store
+        // stalled, such as one the runtime has not started again after a
+        // deploy: the store's bug, filed with every other door that waited
+        // on it.
+        let store = stalledOn(waits, elapsed)
         if (store) {
           defect(Error('The Store did not answer the preview link in time'), {
             ...tags,

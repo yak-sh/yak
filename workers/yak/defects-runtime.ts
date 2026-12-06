@@ -100,10 +100,10 @@ export let observed = <T>(
           waited: tagged(waited, 'none'),
           server_timing: timing,
         }
-        // A request that stands only on an app's store met that store
+        // A request an app's store held for most of its time met that store
         // stalled: the store's bug, filed with every other door that waited
         // on it, so this one keeps only stalls in the request's own work.
-        let store = stalledOn(waits)
+        let store = stalledOn(waits, ms)
         if (store) {
           defect(Error('The Store did not answer the request in time'), {
             ...tags,
