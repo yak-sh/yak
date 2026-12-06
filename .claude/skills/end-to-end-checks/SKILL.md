@@ -136,6 +136,8 @@ production report, use the platform admin's read-only view. For Connections,
 open the space under **Spaces** in `/admin`, choose **View Connections as**
 for the owner, and open that address with `yak admin browse <address> --as admin`.
 For app records, use `yak admin query <space>/<app> '<query>' --as admin`.
+For a tool on a person's app, such as timing `app_files` or `app_versions`,
+add `--as admin`: the session's default checks account holds no seat there.
 
 When cleaning up former check access, select each confirmed customer space by
 its directory eid in `yak admin query yak/platform`. Use these filters with

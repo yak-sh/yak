@@ -172,7 +172,10 @@ export let follow = (
       url == 'yaks.app' && !scope &&
         str(comp(bug, 'bug')?.fault).startsWith('operator turn|')
         ? `Read its timings with \`${cli} tracker turn <error.tags.turn>\`. ` +
-          'The timing rows name the space and session when recorded; do not scan spaces.'
+          'The timing rows name the space and session when recorded; do not scan spaces. ' +
+          'Time a tool on that space as the platform admin, who reads every space: ' +
+          '`yak <tool> --app <space>/<app> --as admin`. A session’s own account ' +
+          'holds no seat in a person’s space, so a call without --as is refused.'
         : '',
       rollout(bug.entity.eid, url),
       'Once the fix is live, your last step is to resolve the bug with its ' +
