@@ -585,6 +585,33 @@ test('a fetch with no answer the page catches and reports is not filed', async (
   equal(await p.said(), [])
 })
 
+// The page fetches `url`, whose answer's body is `body`, reads it as JSON, and
+// reports what that read rejected with each way a page can leave it: what was
+// filed, and the crumbs the reporter kept.
+let bodied = async (body: BodyInit, url = release) => {
+  let p = page({ [url]: Promise.resolve(new Response(body)) })
+  let error = await (await p.win.fetch(url)).json().then(() => null, (e) => e)
+  let report = Reflect.get(p.win, Symbol.for('yaks.report-caught'))
+  await p.heard.get('error')!({ target: p.win, error, filename: at, lineno: 3 })
+  await p.heard.get('unhandledrejection')!({ reason: error })
+  await report(error, 'chat')
+  p.win.console.error(error)
+  return await p.said()
+}
+
+test('a body whose connection drops partway is not filed', async () =>
+  equal(
+    await bodied(
+      new ReadableStream({
+        pull: (c) => c.error(new TypeError('Failed to fetch')),
+      }),
+    ),
+    [],
+  ))
+
+test('a body that is not what the page asked for is filed', async () =>
+  equal((await bodied('<html>')).length, 4))
+
 // The page's `import()` fails with the browser's words, and the page leaves it
 // uncaught (`error`), unhandled (`unhandledrejection`) or reports it itself:
 // what was filed.

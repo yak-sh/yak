@@ -490,6 +490,9 @@
       ? signal.reason
       : null
 
+  // Each read of the answer's body, timed under `name` when one is given, and
+  // what failed reading it handed to `failed` with when the read began. A body
+  // the page had already read refuses at once, its own mistake, and passes by.
   let reading = (response, name, failed) => {
     for (
       let method of ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text']
@@ -497,12 +500,13 @@
       let consume = response[method]
       if (!consume) continue
       response[method] = async function () {
-        let done = read(name, 'reading response')
-        let began = failed ? performance.now() : 0
+        if (this.bodyUsed) return consume.call(this)
+        let done = name ? read(name, 'reading response') : () => {}
+        let began = performance.now()
         try {
           return await consume.call(this)
         } catch (e) {
-          failed?.(e, began)
+          failed(e, began)
           throw e
         } finally {
           done()
@@ -587,6 +591,12 @@
       if (tags) send(body)
       else hold(key, body)
     }
+    // An answer that never came, decided here once: the caller hears it, and
+    // the crumb says which request it was (report.ts `unanswered`).
+    let dropped = (e) => {
+      if (e && typeof e == 'object') judged.add(e)
+      crumb('fetch', `${where.pathname}: ${said(e)}`)
+    }
     try {
       let r = await plain(input, init)
       let answered = attempt && {
@@ -635,19 +645,19 @@
         if (r.status >= 500 && !tags) hold(key, body)
         else send(body)
       }
-      if (name) {
-        reading(
-          r,
-          name,
-          answered
-            ? (e, began) => {
-              let late = timedOut(e, signal)
-              if (late) {
-                timeout(e, late, { ...answered, page_body_ms: elapsed(began) })
-              }
-            }
-            : undefined,
-        )
+      // A body that stops arriving is an answer that never finished: the
+      // connection dropped partway, as a laptop's does when it sleeps, and
+      // Chrome rejects with the same "Failed to fetch" as a request with no
+      // answer, or the page aborted it. Either is judged as that request is.
+      // Bytes that are not what was asked for (`json` of a page: SyntaxError)
+      // arrived whole, and are the server's or the page's to fix.
+      if (local) {
+        reading(r, name, (e, began) => {
+          let late = timedOut(e, signal)
+          if (late && answered) {
+            timeout(e, late, { ...answered, page_body_ms: elapsed(began) })
+          } else if (!late && e?.name != 'SyntaxError') dropped(e)
+        })
       }
       return r
     } catch (e) {
@@ -666,10 +676,7 @@
           late,
           attempt ? { ...attempt, page_wait_ms: elapsed(began) } : undefined,
         )
-      } else if (local) {
-        if (e && typeof e == 'object') judged.add(e)
-        crumb('fetch', `${where.pathname}: ${said(e)}`)
-      }
+      } else if (local) dropped(e)
       throw e
     } finally {
       done && done()
