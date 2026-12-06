@@ -63,7 +63,7 @@ let TARGET = new URL('content.ts', HERE)
 let LOAD = new URL('load.ts', HERE)
 let OPERATED = new URL('operator-load.ts', HERE)
 let WORKER = new URL('worker-facets.ts', HERE)
-let PLUGIN = new URL('../../plugins/yaks.app/', HERE)
+let PLUGIN = new URL('../../plugins/yaks-app/', HERE)
 
 let refuse = (why: string): never => {
   console.error(why)
@@ -214,7 +214,7 @@ let words = () => {
   return out
 }
 
-/** The Operator's base persona, as plugins/yaks.app/persona/ holds it: each
+/** The Operator's base persona, as plugins/yaks-app/persona/ holds it: each
  * file's text by name, which @yaks/persona `shipped` reads into its rows
  * (operator-persona.ts `based`). Read whole, so the check refuses a file that
  * moved, and so is every refusal of a file's shape `shipped` makes. */
@@ -228,7 +228,7 @@ let persona = () => {
 let HEAD = `// Generated — do not edit. The words live in the files:
 // public/docs/*.md (guide pages), prompts/*.md (a prompt's frontmatter and body),
 // tools.yml (what each tool says about itself), and the Operator's base
-// persona in plugins/yaks.app/persona/*.md. gen.ts writes this file wherever
+// persona in plugins/yaks-app/persona/*.md. gen.ts writes this file wherever
 // the Worker is built or tested; it is never committed.
 //
 // A Worker has no filesystem, so this is how words written in files reach an
@@ -287,7 +287,7 @@ let formatted = async (text: string, ext: string) => {
 
 // ---- the plugin package (T-34666) ----------------------------------------
 //
-// What `plugins/yaks.app/` holds a copy of, by path under the plugin root. A
+// What `plugins/yaks-app/` holds a copy of, by path under the plugin root. A
 // plugin is unpacked onto somebody else's disk and read there, so the guide
 // travels as files: one skill per page, whose frontmatter is the page's own
 // row and whose body is the page. The icons travel for the same reason — the

@@ -5,10 +5,10 @@
   },
   "plugins": [
     {
-      "name": "yaks.app",
+      "name": "yaks-app",
       "source": {
         "source": "local",
-        "path": "./plugins/yaks.app"
+        "path": "./plugins/yaks-app"
       },
       "policy": {
         "installation": "AVAILABLE",

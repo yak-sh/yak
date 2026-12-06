@@ -94,7 +94,7 @@ plugin's service runs in one process at a time.
 | `packages/web`     | the web canvas and the terminal UI                                |
 | `apps/`            | the yaks apps this repository keeps, pushed with `yak admin push` |
 | `workers/yak`      | yaks.app, the Cloudflare Worker that hosts yaks apps              |
-| `plugins/yaks.app` | the yaks.app agent plugin: skills and assets                      |
+| `plugins/yaks-app` | the yaks.app agent plugin: skills and assets                      |
 | `bin/`             | install, backup, and the test runner                              |
 
 ## Develop

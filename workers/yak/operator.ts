@@ -473,7 +473,7 @@ export let operatorContext = (
   ).ctx
 
 // How the Operator works in its conversations, which `operating` makes so,
-// is the base persona's plugins/yaks.app/persona/conversation.md.
+// is the base persona's plugins/yaks-app/persona/conversation.md.
 
 // What a session carrying on a task is told, where it is given the tool that
 // closes it.
@@ -594,7 +594,7 @@ let ownNamed = new Set([
 ])
 // Where the Operator finds what it no longer holds in front of it, which
 // `SELF` and the memory loop give it, is the base persona's
-// plugins/yaks.app/persona/remembering.md.
+// plugins/yaks-app/persona/remembering.md.
 
 // The tools most turns use, sent whole with every ask. Every other tool the
 // Operator holds is sent once it loads it (@yaks/session `tool_load`), and
@@ -2573,7 +2573,7 @@ export let operating = (
     undefined,
     { wait: false },
   )
-  // The base persona as plugins/yaks.app/persona says it, kept in the
+  // The base persona as plugins/yaks-app/persona says it, kept in the
   // directory once per wake; one that could not be written is reported and
   // tried again on the next ask, while the Operator wears the base the
   // directory holds.

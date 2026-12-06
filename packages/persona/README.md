@@ -184,7 +184,7 @@ files say it, and the removal of each `contains` or `reads` edge the persona has
 there that the files no longer say. It writes nothing where the store already
 agrees. Both take texts rather than a directory, so a host without a filesystem
 is handed them when it is built. yaks.app's Operator is worn on one:
-`plugins/yaks.app/persona/`, kept in its directory.
+`plugins/yaks-app/persona/`, kept in its directory.
 
 ## Repository skills
 

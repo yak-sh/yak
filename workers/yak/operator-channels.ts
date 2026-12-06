@@ -470,7 +470,7 @@ let writerOf = (request: Pick<Request, 'person' | 'writer'>) =>
 /** Who wrote words, as the Operator reads them before the words: their
  * name, whether that is verified and how ({@link proofOf}), and their role
  * in the space, or that they are not a member. The Operator weighs what they
- * ask by that role (plugins/yaks.app/persona/conversation.md). */
+ * ask by that role (plugins/yaks-app/persona/conversation.md). */
 export let speaker = (
   name: string,
   proof: string,
@@ -1303,7 +1303,7 @@ let said = (sent?: Bundle) => {
 
 // What the Operator does with the message that signed someone up (`BY`), and
 // how it carries on their first conversation, is the base persona's
-// plugins/yaks.app/persona/starting.md.
+// plugins/yaks-app/persona/starting.md.
 
 let re = (subject: string) => /^re:/i.test(subject) ? subject : 'Re: ' + subject
 

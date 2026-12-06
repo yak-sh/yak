@@ -17,7 +17,7 @@ import { servedAt } from './files.ts'
 
 // How the Operator writes a new app so this column shows it being made, in
 // order and in plain words, is the base persona's
-// plugins/yaks.app/persona/building.md.
+// plugins/yaks-app/persona/building.md.
 
 /** A kind of thing an app keeps: its name, and what it keeps of each. */
 export type Kind = { name: string; holds: string[] }

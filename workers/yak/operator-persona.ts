@@ -3,7 +3,7 @@
 //
 // Two layers. The base is the yaks.app Operator persona, one for the whole
 // platform, kept in the directory. It is data: the files under
-// plugins/yaks.app/persona/, its own text and each doc it contains (what
+// plugins/yaks-app/persona/, its own text and each doc it contains (what
 // yaks.app is, how its conversation and forks work), which `based` keeps in
 // the directory as they say it (@yaks/persona `shipped` and `kept`). On it is
 // worn each space's own persona, kept in that space's Operator store: whose it
@@ -42,7 +42,7 @@ import { BASE } from '@yaks/platform/operator-model'
 import { timePolicy } from '@yaks/platform/local-time'
 
 /** The persona every Operator is worn on, kept in the directory: the file
- * plugins/yaks.app/persona/base.md, as each doc's eid is its file's name, and
+ * plugins/yaks-app/persona/base.md, as each doc's eid is its file's name, and
  * the model every Operator runs on (@yaks/platform/operator-model). */
 export { BASE }
 
@@ -73,7 +73,7 @@ let slots = (env: Host) => ({
   time_policy: timePolicy,
 })
 
-/** Keep the base in the directory as plugins/yaks.app/persona says it,
+/** Keep the base in the directory as plugins/yaks-app/persona says it,
  * writing only what the directory holds otherwise. */
 export let based = async (
   env: Pick<Env, 'STORE' | 'META' | 'CLOCK' | 'APEX'>,

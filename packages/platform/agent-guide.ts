@@ -112,7 +112,7 @@ let oauthHelp = (env: Host) => [
 ]
 
 // This repository is itself a plugin marketplace (T-34666): `.agents/plugins/
-// marketplace.json` offers `plugins/yaks.app/`, whose `.mcp.json` names the
+// marketplace.json` offers `plugins/yaks-app/`, whose `.mcp.json` names the
 // same MCP address every other door on this page hands out. So the shorthand
 // is a third route to the same server, not a different product, named as
 // the marketplace field reads it: `owner/name`.

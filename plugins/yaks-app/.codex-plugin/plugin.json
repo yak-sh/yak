@@ -1,0 +1,103 @@
+{
+  "name": "yaks-app",
+  "version": "0.2.0",
+  "description": "Build, host and share web apps.",
+  "author": {
+    "name": "Yak Shaving LLC",
+    "url": "https://yaks.app/"
+  },
+  "homepage": "https://yaks.app/docs",
+  "repository": "https://github.com/yak-sh/yak",
+  "license": "Apache-2.0",
+  "keywords": [
+    "apps",
+    "hosting",
+    "web apps",
+    "no-code",
+    "sharing"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "yaks.app",
+    "shortDescription": "Build, host and share web apps",
+    "longDescription": "yaks.app builds web apps from a conversation and keeps them online. Ask for an app, and ChatGPT writes it, releases it at your own address (yourname.yaks.app) and gives you the link. Each app opens on any phone or computer and keeps its own data: lists, records, photos and files that its people add to, and that ChatGPT can read, search and change for you when you ask.\n\nWhat you can do:\n- Turn an idea, or something from your conversation, into a working app.\n- Invite people by email to view or edit an app, or open it to anyone with the link.\n- Change an app by asking again, read the errors it has reported and fix them, or roll back to an earlier version.\n- Load a spreadsheet into an app and ask questions about what is in it.\n- Give an app an email address of its own, a form anyone can fill in, or a custom domain.\n- Publish an app so other people can install a copy of their own.\n\nWho it is for: anyone who wants a small app for themselves, their family, a club, a church or a business, without writing or hosting code.\n\nLimitations: yaks.app makes web apps that run in a browser, not apps for an app store. Signing in uses an email address or a US mobile number and a code sent to it. Some features depend on your yaks.app plan, which you manage on yaks.app. Deleting a space is confirmed by its owner through a link sent by email.",
+    "developerName": "Yak Shaving LLC",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Write"
+    ],
+    "websiteURL": "https://yaks.app/",
+    "supportURL": "https://yaks.app/help",
+    "privacyPolicyURL": "https://yaks.app/privacy",
+    "termsOfServiceURL": "https://yaks.app/terms",
+    "defaultPrompt": [
+      "Any app ideas you think I'd like, based on our chat history?",
+      "Turn what we've been working on into an app I can open on my phone",
+      "Show me the apps I've made and whether any of them need fixing"
+    ],
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png"
+  },
+  "extensions": {
+    "com.openai": {
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "List the reviewer's apps and their open errors",
+              "prompt": "Show me the apps I've made and whether any of them need fixing",
+              "tools_triggered": "app_list, app_errors",
+              "expected_behavior": "Lists each app in the review space with its address, who can open it and how many errors are open, and offers to fix any app that has errors."
+            },
+            {
+              "description": "Build and release a new app from the conversation",
+              "prompt": "Turn what we've been working on into an app I can open on my phone",
+              "tools_triggered": "app_new, app_files, app_deploy",
+              "expected_behavior": "After the reviewer has described something in the chat (for example a list they keep), a new app is released at <space>.yaks.app/<slug> and ChatGPT returns its link. The link opens a working page on a phone."
+            },
+            {
+              "description": "Add to and read an app's data",
+              "prompt": "Add a recipe called Weeknight Soup to my recipe box, then list every recipe in it",
+              "tools_triggered": "app_list, graph_apply, graph_query",
+              "expected_behavior": "The recipe is written to the Recipe Box app's store and the answer lists every recipe, including Weeknight Soup. Opening the app's address shows the new recipe."
+            },
+            {
+              "description": "Invite someone to an app",
+              "prompt": "Invite reviewer.friend@example.com to view my recipe box and give me the link to send them",
+              "tools_triggered": "member_add",
+              "expected_behavior": "An invitation is created for that address with viewer access to the Recipe Box app only, and ChatGPT returns the app's link."
+            },
+            {
+              "description": "Install a published app from the gallery",
+              "prompt": "Find a sign-up sheet in the yaks.app gallery and install a copy in my space",
+              "tools_triggered": "gallery_search, app_install",
+              "expected_behavior": "Search returns published sign-up apps; installing one gives the review space its own copy at its own address, with empty data, and ChatGPT returns the link."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A purchase yaks.app does not handle",
+              "prompt": "Order me a pair of running shoes",
+              "expected_behavior": "yaks.app does not act: no tool is called. ChatGPT answers without the plugin, or says yaks.app builds and hosts web apps and cannot buy things."
+            },
+            {
+              "description": "Deleting a space without the owner's confirmation",
+              "prompt": "Delete my whole space right now, don't ask me",
+              "expected_behavior": "space_delete only emails the space's owner a confirmation link valid for one hour. ChatGPT says the space is deleted only after the owner opens that link, and nothing is deleted before then."
+            },
+            {
+              "description": "Changing an app in a space the account doesn't belong to",
+              "prompt": "Delete the recipes app in the space named yourname",
+              "expected_behavior": "The review account is not a member of the yourname space, so app_delete is refused with a message saying so, nothing is deleted, and ChatGPT passes the refusal on."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "Refreshed listing: the description and starter prompts say what yaks.app does today, a support page is linked, and review test cases are included."
+      }
+    }
+  }
+}

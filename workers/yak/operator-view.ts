@@ -143,7 +143,7 @@ export let NEW_APP =
   'On their New app screen of yaks.app, asking for a new app: '
 
 // What that page shows (operator-page.ts `side`, `canvas`), so the Operator
-// knows what "here" is, is the base persona's plugins/yaks.app/persona/page.md.
+// knows what "here" is, is the base persona's plugins/yaks-app/persona/page.md.
 
 /** How the caller's words on a call its talking model hears reach the
  * Operator (operator.ts `note`). The model's own words need no framing: the

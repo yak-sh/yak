@@ -1,6 +1,6 @@
 // The Reads a turn opens without asking (T-2197). The Operator's persona
 // names what only some turns need by id and a title saying when to open it
-// (plugins/yaks.app/persona/base.md `reads`, @yaks/persona `voice`); a turn
+// (plugins/yaks-app/persona/base.md `reads`, @yaks/persona `voice`); a turn
 // opens one with read_open (@yaks/harness `readOpen`). When the person's words
 // are a strong match in meaning for a Read's title, its text is put beside
 // them instead, as the earlier words recall puts there (operator.ts `before`),
@@ -17,7 +17,7 @@ import { FLOORS } from './embedding.ts'
 let MOST = 2
 
 /** The Read a message signing someone up always carries
- * (plugins/yaks.app/persona/starting.md). */
+ * (plugins/yaks-app/persona/starting.md). */
 export let SIGNING_UP = derivedEid('operator-persona|starting')
 
 // A title's vector, kept while the isolate lives: the titles are few and

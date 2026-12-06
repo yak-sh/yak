@@ -7,20 +7,18 @@ guide:
   description: >-
     Build and check a private draft with app_preview before app_deploy:
     screenshots at phone and desktop widths, page console and errors,
-    isolated test data and a private preview URL, without a local computer.
-    app_deploy's reload levels and the yak-release event, including a custom
-    notice that keeps unsaved input; app_files — what a write returns, the
-    patch and fetch ops, the version history every write keeps and the restore
-    op, page URLs and 404 handling, icon.png and icon.svg for the app's icon — then
-    A resumable file queue for a folder, drop, or picker. upload() for one file:
-    the ./api/blob URL the bytes
-    are served from, MCP uploads from ChatGPT or local files, inbound email
-    fallback, attachment and image rows, embedded file metadata,
-    resumable multipart uploads, who may upload, deleting an upload and its
-    bytes, the vocab.json size and type limits, downscaling images before
-    upload, a photo gallery without duplicate rows, and publish() for a public
-    file served to anyone at a path of the app's URL, before the app's worker
-    and regardless of its access.
+    isolated test data and a private preview URL. app_deploy's reload levels
+    and the yak-release event, including a notice that keeps unsaved input;
+    app_files: what a write returns, the patch and fetch ops, the version
+    history and the restore op, page URLs and 404 handling, icon.png and
+    icon.svg for the app's icon. A resumable file queue for a folder, drop, or
+    picker; upload() for one file and the ./api/blob URL its bytes are served
+    from; MCP uploads from ChatGPT or local files, inbound email fallback,
+    attachment and image rows, embedded file metadata, resumable multipart
+    uploads, who may upload, deleting an upload, the vocab.json
+    size and type limits, downscaling images before upload, a photo gallery
+    without duplicate rows, and publish() for a public file at a path
+    of the app's URL, before the app's worker and regardless of its access.
 ---
 
 # Files and Uploads

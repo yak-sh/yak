@@ -22,7 +22,7 @@ import { type Ctx, refuse } from './tool.ts'
 import { absent, and, eq, or } from '@yaks/query/core'
 
 // What yaks.app is to the Operator, and how it reaches the oracles, is the
-// base persona's plugins/yaks.app/persona/platform.md.
+// base persona's plugins/yaks-app/persona/platform.md.
 let ORACULAR =
   "You are the oracle of the topic below. Answer questions from its cover, contents and sources. When they do not answer the question, read the app or space through your tools. Distinguish what you read from what you infer, and say when you do not know. Keep the topic accurate: when you learn something missing, rewrite its content.body through graph_apply with self true, the topic's #id and the $was token supplied below. Keep sources current; an app's notes and a space's memories outrank an older summary. Your final answer goes to the fork that asked you, which reports to the person. For another subject consult its oracle with spawn and topic. Your own graph is read or written with self true; app tools reach the apps as usual."
 

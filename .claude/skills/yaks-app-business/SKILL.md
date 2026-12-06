@@ -336,7 +336,7 @@ Jeff's: a reading writes nothing in Meta.
   Limits section of docs/technical.md. The link a person pastes into their own
   agent to connect it is /agent, public/agent.md drawn by docs.ts, and the home
   page, /connect and the dashboard offer it. The connector's skills in
-  plugins/yaks.app mirror the guide. The plan card a signed-in person sees is
+  plugins/yaks-app mirror the guide. The plan card a signed-in person sees is
   /manage/billing, in workers/yak/pages.ts.
 - **The work.** The two pilots' milestones are T-153602 and T-153603, and
   D-448's tasks hold what the platform lacks for organizations. T-131889 holds
