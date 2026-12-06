@@ -166,10 +166,35 @@ export let overtaken = (error: unknown, app: App) =>
   ['fence', 'source', 'version', 'declaration', 'access'].includes(error.prop)
 
 /** A fence not yet taken: when it was drawn, which `waiting` reads its age
- * from, and a name no other fence shares. A job that can die holding one
- * draws it first and keeps it, so its next run lifts exactly that fence
- * (remake.ts `remade`). */
-export let drawn = () => `${Date.now()}:${crypto.randomUUID()}`
+ * from, and a name no other fence shares: its holder's, where a run that can
+ * die holding it names one (`unheld`). A job that can die holding one draws
+ * it first and keeps it, so its next run lifts exactly that fence (remake.ts
+ * `remade`).
+ *
+ * ```ts
+ * import { assertMatch } from '@std/assert'
+ * assertMatch(drawn('run'), /^\d+:run$/)
+ * ```
+ */
+export let drawn = (holder: string = crypto.randomUUID()) =>
+  `${Date.now()}:${holder}`
+
+/** Lift the fence the run named `holder` drew (`drawn`) and died holding:
+ * the run's recovery knows it ended, so the next release does not wait
+ * {@link ABANDONED} to learn it. Another release's fence stays. */
+export let unheld = async (
+  dir: Directory,
+  space: Space,
+  app: App,
+  holder: string,
+  who: Who,
+) => {
+  dir.reread()
+  let row = await latest(dir, space, app)
+  if (row.fence?.split(':')[1] == holder) {
+    await unfenced(dir, row, row.fence, who)
+  }
+}
 
 /** Hold new edits while one release copies the draft it takes, `taken`,
  * which must still be open; none for a release of other files. */

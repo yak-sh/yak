@@ -5,7 +5,7 @@
 // reached for — each a function, so a case is a line.
 import { addressOf, bucketObjects, PIECE, streamOf } from '@yaks/blob'
 import { memoryBucket } from '../../packages/blob/testing.ts'
-import { test } from '@yaks/testing'
+import { test, until } from '@yaks/testing'
 import {
   assert,
   assertEquals,
@@ -23,6 +23,7 @@ import {
   type Out,
   parses,
   pinning,
+  recover,
   sri,
   stored,
   TOOLS,
@@ -47,7 +48,7 @@ import type { Address, Binding } from '@yaks/cloudflare-mail'
 import { outgoing } from './post.ts'
 import { letters } from './letters.ts'
 import { invokePackage } from './package-tools.ts'
-import { type Graph, graph } from '@yaks/graph'
+import { type Graph, graph, mint } from '@yaks/graph'
 import { loadTools } from '@yaks/graph/tools'
 import { type Effects, effects } from '@yaks/effects'
 import { mailbox, mailDoc } from '@yaks/mail'
@@ -597,6 +598,55 @@ let deployRoundTrips = await (async () => {
   let listed = await call(setup, 'app_files', list)
   return { written, resent, deploy, listing, reread, listed }
 })()
+// A deploy whose run died holding its fence (a restart cut it off past the
+// take) leaves no release, and its recovery lifts that fence, so the release
+// asked next takes its turn at once rather than waiting the fence out
+// (versions.ts `ABANDONED`). Another release's fence stays.
+test('a deploy that died holding its fence lifts it as it recovers', async () => {
+  let { env } = platform('dead-fence-secret')
+  let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })
+  let ctx: Ctx = { env, dir, person: 'a0000000-0000-4000-8000-0000000000ad' }
+  await call(ctx, 'space_new', { slug: 'ada', title: 'Ada' })
+  await call(ctx, 'app_new', {
+    space: 'ada',
+    slug: 'site',
+    title: 'Site',
+    starter: false,
+  })
+  await booted(ctx)
+  let target = { space: 'ada', app: 'site' }
+  await call(ctx, 'app_files', {
+    ...target,
+    files: [{ path: 'index.html', content: '<h1>hi</h1>' }],
+  })
+  let fence = async () => {
+    dir.reread()
+    return (await dir.app((await dir.space('ada'))!, 'site'))!.fence ?? null
+  }
+  // The run stops for good once it holds the fence, as one a restart ended.
+  let c = clock()
+  let died: Ctx = {
+    ...ctx,
+    call: mint(),
+    clock: {
+      ...c,
+      time: (name, work, said) =>
+        name == 'staged' ? new Promise(() => {}) : c.time(name, work, said),
+    },
+  }
+  void call(died, 'app_deploy', target)
+  let held = await until(fence, { label: 'the dead run took its fence' })
+  assertEquals(
+    await recover({ ...ctx, call: mint() }, 'app_deploy', target),
+    undefined,
+  )
+  assertEquals(await fence(), held)
+  assertEquals(await recover(died, 'app_deploy', target), undefined)
+  assertEquals(await fence(), null)
+  let next = await call({ ...ctx, call: mint() }, 'app_deploy', target)
+  assertEquals(next.value?.version, 1)
+})
+
 test('a deploy says how many round trips it took', async () => {
   let { written, resent, deploy, listing, reread, listed } = deployRoundTrips
   for (let { stmts } of [written, resent, deploy, listing]) assert(stmts > 0)

@@ -408,6 +408,7 @@ import { an, invitedWords, room, send } from './invite.ts'
 import { aloud, peopleOwned, shown } from './people.ts'
 import {
   committed,
+  drawn as fenceOf,
   fenced,
   LANES,
   latest,
@@ -419,6 +420,7 @@ import {
   releaseRecord,
   TURN,
   unfenced,
+  unheld,
   waiting,
 } from './versions.ts'
 import {
@@ -2691,6 +2693,7 @@ export let released = async (
     expectedVersion,
     recompile = false,
     fence: drew,
+    holder,
     message,
     over,
     keep = !!over,
@@ -2717,6 +2720,10 @@ export let released = async (
     /** The fence to take, drawn and kept by a caller that can die holding
      * it (versions.ts `drawn`). */
     fence?: string
+    /** The name the fence this release draws carries, for a caller whose
+     * recovery lifts it if the release died holding it (versions.ts
+     * `unheld`). */
+    holder?: string
     /** What the release changed and why (app_deploy `message`). */
     message?: string
     /** The files to release made from the live ones while the fence holds
@@ -2782,16 +2789,20 @@ export let released = async (
     // release that went first refuses it rather than being overwritten.
     // What it saves is a directory write on the way to live (D-499).
     standing = app.fence
-      ? await waiting(ctx.dir, space, app, who, undefined, patience)
+      ? await c.time(
+        'turn',
+        () => waiting(ctx.dir, space, app, who, undefined, patience),
+      )
       : app
     fence = null
     if (expectedVersion != null && standing.version != expectedVersion) {
       throw refuse('stale', `v${expectedVersion} is no longer live`)
     }
   } else {for (;;) {
-      standing = looked && !app.fence
-        ? app
-        : await waiting(ctx.dir, space, app, who, undefined, patience)
+      standing = looked && !app.fence ? app : await c.time(
+        'turn',
+        () => waiting(ctx.dir, space, app, who, undefined, patience),
+      )
       looked = false
       if (expectedVersion != null && standing.version != expectedVersion) {
         throw refuse('stale', `v${expectedVersion} is no longer live`)
@@ -2805,7 +2816,14 @@ export let released = async (
       try {
         fence = await c.time(
           'fence',
-          () => fenced(ctx.dir, standing, deferred ? null : taken, who, drew),
+          () =>
+            fenced(
+              ctx.dir,
+              standing,
+              deferred ? null : taken,
+              who,
+              drew ?? fenceOf(holder),
+            ),
         )
         break
       } catch (error) {
@@ -3021,6 +3039,10 @@ export let released = async (
 // The release row is also the receipt for this invocation. Its identity is
 // fixed before work starts, but the row exists only if the release commits.
 let deployReceipt = (call: string) => derivedEid(`app-deploy:${call}`)
+
+// The name the fence of this invocation's release carries, so its recovery
+// lifts the fence a run that died left (versions.ts `unheld`).
+let deployHolder = (call: string) => derivedEid(`app-deploy-fence:${call}`)
 
 let deployedAnswer = (
   ctx: Ctx,
@@ -6764,6 +6786,7 @@ let OURS: Row[] = [
           releaseEid: ctx.beforeEffect && ctx.call
             ? deployReceipt(ctx.call)
             : undefined,
+          holder: ctx.call && deployHolder(ctx.call),
           // It outlasts its caller (outlast.ts), so it can wait its turn.
           patience: TURN,
         },
@@ -6799,9 +6822,14 @@ let OURS: Row[] = [
         return
       }
       ctx.buildApp = true
-      let { space, app } = await inApp(ctx, args, true)
+      let { space, app, who } = await inApp(ctx, args, true)
       let release = await ctx.dir.deployReceipt(app, deployReceipt(call))
-      if (!release) return
+      // No release committed: the run died, and a fence it held would keep
+      // the next release waiting until it is abandoned.
+      if (!release) {
+        await unheld(ctx.dir, space, app, deployHolder(call), who)
+        return
+      }
       return deployedAnswer(
         ctx,
         space,
