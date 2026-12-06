@@ -134,9 +134,12 @@ export class Builder extends Durable {
   #owed?: () => void
   // The answers this incarnation is giving now, until each has been read.
   #asked = 0
-  // A conversation can retain transcript rows, helper histories and its
-  // rendered reply at once. Budget the reads together, through body delivery.
-  #conversationReads = queryMemory(() => this.#ctx.storage, onceRead, {
+  // What the object's large reads hold together, through body delivery: a
+  // conversation, which can retain transcript rows, helper histories and its
+  // rendered reply at once, and the admin's queries (`GRAPH`), whose answer
+  // has no bound of its own. An unbounded one read whole was more than the
+  // isolate could hold, and it was reset with every request it served.
+  #reads = queryMemory(() => this.#ctx.storage, onceRead, {
     admitting: (wait) => elapsed('admission_wait', wait),
   })
   // The browsers people lend the Operator, and the calls asked of them that
@@ -341,7 +344,11 @@ export class Builder extends Durable {
           )
         }
         let { whole } = await import('@yaks/query')
-        return Response.json(await store.g.read(whole(asked.q ?? '')))
+        let line = whole(asked.q ?? '')
+        return await this.#reads(
+          async () => Response.json(await store.g.read(line)),
+          { admission: 'page', signal: request.signal },
+        )
       } catch (error) {
         if (stopped(error)) throw error
         return no(
@@ -777,7 +784,7 @@ export class Builder extends Durable {
       )
     if (path == '/operator/conversation') {
       try {
-        return await this.#conversationReads(async () => {
+        return await this.#reads(async () => {
           let answer = await operate()
           if (!answer) throw new Error('No conversation response')
           return answer

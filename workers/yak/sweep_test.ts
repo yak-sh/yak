@@ -191,6 +191,29 @@ test('the platform’s owner queries a space’s Operator store and trashes its 
   )
 })
 
+// A query's answer has no bound of its own, so the Operator's object reads
+// it under its read allowance: one too large for a page is refused, naming a
+// narrower ask, rather than read whole until the isolate is reset.
+test('an Operator query too large for one page is refused, and a page of it is read', async () => {
+  let { scenario, door } = await spaces()
+  await using _ = scenario
+  let ask = (body: unknown) =>
+    door(JEFF, '?space=ada', 'POST', sweep.OPERATOR_GRAPH_PATH, body)
+  let body = 'x'.repeat(2_500_000)
+  await ask({
+    bundles: [1, 2, 3].map((n) => ({
+      entity: { eid: `$t${n}` },
+      task: {},
+      doc: { title: `long ${n}`, body },
+    })),
+  })
+  let whole = await ask({ q: '.task&*' })
+  assertEquals(whole.status, 400)
+  assertStringIncludes(whole.body.message, '.limit=')
+  let page = await ask({ q: '.task&*&.limit=1' })
+  assertEquals(page.body.length, 1)
+})
+
 test('the platform’s owner copies an Operator store with one audit record for the plan and its pages', async () => {
   let { scenario, dir } = await spaces()
   await using _ = scenario
