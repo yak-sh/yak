@@ -98,7 +98,7 @@ When it runs:
 - A step carrying a `wake` or a `watch` ([@yaks/wake](../wake)) runs when the
   wake fires: the firing writes `fired` on the step, which owes the `step_fire`
   effect, and the step's match is asked of the whole graph, written as the
-  step's writer.
+  step's writer. A workflow's step writes for a case of that firing (below).
 - A step whose match names a word the store does not have runs nowhere and is
   reported once, to the `report` the host gives `plugins()` (else
   `console.error`). It never refuses a write, the write that fixes it included,
@@ -121,6 +121,14 @@ it read starts nothing; changing a value it bound runs it again for that case,
 so an edit reruns only the steps that read what changed. It stamps
 `made{case, step, binding}` on each row it creates. A bare step writes no case
 and no `made`; like a declared rule, its own output must stop it matching.
+
+A firing is an item of its own. When a workflow's step runs because its wake
+fired, what it writes is for the case of that firing, recorded as @yaks/wake's
+`occurrence{wake, at}` in the same write, so a step that fires every morning
+opens one case each morning, however alike its bindings are. A firing that binds
+nothing records no occurrence and opens no case. A step that starts an agent run
+writes the rows any opener writes, such as a native session and its first entry
+(@yaks/harness), and they are stamped `made` like anything else it creates.
 
 ## The map
 

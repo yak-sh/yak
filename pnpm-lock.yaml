@@ -6917,6 +6917,9 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab
+      '@yaks/wake':
+        specifier: 0.2.36
+        version: link:../wake
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -6960,9 +6963,6 @@ importers:
       '@yaks/tui':
         specifier: 0.2.36
         version: link:../tui
-      '@yaks/wake':
-        specifier: 0.2.36
-        version: link:../wake
       linkedom:
         specifier: ^0.18.12
         version: 0.18.15(patch_hash=e8a0c548dd9171f254dbf2ddfade780370973a4fa7295ddabeb5d461d4e91fef)

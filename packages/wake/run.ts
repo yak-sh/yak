@@ -23,16 +23,12 @@ import {
   type Graph,
 } from '@yaks/graph'
 import { answerOf, faulted, type Runner, worded } from '@yaks/tools'
-import { OCCURRENCE, type Occurrence } from './comp.ts'
+import { OCCURRENCE, type Occurrence, occurrenceOf } from './comp.ts'
 
 type G = Pick<Graph, 'get' | 'apply'>
 
 /** The most characters of a call's answer an occurrence says. */
 export let SAID = 16_384
-
-/** The occurrence a wake's firing at `at` records. */
-export let occurrenceOf = (wake: Eid, at: string): Eid =>
-  derivedEid(`occurrence ${wake} ${at}`)
 
 /** What one firing's call came to: its occurrence, the answer in words, and
  * the failure where it failed. */

@@ -39,6 +39,7 @@
     "@yaks/ui": "0.2.36",
     "@yaks/ux": "0.2.36",
     "@yaks/vocab": "0.2.36",
+    "@yaks/wake": "0.2.36",
     "preact": "10.29.7"
   },
   "devDependencies": {
@@ -54,7 +55,6 @@
     "@yaks/testing": "0.2.36",
     "@yaks/tools": "0.2.36",
     "@yaks/tui": "0.2.36",
-    "@yaks/wake": "0.2.36",
     "linkedom": "^0.18.12",
     "preact-render-to-string": "6.7.0",
     "react": "19.3.0",

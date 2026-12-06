@@ -26,6 +26,7 @@ import {
   held,
   look,
   next,
+  occurrenceOf,
   stir,
   theirs,
   type Wake,
@@ -33,7 +34,7 @@ import {
   watchOf,
   when,
 } from '@yaks/wake'
-import { occurrenceOf, run } from '@yaks/wake/run'
+import { run } from '@yaks/wake/run'
 import { type Runner, toolEid } from '@yaks/tools'
 import { defect } from './defects.ts'
 import { type Ask, fire, receive } from './operator-channels.ts'

@@ -9,8 +9,7 @@ import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { inputOf } from '@yaks/session'
 import { line } from '@yaks/query'
-import { type Occurrence, type Wake, watchOf } from '@yaks/wake'
-import { occurrenceOf } from '@yaks/wake/run'
+import { type Occurrence, occurrenceOf, type Wake, watchOf } from '@yaks/wake'
 
 type Watch = { person: string; target?: string; input?: string }
 type Firing = Bundle & {

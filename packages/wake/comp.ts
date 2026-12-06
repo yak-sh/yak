@@ -46,6 +46,7 @@
 // callers import and keeps the explanation of why it is shaped this way.
 
 import type { Eid, Entity } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
 import doc from './vocab.json' with { type: 'json' }
 
@@ -109,6 +110,10 @@ export type Watch = {
 
 /** The component recording one firing that did work. */
 export let OCCURRENCE = 'occurrence'
+
+/** The occurrence a wake's firing at `at` records. */
+export let occurrenceOf = (wake: Eid, at: string): Eid =>
+  derivedEid(`occurrence ${wake} ${at}`)
 
 /** One firing of a wake that did work. */
 export type Occurrence = {

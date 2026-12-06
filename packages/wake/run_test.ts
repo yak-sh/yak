@@ -7,7 +7,8 @@ import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { runner, toolEid, toolsDoc } from '@yaks/tools'
 import { wakeDoc } from './comp.ts'
-import { occurrenceOf, run } from './run.ts'
+import { run } from './run.ts'
+import { occurrenceOf } from './comp.ts'
 
 let vocab = loadVocab([toolsDoc, wakeDoc])
 let g = graph({ vocab, storage: ram(vocab) })

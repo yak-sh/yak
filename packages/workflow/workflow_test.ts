@@ -250,6 +250,42 @@ test('a step with a wake runs when it fires, over the whole graph', async () => 
   ])
 })
 
+test("each firing of a workflow's step is a case of its own", async () => {
+  let { g, apply, read, flow, settle } = fixture()
+  await apply([{ entity: { eid: 'o1' }, order: {} }])
+  await flow('daily', {
+    eid: 'remind',
+    match: '$o .order',
+    write: [{ entity: { eid: '$n' }, note: { text: '$o' } }],
+  })
+  await apply([{
+    entity: { eid: 'remind' },
+    wake: { at: '2026-11-27T00:00:00Z', every: '1d' },
+  }])
+  let fire = async (at: string) => {
+    await tick(g, Date.parse(at))
+    await settle()
+  }
+  await fire('2026-11-27T01:00:00Z')
+  await fire('2026-11-28T01:00:00Z')
+  // The same order bound both times, and each firing wrote its note.
+  equal((await read('.note')).length, 2)
+  let fired = await read('.occurrence')
+  equal(fired.map((o) => (o.occurrence as Comp).at).sort(), [
+    '2026-11-27T01:00:00.000Z',
+    '2026-11-28T01:00:00.000Z',
+  ])
+  let cases = await read('.workflow_case')
+  equal(
+    cases.map((c) => (c.workflow_case as Comp).for).sort(),
+    fired.map((o) => o.entity.eid).sort(),
+  )
+  // A firing that binds nothing records no occurrence.
+  await apply([{ entity: { eid: 'o1' }, $delete: true }])
+  await fire('2026-11-29T01:00:00Z')
+  equal((await read('.occurrence')).length, 2)
+})
+
 test('an owed step survives a stop, and a fresh process runs it once', async () => {
   let { db, read, flow } = fixture()
   await flow('orders', ask)

@@ -20,7 +20,10 @@
 //
 // A step a workflow `contains` acts for a case: the case one of the matched
 // entities was made for in that workflow, else a new one for the first matched
-// entity, its eid derived from the workflow and that item. It runs at most
+// entity, its eid derived from the workflow and that item. A firing is its own
+// item: what a workflow's step writes when its wake fires is for a case of
+// that firing, recorded as @yaks/wake's `occurrence{wake, at}`, so each
+// firing starts a case of its own however alike its bindings are. It runs at most
 // once per case for what its match bound (`bindingKey`: the entities, the
 // variables and the brackets' members), so touching a row it read starts
 // nothing, and changing a value it bound runs it again for that case. It
@@ -52,6 +55,7 @@ import type { Actor } from '@yaks/graph'
 import { and, limit, parse, whole } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import type { Handlers, Write } from '@yaks/effects'
+import { OCCURRENCE, occurrenceOf } from '@yaks/wake'
 import { fill } from './fill.ts'
 import { CASE } from './map.ts'
 
@@ -78,7 +82,9 @@ const GEN = '$step'
  * after a commit and on a firing. */
 export const DUE = 'step_due', RUN = 'step_run', FIRE = 'step_fire'
 
-type Row = { step: Step; binding: Binding }
+/** A binding of a step, and the firing it runs for where its wake fired: the
+ * firing's occurrence is the item of its case. */
+type Row = { step: Step; binding: Binding; firing?: Eid }
 
 let q = <T>(tx: ReadTx, query: string): Bundle[] | Promise<Bundle[]> =>
   tx.read(whole(query)) as Bundle[] | Promise<Bundle[]>
@@ -135,18 +141,27 @@ let held = (tx: ReadTx): Step[] | Promise<Step[]> =>
       ))
   })
 
-// The case a binding of a workflow's step is for: the case one of its matched
-// entities was made for in that workflow, else the one derived from the
-// workflow and the first matched entity. `pending` is what this write already
-// holds, so a case made a moment ago is found. `known` says the case row
-// exists already.
+// The case a binding of a workflow's step is for: the case of the firing it
+// runs for, else the case one of its matched entities was made for in that
+// workflow, else the one derived from the workflow and the first matched
+// entity. `pending` is what this write already holds, so a case made a moment
+// ago is found. `known` says the case row exists already.
 type Case = { eid: Eid; item: Eid; known: boolean }
 let caseOf = (
   tx: ReadTx,
   w: Eid,
   binding: Binding,
   pending: Bundle[],
+  firing?: Eid,
 ): Case | Promise<Case> => {
+  if (firing) {
+    let eid = identityEid(CASE, [w, firing])
+    return after(tx.get([eid], [CASE]), ([row]) => ({
+      eid,
+      item: firing,
+      known: !!row?.[CASE] || pending.some((b) => b.entity.eid == eid),
+    }))
+  }
   let ids = binding.entities.filter((e): e is Eid => !!e)
   let held = (rows: Bundle[], eid: Eid) => [
     ...rows.filter((b) => b.entity.eid == eid),
@@ -199,7 +214,7 @@ export let bindingKey = (b: Binding): string => sha256(said(b)).slice(0, 32)
 // something for from the same binding, unless `again` (a rerun) says to.
 let wrote = (
   tx: ReadTx,
-  { step, binding }: Row,
+  { step, binding, firing }: Row,
   pending: Bundle[],
   again = false,
 ): Bundle[] | Promise<Bundle[]> => {
@@ -207,7 +222,7 @@ let wrote = (
   let w = step.workflow
   if (!w) return bundles
   let bk = bindingKey(binding)
-  return after(caseOf(tx, w, binding, pending), (kase) => {
+  return after(caseOf(tx, w, binding, pending, firing), (kase) => {
     let made = { case: kase.eid, step: step.eid, binding: bk }
     let mine = (b: Bundle) => {
       let m = b.made as Comp | undefined
@@ -389,6 +404,7 @@ let looping = (list: Step[]) =>
 
 // What a set of rows writes, with `also`, applied through the effect's
 // `write` as one write signed by `who`, `depth` after-commit step writes deep.
+// `beside` joins it only where the rows wrote something.
 let perform = (
   write: Write,
   tx: ReadTx,
@@ -396,9 +412,11 @@ let perform = (
   who: Actor | undefined,
   depth: number,
   also: Bundle[] = [],
+  beside: Bundle[] = [],
 ): unknown =>
-  after(writing(tx, rows, []), (wrote) => {
+  after(writing(tx, rows, []), (made) => {
     let mark = (b: Bundle) => ({ ...b, [GEN]: depth })
+    let wrote = made.length ? [...made, ...beside] : made
     // The owed run is removed in this write. Its removal can carry the
     // depth for the whole batch while unchanged output patches stay idle.
     let out = also.length ? [...wrote, ...also.map(mark)] : wrote.map(mark)
@@ -491,8 +509,10 @@ export let workflows = (report: Report = console.error): Plugin => ({
  * signed as the write that matched (unsigned when nobody signed it), with its
  * `step_due` deleted in the same write, so a run repeated after a crash finds
  * nothing owed. `step_fire` runs a step whose wake or watch fired, its match
- * asked of the whole graph, written as the step's writer. A step deleted or
- * changed since does what it now says.
+ * asked of the whole graph, written as the step's writer. A workflow's step
+ * writes for that firing's case, with the firing's `occurrence{wake, at}`
+ * where the vocabulary has the word, and only when a binding wrote something.
+ * A step deleted or changed since does what it now says.
  */
 export let handlers = (vocab: Vocab): Handlers => ({
   [RUN]: (e, tx, write) => {
@@ -520,10 +540,32 @@ export let handlers = (vocab: Vocab): Handlers => ({
     after(steps(tx), (all) => {
       let s = all.find((x) => x.eid == e.entity.eid)
       if (!s?.fires) return null
-      return after(
-        bound(tx, vocab, [s], []),
-        (rows) => perform(write, tx, rows, s.by ? { by: s.by } : undefined, 1),
+      let step = s
+      let who = step.by ? { by: step.by } : undefined
+      let at = after(
+        step.workflow && vocab.comp(OCCURRENCE)
+          ? tx.get([step.eid], ['fired'])
+          : [],
+        ([row]) => (row?.fired as Comp | undefined)?.at,
       )
+      return after(at, (at) =>
+        after(bound(tx, vocab, [step], []), (rows) => {
+          if (typeof at != 'string') return perform(write, tx, rows, who, 1)
+          let firing = occurrenceOf(step.eid, at)
+          let occurrence = {
+            entity: { eid: firing },
+            [OCCURRENCE]: { wake: step.eid, at },
+          }
+          return perform(
+            write,
+            tx,
+            rows.map((r) => ({ ...r, firing })),
+            who,
+            1,
+            [],
+            [occurrence],
+          )
+        }))
     }),
 })
 
