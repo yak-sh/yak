@@ -18,16 +18,25 @@ let media = new Set([
   'input_audio',
   'video',
 ])
+let binary = (value: unknown) =>
+  ArrayBuffer.isView(value) || value instanceof ArrayBuffer
 let textual = (value: unknown): boolean =>
   value == null || typeof value != 'object' ||
-  !ArrayBuffer.isView(value) && !(value instanceof ArrayBuffer) &&
+  !binary(value) &&
     (Array.isArray(value) ? value.every(textual) : Object.entries(value).every(
       ([k, v]) =>
         !media.has(k) && !(k == 'kind' && media.has(String(v))) && textual(v),
     ))
 
+/** The UTF-8 bytes of `value`'s compact JSON, its binary left out: a media
+ * file's bytes are tokenized by its pixels or samples, and as JSON a
+ * Uint8Array is written out key by key, about eleven characters a byte, so
+ * a file of a few dozen megabytes would pass the longest string an engine
+ * holds. */
 let size = (value: unknown) =>
-  new TextEncoder().encode(JSON.stringify(value) ?? '').length
+  new TextEncoder().encode(
+    JSON.stringify(value, (_, v) => binary(v) ? undefined : v) ?? '',
+  ).length
 
 /** An upper bound on the input tokens a text prompt and the tools it declares
  * can bill, never above the model's context window. A text token covers at
@@ -65,7 +74,8 @@ let promptOf = (req: Prompt): unknown[] => [
 
 /**
  * What a request that failed with nothing measured most likely cost, never
- * above `most`, its hold: the text it sent at the input tariff, its anchored
+ * above `most`, its hold: the text it sent at the input tariff, its media's
+ * bytes uncounted since the provider bills them by pixels or samples, its anchored
  * history uncounted since a cut request reads little of it, and the `output`
  * tokens it was seen writing at the output tariff. An estimate, not a bound:
  * it settles a hold the provider said nothing of, where the worst case would

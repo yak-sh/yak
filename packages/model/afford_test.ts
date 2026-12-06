@@ -4,6 +4,7 @@ import {
   affordable,
   charged,
   FRAMING,
+  likely,
   promptBound,
   requestBound,
   retained,
@@ -238,4 +239,18 @@ test('a request that may search reserves each search beside its tokens', () => {
     }) <= quote.dollars,
   )
   assertEquals(affordable(price, 1000, 0.02, 10_000, 3), null)
+})
+
+test("a request's likely cost counts its text, never its media's bytes", () => {
+  let price = { input: 1, output: 10 }
+  let items = [{ kind: 'user', text: 'x'.repeat(3990) }]
+  let image = {
+    kind: 'image',
+    bytes: new Uint8Array(64 * 1024 * 1024),
+    mediaType: 'image/png',
+    label: 'a',
+  }
+  let text = likely({ items, tools: [] }, price, 5)
+  let shown = likely({ items: [...items, image], tools: [] }, price, 5)
+  assert(shown - text < 0.00002, `${shown} against ${text}`)
 })
