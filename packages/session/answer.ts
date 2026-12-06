@@ -278,8 +278,9 @@ export type Naming = { host?: string; name?: string }
  * an end with no reply. A person's stop is no fault, nor a ceiling met (a
  * spent budget says so in its own words). Every end the host is at fault for
  * `broke` it; a model that declined, was busy or is unavailable did not. A
- * reply with no words to what no person said (the platform's own words, or a
- * helper's report) {@link PASS}es: the model had nothing to add.
+ * reply the model finished with no words {@link PASS}es: it chose to say
+ * nothing, after a helper's report, the platform's own words or a person's
+ * "no reply needed" alike. Only a turn that ends with no reply at all failed.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -312,8 +313,9 @@ export type Naming = { host?: string; name?: string }
  * let note = line(4, { system: {}, content: { body: 'Still working' } })
  * equal(replyOf([report, quiet]), { text: '(listening)' })
  * equal(replyOf([note, quiet]), { text: '(listening)' })
- * let asked = line(4, { content: { body: 'Fix the app' } })
- * equal(replyOf([asked, quiet]).fault, 'ended without an answer')
+ * let asked = line(4, { content: { body: 'Done (no reply needed)' } })
+ * equal(replyOf([asked, quiet]), { text: '(listening)' })
+ * equal(replyOf([asked]).fault, 'ended without an answer')
  * let refused = line(4, {
  *   result: { call: 'c' }, refusal: { code: 'arguments' },
  *   content: { body: 'Invalid tool arguments: missing command' },
@@ -345,11 +347,7 @@ export let replyOf = (
   let kind = end && kindOf(end)
   if (kind == 'stop') return { text }
   if (kind == 'refusal' && comp(end, 'refusal')?.code == LIMIT) return { text }
-  if (kind == 'output' && !end!.notice && text) return { text }
-  let words = lines.filter(given)
-  let nobodys = words.length > 0 &&
-    words.every((b) => !!b.system || !!b.delivery)
-  if (kind == 'output' && !end!.notice && nobodys) return { text: PASS }
+  if (kind == 'output' && !end!.notice) return { text: text || PASS }
   let told = ` The people who run ${host} have been told.`
   let broke = couldnt(`something in ${host} failed while working on it`)
   let code = String(comp(end, 'refusal')?.code)
