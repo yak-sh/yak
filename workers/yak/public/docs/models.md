@@ -44,7 +44,7 @@ page, or a worker.
 | Ask a text model                     | Write a [transcript entry](#transcripts-entries-and-turns), or make a [synchronous call](#synchronous-calls-with-apiairun).                                                                                                                                                                         |
 | Read a scan or photo                 | Send an [uploaded image](#image-input-vision-models) to a vision model. [Document Processing Workflows](https://yaks.app/docs/code#document-processing-workflows) turns its answer into app rows for review.                                                                                        |
 | Search by meaning                    | Use [`.near`](https://yaks.app/docs/querying#similarity-search-near) with an entity's embedding to find similar rows, or [document search](https://yaks.app/docs/files#searching-documents) with query text. For raw embedding vectors, use a [synchronous call](#synchronous-calls-with-apiairun). |
-| Transcribe a recording or microphone | [ElevenLabs or Deepgram](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget.                                                                                                                                       |
+| Transcribe a recording or microphone | [ElevenLabs or Deepgram](#speech-with-apispeech) through `./api/speech/hear` for recordings or `./api/speech/listen` for microphones, using the space budget, or a connected [OpenRouter](#openrouter-transcription-provideropenrouter) account for recordings.                                     |
 | Generate spoken audio                | [ElevenLabs](#elevenlabs-voices-provider-elevenlabs) through `./api/speech/speak` or the Operator’s `speech_new`. Uses the space budget or the connected account when selected.                                                                                                                     |
 | Generate an image                    | [GPT Image](#image-generation) writes an attachment the app can display.                                                                                                                                                                                                                            |
 | Upload a file                        | [`upload` or `POST ./api/blob`](https://yaks.app/docs/files#http-endpoints-for-uploads-apiblob). An agent with a local file can use a [space grant](https://yaks.app/docs/steps#the-two-tools).                                                                                                     |
@@ -432,6 +432,16 @@ apart.
 The space's Operator speaks through the same connection: it lists the voices,
 voices a line as a file in the space's files (`speech_new`), designs voices and
 adds them to the account.
+
+### OpenRouter transcription: `?provider=openrouter`
+
+An app whose space connects OpenRouter at the
+[space’s connections page](https://yaks.app/manage/connections), and uses that
+connection, hears a recording through Microsoft’s MAI-Transcribe 2.5:
+`./api/speech/hear?provider=openrouter`. It tells the speakers apart and costs
+$0.10 per hour, billed to the connected OpenRouter account rather than the space
+budget. Without the connection the request is refused with `400`. OpenRouter
+does not speak here.
 
 ### Hearing a long recording: `{"blob"}`
 

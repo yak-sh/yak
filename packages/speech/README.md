@@ -19,6 +19,9 @@ argument; nothing here reads the environment.
   speakers apart, and the account keeps voices of its own, designed from a
   description or cloned from recordings. It hears no stream and has no model
   that talks. Its key goes in its own header, `xi-api-key` (`header`).
+- `OPENROUTER`: MAI-Transcribe 2.5 hears a recording and tells its speakers
+  apart, at $0.10 an hour. It hears no stream and does not speak (`speak` is
+  absent, and `speak` refuses it).
 
 ## Speaking and hearing
 

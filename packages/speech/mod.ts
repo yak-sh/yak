@@ -1,13 +1,14 @@
 // Speech to text, text to speech, and speech to speech. A provider is data:
 // where it answers, which models hear and speak, what each costs, and how its
 // requests and streams are worded, all in its own entry (deepgram.ts,
-// openai.ts, elevenlabs.ts). One implementation here calls any provider
+// openai.ts, elevenlabs.ts, openrouter.ts). One implementation here calls any provider
 // described so; the key is an argument, and nothing here reads the
 // environment.
 
 export { DEEPGRAM } from './deepgram.ts'
 export { ELEVENLABS } from './elevenlabs.ts'
 export { OPENAI, openaiLiveBackend } from './openai.ts'
+export { OPENROUTER } from './openrouter.ts'
 export {
   base64,
   mulawed,
@@ -253,8 +254,9 @@ export type Provider = {
    * is asked for (`streamOf`) */
   turns: Stream[]
   /** text spoken in `voice` unless another of `voices` is asked for, by
-   * the first of `models` unless another is (`speakerOf`) */
-  speak: {
+   * the first of `models` unless another is (`speakerOf`); absent where
+   * the provider only hears */
+  speak?: {
     voice: string
     voices: Voice[]
     speeds: Speeds
@@ -329,9 +331,21 @@ export type Speaker = { model: string; perThousand: number }
  * equal(speakerOf(ELEVENLABS, 'aura-2').model, 'eleven_v4')
  * ```
  */
-export let speakerOf = (provider: Provider, model?: string | null): Speaker =>
-  provider.speak.models.find((m) => m.model == model) ??
-    provider.speak.models[0]
+export let speakerOf = (
+  provider: Provider,
+  model?: string | null,
+): Speaker => {
+  let { models } = speaks(provider)
+  return models.find((m) => m.model == model) ?? models[0]
+}
+
+/** How `provider` speaks, refused where it only hears. */
+export let speaks = (provider: Provider): NonNullable<Provider['speak']> => {
+  if (!provider.speak) {
+    throw new SpeechError(`${provider.title} does not speak here`, 400)
+  }
+  return provider.speak
+}
 
 /** A model that hears audio as it streams, told back a turn at a time, as
  * its provider words it. */
@@ -593,7 +607,7 @@ export let speak = async (
   },
 ): Promise<Spoken> => {
   let format = o.format ?? { encoding: 'mp3' }
-  let { speak } = o.provider
+  let speak = speaks(o.provider)
   let line: Line = [
     o.text,
     o.voice ?? speak.voice,
@@ -619,7 +633,7 @@ export let speak = async (
 
 // A line's audio, answered to a request.
 let requested = async (o: Calling, line: Line) => {
-  let { path, init } = o.provider.speak.request!(...line)
+  let { path, init } = speaks(o.provider).request!(...line)
   let response = await asking(o)(path, init)
   if (!response.body) {
     throw new SpeechError(`${o.provider.name} returned no audio`, 502)
@@ -631,7 +645,7 @@ let requested = async (o: Calling, line: Line) => {
 // a refusal before then is the promise's, and one after is the audio's.
 let streamed = (
   o: Calling & { open?: Open },
-  t: NonNullable<Provider['speak']['stream']>,
+  t: NonNullable<NonNullable<Provider['speak']>['stream']>,
   line: Line,
 ) =>
   new Promise<ReadableStream<Uint8Array>>((resolve, reject) => {
@@ -763,7 +777,7 @@ let PAGES = 20
  */
 export let voices = async (o: Calling): Promise<Voice[]> => {
   let listed = o.provider.voices
-  if (!listed) return o.provider.speak.voices
+  if (!listed) return o.provider.speak?.voices ?? []
   let ask = asking(o), all: Voice[] = [], page: string | undefined
   for (let n = 0; n < PAGES; n++) {
     let { path, init } = listed.request(page)

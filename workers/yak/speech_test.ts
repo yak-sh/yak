@@ -108,6 +108,19 @@ let deepgram = endpoints(globalThis).open(async (req) => {
     let { generated_voice_id, voice_name } = await req.json()
     return Response.json({ voice_id: `${generated_voice_id}-${voice_name}` })
   }
+  // OpenRouter's transcriptions, heard with the key of a space's connection.
+  if (url.pathname == '/v1/audio/transcriptions') {
+    let form = await req.formData()
+    return Response.json({
+      text: `Book Friday. Done. ${req.headers.get('authorization')}`,
+      duration: 4,
+      segments: [
+        { start: 0, end: 1.5, text: 'Book Friday.', speaker: 0 },
+        { start: 2, end: 4, text: `Done. ${form.get('diarize')}`, speaker: 1 },
+      ],
+      usage: { seconds: 4, cost: 0.0001 },
+    })
+  }
   // OpenAI's voice, which says who asked.
   if (url.pathname == '/v1/audio/speech') {
     let { voice } = await req.json()
@@ -154,16 +167,16 @@ let fixture = async (dollars = 1, vars: Record<string, unknown> = {}) => {
   })
   let space = async () => (await p.dir.at(eid))!
   let app = crypto.randomUUID()
-  // The app using an ElevenLabs connection of the space's, its key `key`.
-  let connected = async (key: string) => {
+  // The app using a connection of the space's through `integration`
+  // (ElevenLabs unless named), its key `key`.
+  let connected = async (
+    key: string,
+    integration = 'elevenlabs',
+    host = 'api.elevenlabs.io',
+  ) => {
     let c = ctxOf(p.env, { person, role: 'owner' })
     let made = await c.graph.apply(
-      await need(c.graph.read, {
-        owner: eid,
-        app,
-        integration: 'elevenlabs',
-        hosts: ['api.elevenlabs.io'],
-      }),
+      await need(c.graph.read, { owner: eid, app, integration, hosts: [host] }),
     )
     await connect(c, made.find((b) => b.connection)!.entity.eid, { key })
   }
@@ -681,7 +694,7 @@ test('unnamed speech uses the platform ElevenLabs key and the shared space budge
   await connected('their-key')
   let spoke = await ask('/speech/speak', '{"text":"Hello"}', 'application/json')
   equal(spoke.status, 200)
-  equal(voices, [`${ELEVENLABS.speak.voice} platform-key`])
+  equal(voices, [`${ELEVENLABS.speak!.voice} platform-key`])
   let recording = await ask('/speech/hear', 'recording', 'audio/mpeg')
   equal(await recording.json(), {
     text: 'Book Friday',
@@ -689,6 +702,32 @@ test('unnamed speech uses the platform ElevenLabs key and the shared space budge
     seconds: 120,
   })
   equal(budget(await space()).spent, 0.0004 + 0.20 / 30)
+})
+
+test('an app hears through the OpenRouter connection it uses, telling speakers apart, charged to that account', async () => {
+  let { space, ask, connected } = await fixture()
+  let hear = () => ask('/speech/hear?provider=openrouter', 'rec', 'audio/mpeg')
+  equal(await error(await hear()), [400, 'bad_request'])
+  await connected('or-key', 'openrouter', 'openrouter.ai')
+  equal(await (await hear()).json(), {
+    text: 'Book Friday. Done. Bearer or-key',
+    turns: [
+      { speaker: 0, text: 'Book Friday.', from: 0, to: 1.5 },
+      { speaker: 1, text: 'Done. true', from: 2, to: 4 },
+    ],
+    seconds: 4,
+  })
+  equal(
+    await error(
+      await ask(
+        '/speech/speak',
+        '{"text":"Hi","provider":"openrouter"}',
+        'application/json',
+      ),
+    ),
+    [400, 'speech_refused'],
+  )
+  equal(budget(await space()).spent, 0)
 })
 
 test('without a connection the app uses, ElevenLabs is refused, and the platform’s providers make no voices', async () => {

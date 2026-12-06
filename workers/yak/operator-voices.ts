@@ -18,6 +18,7 @@ import {
   design,
   ELEVENLABS,
   keep,
+  speaks,
   SpeechError,
   voices,
 } from '@yaks/speech'
@@ -147,7 +148,7 @@ export let voiceTools = (
         return madeFiles(
           store,
           call,
-          `Voiced it in ${voice ?? ELEVENLABS.speak.voice}, attachment ${
+          `Voiced it in ${voice ?? speaks(ELEVENLABS).voice}, attachment ${
             attachmentId(file)
           }. It is shown to the person beside this.`,
           [file],

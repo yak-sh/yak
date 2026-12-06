@@ -1,5 +1,5 @@
 // Speech: yaks.app's one door for hearing and speaking, onto @yaks/speech's
-// providers, each given as data (Deepgram, OpenAI, ElevenLabs). The Operator's calls
+// providers, each given as data (Deepgram, OpenAI, ElevenLabs, OpenRouter). The Operator's calls
 // (operator-calls.ts) and every app's ./api/speech/ door hear and speak
 // through it, and what each costs is charged to the space that asked, from
 // its budget shared with models (meter.ts `models`).
@@ -38,6 +38,7 @@ import {
   type Open,
   OPENAI,
   openaiLiveBackend,
+  OPENROUTER,
   type Provider,
   type Socket,
   speak,
@@ -74,8 +75,11 @@ export let SECRETS = new Map<Provider, keyof Env>([
 ])
 
 /** The providers a space may speak through with a key of its own, by the
- * name of the integration its connection is through. */
-export let OWN = new Map<string, Provider>([[ELEVENLABS.name, ELEVENLABS]])
+ * name of the integration its connection is through. OpenRouter is only
+ * that: yaks.app keeps no key of its own for it. */
+export let OWN = new Map<string, Provider>(
+  [ELEVENLABS, OPENROUTER].map((p) => [p.name, p]),
+)
 
 /** The providers whose own line carries calls sent to them over SIP
  * (operator-carried.ts), the secret their webhook is signed with, and how. */
@@ -89,14 +93,15 @@ export let defaultSpeech = (env: Speaking): Provider =>
 
 /** The provider named by a speech API request. */
 export let speechProvider = (name: string): Provider | undefined =>
-  [...SECRETS.keys()].find((provider) => provider.name == name)
+  [...SECRETS.keys()].find((provider) => provider.name == name) ??
+    OWN.get(name)
 
 /** A voice an Operator may speak in, with the provider it is one of. */
 export type Voiced = Voice & { provider: Provider }
 
 /** Every voice an Operator may speak in, provider by provider. */
 export let VOICES: Voiced[] = [...SECRETS.keys()].flatMap((provider) =>
-  provider.speak.voices.map((v) => ({ ...v, provider }))
+  (provider.speak?.voices ?? []).map((v) => ({ ...v, provider }))
 )
 
 /** The voices like a butler's: British, cool and professional. The picker
@@ -337,7 +342,7 @@ export let calls = (
   )
   let speakers = SPEAKERS.filter((s) =>
     [...SECRETS.keys()].some((p) =>
-      !!speechOf(env, p) && p.speak.models.some((m) => m.model == s.model)
+      !!speechOf(env, p) && !!p.speak?.models.some((m) => m.model == s.model)
     )
   )
   let speaker = platform.voice_speaker ?? speakers[0]?.model ?? ''
@@ -486,7 +491,7 @@ export let setupOf = (
     VOICES.find((v) => v.id == (own ?? BUTLERS[0])) ?? voiceOf(BUTLERS[0])
   let talk = talkerOf(voice.provider, model)
   let { provider } = voice
-  let models = provider.speak.models.map((m) => m.model)
+  let models = (provider.speak?.models ?? []).map((m) => m.model)
   return {
     provider,
     // A voice its talking model does not speak in gives way to its own.
@@ -555,7 +560,7 @@ export let sampled = async (
 ) => {
   let { id, provider } = voiceOf(voice)
   let { speed } = paceOf(pace)
-  let type = provider.speak.media?.({ encoding: 'mp3' }) ?? 'audio/mpeg'
+  let type = provider.speak?.media?.({ encoding: 'mp3' }) ?? 'audio/mpeg'
   let key = SAMPLES + id + (speed == 1 ? '' : `-${pace}`) +
     (type == 'audio/wav' ? '.wav' : '.mp3')
   let kept = await env.BLOBS.get(key)
@@ -999,7 +1004,8 @@ export let appVoicing = async (
   let provider = named == undefined ? defaultSpeech(env) : speechProvider(named)
   if (!provider) {
     return `no provider is called ${name}: name one of ${
-      [...new Set([...SECRETS.keys()].map((p) => p.name))].join(', ')
+      [...new Set([...SECRETS.keys(), ...OWN.values()].map((p) => p.name))]
+        .join(', ')
     }`
   }
   let own =
