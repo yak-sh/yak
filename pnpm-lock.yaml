@@ -4955,6 +4955,9 @@ importers:
       '@yaks/query':
         specifier: 0.2.36
         version: link:../query
+      '@yaks/ui':
+        specifier: 0.2.36
+        version: link:../ui
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab

@@ -13,6 +13,7 @@
  * @module
  */
 
+import { inPage } from './in-page.ts'
 import { type Entry, FEW } from './Contents.ts'
 import { leaving, PAGE } from './navigate.ts'
 
@@ -128,7 +129,7 @@ export let start = (doc: Document, signal?: AbortSignal): void => {
 // included, watched until it leaves.
 let page = (doc: Document) => start(doc, leaving(doc))
 
-if (typeof document != 'undefined' && typeof location != 'undefined') {
+if (inPage()) {
   page(document)
   document.addEventListener(PAGE, () => page(document))
 }

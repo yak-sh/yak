@@ -15,6 +15,7 @@
  *
  * @module
  */
+import { inPage } from '@yaks/ui/in-page'
 import {
   AHEAD,
   type Browsing,
@@ -88,9 +89,6 @@ export let navigation = (
   return held[NAVIGATOR] = go
 }
 
-if (
-  typeof document != 'undefined' &&
-  document.querySelector('script[data-navigate]')
-) {
+if (inPage() && document.querySelector('script[data-navigate]')) {
   navigation(globalThis.window)
 }

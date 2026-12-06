@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 import { totalOf } from './giving.ts'
 import { mountPayment } from './embedded-payment.ts'
 
@@ -26,7 +27,7 @@ export let mountGiving = (form: HTMLFormElement) => {
   price()
 }
 
-if (typeof document != 'undefined') {
+if (inPage()) {
   let form = document.querySelector<HTMLFormElement>('form[data-giving]')
   if (form) mountGiving(form)
   let payment = document.querySelector<HTMLFormElement>('form[data-payment]')

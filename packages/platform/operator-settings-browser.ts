@@ -16,6 +16,7 @@
  *
  * @module
  */
+import { inPage } from '@yaks/ui/in-page'
 import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
@@ -287,4 +288,4 @@ let start = (doc: Document = document) => {
   doc.addEventListener(PAGE, each)
 }
 
-if (typeof document != 'undefined') start()
+if (inPage()) start()

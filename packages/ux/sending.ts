@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 /** A form the browser sends shows it is sending in the frame of the press:
  * the button pressed waits (`aria-busy`) until the next page replaces this
  * one. A send a script took over (`preventDefault`), one into another tab and
@@ -41,4 +42,4 @@ export let sending = (win: Window): void => {
   })
 }
 
-if (typeof document != 'undefined') sending(globalThis)
+if (inPage()) sending(globalThis)

@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 /**
  * A finger swiping sideways anywhere on the page opens its sidebar: moving
  * right, the one that comes from the left; moving left, the one from the
@@ -247,4 +248,4 @@ export let swipe = (doc: Document, win: Window): () => void => {
   }
 }
 
-if (typeof document != 'undefined') swipe(document, globalThis)
+if (inPage()) swipe(document, globalThis)

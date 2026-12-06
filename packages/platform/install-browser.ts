@@ -89,7 +89,7 @@
     scheme.addEventListener('change', paint)
   }
 
-  if (typeof document != 'undefined') {
+  if (typeof document != 'undefined' && typeof location != 'undefined') {
     if (document.readyState == 'loading') {
       document.addEventListener('DOMContentLoaded', () => start(document), {
         once: true,

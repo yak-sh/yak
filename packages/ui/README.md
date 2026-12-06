@@ -91,6 +91,7 @@ equal(
 | `@yaks/ui/stock`         | Browser: `wearStock()` links the stock kit (every part in Linen) as one sheet ahead of the page's own, loading no part modules: how a yaks app's page asks for the kit                  |
 | `@yaks/ui/ahead`         | Asking ahead of a press: `AHEAD` and `lookingAhead` mark and read a look ahead, `warmAhead` warms a page's `data-warm` links as they near the screen or a pointer comes to them         |
 | `@yaks/ui/navigate`      | Browser: `start` follows a server-drawn site's links in place, `swap`/`morph` lay a fetched page over the one shown keeping shared nodes; `arrived`, `leaving` for scripts across swaps |
+| `@yaks/ui/in-page`       | `inPage()`: whether a script runs in a browser page, a document at an address, and binds it as it loads                                                                                 |
 | `@yaks/ui/contributions` | Browser-safe `gather` and `Contributions`                                                                                                                                               |
 | `@yaks/ui/guide`         | `Guide`, `Specimens`, `Contents`, `Page`, `sections`, `stopsOf`, `stops`, `title`                                                                                                       |
 | `@yaks/ui/routes`        | `page`, `routes`: the static browser guide at `/ui`                                                                                                                                     |

@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 import { warmAhead } from '@yaks/ui/ahead'
 import { run } from './yak.js'
 
@@ -386,7 +387,7 @@ let mount = (root) => {
   play(playing)
 }
 
-if (typeof document != 'undefined') {
+if (inPage()) {
   for (let story of document.querySelectorAll('[data-story]')) mount(story)
   warmAhead(globalThis)
 }

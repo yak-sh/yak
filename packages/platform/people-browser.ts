@@ -12,6 +12,7 @@
  *
  * @module
  */
+import { inPage } from '@yaks/ui/in-page'
 import { type Client, type Watch, WriteRefused } from '@yaks/client'
 import { hydrate, render } from '@yaks/react/draw'
 import { leaving, PAGE } from '@yaks/ui/navigate'
@@ -207,4 +208,4 @@ let start = (doc: Document = document) => {
   doc.addEventListener(PAGE, each)
 }
 
-if (typeof document != 'undefined') start()
+if (inPage()) start()

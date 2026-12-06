@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 type Browser = Pick<
   typeof globalThis,
   | 'getComputedStyle'
@@ -69,7 +70,7 @@ export let fitList = (list: HTMLElement, win: Browser): () => void => {
   }
 }
 
-if (typeof document != 'undefined') {
+if (inPage()) {
   let stop: (() => void) | undefined
   let bind = () => {
     stop?.()

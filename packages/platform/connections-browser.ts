@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 import { overlays } from '@yaks/ui/overlays'
 /**
  * A space's Connections page in the browser (D-475 step 5). The page is drawn
@@ -462,4 +463,4 @@ let start = (doc: Document = document) => {
   doc.addEventListener(PAGE, each)
 }
 
-if (typeof document != 'undefined') start()
+if (inPage()) start()

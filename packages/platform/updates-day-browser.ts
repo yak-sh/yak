@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { inPage } from '@yaks/ui/in-page'
 import { fragment } from '@yaks/html/dom'
 import type { Client, Watch } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
@@ -95,4 +96,4 @@ let begin = (doc: Document = document) => {
   doc.addEventListener(PAGE, each)
 }
 
-if (typeof document != 'undefined') begin()
+if (inPage()) begin()

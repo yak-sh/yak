@@ -8,6 +8,7 @@
 // in a frame, a path the site never records, and a tab the sample leaves out.
 // A tab is sampled once, as its first recorded page opens, and keeps its
 // session id and its answer for as long as the tab is open (sessionStorage).
+import { inPage } from '@yaks/ui/in-page'
 import { declined, type Privacy, skipped } from './privacy.ts'
 
 /** What a page's tag says, as JSON in `data-yak-replay`. */
@@ -72,7 +73,7 @@ let begin = async () => {
   record({ ...gate, session: tab.session })
 }
 
-if (typeof document != 'undefined') {
+if (inPage()) {
   let idle = globalThis.requestIdleCallback ??
     ((f: () => void) => setTimeout(f, 1))
   let go = () => idle(() => void begin())

@@ -5639,6 +5639,7 @@
             "npm:@yaks/query@0.2.36",
             "npm:@yaks/ram@0.2.36",
             "npm:@yaks/testing@0.2.36",
+            "npm:@yaks/ui@0.2.36",
             "npm:@yaks/vocab@0.2.36",
             "npm:linkedom@~0.18.12",
             "npm:rrweb-player@2.3.1"

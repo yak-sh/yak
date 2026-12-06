@@ -6,6 +6,7 @@
 // things they read or answered since, taken away as the page is seen. Apple
 // delivers web push only to a page added to an iPhone's Home Screen, after a
 // press there, so in an iPhone's browser the offer says to add it first.
+import { inPage } from '@yaks/ui/in-page'
 import { CallError } from '@yaks/tools/errors'
 import { badge, subscribe, tidy, Unallowed } from '@yaks/push/browser'
 import { leaving, PAGE } from '@yaks/ui/navigate'
@@ -208,7 +209,7 @@ let seen = (root: Document, at: string, signal?: AbortSignal) => {
   root.addEventListener('visibilitychange', look, { signal })
 }
 
-if (typeof document != 'undefined') {
+if (inPage()) {
   let page = () => {
     if (document.querySelector('[data-alerts-offer]')) {
       offer(document, leaving(document)).catch(report)

@@ -39,6 +39,7 @@
     "@yaks/blob": "0.2.36",
     "@yaks/graph": "0.2.36",
     "@yaks/query": "0.2.36",
+    "@yaks/ui": "0.2.36",
     "@yaks/vocab": "0.2.36",
     "rrweb-player": "2.3.1"
   },

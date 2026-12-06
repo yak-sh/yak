@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 import { PAGE } from '@yaks/ui/navigate'
 
 let MARK = 'data-app-mark-image'
@@ -46,4 +47,4 @@ export let imageFallbacks = (doc: Document): void => {
   scan()
 }
 
-if (typeof document != 'undefined') imageFallbacks(document)
+if (inPage()) imageFallbacks(document)

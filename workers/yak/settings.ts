@@ -2,6 +2,7 @@
 // through the same forms as the settings pages and their existing tools, or
 // through the page graph where the page drawn from it says so
 // (@yaks/platform/page-parts `SAVE_THROUGH`).
+import { inPage } from '@yaks/ui/in-page'
 import { bindSave, type SaveBinding } from '@yaks/ux/save'
 import { tips } from '@yaks/ui/parts'
 import { CallError } from '@yaks/tools/errors'
@@ -107,7 +108,7 @@ export let settings = (root: Document = document) => {
   return binding
 }
 
-if (typeof document != 'undefined') {
+if (inPage()) {
   settings()
   document.addEventListener(PAGE, () => settings())
 }

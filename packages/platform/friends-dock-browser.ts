@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 import { overlays } from '@yaks/ui/overlays'
 /**
  * The friends dock in the browser (T-3528): drawn from the tab's page graph
@@ -405,4 +406,4 @@ export let start = (
   doc.addEventListener(PAGE, each)
 }
 
-if (typeof document != 'undefined') start()
+if (inPage()) start()

@@ -22,6 +22,7 @@
  *
  * @module
  */
+import { inPage } from '@yaks/ui/in-page'
 import {
   DRAW,
   type Drawing,
@@ -229,4 +230,4 @@ export let switching = (doc: Document, bind = canvases(doc)): void => {
   doc.addEventListener(SHOWN, openApp)
 }
 
-if (typeof document != 'undefined') switching(document)
+if (inPage()) switching(document)

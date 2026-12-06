@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { inPage } from '@yaks/ui/in-page'
 import { leaves, type Site } from '@yaks/markdown/away'
 
 /** What the script listens on, as a browser window gives it. */
@@ -62,7 +63,7 @@ export let away = (win: Away, site: Site): void => {
   })
 }
 
-if (typeof document != 'undefined' && typeof location != 'undefined') {
+if (inPage()) {
   let home = document.querySelector<HTMLElement>('script[data-home]')
   away(globalThis.window, [
     location.hostname,

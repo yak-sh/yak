@@ -478,9 +478,11 @@ The browser adapter uses pixels and @yaks/tui's `VirtualList` uses rows.
 - `rekey(anchor, was, now)`: the anchor once the list's ids went from `was` to
   `now`; an item removed hands the reader to the nearest one after it that
   stayed, else before it.
-- `anchorAt(boxes, top)` and `topOf(anchor, boxes)`: the anchor of a view
-  beginning at `top` among items laid out as `boxes`, and where that view begins
-  once they are laid out again.
+- `anchorAt(laid, top)` and `topOf(anchor, laid)`: the anchor of a view
+  beginning at `top` in a list laid out as `laid`, and where that view begins
+  once it is laid out again. A `Laid` gives the items' `ids` in order and
+  `box(index)`, the `{top, height}` of one item read only when asked, or none
+  for one not laid out (as in a closed fold).
 - `walk(at, by, size, count)`: the item and offset `by` past `at`, measuring
   only the items it passes.
 - `follows(follow, {was, now, end})`: whether a reader follows the end after
@@ -490,15 +492,17 @@ The browser adapter uses pixels and @yaks/tui's `VirtualList` uses rows.
 import { anchorAt, rekey, topOf } from '@yaks/ux/anchor'
 import { equal } from '@yaks/testing'
 
-let was = [{ id: 'a', top: 0, height: 100 }, { id: 'b', top: 100, height: 50 }]
+let boxes = [{ top: 0, height: 100 }, { top: 100, height: 50 }]
+let was = { ids: ['a', 'b'], box: (at: number) => boxes[at] }
 let anchor = anchorAt(was, 120)!
 equal(anchor, { id: 'b', offset: 20 })
 // Earlier items load above: the reader stays on b.
-let now = [
-  { id: 'z', top: 0, height: 300 },
-  ...was.map((b) => ({ ...b, top: b.top + 300 })),
+let moved = [
+  { top: 0, height: 300 },
+  ...boxes.map((b) => ({ ...b, top: b.top + 300 })),
 ]
-equal(topOf(rekey(anchor, ['a', 'b'], ['z', 'a', 'b'])!, now), 420)
+let now = { ids: ['z', 'a', 'b'], box: (at: number) => moved[at] }
+equal(topOf(rekey(anchor, was.ids, now.ids)!, now), 420)
 ```
 
 `useRows(front, query)` draws the rows of a live query. Pass a page graph or the

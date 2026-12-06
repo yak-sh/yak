@@ -1,5 +1,6 @@
 /** Load the Operator conversation over its opening frame after the frame draws.
  * The slot's stage goes with a timeout in the browser's loading reporter. */
+import { inPage } from '@yaks/ui/in-page'
 import { LEAVE, leaving, PAGE, sources, swap } from '@yaks/ui/navigate'
 import { retryLoading } from '@yaks/ui/interaction'
 import { keptChat } from './operator-copy-browser.ts'
@@ -192,4 +193,4 @@ export let opening = (
   doc.addEventListener(PAGE, bind)
 }
 
-if (typeof document != 'undefined') opening(document)
+if (inPage()) opening(document)

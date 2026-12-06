@@ -15,6 +15,7 @@
  *
  * @module
  */
+import { inPage } from '@yaks/ui/in-page'
 import { fragment } from '@yaks/html/dom'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph/identity'
@@ -175,4 +176,4 @@ let start = (doc: Document = document) => {
   doc.addEventListener(PAGE, each)
 }
 
-if (typeof document != 'undefined') start()
+if (inPage()) start()

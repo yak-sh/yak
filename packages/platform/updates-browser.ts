@@ -2,6 +2,7 @@
 // tab's page graph (./page-graph.ts) on each page the navigator lays in, so a
 // write still pending when the page changes lands all the same; and the
 // sidebar drawn from the same graph (./side-browser.ts).
+import { inPage } from '@yaks/ui/in-page'
 import { actionWords, bindActions } from '@yaks/inbox/actions-browser'
 import { leaving, PAGE } from '@yaks/ui/navigate'
 import { pageGraph } from './page-graph.ts'
@@ -30,4 +31,4 @@ let start = (doc: Document & { [BOUND]?: boolean }) => {
   doc.addEventListener(PAGE, page)
 }
 
-if (typeof document != 'undefined') start(document)
+if (inPage()) start(document)

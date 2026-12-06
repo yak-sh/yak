@@ -58,6 +58,7 @@
     "./sheet": "./sheet.ts",
     "./slide": "./slide.ts",
     "./navigate": "./navigate.ts",
+    "./in-page": "./in-page.ts",
     "./ahead": "./ahead.ts",
     "./overlays": "./overlays.ts",
     "./menus-browser": "./menus-browser.ts",

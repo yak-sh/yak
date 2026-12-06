@@ -1,3 +1,4 @@
+import { inPage } from '@yaks/ui/in-page'
 /**
  * A pane the person resizes by its edge: a grip (`data-resize`, a focusable
  * `separator`) stands on the edge of the pane it names (`aria-controls`), on
@@ -200,4 +201,4 @@ export let resize = (
   }
 }
 
-if (typeof document != 'undefined') resize(document, globalThis)
+if (inPage()) resize(document, globalThis)
