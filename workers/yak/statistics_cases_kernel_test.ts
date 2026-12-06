@@ -5,6 +5,7 @@
 import { assertEquals } from '@std/assert'
 import { test } from '@yaks/testing'
 import { driver } from '@yaks/durable-object'
+import { SMALL } from '@yaks/sqlite'
 import { by, catalogue, scan } from '@yaks/sql'
 import { state } from './testing.ts'
 import { Store } from './graph.ts'
@@ -45,10 +46,15 @@ test('a deploy leaves the statistics of its new index to the alarm', async () =>
         .some((row) => row.idx != null)
   }
   await send('/vocab', words(false))
-  await send('/apply', [
-    { entity: { eid: 'one' }, recipe: { rating: 1 } },
-    { entity: { eid: 'two' }, recipe: { rating: 2 } },
-  ])
+  // Enough rows to be analyzed at all: a smaller table is left without
+  // statistics (@yaks/sqlite `SMALL`).
+  await send(
+    '/apply',
+    Array.from({ length: SMALL }, (_, i) => ({
+      entity: { eid: `r${i}` },
+      recipe: { rating: i },
+    })),
+  )
   await send('/vocab', words(true))
   let deployed = indexed()
   await store.alarm()

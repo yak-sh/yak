@@ -570,23 +570,27 @@ test('an app says what it holds, and keeps notes about itself', async () => {
     assertStringIncludes(about, 'Weights in grams, never cups.')
     assertStringIncludes(about, `## ${space}/chores`)
 
-    // The person's own door onto the same words: a prompt named after the
-    // app, described in our words, carrying the file as its text.
-    let listed = async (
-      c: ReturnType<typeof connector>,
-    ) => ((await c.call('prompts/list')).prompts as {
-      name: string
-      description: string
-    }[])
-    let prompts = await listed(agent)
-    let mine = prompts.find((p) => p.name == 'recipes')
-    assert(mine, `no recipes prompt in ${prompts.map((p) => p.name)}`)
-    assertEquals(mine.description, 'The notes kept beside the Recipes app.')
-    assertEquals(prompts.some((p) => p.name == 'chores'), false)
-    let got = await agent.call('prompts/get', { name: 'recipes' })
+    // The person's own door onto the same words: the prompt that works on
+    // an app, listed the same for everyone, offering their apps as its
+    // argument and reading the one picked back with its notes (T-6150).
+    let working = (c: ReturnType<typeof connector>, app: string) =>
+      c.call('prompts/get', { name: 'work-on', arguments: { app } })
+    let offered = async (c: ReturnType<typeof connector>) =>
+      (await c.call('completion/complete', {
+        ref: { type: 'ref/prompt', name: 'work-on' },
+        argument: { name: 'app', value: '' },
+      })).completion.values as string[]
+    assertEquals((await offered(agent)).toSorted(), ['chores', 'recipes'])
+    let got = await working(agent, 'recipes')
     assertEquals(got.messages.length, 1)
     assertEquals(got.messages[0].role, 'user')
-    assertEquals(got.messages[0].content.text, RULES)
+    assertStringIncludes(got.messages[0].content.text, RULES)
+    assertEquals(
+      (await working(agent, 'chores')).messages[0].content.text.includes(
+        'Weights in grams',
+      ),
+      false,
+    )
 
     // And the ideas door, which is about what they already have (T-34557):
     // every app of theirs by title and address, so a proposal lands on one
@@ -647,7 +651,12 @@ test('an app says what it holds, and keeps notes about itself', async () => {
     let hers = await maya.call('initialize', HELLO)
     assertEquals(hers.instructions.includes('Weights in grams'), false)
     assertEquals(hers.instructions.includes(`${space}/recipes`), false)
-    assertEquals((await listed(maya)).some((p) => p.name == 'recipes'), false)
+    assertEquals(await offered(maya), [])
+    await assertRejects(
+      () => working(maya, 'recipes'),
+      Error,
+      'No app of yours is called recipes',
+    )
 
     // Until she installs it. The notes are one of the app's files, so a copy
     // carries them — the publisher's notes, in her own copy, hers to rewrite.

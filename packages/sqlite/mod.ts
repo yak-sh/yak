@@ -264,6 +264,7 @@ export {
   retabled,
   retired,
   schema,
+  SMALL,
   type Standing,
   standing,
   tabled,
