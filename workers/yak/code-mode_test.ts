@@ -240,12 +240,18 @@ test('a script that names browser launches on the lent binding, and its browsers
   let out = await run(
     'let b = await browser.launch({keep_alive: 1}); return [await b.title(), b.options]',
   )
-  equal(out.value, ['a page', { keep_alive: 1 }])
+  // A browser stays alive as long as the run may, however quiet the page.
+  equal(out.value, ['a page', { keep_alive: 30_000 }])
   equal(closed, 1)
   ok(stages.includes('browser'))
   equal((await run('return 1')).value, 1)
   ok(!stages.includes('browser'))
   equal(read, 1)
+  let kept = (launch: string) =>
+    run(`return (await browser.launch(${launch})).options.keep_alive`)
+  equal((await kept('')).value, 30_000)
+  equal((await kept('{keep_alive: 600000}')).value, 600_000)
+  equal(closed, 3)
   ok(codeMode(one.catalog, one.run, evaluate, strip, { files: {}, browser })
     .description!.includes('browser.launch()'))
   delete state.closedBrowsers

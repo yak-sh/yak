@@ -30,8 +30,8 @@ export type Given = {
   /** `fs`, over /tmp and the app mount */
   files?: boolean
   /** puppeteer's module, as `puppeteer.js`, for a script given `browser`: it
-   * launches on the evaluator's `env.BROWSER`, and every browser it launched
-   * is closed when the run ends */
+   * launches on the evaluator's `env.BROWSER`, kept alive for as long as the
+   * run may last, and every browser it launched is closed when the run ends */
   browser?: string
   /** a REPL's cell: the Worker exports `Cell`, a Durable Object class whose
    * storage is the REPL's, and keeps the cell's top-level values there
@@ -130,7 +130,9 @@ ${
   }, ${
     browser
       ? `{launch: async (options) => {
-          let opened = await puppeteer.launch(this.env.BROWSER, options);
+          // Cloudflare closes a browser after 60 seconds without a DevTools
+          // message, and a script awaiting the page sends none.
+          let opened = await puppeteer.launch(this.env.BROWSER, {...options, keep_alive: Math.max(options?.keep_alive ?? 0, ${wallMs})});
           launched.push(opened);
           return opened;
         }}`
