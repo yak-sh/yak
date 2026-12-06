@@ -264,8 +264,8 @@ export let pace = (
 const CAP = 0.5
 
 // Five hours are spent from this share on: an account whose five hours read
-// this much used has no room for a run until they reset. The week is its
-// pace's to weigh.
+// this much used has no room for a run until they reset. A week is spent only
+// at its limit; short of it, the week is its pace's to weigh.
 const FULL = 90
 
 /**
@@ -274,7 +274,8 @@ const FULL = 90
  * its limit on one model gives back, half that limit's reading. A week that
  * has reset since its reading is unused, and an account nothing has read yet
  * goes first, so its first run reads it. An account whose five hours are
- * spent or nearly so goes after every account with room, and the answer says
+ * spent or nearly so, or whose week is used up, goes after every account
+ * with room, however close its week is to resetting, and the answer says
  * `full` where none has any. Nothing where
  * there are no accounts.
  *
@@ -304,6 +305,14 @@ const FULL = 90
  *   why: '.claude-teams is 7 points over its weekly pace, ' +
  *     '.claude has used 95% of its five hours',
  * })
+ * // A week used up puts an account last, though its reset is near and it
+ * // is less over pace than the other.
+ * let late = Date.parse('2026-11-17T20:00:00Z')
+ * equal(freest({ accounts, readings: [week('a', 100), week('b', 70, '2026-11-21T00:00:00Z')], now: late }), {
+ *   account: 'b',
+ *   why: '.claude-teams is 15 points over its weekly pace, .claude has used 100% of its week',
+ * })
+ * equal(freest({ accounts, readings: [week('a', 100), { ...week('a', 100), model: 'fable' }, week('b', 70)], now })?.account, 'b')
  * equal(freest({ accounts, readings: [hours('a', 100, '2026-11-13T23:00:00Z')], now })?.account, 'a')
  * equal(freest({ accounts: accounts.slice(0, 1), readings: [hours('a', 100)], now })?.full, true)
  * equal(freest({ accounts: [], readings: [], now }), undefined)
@@ -320,11 +329,12 @@ export let freest = (
     readings.filter((r) =>
       r.account == a.account && r.window == window && !r.model == !capped
     ).sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''))[0]
-  // Its five hours' reading, where they are spent.
-  let spent = (a: Account) => {
-    let r = newest(a, HOURS)
-    return r && current(r) && r.used >= FULL ? r : undefined
-  }
+  // The reading of a window it has spent: its five hours nearly used, or its
+  // week used up, however far under pace a Fable reset would put it.
+  let spent = (a: Account) =>
+    [newest(a, WEEK), newest(a, HOURS)].find((r) =>
+      r && current(r) && r.used >= (r.window == WEEK ? 100 : FULL)
+    )
   // Points under pace, and what the reason says where it is not a number.
   let weigh = (a: Account): { under: number; fresh?: string } => {
     let r = newest(a, WEEK)
