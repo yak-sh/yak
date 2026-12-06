@@ -200,12 +200,30 @@ let viaGraph = await counted(() =>
   (g.read(shaped) as Bundle[]).map((r) => r.entity.eid)
 )
 let viaStore = await counted(() => eids(shaped))
+let links = await counted(() => eids('.link'))
 
 test('a page past a cursor found with no number reads its rows', () => {
   equal(viaGraph.rows, viaStore.rows)
   equal(viaGraph.rows, ['s99', 's98', 's97', 's96', 's95'])
   ok(
-    viaGraph.steps * 4 < viaStore.steps,
-    JSON.stringify({ viaGraph, viaStore }),
+    viaGraph.steps * 4 < links.steps,
+    JSON.stringify({ viaGraph, links: links.steps }),
   )
+})
+
+// Past a cursor with a number, the page's unnumbered half is every holder
+// with none, which come after every number. Among thousands of numbered
+// notes, `m` is the one with none: found by walking every note for it, each
+// page of the directory's 2,628 apps read all of them for the few without
+// a number (bug 73244693).
+let sparse = {
+  page: await counted(() => eids('.note&.limit=5&.after=n1500')),
+  last: eids('.note&.limit=5&.after=n2'),
+  all: (await counted(() => eids('.note'))).steps,
+}
+
+test('a page past a numbered cursor reads the few with no number, not every holder', () => {
+  equal(sparse.page.rows, ['n1499', 'n1498', 'n1497', 'n1496', 'n1495'])
+  equal(sparse.last, ['n1', 'n0', 'n', 't', 'm'])
+  ok(sparse.page.steps * 10 < sparse.all, JSON.stringify(sparse))
 })

@@ -5530,7 +5530,12 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     op,
     value: op == '=' ? { kind: 'scalar', raw: '' } : null,
   })
-  let rest = page('unnumbered', at('='))
+  let shapes = filters.filter((c) => !wanted(c)).length == 1
+    ? shaped(ctx, held)
+    : undefined
+  let rest = shapes
+    ? unnumberedPage(ctx, shapes, limit.n, after)
+    : page('unnumbered', at('='))
   return render(
     after && 'unnumbered' in after ? rest : select({
       from: from({
@@ -5541,6 +5546,37 @@ let halved = (ast: And, ctx: Ctx): Frag | undefined => {
     }),
     ctx.v,
   )
+}
+
+// The unnumbered half of a page of one component's holders, where the
+// catalog names the shapes wearing it: each shape's holders with no number
+// stand together in the number's index (`entity(archetype, num)`), in the
+// order of their ids, so each shape's are read off it from the cursor down
+// and stop at the page. Driven from the component in its owners' order and
+// tested for a number, the half read every holder to find the few with none:
+// past a numbered cursor it is bound by nothing, and each page of the
+// directory's 2,628 apps read all of them (bug 73244693).
+let unnumberedPage = (
+  ctx: Ctx,
+  shapes: readonly number[],
+  n: number,
+  after?: After,
+): Query => {
+  let owner = ctx.d.ownerKey('entity')
+  let arm = (shape: number): Frag =>
+    spliced(
+      `select * from (select ${owner} as "id" from ${
+        ctx.d.archetypeSource!(ctx.v)
+      } where ${ctx.d.archetype!()} = ? and "entity"."num" is null and `,
+      { sql: '', params: [shape] },
+      ctx.d.live(owner),
+      ...after ? [' and ', pastById(ctx, after)] : [],
+      ` order by ${owner} desc limit ${n})`,
+    )
+  let all = merged(shapes.map(arm), 'desc')
+  return select({
+    from: from(raw(`select "id" from (${all.sql}) limit ${n}`, all.params)),
+  })
 }
 
 // A page in the order of an indexed property, `.order=-created.at&.limit=20`.
