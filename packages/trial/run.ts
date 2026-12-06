@@ -278,8 +278,9 @@ let comparisons = async (g: Graph, r: Eid, also: Built = line`*`) => {
 
 /**
  * The calls a round still owes, writers first: each attempt with a variant
- * and no output, then each guess with no guesses and each comparison of a
- * judge that has no `why`. A judgement of an attempt still unwritten `waits`:
+ * and no output (save one at a whole benchmark, which its own runner asks),
+ * then each guess with no guesses and each comparison of a judge that has no
+ * `why`. A judgement of an attempt still unwritten `waits`:
  * what it asks is not known until a later look.
  */
 export let owed = async (
@@ -334,7 +335,10 @@ export let owed = async (
       ].join('.'),
     }
   }
-  let writers = attempts.filter(unreturned).map((a): Call => {
+  // An attempt at a whole benchmark is asked by that benchmark's runner
+  // (`yak trial recall`), not as one call.
+  let single = (a: Bundle) => !of(a).kase?.benchmark
+  let writers = attempts.filter(unreturned).filter(single).map((a): Call => {
     let at = comp(a, 'writing')
     let { variant, kase, name } = of(a)
     let parts = list(comp(head, 'round').parts)

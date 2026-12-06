@@ -1025,6 +1025,15 @@
           "clarity": "Which is clearer?"
         }
       }
+    },
+    {
+      "key": "recall",
+      "title": "Recall: LongMemEval-S",
+      "body": "You are answering a question about a user's past conversation history.\nEach past conversation is a session transcript in this graph. Its turns are entries, entry{session, seq} with content{body}: the user's carry no output, the assistant's carry output. created.at is when each was said.\nUse search, graph_query, graph_show and memory_around to find the exact evidence.\nFor multi-session, temporal, or knowledge-update questions, check the dates and whether later sessions updated earlier facts.\nAnswer concisely and directly. If the history does not contain enough information to answer, say so clearly.",
+      "benchmark": {
+        "name": "longmemeval_s",
+        "few": 5
+      }
     }
   ]
 }

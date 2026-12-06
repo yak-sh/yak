@@ -1,18 +1,22 @@
-// Running the recall score (./recall.ts). Each question gets a fresh graph in
-// memory holding its history as transcripts, and a native session on it
-// offered only our read tools; a judge session then grades each answer with
-// the benchmark's own prompt. Models are asked through the providers a graph
-// composed with @yaks/claude serves: the signed-in `claude -p`, so a run
-// spends the Claude subscription and never an API key.
+// Running the recall score (./recall.ts) as the standing suite's `recall`
+// case. A round that plans the case (./suites/standing.json) owes one attempt
+// at it per variant and run; this runs each: every question gets a fresh
+// graph in memory holding its history as transcripts, and a native session on
+// it, told the variant's instructions and the case's and offered only our
+// read tools, asks the variant's model. A judge session then grades each
+// answer with the benchmark's own prompt. Models are the providers the host
+// lends, as for the round's behavior attempts.
 //
-// A run is recorded as @yaks/trial rows in the graph it is given: the round,
-// a case per question, a `writing` per attempt naming its variant, model,
-// tools and commit, and a `grade` per verdict. Their eids are derived from
-// what they are, so running it again asks only what has no row yet, and a
-// run cut short carries on.
-import { compose, type Served } from '@yaks/cli/host'
+// Each question's attempt is a `writing` in the detail round (./recall.ts
+// `detail`) on a case per question, with a `grade` per verdict; their eids
+// are derived from what they are, so running it again asks only what has no
+// row yet, and a run cut short carries on. Once every question is graded, the
+// score is written on the round's own attempt: `writing{round, case, variant,
+// model, run, output{passed, total, by_type}}` with the `usage` and `cost` of
+// all its questions, where the round's tally and verdict read it.
+import { compose, type Host, type Served } from '@yaks/cli/host'
 import * as fs from '@yaks/file/io'
-import type { Bundle, Comp, Graph } from '@yaks/graph'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { agent } from '@yaks/harness'
 import { graphTools, here, hosted } from '@yaks/harness/local'
@@ -26,23 +30,24 @@ import {
   asked,
   attemptOf,
   caseOf,
+  detail,
   grade,
-  INSTRUCTIONS,
   type Item,
   judging,
+  NAME,
   type Published,
   reply,
-  ROUND,
   rows,
   sample,
+  score,
   type Setup,
-  standing,
   type Tally,
   tally,
+  told,
   TOOLS,
-  variantOf,
   writing,
 } from './recall.ts'
+import { gather, keyed, unreturned } from './round.ts'
 import paper from './recall-paper.json' with { type: 'json' }
 
 /** Where LongMemEval-S is published (https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned). */
@@ -50,8 +55,7 @@ export let DATASET: string =
   'https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_s_cleaned.json'
 
 /** What a graph a question is answered in is made of: transcripts and their
- * runner, the read tools (@yaks/memory's beside the graph's own), and the
- * provider that answers. */
+ * runner, and the read tools (@yaks/memory's beside the graph's own). */
 let PLUGINS = [
   '@yaks/kernel',
   '@yaks/provenance',
@@ -65,7 +69,6 @@ let PLUGINS = [
   '@yaks/session',
   '@yaks/tools',
   '@yaks/model',
-  '@yaks/claude',
   '@yaks/context',
   '@yaks/persona',
   '@yaks/memory',
@@ -79,19 +82,16 @@ let PATIENCE = 10 * 60_000
 export type Recall = {
   /** LongMemEval-S's file (default ~/.cache/yak/recall, fetched when missing) */
   dataset?: string
-  provider?: string
-  model?: string
-  effort?: string
-  /** the model that judges, on the same provider */
+  /** only this variant's attempts, by the key the round's file names it */
+  variant?: string
+  /** the model that judges every variant's answers (default sonnet), and
+   * the provider it is asked on (default claude) */
   judge?: string
-  /** the first this many questions of each type, instead of all 500 */
-  few?: number
-  offset?: number
-  limit?: number
+  judging?: string
   /** sessions at once */
   jobs?: number
-  /** which repeat of the same setup (default 1) */
-  run?: number
+  /** models by provider, in place of those the host lends */
+  providers?: Record<string, Model>
   log?: (line: string) => void
 }
 
@@ -101,7 +101,7 @@ let fresh = () =>
   })
 
 // The dataset, fetched once into the cache.
-let items = async (path: string, log: (line: string) => void) => {
+let dataset = async (path: string, log: (line: string) => void) => {
   let held = await fs.stat(path).then(() => true, () => false)
   if (!held) {
     log(`fetching ${DATASET}`)
@@ -115,7 +115,7 @@ let items = async (path: string, log: (line: string) => void) => {
 }
 
 // The commit this code is at, where it runs in a checkout.
-let commit = async () => {
+let committed = async () => {
   let ran = await command('git', { args: ['rev-parse', 'HEAD'] }).output()
     .catch(() => undefined)
   return ran?.success ? new TextDecoder().decode(ran.stdout).trim() : undefined
@@ -160,7 +160,13 @@ let session = async (o: {
 // One question, answered in a graph of its own.
 let answer = async (
   item: Item,
-  o: { model: Model; provider: string; name: string; effort?: string },
+  o: {
+    model: Model
+    provider: string
+    name: string
+    effort?: string
+    instructions: string
+  },
 ): Promise<Answered> => {
   let host = await fresh()
   try {
@@ -172,7 +178,6 @@ let answer = async (
     let entries = await session({
       ...o,
       host,
-      instructions: INSTRUCTIONS,
       prompt: asked(item),
       tools,
     })
@@ -197,33 +202,153 @@ let pool = async <T>(
   )
 }
 
-/** Run the recall score into `g`: answer each question this setup has no
- * attempt at, judge each attempt the judge has not graded, and answer the
- * tally. */
+let comp = (b: Bundle | undefined, name: string) => (b?.[name] ?? {}) as Comp
+
+/** What one attempt at the recall case came to: its variant and run, the
+ * score and spend beside the paper's runs, and whether every question is in. */
+export type Scored = Tally & {
+  attempt: Eid
+  variant: string
+  run: number
+  setup: Setup
+  /** questions with no graded answer yet; the score is written at none */
+  left: number
+}
+
+/** Run the recall case of `round`: answer each question its planned
+ * attempts have no answer to, judge each answer the judge has not graded,
+ * write each attempt's score once all of its questions are graded, and
+ * answer the tallies. */
 export let recall = async (
-  g: Graph,
+  host: Host,
+  round: Eid,
   o: Recall = {},
-): Promise<Tally & { round: string; setup: Setup; judge: string }> => {
+): Promise<Scored[]> => {
+  let g = host.graph
   let log = o.log ?? (() => {})
-  let provider = o.provider ?? 'claude'
-  let name = o.model ?? 'opus'
-  let judge = o.judge ?? 'sonnet'
   let jobs = o.jobs ?? 4
-  let all = await items(
+  let all = await gather(g, round, true)
+  let label = await keyed(g, all)
+  let rowsOf = new Map(all.map((b) => [b.entity.eid, b]))
+  let at = (b: Bundle, prop: string) =>
+    rowsOf.get(String(comp(b, 'writing')[prop]))
+  let head = rowsOf.get(round)!
+  let owed = all.filter((b) => {
+    if (!b.writing || !unreturned(b)) return false
+    let bench = comp(at(b, 'case'), 'benchmark')
+    let variant = at(b, 'variant')
+    return bench.name == NAME && bench.id == null && !!variant &&
+      (!o.variant || label(variant) == o.variant)
+  })
+  if (!owed.length) {
+    log(
+      `${
+        label(head)
+      } owes no recall attempt: its file plans the suite's recall case in plan.cases, then yak trial load`,
+    )
+    return []
+  }
+  let items = await dataset(
     o.dataset ?? `${fs.homedir()}/.cache/yak/recall/longmemeval_s_cleaned.json`,
     log,
   )
-  let picked = sample(all, o.few).slice(o.offset ?? 0)
-    .slice(0, o.limit ?? Infinity)
-  let setup: Setup = {
-    variant: variantOf(),
-    model: identityEid(MODEL, [name]),
-    tools: TOOLS,
-    commit: await commit(),
-    run: o.run ?? 1,
-  }
+  let commit = await committed()
+  let judge = o.judge ?? 'sonnet'
+  let judging = o.judging ?? 'claude'
   let judgedBy = identityEid(MODEL, [judge])
-  await g.apply([...standing(), ...picked.map(caseOf)])
+  let { lent } = await here(hosted(host), { providers: o.providers })
+  // The judge's sessions are written in a graph that lives as long as the run.
+  let judges = await fresh()
+  try {
+    let judged = lent.providers?.[judging]
+    if (!judged) throw new Error(`no provider ${judging} is configured`)
+    let scored: Scored[] = []
+    for (let b of owed) {
+      let w = comp(b, 'writing')
+      let variant = at(b, 'variant')!, kase = at(b, 'case')!
+      let using = comp(variant.using ? variant : head, 'using')
+      let [[p], [m]] = await Promise.all([
+        g.get([String(using.provider)], ['provider']),
+        g.get([String(using.model)], ['model']),
+      ])
+      let provider = String(comp(p, 'provider').name)
+      let name = String(comp(m, 'model').name)
+      let model = lent.providers?.[provider]
+      if (!model || !m) {
+        throw new Error(`no configured model ${provider}/${name}`)
+      }
+      let setup: Setup = {
+        variant: variant.entity.eid,
+        model: m.entity.eid,
+        tools: TOOLS,
+        commit,
+        run: Number(w.run ?? 1),
+      }
+      let picked = sample(
+        items,
+        Number(comp(kase, 'benchmark').few) || undefined,
+      )
+      let named = `${label(variant)} #${setup.run}`
+      log(`${named}: ${provider}/${name}, ${picked.length} questions`)
+      let t = await scoring(g, {
+        picked,
+        setup,
+        log: (s) => log(`${named} ${s}`),
+        jobs,
+        asking: {
+          model,
+          provider,
+          name,
+          effort: using.effort as string | undefined,
+          instructions: told(
+            String(comp(variant, 'variant').body ?? ''),
+            String(comp(kase, 'case').body ?? ''),
+          ),
+        },
+        judging: {
+          host: judges,
+          model: judged,
+          provider: judging,
+          name: judge,
+        },
+        judgedBy,
+      })
+      if (!t.left) await g.apply([score(b.entity.eid, setup, t.ran, t.grades)])
+      log(
+        `${named}: ${t.passed}/${t.total} passed${
+          t.left ? `, ${t.left} questions still to answer or grade` : ''
+        }`,
+      )
+      let { ran: _ran, grades: _grades, ...kept } = t
+      scored.push({
+        ...kept,
+        attempt: b.entity.eid,
+        variant: label(variant),
+        run: setup.run,
+        setup,
+      })
+    }
+    return scored
+  } finally {
+    await lent.release?.()
+    await judges.close()
+  }
+}
+
+// One setup over its questions: each answered that has no attempt, each
+// attempt graded that the judge has not graded, and the tally of those
+// graded with the answers and grades it is read from.
+let scoring = async (g: Host['graph'], o: {
+  picked: Item[]
+  setup: Setup
+  log: (line: string) => void
+  jobs: number
+  asking: Parameters<typeof answer>[1]
+  judging: { host: Served; model: Model; provider: string; name: string }
+  judgedBy: Eid
+}) => {
+  let { picked, setup, log } = o
+  await g.apply([detail(), ...picked.map(caseOf)])
   let attempts = async () =>
     new Map(
       (await g.get(picked.map((item) => attemptOf(item, setup))))
@@ -235,92 +360,72 @@ export let recall = async (
         ? await g.read(
           line`.grade.attempt=${
             of.map((b) => b.entity.eid)
-          } .grade.model=${judgedBy}`,
+          } .grade.model=${o.judgedBy}`,
         )
         : []).map((b) => [String((b.grade as Comp).attempt), b]),
     )
-  // The providers come from a graph that lives as long as the run; the
-  // judge's sessions are written in it.
-  let judges = await fresh()
-  let { lent } = await here(hosted(judges))
-  try {
-    let model = lent.providers?.[provider]
-    if (!model) throw new Error(`no provider ${provider} is configured`)
-    let done = await attempts()
-    let todo = picked.filter((item) => !done.has(attemptOf(item, setup)))
-    log(`${todo.length} of ${picked.length} questions to answer`)
-    let failures = 0
-    let ran = 0
-    await pool(todo, jobs, async (item) => {
-      let a = await answer(item, {
-        model,
-        provider,
-        name,
-        effort: o.effort ?? 'high',
-      }).catch((error) => ({ error: String(error) }) as Partial<Answered>)
-      if (a.error || !a.hypothesis) {
-        failures++
-        return log(`${item.question_id}: ${a.error ?? 'no answer'}`)
-      }
-      failures = 0
-      await g.apply([writing(item, setup, a as Answered)])
-      log(
-        `${++ran} ${item.question_id} [${item.question_type}] ` +
-          `${a.calls?.length} calls $${a.dollars?.toFixed(3)}`,
-      )
-    }, () => failures >= 3)
-    if (failures >= 3) {
-      throw new Error(
-        'three questions in a row failed; see the lines above. Run it again to carry on',
-      )
+  let done = await attempts()
+  let todo = picked.filter((item) => !done.has(attemptOf(item, setup)))
+  log(`${todo.length} of ${picked.length} questions to answer`)
+  let failures = 0
+  let ran = 0
+  await pool(todo, o.jobs, async (item) => {
+    let a = await answer(item, o.asking)
+      .catch((error) => ({ error: String(error) }) as Partial<Answered>)
+    if (a.error || !a.hypothesis) {
+      failures++
+      return log(`${item.question_id}: ${a.error ?? 'no answer'}`)
     }
-    done = await attempts()
-    let answers = picked.flatMap((item) => {
-      let b = done.get(attemptOf(item, setup))
-      return b ? [{ b, a: answerOf(item, b) }] : []
-    })
-    let verdicts = await grades(answers.map((x) => x.b))
-    await pool(
-      answers.filter((x) => !verdicts.has(x.b.entity.eid)),
-      jobs,
-      async ({ b, a }) => {
-        let said = reply(
-          await session({
-            host: judges,
-            model,
-            provider,
-            name: judge,
-            instructions: '',
-            prompt: judging(a),
-            tools: [],
-          }).catch(() => []),
-        )
-        if (!said) return log(`${a.question_id}: the judge did not answer`)
-        await g.apply([grade(b.entity.eid, judgedBy, said)])
-      },
+    failures = 0
+    await g.apply([writing(item, setup, a as Answered)])
+    log(
+      `${++ran} ${item.question_id} [${item.question_type}] ` +
+        `${a.calls?.length} calls $${a.dollars?.toFixed(3)}`,
     )
-    verdicts = await grades(answers.map((x) => x.b))
-    return {
-      round: ROUND,
-      setup,
-      judge,
-      ...tally(
-        answers.map((x) => x.a),
-        answers.flatMap(({ a, b }) => {
-          let v = verdicts.get(b.entity.eid)?.grade as Comp | undefined
-          return v
-            ? [{
-              question_id: a.question_id,
-              verdict: String(v.said),
-              passed: !!v.passed,
-            }]
-            : []
-        }),
-        paper.runs as Record<string, Published>,
-      ),
-    }
-  } finally {
-    await lent.release?.()
-    await judges.close()
+  }, () => failures >= 3)
+  if (failures >= 3) {
+    throw new Error(
+      'three questions in a row failed; see the lines above. Run it again to carry on',
+    )
+  }
+  done = await attempts()
+  let answers = picked.flatMap((item) => {
+    let b = done.get(attemptOf(item, setup))
+    return b ? [{ b, a: answerOf(item, b) }] : []
+  })
+  let verdicts = await grades(answers.map((x) => x.b))
+  await pool(
+    answers.filter((x) => !verdicts.has(x.b.entity.eid)),
+    o.jobs,
+    async ({ b, a }) => {
+      let said = reply(
+        await session({
+          ...o.judging,
+          instructions: '',
+          prompt: judging(a),
+          tools: [],
+        }).catch(() => []),
+      )
+      if (!said) return log(`${a.question_id}: the judge did not answer`)
+      await g.apply([grade(b.entity.eid, o.judgedBy, said)])
+    },
+  )
+  verdicts = await grades(answers.map((x) => x.b))
+  let graded = answers.flatMap(({ a, b }) => {
+    let v = verdicts.get(b.entity.eid)?.grade as Comp | undefined
+    return v
+      ? [{
+        question_id: a.question_id,
+        verdict: String(v.said),
+        passed: !!v.passed,
+      }]
+      : []
+  })
+  let said = answers.map((x) => x.a)
+  return {
+    ...tally(said, graded, paper.runs as Record<string, Published>),
+    ran: said,
+    grades: graded,
+    left: picked.length - graded.length,
   }
 }

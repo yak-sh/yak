@@ -66,7 +66,11 @@ export let ablated = (o: Ablation): RoundFile => {
     })),
     ...guided ? [guided] : [],
   ]
-  let cases = o.cases ?? (o.suite.cases ?? []).map((c) => c.key)
+  // By default the behavior cases: a whole benchmark (the recall case) runs
+  // only where it is named, as it costs as much as all of them many times
+  // over, and a qualitative case is matched, never run.
+  let cases = o.cases ??
+    (o.suite.cases ?? []).filter((c) => c.behavior).map((c) => c.key)
   return {
     key: o.key,
     title: `Ablation of ${o.version}`,

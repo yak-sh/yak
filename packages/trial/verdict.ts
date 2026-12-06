@@ -10,6 +10,7 @@
  * @module
  */
 import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { counted } from './behavior.ts'
 import { tokens as sized } from './mod.ts'
 
 let Z = 1.96
@@ -70,12 +71,13 @@ export let more = (
 
 export type Bar = { against: Eid; drop: number; rise: number; at?: string }
 
-/** One variant's attempts that returned: passed of tried, the tokens each
- * spent, and the same by case. */
+/** One variant's attempts that returned: passed of tried, the tokens spent
+ * over the attempts that say what they spent, and the same by case. A
+ * benchmark run counts as many attempts as it asked questions. */
 export type Arm = {
   passed: number
   tried: number
-  tokens: number[]
+  tokens: { spent: number; over: number }
   cases: Map<Eid, [number, number]>
 }
 
@@ -103,26 +105,27 @@ export let arms = (all: Bundle[]): Map<Eid, Arm> => {
   let by = new Map<Eid, Arm>()
   for (let row of all) {
     let w = comp(row, 'writing')
-    let said = (w.output as Comp | undefined)?.behavior
-    if (said == null) continue
+    let said = counted(w)
+    if (!said) continue
+    let [pass, tried] = said
     let variant = String(w.variant), kase = String(w.case)
     let arm: Arm = by.get(variant) ??
-      { passed: 0, tried: 0, tokens: [], cases: new Map() }
+      { passed: 0, tried: 0, tokens: { spent: 0, over: 0 }, cases: new Map() }
     by.set(variant, arm)
-    let pass = said == 'pass' ? 1 : 0
     arm.passed += pass
-    arm.tried++
+    arm.tried += tried
     let [k, n] = arm.cases.get(kase) ?? [0, 0]
-    arm.cases.set(kase, [k + pass, n + 1])
+    arm.cases.set(kase, [k + pass, n + tried])
     let u = comp(row, 'usage')
     if (typeof u.input_tokens == 'number') {
-      arm.tokens.push(u.input_tokens + Number(u.output_tokens ?? 0))
+      arm.tokens.spent += u.input_tokens + Number(u.output_tokens ?? 0)
+      arm.tokens.over += tried
     }
   }
   return by
 }
 
-let mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+let mean = (t: Arm['tokens']) => t.spent / t.over
 
 /** The bar a round stated, and whether it was stated before any attempt
  * returned. */
@@ -160,7 +163,7 @@ export let verdicts = (bar: Bar, all: Bundle[]): Verdict[] => {
       let mine: [number, number] = [arm.passed, arm.tried]
       let interval = newcombe(mine, against)
       let said = call(interval, bar.drop)
-      let rise = arm.tokens.length && base.tokens.length
+      let rise = arm.tokens.over && base.tokens.over
         ? mean(arm.tokens) / mean(base.tokens) - 1
         : undefined
       let needs = said == "can't tell"

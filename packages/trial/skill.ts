@@ -108,6 +108,10 @@ export type RoundFile = {
     /** a qualitative case's questions, one per dimension, and the dimensions
      * a win must hold (./contest.ts) */
     rubric?: Rubric
+    /** a whole published benchmark, scored by its own runner
+     * (`yak trial recall`): its name and how many questions of each type a
+     * run answers */
+    benchmark?: { name: string; few?: number }
     base?: string | null
     name?: string
     source?: string | null
@@ -126,7 +130,7 @@ export type RoundFile = {
     at?: string
     reply?: string
     /** absent on an attempt still to be written */
-    output?: Record<string, string>
+    output?: Record<string, unknown>
     usage?: { input?: number; output?: number; dollars?: number; ms?: number }
   }[]
   /** automated judges, each found again as `judge:<skill>:<key>`; `taught`
@@ -379,6 +383,7 @@ export let rows = (file: RoundFile): Bundle[] => {
         base: c.base && kase(c.base),
         behavior: c.behavior,
       }),
+      ...c.benchmark ? { benchmark: some(c.benchmark) } : {},
       doc: { title: c.title },
       ...c.rubric ? { rubric: some({ ...c.rubric }) } : {},
       ...c.kind == 'found'

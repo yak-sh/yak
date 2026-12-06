@@ -94,13 +94,18 @@ console.log(row.trial) // unasked: true, asked: false, tokens: 2
 
 ## The recall score
 
-`yak trial recall` answers LongMemEval-S (https://arxiv.org/abs/2410.10813) with
-our own tools, the measure of "The bitter lesson for agent memory"
+The standing suite's `recall` case answers LongMemEval-S
+(https://arxiv.org/abs/2410.10813) with our own tools, the measure of "The
+bitter lesson for agent memory"
 (https://hatchery.build/blog/the-bitter-lesson-for-agent-memory), whose raw-log
-agent scored 94.6% with GPT-6.1 Sol.
+agent scored 94.6% with GPT-6.1 Sol. The case wears `benchmark{name, few}`
+(`longmemeval_s`, and how many questions of each type a run answers), and its
+body is the paper's prompt, naming our tools and rows. A round that names
+`recall` in its plan owes one attempt at it per variant and run, and
+`yak trial recall` runs them:
 
 ```sh
-yak trial recall --few 10
+yak trial recall sol-vs-next
 ```
 
 1. Each question's history (about 48 conversations) is written into a fresh
@@ -108,33 +113,41 @@ yak trial recall --few 10
    conversation, an entry per turn, the user's as inputs and the assistant's
    with `output`, each stamped at the moment the benchmark dates it.
 2. A native session (@yaks/harness) answers the question, asked as the paper
-   asks it, offered only `search`, `graph_query`, `graph_show` and
-   `memory_around`.
+   asks it, told the variant's instructions and then the case's, on the
+   variant's model (its `using`, else the round's), offered only `search`,
+   `graph_query`, `graph_show` and `memory_around`.
 3. A judge session grades each answer with the benchmark's own prompts
    (`judging`, word for word from the paper's grader), and a verdict passes when
-   it begins with yes.
+   it begins with yes. The judge is the same for every variant: Sonnet on the
+   `claude` provider (`--judge`, `--judging`). The paper's was GPT-4o.
 
-Every model runs on the signed-in `claude` CLI (@yaks/claude), so a run spends
-the Claude subscription and never an API key. The paper's judge was GPT-4o
-through the API; ours is Sonnet (`--judge`).
+Models are the providers the host lends, as for a round's behavior attempts, so
+the openai provider spends the Codex plan and the claude provider the Claude
+subscription.
 
-A run is written as rows of this package in the graph the command opens: the
-round `Recall: LongMemEval-S`; a `case` per question, wearing
-`benchmark{name, id, type, answer}`; a `writing` per attempt, naming its
-`variant` (the instructions), `model`, `tools`, `commit` and `run`, with the
-reply, the tool calls in `trace`, and the `usage` and `cost` the provider
-reported; and a `grade{attempt, model, passed, said}` per verdict. An attempt's
-eid is derived from its case and that setup, so running the same command again
-asks only what has no row yet, a run cut short carries on, and a new commit, a
-model or `--run 2` is a new set of attempts to compare. The dataset is fetched
-once into `~/.cache/yak/recall`.
+Each question's attempt is a row in the detail round
+`Recall: LongMemEval-S, question by question`: a `case` per question, wearing
+`benchmark{name, id, type, answer}`; a `writing` naming its `variant`, `model`,
+`tools`, `commit` and `run`, with the reply, the tool calls in `trace`, and the
+`usage` and `cost` the provider reported; and a
+`grade{attempt, model, passed,
+said}` per verdict. Their eids are derived from
+the question and that setup, so running the command again asks only what has no
+row yet and a run cut short carries on. Once every question is graded, the score
+is written on the round's own attempt:
+`writing{round, case, variant, model, run, output{passed, total,
+by_type}}` with
+the `usage` and `cost` of all its questions. `yak trial tally` counts it as
+`passed` of `total` attempts beside the behavior cases, so the verdict and its
+"passed less often" line read it with the rest. `yak trial run` leaves recall
+attempts to this command, and `yak trial ablate` names the case only when
+`--cases` does: one run costs more than every behavior case together.
 
-The summary gives the score by question type and what the run spent beside each
-of the paper's published runs scored on the same questions (./recall-paper.json,
-from their published grades): their score, their spend scaled to as many
-questions, and `missed`, the questions theirs passed and ours failed. `--few n`
-takes the first n questions of each of the six types; `--model`, `--effort`,
-`--jobs`, `--offset` and `--limit` say the rest.
+The command prints each attempt's score by question type and what it spent,
+beside each of the paper's published runs scored on the same questions
+(./recall-paper.json, from their published grades): their score, their spend
+scaled to as many questions, and `missed`, the questions theirs passed and ours
+failed. The dataset is fetched once into `~/.cache/yak/recall`.
 
 ## Behavior trials
 
@@ -225,7 +238,7 @@ runs:
   ],
   "plan": {
     "variants": ["now", "next"],
-    "cases": ["sprig-preview", "nan-summary"],
+    "cases": ["sprig-preview", "nan-summary", "recall"],
     "personas": [false],
     "runs": 10
   }
@@ -329,14 +342,16 @@ The browsing app's sidebar offers **Trials** (`/?page=trials`), in a browser and
 a terminal (./views.ts, ./grid-page.ts). It lays out every attempt that returned
 by what it ran with, read from the rows and never stored (./grid.ts):
 
-- One section per skill, across all its rounds, and one per round that develops
-  no skill (the recall score's).
+- One section per skill, across all its rounds (the standing suite's, the recall
+  case's scores among them), and one per round that develops no skill (the
+  recall detail round, question by question).
 - In each, a row for each case and set of inputs: the variant, the model, and
   the persona and tools where any attempt had them. A section whose attempts all
   ran one set names it once above the table. `Every case` totals each set.
 - Each row says how many passed of those graded (a behavior attempt by its own
-  grade, a benchmark attempt by its judges', every one of them), the mean input
-  and output tokens of an attempt, and the dollars at list price.
+  grade, a benchmark attempt by its judges', every one of them, a recall score
+  by each of its questions), the mean input and output tokens of an attempt, and
+  the dollars at list price.
 - `adopted` marks the variant that is the skill's text now, its latest
   `adopted{skill}`. `best` marks the inputs that did best on a case: those of
   its standing best result (the newest `best{case}`) where an attempt is one,

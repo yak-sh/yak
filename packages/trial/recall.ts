@@ -93,16 +93,13 @@ export let TOOLS: string[] = [
   'memory_around',
 ]
 
-/** What every question's session is told. The paper's own prompt
- * (benchmarks/longmemeval-v1/sessions.ts), naming our tools and rows instead
- * of its SQLite logs. */
-export let INSTRUCTIONS: string = [
-  "You are answering a question about a user's past conversation history.",
-  "Each past conversation is a session transcript in this graph. Its turns are entries, entry{session, seq} with content{body}: the user's carry no output, the assistant's carry output. created.at is when each was said.",
-  'Use search, graph_query, graph_show and memory_around to find the exact evidence.',
-  'For multi-session, temporal, or knowledge-update questions, check the dates and whether later sessions updated earlier facts.',
-  'Answer concisely and directly. If the history does not contain enough information to answer, say so clearly.',
-].join('\n')
+/** What every question's session is told: the variant's instructions, then
+ * the recall case's own (`case.body` of the suite's `recall` case, the
+ * paper's prompt naming our tools and rows). */
+/// told('Be brief.', 'Use search.') -> 'Be brief.\n\nUse search.'
+/// told('', 'Use search.') -> 'Use search.'
+export let told = (variant: string, kase: string): string =>
+  [variant, kase].filter((s) => s.trim()).join('\n\n')
 
 /** What a question's session is asked, as the paper asks it. */
 export let asked = (item: Item): string =>
@@ -264,8 +261,8 @@ export let NAME: string = 'longmemeval_s'
 /** The round every recall run is written in. */
 export let ROUND: string = derivedEid(`recall round ${NAME}`)
 
-/** What a run varies: the instructions (a `variant`), the model and the tools
- * offered, the code's commit, and which repeat it is. */
+/** What a run varies: the variant (its instructions and model), the model
+ * asked, the tools offered, the code's commit, and which repeat it is. */
 export type Setup = {
   variant: string
   model: string
@@ -274,27 +271,13 @@ export type Setup = {
   run: number
 }
 
-/** The rows every run stands on: its round, and its variant, the text the
- * sessions are told. */
-export let standing = (instructions = INSTRUCTIONS): Bundle[] => [
-  {
-    entity: { eid: ROUND },
-    round: {},
-    doc: { title: 'Recall: LongMemEval-S' },
-  },
-  {
-    entity: { eid: variantOf(instructions) },
-    variant: {
-      body: instructions,
-      source: 'https://github.com/clavia-labs/agent-memory-benchmarks',
-    },
-    doc: { title: "Recall: the paper's prompt, naming our tools" },
-  },
-]
-
-/** The variant's eid for these instructions. */
-export let variantOf = (instructions = INSTRUCTIONS): string =>
-  derivedEid(`recall variant ${instructions}`)
+/** The round each question's attempt is written in, the detail behind the
+ * scores: one per run of the suite's `recall` case. */
+export let detail = (): Bundle => ({
+  entity: { eid: ROUND },
+  round: {},
+  doc: { title: 'Recall: LongMemEval-S, question by question' },
+})
 
 /** A question as a trial case: what the session is asked, and the
  * benchmark's id, type and answer. */
@@ -379,6 +362,36 @@ export let grade = (attempt: string, model: string, said: string): Bundle => ({
   entity: { eid: derivedEid(`recall grade ${attempt} ${model}`) },
   grade: { attempt, model, passed: passes(said), said },
 })
+
+/** A run's score on the suite's `recall` case, written on the attempt its
+ * round planned (`eid`): how many of its questions the judge passed of how
+ * many, by type, and what they spent together, so the suite's tally and
+ * verdict count it beside the behavior cases. */
+export let score = (
+  eid: string,
+  s: Setup,
+  ran: Answered[],
+  grades: Graded[],
+): Bundle => {
+  let t = tally(ran, grades, {})
+  return {
+    entity: { eid },
+    writing: {
+      model: s.model,
+      tools: s.tools,
+      ...s.commit ? { commit: s.commit } : {},
+      at: new Date().toISOString(),
+      ms: ran.reduce((n, a) => n + a.ms, 0),
+      output: { passed: t.passed, total: t.total, by_type: t.by_type },
+    },
+    usage: {
+      input_tokens: t.spent.input_tokens,
+      output_tokens: t.spent.output_tokens,
+      cached_tokens: t.spent.cached_tokens,
+    },
+    cost: { dollars: t.spent.dollars, reported: true },
+  }
+}
 
 /** A published run of the paper's: what it spent, and the questions its
  * judge failed (./recall-paper.json). */

@@ -130,3 +130,42 @@ test('a variant asks its own model, and a changed bar is stated again', async ()
   equal(again.drop, 0.2)
   ok(String(again.at) > String(first.at))
 })
+
+test('a recall score counts its questions beside the behavior attempts, and its own runner asks it', async () => {
+  let file = round({ now: 'pp', next: 'pp' })
+  let recall = {
+    key: 'recall',
+    title: 'recall',
+    body: 'Use search.',
+    benchmark: { name: 'longmemeval_s', few: 5 },
+  }
+  let scored = (variant: string, passed: number) => ({
+    key: `${variant}.recall`,
+    case: 'recall',
+    variant,
+    persona: false,
+    run: 1,
+    output: { passed, total: 30 },
+    usage: { input: 3000, output: 0 },
+  })
+  equal(
+    await verdict({
+      ...file,
+      cases: [...file.cases!, recall],
+      attempts: [...file.attempts!, scored('now', 27), scored('next', 15)],
+    }),
+    [
+      'Next — passes worse: 17/32 against 29/32, difference -55% to -16%',
+      '  tokens no worse: +0% per attempt; instructions 50 tokens against 100',
+      '  passed less often on recall',
+    ],
+  )
+  let g = await open()
+  let { round: eid } = await load(g, {
+    ...file,
+    cases: [...file.cases!, recall],
+    attempts: [],
+    plan: { variants: ['now'], cases: ['a', 'recall'], personas: [false] },
+  })
+  equal((await owed(g, eid)).map((c) => c.label), ['a.Now.blank.1'])
+})

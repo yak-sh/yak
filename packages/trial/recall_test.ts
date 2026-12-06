@@ -11,6 +11,7 @@ import {
   judging,
   rows,
   sample,
+  score,
   tally,
   USER,
   writing,
@@ -183,4 +184,30 @@ Deno.test('an attempt is kept as a writing and read back as its answer', () => {
     passed: true,
     said: 'Yes.',
   })
+})
+
+Deno.test("a run's score is its graded questions and their spend, on the round's attempt", () => {
+  let setup = {
+    variant: 'v',
+    model: 'm',
+    tools: ['search'],
+    commit: 'c',
+    run: 2,
+  }
+  let s = score('planned', setup, [
+    ran('1', 'multi-session', { ms: 3 }),
+    ran('2', 'knowledge-update', { ms: 4 }),
+  ], [
+    { question_id: '1', verdict: 'yes', passed: true },
+    { question_id: '2', verdict: 'no', passed: false },
+  ])
+  let w = s.writing as Comp
+  equal(s.entity.eid, 'planned')
+  equal([w.model, w.commit, w.ms, w.output], ['m', 'c', 7, {
+    passed: 1,
+    total: 2,
+    by_type: { 'multi-session': 1, 'knowledge-update': 0 },
+  }])
+  equal(s.usage, { input_tokens: 200, output_tokens: 20, cached_tokens: 100 })
+  equal(s.cost, { dollars: 0.02, reported: true })
 })

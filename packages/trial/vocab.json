@@ -465,7 +465,7 @@
       "component": true,
       "type": "object",
       "embed": false,
-      "description": "on a case: it is a question from a published benchmark, graded against that benchmark's answer",
+      "description": "on a case: it is a published benchmark. With an `id` it is one question of it, graded against that benchmark's answer; without one it is the whole benchmark, a case whose attempt is a run's score, `output{passed, total, by_type}`, over `few` questions of each type",
       "properties": {
         "name": {
           "$id": "urn:uuid:83c021be-eea8-4170-a61d-b555addff0d6",
@@ -486,6 +486,11 @@
           "$id": "urn:uuid:14e8891f-e053-411b-b0e8-b5694110755f",
           "type": "string",
           "description": "the answer it is graded against, or for a personal question the rubric"
+        },
+        "few": {
+          "$id": "urn:uuid:34c86e5e-7135-44d6-9b7e-66277c702d5e",
+          "type": "integer",
+          "description": "on the whole benchmark's case: how many questions of each type, the first in the dataset's order, a run answers"
         }
       }
     },

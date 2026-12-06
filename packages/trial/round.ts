@@ -197,11 +197,12 @@ export let load = async (
     file.behavior &&
     file.cases?.some((c) =>
       !c.rubric &&
+      !c.benchmark &&
       (!Array.isArray(c.behavior?.tools) || !c.behavior.require?.length)
     )
   ) {
     throw new Refused(
-      'a behavior case needs fixture tools and required actions',
+      'a behavior case needs fixture tools and required actions, or names the benchmark it runs',
     )
   }
   let run = file.plan?.cases.find((k) => qualities.has(k))

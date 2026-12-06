@@ -7,6 +7,7 @@
  * @module
  */
 import type { Bundle, Comp, Eid } from '@yaks/graph'
+import { counted } from './behavior.ts'
 import { standing } from './contest.ts'
 import { wilson } from './verdict.ts'
 
@@ -25,11 +26,12 @@ export type Row = Inputs & {
    * where nothing grades it */
   runs: { eid: Eid; passed?: boolean }[]
   passed: number
-  /** attempts graded, of `runs` */
+  /** attempts graded, of `runs`; a benchmark run's score counts each of
+   * its questions */
   graded: number
   /** input and output tokens of the attempts that reported usage */
   tokens: number
-  /** attempts that reported usage */
+  /** attempts that reported usage, counted as `graded` counts them */
   used: number
   dollars: number
 }
@@ -84,20 +86,36 @@ let mean = (r: Row) => r.used ? r.tokens / r.used : Infinity
 let rank = (a: Row, b: Row) =>
   floor(b) - floor(a) || mean(a) - mean(b) || b.runs.length - a.runs.length
 
-let add = (rows: Map<string, Row>, i: Inputs, w: Bundle, passed?: boolean) => {
+/** What an attempt counts toward its row, as passed of graded: its own
+ * count (./behavior.ts `counted`: a behavior attempt, a benchmark run's
+ * score), else its judges' verdict as one attempt, else nothing. */
+let countOf = (w: Bundle, grades: boolean[]): [number, number] | undefined =>
+  counted(comp(w, 'writing')) ??
+    (grades.length ? [grades.every(Boolean) ? 1 : 0, 1] : undefined)
+
+let add = (
+  rows: Map<string, Row>,
+  i: Inputs,
+  w: Bundle,
+  n?: [number, number],
+) => {
   let key = inputsKey(i)
   let row = rows.get(key) ??
     { ...i, runs: [], passed: 0, graded: 0, tokens: 0, used: 0, dollars: 0 }
   rows.set(key, row)
-  row.runs.push({ eid: w.entity.eid, passed })
-  if (passed != null) {
-    row.graded++
-    if (passed) row.passed++
+  // A score over many questions neither passed nor failed as one attempt.
+  row.runs.push({
+    eid: w.entity.eid,
+    passed: n?.[1] == 1 ? n[0] == 1 : undefined,
+  })
+  if (n) {
+    row.passed += n[0]
+    row.graded += n[1]
   }
   let u = comp(w, 'usage')
   if (typeof u.input_tokens == 'number') {
     row.tokens += u.input_tokens + Number(u.output_tokens ?? 0)
-    row.used++
+    row.used += n?.[1] ?? 1
   }
   row.dollars += Number(comp(w, 'cost').dollars ?? 0)
 }
@@ -175,9 +193,9 @@ export let grid = (
       ...id(c.persona) ? { persona: c.persona as Eid } : {},
       ...tools ? { tools } : {},
     }
-    let passed = passOf(w, judged.get(w.entity.eid) ?? [])
-    add(s.overall, inputs, w, passed)
-    add(s.cases.get(c.case as Eid)!, inputs, w, passed)
+    let n = countOf(w, judged.get(w.entity.eid) ?? [])
+    add(s.overall, inputs, w, n)
+    add(s.cases.get(c.case as Eid)!, inputs, w, n)
   }
   return [...groups].map(([key, s]) => {
     let [kind, of] = key.split(' ')

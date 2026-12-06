@@ -115,6 +115,28 @@ let apps = (scores: AppScore[]): string[] =>
     }`]
     : []
 
+/** What a returned attempt counts toward its variant's passes, as passed of
+ * tried: a behavior attempt is one pass or one miss, and a benchmark run's
+ * score (`output{passed, total}`) is its questions; nothing for an attempt
+ * still to be returned. */
+/// counted({ output: { behavior: 'pass' } }) -> [1, 1]
+/// counted({ output: { behavior: 'missing read' } }) -> [0, 1]
+/// counted({ output: { passed: 21, total: 30 } }) -> [21, 30]
+/// counted({}) -> undefined
+export let counted = (w: Comp): [number, number] | undefined => {
+  let out = w.output as Comp | undefined
+  if (out?.behavior != null) return [out.behavior == 'pass' ? 1 : 0, 1]
+  if (typeof out?.total == 'number') return [Number(out.passed ?? 0), out.total]
+}
+
+// What an attempt's line says it came to.
+let result = (w: Comp) => {
+  let out = w.output as Comp | undefined
+  if (out?.behavior != null) return String(out.behavior)
+  let n = counted(w)
+  return n ? `${n[0]}/${n[1]} passed` : 'pending'
+}
+
 export let behaviorTally = (
   all: Bundle[],
   label: (row: Bundle) => string,
@@ -127,21 +149,20 @@ export let behaviorTally = (
       (row.writing as Comp).variant == variant.entity.eid
     )
     let lines = group.map((row) => {
-      let { trace, output, case: kase, run } = row.writing as Comp
-      let c = rows.get(String(kase))!
-      let result = String((output as Comp | undefined)?.behavior ?? 'pending')
+      let w = row.writing as Comp
+      let c = rows.get(String(w.case))!
       let { input_tokens, output_tokens, cached_tokens } =
         (row.usage ?? {}) as Comp
-      let tokens = trace
+      let tokens = w.trace || row.usage
         ? ` (${input_tokens ?? '?'} input, ${output_tokens ?? '?'} output, ${
           cached_tokens ?? '?'
         } cached)`
         : ''
       let app = row.app_score as AppScore | undefined
       return {
-        result,
+        counted: counted(w),
         app,
-        line: `${label(c)} #${run ?? 1} — ${result}${tokens}${
+        line: `${label(c)} #${w.run ?? 1} — ${result(w)}${tokens}${
           app ? `\n  ${takes(app)}` : ''
         }`,
       }
@@ -151,11 +172,15 @@ export let behaviorTally = (
         (n, row) => n + Number((row.usage as Comp | undefined)?.[key] ?? 0),
         0,
       )
-    let heading = `${label(variant)} — ${
-      lines.filter((l) => l.result == 'pass').length
-    }/${lines.length} passed, ${sum('input_tokens')} input + ${
-      sum('output_tokens')
-    } output tokens (${sum('cached_tokens')} cached input)`
+    let [passed, tried] = lines.reduce(
+      ([k, n], l) => [k + (l.counted?.[0] ?? 0), n + (l.counted?.[1] ?? 1)],
+      [0, 0],
+    )
+    let heading = `${label(variant)} — ${passed}/${tried} passed, ${
+      sum('input_tokens')
+    } input + ${sum('output_tokens')} output tokens (${
+      sum('cached_tokens')
+    } cached input)`
     return [
       heading,
       ...apps(lines.flatMap((l) => l.app ?? [])),

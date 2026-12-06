@@ -139,3 +139,18 @@ test("a case's standing best result is its best row", () => {
   })
   equal(s.cases[0].best?.variant, 'b')
 })
+
+test("a recall run's score counts each of its questions, in passes and in tokens", () => {
+  let [s] = grid({
+    writings: [
+      ...attempts('recall', 'now', 'sol', 'p'),
+      attempt('recall', 'next', 'sol', '-', {
+        output: { passed: 21, total: 30 },
+      }),
+    ],
+    rounds,
+  })
+  equal(shape(s.cases[0].rows), ['next/sol 21/30 of 1', 'now/sol 1/1 of 1'])
+  let next = s.cases[0].rows[0]
+  equal([next.runs[0].passed, next.tokens / next.used], [undefined, 1000 / 30])
+})
