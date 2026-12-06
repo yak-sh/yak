@@ -58,12 +58,23 @@ export let missingResult = (where = 'this scope') =>
       'If the scope already matches, run the original query again.',
   )
 
+// A call's id, as a code_mode receipt (`calls[].id`) names it, read as if it
+// were a kept result's.
+let receiptRead = () =>
+  refuse(
+    'arguments',
+    "That id names a tool call (a code_mode receipt's calls[].id), not a " +
+      'kept result. The call answered the script that made it: return what ' +
+      'you need of that answer from the script. An answer too large to ' +
+      'return whole came back as a summary, and its id reads it.',
+  )
+
 export let readResult = async (
   g: Graph,
   id: string,
   person: string,
 ): Promise<unknown> => {
-  let [row] = await g.get([id], ['context_output'])
+  let [row] = await g.get([id], ['context_output', 'call'])
   let output = row?.context_output as
     | { reader?: string; body: string }
     | undefined
@@ -71,6 +82,8 @@ export let readResult = async (
   if (
     !output?.reader || person.startsWith('public:') && output.reader != person
   ) {
+    let mine = !person.startsWith('public:')
+    if (mine && !output && row?.call) throw receiptRead()
     throw missingResult()
   }
   if (output.reader != person) {

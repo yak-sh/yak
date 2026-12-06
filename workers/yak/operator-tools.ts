@@ -347,7 +347,11 @@ export let operatorTools: Omit<Tool, 'title' | 'description'>[] = [
       if (args.since != null && !args.task) {
         throw refuse(
           'arguments',
-          'Choose which task or conversation to read since that time.',
+          'since reads one task or conversation: name it in task, by its ' +
+            "task id or its conversation's session id, for example " +
+            JSON.stringify({ task: 'T-12', since: args.since }) +
+            '. Call operator_read without since to list the most recent ' +
+            'tasks and conversations.',
         )
       }
       return ask(ctx, args, '/operator/read')

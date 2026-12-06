@@ -100,11 +100,13 @@ let sliceHint = (filter: string, value: Value, error: RuntimeError) => {
     if (source) {
       let { path, root: target } = source
       let table = target && object(value) && rows(value)
+      // The whole query, rewritten, would come back escaped inside a JSON
+      // string; the one slice it changes reads plainly.
       if (target && table) {
-        let { start, end } = target
-        let query = filter.slice(0, start) + table.path + filter.slice(end)
+        let slice = filter.slice(error.span.start, error.span.end)
+        let fixed = table.path + slice.slice(target.end - error.span.start)
         return ` Slice target . has type object. Slice the rows at ${table.path}: ` +
-          'retry with the same id and ' + JSON.stringify({ query }) + '.'
+          `in the query, write ${fixed} for ${slice}, and retry with the same id.`
       }
       let [type] = run(
         'first((' + path + ') | type | select(. != "array" and . != "string"))',

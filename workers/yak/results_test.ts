@@ -91,6 +91,12 @@ test('a jq slice refusal supplies a query that can read the sliced target', asyn
     let [query, path, type, values] of [
       ['.[:1]', '.', 'object', [data.slice(0, 1)]],
       ['0 as $i | .[$i:($i+1)]', '.', 'object', [data.slice(0, 1)]],
+      [
+        '(.result | map(.name) | index("row 1")) as $i | .[$i-1:$i+1]',
+        '.',
+        'object',
+        [data.slice(0, 2)],
+      ],
       ['.result[0][:3]', '.result[0]', 'object', [['body', 'id', 'name']]],
       ['.result[0].id | .[:3]', '.result[0].id', 'number', [0]],
     ] as const
@@ -107,9 +113,10 @@ test('a jq slice refusal supplies a query that can read the sliced target', asyn
       error.message,
     )
     ok(!error.message.includes('row 0'))
-    let { query: next } = JSON.parse(
+    let edit = / write (.+) for (.+), and retry/.exec(error.message)
+    let next = edit ? query.replace(edit[2], edit[1]) : JSON.parse(
       error.message.split('same id and ')[1].slice(0, -1),
-    )
+    ).query
     equal(await queryResult(g, summary.id, next, source, person), {
       values: [...values],
     })
@@ -188,6 +195,16 @@ test('a private result query names the recovery for a missing result or a differ
   let denied = await withReader(summary.id, crypto.randomUUID())
   equal(denied.code, 'access')
   ok(denied.message.includes('session that made it'))
+})
+
+test("a code_mode receipt's call id read as a kept result says it names a call", async () => {
+  let call = crypto.randomUUID()
+  await g.apply([{ entity: { eid: call }, call: { name: 'app_preview' } }], {
+    trusted: true,
+  })
+  let error = await assertRejects(() => readResult(g, call, person), CallError)
+  equal(error.code, 'arguments')
+  ok(error.message.includes('names a tool call'), error.message)
 })
 
 test('a public result query cannot discover private results', async () => {
