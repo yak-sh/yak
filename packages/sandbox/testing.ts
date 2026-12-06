@@ -19,6 +19,19 @@ export type Ran = {
  * and what a process `startProcess` began has printed and exited with.
  * Undefined is a command that did nothing and exited 0.
  */
+// The workspace calls the Workbench's object prepares its storage for.
+let PREPARED = [
+  'exec',
+  'startProcess',
+  'getProcess',
+  'killProcess',
+  'getProcessLogs',
+  'mkdir',
+  'writeFile',
+  'readFile',
+  'readBytes',
+] as const
+
 export let sandboxes = (answer: (cmd: string) => Ran | void = () => {}) => {
   let ran: string[] = []
   // The environment each command was handed (sandbox.ts `signed`), in order.
@@ -67,14 +80,30 @@ export let sandboxes = (answer: (cmd: string) => Ran | void = () => {}) => {
     env.push(opts?.env ?? {})
     return answer(cmd) ?? {}
   }
-  let box = (name: string) => ({
-    // Preparing starts the container, as the Workbench's does, restoring the
-    // files it kept.
+  // Preparing starts the container, as the Workbench's does, restoring the
+  // files it kept; like the Workbench, every workspace call prepares first.
+  let woken = (name: string) => {
+    if (!alive.has(name) && retained.has(name)) {
+      state(name).files = new Map(retained.get(name))
+    }
+    alive.add(name)
+  }
+  let box = (name: string) => {
+    let raw = opened(name)
+    for (let method of PREPARED) {
+      let call = raw[method] as (...args: unknown[]) => unknown
+      Object.assign(raw, {
+        [method]: (...args: unknown[]) => {
+          woken(name)
+          return call(...args)
+        },
+      })
+    }
+    return raw
+  }
+  let opened = (name: string) => ({
     prepare: () => {
-      if (!alive.has(name) && retained.has(name)) {
-        state(name).files = new Map(retained.get(name))
-      }
-      alive.add(name)
+      woken(name)
       return Promise.resolve()
     },
     purge: () => {

@@ -158,10 +158,11 @@ storage before it stops the container, then keeps a durable trash receipt.
 means disposal fails before touching storage.
 
 A deployed Cloudflare Container's disk does not outlive its nap. A host using
-`ephemeral: true` supplies `prepare(ref, box)` to restore retained files before
-every public workspace RPC, and preserves them before idle shutdown as well as
-explicit disposal. The host owns this storage boundary; an initial image is
-never a backup of edits.
+`ephemeral: true` restores retained files in the container's object itself,
+before every workspace RPC it answers, and preserves them before idle shutdown
+as well as explicit disposal: the adapter sends each call once, with no
+preparing call ahead of it. The host owns this storage boundary; an initial
+image is never a backup of edits.
 
 Unlike the common relative-only export contract, Cloudflare also accepts
 absolute export paths for the hosted `sandbox_ship` published API. SDK process

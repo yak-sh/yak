@@ -267,9 +267,6 @@ export type CloudflareOptions = {
    * fresh one from the deployed image and keeps no lifecycle receipts, as a
    * deployed Cloudflare Container does. */
   ephemeral?: boolean
-  /** Prepare existing writable storage before each public workspace RPC,
-   * including restoration after an ephemeral container wakes. */
-  prepare?: (ref: SandboxRef, box: Box) => Promise<void>
   /** Preserve recoverable writable storage, then stop the container. This
    * boundary owns teardown; disposal never calls destroy on its own. */
   trash?: (ref: SandboxRef, box: Box) => Promise<void>
@@ -329,9 +326,7 @@ export let cloudflareProvider = (
     let call = <T>(send: (box: Box) => T | Promise<T>) =>
       retry(async () => {
         if (options.ephemeral || internal) {
-          let box = ns.get(ns.idFromName(ref.id))
-          if (!internal) await options.prepare?.(ref, box)
-          return await send(box)
+          return await send(ns.get(ns.idFromName(ref.id)))
         }
         if (!options.lifecycle) {
           throw new Error('cloudflare: durable lifecycle storage is required')
@@ -349,7 +344,6 @@ export let cloudflareProvider = (
           }
           // Hold the lifecycle lock through RPC completion: disposal cannot
           // race a stale workspace handle into recreating destroyed storage.
-          await options.prepare?.(ref, box)
           return await send(box)
         })
       })

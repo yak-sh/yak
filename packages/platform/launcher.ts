@@ -30,5 +30,8 @@ export let INSTALL = `cat > ${LAUNCHER_PATH} <<'LAUNCHER'
 ${LAUNCHER}LAUNCHER
 chmod +x ${LAUNCHER_PATH}`
 
-/** What fetches the CLI ahead of the first command that needs it. */
-export let WARM = 'yak --help >/dev/null'
+/** What fetches the CLI ahead of the first command that needs it, at the
+ * lowest CPU priority: it starts as the container does, beside the first
+ * commands, and Deno fetching and compiling the CLI would otherwise take the
+ * CPU the container's control server answers them with. */
+export let WARM = 'nice -n 19 yak --help >/dev/null'

@@ -312,23 +312,24 @@ test('Cloudflare disposal without recoverable trash leaves the writable containe
   equal(destroyed, false)
 })
 
-test('Cloudflare prepares retained storage before the first workspace read', async () => {
-  let files = new Map<string, string>()
-  let box = {
-    readFile: (path: string) => Promise.resolve({ content: files.get(path) }),
-  } as unknown as Box
+test('Cloudflare sends a workspace call once, the object preparing its own storage', async () => {
+  let calls: string[] = []
+  let box = new Proxy({}, {
+    get: (_, name) => (path: string) => {
+      calls.push(`${String(name)} ${path}`)
+      return Promise.resolve({ content: 'retained edit' })
+    },
+  }) as unknown as Box
   let provider = cloudflareProvider(
     { idFromName: (id) => id, get: () => box },
-    {
-      ephemeral: true,
-      prepare: () => {
-        files.set('draft', 'retained edit')
-        return Promise.resolve()
-      },
-    },
+    { ephemeral: true },
   )
-  equal(
-    await (await provider.connect({ id: 'draft' })).workspace.read('draft'),
-    'retained edit',
-  )
+  let { workspace } = await provider.connect({ id: 'draft' })
+  equal(await workspace.read('draft'), 'retained edit')
+  await workspace.write('/workspace/a/b', 'x')
+  equal(calls, [
+    'readFile draft',
+    'mkdir /workspace/a',
+    'writeFile /workspace/a/b',
+  ])
 })

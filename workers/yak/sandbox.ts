@@ -255,8 +255,10 @@ let retrying = (env: Bound) => <T>(send: () => T | Promise<T>) =>
     },
   )
 
-// Workbench owns persistence across idle shutdowns as well as disposal. Its
-// prepare RPC restores a cold filesystem before any command reaches it.
+// Workbench owns persistence across idle shutdowns as well as disposal. Each
+// of its workspace RPCs restores a cold filesystem before it runs, so a call
+// is one round trip; its prepare RPC does only that, which `workbench` times
+// as the wake.
 let prepared = (_ref: unknown, box: Box) =>
   (box as Box & { prepare(): Promise<void> }).prepare()
 let retained = async (_ref: unknown, box: Box) => {
@@ -425,7 +427,6 @@ export let workbench = async (
   let ref = { id: named(space.eid, person) }
   let provider = cloudflareProvider(ns, {
     ephemeral: true,
-    prepare: prepared,
     trash: retained,
     retry: retrying(env),
     clock: env.CLOCK,
