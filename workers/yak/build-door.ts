@@ -167,13 +167,18 @@ export let builderOf = (env: Env, space: string) => {
 
 type Wiring = Pick<Env, 'BUILDER' | 'CLOCK'>
 
-// A signal awaited is a wait on the Operator, named so a stall says so.
+// A signal awaited is a wait on the Operator, named so a stall says so. Each
+// says only "look again" (wake, warm, heard, seated, revive), so one sent
+// twice does what one did, and a reset under it is sent again whatever object
+// met it first (door.ts `fetchOf`).
 let signal = (env: Wiring, space: string, path: string) =>
-  fetchOf(env.BUILDER, space, jittered(env.CLOCK), 'operator_wait')(() =>
-    new Request('https://builder' + path, {
-      method: 'POST',
-      headers: { 'x-yak-kernel': '1' },
-    })
+  fetchOf(env.BUILDER, space, jittered(env.CLOCK), 'operator_wait')(
+    () =>
+      new Request('https://builder' + path, {
+        method: 'POST',
+        headers: { 'x-yak-kernel': '1' },
+      }),
+    { replayable: true },
   )
 
 let wake = (

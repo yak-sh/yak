@@ -3,7 +3,7 @@
 
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import { reseated, SEATED } from './build-door.ts'
+import { heard, reseated, SEATED } from './build-door.ts'
 import type { Env } from './env.ts'
 
 /** A Builder answering each of its calls with the next of `answers`, a
@@ -40,4 +40,18 @@ test('a fault telling a seat moving is not sent again', async () => {
   let { env, paths } = builder([new TypeError('no such route')])
   await assertRejects(() => reseated(env, 'space'), TypeError)
   assertEquals(paths, [SEATED])
+})
+
+test('a signal the runtime reset under is sent again', async () => {
+  let reset = Object.assign(
+    new Error(
+      'Internal error in Durable Object storage caused object to be reset; reference = x',
+    ),
+    { remote: true, retryable: true, durableObjectReset: true },
+  )
+  let { env, paths, time } = builder([reset])
+  let told = heard(env, 'space')
+  await time.advance(20_000)
+  assertEquals((await told).status, 204)
+  assertEquals(paths.length, 2)
 })
