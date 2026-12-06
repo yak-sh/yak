@@ -112,11 +112,14 @@ On the shared box, `@yaks/admin` config names `forward` as
 passes requests through `bin/admin-forward.ts`; a CLI or MCP process receives
 only this transport address. The admin's connection is removed from the shared
 graph and vault after migration. Ordinary account selection, including the
-owner's own connection, stays with @yaks/connections. On this box, a connector
-call to yaks.app from an agent session defaults to `checks@bot.yak.sh`. A local
-MCP client can set up checks with `yak mcp --host yaks.app --as checks`. For an
-exact act the owner asked to have recorded as theirs, use `--as` with their
-email. Their separate sign-in stays available.
+owner's own connection, stays with @yaks/connections. On this box, a `yak`
+command in an agent session calls yaks.app as `checks@bot.yak.sh` by default. An
+MCP server acts as the account its `--as` names: the box's `yaks.app-agent`
+server runs `yak mcp --host yaks.app --as admin`, which holds no seat in
+`checks`. A local MCP client can set up checks with
+`yak mcp --host yaks.app --as checks`. For an exact act the owner asked to have
+recorded as theirs, use `--as` with their email. Their separate sign-in stays
+available.
 
 `yak-admin-forward.service` runs a bundled copy of that entry under the separate
 `yak-admin` Unix identity. Its root-owned code and runtime live in

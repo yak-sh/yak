@@ -147,10 +147,15 @@ the selection even if its eid is passed.
 
 ### Acting as checks
 
-Every yaks.app tool is a `yak` command. On the shared box, a session defaults
-to `checks@bot.yak.sh` for yaks.app calls. Pass `--as checks` in scripts and
-examples to name the account even when running outside a session. The connection
-is already set up.
+Every yaks.app tool is a `yak` command. On the shared box, a `yak` command in a
+session defaults to `checks@bot.yak.sh` for yaks.app calls. Pass `--as checks`
+in scripts and examples to name the account even when running outside a session.
+The connection is already set up.
+
+The `yaks.app-agent` MCP tools are not the checks account: that server runs
+`yak mcp --host yaks.app --as admin`, so they act as `admin@bot.yak.sh`, which
+holds no seat in `checks`. Work in `checks` through the `yak` command below, not
+those tools.
 
 ```sh
 yak about --as checks                  # "You are signed in as checks <checks@bot.yak.sh>"
