@@ -1148,6 +1148,30 @@ test('slow timing diagnostics preserve the completed accessibility check and vis
   assertEquals(time.pending(), 0)
 })
 
+test('a browse whose timing read stalls answers its text and tells only the caller', async () => {
+  let p = page({
+    world: (expression) =>
+      expression.includes('PerformanceObserver')
+        ? new Promise(() => {})
+        : axe(expression),
+  })
+  let time = clock()
+  let faults: unknown[] = []
+  let running = capture(
+    p.browsing,
+    { url: 'https://checks.yaks.app/', view, audit: false },
+    undefined,
+    time,
+    { report: (e) => faults.push(e) },
+  )
+  await time.advance(READ)
+  let result = await running
+  assertEquals(result.text, 'Meetings\nAgenda')
+  assertStringIncludes(result.errors.at(-1)!, 'reading page timings')
+  assertEquals(faults, [])
+  assertEquals(time.pending(), 0)
+})
+
 test('the preview audits the drawn page while its assets and frames are still pending', async () => {
   let time = clock()
   let p = page({

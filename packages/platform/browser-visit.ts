@@ -2032,10 +2032,13 @@ export let capture = async (
         page,
         visit.audit === false ? null : browsing.axe,
         time,
+        // A read past its deadline is the visited page holding its thread
+        // or Cloudflare's browser answering late, and the caller is told on
+        // the answer's errors. Only a read that broke is a fault of ours.
         (e) => {
-          if (!preview || !(e instanceof BrowserTimeout || interruption(e))) {
-            report(e)
-          }
+          if (
+            !(e instanceof BrowserTimeout || preview && interruption(e))
+          ) report(e)
           if (shot.errors.length < 100) shot.errors.push(message(e))
         },
         !!visit.scroll && !shot.loading && shot.status >= 200 &&
