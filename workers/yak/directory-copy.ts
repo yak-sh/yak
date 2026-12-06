@@ -857,9 +857,12 @@ export let signedDirectory = (
             if (settled) return
             if (typeof answer != 'string') return done(answer)
             last = answer
+            // The pause names what the directory said, so a request deadline
+            // that comes before FENCE_WAIT reports the cause too.
             await waiting(
               'directory_retry_wait',
               () => sleep(pause, signal, time),
+              last,
             )
           }
         })().catch((e) => {

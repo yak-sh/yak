@@ -30,6 +30,7 @@ import {
 } from '@yaks/platform/serving-copy'
 import { ADA_OWNS, seeded, visit } from './serving-probe.ts'
 import { preparedPlatform } from './testing.ts'
+import { type Wait, watching } from './lib/waits.ts'
 
 let flush = async () => {
   // A turn apart: gathered reads leave on the next task (directory-copy.ts
@@ -305,6 +306,31 @@ for (
     let out = answer.answer()
     let said = [out.status, await out.text()]
     return () => equal(said, [503, `Serving authority unavailable: ${why}`])
+  })
+  // A request's deadline usually comes first: its report names the cause.
+  await proof(`${what} is named by a request deadline before it`, async () => {
+    let f = independent(), time = clock()
+    let transport = signedDirectory({ fetch }, f.door, time)
+    let stood: Wait[] = []
+    let answer = observing(watching(
+      (signal) => transport.fetch(new Request(query('page'), { signal })),
+      2_000,
+      (_, waits) => {
+        stood = waits
+        return new Response(null, { status: 504 })
+      },
+      time,
+    ))
+    for (let elapsed = 0; elapsed < 2_000; elapsed += 250) {
+      await time.advance(250)
+      await flush()
+    }
+    let status = answer.answer().status
+    return () =>
+      equal([status, stood.map((w) => [w.name, w.what])], [504, [[
+        'directory_retry_wait',
+        why,
+      ]]])
   })
 }
 
