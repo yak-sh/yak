@@ -4,7 +4,8 @@
  * owes until what its calls cost in all would pass the cap (./run.ts). A run
  * cut off part way is run again by the pool and asks only what is left, and
  * what the round already spent counts against the cap, so a cap is never
- * spent twice.
+ * spent twice. A run that leaves a behavior round owing nothing adopts its
+ * win against its bar, where it has one (./adopt.ts `adoptWin`).
  *
  * Who answers is the host's: `running` takes an `Asking` for each round, and
  * this facet (`@yaks/trial/effects`) gives a machine that runs sessions its
@@ -22,6 +23,7 @@
  */
 import type { Handlers } from '@yaks/effects'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
+import { adoptWin } from './adopt.ts'
 import { type Asking, type Ran, run, sessions, spent } from './run.ts'
 
 /** What a host gives `running`, beside who answers. */
@@ -54,6 +56,7 @@ export let running = (
       asking: await answering(round),
       jobs: o.jobs,
     })
+    await adoptWin(g, eid)
     await o.done?.(round, ran)
   }
   return {

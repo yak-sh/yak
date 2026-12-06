@@ -9,7 +9,7 @@
  * - `Dot`, `Id`, `Stamp`, `Time`, `Tabs`, `Menu`, `Tip`, `Field`, `Select`, `At`, `Check`,
  *   `Form`, `Drop`, `Notice`, `More`, `Choices`, `Button`, `IconButton`,
  *   `Chip`, `Match`, `Value`, `Pairs`, `Tile`, `Rows`, `Section`, `Timeline`,
- *   `Turns`, `Passage`, `Body`, `Doc`, `Quote`, `Edit`, `Prop`, `Overlay`, `Layer`, `Dock`, `Setup`, `Peek`, `Table`, `Pager`, `Shell`,
+ *   `Turns`, `Passage`, `Body`, `Doc`, `Quote`, `Diff`, `Edit`, `Prop`, `Overlay`, `Layer`, `Dock`, `Setup`, `Peek`, `Table`, `Pager`, `Shell`,
  *   `AppShell`, `Panes`, `Head`, `Metrics`, `Spark`, `Notes`,
  *   `Chips`, `Address`, `Icon`, `Glyph`, `Logo`, `Copy`, `Card`, `Report`, `Group`, `Empty`,
  *   `State`, `Loading`, `Sparkline`, `Columns`,

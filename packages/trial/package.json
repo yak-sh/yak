@@ -28,7 +28,9 @@
     "./uses": "./uses.ts",
     "./testing": "./testing.ts",
     "./views": "./views.ts",
-    "./grid": "./grid.ts"
+    "./grid": "./grid.ts",
+    "./adopt": "./adopt.ts",
+    "./adoption": "./adoption.ts"
   },
   "runs": {
     "./vocab": [
@@ -44,6 +46,9 @@
       "browser"
     ],
     "./grid": [
+      "browser"
+    ],
+    "./adoption": [
       "browser"
     ]
   },

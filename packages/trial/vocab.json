@@ -340,6 +340,105 @@
         }
       }
     },
+    "adoption": {
+      "$id": "urn:uuid:96d5b332-a241-4797-ba76-669dbcaae826",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "one change a trial decided, as it was made: what changed, the round that decided it, the variant or result it went from and to, the text before and after, and the verdict the round gave. Who made it and when are its stamps. A revert is another adoption that `reverts` it, its from and to swapped; an adoption some other one reverts is reverted",
+      "properties": {
+        "what": {
+          "$id": "urn:uuid:c60193c6-4230-4640-809d-aad5d4193551",
+          "type": "string",
+          "enum": [
+            "instruction",
+            "persona",
+            "model",
+            "best"
+          ],
+          "description": "what changed: a skill's instructions, a persona (a behavior round's setup), the model a setup asks, or a qualitative case's best result"
+        },
+        "round": {
+          "$id": "urn:uuid:be834e96-f88f-4865-8bce-5653b42e668b",
+          "type": "string",
+          "ref": "round",
+          "death": "keep",
+          "description": "the round whose verdict decided it"
+        },
+        "target": {
+          "$id": "urn:uuid:95216bec-6918-49ce-b143-d9d4bcd8384e",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "what was written: the skill whose text it set, or the case whose best it set"
+        },
+        "from": {
+          "$id": "urn:uuid:902f1143-e3d5-45fd-80f6-f7ce398b0ae1",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the variant or result it replaced: the setup a behavior round's bar named as current, the skill's adopted variant before, or the case's best before"
+        },
+        "to": {
+          "$id": "urn:uuid:b3c254f6-bb3f-4382-a00e-a4007d6a0d4c",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "description": "the variant or result adopted"
+        },
+        "before": {
+          "$id": "urn:uuid:41a771aa-4152-45a6-8b04-07e0daed3cdd",
+          "type": "string",
+          "description": "the instructions before, as written over"
+        },
+        "after": {
+          "$id": "urn:uuid:341a7e34-8901-486b-afb8-af82d7b51a25",
+          "type": "string",
+          "description": "the instructions after"
+        },
+        "verdict": {
+          "$id": "urn:uuid:0360ef9a-ebcd-4b47-bb48-2af0f03a3eb3",
+          "type": "object",
+          "description": "what the round said of `to` when it was adopted: for a behavior round passes and against (passed, tried), interval, call, rise in tokens per attempt, tokens, and size (its instructions' tokens and the current setup's) (@yaks/trial/verdict); for a contest each dimension's call"
+        },
+        "reverts": {
+          "$id": "urn:uuid:8c74580b-49d6-462d-b035-f679313f8ead",
+          "type": "string",
+          "ref": "adoption",
+          "death": "keep",
+          "description": "the adoption this one undoes"
+        },
+        "at": {
+          "$id": "urn:uuid:e9b4fee9-de9f-49de-b4c3-c4a81fc47323",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when it was adopted"
+        },
+        "by": {
+          "$id": "urn:uuid:de153d37-6cf3-4373-8231-7b231ec767dc",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "who adopted it"
+        },
+        "via": {
+          "$id": "urn:uuid:12d14c6f-a21b-4b0b-bcf8-124bf507e64a",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the session or client the write came in on"
+        }
+      },
+      "required": [
+        "what",
+        "round",
+        "target",
+        "to"
+      ]
+    },
     "rubric": {
       "$id": "urn:uuid:ea066424-1bf4-4c02-a89b-d38330a5895c",
       "component": true,
@@ -1291,6 +1390,51 @@
       "positional": [
         "round",
         "variant"
+      ]
+    },
+    "trial_revert": {
+      "tool": true,
+      "noun": "trial",
+      "verb": "revert",
+      "title": "Undo an adoption",
+      "step": {
+        "doing": "Undoing the adoption…",
+        "done": "Undid the adoption",
+        "icon": "edit"
+      },
+      "description": "Undo one adoption (trial_adopt, or one made on a round's win): a skill's instructions go back to the text before it and the variant it adopted is no longer the skill's version, or the result it made a case's best is no longer the best. Writes its own adoption row, which names the one it reverts.",
+      "input": {
+        "adoption": {
+          "type": "string",
+          "description": "the adoption: its eid or id"
+        }
+      },
+      "required": [
+        "adoption"
+      ],
+      "positional": [
+        "adoption"
+      ]
+    },
+    "trial_adopted": {
+      "tool": true,
+      "noun": "trial",
+      "verb": "adopted",
+      "title": "Say what was adopted",
+      "step": {
+        "doing": "Reading the adoptions…",
+        "done": "Read the adoptions",
+        "icon": "read"
+      },
+      "description": "The adoptions made since a moment, newest first, a line each: what changed, the verdict that decided it (passes, tokens, instructions' size, before and after), who and when, and whether it was reverted. The Adopted page in browse shows each one's diff.",
+      "input": {
+        "since": {
+          "type": "string",
+          "description": "an ISO date or moment (default a week ago)"
+        }
+      },
+      "positional": [
+        "since"
       ]
     }
   }

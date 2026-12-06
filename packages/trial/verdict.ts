@@ -190,6 +190,20 @@ export let verdicts = (bar: Bar, all: Bundle[]): Verdict[] => {
     })
 }
 
+/** Whether a verdict is a win against its bar: no worse on passes and on
+ * tokens, and better on one of them: smaller instructions, more passes (the
+ * whole interval above none), or tokens fallen by more than the bar lets them
+ * rise. */
+export let won = (v: Verdict, bar: Bar): boolean =>
+  v.call == 'no worse' && v.tokens == 'no worse' &&
+  (v.size[0] < v.size[1] || v.interval[0] > 0 || (v.rise ?? 0) < -bar.rise)
+
+/** The variant a round would adopt: of those that won, the one with the
+ * smallest instructions, then the fewest tokens. */
+export let winner = (bar: Bar, all: Bundle[]): Verdict | undefined =>
+  verdicts(bar, all).filter((v) => won(v, bar))
+    .sort((a, b) => a.size[0] - b.size[0] || (a.rise ?? 0) - (b.rise ?? 0))[0]
+
 let pct = (x: number) => `${Math.round(x * 100)}%`
 
 /** A round's verdicts as text, each variant and case named by `label`. */

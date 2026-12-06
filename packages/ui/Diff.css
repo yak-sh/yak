@@ -1,0 +1,32 @@
+/* Two versions of a text: lines in the code face on the card, a gone line
+   on a wash of the negative colour, an added one on the positive, and a
+   folded run muted and in italics. Long lines wrap where they must. */
+.Diff {
+  display: grid;
+  min-width: 0;
+  padding: var(--half-gap) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+}
+.Diff_Line,
+.Diff_Skip {
+  padding: 0 var(--gap);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.Diff_Line-gone {
+  background: color-mix(in srgb, var(--negative) 14%, transparent);
+  color: var(--text);
+}
+.Diff_Line-added {
+  background: color-mix(in srgb, var(--positive) 14%, transparent);
+  color: var(--text);
+}
+.Diff_Skip {
+  color: var(--muted);
+  font-style: italic;
+}

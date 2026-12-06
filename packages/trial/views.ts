@@ -1,7 +1,8 @@
 /** The `@yaks/trial/views` facet: the Trials page the sidebar offers, every
  * attempt by its inputs and scores (./grid-page.ts), and an attempt's own
- * page, loaded only by an interface that draws them; and how an attempt is
- * named wherever one is drawn.
+ * page; the Adopted page, every change a trial decided, and an adoption's
+ * own page (./adopted-page.ts), loaded only by an interface that draws them;
+ * and how an attempt is named wherever one is drawn.
  * @module
  */
 import { define, type Registry, type RenderContext } from '@yaks/render'
@@ -11,6 +12,8 @@ import type { View } from '@yaks/inspect'
 import type { Shown } from '@yaks/render/views'
 // @ts-types="@yaks/ui/lucide"
 import FlaskConical from 'lucide/dist/esm/icons/flask-conical.mjs'
+// @ts-types="@yaks/ui/lucide"
+import GitCompareArrows from 'lucide/dist/esm/icons/git-compare-arrows.mjs'
 
 let named = <Node>(e: Bundle, ctx: RenderContext<Node>) => {
   let w = (e.writing ?? {}) as { case?: string; run?: number }
@@ -31,12 +34,23 @@ export let views: Registry = define([
 
 /** The page and an attempt's page, loaded when first drawn. */
 export let inspectViews = (): Promise<View[]> =>
-  import('./grid-page.ts').then((m) => m.inspectViews)
+  Promise.all([import('./grid-page.ts'), import('./adopted-page.ts')])
+    .then((ms) => ms.flatMap((m) => m.inspectViews))
 
-/** The page the sidebar offers: every trial's attempts by their inputs. */
+/** The pages the sidebar offers: every trial's attempts by their inputs,
+ * and every change a trial decided (./adopted-page.ts). */
 export let destinations = [
   { key: 'trials', name: 'Trials', icon: 'flask-conical', view: 'Trials.Page' },
+  {
+    key: 'adopted',
+    name: 'Adopted',
+    icon: 'git-compare-arrows',
+    view: 'Adopted.Page',
+  },
 ]
 
-/** The glyph it wears there. */
-export let icons = { 'flask-conical': FlaskConical }
+/** The glyphs they wear there. */
+export let icons = {
+  'flask-conical': FlaskConical,
+  'git-compare-arrows': GitCompareArrows,
+}

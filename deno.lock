@@ -6294,6 +6294,7 @@
             "npm:@yaks/testing@0.2.36",
             "npm:@yaks/trace@0.2.36",
             "npm:lucide@1.31.0",
+            "npm:node-diff3@4.0.0",
             "npm:preact-render-to-string@6.7.0",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",

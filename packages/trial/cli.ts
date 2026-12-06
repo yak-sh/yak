@@ -278,7 +278,7 @@ export let commands: CliCommand[] = [{
   noun: 'trial',
   verb: 'run',
   description:
-    'Run what a skill round still owes: each attempt planned and not yet written is asked of a writer, then each guess planned of a judge, Skill rounds use sessions offered no tools. Behavior rounds run isolated native sessions with fixture tools and grade recorded actions. An attempt at the recall case is left to `yak trial recall`. Says first what it will cost at list price by what earlier rows cost, writes each row as its session ends, and asks nothing more at the cap. Running it again asks only what never returned.',
+    'Run what a skill round still owes: each attempt planned and not yet written is asked of a writer, then each guess planned of a judge, Skill rounds use sessions offered no tools. Behavior rounds run isolated native sessions with fixture tools and grade recorded actions. An attempt at the recall case is left to `yak trial recall`. Says first what it will cost at list price by what earlier rows cost, writes each row as its session ends, and asks nothing more at the cap. Running it again asks only what never returned. A behavior round that owes nothing more and has a winner against its bar adopts it.',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -316,6 +316,8 @@ export let commands: CliCommand[] = [{
       out: context.out,
       signal: host.stopping,
     }).finally(() => asking?.close())
+    let won = await (await import('./adopt.ts')).adoptWin(host.graph, eid)
+    if (won) context.out(won)
     return ran.failed ? 1 : 0
   },
 }, {
@@ -370,7 +372,7 @@ export let commands: CliCommand[] = [{
   noun: 'trial',
   verb: 'recall',
   description:
-    "Run the standing suite's recall case for a round that plans it: our recall on LongMemEval-S (./recall.ts). For each of the round's planned recall attempts, each question's history is loaded into a fresh graph as transcripts, a native session told the variant's instructions and the case's answers it on the variant's model with only search, graph_query, graph_show and memory_around, and a judge grades it with the benchmark's own prompts. Each question's attempt and grade are rows, so running it again carries on. Once every question is graded, the score is written on the round's attempt, writing{round, case, variant, model, run, output{passed, total, by_type}} with usage and cost, which `yak trial tally` counts beside the behavior cases. Prints each attempt's score and spend beside the paper's runs on the same questions.",
+    "Run the standing suite's recall case for a round that plans it: our recall on LongMemEval-S (./recall.ts). For each of the round's planned recall attempts, each question's history is loaded into a fresh graph as transcripts, a native session told the variant's instructions and the case's answers it on the variant's model with only search, graph_query, graph_show and memory_around, and a judge grades it with the benchmark's own prompts. Each question's attempt and grade are rows, so running it again carries on. Once every question is graded, the score is written on the round's attempt, writing{round, case, variant, model, run, output{passed, total, by_type}} with usage and cost, which `yak trial tally` counts beside the behavior cases, and a round that then owes nothing adopts its win against its bar. Prints each attempt's score and spend beside the paper's runs on the same questions.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -408,9 +410,10 @@ export let commands: CliCommand[] = [{
     let { recall } = await import('./recall-run.ts')
     let int = (v: unknown) => typeof v == 'number' ? v : undefined
     let str = (v: unknown) => typeof v == 'string' ? v : undefined
+    let eid = await find(host.graph, String(args.round))
     let scored = await recall(
       host,
-      await find(host.graph, String(args.round)),
+      eid,
       {
         variant: str(args.variant),
         judge: str(args.judge),
@@ -421,6 +424,8 @@ export let commands: CliCommand[] = [{
       },
     )
     context.out(JSON.stringify(scored, null, 2))
+    let won = await (await import('./adopt.ts')).adoptWin(host.graph, eid)
+    if (won) context.note(won)
     return scored.some((s) => s.left) ? 1 : 0
   },
 }]

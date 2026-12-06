@@ -77,6 +77,7 @@ import * as peek from './Peek.ts'
 import * as panes from './Panes.ts'
 import * as prop from './Prop.ts'
 import * as quote from './Quote.ts'
+import * as diff from './Diff.ts'
 import * as report from './Report.ts'
 import * as rows from './Rows.ts'
 import * as save from './Save.ts'
@@ -125,7 +126,14 @@ let here = beside(import.meta.url)
  * what frames a page. A group's name is never a part's: each is a place in
  * the guide. */
 let modules = {
-  Prose: { base, Surface: surface, Body: body, Doc: doc, Quote: quote },
+  Prose: {
+    base,
+    Surface: surface,
+    Body: body,
+    Doc: doc,
+    Quote: quote,
+    Diff: diff,
+  },
   Marks: {
     Dot: dot,
     State: state,

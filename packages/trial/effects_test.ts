@@ -244,3 +244,33 @@ test("the winner becomes the skill's text, and its next version", async () => {
     'space',
   ])
 })
+
+test('an adoption is a row with the text before and after, read in a line and reverted in one step', async () => {
+  let t = await open()
+  await t.tool('trial_plan', { round: file })
+  await t.tool('trial_cap', { round: 'w1', cap: 1 })
+  await t.tool('trial_adopt', { round: 'w1', variant: 'short' })
+  let adoptions = () => t.g.read('.adoption *') as Promise<Any[]>
+  let [a] = await adoptions()
+  equal(
+    [a.adoption.what, a.adoption.before, a.adoption.after, a.doc.title],
+    ['instruction', 'write long', 'write short', 'Shorter, for pitching'],
+  )
+  equal(a.adoption.by, 'space')
+  let week = await t.tool('trial_adopted', {})
+  ok(week.startsWith('Shorter, for pitching · A space, '), week)
+  ok(
+    (await t.tool('trial_revert', { adoption: a.entity.eid }))
+      .startsWith('Reverted: Shorter, for pitching'),
+  )
+  let [skill] = await t.g.get(['skill']) as Any[]
+  equal(skill.content.body, 'write long')
+  equal((await t.comps('variant')).filter((b) => b.adopted), [])
+  let back = (await adoptions()).find((b) => b.adoption.reverts)
+  equal([back.adoption.before, back.adoption.after, back.adoption.to], [
+    'write short',
+    'write long',
+    a.adoption.to,
+  ])
+  ok((await t.tool('trial_adopted', {})).includes('reverted'))
+})

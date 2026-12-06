@@ -263,7 +263,13 @@ runs:
   - **Fewer**: the cases a variant passed less often.
   - A bar stamped after an attempt returned gives no verdict.
 
-Nothing waits on a verdict. It informs whoever adopts the model or the text.
+A run (`yak trial run`, or `yak trial recall` for the recall case) that leaves
+the round owing nothing adopts its win (./adopt.ts `adoptWin`). A variant wins
+when its passes and tokens are both no worse and one of them is better: smaller
+instructions, a pass share whose whole interval is above the current one, or
+tokens that fell by more than `rise`. Of the winners, the one with the smallest
+instructions is adopted, then the one with the fewest tokens, and a round adopts
+once. Anyone can still adopt or revert by hand (`trial_adopt`, `trial_revert`).
 
 ### What a built app takes
 
@@ -334,7 +340,51 @@ yak trial adopt recipe-app.<result>   # the result becomes the best
   or the same by the picks each side won, a pick of neither counting for the
   same, and not told while nobody has picked. It is a win when every dimension
   that matters is told, none is worse, and one is better. The tally says so, and
-  `trial_adopt` on the round makes the candidate the best.
+  `trial_adopt` on the round makes the candidate the best, and records it as an
+  adoption.
+
+## Adoptions
+
+Every adoption, by `trial_adopt` or on a round's win, is a row beside the change
+it made (./adopt.ts):
+
+```
+adoption{what, round, target, from, to, before, after, verdict, reverts, at, by, via} + doc{title}
+```
+
+- `what`: `instruction` (a skill round's text), `persona` (a behavior round's
+  setup), `model` (the variants asked different models) or `best` (a contest's
+  result became its case's best).
+- `target`: the skill whose `content{body}` was written, or the case.
+- `from` and `to`: the variant or result replaced and the one adopted. In a
+  behavior round `from` is the setup its bar names as current; in a skill round
+  it is the skill's adopted variant before.
+- `before` and `after`: the instructions as written over and as written.
+- `verdict`: what the round said of `to` then: passes against the current
+  setup's, the rise in tokens, and both instructions' size, or a contest's call
+  on each dimension.
+- `doc{title}`: what changed in a few words, `Shorter, for pitching`.
+
+`trial_revert` undoes one by writing the change backwards as its own adoption,
+which `reverts` the first: the skill's text goes back to `before` and the
+variant loses `adopted`, or the result loses `best`, so the one before stands
+again. Whether an adoption is reverted is read from the rows.
+
+`yak trial adopted [since]` says the adoptions since a moment (a week by
+default), newest first, a line each. The Tuesday retro carries these lines.
+
+## The Adopted page
+
+The sidebar's **Adopted** (`/?page=adopted`, ./adopted-page.ts) lists every
+adoption, newest first, in a browser and a terminal: when, what changed (its
+title and `what`, and `reverted` where it was), the verdict in a line
+(`passes 9/10 (was 8/10) · tokens -12% · instructions 2900 tokens (was 3100)`),
+who, and a **Revert** button that calls `trial_revert`.
+
+An adoption's page shows what changed: the instructions as a diff (@yaks/ui
+`Diff`), the model each side's attempts asked, or the best before and after.
+Below it are the round that decided it and the attempts on either side, each
+mark opening its attempt's page.
 
 ## The Trials page
 
@@ -571,6 +621,8 @@ show on the skill's public page.
 | `trial_contest` | sets a result against a qualitative case's standing best, one pair per dimension, and asks a person to tap |
 | `trial_cap`     | says what the round owes and has cost so far; with a cap above that, sets `capped` and the round runs      |
 | `trial_adopt`   | makes a variant the skill's text (`content{body}`) and marks it `adopted{skill}`: the skill's next version |
+| `trial_revert`  | undoes an adoption, writing its own adoption row that `reverts` it                                         |
+| `trial_adopted` | says the adoptions since a moment, a line each                                                             |
 
 ### The page
 

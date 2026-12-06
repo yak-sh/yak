@@ -6,8 +6,10 @@
  * (./effects.ts), `trial_tally` reads a round's rows and says what they say
  * (./skill.ts `tally`, or for a match round where each side stands), `trial_pass` sets how much of the known answers a
  * judge of the round must get right, `trial_hold` marks the pairs whose tap
- * is kept from selectors (./skill.ts `hold`), and `trial_adopt` makes a
- * variant its skill's next version, or a contest's candidate its case's best. Those that write a mark answer their
+ * is kept from selectors (./skill.ts `hold`), `trial_adopt` makes a
+ * variant its skill's next version, or a contest's candidate its case's best,
+ * and records it (./adopt.ts), `trial_revert` undoes one and `trial_adopted`
+ * says what was adopted since a moment. Those that write a mark answer their
  * rows, which the runner applies as the caller; a plan is written as the
  * caller too.
  *
@@ -22,6 +24,8 @@ import { line } from '@yaks/query'
 import { said } from '@yaks/tools/result'
 import { behaviorOf, behaviorTally } from './behavior.ts'
 import { verdictTally } from './verdict.ts'
+import { adopted, adopting } from './adopt.ts'
+import { reverting } from './adoption.ts'
 import { contested, outcome, rubricOf, standing, told } from './contest.ts'
 import { type Match, matched, ranking } from './match.ts'
 import { address, find, gather, keyed, load } from './round.ts'
@@ -46,6 +50,8 @@ let noticed = async (o: Options, graph: Graph, eid: Eid, line: string) => {
   let words = await o.notice(row)
   return words ? `${line} ${words}` : line
 }
+
+let WEEK = 7 * 24 * 3600_000
 
 let usd = (n: number) => `$${n.toFixed(2)}`
 
@@ -293,57 +299,37 @@ export let runs = (o: Options = {}): Runs => ({
   },
   trial_adopt: async (call, graph) => {
     let { round, variant } = argsOf(call)
-    let eid = await find(graph, String(round))
-    let [head] = await graph.get([eid], ['contest'])
-    if (head?.contest) {
-      let { case: c, candidate } = head.contest as Record<string, Eid>
-      let [kase] = await graph.get([c], ['case', 'rubric', 'doc'])
-      let all = await gather(graph, eid)
-      let o = rubricOf(kase) && outcome(all, rubricOf(kase)!)
-      let entity = { eid: candidate }
-      await graph.apply(signed([{ entity, best: null }], actorOf([call])))
-      return [
-        { entity, best: { case: c } },
-        said(
-          call,
-          `${candidate} is now the best of ${
-            String((kase?.doc as { title?: unknown })?.title ?? c)
-          }: the next candidate is matched against it.${
-            o && !o.win ? ' It had not won on the dimensions that matter.' : ''
-          }`,
-        ),
-      ]
-    }
-    let all = await gather(graph, eid)
-    let skill = String(
-      (all.find((b) => b.round)?.round as { skill?: unknown })?.skill ?? '',
-    )
-    if (!skill) throw new Refused(`${round} develops no skill`)
-    let label = await keyed(graph, all)
-    let word = String(variant)
-    let v = all.find((b) =>
-      b.variant && (b.entity.eid == word || label(b) == word)
-    )
-    if (!v) throw new Refused(`${round} compared no variant ${word}`)
-    let body = String((v.variant as { body?: unknown }).body ?? '')
-    if (!body.trim()) {
-      throw new Refused(
-        `${
-          label(v)
-        } has no text, and a skill's next version needs its instructions`,
-      )
-    }
-    await graph.apply(
-      signed([{ entity: v.entity, adopted: null }], actorOf([call])),
-    )
+    let a = await adopting(graph, String(round), variant as string | undefined)
+    await graph.apply(signed(a.clear, actorOf([call])))
+    return [...a.rows, said(call, a.said)]
+  },
+  trial_revert: async (call, graph) => {
+    let word = String(argsOf(call).adoption)
+    let eid = await address(graph, word) ?? word
+    let [a] = await graph.get([eid], ['adoption', 'doc'])
+    if (!a?.adoption) throw new Refused(`no adoption is named ${word}`)
+    let rows = reverting(a)
     return [
-      { entity: { eid: skill }, content: { body } },
-      { entity: v.entity, adopted: { skill } },
+      ...rows,
       said(
         call,
         `${
-          label(v)
-        } is now the skill's text, its next version. Where the skill is published, publish it again to offer this version; it is reviewed first.`,
+          (rows.at(-1)!.doc as { title: string }).title
+        }: the one before stands again.`,
+      ),
+    ]
+  },
+  trial_adopted: async (call, graph) => {
+    let since = String(argsOf(call).since ?? '') ||
+      new Date(Date.now() - WEEK).toISOString()
+    let lines = await adopted(graph, since, async (e) => {
+      let [b] = await graph.get([e], ['doc'])
+      return String((b?.doc as { title?: unknown })?.title ?? e)
+    })
+    return [
+      said(
+        call,
+        lines.length ? lines.join('\n') : `Nothing adopted since ${since}.`,
       ),
     ]
   },

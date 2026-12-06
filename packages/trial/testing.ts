@@ -12,6 +12,11 @@ import { trialDoc } from './vocab.ts'
 let vocab = loadVocab([keyDoc, aliasDoc, docDoc, modelDoc, trialDoc, {
   $defs: {
     skill: { component: true, type: 'object' },
+    content: {
+      component: true,
+      type: 'object',
+      properties: { body: { type: 'string' } },
+    },
     using: {
       component: true,
       type: 'object',
