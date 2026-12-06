@@ -102,17 +102,39 @@ let tabOf = (pane?: string) => {
 }
 
 /** Frame the person's message from the app panel with the context the app
- * supplied about the page they are on. */
+ * supplied about the page they are on, and the picture of it the page sent
+ * on its own (`screenshot`), which is background, not what they said.
+ *
+ * ```ts
+ * import { fromApp } from './operator-view.ts'
+ * import { equal } from '@yaks/testing'
+ * equal(
+ *   fromApp('https://ada.yaks.app/menu/', 'menu', {
+ *     title: 'Menu',
+ *     screenshot: 'Page snapshot.jpg',
+ *   }),
+ *   'Their note from the page https://ada.yaks.app/menu/ of the app menu, ' +
+ *     'which gave this context beside it: {"title":"Menu"}. A picture of ' +
+ *     'that page as they wrote comes with it, sent by the page on its own: ' +
+ *     'look at it when their words point at the page, and otherwise ' +
+ *     'neither describe it nor act on it. Their words: ',
+ * )
+ * ```
+ */
 export let fromApp = (
   page: string,
   app: string | undefined,
-  context: Record<string, unknown>,
+  { screenshot, ...context }: Record<string, unknown>,
 ) =>
   `Their note from the page ${page}${app ? ` of the app ${app}` : ''}, ${
     Object.keys(context).length
       ? `which gave this context beside it: ${JSON.stringify(context)}`
       : 'which gave no context beside it'
-  }. Their words: `
+  }. ${
+    screenshot
+      ? 'A picture of that page as they wrote comes with it, sent by the page on its own: look at it when their words point at the page, and otherwise neither describe it nor act on it. '
+      : ''
+  }Their words: `
 
 /** How the words of the New app screen reach the Operator (desk-pages.ts
  * `asking`), in place of the page they were written on: a request for a new

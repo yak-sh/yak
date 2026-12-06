@@ -43,14 +43,17 @@ import {
 import { mediaTypeOf } from './image.ts'
 
 /** A file as a message carries it: its name, media type and the address its
- * bytes are kept by, with their size where it is known, and the words read
- * from it for a model that cannot read it as it is, once something has. */
+ * bytes are kept by, with their size where it is known, the words read from
+ * it for a model that cannot read it as it is, once something has, and for a
+ * picture the page took of itself rather than one the person chose, the
+ * title of the page it shows (`captured`). */
 export type Attached = {
   name: string
   media_type: string
   address: string
   size?: number
   text?: string
+  captured?: string
 }
 
 /** The attachment's stable identity within the message that carried it. The
@@ -75,6 +78,7 @@ export let attachmentRows = (message: string, files: Attached[]): Bundle[] =>
       artifact: file.address,
       message,
       ...file.text == null ? {} : { text: file.text },
+      ...file.captured == null ? {} : { captured: file.captured },
     },
   }])
 
@@ -94,6 +98,7 @@ export let attachedTo = async (
         'attachment.media_type',
         'attachment.artifact',
         'attachment.text',
+        'attachment.captured',
       ),
     ))
     : []
@@ -108,7 +113,7 @@ export let attachedTo = async (
   for (let message of asked) {
     let files: Attached[] = []
     for (let i = 0, b; (b = by.get(attachmentOf(message, i))); i++) {
-      let { name, media_type, artifact, text } = use(b)
+      let { name, media_type, artifact, text, captured } = use(b)
       let size = sizes.get(String(artifact))
       files.push({
         name: String(name ?? artifact),
@@ -116,6 +121,7 @@ export let attachedTo = async (
         address: String(artifact),
         ...size == null ? {} : { size: Number(size) },
         ...text == null ? {} : { text: String(text) },
+        ...captured == null ? {} : { captured: String(captured) },
       })
     }
     if (files.length) out.set(message, files)
@@ -129,6 +135,7 @@ let use = (b: Bundle) =>
     media_type?: string
     artifact?: string
     text?: string
+    captured?: string
   }
 
 /** The artifact row of each address `head` finds kept, its media type read

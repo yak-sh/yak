@@ -646,6 +646,10 @@ test('the app’s browser session opens its platform frame and sends into the sa
     `Their note from the page ${page} of the app township`,
   )
   assertStringIncludes(words.channel.framing, '"section":"Meetings"')
+  // The page's own picture is background for the Operator, never a file the
+  // person chose to show it.
+  assertStringIncludes(words.channel.framing, 'sent by the page on its own')
+  assertEquals(words.channel.framing.includes('screenshot'), false)
   let image = `${frame.pathname}?attachment=${request}&file=0`
   let loaded = await k.at(frame.hostname, image, { headers })
   assertEquals(loaded.status, 200, await loaded.clone().text())
@@ -668,7 +672,14 @@ test('the app’s browser session opens its platform frame and sends into the sa
   assertEquals(outside.status, 404)
   let talk = await k.at(frame.hostname, frame.pathname + '?talk=1', { headers })
   assertEquals(talk.status, 200)
-  assertStringIncludes((await talk.json()).html, 'Make it June.')
+  let html = (await talk.json()).html
+  assertStringIncludes(html, 'Make it June.')
+  // A small mark of the page it shows, not the picture at its size.
+  let mark = parseHTML(`<div>${html}</div>`).document.querySelector(
+    '.Attachments_Picture-page',
+  )
+  assertEquals(mark?.textContent, 'Dues')
+  assertEquals(mark?.getAttribute('href'), `?attachment=${request}&file=0`)
 })
 
 test('a panel opens from current authority during directory overload and honors sign-out', async () => {

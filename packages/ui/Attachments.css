@@ -40,6 +40,31 @@
 a.Attachments_Picture .Attachments_Image {
   cursor: zoom-in;
 }
+/* The picture a page took of itself: a small mark of the page, quieter than
+   anything the person chose, whose picture opens over the page. */
+.Attachments_Picture-page {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: .35rem;
+  max-width: 12rem;
+  padding: .2rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--fine, var(--small));
+  text-decoration: none;
+  cursor: zoom-in;
+}
+.Attachments_Picture-page:hover {
+  color: var(--text);
+}
+.Attachments_Picture-page .Attachments_Image {
+  display: none;
+}
+.Attachments_Picture-page .Attachments_Name {
+  font-weight: 400;
+}
 /* A picture not yet loaded keeps its place, as wide as it says it is. */
 .Attachments_Image:not([src]) {
   background: var(--well, var(--card));

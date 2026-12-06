@@ -23,13 +23,16 @@ export type Sent = { message: string; files: Attached[] }
 export type Files = Map<string, Sent>
 
 /** A file as the Operator keeps it in the space's bucket, with the words
- * read from it for a model that cannot read it as it is, once read. */
+ * read from it for a model that cannot read it as it is, once read, and for
+ * the picture a page took of itself, the title of the page (@yaks/blob/attachment
+ * `Attached`). */
 export type File = {
   name: string
   mime: string
   key: string
   size?: number
   text?: string
+  captured?: string
 }
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -43,6 +46,7 @@ export let keptOf = (space: Pick<Space, 'store'>, file: Attached): File => ({
   key: attachmentKey(space, file.address),
   ...file.size == null ? {} : { size: file.size },
   ...file.text == null ? {} : { text: file.text },
+  ...file.captured == null ? {} : { captured: file.captured },
 })
 
 /** The id a file attached to the Operator goes by: the digest its key ends
@@ -56,6 +60,7 @@ export let attachedOf = (file: File): Attached => ({
   address: attachmentId(file),
   ...file.size == null ? {} : { size: file.size },
   ...file.text == null ? {} : { text: file.text },
+  ...file.captured == null ? {} : { captured: file.captured },
 })
 
 /** Whether a store's lines all find their files among its attachments. A
@@ -78,7 +83,11 @@ export let drawnFiles = async (
   for (let [line, { message, files }] of made) {
     out[line] = {
       message,
-      files: files.map((f) => ({ name: f.name, mime: f.media_type })),
+      files: files.map((f) => ({
+        name: f.name,
+        mime: f.media_type,
+        ...f.captured == null ? {} : { captured: f.captured },
+      })),
     }
   }
   for (let [line, files] of read) {

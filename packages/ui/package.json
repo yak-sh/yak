@@ -21,6 +21,7 @@
     "./Menu": "./Menu.ts",
     "./Modal": "./Modal.ts",
     "./Lightbox": "./Lightbox.ts",
+    "./Attachments": "./Attachments.ts",
     "./modal-browser": "./modal-browser.ts",
     "./palette-browser": "./palette-browser.ts",
     "./modal-head": "./modal-head.ts",

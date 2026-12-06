@@ -1,4 +1,5 @@
 import {
+  capturedOf,
   pageContext,
   PANEL,
   PANEL_MESSAGE,
@@ -759,16 +760,19 @@ export let operatorAnswer = async (
     let given = aboutOf(String(form.get('context') ?? ''))
     let said = String(form.get('page') ?? '')
     let attached = panel && pageContext({ ...given, page: said }, panel.origin)
+    // The picture the page took of itself rides last, marked as the page it
+    // shows, apart from the files the person chose (operator-files.ts `File`).
     if (snapshot?.length && attached && attached.screenshot) {
-      files.push(
-        await (await import('./operator-channels.ts')).keepFile(
+      files.push({
+        ...await (await import('./operator-channels.ts')).keepFile(
           env,
           space,
           SNAPSHOT,
           'image/jpeg',
           snapshot,
         ),
-      )
+        captured: capturedOf(attached, app),
+      })
       stage('picture')
     }
     let context = panel

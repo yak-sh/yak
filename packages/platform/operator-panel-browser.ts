@@ -446,7 +446,7 @@ export let mountPanel = (
       file instanceof File && !!file.name
     )
     let names = files.map((file) => file.name)
-    let shot = page && pictured(page, devicePixelRatio)
+    let shot = page && pictured(page, devicePixelRatio, panel.app.slug)
     let undo = talk.sent(request, body, names, shot ? [shot] : [])
     let taking = attach(sent, request)
     submission = { form: sent, page: taking }
@@ -464,7 +464,7 @@ export let mountPanel = (
     void taking.then(({ image, detail }) => {
       if (failed) return
       // At the size it was made, which the page says as it is captured.
-      let made = detail && pictured(detail, devicePixelRatio)
+      let made = detail && pictured(detail, devicePixelRatio, panel.app.slug)
       if (!image || !made) return void (shot && talk.sent(request, body, names))
       let src = URL.createObjectURL(image)
       images.add(src)

@@ -6,6 +6,10 @@
  * is files held to send, not sent yet (a message box's): small, each with its
  * `Size`, a `Note` where one is needed and a `Remove` that takes it back,
  * the cross a pill takes back by (`Pills.Remove`), over a picture's corner.
+ * `Picture-page` is a picture a page took of itself as a message was sent,
+ * context beside the words rather than something the person chose: a small
+ * mark, the page's icon (`icons.page`) and its `Name`, its `Image` kept
+ * unseen for the lightbox to open.
  *
  * @module
  */
@@ -14,6 +18,9 @@ import { createElement as h } from 'react'
 import { block, el, type Part } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Pills } from './Pills.ts'
+import { Icon } from './Icon.ts'
+// @ts-types="./lucide.d.ts"
+import appWindow from 'lucide/dist/esm/icons/app-window.mjs'
 
 // A link once it is given where to; a file held has none.
 let Link = el('span', 'Attachments_Link')
@@ -49,6 +56,10 @@ export let Attachments:
       Frame: 'iframe',
     },
   )
+/** The icons its parts wear, for a caller drawing them: `page` beside a
+ * page's own picture (`Picture-page`). */
+export let icons = { page: appWindow }
+
 /** What this part presents. */
 export let description = 'Pictures and files, each linking to its original.'
 /** The same parts in a terminal. */
@@ -83,6 +94,20 @@ export let specimens = (): Specimen[] => [
         h(Attachments.Image, { alt: 'Attached image', src: PICTURE }),
       ),
       h(Attachments.Link, { href: '#' }, 'Download'),
+    ),
+  ],
+  [
+    'Attachments, Picture-page',
+    h(
+      Attachments,
+      { mod: 'end' },
+      h(
+        Attachments.Picture,
+        { href: '#', mod: 'page', title: 'The page you had open: Recipes' },
+        h(Attachments.Image, { alt: 'Page snapshot.jpg', src: PICTURE }),
+        h(Icon, { of: appWindow }),
+        h(Attachments.Name, {}, 'Recipes'),
+      ),
     ),
   ],
   [

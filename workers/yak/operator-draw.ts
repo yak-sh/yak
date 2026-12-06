@@ -67,7 +67,6 @@ import {
   opened,
   reply,
   type Said,
-  type Sent,
   step,
   textual,
   theirs,
@@ -165,11 +164,12 @@ export let spoken = (b: Bundle, body: string) => {
 /** The files a person sent, or a step brought back, each opening the
  * original (operator-page.ts `?attachment=`, answered on either page). `row`
  * is the request or the step's result the files came with. */
-export let attached = (row: string, sent: Sent[], mod?: 'end') =>
+export let attached = (row: string, sent: Filed[], mod?: 'end') =>
   files(
-    sent.map(({ name, mime }, i) => ({
+    sent.map(({ name, mime, captured }, i) => ({
       name,
       mime,
+      ...captured == null ? {} : { captured },
       href: `?attachment=${row}&file=${i}`,
     })),
     mod,

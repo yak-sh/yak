@@ -105,6 +105,11 @@
           "$id": "urn:uuid:28ff9c0a-360f-4084-a4fa-dc1784739569",
           "type": "string"
         },
+        "captured": {
+          "$id": "urn:uuid:c65aa83e-40af-4dc4-8d78-277fafa3f42b",
+          "type": "string",
+          "description": "Set on a picture the page took of itself as the message was sent, never on a file the person chose: the title of the page it shows. The picture is context beside the person's words, not part of what they said."
+        },
         "text": {
           "$id": "urn:uuid:bebb7f45-ac21-4a78-a7b6-e70f5116f7b4",
           "type": "string",

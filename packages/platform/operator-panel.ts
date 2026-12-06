@@ -62,13 +62,34 @@ export type PageContext = {
 export let snapshotScale = (ratio = 1): number =>
   Math.min(3, Math.max(1, ratio || 1))
 
-/** The picture of `page` a message carries, at the size it is made on a
- * screen of `ratio` device pixels to one, before it is made. None where the
- * page did not say its size. */
+/** What the picture a page takes of itself is marked with among a message's
+ * files, apart from the files the person chose: the page's title, else the
+ * app's slug (@yaks/blob/attachment `Attached.captured`).
+ *
+ * ```ts
+ * import { capturedOf } from '@yaks/platform/operator-panel'
+ * import { equal } from '@yaks/testing'
+ * equal(capturedOf({ title: 'Recipes' }, 'recipes'), 'Recipes')
+ * equal(capturedOf({ title: '' }, 'recipes'), 'recipes')
+ * ```
+ */
+export let capturedOf = (page: Pick<PageContext, 'title'>, app = ''): string =>
+  page.title || app || 'Page'
+
+/** The picture of `page` of the app `app` a message carries, at the size it
+ * is made on a screen of `ratio` device pixels to one, before it is made.
+ * None where the page did not say its size. */
 export let pictured = (
   page: PageContext,
   ratio = 1,
-): { name: string; mime: string; width: number; height: number } | null => {
+  app = '',
+): {
+  name: string
+  mime: string
+  width: number
+  height: number
+  captured: string
+} | null => {
   if (!page.viewport) return null
   let { width, height } = page.viewport
   let scale = snapshotScale(ratio)
@@ -77,6 +98,7 @@ export let pictured = (
     mime: 'image/jpeg',
     width: Math.round(width * scale),
     height: Math.round(height * scale),
+    captured: capturedOf(page, app),
   }
 }
 

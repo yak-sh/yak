@@ -397,7 +397,9 @@ let nativeModel = Object.assign((req: Ask) => {
         : undefined,
     ),
   reads: (name: string): Record<string, number> =>
-    name == 'files' ? { [docxType]: 1024, 'text/plain': 1024 } : {},
+    name == 'files'
+      ? { [docxType]: 1024, 'text/plain': 1024, 'image/png': 1024 }
+      : {},
 })
 let operator = operating(store, p.env, {
   directory: () => directoryOf(p.env.STORE),
@@ -476,6 +478,13 @@ let textRun = await chatted(operator, who, space, {
   say: 'Read the earlier note.',
 })
 let textAsk = nativeAsks.at(-1)!
+// The picture a panel's page takes of itself, sent beside a person's words.
+let shot = await keepFile(p.env, space, 'Page snapshot.jpg', 'image/png', png)
+await operator.ask(who, space, { say: 'Is the meeting on?' }, {
+  files: [{ ...shot, captured: 'Dues' }],
+})
+await drain(store)
+let shotAsk = nativeAsks.at(-1)!
 
 test('a run retries a transient attachment read and sends the original DOCX to its provider', async () => {
   assertEquals(fileRun.status, 'settled', fileRun.text)
@@ -510,6 +519,16 @@ test('a later turn whose selected model cannot read an earlier file receives its
   assertStringIncludes(
     JSON.stringify(textAsk.items),
     new TextDecoder().decode(textBytes),
+  )
+})
+
+test("the page's own picture reaches the model as context beside the words, not something they sent", () => {
+  let picture = shotAsk.items.find((i) => i.kind == 'image')
+  assertEquals(
+    picture && 'label' in picture ? picture.label : '',
+    `From the page they had open:\nThe page they had open as they wrote, Dues (attachment ${
+      shot.key.split('/').at(-1)
+    }), which their page sent on its own: context, not part of their message`,
   )
 })
 
