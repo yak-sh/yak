@@ -352,7 +352,7 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     )
   })
   scope.addEventListener('activate', (e) => {
-    // A navigation can wait for activation. Activation must never open a page.
+    // Every request can wait for activation: it never opens a page or a cache.
     let preload = scope.registration?.navigationPreload
     // WebKit can leave a preload pending when the navigation answers with
     // a picture. Only network-only navigations consume their own preload.
@@ -364,28 +364,24 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
         ),
       )
     }
-    if (!pictures) {
-      e.waitUntil(
-        caches.delete(PAGES).catch((error) =>
-          tell(error, 'The worker could not clear its old pictures')
-        ),
-      )
-    }
-    if (pictures && shells.length) {
-      e.waitUntil(
-        caches.open(PAGES).then(async (pages) => {
-          await Promise.all(
-            (await pages.keys()).filter((entry) => shellAt(entry.url)).map(
-              (entry) => pages.delete(entry),
-            ),
-          )
-        }).catch((error) =>
-          tell(error, 'The worker could not clear its old pictures')
-        ),
-      )
-    }
     e.waitUntil(scope.clients.claim())
   })
+  // What an earlier worker kept that this one never draws: every picture
+  // where it draws none, and those at the addresses only their shell
+  // stands for. Swept beside the worker's first request, never as it
+  // activates: every request waits on activation, and just after a release
+  // Safari's Cache Storage can take seconds to open.
+  let sweep = async () => {
+    if (!pictures) return await caches.delete(PAGES)
+    if (!shells.length) return
+    let pages = await caches.open(PAGES)
+    await Promise.all(
+      (await pages.keys()).filter((entry) => shellAt(entry.url)).map(
+        (entry) => pages.delete(entry),
+      ),
+    )
+  }
+  let swept: Promise<unknown> | undefined
   let forget = async () => {
     asked.clear()
     let { databases } = opts
@@ -686,6 +682,11 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
     return got
   }
   scope.addEventListener('fetch', (e) => {
+    e.waitUntil(
+      swept ??= sweep().catch((error) =>
+        tell(error, 'The worker could not clear its old pictures')
+      ),
+    )
     if (
       reports && e.request.method == 'POST' &&
       e.request.url == location.origin + opts.report

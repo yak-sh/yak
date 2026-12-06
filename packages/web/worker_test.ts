@@ -676,9 +676,19 @@ test('a network-only upgrade drops old pictures without reopening any window', a
     },
   }
   await w.activate()
+  equal(enabled, true)
+  equal(await w.ask('/api/apply'), null)
+  await w.settled()
   equal(w.stores.has('yak-pages'), false)
   equal(reopens, [])
-  equal(enabled, true)
+})
+
+test('activation waits on no cache, which can take seconds to open after a release', async () => {
+  for (let more of [{ shellOnly: { '/admin': page('opening') } }, {}]) {
+    let w = worker(2, more, { open: () => new Promise(() => {}) })
+    // A pending activation leaves this await unresolved, and the test fails.
+    await w.activate()
+  }
 })
 
 test('network-only opens use the browser request, including a slow answer or an offline failure', async () => {
