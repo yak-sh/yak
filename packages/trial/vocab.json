@@ -340,6 +340,100 @@
         }
       }
     },
+    "rubric": {
+      "$id": "urn:uuid:ea066424-1bf4-4c02-a89b-d38330a5895c",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "on a case: it is qualitative, a fixed prompt whose result people judge against the case's standing best rather than grading its calls. Each dimension is asked as its own question, so looks and ease are judged apart (@yaks/trial/contest)",
+      "properties": {
+        "questions": {
+          "$id": "urn:uuid:a85ef5bc-f79c-4c27-b766-0de748df4294",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "one question per dimension, keyed by the dimension's name: {\"looks\": \"Which looks better?\"}"
+        },
+        "matter": {
+          "$id": "urn:uuid:2808212f-34c3-4305-b84c-2dc4cf83a60f",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the dimensions a win must hold: better on one, worse on none. None named is every dimension"
+        }
+      }
+    },
+    "best": {
+      "$id": "urn:uuid:4540bb50-07ac-4412-afd9-24925d2373de",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "on a result: it became the standing best of a qualitative case, which each candidate's result is matched against. Of the results marked for one case, the newest stands, and the rest are the bests before it",
+      "properties": {
+        "case": {
+          "$id": "urn:uuid:ffe6c6b9-c8ce-4f9f-83c1-e8b6fa7b906a",
+          "type": "string",
+          "ref": "case",
+          "death": "cascade",
+          "description": "the case it is the best result of"
+        },
+        "at": {
+          "$id": "urn:uuid:1a64be8b-6577-4de1-9f55-2db4a0adf4e5",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when it became the case's best"
+        },
+        "by": {
+          "$id": "urn:uuid:7a16cfc7-3589-400b-9edb-337fbe0f5570",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "who made it the case's best"
+        },
+        "via": {
+          "$id": "urn:uuid:c6f1b3d5-98ca-416c-9c07-066ec3e73e48",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "the session or client the write came in on"
+        }
+      }
+    },
+    "contest": {
+      "$id": "urn:uuid:cb1ff512-56c4-4009-8d85-50dd15174616",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "on a match round: it sets a candidate's result against a qualitative case's standing best, one pair under each of the case's questions. The outcome per dimension is read from the round's rows (@yaks/trial/contest), never stored",
+      "properties": {
+        "case": {
+          "$id": "urn:uuid:500af18a-3225-4711-abd6-bd7a661a9435",
+          "type": "string",
+          "ref": "case",
+          "death": "detach",
+          "description": "the qualitative case"
+        },
+        "best": {
+          "$id": "urn:uuid:733a8ee4-ec02-4d88-99d9-f012856b2c2f",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "the result that was the case's best when the round was planned"
+        },
+        "candidate": {
+          "$id": "urn:uuid:fe9b1341-57ec-41de-b42e-afe5c9c28510",
+          "type": "string",
+          "ref": "entity",
+          "death": "detach",
+          "description": "the candidate's result"
+        }
+      }
+    },
     "case": {
       "$id": "urn:uuid:832ae6a4-163a-4037-9d7e-3d99b9004672",
       "component": true,
@@ -1013,6 +1107,68 @@
         "sides"
       ]
     },
+    "trial_contest": {
+      "tool": true,
+      "noun": "trial",
+      "verb": "contest",
+      "title": "Match a result against a qualitative case's best",
+      "step": {
+        "doing": "Setting a result against the best…",
+        "done": "Set a result against the best",
+        "icon": "run"
+      },
+      "description": "Set a candidate's result (an app draft, a document or an image a model, persona or technique made from a qualitative case's fixed prompt) against the case's standing best: a match round of one blind pair under each of the case's questions (its rubric), and a task assigned to the person asked that links the page they tap on. A judge, where one is given, compares each pair too, and counts once it agrees with enough of the person's taps (trial_pass). trial_tally says better, worse or the same per dimension, and trial_adopt makes a win the new best. A case's first result needs no match: it becomes the best.",
+      "input": {
+        "case": {
+          "type": "string",
+          "description": "the qualitative case: its key in the standing suite (`recipe-app`), its name (`case:standing:recipe-app`), its id or its eid"
+        },
+        "candidate": {
+          "type": "string",
+          "description": "the id of the candidate's result"
+        },
+        "ask": {
+          "type": "string",
+          "description": "the person who taps between the result and the best, by id: the task is theirs"
+        },
+        "key": {
+          "type": "string",
+          "description": "what the round is found again by; by default the case's key and the candidate's"
+        },
+        "judge": {
+          "type": "object",
+          "description": "a model to compare each pair too, as trial_match takes it: `title`, `provider`, `model`, and `question` with `$a`, `$b` and `$question` filled in",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "question": {
+              "type": "string"
+            },
+            "provider": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "question",
+            "provider",
+            "model"
+          ]
+        }
+      },
+      "required": [
+        "case",
+        "candidate",
+        "ask"
+      ],
+      "positional": [
+        "case",
+        "candidate"
+      ]
+    },
     "trial_cap": {
       "tool": true,
       "noun": "trial",
@@ -1053,7 +1209,7 @@
         "done": "Kept the winning version",
         "icon": "edit"
       },
-      "description": "Make one of a round's variants the text of the skill the round develops: the skill's instructions become the variant's text, and the variant is marked as the skill's next version. Choose the winner people preferred (trial_tally names it). Where the skill is published, its listing keeps the version it published until it is published again, which asks for the new version's review.",
+      "description": "Make one of a round's variants the text of the skill the round develops: the skill's instructions become the variant's text, and the variant is marked as the skill's next version. Choose the winner people preferred (trial_tally names it). Where the skill is published, its listing keeps the version it published until it is published again, which asks for the new version's review. Of a contest (trial_contest), it makes the candidate's result the case's standing best, and names no variant.",
       "input": {
         "round": {
           "type": "string",
@@ -1061,12 +1217,11 @@
         },
         "variant": {
           "type": "string",
-          "description": "the variant: its key in the round's file (`plain`), its id or its eid"
+          "description": "the variant: its key in the round's file (`plain`), its id or its eid; none for a contest"
         }
       },
       "required": [
-        "round",
-        "variant"
+        "round"
       ],
       "positional": [
         "round",

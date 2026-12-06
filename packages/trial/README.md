@@ -266,6 +266,38 @@ A run of the five standing cases on GPT-6.2 Sol at low effort, under N-1's
 $0.50 at list price on the Codex plan, in 22 seconds. The same cases under one
 line of instructions used 59% fewer tokens.
 
+### Qualitative cases
+
+Some of what a candidate changes is judged by eye: an app's looks, how easy it
+is to use, how clear it is. A qualitative case is a fixed prompt ("Make me a
+recipe app.") wearing `rubric{questions, matter}`: one question per dimension,
+keyed by its name, and the dimensions a win must hold (all, where none is
+named). The standing suite keeps them beside its behavior cases (`recipe-app`),
+and no behavior plan runs one.
+
+Each candidate (a model, a persona, a technique) makes its result from the
+prompt, and the result is set against the case's standing best, not against the
+other candidates:
+
+```sh
+yak trial contest recipe-app <result> --ask <person>
+yak trial tally recipe-app.<result>   # better, worse or the same per dimension
+yak trial adopt recipe-app.<result>   # the result becomes the best
+```
+
+- The best is the result whose `best{case, at, by, via}` is newest. A case's
+  first result becomes its best with no match.
+- `trial_contest` plans a match round wearing `contest{case, best, candidate}`:
+  one blind pair under each question, and a task assigned to the person asked
+  that links `/trial/<round>`. A judge given with it compares each pair in both
+  orders, and its verdicts count once it passes `passing{share}` on the person's
+  taps.
+- The outcome is read from the rows (./contest.ts), per dimension: better, worse
+  or the same by the picks each side won, a pick of neither counting for the
+  same, and not told while nobody has picked. It is a win when every dimension
+  that matters is told, none is worse, and one is better. The tally says so, and
+  `trial_adopt` on the round makes the candidate the best.
+
 ## Skill trials
 
 A skill is developed by rounds. Writers are each handed one candidate text of
@@ -468,12 +500,13 @@ hears before it runs, which `trial_plan`'s answer and `trial_cap`'s quote carry.
 yaks.app says there that once a member picks in the round, its cases and outputs
 show on the skill's public page.
 
-| tool          | what it does                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------- |
-| `trial_plan`  | plans a round from its file, refusing any attempt or guess with results: only a run writes those           |
-| `trial_match` | plans a round of matches between any sides, with a judge to compare them where one is given                |
-| `trial_cap`   | says what the round owes and has cost so far; with a cap above that, sets `capped` and the round runs      |
-| `trial_adopt` | makes a variant the skill's text (`content{body}`) and marks it `adopted{skill}`: the skill's next version |
+| tool            | what it does                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `trial_plan`    | plans a round from its file, refusing any attempt or guess with results: only a run writes those           |
+| `trial_match`   | plans a round of matches between any sides, with a judge to compare them where one is given                |
+| `trial_contest` | sets a result against a qualitative case's standing best, one pair per dimension, and asks a person to tap |
+| `trial_cap`     | says what the round owes and has cost so far; with a cap above that, sets `capped` and the round runs      |
+| `trial_adopt`   | makes a variant the skill's text (`content{body}`) and marks it `adopted{skill}`: the skill's next version |
 
 ### The page
 

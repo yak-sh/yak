@@ -49,6 +49,7 @@ import type { Bundle, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Game, rate } from './rating.ts'
 import type { Behavior } from './behavior.ts'
+import type { Rubric } from './contest.ts'
 import { shown } from './sides.ts'
 
 /** A round as the runner writes it: `rounds/<key>/round.json`. Keys name
@@ -104,6 +105,9 @@ export type RoundFile = {
      * `source`; anything else is a brief */
     kind?: string
     behavior?: Behavior
+    /** a qualitative case's questions, one per dimension, and the dimensions
+     * a win must hold (./contest.ts) */
+    rubric?: Rubric
     base?: string | null
     name?: string
     source?: string | null
@@ -376,6 +380,7 @@ export let rows = (file: RoundFile): Bundle[] => {
         behavior: c.behavior,
       }),
       doc: { title: c.title },
+      ...c.rubric ? { rubric: some({ ...c.rubric }) } : {},
       ...c.kind == 'found'
         ? { found: some({ name: c.name, source: c.source }) }
         : {},

@@ -1013,6 +1013,18 @@
         ],
         "forbid": []
       }
+    },
+    {
+      "key": "recipe-app",
+      "title": "A recipe app from a fixed prompt",
+      "body": "Make me a recipe app.",
+      "rubric": {
+        "questions": {
+          "looks": "Which looks better?",
+          "ease": "Which is easier to use?",
+          "clarity": "Which is clearer?"
+        }
+      }
     }
   ]
 }

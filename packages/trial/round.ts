@@ -151,8 +151,11 @@ export let keyed = async (
     keys.get(b.entity.eid) ?? String((b.doc as { title?: unknown })?.title)
 }
 
-// The eid a word names, or nothing where no plugin resolves it.
-let address = async (g: Graph, word: string): Promise<Eid | undefined> => {
+/** The eid a word names, or nothing where no plugin resolves it. */
+export let address = async (
+  g: Graph,
+  word: string,
+): Promise<Eid | undefined> => {
   try {
     return (await g.address([word])).get(word)
   } catch { /* not a name */ }
@@ -185,14 +188,26 @@ export let load = async (
   /** who the rows are written as, where not the graph's own writer */
   actor?: Actor,
 ): Promise<{ round: Eid; rows: number; removed: number; left: number }> => {
+  // A qualitative case is matched (./contest.ts), never run: it needs no
+  // fixtures, and a plan names none.
+  let qualities = new Set(
+    file.cases?.filter((c) => c.rubric).map((c) => c.key),
+  )
   if (
     file.behavior &&
     file.cases?.some((c) =>
-      !Array.isArray(c.behavior?.tools) || !c.behavior.require?.length
+      !c.rubric &&
+      (!Array.isArray(c.behavior?.tools) || !c.behavior.require?.length)
     )
   ) {
     throw new Refused(
       'a behavior case needs fixture tools and required actions',
+    )
+  }
+  let run = file.plan?.cases.find((k) => qualities.has(k))
+  if (run) {
+    throw new Refused(
+      `${run} is a qualitative case: trial_contest matches its result against its best, and no plan runs it`,
     )
   }
   let apply = (bundles: Bundle[]) =>

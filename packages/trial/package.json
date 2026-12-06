@@ -21,6 +21,7 @@
     "./arrive": "./arrive.ts",
     "./match": "./match.ts",
     "./verdict": "./verdict.ts",
+    "./contest": "./contest.ts",
     "./ablate": "./ablate.ts",
     "./recall": "./recall.ts",
     "./recall-run": "./recall-run.ts"

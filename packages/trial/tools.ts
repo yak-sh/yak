@@ -1,12 +1,13 @@
 /**
  * The tools: `trial_plan` plans a round from its file (./round.ts `load`),
  * `trial_match` plans a round of matches between any sides (./match.ts),
- * `trial_cap` says what the round owes and sets the cap that runs it
+ * `trial_contest` sets a candidate's result against a qualitative case's
+ * standing best (./contest.ts), `trial_cap` says what the round owes and sets the cap that runs it
  * (./effects.ts), `trial_tally` reads a round's rows and says what they say
  * (./skill.ts `tally`, or for a match round where each side stands), `trial_pass` sets how much of the known answers a
  * judge of the round must get right, `trial_hold` marks the pairs whose tap
  * is kept from selectors (./skill.ts `hold`), and `trial_adopt` makes a
- * variant its skill's next version. Those that write a mark answer their
+ * variant its skill's next version, or a contest's candidate its case's best. Those that write a mark answer their
  * rows, which the runner applies as the caller; a plan is written as the
  * caller too.
  *
@@ -17,13 +18,15 @@ import { argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { actorOf, signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
+import { line } from '@yaks/query'
 import { said } from '@yaks/tools/result'
 import { behaviorOf, behaviorTally } from './behavior.ts'
 import { verdictTally } from './verdict.ts'
+import { contested, outcome, rubricOf, standing, told } from './contest.ts'
 import { type Match, matched, ranking } from './match.ts'
-import { find, gather, keyed, load } from './round.ts'
+import { address, find, gather, keyed, load } from './round.ts'
 import { type Asking, owes, owing, spent } from './run.ts'
-import { hold, type RoundFile, tally } from './skill.ts'
+import { hold, loaded, named, type RoundFile, tally } from './skill.ts'
 
 /** What a host gives the tools: who would answer a round's calls, which
  * prices what `trial_cap` says a round will cost where no earlier row does,
@@ -76,6 +79,25 @@ let plan = (file: unknown): RoundFile => {
   return f
 }
 
+// A match's judge from its arguments, or a refusal where one lacks a part.
+let judging = (v: unknown, key: string): Pick<Match, 'judge'> => {
+  let judge = v as Match['judge'] | undefined
+  if (!judge) return {}
+  for (let need of ['question', 'provider', 'model'] as const) {
+    if (!String(judge[need] ?? '').trim()) {
+      throw new Refused(`a judge needs its \`${need}\``)
+    }
+  }
+  return {
+    judge: {
+      title: String(judge.title ?? '').trim() || `The judge of ${key}`,
+      question: String(judge.question),
+      provider: String(judge.provider).trim(),
+      model: String(judge.model).trim(),
+    },
+  }
+}
+
 // A match's arguments, or a refusal: two sides at least to match.
 let match = (args: Record<string, unknown>): Match => {
   let words = (v: unknown) =>
@@ -84,28 +106,38 @@ let match = (args: Record<string, unknown>): Match => {
   if (!key) throw new Refused('a match round needs its `key`')
   let sides = [...new Set(words(args.sides))]
   if (sides.length < 2) throw new Refused('a match needs two sides at least')
-  let judge = args.judge as Match['judge'] | undefined
-  for (let need of ['question', 'provider', 'model'] as const) {
-    if (judge && !String(judge[need] ?? '').trim()) {
-      throw new Refused(`a judge needs its \`${need}\``)
-    }
-  }
   return {
     key,
     title: String(args.title ?? '').trim() || key,
     sides,
     questions: words(args.questions),
-    ...judge
-      ? {
-        judge: {
-          title: String(judge.title ?? '').trim() || `The judge of ${key}`,
-          question: String(judge.question),
-          provider: String(judge.provider).trim(),
-          model: String(judge.model).trim(),
-        },
-      }
-      : {},
+    ...judging(args.judge, key),
   }
+}
+
+// The qualitative case a word names: a key in the standing suite, a name, an
+// id or an eid, with the key a round of it is named by.
+let qualitative = async (graph: Graph, word: string) => {
+  let suite = await address(graph, named.case('standing', word))
+  let eid = suite ?? await address(graph, word) ?? word
+  let [kase] = await graph.get([eid], ['case', 'rubric', 'doc'])
+  if (!kase?.case) throw new Refused(`no case is named ${word}`)
+  let rubric = rubricOf(kase)
+  if (!rubric) {
+    throw new Refused(
+      `${word} is no qualitative case: it has no rubric of questions to match a result under`,
+    )
+  }
+  let title = String((kase.doc as { title?: unknown })?.title ?? word)
+  return { kase, rubric, title, key: suite ? word : eid.slice(0, 8) }
+}
+
+// The person to ask, by eid.
+let person = async (graph: Graph, word: string) => {
+  let eid = await address(graph, word) ?? word
+  let [row] = await graph.get([eid])
+  if (!row) throw new Refused(`nobody is named ${word} to ask`)
+  return eid
 }
 
 /** The tools this package runs. */
@@ -145,6 +177,70 @@ export let runs = (o: Options = {}): Runs => ({
         }.${
           at ? ` People tap between them at ${at}.` : ''
         } trial_tally says where each side stands.`,
+      ),
+    ]
+  },
+  trial_contest: async (call, graph) => {
+    let args = argsOf(call)
+    let { kase, rubric, title, key: label } = await qualitative(
+      graph,
+      String(args.case ?? '').trim(),
+    )
+    let word = String(args.candidate ?? '').trim()
+    let candidate = await address(graph, word) ?? word
+    if (!(await graph.get([candidate]))[0]) {
+      throw new Refused(`no result is named ${word}`)
+    }
+    let c = kase.entity.eid
+    let best = standing(await graph.read(line`.best .best.case=${c} *`))
+    if (!best) {
+      return [
+        { entity: { eid: candidate }, best: { case: c } },
+        said(
+          call,
+          `${title} had no best result yet, so ${word} is its best: the next candidate is matched against it.`,
+        ),
+      ]
+    }
+    if (best == candidate) {
+      throw new Refused(`${word} is already the best of ${title}`)
+    }
+    let key = String(args.key ?? '').trim() ||
+      `${label}.${candidate.slice(0, 8)}`
+    let made = contested({
+      key,
+      title: `${title}: against the best`,
+      kase: c,
+      best,
+      candidate,
+      rubric,
+      ...judging(args.judge, key),
+    })
+    await graph.apply(signed(made, actorOf([call])))
+    let round = await find(graph, key)
+    let [row] = await graph.get([round])
+    let at = await o.page?.(row) ?? `/trial/${key}`
+    let asked = await person(graph, String(args.ask ?? '').trim())
+    let dimensions = Object.keys(rubric.questions).join(', ')
+    let judged = made.filter((b) => b.preference).length
+    return [
+      {
+        entity: { eid: loaded('ask', key) },
+        task: {},
+        doc: {
+          title: `Compare a result with the best for ${title}`,
+          body:
+            `[Tap through the pairs](${at}): a new result against the standing best, unlabeled, one question each for ${dimensions}. Choose one side or Neither.`,
+        },
+        filed: { assignee: asked },
+      },
+      said(
+        call,
+        `${key} is planned: ${word} against the best, ${title}, one pair each for ${dimensions}${
+          judged
+            ? `, and ${judged} verdicts of its judge to ask, which trial_cap says the cost of`
+            : ''
+        }. The person asked has a task linking ${at}. trial_tally says better, worse or the same per dimension.`,
       ),
     ]
   },
@@ -197,7 +293,28 @@ export let runs = (o: Options = {}): Runs => ({
   },
   trial_adopt: async (call, graph) => {
     let { round, variant } = argsOf(call)
-    let all = await gather(graph, await find(graph, String(round)))
+    let eid = await find(graph, String(round))
+    let [head] = await graph.get([eid], ['contest'])
+    if (head?.contest) {
+      let { case: c, candidate } = head.contest as Record<string, Eid>
+      let [kase] = await graph.get([c], ['case', 'rubric', 'doc'])
+      let all = await gather(graph, eid)
+      let o = rubricOf(kase) && outcome(all, rubricOf(kase)!)
+      let entity = { eid: candidate }
+      await graph.apply(signed([{ entity, best: null }], actorOf([call])))
+      return [
+        { entity, best: { case: c } },
+        said(
+          call,
+          `${candidate} is now the best of ${
+            String((kase?.doc as { title?: unknown })?.title ?? c)
+          }: the next candidate is matched against it.${
+            o && !o.win ? ' It had not won on the dimensions that matter.' : ''
+          }`,
+        ),
+      ]
+    }
+    let all = await gather(graph, eid)
     let skill = String(
       (all.find((b) => b.round)?.round as { skill?: unknown })?.skill ?? '',
     )
@@ -232,8 +349,17 @@ export let runs = (o: Options = {}): Runs => ({
   },
   trial_tally: async (call, graph) => {
     let eid = await find(graph, String(argsOf(call).round))
-    let [head] = await graph.get([eid], ['round', 'bar'])
+    let [head] = await graph.get([eid], ['round', 'bar', 'contest'])
     let all = await gather(graph, eid, behaviorOf(head))
+    if (head?.contest) {
+      let c = String((head.contest as { case?: unknown }).case)
+      let rubric = rubricOf((await graph.get([c], ['case', 'rubric']))[0])
+      if (rubric) {
+        return [
+          said(call, told(outcome(all, rubric), String(argsOf(call).round))),
+        ]
+      }
+    }
     let round = head?.round as { skill?: unknown }
     let label = await keyed(graph, all)
     let rows = new Map(all.map((b) => [b.entity.eid, b]))
