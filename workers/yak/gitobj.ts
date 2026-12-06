@@ -8,6 +8,7 @@ import {
   commitParts,
   type CommitTree,
   commitTree,
+  diffTrees,
   DIR,
   index,
   listTrees,
@@ -38,7 +39,14 @@ import { type Namespace } from '@yaks/durable-object/door'
 import { spaceHost } from '@yaks/platform/host'
 import { KERNEL, type Meta, meta, metaOf } from './meta.ts'
 import type { Env } from './env.ts'
-import { changeNote, own, pins, same } from '@yaks/platform/versions'
+import {
+  changed,
+  changeNote,
+  type Changes,
+  own,
+  pins,
+  same,
+} from '@yaks/platform/versions'
 import { caught } from './defects.ts'
 import { writerName } from './stamps.ts'
 import { directoryPages } from '@yaks/platform/directory-pages'
@@ -378,6 +386,34 @@ export let atTrees = async (env: Bound, trees: string[]) => {
     out.set(tree, remember(env, tree, files))
   }
   return out
+}
+
+/** What each pair of trees changed, before (null for none) to after: from
+ * the files this isolate holds when it holds both, else by comparing the
+ * trees, which reads only the directories that differ (@yaks/git
+ * `diffTrees`). */
+export let changesAt = async (
+  env: Bound,
+  pairs: [before: string | null, after: string][],
+): Promise<Changes[]> => {
+  let held = (tree: string | null) =>
+    tree ? recalled(env, tree)?.files : undefined
+  let walk = pairs.flatMap(([a, b], n) =>
+    !held(b) || (a && !held(a)) ? [n] : []
+  )
+  let walked = new Map<number, Changes>()
+  if (walk.length) {
+    let { objects, bytes } = objectsOf(env)
+    let diffs = await diffTrees(objects, bytes, walk.map((n) => pairs[n]))
+    walk.forEach((n, i) => walked.set(n, diffs[i]))
+  }
+  return pairs.map(([a, b], n) => {
+    let [was, now] = [held(a), held(b)]
+    return walked.get(n) ??
+      (was
+        ? changed(was, now!)
+        : { added: Object.keys(now!).sort(), changed: [], removed: [] })
+  })
 }
 
 export let atCommit = async (env: Bound, commit: string) => {

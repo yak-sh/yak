@@ -233,6 +233,9 @@ export let pins = (blobs: Objects): Blobs => ({
   },
 })
 
+/** The paths a version added, changed and removed over another. */
+export type Changes = ReturnType<typeof changed>
+
 /** What one version did to the one before it, in the words a person would
  * use: nothing is added or removed where there is no version before. */
 /// changed({ a: '1', b: '2' }, { a: '3', c: '4' }) -> { added: ['c'], changed: ['a'], removed: ['b'] }
@@ -254,16 +257,22 @@ export let changed = (before: Files | null, after: Files) => {
 /// whatChanged({ a: '1' }, { a: '1' }) -> 'no files changed'
 /// whatChanged(null, { a: '1' }) -> '1 file'
 /// whatChanged(null, { a: '1', b: '2' }) -> '2 files'
-export let whatChanged = (before: Files | null, after: Files) => {
-  let d = changed(before, after)
-  let parts = [
+export let whatChanged = (before: Files | null, after: Files) =>
+  before
+    ? saidChanged(changed(before, after))
+    : saidChanged({ added: Object.keys(after), changed: [], removed: [] }, true)
+
+/** Changes as that clause; a `first` deploy's are all added, and counted. */
+/// saidChanged({ added: ['a'], changed: [], removed: ['b'] }) -> 'added a, removed b'
+/// saidChanged({ added: ['a', 'b'], changed: [], removed: [] }, true) -> '2 files'
+export let saidChanged = (d: Changes, first = false) => {
+  let n = d.added.length
+  if (first) return `${n} ${n == 1 ? 'file' : 'files'}`
+  return [
     d.added.length ? `added ${d.added.join(', ')}` : '',
     d.changed.length ? `changed ${d.changed.join(', ')}` : '',
     d.removed.length ? `removed ${d.removed.join(', ')}` : '',
-  ].filter(Boolean)
-  if (parts.length) return parts.join(', ')
-  let n = Object.keys(after).length
-  return before ? 'no files changed' : `${n} ${n == 1 ? 'file' : 'files'}`
+  ].filter(Boolean).join(', ') || 'no files changed'
 }
 
 let fileSummary = (verb: string, paths: string[]) => {

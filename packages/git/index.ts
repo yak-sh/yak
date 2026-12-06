@@ -142,6 +142,28 @@ export type Carried = {
   addresses: ReadonlyMap<string, string>
 }
 
+type Entry = { name: string; oid: string; dir: boolean }
+
+// The address each object's bytes are kept under, by object id: a hundred ids
+// to a read, and the reads sent together.
+let addresses = async (g: Pick<Writes, 'read'>, ids: string[]) => {
+  let chunks = []
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+  let rows = await Promise.all(
+    chunks.map((part) => g.read(line`.${GITOBJ}&.${BLOB}&.entity.eid=${part}`)),
+  )
+  return new Map(
+    rows.flat().map((row) => [row.entity.eid, String((row[BLOB] as Comp).sha)]),
+  )
+}
+
+let entriesOf = (body: Uint8Array): Entry[] =>
+  treeEntries(body).map((child) => ({
+    name: child.name,
+    oid: child.oid,
+    dir: child.mode == DIR,
+  }))
+
 /** The files below each of several trees, without reading any file bodies.
  * The trees are walked together, a level at a time, so a directory or file
  * they share is read once: an app's versions share most of theirs, and twenty
@@ -153,7 +175,6 @@ export let listTrees = async (
   trees: string[],
   carried?: Carried,
 ): Promise<Map<string, Files>> => {
-  type Entry = { name: string; oid: string; dir: boolean }
   let shas = new Map<string, string>()
   let entries = new Map<string, Entry[]>()
   let dirs = new Set(trees)
@@ -166,30 +187,15 @@ export let listTrees = async (
       let address = carried?.addresses.get(id)
       if (address) shas.set(id, address)
     }
-    let asked = ids.filter((id) => !held(id))
-    let chunks = []
-    for (let i = 0; i < asked.length; i += 100) {
-      chunks.push(asked.slice(i, i + 100))
-    }
-    for (
-      let row of (await Promise.all(
-        chunks.map((part) =>
-          g.read(line`.${GITOBJ}&.${BLOB}&.entity.eid=${part}`)
-        ),
-      )).flat()
-    ) {
-      shas.set(row.entity.eid, String((row[BLOB] as Comp).sha))
+    for (let [id, sha] of await addresses(g, ids.filter((id) => !held(id)))) {
+      shas.set(id, sha)
     }
     let missing = ids.find((id) => !shas.has(id) && held(id)?.type != 'tree')
     if (missing) throw new Error(`git: missing object ${missing}`)
     await lanes(6)(ids.filter((id) => dirs.has(id)), async (oid) => {
       let body = held(oid)?.bytes ?? await bytes.get(shas.get(oid)!)
       if (!body) throw new Error(`git: missing tree body ${oid}`)
-      let children = treeEntries(body).map((child) => ({
-        name: child.name,
-        oid: child.oid,
-        dir: child.mode == DIR,
-      }))
+      let children = entriesOf(body)
       entries.set(oid, children)
       for (let child of children) {
         if (child.dir) dirs.add(child.oid)
@@ -204,6 +210,78 @@ export let listTrees = async (
         : [[path + e.name, shas.get(e.oid)!] as [string, string]]
     )
   return new Map(trees.map((t) => [t, Object.fromEntries(under(t, ''))]))
+}
+
+/** The paths one tree added, changed and removed over another. */
+export type Changes = { added: string[]; changed: string[]; removed: string[] }
+
+/** What each pair of trees changed, the tree before (null for none) to the
+ * tree after. A directory both hold the same is the same all the way down, so
+ * only the directories that differ are read, and no file's row at all: a file
+ * named by the same object id is the same file. The pairs are walked together,
+ * a level at a time, so a directory several of them reach is read once.
+ *
+ * ```ts
+ * // let [d] = await diffTrees(g, bytes, [[v1.tree, v2.tree]])
+ * // d.changed // ['index.html']
+ * ```
+ */
+export let diffTrees = async (
+  g: Pick<Writes, 'read'>,
+  bytes: Blobs,
+  pairs: [before: string | null, after: string][],
+): Promise<Changes[]> => {
+  type Step = { n: number; path: string; a: string | null; b: string | null }
+  let entries = new Map<string, Entry[]>()
+  let out: Changes[] = pairs.map(() => ({
+    added: [],
+    changed: [],
+    removed: [],
+  }))
+  let steps: Step[] = pairs.flatMap(([a, b], n) =>
+    a == b ? [] : [{ n, path: '', a, b }]
+  )
+  while (steps.length) {
+    let ids = [
+      ...new Set(
+        steps.flatMap((s) => [s.a, s.b]).filter((t): t is string =>
+          !!t && !entries.has(t)
+        ),
+      ),
+    ]
+    let shas = await addresses(g, ids)
+    await lanes(6)(ids, async (oid) => {
+      let sha = shas.get(oid)
+      let body = sha && await bytes.get(sha)
+      if (!body) throw new Error(`git: missing tree body ${oid}`)
+      entries.set(oid, entriesOf(body))
+    })
+    let named = (tree: string | null) =>
+      new Map((tree ? entries.get(tree)! : []).map((e) => [e.name, e]))
+    let next: Step[] = []
+    for (let { n, path, a, b } of steps) {
+      let [was, now] = [named(a), named(b)]
+      let d = out[n]
+      for (let name of new Set([...was.keys(), ...now.keys()])) {
+        let x = was.get(name), y = now.get(name), at = path + name
+        if (x && y && x.oid == y.oid && x.dir == y.dir) continue
+        if (x?.dir || y?.dir) {
+          next.push({
+            n,
+            path: at + '/',
+            a: x?.dir ? x.oid : null,
+            b: y?.dir ? y.oid : null,
+          })
+        }
+        let file = (e?: Entry) => !!e && !e.dir
+        if (file(x)) (file(y) ? d.changed : d.removed).push(at)
+        else if (file(y)) d.added.push(at)
+      }
+    }
+    steps = next
+  }
+  for (let d of out) for (let paths of Object.values(d)) paths.sort()
+  return out
 }
 
 /**

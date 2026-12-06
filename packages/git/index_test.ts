@@ -10,7 +10,7 @@ import { keyEid, keys } from '@yaks/key'
 import { storage } from '@yaks/sqlite'
 import { mem, spy } from '../sqlite/testing.ts'
 import { COMPAT } from './comp.ts'
-import { index, listFiles, listTrees } from './index.ts'
+import { diffTrees, index, listFiles, listTrees } from './index.ts'
 import { DIR, FILE, sorted, treeBody, treeEntries } from './tree.ts'
 import { carriedOf } from './import.ts'
 import { oid } from './oid.ts'
@@ -199,6 +199,45 @@ test('trees listed together read what they share once', async () => {
   // Three roots, and the two directories under lib/ they all hold.
   assertEquals(bytes.reads() - reads, 5)
   assertEquals(await listFiles(g, bytes, trees[0]), manifests[0])
+})
+
+test('trees compared read only the directories that differ', async () => {
+  let { g, git, bytes } = fixture()
+  let lib = Object.fromEntries(
+    Array.from(
+      { length: 5 },
+      (_, i) => [`lib/${i}/a.txt`, file(bytes, `${i}`)],
+    ),
+  )
+  let tree = async (m: Record<string, string>) => (await git.files(m)).oid
+  let one = await tree({ ...lib, 'index.html': file(bytes, 'one') })
+  let two = await tree({
+    ...lib,
+    'index.html': file(bytes, 'two'),
+    'lib/0/b.txt': file(bytes, 'b'),
+    'new/c.txt': file(bytes, 'c'),
+  })
+  let three = await tree({ 'new': file(bytes, 'now a file') })
+  let reads = bytes.reads()
+  assertEquals(await diffTrees(g, bytes, [[one, two], [two, two]]), [
+    {
+      added: ['lib/0/b.txt', 'new/c.txt'],
+      changed: ['index.html'],
+      removed: [],
+    },
+    { added: [], changed: [], removed: [] },
+  ])
+  // Both roots, both lib/ and lib/0/, and new/: never lib/1/ to lib/4/.
+  assertEquals(bytes.reads() - reads, 7)
+  let every = [...Object.keys(lib), 'index.html']
+  assertEquals(await diffTrees(g, bytes, [[null, one], [two, three]]), [
+    { added: every.sort(), changed: [], removed: [] },
+    {
+      added: ['new'],
+      changed: [],
+      removed: [...every, 'lib/0/b.txt', 'new/c.txt'].sort(),
+    },
+  ])
 })
 
 test('a tree a push carries lists from the push before it is stored', async () => {

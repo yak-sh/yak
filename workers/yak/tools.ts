@@ -439,6 +439,7 @@ import {
   pins,
   recent,
   releases,
+  saidChanged,
   SHA,
   type Version,
   whatChanged,
@@ -448,6 +449,7 @@ import { styleGuideRead } from '@yaks/platform/app-style-guide'
 import {
   atTree,
   atTrees,
+  changesAt,
   held as gitDirectory,
   importReleases,
 } from './gitobj.ts'
@@ -3301,6 +3303,32 @@ let versionSource = (ctx: Ctx, version: Version) =>
 let versionSources = async (ctx: Ctx, of: Version[]) => {
   let trees = await atTrees(ctx.env, of.flatMap((v) => v.tree ? [v.tree] : []))
   return new Map(of.map((v) => [v.eid, v.tree ? trees.get(v.tree)! : v.files]))
+}
+
+// What each version changed over the one it went out over (null for none),
+// as one clause. Where both are Git trees, the trees are compared, reading
+// only the directories that differ: listing every file of each version read
+// every directory of twenty trees (T-5277). A version kept as a manifest
+// compares files.
+let versionChanges = async (ctx: Ctx, pairs: [Version | null, Version][]) => {
+  let treed = ([a, b]: [Version | null, Version]) =>
+    !!b.tree && (!a || !!a.tree)
+  let [diffs, files] = await Promise.all([
+    changesAt(
+      ctx.env,
+      pairs.filter(treed).map(([a, b]) => [a?.tree ?? null, b.tree!]),
+    ),
+    versionSources(
+      ctx,
+      pairs.filter((p) => !treed(p)).flatMap(([a, b]) => a ? [a, b] : [b]),
+    ),
+  ])
+  let n = 0
+  return pairs.map(([a, b]) =>
+    treed([a, b])
+      ? saidChanged(diffs[n++], !a)
+      : whatChanged(a ? files.get(a.eid)! : null, files.get(b.eid)!)
+  )
 }
 
 let releaseFiles = async (ctx: Ctx, version: Version): Promise<Files> => {
@@ -6989,14 +7017,9 @@ let OURS: Row[] = [
         }
       }
       let page = all.slice(0, KEEP)
-      let shown = [
-        ...new Set(
-          page.flatMap((
-            v,
-            i,
-          ) => [v, deployedOver(all, moves, v) ?? all[i + 1]]),
-        ),
-      ].filter((v): v is typeof all[number] => !!v)
+      let bases = page.map((v, i) => deployedOver(all, moves, v) ?? all[i + 1])
+      let shown = [...new Set([...page, ...bases])]
+        .filter((v): v is typeof all[number] => !!v)
       let numbers = new Map(all.map((v) => [v.eid, v.version]))
       // Who moved it, as the person reads it: "you", or the name they go by
       // here, or an agent's for its person (stamps.ts `writers`). An eid is
@@ -7007,7 +7030,13 @@ let OURS: Row[] = [
           moves.flatMap((m) => m.switched?.by ? [String(m.switched.by)] : []),
         ),
       ])
-      let files = await versionSources(ctx, [...whole.values()])
+      let clauses = await versionChanges(
+        ctx,
+        page.map((at, i) => [
+          bases[i] ? whole.get(bases[i].eid)! : null,
+          whole.get(at.eid)!,
+        ]),
+      )
       let movers = new Map(writers)
       if (ctx.person && movers.has(ctx.person)) movers.set(ctx.person, 'you')
       // The newest KEEP, and the count says how many there are: an app keeps
@@ -7023,16 +7052,15 @@ let OURS: Row[] = [
           ...page.map((at, i) => {
             let v = whole.get(at.eid)!
             let over = deployedOver(all, moves, at)
-            let base = over ?? all[i + 1]
             return `- v${v.version}${
               v.version == app.version ? ' (live)' : ''
             }${v.version == app.published?.version ? ' (offered)' : ''}${
               v.at ? ` ${v.at}` : ''
-            } — ${
-              whatChanged(base ? files.get(base.eid)! : null, files.get(v.eid)!)
-            }${over && over != all[i + 1] ? ` (over v${over.version})` : ''}${
-              v.commit ? ` [${v.commit}]` : ''
-            }${v.message ? `\n${indented(v.message)}` : ''}`
+            } — ${clauses[i]}${
+              over && over != all[i + 1] ? ` (over v${over.version})` : ''
+            }${v.commit ? ` [${v.commit}]` : ''}${
+              v.message ? `\n${indented(v.message)}` : ''
+            }`
           }),
           ...moves.sort((a, b) =>
             String(b.switched?.at).localeCompare(String(a.switched?.at))
