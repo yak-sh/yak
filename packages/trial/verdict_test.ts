@@ -2,43 +2,12 @@
 // read from rows a file loads, and the bar a changed file states again.
 
 import { equal, ok, test } from '@yaks/testing'
-import { type Bundle, type Comp, graph } from '@yaks/graph'
-import { aliasDoc, aliases } from '@yaks/alias'
-import { docDoc } from '@yaks/doc'
-import { keyDoc, keyKeywords, keys } from '@yaks/key'
-import { modelDoc } from '@yaks/model/vocab'
-import { ram } from '@yaks/ram'
-import { loadVocab } from '@yaks/vocab'
+import type { Bundle, Comp } from '@yaks/graph'
 import { find, gather, load } from './round.ts'
 import { owed } from './run.ts'
 import type { RoundFile } from './skill.ts'
+import { open } from './testing.ts'
 import { verdictTally } from './verdict.ts'
-import { trialDoc } from './vocab.ts'
-
-let vocab = loadVocab([keyDoc, aliasDoc, docDoc, modelDoc, trialDoc, {
-  $defs: {
-    skill: { component: true, type: 'object' },
-    using: {
-      component: true,
-      type: 'object',
-      properties: {
-        provider: { type: 'string', ref: 'entity' },
-        model: { type: 'string', ref: 'entity' },
-        effort: { type: 'string' },
-      },
-    },
-  },
-}], [keyKeywords])
-
-let open = async () => {
-  let g = graph({
-    storage: ram(vocab),
-    vocab,
-    plugins: [keys(vocab), aliases()],
-  })
-  await g.install()
-  return g
-}
 
 let behavior = {
   tools: [{

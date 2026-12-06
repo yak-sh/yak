@@ -24,7 +24,9 @@
     "./contest": "./contest.ts",
     "./ablate": "./ablate.ts",
     "./recall": "./recall.ts",
-    "./recall-run": "./recall-run.ts"
+    "./recall-run": "./recall-run.ts",
+    "./uses": "./uses.ts",
+    "./testing": "./testing.ts"
   },
   "runs": {
     "./vocab": [

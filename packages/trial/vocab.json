@@ -646,6 +646,66 @@
         }
       }
     },
+    "app_score": {
+      "$id": "urn:uuid:5cf516a2-68dc-46c7-ac1d-96df851511ef",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "on a behavior attempt that wrote an app's files: what that app takes of the platform, read from its files (the case's own with the attempt's writes over them) with zero model tokens (@yaks/trial/uses). A machine score beside the attempt that informs a comparison; nothing passes, fails or is refused on it",
+      "properties": {
+        "app": {
+          "$id": "urn:uuid:fecc3252-adbb-42bb-848b-2e8a9d51634c",
+          "type": "string",
+          "description": "the slug of the app it wrote"
+        },
+        "files": {
+          "$id": "urn:uuid:025ec7a4-0fd3-47a6-8c4d-0287ecb9c3c7",
+          "type": "integer",
+          "minimum": 0,
+          "description": "how many of the app's files were read"
+        },
+        "packages": {
+          "$id": "urn:uuid:23f0e91a-3fb7-4667-aa33-294a16378adc",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the @yaks/* packages its code imports, by name"
+        },
+        "kit": {
+          "$id": "urn:uuid:a1ba8f0a-fdc5-4eb3-80fc-6f3d9c2fdfa9",
+          "type": "boolean",
+          "description": "its views draw from the UI kits, @yaks/ui or @yaks/ux"
+        },
+        "client": {
+          "$id": "urn:uuid:781eac8d-ac2c-4693-800d-6244d0cda732",
+          "type": "boolean",
+          "description": "it uses the app's client at ./api/client.js"
+        },
+        "live": {
+          "$id": "urn:uuid:7472c9b1-0f30-4eb1-9a26-b8d5a1376ee3",
+          "type": "boolean",
+          "description": "it reads through a live query (subscribe, watch, useRows, useAnswered or Answer), so every open view updates without being asked"
+        },
+        "optimistic": {
+          "$id": "urn:uuid:67fc35c4-9fe6-4947-a338-ece57b6d8a82",
+          "type": "boolean",
+          "description": "it writes through the client (apply, edit, useStoreEdit or Submit), draws what it writes from live reads, and keeps no write of its own (localStorage, a hand-sent POST), so an edit shows at once; absent when it writes nothing"
+        },
+        "router": {
+          "$id": "urn:uuid:3ffe8029-f219-47f9-b84d-9a4e09208d39",
+          "type": "boolean",
+          "description": "its views are the client's router views, each with a path"
+        }
+      },
+      "required": [
+        "app",
+        "kit",
+        "client",
+        "live",
+        "router"
+      ]
+    },
     "pair": {
       "$id": "urn:uuid:ce66d1b8-4a3b-4e0f-a6f4-a57bee8b1733",
       "component": true,

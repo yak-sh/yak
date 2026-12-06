@@ -252,6 +252,31 @@ runs:
 
 Nothing waits on a verdict. It informs whoever adopts the model or the text.
 
+### What a built app takes
+
+An attempt that writes an app's files (`app_files` with `path` and `content`, or
+`files`) is scored on what that app takes of the platform, and the scores are
+written beside it as
+`app_score{app, files, packages, kit, client, live, optimistic, router}`
+(./uses.ts). The app is the case's own files, its `app_files` read fixtures,
+with the attempt's writes laid over them. The scores are read from the code with
+zero model tokens:
+
+- `kit`: it imports @yaks/ui or @yaks/ux.
+- `packages`: the @yaks/\* packages it imports.
+- `client`: it uses the app's client at `./api/client.js`.
+- `live`: it reads through `subscribe`, `watch`, `useRows`, `useAnswered` or
+  `Answer`, so every open view updates without being asked.
+- `optimistic`: it writes through `apply`, `edit`, `useStoreEdit` or `Submit`,
+  draws from live reads, and keeps no write of its own (`localStorage`, a POST
+  it sends itself). Absent when the app writes nothing.
+- `router`: its views are the client's `router()` views.
+
+The tally prints, for each variant, how many of its apps take each check, and
+under each attempt what its app takes and misses. A score never passes or fails
+an attempt. It is the other half of the context ratchet: the smallest
+instructions that build the app taking the most of what yaks.app offers.
+
 `yak trial ablate <persona> --suite packages/trial/suites/standing.json` prints
 a round file. Its variants are the persona as worn, the persona without each
 document it contains (one variant apiece), and, with `--guided <file>`, the

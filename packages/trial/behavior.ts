@@ -5,6 +5,7 @@
  */
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Tool } from '@yaks/model'
+import { type AppScore, CHECKS, takes } from './uses.ts'
 
 export type MatchAction = {
   tool: string
@@ -99,6 +100,20 @@ export let status = (spec: Behavior, trace: Trace): string => {
   ].join(', ')
 }
 
+// How many of a variant's built apps take each check, of those it applies to.
+let apps = (scores: AppScore[]): string[] =>
+  scores.length
+    ? [`apps: ${
+      Object.entries(CHECKS).flatMap(([key, label]) => {
+        let on = scores.map((s) => s[key as keyof typeof CHECKS])
+          .filter((v) => v != null)
+        return on.length
+          ? [`${label} ${on.filter((v) => v).length}/${on.length}`]
+          : []
+      }).join(', ')
+    }`]
+    : []
+
 export let behaviorTally = (
   all: Bundle[],
   label: (row: Bundle) => string,
@@ -121,7 +136,14 @@ export let behaviorTally = (
           cached_tokens ?? '?'
         } cached)`
         : ''
-      return { result, line: `${label(c)} #${run ?? 1} — ${result}${tokens}` }
+      let app = row.app_score as AppScore | undefined
+      return {
+        result,
+        app,
+        line: `${label(c)} #${run ?? 1} — ${result}${tokens}${
+          app ? `\n  ${takes(app)}` : ''
+        }`,
+      }
     })
     let sum = (key: string) =>
       group.reduce(
@@ -133,6 +155,11 @@ export let behaviorTally = (
     }/${lines.length} passed, ${sum('input_tokens')} input + ${
       sum('output_tokens')
     } output tokens (${sum('cached_tokens')} cached input)`
-    return [heading, ...lines.map((l) => l.line)].join('\n')
+    return [
+      heading,
+      ...apps(lines.flatMap((l) => l.app ?? [])),
+      ...lines.map((l) => l.line),
+    ]
+      .join('\n')
   }).join('\n\n')
 }

@@ -43,6 +43,7 @@ import { over } from '@yaks/spawn/over'
 import { render } from '@yaks/text'
 import { type Behavior, behaviorOf, status, type Trace } from './behavior.ts'
 import { unreturned } from './round.ts'
+import { appScore } from './uses.ts'
 import { shown, side, sides, vocab } from './sides.ts'
 
 type Row = Record<string, unknown>
@@ -850,6 +851,8 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       : end.reply
       ? c.read(end.reply)
       : undefined
+    let scored = c.behavior && end.trace &&
+      appScore(c.behavior.spec, end.trace.actions)
     await g.apply([{
       entity: { eid: c.row },
       [c.comp]: some({
@@ -859,6 +862,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
         ...c.comp == 'writing' ? { at: new Date().toISOString(), ms } : {},
       }),
       ...Object.keys(end.usage ?? {}).length ? { usage: end.usage } : {},
+      ...scored ? { app_score: scored } : {},
       ...end.cost == null
         ? {}
         : { cost: { dollars: end.cost, reported: !!end.reported } },
