@@ -32,10 +32,11 @@ let asked = () => {
   return { started, go: (name: string) => gates.get(name)!(), ask }
 }
 let turn = () => new Promise((go) => setTimeout(go))
-// The most raw bytes one file may have and still cost under half of SHOWN.
-let half = Math.floor((SHOWN / 2 - 4) * 3 / 7)
+// The most raw bytes, in whole base64 groups, one file may have and still cost
+// under half of SHOWN.
+let half = 3 * Math.floor(SHOWN / 2 / shownCost(3))
 
-test('steps showing files share one allowance, counting the base64 copy', async () => {
+test('steps showing files share one allowance, counting the base64 copies', async () => {
   equal(shownCost(half) * 2 <= SHOWN, true)
   equal(shownCost(half + 3) * 2 > SHOWN, true)
   let { started, go, ask } = asked()

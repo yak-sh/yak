@@ -94,15 +94,19 @@ type Store = OperatorStore
 export let SHOWN = 24 * 1024 * 1024
 
 /** The memory a file of `size` bytes holds while a request shows it: its
- * bytes, and the base64 copy a provider sends them as.
+ * bytes, and three copies of their base64: the data a provider's request
+ * shape carries (@yaks/openai media.ts `dataUrl`), the JSON text of the whole
+ * request, and that text encoded as the body sent. Counting one copy let an
+ * Operator show 10 MB of pictures at once, holding over 50 MB of a 128 MB
+ * isolate in one model request.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
- * assertEquals(shownCost(3), 7)
- * assertEquals(shownCost(4), 12)
+ * assertEquals(shownCost(3), 15)
+ * assertEquals(shownCost(4), 28)
  * ```
  */
-export let shownCost = (size: number) => size + 4 * Math.ceil(size / 3)
+export let shownCost = (size: number) => size + 3 * 4 * Math.ceil(size / 3)
 
 /** Whether the model is shown a file as it is, rather than the text drawn
  * from it: a kind it reads (`reads`, @yaks/model `Model.reads`), at a size it
