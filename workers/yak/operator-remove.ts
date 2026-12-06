@@ -3,7 +3,8 @@
 // A task takes its comments, the sessions it contains and their lines; a
 // conversation its own lines (a fork's, not those it inherits); a wake-up or
 // subscription the requests it fired; a request what it told them in their
-// Updates.
+// Updates and the line its words were taken in as; a line the person's words
+// it took in, which would otherwise be drawn again as words arriving.
 import { line } from '@yaks/query'
 import type { Bundle, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -30,10 +31,14 @@ export let removal = async (g: Reader, ids: string[]): Promise<string[]> => {
       ...await g.read(line`.context_output.source=${eid}`),
       ...links,
       ...row?.session ? await g.read(line`.entry.session=${eid}`) : [],
+      ...row?.operator_request ? await g.read(line`.intake.item=${eid}`) : [],
     ].map((b) => b.entity.eid)
+    let item = (row?.intake as { item?: string } | undefined)?.item
+    let [words] = item ? await g.get([item], ['operator_request']) : []
     let told = row?.operator_request ? [derivedEid('operator-told|' + eid)] : []
     let sessions = links.map((b) => String((b.edge as { to: string }).to))
-    for (let next of [...hung, ...told, ...sessions]) await take(next)
+    let said = words?.operator_request ? [item!] : []
+    for (let next of [...hung, ...told, ...sessions, ...said]) await take(next)
   }
   for (let eid of ids) await take(eid)
   let found = await g.get([...gone])

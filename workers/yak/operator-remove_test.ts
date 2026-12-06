@@ -87,3 +87,19 @@ test('a cancelled subscription, named by its handle, is its owner to remove with
   assertEquals(await owns(store, sub, { space, person: id() }), false)
   assertEquals((await remove(store, [sub])).sort(), [fired, tells].sort())
 })
+
+test("removing the person's line takes the request its words were taken in from, and removing a request its line", async () => {
+  let [words, said, other, line2] = [id(), id(), id(), id()]
+  let taken = (seq: number, eid: typeof said, item: string) => ({
+    ...line(root, seq, eid),
+    intake: { item, source: '' },
+  })
+  await store.g.apply([
+    request(words, { channel: 'chat' }),
+    taken(9, said, words),
+    request(other, { channel: 'chat' }),
+    taken(10, line2, other),
+  ], { trusted: true })
+  assertEquals((await remove(store, [said])).sort(), [said, words].sort())
+  assertEquals((await remove(store, [other])).sort(), [other, line2].sort())
+})
