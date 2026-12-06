@@ -6310,6 +6310,9 @@ importers:
       '@yaks/persona':
         specifier: 0.2.36
         version: link:../persona
+      '@yaks/process':
+        specifier: 0.2.36
+        version: link:../process
       '@yaks/query':
         specifier: 0.2.36
         version: link:../query
@@ -6344,9 +6347,6 @@ importers:
       '@yaks/key':
         specifier: 0.2.36
         version: link:../key
-      '@yaks/process':
-        specifier: 0.2.36
-        version: link:../process
       '@yaks/ram':
         specifier: 0.2.36
         version: link:../ram

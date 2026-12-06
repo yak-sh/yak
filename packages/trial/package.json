@@ -21,7 +21,9 @@
     "./arrive": "./arrive.ts",
     "./match": "./match.ts",
     "./verdict": "./verdict.ts",
-    "./ablate": "./ablate.ts"
+    "./ablate": "./ablate.ts",
+    "./recall": "./recall.ts",
+    "./recall-run": "./recall-run.ts"
   },
   "runs": {
     "./vocab": [
@@ -52,6 +54,7 @@
     "@yaks/memory": "0.2.36",
     "@yaks/model": "0.2.36",
     "@yaks/persona": "0.2.36",
+    "@yaks/process": "0.2.36",
     "@yaks/query": "0.2.36",
     "@yaks/render": "0.2.36",
     "@yaks/session": "0.2.36",
@@ -65,7 +68,6 @@
     "@yaks/edge": "0.2.36",
     "@yaks/kernel": "0.2.36",
     "@yaks/key": "0.2.36",
-    "@yaks/process": "0.2.36",
     "@yaks/ram": "0.2.36",
     "@yaks/task": "0.2.36",
     "@yaks/testing": "0.2.36",

@@ -365,4 +365,67 @@ export let commands: CliCommand[] = [{
     context.out(`dropped ${await drop(host.graph, eid)} rows`)
     return 0
   },
+}, {
+  name: 'trial_recall',
+  noun: 'trial',
+  verb: 'recall',
+  description:
+    "Score our recall on LongMemEval-S (./recall.ts): each question's history is loaded into a fresh graph as transcripts, a native session answers it with only search, graph_query, graph_show and memory_around, and a judge grades it with the benchmark's own prompts. Models run on the signed-in claude CLI, so the Claude subscription, never an API key. Writes the run as trial rows (a case per question, a writing per attempt naming its model, tools and commit, a grade per verdict) and prints the score and spend beside the paper's runs on the same questions, with the questions theirs passed and ours failed. Running it again carries on the same run.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      few: {
+        type: 'integer',
+        minimum: 1,
+        description:
+          'the first this many questions of each of the six types (default all 500)',
+      },
+      model: {
+        type: 'string',
+        description: 'the model that answers (default opus)',
+      },
+      effort: { type: 'string', description: 'its effort (default high)' },
+      judge: {
+        type: 'string',
+        description: 'the model that grades (default sonnet)',
+      },
+      jobs: {
+        type: 'integer',
+        minimum: 1,
+        description: 'sessions at once (default 4)',
+      },
+      offset: { type: 'integer', minimum: 0 },
+      limit: { type: 'integer', minimum: 1 },
+      run: {
+        type: 'integer',
+        minimum: 1,
+        description: 'which repeat of the same setup (default 1)',
+      },
+      dataset: {
+        type: 'string',
+        description:
+          'longmemeval_s_cleaned.json (default ~/.cache/yak/recall, fetched when missing)',
+      },
+    },
+  },
+  run: async (args, host, context) => {
+    let { recall } = await import('./recall-run.ts')
+    let int = (v: unknown) => typeof v == 'number' ? v : undefined
+    let str = (v: unknown) => typeof v == 'string' ? v : undefined
+    let summary = await recall(host.graph, {
+      few: int(args.few),
+      model: str(args.model),
+      effort: str(args.effort),
+      judge: str(args.judge),
+      jobs: int(args.jobs),
+      offset: int(args.offset),
+      limit: int(args.limit),
+      run: int(args.run),
+      dataset: str(args.dataset),
+      log: context.note,
+    })
+    context.out(JSON.stringify(summary, null, 2))
+    return 0
+  },
 }]

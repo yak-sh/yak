@@ -366,6 +366,35 @@
         }
       }
     },
+    "benchmark": {
+      "$id": "urn:uuid:98b86c47-8bf2-4eb9-8685-6228accaef20",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "on a case: it is a question from a published benchmark, graded against that benchmark's answer",
+      "properties": {
+        "name": {
+          "$id": "urn:uuid:83c021be-eea8-4170-a61d-b555addff0d6",
+          "type": "string",
+          "description": "the benchmark and split: `longmemeval_s`"
+        },
+        "id": {
+          "$id": "urn:uuid:c082d4bb-1b3d-461f-8eb3-ad8d4eb41ce9",
+          "type": "string",
+          "description": "the question's id in the benchmark"
+        },
+        "type": {
+          "$id": "urn:uuid:fded11bd-31eb-406a-9f6e-29a7314d27c7",
+          "type": "string",
+          "description": "the kind of question the benchmark files it under: `multi-session`, `temporal-reasoning`"
+        },
+        "answer": {
+          "$id": "urn:uuid:14e8891f-e053-411b-b0e8-b5694110755f",
+          "type": "string",
+          "description": "the answer it is graded against, or for a personal question the rubric"
+        }
+      }
+    },
     "riddle": {
       "$id": "urn:uuid:944a287f-2a30-4f01-8895-a26b0a24fb39",
       "component": true,
@@ -505,6 +534,21 @@
           "ref": "session",
           "death": "detach",
           "description": "the session asked to write it. An attempt with a `variant` and no `output` is planned: not yet asked where it names no session, and not yet returned where it does"
+        },
+        "tools": {
+          "$id": "urn:uuid:9ec728cc-44ea-4bf6-98c3-0409bfd4a328",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "the tools the writer was offered, by name, where a run offered a fixed set"
+        },
+        "commit": {
+          "$id": "urn:uuid:5e5ac53c-7d75-4348-84d6-a8a68502beb4",
+          "type": "string",
+          "ref": "commit",
+          "death": "keep",
+          "description": "the commit of this repository the run's code was at, so runs before and after a change compare"
         }
       }
     },
@@ -752,6 +796,39 @@
           "ref": "session",
           "death": "detach",
           "description": "the session asked. A guess with no `guesses` is planned: not yet asked where it names no session, and not yet returned where it does"
+        }
+      }
+    },
+    "grade": {
+      "$id": "urn:uuid:c5b0b83f-e2b4-4329-a2aa-b2ea637a1235",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "one judge's verdict on one attempt at a benchmark case: whether it gave the answer the case expects",
+      "properties": {
+        "attempt": {
+          "$id": "urn:uuid:73481fc7-ad49-49d6-8e14-9c93e676f4f1",
+          "type": "string",
+          "ref": "writing",
+          "death": "cascade",
+          "description": "the attempt judged"
+        },
+        "model": {
+          "$id": "urn:uuid:f852ba79-81e0-4838-ba2b-d3bdff73ce44",
+          "type": "string",
+          "ref": "model",
+          "death": "keep",
+          "description": "the model that judged"
+        },
+        "passed": {
+          "$id": "urn:uuid:b95031bb-2d84-4279-988b-186aca67b227",
+          "type": "boolean",
+          "description": "the judge said it gave the expected answer"
+        },
+        "said": {
+          "$id": "urn:uuid:c6cec58d-f9f3-4a10-bedf-eeeeab1a730b",
+          "type": "string",
+          "description": "what the judge answered, word for word"
         }
       }
     },

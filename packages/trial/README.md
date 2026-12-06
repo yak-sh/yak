@@ -2,7 +2,8 @@
 
 Trials keep cases, variants and results in the graph. Context trials measure
 which facts reach an agent. Rounds compare candidate skill text, app drafts or
-documents, and measure what an agent does with a proposed context.
+documents, and measure what an agent does with a proposed context. The recall
+score measures how well a session finds what a conversation history holds.
 
 ## Context trials
 
@@ -90,6 +91,50 @@ let row = trial({ eid: 'case', needed: 'm' }, 'persona', [
 ], [])
 console.log(row.trial) // unasked: true, asked: false, tokens: 2
 ```
+
+## The recall score
+
+`yak trial recall` answers LongMemEval-S (https://arxiv.org/abs/2410.10813) with
+our own tools, the measure of "The bitter lesson for agent memory"
+(https://hatchery.build/blog/the-bitter-lesson-for-agent-memory), whose raw-log
+agent scored 94.6% with GPT-6.1 Sol.
+
+```sh
+yak trial recall --few 10
+```
+
+1. Each question's history (about 48 conversations) is written into a fresh
+   graph in memory as transcripts (./recall.ts `rows`): a `session` per
+   conversation, an entry per turn, the user's as inputs and the assistant's
+   with `output`, each stamped at the moment the benchmark dates it.
+2. A native session (@yaks/harness) answers the question, asked as the paper
+   asks it, offered only `search`, `graph_query`, `graph_show` and
+   `memory_around`.
+3. A judge session grades each answer with the benchmark's own prompts
+   (`judging`, word for word from the paper's grader), and a verdict passes when
+   it begins with yes.
+
+Every model runs on the signed-in `claude` CLI (@yaks/claude), so a run spends
+the Claude subscription and never an API key. The paper's judge was GPT-4o
+through the API; ours is Sonnet (`--judge`).
+
+A run is written as rows of this package in the graph the command opens: the
+round `Recall: LongMemEval-S`; a `case` per question, wearing
+`benchmark{name, id, type, answer}`; a `writing` per attempt, naming its
+`variant` (the instructions), `model`, `tools`, `commit` and `run`, with the
+reply, the tool calls in `trace`, and the `usage` and `cost` the provider
+reported; and a `grade{attempt, model, passed, said}` per verdict. An attempt's
+eid is derived from its case and that setup, so running the same command again
+asks only what has no row yet, a run cut short carries on, and a new commit, a
+model or `--run 2` is a new set of attempts to compare. The dataset is fetched
+once into `~/.cache/yak/recall`.
+
+The summary gives the score by question type and what the run spent beside each
+of the paper's published runs scored on the same questions (./recall-paper.json,
+from their published grades): their score, their spend scaled to as many
+questions, and `missed`, the questions theirs passed and ours failed. `--few n`
+takes the first n questions of each of the six types; `--model`, `--effort`,
+`--jobs`, `--offset` and `--limit` say the rest.
 
 ## Behavior trials
 
