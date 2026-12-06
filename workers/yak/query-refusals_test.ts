@@ -50,6 +50,13 @@ test('graph_query refusals in a checks app speak its words', async () => {
       '.note',
       '.note is a property, not a component — try `.check.note`',
     )
+    // The forms come nearest the query first: the component it selects.
+    for (let comp of ['genealogy', 'source_work']) {
+      await refused(
+        `.${comp} .order=title`,
+        `.title is a property, not a component — try \`.${comp}.title\``,
+      )
+    }
     await refused('.group .limit=4', '.face_group')
     let group = await refused(
       '.face_name_request&.group',

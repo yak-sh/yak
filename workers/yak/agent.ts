@@ -46,7 +46,7 @@ import { composed as perEntity } from '@yaks/graph/bundle'
 import { detached } from '@yaks/graph/storage'
 import { Refused } from '@yaks/graph/errors'
 import { conjoin, parse, stringify, whole } from '@yaks/query'
-import { corrections } from '@yaks/query/corrections'
+import { corrections, nearestFirst } from '@yaks/query/corrections'
 import { addressed, wordish } from '@yaks/alias'
 import { edges } from '@yaks/edge'
 import { gathered } from '@yaks/blob'
@@ -57,7 +57,12 @@ import { barred, openly } from './anon.ts'
 import { confined } from './newcomer.ts'
 import type { Search } from '@yaks/mcp'
 import { answerWith } from '@yaks/tools/schema'
-import type { KindDecl, PropSchema, Vocab } from '@yaks/vocab'
+import {
+  type KindDecl,
+  type PropSchema,
+  Unknown,
+  type Vocab,
+} from '@yaks/vocab'
 import { clock } from './timing.ts'
 import { letters } from './letters.ts'
 import { packageTools } from './package-tools.ts'
@@ -610,8 +615,26 @@ let held = (
         )
         : await read(ctx.env, where, whole(one))
       return { answer, reduced: !!aggregate(parse(one)) }
-    } catch (e) {
+    } catch (thrown) {
       let location = at && `${at.space.slug}/${at.app.slug}`
+      let vocabulary: Promise<Vocab> | undefined
+      let vocabOf = () =>
+        vocabulary ??= location == META_STORE
+          ? Promise.resolve(platformVocab())
+          : spoken(ctx, where)
+      // The store's forms for a property named alone, nearest the query
+      // first: the line as the caller wrote it is only seen on this side.
+      let alone = thrown instanceof Error && thrown.name == 'Unknown' &&
+          'prop' in thrown && typeof thrown.prop == 'string' &&
+          thrown.message.startsWith(`.${thrown.prop} is a property,`)
+        ? thrown.prop
+        : undefined
+      let e = alone
+        ? new Unknown(
+          alone,
+          nearestFirst(await vocabOf(), one, (thrown as Error).message),
+        )
+        : thrown
       let hint = await queryRefusal(e, one, location)
       let word = e instanceof Error && e.name == 'Unknown' &&
         /^unknown prop: \.(\w+)(?= |$)/.exec(e.message)?.[1]
@@ -649,9 +672,7 @@ let held = (
           (!hint && (at || path.includes('.')) ||
             at && e.message.startsWith(`.${path} is a property,`))
         ) {
-          let vocab = location == META_STORE
-            ? platformVocab()
-            : await spoken(ctx, where)
+          let vocab = await vocabOf()
           let property = queryProperty(vocab, path, one, location)
           let message = hint?.message ??
             (property

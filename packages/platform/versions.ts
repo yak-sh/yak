@@ -119,31 +119,51 @@ let nearestPaths = (path: string, names: string[]) =>
   })).sort((a, b) => b.rank - a.rank).slice(0, 5).map(({ name }) => name)
 
 let namedFiles = (path: string, there: string[]) => {
-  if (!there.length) return '; it holds no files yet'
+  if (!there.length) return 'holds no files yet'
   let names = [...there].sort()
   let all = names.join(', ')
   let budget = 160
-  if (names.length <= 8 && all.length <= budget) return `; it holds ${all}`
+  if (names.length <= 8 && all.length <= budget) return `holds ${all}`
   let shown: string[] = []
   for (let name of nearestPaths(path, names)) {
     if (shown.length && name.length + 2 > budget) continue
     shown.push(name)
     budget -= name.length + 2
   }
-  return `; it holds ${names.length} files. Closest paths: ${shown.join(', ')}`
+  return `holds ${names.length} files. Closest paths: ${shown.join(', ')}`
 }
 
 /** A missing path and the files in the tree searched. With an app listing,
- * name the manifest in that tree and give the exact call to list it. */
+ * name the manifest in that tree and give the exact call to list it; with
+ * `create`, the exact call that writes the file comes first, right after
+ * saying it is not there.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { noFile } from '@yaks/platform/versions'
+ * assertEquals(
+ *   noFile('NOTES.md', ['index.html'], 'live v6', { space: 'ada', app: 'trip' }, undefined, { op: 'write', path: 'NOTES.md' }),
+ *   'no file NOTES.md in live v6. To create it, call app_files with {"op":"write","path":"NOTES.md"}.\n' +
+ *     'It holds index.html. No vocab.json or vocab.yml manifest here. This call lists the files.\n' +
+ *     'app_files {"space":"ada","app":"trip","op":"list"}',
+ * )
+ * ```
+ */
 export let noFile = (
   path: string,
   there: string[],
   tree?: string,
   listing?: { space: string; app: string; draft?: string },
   where = path,
+  create?: Record<string, unknown>,
 ) => {
   let missed = `no file ${where}${tree ? ` in ${tree}` : ''}`
-  let found = `${missed}${namedFiles(path, there)}. `
+  let held = namedFiles(path, there)
+  let found = create
+    ? `${missed}. To create it, call app_files with ${
+      JSON.stringify(create)
+    }.\nIt ${held}. `
+    : `${missed}; it ${held}. `
   if (!listing) return found + "app_files(op: 'list') lists the files."
   let manifest = VOCABS.find((file) => there.includes(file))
   let declared = manifest

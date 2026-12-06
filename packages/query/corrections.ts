@@ -5,14 +5,92 @@ import { map } from './map.ts'
 import { parse } from './parse.ts'
 import { stringify } from './stringify.ts'
 
+/** The components that declare a property named alone, nearest the query
+ * first: the ones it selects, then the ones a reference away from those, in
+ * either direction, then the rest. A `_` component describes the vocabulary
+ * itself, so it follows the application's own at each distance.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { parse } from '@yaks/query'
+ * import { homes } from '@yaks/query/corrections'
+ *
+ * let v = loadVocab({ $defs: {
+ *   app: { component: true, properties: { slug: { type: 'string' } } },
+ *   demo: { component: true, properties: { release: { type: 'string' } } },
+ *   report: { component: true, properties: {
+ *     release: { type: 'string' }, app: { type: 'string', ref: 'app' },
+ *   } },
+ *   refusal: { component: true, properties: { release: { type: 'string' } } },
+ * } })
+ * assertEquals(homes(v, 'release', parse('.refusal .order=release')), ['refusal', 'demo', 'report'])
+ * assertEquals(homes(v, 'release', parse('.app .order=release')), ['report', 'demo', 'refusal'])
+ * ```
+ */
+export let homes = (vocab: Vocab, prop: string, query: Clause): string[] => {
+  let selected = vocab.all.filter((c) => selects(vocab, query, c))
+  let refers = (from: string, to: string) =>
+    vocab.props(from).some((p) => vocab.prop(from, p)?.ref == to)
+  let distance = (c: string) =>
+    selected.includes(c)
+      ? 0
+      : selected.some((s) => refers(c, s) || refers(s, c))
+      ? 1
+      : 2
+  let rank = (c: string) => distance(c) * 2 + Number(c[0] == '_')
+  return vocab.all.filter((c) => vocab.prop(c, prop))
+    .toSorted((a, b) => rank(a) - rank(b))
+}
+
+/** A refusal of a property named alone, its forms reordered nearest the
+ * query in `line` first ({@link homes}). Only the order changes: the forms
+ * are the ones the store chose to name, so a store that names only its app's
+ * own components keeps it that way. Any other message is unchanged.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { loadVocab } from '@yaks/vocab'
+ * import { nearestFirst } from '@yaks/query/corrections'
+ *
+ * let v = loadVocab({ $defs: {
+ *   demo: { component: true, properties: { release: { type: 'string' } } },
+ *   refusal: { component: true, properties: { release: { type: 'string' } } },
+ * } })
+ * assertEquals(
+ *   nearestFirst(v, '.refusal .order=-release', '.release is a property, not a component — try `.demo.release` (a store) or `.refusal.release` (one refusal)'),
+ *   '.release is a property, not a component — try `.refusal.release` (one refusal) or `.demo.release` (a store)',
+ * )
+ * ```
+ */
+export let nearestFirst = (
+  vocab: Vocab,
+  line: string,
+  message: string,
+): string => {
+  let said = /^\.(\w+) is a property, not a component — try (.*)$/s
+    .exec(message)
+  if (!said) return message
+  let [, prop, list] = said
+  let forms = [...list.matchAll(/`\.(\w+)\.\w+`(?: \([^)]*\))?/g)]
+  let order = homes(vocab, prop, parse(line))
+  let rank = (comp: string) => order.indexOf(comp) >>> 0
+  let sorted = forms.toSorted((a, b) => rank(a[1]) - rank(b[1]))
+    .map((f) => f[0])
+  let last = sorted.pop()
+  return `.${prop} is a property, not a component — try ${
+    sorted.length ? `${sorted.join(', ')} or ` : ''
+  }${last}`
+}
+
 let alternatives = (vocab: Vocab, path: string, query: Clause): string[][] => {
   let [first, second, ...rest] = path.split('.')
   if (rest.length) return []
   if (second == null) {
     if (vocab.comp(first) || vocab.kind(first) || vocab.assoc(first)) return []
-    let homes = vocab.all.filter((c) => vocab.prop(c, first))
-    let selected = homes.filter((c) => selects(vocab, query, c))
-    return (selected.length ? selected : homes).map((c) => [c, first])
+    let near = homes(vocab, first, query)
+    let selected = near.filter((c) => selects(vocab, query, c))
+    return (selected.length ? selected : near).map((c) => [c, first])
   }
   if (!vocab.comp(first) || vocab.prop(first, second)) {
     return []

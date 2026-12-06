@@ -650,10 +650,9 @@ test('a plain write answers as it did, in the one draft it opened', async () => 
   // A read of a file it lacks names the ones it holds, for the next read.
   let absent = await throws(
     () => run('app_files', { app, op: 'read', path: 'index.html' }),
-    `no file index.html in draft ${
-      out.value!.draft
-    }; it holds copy.json, seed.json`,
+    `no file index.html in draft ${out.value!.draft}. To create it`,
   ) as Error
+  ok(absent.message.includes('It holds copy.json, seed.json.'))
   ok(absent.message.includes('No vocab.json or vocab.yml manifest here.'))
   equal(
     (await run('app_files', recovery(absent.message, 'app_files'))).value!
@@ -715,8 +714,9 @@ test('missing reads and patches point to the files in the tree they searched', a
     ) {
       let { message } = await throws(
         () => run('app_files', { app, draft: target, ...args }),
-        `no file missing.html in ${tree}; it holds ${paths.join(', ')}`,
+        `no file missing.html in ${tree}`,
       ) as Error
+      ok(message.includes(`holds ${paths.join(', ')}.`), message)
       ok(message.includes(`The app manifest is ${manifest}.`), message)
       let listed = await run('app_files', recovery(message, 'app_files'))
       equal(
@@ -788,7 +788,7 @@ test('a missing file in a long live list gets the count and nearby whole paths',
           path: 'wrangler.json',
           ...args,
         }),
-      'in live v1; it holds 49 files. Closest paths: wrangler.jsonc',
+      'holds 49 files. Closest paths: wrangler.jsonc',
     ) as Error
     ok(message.includes('The app manifest is vocab.json.'), message)
     let recoveryArgs = recovery(message, 'app_files')

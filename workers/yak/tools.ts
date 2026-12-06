@@ -5679,7 +5679,12 @@ let OURS: Row[] = [
         )
       let at = (d: Draft, path: string) => `${d.root}/${path}`
       let selectedDraft = (d: Draft) => d.of?.eid ?? (id == NEW ? id : null)
-      let missing = (d: Draft, path: string, where?: string) => {
+      let missing = (
+        d: Draft,
+        path: string,
+        where?: string,
+        create?: Record<string, unknown>,
+      ) => {
         let tree = d.of
           ? `draft ${d.of.eid}`
           : app.version
@@ -5692,6 +5697,7 @@ let OURS: Row[] = [
           tree,
           { space: space.slug, app: app.slug, draft: draft ?? NEW },
           where,
+          create,
         )
       }
       if (op == 'discard') {
@@ -5903,10 +5909,8 @@ let OURS: Row[] = [
           }
           throw new CallError(
             'missing',
-            missing(d, path),
-            `${next}To create it, call app_files with ${
-              JSON.stringify(create)
-            }.`,
+            missing(d, path, undefined, create),
+            next.trimEnd() || undefined,
           )
         }
         if (opened) {
