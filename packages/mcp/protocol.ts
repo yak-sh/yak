@@ -98,6 +98,16 @@ export type PromptMeta = {
   _meta?: Json
 }
 
+/** The values an argument of a prompt may take, for the person filling it in:
+ * the argument's name, what they have typed so far, the other arguments they
+ * have filled in. The server keeps those that begin with what was typed. */
+export type Complete = (
+  argument: string,
+  value: string,
+  args: Record<string, string>,
+  ctx: Context,
+) => string[] | Promise<string[]>
+
 /** A request answered: the reply, and whether it was refused before any
  * handler ran (`early`), which is when HTTP says so in its status too. */
 export type Answer = { reply: Json; early: boolean }
@@ -200,6 +210,10 @@ let PARAMS: Record<string, Want> = {
   'resources/list': cursor,
   'resources/templates/list': cursor,
   'prompts/list': cursor,
+  'completion/complete': shape({
+    ref: shape({ type: string, name: optional(string) }),
+    argument: shape({ name: string, value: string }),
+  }),
 }
 
 let checked = (method: string, params: unknown) => {
@@ -287,6 +301,7 @@ type Template = {
 type Prompt = {
   meta: PromptMeta
   get: (args: Record<string, string>, ctx: Context) => unknown
+  complete?: Complete
 }
 
 /** A server: what it answers, and how it answers one request. */
@@ -308,8 +323,14 @@ export type Server = {
     meta: ResourceMeta,
     read: Template['read'],
   ): void
-  /** a prompt the person picks by name */
-  prompt(name: string, meta: PromptMeta, get: Prompt['get']): void
+  /** a prompt the person picks by name, and the values its arguments may
+   * take (`completion/complete`) */
+  prompt(
+    name: string,
+    meta: PromptMeta,
+    get: Prompt['get'],
+    complete?: Complete,
+  ): void
   /** one request, answered in its era */
   answer(request: Request, era: Era, signal?: AbortSignal): Promise<Answer>
 }
@@ -388,12 +409,13 @@ export let protocol = (opts: {
       })
       listing('resources')
     },
-    prompt(name, meta, get) {
+    prompt(name, meta, get, complete) {
       if (prompts.has(name)) {
         throw new Error(`Prompt ${name} is already registered`)
       }
-      prompts.set(name, { meta, get })
+      prompts.set(name, { meta, get, complete })
       listing('prompts')
+      if (complete) capable({ completions: {} })
     },
     async answer(request, era, signal = new AbortController().signal) {
       let { id, method } = request
@@ -508,6 +530,33 @@ export let protocol = (opts: {
       }
     }
     return await p.get(args, ctx)
+  })
+  // What an argument may be, as the person types it (MCP §Completion). Only a
+  // prompt says; a resource template, or a prompt that does not, offers
+  // nothing rather than refusing.
+  server.handle('completion/complete', async (params, ctx) => {
+    let ref = params.ref as { type: string; name?: string }
+    let argument = params.argument as { name: string; value: string }
+    let p = ref.type == 'ref/prompt' ? prompts.get(ref.name ?? '') : undefined
+    if (ref.type == 'ref/prompt' && !p) {
+      throw new ProtocolError(-32602, `Prompt ${ref.name} not found`)
+    }
+    let args =
+      ((params.context as Json | undefined)?.arguments ?? {}) as Record<
+        string,
+        string
+      >
+    let typed = argument.value.toLowerCase()
+    let values =
+      (await p?.complete?.(argument.name, argument.value, args, ctx) ??
+        []).filter((v) => v.toLowerCase().startsWith(typed))
+    return {
+      completion: {
+        values: values.slice(0, 100),
+        total: values.length,
+        hasMore: values.length > 100,
+      },
+    }
   })
   return server
 }

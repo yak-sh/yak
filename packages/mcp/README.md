@@ -418,8 +418,10 @@ The HTTP entrypoint awaits `extend(server, exchange)` and then
 one exchange. A host can leave out what that exchange never reads: a
 `tools/call` lists no resource or prompt. Use it to register resources
 (`server.resource`, or `server.template` for a URI template), prompts
-(`server.prompt`), capabilities (`server.capable`) and methods of the host's own
-(`server.handle`):
+(`server.prompt`, whose optional fourth argument lists the values an argument
+may take, so the server declares `completions` and answers
+`completion/complete`), capabilities (`server.capable`) and methods of the
+host's own (`server.handle`):
 
 ```ts ignore
 mcp({

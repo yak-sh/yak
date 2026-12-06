@@ -25,11 +25,11 @@ import { assert, assertEquals } from '@std/assert'
 import { core } from '@yaks/mcp'
 import { INSTRUCTIONS, PAGES, UNDO } from './guide.ts'
 import { DOCS, PUBLIC } from './preauth.ts'
-import { PROMPTS } from './prompts.ts'
+import { PROMPTS, WORK } from './prompts.ts'
 import { CONNECTOR } from './seo.ts'
 import { TOOLS } from './tools.ts'
 import { platformVocab } from './vocab.ts'
-import { HAS_NOTES, passage, prompted } from './standing.ts'
+import { HAS_NOTES, passage, section } from './standing.ts'
 import type { Entry } from './standing.ts'
 import type { App, Space } from './directory.ts'
 
@@ -73,7 +73,7 @@ test('nothing a host reads prescribes how to handle content', () => {
   plain('guide PAGES', JSON.stringify(PAGES))
   plain('preauth DOCS', JSON.stringify(DOCS))
   plain('preauth PUBLIC', JSON.stringify(PUBLIC))
-  plain('PROMPTS', JSON.stringify(PROMPTS))
+  plain('PROMPTS', JSON.stringify([...PROMPTS, WORK]))
   // The generic tier as it is assembled: the package writes some of these
   // descriptions out of pieces, and the pieces are not what a host reads.
   let generic = core({ vocab: platformVocab(), undo: UNDO })
@@ -144,12 +144,10 @@ test('what an app wrote stays off the surface a host reads', () => {
   plain('roster', roster)
   assert(roster.includes('## kitchen/recipes'), roster)
   assert(roster.includes(HAS_NOTES), roster)
-  // The listing of the prompt, likewise — its text is the file, which is
-  // fetched by name and is the answer to somebody asking for it.
-  for (let p of prompted([one], [])) {
-    plain(`prompt ${p.name}`, JSON.stringify({ ...p, text: '' }))
-    assertEquals(p.text, said)
-  }
+  // The prompt that works on an app is listed the same for everyone, so no
+  // app's words are on its listing (WORK above); what it reads back for
+  // the app picked is the answer to somebody asking for it.
+  assert(section(one).includes(said), 'the prompt reads the notes back')
   // And the notes themselves are still reachable, whole (tools.ts `about`).
   assert(passage([one], true).includes(said), 'the notes are handed over')
 })

@@ -11,8 +11,9 @@ import {
   type Entry,
   HAS_NOTES,
   listed,
+  names,
   passage,
-  prompted,
+  picked,
   tooLong,
 } from './standing.ts'
 import { stale } from './stream.ts'
@@ -133,35 +134,26 @@ test("an app's notes ride under its heading, when asked for", () => {
   assert(!passage([entry('chores')]).includes(HAS_NOTES), 'nothing written')
 })
 
-test('a prompt is named after the app, and never over something taken', () => {
+test('an app is picked by any name it goes by, and offered by one', () => {
   let rules = '# Recipes\n\nGrams, never cups.'
-  let one = prompted([entry('recipes', { said: rules })], ['make', 'fix'])
-  assertEquals(one.map((p) => p.name), ['recipes'])
-  // The listing is our words about the app, never the app's own: a prompt
-  // list is classified the way a tool list is (T-34632). The file is the
-  // prompt's text, which is fetched by name.
-  assertEquals(one[0].title, 'Recipes: notes')
-  assertEquals(one[0].description, 'The notes kept beside the Recipes app.')
-  assert(!one[0].description.includes('Grams'), one[0].description)
-  assertEquals(one[0].text, rules)
-  // An app named like a door's own prompt takes the `__` seam instead.
-  assertEquals(
-    prompted([entry('make', { said: rules })], ['make']).map((p) => p.name),
-    ['make__notes'],
-  )
-  // And an app with nothing written beside it is offered no prompt at all.
-  assertEquals(prompted([entry('recipes')], []), [])
-  // Two apps in two spaces sharing one slug: the first answers, the second
-  // takes the seam, and a third is left off rather than shadowing either.
-  let three = [
+  let apps = [
     entry('recipes', { said: rules }),
-    entry('recipes', { said: rules }),
-    entry('recipes', { said: rules }),
+    entry('chores', { app: app('chores', 'Chores') }),
+    entry('recipes', { space: space('cabin') }),
   ]
-  assertEquals(prompted(three, []).map((p) => p.name), [
-    'recipes',
-    'recipes__notes',
+  let slugs = (found: Entry[]) =>
+    found.map((e) => `${e.space.slug}/${e.app.slug}`)
+  // A slug two spaces share picks both; its space picks one; so does a
+  // title, in any case.
+  assertEquals(slugs(picked(apps, 'recipes')), [
+    'kitchen/recipes',
+    'cabin/recipes',
   ])
+  assertEquals(slugs(picked(apps, ' Cabin/Recipes ')), ['cabin/recipes'])
+  assertEquals(slugs(picked(apps, 'Recipes')).length, 2)
+  assertEquals(picked(apps, 'nope'), [])
+  // And it is offered under the name that picks it alone.
+  assertEquals(names(apps), ['kitchen/recipes', 'chores', 'cabin/recipes'])
 })
 
 test('a session is told what moved, and never what did not', () => {

@@ -340,10 +340,15 @@ test('an app-only editor writes the same rows from MCP and the app page', async 
       clientInfo: { name: 'probe', version: '1' },
     })
     assertStringIncludes(init.instructions, `${space}/edit`)
+    // The app's notes are read back to whoever owns it, and not to a guest
+    // who may edit its rows (prompts.ts `WORK`).
     for (let [person, expected] of [[host, true], [agent, false]] as const) {
-      let { prompts } = await person.call('prompts/list')
+      let { messages } = await person.call('prompts/get', {
+        name: 'work-on',
+        arguments: { app: 'edit' },
+      })
       assertEquals(
-        prompts.some((p: { name: string }) => p.name == 'edit'),
+        messages[0].content.text.includes('For the space roster.'),
         expected,
       )
     }

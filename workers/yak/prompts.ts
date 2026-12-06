@@ -65,7 +65,14 @@ export type Prompt = {
   // The person's own message, out of what they filled in — and out of what
   // they already have, for a message that is about that: the apps in reach
   // (mcp.ts `extend`), or null when nobody has signed in (preauth.ts).
-  say: (a: Record<string, string>, made: Made[] | null, env?: Host) => string
+  // `more` is any hole the door fills from what it read itself, such as the
+  // app a person picked for `work-on` (mcp.ts).
+  say: (
+    a: Record<string, string>,
+    made: Made[] | null,
+    env?: Host,
+    more?: Record<string, string>,
+  ) => string
 }
 
 // What the person filled in, and the file's own stand-in for what they left
@@ -133,10 +140,11 @@ let prompt = (name: string): Prompt => {
     // The file's own stand-in phrases stay in the file: a client is offered
     // the argument, not what we would say for it.
     arguments: said.arguments.map(({ or: _or, ...arg }) => arg),
-    say: (a, made, env = {}) =>
+    say: (a, made, env = {}, more = {}) =>
       fill(said.body, {
         ...filled(said, a),
         ...BLOCKS[name]?.(a, made, env),
+        ...more,
       }),
   }
 }
@@ -159,6 +167,16 @@ export let PROMPTS: Prompt[] = ORDER.map(prompt)
 // it needs an account — and the message says where the account is for the
 // moment one of the ideas is wanted.
 export let IDEAS: Prompt = prompt('app-ideas')
+
+// One prompt for every app a person has (T-6150), in place of one per app.
+// A prompt list is read once by whoever lists it — the Claude directory's
+// submission form among them, which keeps what it read — so the list is the
+// same for everyone and the person's own apps are the value of its `app`
+// argument, offered as they type it by a client that completes arguments.
+// What comes back is that app's roster entry with its notes under it
+// (standing.ts `section`), which the door reads; it is not on the menu above
+// because its message needs the app read first.
+export let WORK: Prompt = prompt('work-on')
 
 export let promptOf = (name: unknown) =>
   PROMPTS.find((p) => p.name == name) ?? null

@@ -8,7 +8,7 @@ guide:
     NOTES.md beside index.html: what the person wants written down about how
     the app is kept, in prose, given to every agent that works on the app — where the file goes and who can read
     it, what belongs in it and what does not, the 4096-byte size limit, how
-    commands, about and an MCP prompt named after the app give it to an agent, and how a
+    commands, about and the work-on MCP prompt give it to an agent, and how a
     published or installed copy carries it.
 ---
 
@@ -103,8 +103,8 @@ there is a rule the store itself enforces, so no agent can forget it.
 
 ## How agents are given the notes
 
-Agents are given the same text by `commands` naming the app, `about`, an MCP
-prompt named after the app, and the platform's builder.
+Agents are given the same text by `commands` naming the app, `about`, the MCP
+prompt `work-on`, and the platform's builder.
 
 When an agent connects, `initialize` gives the model a passage naming every app
 the person can reach, one heading each, with what the app holds and its own
@@ -137,10 +137,10 @@ Call it before you build on an app or add to one. It is also how a long
 conversation learns about apps that changed after it started: an app made this
 morning appears in what `about` returns, not in the tool list.
 
-A person can also request the notes by name. Each app's notes are offered as an
-MCP prompt named after the app — `recipes`, or `recipes__notes` where that name
-is already taken — titled "Recipes: notes", so somebody picking from a menu can
-add the app's rules to a conversation deliberately.
+A person can also ask for the notes themselves. The MCP prompt `work-on`, titled
+"Work on an app", takes the app by its slug or its title and adds that app's
+entry, with its notes under it, to the conversation. A client that completes
+prompt arguments offers the person's apps as they type the name.
 
 The Operator reads an app's notes before it works on that app.
 

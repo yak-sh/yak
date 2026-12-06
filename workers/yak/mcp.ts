@@ -107,11 +107,11 @@ import { argsOf, type Bundle, mint } from '@yaks/graph'
 import { inReach, listViews, readView } from './declared.ts'
 import { answer, asset, docs, SIGNIN } from './preauth.ts'
 import { at, type Reach } from './reach.ts'
-import { PROMPTS } from './prompts.ts'
+import { PROMPTS, WORK } from './prompts.ts'
 import { says } from '@yaks/platform/routes'
 import { connector } from './seo.ts'
 import { VERSION } from './running.ts'
-import { prompted, type Standing, standing } from './standing.ts'
+import { names, picked, section, type Standing, standing } from './standing.ts'
 import { appAdminStanding, type Ctx, TOOLS } from './tools.ts'
 import { tier } from '@yaks/graph/tools'
 import { VIEW_MIME } from '@yaks/tools/app-view'
@@ -257,24 +257,40 @@ async (
       }],
     }))
   }
-  // And one per app that keeps notes beside it (standing.ts, T-34425),
-  // offered to the person under the app's own name so they can ask for "the
-  // recipes notes" and have them read back. It takes no arguments — the file
-  // is the whole message — and `prompts` is already a declared capability,
-  // since the four above registered it.
-  let apps = reads(exchange, 'prompts') ? await stood.apps() : []
-  for (let p of prompted(apps, PROMPTS.map((one) => one.name))) {
-    server.prompt(p.name, {
-      title: p.title,
-      description: p.description,
-    }, () => ({
-      description: p.description,
+  // And the one that works on an app of theirs (prompts.ts `WORK`): listed
+  // the same for everyone, the person's apps offered as its argument is
+  // typed, and the app picked read back with its notes.
+  server.prompt(WORK.name, {
+    title: WORK.title,
+    description: WORK.description,
+    arguments: WORK.arguments.map((a) => ({ ...a, required: !!a.required })),
+  }, async (args) => {
+    let apps = await stood.apps()
+    let app = String(args.app ?? '')
+    let found = picked(apps, app)
+    if (!found.length) {
+      throw refuse(
+        'missing',
+        apps.length
+          ? `No app of yours is called ${app}. Your apps: ${
+            names(apps).join(', ')
+          }.`
+          : `No app of yours is called ${app}: you have no apps yet.`,
+      )
+    }
+    return {
+      description: WORK.description,
       messages: [{
         role: 'user' as const,
-        content: { type: 'text' as const, text: p.text },
+        content: {
+          type: 'text' as const,
+          text: WORK.say({ app }, null, ctx.env, {
+            about: found.map((e) => section(e, ctx.env)).join('\n\n'),
+          }),
+        },
       }],
-    }))
-  }
+    }
+  }, async (argument) => argument == 'app' ? names(await stood.apps()) : [])
   // Declaring `logging` invites `logging/setLevel`, so it is answered rather
   // than refused. There is nothing to set: the one thing this connector ever
   // logs is a break, at `error`, and nothing quieter is ever sent (unseen.ts
@@ -377,6 +393,7 @@ let needsReach = (
 ) => (rpc.method == 'initialize' ||
   reads({ method: rpc.method }, 'resources') ||
   reads({ method: rpc.method }, 'prompts') ||
+  rpc.method == 'completion/complete' ||
   rpc.method == 'tools/call' &&
     [
       'graph_apply',

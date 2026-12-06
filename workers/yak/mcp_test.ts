@@ -585,16 +585,13 @@ test(
       // one message written in their own voice.
       assertEquals(init.capabilities.prompts, { listChanged: true })
       let { prompts } = await agent.call('prompts/list')
-      assertEquals(
-        prompts.map((p: { name: string }) => p.name),
-        PROMPTS.map((p) => p.name),
-      )
       assertEquals(prompts.map((p: { name: string }) => p.name), [
         'make',
         'fix',
         'share',
         'publish',
         'app-ideas',
+        'work-on',
       ])
       let make = prompts.find((p: { name: string }) => p.name == 'make')
       assertEquals(make.title, 'Make something new')
@@ -683,6 +680,31 @@ test(
       assertEquals(
         paths(await agent.tool('app_files', { app: 'garden', op: 'list' })),
         starterPaths,
+      )
+      // Working on one of them is one prompt whatever they have (T-6150):
+      // its apps are what its argument completes to, and the one picked is
+      // read back where it stands.
+      assertEquals(init.capabilities.completions, {})
+      let completed = await agent.call('completion/complete', {
+        ref: { type: 'ref/prompt', name: 'work-on' },
+        argument: { name: 'app', value: 'g' },
+      })
+      assertEquals(completed.completion.values, ['garden'])
+      assertStringIncludes(
+        (await agent.call('prompts/get', {
+          name: 'work-on',
+          arguments: { app: 'Recipe box' },
+        })).messages[0].content.text,
+        `## ${jeff54}/recipes`,
+      )
+      await assertRejects(
+        () =>
+          agent.call('prompts/get', {
+            name: 'work-on',
+            arguments: { app: 'nope' },
+          }),
+        Error,
+        'No app of yours is called nope',
       )
       await owned(k, person, jeff_work54, 'Work')
       await assertRejects(

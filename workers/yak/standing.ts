@@ -510,40 +510,32 @@ export let passage = (
     : ''
 
 /**
- * The prompts a person picks by name (mcp.ts): one per app that keeps notes,
- * so somebody can say "the recipes notes" out loud without asking an agent to
- * go and read a file. The notes are the prompt's text, which is fetched by
- * name; the listing says only that the app has some, because a prompt list is
- * read by the same classifier the tool list is (T-34632) and somebody else's
- * words are not ours to put in front of it.
- *
- * The name is the app's slug — host-safe, since a slug is `[a-z0-9-]` and the
- * door's own prompts are letters and hyphens — and `<app>__notes` where that
- * word is
- * already spoken for; an app slug carries no underscore, so the first `__` is
- * the seam and nothing else can be. An app that can claim neither is left off
- * rather than shadowing something a person already knows by name.
+ * The apps a person means by a name they typed for the prompt that works on
+ * one (prompts.ts `WORK`): its slug, its space and slug, or its title, in any
+ * case. One slug in two spaces is both apps, each said under its own heading.
  */
-export let prompted = (apps: Entry[], taken: string[]) => {
-  let held = new Set(taken)
-  let out: {
-    name: string
-    title: string
-    description: string
-    text: string
-  }[] = []
-  for (let e of apps) {
-    if (!e.said) continue
-    let name = [e.app.slug, `${e.app.slug}__notes`].find((n) => !held.has(n))
-    if (!name) continue
-    held.add(name)
-    let title = e.app.title || e.app.slug
-    out.push({
-      name,
-      title: `${title}: notes`,
-      description: `The notes kept beside the ${title} app.`,
-      text: e.said,
-    })
-  }
-  return out
+export let picked = (apps: Entry[], name: string): Entry[] => {
+  let said = name.trim().toLowerCase()
+  return apps.filter((e) =>
+    [e.app.slug, `${e.space.slug}/${e.app.slug}`, e.app.title ?? '']
+      .some((n) => n.toLowerCase() == said)
+  )
 }
+
+/** The names a person can type for an app, as that prompt offers them. */
+export let names = (apps: Entry[]): string[] => {
+  let slugs = apps.map((e) => e.app.slug)
+  // A slug two spaces share is offered with its space, so each one is picked.
+  return [
+    ...new Set(
+      apps.map((e) =>
+        slugs.indexOf(e.app.slug) == slugs.lastIndexOf(e.app.slug)
+          ? e.app.slug
+          : `${e.space.slug}/${e.app.slug}`
+      ),
+    ),
+  ]
+}
+
+/** One app as the roster says it, with its notes under it. */
+export let section = (e: Entry, env: Host = {}): string => entry(e, true, env)
