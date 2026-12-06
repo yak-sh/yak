@@ -323,6 +323,30 @@ yak trial adopt recipe-app.<result>   # the result becomes the best
   that matters is told, none is worse, and one is better. The tally says so, and
   `trial_adopt` on the round makes the candidate the best.
 
+## The Trials page
+
+The browsing app's sidebar offers **Trials** (`/?page=trials`), in a browser and
+a terminal (./views.ts, ./grid-page.ts). It lays out every attempt that returned
+by what it ran with, read from the rows and never stored (./grid.ts):
+
+- One section per skill, across all its rounds, and one per round that develops
+  no skill (the recall score's).
+- In each, a row for each case and set of inputs: the variant, the model, and
+  the persona and tools where any attempt had them. A section whose attempts all
+  ran one set names it once above the table. `Every case` totals each set.
+- Each row says how many passed of those graded (a behavior attempt by its own
+  grade, a benchmark attempt by its judges', every one of them), the mean input
+  and output tokens of an attempt, and the dollars at list price.
+- `adopted` marks the variant that is the skill's text now, its latest
+  `adopted{skill}`. `best` marks the inputs that did best on a case: those of
+  its standing best result (the newest `best{case}`) where an attempt is one,
+  else the largest pass share they can claim at the attempts made (the 95%
+  Wilson lower bound, so two of two does not outrank nine of ten), then the
+  fewest tokens.
+- Each mark (✓ passed, ✗ failed, · not graded) opens its attempt's page: what it
+  ran with, the tool calls it made, its grades and what it said. `list` opens
+  the same attempts as a query, to narrow further.
+
 ## Skill trials
 
 A skill is developed by rounds. Writers are each handed one candidate text of

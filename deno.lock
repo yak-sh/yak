@@ -6206,8 +6206,10 @@
             "npm:@yaks/graph@0.2.36",
             "npm:@yaks/harness@0.2.36",
             "npm:@yaks/id@0.2.36",
+            "npm:@yaks/inspect@0.2.36",
             "npm:@yaks/kernel@0.2.36",
             "npm:@yaks/key@0.2.36",
+            "npm:@yaks/markdown@0.2.36",
             "npm:@yaks/match@0.2.36",
             "npm:@yaks/memory@0.2.36",
             "npm:@yaks/model@0.2.36",
@@ -6224,7 +6226,11 @@
             "npm:@yaks/tools@0.2.36",
             "npm:@yaks/ui@0.2.36",
             "npm:@yaks/vocab@0.2.36",
-            "npm:linkedom@~0.18.12"
+            "npm:linkedom@~0.18.12",
+            "npm:lucide@1.31.0",
+            "npm:preact@10.29.7",
+            "npm:react-dom@19.3.0",
+            "npm:react@19.3.0"
           ]
         }
       },
