@@ -48,7 +48,7 @@ let actionsOf = (entries: Bundle[]): Action[] => {
     let { name, args } = comp(b, 'call')
     let result = results.get(b.entity.eid)
     return {
-      tool: String(name),
+      name: String(name),
       args: (args ?? {}) as Action['args'],
       ok: !!result && !result.refusal && !result.exception,
     }

@@ -70,8 +70,8 @@ export let score = (app: string, files: Files): AppScore => {
 
 let str = (v: unknown) => typeof v == 'string' ? v : undefined
 
-let written = ({ tool, ok, args }: Action) =>
-  tool == 'app_files' && ok && (args.op ?? 'write') == 'write'
+let written = ({ name, ok, args }: Action) =>
+  name == 'app_files' && ok && (args.op ?? 'write') == 'write'
     ? [
       { path: str(args.path), content: str(args.content) },
       ...Array.isArray(args.files) ? args.files : [],

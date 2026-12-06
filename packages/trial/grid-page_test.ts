@@ -27,8 +27,8 @@ let attempt = (eid: string, variant: string, said: string, model = 'sol') => ({
     output: { behavior: said },
     trace: {
       actions: [
-        { tool: 'guide', args: { page: 'files' }, ok: true },
-        { tool: 'app_preview', args: {}, ok: false },
+        { name: 'guide', args: { page: 'files' }, ok: true },
+        { name: 'app_preview', args: {}, ok: false },
       ],
       requests: 3,
     },

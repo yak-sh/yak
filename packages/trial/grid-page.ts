@@ -316,7 +316,7 @@ export let Page = ({ io, got }: Props): JSX.Element => {
   )
 }
 
-type Action = { tool?: string; name?: string; args?: unknown; ok?: boolean }
+type Action = { name?: string; args?: unknown; ok?: boolean }
 
 // A tool call's arguments in a line.
 let args = (a: unknown) =>
@@ -411,7 +411,7 @@ export let WritingPage = ({ e, io, got }: Props): JSX.Element => {
                 h(
                   Cell,
                   {},
-                  `${a.tool ?? a.name ?? ''}${a.ok == false ? ' ✗' : ''}`,
+                  `${a.name ?? ''}${a.ok == false ? ' ✗' : ''}`,
                 ),
                 h(Cell, { mod: 'prose' }, args(a.args)),
               )

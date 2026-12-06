@@ -76,7 +76,7 @@ let spec: Behavior = {
 }
 
 let act = (args: Action['args'], ok = true): Action => ({
-  tool: 'app_files',
+  name: 'app_files',
   args,
   ok,
 })

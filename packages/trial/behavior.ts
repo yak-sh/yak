@@ -25,8 +25,9 @@ export type Behavior = {
   forbid?: { label: string; action: MatchAction }[]
 }
 
+/** A tool call a trial session made, named as its call{name} is. */
 export type Action = {
-  tool: string
+  name: string
   args: Record<string, unknown>
   ok: boolean
 }
@@ -51,7 +52,7 @@ let includes = (value: unknown, pattern: unknown): boolean => {
 }
 
 let matches = (action: Action, rule: MatchAction) =>
-  action.tool == rule.tool && includes(action.args, rule.args ?? {}) &&
+  action.name == rule.tool && includes(action.args, rule.args ?? {}) &&
   Object.entries(rule.contains ?? {}).every(([key, piece]) => {
     let value = action.args[key]
     return typeof value == 'string'
