@@ -91,3 +91,24 @@ test('an answer in words is heard without a read', async () => {
     assertEquals(await unvouched({ read }, dir, [], person, eid, out), true)
   }
 })
+
+// A row read from one app is vouched for in that app alone: asked of every
+// store in reach, its writers' read woke each cold store to say nothing
+// (bug bdf40021).
+test('a row read from one app is vouched for there, not across the reach', async () => {
+  let row = crypto.randomUUID()
+  let asked: string[] = []
+  let read = (q: unknown) => {
+    asked.push(String(q))
+    return Promise.resolve([{
+      entity: { eid: row },
+      created: { at: 1, by: person },
+    }])
+  }
+  let out = [{ entity: { eid: row }, doc: { title: 'a stop' } }]
+  assertEquals(
+    await unvouched({ read }, dir, [], person, eid, out, 'jeff/railway'),
+    false,
+  )
+  assertEquals(asked.map((q) => q.includes('.in=jeff/railway')), [true])
+})

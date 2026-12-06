@@ -237,6 +237,7 @@ import {
   steering,
 } from './operator-approvals.ts'
 import { heardIn, unvouched } from './operator-heard.ts'
+import { readIn } from './attachment-core.ts'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
 import { SIGNUP, signupTools } from './operator-signup.ts'
 import { notificationSend } from './operator-alerts.ts'
@@ -1058,15 +1059,23 @@ export let operatorRoster = async (
   // tool's own or it is made only of rows no stranger wrote: in the
   // Operator's own store, rows that are not hearsay (`heardIn`); in the apps,
   // rows no app or stranger wrote (`unvouched`).
+  // A read of one app is vouched for in that app (`readIn`).
   let hears = async (
     t: { name?: string },
     out: Bundle[],
-    from: 'own' | 'apps' | 'remote' = 'apps',
+    from: 'own' | 'apps' | 'remote',
+    args: Record<string, unknown>,
   ) =>
     !OWN_WORDS.has(t.name ?? '') &&
-    (from == 'own'
-      ? await heardIn(self, out)
-      : await unvouched(g, ctx.dir, reach, ctx.person, space, out))
+    (from == 'own' ? await heardIn(self, out) : await unvouched(
+      g,
+      ctx.dir,
+      reach,
+      ctx.person,
+      space,
+      out,
+      readIn(t.name ?? '', args),
+    ))
   let run = (
     t: NamedTool,
     host: Graph,
@@ -1133,7 +1142,7 @@ export let operatorRoster = async (
     // A connected server or code_mode can stamp its own answer `heard`.
     // Preserve that stamp even if the server answered with an error.
     let heard = out.some((b) => b.heard) ||
-      await hears(t, out, from)
+      await hears(t, out, from, args)
     // Applied tools already wrote through their own store; generic writes
     // return patches and use the same graph application as the connector.
     return {
@@ -1216,8 +1225,13 @@ export let operatorRoster = async (
       ...member ? { own: { tools: memories, graph: self, calls } } : {},
       report: (e) => caught(e, { request: 'operator code mode' }),
       refused: hearing(ctx.env, () => ({ space, session })),
-      hears: (t, out) =>
-        hears(t, out, memories.some((m) => m.name == t.name) ? 'own' : 'apps'),
+      hears: (t, out, args) =>
+        hears(
+          t,
+          out,
+          memories.some((m) => m.name == t.name) ? 'own' : 'apps',
+          args,
+        ),
       unscripted: new Set([...connectorConversations, ...unscripted ?? []]),
     },
     ctx,

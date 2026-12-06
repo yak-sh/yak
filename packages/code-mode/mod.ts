@@ -79,9 +79,10 @@ export type Called = { id: string; name: string; at: number; ms: number }
 export type Timed = {
   /** A stage of the execution, in milliseconds: `compile` (its script read
    * into modules), `reach` (finding the runner each nested call reaches),
-   * `calls` (the time at least one nested call was running) and the rest of
-   * its run, the script's own code: `command`, or `browser` for a script
-   * given `browser`, which drives the pages it opens. `reach` and `calls`
+   * `calls` (the time at least one nested call was running), `hear` (asking
+   * `Options.hears` of the nested answers, given one) and the rest of its
+   * run, the script's own code: `command`, or `browser` for a script given
+   * `browser`, which drives the pages it opens. `reach`, `calls` and `hear`
    * are each the span their parallel parts cover. */
   stage(name: string, ms: number): void
   /** Each nested call that reached its tool, once its run ends. */
@@ -153,9 +154,14 @@ export type Options = Pick<Opts, 'clock' | 'report' | 'refused'> & {
   /** the results the host's harness kept, read by `results.read` */
   kept?: Kept
   /** whether the caller hears in a nested call's answer words it cannot
-   * vouch for, by the rule its direct calls take: its receipt says `heard`,
-   * and so does the execution's answer, as a direct call's result would */
-  hears?: (tool: Tool, answer: Bundle[]) => Promise<boolean>
+   * vouch for, by the rule its direct calls take, given the arguments the
+   * call read with: its receipt says `heard`, and so does the execution's
+   * answer, as a direct call's result would */
+  hears?: (
+    tool: Tool,
+    answer: Bundle[],
+    args: Record<string, unknown>,
+  ) => Promise<boolean>
   /** hears where the execution's time went */
   timed?: Timed
 }
@@ -193,6 +199,16 @@ export let execute = async (
     }
   }
   let reaching = spanning(), running = spanning(), bridged = spanning()
+  let hearing = spanning()
+  let hears = async (tool: Tool, answer: Bundle[], args: unknown) => {
+    if (!opts.hears) return false
+    hearing.enter()
+    try {
+      return await opts.hears(tool, answer, args as Record<string, unknown>)
+    } finally {
+      hearing.leave()
+    }
+  }
   // The runner by file app, kept until a call that may write ends.
   let runners = new Map<string | undefined, Promise<Pick<Runner, 'admit'>>>()
   let writes = 0, stood: unknown = 0
@@ -368,7 +384,7 @@ export let execute = async (
         }
         if (
           answer.some((b) => b.heard) ||
-          !failed && await opts.hears?.(admitted.tool, answer)
+          !failed && await hears(admitted.tool, answer, input)
         ) {
           made.heard = true
         }
@@ -456,6 +472,7 @@ export let execute = async (
     cancel()
     opts.timed?.stage('reach', reaching.total())
     opts.timed?.stage('calls', running.total())
+    if (opts.hears) opts.timed?.stage('hear', hearing.total())
     if (evaluating != null) {
       // The script's own code: its run, beside the nested calls it waited on.
       let ran = (evaluated || now()) - evaluating -

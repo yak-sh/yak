@@ -146,6 +146,33 @@ test('an execution says where its time went: its stages, and each nested call', 
   equal(called.sort(), out.calls.map((c) => `echo ${c.id}`).sort())
 })
 
+test("a nested answer is heard with the call's arguments, in a stage of its own", async () => {
+  let at = 0
+  let stages: Record<string, number> = {}
+  let given: unknown[] = []
+  let out = await execute(
+    'return await tools.yaks.echo({text: "a"})',
+    one.catalog,
+    one.run,
+    one.asked,
+    evaluate,
+    strip,
+    {
+      clock: { now: () => at, after: () => () => {} },
+      hears: (
+        _,
+        __,
+        args,
+      ) => (given.push(args), at += 700, Promise.resolve(true)),
+      timed: { stage: (name, ms) => stages[name] = ms, call() {} },
+    },
+  )
+  equal(given, [{ text: 'a' }])
+  equal(out.calls.map((c) => c.heard), [true])
+  equal(stages.hear, 700)
+  equal(stages.command, 0)
+})
+
 test('nested calls find their runner once, and again after a call that may write', async () => {
   let poke: Tool = { ...echo, name: 'poke', readOnly: false }
   let two = fixture([echo, poke])

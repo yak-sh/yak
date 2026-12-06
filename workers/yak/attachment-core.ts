@@ -15,7 +15,7 @@ import { refusalOf } from '@yaks/tools'
 import type { Vocab } from '@yaks/vocab'
 import { operatorDoor } from './build-door.ts'
 import { writeSpace } from './reach.ts'
-import { firstQueryPage } from './query-line.ts'
+import { firstQueryPage, scope } from './query-line.ts'
 import { apart, type Ctx, inSpace, SPACE, str } from './tool.ts'
 
 type SpaceAt = (slug: unknown) => Promise<{ eid: string }>
@@ -90,6 +90,38 @@ export let inApp = (name: string, args: Record<string, unknown>) => {
   }
   let filters = Array.isArray(rest.filters) ? rest.filters : []
   return { ...rest, filters: [`.in=${at}`, ...filters] }
+}
+
+/** The one app a graph_query or graph_show read from, as its `.in=` clause
+ * names it: its `space` and `app`, or an `.in=` its own query or ids say.
+ * Nothing for a read of every app in reach, or of the caller's own store.
+ *
+ * ```ts
+ * import { readIn } from './attachment-core.ts'
+ * import { assertEquals } from '@std/assert'
+ *
+ * assertEquals(readIn('graph_query', { app: 'railway', space: 'jeff' }), 'jeff/railway')
+ * assertEquals(readIn('graph_query', { q: '.doc&.in=recipes' }), 'recipes')
+ * assertEquals(readIn('graph_show', { ids: ['#3b5bc70420', 'in=recipes'] }), 'recipes')
+ * assertEquals(readIn('graph_query', { q: '.doc', app: 'railway', self: true }), undefined)
+ * assertEquals(readIn('graph_apply', { app: 'railway' }), undefined)
+ * ```
+ */
+export let readIn = (name: string, args: Record<string, unknown>) => {
+  if (args.self) return
+  let at = named(args.space, args.app)
+  let said = (seg: unknown) =>
+    typeof seg == 'string' ? scope(seg).said : undefined
+  if (name == 'graph_query') {
+    return at ?? [args.q, ...[args.filters ?? []].flat()].map(said)
+      .find(Boolean)
+  }
+  if (name == 'graph_show') {
+    return at ??
+      [args.ids ?? []].flat().map((id) =>
+        typeof id == 'string' && id.startsWith('in=') ? id.slice(3) : undefined
+      ).find(Boolean)
+  }
 }
 
 // The directory is outside the default app reach. Check it only for callers

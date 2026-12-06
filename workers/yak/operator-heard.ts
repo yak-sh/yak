@@ -1,7 +1,7 @@
 // App answers are trusted when every row has known writers. A browser
 // stamp can stand for a member who later claimed it.
 import { type Bundle, type Comp, type Graph, isAlias } from '@yaks/graph'
-import { line } from '@yaks/query'
+import { conjoin, line, whole } from '@yaks/query'
 import { deliveryField } from '@yaks/mail'
 import { authors } from '@yaks/provenance/authorship'
 import { idOf } from '@yaks/platform/listing'
@@ -51,7 +51,11 @@ export let heardIn = async (g: Pick<Graph, 'read'>, out: Bundle[]) => {
 }
 
 /** Whether an app answer includes words whose writers cannot all be vouched
- * for. A projected row may omit its stamps, so read them again by identity. */
+ * for. A projected row may omit its stamps, so read them again by identity,
+ * in the one app the answer was read from (`within`, attachment-core.ts
+ * `readIn`) when it was: asked of every store in reach, the read woke each
+ * cold store to answer nothing, 3 s after a script's reads of one app had
+ * answered in 0.2 s (bug bdf40021). */
 export let unvouched = async (
   g: Pick<Graph, 'read'>,
   dir: Pick<Directory, 'members' | 'browserOwners'>,
@@ -59,12 +63,15 @@ export let unvouched = async (
   person: string,
   operator: string,
   out: Bundle[],
+  within?: string,
 ) => {
   let eids = eidsOf(out)
   if (!eids.length) return false
   if (worded(eids) || answering(out)) return true
+  let asked =
+    line`.entity.eid=${eids}&.fields=created,updated,authorship,delivered,mail.to,mail.message_id`
   let rows = await g.read(
-    line`.entity.eid=${eids}&.fields=created,updated,authorship,delivered,mail.to,mail.message_id`,
+    within ? whole(conjoin(asked, `.in=${within}`)) : asked,
   )
   if (
     rows.length < eids.length || rows.some((b) => unsigned(b.created as Stamp))
