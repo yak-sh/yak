@@ -107,6 +107,8 @@ export type Line = {
   id: string
   node: Node
   at?: string
+  /** the sequence of the first entry it draws */
+  seq?: number
   chat?: ChatMark
   text?: string
   of?: string[]
@@ -677,6 +679,9 @@ export let framed = (
     used.map((b) => comp(b, 'created')?.at).find(Boolean)) as
       | string
       | undefined
+  let seqs = [own, ...entered].map((b) => comp(b, 'entry')?.seq)
+    .filter((n) => typeof n == 'number') as number[]
+  let seq = line.seq ?? (seqs.length ? Math.min(...seqs) : undefined)
   let archived = entered.filter((b) => b.archived).map((b) => b.entity.eid)
   let ids = archived.length ? archived : entered
     .filter((b) => b.entity.eid == line.id || line.of?.includes(b.entity.eid))
@@ -695,6 +700,7 @@ export let framed = (
   return {
     ...line,
     at,
+    ...seq == null ? {} : { seq },
     node: h(
       Transcript.Entry,
       {
@@ -748,9 +754,11 @@ let gathered = (
   let updates = run.some((l) => l.is == 'notice')
   let name = `${run.length} ${updates ? 'updates' : 'steps'}`
   let at = run.find((line) => line.at)?.at
+  let seqs = run.flatMap((l) => l.seq ?? [])
   return frame({
     id: derivedEid(['Steps', run[0].id].join('|')),
     at,
+    ...seqs.length ? { seq: Math.min(...seqs) } : {},
     node: h(
       ActivityFold,
       {
@@ -1553,7 +1561,7 @@ export let wire = (
  * gathered again from the steps it draws. */
 export let drawLines = (
   sent: Lines,
-): (Sending & Pick<Line, 'node' | 'at' | 'is' | 'tone'>)[] => {
+): (Sending & Pick<Line, 'node' | 'at' | 'seq' | 'is' | 'tone'>)[] => {
   let seen = {
     ...sent,
     offers: new Map(Object.entries(sent.offers ?? {})),
@@ -1576,11 +1584,12 @@ export let drawLines = (
     let line = drawn.find((l) => l.id == id) ??
       (of.length ? gather(drawn.filter((l) => of.includes(l.id))) : undefined)
     if (!line || line.id != id) return []
-    let { at, is, live, tone } = line
+    let { at, seq, is, live, tone } = line
     return [{
       id,
       uses,
       at,
+      ...seq == null ? {} : { seq },
       node: called(sent.ids, line.node),
       ...chat ? { chat } : {},
       ...is ? { is } : {},

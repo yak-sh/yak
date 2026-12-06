@@ -225,7 +225,9 @@ test("the person's words are drawn the moment they are sent, until the store's l
   let mine = entry(inputOf('request-1'), 5, {
     content: { body: 'And the bread?' },
   })
-  equal(p.rows(), rowsOf(talk(task, [asked, answer, mine], names)))
+  // Words no session has taken yet have no place in its order.
+  let unsaid = { ...mine, entry: { session: 'session-1' } }
+  equal(p.rows(), rowsOf(talk(task, [asked, answer, unsaid], names)))
   equal(p.box.querySelector('[data-now]')?.textContent, 'Sending…')
   equal(p.talk.read(talk(task, [asked, answer], names)), [])
   equal(p.rows().length, 3)
@@ -258,7 +260,7 @@ test('a picture sent with the words keeps its size at once, and shows once made'
 
 test("a whole read keeps the person's words the page showed, and says it left them out", () => {
   using p = page([asked, call])
-  let missing = p.talk.read(talk(task, [call, result], names))
+  let missing = p.talk.read(talk(task, [call, result], names, {}, { from: 0 }))
   equal(missing, ['asked'])
   equal(p.rows().length, 2)
   equal(p.rows()[0], rowsOf(talk(task, [asked], names))[0])
@@ -324,6 +326,14 @@ test('a read of the newest lines keeps the earlier ones the page holds, and miss
   equal(p.talk.read(talk(task, words(6), names, {}, { take: 2 })), [])
   equal(p.rows(), rowsOf(talk(task, words(6), names)))
   equal(p.box.querySelector('[data-task] > button'), null)
+})
+
+test("a read of the newest lines and an app's older exchanges keeps the lines between them, and misses none", () => {
+  let all = words(10), app = all[0]
+  using p = page([app, ...all.slice(5, 8)])
+  let read = [app, ...all.slice(7)]
+  equal(p.talk.read(talk(task, read, names, {}, { more: true, from: 7 })), [])
+  equal(p.rows(), rowsOf(talk(task, [app, ...all.slice(5)], names)))
 })
 
 // A page whose first line is what the model was told, and that line's fold

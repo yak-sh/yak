@@ -47,6 +47,8 @@ import {
 export type Kept = {
   id: string
   at?: string
+  /** where it stands in the conversation's order (operator-draw.ts `Line`) */
+  seq?: number
   uses?: string[]
   /** the entries it draws when it draws more than its own */
   of?: string[]
@@ -230,6 +232,7 @@ export let heard = (was: Held, sent: Lines): Held => {
     let line: Kept = {
       id,
       at: drawn.get(id)?.at,
+      ...drawn.get(id)?.seq == null ? {} : { seq: drawn.get(id)!.seq },
       uses,
       ...chat ? { chat } : {},
       ...of ? { of } : {},
@@ -262,10 +265,13 @@ export let heard = (was: Held, sent: Lines): Held => {
 }
 
 /** A read of the whole conversation over what the page held: the read's
- * lines, after those the page held before them when the read starts later,
- * which say what came before them still; and the person's own words the
- * page showed that the read left out, put back where they were (`missing`,
- * which the tracker hears of). */
+ * lines, with each line the page held that the read does not answer for
+ * kept where it was. A read answers for every line past where it starts
+ * (`from`), and for none before its first line when it says earlier ones
+ * came before it; the lines it holds from before that (an earlier read, or
+ * an app's older exchanges, operator-host.ts `withAppHistory`) say nothing
+ * of the rest. The person's own words it answers for and left out are put
+ * back too (`missing`, which the tracker hears of). */
 export let reread = (
   was: Held | null,
   read: Held,
@@ -273,29 +279,33 @@ export let reread = (
   if (!was || was.task != read.task) return { held: read, missing: [] }
   let ids = new Set(read.lines.map((l) => l.id))
   let first = was.lines.findIndex((l) => ids.has(l.id))
-  let before = (read.more || read.earlier > 0) && first > 0
-    ? was.lines.slice(0, first)
-    : []
-  for (let line of before) ids.add(line.id)
-  let lines = [...before, ...read.lines]
+  let starts = (read.more || read.earlier > 0) && first > 0 ? first : 0
+  let answers = (line: Kept, i: number) =>
+    i >= starts &&
+    (read.from == null || line.seq == null || line.seq > Number(read.from))
+  let lines = [...read.lines]
   let missing: string[] = []
+  let older = false
   was.lines.forEach((line, i) => {
-    if (!line.mine || ids.has(line.id)) return
-    missing.push(line.id)
+    if (ids.has(line.id)) return
+    let answered = answers(line, i)
+    if (answered && !line.mine) return
+    if (answered) missing.push(line.id)
+    else older = true
     let after = was.lines.slice(0, i).reverse().find((l) => ids.has(l.id))
     let at = after ? lines.findIndex((l) => l.id == after.id) + 1 : 0
     lines.splice(at, 0, line)
     ids.add(line.id)
   })
   let { more: _, back: __, ...newest } = read
-  let start = before.length ? was : read
+  let start = older ? was : read
   return {
     held: {
       ...newest,
       lines,
       earlier: start.earlier,
       ...start.more ? { more: true } : {},
-      ...before.length && (was.back ?? was.from) != null
+      ...older && (was.back ?? was.from) != null
         ? { back: was.back ?? was.from }
         : {},
       from: was.from != null && read.from != null

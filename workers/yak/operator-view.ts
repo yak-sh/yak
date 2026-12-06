@@ -668,11 +668,12 @@ export let talk = (
       seen.ids,
       h(Talk, {
         task: eid,
-        lines: drawn.map(({ id, node, of, at, live, tone, is }) => ({
+        lines: drawn.map(({ id, node, of, at, seq, live, tone, is }) => ({
           id,
           node,
           of,
           at,
+          seq,
           transient: live || tone == 'on',
           ...is ? { is } : {},
         })),

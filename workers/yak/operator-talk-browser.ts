@@ -74,6 +74,9 @@ export let parsed = (at: ParentNode): Held | null => {
     lines: rows.map((r) => ({
       id: r.id.slice('row-'.length),
       at: r.getAttribute('data-line-at') ?? undefined,
+      ...r.hasAttribute('data-line-seq')
+        ? { seq: Number(r.getAttribute('data-line-seq')) }
+        : {},
       of: r.getAttribute('data-line-of')?.split(','),
       ...chatMark(r),
       html: r.querySelector(':scope > .Transcript_Content')?.innerHTML ??
@@ -241,8 +244,8 @@ export let mountTalk = (
   // Each line a step sent, drawn from its entries as the server draws it.
   let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
     lines.map((line) => {
-      let { id, of, live, transient, html, chat, at } = line
-      let props = { id, of, chat, at, transient: live || transient }
+      let { id, of, live, transient, html, chat, at, seq } = line
+      let props = { id, of, chat, at, seq, transient: live || transient }
       if (!line.uses) return { ...props, html }
       let [drawn] = drawLines({
         ...beside,
@@ -253,6 +256,7 @@ export let mountTalk = (
       return {
         ...props,
         at: drawn?.at ?? at,
+        seq: drawn?.seq ?? seq,
         node: drawn?.node ?? null,
         ...drawn?.is ? { is: drawn.is } : {},
       }

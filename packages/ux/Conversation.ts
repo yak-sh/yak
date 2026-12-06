@@ -85,6 +85,9 @@ export type Line = Timed & {
   transient?: boolean
   /** The lines grouped in this row. */
   of?: string[]
+  /** where it stands in the conversation's order: the sequence of the first
+   * entry it draws */
+  seq?: number
 }
 
 /** What a conversation holds of its own. */
@@ -225,6 +228,7 @@ export let transcriptRow = (
     id: `row-${line.id}`,
     'data-line-at': line.at,
     'data-line-of': line.of?.join(','),
+    'data-line-seq': line.seq,
     'data-transient': line.transient ? '' : undefined,
     'data-before': before,
   }
