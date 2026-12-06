@@ -336,6 +336,23 @@ who allowed them. A headless browser has no on-screen keyboard, so `keyboard`
 shrinks the window by its height, which is what a phone does for our pages:
 they ask for `interactive-widget=resizes-content` (workers/yak/pages.ts).
 
+An app's in-app Operator panel is out of a selector's reach: the corner and
+the panel stand in closed shadow roots, and the panel is a frame on another
+origin. To send from it:
+
+1. Save the app page's HTML with an `eval` step
+   (`"<!doctype html>" + document.documentElement.outerHTML`), take out its
+   `<yaks-corner>` elements, and put
+   `<script>{let a=Element.prototype.attachShadow;Element.prototype.attachShadow=function(i){return a.call(this,{...i,mode:"open"})}}</script>`
+   first in its `<head>`. Open the app's address with `--html` that file.
+2. `{"tap": "yaks-corner >>> yaks-edit >>> button"}` opens the panel.
+3. A tap lands at the middle of what it names, so to reach the panel's box,
+   add a 4px element with `pointer-events: none` over the box with an
+   `eval` (from the frame's `getBoundingClientRect()`, about 37px above its
+   bottom at desktop size) and tap that: the press goes through to the
+   frame. `type` and `{"press": "Enter"}` then reach the box, and `--record`
+   films what follows Send.
+
 The answer has a `timing` line for the page's load and one for each click
 the navigator swapped in place (`yak-page`, @yaks/web/navigate). Each line
 gives the time from click to the drawn frame, where the page came from
