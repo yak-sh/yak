@@ -2615,6 +2615,10 @@ let dashboardAt = (env: Env, space: Space, who: Who): DashboardView => ({
   updates: talkPath('updates', space.slug),
 })
 
+/** How long a Dashboard's document waits on its Operator's part, its fixes
+ * and Updates, before it is sent without them. */
+export let ACTIVITY_WAIT = 500
+
 // When opened at its own address, the Dashboard draws its apps and ask box
 // first. Beside another view, its frame stands until the browser shows it.
 let dashboardOn = (
@@ -2685,9 +2689,9 @@ export let dashboardPage = async (
   ])
   let view = dashboardAt(env, space, who)
   let rows = [...apps, ...work, ...offered]
-  let finish = (all: Bundle[], waiting = 0) =>
+  let finish = (all: Bundle[], waiting = 0, pending = false) =>
     html([
-      dashboardActivity(view, dashboardOf(view, all)),
+      dashboardActivity(view, dashboardOf(view, all, pending)),
       h('script', {
         type: 'application/json',
         'data-page-graph': '',
@@ -2695,8 +2699,15 @@ export let dashboardPage = async (
       }),
       waiting ? run(addWaiting(null, String(waiting))) : null,
     ])
-  let contents = activity.then(([fixes, news]) =>
-    finish([
+  // The rest of the document, its scripts too, waits on the activity, which
+  // waits on the Operator: a phone's open stood 7 s on it with its apps sent
+  // and nothing it could press.
+  // Past `ACTIVITY_WAIT` the page is finished with the activity still
+  // pending, and the browser's watches (dashboard-browser.ts) fill it in.
+  let contents = within(activity, ACTIVITY_WAIT, env.CLOCK).then((read) => {
+    if (!read) return finish(rows, 0, true)
+    let [fixes, news] = read
+    return finish([
       ...rows,
       ...fixRows(person, space.eid, fixes),
       ...(news?.read ?? []).flatMap((r) => [
@@ -2704,7 +2715,7 @@ export let dashboardPage = async (
         ...offerRows(person, r.space.eid, r.offers),
       ]),
     ], news?.updates.filter((u) => u.needs).length)
-  ).catch((error) => {
+  }).catch((error) => {
     caught(error, { request: 'dashboard activity', space: space.slug })
     return finish(rows)
   })

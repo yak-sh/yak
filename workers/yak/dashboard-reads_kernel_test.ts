@@ -42,13 +42,14 @@ let shelf = (): Stored => {
 let directory: string[] = []
 let operator: string[] = []
 let held: Promise<void> | undefined
+let builderHeld: Promise<void> | undefined
 // Moved past the window a page's wake of the Operator lasts (build-door.ts
 // `woken`), so the next open is the first in a while.
 let skew = 0
 let k = await fresh({}, (env) => {
   env.CLOCK = { ...system, now: () => Date.now() + skew }
   watched(env.STORE, directory, () => held ?? Promise.resolve())
-  watched(env.BUILDER, operator, () => Promise.resolve())
+  watched(env.BUILDER, operator, () => builderHeld ?? Promise.resolve())
   let notes = shelf()
   env.OPERATOR_CACHE = () => Promise.resolve(notes)
 })
@@ -91,6 +92,25 @@ test('a Dashboard sends its apps and ask box before its activity', async () => {
   assert(full.querySelector('.Dash_Updates'))
   assert(full.querySelector('.Dash script[data-page-graph]'))
   assertEquals((await body.read()).done, true)
+})
+
+test('a Dashboard whose Operator is slow is sent whole, its activity pending', async () => {
+  await open()
+  let release = () => {}
+  builderHeld = new Promise((done) => release = done)
+  try {
+    let res = await k.at('yaks.app', dashboardPath(slug), {
+      headers: { cookie: them.cookie },
+    })
+    let page = parseHTML(await res.text()).document
+    assert(page.querySelector('.Dash_Updates'))
+    assertEquals(page.querySelector('.Dash_Updates .Dash_None'), null)
+    assert(page.querySelector('.Dash script[data-page-graph]'))
+    assert(page.querySelector('script[src*="away"]'))
+  } finally {
+    builderHeld = undefined
+    release()
+  }
 })
 
 test('a Dashboard starts its Operator before the directory answers', async () => {
