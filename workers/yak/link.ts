@@ -10,6 +10,13 @@
 // (lib/token.ts) riding on `/login/link?t=`. Nothing here imports a Cloudflare
 // name, so the contract holds in plain Deno (link_test.ts); identity.ts is
 // where a pass becomes a session, at the same `landed` a spent code reaches.
+// A standing link has a typed form too, its password (`password`): twenty
+// digits the reviewer types into the code box after giving the account's
+// address, for a directory whose review takes no link at all. OpenAI's, word
+// for word: "should work immediately without MFA approval, email or SMS codes,
+// magic links, or private-network access" (T-6162). It is derived from the
+// row, never stored, so it lives and dies with its link.
+//
 // The two passes die differently, and that difference is the design:
 //
 //   Once      the link every code letter carries, and every link to our zone
@@ -46,6 +53,7 @@ import { onZone } from '@yaks/platform/routes'
 import { LINK, PLATFORM } from '@yaks/platform/names'
 import type { Host } from '@yaks/platform/host'
 import { refuse } from './tool.ts'
+import { secretKey } from '@yaks/secrets/signed'
 
 // A standing link's life: what a minter gets by asking for nothing, and the
 // most anyone may ask for. Thirty days is a review cycle; a year is the
@@ -135,7 +143,7 @@ export let stand = async (
   book: Links,
   want: { person: string; days?: number; host?: string },
   now = Date.now(),
-): Promise<{ standing: Standing; url: string }> => {
+): Promise<{ standing: Standing; url: string; password: string }> => {
   let days = want.days ?? DAYS
   if (!(days > 0) || days > MOST) {
     throw refuse('arguments', `days: more than 0 and at most ${MOST}`)
@@ -148,6 +156,7 @@ export let stand = async (
   await book.keep(standing, now)
   return {
     standing,
+    password: await password(secret, standing),
     url: linkTo(
       await seal('link', { standing } satisfies Pass, secret),
       want.host,
@@ -192,6 +201,59 @@ export let whose = async (
     await book.held(standing.person, standing.id)
     ? standing.person
     : null
+
+// A password's twenty digits: 66 bits, which no door's rate lets anyone walk.
+let DIGITS = 20
+
+/**
+ * A standing link's password, said in fours, as somebody copies it into a
+ * form. The same link always says the same one, so it can be said again from
+ * the row; nothing but this kernel's secret can say it at all.
+ */
+export let password = async (
+  secret: string,
+  { person, id }: Pick<Standing, 'person' | 'id'>,
+) => {
+  let mac = new Uint8Array(
+    await crypto.subtle.sign(
+      'HMAC',
+      await secretKey(secret),
+      new TextEncoder().encode(`password:${person}:${id}`),
+    ),
+  )
+  let n = mac.slice(0, 12).reduce((n, b) => n << 8n | BigInt(b), 0n)
+  return String(n % 10n ** BigInt(DIGITS)).padStart(DIGITS, '0')
+    .match(/.{4}/g)!.join('-')
+}
+
+/** What somebody typed into the code box, as a password, or null when it is
+ * not one: the six digits a letter carries are not. */
+export let typedPassword = (code: string) => {
+  let bare = code.replace(/[\s-]/g, '')
+  return bare.length == DIGITS && /^\d+$/.test(bare)
+    ? bare.match(/.{4}/g)!.join('-')
+    : null
+}
+
+/**
+ * The person whose standing link `typed` is the password of, or null: none of
+ * theirs, or one expired or revoked.
+ */
+export let opens = async (
+  secret: string,
+  book: Links | null,
+  person: string,
+  typed: string,
+  now = Date.now(),
+): Promise<string | null> => {
+  if (!book) return null
+  for (let id of await book.ids(person)) {
+    if (await password(secret, { person, id }) != typed) continue
+    let standing = await book.held(person, id)
+    return standing ? await whose(standing, book, now) : null
+  }
+  return null
+}
 
 /**
  * Taking one back, by its id or by enough of the front of one to find it — the

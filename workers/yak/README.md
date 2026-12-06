@@ -1001,13 +1001,18 @@ window that is paid for files no bug. What a stopped object answers:
   stopping it would stop the platform. A relocation counts its rows, is never
   stopped half way, and leaves neither end stopped (relocate.ts `freely`).
 
-## A reviewer's sign-in link
+## A reviewer's sign-in link and password
 
-An app directory's reviewer gets a link, never a mailbox: OpenAI rejects
-credentials behind an email code, and Anthropic asks for a fully populated test
-account (T-34351). A standing link signs its holder in until it expires and is
-worth a session and nothing more — so it is minted by the account it signs in,
-with `yak admin` (link.ts, identity.ts `/login/link`):
+An app directory's reviewer gets a link or a password, never a mailbox: OpenAI's
+submission asks for sign-in that works "without MFA approval, email or SMS
+codes, magic links, or private-network access" (T-6162), and Anthropic asks for
+a fully populated test account (T-34351). A standing link signs its holder in
+until it expires and is worth a session and nothing more. Its password is the
+same credential typed: on the sign-in page the reviewer enters the account's
+address, presses Continue, and types the twenty digits into the code box in
+place of a code (the letter the address is sent can be ignored). Revoking the
+link ends its password. Both are minted by the account they sign in, with
+`yak admin` (link.ts, identity.ts `/login/link`):
 
 | act    | command                                                                                                |
 | ------ | ------------------------------------------------------------------------------------------------------ |
@@ -1016,12 +1021,12 @@ with `yak admin` (link.ts, identity.ts `/login/link`):
 
 `yak auth yaks.app --as=<name>@bot.yak.sh` mints the account and signs it in,
 leaving the box's current account as it was; `--as` names it on each command
-after. `yak admin link` prints the URL, the id that revokes it, and when it dies
-(30 days by asking for nothing, a year at most). Build the account out — an app
-or two — before handing the link over, since a reviewer is asked to walk a
-working account. Add its name to `PROTECTED` (idle-spaces.ts) first: the sweep
-and `yak admin erase` keep what's named there however long it sits idle, and a
-`space_delete` of it asks by letter.
+after. `yak admin link` prints the URL, its password, the id that revokes both,
+and when they die (30 days by asking for nothing, a year at most). Build the
+account out — an app or two — before handing the link over, since a reviewer is
+asked to walk a working account. Add its name to `PROTECTED` (idle-spaces.ts)
+first: the sweep and `yak admin erase` keep what's named there however long it
+sits idle, and a `space_delete` of it asks by letter.
 
 ## Support contract invoicing
 

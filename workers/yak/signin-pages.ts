@@ -339,8 +339,10 @@ export let askCode = (at: {
           placeholder: '6 digits from your code',
           name: 'code',
           inputmode: 'numeric',
-          pattern: '[0-9]{6}',
-          maxlength: 6,
+          // Or a standing link's twenty-digit password (link.ts), which a
+          // directory's reviewer types here.
+          pattern: '[0-9]{6}|[0-9]{4}([ \\-]?[0-9]{4}){4}',
+          maxlength: 24,
           required: true,
           autofocus: true,
           autocomplete: 'one-time-code',

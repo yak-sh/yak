@@ -331,10 +331,12 @@ let posted = (
     browser,
   )
 
-/** What minting a standing link answers: the URL, the id that revokes it, when
- * it dies, and every one this account still has standing. */
+/** What minting a standing link answers: the URL, the password typed in its
+ * place, the id that revokes both, when it dies, and every one this account
+ * still has standing. */
 export type Link = {
   url: string
+  password: string
   id: string
   expires: string
   links: string[]

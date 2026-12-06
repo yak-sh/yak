@@ -143,11 +143,13 @@ import {
   links,
   type Once,
   onceLink,
+  opens,
   type Pass,
   passOf,
   revoke,
   stand,
   type Standing,
+  typedPassword,
   whose,
 } from './link.ts'
 import * as dirPart from './directory.ts'
@@ -221,6 +223,7 @@ import {
   mac,
   mayText,
   type Person,
+  personLine,
   personOf,
   spend,
   stamped,
@@ -1314,6 +1317,9 @@ let SAID = 4000
 /** A code attempt either signs its person in, answering who that is and
  * whether it is their first time, or returns the same closed sign-in card.
  * `newcomer` is who the browser is signed in as (signin.ts `guess`). */
+let MISTYPED =
+  'The sign-in code expired or was mistyped. Re-enter the code or request a new one.'
+
 export let codeCheck = async (
   store: Meta,
   address: string,
@@ -1338,8 +1344,7 @@ export let codeCheck = async (
       address,
       q,
       back,
-      why:
-        'The sign-in code expired or was mistyped. Re-enter the code or request a new one.',
+      why: MISTYPED,
       status: 400,
     }, env)
 
@@ -1366,6 +1371,24 @@ let proving = (
 let stood = async (env: Env, standing: Standing) => {
   let person = await whose(standing, links(env.OAUTH_KV, dirOf(env)))
   return person ? await vouched(env, person) : null
+}
+
+// A standing link's password typed after its account's address (link.ts
+// `password`): it lands as the link would, and anything else is the card's
+// mistyped code again, saying nothing about whether the address has an
+// account.
+let typedIn = async (env: Env, address: string, typed: string) => {
+  let [row] = await meta(env).query(personLine(address)) as {
+    entity: { eid: string }
+  }[]
+  let person = row &&
+    await opens(
+      secret(env),
+      links(env.OAUTH_KV, dirOf(env)),
+      row.entity.eid,
+      typed,
+    )
+  return person ? await vouched(env, person, true) : null
 }
 
 // A person a link proved without a code (a standing link, an invitation's),
@@ -1867,7 +1890,18 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     // Each wait a named stage on the answer's `Server-Timing`, as asking
     // for the code has: this is the second thing a new person waits on.
     let c = clock()
+    let typed = typedPassword(field('code'))
     return c.counting(async () => {
+      // A standing link's password, in the box a code goes in (link.ts).
+      if (typed) {
+        let arrived = await c.time('check', () => typedIn(env, address, typed))
+        return timed(
+          arrived
+            ? await landed(req, env, arrived, q, back, c)
+            : askCode({ address, q, back, why: MISTYPED, status: 400 }, env),
+          c,
+        )
+      }
       // The guess that opens the code finds or mints whoever signs in and
       // stamps them signed in (signin.ts `guess`), so a new person waits on
       // one trip for the code, who they are and whether it is their first
@@ -2006,13 +2040,14 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
       return Response.json({ revoked: await revoke(book, person, said) })
     }
     try {
-      let { standing, url: link } = await stand(secret(env), book, {
+      let { standing, url: link, password } = await stand(secret(env), book, {
         person,
         days: field('days') ? Number(field('days')) : undefined,
         host: apex(env),
       })
       return Response.json({
         url: link,
+        password,
         id: standing.id,
         expires: new Date(standing.exp * 1000).toISOString(),
         // Every standing link this person still has, so whoever mints one can

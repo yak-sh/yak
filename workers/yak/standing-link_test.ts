@@ -19,8 +19,8 @@ let post = (
     },
     body: new URLSearchParams(fields),
   })
-let minted = await post('/login/link', owner.cookie, {})
-let link = new URL((await minted.json()).url)
+let minted = await (await post('/login/link', owner.cookie, {})).json()
+let link = new URL(minted.url)
 let path = link.pathname + link.search, t = link.searchParams.get('t')!
 let started = await post('/start', '', { say: 'A private prayer list' })
 let guest =
@@ -97,4 +97,36 @@ test('a standing-link confirmation signs in without handing over the newcomer sp
     (await k.dir.seats(owner.person)).some((s) => seats.includes(s.space.eid)),
     false,
   )
+})
+
+// Who a form post to the code box signs in, or null for the card again.
+let typing = async (address: string, code: string) => {
+  let r = await post('/login/code', '', { address, code })
+  await r.body?.cancel()
+  let cookie = r.headers.getSetCookie().find((s) =>
+    s.startsWith('yak_session=')
+  )
+  return r.status == 303 && cookie
+    ? (await verify(cookieValue(cookie)!, k.secret))?.person ?? null
+    : null
+}
+
+test("a standing link's password signs its account in from the code box, with no code asked for", async () => {
+  assertEquals(minted.password.length, 24)
+  assertEquals(await typing(owner.email, minted.password), owner.person)
+  assertEquals(
+    await typing(owner.email, minted.password.replaceAll('-', ' ')),
+    owner.person,
+  )
+})
+
+test('a password opens only its own account, and dies with its link', async () => {
+  let other = await (await post('/login/link', visitor.cookie, {})).json()
+  assertEquals(await typing(owner.email, other.password), null)
+  assertEquals(await typing(visitor.email, minted.password), null)
+  assertEquals(await typing(owner.email, '0000-0000-0000-0000-0000'), null)
+  assertEquals(await typing(`nobody-${owner.email}`, minted.password), null)
+  await (await post('/login/link', visitor.cookie, { revoke: other.id })).body
+    ?.cancel()
+  assertEquals(await typing(visitor.email, other.password), null)
 })

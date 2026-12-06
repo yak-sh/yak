@@ -195,8 +195,8 @@
       "destructive": false,
       "noun": "admin",
       "verb": "link",
-      "title": "Make a standing sign-in link",
-      "description": "One URL that signs its holder in as this account until it expires, or --revoke to take one back by its id.\n\n  yak auth yaks.app --as=reviewer@bot.yak.sh && yak admin link --days=90 --as=reviewer\n  yak admin link --revoke=3f2a --as=reviewer\n\nRequires the website session retained by a code sign-in; browser OAuth sign-ins have none.",
+      "title": "Make a standing sign-in link and password",
+      "description": "One URL that signs its holder in as this account until it expires, and the password typed in its place after the account's address on the sign-in page, or --revoke to take both back by the link's id.\n\n  yak auth yaks.app --as=reviewer@bot.yak.sh && yak admin link --days=90 --as=reviewer\n  yak admin link --revoke=3f2a --as=reviewer\n\nRequires the website session retained by a code sign-in; browser OAuth sign-ins have none.",
       "input": {
         "days": {
           "type": "number",

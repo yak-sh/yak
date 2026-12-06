@@ -464,6 +464,7 @@ export let runs = (
       return [
         said(call, [
           got.url,
+          `password  ${got.password}`,
           `id        ${got.id}`,
           `expires   ${got.expires}`,
           ...got.links.length > 1 ? [`standing  ${got.links.join(' ')}`] : [],
