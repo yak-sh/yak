@@ -242,12 +242,19 @@ test('a script that names browser launches on the lent binding, and its browsers
   let closed = 0
   let state = globalThis as { closedBrowsers?: () => void }
   state.closedBrowsers = () => closed++
-  // A puppeteer whose launch hands back the endpoint it was given.
-  let puppeteer = `export default { launch: async (endpoint, options) => ({
-    title: async () => (await endpoint.fetch('https://chrome.invalid/')).text(),
-    options,
-    close: async () => globalThis.closedBrowsers(),
-  }) }`
+  // A puppeteer whose launch hands back the endpoint it was given, and whose
+  // pages send their DevTools commands through the browser's connection,
+  // answering with the time each may wait.
+  let puppeteer = `export default { launch: async (endpoint, options) => {
+    let link = { _rawSend: async (callbacks, method, params, id, sending) => sending?.timeout ?? 180000 }
+    return {
+      title: async () => (await endpoint.fetch('https://chrome.invalid/')).text(),
+      options,
+      target: () => ({ createCDPSession: async () => ({ connection: () => link }) }),
+      command: (timeout) => link._rawSend({}, 'Input.dispatchTouchEvent', {}, 's', timeout && { timeout }),
+      close: async () => globalThis.closedBrowsers(),
+    }
+  } }`
   let read = 0
   let browser = () => (read++, Promise.resolve(puppeteer))
   let chrome = { fetch: () => Promise.resolve(new Response('a page')) }
@@ -267,9 +274,8 @@ test('a script that names browser launches on the lent binding, and its browsers
   let out = await run(
     'let b = await browser.launch({keep_alive: 1}); return [await b.title(), b.options]',
   )
-  // A browser stays alive as long as the run may, however quiet the page,
-  // and a DevTools command that never answers fails within the run.
-  equal(out.value, ['a page', { keep_alive: 30_000, protocolTimeout: 15_000 }])
+  // A browser stays alive as long as the run may, however quiet the page.
+  equal(out.value, ['a page', { keep_alive: 30_000 }])
   equal(closed, 1)
   ok(stages.includes('browser'))
   equal((await run('return 1')).value, 1)
@@ -279,11 +285,15 @@ test('a script that names browser launches on the lent binding, and its browsers
     run(`return (await browser.launch(${launch})).options.keep_alive`)
   equal((await kept('')).value, 30_000)
   equal((await kept('{keep_alive: 600000}')).value, 600_000)
-  let bound = (launch: string) =>
-    run(`return (await browser.launch(${launch})).options.protocolTimeout`)
-  equal((await bound('{protocolTimeout: 600000}')).value, 15_000)
-  equal((await bound('{protocolTimeout: 5000}')).value, 5_000)
-  equal(closed, 5)
+  // A DevTools command that never answers fails at half the run, or sooner
+  // where the script or puppeteer asks for less.
+  let waits = (launch: string, timeout = 0) =>
+    run(`return (await browser.launch(${launch})).command(${timeout})`)
+  equal((await waits('')).value, 15_000)
+  equal((await waits('{protocolTimeout: 600000}')).value, 15_000)
+  equal((await waits('{protocolTimeout: 5000}')).value, 5_000)
+  equal((await waits('', 1000)).value, 1_000)
+  equal(closed, 7)
   ok(codeMode(one.catalog, one.run, evaluate, strip, { files: {}, browser })
     .description!.includes('browser.launch()'))
   delete state.closedBrowsers
@@ -298,6 +308,7 @@ test("a script's pages each open in a window of their own, so none is a backgrou
       newPage() { return this._createPageInContext() },
       async createBrowserContext() { return { newPage: () => b._createPageInContext('c1') } },
       target: () => ({ createCDPSession: async () => ({
+        connection: () => ({ _rawSend: async () => {} }),
         send: async (method, params) => (sent.push([method, params]), { targetId: 't' + sent.length }),
       }) }),
       waitForTarget: async (match) => ({ page: async () => match({ _targetId: 't' + sent.length }) && sent }),

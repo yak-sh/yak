@@ -135,22 +135,28 @@ ${
     browser
       ? `{launch: async (options) => {
           // Cloudflare closes a browser after 60 seconds without a DevTools
-          // message, and a script awaiting the page sends none. Puppeteer
-          // waits 180 seconds for a DevTools command to answer, longer than
-          // the run: one that never answers fails at half the run instead,
-          // naming its method, while the script can still catch and say so.
-          let opened = await puppeteer.launch(this.env.BROWSER, {...options, keep_alive: Math.max(options?.keep_alive ?? 0, ${wallMs}), protocolTimeout: Math.min(options?.protocolTimeout ?? Infinity, ${
-        commandMs(wallMs)
-      })});
+          // message, and a script awaiting the page sends none.
+          let opened = await puppeteer.launch(this.env.BROWSER, {...options, keep_alive: Math.max(options?.keep_alive ?? 0, ${wallMs})});
           launched.push(opened);
+          let session = await opened.target().createCDPSession();
+          // Puppeteer waits 180 seconds for a DevTools command to answer,
+          // longer than the run, and Cloudflare's launch drops a
+          // protocolTimeout. Every command of the browser and its pages is
+          // sent here, so one that never answers fails at half the run,
+          // naming its method, while the script can still catch and say so.
+          let link = session.connection();
+          let raw = link._rawSend.bind(link);
+          let most = Math.min(options?.protocolTimeout ?? Infinity, ${
+        commandMs(wallMs)
+      });
+          link._rawSend = (callbacks, method, params, id, sending) =>
+            raw(callbacks, method, params, id, {...sending, timeout: Math.min(sending?.timeout ?? Infinity, most)});
           // Chrome draws only a window's front tab: a page behind another
           // gets no frames, so a tap or animation frame on it waits until
           // the run ends. Every page the script opens, in any context, is
           // made here, and each gets a window of its own.
-          let windows;
           opened._createPageInContext = async (browserContextId) => {
-            windows ??= opened.target().createCDPSession();
-            let {targetId} = await (await windows).send('Target.createTarget', {url: 'about:blank', newWindow: true, browserContextId: browserContextId || undefined});
+            let {targetId} = await session.send('Target.createTarget', {url: 'about:blank', newWindow: true, browserContextId: browserContextId || undefined});
             return (await opened.waitForTarget((t) => t._targetId === targetId)).page();
           };
           return opened;
