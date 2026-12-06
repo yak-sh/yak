@@ -5,6 +5,10 @@ import { fileModule } from './files.ts'
 export let timedOut = (wallMs: number) =>
   `execution exceeded ${wallMs / 1000} seconds`
 
+/** How long one of a script's browser's DevTools commands may go unanswered:
+ * half its run. */
+export let commandMs = (wallMs: number): number => Math.floor(wallMs / 2)
+
 /** What a call says when its execution ended before the call ran: the
  * script returned, threw or ran out of time while the call was on its way,
  * as when one of several calls in a `Promise.all` throws. */
@@ -131,8 +135,13 @@ ${
     browser
       ? `{launch: async (options) => {
           // Cloudflare closes a browser after 60 seconds without a DevTools
-          // message, and a script awaiting the page sends none.
-          let opened = await puppeteer.launch(this.env.BROWSER, {...options, keep_alive: Math.max(options?.keep_alive ?? 0, ${wallMs})});
+          // message, and a script awaiting the page sends none. Puppeteer
+          // waits 180 seconds for a DevTools command to answer, longer than
+          // the run: one that never answers fails at half the run instead,
+          // naming its method, while the script can still catch and say so.
+          let opened = await puppeteer.launch(this.env.BROWSER, {...options, keep_alive: Math.max(options?.keep_alive ?? 0, ${wallMs}), protocolTimeout: Math.min(options?.protocolTimeout ?? Infinity, ${
+        commandMs(wallMs)
+      })});
           launched.push(opened);
           // Chrome draws only a window's front tab: a page behind another
           // gets no frames, so a tap or animation frame on it waits until

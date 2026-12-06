@@ -1,0 +1,70 @@
+diff --git a/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.d.ts b/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.d.ts
+index 1a7798934289612dc01ee66fe5b047d292340972..5f42086e8d74cbd85f403f14a891bc1ee65b2603 100644
+--- a/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.d.ts
++++ b/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.d.ts
+@@ -69,6 +69,8 @@ export interface LimitsResponse {
+  */
+ export interface WorkersLaunchOptions {
+     keep_alive?: number;
++    /** milliseconds each DevTools command may take before it rejects, naming its method (default 180 seconds) */
++    protocolTimeout?: number;
+     location?: Locations;
+     recording?: boolean;
+     lab?: boolean;
+diff --git a/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.js b/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.js
+index 30c56cb2eeef06c640406d236f7afeafc5363148..1916ab4e249c9291a4d9c80ea022ad38376ff441 100644
+--- a/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.js
++++ b/lib/cjs/puppeteer/cloudflare/PuppeteerWorkers.js
+@@ -38,7 +38,7 @@ class PuppeteerWorkers extends Puppeteer_js_1.Puppeteer {
+             return await this.connect(endpoint, undefined, options);
+         }
+         const response = await this.acquire(endpoint, options);
+-        return await this.connect(endpoint, response.sessionId);
++        return await this.connect(endpoint, response.sessionId, { protocolTimeout: options?.protocolTimeout });
+     }
+     /**
+      * Returns active sessions
+@@ -106,7 +106,7 @@ class PuppeteerWorkers extends Puppeteer_js_1.Puppeteer {
+                 return await super.connect(endpoint);
+             }
+             const connectionTransport = await WorkersWebSocketTransport_js_1.WorkersWebSocketTransport.create(endpoint, sessionId, { browser, guardrails: options?.guardrails });
+-            return await (0, utils_js_1.connectToCDPBrowser)(connectionTransport, { sessionId });
++            return await (0, utils_js_1.connectToCDPBrowser)(connectionTransport, { sessionId, protocolTimeout: options?.protocolTimeout });
+         }
+         catch (e) {
+             if (browser) {
+diff --git a/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.d.ts b/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.d.ts
+index 1a7798934289612dc01ee66fe5b047d292340972..5f42086e8d74cbd85f403f14a891bc1ee65b2603 100644
+--- a/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.d.ts
++++ b/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.d.ts
+@@ -69,6 +69,8 @@ export interface LimitsResponse {
+  */
+ export interface WorkersLaunchOptions {
+     keep_alive?: number;
++    /** milliseconds each DevTools command may take before it rejects, naming its method (default 180 seconds) */
++    protocolTimeout?: number;
+     location?: Locations;
+     recording?: boolean;
+     lab?: boolean;
+diff --git a/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.js b/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.js
+index 83a042dafb431d1e2458b439ff28c9fb663dddb8..11a128892268d74b408d79787b739ebce7ac23ac 100644
+--- a/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.js
++++ b/lib/esm/puppeteer/cloudflare/PuppeteerWorkers.js
+@@ -35,7 +35,7 @@ export class PuppeteerWorkers extends Puppeteer {
+             return await this.connect(endpoint, undefined, options);
+         }
+         const response = await this.acquire(endpoint, options);
+-        return await this.connect(endpoint, response.sessionId);
++        return await this.connect(endpoint, response.sessionId, { protocolTimeout: options?.protocolTimeout });
+     }
+     /**
+      * Returns active sessions
+@@ -103,7 +103,7 @@ export class PuppeteerWorkers extends Puppeteer {
+                 return await super.connect(endpoint);
+             }
+             const connectionTransport = await WorkersWebSocketTransport.create(endpoint, sessionId, { browser, guardrails: options?.guardrails });
+-            return await connectToCDPBrowser(connectionTransport, { sessionId });
++            return await connectToCDPBrowser(connectionTransport, { sessionId, protocolTimeout: options?.protocolTimeout });
+         }
+         catch (e) {
+             if (browser) {

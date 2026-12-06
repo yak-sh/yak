@@ -21,7 +21,7 @@ import {
 } from '@yaks/tools'
 import { catalog, declarations } from './types.ts'
 import { described } from './repl.ts'
-import { ENDED, source, timedOut, TOO } from './source.ts'
+import { commandMs, ENDED, source, timedOut, TOO } from './source.ts'
 import {
   browserDeclarations,
   FILE_BYTES,
@@ -548,7 +548,10 @@ export let definition = (
     (opts.files
       ? 'Run JavaScript or TypeScript here. Use an async function body with return and await. Use fs for temporary files under /tmp and app draft files under /apps/<app>. Use fetch for HTTP requests. ' +
         (opts.browser
-          ? "Use await browser.launch() for a puppeteer Browser on Cloudflare's headless Chrome; it closes when the run ends. "
+          ? "Use await browser.launch() for a puppeteer Browser on Cloudflare's headless Chrome; it closes when the run ends, and a DevTools command it leaves unanswered for " +
+            `${
+              commandMs((opts.limits ?? LIMITS).wallMs) / 1000
+            }s throws, naming the command. `
           : '')
       : 'Use this for bulk reads, imports, reconciles and writes: keep source data and whole tool results inside a short JS/TS function body with return and await. ') +
     pathsOf(providers) +

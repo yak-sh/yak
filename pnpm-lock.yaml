@@ -190,6 +190,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@cloudflare/puppeteer@1.4.0': 54639c05d5ae68a3ffd2aa6852dd0941f5f391596e6a222535cf919712d0080d
   '@hyzyla/pdfium@3.0.0': 13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce
   linkedom@0.18.15: e8a0c548dd9171f254dbf2ddfade780370973a4fa7295ddabeb5d461d4e91fef
 
@@ -205,7 +206,7 @@ importers:
         version: 0.3.7
       '@cloudflare/puppeteer':
         specifier: 1.4.0
-        version: 1.4.0(bare-buffer@3.7.1)(supports-color@10.2.2)
+        version: 1.4.0(patch_hash=54639c05d5ae68a3ffd2aa6852dd0941f5f391596e6a222535cf919712d0080d)(bare-buffer@3.7.1)(supports-color@10.2.2)
       '@cloudflare/sandbox':
         specifier: 0.12.9
         version: 0.12.9
@@ -958,7 +959,7 @@ importers:
     dependencies:
       '@cloudflare/puppeteer':
         specifier: 1.4.0
-        version: 1.4.0(bare-buffer@3.7.1)(supports-color@10.2.2)
+        version: 1.4.0(patch_hash=54639c05d5ae68a3ffd2aa6852dd0941f5f391596e6a222535cf919712d0080d)(bare-buffer@3.7.1)(supports-color@10.2.2)
       '@yaks/fp':
         specifier: 0.2.36
         version: link:../fp
@@ -6992,7 +6993,7 @@ importers:
         version: 0.3.7
       '@cloudflare/puppeteer':
         specifier: 1.4.0
-        version: 1.4.0(bare-buffer@3.7.1)(supports-color@10.2.2)
+        version: 1.4.0(patch_hash=54639c05d5ae68a3ffd2aa6852dd0941f5f391596e6a222535cf919712d0080d)(bare-buffer@3.7.1)(supports-color@10.2.2)
       '@cloudflare/sandbox':
         specifier: 0.12.9
         version: 0.12.9
@@ -10178,7 +10179,7 @@ snapshots:
 
   '@cloudflare/kv-asset-handler@0.5.0': {}
 
-  '@cloudflare/puppeteer@1.4.0(bare-buffer@3.7.1)(supports-color@10.2.2)':
+  '@cloudflare/puppeteer@1.4.0(patch_hash=54639c05d5ae68a3ffd2aa6852dd0941f5f391596e6a222535cf919712d0080d)(bare-buffer@3.7.1)(supports-color@10.2.2)':
     dependencies:
       '@puppeteer/browsers': 2.2.4(bare-buffer@3.7.1)(supports-color@10.2.2)
       debug: 4.4.3(supports-color@10.2.2)
