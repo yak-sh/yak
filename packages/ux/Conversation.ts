@@ -212,8 +212,6 @@ let addressed = (el: HTMLElement) => {
   return id ? doc.getElementById(id) : null
 }
 
-// The lines a reader is held at: those drawn in its list, not the rows a
-// grouped line holds of its own.
 // The rows under `at` that no other row holds: its children that are rows,
 // and those a wrapper between holds (a fold of messages about other things).
 let rowsIn = (at: Element): Element[] =>
