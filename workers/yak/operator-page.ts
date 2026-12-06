@@ -1992,6 +1992,19 @@ let askBox = (
   ]
 }
 
+let canvasSlotAt = (
+  env: Env,
+  space: Space,
+  person: string,
+  here: string,
+): CanvasSlot => ({
+  here,
+  at: `https://${spaceHost(env, space.slug)}`,
+  operator: space.operator,
+  person,
+  space: space.eid,
+})
+
 let openingParts = (
   env: Env,
   space: Space,
@@ -2060,6 +2073,9 @@ let openingParts = (
       reach: h(Reaching, { space, ways: beside.ways, here }),
     }),
     app,
+    canvasSlot: who.person
+      ? canvasSlotAt(env, space, who.person, chat)
+      : undefined,
     canvas: app && who.person
       ? canvasOf(env, space, who.person, beside, app, tab)
       : undefined,
@@ -2158,13 +2174,7 @@ let chatParts = async (
   let boxed = fresh || !!talked.title
   let chat = chatPath(space.slug, shown)
   let canvasSlot: CanvasSlot | undefined = who.person && boxed
-    ? {
-      here: chat,
-      at: `https://${spaceHost(env, space.slug)}`,
-      operator,
-      person: who.person,
-      space: space.eid,
-    }
+    ? canvasSlotAt(env, space, who.person, chat)
     : undefined
   let asking: Asking = {
     ...askingAt(env, space, here, app),

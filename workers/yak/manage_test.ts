@@ -34,6 +34,7 @@ import {
 } from '@yaks/platform/routes'
 import { WAKE } from './door.ts'
 import { CHAT, WHO } from '@yaks/platform/site-nav'
+import { type CanvasSlot, SLOT } from '@yaks/platform/app-canvas-view'
 import { AHEAD, FRAME, NAVIGATE } from '@yaks/ui/navigate'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
@@ -890,6 +891,11 @@ test('an app chat navigation can draw before fetching the conversation', async (
     let slot = document.querySelector('[data-operator-opening]')!
     assert(slot)
     assert(!slot.hasAttribute('data-operator-stream'))
+    let canvas = document.querySelector(`template[${SLOT}]`)
+    assert(canvas)
+    let scope: CanvasSlot = JSON.parse(canvas.getAttribute(SLOT)!)
+    assertEquals([scope.here, scope.person], [home, them.person])
+    assert(document.querySelector('[data-side-app]'))
     assertEquals(
       document.querySelector('[data-view="app-canvas"]')?.getAttribute(
         'data-app',
