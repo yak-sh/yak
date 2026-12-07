@@ -45,10 +45,10 @@ let stop = async (
     ...asked,
   }, {
     kept: () => Promise.resolve(said.kept ?? null),
-    page: () =>
+    page: (_, app) =>
       Promise.resolve({
         space: said.space === undefined ? ada : said.space,
-        app: said.app ?? null,
+        app: said.app?.slug == app ? said.app! : null,
         home: said.home ?? null,
       }),
     formerly: said.formerly === undefined
@@ -140,6 +140,21 @@ test('rung: a renamed app is sent to its slug, path and query', async () => {
     'sent',
     { href: '/menu/', status: 301 },
   ])
+})
+
+test('rung: a socket at a renamed app’s old slug is the app’s', async () => {
+  assertEquals(
+    await stop('/old/api/ws', { app: menu, former: 'menu' }, { socket: true }),
+    ['app', { app: 'menu', path: '/api/ws', front: false, bare: '/menu/' }],
+  )
+  // A move whose app is not there either is sent on, not followed again.
+  assertEquals(
+    await stop('/old/api/ws', { former: 'menu' }, { socket: true }),
+    [
+      'sent',
+      { href: '/menu/api/ws', status: 301 },
+    ],
+  )
 })
 
 test('rung: a space with no front page is its index at `/`', async () => {

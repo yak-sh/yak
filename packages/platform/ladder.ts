@@ -15,7 +15,8 @@
  *     nothing is served at to anyone.
  *  2. An app's slug owns the first path segment: `/<app>/…` is that app, its
  *     own worker first where it has one and its files behind it, whatever the
- *     home app has at the same address. A former slug is sent on.
+ *     home app has at the same address. A former slug is sent on, but a
+ *     socket at one is the app's, since no browser follows its redirect.
  *  3. The home app answers every path no app claims, at the bare hostname,
  *     asked exactly the way rung 2 asks an app.
  *  4. The space's index is `/`'s last word, where the space has no home app
@@ -102,13 +103,15 @@ export type Looks<R extends Reading> = {
 }
 
 /** A request as the ladder reads it. `mount` is the root a custom domain
- * mounts its app at (./routes.ts `MOUNT`). */
+ * mounts its app at (./routes.ts `MOUNT`); `socket` where it is a WebSocket
+ * handshake, which no browser follows a redirect for. */
 export type Asked = {
   host: string
   method: string
   pathname: string
   search: string
   mount?: string | null
+  socket?: boolean
 }
 
 type Space<R extends Reading> = NonNullable<R['space']>
@@ -238,12 +241,13 @@ export let rung = async <R extends Reading>(
 
 // Where an address stops, once the directory's reading of it is in.
 let stop = async <R extends Reading>(
-  { method, pathname, search, mount = null }: Asked,
+  asked: Asked,
   r: { space: string; app: string | null; path: string },
   read: R,
   looks: Looks<R>,
   env: Host,
 ): Promise<Rung<R>> => {
+  let { method, pathname, search, mount = null } = asked
   let space = read.space as Space<R> | null
   // Not a space here, but it may be where one used to be: a rename keeps the
   // old name pointing at it, whole path and query, as a renamed app's old
@@ -295,6 +299,19 @@ let stop = async <R extends Reading>(
   }
   if (r.app && !app) {
     let was = await looks.former(space, r.app)
+    // A socket cannot follow the move: its browser drops the handshake, and
+    // the page left open at the old slug asks again forever. The app answers
+    // it where it stands; once, so a move that leads nowhere is still sent.
+    if (was && asked.socket) {
+      let app = was.slug
+      return stop(
+        { ...asked, pathname: `/${app}${r.path}`, socket: false },
+        { ...r, app },
+        await looks.page(r.space, app, r.path),
+        looks,
+        env,
+      )
+    }
     if (was) {
       return {
         ...moving(method, `/${was.slug}${r.path || '/'}${search}`),

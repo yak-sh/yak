@@ -2833,6 +2833,7 @@ let routeApp = (
     pathname: url.pathname,
     search: url.search,
     mount: req.headers.get(MOUNT),
+    socket: req.headers.get('upgrade') == 'websocket',
   }, {
     kept: async () => {
       if (edge || !kept) return null
