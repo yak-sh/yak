@@ -20,7 +20,9 @@ export let ticketed = (
   ticket: string,
   until: number,
   spent: () => void,
-  send: typeof fetch = fetch,
+  // The async page reporter can wrap fetch after the panel mounts. Use the
+  // current fetch so it can distinguish an interrupted request from a bug.
+  send: typeof fetch = (...args) => globalThis.fetch(...args),
   now = Date.now,
 ) => {
   let due = () => now() >= until * 1000 - RENEW_EARLY

@@ -1,4 +1,5 @@
 // The panel's ticket: carried on every request, renewed once it is spent.
+import { stub } from '@std/testing/mock'
 import { equal, test } from '@yaks/testing'
 import { RENEW_EARLY, ticketed } from './operator-panel.ts'
 
@@ -26,4 +27,31 @@ test('a ticket in its time rides as the bearer and asks for nothing', async () =
 test('a ticket is spent by the clock before a request, or by a 401 after it', async () => {
   equal((await panel(until * 1000 - RENEW_EARLY)).spent, ['before'])
   equal((await panel(0, 401)).spent, ['after'])
+})
+
+test('a panel mounted before the page reporter uses its fetch for later reads', async () => {
+  let url = 'https://yaks.app/_operator-panel?talk=1'
+  let interrupted = new TypeError('Load failed')
+  let asked: unknown[] = [], observed: unknown[] = []
+  let send: typeof fetch = (at) => {
+    asked.push(at)
+    return Promise.reject(interrupted)
+  }
+  let native = stub(globalThis, 'fetch', send)
+  let panel = ticketed('t', until, () => {}, undefined, () => 0)
+  // The reporter loads asynchronously and wraps fetch after the panel has
+  // mounted. It needs to see the rejection before refresh reports it.
+  native.restore()
+  using _reporter = stub(globalThis, 'fetch', (at, init) => {
+    observed.push([
+      at,
+      init?.credentials,
+      new Headers(init?.headers).get('authorization'),
+    ])
+    return send(at, init)
+  })
+  let rejected = await panel.fetch(url).catch((error) => error)
+  equal(asked, [url])
+  equal(observed, [[url, 'omit', 'Bearer t']])
+  equal(rejected === interrupted, true)
 })
