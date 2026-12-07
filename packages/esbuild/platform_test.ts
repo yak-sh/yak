@@ -10,6 +10,7 @@ import {
 import { lockfile, pins, reached, wanted } from './lock.ts'
 import { satisfies } from 'semver'
 import { compile } from './compile.ts'
+import { Unplanned } from './dependencies.ts'
 
 let digest = (n = 'a') => `sha256:${n.repeat(64)}`
 let pkg = (dependencies: Record<string, string> = {}, n = 'a'): Toolkit => ({
@@ -93,15 +94,24 @@ test('only compiler-owned toolkit dependencies accept the platform version', () 
   for (let version of ['0.2.10', '^0.2', 'latest', digest()]) {
     assertThrows(
       () => seed(files({ '@yaks/client': version }), catalog),
-      Error,
-      '@yaks/client: use "platform"',
+      Unplanned,
+      'package.json: @yaks/client: use "platform"',
     )
   }
   assertThrows(
     () => seed(files({ preact: 'platform' }), catalog),
-    Error,
-    'only @yaks toolkit packages',
+    Unplanned,
+    'Use an npm version or range for preact',
   )
+  let faulty = assertThrows(
+    () =>
+      seed(files({ '@yaks/client': 'platform' }), {
+        '@yaks/client': pkg({ react: 'platform' }),
+      }),
+    Error,
+    '@yaks/client: react: only @yaks toolkit packages use "platform"',
+  )
+  assertEquals(faulty instanceof Unplanned, false)
   assertThrows(
     () =>
       seed(files({ '@yaks/client': 'platform' }), {

@@ -37,6 +37,7 @@ import {
   UNKNOWN,
 } from '../../packages/esbuild/container.ts'
 import { Unsent } from '@yaks/host/senders'
+import { CallError } from '@yaks/tools/errors'
 import * as apps from './apps.ts'
 import {
   compiling,
@@ -1728,6 +1729,30 @@ test('a space trying modules releases each script as its own, named in the page 
     await (await s.response(main.slice('/cookbook/'.length))).text(),
     "from './lib/n.ts'",
   )
+})
+
+test('a hashed deploy refuses an npm dependency declared as platform and keeps serving the last release', async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'index.html': `<h1>Serving</h1>${PAGE}`,
+    'main.ts': 'export let n: number = 1',
+  })
+  await s.tool('app_deploy')
+  await s.write({
+    'index.html': `<h1>Draft</h1>${PAGE}`,
+    'package.json': JSON.stringify({ dependencies: { react: 'platform' } }),
+  })
+  let refusal = await assertRejects(
+    () => s.tool('app_deploy'),
+    CallError,
+    'package.json: react: only @yaks toolkit packages use "platform"',
+  )
+  assertEquals(refusal.code, 'arguments')
+  assertStringIncludes(refusal.message, 'Use an npm version or range for react')
+  assertStringIncludes((await s.served('')).body, '<h1>Serving</h1>')
+  assertEquals(s.asks, [])
 })
 
 test("a private app's named module loads for a guest its worker gave the page, and its page does not", async () => {

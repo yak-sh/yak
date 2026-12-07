@@ -291,6 +291,9 @@ with `"platform"` in place of a version:
 
     {"dependencies": {"@yaks/client": "platform", "@yaks/canvas": "platform"}}
 
+Only `@yaks/` toolkit packages use `"platform"`. For `react`, `react-dom`,
+`preact`, and other npm packages, use an npm version or range instead.
+
 A `"platform"` dependency is never fetched from npm. The compile gives the page
 the copy that the current release of yaks.app runs, so the page and the store it
 talks to always use the same version.

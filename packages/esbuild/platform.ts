@@ -5,7 +5,7 @@
 import { gt, intersects, minVersion, Range } from 'semver'
 import { parse } from 'es-module-lexer/js'
 import { packageOf, script } from './graph.ts'
-import { dependencies } from './plan.ts'
+import { dependencies, Unplanned } from './dependencies.ts'
 
 /** A compiler's toolkit package: paths relative to its package root, including
  * package.json, normalized source imports, runtime dependencies and source SHA. */
@@ -172,17 +172,28 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
   let noted = (note: string) => out.notes.push(note)
   let roots = dependencies(files['package.json'] ?? null)
   let npm: [string, string][] = []
-  let visit = (name: string, version: string) => {
+  // A wrong app declaration is actionable input; a wrong declaration from
+  // the compiler's own catalog is a platform fault.
+  let invalid = (message: string, from?: string) =>
+    from
+      ? new Error(`${from}: ${message}`)
+      : new Unplanned(`package.json: ${message}`)
+  let visit = (name: string, version: string, from?: string) => {
     if (!toolkit(name)) {
       if (version == 'platform') {
-        throw new Error(`${name}: only @yaks toolkit packages use "platform"`)
+        throw invalid(
+          `${name}: only @yaks toolkit packages use "platform". ` +
+            `Use an npm version or range for ${name}.`,
+          from,
+        )
       }
       npm.push([name, version])
       return
     }
     if (version != 'platform') {
-      throw new Error(
+      throw invalid(
         `${name}: use "platform", not ${version}, in dependencies`,
+        from,
       )
     }
     if (name in out.platform) return
@@ -214,7 +225,9 @@ export let seed = (files: Record<string, string>, catalog: Catalog): Seed => {
       out.assets[`${ASSETS}${name}/${path}`] = text
       out.files[`node_modules/${name}/${path}`] = text
     }
-    for (let [dep, range] of Object.entries(pkg.dependencies)) visit(dep, range)
+    for (let [dep, range] of Object.entries(pkg.dependencies)) {
+      visit(dep, range, name)
+    }
   }
   for (let [name, range] of Object.entries(roots)) visit(name, range)
   let npmNames = new Set(npm.map(([name]) => name))

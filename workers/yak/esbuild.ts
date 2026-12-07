@@ -683,7 +683,11 @@ export let hashedModules = (
   read: (path: string) => Promise<string | null>,
   previous: Hashed | null = null,
   time?: Timer,
-): Promise<Hashed | null> => hashed(compiling(env, time), files, read, previous)
+): Promise<Hashed | null> =>
+  hashed(compiling(env, time), files, read, previous).catch((error) => {
+    if (error instanceof Unplanned) throw refuse('arguments', error.message)
+    throw error
+  })
 
 /** A release's scripts as modules of their own and its server source
  * (`main`, where it has one) as the upload that links them (D-499), made of
