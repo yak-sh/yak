@@ -400,6 +400,30 @@ test('graph_show takes one id or several in id and ids alike', async () => {
   assertEquals(idsOf({ ids: 'Salt, pepper' }).ids, ['Salt, pepper'])
 })
 
+// A minted id names itself wherever it is live, so its row is read beside its
+// addressing, not after: over a reach each read is a round trip to every
+// store, and a live id or one naming nothing costs one round.
+test('graph_show reads a minted id beside its addressing, once', async () => {
+  let live = '2a513227-de00-4000-8000-00000000000c'
+  let gone = '3b513227-de00-4000-8000-00000000000d'
+  await books.apply([{ entity: { eid: live }, book: { title: 'Cy' } }])
+  let reads: string[][] = []
+  let paced: Graph = {
+    ...books,
+    get: (eids, ...rest) => (reads.push(eids), books.get(eids, ...rest)),
+    address: (...args) => {
+      if (!reads.length) throw new Error('the read waited on its addressing')
+      return books.address(...args)
+    },
+  }
+  let out = await show.run(
+    { entity: { eid: 'c' }, call: { args: { ids: [live, gone] } } },
+    paced,
+  ) as Bundle[]
+  assertEquals(out.map((b) => b.entity.eid), [live, '$said'])
+  assertEquals(reads, [[live, gone]])
+})
+
 test('graph_show answers the ids that name something and says which do not', async () => {
   assertEquals((await shown('b1', 'b2')).map((b) => b.entity.eid), ['b1', 'b2'])
   let out = await shown('b1', 'gone', 'empty', 'b2')

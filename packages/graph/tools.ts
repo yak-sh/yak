@@ -344,12 +344,24 @@ let naming = async (graph: Graph, said: string[]) => {
 // Each id as the eid it names: the batch at once, and one at a time only when
 // one of them refuses, so the rest are still read. An id that names nothing
 // keeps its refusal's words.
+//
+// A minted id is read beside its addressing rather than after it. It names
+// itself wherever it is live, and a name it might also be is consulted only
+// where it is not (`referenced`), so the row read for it is the row it names
+// unless the addressing says otherwise. Over a graph whose every read is a
+// round trip to each of its stores (a reach), an id that names nothing, or a
+// live one, is answered in one round rather than two; only an id addressed
+// elsewhere is read after.
 let byId = async (
   graph: Graph,
   ids: string[],
   args: Record<string, unknown>,
 ): Promise<Shown> => {
-  let all = await naming(graph, ids)
+  let early = [...new Set(ids.filter(minted))]
+  let [first, all] = await Promise.all([
+    early.length ? graph.get(early, undefined, on(args)) : [],
+    naming(graph, ids),
+  ])
   let eids = !(all instanceof Refused) ? all : await Promise.all(
     ids.map(async (id) => {
       let one = await naming(graph, [id])
@@ -357,7 +369,13 @@ let byId = async (
     }),
   )
   let wanted = [...new Set(eids.filter((e) => typeof e == 'string'))]
-  let rows = (await graph.get(wanted, undefined, on(args))).filter(held)
+  let later = wanted.filter((e) => !early.includes(e))
+  let read = [
+    ...first,
+    ...later.length ? await graph.get(later, undefined, on(args)) : [],
+  ]
+  let rows = wanted.flatMap((e) => read.filter((b) => b.entity.eid == e))
+    .filter(held)
   let found = new Set(rows.map((b) => b.entity.eid))
   let missing = ids.flatMap((id, i) => {
     let e = eids[i]
