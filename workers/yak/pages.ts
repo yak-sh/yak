@@ -202,12 +202,10 @@ ${
       ? ''
       : `\n<link rel="apple-touch-icon" href="${file('apple-touch-icon.png')}">`
   }${
-    // The side's list fits its rows before the page first paints, so it is
-    // never drawn whole and cropped after: in the head, holding the paint.
+    // The sidebar scrolls until its app list is fitted. Do not hold the
+    // first paint on this enhancement, especially when the side is closed.
     main.includes('data-fit-list')
-      ? `\n<script type="module" blocking="render" src="${
-        module('_fit-list.js')
-      }"></script>`
+      ? `\n<script type="module" src="${module('_fit-list.js')}"></script>`
       : ''}${head ? `\n${head}` : ''}
 </head>
 <body${layout ? ` class="${layout}"` : ''}><main class="${

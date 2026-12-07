@@ -95,6 +95,12 @@ test('a Dashboard sends its apps and ask box before its activity', async () => {
   assert(full.querySelector('.Dash_Updates'))
   assert(full.querySelector('.Dash script[data-page-graph]'))
   assertEquals((await body.read()).done, true)
+  // The sidebar is hidden on a phone. Its layout helper must not prevent
+  // the apps and ask box from painting while the helper's module loads.
+  assert(opening.querySelector('[data-fit-list]'))
+  let fit = opening.querySelector('script[type="module"][src*="_fit-list.js"]')
+  assert(fit)
+  assertEquals(fit.hasAttribute('blocking'), false)
 })
 
 test('a Dashboard whose Operator is slow is sent whole, its activity pending', async () => {
