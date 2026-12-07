@@ -30,11 +30,13 @@ kit's controls in the app's theme. Open it before editing `theme.css`. Pass
 `kit: false` for a plain HTML starter with its own CSS, or `starter: false` if
 supplying all the files yourself.
 
-## Add the kit to your own build
+## Add the kit to an existing build
 
-If you skipped the starter or already have an app, keep its files. Add
-`"@yaks/ui": "platform"` to `dependencies` in `package.json`, then load the kit
-styles before the page module draws anything:
+If you used `starter: false` or already have an app, you can add the kit without
+recreating the app. Add `"@yaks/ui": "platform"` to `dependencies` in
+`package.json` without replacing the dependencies already there. If you declare
+`react` or `react-dom`, use npm versions for them, not `"platform"`. In each
+page module that uses the kit, load its styles before rendering:
 
 ```ts ignore
 import { wearStock } from '@yaks/ui/stock'
