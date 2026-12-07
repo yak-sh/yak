@@ -64,6 +64,8 @@ let page = (
   unfold?: (fold: OpenedFold, signal: AbortSignal) => Promise<Lines | null>,
   tab: 'new' | 'same' = 'new',
   chat?: Record<string, ChatMark>,
+  // Threads drawn only beside an app, as the Operator's own page draws them.
+  beside = false,
 ) => {
   let { document, Event } = parseHTML(
     `<html><body><main id="content"><div data-conversation>${
@@ -90,7 +92,7 @@ let page = (
     clock: () => at,
     ...chat
       ? {
-        threaded: {
+        threaded: beside ? { root: task.entity.eid, enabled: false } : {
           root: task.entity.eid,
           app: { slug: 'recipes', title: 'Recipe Box' },
         },
@@ -551,6 +553,7 @@ test('the app view opens its replies and folds other messages in place', () => {
   equal(others.hasAttribute('open'), true)
   equal(aside.hasAttribute('hidden'), false)
   equal(fold('2 replies')?.hasAttribute('open'), true)
+  equal(p.box.querySelector('#row-progress')?.hasAttribute('hidden'), false)
   let quoted = p.box.querySelector('.OperatorReply_Quote')
   equal(quoted?.getAttribute('href'), '#row-asked')
   equal(
@@ -569,12 +572,44 @@ test('the app view opens its replies and folds other messages in place', () => {
   equal(rows().every((row, i) => row == drawn[i]), true)
   equal(rows().length, drawn.length)
   equal(fold('2 replies')?.hasAttribute('open'), false)
+  equal(p.box.querySelector('#row-progress')?.hasAttribute('hidden'), true)
   let label = p.box.querySelector('#row-asked .Transcript_Origin')!
   let link = label.querySelector('a')!
   equal(label.textContent, 'You, in Recipe Box')
   equal(link.getAttribute('href'), origin.href)
   equal(link.querySelector('img')?.getAttribute('src'), origin.icon)
   equal(p.box.querySelector('#row-aside .Transcript_Origin'), null)
+})
+
+test('choosing an app threads the conversation without drawing a line again', () => {
+  let to = { to: asked.entity.eid, quote: 'Find the recipe', app: 'recipes' }
+  using p = page(
+    [
+      asked,
+      entry('aside', 2, { content: { body: 'Can I share the garden?' } }),
+      entry('progress', 3, { output: {}, content: { body: 'I found it.' } }),
+      answer,
+    ],
+    undefined,
+    undefined,
+    undefined,
+    'new',
+    {
+      asked: { app: 'recipes' },
+      aside: { app: 'garden' },
+      progress: to,
+      answer: to,
+    },
+    true,
+  )
+  let rows = () => [...p.box.querySelectorAll('[id^="row-"]')]
+  let drawn = rows()
+  equal(p.box.querySelector('.OperatorReply'), null)
+  act(() => p.talk.focus({ slug: 'recipes', title: 'Recipe Box' }))
+  equal(p.box.querySelector('.OperatorReply') != null, true)
+  equal(p.box.querySelector('#row-aside')?.hasAttribute('hidden'), true)
+  equal(rows().length, drawn.length)
+  equal(rows().every((row) => drawn.includes(row)), true)
 })
 
 test('steps and sourced notices share a fold that stays open as updates arrive', () => {

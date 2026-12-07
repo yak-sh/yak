@@ -42,64 +42,82 @@ let follows = (shown: ChatLine[], thread: ChatLine[]) => {
   return false
 }
 
+/** Which folds the replies draw are open, each by its key: a thread's
+ * replies, and a run of messages about other things. A fold the page holds
+ * nothing of is as `otherwise` says. */
+export type Folded = {
+  open: (key: string, otherwise: boolean) => boolean
+  toggle: (key: string, open: boolean) => void
+}
+
+// A fold that only opens and closes the rows after it, held as `folded`
+// holds `key`.
+let fold = (folded: Folded, key: string, open: boolean, summary: string) =>
+  h(
+    More,
+    {
+      mod: 'quiet',
+      open,
+      onToggle: (e: { currentTarget: { open: boolean } }) => {
+        let opened = e.currentTarget.open
+        if (opened != open) folded.toggle(key, opened)
+      },
+    },
+    h(More.Summary, null, summary),
+  )
+
+// A thread: the words it answers quoted and its earlier replies folded, in a
+// row before its replies' own rows, the earlier ones hidden while folded.
 let drawThread = (
   lines: ChatLine[],
   row: DatedRow<Line>,
   focused: boolean,
   quoted: boolean,
   now: number,
+  folded: Folded,
   divider?: ReactNode,
   { hidden }: RowAs = {},
-) => {
+): ReactNode[] => {
   let latest = lines.at(-1)!
   let { chat } = latest
-  return h(
-    Transcript.Row,
-    {
-      key: `reply-${chat?.to ?? latest.id}`,
-      className: 'OperatorReply',
-      hidden: hidden || undefined,
-    },
-    divider,
-    chat && quoted ? quote(chat) : null,
-    lines.length > 1
-      ? h(
-        More,
-        { mod: 'quiet', open: focused },
-        h(More.Summary, null, `${lines.length} replies`),
-        h(
-          More.Body,
-          null,
-          datedRows(
-            lines.slice(0, -1),
-            (b, time) => h('div', { key: b.id }, time, row(b)),
-            now,
-            latest.at,
-          ),
-        ),
-      )
-      : null,
-    row(latest),
-  )
-}
-
-/** Which folds of messages about other things are open, each known by the
- * first line it folds. */
-export type Others = {
-  open: (first: string) => boolean
-  toggle: (first: string, open: boolean) => void
+  let key = `reply-${chat?.to ?? latest.id}`
+  let earlier = lines.slice(0, -1)
+  let open = folded.open(key, focused)
+  let said = chat && quoted ? quote(chat) : null
+  let head = said || earlier.length
+    ? h(
+      Transcript.Row,
+      { key, className: 'OperatorReply', hidden: hidden || undefined },
+      divider,
+      said,
+      earlier.length
+        ? fold(folded, key, open, `${lines.length} replies`)
+        : null,
+    )
+    : null
+  return [
+    head,
+    ...datedRows(
+      earlier,
+      (b, time) => row(b, time, { hidden: hidden || !open }),
+      now,
+      latest.at,
+    ),
+    row(latest, head ? undefined : divider, { hidden }),
+  ]
 }
 
 /** Thread and app grouping over the visible transcript, in display order.
  * Every line keeps its row in the one list whether an app is chosen or not,
- * so choosing one draws no row again: a fold of messages about other things
- * is a row before theirs, which stand hidden while it is closed. */
+ * and however its lines are threaded, so choosing one draws no line again: a
+ * fold (a thread's earlier replies, a run of messages about other things) is
+ * a row before the rows it folds, which stand hidden while it is closed. */
 export let displayReplies = (
   shown: Line[],
   row: DatedRow<Line>,
   now: number,
+  folded: Folded,
   app?: string,
-  others?: Others,
 ): ReactNode[] => {
   let lines: ChatLine[] = shown
   let byRequest = new Map<string, ChatLine[]>()
@@ -129,6 +147,7 @@ export let displayReplies = (
         !!app,
         !follows(lines, thread),
         now,
+        folded,
         divider,
         as,
       )
@@ -152,28 +171,18 @@ export let displayReplies = (
     shownGroups,
     ({ at, items, count }, time) => {
       if (!count) return draw(items[0], time)
-      let first = items[0].line.id
-      let open = others?.open(first) ?? false
+      let key = 'other-' + items[0].line.id
+      let open = folded.open(key, false)
       return [
         h(
           Transcript.Row,
-          { key: 'other-' + first },
+          { key },
           time,
-          h(
-            More,
-            {
-              mod: 'quiet',
-              open,
-              onToggle: (e: { currentTarget: { open: boolean } }) => {
-                let opened = e.currentTarget.open
-                if (opened != open) others?.toggle(first, opened)
-              },
-            },
-            h(
-              More.Summary,
-              null,
-              `${count} message${count == 1 ? '' : 's'} about other things`,
-            ),
+          fold(
+            folded,
+            key,
+            open,
+            `${count} message${count == 1 ? '' : 's'} about other things`,
           ),
         ),
         ...datedRows(
@@ -185,7 +194,8 @@ export let displayReplies = (
       ]
     },
     now,
-  ).flat()
+    // A group's rows and a thread's, each in the one list.
+  ).flat(2)
 }
 
 export let replyViews = (
@@ -229,5 +239,6 @@ export let replyStyle = h(
   background: var(--bg);
 }
 .OperatorReply { min-width: 0; display: grid; gap: .25rem; }
+.Transcript_Lines > .OperatorReply { margin-block-end: -.75rem; }
 `,
 )

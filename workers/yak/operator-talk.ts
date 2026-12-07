@@ -20,7 +20,7 @@ import type { ChatMark } from '@yaks/platform/operator-replies'
 import {
   type AppView,
   displayReplies,
-  type Others,
+  type Folded,
   replyStyle,
   replyViews,
 } from '@yaks/platform/operator-reply-view'
@@ -150,17 +150,15 @@ export let Talk = (
       Disclosure: { open },
     })
   }
-  // A fold of messages about other things, open or closed in the page
-  // graph by the first line it folds.
-  let otherAt = (first: string) =>
-    derivedEid(['Other messages', task, first].join('|'))
-  let others: Others = {
-    open: (first) =>
-      (rest.state?.(otherAt(first))?.Disclosure as
+  // The folds the replies draw, open or closed in the page graph.
+  let foldAt = (key: string) => derivedEid(['Reply fold', task, key].join('|'))
+  let folded: Folded = {
+    open: (key, otherwise) =>
+      (rest.state?.(foldAt(key))?.Disclosure as
         | { open?: boolean }
-        | undefined)?.open === true,
-    toggle: (first, open) =>
-      rest.onChange({ entity: { eid: otherAt(first) }, Disclosure: { open } }),
+        | undefined)?.open ?? otherwise,
+    toggle: (key, open) =>
+      rest.onChange({ entity: { eid: foldAt(key) }, Disclosure: { open } }),
   }
   let display: ConversationProps['display'] = threaded
     ? (shown, row, now) =>
@@ -168,8 +166,8 @@ export let Talk = (
         shown,
         row,
         now,
+        folded,
         all ? undefined : app?.slug,
-        others,
       )
     : undefined
   return h(Conversation, {
