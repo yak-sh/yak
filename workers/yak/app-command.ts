@@ -49,7 +49,7 @@ export let commandAt = async (
         await commandWorker(env, space, app, who, path, args, {
           ...execution,
           report: (req, error) =>
-            workerBreak(env, space, app, req, error, name),
+            workerBreak(env, space, app, req, error, { command: name }),
         }),
         name,
         at,

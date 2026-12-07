@@ -1,3 +1,5 @@
+import { normalize } from '@yaks/tracker/report'
+
 /** Wall-clock limits for calls to app workers, in milliseconds. */
 export let workerWaits: Record<
   'router' | 'page' | 'service' | 'command',
@@ -17,6 +19,18 @@ export type DispatchTiming = {
   elapsed: number
   attempts: { sent: number; headers?: number }[]
 }
+
+/** An HTTP failure the app answered has no app stack. Its reporting frame
+ * belongs to yaks.app, not to the app that failed. Keep the app and exact
+ * status in the platform's key, alongside any normalized explanation. */
+export let appWorkerResponseFault = (
+  app: string | undefined,
+  status: string | undefined,
+  message: string,
+): string | undefined =>
+  app && status && /^5\d\d$/.test(status)
+    ? `exception:app worker response ${status}:${app}:${normalize(message)}`
+    : undefined
 
 export class AppWorkerTimeout extends Error {
   dispatch?: DispatchTiming

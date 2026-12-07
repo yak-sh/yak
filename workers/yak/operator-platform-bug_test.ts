@@ -8,6 +8,8 @@ import { ADA, seeded } from './serving-data-probe.ts'
 import { platform } from './deploy-probe.ts'
 import { call } from './tools.ts'
 import { noted } from './unseen.ts'
+import { ran } from './dispatch.ts'
+import { nobody } from './session.ts'
 import { within } from './defects.ts'
 import { platformBug } from './operator.ts'
 
@@ -74,4 +76,38 @@ test('platform_bug joins the bug of the break it is about', async () => {
   )
 
   await assertRejects(() => report({ text, error: '#0000000000' }))
+})
+
+test('a report about an answered worker 5xx joins the app-specific platform group', async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  let sent: Bundle[] = []
+  let send = env.ERRORS!.send.bind(env.ERRORS)
+  env.ERRORS = { send: (rows) => (sent.push(...rows), send(rows)) }
+  env.DISPATCH = {
+    get: () => ({
+      fetch: () => Promise.resolve(new Response('failed', { status: 502 })),
+    }),
+  }
+  let req = new Request('https://ada.yaks.app/cookbook/bank-api/start', {
+    method: 'POST',
+  })
+  await ran(env, space, app, req, nobody)
+  let copy = sent.find((r) => tags(r).source == 'app')!
+  let ctx = { env, dir, person: ADA }
+  let listed = await call(ctx, 'app_errors', { space: 'ada', app: 'cookbook' })
+  let id = listed.text.split(' ')[1]
+  let text = 'The platform service returned a bad gateway response.'
+  sent.length = 0
+  await within(
+    { ...env, CF_VERSION_METADATA: { id: crypto.randomUUID() } },
+    {},
+    () => platformBug(ctx, space).run({ text, error: id }, {} as never),
+    { now: Date.now, after: () => () => {} },
+  )
+  let report = sent.find((r) => r.error)!
+  assertEquals((report.error as { message: string }).message, text)
+  assertEquals(faultOf(report), faultOf(copy))
+  assertEquals(tags(report).occurrence, tags(copy).occurrence)
 })

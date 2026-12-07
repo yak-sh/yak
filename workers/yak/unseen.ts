@@ -10,7 +10,10 @@
 // never SQL; the apps of a space come from the directory part. The same
 // rows are the `app_errors` answer, one line each.
 import type { Fixing, Plain } from '@yaks/platform/space-apps'
-import type { DispatchTiming } from '@yaks/platform/app-worker'
+import {
+  appWorkerResponseFault,
+  type DispatchTiming,
+} from '@yaks/platform/app-worker'
 import { recoveryBrief } from '@yaks/platform/operator-brief'
 import { type Line, line as ql, sub } from '@yaks/query'
 import type { Bundle } from '@yaks/graph'
@@ -189,10 +192,20 @@ let missFault = (
     : undefined
 }
 
+// Answered 5xx reports likewise have no app frame: `verdict` saw the HTTP
+// status, not what ran in the app. Keep that status and app in the mirror key.
+let mirrorFault = (
+  message: string,
+  reached: Record<string, string | undefined>,
+  app?: string,
+) =>
+  appWorkerResponseFault(app, reached.worker_status, message) ??
+    missFault(message, reached)
+
 let seenByPlatform = (
   error: Error,
   version: number | null | undefined,
-  at: { env: Env; request?: Request; entrypoint?: string },
+  at: { env: Env; app: App; request?: Request; entrypoint?: string },
   reached: Record<string, string | undefined>,
   page: Pick<Break, 'mechanism' | 'breadcrumbs'>,
   eid?: string,
@@ -208,7 +221,7 @@ let seenByPlatform = (
     ...page,
     eid,
     sink: () => {},
-    fault: missFault(error.message, reached),
+    fault: mirrorFault(error.message, reached, at.app.eid),
     version: version ?? undefined,
     environment: at.env.ENVIRONMENT == 'staging' ? 'staging' : 'production',
     during: { ...place.during, kind: 'exception' },
@@ -247,9 +260,10 @@ export let platformFault = async (
     commit?: string
   }
   let { message } = broke(trackedHit(row))
+  let app = (row.during as { app?: string } | undefined)?.app
   return {
     occurrence: row.entity.eid,
-    fault: missFault(message ?? '', tags) ?? faultOf(row),
+    fault: mirrorFault(message ?? '', tags, app) ?? faultOf(row),
     at,
     commit: commit ?? null,
   }
@@ -276,6 +290,7 @@ export let noted = async (
     breadcrumbs?: Break['breadcrumbs']
     file?: string
     dispatch?: DispatchTiming
+    workerStatus?: number
     // The app's own write or query refused at its door: never the platform's.
     mistake?: boolean
     // An app worker's deadline is tracked on the app that exceeded it.
@@ -324,6 +339,9 @@ export let noted = async (
     app: at.app.slug,
     request: broke.request,
     request_id: broke.requestId,
+    ...broke.workerStatus != null
+      ? { worker_status: String(broke.workerStatus) }
+      : {},
     ...(broke.dispatch
       ? {
         dispatch_id: broke.dispatch.id,

@@ -569,7 +569,7 @@ export let workerBreak = async (
   app: App,
   req: Request,
   error: Error,
-  command?: string,
+  details: { command?: string; workerStatus?: number } = {},
 ) => {
   if (refused(error) || refusal(error.message)) return
   let request = `worker ${req.method} ${new URL(req.url).pathname}`
@@ -577,7 +577,7 @@ export let workerBreak = async (
   let dispatch = error instanceof AppWorkerTimeout ? error.dispatch : undefined
   await noted({
     request,
-    command,
+    ...details,
     version,
     message: error.message,
     stack: error.stack ?? '',
@@ -597,7 +597,7 @@ export let workerBreak = async (
         request: `file ${request}`,
         space: space.slug,
         app: app.slug,
-        command,
+        command: details.command,
       })
     )
 }
@@ -947,7 +947,9 @@ let verdict = async (
   if (!answer) return null
   let { res, message } = answer
   if (!message) return res
-  await workerBreak(env, space, app, req, new Error(message))
+  await workerBreak(env, space, app, req, new Error(message), {
+    workerStatus: res.status,
+  })
   // Filed here, so the page that hears it files it no second time.
   let headers = new Headers(res.headers)
   headers.set(FILED, '1')

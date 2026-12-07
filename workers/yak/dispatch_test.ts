@@ -20,13 +20,15 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects } from '@std/assert'
 import { clock } from '@yaks/testing'
-import type { Bundle } from '@yaks/graph'
+import { type Bundle, mint } from '@yaks/graph'
+import { faultOf } from '@yaks/tracker/report'
 import { COOKIE, seal, sign } from './lib/token.ts'
 import { tokenOf as grantToken } from './grants.ts'
 import { paging } from './page-token.ts'
 import type { App, Space } from './directory.ts'
 import { space as spaceOf } from './directory-fixture.ts'
 import {
+  ahead,
   carried,
   commandWorker,
   dropSecret,
@@ -980,10 +982,57 @@ test('an answered worker 5xx reaches the tracker with its app', () =>
         app: app.slug,
         request: 'worker GET /recipes/hello',
         request_id: undefined,
+        worker_status: '503',
         account: 'person',
       },
     )
   }))
+
+test('answered 5xx reports group by app and status on the platform', async () => {
+  let other = { ...app, eid: mint() }
+  let report = async (
+    serving: App,
+    status: number,
+    message?: string,
+    call = ran,
+  ) => {
+    wrote = []
+    let env = envOf(() => ({
+      fetch: () =>
+        Promise.resolve(
+          message
+            ? Response.json({ error: { message } }, { status })
+            : new Response('from the worker', { status }),
+        ),
+    }))
+    let response = (await call(env, space, serving, visit(), who))!
+    assertEquals(response.status, status)
+    assertEquals(
+      await response.text(),
+      message ? JSON.stringify({ error: { message } }) : 'from the worker',
+    )
+    assertEquals(kept().length, 1)
+    assertEquals(shared().length, 1)
+    let [copy] = shared()
+    assertEquals(
+      (copy.error as { tags: Record<string, string> }).tags.occurrence,
+      kept()[0].entity.eid,
+    )
+    assertEquals((kept()[0].error as { fault?: string }).fault, undefined)
+    return faultOf(copy)
+  }
+  let first = await report(app, 502)
+  assertEquals(
+    first,
+    await report({ ...app, slug: 'renamed', version: 8 }, 502),
+  )
+  assertEquals(first, await report(app, 502, undefined, ahead))
+  assert(first !== await report(other, 502))
+  assert(first !== await report(app, 500))
+  let said = await report(app, 502, 'upstream timed out after 50 ms')
+  assertEquals(said, await report(app, 502, 'upstream timed out after 100 ms'))
+  assert(said !== await report(app, 502, 'upstream rate limited us'))
+})
 
 // The seam (T-33234). `worker.fetch` is the one line in the kernel where the
 // code running belongs to the app, so it is the one place a throw may be filed
