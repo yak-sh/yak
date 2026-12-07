@@ -1901,7 +1901,8 @@ let published = async (
       files.manifest,
       scripted ? main : null,
       standing.source,
-      (stage, work) => c.time(stage, work),
+      (stage, work, of) =>
+        c.time(stage, work, of ? () => JSON.stringify(of) : undefined),
     )
     : null
   let hashed = modules?.hashed ?? null

@@ -1642,13 +1642,17 @@ test("a page's map names each package file its packages' modules import, each co
       ),
     )
     jobs = []
+    packed = []
     return (await hashedModules(
       p.env,
       files,
       (path) => Promise.resolve(texts[path] ?? null),
       previous,
+      (stage, work, of) => (packed.push(`${stage} ${of}`), work()),
     ))!
   }
+  // What each release waited on the container to pack, as its clock hears.
+  let packed: string[] = []
   // A release with no scripts has no map to make.
   assertEquals(
     await hashedModules(p.env, { 'index.html': 'a' }, () => {
@@ -1673,9 +1677,15 @@ test("a page's map names each package file its packages' modules import, each co
     [at('lucide/icons/x.js')]: ['lucide'],
     [at('lucide')]: [],
   })
+  assertEquals(packed.sort(), [
+    'pack lucide/icons/plus.js@1.0.0',
+    'pack lucide/icons/x.js@1.0.0',
+    'pack lucide@1.0.0',
+    'pack ui@1.0.0',
+  ])
   // The next release, of the same packages, takes that map as it stands.
   let next = await release("import { kit } from 'ui'\nlet n = 1", hashed)
-  assertEquals([jobs, next.imports], [[], hashed.imports])
+  assertEquals([jobs, packed, next.imports], [[], [], hashed.imports])
   // One importing a specifier no module did before compiles it.
   let more = await release("import 'lucide/icons/y.js'", next)
   assertEquals(jobs.filter((job) => job.includes('/')), ['lucide/icons/y.js'])

@@ -356,11 +356,59 @@ export let compileEntry = async (
   }
 }
 
+// A package version packed by the compiler's container, its tarballs noted
+// as homes the platform fills.
+let packedIn = async (
+  env: Env,
+  name: string,
+  version: string,
+  toolkit?: Toolkit,
+  subpath?: string,
+): Promise<CompiledPackage> => {
+  let r = await job(
+    env,
+    JSON.stringify({
+      package: { name, version, toolkit, subpath },
+      origin: url(env),
+    }),
+  )
+  if (r.status == 404 && subpath) {
+    await r.body?.cancel()
+    throw new Unexported(subpath)
+  }
+  if (!r.ok) {
+    throw new Error(
+      `yak-esbuild ${r.status} compiling ${name}@${version}: ${
+        (await r.text()).slice(0, 400)
+      }`,
+    )
+  }
+  let compiled: CompiledPackage = await r.json()
+  for (let [sha256, tarball] of Object.entries(compiled.tarballs)) {
+    if (!fillable(sha256, tarball)) {
+      throw new Error(`${name}@${version} names a home ${tarball} fills`)
+    }
+  }
+  await noted(r2Objects(env.BLOBS), compiled.tarballs)
+  return compiled
+}
+
+/** A stage of compiling timed by the caller's clock: its name, the work, and
+ * what it was of (a package's name and version) where there is one. */
+export type Timer = <T>(
+  stage: string,
+  work: () => Promise<T>,
+  of?: string,
+) => Promise<T>
+
+let untimed: Timer = (_, work) => work()
+
 /** How yaks.app compiles and keeps modules (@yaks/platform/hashed): each
  * file in the compiler Worker, those a release compiles kept in the bucket as
  * one batch, and each package version in its container, kept once for every
- * app in the bucket and served from `/__m/` on the platform's origin. */
-export let compiling = (env: Env): Modules => ({
+ * app in the bucket and served from `/__m/` on the platform's origin.
+ * `time` hears each package it waited on the container to pack. */
+export let compiling = (env: Env, time: Timer = untimed): Modules => ({
   compile: (path, source, options) => {
     if (!env.ESBUILD) {
       throw refuse(
@@ -372,34 +420,14 @@ export let compiling = (env: Env): Modules => ({
   },
   store: r2Objects(env.BLOBS),
   resolve: async (want) => (await resolved(want)).pins,
-  pack: async ({ name, version, toolkit, subpath }) => {
-    let r = await job(
-      env,
-      JSON.stringify({
-        package: { name, version, toolkit, subpath },
-        origin: url(env),
-      }),
-    )
-    if (r.status == 404 && subpath) {
-      await r.body?.cancel()
-      throw new Unexported(subpath)
-    }
-    if (!r.ok) {
-      throw new Error(
-        `yak-esbuild ${r.status} compiling ${name}@${version}: ${
-          (await r.text()).slice(0, 400)
-        }`,
-      )
-    }
-    let compiled: CompiledPackage = await r.json()
-    for (let [sha256, tarball] of Object.entries(compiled.tarballs)) {
-      if (!fillable(sha256, tarball)) {
-        throw new Error(`${name}@${version} names a home ${tarball} fills`)
-      }
-    }
-    await noted(r2Objects(env.BLOBS), compiled.tarballs)
-    return compiled
-  },
+  // A package version packed in the container: kept once for the platform,
+  // so a release or preview waits on one only where nobody has packed it.
+  pack: ({ name, version, toolkit, subpath }) =>
+    time(
+      'pack',
+      () => packedIn(env, name, version, toolkit, subpath),
+      `${subpath ?? name}@${version}`,
+    ),
   catalog: () => catalogOf(env),
   bundle: async (pack) => {
     let r = await job(env, JSON.stringify({ pack }))
@@ -612,7 +640,8 @@ export let hashedModules = (
   files: Files,
   read: (path: string) => Promise<string | null>,
   previous: Hashed | null = null,
-): Promise<Hashed | null> => hashed(compiling(env), files, read, previous)
+  time?: Timer,
+): Promise<Hashed | null> => hashed(compiling(env, time), files, read, previous)
 
 /** A release's scripts as modules of their own and its server source
  * (`main`, where it has one) as the upload that links them (D-499), made of
@@ -627,10 +656,7 @@ export let hashedRelease = async (
   manifest: () => Files,
   main: string | null,
   before: string | null | undefined,
-  time: <T>(stage: string, work: () => Promise<T>) => Promise<T> = (
-    _,
-    work,
-  ) => work(),
+  time: Timer = untimed,
 ): Promise<
   { hashed: Hashed; worker?: NonNullable<Compiled['worker']> } | null
 > => {
@@ -663,6 +689,7 @@ export let hashedRelease = async (
         loose: prior[IMPORTS]?.loose,
         batches: prior[IMPORTS]?.batches,
       },
+      time,
     )
     if (made?.lock) await blobs.put(prefix + LOCK, encode(made.lock))
     return made

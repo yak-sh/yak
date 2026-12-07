@@ -528,6 +528,8 @@ let built = async (
         files.manifest,
         keys.includes(main) ? main : null,
         prev ? previous : app.source,
+        (stage, work, of) =>
+          previewStage(ctx, `preview_${STAGES[stage] ?? stage}`, work, of),
       ))
     : null
   let made: Compiled = hashed
@@ -1386,8 +1388,25 @@ let oddSaid = (odd: Odd[]) =>
     }\n`
     : "A cold reader, shown only the words the app's pages show, found no line of this page odd.\n"
 
-let previewStage = <T>(ctx: Ctx, name: string, run: () => Promise<T>) =>
-  waiting(name, () => ctx.clock ? ctx.clock.time(name, run) : run())
+// `of` says what a stage was of, such as the package a pack made.
+let previewStage = <T>(
+  ctx: Ctx,
+  name: string,
+  run: () => Promise<T>,
+  of?: string,
+) =>
+  waiting(
+    name,
+    () =>
+      ctx.clock
+        ? ctx.clock.time(name, run, of ? () => JSON.stringify(of) : undefined)
+        : run(),
+  )
+
+// A modules compile's stages (esbuild.ts `hashedRelease`) as a preview names
+// them, under its own `preview_modules`: its scripts, its server's upload,
+// and each package it waited on the compiler's container to pack.
+let STAGES: Record<string, string> = { modules: 'scripts' }
 
 // How long the sign-in a private app is opened with lasts, in seconds: past
 // the longest render, and no longer.
