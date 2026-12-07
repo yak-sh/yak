@@ -1,7 +1,7 @@
 // The input and paint boundary shared by the platform's documents. Most
 // controls need only their native input or DOM change. An asynchronous
 // result takes its input with @yaks/ui/interaction before doing any work.
-import { RESULT, type ResultEvent } from '@yaks/ui/interaction'
+import { moving, RESULT, type ResultEvent } from '@yaks/ui/interaction'
 import { navigationRay } from '@yaks/trace/browser'
 import {
   type Batch,
@@ -287,10 +287,16 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
     recent.changed = true
     localFrame(recent)
   }
-  let changes = new win.MutationObserver(changed)
+  // A part that moves by itself (a yak's loop, a duration counting up) is no
+  // input's result: counted, it would time a press on nothing to whatever
+  // else held the page until its next frame.
+  let result = (records: MutationRecord[]) => records.some((r) => !moving(r))
+  let changes = new win.MutationObserver((records) => {
+    if (result(records)) changed()
+  })
   let look = (input: Input) => {
     // Keep a change from a previous input even when both reach the same frame.
-    if (changes.takeRecords().length) changed()
+    if (result(changes.takeRecords())) changed()
     recent = input
     changes.observe(doc.body ?? doc.documentElement, {
       subtree: true,
@@ -300,7 +306,7 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
     })
     win.requestAnimationFrame(() => {
       if (recent != input) return
-      if (changes.takeRecords().length) changed()
+      if (result(changes.takeRecords())) changed()
       changes.disconnect()
       recent = undefined
     })

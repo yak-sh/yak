@@ -4,6 +4,12 @@ import { type Batch } from './interaction.ts'
 import { interactions } from './interaction-browser.ts'
 
 type Browser = Parameters<typeof interactions>[0]
+// A change to an element, one in a part that moves by itself if `moves`.
+let changed = (moves: boolean) =>
+  ({
+    type: 'childList',
+    target: { nodeType: 1, closest: () => moves ? {} : null },
+  }) as unknown as MutationRecord
 let ray = 'a63be04889f5bd31-DFW'
 let browser = (
   path: string,
@@ -15,11 +21,11 @@ let browser = (
   let now = 0
   let raf: (() => void)[] = []
   let tasks = new Map<number, () => void>()
-  let timers = 0, change = () => {}
+  let timers = 0, change = (_records: MutationRecord[]) => {}
   let observed = [] as PerformanceEntry[]
   let seen: Batch[] = []
   class Changes {
-    constructor(said: () => void) {
+    constructor(said: (records: MutationRecord[]) => void) {
       change = said
     }
     observe() {}
@@ -92,7 +98,7 @@ let browser = (
     install,
     observe: (entry: object) => observed.push(entry as PerformanceEntry),
     click,
-    change: () => change(),
+    change: (moves = false) => change([changed(moves)]),
     at: (t: number) => now = t,
     result: (input: Event) => {
       let chosen: Result | undefined
@@ -228,6 +234,22 @@ test('local paint is counted once and synthetic or unchanged inputs stay out', (
   page.frame(158)
   page.leave()
   equal(page.seen().map((p) => p.ms), [8])
+})
+
+test("a part moving by itself is no press's result, so a press on nothing is not timed by it", () => {
+  let page = browser('/space/operator', 1_000)
+  page.install()
+  page.at(10)
+  page.click()
+  page.change(true)
+  page.frame(495)
+  page.at(600)
+  page.click()
+  page.change(true)
+  page.change()
+  page.frame(620)
+  page.leave()
+  equal(page.seen().map((p) => p.ms), [20])
 })
 
 test('a press leaving this tab or site is never timed, even after a change', () => {

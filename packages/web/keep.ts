@@ -23,6 +23,7 @@ import {
   TURNS,
 } from './picture.ts'
 import { LEAVE, PAGE } from '@yaks/ui/navigate'
+import { changedAt } from '@yaks/ui/interaction'
 import type { Snapshot } from './worker.ts'
 import { absolute } from './picture-sheets.ts'
 
@@ -68,18 +69,11 @@ let UNSEEN = `script, template, [hidden], [${TURNS}][inert], ${OVERLAYS}`
 let CLOSED = `:is(${FOLDS})[open], [data-menu-trigger][aria-expanded=true]`
 
 // What a change to the page is: anything but what happens in a part nobody
-// sees or one that moves by itself, unless it shows or hides that part.
-let SHOWING = new Set(['hidden', 'inert', 'open'])
+// sees or one that moves by itself, unless it shows or hides that part. A
+// part that is becoming hidden still changes the picture, unless it was
+// already inside a part the picture leaves out.
 let STILL = `${UNSEEN}, [${MOVES}]`
-let changing = (r: MutationRecord) => {
-  let at = r.target.nodeType == 1 ? r.target as Element : r.target.parentElement
-  // A part that is becoming hidden still changes the picture, unless it
-  // was already inside a part the picture leaves out.
-  if (at && r.type == 'attributes' && SHOWING.has(r.attributeName!)) {
-    return !at.parentElement?.closest(STILL)
-  }
-  return !at?.closest(STILL)
-}
+let changing = (r: MutationRecord) => !changedAt(r)?.closest(STILL)
 
 let scroll = (pane: Element) =>
   pane.scrollTop > 0 &&

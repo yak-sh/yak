@@ -9,6 +9,7 @@ import type { H } from '@yaks/render'
 import type { Sheet } from './sheet.ts'
 import { type Props } from './el.ts'
 import { type Face, said, tip } from './relative.ts'
+import { MOVES } from './interaction.ts'
 import type { Colors, Specimen } from './theme.ts'
 export { useNow } from './clock.ts'
 
@@ -48,6 +49,8 @@ export let time = <N>(
       'data-tip': full,
       'data-relative': written || lasting ? undefined : '',
       'data-lasting': lasting ? '' : undefined,
+      // A duration counts up by itself, every second.
+      [MOVES]: lasting ? '' : undefined,
       'data-short': short && !written && !lasting ? '' : undefined,
     }, said(at, face))
     : null

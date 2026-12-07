@@ -21,6 +21,7 @@
 
 import { createElement as h } from 'react'
 import { Loading } from '@yaks/ui/parts'
+import { MOVES as MOVING } from '@yaks/ui/interaction'
 
 /** What the yak can be seen doing. */
 export type Pose =
@@ -93,7 +94,8 @@ export let MOVES: Record<
 /** The yak waiting, `size` px across, with `className`: at rest, and with
  * public/idle.js every several seconds one of his loops (`IDLE`), or while a
  * page names one in his `data-pose`, that pose. He is yaks.app's mark
- * wherever a page shows it (T-144354). */
+ * wherever a page shows it (T-144354). He moves by himself (@yaks/ui
+ * `MOVES`), so his loops neither keep the page again nor time a press. */
 export let Idle = ({ className, base = '', size = 128 }: {
   className?: string
   base?: string
@@ -108,4 +110,5 @@ export let Idle = ({ className, base = '', size = 128 }: {
     alt: '',
     'data-idle': Object.entries(IDLE).map(([loop, ms]) => `${loop}:${ms}`)
       .join(' '),
+    [MOVING]: '',
   })

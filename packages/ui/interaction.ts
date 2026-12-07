@@ -2,6 +2,28 @@
  * independently bundled page scripts through the document's event channel. */
 export let RESULT = 'yak-interaction-result'
 
+/** The attribute on a part of a page that moves by itself, an animation or a
+ * duration counting up: its motion is no input's result (@yaks/timing) and
+ * no change to keep the page again for (@yaks/web/keep). */
+export let MOVES = 'data-kept-moves'
+
+// Attributes that show or hide the part they are on.
+let SHOWING = new Set(['hidden', 'inert', 'open'])
+
+/** The element whose look a change alters: the one changed, or for a part
+ * shown or hidden, the part around it, since showing even a part that moves
+ * by itself is a change. */
+export let changedAt = (r: MutationRecord): Element | null => {
+  let at = r.target.nodeType == 1 ? r.target as Element : r.target.parentElement
+  return at && r.type == 'attributes' && SHOWING.has(r.attributeName!)
+    ? at.parentElement
+    : at
+}
+
+/** Whether a change is only a part that moves by itself (`MOVES`) moving. */
+export let moving = (r: MutationRecord): boolean =>
+  !!changedAt(r)?.closest(`[${MOVES}]`)
+
 export type Result = {
   /** Milliseconds spent waiting for a response, exclusive of drawing it. */
   drawn: (server?: number, ray?: string) => void

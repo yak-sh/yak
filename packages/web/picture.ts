@@ -48,10 +48,9 @@ export let SCROLL = 'data-kept-scroll'
 /** The page is reloading onto new code. Keep its current picture first. */
 export let RECOVER = 'yak-recover'
 
-/** The attribute on a part of a page that moves by itself, an animation: its
- * motion is no change worth keeping the page again for (@yaks/web/keep), and
- * a picture shows it as it stood when taken. */
-export let MOVES = 'data-kept-moves'
+/** The attribute on a part of a page that moves by itself (@yaks/ui
+ * `MOVES`): a picture shows it as it stood when taken. */
+export { MOVES } from '@yaks/ui/interaction'
 
 /** The attribute on each of two parts of a page that take turns, one shown
  * and the other inert behind it (Home and its signed-in view,
