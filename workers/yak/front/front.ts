@@ -31,6 +31,7 @@ import { page as documentPath } from '@yaks/platform/files'
 import {
   dataAtEdge,
   fixed,
+  loadsAsset,
   opens,
   packageAt,
   packagePath,
@@ -187,6 +188,9 @@ let browser = (req: Request, env: Host): boolean => {
 // the gateway uses for its own.
 let served = 0
 let SITE_WAIT = 60
+// A bare subresource may still need the app worker after Site passes. Give
+// Site time for a normal hit without putting a slow fill and the app in series.
+let ASSET_SITE_WAIT = 250
 // Leave most of the 1.5 s picture-open budget for the answer and its paint.
 let CONNECTIONS_GRACE = 650
 // A release file reaches the kernel's assets in tens of milliseconds, rarely
@@ -421,6 +425,7 @@ let publicReadRace = async (
   said: string[],
   waiting: (name: string) => void,
   signal: AbortSignal,
+  grace: number,
 ) => {
   let count = () => {}
   let now = env.CLOCK?.now ?? Date.now
@@ -457,7 +462,7 @@ let publicReadRace = async (
         workerWaits.page + 5_000,
       )
     },
-    SITE_WAIT,
+    grace,
     AbortSignal.any([req.signal, signal]),
     (work) => ctx.waitUntil(work),
     env.CLOCK,
@@ -691,13 +696,24 @@ let serving = async (
   let publicData = host != apex(env) && (read == 'query' || read == 'vocab') &&
     browser(req, env) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
-  let race = appLoad && publicSite(env, host) && !session(req, env) &&
-    !foreign(host, env) && splitPath(path) &&
-    !req.headers.has('Cloudflare-Workers-Version-Overrides')
+  let assetRace = appFile && !uploaded(path) && loadsAsset(req)
+  let race = !session(req, env) &&
+    !req.headers.has('Cloudflare-Workers-Version-Overrides') &&
+    (assetRace ||
+      appLoad && publicSite(env, host) && !foreign(host, env) &&
+        splitPath(path))
   let refused: number | null = null
   let fallback: Response | undefined
   if (race) {
-    let raced = await publicReadRace(req, env, ctx, said, waiting, signal)
+    let raced = await publicReadRace(
+      req,
+      env,
+      ctx,
+      said,
+      waiting,
+      signal,
+      assetRace ? ASSET_SITE_WAIT : SITE_WAIT,
+    )
     if (raced.primary) return finished(raced.response, req, env, at, cold, said)
     fallback = raced.response
   } else {try {

@@ -148,6 +148,55 @@ test('a public Site miss and the kernel compete after the cache glance', async (
   }
 })
 
+test('a slow custom-domain Site lookup does not hold up an asset redirect', async () => {
+  let time = clock()
+  let fill = Promise.withResolvers<Response>()
+  let kernel = Promise.withResolvers<Response>()
+  let f = front(() => fill.promise, () => kernel.promise)
+  f.env.CLOCK = time
+  let location = `/api/assets/${'a'.repeat(64)}/gallery/dragon.png`
+  let pending = f.go('https://their-domain.com/gallery/dragon.png', {
+    headers: { 'sec-fetch-dest': 'image' },
+  })
+  await time.advance(249)
+  assertEquals([f.asked.length, f.forwarded.length], [1, 0])
+  await time.advance(1)
+  assertEquals(f.forwarded.length, 1)
+  assertEquals(f.forwarded[0].headers.get(SITE_CHECKED), '1')
+  assertEquals(f.forwarded[0].headers.get('sec-fetch-dest'), 'image')
+  await time.advance(200)
+  kernel.resolve(new Response(null, { status: 307, headers: { location } }))
+  let answer = await pending
+  assertEquals([answer.status, answer.headers.get('location')], [307, location])
+  let late = page({ 'content-type': 'image/png' })
+  await time.advance(2000)
+  fill.resolve(late)
+  await Promise.all(f.retained)
+  assertEquals(late.bodyUsed, true)
+  assertEquals(f.errors, [])
+})
+
+test('a custom-domain image that Site holds does not start a kernel read', async () => {
+  let time = clock()
+  let f = front(() =>
+    page({
+      'content-type': 'image/png',
+      [SEEN]: JSON.stringify({
+        app: 'custom-gallery',
+        space: 'a',
+        slug: 'gallery',
+      }),
+    })
+  )
+  f.env.CLOCK = time
+  let response = await f.go('https://their-domain.com/gallery/dragon.png', {
+    headers: { 'sec-fetch-dest': 'image' },
+  })
+  assertEquals(response.status, 200)
+  await time.advance(250)
+  assertEquals([f.asked.length, f.forwarded.length], [1, 0])
+})
+
 test("the front routes the style guide's sheet directly to the kernel", async () => {
   let f = front(() => page(), () =>
     new Response('guide', {
