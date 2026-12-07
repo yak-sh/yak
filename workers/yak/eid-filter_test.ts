@@ -65,15 +65,8 @@ test('a store makes a filter of an older form again', async () => {
 // A reach asks a store whose filter it cannot read, or that names none.
 test('a filter the reach cannot read is no filter', async () => {
   let key = 'f'.repeat(64), bytes = eidFilter(['a'])
-  let bucket = {
-    get: (k: string) =>
-      Promise.resolve(
-        k == `eids/${key}`
-          ? { arrayBuffer: () => Promise.resolve(bytes.buffer) }
-          : null,
-      ),
-  } as Parameters<typeof holding>[0]
-  let held = async (filter?: string) => (await holding(bucket, filter))?.('a')
+  let bytesOf = (f: string) => Promise.resolve(f == key ? bytes : null)
+  let held = async (filter?: string) => (await holding(bytesOf, filter))?.('a')
   assertEquals(await held(key), true)
   assertEquals(await held(), undefined)
   assertEquals(await held('0'.repeat(64)), undefined)

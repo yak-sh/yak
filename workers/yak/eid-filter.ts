@@ -16,11 +16,13 @@
 import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
 import { minted, sha256 } from '@yaks/graph'
 import { aliasEid, namedEid } from '@yaks/alias'
-import type { Bucket } from '@yaks/blob'
+import { storedBytes } from '@yaks/workerd/cache'
 import type { Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { storeOf } from './door.ts'
 import { answered, KERNEL } from './meta.ts'
+import { background, failing } from './defects.ts'
+import type { Env } from './env.ts'
 
 /** Where a filter's bytes are kept in the bucket, by their digest. */
 export let filterKey = (digest: string) => `eids/${digest}`
@@ -135,6 +137,36 @@ export let namedFilters = (ns: Namespace, apps: string[]) =>
     )
     : Promise.resolve(new Map<string, string>())
 
+/** A filter's bytes by its digest, or null where they cannot be read: from
+ * the colo's cache of immutable bytes, which every isolate there shares
+ * (env.ts `FILE_CACHE`), and from the bucket where it holds none. A cold
+ * isolate reads a filter for every store in its caller's reach before it asks
+ * any, and from the bucket that was a second or two. */
+export let filterBytes = (
+  env: Pick<Env, 'BLOBS' | 'FILE_CACHE' | 'CLOCK'>,
+): ((filter: string) => Promise<Uint8Array | null>) | undefined => {
+  let bucket = env.BLOBS
+  if (!bucket) return
+  let kept = (filter: string) =>
+    bucket.get(filterKey(filter))
+      .then(async (o) => o && new Uint8Array(await o.arrayBuffer()))
+      .catch(() => null)
+  let cache = env.FILE_CACHE
+  if (!cache) return kept
+  return (filter) =>
+    storedBytes(
+      cache,
+      `https://files.invalid/${filterKey(filter)}`,
+      () => kept(filter),
+      {
+        hold: background,
+        failed: failing('eid filter cache'),
+        clock: env.CLOCK,
+        patience: 30,
+      },
+    ).catch(() => null)
+}
+
 // The filters this isolate has read, by digest: their bytes never change.
 // Bytes, never the reading's promise, which settles only in the request that
 // made it. The oldest go once they pass `READ` bytes: a store of a hundred
@@ -152,15 +184,13 @@ let READ = 16 << 20
  * it derives (@yaks/alias `aliasEid`, `namedEid`), each an eid the filter
  * holds where the store does. */
 export let holding = async (
-  bucket: Pick<Bucket, 'get'> | undefined,
+  bytesOf: ((filter: string) => Promise<Uint8Array | null>) | undefined,
   filter: string | undefined,
 ): Promise<((eid: string) => boolean) | undefined> => {
-  if (!bucket || !filter) return
+  if (!bytesOf || !filter) return
   let f = read.get(filter)
   if (!f) {
-    let got = await bucket.get(filterKey(filter))
-      .then(async (o) => o && new Uint8Array(await o.arrayBuffer()))
-      .catch(() => null)
+    let got = await bytesOf(filter).catch(() => null)
     if (!got) return
     // Another read of it may have kept it while this one waited.
     if (!read.has(filter)) {

@@ -60,7 +60,7 @@ import { answered } from './meta.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { trashSearch } from './trash-wire.ts'
-import { holding, namedFilters } from './eid-filter.ts'
+import { filterBytes, holding, namedFilters } from './eid-filter.ts'
 
 export type { Ask }
 
@@ -244,7 +244,7 @@ let memberOf = (
   vocab: () => vocabAt(env, r.space, r.app, r.headers),
   holds: async () =>
     filters && filtered(r)
-      ? holding(env.BLOBS, (await filters()).get(r.app.eid))
+      ? holding(filterBytes(env), (await filters()).get(r.app.eid))
       : undefined,
   read: async (line, { said, live = false } = {}) => {
     let asked = bareLine(line)
