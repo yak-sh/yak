@@ -94,6 +94,7 @@ import {
 import { warmApp, warmApps } from './app-warm.ts'
 import { reached } from './lib/hops.ts'
 import { background, caught } from './defects.ts'
+import { codeAhead } from './referral.ts'
 import { within } from '@yaks/fp'
 import { waitingCounts } from '@yaks/platform/update-waiting'
 import { waitingRows } from './updates.ts'
@@ -801,6 +802,11 @@ let foresee = (
 ) => {
   let seats = dir.seated(person)
   let sided = view == 'matches' || view == 'operator' && chat
+  // The invite's code, minted while the person is anywhere on the dashboard,
+  // so Invite only reads it.
+  background(
+    codeAhead(dir, person).catch((e) => caught(e, { request: 'invite code' })),
+  )
   void Promise.allSettled([
     dir.nameAt(person),
     seats,

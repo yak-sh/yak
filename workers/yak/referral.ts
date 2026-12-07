@@ -14,6 +14,7 @@
 // for all of them: the most recent link followed is the one credited.
 import { identityEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
+import { token } from '@yaks/graph/sha256'
 import { caught } from './defects.ts'
 import type { Directory } from './directory.ts'
 import type { Env } from './env.ts'
@@ -84,6 +85,8 @@ let TRIES = 3
  * The person's code, minted the first time they ask for it and theirs after
  * that. Two codes are never one: the directory holds `referral_code.code`
  * unique, so a code somebody already holds is refused and another is tried.
+ * Two pages of theirs minting at once keep the first one written: the other
+ * finds it in place of none, and answers it.
  */
 export let codeOf = async (
   dir: Pick<Directory, 'referralCode' | 'stamp'>,
@@ -96,13 +99,32 @@ export let codeOf = async (
     let code = mint()
     try {
       await dir.stamp({
-        entities: [{ entity: { eid: person }, referral_code: { code } }],
+        entities: [{
+          entity: { eid: person },
+          referral_code: { code },
+          $was: { referral_code: { code: token(null) } },
+        }],
       })
       return code
     } catch (e) {
+      if (e instanceof Stale && typeof e.current == 'string') return e.current
       if (n == TRIES) throw e
     }
   }
+}
+
+/**
+ * Mints the person's code ahead of their invite, off the path of whichever
+ * dashboard page they open first (manage.ts `foresee`): opening Invite then
+ * reads the code with the rest of the page, rather than writing it in a
+ * second trip to the directory. Nobody without a row is given one.
+ */
+export let codeAhead = async (
+  dir: Pick<Directory, 'referralCode' | 'stamp' | 'hasPerson'>,
+  person: string,
+) => {
+  if (await dir.referralCode(person) || !await dir.hasPerson(person)) return
+  await codeOf(dir, person)
 }
 
 /**

@@ -21,6 +21,17 @@ let again = await k.at('yaks.app', invite, {
   headers: { cookie: them.cookie, [NAVIGATE]: '1' },
 })
 let side = await open(managePath('profile'))
+// Someone else, on Billing before their first Invite: the code minted while
+// they were there, Invite only reads it.
+let other = await signIn(k)
+let theirs = (path: string) =>
+  k.at('yaks.app', path, { headers: { cookie: other.cookie } })
+let billing = await theirs(managePath('billing'))
+await theirs(new URL(billing.headers.get('location')!).pathname)
+await k.settled()
+let first = await k.at('yaks.app', invite, {
+  headers: { cookie: other.cookie, [NAVIGATE]: '1' },
+})
 let codeOf = (d: Document) =>
   codeIn(d.querySelector('.Invite_Words')?.textContent ?? '')
 let code = codeOf(page)
@@ -39,4 +50,15 @@ test("the dashboard links a person's invite, which carries their own code on eve
 test('opening an existing invite reads its referrals with the account shell', () => {
   equal(again.status, 200)
   equal(/\bhops;dur=(\d+)/.exec(again.headers.get('server-timing')!)?.[1], '1')
+})
+
+test("a person's first invite reads the code minted while they were elsewhere on the dashboard", async () => {
+  equal(first.status, 200)
+  equal(/\bhops;dur=(\d+)/.exec(first.headers.get('server-timing')!)?.[1], '1')
+  ok(
+    codeIn(
+      parseHTML(await first.text()).document.querySelector('.Invite_Words')
+        ?.textContent ?? '',
+    ),
+  )
 })

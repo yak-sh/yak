@@ -3,7 +3,7 @@
 import { equal, test } from '@yaks/testing'
 import { rows } from './directory-rows-probe.ts'
 import type { Env, Vars } from './env.ts'
-import { codeIn, codeOf, invitation } from './referral.ts'
+import { codeAhead, codeIn, codeOf, invitation, LENGTH } from './referral.ts'
 
 let { dir } = rows()
 let person = async (name: string) => {
@@ -31,6 +31,15 @@ let code = codeIn(first.said)!
 let ana = await person('Ana')
 let tries = [code, 'xxxxx']
 let taken = await codeOf(dir, ana, () => tries.shift()!)
+let bo = await person('Bo')
+let raced = await Promise.all([
+  codeOf(dir, bo, () => 'aaaaa'),
+  codeOf(dir, bo, () => 'bbbbb'),
+])
+let cy = await person('Cy')
+await codeAhead(dir, cy)
+let nobody = crypto.randomUUID()
+await codeAhead(dir, nobody)
 let mailOnly = await invitation({} as Env, dir, jeff)
 let signupOff = await invitation(
   { ...texting, TEXT_SIGNUP: undefined },
@@ -46,6 +55,17 @@ test("a person's invite carries their own code, the same every time, and the cod
 
 test('a code somebody holds is never minted for another person', () => {
   equal(taken, 'xxxxx')
+})
+
+test("two pages minting a person's code at once both answer the one kept", async () => {
+  equal(raced[1], raced[0])
+  equal(await dir.referralCode(bo), raced[0])
+})
+
+test('a code is minted ahead for a person, and for nobody without a row', async () => {
+  equal((await dir.referralCode(cy))?.length, LENGTH)
+  equal(await dir.referralCode(nobody), null)
+  equal(await dir.hasPerson(nobody), false)
 })
 
 test('the invite opens a text to the number, or a letter to the sign-up address, holding the words', () => {

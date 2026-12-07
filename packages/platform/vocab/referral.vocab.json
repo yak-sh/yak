@@ -5,7 +5,7 @@
   "$defs": {
     "referral_code": {
       "$id": "urn:uuid:8b05a3bc-c47d-43cf-a2ae-762491614981",
-      "description": "The code a person's invite to yaks.app carries: whoever signs up sending it was invited by them. Minted the first time their invite page opens; unique, so a code names one person.",
+      "description": "The code a person's invite to yaks.app carries: whoever signs up sending it was invited by them. Minted the first time they open a dashboard page; unique, so a code names one person.",
       "component": true,
       "type": "object",
       "unique": [
