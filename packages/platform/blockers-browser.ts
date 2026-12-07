@@ -116,7 +116,12 @@ export let bindBlockers = (
     return step?.dataset.blocker ?? true
   }
   let toggled = () => {
+    let was = open
     open = shown()
+    // The card opened by hand opens on the next step that can be done.
+    let step = open === true && was === undefined &&
+      next([...last.values()])?.request
+    if (step) doc.getElementById(stepId(step))?.setAttribute('open', '')
     if (!win) return
     let to = new URL(win.location.href)
     to.searchParams.delete(OPEN)

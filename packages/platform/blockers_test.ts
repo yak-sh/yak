@@ -479,3 +479,10 @@ test('an app called what the space is goes unnamed in what a step holds up', () 
     ],
   )
 })
+
+test('the card opened by hand opens on the next step that can be done', () => {
+  let p = page('https://yaks.app/grove')
+  p.set(four)
+  toggle(p.slot.querySelector('.Setup')!, true)
+  equal(opened(p), 'b')
+})
