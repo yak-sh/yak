@@ -4,14 +4,19 @@ export type Stage = {
   contents: Promise<string>
 }
 
-/** Send the opening markup while the rest is being drawn. A cancelled
- * navigation leaves no writer waiting on the browser. */
+/** A page whose opening markup is sent while the rest is being drawn. A
+ * streamed one says `no-transform`: an edge that compresses it holds what it
+ * has until the stream ends (Cloudflare's brotli kept a sign-in card's code
+ * box back until its letter had gone, T-3196), so nothing would show before
+ * the last of it. A cancelled navigation leaves no writer waiting on the
+ * browser. */
 export let staged = (
   open: string,
   close: string,
   later?: Stage,
-): string | ReadableStream<Uint8Array> => {
-  if (!later) return open + close
+  init: ResponseInit = {},
+): Response => {
+  if (!later) return new Response(open + close, init)
   if (later.marker) {
     let at = open.indexOf(later.marker)
     if (at >= 0) {
@@ -21,7 +26,13 @@ export let staged = (
   }
   let bytes = new TextEncoder()
   let end = later.contents.then((html) => html + close, () => close)
-  return new ReadableStream<Uint8Array>({
+  let headers = new Headers(init.headers)
+  let cache = headers.get('cache-control')
+  headers.set(
+    'cache-control',
+    cache ? `${cache}, no-transform` : 'no-transform',
+  )
+  let body = new ReadableStream<Uint8Array>({
     async start(body) {
       body.enqueue(bytes.encode(open))
       let last = await end
@@ -33,4 +44,5 @@ export let staged = (
       }
     },
   })
+  return new Response(body, { ...init, headers })
 }

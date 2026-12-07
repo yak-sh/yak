@@ -955,7 +955,7 @@ test('asking for a code waits on no store, and its letter still comes', async ()
 // said at the card's own end, once known (M-16612), and reported: the
 // directory's pool, which sent it, reports the failure (@yaks/mail
 // `sending`), and the card says we were told. Nothing above it waits: the
-// card's code box comes before its letter has gone.
+// card's code box comes before its letter has gone, and no edge may hold it.
 test('a letter that never leaves is said on its own card, and reported', async () => {
   let k = await kernel()
   let email = `${unique('unsent')}@refused.invalid`
@@ -967,8 +967,14 @@ test('a letter that never leaves is said on its own card, and reported', async (
   for (let part; !(part = await page.read()).done;) rest += part.value
   let never = /never left: .*the destination address is not allowed.*told/
   equal(
-    [/name="code"/.test(first), never.test(first), never.test(rest)],
-    [true, false, true],
+    [
+      /name="code"/.test(first),
+      never.test(first),
+      never.test(rest),
+      // Nor does an edge that compresses it hold the code box back.
+      /no-transform/.test(card.headers.get('cache-control')!),
+    ],
+    [true, false, true, true],
   )
   let fine = await form(k, '/login', { email: `${unique('sent')}@yaks.app` })
   ok(!/never left/.test(await fine.text()), 'a letter that left says nothing')

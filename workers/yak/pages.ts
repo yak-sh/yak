@@ -382,10 +382,7 @@ ${
     ...headers,
   })
   responseHeaders.append('link', styleHint(file('pages.css')))
-  return new Response(staged(open, close, later), {
-    status,
-    headers: responseHeaders,
-  })
+  return staged(open, close, later, { status, headers: responseHeaders })
 }
 
 /** What a page says about itself: its title, the line under it where it
