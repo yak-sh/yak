@@ -31,12 +31,20 @@ await store.g.apply([{
 }])
 
 let requests: Request[] = []
+// The Builder fails its next call as a deploy resets it under one.
+let resets = 0
 let { env } = platform('operator-skills', {
   BUILDER: {
     idFromName: (name) => name,
     get: () => ({
       fetch: async (request: Request) => {
         requests.push(request)
+        if (resets && resets--) {
+          throw Object.assign(
+            new Error('Durable Object reset because its code was updated.'),
+            { retryable: true, remote: true },
+          )
+        }
         return Response.json({ files: await kept(store.g) })
       },
     }),
@@ -121,4 +129,11 @@ test('someone who writes in no space is asked of no Operator', async () => {
   let none = await spaceSkills({ ...ctx, person: crypto.randomUUID() })
   equal(none.files.size, 0)
   equal(requests.length, before)
+})
+
+test("a reset under the Operator's listing is sent again, not left out", async () => {
+  resets = 1
+  let { uris } = await served()
+  equal(uris, ['skill://skills/spaces/skills-home/pitch-copy/SKILL.md'])
+  equal(resets, 0)
 })

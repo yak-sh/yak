@@ -54,16 +54,18 @@ export let measuredOf = async (
   space: Space,
   skill: SkillOffer,
 ): Promise<Measured[]> => {
-  let answer = await builderOf(env, space.eid)(() =>
-    new Request('https://builder' + RESULTS, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-yak-kernel': '1',
-        [SPACE]: space.eid,
-      },
-      body: JSON.stringify({ skill: skill.eid }),
-    })
+  let answer = await builderOf(env, space.eid)(
+    () =>
+      new Request('https://builder' + RESULTS, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-yak-kernel': '1',
+          [SPACE]: space.eid,
+        },
+        body: JSON.stringify({ skill: skill.eid }),
+      }),
+    { replayable: true },
   )
   if (!answer.ok) throw new Error(`${RESULTS} answered ${answer.status}`)
   return await answer.json() as Measured[]

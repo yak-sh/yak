@@ -29,6 +29,10 @@ export let KEEP = '/operator/skill/keep'
  * ({@link results}), the kernel's to ask for its public page. */
 export let RESULTS = '/skill/results'
 
+/** The routes that only read: a call one of them sends is sent again when a
+ * reset cuts it off (door.ts `fetchOf`), whatever object met the reset. */
+let READS: ReadonlySet<string> = new Set([SKILLS, SKILL, RESULTS])
+
 // A skill's name as the Agent Skills format takes it, as @yaks/mcp checks
 // it: one row that is not is left out of the listing rather than refusing
 // all of them.
@@ -61,21 +65,13 @@ export let spaceSkills = async (ctx: Ctx): Promise<SkillFiles> => {
     .filter((s) => writes(s.role) && !s.space.trashed)
   let each = await Promise.all(seats.map(async ({ space, role }) => {
     try {
-      let answer = await builderOf(ctx.env, space.eid)(() =>
-        new Request('https://builder' + SKILLS, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            [SPACE]: space.eid,
-            ...vouched(asCaller(ctx, role)),
-          },
-          body: '{}',
-        })
+      let { files } = await askSkills<{ files: Record<string, string> }>(
+        ctx,
+        space,
+        role,
+        SKILLS,
+        {},
       )
-      if (!answer.ok) {
-        throw new Error(`${SKILLS} answered ${answer.status}`)
-      }
-      let { files } = await answer.json() as { files: Record<string, string> }
       return Object.entries(files).map(([path, text]) =>
         [`.claude/skills/${space.slug}/${path}`, encoder.encode(text)] as const
       )
@@ -179,18 +175,23 @@ export let askSkills = async <T>(
   path: string,
   body: Record<string, unknown>,
 ): Promise<T> => {
-  let answer = await builderOf(ctx.env, space.eid)(() =>
-    new Request('https://builder' + path, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        [SPACE]: space.eid,
-        ...vouched(asCaller(ctx, role)),
-      },
-      body: JSON.stringify(body),
-    })
+  let answer = await builderOf(ctx.env, space.eid)(
+    () =>
+      new Request('https://builder' + path, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          [SPACE]: space.eid,
+          ...vouched(asCaller(ctx, role)),
+        },
+        body: JSON.stringify(body),
+      }),
+    READS.has(path) ? { replayable: true } : undefined,
   )
-  let said = await answer.json() as T & { code?: string; message?: string }
+  let said = await answer.json().catch(() => ({})) as T & {
+    code?: string
+    message?: string
+  }
   if (!answer.ok) {
     if (said.code && said.message) throw refuse(said.code, said.message)
     throw new Error(`${path} answered ${answer.status}`)
