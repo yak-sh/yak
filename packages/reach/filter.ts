@@ -7,8 +7,9 @@
 // start it did not need.
 //
 // The bytes are the filter's whole description, so any reader tests an eid
-// against them alone: the first byte is how many bits each eid sets, and the
-// rest are the bits.
+// against them alone: the first byte is how many bits each eid sets, its high
+// bit set where the hashes are mixed (`MIXED`), and the rest are the bits. A
+// filter made before the hashes were mixed is read as it was made.
 
 // How many bits each eid sets, and how many bits there are per eid: about
 // one false positive in thirty thousand. A read tests about three eids for
@@ -18,12 +19,22 @@
 let K = 15
 let BITS = 21.6
 
+// The fewest bytes a filter has: a filter of a few eids is otherwise a few
+// bits, and its bits are taken modulo its size.
+let LEAST = 64
+
+// The first byte's high bit: the hashes were mixed.
+let MIXED = 0x80
+
 /** How filters are made now. A store whose filter was made another way makes
  * it again. */
-export let FORM = 2
+export let FORM = 3
 
 // The two 32-bit hashes an eid's bits are drawn from (FNV-1a, from two
-// starting points), combined as h1 + i·h2 for the i-th bit.
+// starting points). A filter made before they were mixed took its i-th bit
+// at h1 + i·h2; two eids whose progressions nearly meet then share most of
+// their bits, one absent eid in a few thousand at a few hundred eids. Mixed,
+// each bit is its own hash of both (MurmurHash3's finalizer).
 let fnv = (s: string, h: number): number => {
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i)
@@ -32,9 +43,22 @@ let fnv = (s: string, h: number): number => {
   return h >>> 0
 }
 
-let bitsOf = (eid: string, k: number, m: number): number[] => {
-  let a = fnv(eid, 2166136261), b = fnv(eid, 3735928559) | 1
-  return Array.from({ length: k }, (_, i) => ((a + i * b) >>> 0) % m)
+let mix = (h: number): number => {
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return (h ^ (h >>> 16)) >>> 0
+}
+
+let bitsOf = (eid: string, head: number, m: number): number[] => {
+  let a = fnv(eid, 2166136261), b = fnv(eid, 3735928559)
+  if (!(head & MIXED)) {
+    b |= 1
+    return Array.from({ length: head }, (_, i) => ((a + i * b) >>> 0) % m)
+  }
+  return Array.from(
+    { length: head & ~MIXED },
+    (_, i) => mix((a ^ mix((b + i) >>> 0)) >>> 0) % m,
+  )
 }
 
 /**
@@ -50,12 +74,12 @@ let bitsOf = (eid: string, k: number, m: number): number[] => {
  */
 export let eidFilter = (eids: Iterable<string>): Uint8Array => {
   let all = [...new Set(eids)]
-  let bytes = Math.max(8, Math.ceil(all.length * BITS / 8))
+  let bytes = Math.max(LEAST, Math.ceil(all.length * BITS / 8))
   let f = new Uint8Array(1 + bytes)
-  f[0] = K
+  f[0] = K | MIXED
   let m = bytes * 8
   for (let eid of all) {
-    for (let bit of bitsOf(eid, K, m)) f[1 + (bit >> 3)] |= 1 << (bit & 7)
+    for (let bit of bitsOf(eid, f[0], m)) f[1 + (bit >> 3)] |= 1 << (bit & 7)
   }
   return f
 }

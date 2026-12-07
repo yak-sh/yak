@@ -5967,7 +5967,7 @@ export class Store extends Durable {
         this.#eids.moved().catch(async (error) => {
           defect(error, { request: 'eid filter moved', store: this.#name() })
           if (!tries) return null
-          await new Promise((r) => setTimeout(r, 1000))
+          await sleep(1000, undefined, clockOf(this.#time))
           return told(tries - 1)
         })
       let current = await told(0)
