@@ -423,6 +423,8 @@ export type Break = {
   file?: string
   /** the browser that sent it, its user agent ({@link received}) */
   agent?: string
+  /** who opened the page, as its address names them (`utm_source`) */
+  source?: string
   /** what its sender says of itself, which its door decides whether to keep:
    * a native shell's variant and the update it runs */
   tags?: Record<string, string>
@@ -454,6 +456,10 @@ let pathOf = (url: unknown) => {
     return String(url ?? '')
   }
 }
+
+let sourceOf = (url: unknown) =>
+  URL.parse(String(url))?.searchParams.get('utm_source')?.slice(0, 200) ||
+  undefined
 
 let crumbs = (sent: unknown): Crumb[] | undefined => {
   if (!Array.isArray(sent)) return undefined
@@ -619,7 +625,8 @@ export let broken = (
     if (!message) return []
     // The page it broke on, which the reporter names apart from `url`, the
     // script or file at fault; an older reporter's `url` is the best left.
-    let at = pathOf(b.page ?? r.url ?? b.url ?? b.documentURL)
+    let page = b.page ?? r.url ?? b.url ?? b.documentURL
+    let at = pathOf(page), came = sourceOf(page)
     let source = b.sourceFile ?? b.url
     let breadcrumbs = crumbs(b.breadcrumbs)
     let tags = tagged(b.tags)
@@ -646,6 +653,7 @@ export let broken = (
         : {},
       ...breadcrumbs ? { breadcrumbs } : {},
       ...tags ? { tags } : {},
+      ...came ? { source: came } : {},
       ...b.page != null && typeof b.url == 'string' && b.url
         ? { file: b.url }
         : {},
@@ -714,6 +722,9 @@ export let flood = (rate: number): (key: string) => boolean => {
 // hands a Worker, so the list is Cloudflare's to keep, never a list of user
 // agents here to rot. A request that says nothing (any other runtime, or a
 // bot Cloudflare could not verify) reads as a person: the safe direction.
+// Cloudflare verifies its own rented browser too, the one an agent drives to
+// check a page, so a page whose address names its door's `check` as its
+// source is watched, whoever renders it.
 let unwatched = (request: Request): boolean =>
   !!(request as { cf?: { verifiedBotCategory?: string } }).cf
     ?.verifiedBotCategory
@@ -730,6 +741,9 @@ export type Filing = {
   /** the release being served, for a break whose page named none: an older
    * reporter's, or the browser's own Reporting API's */
   serving?: () => number | null | undefined | Promise<number | null | undefined>
+  /** the source (`utm_source`) an agent's check names in a page's address:
+   * its breaks are filed even from a verified bot's render */
+  check?: string
 }
 
 let no = (status: number, error: string, message: string) =>
@@ -740,9 +754,10 @@ let no = (status: number, error: string, message: string) =>
  * whoever was looking at the page, and asking a stranger to sign in first
  * would lose exactly the breaks nobody sees. What a verified bot's render
  * sends is dropped before the flood ceiling, so a bot never spends the
- * reports a person's page may need; past the ceiling the door says stop; a
- * no somebody meant is no break ({@link broken}); and each break is filed
- * with the release its page ran, else the one serving.
+ * reports a person's page may need, save a page an agent opened to check it
+ * (`check`); past the ceiling the door says stop; a no somebody meant is no
+ * break ({@link broken}); and each break is filed with the release its page
+ * ran, else the one serving.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -765,14 +780,13 @@ export let door =
     if (request.method != 'POST') {
       return no(405, 'method_not_allowed', 'a report is posted')
     }
-    if (unwatched(request)) {
-      await request.body?.cancel()
-      return new Response(null, { status: 204 })
-    }
+    let bot = unwatched(request), { check } = filing
+    let breaks = (await received(request, filing.refusal))
+      .filter((b) => !bot || !!check && b.source == check)
+    if (!breaks.length) return new Response(null, { status: 204 })
     if (filing.flooding?.()) {
       return no(429, 'too_many_reports', 'too many breaks reported this minute')
     }
-    let breaks = await received(request, filing.refusal)
     let version = breaks.some((b) => b.version == null)
       ? await filing.serving?.() ?? null
       : null

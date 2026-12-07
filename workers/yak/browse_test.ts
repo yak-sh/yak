@@ -194,7 +194,7 @@ test('a test account opens a page of ours signed in as itself, on a phone unless
   equal((await r.json()).image, 'png')
   let visit = visits.at(-1)!
   let token = cookieValue(checks.cookie) ?? undefined
-  equal(visit.url, `https://${k.host}/manage`)
+  equal(visit.url, `https://${k.host}/manage?utm_source=agent-check`)
   equal(visit.view, { width: 390, height: 844, wait: 1000, touch: true })
   equal(
     visit.cookies!.map((c) => [c.name, c.value, c.domain ?? c.url]),
@@ -206,6 +206,19 @@ test('a test account opens a page of ours signed in as itself, on a phone unless
   equal(did.slice(-2), ['find textarea', 'tap textarea'])
   // A check looks at the page; axe-core's audit is app_preview's.
   equal(visit.audit, false)
+})
+
+test("every page a visit opens names the fleet's checks as its source, unless it names its own", async () => {
+  let opened = async (url: string, open: string) => {
+    await browse({ url, steps: [{ open }] }, { cookie: checks.cookie })
+    let visit = visits.at(-1)!
+    return [visit.url, (visit.steps![0] as { open: string }).open]
+  }
+  let at = `https://${k.host}`
+  equal(await opened(`${at}/manage?utm_source=meta`, '/pricing?tab=2'), [
+    `${at}/manage?utm_source=meta`,
+    `${at}/pricing?tab=2&utm_source=agent-check`,
+  ])
 })
 
 test('a test account opens a page as a stranger, holding no cookie', async () => {

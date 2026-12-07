@@ -267,7 +267,10 @@ admin as an anonymous visitor:
   `yak_came` cookie. Its newcomer is then a test too. A stranger's press of
   "Make your own copy" counts apart the same way: open
   `/apps/<name>?utm_source=agent-check` before pressing, or post to
-  `/install?name=<name>&utm_source=agent-check`.
+  `/install?name=<name>&utm_source=agent-check`. `yak admin browse` tags
+  every page of ours it opens so, unless its address names a source of its
+  own, and what such a page reports breaking is filed (`app_errors` for an
+  app's page) though Cloudflare verifies its browser as a bot.
 
 ## A live page in a browser
 

@@ -2,7 +2,9 @@
 // in as whoever asks, and the steps a person would take on it: the door an
 // agent checking yaks.app live drives a browser through, since the box it runs
 // on has none (T-1637). It answers what the browser visit renders: the
-// screenshots, the page's text, console, errors and status.
+// screenshots, the page's text, console, errors and status. Each page it
+// opens is tagged as an agent's check (@yaks/platform/bots `checking`), so
+// what the page reports breaking is filed like a person's.
 //
 // Test accounts browse with their session cookie, or with none, to see a page
 // as a stranger does. A visit may bring the page's document as a checkout
@@ -19,7 +21,11 @@
 // origin held by the browser for that visit.
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { apex } from '@yaks/platform/host'
-import { ADMIN as ADMIN_BOT, isFleetAddress } from '@yaks/platform/bots'
+import {
+  ADMIN as ADMIN_BOT,
+  checking,
+  isFleetAddress,
+} from '@yaks/platform/bots'
 import {
   ADMIN,
   ADMIN_BROWSE,
@@ -321,15 +327,24 @@ let prepared = async (
   if (!token && !adminPage(url, env)) {
     return json(403, 'admin_page', `choose an ${ADMIN} page on ${apex(env)}`)
   }
+  // Every page of ours the visit opens names the fleet's checks as its
+  // source, so its page's report door files what it says broke, though
+  // Cloudflare verified the browser as a bot, and the funnel counts it apart
+  // from a person's (@yaks/platform/bots `CHECK`). A mockup is no page of
+  // ours, and is opened as named.
+  let mark = (href: string) =>
+    mockup == null ? checking(new URL(href, url).href) : href
   let visit = {
-    url,
+    url: mark(url),
     view: { ...PHONE, ...asked.view },
     cookies: mockup != null || asked.signedOut === true
       ? []
       : token
       ? held(token, env)
       : [await adminCookie(env, person)],
-    steps,
+    steps: steps.map((step) =>
+      'open' in step ? { ...step, open: mark(step.open) } : step
+    ),
     allow: Array.isArray(asked.allow)
       ? asked.allow.filter((p) => typeof p == 'string')
       : [],

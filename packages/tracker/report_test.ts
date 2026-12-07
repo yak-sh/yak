@@ -313,3 +313,23 @@ test("a report door files a person's breaks under the release their page ran, an
   equal(await post({ message: 'looped' }), 429)
   equal(filed, [['ran', 0], ['old tab', 9]])
 })
+
+test("a report door files what an agent's check of a page sends, though a verified bot rendered it", async () => {
+  let filed: string[] = []
+  let report = (check?: string) =>
+    door({ file: (b) => void filed.push(b.message), check })
+  let post = (page: string, check?: string) =>
+    report(check)(Object.assign(
+      new Request('https://box.test/api/report', {
+        method: 'POST',
+        body: JSON.stringify({ message: page, page }),
+      }),
+      { cf: { verifiedBotCategory: 'Signed Agent' } },
+    ))
+  let page = (source: string) => `https://box.test/vale/?utm_source=${source}`
+  await post(page('agent-check'), 'agent-check')
+  await post(page('agent-check'))
+  await post(page('meta'), 'agent-check')
+  await post('https://box.test/vale/', 'agent-check')
+  equal(filed, [page('agent-check')])
+})

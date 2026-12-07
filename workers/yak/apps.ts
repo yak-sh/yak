@@ -62,6 +62,7 @@ import { installFile, isInstallPath } from '@yaks/platform/install-icons'
 import { installOut, installVersion } from './installed-icons.ts'
 import { splashAsked, splashPrefix } from '@yaks/platform/splash'
 import { monogram } from '@yaks/platform/monogram'
+import { CHECK } from '@yaks/platform/bots'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
@@ -2076,11 +2077,13 @@ export let storeApi = async (
   // break, whoever answered it: the platform's own doors, or the app's worker
   // relaying an outside service's refusal (unseen.ts `refusal` is the one
   // rule). A break whose page named no version ran the one serving, read past
-  // the directory's cache.
+  // the directory's cache. An agent's check is heard though Cloudflare
+  // verified the browser it drove (@yaks/platform/bots `CHECK`).
   if (path == '/report') {
     let reportKey = req.headers.get(IDEMPOTENCY) || undefined
     return reportDoor({
       refusal,
+      check: CHECK,
       flooding: () => flooding(space, app),
       serving: () => serving(env, space, app),
       file: (broke, index) =>
