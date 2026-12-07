@@ -1946,6 +1946,9 @@ let loaded = async (
                   styled: t.styled,
                   laid: t.laid,
                   ...Object.fromEntries(
+                    t.why.map(([w, n]) => [`why ${w}`, n]),
+                  ),
+                  ...Object.fromEntries(
                     t.hot.map(([f, ms]) => [`fn ${f}`, ms]),
                   ),
                   ...t.under.length ? { under: t.under.join(' > ') } : {},

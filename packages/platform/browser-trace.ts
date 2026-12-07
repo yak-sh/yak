@@ -3,7 +3,8 @@
 // split by what it spent it on. A long frame says how long style and layout
 // took and which scripts held it; a trace says the rest: the frame callbacks
 // and observers too small for a frame's script list, paint, and the garbage
-// collector.
+// collector, and why its style and layout were redone: Chrome's
+// invalidation tracking says, for each, what changed on which element.
 
 import type { Session } from './browser-visit.ts'
 
@@ -15,6 +16,7 @@ export let LONG = 30
 export let CATEGORIES = [
   'devtools.timeline',
   'disabled-by-default-devtools.timeline',
+  'disabled-by-default-devtools.timeline.invalidationTracking',
   'blink.user_timing',
   'toplevel',
   'v8.execute',
@@ -37,6 +39,14 @@ export type TraceEvent = {
       startTime?: number
       cpuProfile?: { nodes?: ProfileNode[]; samples?: number[] }
       timeDeltas?: number[]
+      /** an invalidation's element, as `DIV id='app' class='Talk_App'` */
+      nodeName?: string
+      reason?: string
+      subtree?: boolean
+      changedClass?: string
+      changedId?: string
+      changedAttribute?: string
+      changedPseudo?: string
     }
     elementCount?: number
     beginData?: { dirtyObjects?: number; elementCount?: number }
@@ -55,21 +65,60 @@ export type ProfileNode = {
 /** One long task: when it started (ms on the page's clock), how long it
  * took, its time by what it was spent on, the most first, how much its
  * style and layout redid (the elements styled and the objects laid out),
- * the functions V8's sampler most often found running in it (`hot`),
- * each as `name@file:line` and its ms, and the calls most of it ran under
- * (`under`), outermost first. */
+ * why (`why`, each kind of invalidation and how many times it came, the
+ * most first), the functions V8's sampler most often found running in it
+ * (`hot`), each as `name@file:line` and its ms, and the calls most of it
+ * ran under (`under`), outermost first. */
 export type Task = {
   at: number
   ms: number
   spent: [string, number][]
   styled: number
   laid: number
+  why: [string, number][]
   hot: [string, number][]
   under: string[]
 }
 
 /** How many functions a long task names from the sampled profile. */
 export let HOT = 5
+
+/** How many kinds of invalidation a long task names. */
+export let WHY = 6
+
+// An invalidation, in the words a line uses: what changed and on which
+// element, for a change scheduled; why a style was recalculated, and on
+// which element where it was its whole subtree; why an object was laid out
+// again, and which. An element is named by its tag, id and classes, cut
+// short.
+let node = (name = '') => name.length > 64 ? name.slice(0, 63) + '…' : name
+let invalidation = ({ name, args }: TraceEvent): string | undefined => {
+  let d = args?.data
+  if (!d) return
+  if (name == 'ScheduleStyleInvalidationTracking') {
+    let changed = d.changedClass != null
+      ? `class ${d.changedClass}`
+      : d.changedId != null
+      ? `id ${d.changedId}`
+      : d.changedAttribute != null
+      ? `attribute ${d.changedAttribute}`
+      : d.changedPseudo != null
+      ? `pseudo ${d.changedPseudo}`
+      : 'something'
+    return `changed ${changed} on ${node(d.nodeName)}`
+  }
+  if (name == 'StyleRecalcInvalidationTracking') {
+    return `restyled ${d.reason ?? ''}${
+      d.subtree ? ` subtree ${node(d.nodeName)}` : ''
+    }`
+  }
+  if (name == 'StyleInvalidatorInvalidationTracking') {
+    return `invalidated ${d.reason ?? ''}`
+  }
+  if (name == 'LayoutInvalidationTracking') {
+    return `relaid ${d.reason ?? ''} ${node(d.nodeName)}`
+  }
+}
 
 // The samples V8's profiler took on the page's process: each a time, in the
 // trace's microseconds, the function running then, and how long it stood
@@ -194,6 +243,17 @@ export let tasks = (
     Math.round(((ts - (mark?.ts ?? ts)) / 1000 + zero.ms) * 10) / 10
   let ms = (us: number) => Math.round(us / 100) / 10
   let samples = sampled(events, main.pid)
+  let invalidations = events.flatMap((e) => {
+    let said = on(e) ? invalidation(e) : undefined
+    return said ? [{ ts: e.ts, said }] : []
+  })
+  let why = (from: number, end: number) => {
+    let by = new Map<string, number>()
+    for (let { ts, said } of invalidations) {
+      if (ts >= from && ts < end) by.set(said, (by.get(said) ?? 0) + 1)
+    }
+    return [...by].sort((a, b) => b[1] - a[1]).slice(0, WHY)
+  }
   let hot = (from: number, end: number) => {
     let by = new Map<string, number>()
     for (let s of samples) {
@@ -284,6 +344,7 @@ export let tasks = (
         (e) => e.args?.elementCount ?? e.args?.beginData?.elementCount,
       ),
       laid: count('Layout', (e) => e.args?.beginData?.dirtyObjects),
+      why: why(task.ts, end),
       hot: hot(task.ts, end),
       under: under(task.ts, end),
     })

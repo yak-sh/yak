@@ -49,9 +49,53 @@ test('a long task is split by what it spent its time on', () => {
     ],
     styled: 0,
     laid: 0,
+    why: [],
     hot: [],
     under: [],
   })
+})
+
+test('a long task says why its style and layout were redone', () => {
+  let at = (name: string, ms: number, data: Record<string, unknown>) => ({
+    name,
+    ph: 'I',
+    ts: ms * 1000,
+    pid: 1,
+    tid: 1,
+    args: { data },
+  })
+  let frame = "DIV class='Shell Frame'"
+  let [task] = tasks(
+    [
+      ...thread(['RunTask', 10, 100]),
+      at('ScheduleStyleInvalidationTracking', 12, {
+        nodeName: frame,
+        changedClass: 'Talk-app',
+      }),
+      at('StyleRecalcInvalidationTracking', 13, {
+        nodeName: frame,
+        reason: 'Related style rule',
+        subtree: true,
+      }),
+      ...[14, 15].map((ms) =>
+        at('StyleInvalidatorInvalidationTracking', ms, {
+          reason: 'Invalidation set matched class',
+        })
+      ),
+      at('LayoutInvalidationTracking', 16, {
+        nodeName: "SECTION id='app'",
+        reason: 'Added to layout',
+      }),
+      at('StyleRecalcInvalidationTracking', 200, { reason: 'later' }),
+    ],
+    { name: 'yak-trace', ms: 0 },
+  )
+  assertEquals(task.why, [
+    ['invalidated Invalidation set matched class', 2],
+    [`changed class Talk-app on ${frame}`, 1],
+    [`restyled Related style rule subtree ${frame}`, 1],
+    ["relaid Added to layout SECTION id='app'", 1],
+  ])
 })
 
 test('a short task and another thread are left out', () => {
