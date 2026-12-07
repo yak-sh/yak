@@ -1162,3 +1162,24 @@ test('the front keeps one kernel hop while an app page reaches its deadline', as
   assertEquals((await result).status, 504)
   assertEquals(f.forwarded.length, 1)
 })
+
+test('a redirect the server spends past its budget is filed by its page', async () => {
+  let filed = async (ms: number, status = 303) => {
+    let time = clock(), answer = Promise.withResolvers<Response>()
+    let f = front(() => page(), () => answer.promise)
+    f.env.CLOCK = time
+    let result = f.go('https://yaks.app/login?return=x', signedIn)
+    await time.advance(ms)
+    answer.resolve(new Response(null, { status, headers: { location: '/' } }))
+    assertEquals((await result).status, status)
+    await Promise.all(f.retained)
+    return f.errors.map((rows) => {
+      let [{ error }] = rows as { error: { level: string; fault: string } }[]
+      return [error.level, error.fault]
+    })
+  }
+  assertEquals(await filed(900), [])
+  assertEquals(await filed(1500), [['warning', 'slow redirect|login']])
+  assertEquals(await filed(2500, 302), [['error', 'slow redirect|login']])
+  assertEquals(await filed(2500, 200), [])
+})

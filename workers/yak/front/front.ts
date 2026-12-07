@@ -91,6 +91,7 @@ import {
   resending,
 } from '@yaks/workerd/fetch'
 import { workerWaits } from '@yaks/platform/app-worker'
+import { pageKind } from '@yaks/platform/interaction'
 import { releaseFile } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/platform/store-wake'
 import { visitorLocation } from '@yaks/platform/visitor-location'
@@ -493,6 +494,52 @@ let report = (
   )
 }
 
+// A redirect is a decision, so its answer should leave at once: the edge's
+// own 303 for a signed-out Manage visit takes 2 ms. Its time is judged here,
+// where it is known, because the browser's open timing cannot tell a hop's
+// answer from its first connection (@yaks/platform/interaction-report
+// `requestOffset`). Past the budget it is slow, and past twice it a bug.
+export let REDIRECT_BUDGET = 1000
+let REDIRECTS = new Set([301, 302, 303, 307, 308])
+
+export let slowRedirect = (
+  req: Request,
+  res: Response,
+  ms: number,
+  env: FrontEnv,
+  ctx: Lent,
+) => {
+  if (!REDIRECTS.has(res.status) || ms <= REDIRECT_BUDGET) return
+  let page = hostOf(req, env) == apex(env)
+    ? pageKind(new URL(req.url).pathname)
+    : 'app'
+  let source = origin(
+    env.WORKER_NAME ?? 'yak-front',
+    env.CF_VERSION_METADATA?.id,
+    'front redirect',
+    req,
+  )
+  ctx.waitUntil(caught(
+    Object.assign(
+      Error(`${page} redirect took ${ms} ms (budget ${REDIRECT_BUDGET} ms)`),
+      { name: 'Slow redirect' },
+    ),
+    {
+      sink: env.ERRORS ? queue(env.ERRORS as never) : (() => {}) as Sink,
+      ...source,
+      level: ms > 2 * REDIRECT_BUDGET ? 'error' : 'warning',
+      fault: `slow redirect|${page}`,
+      tags: {
+        ...source.tags,
+        page,
+        status: res.status,
+        ms,
+        budget: REDIRECT_BUDGET,
+      },
+    },
+  ))
+}
+
 let browseBody = (
   req: Request,
   path: string,
@@ -805,7 +852,9 @@ export let serve = (
   let ms = preview ? previewWait.front : 55_000
   // Every hop to the kernel says how long this request still waits, so a
   // stall is filed there, where its waits are known, before this gives up.
-  let end = (env.CLOCK?.now ?? Date.now)() + ms
+  let now = env.CLOCK?.now ?? Date.now
+  let began = now()
+  let end = began + ms
   let timed = { ...env, KERNEL: budgeted(env.KERNEL, end, env.CLOCK) }
   return answerBy(
     (signal) =>
@@ -831,5 +880,8 @@ export let serve = (
       return preview ? previewWaiting(req) : timedOut(req)
     },
     env.CLOCK,
-  ).then((answer) => onSpace ? visitorLocation(req, answer) : answer)
+  ).then((answer) => {
+    slowRedirect(req, answer, now() - began, env, ctx)
+    return onSpace ? visitorLocation(req, answer) : answer
+  })
 }

@@ -327,9 +327,21 @@ test('a cold open whose network spent the budget delivering the page body is cou
   equal(await graded(6735.8), [5724, 7624])
 })
 
-test('a cold open with a redirect, worker, or missing request time keeps the full budget interval', async () => {
+test('a redirected cold open grades from its final request, as a direct one does', async () => {
+  let b = coldHome(7182.8, 9452, 9824.1, {
+    redirectCount: 1,
+    redirectStart: 0.2,
+    redirectEnd: 5296.8,
+  })
+  let rows = await reported(b, { page: 'login' })
+  equal(
+    incidents(rows).map(({ level, tags }) => [level, Math.round(tags.ms)]),
+    [['warning', 3076]],
+  )
+})
+
+test('a cold open with a worker or missing request time keeps the full budget interval', async () => {
   let changes = [
-    { redirectCount: 1 },
     { workerStart: 100 },
     { requestStart: 0 },
   ]
@@ -620,13 +632,7 @@ test('a picture the browser read without its worker grades from its request', as
     138_240,
     580.2,
   ]])
-  equal(await graded(928, { redirectCount: 1 }), [[
-    'error',
-    928,
-    undefined,
-    138_240,
-    580.2,
-  ]])
+  equal(await graded(928, { redirectCount: 1 }), [])
 })
 
 test("a slow open says which of the site's pages was left for it, never its address", async () => {

@@ -268,14 +268,15 @@ type Reporting = {
 // everything since navigation began. Before the request, the browser's own
 // work, none of the site's, took up to 1.2 s of a desktop picture open whose
 // picture then painted in 270 ms.
-// Redirects and service workers can do platform work before the final
-// document request, and a prerender's times start before anyone asked.
+// A redirect is graded from the final request too: its interval holds the
+// first hop's name lookup and connection, which the browser never tells apart
+// from the hop's answer, and took 5.5 s of a /manage → /login open the edge
+// redirected in 2 ms. The edge judges each redirect's own time instead
+// (workers/yak/front `slowRedirect`). A service worker can do platform work
+// before the request, and a prerender's times start before anyone asked.
 let requestOffset = (open: Open): number => {
   let nav = open.navigation
-  if (
-    open.source == 'prerender' || nav?.workerStart !== 0 ||
-    nav.redirectCount !== 0 || nav.redirectStart || nav.redirectEnd
-  ) return 0
+  if (open.source == 'prerender' || nav?.workerStart !== 0) return 0
   let { requestStart, responseStart } = nav
   let first = open.paint ?? open.usable
   return requestStart && responseStart != null && first != null &&
