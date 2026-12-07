@@ -399,26 +399,31 @@ export let index = (
   // its six open connections until one closes, so more lanes cost nothing,
   // where three made a second round of puts behind the first.
   //
-  // `eager` sends the puts beside the read rather than after it: a body is
-  // stored under its own address, so putting one already there changes
-  // nothing, and a draft's commit and tree are a few hundred bytes. Asked
-  // first, a slow store held every draft write for the read and then the
-  // puts (T-5250). Otherwise only what the read did not find is put.
+  // `eager` asks nothing first: it puts every body and writes every row. A
+  // body is stored under its own address and a row is named for it, so
+  // putting or writing one already there changes nothing, and the graph drops
+  // a row it already holds inside the write (@yaks/graph unchanged.ts). A
+  // draft's commit and tree are a few hundred bytes, and a read ahead of the
+  // write held every draft write on the one git store twice (T-5250, T-5249).
+  // Otherwise only what the read did not find is put.
   let publish = async () => {
     let batch = [...pending.values()]
-    let checks = batch.filter((p) => p.check).map((p) => p.oid)
     let saved = new Map<string, Bundle[]>()
     let save = (some: Pending[]) =>
       lanes(6)(some, async (p) => {
         saved.set(p.oid, await p.save())
       })
-    let reading = checks.length
-      ? g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
-      : Promise.resolve([])
-    let [found] = await Promise.all([reading, eager ? save(batch) : null])
-    let exists = new Set(found.map((b) => b.entity.eid))
-    let fresh = batch.filter((p) => !exists.has(p.oid))
-    if (!eager) await save(fresh)
+    let fresh = batch
+    if (eager) await save(batch)
+    else {
+      let checks = batch.filter((p) => p.check).map((p) => p.oid)
+      let found = checks.length
+        ? await g.read(line`.${GITOBJ}&.entity.eid=${checks}`)
+        : []
+      let exists = new Set(found.map((b) => b.entity.eid))
+      fresh = batch.filter((p) => !exists.has(p.oid))
+      await save(fresh)
+    }
     let written = fresh.flatMap((p) => saved.get(p.oid)!)
     if (written.length) await g.apply(written)
     for (let p of batch) {

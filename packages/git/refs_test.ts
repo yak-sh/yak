@@ -157,8 +157,20 @@ test('a commit over bytes in hand reads none back and publishes once they land',
   let { commit } = await made
   assertEquals(order, ['kept', 'apply'])
   assertEquals(bytes.reads(), 0)
-  // One graph read, the batch's own before it publishes: none for the blob.
-  assertEquals(reads, 1)
+  // No graph read: the batch writes its rows, and the graph drops any it holds.
+  assertEquals(reads, 0)
+  let rows = await g.read('.gitobj')
+  let again = await prepareCommit(
+    { objects, bytes },
+    { ...l, message: 'one\n' },
+    null,
+    {
+      held: new Map([[sha, body]]),
+      kept: Promise.resolve(),
+    },
+  )
+  assertEquals(again.commit, commit)
+  assertEquals(await g.read('.gitobj'), rows)
 
   // The same commit as one made over bytes the store already held.
   let other = fixture()
