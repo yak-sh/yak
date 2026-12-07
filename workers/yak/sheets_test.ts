@@ -11,6 +11,8 @@ import { halved } from '@yaks/ui'
 import { fresh, kernel } from './probe.ts'
 import type { Env } from './env.ts'
 import { lost } from './pages.ts'
+import { page as gallery } from './gallery.ts'
+import { WHO } from '@yaks/platform/site-nav'
 import { parseHTML } from 'linkedom'
 import { plan, reading } from '@yaks/web/assets'
 import { releaseAssetKey } from '@yaks/web/release-assets'
@@ -90,9 +92,38 @@ test('sheets: a head names one sheet, on this site, with the font preloaded', ()
       names['nunito-latin.woff2']
     }" as="font" type="font/woff2" crossorigin>`,
   )
-  assertEquals(blocking(links(env, 'pages.css', names)), [
+  assertEquals(blocking(links(env, 'pages.css', { names })), [
     `https://yaks.fyi/${names['pages.css']}`,
   ])
+})
+
+test('sheets: public pages preload CSS without making the parser wait for it', async () => {
+  let env = { APEX: 'yaks.fyi' }
+  let file = sheeted(
+    '<html><head><link rel="stylesheet" href="style.css"></head></html>',
+    env,
+    names,
+  )
+  let drawn = gallery([], env)
+  for (
+    let { html, preload } of [
+      { html: file.body, preload: file.preload },
+      { html: await drawn.text(), preload: drawn.headers.get('link') },
+    ]
+  ) {
+    let { document } = parseHTML(html)
+    let head = [...document.head.children]
+    let check = head.findIndex((el) =>
+      el.localName == 'script' && el.textContent?.includes(`fetch('${WHO}?`)
+    )
+    let sheets = blocking(html)
+    assertEquals(sheets.length, 1)
+    let sheet = head.findIndex((el) =>
+      el.localName == 'link' && el.getAttribute('rel') == 'stylesheet'
+    )
+    assert(check >= 0 && check < sheet)
+    assertEquals(preload, `<${sheets[0]}>; rel=preload; as=style`)
+  }
 })
 
 test('sheets: a mounted skin keeps content-named filters on a space or custom origin', async () => {
@@ -114,7 +145,7 @@ test('sheets: a mounted skin keeps content-named filters on a space or custom or
       ['https://recipes.example', '/_web/assets/'],
     ]
   ) {
-    let head = links({}, 'pages.css', names, mount)
+    let head = links({}, 'pages.css', { names, base: mount })
     let sheet = new URL(blocking(head)[0], origin)
     assertEquals(sheet.pathname, mount + names['pages.css'])
     let get = (at: URL) =>

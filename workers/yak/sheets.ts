@@ -123,14 +123,18 @@ let brand = (html: string, file: (name: string) => string) => {
  * works when no file of the page does, and the site's favicon, which every page
  * wears from here so none goes without it. A page that already wears the
  * reporter (`reported`) is given no second one, which would file each of
- * its breaks twice. */
+ * its breaks twice. Inline setup in `beforeSheet` runs before CSS can hold
+ * the script and stop the HTML parser. */
 export let links = (
   env: Host,
   sheet: string,
-  names = NAMES,
-  base?: string,
-  reported = false,
-  favicon = true,
+  { names = NAMES, base, reported = false, favicon = true, beforeSheet = '' }: {
+    names?: typeof NAMES
+    base?: string
+    reported?: boolean
+    favicon?: boolean
+    beforeSheet?: string
+  } = {},
 ) => {
   let at = (name: string) => asset(env, name, names, base)
   let reporter = reportTag(
@@ -151,7 +155,9 @@ export let links = (
   }${interaction(env, names, base)}${base ? '' : replay(env, names)}
 ${icon}
 <link rel="preload" href="${at(FONT)}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${at(sheet)}">`
+${beforeSheet ? beforeSheet + '\n' : ''}<link rel="stylesheet" href="${
+    at(sheet)
+  }">`
 }
 
 // The platform's scripts an app's page is woven (page-script.ts), the
@@ -184,12 +190,15 @@ export let sheeted = (html: string, env: Host, names = NAMES) => {
     .replace(
       SHEET,
       (_, name: string) =>
-        `${links(env, name, names, undefined, woven, false)}\n${
-          island(
+        links(env, name, {
+          names,
+          reported: woven,
+          favicon: false,
+          beforeSheet: island(
             asset(env, '_ready.js', names),
             woven ? asset(env, 'edit.js', names) : undefined,
-          )
-        }`,
+          ),
+        }),
     ).replace(
       '<header class="Top">',
       '<header class="AppShell_Bar Top">',

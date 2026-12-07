@@ -626,7 +626,7 @@ ${
         ),
       ),
     ),
-    { body: 'Gallery' },
+    { body: 'Gallery', preload: env },
   )
 
 // ---- the letter, and the door it points at -----------------------------

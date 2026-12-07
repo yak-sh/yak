@@ -10,12 +10,14 @@
 import { createElement as h, type ReactElement } from 'react'
 import { esc, markup } from './html.ts'
 import { apex, type Host } from '@yaks/platform/host'
-import { asset, links } from './sheets.ts'
+import { asset, links, styleHint } from './sheets.ts'
 import { island } from '@yaks/platform/site-nav'
 import { SiteHeader } from '@yaks/platform/site-header'
 import { said } from './site/copy.ts'
 import { Idle } from './mascot.ts'
 import { tags as previewTags } from './link-preview.ts'
+
+let SHEET = 'style.css'
 
 // What every drawn page wears in its head, in the shape the file pages wear it
 // (site/frame.tsx, site_test.ts): the title and the line, the canonical, the
@@ -39,12 +41,11 @@ ${
   }<link rel="canonical" href="${esc(at)}">
 ${previewTags(env, { title, description, at, image })}
 <link rel="apple-touch-icon" href="${asset(env, 'apple-touch-icon.png')}">
-${links(env, 'style.css')}
+${links(env, SHEET, { beforeSheet: island(asset(env, '_ready.js')) })}
 <script src="${asset(env, 'idle.js')}" defer></script>
 <script type="module" src="${asset(env, 'away.js')}" data-home="${
     esc(apex(env))
-  }"></script>
-${island(asset(env, '_ready.js'))}`
+  }"></script>`
 
 // The yak at the site's top and foot (mascot.ts `Idle`).
 let yak = markup(h(Idle, { className: 'Yak Yak-small' }))
@@ -77,15 +78,23 @@ export let html = (body: string, status = 200) =>
 
 /** A drawn page: its `head` and what the page adds to it, then the site's
  * header, the page's `main` (a tree, rendered here, or its markup) and the
- * footer. `body` is the body's own class, where the page has one. */
+ * footer. `body` is the body's own class. With `preload` (the host used to
+ * draw the head), the response asks for the stylesheet before parsing. */
 export let drawn = <P>(
   heads: string,
   main: ReactElement<P> | string,
-  { status = 200, body = '' } = {},
-) =>
-  html(
+  { status = 200, body = '', preload }: {
+    status?: number
+    body?: string
+    preload?: Host
+  } = {},
+) => {
+  let page = html(
     `${heads}\n</head>\n<body${body ? ` class="${body}"` : ''}>\n${top}\n${
       typeof main == 'string' ? main : markup(main)
     }\n${foot}\n</body>\n</html>`,
     status,
   )
+  if (preload) page.headers.append('link', styleHint(asset(preload, SHEET)))
+  return page
+}

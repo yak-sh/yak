@@ -187,14 +187,10 @@ ${importMap(file)}${
 <title>${preview ? esc(preview.title) : `${title} · yaks.app`}</title>
 ${previewTags(env, preview ?? { title: `${unesc(title)} · yaks.app` })}
 ${
-    links(
-      env,
-      'pages.css',
-      undefined,
-      assets,
-      false,
-      !head.includes('rel="icon"'),
-    )
+    links(env, 'pages.css', {
+      base: assets,
+      favicon: !head.includes('rel="icon"'),
+    })
   }${
     framed
       ? `
