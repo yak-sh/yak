@@ -30,6 +30,7 @@ export let ServiceLogo = (
 ) => (
   <img
     className='Home_Logo'
+    title={title}
     src={BRANDS.some((name) => name == slug)
       ? `/home-brands/${slug}.svg`
       : LOGOS + slug}
@@ -42,7 +43,7 @@ export let ServiceLogo = (
 
 export let Services = ({ short = false }: { short?: boolean }) => (
   <ul className={short ? 'Home_Services Home_Services-short' : 'Home_Services'}>
-    {SERVICES.slice(0, short ? 3 : undefined).map(([slug, name], i) => (
+    {SERVICES.slice(0, short ? 7 : undefined).map(([slug, name], i) => (
       <li
         className={short ? 'Home_Service' : 'Home_Service Home_In'}
         {...In(i)}
@@ -52,8 +53,12 @@ export let Services = ({ short = false }: { short?: boolean }) => (
           className='Home_ServicePick'
           data-service-idea={name}
         >
-          <ServiceLogo slug={slug} />
-          <span>{name}</span>
+          {short ? <ServiceLogo slug={slug} title={name} /> : (
+            <>
+              <ServiceLogo slug={slug} />
+              <span>{name}</span>
+            </>
+          )}
         </button>
       </li>
     ))}

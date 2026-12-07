@@ -241,8 +241,8 @@
       "prompt": "Make me an app that…",
       "idea": "Your idea",
       "ask": "Your app you would like",
-      "works": "Your apps can use",
-      "more": "and more",
+      "works": "Works with",
+      "more": "See integrations",
       "connections": "Browse all integrations",
       "change": {
         "chat": {
