@@ -100,7 +100,7 @@
 .Modal_Main > * {
   margin: 0;
 }
-.Modal_Main > * + * {
+.Modal_Main > :not(:first-child) {
   margin-top: var(--card-gap);
 }
 .Modal_Actions {

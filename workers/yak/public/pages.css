@@ -364,14 +364,15 @@
     opacity: 0.6;
     transition: opacity 0.2s 0.15s;
   }
-  /* The title bar holds the panel's controls in both layouts. */
+  /* The title bar holds the panel's controls in both layouts. What the
+     panel shows stands a gap apart, and what it hides takes no gap. */
   .Frame_AsideBody {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
     padding: calc(1rem + env(safe-area-inset-top, 0px))
       max(1rem, env(safe-area-inset-right, 0px))
       calc(1rem + env(safe-area-inset-bottom, 0px)) 1rem;
-  }
-  .Frame_AsideBody > :not([hidden]) ~ * {
-    margin-top: .75rem;
   }
   .Frame_AsideTools {
     flex: none;

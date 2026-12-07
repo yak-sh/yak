@@ -17,7 +17,7 @@
   min-width: 0;
   min-height: 0;
 }
-.Panes > * + * {
+.Panes > :not(:first-child) {
   border-left: 1px solid var(--border);
 }
 .Panes_Pane-nav {
@@ -48,7 +48,7 @@
     flex-direction: column;
     height: auto;
   }
-  .Panes > * + * {
+  .Panes > :not(:first-child) {
     border-left: 0;
     border-top: 1px solid var(--border);
   }
