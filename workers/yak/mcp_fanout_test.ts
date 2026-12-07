@@ -16,6 +16,7 @@ import { PLATFORM_OBJECT } from './door.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 
 let watched = async () => {
+  let directory: string[] = []
   let fetched: { store: string; path: string }[] = []
   let k = await fresh({}, (env) => {
     let real = env.STORE
@@ -23,18 +24,15 @@ let watched = async () => {
       idFromName: (name) => name,
       get: (name) => ({
         fetch: (req) => {
-          if (String(name) != PLATFORM_OBJECT) {
-            fetched.push({
-              store: String(name),
-              path: new URL(req.url).pathname,
-            })
-          }
+          let path = new URL(req.url).pathname
+          if (String(name) == PLATFORM_OBJECT) directory.push(path)
+          else fetched.push({ store: String(name), path })
           return real.get(real.idFromName(String(name))).fetch(req)
         },
       }),
     } satisfies Namespace
   })
-  return { k, fetched }
+  return { k, fetched, directory }
 }
 
 test('MCP discovery fetches zero app Stores and a named write fetches only its app', async () => {
@@ -168,6 +166,41 @@ test('a scoped Operator read and its authorship check only ask the selected Stor
         fetched.every(({ store }) => store.startsWith(`${space}/recipes.`)),
         JSON.stringify(fetched),
       )
+    }
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a scoped graph_show of a full eid uses one Store query and no directory filters', async () => {
+  let { k, fetched, directory } = await watched()
+  try {
+    let person = await signIn(k)
+    let agent = connector(k, person.cookie)
+    let space = person.name, app = 'lookup'
+    await agent.tool('app_new', { space, slug: app, title: app, kit: false })
+    await agent.tool('app_deploy', { space, app })
+    let eid = mint(), former = mint()
+    await agent.tool('graph_apply', {
+      space,
+      app,
+      bundles: [{
+        entity: { eid },
+        alias: { name: former },
+        doc: { title: 'Stored row' },
+      }],
+    })
+    await k.settled()
+    for (let id of [eid, former]) {
+      fetched.length = directory.length = 0
+      let { rows } = await agent.answer('graph_show', {
+        id: `${id},.in=${space}/${app}`,
+      })
+      equal(rows.filter((b) => b.doc).map((b) => b.entity.eid), [eid])
+      let queries = fetched.filter((r) => r.path == '/query')
+      equal(queries.length, 1, JSON.stringify(queries))
+      ok(queries[0].store.startsWith(`${space}/${app}.`))
+      equal(directory.filter((path) => path == '/eids'), [])
     }
   } finally {
     await k.stop()

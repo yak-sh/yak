@@ -42,6 +42,7 @@ import type {
 import { addressing, bareHandles, fits } from '@yaks/graph/read'
 import { aggregate } from '@yaks/graph/read'
 import { argsOf } from '@yaks/graph/call'
+import { minted } from '@yaks/graph/identity'
 import { composed as perEntity } from '@yaks/graph/bundle'
 import { detached } from '@yaks/graph/storage'
 import { Refused } from '@yaks/graph/errors'
@@ -612,19 +613,28 @@ let held = (
     // written as it reads rather than as a store would parse it. One
     // translation for every door a person's own line arrives at (@yaks/platform/page-wire).
     let at = where.length == 1 ? where[0] : undefined
-    // Resolving names is part of the read: keep it in the selected app
-    // rather than asking unrelated Stores about each eid's possible aliases.
-    let one = await byName(
-      said && at
-        ? {
-          get: (eids, comps) =>
-            composed(ctx.env, [at], eids, {
-              want: comps ? new Set(comps) : null,
-            }),
-        }
-        : self,
-      typeof q == 'string' ? lined(line) : line,
-    )
+    let asked = typeof q == 'string' ? lined(line) : line
+    // A scoped lookup of full eids alone is answered locally by the Store's
+    // query reader, which resolves aliases with its own rows. Pre-resolving
+    // here would read the directory's filters and potentially send a second
+    // Store request before the lookup. Keep pre-resolution for compound
+    // queries, which can be composed across homes of borrowed components.
+    let id = '.entity.eid='
+    let exact = asked.startsWith(id) &&
+      asked.slice(id.length).split(',').every(minted)
+    let one = said && at && at.app.store != META_STORE && exact
+      ? asked
+      : await byName(
+        said && at
+          ? {
+            get: (eids, comps) =>
+              composed(ctx.env, [at], eids, {
+                want: comps ? new Set(comps) : null,
+              }),
+          }
+          : self,
+        asked,
+      )
     if (at) ctx.activityApp?.(at.app)
     try {
       let answer = at
