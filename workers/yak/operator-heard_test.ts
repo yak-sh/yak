@@ -7,6 +7,7 @@ import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { heardIn, unvouched } from './operator-heard.ts'
 import { ledger } from './ledger.ts'
+import { readIn } from './attachment-core.ts'
 import type { Graph } from '@yaks/graph'
 
 // A member's own turn reads a letter a stranger wrote, through a tool that
@@ -111,6 +112,42 @@ test('a row read from one app is vouched for there, not across the reach', async
     false,
   )
   assertEquals(asked.map((q) => q.includes('.in=jeff/railway')), [true])
+})
+
+test('the writers check keeps every supported graph_show app scope', async () => {
+  let row = crypto.randomUUID()
+  let app = 'jeff/railway'
+  let requested: string[] = []
+  let read = (q: unknown) => {
+    requested.push(String(q))
+    return Promise.resolve([{
+      entity: { eid: row },
+      created: { at: 1, by: person },
+    }])
+  }
+  for (
+    let args of [
+      { ids: [row, `in=${app}`] },
+      { ids: [row, `.in=${app}`] },
+      { ids: `${row},.in=${app}` },
+      { id: `${row},in=${app}` },
+      { ids: [row, `in=${app}`], app: 'another' },
+      { id: row, app: 'railway', space: 'jeff' },
+    ]
+  ) {
+    let within = readIn('graph_show', args)
+    assertEquals(within, app, JSON.stringify(args))
+    assertEquals(
+      await unvouched({ read }, dir, [], person, eid, [{
+        entity: { eid: row },
+      }], within),
+      false,
+    )
+  }
+  assertEquals(requested.length, 6)
+  assertEquals(requested.every((q) => q.includes(`.in=${app}`)), true)
+  assertEquals(readIn('graph_show', { id: row }), undefined)
+  assertEquals(readIn('graph_show', { id: row, app, self: true }), undefined)
 })
 
 // Its writers are read from the store as writers, not spans: 650 rows' spans

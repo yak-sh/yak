@@ -8,6 +8,10 @@ import {
   txt,
   vocabFile,
 } from './probe.ts'
+import { mint } from '@yaks/graph'
+import { toolEid } from '@yaks/tools'
+import { operatorContext, operatorRoster } from './operator.ts'
+import { operatorMemory } from './operator-testing.ts'
 import { PLATFORM_OBJECT } from './door.ts'
 import { type Namespace } from '@yaks/durable-object/door'
 
@@ -111,6 +115,60 @@ test('MCP discovery fetches zero app Stores and a named write fetches only its a
       fetched.every(({ store }) => store.startsWith(`${space}/recipes.`)),
       JSON.stringify(fetched),
     )
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a scoped Operator read and its authorship check only ask the selected Store', async () => {
+  let { k, fetched } = await watched()
+  try {
+    let person = await signIn(k)
+    let agent = connector(k, person.cookie)
+    let space = person.name
+    for (let app of ['recipes', 'chores']) {
+      await agent.tool('app_new', { space, slug: app, title: app, kit: false })
+      await agent.tool('app_deploy', { space, app })
+    }
+    let eid = crypto.randomUUID()
+    await agent.tool('graph_apply', {
+      space,
+      app: 'recipes',
+      bundles: [{
+        entity: { eid },
+        alias: { name: 'recipe:soup' },
+        doc: { title: 'Soup' },
+      }],
+    })
+    await k.settled()
+    let scope = (await k.dir.space(space))!
+    let ctx = await operatorContext(
+      k.env,
+      { person: person.person },
+      scope,
+      () => k.dir,
+    )
+    let tools = await operatorRoster(ctx, operatorMemory(), {
+      space: scope.eid,
+    })
+    for (let id of [eid, 'recipe:soup']) {
+      fetched.length = 0
+      let answer = await tools.find((t) => t.name == 'graph_query')!.run({
+        q: `id=${id} .fields=doc`,
+        space,
+        app: 'recipes',
+      }, {
+        session: mint(),
+        call: { entity: { eid: mint() }, call: { to: toolEid('graph_query') } },
+        entries: [],
+      })
+      ok(typeof answer === 'object' && answer.text.includes(eid))
+      ok(fetched.some(({ store }) => store.startsWith(`${space}/recipes.`)))
+      ok(
+        fetched.every(({ store }) => store.startsWith(`${space}/recipes.`)),
+        JSON.stringify(fetched),
+      )
+    }
   } finally {
     await k.stop()
   }

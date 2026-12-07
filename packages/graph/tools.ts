@@ -384,6 +384,10 @@ let byId = async (
   return { rows, missing }
 }
 
+/** The read of graph_show's IDs with the clauses that narrow them. */
+export let showLine = (ids: string[], clauses: string[]): string =>
+  conjoin(`.entity.eid=${listed(ids)}`, ...clauses)
+
 // The ids read where `clauses` narrow the read (`.in=yak/platform`), as the
 // graph's own query reads them: it is the graph that knows what a clause
 // names.
@@ -393,8 +397,8 @@ let within = async (
   clauses: string[],
   args: Record<string, unknown>,
 ): Promise<Shown> => {
-  let q = conjoin(`.entity.eid=${listed(ids)}`, ...clauses)
-  let rows = (await graph.read(whole(q), on(args))).filter(held)
+  let rows = (await graph.read(whole(showLine(ids, clauses)), on(args)))
+    .filter(held)
   let where = clauses.join('&')
   let missing = ids.filter((id) => !rows.some(answers(id)))
     .map((id) => ({ id, reason: `${id} names nothing in ${where}` }))

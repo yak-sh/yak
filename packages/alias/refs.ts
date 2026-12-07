@@ -40,7 +40,7 @@ export let wordish = (id: string): boolean => !!id && !id.startsWith('$')
  * names one, and every id a write names.
  */
 export let addressed = (
-  tx: ReadTx,
+  tx: Pick<ReadTx, 'get'>,
   ids: string[],
 ): Map<string, Eid> | Promise<Map<string, Eid>> => {
   let ask = [...new Set(ids.filter(wordish))]

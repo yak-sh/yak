@@ -3,6 +3,7 @@ import {
   answers,
   asked,
   queryHead,
+  showLine,
   ShowMissing,
   shownWith,
   showReferences,
@@ -117,10 +118,11 @@ export let readIn = (name: string, args: Record<string, unknown>) => {
       .find(Boolean)
   }
   if (name == 'graph_show') {
-    return at ??
-      [args.ids ?? []].flat().map((id) =>
-        typeof id == 'string' && id.startsWith('in=') ? id.slice(3) : undefined
-      ).find(Boolean)
+    // Use the same normalized clauses as showReferences: callers can put
+    // `.in=` or `in=` in either field or a comma-separated list. Its first
+    // clause takes precedence, including when inApp adds one from `app`.
+    let { ids, clauses } = asked(inApp(name, args))
+    return clauses.length ? scope(showLine(ids, clauses)).said : undefined
   }
 }
 

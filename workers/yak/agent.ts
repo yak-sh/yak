@@ -462,17 +462,16 @@ export let named = async (
 // one operator whose right-hand side is an identity.
 let IDS = /(^|&)(\.entity\.eid=)([^&]*)/g
 
-// That line with every name in it replaced by the entity it names. Nothing to
-// resolve costs nothing: a uuid is not asked about, and a line naming no id is
-// not read at all.
+// Replace each name in the line with the entity it names. A line without
+// identity operands needs no lookup. A retired UUID can itself be a name.
 let byName = async (
-  storage: Storage,
+  tx: Pick<ReadTx, 'get'>,
   line: string,
 ): Promise<string> => {
   let said = [...line.matchAll(IDS)]
     .flatMap((m) => m[3].split(',')).filter(wordish)
   if (!said.length) return line
-  let at = await addressed(detached(storage), said)
+  let at = await addressed(tx, said)
   if (!at.size) return line
   return line.replaceAll(
     IDS,
@@ -612,8 +611,20 @@ let held = (
     // where the store writes `.entity.eid=`, `.limit=` and `.after=`, and a value
     // written as it reads rather than as a store would parse it. One
     // translation for every door a person's own line arrives at (@yaks/platform/page-wire).
-    let one = await byName(self, typeof q == 'string' ? lined(line) : line)
     let at = where.length == 1 ? where[0] : undefined
+    // Resolving names is part of the read: keep it in the selected app
+    // rather than asking unrelated Stores about each eid's possible aliases.
+    let one = await byName(
+      said && at
+        ? {
+          get: (eids, comps) =>
+            composed(ctx.env, [at], eids, {
+              want: comps ? new Set(comps) : null,
+            }),
+        }
+        : self,
+      typeof q == 'string' ? lined(line) : line,
+    )
     if (at) ctx.activityApp?.(at.app)
     try {
       let answer = at
