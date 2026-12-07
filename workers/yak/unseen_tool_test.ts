@@ -12,6 +12,7 @@ import { call } from './tools.ts'
 import {
   brokenIn,
   closing,
+  countedIn,
   folds,
   foresee,
   line,
@@ -311,6 +312,20 @@ let dashboard = tracker([
   ),
   row('e4', cook, 'bang', 'page /cookbook/new', '2026-01-04'),
 ])
+
+// app_list counts each app's breaks from one ask of the space's tracker,
+// however many times they happened.
+test("app_list's count folds occurrences into breaks in one ask", async () => {
+  let { env, asked, send } = tracker([
+    ...Array.from(
+      { length: 150 },
+      (_, n) => row(`e${n}`, cook, 'boom', 'page /cookbook/'),
+    ),
+    row('e-bang', cook, 'bang', 'page /cookbook/new'),
+  ])
+  assertEquals([...await countedIn(env, space, ada, send)], [[cook.eid, 2]])
+  assertEquals(asked.length, 1)
+})
 
 test('brokenIn says each break plainly and leaves it news', async () => {
   let { env, asked, send } = dashboard

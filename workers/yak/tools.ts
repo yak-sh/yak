@@ -380,7 +380,7 @@ import {
   type Text,
 } from './seed.ts'
 import { said as sentence } from '@yaks/api/log'
-import { archive, breaks, folds, line, serve, trackedIn } from './unseen.ts'
+import { archive, countedIn, folds, line, serve } from './unseen.ts'
 import { scheduleUse, start } from './used.ts'
 import { countedSpend } from './meter.ts'
 import {
@@ -4661,7 +4661,7 @@ let trackAhead = (ctx: Ctx, space: string | null, app: string | null) => {
       ? at.space.slug == space
       : app == null || at.apps.includes(app)
     if (!likely) continue
-    void trackedIn(ctx.env, at.space, asCaller(ctx, at.role), true)
+    void countedIn(ctx.env, at.space, asCaller(ctx, at.role))
       .catch(() => {})
   }
 }
@@ -8045,8 +8045,8 @@ let OURS: Row[] = [
       )
       let broken = new Map(
         (await Promise.all(tracked.map(async ({ space, role }) => [
-          ...await trackedIn(ctx.env, space, asCaller(ctx, role), true),
-        ]))).flat().map(([app, hits]) => [app, breaks(hits)] as const),
+          ...await countedIn(ctx.env, space, asCaller(ctx, role)),
+        ]))).flat(),
       )
       let now = new Date()
       // What the Billing and Selling pages show beside the month: whom the

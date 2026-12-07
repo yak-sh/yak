@@ -111,7 +111,9 @@ let sent = async (
   return response.json()
 }
 
-// The open occurrences a filter names, a page of 100 at a time.
+// The open occurrences a filter names: whole, a page of 100 at a time, or
+// only the properties `fields` names, a page of 1000, which is every open
+// occurrence of a busy space in one ask.
 let opened = async (
   env: Env,
   space: Space,
@@ -119,14 +121,17 @@ let opened = async (
   filter: Built,
   all: boolean,
   send?: Send,
+  fields?: readonly string[],
 ): Promise<Bundle[]> => {
   let rows: Bundle[] = [], after = ''
   let seen = all ? line`` : line`!notified`
+  let size = fields ? 1000 : 100
+  let shape = fields ? line`.fields=${fields}` : line`*`
   for (;;) {
     let past = after ? line` .after=${after}` : line``
-    let query = line`.error ${sub(filter)} !archived ${
-      sub(seen)
-    } * .order=entity.eid .limit=100${sub(past)}`
+    let query = line`.error ${sub(filter)} !archived ${sub(seen)} ${
+      sub(shape)
+    } .order=entity.eid .limit=${size}${sub(past)}`
     let page = await request(
       env,
       space,
@@ -136,7 +141,7 @@ let opened = async (
       send,
     ) as Bundle[]
     rows.push(...page)
-    if (page.length < 100) return rows
+    if (page.length < size) return rows
     let next = page.at(-1)!.entity.eid
     if (next == after) throw Error('tracker repeated an app error page')
     after = next
@@ -147,6 +152,10 @@ let opened = async (
  * tracker: what a listing or a reply needs without waking any app's store. */
 export let errorsIn = (env: Env, space: Space, who: Who, send?: Send) => ({
   read: (all: boolean) => opened(env, space, who, line`.during.app`, all, send),
+  // Every open occurrence, seen or not, with only the properties `fields`
+  // names: what a count needs, without each one's stack frames and tags.
+  only: (fields: readonly string[]) =>
+    opened(env, space, who, line`.during.app`, true, send, fields),
   // The open occurrences whose eid starts with this hex (a handle without its
   // `#`, or a whole eid), seen or not: the tracker's eid index finds them, so
   // naming one never reads the rest of the space's errors.
