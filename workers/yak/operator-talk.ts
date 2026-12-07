@@ -178,7 +178,7 @@ export let Talk = (
     now: now
       ? h(
         State,
-        pending ? { mod: ['pulse', 'active'] } : {},
+        pending ? { mod: 'active' } : {},
         h('span', { 'data-now': '' }, now),
       )
       : undefined,

@@ -34,9 +34,8 @@
       }
       .kicker {
         margin: .5rem 0 0;
-        letter-spacing: .12em;
-        text-transform: uppercase;
-        font-size: .9rem;
+        font-style: italic;
+        font-size: 1.05rem;
         color: var(--gold);
       }
       h1 {
@@ -104,19 +103,23 @@
       #list {
         margin-top: 2rem;
       }
+      /* each message is a card of coloured paper, laid down a little crooked */
       .msg {
-        background: var(--card);
-        border-left: 8px solid var(--butter);
-        border-radius: 10px;
+        --paper: var(--butter);
+        background: color-mix(in srgb, var(--paper) 30%, var(--card));
+        border-radius: 4px;
         padding: 1rem 1.2rem;
         margin: .9rem 0;
-        box-shadow: 0 1px 0 rgba(122,90,0,.2);
+        box-shadow: 0 1px 2px rgba(122,90,0,.22);
+        rotate: -.5deg;
       }
       .msg:nth-child(3n+2) {
-        border-left-color: #d9a6cc;
+        --paper: #d9a6cc;
+        rotate: .4deg;
       }
       .msg:nth-child(3n) {
-        border-left-color: #b9a4dc;
+        --paper: #b9a4dc;
+        rotate: -.2deg;
       }
       .msg p {
         margin: 0 0 .5rem;

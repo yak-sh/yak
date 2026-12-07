@@ -221,7 +221,7 @@ export let DOTS = 4
  *       .map(helper),
  *   }),
  *   {
- *     dots: [['pulse', 'active'], ['pulse', 'active'], 'caution', 'positive'],
+ *     dots: ['active', 'active', 'caution', 'positive'],
  *     more: 2,
  *     label: 'Working; helpers: 1 running, 2 done, 1 failed, 1 waiting',
  *   },

@@ -488,9 +488,7 @@
 }
 .Book_Quote {
   margin: 1rem 0;
-  padding: 0.7rem 1rem;
-  border-left: 3px solid var(--book-green-light);
-  background: color-mix(in srgb, var(--book-paper-dark) 54%, transparent);
+  padding: 0 1.6rem;
   color: var(--book-muted);
   font-style: italic;
 }

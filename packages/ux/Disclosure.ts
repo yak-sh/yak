@@ -68,7 +68,7 @@ export let Loading = (): JSX.Element =>
   h(
     Pending,
     { state: 'fold', [UNFETCHED]: '' },
-    h(State, { mod: ['pulse', 'active'] }, 'Loading…'),
+    h(State, { mod: 'active' }, 'Loading…'),
   )
 
 /** Open as its state says; what it holds is drawn whether open or not, so a

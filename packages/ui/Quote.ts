@@ -43,7 +43,7 @@ export let Quote: Part & Record<'Text' | 'By' | 'Note', Part> = Object
 export let description =
   'Words somebody said, verbatim: who said them, when and where.'
 
-/** The words indented on a dim ground under a bar in the accent, the byline
+/** The words indented on a dim ground, the byline
  * muted and apart, the note muted and in italics. */
 export let sheet = (c: Colors): Sheet => ({
   Quote: { gap: true },

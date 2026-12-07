@@ -105,13 +105,18 @@ export let status = (spec: Behavior, trace: Trace): string => {
 let apps = (scores: AppScore[]): string[] =>
   scores.length
     ? [`apps: ${
-      Object.entries(CHECKS).flatMap(([key, label]) => {
-        let on = scores.map((s) => s[key as keyof typeof CHECKS])
-          .filter((v) => v != null)
-        return on.length
-          ? [`${label} ${on.filter((v) => v).length}/${on.length}`]
-          : []
-      }).join(', ')
+      [
+        ...Object.entries(CHECKS).flatMap(([key, label]) => {
+          let on = scores.map((s) => s[key as keyof typeof CHECKS])
+            .filter((v) => v != null)
+          return on.length
+            ? [`${label} ${on.filter((v) => v).length}/${on.length}`]
+            : []
+        }),
+        `no AI tics ${
+          scores.filter((s) => !s.tics?.length).length
+        }/${scores.length}`,
+      ].join(', ')
     }`]
     : []
 

@@ -96,11 +96,16 @@ let Avatar = (
   h(
     'span',
     {
-      class: cx('avatar', turn && 'turn', hero.out && 'out'),
+      class: cx(
+        'avatar',
+        turn && 'turn',
+        hero.out && 'out',
+        on === false && 'away',
+      ),
       style: `--c:${colorOf(hero.k)}`,
+      title: on === false ? `${hero.name} is away` : undefined,
     },
     hero.name.slice(0, 1).toUpperCase(),
-    on !== undefined && h('b', { class: cx('dot', on && 'on') }),
   )
 
 let Bar = ({ v, tone = 'hp' }: { v: number; tone?: string }) =>

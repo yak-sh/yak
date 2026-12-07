@@ -134,7 +134,6 @@
 :where(blockquote) {
   padding: 2px var(--half-gap);
   border-left: 2px solid var(--border2);
-  background: var(--soft);
   color: var(--text);
 }
 

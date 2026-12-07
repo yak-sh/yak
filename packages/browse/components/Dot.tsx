@@ -14,7 +14,7 @@ let looks: Record<string, string[]> = {
   idle: ['half', 'active'],
   settled: ['half', 'active'],
   pending: ['half', 'active'],
-  running: ['pulse', 'active'],
+  running: ['active'],
   completed: ['check', 'positive'],
   failed: ['cross', 'negative'],
   interrupted: ['cross', 'caution'],
@@ -23,9 +23,9 @@ let looks: Record<string, string[]> = {
 }
 
 // A status pip. `live` says someone is on the work right now (live.ts crewed:
-// the claim's session is awake), so the wip pip fills and breathes instead of
-// sitting half; `gated` (the `blocked` facet: stuck on an external reason,
-// D-17094) burns red whatever the status says. Both are facts about the
+// the claim's session is awake), so the wip pip fills instead of sitting
+// half; `gated` (the `blocked` facet: stuck on an external reason, D-17094)
+// burns red whatever the status says. Both are facts about the
 // entity, not statuses anyone maintains. Open `requires` deps are not gated:
 // they are normal work, the calm deps tally (live.ts openDeps), never the
 // alarm. The pip is paint; a click, a title or a class flows through.
@@ -40,11 +40,7 @@ export let Dot = (
   let wipLive = live && status == 'wip' && !gated
   return (
     <ui.Dot
-      mod={gated
-        ? ['alert', 'negative']
-        : wipLive
-        ? ['pulse', 'active']
-        : looks[status]}
+      mod={gated ? ['alert', 'negative'] : wipLive ? 'active' : looks[status]}
       title={gated ? 'blocked' : wipLive ? 'wip · live' : status}
       {...rest}
     />

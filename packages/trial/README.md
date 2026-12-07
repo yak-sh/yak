@@ -298,7 +298,7 @@ once. Anyone can still adopt or revert by hand (`trial_adopt`, `trial_revert`).
 An attempt that writes an app's files (`app_files` with `path` and `content`, or
 `files`) is scored on what that app takes of the platform, and the scores are
 written beside it as
-`app_score{app, files, packages, kit, client, live, optimistic, router}`
+`app_score{app, files, packages, kit, client, live, optimistic, router, tics}`
 (./uses.ts). The app is the case's own files, its `app_files` read fixtures,
 with the attempt's writes laid over them. The scores are read from the code with
 zero model tokens:
@@ -312,11 +312,18 @@ zero model tokens:
   draws from live reads, and keeps no write of its own (`localStorage`, a POST
   it sends itself). Absent when the app writes nothing.
 - `router`: its views are the client's `router()` views.
+- `tics`: the AI design tics its styles draw, read rule by rule from its HTML,
+  CSS and code: `eyebrow` (uppercase with spaced letters), `bar` (a 2px or wider
+  left border on a rule with a background or rounded corners, or an inset left
+  shadow) and `dot` (a round element 12px or narrower with a shadow or an
+  animation). The design guide names them as what a yaks app never has; this
+  score shows whether that line still changes what a model builds.
 
-The tally prints, for each variant, how many of its apps take each check, and
-under each attempt what its app takes and misses. A score never passes or fails
-an attempt. It is the other half of the context ratchet: the smallest
-instructions that build the app taking the most of what yaks.app offers.
+The tally prints, for each variant, how many of its apps take each check and how
+many draw no tic, and under each attempt what its app takes, misses and shows. A
+score never passes or fails an attempt. It is the other half of the context
+ratchet: the smallest instructions that build the app taking the most of what
+yaks.app offers.
 
 `yak trial ablate <persona> --suite packages/trial/suites/standing.json` prints
 a round file. Its variants are the persona as worn, the persona without each

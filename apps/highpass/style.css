@@ -68,9 +68,8 @@ h1 small {
   margin-left: 10px;
 }
 h2 {
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 16px;
+  font-weight: 700;
   color: var(--muted);
   margin: 18px 0 8px;
 }
@@ -248,8 +247,7 @@ input {
   display: grid;
   gap: 4px;
   padding: 14px;
-  border-left: 6px solid var(--c);
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--c) 22%, transparent);
 }
 .class small {
   font-weight: 400;
@@ -262,7 +260,7 @@ input {
   text-transform: capitalize;
 }
 .class.taken {
-  border-left-color: #6b7383;
+  background: rgba(255, 255, 255, 0.05);
 }
 .invite .link {
   display: flex;
@@ -330,18 +328,9 @@ input {
 .avatar.foe {
   --c: #4a5262;
 }
-.avatar .dot {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #7a8494;
-  border: 2px solid #141a24;
-}
-.avatar .dot.on {
-  background: #5fd07a;
+.avatar.away {
+  opacity: 0.45;
+  filter: grayscale(0.7);
 }
 .bar {
   display: block;

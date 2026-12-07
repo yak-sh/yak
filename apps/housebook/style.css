@@ -260,10 +260,9 @@ small {
   margin-bottom: 24px;
 }
 .eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 2px;
-  font-size: 10px;
-  font-weight: 700;
+  font-family: 'Libre Caslon Display',Georgia,serif;
+  font-style: italic;
+  font-size: 17px;
   display: block;
   margin-bottom: 17px;
   color: #627156;

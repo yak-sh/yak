@@ -1,5 +1,5 @@
 /* A stretch of a conversation: who in a narrow column, what they said beside
-   it. The turn the page is about is lit by a bar in the accent; a quiet one
+   it. The turn the page is about is lit by a tint of the accent; a quiet one
    (a tool call, its answer) is small and muted. */
 .Turns {
   display: grid;
@@ -13,11 +13,10 @@
   gap: var(--half-gap);
   align-items: baseline;
   padding: 2px var(--half-gap);
-  border-left: 3px solid transparent;
+  border-radius: var(--radius);
   min-width: 0;
 }
 .Turns_Turn-on {
-  border-left-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 .Turns_Turn-quiet {

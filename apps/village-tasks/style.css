@@ -44,10 +44,8 @@
   .Eyebrow,
   .Task_Who {
     color: var(--muted);
-    font-size: .82rem;
+    font-size: 0.95rem;
     font-weight: 700;
-    letter-spacing: .08em;
-    text-transform: uppercase;
   }
   .Eyebrow {
     margin-bottom: .6rem;

@@ -64,13 +64,6 @@ p {
 .quiet {
   color: var(--soft);
 }
-.kicker {
-  font: 600 0.8rem/1.4 var(--sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--green);
-  margin-bottom: 0.4em;
-}
 .lede {
   font-size: 1.2rem;
 }
@@ -250,9 +243,6 @@ button {
 .hero .actions {
   margin-top: 1.25rem;
 }
-.hero .kicker {
-  color: #d9ead9;
-}
 .hero a:not(.button) {
   color: #fff;
 }
@@ -352,9 +342,6 @@ button {
   width: 100%;
   max-width: var(--wide);
   margin: 0 auto;
-}
-.band.deep .kicker {
-  color: #cfe3d3;
 }
 .band.deep a:not(.button) {
   color: #fff;

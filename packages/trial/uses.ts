@@ -1,6 +1,6 @@
 /** What an app a behavior attempt built takes of the platform: the UI kits,
  * our packages, the app's client, live reads, optimistic writes and router
- * views. Scores are read from the app's files with zero model tokens and
+ * views, and which AI design tics its styles show. Scores are read from the app's files with zero model tokens and
  * recorded beside the attempt as `app_score`. They inform a comparison;
  * nothing passes or fails on them.
  *
@@ -21,6 +21,7 @@ export type AppScore = {
   live: boolean
   optimistic?: boolean
   router: boolean
+  tics: Tic[]
 }
 
 /** The checks a tally names, each as the tally says it. */
@@ -32,7 +33,43 @@ export let CHECKS = {
   router: 'router views',
 } as const
 
+/** The design tics a model leaves when nobody chose, each as a tally says
+ * it: spaced capitals over a heading, a colored bar down one side of a
+ * callout, a small round dot beside a status. */
+export let TICS = {
+  eyebrow: 'spaced capitals',
+  bar: 'a side bar',
+  dot: 'a status dot',
+} as const
+export type Tic = keyof typeof TICS
+
+// Each tic as the body of one CSS rule that draws it.
+let drawn: Record<Tic, (rule: string) => boolean> = {
+  eyebrow: (r) =>
+    /text-transform\s*:\s*uppercase/i.test(r) &&
+    /letter-spacing\s*:\s*(0?\.\d*[1-9]|[1-9])/.test(r),
+  bar: (r) =>
+    /inset\s+[2-9]px\s+0(?![.\d])/.test(r) ||
+    /border-(left|inline-start)(-width)?\s*:\s*([2-9]|1\d)px/.test(r) &&
+      /background|border-radius/.test(r),
+  dot: (r) =>
+    /(^|[;{\s])(width|inline-size)\s*:\s*([4-9]|1[0-2])(\.\d+)?px/.test(r) &&
+    /border-radius\s*:\s*(50%|9{3,}|100%)/.test(r) &&
+    /animation|box-shadow/.test(r),
+}
+
+/** The tics a stylesheet's rules draw, in TICS order. */
+/// tics('.kicker { letter-spacing: .14em; text-transform: uppercase }') -> ['eyebrow']
+/// tics('.note { border-left: 4px solid gold; border-radius: 10px }') -> ['bar']
+/// tics('blockquote { border-left: 2px solid gray }') -> []
+/// tics('.live i { width: 8px; border-radius: 50%; animation: pulse 2s }') -> ['dot']
+export let tics = (css: string): Tic[] => {
+  let rules = [...css.matchAll(/\{([^{}]*)\}/g)].map(([, body]) => body)
+  return (Object.keys(TICS) as Tic[]).filter((t) => rules.some(drawn[t]))
+}
+
 let code = /\.(html?|[cm]?[jt]sx?)$/
+let styled = /\.(html?|css|[cm]?[jt]sx?)$/
 let comments = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|[^:\\])\/\/.*$/gm
 let specifiers = /(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g
 let reads = /\b(?:subscribe|watch|useRows|useAnswered)\s*\(|<Answer\b/
@@ -65,6 +102,10 @@ export let score = (app: string, files: Files): AppScore => {
       ? { optimistic: writes.test(text) && live && !handRolled.test(text) }
       : {},
     router: /\brouter\s*\(/.test(text),
+    tics: tics(
+      Object.entries(files).filter(([path]) => styled.test(path))
+        .map(([, body]) => body).join('\n'),
+    ),
   }
 }
 
@@ -124,8 +165,10 @@ export let takes = (s: AppScore): string => {
     Object.entries(CHECKS).flatMap(([key, label]) =>
       s[key as keyof typeof CHECKS] === pass ? [label] : []
     )
+  let shown = (s.tics ?? []).map((t) => TICS[t])
   return [
     `${s.app} takes ${[...named(true), ...s.packages].join(', ') || 'nothing'}`,
     ...named(false).length ? [`misses ${named(false).join(', ')}`] : [],
+    ...shown.length ? [`shows ${shown.join(', ')}`] : [],
   ].join('; ')
 }

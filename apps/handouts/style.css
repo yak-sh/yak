@@ -172,10 +172,8 @@ a {
   border-color: #cdb7ae;
 }
 .card__for {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--accent);
 }
 .card__title {
@@ -217,10 +215,8 @@ a {
 }
 .sheet__for {
   margin: 0;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--accent);
 }
 .sheet__title {

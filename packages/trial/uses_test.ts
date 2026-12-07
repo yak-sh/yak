@@ -19,7 +19,13 @@ let plain = `<script type="module">
 </script>`
 
 let only = (s: ReturnType<typeof score>) => {
-  let { app: _app, files: _files, packages: _packages, ...checks } = s
+  let {
+    app: _app,
+    files: _files,
+    packages: _packages,
+    tics: _tics,
+    ...checks
+  } = s
   return checks
 }
 
@@ -56,6 +62,25 @@ test('an app is scored on what its code takes of the platform', () => {
     equal(only(score('a', files)), checks, name)
   }
   equal(score('a', { 'main.tsx': kitPage }).packages, ['@yaks/ui', '@yaks/ux'])
+})
+
+test('an app is scored on the AI design tics its styles draw', () => {
+  let page = `<style>
+  .where { font: 600 12px var(--sans); letter-spacing: .14em; text-transform: uppercase }
+  .note { background: var(--card); border-left: 4px solid var(--butter) }
+  .live i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 4px green }
+</style>`
+  equal(score('a', { 'index.html': page }).tics, ['eyebrow', 'bar', 'dot'])
+  equal(
+    score('a', { 'app.css': '.on { box-shadow: inset 3px 0 var(--accent) }' })
+      .tics,
+    ['bar'],
+  )
+  equal(score('a', { 'index.html': plain }).tics, [])
+  equal(
+    takes(score('a', { 'index.html': page })).split('; ').at(-1),
+    'shows spaced capitals, a side bar, a status dot',
+  )
 })
 
 let spec: Behavior = {
@@ -137,7 +162,7 @@ test('a run records the scores beside the attempt, and the tally reads them', as
   let label = (b: (typeof all)[number]) =>
     String((b.doc as { title?: string } | undefined)?.title)
   equal(behaviorTally(all, label).split('\n').slice(1, 4), [
-    'apps: UI kits 1/1, client 1/1, live sync 1/1, optimistic updates 1/1, router views 1/1',
+    'apps: UI kits 1/1, client 1/1, live sync 1/1, optimistic updates 1/1, router views 1/1, no AI tics 1/1',
     'Briar #1 — pass (? input, ? output, ? cached)',
     '  briar takes UI kits, client, live sync, optimistic updates, router views, @yaks/ui, @yaks/ux',
   ])

@@ -827,6 +827,15 @@
           "$id": "urn:uuid:3ffe8029-f219-47f9-b84d-9a4e09208d39",
           "type": "boolean",
           "description": "its views are the client's router views, each with a path"
+        },
+        "tics": {
+          "$id": "urn:uuid:bc55ad77-5d4f-4825-87f4-ddb80e24faf9",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["eyebrow", "bar", "dot"]
+          },
+          "description": "the AI design tics its styles draw: eyebrow (spaced capitals over a heading), bar (a colored bar down one side of a callout), dot (a small round dot beside a status, ringed or pulsing); empty when it draws none"
         }
       },
       "required": [

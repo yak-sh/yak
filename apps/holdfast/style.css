@@ -67,15 +67,16 @@
 .Holdfast .Button-go {
   font-weight: 650;
 }
-.Eyebrow,
-.SectionLabel {
-  font-size: 13px;
-  font-weight: 750;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-}
 .Eyebrow {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+  font-style: italic;
   color: var(--muted);
+}
+.SectionLabel {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 21px;
+  font-weight: 500;
 }
 .Camp {
   isolation: isolate;
@@ -128,8 +129,7 @@
 }
 .Camp_Coop {
   color: var(--muted);
-  font-size: 13px;
-  letter-spacing: 0.1em;
+  font-size: 14px;
   white-space: nowrap;
 }
 .Maps {
@@ -156,7 +156,6 @@
 .Holdfast .Map[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--surface);
-  box-shadow: inset 3px 0 var(--accent);
 }
 .Map_Number {
   font-family: Georgia, serif;
@@ -181,8 +180,6 @@
 }
 .Map_Level {
   font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .Camp_Start {
@@ -212,9 +209,10 @@
 }
 .Fieldnotes_Title {
   width: 100%;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 16px;
+  font-style: italic;
+  color: var(--text);
   margin-bottom: 1px;
 }
 .Camp_View {
@@ -229,9 +227,8 @@
   pointer-events: none;
 }
 .Camp_ViewMark {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.18em;
 }
 .Camp_ViewNote {
   font-family: Georgia, serif;
@@ -276,7 +273,7 @@
   min-width: 140px;
 }
 .RunTitle .Eyebrow {
-  font-size: 13px;
+  font-size: 15px;
 }
 .RunTitle .RunTitle_title {
   font-family: Georgia, serif;
@@ -753,7 +750,7 @@
     margin-bottom: 8px;
   }
   .Workshop_Header .Eyebrow {
-    font-size: 13px;
+    font-size: 15px;
   }
   .Workshop_Hint {
     font-size: 13px;
@@ -804,7 +801,7 @@
     bottom: max(260px, calc(env(safe-area-inset-bottom) + 248px));
   }
   .WaveOrder .Eyebrow {
-    font-size: 13px;
+    font-size: 15px;
     margin-bottom: 6px;
   }
   .WaveOrder .Button {
@@ -822,7 +819,7 @@
     font-size: 35px;
   }
   .Outcome .Eyebrow {
-    font-size: 13px;
+    font-size: 15px;
   }
 }
 @media (max-width: 520px) {
@@ -840,7 +837,7 @@
     padding: 22px 23px 34px;
   }
   .Camp .Eyebrow {
-    font-size: 13px;
+    font-size: 15px;
   }
   .Camp .Wordmark {
     font-size: 57px;

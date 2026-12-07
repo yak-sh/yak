@@ -51,7 +51,8 @@
   white-space: pre-wrap;
 }
 .cook-sign-in {
-  border-left: 3px solid #718157;
+  border: 1px solid #d9d6c9;
+  border-radius: .4rem;
   padding: .7rem 1rem;
   background: #f4f4e9;
 }

@@ -215,7 +215,7 @@ let SessionDot = ({ e }: { e: Bundle }): JSX.Element => {
     idle: ['half', 'active'],
     settled: ['half', 'active'],
     pending: ['half', 'active'],
-    running: ['pulse', 'active'],
+    running: ['active'],
     completed: ['check', 'positive'],
     failed: ['cross', 'negative'],
     interrupted: ['cross', 'caution'],

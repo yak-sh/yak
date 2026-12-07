@@ -1,5 +1,5 @@
 /* Notes under a heading: its words on a line of their own, who and when on
-   another, small; one seen to steps back to muted, its bar to the border. */
+   another, small; one seen to steps back to muted. */
 .Notes {
   display: grid;
   gap: 2px;
@@ -11,11 +11,8 @@
   align-items: baseline;
   gap: 0 var(--half-gap);
   min-width: 0;
-  padding-left: var(--half-gap);
-  border-left: 2px solid var(--active);
 }
 .Notes_Item-done {
-  border-left-color: var(--border2);
   color: var(--muted);
 }
 .Notes_Text,

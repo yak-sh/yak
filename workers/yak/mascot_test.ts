@@ -60,9 +60,9 @@ test('what the Operator is doing is a line under the conversation, and the yak b
       [
         thread.getAttribute('data-doing'),
         thread.querySelector('[data-now]')?.textContent ?? '',
-        // the words under the conversation breathe while it works, as the
-        // aside's Now does (operator-aside.ts `TurnNow`)
-        !!thread.querySelector('.Transcript_Status .State-pulse'),
+        // the words under the conversation are marked under way while it
+        // works, as the aside's Now is (operator-aside.ts `TurnNow`)
+        !!thread.querySelector('.Transcript_Status .State-active'),
       ],
       [words ? doing : null, words, !!words],
     )

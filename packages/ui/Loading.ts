@@ -62,7 +62,7 @@ export let specimens = (): Specimen[] => [
     h(
       Loading,
       { state: false },
-      h(Mark, { 'aria-hidden': true }, h(Dot, { mod: ['pulse', 'active'] })),
+      h(Mark, { 'aria-hidden': true }, h(Dot, { mod: 'active' })),
       'Checking the files…',
     ),
   ],

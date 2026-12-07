@@ -11,7 +11,7 @@ import { Dot } from '@yaks/ui/parts'
 export type Standing = 'running' | 'waiting' | 'done' | 'failed' | 'stopped'
 
 let WORD: Record<Standing, [string, (string | string[])?]> = {
-  running: ['Running', ['pulse', 'active']],
+  running: ['Running', 'active'],
   waiting: ['Waiting', 'caution'],
   done: ['Done', 'positive'],
   failed: ['Failed', 'negative'],
@@ -20,7 +20,7 @@ let WORD: Record<Standing, [string, (string | string[])?]> = {
 
 // How each stands beside its title: a pip whose shape says it.
 let MARK: Record<Standing, string[]> = {
-  running: ['pulse', 'active'],
+  running: ['active'],
   waiting: ['ring', 'caution'],
   done: ['check', 'positive'],
   failed: ['cross', 'negative'],
@@ -32,7 +32,7 @@ export let going = ({ standing }: { standing?: Standing }) =>
   standing == 'running' || standing == 'waiting'
 
 /** How a piece of work stands as a summary's dot: its word's tone, what is
- * at work breathing. */
+ * at work filled. */
 export let tone = (standing: Standing) => WORD[standing][1]
 
 /** How a piece of work stands, in a word, wherever it is said. */

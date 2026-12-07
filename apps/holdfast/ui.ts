@@ -126,7 +126,7 @@ let landing = (rows: Row[], page: Page, actions: Actions) => {
     h(
       'section',
       { class: 'Camp_Content' },
-      text('p', 'Eyebrow Holdfast_text', 'A LITTLE FORT. A SHARED DEFENCE.'),
+      text('p', 'Eyebrow Holdfast_text', 'A little fort. A shared defence.'),
       text('h1', 'Wordmark Holdfast_heading', 'HOLDFAST'),
       text('p', 'Camp_Tag Holdfast_text', 'Stand together. Hold the line.'),
       text(
@@ -138,7 +138,7 @@ let landing = (rows: Row[], page: Page, actions: Actions) => {
         'div',
         { class: 'Camp_Divider' },
         text('h2', 'SectionLabel Holdfast_heading', 'Choose your ground'),
-        text('span', 'Camp_Coop', 'CO-OP TOWER DEFENSE'),
+        text('span', 'Camp_Coop', 'co-op tower defence'),
       ),
       h(
         'div',
@@ -182,7 +182,7 @@ let landing = (rows: Row[], page: Page, actions: Actions) => {
       h(
         'div',
         { class: 'Fieldnotes' },
-        text('span', 'Fieldnotes_Title', 'A FIELD GUIDE'),
+        text('span', 'Fieldnotes_Title', 'A field guide'),
         text('span', '', 'Arrows for runners.'),
         text('span', '', 'Cannon for crowds.'),
         text('span', '', 'Frost buys time.'),
@@ -192,7 +192,7 @@ let landing = (rows: Row[], page: Page, actions: Actions) => {
     h(
       'aside',
       { class: 'Camp_View', 'aria-hidden': true },
-      text('span', 'Camp_ViewMark', 'YOUR WATCH BEGINS HERE'),
+      text('span', 'Camp_ViewMark', 'Your watch begins here'),
       text('span', 'Camp_ViewNote', 'A small place worth protecting.'),
     ),
   )
@@ -204,7 +204,7 @@ let game = (rows: Row[], page: Page, actions: Actions) => {
     return h(
       'main',
       { class: 'Waiting' },
-      text('p', 'Eyebrow Waiting_text Holdfast_text', 'HOLDFAST'),
+      text('p', 'Eyebrow Waiting_text Holdfast_text', 'Holdfast'),
       text('h1', 'Waiting_title Holdfast_heading', 'Finding your fort…'),
       text('p', 'Waiting_text Holdfast_text', 'The shared run is on its way.'),
       press('Back to camp', actions.leave, { mod: 'quiet' }),
@@ -232,7 +232,7 @@ let game = (rows: Row[], page: Page, actions: Actions) => {
       h(
         'div',
         { class: 'RunTitle' },
-        text('span', 'Eyebrow', 'HOLDFAST'),
+        text('span', 'Eyebrow', 'Holdfast'),
         text('h1', 'RunTitle_title Holdfast_heading', v.map.name),
       ),
       h(
@@ -342,7 +342,7 @@ let game = (rows: Row[], page: Page, actions: Actions) => {
           text(
             'p',
             'Eyebrow Holdfast_text',
-            selected ? `BUILD SITE ${page.slot + 1}` : 'MAKE YOUR STAND',
+            selected ? `Build site ${page.slot + 1}` : 'Make your stand',
           ),
           text(
             'span',
@@ -450,7 +450,7 @@ let game = (rows: Row[], page: Page, actions: Actions) => {
         text(
           'p',
           'Eyebrow Holdfast_text',
-          active ? 'THEY’RE COMING' : 'A MOMENT TO PREPARE',
+          active ? 'They’re coming' : 'A moment to prepare',
         ),
         active
           ? text(
@@ -476,8 +476,8 @@ let game = (rows: Row[], page: Page, actions: Actions) => {
           'p',
           'Eyebrow Holdfast_text',
           dead
-            ? 'THE BANNER WILL RISE AGAIN'
-            : 'TWELVE WAVES. ONE SHARED VICTORY.',
+            ? 'The banner will rise again'
+            : 'Twelve waves. One shared victory.',
         ),
         text(
           'h2',

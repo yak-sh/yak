@@ -140,6 +140,9 @@ The words on a page are part of its design. They go in `copy.json`
 
 ## What a default page looks like
 
+A yaks app never has a small label in spaced capitals over a heading, a colored
+bar down one side of a callout, or a dot beside a line saying something is live.
+
 These are the choices a model makes when nobody chose, and a visitor recognizes
 them. Use one only when the person asked for it or the subject calls for it:
 
@@ -147,7 +150,6 @@ them. Use one only when the person asked for it or the subject calls for it:
 - a near-black background with one bright green or red accent;
 - a purple-to-blue gradient behind the hero or the buttons;
 - a grid of identical rounded cards with the same soft shadow;
-- a small label in spaced capitals above every heading;
 - an arrow (→) after every link and button label;
 - a big number with a small caption and a row of statistics under it;
 - small monospace text for dates and counts;

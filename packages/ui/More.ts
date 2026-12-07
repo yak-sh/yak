@@ -119,7 +119,7 @@ export let specimens = (): Specimen[] => [
         true,
       ),
       row(
-        ['pulse', 'active'],
+        ['active'],
         'Looking into the slow map',
         '2026-11-09T15:30:00Z',
       ),
