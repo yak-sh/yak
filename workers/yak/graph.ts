@@ -5971,20 +5971,21 @@ export class Store extends Durable {
           return told(tries - 1)
         })
       let current = await told(0)
-      if (current == null) this.#ctx.waitUntil?.(told(3))
+      if (current == null) this.#ctx.waitUntil?.(apart(() => told(3)))
       this.#eidsCurrent = !!current
     }
     if (
       !remake || this.#eidsCurrent || this.#now() - this.#eidsMade < REMAKE
     ) return
     this.#eidsMade = this.#now()
-    this.#ctx.waitUntil?.(
+    // Behind the answer, and so no request's round trips (lib/hops.ts).
+    this.#ctx.waitUntil?.(apart(() =>
       this.#eids.made().then(
         (current) => void (this.#eidsCurrent = current),
         (error) =>
           defect(error, { request: 'eid filter', store: this.#name() }),
-      ),
-    )
+      )
+    ))
   }
 
   #tell = weighing({

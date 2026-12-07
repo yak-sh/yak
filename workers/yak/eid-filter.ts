@@ -14,7 +14,8 @@
 // thing that makes a filter untrusted is its store's own word: staleness costs
 // a read, never an entity.
 import { eidFilter, mayHold } from '@yaks/reach/filter'
-import { sha256 } from '@yaks/graph'
+import { minted, sha256 } from '@yaks/graph'
+import { aliasEid, namedEid } from '@yaks/alias'
 import type { Bucket } from '@yaks/blob'
 import type { Namespace } from '@yaks/durable-object/door'
 import { PLATFORM_STORE } from '@yaks/platform/names'
@@ -137,9 +138,14 @@ export let namedFilters = (ns: Namespace, apps: string[]) =>
 let read = new Map<string, Uint8Array>()
 let READ = 1024
 
-/** Whether a store whose filter is `filter` may hold an eid; undefined
- * where it names none, or its bytes cannot be read, and the reach must ask
- * it. */
+/** Whether a store whose filter is `filter` may answer a read of an id;
+ * undefined where it names none, or its bytes cannot be read, and the reach
+ * must ask it. A store reads an id as its own addressing does
+ * (@yaks/platform/store-listing): a name, a handle or a number by what it
+ * holds, which no filter says, so those are always asked; and a minted id as
+ * itself, or by the key or the name a migration or a writer left at the eids
+ * it derives (@yaks/alias `aliasEid`, `namedEid`), each an eid the filter
+ * holds where the store does. */
 export let holding = async (
   bucket: Pick<Bucket, 'get'> | undefined,
   filter: string | undefined,
@@ -156,5 +162,7 @@ export let holding = async (
     if (read.size > READ) read.delete(read.keys().next().value!)
   }
   let bytes = f
-  return (eid) => mayHold(bytes, eid)
+  return (id) =>
+    !minted(id) ||
+    [id, aliasEid(id), namedEid(id)].some((eid) => mayHold(bytes, eid))
 }

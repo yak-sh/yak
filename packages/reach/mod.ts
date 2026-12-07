@@ -84,9 +84,11 @@ export type Member = {
    * it: where an eid was found for one caller is never where another looks
    * (`homes`). */
   asker?: string
-  /** Whether this member may hold an eid, where it can say so and the saying
-   * is current (./filter.ts): false only where it holds none of it, so a read
-   * by eid leaves it out. Undefined, or a member without one, is asked. */
+  /** Whether this member may answer a read of an id (`.entity.eid=`), where
+   * it can say so and the saying is current (./filter.ts): false only where
+   * neither the id nor anything the member's own addressing reads it as is
+   * held there, so a read by eid leaves it out. Undefined, or a member
+   * without one, is asked. */
   holds?: () => Promise<((eid: string) => boolean) | undefined>
 }
 
