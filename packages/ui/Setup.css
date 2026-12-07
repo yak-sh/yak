@@ -98,36 +98,10 @@ div.Setup_Line {
 .Setup_Item-waiting .Setup_Name {
   color: var(--muted);
 }
-/* A step just done ticks: its check grows in with a little overshoot. */
+/* A step just done ticks: its check springs in (Done, derived.css). A step
+   opens and shuts as every fold does (derived.css). */
 .Setup_Item-fresh .Setup_Check {
-  animation: SetupTick .45s cubic-bezier(.3, 1.6, .5, 1) both;
-}
-@keyframes SetupTick {
-  from {
-    scale: .2;
-    opacity: 0;
-  }
-}
-/* A step opens and shuts with a short slide, where the browser can size
-   its content to auto. */
-.Setup_Step {
-  interpolate-size: allow-keywords;
-}
-.Setup_Step::details-content {
-  block-size: 0;
-  overflow: clip;
-  transition: block-size .2s ease, content-visibility .2s allow-discrete;
-}
-.Setup_Step[open]::details-content {
-  block-size: auto;
-}
-@media (prefers-reduced-motion: reduce) {
-  .Setup_Item-fresh .Setup_Check {
-    animation: none;
-  }
-  .Setup_Step::details-content {
-    transition: none;
-  }
+  animation: Done var(--motion) var(--ease-spring) both;
 }
 .Setup_Text {
   display: grid;
