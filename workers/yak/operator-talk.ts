@@ -40,6 +40,7 @@ import {
   type Line as Drawn,
   type Lines,
   put,
+  standsFor,
 } from './operator-draw.ts'
 
 /** A line as the page holds it: the entries it reads once a step has sent
@@ -240,7 +241,9 @@ export let heard = (was: Held, sent: Lines): Held => {
   let drawn = new Map(drawLines(sent).map((l) => [l.id, l]))
   for (let { id, uses, of, live, chat } of sent.lines) {
     let theirs = drawn.get(id)?.is == 'theirs'
-    let was = lines.find((l) => l.id == id)
+    // The line it is, or the one it took in, whose place it keeps.
+    let was = lines.find((l) => l.id == id) ??
+      lines.find((l) => standsFor({ id, of })(l.id))
     let line: Kept = {
       id,
       at: drawn.get(id)?.at,

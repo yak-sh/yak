@@ -16,12 +16,14 @@ import {
   type Line,
   lines,
   look,
+  put,
   roomLine,
   type Seen,
   type View,
   wire,
 } from './operator-draw.ts'
 import { margins, metadata } from './operator-metadata.ts'
+import { derivedEid } from '@yaks/graph/identity'
 import { define } from '@yaks/render'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { namer } from '@yaks/session/conversation'
@@ -604,4 +606,10 @@ test('a helper’s row sits under its turn’s newest reply, live while it works
   let ended = drawing('done')
   assertEquals(ended.row.live, undefined)
   assertStringIncludes(ended.html(ended.row), 'The generator is live.')
+})
+
+test('a run of steps takes the place of a shorter run from one of its steps', () => {
+  let held = [{ id: 'ask' }, { id: derivedEid('Steps|b') }, { id: 'after' }]
+  let run = { id: derivedEid('Steps|a'), of: ['a', 'b', 'c'] }
+  assertEquals(put(held, run).map((l) => l.id), ['ask', run.id, 'after'])
 })

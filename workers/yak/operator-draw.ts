@@ -738,6 +738,19 @@ export let lines = (
   ).map(gather)
 }
 
+// The id a run of steps from the line `first` on is drawn under.
+let runFrom = (first: string) => derivedEid(['Steps', first].join('|'))
+
+/** Whether `line` stands for a line a page holds by an id: that line, or a
+ * run of steps that took it in, as one step or as a shorter run from one of
+ * them. A step joins the run before it once it is no longer under way, so a
+ * line a page holds can be in a run by the time it asks for it. */
+export let standsFor = (line: { id: string; of?: string[] }) => {
+  let of = line.of ?? []
+  let ids = new Set([line.id, ...of, ...of.map(runFrom)])
+  return (id: string) => ids.has(id)
+}
+
 // The line a run of steps is drawn as: the one step alone, or one step
 // named for how many they are, opening on them, under way or failed when one
 // of them is. Its id is made from its first step's, so it stays put as steps
@@ -756,7 +769,7 @@ let gathered = (
   let at = run.find((line) => line.at)?.at
   let seqs = run.flatMap((l) => l.seq ?? [])
   return frame({
-    id: derivedEid(['Steps', run[0].id].join('|')),
+    id: runFrom(run[0].id),
     at,
     ...seqs.length ? { seq: Math.min(...seqs) } : {},
     node: h(
@@ -1483,8 +1496,9 @@ export let put = <T extends { id: string; of?: string[]; live?: boolean }>(
   line: T,
   theirs = false,
 ): T[] => {
-  let taken = (l: T) => l.id != line.id && !!line.of?.includes(l.id)
-  let at = held.findIndex((l) => l.id == line.id || taken(l))
+  let stands = standsFor(line)
+  let taken = (l: T) => l.id != line.id && stands(l.id)
+  let at = held.findIndex((l) => stands(l.id))
   let next = [...held]
   if (at >= 0) next[at] = line
   else {

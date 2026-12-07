@@ -184,6 +184,16 @@ test('a sub-thread appears once at its closing notice, a step named for whom it 
   assertEquals(first.html.includes('Another person’s private words'), false)
 })
 
+test('a fold of a line a run of steps took in since the page drew it opens on the run', async () => {
+  // The page drew the notice as its own line; it is in a run now.
+  let alone = await opening({ line: notice, chat })
+  assertEquals(alone?.lines.map((l) => l.id), [line])
+  assertStringIncludes(
+    JSON.stringify(alone?.threads?.[notice]?.lines),
+    'Tuesday is free.',
+  )
+})
+
 let socket = delivered.find((f) => f.operator.task == root && f.operator.lines)!
 let row = sentRows(JSON.parse(JSON.stringify(socket.operator.lines))).find((
   r,

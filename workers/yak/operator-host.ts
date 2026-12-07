@@ -104,6 +104,7 @@ import {
   lines as drawnLines,
   type OpenedFold,
   PERSON,
+  standsFor,
   type Thread,
   wire,
 } from './operator-draw.ts'
@@ -1528,7 +1529,7 @@ let opening = async (
   opens?: string,
 ) => {
   if (wanted == null || wanted === true) return
-  let uses = new Set(drawn.find((l) => l.id == wanted.line)?.uses ?? [])
+  let uses = new Set(drawn.find((l) => standsFor(l)(wanted.line))?.uses ?? [])
   let held = shown.filter((b) =>
     uses.has(b.entity.eid) &&
     (!wanted.chat || comp(b, 'delivery')?.child == wanted.chat)
@@ -1538,8 +1539,10 @@ let opening = async (
     await threadsOf(store, held, named, called, opens),
   )
 }
+// All the lines drawn, or the one that stands for the line `only` a page
+// holds, which may be in a run of steps since.
 let picked = (drawn: Drawn, only?: string) =>
-  only == null ? drawn : drawn.filter((l) => l.id == only)
+  only == null ? drawn : drawn.filter((l) => standsFor(l)(only))
 
 /** How a conversation is read (`conversationOf`): `named` names its people,
  * and `everyone` reads any person's, for the platform's admin; `called` is

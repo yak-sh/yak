@@ -36,6 +36,7 @@ import {
   type Kept,
   type Lines,
   type OpenedFold,
+  standsFor,
 } from './operator-draw.ts'
 import {
   heard,
@@ -414,7 +415,7 @@ export let mountTalk = (
     }, reading.signal).then(
       (sent) => {
         if (!held || reading.signal.aborted) return
-        if (!sent?.lines.some((l) => l.id == id)) {
+        if (!sent?.lines.some((l) => standsFor(l)(id))) {
           throw new Error(`Line ${id} was not among the lines fetched to open`)
         }
         if (!drawn) closeFold(body)
