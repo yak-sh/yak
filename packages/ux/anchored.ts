@@ -22,10 +22,11 @@
  * scroll included, so they come before the reader reaches it.
  *
  * It watches what the list holds (`content`) and the place that scrolls it
- * (`pane`), and puts the reader back after every change, before it is
- * painted. The browser's own scroll anchoring is turned off on the pane while
- * it holds it, since the two would both move the reader. It draws nothing,
- * and works on any list drawn into the page, by a renderer or by hand.
+ * (`pane`), and puts the reader back after every change. It corrects for
+ * a reported resize in the next animation frame. The browser's own scroll
+ * anchoring is turned off while it holds the pane, since the two would both
+ * move the reader. It draws nothing and works on any list drawn into the
+ * page, by a renderer or by hand.
  *
  * @module
  */
@@ -86,7 +87,7 @@ export type Anchored = {
    * them: following the edge if they are at it, unless told otherwise. */
   read: (follow?: boolean) => void
   /** Put the reader back where they were, after the list changed. Changes it
-   * can see are held at once; this is for one it can't. */
+   * can see are held automatically; this is for one it can't. */
   hold: () => void
   /** Whether the reader follows the edge. */
   follows: () => boolean
@@ -228,9 +229,8 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
   // drawn with `content-visibility: auto` (@yaks/ui Transcript) stands at
   // its guessed height, so a list read meanwhile is shorter than it will
   // be, and the browser clamps the pane to it. Its first size, reported
-  // once it is laid out whole, holds the reader again, in the frame it is
-  // painted in; meanwhile, a reader at the clamped edge is not taken to
-  // follow it.
+  // once it is laid out whole, holds the reader again; meanwhile, a reader
+  // at the clamped edge is not taken to follow it.
   let fresh = new Set<Element>()
   let watch = (records: MutationRecord[]) => {
     if (!sizes || !records.length) return
@@ -252,11 +252,6 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
       fresh.add(row)
       sizes.observe(row)
     }
-  }
-  let sized = () => {
-    for (let row of fresh) sizes?.unobserve(row)
-    fresh.clear()
-    hold()
   }
   let hold = () => {
     if (idle()) return
@@ -312,7 +307,19 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     subtree: true,
     characterData: true,
   })
-  let sizes = win?.ResizeObserver ? new win.ResizeObserver(sized) : null
+  let resizeFrame: number | null = null
+  let sizes = win?.ResizeObserver
+    ? new win.ResizeObserver(() => {
+      for (let row of fresh) sizes?.unobserve(row)
+      fresh.clear()
+      // Holding can bring other lazy rows into view or have onFollow/onUnseen
+      // redraw the transcript. Either can resize a box during delivery.
+      resizeFrame ??= win.requestAnimationFrame(() => {
+        resizeFrame = null
+        if (!stopped) hold()
+      })
+    })
+    : null
   sizes?.observe(o.content)
   if (!page) sizes?.observe(pane)
   win?.addEventListener('resize', hold)
@@ -343,6 +350,7 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
       win?.removeEventListener('resize', hold)
       changes?.disconnect()
       sizes?.disconnect()
+      if (resizeFrame != null) win?.cancelAnimationFrame(resizeFrame)
       pane.style.overflowAnchor = anchoring
     },
   }

@@ -72,6 +72,13 @@ let page = (
     configurable: true,
   })
   let grew: (() => void)[] = []
+  let frames = new Map<number, FrameRequestCallback>(), next = 0
+  let resized = () => {
+    for (let f of grew) f()
+    let due = [...frames.values()]
+    frames.clear()
+    for (let f of due) f(clock)
+  }
   // The page's window is its own: what is set on linkedom's is set on
   // globalThis, for every file after this one.
   let visible = 844, panned = 0, pageY = 0, clock = 0
@@ -90,6 +97,10 @@ let page = (
       return pageY
     },
     scrollTo: (_x: number, y: number) => void (pageY = panned = y),
+    requestAnimationFrame: (
+      fn: FrameRequestCallback,
+    ) => (frames.set(++next, fn), next),
+    cancelAnimationFrame: (id: number) => frames.delete(id),
     ResizeObserver: class {
       constructor(fn: () => void) {
         grew.push(fn)
@@ -212,9 +223,9 @@ let page = (
     },
     press: (at: Element) =>
       actNow(() => at.dispatchEvent(new Event('click', { bubbles: true }))),
-    grow: (by: number) => (grown += by, grew.forEach((f) => f())),
+    grow: (by: number) => (grown += by, resized()),
     swell: (id: string, by: number) => (
-      swollen.set(`row-${id}`, by), grew.forEach((f) => f())
+      swollen.set(`row-${id}`, by), resized()
     ),
     top: (id: string) => top(`row-${id}`),
     newest: () => pane.scrollTop == height() - shown(),
@@ -224,7 +235,7 @@ let page = (
       if (quiet) return
       view.dispatchEvent(new globalThis.Event('scroll'))
       view.dispatchEvent(new globalThis.Event('resize'))
-      grew.forEach((f) => f())
+      resized()
     },
     type: () => focus(field),
     leave: () => focus(null),

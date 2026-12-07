@@ -12,6 +12,7 @@ let pane = (
   edge: 'start' | 'end',
   counts?: (row: Element) => boolean,
   lazy = false,
+  onFollow?: (follow: boolean) => string[] | undefined,
 ) => {
   let { document, Event } = parseHTML(
     '<html><body><main id="pane"><ul id="list"></ul></main></body></html>',
@@ -21,12 +22,12 @@ let pane = (
   let rows = () => [...list.children]
   let guessed = new Set<Element>()
   let tall = (row: Element) => guessed.has(row) ? 40 : 100
-  let y = 0
+  let y = 0, shown = 300
   let height = () => rows().reduce((n, row) => n + tall(row), 0)
-  let clamp = (v: number) => Math.max(0, Math.min(v, height() - 300))
+  let clamp = (v: number) => Math.max(0, Math.min(v, height() - shown))
   Object.defineProperties(pane, {
     clientTop: { value: 0 },
-    clientHeight: { value: 300 },
+    clientHeight: { get: () => shown },
     scrollHeight: { get: height },
     scrollTop: { get: () => y = clamp(y), set: (v: number) => y = clamp(v) },
   })
@@ -45,12 +46,32 @@ let pane = (
     }))
   }
   let sized: ResizeObserverCallback[] = [], unreported = new Set<Element>()
-  let reported = 0
+  let reported = 0, reportedPane = 0
+  let frames = new Map<number, FrameRequestCallback>(), next = 0
+  let runFrame = () => {
+    let due = [...frames.values()]
+    frames.clear()
+    for (let f of due) f(0)
+  }
+  let deliver = () => {
+    guessed.clear()
+    if (!unreported.size && height() == reported && shown == reportedPane) {
+      return
+    }
+    reported = height()
+    reportedPane = shown
+    unreported.clear()
+    for (let fn of sized) fn([], {} as ResizeObserver)
+  }
   // A window of its own: what is set on linkedom's is set on globalThis.
   if (lazy) {
     Object.defineProperty(document, 'defaultView', {
       value: Object.assign(new EventTarget(), {
         MutationObserver: document.defaultView!.MutationObserver,
+        requestAnimationFrame: (
+          fn: FrameRequestCallback,
+        ) => (frames.set(++next, fn), next),
+        cancelAnimationFrame: (id: number) => frames.delete(id),
         ResizeObserver: class {
           constructor(fn: ResizeObserverCallback) {
             sized.push(fn)
@@ -68,7 +89,16 @@ let pane = (
   }
   put(['a', 'b', 'c', 'd', 'e'])
   guessed.clear()
-  let held = anchored(pane, { content: list, rows, edge, counts })
+  let held = anchored(pane, {
+    content: list,
+    rows,
+    edge,
+    counts,
+    onFollow: (follow) => {
+      let ids = onFollow?.(follow)
+      if (ids) put(ids)
+    },
+  })
   return {
     // A redraw, then the change heard, as a MutationObserver hears it.
     put: (ids: string[]) => (put(ids), held.hold()),
@@ -78,16 +108,15 @@ let pane = (
       pane.scrollTop = to
       pane.dispatchEvent(new Event('scroll'))
     },
-    // the browser's next frame: rows laid out whole, then sizes reported
-    frame: () => {
-      guessed.clear()
-      if (!unreported.size && height() == reported) return
-      reported = height()
-      unreported.clear()
-      for (let fn of sized) fn([], {} as ResizeObserver)
-    },
+    // The browser runs frame callbacks before laying out and reporting sizes.
+    frame: () => (runFrame(), deliver()),
+    deliver,
+    runFrame,
+    pendingFrames: () => frames.size,
     held,
+    resize: (to: number) => shown = to,
     top: () => pane.scrollTop,
+    height,
   }
 }
 
@@ -143,7 +172,10 @@ test('rows drawn again, short until the browser lays them out, put a reader foll
   equal(p.top(), 200)
   p.put(['a', 'b', 'c', 'd', 'e'])
   equal(p.top(), 0)
-  p.frame()
+  p.deliver()
+  // Scrolling during delivery can reveal and lay out other observed rows.
+  equal(p.top(), 0, 'delivering sizes must not scroll the pane')
+  p.runFrame()
   equal([p.top(), p.held.follows()], [200, true])
 })
 
@@ -153,5 +185,42 @@ test('a reader held above rows drawn again is not taken to follow the end the br
   p.scroll(100)
   p.put(['a', 'b', 'c', 'd', 'e'])
   p.frame()
+  p.frame()
   equal([p.top(), p.held.follows()], [100, false])
+})
+
+test('stopping an anchored list cancels a hold queued by a resize', () => {
+  let p = pane('end', undefined, true)
+  p.frame()
+  p.put(['a', 'b', 'c', 'd', 'e'])
+  p.deliver()
+  p.held.stop()
+  equal(p.pendingFrames(), 0)
+  p.runFrame()
+  equal(p.top(), 0)
+})
+
+test('a panel that grows to fit its transcript can redraw on follow, but not during resize delivery', () => {
+  let p = pane(
+    'end',
+    undefined,
+    true,
+    (follow) => follow ? ['a', 'b', 'c', 'd', 'e', 'f'] : undefined,
+  )
+  p.frame()
+  p.scroll(100)
+  equal(p.held.follows(), false)
+  p.resize(400)
+  p.deliver()
+  p.resize(450)
+  p.deliver()
+  equal([p.held.follows(), p.height()], [false, 500])
+  equal(p.pendingFrames(), 1)
+  p.runFrame()
+  equal(p.held.follows(), true)
+  // The redraw puts in another row. It gets its first full layout now.
+  p.deliver()
+  equal(p.height(), 600)
+  p.runFrame()
+  equal(p.top(), 150)
 })

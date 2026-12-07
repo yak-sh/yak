@@ -456,18 +456,20 @@ it again.
 
 `anchored(pane, { content, rows, follow, onFollow, idle, older })` holds the
 reader of `pane`, the place that scrolls (or the page's scrolling element): it
-watches `content` for changes and sizes, and after each puts the reader back
-before it is painted. `rows()` gives the items in order, each known by its `id`;
-`onFollow` hears the reader come to the end or leave it; while `idle()` is true
-(the list hidden, or a layer over it) it moves nothing; `older` is told, after
-each change or scroll, while the view is within a screen of the edge away from
-the newest, a list too short to scroll included, so its owner can bring older
-items before the reader gets there. It turns the browser's own scroll anchoring
-off on the pane while it holds it. It returns `newest` (take the reader to the
-end, sliding unless they asked for less motion), `read` (take where they are now
-as their place, after something else moved them), `hold`, `follows` and `stop`.
-It draws nothing, so a list drawn by any renderer, or morphed in by hand, is
-held the same way. `Conversation` holds its lines in one.
+watches `content` for changes and sizes, and puts the reader back when it
+changes. Size notifications are handled in the next animation frame so that
+moving the reader or redrawing the list cannot interrupt resize delivery.
+`rows()` gives the items in order, each known by its `id`; `onFollow` hears the
+reader come to the end or leave it; while `idle()` is true (the list hidden, or
+a layer over it) it moves nothing; `older` is told, after each change or scroll,
+while the view is within a screen of the edge away from the newest, a list too
+short to scroll included, so its owner can bring older items before the reader
+gets there. It turns the browser's own scroll anchoring off on the pane while it
+holds it. It returns `newest` (take the reader to the end, sliding unless they
+asked for less motion), `read` (take where they are now as their place, after
+something else moved them), `hold`, `follows` and `stop`. It draws nothing, so a
+list drawn by any renderer, or morphed in by hand, is held the same way.
+`Conversation` holds its lines in one.
 
 ### Anchor core
 

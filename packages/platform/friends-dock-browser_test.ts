@@ -94,6 +94,7 @@ let phone = (doc: Document, Made: typeof Event) => {
   let steps: unknown[] = [null], at = 0, visible = 844
   let focused: Element | null = null
   let grew: (() => void)[] = []
+  let frames = new Map<number, FrameRequestCallback>(), next = 0
   let view = Object.defineProperties(new EventTarget(), {
     height: { get: () => visible },
     offsetTop: { value: 0 },
@@ -121,6 +122,10 @@ let phone = (doc: Document, Made: typeof Event) => {
           target.dispatchEvent(new Event('popstate'))
         },
       },
+      requestAnimationFrame: (
+        fn: FrameRequestCallback,
+      ) => (frames.set(++next, fn), next),
+      cancelAnimationFrame: (id: number) => frames.delete(id),
       ResizeObserver: class {
         constructor(fn: () => void) {
           grew.push(fn)
@@ -143,6 +148,9 @@ let phone = (doc: Document, Made: typeof Event) => {
       visible = 844 - px
       view.dispatchEvent(new Event('resize'))
       for (let fn of grew) fn()
+      let due = [...frames.values()]
+      frames.clear()
+      for (let fn of due) fn(0)
     },
     typing: (to: Element | null) => {
       focused?.dispatchEvent(new Made('focusout', { bubbles: true }))
