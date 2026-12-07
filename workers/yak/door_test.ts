@@ -4,6 +4,7 @@
 import { clock, test } from '@yaks/testing'
 import { IDEMPOTENCY } from '@yaks/durable-object/door'
 import { assertEquals, assertRejects } from '@std/assert'
+import { stub } from '@std/testing/mock'
 import {
   ACCEPTED,
   doorOf,
@@ -22,7 +23,7 @@ import { directory } from './directory.ts'
 import { EPOCH } from './directory-copy.ts'
 import { caught, within } from './defects.ts'
 import { FILED } from '@yaks/api/refuse'
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 
 // Every store door here sends again without pausing.
 let storeOf = (answers: Answer[], name = 'jeff') => {
@@ -157,6 +158,64 @@ test('a queued graph read gives up while an unconfirmed write keeps its receipt'
   late.resolve(Response.json([]))
   assertEquals(arrived.length, 2)
 })
+
+for (let headers of [false, true]) {
+  test(`a Store timeout can be traced ${headers ? 'after' : 'before'} response headers`, async () => {
+    using logged = stub(console, 'warn')
+    let time = clock(), rows: Bundle[] = []
+    let reply = Promise.withResolvers<Response>()
+    let store = door(
+      {
+        idFromName: (name) => name,
+        get: () => ({ fetch: () => reply.promise }),
+      },
+      'ada/cookbook',
+      { eid: 'app', access: 'private' },
+      undefined,
+      undefined,
+      time,
+    )
+    let env = {
+      ERRORS: {
+        send: (batch: Bundle[]) => Promise.resolve(void rows.push(...batch)),
+      },
+    }
+    let body: ReadableStreamDefaultController<Uint8Array> | undefined
+    let result = await within(env, {}, async () => {
+      let requested = store('/query?q=private')
+      if (headers) {
+        // An old Store's 503 body is read to find out whether to resend.
+        await time.advance(200)
+        reply.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start: (out) => {
+                body = out
+              },
+            }),
+            { status: 503 },
+          ),
+        )
+      }
+      await time.advance(headers ? 9_800 : 10_000)
+      return await requested
+    }, time)
+    assertEquals([result.status, result.headers.get(FILED)], [504, '1'])
+    assertEquals(rows.length, 1)
+    assertEquals(logged.calls.map(({ args }) => args), [[{
+      message: 'store graph timeout',
+      occurrence: rows[0].entity.eid,
+      elapsed_ms: '10000',
+      headers_ms: headers ? '200' : undefined,
+    }]])
+    assertEquals(
+      ((rows[0].error as Comp).tags as Record<string, string>).headers_ms,
+      headers ? '200' : undefined,
+    )
+    if (body) body.close()
+    else reply.resolve(Response.json([]))
+  })
+}
 
 test('an interrupted recovery command is not silently sent again', async () => {
   let { ns, store } = storeOf([

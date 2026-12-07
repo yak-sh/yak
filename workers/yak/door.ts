@@ -29,7 +29,7 @@ import {
   WAITS,
   writing,
 } from './lib/hops.ts'
-import { background, caught, defect, filing, reported } from './defects.ts'
+import { background, caught, defect, filed, reported } from './defects.ts'
 import { behind, refuses, settled, stamp } from './running.ts'
 import { confirmedRefusal } from './query-line.ts'
 import { borrows } from '@yaks/reach'
@@ -538,8 +538,11 @@ export let storeOf = (
       ? routedWrite(ns, req, () => reached(req))
       : reached(req)
   let reached = (req: Request): Promise<Response> => {
-    let answer = async (req: Request) =>
-      storeAnswer(name, req, await send(req), appVocab, uses)
+    let answer = async (req: Request, received?: () => void) => {
+      let response = await send(req)
+      received?.()
+      return storeAnswer(name, req, response, appVocab, uses)
+    }
     let path = new URL(req.url).pathname
     if (!app || app.base != null || (path != '/query' && path != '/apply')) {
       return answer(req)
@@ -555,20 +558,38 @@ export let storeOf = (
       read.headers.set(DEADLINE, String(Date.now() + GRAPH_WAIT))
       return read
     }
+    let headers: number | undefined
+    let now = () => clock?.now() ?? Date.now()
     let sent: Promise<Response>
     return answerBy(
       (signal) => {
-        sent = answer(write ? req : cancelled(req, signal))
+        let started = now()
+        sent = answer(write ? req : cancelled(req, signal), () => {
+          headers = now() - started
+        })
         return sent
       },
       GRAPH_WAIT,
       (ms) => {
         let error = Error('The Store did not answer its graph request in time')
-        defect(error, {
+        let tags = {
           request: `store ${path}`,
           store: name,
           elapsed_ms: String(ms),
-        }, { fault: STORE_TIMEOUT })
+          headers_ms: headers == null ? undefined : String(headers),
+        }
+        let occurrence = filed(error, tags, { fault: STORE_TIMEOUT })
+        if (occurrence) {
+          // Workers Logs attaches the runtime trace to this line. Use the
+          // retained tracker occurrence to find its invocation without logging
+          // the Store name or query.
+          console.warn({
+            message: STORE_TIMEOUT,
+            occurrence: occurrence.entity.eid,
+            elapsed_ms: tags.elapsed_ms,
+            headers_ms: tags.headers_ms,
+          })
+        }
         if (write) {
           background(apart(() =>
             sent.then(
@@ -587,7 +608,7 @@ export let storeOf = (
           status: 504,
           headers: {
             'cache-control': 'no-store',
-            ...filing(error) ? { [FILED]: '1' } : {},
+            ...occurrence ? { [FILED]: '1' } : {},
           },
         })
       },
