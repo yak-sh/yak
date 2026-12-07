@@ -38,6 +38,7 @@ let landed = (said: string) => {
 // An app_files listing begins with file paths and hashes, followed by
 // draft status and recent release notes.
 let starterPaths = 'index.html\ntheme.css'
+let kitStarterPaths = 'index.html\nmain.tsx\npackage.json\ntheme.css'
 
 let paths = (said: string) => {
   let lines = said.split('\n')
@@ -284,6 +285,12 @@ test(
       facing(init.serverInfo)
       let { tools } = await agent.call('tools/list')
       assert(tools.every((t: { inputSchema: unknown }) => t.inputSchema))
+      let appNew = tools.find((t: { name: string }) => t.name == 'app_new')
+      for (let key of ['kit', 'starter']) {
+        let prop = appNew?.inputSchema.properties[key]
+        assertEquals(prop?.type, 'boolean', key)
+        assertEquals(prop?.default, true, key)
+      }
       // Every one arrives with a title and the four hints (T-34345, T-34346),
       // because a host decides what it may call without asking from these and
       // both directories check them mechanically. hints_test.ts pins which
@@ -668,13 +675,18 @@ test(
           slug: 'recipes',
           title: 'Recipe box',
           access: 'public',
+          kit: false,
         }),
         /not deployed/,
       )
       // A space needs no naming: the caller's own is the default, and with
       // more than one the tools say which names there are (T-32482).
       assertMatch(
-        await agent.tool('app_new', { slug: 'garden', title: 'Garden' }),
+        await agent.tool('app_new', {
+          slug: 'garden',
+          title: 'Garden',
+          kit: false,
+        }),
         new RegExp(`app ${jeff54}/garden `),
       )
       assertEquals(
@@ -1763,6 +1775,7 @@ test(
         slug: 'scratch',
         title: 'Sc',
         access: 'public',
+        kit: false,
       })
       await agent.tool('app_files', {
         ...scratch,
@@ -1817,7 +1830,7 @@ test(
       })
       assertEquals(
         paths(await agent.tool('app_files', { ...scratch, op: 'list' })),
-        starterPaths,
+        kitStarterPaths,
       )
       // The generic tier reads every app at once, and the trashed one is out
       // of reach: the new app at its address has a store of its own.

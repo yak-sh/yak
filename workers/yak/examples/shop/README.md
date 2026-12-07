@@ -10,7 +10,7 @@ The whole shape is written up at <https://yaks.app/docs/selling.md>.
 
 ## Deploying it
 
-    app_new(slug: 'shop', title: 'The Shop')
+    app_new(slug: 'shop', title: 'The Shop', starter: false)
     app_files(app: 'shop', files: [ … every file in this folder … ])
     app_deploy(app: 'shop')
 

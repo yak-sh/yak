@@ -1136,6 +1136,7 @@ export let seed = async (
         slug: app,
         title: app,
         access: 'public',
+        kit: false,
       })
       eids.push([`${slug}/${app}`, eid])
     }

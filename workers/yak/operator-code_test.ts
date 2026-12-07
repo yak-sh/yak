@@ -33,7 +33,7 @@ let asked: Request[] = []
 let answers: string[] = []
 let PERSONAL = 'I use rainwater for my kitchen herbs'
 let script = `
-  await tools.yaks.app_new({slug:'bulk',title:'Bulk'});
+  await tools.yaks.app_new({slug:'bulk',title:'Bulk',kit:false});
   await tools.yaks.app_files({app:'bulk',files:[{path:'vocab.json',content:JSON.stringify({$defs:{bulk_note:{component:true,type:'object',properties:{body:{type:'string'}}}}})}]});
   await tools.yaks.app_deploy({app:'bulk', message:'Release the bulk update.'});
   await tools.yaks.graph_apply({bundles:[{entity:{eid:'$note'},bulk_note:{body:'written in bulk'}}]});

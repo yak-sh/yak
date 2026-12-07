@@ -5,8 +5,8 @@ guide:
   slug: kits
   brief: the interactive app starter and shared controls, including menus, popovers, autocomplete, dialogs and tabs
   description: >-
-    Start an interactive app with app_new and kit: true. Build its screens
-    from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts
+    Start an interactive app with the default UI kit starter in app_new. Build
+    its screens from the platform's shared menus, popovers, autocomplete, dialogs, tabs and @yaks/ui's other parts
     (Card, Form, Button, ErrorNotice, Notice, Rows, Tile, Empty, Stamp, Meter, Tabs, Table
     and charts), @yaks/workflow's shared work queue and @yaks/ux's behaviour
     (Fields for labelled controls, Submit for a form whose typing is kept as a draft until it is saved and which says
@@ -25,13 +25,16 @@ connector, use `guide` with `page: 'culture'`.
 
 ## Start an app
 
-Call `app_new` with `kit: true` for an interactive app. Its starter asks for the
-kit's controls, and its `style-guide` page shows them in the app's theme. Open
-it before editing `theme.css`. Without `kit: true` the starter is plain HTML
-that wears only its own CSS.
+`app_new` stages the UI kit starter by default. Its `style-guide` page shows the
+kit's controls in the app's theme. Open it before editing `theme.css`. Pass
+`kit: false` for a plain HTML starter with its own CSS, or `starter: false` if
+supplying all the files yourself.
 
-A page asks for the kit itself. Name `"@yaks/ui": "platform"` in `package.json`,
-and before the page module draws anything:
+## Add the kit to your own build
+
+If you skipped the starter or already have an app, keep its files. Add
+`"@yaks/ui": "platform"` to `dependencies` in `package.json`, then load the kit
+styles before the page module draws anything:
 
 ```ts ignore
 import { wearStock } from '@yaks/ui/stock'

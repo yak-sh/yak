@@ -106,10 +106,12 @@ test('a released draft handle names the release and the current draft', async ()
   equal((await read(short(current))).value?.content, '<h1>Current</h1>')
 })
 
-test('a new app has an editable workspace waiting in its first draft', async () => {
+test('kit: false stages an editable plain HTML starter in the first draft', async () => {
   let app = 'starter-workspace'
   let title = 'Plans <&> work'
-  let made = await run('app_new', { slug: app, title })
+  let made = await run('app_new', { slug: app, title, kit: false })
+  ok(made.text.includes('A plain HTML starter is staged'))
+  equal(Object.keys(await held(app)).sort(), ['index.html', 'theme.css'])
   ok(made.value?.draft)
   equal(made.value?.deployed, false)
   let read = () => run('app_files', { app, op: 'read', path: 'index.html' })
@@ -130,10 +132,11 @@ test('a new app has an editable workspace waiting in its first draft', async () 
   equal((await read()).value?.content, content)
 })
 
-test('the UI kit starter stages a module page and its dependencies in one draft', async () => {
+test('app_new defaults to staging a UI kit module page and dependencies in one draft', async () => {
   let app = 'starter-kit'
   let title = 'Plans <&> work'
-  let made = await run('app_new', { slug: app, title, kit: true })
+  let made = await run('app_new', { slug: app, title })
+  ok(made.text.includes('The UI kit starter is staged'))
   let draft = made.value?.draft
   let eid = made.value?.eid
   if (typeof draft != 'string' || typeof eid != 'string') {
@@ -167,6 +170,22 @@ test('the UI kit starter stages a module page and its dependencies in one draft'
   equal(await pages(), [])
   await run('app_files', { app, draft, path: entry, content: source + '\n' })
   equal(await pages(), [title])
+})
+
+test('starter: false overrides either kit choice and the default', async () => {
+  for (let kit of [undefined, true, false]) {
+    let slug = `no-starter-${kit ?? 'default'}`
+    let made = await run('app_new', {
+      slug,
+      title: slug,
+      starter: false,
+      ...(kit === undefined ? {} : { kit }),
+    })
+    ok(made.text.includes('To add @yaks/ui to your own build'))
+    equal(made.value?.draft, undefined)
+    equal(await open(slug), [])
+    equal(await held(slug), {})
+  }
 })
 
 // Files as the tool takes them, and as a read answers them: path to sha.

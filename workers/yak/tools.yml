@@ -204,10 +204,11 @@ app_new:
     Create a new app, served at <space>.yaks.app/<slug>/. Pass its slug and
     its title (its name). Creating it does not choose a front page for
     the space; an owner can do that with app_set(home: true). It stages a
-    full-screen index.html with a toolbar. Build on it with app_files or pass
-    starter: false when supplying a complete build. app_deploy releases a
-    version. New apps default to 'private', so only members can read them.
-    Choose 'public' when anyone with the link should be able to read the
+    full-screen UI kit starter with a toolbar. Build on it with app_files,
+    pass kit: false for plain HTML, or pass starter: false when supplying a
+    complete build (guide, page: kits, explains how to add @yaks/ui to it).
+    app_deploy releases a version. New apps default to 'private', so only
+    members can read them. Choose 'public' when anyone with the link should be able to read the
     app and its unrestricted data. Choose 'open' when anyone with the link
     should also be able to write to it (vote, add a line, sign up). On an
     app that mixes public and private data, use 'personal' in vocab.json

@@ -5427,13 +5427,15 @@ let OURS: Row[] = [
         access: ACCESS,
         starter: {
           type: 'boolean',
+          default: true,
           description:
-            'Include a full-screen starter index.html (default true).',
+            'Stage starter files in the first draft. Pass false to supply your own build; see guide (page: kits) to add @yaks/ui to it.',
         },
         kit: {
           type: 'boolean',
+          default: true,
           description:
-            'Use true for an interactive app with @yaks/ui and @yaks/ux components: its page module asks for the kit (wearStock from @yaks/ui/stock). Without it the starter is plain HTML and a theme, and wears nothing of the kit.',
+            'Use the @yaks/ui and @yaks/ux starter. Pass false for a plain HTML page with its own theme and no kit. Ignored when starter is false.',
         },
       },
       required: ['slug', 'title'],
@@ -5518,15 +5520,14 @@ let OURS: Row[] = [
       if (!apps.length) {
         step(ctx.env, 'first_app', undefined, await stepper(ctx))
       }
-      let seed = args.kit === true
-        ? kitStarter(app.title)
-        : plainStarter(app.title)
+      let kit = args.kit !== false
+      let seed = kit ? kitStarter : plainStarter
       let starter = args.starter === false ? null : await wroteAt(
         ctx.env,
         space,
         app,
         who,
-        Object.entries(seed).map(([path, content]) => ({
+        Object.entries(seed(app.title)).map(([path, content]) => ({
           path,
           bytes: new TextEncoder().encode(content),
         })),
@@ -5561,11 +5562,11 @@ let OURS: Row[] = [
               : ''
           }${
             starter
-              ? (args.kit === true
+              ? (kit
                 ? "\nThe UI kit starter is staged. Keep its index.html and draw the app's views in main.tsx from @yaks/ui. Its page module asks for the kit's controls (wearStock from @yaks/ui/stock). A look of its own is its theme: open style-guide in the draft, then set the tokens in theme.css (guide with page kits)."
                 : '\nA plain HTML starter is staged: it wears only its own CSS (theme.css).') +
                 landedIn(app, who, starter.draft, starter.drafts)
-              : ''
+              : '\nNo starter files were staged. To add @yaks/ui to your own build, call guide with page kits.'
           }`,
         space,
         value: {

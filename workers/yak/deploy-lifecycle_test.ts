@@ -40,7 +40,12 @@ let installing = (secret: string) =>
 let fixture = async (env: Env, dir: Directory) => {
   let ctx: Ctx = { env, dir, person: ADA }
   await call(ctx, 'space_new', { slug: 'ada', title: 'Ada' })
-  await call(ctx, 'app_new', { space: 'ada', slug: 'recipes', title: 'R' })
+  await call(ctx, 'app_new', {
+    space: 'ada',
+    slug: 'recipes',
+    title: 'R',
+    kit: false,
+  })
   let args = {
     space: 'ada',
     app: 'recipes',

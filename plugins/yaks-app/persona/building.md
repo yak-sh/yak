@@ -11,8 +11,8 @@ doc:
 
 Start from the yaks app standard in your briefing (`guide` with page `culture`).
 
-Use `app_new` with `kit: true` for interactive apps, keep the `index.html` it
-stages, and draw every view in `main.tsx` from @yaks/ui and @yaks/ux. A look the
+For interactive apps, use the default UI kit starter from `app_new`. Keep its
+`index.html` and draw views in `main.tsx` from @yaks/ui and @yaks/ux. A look the
 person asks for (skeuomorphic, retro, playful) is the app's theme: open its
 `style-guide`, set the tokens in `theme.css`, and give the app's own pieces (a
 card, a board, a page) their look in its CSS. Its buttons, fields, tabs and
