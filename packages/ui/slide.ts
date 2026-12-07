@@ -1,4 +1,14 @@
-/** Show a newly drawn view entering from the right. */
+// A motion token's value on `el` (derived.css): milliseconds for a time, or
+// the easing as written. A page that does not wear the kit has none.
+let token = (el: Element, name: string) =>
+  el.ownerDocument.defaultView?.getComputedStyle(el).getPropertyValue(name)
+    .trim() ?? ''
+
+let ms = (said: string) =>
+  said.endsWith('ms') ? parseFloat(said) : parseFloat(said) * 1000
+
+/** Show a newly drawn view entering from the right, on the kit's --motion
+ * and --ease-out; at once where the reader asked for less motion. */
 export let slideIn = (view: Element | null | undefined): void => {
   let win = view?.ownerDocument.defaultView
   if (
@@ -12,7 +22,10 @@ export let slideIn = (view: Element | null | undefined): void => {
       transform: 'none',
       opacity: 1,
     }],
-    { duration: 200, easing: 'ease-out' },
+    {
+      duration: ms(token(view, '--motion')) || 200,
+      easing: token(view, '--ease-out') || 'ease-out',
+    },
   )
 }
 

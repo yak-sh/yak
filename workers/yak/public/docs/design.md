@@ -92,6 +92,12 @@ lifting on hover) slows the page and says nothing. Wrap animation in
 `@media (prefers-reduced-motion: no-preference)` so a person who turned motion
 off sees none.
 
+- Time motion with the kit's tokens: `--motion-fast` (120ms) for a press or a
+  check, `--motion` (200ms) for a fold, a menu or a row, `--motion-slow` (280ms)
+  for a dialog or panel; `--ease-out` for what arrives, `--ease-in` for what
+  leaves, `--ease-spring` for a little character. They are `0s` for a person who
+  turned motion off, so anything timed by them honors that already. A list
+  marked `data-arrive` brings its rows in one after another.
 - By default, smooth-scroll to in-page links with
   `html { scroll-behavior: smooth }` and set `scroll-behavior: auto` under
   `@media (prefers-reduced-motion: reduce)`. Offset fixed headers with

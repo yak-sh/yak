@@ -80,6 +80,42 @@ test('keyed nodes keep their own node when the list around them moves', () => {
   assert(now[0] == c && now[2] == a && !now.includes(b))
 })
 
+// A live list of two rows, the second playing a way out the test ends.
+let live = () => {
+  let doc = parse(
+    '<ul data-arrive><li data-key="a">A</li><li data-key="b">B</li></ul>',
+  )
+  let b = doc.querySelectorAll('li')[1]
+  let end!: () => void
+  let finished = new Promise<void>((r) => end = r)
+  Object.assign(b, {
+    getAnimations: () => [{ effect: { getTiming: () => ({}) }, finished }],
+  })
+  let draw = (rows: string) =>
+    morph(
+      doc.querySelector('ul')!,
+      parse(`<ul data-arrive>${rows}</ul>`).querySelector('ul')!,
+    )
+  let ended = () => (end(), new Promise((r) => setTimeout(r)))
+  return { b, draw, ended }
+}
+
+test('a row dropped from a live list plays its way out, then goes', async () => {
+  let { b, draw, ended } = live()
+  draw('<li data-key="a">A</li>')
+  assertEquals([b.isConnected, b.hasAttribute('data-leaving')], [true, true])
+  await ended()
+  assertEquals(b.isConnected, false)
+})
+
+test('a row drawn again on its way out stays', async () => {
+  let { b, draw, ended } = live()
+  draw('<li data-key="a">A</li>')
+  draw('<li data-key="a">A</li><li data-key="b">B</li>')
+  await ended()
+  assertEquals([b.isConnected, b.hasAttribute('data-leaving')], [true, false])
+})
+
 test('a video, sound or frame keeps its node by its address when what is before it changes', () => {
   let doc = parse(
     '<main><h2>A</h2><video src="a.mp4"></video><audio src="b.mp3"></audio><iframe src="/c"></iframe></main>',

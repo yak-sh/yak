@@ -59,6 +59,7 @@
     "./history": "./history.ts",
     "./sheet": "./sheet.ts",
     "./slide": "./slide.ts",
+    "./motion": "./motion.ts",
     "./navigate": "./navigate.ts",
     "./in-page": "./in-page.ts",
     "./ahead": "./ahead.ts",

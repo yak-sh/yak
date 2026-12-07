@@ -27,6 +27,10 @@
   width: var(--control-height);
   padding: 0;
 }
+/* The tick springs in as the words are copied. */
+.Copy-copied .Copy_Icon-done {
+  animation: Done var(--motion) var(--ease-spring);
+}
 .Copy:not(.Copy-copied) .Copy_Icon-done,
 .Copy-copied .Copy_Icon:not(.Copy_Icon-done) {
   display: none;

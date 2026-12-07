@@ -24,15 +24,20 @@
   border: var(--stroke) solid var(--graphite);
   background: var(--card);
   cursor: inherit;
+  transition: background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
 }
 .Check_Input[type='radio'] {
   border-radius: 50%;
 }
+/* Checked, the box fills and its tick springs in; unchecked, both go back
+   (derived.css's motion). */
 .Check_Input::before {
   content: '';
   width: .45rem;
   height: .45rem;
   transform: scale(0);
+  transition: transform var(--motion) var(--ease-spring);
 }
 .Check_Input[type='checkbox']::before {
   width: .3rem;

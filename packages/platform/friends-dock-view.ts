@@ -339,6 +339,9 @@ let list = (
               mod: ['alone', 'column'],
               className: 'Dock_Friends',
               'aria-label': 'Friends',
+              // Friends arrive row by row as the panel opens, and come and
+              // go as the person watches (@yaks/ui/motion).
+              'data-arrive': '',
             },
             friends.map((f) =>
               friendRow(

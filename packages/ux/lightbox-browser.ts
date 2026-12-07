@@ -50,7 +50,9 @@ export let lightboxes = (doc: Document): void => {
   }
   let draw = (shift = 0, still = false) => {
     let { image } = parts()
-    image.style.transition = still ? 'none' : 'transform .18s ease-out'
+    image.style.transition = still
+      ? 'none'
+      : 'transform var(--motion, .2s) var(--ease-out, ease-out)'
     image.style.transform = view.scale == 1 && !view.x && !view.y && !shift
       ? ''
       : `translate(${view.x + shift}px, ${view.y}px) scale(${view.scale})`

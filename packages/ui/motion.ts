@@ -1,0 +1,47 @@
+/**
+ * Motion a page waits on. Something taken away (a row removed, a toast
+ * dismissed) first plays its way out: `leave` marks it `data-leaving`, which
+ * derived.css slides aside, fades and closes the gap of on its motion tokens,
+ * and answers once that has played, so the caller takes it away then. A
+ * row a redraw drops from a list that changes as a person watches
+ * (`data-arrive`) leaves this way by itself (./navigate.ts `morph`).
+ * A reader who asks for less motion has no way out to wait for.
+ *
+ * @module
+ */
+
+/** The mark of something on its way out. */
+export let LEAVING = 'data-leaving'
+
+/** The mark of a list whose rows arrive and leave as a person watches. */
+export let ARRIVE = 'data-arrive'
+
+// What plays on `el` and ends: a pulse that breathes forever is not waited on.
+let ending = (el: Element) =>
+  (el.getAnimations?.() ?? []).filter((a) =>
+    a.effect?.getTiming().iterations != Infinity
+  )
+
+/** Mark `el` leaving and call `gone` once its way out has played: at once,
+ * in the same turn, where there is nothing to play. A leave taken back
+ * (`stay`) before then is never gone. */
+export let depart = (el: Element, gone: () => void): void => {
+  el.setAttribute(LEAVING, '')
+  let ends = ending(el)
+  if (!ends.length) return gone()
+  void Promise.all(ends.map((a) => a.finished.catch(() => {}))).then(() => {
+    if (el.hasAttribute(LEAVING)) gone()
+  })
+}
+
+/** Mark `el` leaving, and answer once its way out has played. */
+export let leave = (el?: Element | null): Promise<void> =>
+  new Promise((done) => {
+    if (el?.isConnected) depart(el, done)
+    else done()
+  })
+
+/** Take a leave back: what was going stays, as when its removal is refused. */
+export let stay = (el?: Element | null): void => {
+  el?.removeAttribute(LEAVING)
+}

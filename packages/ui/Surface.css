@@ -81,6 +81,16 @@
   --lift: var(--raised-down-lift, var(--raised-lift));
   transform: var(--press-down);
 }
+/* A press gives under the finger and springs back when let go, and its
+   wash and shift come and go on the same beat (derived.css's motion). */
+:where(.Surface_Press, .Button, .Card-button, .Menu_Summary) {
+  transition: transform var(--motion-fast) var(--ease-out),
+    scale var(--motion) var(--ease-spring),
+    background-color var(--motion-fast) var(--ease-out);
+}
+:where(.Surface_Press, .Button):active:not(:disabled) {
+  scale: .97;
+}
 :is(.Surface_Press, .Button):disabled {
   --lift: 0px;
   opacity: .55;

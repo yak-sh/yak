@@ -77,32 +77,31 @@ export let sheet = (c: Colors): Sheet => ({
   Dock_Toast: { fg: c.muted },
 })
 
-// Two friends in the panel's body, a fine line between them.
-let friends = h(
-  Rows,
-  { as: 'ul' },
-  [['ada', 'Ada Lovelace', 'Active just now'], [
-    'bo',
-    'Bo Peterson',
-    'Lunch?',
-  ]].map(([person, name, note]) =>
+// Friends in the panel's body, a fine line between them.
+let row = ([person, name, note]: string[]) =>
+  h(
+    Rows.Item,
+    { as: 'li', key: person },
     h(
-      Rows.Item,
-      { as: 'li', key: person },
+      Identity,
+      null,
+      h(Identity.Avatar, { person }, name[0]),
       h(
-        Identity,
+        Identity.Text,
         null,
-        h(Identity.Avatar, { person }, name[0]),
-        h(
-          Identity.Text,
-          null,
-          h(Identity.Name, null, name),
-          h(Identity.Note, null, note),
-        ),
+        h(Identity.Name, null, name),
+        h(Identity.Note, null, note),
       ),
-    )
-  ),
-)
+    ),
+  )
+let PEOPLE = [
+  ['ada', 'Ada Lovelace', 'Active just now'],
+  ['bo', 'Bo Peterson', 'Lunch?'],
+  ['cy', 'Cy Young', 'Away'],
+  ['di', 'Di Okafor', 'Last on yesterday'],
+]
+let friends = h(Rows, { as: 'ul' }, PEOPLE.slice(0, 2).map(row))
+let people = PEOPLE.map(row)
 let still = { position: 'relative', inset: 'auto', display: 'grid' } as const
 let addFriend = h(Button, { mod: 'quiet', type: 'button' }, 'Add a friend')
 
@@ -142,7 +141,45 @@ let after = h(
 
 /** The dock, a chat in it, its launchers, the three presence states, and
  * the panel before and after it wore the pencil rule. */
+// The guide's panel, opened by its launcher with no script: a popover the
+// launcher names, at the window's corner as a page shows it.
+let PANEL = 'guide-dock-panel'
+let opening = h(
+  Dock,
+  { style: { position: 'relative', inset: 'auto' } },
+  h(
+    Dock.Panel,
+    { id: PANEL, popover: 'auto', 'aria-label': 'Friends' },
+    h(
+      Dock.Head,
+      null,
+      h(Dock.Title, null, 'Friends'),
+      h(Button, {
+        mod: 'quiet',
+        type: 'button',
+        popovertarget: PANEL,
+        popovertargetaction: 'hide',
+      }, 'Close'),
+    ),
+    h(Dock.Body, null, h(Rows, { as: 'ul', 'data-arrive': '' }, people)),
+  ),
+  h(
+    Dock.Launcher,
+    { type: 'button', popovertarget: PANEL },
+    h(
+      Dock.Faces,
+      null,
+      h(Dock.Face, { person: 'ada' }, 'A'),
+      h(Dock.Face, { person: 'bo' }, 'B'),
+    ),
+    h(Dock.Word, null, 'Friends'),
+  ),
+)
+
 export let specimens = (): Specimen[] => [[
+  'Dock: press Friends to open the panel, and close it',
+  opening,
+], [
   'Dock, Launcher, Faces, Panel',
   h(
     Dock,

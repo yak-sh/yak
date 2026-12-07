@@ -392,6 +392,19 @@ assistant's. Jeff, 2026-10-30: "i guess we do need more UI after all. stuff like
 "Ask your assistant to invite someone by their email address, to one app or to
 every app here." should be replaced with real UI".
 
+## Motion
+
+Quick motion keeps a screen connected as it changes and gives it character.
+Jeff, 2026-12-06 (M-113): "satisfying animations and completions, etc etc are
+always welcome in our designs. we aim to delight our users." The kit's motion is
+one system (packages/ui/README.md#motion): time every transition and animation
+by its tokens (`--motion-fast`, `--motion`, `--motion-slow`, `--ease-out`,
+`--ease-in`, `--ease-spring`), never a number of your own, and reduced motion is
+honored with no rule of yours. A list that changes as a person watches is
+`data-arrive`; something taken away plays `leave` from @yaks/ui/motion first
+(a `data-arrive` list redrawn through `morph` does this by itself). A part
+that moves shows it in a specimen that plays with no script.
+
 ## An app's own look
 
 Smooth-scroll to in-page links. The kit base supplies

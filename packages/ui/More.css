@@ -21,7 +21,7 @@
   border: solid currentColor;
   border-width: 0 2px 2px 0;
   transform: rotate(-45deg);
-  transition: transform .15s;
+  transition: transform var(--motion) var(--ease-spring);
 }
 .More[open] > .More_Summary::before {
   transform: rotate(45deg);
@@ -56,7 +56,7 @@
 }
 .More-quiet > .More_Summary::after {
   content: '›';
-  transition: transform .15s;
+  transition: transform var(--motion) var(--ease-spring);
 }
 .More-quiet[open] > .More_Summary::after {
   transform: rotate(90deg);

@@ -100,6 +100,10 @@ export let sheet = (_c: Colors): Sheet => ({
   Modal_Actions: { row: true, spaced: true },
 })
 
+// The guide's dialog, opened and closed with no script by its popover.
+let GUIDE = 'guide-modal'
+let shut = { popovertarget: GUIDE, popovertargetaction: 'hide' }
+
 export let specimens = (): Specimen[] => [
   [
     'Native dialog',
@@ -108,6 +112,35 @@ export let specimens = (): Specimen[] => [
       'aria-label': 'Confirm changes',
       style: { position: 'relative' },
     }, h('form', { method: 'dialog' }, h('button', {}, 'Done'))),
+  ],
+  [
+    'Modal: press Open, then close it',
+    h(
+      'div',
+      null,
+      h(Button, { type: 'button', popovertarget: GUIDE }, 'Open'),
+      h(
+        Modal,
+        { id: GUIDE, popover: 'auto', 'aria-label': 'Weather API' },
+        h(Modal.Backdrop, {
+          as: 'button',
+          type: 'button',
+          ...shut,
+          'aria-label': 'Close',
+          tabIndex: -1,
+        }),
+        h(
+          Modal.Body,
+          null,
+          h(Modal.Head, { title: 'Weather API', close: shut }),
+          h(
+            Modal.Main,
+            null,
+            h('p', null, 'Forecasts for your apps, connected with your key.'),
+          ),
+        ),
+      ),
+    ),
   ],
   [
     'Modal, Body, Backdrop',

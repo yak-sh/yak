@@ -13,7 +13,11 @@
   position: static;
   justify-items: start;
 }
+/* Each springs up from the foot as it comes (Pop, derived.css), and slides
+   away when dismissed (@yaks/ux/motion `leave`). */
 .Toast_Item {
+  --pop-rise: .75rem;
+  animation: Pop var(--motion-slow) var(--ease-spring);
   max-inline-size: min(30rem, 100%);
   padding: .5rem .75rem;
   overflow-wrap: anywhere;

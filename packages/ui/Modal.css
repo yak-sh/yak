@@ -26,6 +26,44 @@
   background: color-mix(in srgb, var(--bg, Canvas) 80%, transparent);
   pointer-events: auto;
 }
+/* Opening, the page behind it dims and the card rises into place; closing
+   plays it backwards, a little quicker, and the dialog keeps its place on
+   the top layer until it has gone (display and overlay, allow-discrete). At
+   a phone's width it is a Layer, and slides up from the foot instead. */
+@media (min-width: 701px) {
+  .Modal {
+    opacity: 0;
+    transition: opacity var(--motion) var(--ease-in),
+      display var(--motion) allow-discrete,
+      overlay var(--motion) allow-discrete;
+  }
+  .Modal:is([open], :popover-open) {
+    opacity: 1;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--ease-out);
+  }
+  .Modal > .Modal_Body {
+    scale: .96;
+    translate: 0 1rem;
+    transition: scale var(--motion) var(--ease-in),
+      translate var(--motion) var(--ease-in);
+  }
+  .Modal:is([open], :popover-open) > .Modal_Body {
+    scale: none;
+    translate: none;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--ease-out);
+  }
+  @starting-style {
+    .Modal:is([open], :popover-open) {
+      opacity: 0;
+    }
+    .Modal:is([open], :popover-open) > .Modal_Body {
+      scale: .96;
+      translate: 0 1rem;
+    }
+  }
+}
 .Modal::backdrop {
   background: transparent;
   pointer-events: none;

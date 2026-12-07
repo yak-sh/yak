@@ -37,7 +37,7 @@ summary.Setup_Line::after {
   border: solid var(--muted);
   border-width: 2px 2px 0 0;
   transform: rotate(-45deg);
-  transition: transform .15s;
+  transition: transform var(--motion) var(--ease-spring);
 }
 .Setup[open] > .Setup_Head::after {
   transform: rotate(135deg);

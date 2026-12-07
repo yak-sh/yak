@@ -119,6 +119,22 @@
   padding: 0;
   overflow: visible;
 }
+/* A menu that floats comes out of its trigger, growing from the corner
+   nearest it, and its items arrive one after another (Menu.List is
+   data-arrive, derived.css), quickly enough that the first is there to press
+   at once. */
+.Menu-below,
+.Menu-float,
+.Menu-popover {
+  transform-origin: top left;
+  animation: Pop var(--motion) var(--ease-out);
+}
+.Menu-end {
+  transform-origin: top right;
+}
+.Menu_List > .Menu_Item {
+  animation-duration: var(--motion-fast);
+}
 .Menu-float .Menu_List,
 .Menu-popover .Menu_List {
   max-height: calc(100dvh - 14px);
@@ -178,11 +194,25 @@
     transform: none;
   }
 }
+/* The glyph alone is the menu button with character: pressed, it gives;
+   open, its ⋯ turns upright to ⋮ with a spring, and closed it turns back,
+   so opening and closing it is worth playing with. */
+.Menu_More,
+.Menu_Summary.Menu_Summary-icon {
+  transition: rotate var(--motion) var(--ease-spring),
+    scale var(--motion) var(--ease-spring),
+    background-color var(--motion-fast) var(--ease-out);
+}
+.Menu_More:active,
+.Menu_Summary.Menu_Summary-icon:active {
+  scale: .88;
+}
 .Menu_More[aria-expanded='true'],
 .Menu_Fold[open] > .Menu_Summary.Menu_Summary-icon {
   background: var(--hover, var(--soft));
   color: var(--text);
   transform: none;
+  rotate: 90deg;
 }
 .Menu_More:focus-visible,
 .Menu_Summary.Menu_Summary-icon:focus-visible {

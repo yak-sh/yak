@@ -11,8 +11,12 @@
  */
 
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import type { Colors, Specimen } from './theme.ts'
+import { Dot } from './Dot.ts'
+import { Identity } from './Identity.ts'
+import { More } from './More.ts'
+import { Rows } from './Rows.ts'
 
 /** What it is, in a line. */
 export let description =
@@ -124,4 +128,64 @@ export let specimens = (): Specimen[] => [
     ),
   ],
   ['list', h('ul', null, h('li', null, 'one'), h('li', null, 'two'))],
+  ['motion: the timings, opened to play', timings],
+  ['motion: a list whose rows arrive, and one leaving', arriving],
 ]
+
+// Each motion as a swatch springing or easing into place, played each time
+// the fold holding it opens: the guide has no script, and a fold's opening
+// draws what it holds afresh.
+let play = (what: string, ...held: ReactNode[]) =>
+  h(More, null, h(More.Summary, null, what), h(More.Body, null, ...held))
+
+let swatch = (time: string, ease: string, says: string) =>
+  h(
+    'p',
+    { key: time + ease, style: { display: 'flex', gap: '.75rem' } },
+    h(Dot, {
+      mod: 'active',
+      style: {
+        '--pop-rise': '-1.5rem',
+        animation: `Pop var(${time}) var(${ease}) backwards`,
+      },
+    }),
+    h('code', null, `${time} ${ease}`),
+    h('small', null, says),
+  )
+
+let timings = play(
+  'Play the timings',
+  swatch('--motion-fast', '--ease-out', 'a press, a check, a chevron'),
+  swatch('--motion', '--ease-out', 'a fold, a menu, a row'),
+  swatch('--motion-slow', '--ease-out', 'a dialog or a panel'),
+  swatch('--motion', '--ease-spring', 'a menu button, a done check'),
+)
+
+let friend = (name: string, note: string, leaving = false) =>
+  h(
+    Rows.Item,
+    { key: name, as: 'li', ...leaving ? { 'data-leaving': '' } : {} },
+    h(
+      Identity,
+      null,
+      h(Identity.Avatar, { person: name }, name[0]),
+      h(
+        Identity.Text,
+        null,
+        h(Identity.Name, null, name),
+        h(Identity.Note, null, note),
+      ),
+    ),
+  )
+
+let arriving = play(
+  'Play the list',
+  h(
+    Rows,
+    { as: 'ul', 'data-arrive': '' },
+    friend('Ada', 'Active just now'),
+    friend('Bo', 'Lunch?', true),
+    friend('Cy', 'Away'),
+    friend('Di', 'Last on yesterday'),
+  ),
+)

@@ -2,6 +2,7 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { block, type Part, type Props } from './el.ts'
+import { More } from './More.ts'
 import { Surface } from './Surface.ts'
 import type { Specimen } from './theme.ts'
 
@@ -30,5 +31,18 @@ export let specimens = (): Specimen[] => [
   [
     'Page confirmation',
     h(Toast, { mod: 'inline' }, h(Toast.Item, null, 'Changes saved.')),
+  ],
+  [
+    'Toast arriving: open to play it',
+    h(
+      More,
+      null,
+      h(More.Summary, null, 'Save'),
+      h(
+        More.Body,
+        null,
+        h(Toast, { mod: 'inline' }, h(Toast.Item, null, 'Changes saved.')),
+      ),
+    ),
   ],
 ]

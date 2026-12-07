@@ -36,6 +36,7 @@
  */
 
 import { slideIn } from './slide.ts'
+import { ARRIVE, depart, LEAVING } from './motion.ts'
 import { type Clock, system } from '@yaks/fp'
 import { rayOf } from '@yaks/trace/browser'
 import type { HistoryPort } from './history.ts'
@@ -139,7 +140,9 @@ export type Morphing = {
 
 /** Make `was` the same as `next` in place, keeping every node of `was` that
  * stands in `next` (by `keyOf`, else by its kind at its place), and answer
- * what was kept, made and dropped. Nodes are made in `was`'s document. */
+ * what was kept, made and dropped. Nodes are made in `was`'s document. A
+ * row dropped from a list that changes as a person watches (`data-arrive`)
+ * plays its way out first, and goes once it has (./motion.ts `depart`). */
 /// import { parseHTML } from 'linkedom'
 /// let { document } = parseHTML('<ul><li id="a">A</li><li>B</li></ul>')
 /// let next = parseHTML('<ul><li id="a">A</li><li>C</li></ul>').document
@@ -220,7 +223,10 @@ let children = (was: Node, next: Node, o: Morphing, tally: Tally) => {
   for (let n of old) {
     if (used.has(n) || o.leave?.(n)) continue
     tally.dropped += size(n)
-    n.parentNode?.removeChild(n)
+    let row = el(n)
+    if (row && was == row.parentNode && el(was)?.hasAttribute(ARRIVE)) {
+      if (!row.hasAttribute(LEAVING)) depart(row, () => row.remove())
+    } else n.parentNode?.removeChild(n)
   }
   for (let [a, b] of pairs) {
     if (kept(a, b)) tally.kept += size(a)

@@ -62,3 +62,131 @@
   --well: var(--surface);
   --hollow: none;
 }
+
+/* Motion: how long a change takes and how it eases, the same in every theme.
+   --motion-fast is a press, a check, a chevron turning; --motion a fold, a
+   menu, a row arriving or leaving; --motion-slow a dialog or a panel coming
+   over the page; --motion-stagger the beat between rows arriving one after
+   another. What arrives eases out (--ease-out), what leaves eases in
+   (--ease-in), and what wants a little character, a menu button or a check,
+   goes a touch past and settles (--ease-spring), the yak's bounce. Every
+   part times its motion by these, so a reader who asks for less motion
+   (prefers-reduced-motion) gets none: each duration is nothing, and a
+   change is drawn at once. A size may move to or from what its content asks
+   (auto), so a fold opens to its height. */
+:where(:root) {
+  --motion-fast: 120ms;
+  --motion: 200ms;
+  --motion-slow: 280ms;
+  --motion-stagger: 24ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.8, 0, .8, .2);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  interpolate-size: allow-keywords;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(:root) {
+    --motion-fast: 0s;
+    --motion: 0s;
+    --motion-slow: 0s;
+    --motion-stagger: 0s;
+  }
+}
+
+/* What changes as a person watches. A list marked data-arrive draws each
+   row it is given rising in, a beat after the one before (the first eight;
+   the rest come with the eighth), whether the row is new or the list was
+   just shown, so a panel opening fills row by row. Anything marked
+   data-leaving (@yaks/ux/motion `leave`) slides aside, fades and closes the
+   gap it leaves, before it is taken away. Both run on the motion tokens
+   (above), so neither moves for a reader who asked for less motion. */
+@keyframes Arrive {
+  from {
+    opacity: 0;
+    translate: 0 .375rem;
+  }
+}
+@keyframes Leave {
+  to {
+    opacity: 0;
+    translate: .75rem 0;
+    block-size: 0;
+    min-block-size: 0;
+    padding-block: 0;
+    margin-block: 0;
+    border-block-width: 0;
+  }
+}
+:where([data-arrive] > *) {
+  animation: Arrive var(--motion) var(--ease-out) backwards;
+}
+:where([data-arrive] > :nth-child(2)) {
+  animation-delay: var(--motion-stagger);
+}
+:where([data-arrive] > :nth-child(3)) {
+  animation-delay: calc(2 * var(--motion-stagger));
+}
+:where([data-arrive] > :nth-child(4)) {
+  animation-delay: calc(3 * var(--motion-stagger));
+}
+:where([data-arrive] > :nth-child(5)) {
+  animation-delay: calc(4 * var(--motion-stagger));
+}
+:where([data-arrive] > :nth-child(6)) {
+  animation-delay: calc(5 * var(--motion-stagger));
+}
+:where([data-arrive] > :nth-child(7)) {
+  animation-delay: calc(6 * var(--motion-stagger));
+}
+:where([data-arrive] > :nth-child(n + 8)) {
+  animation-delay: calc(7 * var(--motion-stagger));
+}
+/* Leaving outranks whatever else the part plays (a toast's Pop): it is the
+   last thing it does. */
+[data-leaving] {
+  overflow: clip;
+  pointer-events: none;
+  animation: Leave var(--motion) var(--ease-in) forwards !important;
+}
+
+/* What floats over a page (a menu, a popover, a toast, a panel) comes out
+   of where it was asked for: Pop grows it from a little smaller and
+   --pop-rise away, toward where it stands. A mark that something is done
+   (a check, a copy's tick) springs in: Done. */
+@keyframes Pop {
+  from {
+    opacity: 0;
+    scale: .96;
+    translate: 0 var(--pop-rise, -.25rem);
+  }
+}
+@keyframes Done {
+  from {
+    opacity: 0;
+    scale: .5;
+  }
+}
+
+/* A fold opens to the height of what it holds and closes back, what it
+   holds fading in as it comes. It is clipped while it moves, and only then,
+   so a focus ring or a menu inside an open fold is never cut off. A part
+   whose fold holds something floating (Menu_Fold) opens at once. */
+@keyframes Unfold {
+  from,
+  99% {
+    overflow: clip;
+  }
+}
+:where(details)::details-content {
+  transition: block-size var(--motion) var(--ease-out),
+    opacity var(--motion) var(--ease-out),
+    content-visibility var(--motion) allow-discrete;
+}
+:where(details[open])::details-content {
+  animation: Unfold var(--motion);
+}
+:where(details:not([open]))::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow: clip;
+}

@@ -1,7 +1,8 @@
 /* What a page opens over itself, sliding in from its edge at a phone's
    width: up from the foot, or in from the left or right. Shut, it rests off
    that edge; it moves there and back on the compositor (translate alone),
-   quick and easing out as it opens, easing in as it leaves, so closing plays
+   quick and easing out as it opens, easing in as it leaves (the motion
+   tokens, derived.css), so closing plays
    the opening backwards. Its display (and a dialog's place on the top layer)
    holds until it has left. A page that lays it over itself does so at least
    at this width, by its own position, and shows it while it is open.
@@ -51,8 +52,9 @@
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
   .Layer {
     --layer-off: 0 100%;
-    transition: translate .24s cubic-bezier(.2, .8, .2, 1),
-      display .24s allow-discrete, overlay .24s allow-discrete;
+    transition: translate var(--motion-slow) var(--ease-out),
+      display var(--motion-slow) allow-discrete,
+      overlay var(--motion-slow) allow-discrete;
   }
   .Layer-left {
     --layer-off: -100% 0;
@@ -65,8 +67,8 @@
   }
   .Layer:not(:target, :has(:target), [open], :popover-open) {
     translate: var(--layer-off);
-    transition-duration: .2s;
-    transition-timing-function: cubic-bezier(.8, 0, .8, .2);
+    transition-duration: var(--motion);
+    transition-timing-function: var(--ease-in);
   }
   @starting-style {
     .Layer {
@@ -74,9 +76,9 @@
     }
   }
   .Layer-under ~ .Layer_Cover {
-    transition: translate .2s cubic-bezier(.8, 0, .8, .2);
+    transition: translate var(--motion) var(--ease-in);
   }
   .Layer-under:is(:target, :has(:target)) ~ .Layer_Cover {
-    transition: translate .24s cubic-bezier(.2, .8, .2, 1);
+    transition: translate var(--motion-slow) var(--ease-out);
   }
 }

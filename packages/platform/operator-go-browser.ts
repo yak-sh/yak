@@ -1,5 +1,6 @@
 /** Offer a destination from a live Operator reply. */
 import { visit } from '@yaks/ui/navigate'
+import { leave } from '@yaks/ui/motion'
 import { openEntity } from '@yaks/ux/entity-popup-browser'
 import { destination, type Go, goUrl } from './operator-go.ts'
 import { covers } from './operator-talk.ts'
@@ -42,6 +43,7 @@ export let goNotice = (
     doc.body.append(region)
     notices.set(doc, region)
   }
+  let gone = () => region.remove()
   let card = doc.createElement('div')
   card.className = 'Toast_Item Surface Surface-raised'
   card.style.pointerEvents = 'auto'
@@ -54,13 +56,13 @@ export let goNotice = (
       event.preventDefault()
       choose()
     }
-    region.remove()
+    gone()
   }, { once: true })
   let close = doc.createElement('button')
   close.type = 'button'
   close.className = 'Button Button-plain'
   close.textContent = 'Dismiss'
-  close.onclick = () => region.remove()
+  close.onclick = () => void leave(card).then(gone)
   card.append('The Operator has a view ready. ', link, ' ', close)
   region.replaceChildren(card)
 }

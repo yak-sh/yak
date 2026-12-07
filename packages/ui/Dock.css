@@ -115,10 +115,45 @@
 .Dock_Toast[hidden] {
   display: none;
 }
+/* Wider than a phone, the panel grows out of the launcher under it and
+   settles with a little spring, and shrinks back into it as it closes; at a
+   phone's width it slides as a Layer does. Its friends arrive row by row
+   (data-arrive, derived.css). A toast springs up beside the launcher. */
 @media (min-width: 701px) {
   .Dock_Launcher-bar {
     display: none;
   }
+  .Dock_Panel {
+    transform-origin: bottom right;
+    opacity: 0;
+    scale: .9;
+    translate: 0 .75rem;
+    transition: opacity var(--motion) var(--ease-in),
+      scale var(--motion) var(--ease-in),
+      translate var(--motion) var(--ease-in),
+      display var(--motion) allow-discrete,
+      overlay var(--motion) allow-discrete;
+  }
+  .Dock_Panel:popover-open {
+    opacity: 1;
+    scale: none;
+    translate: none;
+    transition-duration: var(--motion-slow);
+    transition-timing-function: var(--ease-out), var(--ease-spring),
+      var(--ease-spring);
+  }
+  @starting-style {
+    .Dock_Panel:popover-open {
+      opacity: 0;
+      scale: .9;
+      translate: 0 .75rem;
+    }
+  }
+}
+.Dock_Toast {
+  --pop-rise: .75rem;
+  transform-origin: bottom right;
+  animation: Pop var(--motion-slow) var(--ease-spring);
 }
 @media (max-width: 700px) {
   .Dock {

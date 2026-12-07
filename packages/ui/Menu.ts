@@ -54,7 +54,7 @@ export let Menu:
     Part
   > = Object.assign(
     ({ children, ...props }: Props) =>
-      h(Base, props, h(Base.List, {}, children)),
+      h(Base, props, h(Base.List, { 'data-arrive': '' }, children)),
     Base,
     {
       Popover: ({ mod, ...props }: Props) =>
@@ -146,6 +146,29 @@ export let specimens = (): Specimen[] => [
           { mod: ['below', 'end'] },
           h(Item, { type: 'button' }, 'Edit data'),
           h(Item, { type: 'button' }, 'Visits'),
+        ),
+      ),
+    ),
+  ],
+  [
+    'Menu button: press ⋯ to open its menu and again to close it',
+    h(
+      'div',
+      {
+        style: { display: 'flex', paddingBottom: '9rem' },
+      } as HTMLAttributes<HTMLDivElement>,
+      h(
+        Menu.Fold,
+        {},
+        h(Menu.Summary, { mod: 'icon', 'aria-label': 'Actions' }, '⋯'),
+        h(
+          Menu,
+          { mod: 'below' },
+          h(Item, { type: 'button' }, 'Open'),
+          h(Item, { type: 'button' }, 'Copy link'),
+          h(Item, { type: 'button' }, 'Rename'),
+          h(Rule, {}),
+          h(Item, { type: 'button', mod: 'danger' }, 'Move to trash'),
         ),
       ),
     ),

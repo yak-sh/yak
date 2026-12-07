@@ -26,8 +26,11 @@
   padding: var(--popover-padding, .5rem);
   background: var(--popover-background, var(--bg));
 }
+/* It comes out of its trigger as a menu does (Pop, derived.css). */
 .Popover[data-open] .Popover_Body {
   display: grid;
+  transform-origin: top;
+  animation: Pop var(--motion) var(--ease-out);
 }
 
 @container workspace (min-width:76rem) {

@@ -16,6 +16,12 @@
   accent-color: var(--accent);
   cursor: inherit;
 }
+/* Checked by a press, the box springs in (Done, derived.css): only while it
+   has the focus the press gave it, so a page drawn with boxes already
+   checked holds still. */
+.Check_Input:checked:focus {
+  animation: Done var(--motion) var(--ease-spring);
+}
 .Check:has(.Check_Input:disabled) {
   opacity: .55;
   cursor: not-allowed;

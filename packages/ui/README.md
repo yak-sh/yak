@@ -92,6 +92,7 @@ equal(
 | `@yaks/ui/stock`         | Browser: `wearStock()` links the stock kit (every part in Linen) as one sheet ahead of the page's own, loading no part modules: how a yaks app's page asks for the kit                  |
 | `@yaks/ui/ahead`         | Asking ahead of a press: `AHEAD` and `lookingAhead` mark and read a look ahead, `warmAhead` warms a page's `data-warm` links as they near the screen or a pointer comes to them         |
 | `@yaks/ui/navigate`      | Browser: `start` follows a server-drawn site's links in place, `swap`/`morph` lay a fetched page over the one shown keeping shared nodes; `arrived`, `leaving` for scripts across swaps |
+| `@yaks/ui/motion`        | Browser: `leave(el)` plays something's way out (`data-leaving`) and answers once it has; `depart`, `stay`; `ARRIVE`, `LEAVING`                                                          |
 | `@yaks/ui/in-page`       | `inPage()`: whether a script runs in a browser page, a document at an address, and binds it as it loads                                                                                 |
 | `@yaks/ui/contributions` | Browser-safe `gather` and `Contributions`                                                                                                                                               |
 | `@yaks/ui/guide`         | `Guide`, `Specimens`, `Contents`, `Page`, `sections`, `stopsOf`, `stops`, `title`                                                                                                       |
@@ -160,6 +161,50 @@ equal(
 For actions inside a list row, put `ErrorNotice.Slot mod="side"` inside
 `Rows.Actions mod="feedback"` within `Rows.Item mod="feedback"`. The notice uses
 the width beside the action group, and the group's controls stay clear.
+
+## Motion
+
+Motion is the kit's, not a page's: a few timings and easings as tokens, and
+every part that opens, arrives, leaves or completes moves by them. They are in
+derived.css, which every composition wears whatever its skin, so a skin that
+replaces a part's sheet keeps the timings.
+
+| Token              | Value                          | For                                               |
+| ------------------ | ------------------------------ | ------------------------------------------------- |
+| `--motion-fast`    | 120ms                          | a press, a check, a chevron turning               |
+| `--motion`         | 200ms                          | a fold, a menu, a row arriving or leaving         |
+| `--motion-slow`    | 280ms                          | a dialog or a panel coming over the page          |
+| `--motion-stagger` | 24ms                           | the beat between rows arriving                    |
+| `--ease-out`       | `cubic-bezier(.2,.8,.2,1)`     | what arrives                                      |
+| `--ease-in`        | `cubic-bezier(.8,0,.8,.2)`     | what leaves                                       |
+| `--ease-spring`    | `cubic-bezier(.34,1.56,.64,1)` | a little past and back: menu buttons, done checks |
+
+Under `prefers-reduced-motion: reduce` every duration is `0s`, so a part that
+times its motion by the tokens holds still with no rule of its own. A new
+transition or animation reads these; a number of its own is a second timing.
+
+What moves:
+
+- **Folds:** every `details` (`More`, `Setup`, `Disclosure`) opens to its height
+  and closes back, clipped only while it moves; chevrons turn with the spring.
+- **Lists:** a list marked `data-arrive` draws each row rising in, a beat after
+  the one before; a row marked `data-leaving` slides aside and closes its gap.
+  `morph` (@yaks/ui/navigate) plays a row's way out by itself when a redraw
+  drops it from a `data-arrive` list; elsewhere `leave(el)` from @yaks/ui/motion
+  plays it and answers when to take it away. Menu items and the Friends list are
+  `data-arrive`.
+- **What floats:** a floating `Menu`, a `Popover`'s body and a `Toast` come out
+  of where they were asked for (`Pop`, its distance `--pop-rise`); a `Modal`
+  dims the page and rises, and plays it backwards to close; the `Dock` panel
+  grows out of its launcher with a spring. At a phone's width a `Layer` slides
+  from its edge instead.
+- **Presses and checks:** a press gives under the finger and springs back; the
+  glyph-alone menu button turns ⋯ to ⋮ as its menu opens; a check's tick and a
+  copy's tick spring in (`Done`).
+
+The style guide shows each: the timings and a list arriving and leaving under
+base, a fold to open, the menu button, a dialog and the Friends panel to open,
+and a toast to replay. Each plays with no script, so it is judged there.
 
 ## Base kit
 
