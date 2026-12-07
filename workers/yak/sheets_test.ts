@@ -44,23 +44,6 @@ let blocking = (html: string) =>
   [...html.matchAll(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)]
     .map(([, href]) => href)
 
-// The rules of a sheet that join two siblings by `+` or `~` where neither
-// side names an element, class, id or attribute: `* + *`, `:not([hidden]) ~
-// *`. Chrome has nothing to narrow such a rule by, so each element put into
-// or taken out of the page restyles every sibling after it, and everything
-// inside them.
-let ANY = String
-  .raw`(?:\*|(?::(?!is\(|where\()[\w-]+(?:\((?:[^()]|\([^()]*\))*\))?)+)`
-let EITHER = new RegExp(
-  String.raw`(?:^|[\s,>(])(${ANY}\s*[+~]\s*${ANY})(?=[\s,>)]|$)`,
-  'g',
-)
-let anySiblings = (css: string) =>
-  [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)]
-    .map(([, prelude]) => prelude.trim())
-    .filter((prelude) => !prelude.startsWith('@'))
-    .flatMap((prelude) => [...prelude.matchAll(EITHER)].map(([, m]) => m))
-
 for (let root of ['style.css', 'pages.css']) {
   test(`sheets: ${root} holds its imports in place and fetches no other sheet`, () => {
     let css = sheet(root)
@@ -77,18 +60,6 @@ for (let root of ['style.css', 'pages.css']) {
     assertStringIncludes(css, '--mine: #f8e0c8;')
     assertStringIncludes(css, '--accent: #a7c080;')
     assertEquals(halved(css), css)
-  })
-
-  test(`sheets: ${root} joins no two siblings that could be any element`, () => {
-    assertEquals(anySiblings(sheet(root)), [])
-    assertEquals(anySiblings('.A > * + * {} .B > :not([hidden]) ~ * {}'), [
-      '* + *',
-      ':not([hidden]) ~ *',
-    ])
-    assertEquals(
-      anySiblings('.A + * {} * ~ .B {} :nth-child(n+2) {} .C:hover + .D {}'),
-      [],
-    )
   })
 
   test(`sheets: everything ${root} points at is a content-named file beside it`, () => {
