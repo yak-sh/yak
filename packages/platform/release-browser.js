@@ -1,5 +1,6 @@
 import { copyControls } from './copy.js'
 import { isCode } from './release-code.js'
+import { unanswered } from './release-fetch.js'
 import { pageUpdates } from './release-page.js'
 import { reloadState } from './release-state.js'
 import { previewSheets, swapSheets } from './release-sheets.js'
@@ -269,14 +270,21 @@ export let listen = (win, updater = pageUpdates) => {
     let stop = new AbortController()
     let deadline = timer(() => stop.abort(), 10000)
     try {
-      let res = await win.fetch(door, {
-        cache: 'no-store',
-        credentials: 'same-origin',
-        signal: stop.signal,
-      })
-      failed = res.status >= 500 || res.status == 408 || res.status == 429
-      if (!res.ok) return
-      let release = await res.json()
+      let release
+      try {
+        let res = await win.fetch(door, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          signal: stop.signal,
+        })
+        failed = res.status >= 500 || res.status == 408 || res.status == 429
+        if (!res.ok) return
+        release = await res.json()
+      } catch (error) {
+        if (!unanswered(error)) throw error
+        failed = true
+        return
+      }
       behind = !!loaded && typeof release.client == 'string' &&
           release.client != loaded ||
         !!worn && typeof release.scripts == 'string' &&
@@ -322,8 +330,7 @@ export let listen = (win, updater = pageUpdates) => {
       latest = release.version
       notice(release)
     } catch (error) {
-      // The check's own deadline is no answer for now, as a dropped
-      // connection is: it is asked again (`later`), not reported.
+      // The check's own deadline is no answer for now either.
       if (!stop.signal.aborted) report(error)
       failed = true
     } finally {

@@ -1,4 +1,5 @@
 import { Idiomorph } from 'idiomorph'
+import { unanswered } from './release-fetch.js'
 import { withPageState } from './release-state.js'
 import { previewHref, stylesheetLinks, swapSheets } from './release-sheets.js'
 
@@ -147,26 +148,30 @@ export let pageUpdates = (win, at, link, morph = Idiomorph.morph) => {
     let href = win.location.href
     let live = watchedScripts(doc, doc.baseURI, at)
     if (scripts.length && !live.some(({ hot }) => hot)) return false
-    let response = await win.fetch(href, {
-      cache: 'no-store',
-      credentials: link ? 'omit' : 'same-origin',
-      headers: { accept: 'text/html' },
-      // A page whose address now redirects reloads to land on its new one.
-      redirect: 'manual',
-      signal,
-    })
-    if (link && response.status == 202) return 'retry'
-    if (response.status >= 500 || response.status == 429) {
-      throw new Error(`Updated page answered HTTP ${response.status}`)
+    let html
+    try {
+      let response = await win.fetch(href, {
+        cache: 'no-store',
+        credentials: link ? 'omit' : 'same-origin',
+        headers: { accept: 'text/html' },
+        // A page whose address now redirects reloads to land on its new one.
+        redirect: 'manual',
+        signal,
+      })
+      if (link && response.status == 202) return 'retry'
+      if (response.status >= 500 || response.status == 429) {
+        throw new Error(`Updated page answered HTTP ${response.status}`)
+      }
+      if (
+        !response.ok ||
+        !response.headers.get('content-type')?.startsWith('text/html')
+      ) return false
+      html = await response.text()
+    } catch (error) {
+      if (unanswered(error)) return 'retry'
+      throw error
     }
-    if (
-      !response.ok ||
-      !response.headers.get('content-type')?.startsWith('text/html')
-    ) return false
-    let next = new win.DOMParser().parseFromString(
-      await response.text(),
-      'text/html',
-    )
+    let next = new win.DOMParser().parseFromString(html, 'text/html')
     let tag = [...next.querySelectorAll('script[data-yak-at]')].find((el) =>
       new URL(el.dataset.yakAt, href).href == at.href
     )

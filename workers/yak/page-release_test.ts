@@ -80,11 +80,12 @@ test('canceling yak-release replaces the default; returning to view is throttled
 test('a release check recovers over HTTP while its socket is still closed', async () => {
   let b = browser()
   let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
-  b.result(new TypeError('Failed to fetch'))
+  b.result(new TypeError('Load failed'))
   socket.fire('message', { data: '{"release":{"version":2}}' })
   await tick()
   socket.fire('close', { code: 1006, wasClean: false })
   assertEquals(b.asks.length, 1)
+  assertEquals(b.reports, [])
 
   b.result(503)
   await b.advance(1000)
@@ -96,6 +97,29 @@ test('a release check recovers over HTTP while its socket is still closed', asyn
   assertEquals(b.reloads(), 0)
   await b.advance(60000)
   assertEquals(b.asks.length, 3)
+})
+
+test('a release answer whose body stops arriving is asked again, not reported', async () => {
+  let b = browser()
+  let socket = new b.world.WebSocket('wss://ada.yaks.app/cookbook/api/ws')
+  b.result(
+    new Response(
+      new ReadableStream({
+        pull: (body) => body.error(new TypeError('Failed to fetch')),
+      }),
+    ),
+  )
+  socket.fire('open')
+  await tick()
+  assertEquals(b.reports, [])
+
+  b.result(
+    new Response('{', { headers: { 'content-type': 'application/json' } }),
+  )
+  await b.advance(1000)
+  await tick()
+  assertEquals(b.asks.length, 2)
+  assertEquals(b.reports.length, 1)
 })
 
 test('a release check past its deadline is asked again, not reported', async () => {

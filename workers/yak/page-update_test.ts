@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { JSDOM } from 'jsdom'
-import { equal, ok, test } from '@yaks/testing'
+import { equal, ok, test, throws } from '@yaks/testing'
 import { pageUpdates } from '../../packages/platform/release-page.js'
 import { reloadState } from '../../packages/platform/release-state.js'
 import { tick } from './page-release_fixture.ts'
@@ -22,10 +22,12 @@ let page = (version: number, text: string, css = 'one', script = '') =>
    </body></html>`
 
 // A browser's fetch: a redirect is a network error unless asked for by hand.
-let served = (revised: string | Response, init: RequestInit) => {
+let served = (revised: string | Response | Error, init: RequestInit) => {
+  if (revised instanceof Error) throw revised
   if (typeof revised == 'string') {
     return new Response(revised, { headers: { 'content-type': 'text/html' } })
   }
+  if (!revised.headers.has('location')) return revised
   if (init.redirect == 'error') throw new TypeError('Failed to fetch')
   return {
     type: 'opaqueredirect',
@@ -35,7 +37,7 @@ let served = (revised: string | Response, init: RequestInit) => {
   }
 }
 
-let fixture = (initial: string, revised: string | Response) => {
+let fixture = (initial: string, revised: string | Response | Error) => {
   let { window: win } = new JSDOM(initial, {
     url: at.href,
     runScripts: 'outside-only',
@@ -132,6 +134,34 @@ test('changing a script file or an inline script leaves live markup and code alo
   equal(fetches(), 0)
   equal(await changes({ version: 2, styles: false, scripts: [] }), false)
   equal(doc.querySelector('h1')!.textContent, 'Before')
+})
+
+test('a release that cannot fetch all of the new page retries without changing the open page', async () => {
+  let brokenBody = new Response(
+    new ReadableStream({
+      pull: (body) => body.error(new TypeError('Load failed')),
+    }),
+    { headers: { 'content-type': 'text/html' } },
+  )
+  for (let answer of [new TypeError('Load failed'), brokenBody]) {
+    let { doc, changes } = fixture(page(1, 'Before'), answer)
+    let note = doc.querySelector('textarea')!
+    note.value = 'My draft'
+    equal(await changes({ version: 2, styles: false, scripts: [] }), 'retry')
+    equal(doc.querySelector('h1')!.textContent, 'Before')
+    equal(note.value, 'My draft')
+  }
+})
+
+test('a server failure fetching the updated page is still an error', async () => {
+  let { changes } = fixture(
+    page(1, 'Before'),
+    new Response('', { status: 503 }),
+  )
+  await throws(
+    () => changes({ version: 2, styles: false, scripts: [] }),
+    'Updated page answered HTTP 503',
+  )
 })
 
 test('a page whose address now redirects asks for a reload instead of failing', async () => {

@@ -11,9 +11,9 @@ type Release = {
   client?: string
   scripts?: string
 }
-// What the release door answers: a release, a thrown error, a status, or
-// `'stall'`, no answer until the check gives up.
-type Answer = Release | Error | number | 'stall'
+// The release door can answer with a release, raw response, or status,
+// throw an error, or `'stall'` until the check gives up.
+type Answer = Release | Response | Error | number | 'stall'
 type Frame = {
   data?: string
   persisted?: boolean
@@ -144,6 +144,7 @@ export let browser = (prevent = false, page: Page = COOKBOOK) => {
         )
       }
       if (result instanceof Error) return Promise.reject(result)
+      if (result instanceof Response) return Promise.resolve(result)
       if (typeof result == 'number') {
         return Promise.resolve({ ok: false, status: result })
       }
