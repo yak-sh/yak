@@ -5,16 +5,16 @@
 //
 // The store makes the filter (@yaks/reach/filter) over every eid on its spine,
 // keeps its bytes in the bucket under their own digest, and tells the
-// directory that key (graph.ts `/eids`). The spine counts each eid it gains
-// (@yaks/sqlite `added`), and the filter is made at a count. A store that
-// gained an eid since tells the directory it has no filter before it answers
-// the write that made it, and so the reach asks it; it makes the filter again
-// a little later, off any answer's path. A read across a reach asks the
-// directory which filters the stores name as it begins (`namedFilters`), so the only
-// thing that makes a filter untrusted is its store's own word: staleness costs
-// a read, never an entity.
+// directory that key (graph.ts `/eids`), with bytes for small filters. The
+// spine counts each eid it gains (@yaks/sqlite `added`), and the filter is made
+// at a count. A store that gained an eid since tells the directory it has no
+// filter before it answers the write that made it, and so the reach asks it.
+// It makes the filter again a little later, off any answer's path. A read
+// across a reach asks the directory which filters the stores name as it
+// begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
 import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
 import { minted, sha256 } from '@yaks/graph'
+import { fromBase64, toBase64 } from '@yaks/fp'
 import { aliasEid, namedEid } from '@yaks/alias'
 import { storedBytes } from '@yaks/workerd/cache'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -23,14 +23,60 @@ import { storeOf } from './door.ts'
 import { answered, KERNEL } from './meta.ts'
 import { background, failing } from './defects.ts'
 import type { Env } from './env.ts'
+import { elapsed, hop } from './lib/hops.ts'
 
 /** Where a filter's bytes are kept in the bucket, by their digest. */
 export let filterKey = (digest: string) => `eids/${digest}`
 
 /** What a store last made and told: the filter's digest, the count of eids
  * its spine had gained when it was made, whether the directory names it now,
- * and the way it was made (@yaks/reach/filter `FORM`), absent for the first. */
-export type Kept = { filter: string; at: number; told: boolean; form?: number }
+ * and the way it was made (`FORM`) and published (`packed`). */
+export type Kept = Published & {
+  at: number
+  told: boolean
+  form?: number
+  packed?: true
+}
+
+/** Small filters travel with their digest in the directory's answer. */
+export type Published = { filter: string; inline?: string }
+let INLINE = 4096
+// Old directory code accepts the digest but does not store the inline bytes.
+export let EIDS_INLINE = 'x-yak-eids-inline'
+
+export let published = (eids: unknown): Published | undefined => {
+  let value = eids as { filter?: unknown; inline?: unknown } | null
+  return typeof value?.filter == 'string' && /^[0-9a-f]{64}$/.test(value.filter)
+    ? {
+      filter: value.filter,
+      ...typeof value.inline == 'string' ? { inline: value.inline } : {},
+    }
+    : undefined
+}
+
+// Only a whole filter at the directory's digest can rule a store out.
+let matches = (filter: string, bytes: Uint8Array) =>
+  bytes.length > 1 && bytes[0] !== 0 && bytes[0] !== 0x80 &&
+  sha256(bytes) == filter
+
+// Malformed optional bytes cannot rule a store out. Keep the digest for the
+// ordinary fallback, including during a rolling deploy.
+export let inlineBytes = (
+  filter: string,
+  inline: unknown,
+): Uint8Array | undefined => {
+  if (typeof inline != 'string' || inline.length > Math.ceil(INLINE / 3) * 4) {
+    return
+  }
+  try {
+    let bytes = fromBase64(inline)
+    if (bytes.length <= INLINE && matches(filter, bytes)) {
+      return bytes
+    }
+  } catch {
+    // Not a usable inline filter.
+  }
+}
 
 /** What a store keeps its filter with. */
 export type Keeping = {
@@ -42,8 +88,8 @@ export type Keeping = {
   keep: (k: Kept) => void
   /** the bytes, kept under their key */
   put: (key: string, bytes: Uint8Array) => Promise<void>
-  /** the directory told the filter's digest, or null for none */
-  tell: (filter: string | null) => Promise<void>
+  /** tell the directory what is current; true if it kept the publication */
+  tell: (filter: Published | null) => Promise<boolean>
 }
 
 /** A store's filter, kept current. `moved` follows every write, and is what
@@ -65,7 +111,7 @@ export let keeper = (io: Keeping) => {
       turn(async () => {
         let k = io.kept()
         if (!k?.told) return false
-        if (k.at == io.added()) return k.form == FORM
+        if (k.at == io.added()) return k.form == FORM && !!k.packed
         await io.tell(null)
         io.keep({ ...k, told: false })
         return false
@@ -73,20 +119,34 @@ export let keeper = (io: Keeping) => {
     made: () =>
       turn(async () => {
         let at = io.added(), k = io.kept()
-        let same = k?.at == at && k.form == FORM
-        if (k?.told && same) return true
-        let filter = same ? k!.filter : undefined
-        if (!filter) {
+        let same = k && k.at == at && k.form == FORM ? k : null
+        if (same?.told && same.packed) return true
+        let next: Published
+        if (same && (same.packed || same.inline)) {
+          let { filter, inline } = same
+          next = { filter, inline }
+        } else {
           let bytes = eidFilter(io.eids())
-          filter = sha256(bytes)
-          await io.put(filterKey(filter), bytes)
+          let filter = sha256(bytes)
+          next = {
+            filter,
+            ...bytes.length <= INLINE ? { inline: toBase64(bytes) } : {},
+          }
+          // Keep the bucket copy for readers on the older version.
+          if (k?.filter != filter) await io.put(filterKey(filter), bytes)
         }
         // An eid gained while the bytes were kept leaves the filter short:
         // it is told only once nothing has moved since it was made.
         let told = io.added() == at
-        if (told) await io.tell(filter)
-        io.keep({ filter, at, told, form: FORM })
-        return told
+        let packed = told && await io.tell(next)
+        io.keep({
+          ...next,
+          at,
+          told,
+          form: FORM,
+          ...packed ? { packed: true } : {},
+        })
+        return packed
       }),
     /** The directory told no filter, whatever this store believed it told:
      * for a store whose rows are about to be put back as they were. */
@@ -106,15 +166,25 @@ export let tell = async (
   ns: Namespace,
   app: string,
   store: string,
-  filter: string | null,
-): Promise<void> =>
+  filter: Published | null,
+): Promise<boolean> =>
   await storeOf(ns, PLATFORM_STORE).consume(
     '/eids',
     async (res) => {
       if (!res.ok && res.status != 404) throw await answered(res)
       await res.body?.cancel()
+      return !filter?.inline || res.status == 404 ||
+        res.headers.has(EIDS_INLINE)
     },
-    { method: 'POST', body: JSON.stringify({ eid: app, store, filter }) },
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        eid: app,
+        store,
+        filter: filter?.filter ?? null,
+        inline: filter?.inline,
+      }),
+    },
     KERNEL,
   )
 
@@ -125,17 +195,23 @@ export let tell = async (
 export let namedFilters = (ns: Namespace, apps: string[]) =>
   apps.length
     ? storeOf(ns, PLATFORM_STORE).consume(
-      `/eids?apps=${apps.join(',')}`,
+      `/eids?apps=${apps.join(',')}&inline=1`,
       async (res) => {
         if (!res.ok) throw await answered(res)
         return new Map(
-          Object.entries(await res.json() as Record<string, string>),
+          Object.entries(await res.json() as Record<string, unknown>)
+            .flatMap(([app, value]) => {
+              let named = published(
+                typeof value == 'string' ? { filter: value } : value,
+              )
+              return named ? [[app, named] as const] : []
+            }),
         )
       },
       {},
       KERNEL,
     )
-    : Promise.resolve(new Map<string, string>())
+    : Promise.resolve(new Map<string, Published>())
 
 /** A filter's bytes by its digest, or null where they cannot be read: from
  * the colo's cache of immutable bytes, which every isolate there shares
@@ -147,10 +223,13 @@ export let filterBytes = (
 ): ((filter: string) => Promise<Uint8Array | null>) | undefined => {
   let bucket = env.BLOBS
   if (!bucket) return
-  let kept = (filter: string) =>
-    bucket.get(filterKey(filter))
-      .then(async (o) => o && new Uint8Array(await o.arrayBuffer()))
-      .catch(() => null)
+  let kept = (filter: string) => {
+    hop('r2.get')
+    return elapsed('eid_filter_wait', async () => {
+      let object = await bucket.get(filterKey(filter))
+      return object && new Uint8Array(await object.arrayBuffer())
+    }).catch(() => null)
+  }
   let cache = env.FILE_CACHE
   if (!cache) return kept
   return (filter) =>
@@ -185,13 +264,18 @@ let READ = 16 << 20
  * holds where the store does. */
 export let holding = async (
   bytesOf: ((filter: string) => Promise<Uint8Array | null>) | undefined,
-  filter: string | undefined,
+  named: Published | undefined,
 ): Promise<((eid: string) => boolean) | undefined> => {
-  if (!bytesOf || !filter) return
+  if (!named) return
+  let { filter, inline } = named
   let f = read.get(filter)
   if (!f) {
-    let got = await bytesOf(filter).catch(() => null)
-    if (!got) return
+    let got = inlineBytes(filter, inline)
+    if (!got) {
+      let bytes = await bytesOf?.(filter).catch(() => null)
+      if (!bytes || !matches(filter, bytes)) return
+      got = bytes
+    }
     // Another read of it may have kept it while this one waited.
     if (!read.has(filter)) {
       read.set(filter, got)

@@ -580,7 +580,13 @@ import {
   useUntil,
   using,
 } from './used.ts'
-import { keeper, tell as tellEids } from './eid-filter.ts'
+import {
+  EIDS_INLINE,
+  inlineBytes,
+  keeper,
+  published,
+  tell as tellEids,
+} from './eid-filter.ts'
 import { added } from '@yaks/sqlite/meta'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { commandReply } from '@yaks/platform/app-command'
@@ -7352,17 +7358,19 @@ export class Store extends Durable {
       return json({ at: useUntil() })
     }
     // Which eids an app's store may hold, as the store says it (eid-filter.ts):
-    // the key of its filter's bytes, or null when it holds an eid the filter
-    // lacks. The store waits for this before it answers the write that moved
-    // it, so a read across the reach never trusts a filter missing an eid
-    // that write made. A read across a reach asks it as the read begins
+    // the key of its filter's bytes (with inline bytes for small filters),
+    // or null when it holds an eid the filter lacks. The store waits for this
+    // before it answers the write that moved it, so a read across the reach
+    // never trusts a filter missing an eid that write made. A read across a
+    // reach asks it as the read begins
     // (`GET`, the keys of the apps named), so what it trusts is what the
     // stores say now, however long ago the reach was read.
     if (
       path == '/eids' && request.method == 'GET' && kernel &&
       this.#get('name') == PLATFORM_STORE
     ) {
-      let apps = (new URL(request.url).searchParams.get('apps') ?? '')
+      let params = new URL(request.url).searchParams
+      let apps = (params.get('apps') ?? '')
         .split(',')
         .filter((eid) => /^[a-zA-Z0-9_-]+$/.test(eid))
       let rows = apps.length
@@ -7370,8 +7378,10 @@ export class Store extends Durable {
         : []
       return Response.json(
         Object.fromEntries(rows.flatMap((r) => {
-          let filter = (r.eids as { filter?: string } | undefined)?.filter
-          return filter ? [[r.entity.eid, filter]] : []
+          let value = published(r.eids)
+          return value
+            ? [[r.entity.eid, params.has('inline') ? value : value.filter]]
+            : []
         })),
       )
     }
@@ -7382,10 +7392,11 @@ export class Store extends Durable {
       ) {
         return json({ error: 'NotFound', message: 'no route' }, 404)
       }
-      let { eid, store, filter } = await request.json() as {
+      let { eid, store, filter, inline } = await request.json() as {
         eid?: unknown
         store?: unknown
         filter?: unknown
+        inline?: unknown
       }
       if (
         typeof eid != 'string' || !/^[a-zA-Z0-9_-]+$/.test(eid) ||
@@ -7408,9 +7419,14 @@ export class Store extends Durable {
       if ((app?.app as { store?: string } | undefined)?.store != store) {
         return json({ error: 'NotFound', message: 'no such app store' }, 404)
       }
-      let eids = filter ? { filter } : null
+      let eids = filter
+        ? { filter, inline: inlineBytes(filter, inline) ? inline : null }
+        : null
       await this.#asIs([{ entity: { eid }, eids }], { stamp: false })
-      return new Response(null, { status: 204 })
+      return new Response(null, {
+        status: 204,
+        headers: { [EIDS_INLINE]: '1' },
+      })
     }
     // An app's code sent a query in a retired spelling (T-123000): the hour it
     // last did, one row per app and spelling, for whoever means to drop the

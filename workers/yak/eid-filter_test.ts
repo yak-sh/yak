@@ -1,26 +1,31 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { eidFilter, mayHold } from '@yaks/reach/filter'
-import { holding, keeper, type Kept } from './eid-filter.ts'
+import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
+import { mint, sha256 } from '@yaks/graph'
+import { aliasEid } from '@yaks/alias'
+import { toBase64 } from '@yaks/fp'
+import { holding, keeper, type Kept, type Published } from './eid-filter.ts'
 
 // A store whose spine is `eids`, telling a directory that keeps `told`.
 let store = (kept: Kept | null = null) => {
-  let eids = ['a'], told: (string | null)[] = []
+  let eids = ['a'], told: (Published | null)[] = []
   let bytes = new Map<string, Uint8Array>()
   // What runs while the bytes are kept, as a write landing then would.
-  let during = () => {}
+  let during = () => {}, packs = true
   let k = keeper({
     added: () => eids.length,
     eids: () => eids,
     kept: () => kept,
     keep: (next) => void (kept = next),
     put: (key, b) => (bytes.set(key, b), during(), Promise.resolve()),
-    tell: (f) => (told.push(f), Promise.resolve()),
+    tell: (f) => (told.push(f), Promise.resolve(packs)),
   })
-  let named = () => bytes.get(`eids/${told.at(-1)}`)
+  let named = () => bytes.get(`eids/${told.at(-1)?.filter}`)
   return {
     k,
     told,
+    bytes,
+    packs: (able: boolean) => void (packs = able),
     gain: (eid: string) => void eids.push(eid),
     during: (f: () => void) => void (during = f),
     holds: (eid: string) => !!named() && mayHold(named()!, eid),
@@ -64,10 +69,65 @@ test('a store makes a filter of an older form again', async () => {
 
 // A reach asks a store whose filter it cannot read, or that names none.
 test('a filter the reach cannot read is no filter', async () => {
-  let key = 'f'.repeat(64), bytes = eidFilter(['a'])
+  let bytes = eidFilter(['a']), key = sha256(bytes)
   let bytesOf = (f: string) => Promise.resolve(f == key ? bytes : null)
-  let held = async (filter?: string) => (await holding(bytesOf, filter))?.('a')
+  let held = async (filter?: string) =>
+    (await holding(bytesOf, filter ? { filter } : undefined))?.('a')
   assertEquals(await held(key), true)
   assertEquals(await held(), undefined)
   assertEquals(await held('0'.repeat(64)), undefined)
+  assertEquals(
+    await holding(() => Promise.resolve(bytes), {
+      filter: '1'.repeat(64),
+    }),
+    undefined,
+  )
+})
+
+test('small filters are republished inline for cold readers', async () => {
+  let id = mint(), alias = aliasEid(id)
+  let filter = sha256(eidFilter(['a', alias]))
+  let s = store({ filter, at: 2, told: true, form: FORM })
+  s.gain(alias)
+  assertEquals(await s.k.moved(), false)
+  assertEquals(await s.k.made(), true)
+  assertEquals(s.bytes.size, 0)
+  let bytesOf = () => {
+    throw new Error('a small filter should not use the bucket')
+  }
+  assertEquals((await holding(bytesOf, s.told[0]!))?.(id), true)
+})
+
+test('invalid inline bytes fall back to the published digest', async () => {
+  let id = mint(), bytes = eidFilter([id]), filter = sha256(bytes)
+  let keys: string[] = []
+  let bytesOf = (key: string) => {
+    keys.push(key)
+    return Promise.resolve(bytes)
+  }
+  let named = { filter, inline: toBase64(eidFilter([])) }
+  assertEquals(await holding(undefined, named), undefined)
+  assertEquals((await holding(bytesOf, named))?.(id), true)
+  assertEquals(keys, [filter])
+})
+
+test('large filters are published by digest alone', async () => {
+  let s = store()
+  for (let i = 0; i < 1600; i++) s.gain(`eid-${i}`)
+  assertEquals(await s.k.made(), true)
+  assertEquals(s.told[0]?.inline, undefined)
+  assertEquals(s.holds('eid-1599'), true)
+})
+
+test('an older directory does not end inline filter publication', async () => {
+  let s = store()
+  s.packs(false)
+  assertEquals(await s.k.made(), false)
+  assertEquals(await s.k.moved(), false)
+  assertEquals(s.holds('a'), true)
+  s.packs(true)
+  assertEquals(await s.k.made(), true)
+  assertEquals(await s.k.moved(), true)
+  assertEquals(s.told.length, 2)
+  assertEquals(s.bytes.size, 1)
 })

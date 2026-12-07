@@ -8,6 +8,7 @@ import { client, kernel, seed } from './probe.ts'
 import { inReach } from './declared.ts'
 import { composed } from './reach.ts'
 import type { Ctx } from './tool.ts'
+import { namedFilters } from './eid-filter.ts'
 
 test('a read by eid asks only the stores that may hold it', async () => {
   let k = await kernel()
@@ -26,12 +27,20 @@ test('a read by eid asks only the stores that may hold it', async () => {
         }),
       })
       await r.body?.cancel()
-      return r.headers.get('server-timing')!.includes('store_wait')
+      return r.headers.get('server-timing')!
     }
-    // Once each store has told its filter, an id nobody holds asks none.
-    await until(async () => !(await show(crypto.randomUUID())), {
-      label: 'a miss that asks no store',
-    })
+    // The first query starts the stores and schedules filter publication.
+    await show(crypto.randomUUID())
+    let apps = ['a', 'b', 'c'].map((app) => them.eids[`${slug}/${app}`])
+    await until(async () => {
+      let filters = await namedFilters(k.env.STORE, apps)
+      return apps.every((app) => !!filters.get(app)?.inline)
+    }, { label: 'all three stores publish inline filters' })
+    let timing = await until(async () => {
+      let timing = await show(crypto.randomUUID())
+      return timing.includes('store_wait') ? undefined : timing
+    }, { label: 'a miss that asks no store' })
+    assertEquals(timing.includes('eid_filter_wait'), false)
     // A reach read once and held, as an Operator's turn holds one, while a
     // page's write lands in one store past it: that store takes its filter
     // back before it answers, and the held reach asks it again.

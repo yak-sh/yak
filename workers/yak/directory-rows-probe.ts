@@ -50,6 +50,7 @@ import {
 import { type Meta, metaOf } from './meta.ts'
 import { gitVocab, platformVocab } from './vocab.ts'
 import { bindings } from './binding-probe.ts'
+import { EIDS_INLINE, inlineBytes, published } from './eid-filter.ts'
 
 let vocab = platformVocab()
 
@@ -170,27 +171,39 @@ export let rows = (
         let apps = (url.searchParams.get('apps') ?? '').split(',')
         let rows = await g.read(line`.entity.eid=${apps} ?eids`)
         return Response.json(Object.fromEntries(rows.flatMap((r) => {
-          let filter = (r.eids as { filter?: string } | undefined)?.filter
-          return filter ? [[r.entity.eid, filter]] : []
+          let value = published(r.eids)
+          return value
+            ? [[
+              r.entity.eid,
+              url.searchParams.has('inline') ? value : value.filter,
+            ]]
+            : []
         })))
       }
       if (url.pathname == '/eids') {
         assertEquals(req.method, 'POST')
         assertEquals(req.headers.get('x-yak-kernel'), '1')
-        let { eid, store, filter } = await req.json() as {
+        let { eid, store, filter, inline } = await req.json() as {
           eid: string
           store: string
           filter: string | null
+          inline?: string
         }
         let [row] = await g.read(line`.entity.eid=${eid} ?app`)
         if ((row?.app as { store?: string } | undefined)?.store != store) {
           return Response.json({}, { status: 404 })
         }
-        await g.apply([{ entity: { eid }, eids: filter ? { filter } : null }], {
+        let eids = filter
+          ? { filter, inline: inlineBytes(filter, inline) ? inline : null }
+          : null
+        await g.apply([{ entity: { eid }, eids }], {
           trusted: true,
           stamp: false,
         })
-        return new Response(null, { status: 204 })
+        return new Response(null, {
+          status: 204,
+          headers: { [EIDS_INLINE]: '1' },
+        })
       }
       if (url.pathname == READS) {
         return Response.json(

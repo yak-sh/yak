@@ -60,7 +60,12 @@ import { answered } from './meta.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { trashSearch } from './trash-wire.ts'
-import { filterBytes, holding, namedFilters } from './eid-filter.ts'
+import {
+  filterBytes,
+  holding,
+  namedFilters,
+  type Published,
+} from './eid-filter.ts'
 
 export type { Ask }
 
@@ -234,7 +239,7 @@ let memberOf = (
   env: Env,
   r: Reach,
   headers: Record<string, string> = {},
-  filters?: () => Promise<Map<string, string>>,
+  filters?: () => Promise<Map<string, Published>>,
 ): Member => ({
   at: at(r),
   name: r.app.slug,
@@ -594,7 +599,7 @@ let membersOf = (
   let order = ranked(reach, (r) => r.app)
   // Which filter each store names, asked of the directory once, and only by
   // a read that goes to stores it has not found the eid in before.
-  let asked: Promise<Map<string, string>> | undefined
+  let asked: Promise<Map<string, Published>> | undefined
   let filters = () =>
     asked ??= env.STORE
       ? namedFilters(env.STORE, order.filter(filtered).map((r) => r.app.eid))
