@@ -66,6 +66,7 @@ let fixture = async (rules: Rule[] = [], time?: Clock, vault = false) => {
   let offered = (revision: number) => revision
   let beforeFinish = (_revision: number) => Promise.resolve()
   let beforeRevision = () => Promise.resolve()
+  let beforeSync = () => Promise.resolve()
   let rpc: ServingCopyDoor = {
     begin: async (floor) => {
       let revision = core.begin(floor)
@@ -93,6 +94,8 @@ let fixture = async (rules: Rule[] = [], time?: Clock, vault = false) => {
     await ctx.settled()
     ctx.storage[Symbol.dispose]()
   })
+  // The storage's confirmation that a write is durable.
+  Object.assign(ctx.storage, { sync: () => beforeSync() })
   let open = ctx.storage.transactionSync.bind(ctx.storage), depth = 0
   ctx.storage.transactionSync = <T>(body: () => T) => {
     if (!depth) trail.push('tx')
@@ -237,6 +240,9 @@ let fixture = async (rules: Rule[] = [], time?: Clock, vault = false) => {
     },
     onRevision: (fn: typeof beforeRevision) => {
       beforeRevision = fn
+    },
+    onSync: (fn: typeof beforeSync) => {
+      beforeSync = fn
     },
     restart: () => {
       core = new ServingCopy({ persistence })
@@ -883,6 +889,47 @@ await proof(
       equal(f.committed(), { access: 'private', epoch: String(f.initial + 2) })
       equal(f.fence().blocked, false)
       equal(notes, [])
+    }
+  },
+)
+
+// The storage's confirmation that a committed write is durable is the
+// runtime's as well: the object is free while it waits (graph.ts `#slow`).
+await proof(
+  "a write held only by its storage confirmation is not the directory's stall",
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    let asked = resolvers<void>(), confirm = resolvers<void>()
+    f.onSync(() => {
+      asked.resolve()
+      return confirm.promise
+    })
+    let reports: Bundle[] = []
+    let env = {
+      ERRORS: {
+        send: (rows: Bundle[]) => Promise.resolve(void reports.push(...rows)),
+      },
+    }
+    let status = await within(env, {}, async () => {
+      let write = f.live(patch)
+      try {
+        await asked.promise
+        await time.advance(1500)
+      } finally {
+        confirm.resolve()
+      }
+      return (await write).status
+    }, time)
+    await time.advance(10_000)
+    await f.settle()
+    let waited = reports.flatMap((row) => {
+      let error = row.error as Comp | undefined
+      return error?.fault == 'directory stall' ? [error.tags] : []
+    })
+    return () => {
+      equal(status, 200)
+      equal(waited, [])
     }
   },
 )

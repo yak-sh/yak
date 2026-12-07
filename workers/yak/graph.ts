@@ -654,6 +654,9 @@ type Uses = Record<string, string>
 // and hold nobody for that second.
 let SLOW = 1_000
 let SLOW_TOLD = 5_000
+// The wait for the storage to confirm a directory write, which `#slow`
+// leaves out of the object's hold.
+let CONFIRM_WAIT = 'apply_confirm_wait'
 let BUSY = 10_000
 
 let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
@@ -1194,6 +1197,8 @@ export class Store extends Durable {
   #lately = held()
   #doing = new AsyncLocalStorage<Ran>()
   #fenceWaits = new WeakMap<Ran, FenceWaits>()
+  // How long each request waited for the storage to confirm its write.
+  #confirms = new WeakMap<Ran, number>()
   // When this object last said a request was held, so the requests queued
   // behind one stall say it once.
   #slowSaid = -Infinity
@@ -6153,9 +6158,15 @@ export class Store extends Durable {
   // hold: the copy's `begin` is one row of SQL, so that time is the runtime's,
   // starting the copy's object as it does after the kernel deploys, or moving
   // it. Live, a write waited 1,259 ms on a fence the copy ran in 88 (bug
-  // 73244693, 2026-12-06 04:38 UTC). A copy that never answers leaves the
-  // write's caller without one, which `#leaving` reports. One report a few
-  // seconds: the requests queued behind one stall all say the same thing.
+  // 73244693, 2026-12-06 04:38 UTC). The storage's confirmation that a
+  // committed write is durable (`apply_confirm_wait`) is the runtime's too:
+  // the object is free meanwhile, and work it takes on then is said by the
+  // requests that work delays. Live, after a deploy, writes waited 1.1-1.9 s
+  // on confirmations while the object read from 60 rows to 24,000, about
+  // 300 ms of work at most (bug 73244693, 2026-12-06 23:14-23:15 UTC). A copy
+  // that never answers leaves the write's caller without one, which
+  // `#leaving` reports. One report a few seconds: the requests queued behind
+  // one stall all say the same thing.
   #slow(request: Request): (() => void) | undefined {
     if (request.headers.get('x-store') != PLATFORM_STORE) return
     let received = this.#now()
@@ -6167,7 +6178,8 @@ export class Store extends Durable {
       let doing = this.#doing.getStore()
       let waits = doing && this.#fenceWaits.get(doing)
       let copied = waits?.spent('copy begin') ?? 0
-      let held = now - received - copied
+      let confirmed = (doing && this.#confirms.get(doing)) ?? 0
+      let held = now - received - copied - confirmed
       if (arrived + held < SLOW) return
       let url = new URL(request.url), path = url.pathname
       // Both repair doors are called by a fill after the reader was answered.
@@ -6548,10 +6560,9 @@ export class Store extends Durable {
               path == '/apply' && answer.ok && name == PLATFORM_STORE &&
               this.#ctx.storage.sync
             ) {
-              await elapsed(
-                'apply_confirm_wait',
-                () => this.#ctx.storage.sync!(),
-              )
+              let at = this.#now(), doing = this.#doing.getStore()
+              await elapsed(CONFIRM_WAIT, () => this.#ctx.storage.sync!())
+              if (doing) this.#confirms.set(doing, this.#now() - at)
             }
           } else {
             let no = await elapsed('ready_wait', () => this.#ready(request))
