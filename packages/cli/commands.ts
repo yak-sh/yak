@@ -123,6 +123,18 @@ export let appTools: Command[] = [{
   positional: ['name'],
   forward: 'args',
   run: (args, c) => called(c, args),
+}, {
+  // `yak tool <name>` is how agents often guess it; it runs the same call
+  // rather than reading "tool" as an app, and the usage page lists only
+  // `command`.
+  name: 'tool',
+  title: 'run a remote tool or app command (also `yak command`)',
+  description: ABOUT,
+  inputSchema: schema(true),
+  positional: ['name'],
+  forward: 'args',
+  offered: () => false,
+  run: (args, c) => called(c, args),
 }]
 
 /** `yak <app> <command>`: only reached when no command or command noun claims

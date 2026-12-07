@@ -362,6 +362,23 @@ test('`yak <app> <command>` is the same call, the app named by the word', async 
   }])
 })
 
+test('`yak tool <name>` is `yak command <name>`, not an app named tool', async () => {
+  assertEquals(
+    await ran(appTools, [
+      'tool',
+      'add_recipe',
+      '--app',
+      'recipes',
+      '--title=Pie',
+    ], { stray: appStray }),
+    0,
+  )
+  assertEquals(asked, [{ name: 'commands', arguments: { app: 'recipes' } }, {
+    name: 'command',
+    arguments: { name: 'add_recipe', app: 'recipes', args: { title: 'Pie' } },
+  }])
+})
+
 test('a host whose tool list fails says why, and reads no arguments', async () => {
   let refused = () => Promise.reject(new Error('connection refused'))
   assertEquals(
