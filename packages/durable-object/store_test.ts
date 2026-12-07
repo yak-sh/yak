@@ -10,6 +10,7 @@ import { type Bundle, graph, match, reads } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
 import { blobKeywords, blobRead, blobSchema } from '@yaks/blob'
 import { by, call, col, insert, scan, select, val } from '@yaks/sql'
+import { SMALL } from '@yaks/sqlite'
 import { loadVocab } from '@yaks/vocab'
 import { durable, shop, store } from './testing.ts'
 import { driver } from './sql.ts'
@@ -95,15 +96,17 @@ test('install is idempotent, and a bundle survives the round trip', async () => 
           ?.stat,
       ).split(' ')[0],
     )
+  // The product, the descriptors of the archetype it is in, and rows enough
+  // for `entity` to be analyzed at all (@yaks/sqlite `SMALL`).
+  add(1, SMALL - 3)
   installed(s)
-  // The product, and the descriptors of the archetype it is in.
   let own = size()
-  assertEquals(own, 3)
-  add(2, 2)
+  assertEquals(own, SMALL)
+  add(SMALL - 2, SMALL - 2)
   bytes *= 2
   installed(storage(db, shop))
   assertEquals(size(), own)
-  add(3, 32)
+  add(SMALL - 1, SMALL + 28)
   bytes *= 16
   s.read('.entity.eid=e1')
   assertEquals(size(), own)

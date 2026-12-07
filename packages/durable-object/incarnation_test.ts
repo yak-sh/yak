@@ -11,6 +11,7 @@ import { assert, assertEquals } from '@std/assert'
 import { subscriptions } from '@yaks/api'
 import { derivedEid, graph } from '@yaks/graph'
 import { by, scan } from '@yaks/sql'
+import { SMALL } from '@yaks/sqlite'
 import { installed, meta, SCHEMA } from '@yaks/sqlite/meta'
 import { loadVocab, type Vocab } from '@yaks/vocab'
 import { Durable } from './object.ts'
@@ -198,6 +199,10 @@ test("the statistics an install owes are the alarm's, and the next incarnation k
         })))
       )
   }
+  // The rows of a table from its `from`th up to SMALL, the fewest a table is
+  // analyzed at (@yaks/sqlite `SMALL`).
+  let upto = (prefix: string, from: number) =>
+    Array.from({ length: SMALL - from + 1 }, (_, i) => `${prefix}${from + i}`)
   let write = await wake()
   await write('recipe', 'one', 'two')
   // An installation from before receipts: complete statistics and a plain
@@ -210,23 +215,27 @@ test("the statistics an install owes are the alarm's, and the next incarnation k
   await write('recipe', 'three')
   write = await wake()
   assertEquals(statistics('recipe'), legacy)
-  // A few rows said, and twice as many held: analyzed again (bug 16830a75).
-  await write('recipe', 'four')
+  // A few rows said, and enough held to analyze, twice as many and more:
+  // analyzed again (bug 16830a75).
+  await write('recipe', ...upto('recipe', 4))
   write = await wake()
-  assertEquals(rows('recipe'), 4)
+  assertEquals(rows('recipe'), SMALL)
 
-  // A table holding one row is never analyzed, since SQLite scans a table
-  // it thinks holds one row rather than seek it (bug b5285b5d); it is owed
-  // once it holds more, and then kept.
+  // A table holding fewer than SMALL rows is never analyzed, since SQLite
+  // scans a table it thinks holds a few rows rather than seek it (bugs
+  // b5285b5d, 79a23127); it is owed once it holds that many, and then kept.
   let bytes = ctx.storage.sql.databaseSize
   await write('note', 'one')
   write = await wake()
   assertEquals(statistics('note'), [])
   await write('note', 'two')
   write = await wake()
+  assertEquals(statistics('note'), [])
+  await write('note', ...upto('note', 3))
+  write = await wake()
   let populated = statistics('note')
-  assertEquals(rows('note'), 2)
-  await write('note', 'three')
+  assertEquals(rows('note'), SMALL)
+  await write('note', 'more')
   write = await wake()
   assertEquals(statistics('note'), populated)
   assert(ctx.storage.sql.databaseSize < bytes * 10)
@@ -235,8 +244,8 @@ test("the statistics an install owes are the alarm's, and the next incarnation k
   write = await wake(recipes(true))
   let indexed = statistics('recipe')
   assert(indexed.some((row) => row.idx != null))
-  assertEquals(rows('recipe'), 4)
-  await write('recipe', 'five')
+  assertEquals(rows('recipe'), SMALL)
+  await write('recipe', 'more')
   await wake(recipes(true))
   assertEquals(statistics('recipe'), indexed)
 })

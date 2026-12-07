@@ -20,7 +20,7 @@ import { open } from './db.ts'
 import { mem } from './testing.ts'
 import { meta, TABLES } from './meta.ts'
 import { reader } from './reader.ts'
-import { storage } from './mod.ts'
+import { SMALL, storage } from './mod.ts'
 
 let words = {
   $defs: {
@@ -178,6 +178,9 @@ test('a store holding every table, receipt or none, reads and writes as before',
   equal(again.raise(), [])
 })
 
+// Enough rows for a table to be analyzed at all (./ddl.ts `SMALL`).
+let enough = Array.from({ length: SMALL }, (_, i) => `e${i}`)
+
 test('a table a first write makes is owed its statistics once it holds rows', () => {
   // A full-analysis engine's: what it owes is kept in the install receipt.
   let d = Object.assign(mem(), { statistics: { bytes: () => 1 } })
@@ -191,7 +194,7 @@ test('a table a first write makes is owed its statistics once it holds rows', ()
     scan(d, 'sqlite_stat1', by({ tbl: name })).length > 0
   let write = (comp: (eid: string) => object) =>
     s.tx((tx) =>
-      tx.patch(['a', 'b'].map((eid) => ({ entity: { eid }, ...comp(eid) })))
+      tx.patch(enough.map((eid) => ({ entity: { eid }, ...comp(eid) })))
     )
   write((name) => ({ tag: { name } }))
   reopen()
@@ -207,7 +210,7 @@ test('a store that never installs again decides its statistics once a day', () =
   let d = Object.assign(mem(), { statistics: { bytes: () => 1 } })
   let s = made(d)
   s.tx((tx) =>
-    tx.patch(['a', 'b'].map((eid) => ({ entity: { eid }, tag: { name: eid } })))
+    tx.patch(enough.map((eid) => ({ entity: { eid }, tag: { name: eid } })))
   )
   while (s.analyze(1));
   // A statistic of one row, as an analysis from before this rule left it.
@@ -221,7 +224,7 @@ test('a store that never installs again decides its statistics once a day', () =
   let stat = () => scan(d, 'sqlite_stat1', by({ tbl: 'tag' }), ['stat'])
   s = storage(d, vocab, { derived, over: () => over, schemaReady: () => true })
   while (s.analyze(1));
-  equal(stat(), [{ stat: '2 1' }])
+  equal(stat(), [{ stat: `${SMALL} 1` }])
 })
 
 test('a look at the raised tables the storage refused is taken again', async () => {
