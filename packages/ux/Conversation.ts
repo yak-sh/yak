@@ -3,7 +3,8 @@
  * the newest line while lines arrive, until the reader scrolls up to read,
  * and it draws the last `take` lines it is given, and earlier ones as the
  * reader comes within a screen of the oldest drawn, or while they don't fill
- * the pane, from its owner when it holds no more. Its state
+ * the pane, from its owner when it holds no more; none while the oldest
+ * stands hidden in a closed fold, where earlier ones would stand too. Its state
  * is `Conversation{take, away}` on the page entity its owner names
  * (`conversationAt`): how many lines back it draws, and whether the reader
  * has scrolled away from the newest, which only they do (./anchored.ts);
@@ -230,6 +231,13 @@ let rowsOf = (el: HTMLElement): Element[] => {
   )
   return list ? rowsIn(list) : []
 }
+
+// Whether the oldest row drawn stands hidden in a closed fold (messages
+// about other things beside an app, a thread's replies). Earlier lines would
+// stand hidden in it too, so none is brought to fill the pane: brought, every
+// line of a long conversation would be read and drawn, never seen.
+let foldedFirst = (el: HTMLElement): boolean =>
+  el.contains(rowsOf(el)[0]?.closest('[hidden]') ?? null)
 
 export let transcriptRow = (
   line: Line,
@@ -508,7 +516,7 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       idle: () => unseen() || !!covered(),
       older: () => {
         let { earlier, asked, drawn } = at.current
-        if (!earlier || asked == drawn) return
+        if (!earlier || asked == drawn || foldedFirst(el)) return
         at.current.asked = drawn
         at.current.older()
       },

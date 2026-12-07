@@ -55,9 +55,10 @@ let page = (
   given = lines(3),
   reduced = false,
   news?: (line: Line) => boolean,
-  { below = 2700, bring }: {
+  { below = 2700, bring, display }: {
     below?: number
     bring?: (take: number) => { lines: Line[]; more: boolean }
+    display?: ConversationProps['display']
   } = {},
 ) => {
   let { document, window, Event } = parseHTML(
@@ -110,11 +111,12 @@ let page = (
     if (to) to.dispatchEvent(new Event('focusin', { bubbles: true }))
   }
   let pane = document.getElementById('pane') as HTMLElement
-  // Each line is 100px high but those swollen, laid one under the other,
-  // and what grows below them adds to it.
+  // Each line is 100px high but those swollen or hidden, laid one under the
+  // other, and what grows below them adds to it.
   let rows = () => [...pane.querySelectorAll('.Transcript_Lines > [id^=row-]')]
   let swollen = new Map<string, number>()
-  let tall = (row: Element) => 100 + (swollen.get(row.id) ?? 0)
+  let tall = (row: Element) =>
+    row.hasAttribute('hidden') ? 0 : 100 + (swollen.get(row.id) ?? 0)
   let motion: ScrollBehavior[] = []
   let grown = below, y = 0
   let height = () => grown + rows().reduce((n, row) => n + tall(row), 0)
@@ -178,6 +180,7 @@ let page = (
         now,
         pane: () => pane,
         news,
+        display,
       }),
       root,
     )
@@ -519,6 +522,22 @@ test('earlier lines that fold into one already drawn are passed in a few asks, e
   using _ = page('', [], false, undefined, { below: 0, bring })
   for (let i = 0; i < 8; i++) await tick()
   equal(asked, [80, 160, 320, 640])
+})
+
+test('earlier lines that would stand hidden in a closed fold are not brought to fill the pane', async () => {
+  let held = lines(300)
+  let bring = (take: number) => ({
+    lines: held.slice(-Math.max(2, take)),
+    more: take < held.length,
+  })
+  // Only the newest two show, as lines about an app beside the others.
+  let display: ConversationProps['display'] = (shown, row) =>
+    shown.map((line, i) =>
+      row(line, undefined, { hidden: i < shown.length - 2 })
+    )
+  using p = page('', [], false, undefined, { below: 0, bring, display })
+  for (let i = 0; i < 8; i++) await tick()
+  equal([p.rows().length, p.state().take], [2 * TAKE, 2 * TAKE])
 })
 
 test('the browser moving the pane by itself is not the reader: one at the newest stays there, one scrolled up stays on their line', () => {
