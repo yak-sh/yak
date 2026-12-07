@@ -60,11 +60,12 @@ let pictured = (feature: string): feature is Pictures =>
   PICTURED.some((id) => id == feature)
 
 let Ask = (
-  { copy, action, id, cta }: {
+  { copy, action, id, cta, hint = 'home.story.prompt' }: {
     copy: Copy
     action: string
     id: string
     cta: string
+    hint?: string
   },
 ) => {
   let main = id == 'say'
@@ -83,10 +84,7 @@ let Ask = (
             name='say'
             required
             maxLength={4000}
-            {...copy.attr(
-              'placeholder',
-              main ? 'home.hello.hint' : 'home.story.prompt',
-            )}
+            {...copy.attr('placeholder', main ? 'home.hello.hint' : hint)}
             {...!main && copy.attr('aria-label', 'home.story.ask')}
           />
           <Button
@@ -343,7 +341,13 @@ export let Story = (
       <aside className='Home_Demo' aria-label='Example' data-story-demo=''>
         <Phone told={landing} />
         <Picks demos={landing.demos} />
-        <Ask copy={copy} action={action} id='example-say' cta='walk' />
+        <Ask
+          copy={copy}
+          action={action}
+          id='example-say'
+          cta='walk'
+          hint='home.story.idea'
+        />
       </aside>
       <Features copy={copy} landing={landing} />
     </div>

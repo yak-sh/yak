@@ -9,10 +9,10 @@ import type { Copy } from './words.ts'
 
 let SERVICES = [
   ['stripe', 'Stripe'],
-  ['zoom', 'Zoom'],
   ['google-sheet', 'Google Sheets'],
-  ['google-calendar', 'Google Calendar'],
   ['slack', 'Slack'],
+  ['google-calendar', 'Google Calendar'],
+  ['zoom', 'Zoom'],
   ['quickbooks', 'QuickBooks'],
   ['mailchimp', 'Mailchimp'],
   ['notion', 'Notion'],
@@ -42,7 +42,7 @@ export let ServiceLogo = (
 
 export let Services = ({ short = false }: { short?: boolean }) => (
   <ul className={short ? 'Home_Services Home_Services-short' : 'Home_Services'}>
-    {SERVICES.slice(0, short ? 7 : undefined).map(([slug, name], i) => (
+    {SERVICES.slice(0, short ? 3 : undefined).map(([slug, name], i) => (
       <li
         className={short ? 'Home_Service' : 'Home_Service Home_In'}
         {...In(i)}
@@ -51,10 +51,9 @@ export let Services = ({ short = false }: { short?: boolean }) => (
           type='button'
           className='Home_ServicePick'
           data-service-idea={name}
-          aria-label={short ? name : undefined}
         >
           <ServiceLogo slug={slug} />
-          {!short && <span>{name}</span>}
+          <span>{name}</span>
         </button>
       </li>
     ))}
