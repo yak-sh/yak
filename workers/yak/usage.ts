@@ -40,8 +40,8 @@ import { type ByDay, series, summed } from '@yaks/ui/chart'
 import type { Bundle } from '@yaks/graph'
 import * as dirPart from './directory.ts'
 import {
-  type App,
   directory,
+  type MeteredApp,
   type Space,
   stampInPages,
   storeName,
@@ -343,11 +343,11 @@ let unmoved = (
  * other space is still read. `counts` is the analytics' figures for an app,
  * or null where no credential was given and only storage is measured. */
 export let measured = async (
-  spaces: { space: Space; apps: App[] }[],
+  spaces: { space: Space; apps: MeteredApp[] }[],
   { sizesOf, counts, daysOf, month, now }: {
-    sizesOf: (space: Space, apps: App[]) => Promise<Map<string, number>>
-    counts: ((space: Space, app: App) => Counts) | null
-    daysOf?: (space: Space, app: App) => ByDay
+    sizesOf: (space: Space, apps: MeteredApp[]) => Promise<Map<string, number>>
+    counts: ((space: Space, app: MeteredApp) => Counts) | null
+    daysOf?: (space: Space, app: MeteredApp) => ByDay
     month: string
     now: Date
   },
@@ -367,7 +367,7 @@ export let measured = async (
         return undefined
       })
     let held = holding(space, apps, sizes)
-    let filesOf = (app: App) => held.apps.get(app.eid)!.files
+    let filesOf = (app: MeteredApp) => held.apps.get(app.eid)!.files
     // A space that has just crossed a line — or fallen back under one — has
     // something new to hear, so the mark that it was told goes (unseen.ts
     // `ceiling` writes it back). A level that has not moved keeps its mark,
@@ -507,12 +507,12 @@ export let sweep = async (env: Env, now = new Date()) => {
   let counts = answer ? read(answer) : null
   let days = answer ? daysOfAnswer(answer) : null
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  // Every space, and their apps, a page at a time (directory.ts `inPages`,
-  // `allApps`): the sweep runs inside the directory's own object, which
-  // answers each page as a request of its own and others between them. An
-  // app whose space is gone is nobody's to measure, and not read.
+  // Every space a page at a time, and what the meter needs of their apps
+  // (directory.ts `inPages`, `meteredApps`): the sweep runs inside the
+  // directory's own object, which answers others between its reads. An app
+  // whose space is gone is nobody's to measure, and not read.
   let all = await dir.all()
-  let every = await dir.allApps(all)
+  let every = await dir.meteredApps(all)
   let apps = Map.groupBy(every, (a) => a.space)
   let elsewhere = Map.groupBy(
     every.filter((app) => app.files),
@@ -606,7 +606,7 @@ export let fileSizes = async (
   apps: Parameters<typeof outside>[1] = [],
   tries?: number,
   wait?: number,
-  departed: App[] = [],
+  departed: Parameters<typeof holders>[1] = [],
 ) => {
   let sizes = new Map<string, number>()
   let gone = holders(space, departed)

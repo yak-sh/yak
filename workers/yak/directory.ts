@@ -2008,6 +2008,23 @@ export let appAbout = (r: Row): AppInfo => ({
   join: r.join?.policy ?? (r.installed ? null : r.join?.declared ?? undefined),
 })
 
+/** An app as the hourly meter reads it (`meteredApps`). */
+export type MeteredApp = Pick<
+  App,
+  'eid' | 'space' | 'slug' | 'store' | 'files' | 'blobs' | 'meter' | 'trashed'
+>
+
+let meteredAppOf = (r: Row): MeteredApp => ({
+  eid: r.entity.eid,
+  space: idOf(r.app!.space),
+  slug: appSlug(r),
+  store: r.app!.store ?? null,
+  files: r.app!.files ?? null,
+  blobs: r.app!.blobs ?? null,
+  meter: meterOf(r),
+  trashed: trashedOf(r),
+})
+
 type ReadRow = Row & { policy: { revision: number } }
 let appOf = (r: ReadRow): App => ({
   ...appAbout(r),
@@ -3186,8 +3203,21 @@ export let decisions = (
 // a few tens of milliseconds of the directory's compute.
 let PAGED = 250
 
-// How many spaces one read of their apps names (`allApps`).
+// How many spaces one read of their apps names (`allApps`, `meteredApps`).
 let SPACES = 50
+
+// What the meter reads of an app: where its bytes are, its last reading,
+// and whether it is in the trash.
+let METERED = [
+  'app.space',
+  'app.slug',
+  'app.store',
+  'app.files',
+  'app.blobs',
+  'former.slug',
+  'meter',
+  'trashed',
+]
 
 // An app's deploys a page at a time by version, which the unique index on
 // (app, version) holds, so each page seeks past the last. By eid no index
@@ -4964,6 +4994,23 @@ export let directoryRows = (rows: {
         let eids = spaces.slice(at, at + SPACES).map((s) => s.eid)
         let read = await inPages(line`.app.space=${eids}&${sub(ABOUT)}`)
         apps.push(...read.map(appOf))
+      }
+      return apps
+    },
+    // What the hourly meter reads of every app of these spaces (usage.ts
+    // `sweep`), a few spaces at a time, each read whole. The meter runs
+    // inside the directory, and its reads held a directory request two
+    // seconds at the hour (bug 73244693): with every property an app is read
+    // with, paged, each page of a big space read all its apps again. Over
+    // SQLite this read takes a quarter of that time.
+    meteredApps: async (
+      spaces: Pick<Space, 'eid'>[],
+    ): Promise<MeteredApp[]> => {
+      let apps: MeteredApp[] = []
+      for (let at = 0; at < spaces.length; at += SPACES) {
+        let eids = spaces.slice(at, at + SPACES).map((s) => s.eid)
+        let read = await query(line`.app.space=${eids}&.fields=${METERED}`)
+        apps.push(...read.map(meteredAppOf))
       }
       return apps
     },
