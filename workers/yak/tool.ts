@@ -472,6 +472,12 @@ export let noApp = async (
     : (await ctx.dir.reachable(ctx.person)).filter((s) =>
       s.space.eid != space.eid
     )
+  // A read that names a space where an app goes (in=checks, checks/checks)
+  // means the space's apps, which no app slug says: a name-alike app is a
+  // guess at something else, so the retry is the read of every app instead.
+  // Only the space the call already names, or one the caller reaches, is said.
+  let spaceRead = !build && !renamed && !home &&
+    (slug == space.slug || other.some((s) => s.space.slug == slug))
   let exact = build ? other.filter(({ app }) => app.slug == slug) : []
   let retry = exact.filter(({ role }) => !build?.write || writes(role))
     .map(({ space }) => JSON.stringify({ space: space.slug, app: slug }))
@@ -501,20 +507,25 @@ export let noApp = async (
     `App ${String(slug)} not found in space ${space.slug}.`,
     `no app ${slug} in ${space.slug}.` +
       local +
+      (spaceRead
+        ? ` ${slug} is a space, not an app: app and in= each name one app, ` +
+          `as <space>/<app>. Leave them out to read every app you can ` +
+          `reach, or name one app ${appList(String(slug))} lists.`
+        : '') +
       (held.length
         ? ` Active apps (closest first): ${held.join(', ')}` +
-          (more ? `, and ${more} more. ` : '. ') +
-          `Retry with ${
+          (more ? `, and ${more} more.` : '.') +
+          (spaceRead ? '' : ` Retry with ${
             JSON.stringify(
               build
                 ? { space: space.slug, app: held[0] }
                 : { app: `${space.slug}/${held[0]}` },
             )
-          } if that is the app you meant.`
+          } if that is the app you meant.`)
         : '') +
       (exact.length
         ? elsewhere
-        : elsewhere
+        : elsewhere && !spaceRead
         ? ` In your other spaces:${elsewhere}`
         : '') +
       first +

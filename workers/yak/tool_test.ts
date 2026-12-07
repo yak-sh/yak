@@ -199,3 +199,35 @@ test("a missing app names the space's closest few apps and counts the rest", asy
   assert(said.includes('Active apps (closest first): notes, probe-1,'), said)
   assert(said.includes(', and 4 more. Retry with {"app":"checks/notes"}'), said)
 })
+
+// A read that names a space as its app (in=checks, checks/checks) is told
+// the space is one, and the reads that work, never a name-alike app's.
+test('a read naming a space as its app says it is a space and how to read it', async () => {
+  let space = { eid: 's', slug: 'checks' } as Space
+  let apps = [{
+    eid: 'a',
+    space: 's',
+    slug: 'packcheck',
+    slugs: [],
+  }] as unknown as App[]
+  let reach = [{ space: { eid: 't', slug: 'work' }, app: { slug: 'notes' } }]
+  let ctx = { dir: { reachable: () => reach }, person: 'p' } as unknown as Ctx
+  let said = async (slug: string) =>
+    (await noApp(ctx, space, slug, apps)).detail ?? ''
+  let isSpace = (slug: string) =>
+    ` ${slug} is a space, not an app: app and in= each name one app, as <space>/<app>. Leave them out to read every app you can reach, or name one app app_list(space: '${slug}') lists.`
+  assertEquals(
+    await Promise.all(['checks', 'work', 'packchek'].map(said)).then((all) =>
+      all.map((s) => s.split(" app_list(space: 'checks') lists active")[0])
+    ),
+    [
+      `no app checks in checks.${
+        isSpace('checks')
+      } Active apps (closest first): packcheck.`,
+      `no app work in checks.${
+        isSpace('work')
+      } Active apps (closest first): packcheck.`,
+      'no app packchek in checks. Active apps (closest first): packcheck. Retry with {"app":"checks/packcheck"} if that is the app you meant.',
+    ],
+  )
+})
