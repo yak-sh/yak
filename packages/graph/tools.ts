@@ -54,7 +54,7 @@ import type { Keywords, VocabDoc } from '@yaks/vocab'
 import { aggregate, reduced } from './aggregate.ts'
 import { hit } from './hit.ts'
 import { named } from './projection.ts'
-import { type Bundle, comps, TOMBSTONE } from './bundle.ts'
+import { alive, type Bundle, comps, TOMBSTONE } from './bundle.ts'
 import type { Graph } from './graph.ts'
 import type { Tool } from './plugin.ts'
 import { argsOf, type NamedTool, referenced, toolName } from './tool.ts'
@@ -345,29 +345,28 @@ let naming = async (graph: Graph, said: string[]) => {
 // one of them refuses, so the rest are still read. An id that names nothing
 // keeps its refusal's words.
 //
-// A minted id is read beside its addressing rather than after it. It names
-// itself wherever it is live, and a name it might also be is consulted only
-// where it is not (`referenced`), so the row read for it is the row it names
-// unless the addressing says otherwise. Over a graph whose every read is a
-// round trip to each of its stores (a reach), an id that names nothing, or a
-// live one, is answered in one round rather than two; only an id addressed
-// elsewhere is read after.
+// A minted id is read before it is addressed. Where it is live it names
+// itself, whatever name it might also be (`referenced`), so only the ids not
+// live are addressed. Over a reach, a read of an eid it has not seen goes to
+// every store, and the time a read takes grows with how many stores it asks;
+// a live id is answered without the name lookup asking every store.
 let byId = async (
   graph: Graph,
   ids: string[],
   args: Record<string, unknown>,
 ): Promise<Shown> => {
   let early = [...new Set(ids.filter(minted))]
-  let [first, all] = await Promise.all([
-    early.length ? graph.get(early, undefined, on(args)) : [],
-    naming(graph, ids),
-  ])
-  let eids = !(all instanceof Refused) ? all : await Promise.all(
-    ids.map(async (id) => {
+  let first = early.length ? await graph.get(early, undefined, on(args)) : []
+  let live = new Set(first.filter(alive).map((b) => b.entity.eid))
+  let rest = ids.filter((id) => !live.has(id))
+  let all = rest.length ? await naming(graph, rest) : []
+  let named = !(all instanceof Refused) ? all : await Promise.all(
+    rest.map(async (id) => {
       let one = await naming(graph, [id])
       return one instanceof Refused ? one : one[0]
     }),
   )
+  let eids = ids.map((id) => live.has(id) ? id : named[rest.indexOf(id)])
   let wanted = [...new Set(eids.filter((e) => typeof e == 'string'))]
   let later = wanted.filter((e) => !early.includes(e))
   let read = [

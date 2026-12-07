@@ -400,28 +400,29 @@ test('graph_show takes one id or several in id and ids alike', async () => {
   assertEquals(idsOf({ ids: 'Salt, pepper' }).ids, ['Salt, pepper'])
 })
 
-// A minted id names itself wherever it is live, so its row is read beside its
-// addressing, not after: over a reach each read is a round trip to every
-// store, and a live id or one naming nothing costs one round.
-test('graph_show reads a minted id beside its addressing, once', async () => {
+// A live minted id names itself whatever name it might also be, so it is read
+// before anything is addressed, and only the ids it leaves are addressed:
+// over a reach the name lookup asks every store.
+test('graph_show addresses only the minted ids that are not live', async () => {
   let live = '2a513227-de00-4000-8000-00000000000c'
-  let gone = '3b513227-de00-4000-8000-00000000000d'
+  let moved = '3b513227-de00-4000-8000-00000000000d'
+  let gone = '4c513227-de00-4000-8000-00000000000e'
   await books.apply([{ entity: { eid: live }, book: { title: 'Cy' } }])
-  let reads: string[][] = []
-  let paced: Graph = {
+  let reads: string[][] = [], addressed: string[][] = []
+  let traced: Graph = {
     ...books,
     get: (eids, ...rest) => (reads.push(eids), books.get(eids, ...rest)),
-    address: (...args) => {
-      if (!reads.length) throw new Error('the read waited on its addressing')
-      return books.address(...args)
-    },
+    address: (ids) => (addressed.push(ids), new Map([[moved, 'b1']])),
   }
-  let out = await show.run(
-    { entity: { eid: 'c' }, call: { args: { ids: [live, gone] } } },
-    paced,
-  ) as Bundle[]
-  assertEquals(out.map((b) => b.entity.eid), [live, '$said'])
-  assertEquals(reads, [[live, gone]])
+  let eids = async (...ids: string[]) =>
+    ((await show.run(
+      { entity: { eid: 'c' }, call: { args: { ids } } },
+      traced,
+    )) as Bundle[]).map((b) => b.entity.eid)
+  assertEquals(await eids(live), [live])
+  assertEquals(await eids(live, moved, gone), [live, 'b1', '$said'])
+  assertEquals(addressed, [[moved, gone]])
+  assertEquals(reads.slice(0, 2), [[live], [live, moved, gone]])
 })
 
 test('graph_show answers the ids that name something and says which do not', async () => {
