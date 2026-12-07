@@ -14,6 +14,9 @@ import {
 } from './interaction.ts'
 
 type Browser = Window & typeof globalThis
+type Scheduler = {
+  postTask?: (run: () => void, options: { priority: string }) => unknown
+}
 type Labels = {
   page: (url: URL) => string
   target: (el: Element, url: URL, event: string) => string
@@ -95,10 +98,17 @@ let sameDocument = (to: URL, here: URL) =>
 
 // requestAnimationFrame starts before layout and paint. A task queued from
 // it reads the end of that rendering opportunity, without adding a frame.
+// Queued ahead of other tasks where the browser ranks them, it reads that end
+// before work put off until the same frame was drawn (a part mounting once
+// shown), which is that work's time, not the press's.
 let painted = (win: Browser, after: (end: number) => void) =>
-  win.requestAnimationFrame(() =>
-    win.setTimeout(() => after(win.performance.now()), 0)
-  )
+  win.requestAnimationFrame(() => {
+    let read = () => after(win.performance.now())
+    let { scheduler } = win as { scheduler?: Scheduler }
+    if (scheduler?.postTask) {
+      scheduler.postTask(read, { priority: 'user-blocking' })
+    } else win.setTimeout(read, 0)
+  })
 
 let local = (win: Browser) => {
   let read = (): Crossing | undefined => {

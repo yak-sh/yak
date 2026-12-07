@@ -20,6 +20,7 @@ let browser = (
   let win = new EventTarget()
   let now = 0
   let raf: (() => void)[] = []
+  let urgent: (() => void)[] = []
   let tasks = new Map<number, () => void>()
   let timers = 0, change = (_records: MutationRecord[]) => {}
   let observed = [] as PerformanceEntry[]
@@ -57,6 +58,7 @@ let browser = (
       return id
     },
     clearTimeout: (id: number) => tasks.delete(id),
+    scheduler: { postTask: (run: () => void) => urgent.push(run) },
   })
   let click = (
     href?: string,
@@ -112,11 +114,15 @@ let browser = (
     frame: (at: number) => {
       now = at
       for (let run of raf.splice(0)) run()
+      for (let run of urgent.splice(0)) run()
       for (let [id, run] of tasks) {
         tasks.delete(id)
         run()
       }
     },
+    // other code putting work off until the next frame is drawn
+    defer: (run: () => void) =>
+      scope.requestAnimationFrame(() => scope.setTimeout(run, 0)),
     leave: () => win.dispatchEvent(new Event('pagehide')),
     seen: () => seen.flatMap((batch) => batch.points),
   }
@@ -167,6 +173,21 @@ test('the event clock follows a keyboard-activated link through loading to its r
     render: 7,
     ray,
   }])
+})
+
+test("work put off until the frame that draws a press's result is not the press's", () => {
+  let page = browser('/operator', 1_000)
+  page.install()
+  page.at(10)
+  let tap = page.click('/operator?app=packing')
+  let result = page.result(tap)
+  tap.preventDefault()
+  page.at(40)
+  page.defer(() => page.at(180))
+  result.drawn()
+  page.frame(47)
+  page.leave()
+  equal(page.seen().map((point) => [point.ms, point.render]), [[37, 7]])
 })
 
 // A page left at 30 for one whose navigation started at `origin`, after its
