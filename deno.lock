@@ -93,6 +93,7 @@
     "npm:pdf-lib@1.17.1": "1.17.1",
     "npm:pmtiles@4.5.0": "4.5.0",
     "npm:postal-mime@3.0.0": "3.0.0",
+    "npm:postcss@8.5.34": "8.5.34",
     "npm:preact-render-to-string@6.7.0": "6.7.0_preact@10.29.7",
     "npm:preact@10.29.7": "10.29.7_preact-render-to-string@6.7.0",
     "npm:react-dom@19.3.0": "19.3.0_react@19.3.0",
@@ -3626,6 +3627,7 @@
         "npm:node-diff3@4.0.0",
         "npm:pdf-lib@1.17.1",
         "npm:postal-mime@3.0.0",
+        "npm:postcss@8.5.34",
         "npm:preact-render-to-string@6.7.0",
         "npm:preact@10.29.7",
         "npm:react-dom@19.3.0",
@@ -6230,6 +6232,7 @@
             "npm:@yaks/vocab@0.2.36",
             "npm:linkedom@~0.18.12",
             "npm:lucide@1.31.0",
+            "npm:postcss@8.5.34",
             "npm:preact@10.29.7",
             "npm:react-dom@19.3.0",
             "npm:react@19.3.0"

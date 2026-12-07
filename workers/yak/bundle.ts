@@ -112,10 +112,25 @@ export let options = (
   plugins: [{
     name: 'builtins',
     setup(build) {
-      build.onResolve({ filter: bareBuiltin }, ({ path }) => ({
-        path: `node:${path}`,
-        external: true,
-      }))
+      // A builtin the Worker lacks is what the package's `browser` field
+      // puts in its place, when it does (postcss's `"fs": false`); any other
+      // is the runtime's own.
+      build.onResolve({ filter: bareBuiltin }, async (args) => {
+        if (args.pluginData?.mapped) return
+        if (!ABSENT.has(`node:${args.path}`)) {
+          return { path: `node:${args.path}`, external: true }
+        }
+        let { importer, resolveDir, kind } = args
+        let { errors } = await build.resolve(args.path, {
+          importer,
+          resolveDir,
+          kind,
+          pluginData: { mapped: true },
+        })
+        return errors.length
+          ? { path: `node:${args.path}`, external: true }
+          : undefined
+      })
     },
   }],
   minify: true,

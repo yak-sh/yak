@@ -18,7 +18,7 @@ let plain = `<script type="module">
   let save = (r) => localStorage.setItem('recipes', JSON.stringify([...rows, r]))
 </script>`
 
-let only = (s: ReturnType<typeof score>) => {
+let only = (s: Awaited<ReturnType<typeof score>>) => {
   let {
     app: _app,
     files: _files,
@@ -29,7 +29,7 @@ let only = (s: ReturnType<typeof score>) => {
   return checks
 }
 
-test('an app is scored on what its code takes of the platform', () => {
+test('an app is scored on what its code takes of the platform', async () => {
   let cases: [string, Record<string, string>, Record<string, boolean>][] = [
     ['kit app', { 'main.tsx': kitPage, 'STYLE.md': 'subscribe' }, {
       kit: true,
@@ -59,26 +59,125 @@ test('an app is scored on what its code takes of the platform', () => {
     }, { kit: false, client: true, live: true, router: false }],
   ]
   for (let [name, files, checks] of cases) {
-    equal(only(score('a', files)), checks, name)
+    equal(only(await score('a', files)), checks, name)
   }
-  equal(score('a', { 'main.tsx': kitPage }).packages, ['@yaks/ui', '@yaks/ux'])
+  equal((await score('a', { 'main.tsx': kitPage })).packages, [
+    '@yaks/ui',
+    '@yaks/ux',
+  ])
 })
 
-test('an app is scored on the AI design tics its styles draw', () => {
+test('an app is scored on the AI design tics it shows', async () => {
   let page = `<style>
   .where { font: 600 12px var(--sans); letter-spacing: .14em; text-transform: uppercase }
   .note { background: var(--card); border-left: 4px solid var(--butter) }
   .live i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 4px green }
 </style>`
-  equal(score('a', { 'index.html': page }).tics, ['eyebrow', 'bar', 'dot'])
+  let tics = async (files: Record<string, string>) =>
+    (await score('a', files)).tics
+  let css = (rules: string) => tics({ 'app.css': rules })
+  let html = (body: string) => tics({ 'index.html': body })
+  let cases: [string, Promise<string[]>, string[]][] = [
+    ['three in one page', html(page), ['eyebrow', 'bar', 'dot']],
+    ['an inset bar', css('.on { box-shadow: inset 3px 0 var(--accent) }'), [
+      'bar',
+    ]],
+    [
+      'a nested label',
+      css(
+        '.card { & .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px } }',
+      ),
+      ['eyebrow'],
+    ],
+    [
+      'a capital heading',
+      css('h1 { text-transform: uppercase; letter-spacing: .2em }'),
+      [],
+    ],
+    ['a quotation rule', css('blockquote { border-left: 4px solid gray }'), []],
+    ['a right-hand stripe', css('.tip { border-inline-end: 3px solid gold }'), [
+      'bar',
+    ]],
+    [
+      'a pulse split across rules',
+      css(
+        '.dot { width: 8px; height: 8px; border-radius: 50% } .dot { animation: beat 2s infinite }',
+      ),
+      ['dot'],
+    ],
+    [
+      'a spinner',
+      css(
+        '@keyframes spin { to { transform: rotate(360deg) } } .busy { width: 14px; height: 14px; border-radius: 50%; animation: spin 1s linear infinite }',
+      ),
+      [],
+    ],
+    [
+      "a person's colour dot",
+      css(
+        '.who { width: 10px; height: 10px; border-radius: 50%; background: var(--c) }',
+      ),
+      [],
+    ],
+    [
+      'a switch knob',
+      css(
+        '.knob { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 1px 2px #0003 }',
+      ),
+      [],
+    ],
+    [
+      'gradient text',
+      css(
+        '.h { background: linear-gradient(90deg, red, blue); background-clip: text; color: transparent }',
+      ),
+      ['gradient'],
+    ],
+    [
+      'glass',
+      css(
+        '.bar { backdrop-filter: blur(12px); background: rgba(255,255,255,.6) }',
+      ),
+      ['glass'],
+    ],
+    [
+      'a dialog backdrop',
+      css('dialog::backdrop { backdrop-filter: blur(4px); background: #0006 }'),
+      [],
+    ],
+    [
+      'a kicker before a heading',
+      html(
+        '<section><p class="kicker">Features</p><h2>Cook faster</h2></section>',
+      ),
+      ['eyebrow'],
+    ],
+    [
+      'a byline before a heading',
+      html(
+        '<article><p>Notes from the kitchen, by Wren</p><h2>Bread</h2></article>',
+      ),
+      [],
+    ],
+    ['emoji for icons', html('<ul><li><span>🍞</span> Bread</li></ul>'), [
+      'emoji',
+    ]],
+    ['an emoji in code', tics({ 'app.js': `let icons = { bread: '🥖' }` }), [
+      'emoji',
+    ]],
+    [
+      'copy nobody wrote',
+      html(
+        '<h1>Welcome to Acme</h1><p>Lorem ipsum dolor. Trusted by 10,000+ happy users. Jane Doe</p>',
+      ),
+      ['filler', 'placeholder', 'round', 'lorem'],
+    ],
+    ['copy in a comment', tics({ 'app.js': '// lorem ipsum, Acme' }), []],
+    ['a plain page', html(plain), []],
+  ]
+  for (let [name, found, expected] of cases) equal(await found, expected, name)
   equal(
-    score('a', { 'app.css': '.on { box-shadow: inset 3px 0 var(--accent) }' })
-      .tics,
-    ['bar'],
-  )
-  equal(score('a', { 'index.html': plain }).tics, [])
-  equal(
-    takes(score('a', { 'index.html': page })).split('; ').at(-1),
+    takes(await score('a', { 'index.html': page })).split('; ').at(-1),
     'shows spaced capitals, a side bar, a status dot',
   )
 })
@@ -106,18 +205,18 @@ let act = (args: Action['args'], ok = true): Action => ({
   ok,
 })
 
-test('an attempt scores the app it wrote, over the files the case gave', () => {
+test('an attempt scores the app it wrote, over the files the case gave', async () => {
   equal(
-    appScore(spec, [act({ app: 'briar', op: 'read', path: 'x' })]),
+    await appScore(spec, [act({ app: 'briar', op: 'read', path: 'x' })]),
     undefined,
   )
-  let s = appScore(spec, [
+  let s = (await appScore(spec, [
     act({ app: 'briar', path: 'main.tsx', content: 'refused' }, false),
     act({
       app: 'briar',
       files: [{ path: 'list.ts', content: `import './api/client.js'` }],
     }),
-  ])!
+  ]))!
   equal({ app: s.app, files: s.files, kit: s.kit, client: s.client }, {
     app: 'briar',
     files: 3,

@@ -1,8 +1,8 @@
 /** What an app a behavior attempt built takes of the platform: the UI kits,
  * our packages, the app's client, live reads, optimistic writes and router
- * views, and which AI design tics its styles show. Scores are read from the app's files with zero model tokens and
- * recorded beside the attempt as `app_score`. They inform a comparison;
- * nothing passes or fails on them.
+ * views, and which AI design tics it shows. Scores are read from the app's
+ * files with zero model tokens and recorded beside the attempt as
+ * `app_score`. They inform a comparison; nothing passes or fails on them.
  *
  * The app is the case's own files (its `app_files` read fixtures) with the
  * attempt's writes laid over them, in order.
@@ -36,41 +36,24 @@ export let CHECKS = {
 
 /** The design tics a model leaves when nobody chose, each as a tally says
  * it: spaced capitals over a heading, a colored bar down one side of a
- * callout, a small round dot beside a status. */
+ * callout, a small round dot beside a status, gradient text, a glass panel,
+ * emoji for icons, and copy nobody wrote for this app. ./tells.ts finds
+ * them. */
 export let TICS = {
   eyebrow: 'spaced capitals',
   bar: 'a side bar',
   dot: 'a status dot',
+  gradient: 'gradient text',
+  glass: 'a glass panel',
+  emoji: 'emoji icons',
+  filler: 'a filler hero line',
+  placeholder: 'placeholder names',
+  round: 'round-number claims',
+  lorem: 'lorem ipsum',
 } as const
 export type Tic = keyof typeof TICS
 
-// Each tic as the body of one CSS rule that draws it.
-let drawn: Record<Tic, (rule: string) => boolean> = {
-  eyebrow: (r) =>
-    /text-transform\s*:\s*uppercase/i.test(r) &&
-    /letter-spacing\s*:\s*(0?\.\d*[1-9]|[1-9])/.test(r),
-  bar: (r) =>
-    /inset\s+[2-9]px\s+0(?![.\d])/.test(r) ||
-    /border-(left|inline-start)(-width)?\s*:\s*([2-9]|1\d)px/.test(r) &&
-      /background|border-radius/.test(r),
-  dot: (r) =>
-    /(^|[;{\s])(width|inline-size)\s*:\s*([4-9]|1[0-2])(\.\d+)?px/.test(r) &&
-    /border-radius\s*:\s*(50%|9{3,}|100%)/.test(r) &&
-    /animation|box-shadow/.test(r),
-}
-
-/** The tics a stylesheet's rules draw, in TICS order. */
-/// tics('.kicker { letter-spacing: .14em; text-transform: uppercase }') -> ['eyebrow']
-/// tics('.note { border-left: 4px solid gold; border-radius: 10px }') -> ['bar']
-/// tics('blockquote { border-left: 2px solid gray }') -> []
-/// tics('.live i { width: 8px; border-radius: 50%; animation: pulse 2s }') -> ['dot']
-export let tics = (css: string): Tic[] => {
-  let rules = [...css.matchAll(/\{([^{}]*)\}/g)].map(([, body]) => body)
-  return (Object.keys(TICS) as Tic[]).filter((t) => rules.some(drawn[t]))
-}
-
 let code = /\.(html?|[cm]?[jt]sx?)$/
-let styled = /\.(html?|css|[cm]?[jt]sx?)$/
 let comments = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|[^:\\])\/\/.*$/gm
 let specifiers = /(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g
 let reads = /\b(?:subscribe|watch|useRows|useAnswered)\s*\(|<Answer\b/
@@ -79,7 +62,10 @@ let handRolled =
   /localStorage\.setItem|method\s*:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/i
 
 /** The scores of one app's files. Comments are left out. */
-export let score = (app: string, files: Files): AppScore => {
+export let score = async (app: string, files: Files): Promise<AppScore> => {
+  // The parsers stay out of the pages that only print a score.
+  let { tells } = await import('./tells.ts')
+  let shown = new Set(tells(files).map((t) => t.tic))
   let text = Object.entries(files)
     .filter(([path]) => code.test(path))
     .map(([, body]) => body.replace(comments, '$1'))
@@ -103,10 +89,7 @@ export let score = (app: string, files: Files): AppScore => {
       ? { optimistic: writes.test(text) && live && !handRolled.test(text) }
       : {},
     router: /\brouter\s*\(/.test(text),
-    tics: tics(
-      Object.entries(files).filter(([path]) => styled.test(path))
-        .map(([, body]) => body).join('\n'),
-    ),
+    tics: (Object.keys(TICS) as Tic[]).filter((t) => shown.has(t)),
   }
 }
 
@@ -187,12 +170,12 @@ export let builtApp = (
 }
 
 /** The scores of the app an attempt built, if it built one. */
-export let appScore = (
+export let appScore = async (
   spec: Behavior,
   actions: Action[],
-): AppScore | undefined => {
+): Promise<AppScore | undefined> => {
   let built = builtApp(spec, actions)
-  return built && score(built.app, built.files)
+  return built && await score(built.app, built.files)
 }
 
 /** One line of what an app takes and misses. */

@@ -833,9 +833,20 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["eyebrow", "bar", "dot"]
+            "enum": [
+              "eyebrow",
+              "bar",
+              "dot",
+              "gradient",
+              "glass",
+              "emoji",
+              "filler",
+              "placeholder",
+              "round",
+              "lorem"
+            ]
           },
-          "description": "the AI design tics its styles draw: eyebrow (spaced capitals over a heading), bar (a colored bar down one side of a callout), dot (a small round dot beside a status, ringed or pulsing); empty when it draws none"
+          "description": "the AI design tics it shows: eyebrow (spaced capitals over a heading), bar (a colored bar down one side of a callout), dot (a small round dot beside a status, ringed or pulsing), gradient (gradient text), glass (a blurred translucent panel), emoji (emoji for icons), filler (a stock hero line such as \"Whether you're\"), placeholder (John Doe, Acme), round (a round-number claim such as \"10,000+ users\"), lorem (lorem ipsum); empty when it shows none"
         }
       },
       "required": [

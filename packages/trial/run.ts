@@ -875,7 +875,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       : undefined
     let built = c.behavior && end.trace &&
       builtApp(c.behavior.spec, end.trace.actions)
-    let scored = built && score(built.app, built.files)
+    let scored = built && await score(built.app, built.files)
     let cold = built && await coldRead(built, c.text)
     await g.apply([{
       entity: { eid: c.row },

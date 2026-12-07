@@ -354,6 +354,9 @@ importers:
       postal-mime:
         specifier: 3.0.0
         version: 3.0.0
+      postcss:
+        specifier: 8.5.34
+        version: 8.5.34
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -6349,9 +6352,15 @@ importers:
       '@yaks/vocab':
         specifier: 0.2.36
         version: link:../vocab
+      linkedom:
+        specifier: ^0.18.12
+        version: 0.18.15(patch_hash=e8a0c548dd9171f254dbf2ddfade780370973a4fa7295ddabeb5d461d4e91fef)
       lucide:
         specifier: 1.31.0
         version: 1.31.0
+      postcss:
+        specifier: 8.5.34
+        version: 8.5.34
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -6374,9 +6383,6 @@ importers:
       '@yaks/testing':
         specifier: 0.2.36
         version: link:../testing
-      linkedom:
-        specifier: ^0.18.12
-        version: 0.18.15(patch_hash=e8a0c548dd9171f254dbf2ddfade780370973a4fa7295ddabeb5d461d4e91fef)
       react:
         specifier: 19.3.0
         version: 19.3.0
