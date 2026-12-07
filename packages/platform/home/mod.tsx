@@ -80,6 +80,7 @@ let Ask = (
           <Field
             className='Home_Field'
             lines={main}
+            {...main && { enterkeyhint: 'send' }}
             id={id}
             name='say'
             required

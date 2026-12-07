@@ -49,6 +49,10 @@ let Send: Part = (p) => h(Button, { ...p, mod: p.mod ?? 'go' })
 let Choice: Part = ({ as: _as, ...p }) => h(Field, { ...p, choose: true })
 let Voice: Part = (p) => h(Button, { ...p, mod: 'quiet' })
 let Bare = (p: FieldProps) => h(Field, { ...p, mod: 'bare' })
+// A composer's field sends on Enter, and a phone's keyboard says so with its
+// Send key (@yaks/ux/composer `SENDS`).
+let sending = (F: FunctionComponent<FieldProps>) => (p: FieldProps) =>
+  h(F, { enterkeyhint: 'send', ...p })
 let Attach: Part = ({ children, ...p }) =>
   h('label', p, h(Icon, { of: paperclip }), children)
 
@@ -91,8 +95,8 @@ export let Composer:
       Choice,
     }),
     {
-      Field: el(Field, 'Composer_Field'),
-      Bare: el(Bare, 'Composer_Field'),
+      Field: sending(el(Field, 'Composer_Field')),
+      Bare: sending(el(Bare, 'Composer_Field')),
     },
   )
 /** What this part presents. */

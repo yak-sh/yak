@@ -1,5 +1,6 @@
 import { inPage } from '@yaks/ui/in-page'
 import { warmAhead } from '@yaks/ui/ahead'
+import { composing } from '@yaks/ux/composer'
 import { run } from './yak.js'
 
 // The reading line moves through the feature sections. The chosen example
@@ -390,4 +391,6 @@ let mount = (root) => {
 if (inPage()) {
   for (let story of document.querySelectorAll('[data-story]')) mount(story)
   warmAhead(globalThis)
+  // The hero's box sends on Enter, as a chat's does; Shift+Enter is a line.
+  composing(document)
 }

@@ -30,12 +30,14 @@ export type Key = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'isComposing'>
 export let sends = (ev: Key): boolean =>
   ev.key == 'Enter' && !ev.shiftKey && !ev.isComposing
 
-/** The class every composer's field wears. */
-export let FIELD = 'Composer_Field'
+/** What marks a field whose Enter sends its form: the return key a phone's
+ * keyboard shows as Send (`enterkeyhint`), which every composer's field
+ * carries, and any other field that sends, such as the home page's box. */
+export let SENDS = '[enterkeyhint="send"]'
 
 let bound = new WeakSet<Document>()
 
-/** Enter in any composer's field in `doc` sends its form, as its button
+/** Enter in any field in `doc` that sends ({@link SENDS}) sends its form, as its button
  * does (`requestSubmit`, so the form checks its fields and its listeners
  * hear it). A field whose own handler took the key (`defaultPrevented`) is
  * left to it. Binding a document twice binds it once. */
@@ -45,7 +47,7 @@ export let composing = (doc: Document): void => {
   doc.addEventListener('keydown', (ev) => {
     let field = ev.target as Element | null
     if (ev.defaultPrevented || !sends(ev)) return
-    let form = field?.classList?.contains(FIELD) && field.closest('form')
+    let form = field?.matches?.(SENDS) && field.closest('form')
     if (!form) return
     ev.preventDefault()
     form.requestSubmit()

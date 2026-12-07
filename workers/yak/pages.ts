@@ -338,7 +338,7 @@ ${
       ? `<script type="module" src="${module('_sending.js')}"></script>`
       : ''
   }${
-    main.includes('Composer_Field')
+    main.includes('enterkeyhint="send"')
       ? `<script type="module" src="${module('_composer.js')}"></script>`
       : ''
   }${

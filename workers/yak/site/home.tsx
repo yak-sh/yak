@@ -511,6 +511,7 @@ export let Home = ({ pitch }: { pitch: Pitch }) => {
                 name='say'
                 required
                 maxLength={4000}
+                enterkeyhint='send'
                 {...own.attr('placeholder', 'home.hello.hint')}
               />
             </Form.Field>

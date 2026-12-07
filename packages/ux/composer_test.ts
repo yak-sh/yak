@@ -6,9 +6,9 @@ import { composing } from './composer.ts'
 // own handler takes Enter; `press` answers which forms were sent.
 let page = () => {
   let { window, document } = parseHTML(`<html><body>
-    <form id="say"><textarea id="words" class="Composer_Field"></textarea></form>
+    <form id="say"><textarea id="words" enterkeyhint="send"></textarea></form>
     <form id="note"><textarea id="plain"></textarea></form>
-    <form id="own"><textarea id="mine" class="Composer_Field"></textarea></form>
+    <form id="own"><textarea id="mine" enterkeyhint="send"></textarea></form>
   </body></html>`)
   let sent: string[] = []
   for (let form of document.querySelectorAll('form')) {
