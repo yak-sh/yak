@@ -1381,10 +1381,10 @@ let coldReading = (
 
 let oddSaid = (odd: Odd[]) =>
   odd.length
-    ? `A cold reader, shown only this page's text, found these lines odd for a visitor. Rewrite or remove each, unless the person asked for it:\n${
+    ? `A cold reader, shown only the words the app's pages show, found these lines of this page odd for a visitor. Rewrite or remove each, unless the person asked for it:\n${
       oddLines(odd)
     }\n`
-    : "A cold reader, shown only this page's text, found no line odd.\n"
+    : "A cold reader, shown only the words the app's pages show, found no line of this page odd.\n"
 
 let previewStage = <T>(ctx: Ctx, name: string, run: () => Promise<T>) =>
   waiting(name, () => ctx.clock ? ctx.clock.time(name, run) : run())

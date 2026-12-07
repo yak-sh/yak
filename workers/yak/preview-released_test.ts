@@ -225,7 +225,7 @@ test('a cold reader names the lines of the page a visitor would find odd', async
   assertStringIncludes(read, 'The open release')
   assertStringIncludes(
     String(said.text),
-    'found these lines odd for a visitor. Rewrite or remove each, unless the person asked for it:\n- "Refresh" (nobody asked)\n',
+    'found these lines of this page odd for a visitor. Rewrite or remove each, unless the person asked for it:\n- "Refresh" (nobody asked)\n',
   )
   equal(String(said.text).includes('We never sell'), false)
 })
