@@ -220,6 +220,7 @@
     "./directory-index-move": "./directory-index-move.ts",
     "./directory-index": "./directory-index.ts",
     "./directory-derived": "./directory-derived.ts",
+    "./directory-eid-filter": "./directory-eid-filter.ts",
     "./directory-pages": "./directory-pages.ts",
     "./refusal-loop": "./refusal-loop.ts",
     "./sweep-vocab": "./sweep-vocab.ts",

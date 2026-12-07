@@ -581,12 +581,14 @@ import {
   using,
 } from './used.ts'
 import {
+  checkedInline,
   EIDS_INLINE,
-  inlineBytes,
-  keeper,
+  FILL,
+  filterBackfill,
+  filterReply,
   published,
-  tell as tellEids,
-} from './eid-filter.ts'
+} from '@yaks/platform/directory-eid-filter'
+import { keeper, tell as tellEids } from './eid-filter.ts'
 import { added } from '@yaks/sqlite/meta'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { commandReply } from '@yaks/platform/app-command'
@@ -5948,6 +5950,8 @@ export class Store extends Durable {
   // Whether the directory names a filter holding every eid here, as this
   // incarnation last found it, and when it last made one again.
   #eidsCurrent = false
+  #eidsFilling?: Promise<void>
+  #eidsFillOffset = 0
   #eidsMade = -Infinity
 
   #keepsEids(): boolean {
@@ -7376,14 +7380,34 @@ export class Store extends Durable {
       let rows = apps.length
         ? await this.#graph.read(line`.entity.eid=${apps} ?eids`)
         : []
-      return Response.json(
-        Object.fromEntries(rows.flatMap((r) => {
+      let inline = params.has('inline'), bucket = this.#bind.BLOBS
+      if (
+        inline && bucket && !this.#eidsFilling && rows.some((r) => {
           let value = published(r.eids)
-          return value
-            ? [[r.entity.eid, params.has('inline') ? value : value.filter]]
-            : []
-        })),
-      )
+          return value && value.inline == null
+        })
+      ) {
+        // Old stores may never be touched (their filters keep them asleep).
+        // Fill the directory behind the lookup, without waiting for a store
+        // to republish. A concurrent write can supersede any of these rows.
+        let offset = this.#eidsFillOffset
+        this.#eidsFillOffset += FILL
+        let fill = this.#eidsFilling = apart(() =>
+          filterBackfill(rows, bucket, async (patch) => {
+            try {
+              await this.#asIs([patch], { stamp: false })
+            } catch (error) {
+              if (!(error instanceof Stale)) throw error
+            }
+          }, offset).catch((error) => {
+            defect(error, { request: 'eid filter backfill' })
+          }).finally(() => {
+            this.#eidsFilling = undefined
+          })
+        )
+        this.#ctx.waitUntil?.(fill)
+      }
+      return Response.json(filterReply(rows, inline))
     }
     if (path == '/eids') {
       if (
@@ -7420,7 +7444,7 @@ export class Store extends Durable {
         return json({ error: 'NotFound', message: 'no such app store' }, 404)
       }
       let eids = filter
-        ? { filter, inline: inlineBytes(filter, inline) ? inline : null }
+        ? { filter, inline: checkedInline(filter, inline) }
         : null
       await this.#asIs([{ entity: { eid }, eids }], { stamp: false })
       return new Response(null, {

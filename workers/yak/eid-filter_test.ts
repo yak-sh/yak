@@ -1,10 +1,19 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
-import { mint, sha256 } from '@yaks/graph'
+import { type Bundle, mint, sha256 } from '@yaks/graph'
 import { aliasEid } from '@yaks/alias'
 import { toBase64 } from '@yaks/fp'
 import { holding, keeper, type Kept, type Published } from './eid-filter.ts'
+import {
+  FILL,
+  filterBackfill,
+  filterKey,
+  filterReply,
+  INLINE,
+  inlineBytes,
+} from '@yaks/platform/directory-eid-filter'
+import { bucket } from './binding-probe.ts'
 
 // A store whose spine is `eids`, telling a directory that keeps `told`.
 let store = (kept: Kept | null = null) => {
@@ -113,10 +122,10 @@ test('invalid inline bytes fall back to the published digest', async () => {
 
 test('large filters are published by digest alone', async () => {
   let s = store()
-  for (let i = 0; i < 1600; i++) s.gain(`eid-${i}`)
+  for (let i = 0; i < 25_000; i++) s.gain(`eid-${i}`)
   assertEquals(await s.k.made(), true)
-  assertEquals(s.told[0]?.inline, undefined)
-  assertEquals(s.holds('eid-1599'), true)
+  assertEquals(s.told[0]?.inline, '')
+  assertEquals(s.holds('eid-24999'), true)
 })
 
 test('an older directory does not end inline filter publication', async () => {
@@ -130,4 +139,77 @@ test('an older directory does not end inline filter publication', async () => {
   assertEquals(await s.k.moved(), true)
   assertEquals(s.told.length, 2)
   assertEquals(s.bytes.size, 1)
+})
+
+test('legacy filter rows backfill once per digest and guard against withdrawal', async () => {
+  let { r2, gets } = bucket()
+  let id = mint(), alias = aliasEid(id)
+  let bytes = eidFilter([alias]), filter = sha256(bytes)
+  let app = mint(), copy = mint(), wrong = mint(), checked = mint()
+  let invalid = sha256(eidFilter([wrong]))
+  await r2.put(filterKey(filter), bytes)
+  await r2.put(filterKey(invalid), bytes)
+  let patches: Bundle[] = []
+  await filterBackfill(
+    [
+      { entity: { eid: app }, eids: { filter } },
+      { entity: { eid: copy }, eids: { filter } },
+      { entity: { eid: wrong }, eids: { filter: invalid } },
+      { entity: { eid: checked }, eids: { filter, inline: '' } },
+    ],
+    r2,
+    (patch) => Promise.resolve(void patches.push(patch)),
+  )
+  assertEquals(gets.map(({ key }) => key), [
+    filterKey(filter),
+    filterKey(invalid),
+  ])
+  assertEquals(
+    patches,
+    [app, copy].map((eid) => ({
+      entity: { eid },
+      eids: { inline: toBase64(bytes) },
+      $was: { eids: { filter: sha256(filter), inline: null } },
+    })),
+  )
+  assertEquals(
+    (await holding(undefined, { filter, inline: toBase64(bytes) }))?.(id),
+    true,
+  )
+})
+
+test('filters larger than the old inline limit fit, without an unbounded reply', () => {
+  let bytes = new Uint8Array(INLINE)
+  bytes[0] = 0x8f
+  let value = { filter: sha256(bytes), inline: toBase64(bytes) }
+  assertEquals(inlineBytes(value.filter, value.inline), bytes)
+  let rows = Array.from(
+    { length: 32 },
+    () => ({ entity: { eid: mint() }, eids: value }),
+  )
+  let reply = filterReply(rows, true)
+  assertEquals(Object.keys(reply), rows.map((r) => r.entity.eid))
+  assertEquals(reply[rows[0].entity.eid], value)
+  assertEquals(reply[rows[31].entity.eid], { filter: value.filter })
+  assertEquals(filterReply(rows, false)[rows[0].entity.eid], value.filter)
+})
+
+test('a bounded batch can pass missing objects and records oversized filters', async () => {
+  let { r2, gets } = bucket()
+  let bytes = new Uint8Array(INLINE + 1)
+  let filter = sha256(bytes), app = mint()
+  await r2.put(filterKey(filter), bytes)
+  let rows: Bundle[] = Array.from({ length: FILL }, () => {
+    let eid = mint()
+    return { entity: { eid }, eids: { filter: sha256(eid) } }
+  })
+  rows.push({ entity: { eid: app }, eids: { filter } })
+  let patches: Bundle[] = []
+  let write = (patch: Bundle) => Promise.resolve(void patches.push(patch))
+  await filterBackfill(rows, r2, write)
+  assertEquals(gets.length, FILL)
+  assertEquals(patches, [])
+  await filterBackfill(rows, r2, write, FILL)
+  assertEquals(gets[FILL].key, filterKey(filter))
+  assertEquals(patches.map((p) => p.eids), [{ inline: '' }])
 })

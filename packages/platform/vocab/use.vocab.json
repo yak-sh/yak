@@ -54,7 +54,7 @@
         },
         "inline": {
           "$id": "urn:uuid:4d683a9b-18e4-4b6a-8cf0-ed2b9e294b12",
-          "description": "The small filter's bytes in base64, when published alongside the key.",
+          "description": "The filter's bytes in base64 if they fit inline. An empty string records that the bytes are too large.",
           "type": "string",
           "stamped": true
         }

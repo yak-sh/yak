@@ -4,11 +4,14 @@
 // is still found there, by a reach read before it was made.
 import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { client, kernel, seed } from './probe.ts'
+import { client, fresh, kernel, seed } from './probe.ts'
 import { inReach } from './declared.ts'
 import { composed } from './reach.ts'
 import type { Ctx } from './tool.ts'
-import { namedFilters } from './eid-filter.ts'
+import { holding, namedFilters, tell } from './eid-filter.ts'
+import { eidFilter } from '@yaks/reach/filter'
+import { sha256 } from '@yaks/graph/sha256'
+import { filterKey, inlineBytes } from '@yaks/platform/directory-eid-filter'
 
 test('a read by eid asks only the stores that may hold it', async () => {
   let k = await kernel()
@@ -52,6 +55,75 @@ test('a read by eid asks only the stores that may hold it', async () => {
     let [found] = await composed(k.env, reach, [eid])
     assertEquals(found?.entity.eid, eid)
   } finally {
+    await k.stop()
+  }
+})
+
+test('the directory backfills legacy filter bytes without reading the app', async () => {
+  let k = await kernel()
+  try {
+    let slug = `eids${crypto.randomUUID().slice(0, 6)}`
+    let them = await seed(k, [{ slug, apps: ['legacy'] }])
+    let space = (await k.dir.space(slug))!
+    let app = (await k.dir.app(space, 'legacy'))!
+    await k.settled()
+    let eid = crypto.randomUUID()
+    let bytes = eidFilter([eid])
+    let filter = sha256(bytes)
+    await k.env.BLOBS.put(filterKey(filter), bytes)
+    await tell(k.env.STORE, them.eids[`${slug}/legacy`], app.store!, { filter })
+    let named = () => namedFilters(k.env.STORE, [app.eid])
+    assertEquals((await named()).get(app.eid), { filter })
+    await k.settled()
+    let row = (await named()).get(app.eid)
+    assertEquals(row?.filter, filter)
+    assertEquals(inlineBytes(filter, row?.inline), bytes)
+    assertEquals((await holding(undefined, row))?.(eid), true)
+  } finally {
+    await k.stop()
+  }
+})
+
+test('backfill cannot restore a filter withdrawn during the bucket read', async () => {
+  let entered = Promise.withResolvers<void>(),
+    resume = Promise.withResolvers<void>()
+  let eid = crypto.randomUUID(),
+    bytes = eidFilter([eid]),
+    filter = sha256(bytes)
+  let key = filterKey(filter)
+  let k = await fresh({}, (env) => {
+    let bucket = env.BLOBS
+    env.BLOBS = {
+      ...bucket,
+      get: async (name, opts) => {
+        if (name == key) {
+          entered.resolve()
+          await resume.promise
+        }
+        return bucket.get(name, opts)
+      },
+    }
+  })
+  try {
+    let slug = `eids${crypto.randomUUID().slice(0, 6)}`
+    await seed(k, [{ slug, apps: ['legacy'] }])
+    let app = (await k.dir.app((await k.dir.space(slug))!, 'legacy'))!
+    await k.settled()
+    await k.env.BLOBS.put(key, bytes)
+    await tell(k.env.STORE, app.eid, app.store!, { filter })
+    assertEquals((await namedFilters(k.env.STORE, [app.eid])).get(app.eid), {
+      filter,
+    })
+    await entered.promise
+    await tell(k.env.STORE, app.eid, app.store!, null)
+    resume.resolve()
+    await k.settled()
+    assertEquals(
+      (await namedFilters(k.env.STORE, [app.eid])).has(app.eid),
+      false,
+    )
+  } finally {
+    resume.resolve()
     await k.stop()
   }
 })

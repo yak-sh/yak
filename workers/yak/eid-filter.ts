@@ -14,7 +14,7 @@
 // begins (`namedFilters`), so an invalidated filter costs a read, never an eid.
 import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
 import { minted, sha256 } from '@yaks/graph'
-import { fromBase64, toBase64 } from '@yaks/fp'
+import { toBase64 } from '@yaks/fp'
 import { aliasEid, namedEid } from '@yaks/alias'
 import { storedBytes } from '@yaks/workerd/cache'
 import type { Namespace } from '@yaks/durable-object/door'
@@ -24,9 +24,16 @@ import { answered, KERNEL } from './meta.ts'
 import { background, failing } from './defects.ts'
 import type { Env } from './env.ts'
 import { elapsed, hop } from './lib/hops.ts'
-
-/** Where a filter's bytes are kept in the bucket, by their digest. */
-export let filterKey = (digest: string) => `eids/${digest}`
+import {
+  EIDS_INLINE,
+  filterKey,
+  INLINE,
+  inlineBytes,
+  matches,
+  type Published,
+  published,
+} from '@yaks/platform/directory-eid-filter'
+export { type Published } from '@yaks/platform/directory-eid-filter'
 
 /** What a store last made and told: the filter's digest, the count of eids
  * its spine had gained when it was made, whether the directory names it now,
@@ -36,46 +43,6 @@ export type Kept = Published & {
   told: boolean
   form?: number
   packed?: true
-}
-
-/** Small filters travel with their digest in the directory's answer. */
-export type Published = { filter: string; inline?: string }
-let INLINE = 4096
-// Old directory code accepts the digest but does not store the inline bytes.
-export let EIDS_INLINE = 'x-yak-eids-inline'
-
-export let published = (eids: unknown): Published | undefined => {
-  let value = eids as { filter?: unknown; inline?: unknown } | null
-  return typeof value?.filter == 'string' && /^[0-9a-f]{64}$/.test(value.filter)
-    ? {
-      filter: value.filter,
-      ...typeof value.inline == 'string' ? { inline: value.inline } : {},
-    }
-    : undefined
-}
-
-// Only a whole filter at the directory's digest can rule a store out.
-let matches = (filter: string, bytes: Uint8Array) =>
-  bytes.length > 1 && bytes[0] !== 0 && bytes[0] !== 0x80 &&
-  sha256(bytes) == filter
-
-// Malformed optional bytes cannot rule a store out. Keep the digest for the
-// ordinary fallback, including during a rolling deploy.
-export let inlineBytes = (
-  filter: string,
-  inline: unknown,
-): Uint8Array | undefined => {
-  if (typeof inline != 'string' || inline.length > Math.ceil(INLINE / 3) * 4) {
-    return
-  }
-  try {
-    let bytes = fromBase64(inline)
-    if (bytes.length <= INLINE && matches(filter, bytes)) {
-      return bytes
-    }
-  } catch {
-    // Not a usable inline filter.
-  }
 }
 
 /** What a store keeps its filter with. */
@@ -122,7 +89,7 @@ export let keeper = (io: Keeping) => {
         let same = k && k.at == at && k.form == FORM ? k : null
         if (same?.told && same.packed) return true
         let next: Published
-        if (same && (same.packed || same.inline)) {
+        if (same && (same.packed || same.inline != null)) {
           let { filter, inline } = same
           next = { filter, inline }
         } else {
@@ -130,7 +97,7 @@ export let keeper = (io: Keeping) => {
           let filter = sha256(bytes)
           next = {
             filter,
-            ...bytes.length <= INLINE ? { inline: toBase64(bytes) } : {},
+            inline: bytes.length <= INLINE ? toBase64(bytes) : '',
           }
           // Keep the bucket copy for readers on the older version.
           if (k?.filter != filter) await io.put(filterKey(filter), bytes)
@@ -173,7 +140,7 @@ export let tell = async (
     async (res) => {
       if (!res.ok && res.status != 404) throw await answered(res)
       await res.body?.cancel()
-      return !filter?.inline || res.status == 404 ||
+      return filter?.inline == null || res.status == 404 ||
         res.headers.has(EIDS_INLINE)
     },
     {

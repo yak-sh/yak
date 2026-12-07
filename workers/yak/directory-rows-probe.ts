@@ -50,7 +50,11 @@ import {
 import { type Meta, metaOf } from './meta.ts'
 import { gitVocab, platformVocab } from './vocab.ts'
 import { bindings } from './binding-probe.ts'
-import { EIDS_INLINE, inlineBytes, published } from './eid-filter.ts'
+import {
+  checkedInline,
+  EIDS_INLINE,
+  filterReply,
+} from '@yaks/platform/directory-eid-filter'
 
 let vocab = platformVocab()
 
@@ -170,15 +174,7 @@ export let rows = (
       if (url.pathname == '/eids' && req.method == 'GET') {
         let apps = (url.searchParams.get('apps') ?? '').split(',')
         let rows = await g.read(line`.entity.eid=${apps} ?eids`)
-        return Response.json(Object.fromEntries(rows.flatMap((r) => {
-          let value = published(r.eids)
-          return value
-            ? [[
-              r.entity.eid,
-              url.searchParams.has('inline') ? value : value.filter,
-            ]]
-            : []
-        })))
+        return Response.json(filterReply(rows, url.searchParams.has('inline')))
       }
       if (url.pathname == '/eids') {
         assertEquals(req.method, 'POST')
@@ -194,7 +190,7 @@ export let rows = (
           return Response.json({}, { status: 404 })
         }
         let eids = filter
-          ? { filter, inline: inlineBytes(filter, inline) ? inline : null }
+          ? { filter, inline: checkedInline(filter, inline) }
           : null
         await g.apply([{ entity: { eid }, eids }], {
           trusted: true,
