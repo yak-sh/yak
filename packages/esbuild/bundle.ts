@@ -352,6 +352,10 @@ let built = async (
     format: 'esm',
     platform: node ? 'node' : 'browser',
     target: 'es2022',
+    // How a module is imported is part of what it imports: an import kept
+    // outside the bundle keeps its `with { type: 'json' }`, which es2022 alone
+    // would drop, and a browser then loads the JSON as a script and refuses it.
+    supported: { 'import-attributes': true },
     ...options.jsxImportSource
       ? { jsx: 'automatic' as const, jsxImportSource: options.jsxImportSource }
       : {},

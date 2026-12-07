@@ -61,7 +61,7 @@ test('two roots share one instance of what both import', async () => {
   assertEquals(got['a.ts'].a, got['b.ts'].b)
 })
 
-test('what the pack does not hold is imported by its path from the root', async () => {
+test('what the pack does not hold is imported by its path from the root, as it was imported', async () => {
   let { entries, files } = await packModules({
     roots: ['views/main.ts'],
     modules: {
@@ -71,7 +71,11 @@ test('what the pack does not hold is imported by its path from the root', async 
     },
   })
   let main = files[entries['views/main.ts']]
-  assertEquals(main.includes('"./data.json"'), true, main)
+  assertEquals(
+    /"\.\/data\.json"\s*with\s*\{\s*type:\s*"json"\s*\}/.test(main),
+    true,
+    main,
+  )
   assertEquals(main.includes('"./api/client.js"'), true, main)
 })
 
