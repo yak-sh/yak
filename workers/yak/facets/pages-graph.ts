@@ -8,8 +8,10 @@
 //
 // After the commit and before the answer, because the writer's next look at
 // the address must be what it wrote: app_deploy, app_set and the rest answer
-// only once their purge has. Every door writes the directory through here, so
-// none has to remember to.
+// only once their purge has, or once the account's purge bucket holds it
+// back, which keeps the page serving for everyone however long the writer
+// waits. Every door writes the directory through here, so none has to
+// remember to.
 //
 // The purge is also stored work, written in the write's own transaction (a
 // `page_purge` row and its `purge_pages` run, ./pages-effects.ts): the purge
@@ -63,7 +65,7 @@ import { after } from '@yaks/fp'
 import type { Options } from './store.ts'
 import { background, caught } from '../defects.ts'
 import { APP_PARTS, idOf, publishingOf, SPACE_PARTS } from '../directory.ts'
-import { purge } from '@yaks/workerd/purge'
+import { promptly, purge } from '@yaks/workerd/purge'
 import {
   appTag,
   cardTag,
@@ -412,13 +414,19 @@ export let plugins = (_host: unknown, options: Options): Plugin[] => {
       }
       if (!owes.rest.length) return applied
       // A purge refused here is its stored run's to purge again, and to
-      // report once it stays undone (./pages-effects.ts).
-      try {
-        await purge(env.PURGER, owes.rest)
-      } catch {
-        return applied
+      // report once it stays undone (./pages-effects.ts). One the account's
+      // bucket holds back lands behind the answer, as its run would.
+      let { whole, landed } = promptly(env.PURGER, owes.rest)
+      let booked = whole.then(
+        () => graph.book([{ entity: { eid: owes.eid }, $delete: true }]),
+        () => {},
+      ).then(() => {})
+      if (await landed.catch(() => true)) await booked
+      else {
+        background(
+          booked.catch((e) => caught(e, { request: 'page purge landed' })),
+        )
       }
-      await graph.book([{ entity: { eid: owes.eid }, $delete: true }])
       return applied
     },
     { keys },

@@ -461,15 +461,17 @@ let boot = async (
 
 /** A Purger that writes down each tag it is asked to purge (`purged`), and
  * purges nothing: the edge is Cloudflare's. A purge asked to spread to every
- * colo waits on `spreading` while one is set. */
+ * colo waits on `spreading` while one is set, and with `empty` set it first
+ * says it waits for the account's bucket. */
 export let recording = () => {
   let purged: string[] = []
-  let held: { spreading?: Promise<void> } = {}
+  let held: { spreading?: Promise<void>; empty?: boolean } = {}
   let PURGER: Purgers = {
     idFromName: () => 'purger',
     get: () => ({
-      purge: async (tags, spread) => {
+      purge: async (tags, spread, told) => {
         purged.push(...tags)
+        if (held.empty) told?.()
         if (spread) await held.spreading
       },
     }),

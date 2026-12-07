@@ -48,6 +48,18 @@ test('a full bucket purges at once, and an empty one waits a token', async () =>
   assertEquals(sent.slice(24).map((s) => s.at), [0, 12_000])
 })
 
+test('a writer hears when its purge waits for the bucket, and one sent at once hears nothing', async () => {
+  let { purge, go } = site()
+  go()
+  let told: string[] = []
+  let held = (name: string) => () => told.push(name)
+  for (let i = 0; i < 25; i++) await purge([`app:${i}`], false, held('full'))
+  let waiting = purge(['app:a'], false, held('first'))
+  let joining = purge(['app:b'], false, held('joined'))
+  await Promise.all([waiting, joining])
+  assertEquals(told, ['first', 'joined'])
+})
+
 test('a refused purge waits a token and goes again with what was owed since', async () => {
   let { purge, sent, go, flying } = site([0])
   let first = purge(['app:a'])

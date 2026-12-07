@@ -492,8 +492,8 @@ import {
   whichDraft,
   type Written,
 } from './written.ts'
-import { purge } from '@yaks/workerd/purge'
-import { appTag, keepable, spaceTag } from '@yaks/platform/kept'
+import { promptly } from '@yaks/workerd/purge'
+import { appTag, keepable, SHORT, spaceTag } from '@yaks/platform/kept'
 import {
   accounted,
   admin,
@@ -2882,7 +2882,10 @@ export let released = async (
     store = current.store!
   }
   // Deploy starts purging under the release fence, when Site keeps none of
-  // the app's pages, and answers once the purge has spread. An editor save
+  // the app's pages, and answers once the purge has spread, or once it hears
+  // the account's purge bucket holds it back: a page kept before the fence
+  // lives at most SHORT whatever the deploy waits for, and the purge lands
+  // behind the answer, which says so. An editor save
   // confirms the committed release and leaves its purge to run in the
   // background. The release commit itself owes no app purge (pages-graph.ts).
   // A first release also purges the space's cached 404s. Site may keep an
@@ -2892,11 +2895,14 @@ export let released = async (
     ...keepable({ ...standing, worker: '' }) ? [appTag(standing.eid)] : [],
     ...standing.version ? [] : [spaceTag(space.eid)],
   ]
-  let purgePages = (spread: boolean) =>
-    purge(ctx.env.PURGER, tags, spread).catch((e) =>
+  let purging = (spread: boolean) => {
+    let { whole, landed } = promptly(ctx.env.PURGER, tags, spread)
+    let heard = (e: unknown) =>
       caught(e, { request: 'release purge', space: space.slug, app: app.slug })
-    )
-  let purged = purgeInBackground ? null : purgePages(true)
+    return { whole: whole.catch(heard), landed: landed.catch(() => true) }
+  }
+  let purgePages = (spread: boolean) => purging(spread).whole
+  let purged = purgeInBackground ? null : purging(true)
   // A committed release clears the fence in its own record (versions.ts
   // `record`), so only a release that stopped short has one left to lift.
   let released = false
@@ -3030,13 +3036,21 @@ export let released = async (
       if (held) {
         deferred.cleanup(held, () => unfenced(ctx.dir, standing, held, who))
       }
-    } else if (purged) await c.time('purge', () => purged)
-    else background(purgePages(false))
+    } else if (purged) {
+      if (!await c.time('purge', () => purged.landed)) {
+        background(purged.whole)
+        return { ...out, said: out.said + clearing }
+      }
+    } else background(purgePages(false))
     return out
   } finally {
     if (!released && fence) await unfenced(ctx.dir, standing, fence, who)
   }
 }
+
+// What a deploy whose purge waits for the account's bucket says of it.
+let clearing =
+  `\nThe previous version may still be served for up to ${SHORT} seconds while caches clear.`
 
 // The release row is also the receipt for this invocation. Its identity is
 // fixed before work starts, but the row exists only if the release commits.

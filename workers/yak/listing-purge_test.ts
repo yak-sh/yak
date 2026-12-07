@@ -79,6 +79,28 @@ test('a release answers once its purge has reached every colo, not before', asyn
   assertEquals(await deploying, true)
 })
 
+test('a release whose purge waits for the bucket answers at once, and says caches are clearing', async () => {
+  let agent = connector(k, (await signIn(k)).cookie)
+  await agent.tool('app_new', { slug: 'dock', title: 'Dock', access: 'public' })
+  let spread = Promise.withResolvers<void>()
+  held.spreading = spread.promise
+  held.empty = true
+  try {
+    await agent.tool('app_files', {
+      app: 'dock',
+      op: 'write',
+      path: 'index.html',
+      content: '<h1>Dock</h1>',
+    })
+    let said = await agent.tool('app_deploy', { app: 'dock' })
+    assertEquals(/may still be served/.test(said), true)
+  } finally {
+    spread.resolve()
+    delete held.spreading
+    delete held.empty
+  }
+})
+
 test('signing in purges no page, and deleting a shown row still does', async () => {
   try {
     // Once in, as a newcomer whose space is made; again, as someone back.
