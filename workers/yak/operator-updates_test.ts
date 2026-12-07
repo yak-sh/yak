@@ -14,7 +14,12 @@ import { callable, operatorModel, operatorService } from './operator-testing.ts'
 import { receive } from './operator-channels.ts'
 import { rootOf } from './operator-root.ts'
 import { line } from '@yaks/query'
-import { notification, type Update, updating } from './operator-updates.ts'
+import {
+  entryAt,
+  notification,
+  type Update,
+  updating,
+} from './operator-updates.ts'
 import { parseHTML } from 'linkedom'
 import { allUpdatesPage, chatPage, updatesPage } from './operator-page.ts'
 import { chatAt, shownAnswer, updatesAnswer, updatesApply } from './updates.ts'
@@ -607,6 +612,36 @@ test('a run whose entries start far along is searched to the entry before its no
   }
   let told = (await read(ada)).updates.find((u) => u.words == words)!
   assertEquals(told.from?.entry, lines[1].entity.eid)
+})
+
+test('the entry before a time is found in few reads, whatever gaps its seqs skip', async () => {
+  // Entry `seq` is written at minute `seq`; the answer is the last one
+  // written at or before minute `at`.
+  let seek = async (seqs: number[], at: number) => {
+    let reads = 0
+    let time = (m: number) => new Date(m * 60_000).toISOString()
+    let newest = (seq: number) => {
+      if (++reads > 64) throw new Error('the search did not end')
+      let s = seqs.filter((n) => n <= seq).at(-1)
+      return Promise.resolve(
+        s == undefined ? undefined : {
+          entity: { eid: String(s) },
+          entry: { seq: s },
+          created: { at: time(s) },
+        },
+      )
+    }
+    return (await entryAt(newest, time(at)))?.entity.eid
+  }
+  let gapped = [5, 6, 7, 900, 901, 5000]
+  assertEquals(await seek(gapped, 7), '7')
+  assertEquals(await seek(gapped, 899), '7')
+  assertEquals(await seek(gapped, 900), '900')
+  assertEquals(await seek(gapped, 4999), '901')
+  assertEquals(await seek(gapped, 9999), '5000')
+  assertEquals(await seek(gapped, 4), undefined)
+  assertEquals(await seek([250, 251, 252], 251), '251')
+  assertEquals(await seek([], 1), undefined)
 })
 
 test("every notice links to the conversation it came from, the person's own where it names none", async () => {

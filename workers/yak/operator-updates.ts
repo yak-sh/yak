@@ -300,24 +300,31 @@ let before = async (store: Store, session: string, seq: number) =>
     line`.entry.session=${session}&.entry.seq<=${seq}&.order=-entry.seq&.limit=1&.fields=${PLACE_FIELDS}`,
   ))[0] as Bundle | undefined
 
-// The entry of `session` written last at or before `at`: a search by seq,
-// whose order is its entries' time, so a long conversation costs a few
-// dozen one-row reads rather than reading it through.
-let entryAt = async (store: Store, session: string, at: string) => {
-  let last = await before(store, session, Number.MAX_SAFE_INTEGER)
+/** The entry written last at or before `at`, given `newest(seq)`, a
+ * conversation's newest entry at or before `seq`: a search by seq, whose
+ * order is its entries' time, so a long conversation costs a few dozen
+ * one-row reads rather than reading it through. Its seqs may skip, so a probe
+ * at `mid` can answer an entry well below it; each probe still narrows the
+ * search past `mid` or below the entry it found. */
+export let entryAt = async (
+  newest: (seq: number) => Promise<Bundle | undefined>,
+  at: string,
+): Promise<Bundle | undefined> => {
+  let last = await newest(Number.MAX_SAFE_INTEGER)
   let when = (b?: Bundle) => String(comp(b, 'created')?.at ?? '')
+  let seq = (b: Bundle) => Number(comp(b, 'entry')!.seq)
   if (!last || when(last) <= at) return last
-  let [lo, hi] = [0, Number(comp(last, 'entry')!.seq)]
+  let [lo, hi] = [0, seq(last)]
   let found: Bundle | undefined
   while (lo <= hi) {
     let mid = Math.floor((lo + hi) / 2)
-    let b = await before(store, session, mid)
-    // None at or before `mid`: its first entry is past it.
-    if (!b) lo = mid + 1
-    else if (when(b) <= at) {
-      found = b
-      lo = Number(comp(b, 'entry')!.seq) + 1
-    } else hi = Number(comp(b, 'entry')!.seq) - 1
+    let b = await newest(mid)
+    if (b && when(b) <= at) found = b
+    // None after `b` up to `mid`, so either way the answer is not in
+    // (seq(b), mid]: early enough, it is `b` or past `mid`; too late, it is
+    // below `b`.
+    if (!b || when(b) <= at) lo = mid + 1
+    else hi = seq(b) - 1
   }
   return found
 }
@@ -377,7 +384,8 @@ let placesOf = async (
     if (source) return source
     let via = viaOf(b), at = atOf(b)
     if (via) {
-      return await placed(store, await entryAt(store, via, at)) ?? { chat: via }
+      let found = await entryAt((seq) => before(store, via, seq), at)
+      return await placed(store, found) ?? { chat: via }
     }
     let about = beside(b)
     if (about) return { chat: about.entity.eid }
