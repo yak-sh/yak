@@ -74,7 +74,7 @@ export let markDrawn = (doc: Document, standing: HelperLine['standing']) =>
 export { dates } from './dates.ts'
 
 export { menus, tips } from '@yaks/ui/parts'
-export { leaving } from '@yaks/ui/navigate'
+export { afterPaint, leaving } from '@yaks/ui/navigate'
 export { sleep } from '@yaks/fp'
 
 // The page's store, asked through @yaks/api (operator-api.ts), and the

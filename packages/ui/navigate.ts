@@ -367,6 +367,29 @@ export let leaving = (doc: Document = document): AbortSignal => {
   return leave.signal
 }
 
+/** Run `then` once the frame being drawn now has painted: what a press shows
+ * is drawn first, and what follows from it (a conversation threaded about
+ * the app it opened, a view's script, a focus) comes in the task after. A
+ * press's time ends at that frame (@yaks/timing/interaction-browser), so
+ * this is work the press no longer waits on. Without frames (a document
+ * beside the terminal, a test's), at once.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let ran = 0
+ * afterPaint({}, () => ran++)
+ * assertEquals(ran, 1)
+ * ```
+ */
+export let afterPaint = (
+  win: Partial<Pick<Window, 'requestAnimationFrame' | 'setTimeout'>> | null,
+  then: () => void,
+): void => {
+  if (win?.requestAnimationFrame && win.setTimeout) {
+    win.requestAnimationFrame(() => win.setTimeout!(then))
+  } else then()
+}
+
 /** What `start` needs of the window around it: the idle callback where the
  * browser has one, else a timer stands for it. */
 export type Browsing =
@@ -834,21 +857,18 @@ export let start = (
         win.scrollTo({ top: 0, left: 0, behavior: 'instant' })
         if (main) main.scrollTop = 0
       }
-      let view = doc.defaultView
-      if (main && focusAfterPaint && view?.requestAnimationFrame) {
+      if (main && focusAfterPaint) {
         let focused = doc.activeElement
         let mine = turn
-        view.requestAnimationFrame(() =>
-          view.setTimeout(() => {
-            let active = doc.activeElement
-            if (
-              mine == turn && main.isConnected &&
-              (active == focused || active == doc.body || !active)
-            ) {
-              main.focus({ preventScroll: true })
-            }
-          })
-        )
+        afterPaint(doc.defaultView, () => {
+          let active = doc.activeElement
+          if (
+            mine == turn && main.isConnected &&
+            (active == focused || active == doc.body || !active)
+          ) {
+            main.focus({ preventScroll: true })
+          }
+        })
       } else main?.focus?.({ preventScroll: true })
     }
     let end = now()

@@ -20,7 +20,7 @@ import { fragment } from '@yaks/html/dom'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { mint } from '@yaks/graph'
-import { leaving, morph, PAGE } from '@yaks/ui/navigate'
+import { afterPaint, leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { pageGraph } from './page-graph.ts'
 import { appsOf, sideApps, sideWords } from './side-rows.ts'
 import {
@@ -252,7 +252,6 @@ export let canvases = (doc: Document) => {
   let bind = (root: HTMLElement) => {
     if (bound.has(root)) return
     let signal = leaving(doc)
-    let win = doc.defaultView
     let stop: (() => void) | undefined
     let close = () => {
       bound.delete(root)
@@ -269,9 +268,7 @@ export let canvases = (doc: Document) => {
         pageGraph([sideWords, appCanvasWords], person),
       )
     }
-    if (win?.requestAnimationFrame) {
-      win.requestAnimationFrame(() => win.setTimeout(watch))
-    } else watch()
+    afterPaint(doc.defaultView, watch)
   }
   let each = () => {
     for (let root of doc.querySelectorAll<HTMLElement>(VIEW)) bind(root)

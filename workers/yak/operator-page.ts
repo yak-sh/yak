@@ -2870,7 +2870,7 @@ let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
+import { afterPaint, asideDrawn, browserDrafts, covers, dates, entryPresses, glanceDrawn, helperDrawn, leaving, long, markDrawn, menus, mountAsk, mountConnected, mountTalk, operatorAt, ordered, pageDrafts, pageGo, pageTalk, refreshing, rememberChat, selfDrawn, showError, showing, sleep, takeEarlyDraft, turnClock, turnDrawn } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -3038,11 +3038,20 @@ signal.addEventListener('abort', () => {
   foot?.disconnect()
   if (footing != null) cancelAnimationFrame(footing)
 }, { once: true })
+// The conversation is threaded about the app chosen once the press's frame
+// has painted the app beside it: drawing it again is most of a press's time,
+// and a run of presses threads it once, about the last.
+let focusing = false
 document.addEventListener(${JSON.stringify(CANVAS_CHANGED)}, (e) => {
   boxed?.about(e.detail)
   selectedApp = e.detail.app
   moveVoice(new URL('${at}?voice=1' + appQuery(), location.href))
-  talk?.focus?.(selectedApp)
+  if (focusing) return
+  focusing = true
+  afterPaint(window, () => {
+    focusing = false
+    if (!signal.aborted) talk?.focus?.(selectedApp)
+  })
 }, { signal })
 let form = document.querySelector('#ask')
 // A read of the conversation that fails is reported and tried again until it

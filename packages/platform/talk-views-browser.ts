@@ -24,6 +24,7 @@
  */
 import { inPage } from '@yaks/ui/in-page'
 import {
+  afterPaint,
   DRAW,
   type Drawing,
   PAGE,
@@ -159,10 +160,7 @@ export let show = (
     }
     read(next)
   }
-  let win = doc.defaultView
-  if (win?.requestAnimationFrame) {
-    win.requestAnimationFrame(() => win.setTimeout(shown))
-  } else shown()
+  afterPaint(doc.defaultView, shown)
 }
 
 /** Draw the views of each page in `doc` in place when a press or Back
