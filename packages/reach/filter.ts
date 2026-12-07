@@ -2,17 +2,25 @@
 // over the eids a store holds. A read by eid asks only the members whose
 // filter may hold it (./mod.ts `heardOf`), so an eid that names nothing asks
 // almost no store at all, rather than every one. A filter never says a held
-// eid is absent; about one eid in a hundred that is absent it says may be
-// held, which costs that member a read that finds nothing.
+// eid is absent; about one eid in thirty thousand that is absent it says may
+// be held, which costs that member a read that finds nothing, and often a
+// start it did not need.
 //
 // The bytes are the filter's whole description, so any reader tests an eid
 // against them alone: the first byte is how many bits each eid sets, and the
 // rest are the bits.
 
 // How many bits each eid sets, and how many bits there are per eid: about
-// one false positive in a hundred.
-let K = 7
-let BITS = 9.6
+// one false positive in thirty thousand. A read tests about three eids for
+// each id it asks (an id and the keys it may be held under), across every
+// store in a caller's reach, a hundred or more; at one in a hundred, an id
+// that named nothing woke three stores.
+let K = 15
+let BITS = 21.6
+
+/** How filters are made now. A store whose filter was made another way makes
+ * it again. */
+export let FORM = 2
 
 // The two 32-bit hashes an eid's bits are drawn from (FNV-1a, from two
 // starting points), combined as h1 + i·h2 for the i-th bit.

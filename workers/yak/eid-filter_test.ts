@@ -4,8 +4,8 @@ import { eidFilter, mayHold } from '@yaks/reach/filter'
 import { holding, keeper, type Kept } from './eid-filter.ts'
 
 // A store whose spine is `eids`, telling a directory that keeps `told`.
-let store = () => {
-  let eids = ['a'], told: (string | null)[] = [], kept: Kept | null = null
+let store = (kept: Kept | null = null) => {
+  let eids = ['a'], told: (string | null)[] = []
   let bytes = new Map<string, Uint8Array>()
   // What runs while the bytes are kept, as a write landing then would.
   let during = () => {}
@@ -49,6 +49,17 @@ test('a store tells a filter only while it holds every eid it has', async () => 
   s.during(() => {})
   assertEquals(await s.k.made(), true)
   assertEquals([s.holds('c'), s.holds('d')], [true, true])
+})
+
+// A filter made the way filters were made before still holds every eid, so
+// the directory keeps naming it until the store has made it again.
+test('a store makes a filter of an older form again', async () => {
+  let s = store({ filter: 'f'.repeat(64), at: 1, told: true })
+  assertEquals(await s.k.moved(), false)
+  assertEquals(s.told, [])
+  assertEquals(await s.k.made(), true)
+  assertEquals([s.told.length, s.holds('a')], [1, true])
+  assertEquals(await s.k.moved(), true)
 })
 
 // A reach asks a store whose filter it cannot read, or that names none.

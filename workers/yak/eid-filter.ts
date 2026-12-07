@@ -13,7 +13,7 @@
 // directory which filters the stores name as it begins (`namedFilters`), so the only
 // thing that makes a filter untrusted is its store's own word: staleness costs
 // a read, never an entity.
-import { eidFilter, mayHold } from '@yaks/reach/filter'
+import { eidFilter, FORM, mayHold } from '@yaks/reach/filter'
 import { minted, sha256 } from '@yaks/graph'
 import { aliasEid, namedEid } from '@yaks/alias'
 import type { Bucket } from '@yaks/blob'
@@ -26,9 +26,9 @@ import { answered, KERNEL } from './meta.ts'
 export let filterKey = (digest: string) => `eids/${digest}`
 
 /** What a store last made and told: the filter's digest, the count of eids
- * its spine had gained when it was made, and whether the directory names it
- * now. */
-export type Kept = { filter: string; at: number; told: boolean }
+ * its spine had gained when it was made, whether the directory names it now,
+ * and the way it was made (@yaks/reach/filter `FORM`), absent for the first. */
+export type Kept = { filter: string; at: number; told: boolean; form?: number }
 
 /** What a store keeps its filter with. */
 export type Keeping = {
@@ -47,8 +47,10 @@ export type Keeping = {
 /** A store's filter, kept current. `moved` follows every write, and is what
  * its answer waits for; `made` is the filter made again, off the answer's
  * path. Each answers whether the directory now names a filter holding every
- * eid on the spine, and each runs after the one before it, so the directory
- * hears them in the order they were decided. */
+ * eid on the spine, made the way filters are made now, and each runs after
+ * the one before it, so the directory hears them in the order they were
+ * decided. A filter made another way still holds every eid, so it stays told
+ * until the one made again replaces it. */
 export let keeper = (io: Keeping) => {
   let last: Promise<unknown> = Promise.resolve()
   let turn = <T>(work: () => Promise<T>): Promise<T> => {
@@ -61,7 +63,7 @@ export let keeper = (io: Keeping) => {
       turn(async () => {
         let k = io.kept()
         if (!k?.told) return false
-        if (k.at == io.added()) return true
+        if (k.at == io.added()) return k.form == FORM
         await io.tell(null)
         io.keep({ ...k, told: false })
         return false
@@ -69,8 +71,9 @@ export let keeper = (io: Keeping) => {
     made: () =>
       turn(async () => {
         let at = io.added(), k = io.kept()
-        if (k?.told && k.at == at) return true
-        let filter = k?.at == at ? k.filter : undefined
+        let same = k?.at == at && k.form == FORM
+        if (k?.told && same) return true
+        let filter = same ? k!.filter : undefined
         if (!filter) {
           let bytes = eidFilter(io.eids())
           filter = sha256(bytes)
@@ -80,7 +83,7 @@ export let keeper = (io: Keeping) => {
         // it is told only once nothing has moved since it was made.
         let told = io.added() == at
         if (told) await io.tell(filter)
-        io.keep({ filter, at, told })
+        io.keep({ filter, at, told, form: FORM })
         return told
       }),
     /** The directory told no filter, whatever this store believed it told:
@@ -134,9 +137,11 @@ export let namedFilters = (ns: Namespace, apps: string[]) =>
 
 // The filters this isolate has read, by digest: their bytes never change.
 // Bytes, never the reading's promise, which settles only in the request that
-// made it.
+// made it. The oldest go once they pass `READ` bytes: a store of a hundred
+// thousand eids keeps a filter of a quarter megabyte.
 let read = new Map<string, Uint8Array>()
-let READ = 1024
+let size = 0
+let READ = 16 << 20
 
 /** Whether a store whose filter is `filter` may answer a read of an id;
  * undefined where it names none, or its bytes cannot be read, and the reach
@@ -157,9 +162,17 @@ export let holding = async (
       .then(async (o) => o && new Uint8Array(await o.arrayBuffer()))
       .catch(() => null)
     if (!got) return
-    f = got
-    read.set(filter, f)
-    if (read.size > READ) read.delete(read.keys().next().value!)
+    // Another read of it may have kept it while this one waited.
+    if (!read.has(filter)) {
+      read.set(filter, got)
+      size += got.length
+    }
+    f = read.get(filter)!
+    for (let [key, old] of read) {
+      if (size <= READ || key == filter) break
+      read.delete(key)
+      size -= old.length
+    }
   }
   let bytes = f
   return (id) =>
