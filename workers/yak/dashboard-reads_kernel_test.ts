@@ -69,7 +69,10 @@ let open = async () => {
 }
 
 test('a Dashboard asks the directory once for everything it draws', async () => {
+  // The first open mints the invite's code in the background (manage.ts
+  // `foresee`); the page measured is one opened after it.
   await open()
+  await k.settled()
   directory.length = 0
   assertEquals(await open(), 200)
   assertEquals(directory, ['/reads'])
