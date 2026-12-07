@@ -773,25 +773,27 @@ test('R2 accounting sweeps without analytics, follows deletion and survives the 
 })
 
 // The meter reads every space and app a page at a time (directory.ts
-// `inPages`); none is lost or read twice where one page ends.
+// `inPages`, `allApps`); none is lost or read twice where one page or one
+// read's spaces end.
 test('every space and app is read, however many pages they fill', async () => {
   let { env } = platform('every-app')
   let dir = directory({ fetch: (r) => dirPart.fetch(r, env) })
-  let spaces = ['ada', 'bo']
+  let spaces = ['ada', 'bo', ...Array.from({ length: 60 }, (_, i) => `s${i}`)]
+  let many = (slug: string) => slug == 'ada' || slug == 'bo' ? 300 : 1
   await dir.apply({
     entities: spaces.flatMap((slug) => [
       { entity: { eid: `$${slug}` }, space: { slug, store: slug } },
-      ...Array.from({ length: 300 }, (_, i) => ({
+      ...Array.from({ length: many(slug) }, (_, i) => ({
         entity: { eid: `$${slug}${i}` },
         app: { space: `$${slug}`, slug: `a${i}`, store: `${slug}/a${i}` },
       })),
     ]),
   }, { 'x-yak-role': 'owner' })
   let all = (await dir.all()).filter((s) => spaces.includes(s.slug))
-  let apps = await dir.allApps()
+  let apps = await dir.allApps(all)
   assertEquals(
-    all.map((s) => new Set(apps.filter((a) => a.space == s.eid)).size),
-    [300, 300],
+    all.map((s) => apps.filter((a) => a.space == s.eid).length),
+    all.map((s) => many(s.slug)),
   )
   assertEquals(new Set(apps.map((a) => a.eid)).size, apps.length)
 })
@@ -815,7 +817,7 @@ test('every reading is written, however many pages they fill', async () => {
     apps.map((a, i) => ({ entity: a.entity, meter: { requests: i } })),
     { stamp: false },
   )
-  let read = (await dir.allApps()).filter((a) => a.space == space.entity.eid)
+  let read = await dir.allApps([{ eid: space.entity.eid }])
   assertEquals(
     read.map((a) => a.meter?.requests).sort((a, b) => a! - b!),
     apps.map((_, i) => i),

@@ -3186,6 +3186,9 @@ export let decisions = (
 // a few tens of milliseconds of the directory's compute.
 let PAGED = 250
 
+// How many spaces one read of their apps names (`allApps`).
+let SPACES = 50
+
 // An app's deploys a page at a time by version, which the unique index on
 // (app, version) holds, so each page seeks past the last. By eid no index
 // holds the order, and every page read and sorted all of them.
@@ -4951,8 +4954,19 @@ export let directoryRows = (rows: {
     // person only ever sees their own.
     all: async (): Promise<Space[]> =>
       (await inPages(line`.space&${sub(SPACE_ABOUT)}`)).map(spaceOf),
-    allApps: async (): Promise<App[]> =>
-      (await inPages(line`.app&${sub(ABOUT)}`)).map(appOf),
+    // Every app of these spaces, a few spaces at a time, each read sought
+    // by the apps' space. Paged in the number's order instead, a page of the
+    // apps' hundreds of shapes read and sorted all 2,680 of them, every page
+    // of the hourly meter (bug 73244693).
+    allApps: async (spaces: Pick<Space, 'eid'>[]): Promise<App[]> => {
+      let apps: App[] = []
+      for (let at = 0; at < spaces.length; at += SPACES) {
+        let eids = spaces.slice(at, at + SPACES).map((s) => s.eid)
+        let read = await inPages(line`.app.space=${eids}&${sub(ABOUT)}`)
+        apps.push(...read.map(appOf))
+      }
+      return apps
+    },
     // Every person, space, app, seat, invite and agent there is,
     // each read with only the properties `fields` names for its kind, and a
     // kind it names none for not read: an outreach trial, which writes to

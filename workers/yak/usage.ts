@@ -507,13 +507,12 @@ export let sweep = async (env: Env, now = new Date()) => {
   let counts = answer ? read(answer) : null
   let days = answer ? daysOfAnswer(answer) : null
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
-  // Every space and every app, a page at a time (directory.ts `inPages`): the
-  // sweep runs inside the directory's own object, which answers each page as
-  // a request of its own and others between them. An app whose space is gone
-  // is nobody's to measure.
+  // Every space, and their apps, a page at a time (directory.ts `inPages`,
+  // `allApps`): the sweep runs inside the directory's own object, which
+  // answers each page as a request of its own and others between them. An
+  // app whose space is gone is nobody's to measure, and not read.
   let all = await dir.all()
-  let known = new Set(all.map((s) => s.eid))
-  let every = (await dir.allApps()).filter((a) => known.has(a.space))
+  let every = await dir.allApps(all)
   let apps = Map.groupBy(every, (a) => a.space)
   let elsewhere = Map.groupBy(
     every.filter((app) => app.files),

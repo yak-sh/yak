@@ -1036,9 +1036,10 @@ export let collected = async (
   }
   if (spent()) return more()
   // Trashed apps retain their files and versions alongside active apps. Every
-  // app a page at a time: one read of them all held the directory.
+  // app of these spaces, a page at a time: one read of them all held the
+  // directory.
   let of = new Map(spaces.map((s) => [s.eid, s]))
-  let apps = (await dir.allApps()).filter((app) => of.has(app.space))
+  let apps = await dir.allApps(spaces)
   await retitled(dir, [...spaces, ...apps])
   let standing: Pinner[] = apps.flatMap((app) => {
     let space = of.get(app.space)
