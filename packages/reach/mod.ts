@@ -84,6 +84,10 @@ export type Member = {
    * it: where an eid was found for one caller is never where another looks
    * (`homes`). */
   asker?: string
+  /** Whether this member may hold an eid, where it can say so and the saying
+   * is current (./filter.ts): false only where it holds none of it, so a read
+   * by eid leaves it out. Undefined, or a member without one, is asked. */
+  holds?: () => Promise<((eid: string) => boolean) | undefined>
 }
 
 /** Where a bundle's `entity`, and so its `num`, lives when that is a remote
@@ -702,20 +706,26 @@ export let reach = (words: Words): Reach => {
     if (homes.size > HOMES) homes.delete(homes.keys().next().value!)
   }
 
-  // One line, asked of every member at once. One that refuses contributes
-  // nothing (the word is another's, or this one is not the caller's to read),
-  // but a line every member refuses is a line nobody can answer, and then the
-  // first member's refusal is what the caller reads. A member that is down,
-  // or that `stops` the read, fails it: its rows exist and were not sent.
+  // One line, asked of every member at once, or each member's own (`line`
+  // as a function, where null asks that member nothing). One that refuses
+  // contributes nothing (the word is another's, or this one is not the
+  // caller's to read), but a line every member refuses is a line nobody can
+  // answer, and then the first member's refusal is what the caller reads. A
+  // member that is down, or that `stops` the read, fails it: its rows exist
+  // and were not sent.
   let asked = async (
     members: Member[],
-    line: string,
+    line: string | ((m: Member, i: number) => string | null),
     said?: string,
     live = false,
   ): Promise<Heard[]> => {
-    let tried = await Promise.all(members.map(async (m) => {
+    let lines = members.flatMap((m, i) => {
+      let mine = typeof line == 'string' ? line : line(m, i)
+      return mine == null ? [] : [{ m, mine }]
+    })
+    let tried = await Promise.all(lines.map(async ({ m, mine }) => {
       try {
-        let out = await m.read(line, { said, live })
+        let out = await m.read(mine, { said, live })
         return {
           at: m.at,
           bundles: (Array.isArray(out) ? out : []) as Bundle[],
@@ -739,9 +749,11 @@ export let reach = (words: Words): Reach => {
   }
 
   // Every member's rows for these eids, in member order: each eid asked of
-  // the members `homes` says hold it, and of every member when it says
-  // nothing or they no longer answer it; where an eid asked of every member
-  // was found is noted for the next read.
+  // the members `homes` says hold it, and of every member that may hold it
+  // (`holds`) when it says nothing or they no longer answer it; where an eid
+  // asked so was found is noted for the next read. A member whose filter says
+  // it holds none of an eid is not asked it, and counts as asked: an eid no
+  // member may hold asks no member at all.
   let heardOf = async (
     members: Member[],
     eids: string[],
@@ -759,23 +771,36 @@ export let reach = (words: Words): Reach => {
       if (!ats) rest.push(eid)
       for (let a of ats ?? []) routes.set(a, [...routes.get(a) ?? [], eid])
     }
-    let ask = (who: Member[], list: string[]): Promise<Heard[]> =>
-      list.length
-        ? asked(who, `.entity.eid=${list.join(',')}`, said, live)
-        : Promise.resolve([])
+    let line = (list: string[]) =>
+      list.length ? `.entity.eid=${list.join(',')}` : null
+    let ask = (who: Member, list: string[]): Promise<Heard[]> =>
+      list.length ? asked([who], line(list)!, said, live) : Promise.resolve([])
+    let filters: Promise<(((eid: string) => boolean) | undefined)[]> | undefined
+    let wide = async (list: string[]): Promise<Heard[]> => {
+      if (!list.length) return []
+      let held = await (filters ??= Promise.all(
+        members.map((m) => m.holds?.().catch(() => undefined)),
+      ))
+      return asked(
+        members,
+        (_, i) => line(list.filter((e) => held[i]?.(e) ?? true)),
+        said,
+        live,
+      )
+    }
     let hinted = [...routes].map(([a, list]) =>
-      ask([by.get(a)!], list).then(
+      ask(by.get(a)!, list).then(
         (h) => ({ list, h }),
         () => ({ list, h: [] as Heard[] }),
       )
     )
-    let [all, ...near] = await Promise.all([ask(members, rest), ...hinted])
+    let [all, ...near] = await Promise.all([wide(rest), ...hinted])
     let heard = [...all, ...near.flatMap((n) => n.h)]
     let found = new Set(heard.flatMap((h) => h.bundles.map(eidOf)))
     let missed = [
       ...new Set(near.flatMap((n) => n.list).filter((e) => !found.has(e))),
     ]
-    let again = await ask(members, missed)
+    let again = await wide(missed)
     heard.push(...again)
     for (let eid of [...rest, ...missed]) {
       learn(

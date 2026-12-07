@@ -1,0 +1,146 @@
+// Which eids an app's store may hold (D-501), kept so a read across a reach
+// asks only the stores that may hold an eid (@yaks/reach `holds`), rather than
+// every store, most of which hold nothing of it and may have to start to say
+// so.
+//
+// The store makes the filter (@yaks/reach/filter) over every eid on its spine,
+// keeps its bytes in the bucket under their own digest, and tells the
+// directory that key (graph.ts `/eids`), where the reach reads it beside the
+// app (directory.ts `reachable`). The spine counts each eid it gains
+// (@yaks/sqlite `added`), and the filter is made at a count. A store that
+// gained an eid since tells the directory it has no filter before it answers
+// the write that made it, and so the reach asks it; it makes the filter again
+// a little later, off any answer's path. A reach trusts a filter only as long
+// as the directory's word on it is recent (`FRESH`): staleness costs a read,
+// never an entity.
+import { eidFilter, mayHold } from '@yaks/reach/filter'
+import { sha256 } from '@yaks/graph'
+import type { Bucket } from '@yaks/blob'
+import type { Namespace } from '@yaks/durable-object/door'
+import { PLATFORM_STORE } from '@yaks/platform/names'
+import { storeOf } from './door.ts'
+import { answered, KERNEL } from './meta.ts'
+
+/** Where a filter's bytes are kept in the bucket, by their digest. */
+export let filterKey = (digest: string) => `eids/${digest}`
+
+/** What a store last made and told: the filter's digest, the count of eids
+ * its spine had gained when it was made, and whether the directory names it
+ * now. */
+export type Kept = { filter: string; at: number; told: boolean }
+
+/** What a store keeps its filter with. */
+export type Keeping = {
+  /** how many eids the spine has ever gained (@yaks/sqlite `added`) */
+  added: () => number
+  /** every eid on the spine */
+  eids: () => string[]
+  kept: () => Kept | null
+  keep: (k: Kept) => void
+  /** the bytes, kept under their key */
+  put: (key: string, bytes: Uint8Array) => Promise<void>
+  /** the directory told the filter's digest, or null for none */
+  tell: (filter: string | null) => Promise<void>
+}
+
+/** A store's filter, kept current. `moved` follows every write, and is what
+ * its answer waits for; `made` is the filter made again, off the answer's
+ * path. Each answers whether the directory now names a filter holding every
+ * eid on the spine, and each runs after the one before it, so the directory
+ * hears them in the order they were decided. */
+export let keeper = (io: Keeping) => {
+  let last: Promise<unknown> = Promise.resolve()
+  let turn = <T>(work: () => Promise<T>): Promise<T> => {
+    let run = last.then(work, work)
+    last = run.catch(() => {})
+    return run
+  }
+  return {
+    moved: () =>
+      turn(async () => {
+        let k = io.kept()
+        if (!k?.told) return false
+        if (k.at == io.added()) return true
+        await io.tell(null)
+        io.keep({ ...k, told: false })
+        return false
+      }),
+    made: () =>
+      turn(async () => {
+        let at = io.added(), k = io.kept()
+        if (k?.told && k.at == at) return true
+        let filter = k?.at == at ? k.filter : undefined
+        if (!filter) {
+          let bytes = eidFilter(io.eids())
+          filter = sha256(bytes)
+          await io.put(filterKey(filter), bytes)
+        }
+        // An eid gained while the bytes were kept leaves the filter short:
+        // it is told only once nothing has moved since it was made.
+        let told = io.added() == at
+        if (told) await io.tell(filter)
+        io.keep({ filter, at, told })
+        return told
+      }),
+    /** The directory told no filter, whatever this store believed it told:
+     * for a store whose rows are about to be put back as they were. */
+    forgot: () =>
+      turn(async () => {
+        await io.tell(null)
+        let k = io.kept()
+        if (k) io.keep({ ...k, told: false })
+      }),
+  }
+}
+
+/** The directory told which filter app `app`'s store `store` holds, or null
+ * for none (graph.ts `/eids`). A store the app's row no longer names is not
+ * the app's to speak for, and is told nothing. */
+export let tell = async (
+  ns: Namespace,
+  app: string,
+  store: string,
+  filter: string | null,
+): Promise<void> =>
+  await storeOf(ns, PLATFORM_STORE).consume(
+    '/eids',
+    async (res) => {
+      if (!res.ok && res.status != 404) throw await answered(res)
+      await res.body?.cancel()
+    },
+    { method: 'POST', body: JSON.stringify({ eid: app, store, filter }) },
+    KERNEL,
+  )
+
+/** How long the directory's word on a store's filter is trusted. */
+export let FRESH = 10_000
+
+// The filters this isolate has read, by digest: their bytes never change.
+// Bytes, never the reading's promise, which settles only in the request that
+// made it.
+let read = new Map<string, Uint8Array>()
+let READ = 1024
+
+/** Whether the store an app's row names may hold an eid, where its filter
+ * is said and was said within `FRESH` of `now`; undefined where the reach
+ * must ask it. */
+export let holding = async (
+  bucket: Pick<Bucket, 'get'> | undefined,
+  filter: string | null | undefined,
+  said: number | undefined,
+  now = Date.now(),
+): Promise<((eid: string) => boolean) | undefined> => {
+  if (!bucket || !filter || said == null || now - said > FRESH) return
+  let f = read.get(filter)
+  if (!f) {
+    let got = await bucket.get(filterKey(filter))
+      .then(async (o) => o && new Uint8Array(await o.arrayBuffer()))
+      .catch(() => null)
+    if (!got) return
+    f = got
+    read.set(filter, f)
+    if (read.size > READ) read.delete(read.keys().next().value!)
+  }
+  let bytes = f
+  return (eid) => mayHold(bytes, eid)
+}

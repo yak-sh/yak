@@ -60,6 +60,7 @@ import { answered } from './meta.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { trashSearch } from './trash-wire.ts'
+import { holding } from './eid-filter.ts'
 
 export type { Ask }
 
@@ -96,6 +97,10 @@ export type Reach = {
   /** How the store is reached, where it is not through its Durable Object's
    * stub: a store composing its own reach answers its own part itself. */
   door?: Door
+  /** When the directory said `app` as this holds it: which eids its store
+   * may hold is trusted only while that is recent (eid-filter.ts `FRESH`).
+   * Unsaid, the store is asked every read by eid. */
+  at?: number
 }
 
 export let at = (r: { space: Space; app: App }) =>
@@ -235,6 +240,10 @@ let memberOf = (
   sandboxed: sandboxed(r.app),
   asker: JSON.stringify([r.who.person, r.who.role, r.who.guest ?? false]),
   vocab: () => vocabAt(env, r.space, r.app, r.headers),
+  holds: () =>
+    r.door || r.app.branch != null || r.app.mount
+      ? Promise.resolve(undefined)
+      : holding(env.BLOBS, r.app.eids, r.at, env.CLOCK?.now()),
   read: async (line, { said, live = false } = {}) => {
     let asked = bareLine(line)
     let door = doorAt(env, r)

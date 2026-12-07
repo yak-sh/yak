@@ -166,6 +166,24 @@ export let rows = (
         }
         return Response.json({ at: useUntil() })
       }
+      if (url.pathname == '/eids') {
+        assertEquals(req.method, 'POST')
+        assertEquals(req.headers.get('x-yak-kernel'), '1')
+        let { eid, store, filter } = await req.json() as {
+          eid: string
+          store: string
+          filter: string | null
+        }
+        let [row] = await g.read(line`.entity.eid=${eid} ?app`)
+        if ((row?.app as { store?: string } | undefined)?.store != store) {
+          return Response.json({}, { status: 404 })
+        }
+        await g.apply([{ entity: { eid }, eids: filter ? { filter } : null }], {
+          trusted: true,
+          stamp: false,
+        })
+        return new Response(null, { status: 204 })
+      }
       if (url.pathname == READS) {
         return Response.json(
           await Promise.all(

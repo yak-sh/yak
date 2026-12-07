@@ -3,10 +3,20 @@
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertNotEquals } from '@std/assert'
 import { META, schema } from './ddl.ts'
-import { EPOCH, epoch, epochAt, meta, under } from './meta.ts'
+import { added, EPOCH, epoch, epochAt, meta, under } from './meta.ts'
 import { objects, storage } from './mod.ts'
-import { type Driver, insert, render } from '@yaks/sql'
+import {
+  col,
+  type Driver,
+  eq,
+  insert,
+  render,
+  select,
+  table,
+  val,
+} from '@yaks/sql'
 import { mem, shop } from './testing.ts'
+import type { Bundle } from '@yaks/graph'
 
 // A store over a fresh database, installed — what a host has after boot.
 let installed = (d: Driver = mem()) => {
@@ -145,4 +155,31 @@ test('a batch refreshes each key and the ranges it changed', () => {
   d.query({ t: 'release', name: 'held' })
   assertEquals(m.get('owed:a'), 'old')
   assertEquals(under(d, 'owed:'), [['owed:a', 'old']])
+})
+
+// Every eid a file gains moves its count, however it was written, raw SQL
+// included; a write to an entity it holds, or a row deleted, leaves it.
+test('the count of eids a file gained moves with each new one', () => {
+  let d = installed()
+  let s = storage(d, shop)
+  let wrote = (b: Bundle) => s.tx((tx) => tx.patch([b]))
+  let spine = () =>
+    d.query(select({ cols: [col('id')], from: table('entity') })).length
+  assertEquals(added(d), 0)
+  wrote({ entity: { eid: 'a' }, doc: { title: 'A' } })
+  wrote({ entity: { eid: 'b' }, doc: { title: 'B' } })
+  let n = added(d)
+  assertEquals(n, spine())
+  wrote({ entity: { eid: 'a' }, doc: { title: 'A2' } })
+  assertEquals(added(d), n)
+  d.query(insert('entity', { eid: 'c' }))
+  d.query({
+    t: 'update',
+    table: 'entity',
+    set: { eid: val('d') },
+    where: eq(col('eid'), val('c')),
+  })
+  assertEquals(added(d), n + 2)
+  d.query({ t: 'delete', from: 'entity', where: eq(col('eid'), val('d')) })
+  assertEquals(added(d), n + 2)
 })

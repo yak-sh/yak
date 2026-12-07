@@ -106,14 +106,18 @@ type Reached = Awaited<ReturnType<typeof reachable>>[number]
 // app the agent goes on filing things in after the person threw it away.
 // Naming one is the way back to it — `app_restore` and `space_restore`, and
 // any tool that names the app explicitly, resolve it by name (`inApp`).
-export let inReach = async (ctx: Ctx): Promise<Reach[]> =>
-  (await ctx.dir.reachable(ctx.person, true)).flatMap(
-    ({ space, app, role, guest }) => {
-      let who = asCaller(ctx, role)
-      if (guest) who.guest = true
-      return reads(mode(app.access), who.role) ? [{ space, app, who }] : []
-    },
-  )
+//
+// Each store's entry says when the directory said it (`Reach.at`), so which
+// eids the store may hold is trusted only while that is recent.
+export let inReach = async (ctx: Ctx): Promise<Reach[]> => {
+  let at = ctx.env.CLOCK?.now() ?? Date.now()
+  let reached = await ctx.dir.reachable(ctx.person, true)
+  return reached.flatMap(({ space, app, role, guest }) => {
+    let who = asCaller(ctx, role)
+    if (guest) who.guest = true
+    return reads(mode(app.access), who.role) ? [{ space, app, who, at }] : []
+  })
+}
 
 // The apps a call means: all the caller can reach, or the one it named —
 // `recipes`, or `yourname/recipes` where two spaces spell one slug.

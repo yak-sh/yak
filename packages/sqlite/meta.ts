@@ -92,6 +92,15 @@ export let meta = (driver: Driver): Meta & {
   },
 })
 
+/** The key the spine counts every eid the file gains under (ddl.ts). */
+export const ADDED = 'eids_added'
+
+/** How many eids the file has ever gained: a row on the spine, or an eid one
+ * moved to, whoever wrote it. It only grows, so two reads that agree say no
+ * eid arrived between them. Read past what is held: a trigger moves it, and
+ * no statement a connection sees names it. */
+export let added = (driver: Driver): number => Number(read(driver, ADDED) ?? 0)
+
 /** One key's value as the table holds it now, read past what is held. */
 export let read = (driver: Driver, k: string): string | undefined => {
   let row = driver.query(select({

@@ -580,6 +580,8 @@ import {
   useUntil,
   using,
 } from './used.ts'
+import { keeper, tell as tellEids } from './eid-filter.ts'
+import { added } from '@yaks/sqlite/meta'
 import { instrumentActor, instrumentEid } from '@yaks/platform/instrument'
 import { commandReply } from '@yaks/platform/app-command'
 import { vaulted, vaultOf } from './vault.ts'
@@ -666,6 +668,10 @@ let ACROSSED = ['/query', '/apply', '/vocab.json', '/api/vocab']
 // names the query that read the rows and never what a person typed. A batch
 // of reads (`/reads`) carries many; `ABOUT` keeps the said line short.
 let ABOUT = 320
+
+// How often a store that has outgrown its eid filter makes it again
+// (`#eidsAfter`): the reach asks it every read by eid until it does.
+let REMAKE = 30_000
 let asked = (url: URL): string =>
   url.searchParams.getAll('q').map(mask).join(' + ').slice(0, ABOUT)
 
@@ -909,6 +915,8 @@ type Listening = 'borrowers' | 'operators'
 
 type Word =
   | 'directory-revision'
+  // The eid filter this store last made and told (eid-filter.ts `Kept`).
+  | 'eids'
   | 'regional-route-leases'
   | 'rewind'
   // The serving copy the directory fences (directory-copy.ts `handover`).
@@ -4495,7 +4503,17 @@ export class Store extends Durable {
       retry: Store.RETRY,
       around: (job, run) => this.#alarmJob(job, run),
     },
-    around: <T>(entry: string, work: () => Promise<T>) => {
+    around: <T>(entry: string, run: () => Promise<T>) => {
+      // A clock's run and a socket's message may write, as a request may
+      // (`#eidsAfter`); a request says so itself (`fetch`).
+      let work = entry == 'alarm' || entry.startsWith('socket') ||
+          entry.startsWith('ws ')
+        ? async () => {
+          let out = await run()
+          await this.#eidsAfter(true, false)
+          return out
+        }
+        : run
       let profiled = (kind: string) =>
         this.#profile ? this.#profile.run(kind, work) : work()
       let flushed = (traced: string, kind?: string) =>
@@ -5901,6 +5919,74 @@ export class Store extends Durable {
     )
   }
 
+  // Which eids this app's store may hold (eid-filter.ts, D-501), told to the
+  // directory so a read across a reach asks this store only for an eid it
+  // may hold. Only the store an app's row names keeps one, and not while its
+  // rows are being put back as they were (`#rewindApp`).
+  #eids = keeper({
+    added: () => added(this.#sql),
+    eids: () =>
+      this.#sql.query(select({ cols: [col('eid')], from: table('entity') }))
+        .map((r) => String(r.eid)),
+    kept: () => JSON.parse(this.#get('eids') ?? 'null'),
+    keep: (k) => this.#put('eids', JSON.stringify(k)),
+    put: async (key, bytes) => void await this.#bind.BLOBS!.put(key, bytes),
+    tell: (filter) =>
+      tellEids(
+        this.#bind.STORE!,
+        this.#get('app')!,
+        this.#get('name')!,
+        filter,
+      ),
+  })
+  // Whether the directory names a filter holding every eid here, as this
+  // incarnation last found it, and when it last made one again.
+  #eidsCurrent = false
+  #eidsMade = -Infinity
+
+  #keepsEids(): boolean {
+    if (!this.#sql || !this.#bind.STORE || !this.#bind.BLOBS) return false
+    let name = this.#get('name') ?? ''
+    return !!this.#get('app') && storeKind(name) == 'app' &&
+      !name.startsWith('preview/') && !this.#get('copied') &&
+      !this.#rewinding && !this.#rewound && !this.#dormant
+  }
+  #rewinding = false
+
+  // After an answer or a run that may have written: the directory told no
+  // filter where it names one this store has outgrown, before the answer
+  // leaves, and, behind a request's answer (`remake`), the filter made again,
+  // at most once a `REMAKE`: a clock's tick or a socket's message asks the
+  // directory nothing it need not. A read changes nothing, and asks nothing
+  // once a check found the filter current.
+  async #eidsAfter(wrote: boolean, remake = true): Promise<void> {
+    if (!this.#keepsEids()) return
+    if (wrote || !this.#eidsCurrent) {
+      // What the directory did not hear is said again behind the answer.
+      let told = (tries: number): Promise<boolean | null> =>
+        this.#eids.moved().catch(async (error) => {
+          defect(error, { request: 'eid filter moved', store: this.#name() })
+          if (!tries) return null
+          await new Promise((r) => setTimeout(r, 1000))
+          return told(tries - 1)
+        })
+      let current = await told(0)
+      if (current == null) this.#ctx.waitUntil?.(told(3))
+      this.#eidsCurrent = !!current
+    }
+    if (
+      !remake || this.#eidsCurrent || this.#now() - this.#eidsMade < REMAKE
+    ) return
+    this.#eidsMade = this.#now()
+    this.#ctx.waitUntil?.(
+      this.#eids.made().then(
+        (current) => void (this.#eidsCurrent = current),
+        (error) =>
+          defect(error, { request: 'eid filter', store: this.#name() }),
+      ),
+    )
+  }
+
   #tell = weighing({
     read: () =>
       this.#get('app') && this.#bind.STORE
@@ -6026,7 +6112,15 @@ export class Store extends Durable {
             let forget = this.#leaving(request)
             let slow = this.#slow(request)
             try {
-              return await this.#unskewed(request, await this.#fetch(request))
+              let answer = await this.#fetch(request)
+              // Its filter is made again behind a read or a write of its
+              // rows, never behind the platform's own bookkeeping.
+              let path = new URL(request.url).pathname
+              await this.#eidsAfter(
+                request.method != 'GET' && request.method != 'HEAD',
+                path == '/query' || path == '/apply',
+              )
+              return await this.#unskewed(request, answer)
             } finally {
               forget?.()
               slow?.()
@@ -7249,6 +7343,48 @@ export class Store extends Durable {
       }
       return json({ at: useUntil() })
     }
+    // Which eids an app's store may hold, as the store says it (eid-filter.ts):
+    // the key of its filter's bytes, or null when it holds an eid the filter
+    // lacks. The store waits for this before it answers the write that moved
+    // it, so a read across the reach never trusts a filter missing an eid
+    // that write made.
+    if (path == '/eids') {
+      if (
+        !kernel || request.method != 'POST' ||
+        this.#get('name') != PLATFORM_STORE
+      ) {
+        return json({ error: 'NotFound', message: 'no route' }, 404)
+      }
+      let { eid, store, filter } = await request.json() as {
+        eid?: unknown
+        store?: unknown
+        filter?: unknown
+      }
+      if (
+        typeof eid != 'string' || !/^[a-zA-Z0-9_-]+$/.test(eid) ||
+        typeof store != 'string' ||
+        (filter !== null &&
+          (typeof filter != 'string' || !/^[0-9a-f]{64}$/.test(filter)))
+      ) {
+        return json(
+          {
+            error: 'Refused',
+            message: 'an app id, its store and a filter key, or null, are ' +
+              'required',
+          },
+          400,
+        )
+      }
+      // Only the store the app's row names says what the app holds: a
+      // preview's or a copy's store holds other rows.
+      let [app] = await this.#graph.read(line`.entity.eid=${eid} ?app`)
+      if ((app?.app as { store?: string } | undefined)?.store != store) {
+        return json({ error: 'NotFound', message: 'no such app store' }, 404)
+      }
+      let eids = filter ? { filter } : null
+      await this.#asIs([{ entity: { eid }, eids }], { stamp: false })
+      return new Response(null, { status: 204 })
+    }
     // An app's code sent a query in a retired spelling (T-123000): the hour it
     // last did, one row per app and spelling, for whoever means to drop the
     // grammar's translation of it (M-37853).
@@ -8242,11 +8378,17 @@ export class Store extends Durable {
     }
     let id = typeof carry == 'string' ? carry : mint()
     try {
+      // The rows put back may hold eids the filter the directory names
+      // lacks: it names none until the store makes one of the rows it holds.
+      let keeps = this.#keepsEids()
+      this.#rewinding = true
+      if (keeps) await this.#eids.forgot()
       await this.#forgetLexicon()
       this.#put('rewind', JSON.stringify({ id }))
       await storage.sync?.()
       await rewind.save(id, salesForRestore(this.#graph))
     } catch (error) {
+      this.#rewinding = false
       this.#restored.forget()
       this.#rewindRead = undefined
       caught(error, { request: 'prepare app rewind', store: this.#name() })
@@ -8287,6 +8429,12 @@ export class Store extends Durable {
         (rows: Bundle[]) => replaySales(this.#kernelGraph(this.#graph), rows),
       )
       this.#put('rewind', JSON.stringify({ id: held.id, orders: held.count }))
+    }
+    // What the put-back rows say this store told is from before: the
+    // directory names no filter since the rewind began (`#rewindApp`).
+    let kept = this.#get('eids')
+    if (kept) {
+      this.#put('eids', JSON.stringify({ ...JSON.parse(kept), told: false }))
     }
     await this.#ctx.storage.sync?.()
     await rewind.clear(held)

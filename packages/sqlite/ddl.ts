@@ -97,7 +97,8 @@ let text = (s: Stmt, v?: Vocab): string =>
 import { telling, writtenDdl } from './written.ts'
 import { tallying } from './population.ts'
 
-import type { Counting, Statistics } from './meta.ts'
+import { ADDED, type Counting, type Statistics } from './meta.ts'
+import { op } from '@yaks/sql/core'
 import { META, tables } from './layout.ts'
 export { META, tables } from './layout.ts'
 
@@ -117,6 +118,16 @@ let raiseSeries: Stmt = {
   }],
 }
 let lettered = and(notNull(col('num', 'new')), notNull(col('prefix', 'new')))
+
+// How many eids the file has ever gained, raised by whatever wrote one: a row
+// on the spine, or an eid it moved to (./meta.ts `added`).
+let countAdded: Stmt = {
+  t: 'insert',
+  into: META,
+  cols: ['k', 'v'],
+  rows: [[lit(ADDED), lit('1')]],
+  upsert: [{ on: [col('k')], set: { v: op('+', col('v'), lit(1)) } }],
+}
 
 // The identity table, the tombstones, and the store's own key/value. Fixed
 // shape — every layout has exactly this spine, whatever components sit on
@@ -210,6 +221,16 @@ let SPINE: Stmt[] = [
       { name: 'v', type: 'text', notNull: true },
     ],
   },
+  ...(['insert', 'update'] as const).map((event): Stmt => ({
+    t: 'create trigger',
+    name: `entity_added_${event}`,
+    ifNot: true,
+    timing: 'after',
+    event,
+    ...event == 'update' ? { of: ['eid'] } : {},
+    on: 'entity',
+    body: [countAdded],
+  })),
 ]
 
 // A property's default: the current time, or a literal a row takes when the

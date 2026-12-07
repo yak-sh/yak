@@ -8,6 +8,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab, type PropSchema, type VocabDoc } from '@yaks/vocab'
 import { borrowed, type Frame, type Member, reach } from './mod.ts'
+import { eidFilter, mayHold } from './filter.ts'
 
 let text = { type: 'string' }
 let core: VocabDoc = {
@@ -444,6 +445,35 @@ test('a read by eid asks only the members it was last found in', async () => {
   let [lent] = await fan.composed(all, ['emma'])
   assertEquals(lent.loan, { to: 'Bo' })
   assertEquals(asked.sort(), ['me/books', 'me/loans'])
+})
+
+// A member's filter (./filter.ts) says which eids it may hold: a read by eid
+// leaves out the members whose filter says no, so an eid nobody holds asks
+// nobody, and a member that cannot say is asked as before.
+test('a read by eid asks only the members whose filter may hold it', async () => {
+  let { fan, books, loans } = await setup()
+  let asked: string[] = []
+  let filtered = (m: Member, eids?: string[]): Member => ({
+    ...m,
+    read: (line, opts) => (asked.push(m.at), m.read(line, opts)),
+    ...eids
+      ? { holds: () => Promise.resolve((e) => mayHold(eidFilter(eids), e)) }
+      : {},
+  })
+  let idle = member('me/idle', { $defs: {} })
+  let all = [
+    filtered(books, ['dune', 'emma']),
+    filtered(loans, ['dune']),
+    filtered(idle, []),
+  ]
+  let [emma] = await fan.composed(all, ['emma'])
+  assertEquals([emma.book, asked], [{ pages: 300 }, ['me/books']])
+  asked = []
+  assertEquals(await fan.composed(all, ['gone']), [])
+  assertEquals(asked, [])
+  asked = []
+  await fan.composed([...all.slice(0, 2), filtered(idle)], ['gone'])
+  assertEquals(asked, ['me/idle'])
 })
 
 test('a query naming eids is read from the members that hold them', async () => {

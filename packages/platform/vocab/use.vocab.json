@@ -38,6 +38,22 @@
         }
       }
     },
+    "eids": {
+      "$id": "urn:uuid:55eb5025-677e-46b7-a685-ad5ce819a818",
+      "description": "Which eids this app's store may hold, as the store last published it: the key its filter's bytes are kept under. Absent while the store holds an eid its filter has not been made again to include, so a read by eid asks it.",
+      "component": true,
+      "fence": "none",
+      "type": "object",
+      "wire": false,
+      "journal": false,
+      "properties": {
+        "filter": {
+          "$id": "urn:uuid:9bc72525-c0c5-46ba-bec3-3332ca29aa8b",
+          "type": "string",
+          "stamped": true
+        }
+      }
+    },
     "errored": {
       "$id": "urn:uuid:7a40c868-2fed-4428-8e49-d9ac98c8e883",
       "description": "When this app's code last reported an error, to the hour.",

@@ -405,6 +405,10 @@ export type AppInfo = {
   // (uploads.ts `withdrew`), under which the gateway keeps whether each of
   // its uploads is served (files.ts `servableOf`). Absent until one is.
   withdrawn?: string | null
+  // The key of the filter over the eids its store holds (eid-filter.ts), as
+  // the store last published it; null while the store holds an eid that
+  // filter lacks, or never published one, so a read by eid asks it.
+  eids?: string | null
   // The offer it stands as right now, null unless it is published, and where
   // it was installed from, null unless it was.
   published: Offer | null
@@ -813,6 +817,7 @@ export type Row = MeteredRow & {
   app_transfer_answer?: { answer: TransferAnswer; at: string; slugs?: string }
   policy?: { revision: number }
   withdrawn?: { at?: string | null; mark?: string | null }
+  eids?: { filter?: string | null }
   forms?: { at?: string | null }
   switched?: {
     app: string
@@ -1962,6 +1967,7 @@ export let appAbout = (r: Row): AppInfo => ({
   first: firstOf(r.home),
   meter: meterOf(r),
   withdrawn: r.withdrawn?.mark ?? null,
+  eids: r.eids?.filter ?? null,
   published: offerOf(r),
   installed: r.installed
     ? {
@@ -5598,7 +5604,9 @@ export let directoryRows = (rows: {
         line`(.member.person=${person})`,
         withGrants ? line`|(.grant.person=${person})` : NONE,
         line`|(.space&(${sub(spacesIn)})&${sub(SPACE_ABOUT)})`,
-        line`|(.app&(${sub(appsIn)})&!trashed&${sub(ABOUT)})`,
+        // And which eids each app's store may hold, which only a read
+        // across the reach asks (reach.ts `holds`).
+        line`|(.app&(${sub(appsIn)})&!trashed&${sub(ABOUT)}&?eids)`,
       ]))
       let spaces = new Map(
         rows.filter((r) => r.space).map((r) => [r.entity.eid, spaceOf(r)]),
