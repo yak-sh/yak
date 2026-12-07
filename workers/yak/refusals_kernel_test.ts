@@ -96,7 +96,7 @@ test('a refusal inside a space keeps the space and never reaches the tracker', a
   equal(rows.length, 1)
   equal(
     rows[0].content.body,
-    'App not found in the selected space.',
+    'App <app> not found in space <space>.',
   )
   equal(
     k.reported.filter((r) => JSON.stringify(r).includes('app_files')).length,

@@ -56,6 +56,14 @@ test('a cause keeps the words and loses the values', () => {
       ],
       ['no space ada@example.com here', 'no space <email> here'],
       [
+        'App rows not found in space checks-t5207. no app rows in it',
+        'App <app> not found in space <space>. no app rows in it',
+      ],
+      [
+        'ada@example.com is not a member of checks-t5207.',
+        '<email> is not a member of checks-t5207.',
+      ],
+      [
         'see https://ada.yaks.app/notes?key=1 for it',
         'see <url> for it',
       ],

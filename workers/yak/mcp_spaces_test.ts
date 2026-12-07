@@ -486,15 +486,9 @@ test('the platform admin trashes and restores an app without a seat', async () =
     let access = await assertRejects(
       () => stranger.tool('app_list', { space }),
       Error,
-      `not a member of ${space}`,
+      `${outsider.email} is not a member of ${space}.`,
     )
     assertStringIncludes(access.message, 'app_list()')
-    // It names the account the call carried, so a client signed in as
-    // another (a box agent's checks account) knows which to switch from.
-    assertStringIncludes(
-      access.message,
-      `This call was made as ${outsider.email}.`,
-    )
     assertStringIncludes(access.message, "the yak CLI's --as")
 
     // Neither reversible act grants anything to a non-admin non-member.

@@ -63,9 +63,11 @@ let CALLS = 3
 // What a value in a refusal's words looks like, each said as what it is: an
 // address, a link, an id or key, a number, or something quoted at length.
 let VALUES: [RegExp, string][] = [
+  // An app a space does not hold reads as the refusal does, its names said
+  // as what they are, so every such refusal counts as one cause.
   [
-    /^App \S* ?not found in space [\w-]+\./,
-    'App not found in the selected space.',
+    /^App \S+ not found in space [\w-]+\./,
+    'App <app> not found in space <space>.',
   ],
   [/\bhttps?:\/\/\S+/g, '<url>'],
   [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>'],

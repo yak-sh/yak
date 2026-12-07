@@ -320,9 +320,10 @@ export let accounted = (tool: Tool): Tool =>
 // A list a refusal names the caller's next choice from.
 let listed = (names: string[]) => [...names].sort().join(', ')
 
-/** The refusal of a space the caller holds no seat in, naming the spaces they
- * do, so the next call names one of them. It says nothing of the space they
- * named, so a stranger learns no more than before. */
+/** The refusal of a space the caller holds no seat in, naming the account
+ * the call carried and the spaces it does hold, so the next call names one of
+ * them or is made as the account that holds the seat. It says nothing of the
+ * space they named, so a stranger learns no more than before. */
 export let notMember = async (
   ctx: Pick<Ctx, 'dir' | 'person' | 'who'>,
   space: Space,
@@ -344,10 +345,12 @@ export let notMember = async (
       JSON.stringify({ space: space.slug, app: app.slug })
     )
     : []
-  // Whose identity the call carried, said to its caller: a client signed in
-  // with another account than the one holding the seat (a box agent's
-  // default checks account, a connector on a second Google account) learns
-  // which one to switch from. A caller is told only their own address.
+  // Whose identity the call carried, said first: a client signed in with
+  // another account than the one holding the seat (a box agent's admin
+  // account beside its checks account, a connector on a second Google
+  // account) learns which one to switch from, and a report of the refusal
+  // reads as that account's, not the space's. A caller is told only their
+  // own address.
   let as = ctx.person ? await ctx.dir.emailAt(ctx.person) : null
   let read = fileAdvice && broad && await admin(ctx)
     ? `This call lists the app’s files for a platform admin.\napp_files ${
@@ -356,13 +359,12 @@ export let notMember = async (
     : ''
   return new CallError(
     'access',
-    `not a member of ${space.slug}.`,
+    `${as ? `${as} is not` : 'not'} a member of ${space.slug}.`,
     read +
       (choices.length
         ? `Retry with ${choices.sort().join(' or ')} as the target. `
         : '') +
       `${await yours(ctx, seats, fileAdvice)} ` +
-      (as ? `This call was made as ${as}. ` : '') +
       'If you have access through another account, make the call as that ' +
       "account: reconnect with it, or name it with the yak CLI's --as. " +
       `To get access to ${space.slug}, ask an owner to invite you with member_add ` +
@@ -889,9 +891,16 @@ let named = async (ctx: Ctx, slug: string, seats?: Seat[]) => {
   }
   throw refuse(
     'missing',
-    `no space ${slug}. ${await yours(ctx, seats, false, slug)}`,
+    `no space ${slug}. ${await yours(ctx, seats, false, slug)}` +
+      (EID.test(slug) ? '' : ` ${makeSpace(slug)}`),
   )
 }
+
+// How to make the space a call named, where none has that slug.
+let makeSpace = (slug: string) =>
+  `To make ${slug}, call space_new ${
+    JSON.stringify({ slug, title: '<its name>' })
+  }.`
 
 // The caller in the space: a member reads, an owner or editor writes.
 let callerIn = async (

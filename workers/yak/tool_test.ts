@@ -123,8 +123,8 @@ test('a space that is not there is refused with the spaces the caller has', asyn
       said(dir(spaces), 'old'),
     ]),
     [
-      'no space nottawa. Your spaces are nottawatownship, peterson. Retry with space: "nottawatownship", or call app_list() with no arguments to see every app in them.',
-      "no space nottawa. You are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.",
+      'no space nottawa. Your spaces are nottawatownship, peterson. Retry with space: "nottawatownship", or call app_list() with no arguments to see every app in them. To make nottawa, call space_new {"slug":"nottawa","title":"<its name>"}.',
+      'no space nottawa. You are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone\'s space. To make nottawa, call space_new {"slug":"nottawa","title":"<its name>"}.',
       'this connection cannot open nottawatownship — app_list() lists the spaces it can open. Reconnect with an account or session that can open the requested space.',
       'peterson',
     ],
