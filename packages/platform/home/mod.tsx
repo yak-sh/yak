@@ -7,8 +7,13 @@ import {
   Field,
   Form,
   Icon,
+  IconButton,
   Plan as Offer,
 } from '@yaks/ui'
+// @ts-types="@yaks/ui/lucide"
+import chevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
+// @ts-types="@yaks/ui/lucide"
+import chevronRight from 'lucide/dist/esm/icons/chevron-right.mjs'
 import { WARM } from '@yaks/ui/ahead'
 import { buildingCredit, planFacts } from '../plan-details.ts'
 import { NAMES, type Tier } from '../plans.ts'
@@ -173,6 +178,9 @@ let Hero = (
   </section>
 )
 
+// The features' tabs, in a row that scrolls when they don't fit. A chevron
+// at each end that has more says so, and scrolls it (story.js `navigation`);
+// keyboard focus scrolls the row on its own, so the chevrons stay out of it.
 let FeatureNav = (
   { copy, landing }: { copy: Copy; landing: Landing },
 ) => (
@@ -180,21 +188,39 @@ let FeatureNav = (
     className='Home_Contents'
     {...copy.attr('aria-label', 'home.story.features')}
   >
-    <ul className='Home_Jumps' data-feature-nav=''>
-      {[...landing.features, 'pricing' as const].map((turn, i) => (
-        <li className='Home_Jump'>
-          <a
-            className='Home_JumpLink'
-            href={`#${turn == 'pricing' ? 'cost' : FEATURES[turn].section}`}
-            data-feature-link={i}
-            aria-current={i == 0 ? 'location' : undefined}
-          >
-            <Icon of={turn == 'pricing' ? priceTag : ICONS[turn]} />
-            <span {...copy.text(`home.story.turn.${turn}.short`)} />
-          </a>
-        </li>
-      ))}
-    </ul>
+    <div className='Home_Strip'>
+      <ul className='Home_Jumps' data-feature-nav=''>
+        {[...landing.features, 'pricing' as const].map((turn, i) => (
+          <li className='Home_Jump'>
+            <a
+              className='Home_JumpLink'
+              href={`#${turn == 'pricing' ? 'cost' : FEATURES[turn].section}`}
+              data-feature-link={i}
+              aria-current={i == 0 ? 'location' : undefined}
+            >
+              <Icon of={turn == 'pricing' ? priceTag : ICONS[turn]} />
+              <span {...copy.text(`home.story.turn.${turn}.short`)} />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <IconButton
+        mod='quiet'
+        className='Home_StripStep Home_StripStep-earlier'
+        of={chevronLeft}
+        label='Earlier features'
+        data-strip-step='-1'
+        tabIndex={-1}
+      />
+      <IconButton
+        mod='quiet'
+        className='Home_StripStep Home_StripStep-later'
+        of={chevronRight}
+        label='More features'
+        data-strip-step='1'
+        tabIndex={-1}
+      />
+    </div>
   </nav>
 )
 

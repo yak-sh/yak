@@ -650,8 +650,11 @@
   gap: .3rem;
   padding: .25rem;
   overflow-x: auto;
-  mask-image: linear-gradient(to right, transparent, #000 var(--earlier), #000
-    calc(100% - var(--later)), transparent);
+  mask-image: linear-gradient(to right,
+    transparent calc(var(--earlier) - var(--fade)),
+    #000 var(--earlier),
+    #000 calc(100% - var(--later)),
+    transparent calc(100% - var(--later) + var(--fade)));
 }
 
 .Home_Jumps[data-highlight]::before {
@@ -671,12 +674,42 @@
   }
 }
 
+.Home_Strip {
+  position: relative;
+}
+
+/* An end that has more keeps clear for a chevron that scrolls to it, and the
+   tabs fade in beside it. */
+.Home_Jumps {
+  --fade: 1.5rem;
+}
+
 .Home_Jumps[data-earlier] {
-  --earlier: .6rem;
+  --earlier: calc(max(var(--control-height), var(--tap)) + var(--fade));
 }
 
 .Home_Jumps[data-later] {
-  --later: .6rem;
+  --later: calc(max(var(--control-height), var(--tap)) + var(--fade));
+}
+
+.Home_StripStep {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  visibility: hidden;
+}
+
+.Home_StripStep-earlier {
+  left: 0;
+}
+
+.Home_StripStep-later {
+  right: 0;
+}
+
+.Home_Jumps[data-earlier] ~ .Home_StripStep-earlier,
+.Home_Jumps[data-later] ~ .Home_StripStep-later {
+  visibility: visible;
 }
 
 .Home_Jump {
@@ -1194,12 +1227,16 @@
     pointer-events: none;
   }
 
-  .Home_Jumps {
+  .Home_Strip {
     max-width: 100%;
+  }
+
+  .Home_Jumps,
+  .Home_StripStep {
     pointer-events: auto;
   }
 
-  .Home_Contents[data-beside] .Home_Jumps {
+  .Home_Contents[data-beside] .Home_Strip {
     max-width: calc(100% - var(--phone-width) - var(--story-gap));
   }
 
@@ -1297,7 +1334,7 @@
   }
 
   @media (width >= 64rem) {
-    .Home_Jumps {
+    .Home_Strip {
       transition: max-width .35s ease;
     }
   }

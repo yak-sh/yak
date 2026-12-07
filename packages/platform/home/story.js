@@ -67,7 +67,7 @@ let swipe = (old, log, backwards) => {
   log.animate([{ translate: x }, { translate: '0' }], timing)
 }
 
-let navigation = (track, links) => {
+let navigation = (track, links, calm) => {
   let current = track.querySelector('[aria-current]')
   let edges = () => {
     let { scrollLeft, clientWidth, scrollWidth } = track
@@ -89,6 +89,13 @@ let navigation = (track, links) => {
   resized.observe(track)
   for (let link of links) resized.observe(link)
   track.addEventListener('scroll', edges, { passive: true })
+  for (let step of track.parentElement.querySelectorAll('[data-strip-step]')) {
+    step.addEventListener('click', () =>
+      track.scrollBy({
+        left: step.dataset.stripStep * track.clientWidth * .7,
+        behavior: calm.matches ? 'instant' : 'smooth',
+      }))
+  }
   return (link, motion) => {
     let { offsetLeft: left, offsetWidth: width } = link
     track.scrollTo({
@@ -233,13 +240,13 @@ let mount = (root) => {
     ),
   }))
   let nav = root.querySelector('[data-feature-nav]')
-  let contents = nav.parentElement
+  let contents = nav.closest('nav')
   let jumps = [...nav.querySelectorAll('[data-feature-link]')]
   let calm = matchMedia('(prefers-reduced-motion: reduce)')
   let narrow = matchMedia('(width < 64rem)')
   let i = 0, active = -1, frame = 0, details = 0, timer = 0
   let playing = !calm.matches, hovered = false
-  let highlight = navigation(nav, jumps)
+  let highlight = navigation(nav, jumps, calm)
   let pose = mascot(root, calm, narrow)
   let bounds, tabHeight
   let measure = () => {
