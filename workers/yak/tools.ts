@@ -7962,7 +7962,8 @@ let OURS: Row[] = [
           "one app to list in full, named by its slug ('notes') or " +
             "<space>/<app> ('ada/notes'); its title or a former slug finds it " +
             "too. Lists its email, version, bindings, month's usage and " +
-            'everyone who can open it',
+            'everyone who can open it. A space slug no app answers to lists ' +
+            'that space, as space does',
         ),
         people: {
           type: 'boolean',
@@ -7999,6 +8000,14 @@ let OURS: Row[] = [
         listing = await ctx.dir.listing(ctx.person)
       }
       tracking(ctx, listing)
+      // A space's slug given as the app, where no app of theirs answers to
+      // it, is the space they meant: listing it is what they asked for.
+      if (
+        named != null && namedSpace == null &&
+        listing.seats.some((s) => s.space.slug == named) &&
+        !listing.apps.some((a) => a.slug == named) &&
+        !fileAppMatches(listing.apps, named).length
+      ) [namedSpace, named] = [named, null]
       let seats = namedSpace != null
         ? await seatIn(ctx, namedSpace, listing.seats)
         : named != null

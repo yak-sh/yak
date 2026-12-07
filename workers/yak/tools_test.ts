@@ -861,6 +861,9 @@ test('one read of the bindings still lands each on its own app', async () => {
   assertEquals(one.text.includes('/garden/'), false)
   let qualified = await call(ctx, 'app_list', { app: 'ada/recipes' })
   assertEquals(apps(qualified).map((a) => a.slug), ['recipes'])
+  // A space's slug given as the app lists that space.
+  let whole = await call(ctx, 'app_list', { app: 'ada' })
+  assertEquals(apps(whole).map((a) => a.slug).sort(), ['garden', 'recipes'])
   await assertRejects(
     () => call(ctx, 'app_list', { space: 'elsewhere', app: 'ada/recipes' }),
     Error,
