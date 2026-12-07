@@ -5,14 +5,14 @@
 //
 // The store makes the filter (@yaks/reach/filter) over every eid on its spine,
 // keeps its bytes in the bucket under their own digest, and tells the
-// directory that key (graph.ts `/eids`), where the reach reads it beside the
-// app (directory.ts `reachable`). The spine counts each eid it gains
+// directory that key (graph.ts `/eids`). The spine counts each eid it gains
 // (@yaks/sqlite `added`), and the filter is made at a count. A store that
 // gained an eid since tells the directory it has no filter before it answers
 // the write that made it, and so the reach asks it; it makes the filter again
-// a little later, off any answer's path. A reach trusts a filter only as long
-// as the directory's word on it is recent (`FRESH`): staleness costs a read,
-// never an entity.
+// a little later, off any answer's path. A read across a reach asks the
+// directory which filters the stores name as it begins (`namedFilters`), so the only
+// thing that makes a filter untrusted is its store's own word: staleness costs
+// a read, never an entity.
 import { eidFilter, mayHold } from '@yaks/reach/filter'
 import { sha256 } from '@yaks/graph'
 import type { Bucket } from '@yaks/blob'
@@ -112,8 +112,24 @@ export let tell = async (
     KERNEL,
   )
 
-/** How long the directory's word on a store's filter is trusted. */
-export let FRESH = 10_000
+/** The filter each of these apps' stores names now, by app: what the
+ * directory holds as this is asked, so a read across a reach trusts what
+ * the stores say as it begins, however long ago the reach itself was read.
+ * An app whose store names none is absent. */
+export let namedFilters = (ns: Namespace, apps: string[]) =>
+  apps.length
+    ? storeOf(ns, PLATFORM_STORE).consume(
+      `/eids?apps=${apps.join(',')}`,
+      async (res) => {
+        if (!res.ok) throw await answered(res)
+        return new Map(
+          Object.entries(await res.json() as Record<string, string>),
+        )
+      },
+      {},
+      KERNEL,
+    )
+    : Promise.resolve(new Map<string, string>())
 
 // The filters this isolate has read, by digest: their bytes never change.
 // Bytes, never the reading's promise, which settles only in the request that
@@ -121,16 +137,14 @@ export let FRESH = 10_000
 let read = new Map<string, Uint8Array>()
 let READ = 1024
 
-/** Whether the store an app's row names may hold an eid, where its filter
- * is said and was said within `FRESH` of `now`; undefined where the reach
- * must ask it. */
+/** Whether a store whose filter is `filter` may hold an eid; undefined
+ * where it names none, or its bytes cannot be read, and the reach must ask
+ * it. */
 export let holding = async (
   bucket: Pick<Bucket, 'get'> | undefined,
-  filter: string | null | undefined,
-  said: number | undefined,
-  now = Date.now(),
+  filter: string | undefined,
 ): Promise<((eid: string) => boolean) | undefined> => {
-  if (!bucket || !filter || said == null || now - said > FRESH) return
+  if (!bucket || !filter) return
   let f = read.get(filter)
   if (!f) {
     let got = await bucket.get(filterKey(filter))

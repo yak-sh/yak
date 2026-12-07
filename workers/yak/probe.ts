@@ -210,6 +210,8 @@ export type Kernel = Door & {
   owner: Person
   account: (email?: string) => Promise<Omit<Person, 'code'>>
   dir: Directory
+  // The Worker's bindings, for a test that reads as the kernel's own code does.
+  env: Env
   // The routes this isolate remembers (@yaks/platform/route-memory), which a
   // directory write made in another isolate never reaches.
   routes: ReturnType<typeof routesOf<Route>>
@@ -434,6 +436,7 @@ let boot = async (
       owner,
       account: account(p.env, door.host),
       dir: directoryOf(p.env.STORE, p.env),
+      env: p.env,
       routes: routesOf<Route>(p.env.STORE),
       mailDomains: domains,
       views,

@@ -1,7 +1,7 @@
 import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { eidFilter, mayHold } from '@yaks/reach/filter'
-import { FRESH, holding, keeper, type Kept } from './eid-filter.ts'
+import { holding, keeper, type Kept } from './eid-filter.ts'
 
 // A store whose spine is `eids`, telling a directory that keeps `told`.
 let store = () => {
@@ -51,9 +51,8 @@ test('a store tells a filter only while it holds every eid it has', async () => 
   assertEquals([s.holds('c'), s.holds('d')], [true, true])
 })
 
-// A reach trusts what the directory said of a filter only while that is
-// recent, and asks where it cannot read the bytes.
-test('a filter is trusted only while the directory said it recently', async () => {
+// A reach asks a store whose filter it cannot read, or that names none.
+test('a filter the reach cannot read is no filter', async () => {
   let key = 'f'.repeat(64), bytes = eidFilter(['a'])
   let bucket = {
     get: (k: string) =>
@@ -63,12 +62,8 @@ test('a filter is trusted only while the directory said it recently', async () =
           : null,
       ),
   } as Parameters<typeof holding>[0]
-  let at = 1_000_000
-  let held = async (filter: string | null, said?: number) =>
-    (await holding(bucket, filter, said, at))?.('a')
-  assertEquals(await held(key, at), true)
-  assertEquals(await held(key, at - FRESH - 1), undefined)
-  assertEquals(await held(key), undefined)
-  assertEquals(await held(null, at), undefined)
-  assertEquals(await held('0'.repeat(64), at), undefined)
+  let held = async (filter?: string) => (await holding(bucket, filter))?.('a')
+  assertEquals(await held(key), true)
+  assertEquals(await held(), undefined)
+  assertEquals(await held('0'.repeat(64)), undefined)
 })

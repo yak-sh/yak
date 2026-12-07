@@ -1,10 +1,13 @@
 // A read by eid across a person's apps, through the whole kernel: each app's
 // store tells the directory which eids it may hold (eid-filter.ts), so an id
 // that names nothing asks no store, and one a page has just made in a store
-// is still found there.
+// is still found there, by a reach read before it was made.
 import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { client, kernel, seed } from './probe.ts'
+import { inReach } from './declared.ts'
+import { composed } from './reach.ts'
+import type { Ctx } from './tool.ts'
 
 test('a read by eid asks only the stores that may hold it', async () => {
   let k = await kernel()
@@ -22,24 +25,23 @@ test('a read by eid asks only the stores that may hold it', async () => {
           params: { name: 'graph_show', arguments: { ids: [id] } },
         }),
       })
-      let { result } = await r.json()
-      return {
-        eids: (result.structuredContent?.result ?? []).map((
-          b: { entity: { eid: string } },
-        ) => b.entity.eid),
-        stores: r.headers.get('server-timing')!.includes('store_wait'),
-      }
+      await r.body?.cancel()
+      return r.headers.get('server-timing')!.includes('store_wait')
     }
     // Once each store has told its filter, an id nobody holds asks none.
-    await until(async () => !(await show(crypto.randomUUID())).stores, {
+    await until(async () => !(await show(crypto.randomUUID())), {
       label: 'a miss that asks no store',
     })
-    // A page's write lands in one store past the reach, which takes its
-    // filter back before it answers: the read asks that store again.
+    // A reach read once and held, as an Operator's turn holds one, while a
+    // page's write lands in one store past it: that store takes its filter
+    // back before it answers, and the held reach asks it again.
+    let ctx = { env: k.env, dir: k.dir, person: them.person } as Ctx
+    let reach = await inReach(ctx)
     let eid = crypto.randomUUID()
     let page = client(k, `${slug}.yaks.app`, 'b', them.cookie)
     await page.applied([{ entity: { eid }, doc: { title: 'Fresh' } }])
-    assertEquals(await show(eid), { eids: [eid], stores: true })
+    let [found] = await composed(k.env, reach, [eid])
+    assertEquals(found?.entity.eid, eid)
   } finally {
     await k.stop()
   }

@@ -7347,7 +7347,26 @@ export class Store extends Durable {
     // the key of its filter's bytes, or null when it holds an eid the filter
     // lacks. The store waits for this before it answers the write that moved
     // it, so a read across the reach never trusts a filter missing an eid
-    // that write made.
+    // that write made. A read across a reach asks it as the read begins
+    // (`GET`, the keys of the apps named), so what it trusts is what the
+    // stores say now, however long ago the reach was read.
+    if (
+      path == '/eids' && request.method == 'GET' && kernel &&
+      this.#get('name') == PLATFORM_STORE
+    ) {
+      let apps = (new URL(request.url).searchParams.get('apps') ?? '')
+        .split(',')
+        .filter((eid) => /^[a-zA-Z0-9_-]+$/.test(eid))
+      let rows = apps.length
+        ? await this.#graph.read(line`.entity.eid=${apps} ?eids`)
+        : []
+      return Response.json(
+        Object.fromEntries(rows.flatMap((r) => {
+          let filter = (r.eids as { filter?: string } | undefined)?.filter
+          return filter ? [[r.entity.eid, filter]] : []
+        })),
+      )
+    }
     if (path == '/eids') {
       if (
         !kernel || request.method != 'POST' ||

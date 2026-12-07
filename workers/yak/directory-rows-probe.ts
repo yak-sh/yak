@@ -166,6 +166,14 @@ export let rows = (
         }
         return Response.json({ at: useUntil() })
       }
+      if (url.pathname == '/eids' && req.method == 'GET') {
+        let apps = (url.searchParams.get('apps') ?? '').split(',')
+        let rows = await g.read(line`.entity.eid=${apps} ?eids`)
+        return Response.json(Object.fromEntries(rows.flatMap((r) => {
+          let filter = (r.eids as { filter?: string } | undefined)?.filter
+          return filter ? [[r.entity.eid, filter]] : []
+        })))
+      }
       if (url.pathname == '/eids') {
         assertEquals(req.method, 'POST')
         assertEquals(req.headers.get('x-yak-kernel'), '1')

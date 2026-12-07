@@ -60,7 +60,7 @@ import { answered } from './meta.ts'
 import { sandboxed } from '@yaks/platform/installs'
 import { overBudget } from '@yaks/platform/directory-pages'
 import { trashSearch } from './trash-wire.ts'
-import { holding } from './eid-filter.ts'
+import { holding, namedFilters } from './eid-filter.ts'
 
 export type { Ask }
 
@@ -97,10 +97,6 @@ export type Reach = {
   /** How the store is reached, where it is not through its Durable Object's
    * stub: a store composing its own reach answers its own part itself. */
   door?: Door
-  /** When the directory said `app` as this holds it: which eids its store
-   * may hold is trusted only while that is recent (eid-filter.ts `FRESH`).
-   * Unsaid, the store is asked every read by eid. */
-  at?: number
 }
 
 export let at = (r: { space: Space; app: App }) =>
@@ -229,10 +225,16 @@ let rejectedBy = async (response: Response, address: string, write = false) => {
   return error
 }
 
+// Whether a store's filter (eid-filter.ts) says what this reach reads of it:
+// one read on a branch, through a mount or through its own door reads other
+// rows than the store's main ones.
+let filtered = (r: Reach) => !r.door && r.app.branch == null && !r.app.mount
+
 let memberOf = (
   env: Env,
   r: Reach,
   headers: Record<string, string> = {},
+  filters?: () => Promise<Map<string, string>>,
 ): Member => ({
   at: at(r),
   name: r.app.slug,
@@ -240,10 +242,10 @@ let memberOf = (
   sandboxed: sandboxed(r.app),
   asker: JSON.stringify([r.who.person, r.who.role, r.who.guest ?? false]),
   vocab: () => vocabAt(env, r.space, r.app, r.headers),
-  holds: () =>
-    r.door || r.app.branch != null || r.app.mount
-      ? Promise.resolve(undefined)
-      : holding(env.BLOBS, r.app.eids, r.at, env.CLOCK?.now()),
+  holds: async () =>
+    filters && filtered(r)
+      ? holding(env.BLOBS, (await filters()).get(r.app.eid))
+      : undefined,
   read: async (line, { said, live = false } = {}) => {
     let asked = bareLine(line)
     let door = doorAt(env, r)
@@ -590,7 +592,15 @@ let membersOf = (
   headers?: Record<string, string>,
 ) => {
   let order = ranked(reach, (r) => r.app)
-  let members = order.map((r) => memberOf(env, r, headers))
+  // Which filter each store names, asked of the directory once, and only by
+  // a read that goes to stores it has not found the eid in before.
+  let asked: Promise<Map<string, string>> | undefined
+  let filters = () =>
+    asked ??= env.STORE
+      ? namedFilters(env.STORE, order.filter(filtered).map((r) => r.app.eid))
+        .catch(() => new Map())
+      : Promise.resolve(new Map())
+  let members = order.map((r) => memberOf(env, r, headers, filters))
   let i = named ? order.indexOf(named) : -1
   let one = named && (i >= 0 ? members[i] : memberOf(env, named, headers))
   return { members, named: one, order }
