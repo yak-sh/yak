@@ -98,7 +98,8 @@ let talks = (view: string): view is Talk => TALK.includes(view)
 /** A settings page: every page of a person's spaces but their Operator's
  * and an app's versions'. */
 export type Setting = Exclude<ManageView, Talk | 'versions'>
-let SPACE_VIEWS: Exclude<SpaceView, 'versions'>[] = [
+/** Every page of a space but an app's versions'. */
+export let SPACE_VIEWS: Exclude<SpaceView, 'versions'>[] = [
   'apps',
   'new',
   'operator',
@@ -115,7 +116,8 @@ let SPACE_VIEWS: Exclude<SpaceView, 'versions'>[] = [
   'settings',
   'trash',
 ]
-let ACCOUNT_VIEWS: AccountView[] = [
+/** Every page of the person's own. */
+export let ACCOUNT_VIEWS: AccountView[] = [
   'profile',
   'friends',
   'invite',

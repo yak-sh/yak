@@ -3,7 +3,8 @@
 // off a sign-in, allowing an agent in and closing a space. Apart from pages.ts,
 // so a page that only serves a space never compiles the sign-in's phone
 // numbers or the connector's words (T-148886).
-import { Button, Card, Field, Form, Rows } from '@yaks/ui/parts'
+import { Button, Card, Field, Form, Loading, Rows } from '@yaks/ui/parts'
+import { SENT } from '@yaks/ux/sending'
 import { createElement as h, Fragment } from 'react'
 import type { Face, Shown } from '@yaks/platform/connections-page'
 import { tile } from './render/mod.ts'
@@ -143,6 +144,7 @@ export let askEmail = (at: {
       dates: false,
     },
     copy?.picture,
+    codeFrame,
     h(
       Form,
       { method: 'post', action: '/login' },
@@ -256,6 +258,16 @@ export let askEmail = (at: {
       : home(env),
   )
 }
+
+// What a press of "Send me a code" draws at once (@yaks/ux/sending `SENT`):
+// the card asking for the code is a trip to the server and back, longer than
+// a press may wait to show anything.
+let codeFrame = h(
+  'template',
+  { [SENT]: '/login' },
+  h('h1', null, 'Sending your code'),
+  h(Loading, { state: 'sign-in code' }, 'Sending your code…'),
+)
 
 // What an invite link's card says (`askEmail`'s `by`): who invited them, and
 // that the space is theirs, free, with its building credit.

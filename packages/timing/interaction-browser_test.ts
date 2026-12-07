@@ -290,3 +290,24 @@ test('a press leaving this tab or site is never timed, even after a change', () 
   page.leave()
   equal(page.seen(), [])
 })
+
+test('a press to another page that draws its frame at once finishes there, and the next document finishes nothing', () => {
+  let storage = new Map<string, string>()
+  let card = browser('/i/a', 1_000, storage)
+  card.install()
+  card.at(10)
+  card.click('/login').preventDefault()
+  card.change()
+  card.frame(26)
+  card.leave()
+  equal(card.seen().map((p) => [p.page, p.ms]), [['i/a', 16]])
+  let code = browser('/login', 1_030, storage)
+  code.observe({
+    entryType: 'paint',
+    name: 'first-contentful-paint',
+    startTime: 500,
+  })
+  code.install()
+  code.leave()
+  equal(code.seen(), [])
+})

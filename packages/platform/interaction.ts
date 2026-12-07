@@ -1,6 +1,13 @@
 // Only these code coordinates cross the wire. Never read labels, typed text,
 // ids, space names, app names, search terms or an arbitrary element selector.
-import { managed, spaced } from './routes.ts'
+import {
+  ACCOUNT_VIEWS,
+  managed,
+  SPACE_VIEWS,
+  spaced,
+  type SpaceView,
+} from './routes.ts'
+import { INVITED } from './names.ts'
 import { SECTIONS } from './home/parts.ts'
 import { SLOW } from '@yaks/timing/interaction'
 
@@ -32,30 +39,16 @@ let MARKETING = [
   'support',
   'approve',
 ]
-let SPACE = [
-  'apps',
-  'new',
-  'operator',
-  'updates',
-  'matches',
-  'people',
-  'connections',
-  'visits',
-  'selling',
-  'billing',
-  'domains',
-  'settings',
-  'trash',
-]
-let ACCOUNT = ['profile', 'friends', 'invite', 'agents', 'shared', 'space']
+let SPACE: SpaceView[] = [...SPACE_VIEWS, 'versions']
 let APP = ['app', 'app-data', 'app-inspect']
 
 let PAGES = new Set([
   ...MARKETING,
   ...SPACE,
-  ...ACCOUNT.map((p) => `account-${p}`),
+  ...ACCOUNT_VIEWS.map((p) => `account-${p}`),
   ...APP,
   'manage',
+  'invited',
   'other',
 ])
 export let interactionPage = (page: string): boolean => PAGES.has(page)
@@ -66,6 +59,7 @@ export let pageKind = (path: string, app = false): string => {
   if (path.endsWith('/_web')) return 'app-inspect'
   if (path == '/') return 'home'
   if (path == '/operator') return 'operator-tour'
+  if (path.startsWith(INVITED)) return 'invited'
   let [root] = path.split('/').filter(Boolean)
   if (root == 'apps') return 'published-app'
   if (root == 'spaces') return 'publisher'

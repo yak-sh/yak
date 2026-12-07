@@ -1,7 +1,12 @@
 import { equal, test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { reloaded } from './interaction-browser.ts'
-import { interactionTarget, targetKind } from './interaction.ts'
+import {
+  interactionPage,
+  interactionTarget,
+  pageKind,
+  targetKind,
+} from './interaction.ts'
 
 // A tab: its session storage, how its document came to be, and its first
 // paint, `ms` after the reload began.
@@ -81,4 +86,22 @@ test('homepage timings name the link, example jump or section that was tapped', 
     equal(interactionTarget(target), true)
   }
   equal(interactionTarget('section-private-fragment'), false)
+})
+
+test('every page an address names is one a timing may be reported from', () => {
+  let paths = [
+    '/',
+    '/pricing',
+    '/i/73w39',
+    '/ada',
+    '/ada/tasks',
+    '/ada/apps',
+    '/ada/recipes/versions',
+    '/manage/profile',
+    '/manage/ada/settings',
+    '/somewhere/else/entirely',
+  ]
+  let kinds = paths.map((path) => pageKind(path))
+  equal(kinds.filter((kind) => !interactionPage(kind)), [])
+  equal(kinds.slice(2, 4), ['invited', 'dashboard'])
 })
