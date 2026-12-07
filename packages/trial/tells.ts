@@ -241,8 +241,8 @@ let styled = (
       ) add('bar', d)
     }
 
-    // A status dot: a small round element that pulses forever (unless it
-    // only spins) or wears a ring or glow, a shadow with no offset.
+    // A status dot: a small round element that pulses forever, unless it
+    // only spins. A still dot (who is here, a colour) is state, not the tic.
     let round = /50%|100%|\b9{2,}\d*px/.test(
       last(/^border-radius$/)?.value ?? '',
     )
@@ -255,13 +255,8 @@ let styled = (
       /^animation(-iteration-count)?$/.test(d.prop) &&
       /\binfinite\b/.test(d.value)
     )
-    let ring = last(/^box-shadow$/)
     if (round && dot && pulse && !name.some((n) => spins.has(n))) {
       add('dot', pulse)
-    } else if (
-      round && dot && /(^|,)\s*0(px)?\s+0(px)?\s/.test(ring?.value ?? '')
-    ) {
-      add('dot', ring!)
     }
 
     // Gradient text (gstack rules/color.ts gradientTextRules).

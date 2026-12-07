@@ -316,16 +316,16 @@ zero model tokens:
   postcss, its HTML through linkedom, and the strings in its code: `eyebrow`
   (spaced capitals in small type, or a short label set over a heading), `bar` (a
   colored border down one side, or an inset shadow drawn as one; a blockquote's
-  rule is not one), `dot` (a round element 16px or smaller that pulses forever
-  or wears a ring or glow; a spinner is not one), `gradient` (gradient text),
-  `glass` (a blur behind a translucent fill, a dialog's `::backdrop` aside),
-  `emoji` (an emoji standing for an icon), `filler` (a stock hero line: "Whether
-  you're", "Welcome to", "all in one place"), `placeholder` (John Doe, Acme),
-  `round` (a round-number claim: "99.9% uptime", "10,000+ users") and `lorem`.
-  The rules are gstack's design lint (https://github.com/garrytan/gstack, MIT),
-  ported from hallmark's sloplint (MIT) with ids from impeccable (Apache-2.0).
-  The design guide names the first three as what a yaks app never has; this
-  score shows whether that line still changes what a model builds.
+  rule is not one), `dot` (a round element 16px or smaller that pulses forever;
+  a spinner or a still dot is not one), `gradient` (gradient text), `glass` (a
+  blur behind a translucent fill, a dialog's `::backdrop` aside), `emoji` (an
+  emoji standing for an icon), `filler` (a stock hero line: "Whether you're",
+  "Welcome to", "all in one place"), `placeholder` (John Doe, Acme), `round` (a
+  round-number claim: "99.9% uptime", "10,000+ users") and `lorem`. The rules
+  are gstack's design lint (https://github.com/garrytan/gstack, MIT), ported
+  from hallmark's sloplint (MIT) with ids from impeccable (Apache-2.0). The
+  design guide names the first three as what a yaks app never has; this score
+  shows whether that line still changes what a model builds.
 
 Beside it, a cold reader reads the app's words:
 `cold_read{app, model, odd: [{line, why}]}`. The words are what the app's pages

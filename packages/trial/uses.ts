@@ -36,7 +36,7 @@ export let CHECKS = {
 
 /** The design tics a model leaves when nobody chose, each as a tally says
  * it: spaced capitals over a heading, a colored bar down one side of a
- * callout, a small round dot beside a status, gradient text, a glass panel,
+ * callout, a status dot that pulses, gradient text, a glass panel,
  * emoji for icons, and copy nobody wrote for this app. ./tells.ts finds
  * them. */
 export let TICS = {

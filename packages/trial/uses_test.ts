@@ -71,7 +71,7 @@ test('an app is scored on the AI design tics it shows', async () => {
   let page = `<style>
   .where { font: 600 12px var(--sans); letter-spacing: .14em; text-transform: uppercase }
   .note { background: var(--card); border-left: 4px solid var(--butter) }
-  .live i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 4px green }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: green; animation: beat 2s infinite }
 </style>`
   let tics = async (files: Record<string, string>) =>
     (await score('a', files)).tics
@@ -116,6 +116,13 @@ test('an app is scored on the AI design tics it shows', async () => {
       "a person's colour dot",
       css(
         '.who { width: 10px; height: 10px; border-radius: 50%; background: var(--c) }',
+      ),
+      [],
+    ],
+    [
+      'a presence dot with a glow',
+      css(
+        '.here { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 2px #0f04 }',
       ),
       [],
     ],
