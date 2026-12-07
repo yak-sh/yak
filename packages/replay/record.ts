@@ -25,9 +25,11 @@ import type { Chunk, Click } from './mod.ts'
 /** What the gate hands the recorder. */
 export type Recording = Privacy & { to: string; session: string }
 
-// How often a page view's events are sent, and how soon after it opens.
+// How often a page view's events are sent. The first snapshot is sent as soon
+// as it is taken, so a visit that leaves within seconds, most of a home
+// page's, still leaves its page view: a flush begun as the tab hides may
+// never finish its gzip before the page is gone.
 let EVERY = 10_000
-let FIRST = 2_000
 // The most a post the browser keeps sending after the page is gone may carry.
 let KEPT = 60_000
 
@@ -109,7 +111,7 @@ export let record = (r: Recording): void => {
   }, { capture: true, passive: true })
   addEventListener('scroll', seen, { passive: true })
   let timer = setInterval(() => void flush(), EVERY)
-  setTimeout(() => void flush(), FIRST)
+  void flush()
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState == 'hidden') void flush()
   })
