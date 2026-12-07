@@ -111,9 +111,29 @@ let sent = async (
   return response.json()
 }
 
-// The open occurrences a filter names: whole, a page of 100 at a time, or
-// only the properties `fields` names, a page of 1000, which is every open
-// occurrence of a busy space in one ask.
+// What is read of each occurrence: what tells breaks apart and whose they are
+// (unseen.ts `same`), what a line says of one (`line`), and whether it was
+// told (`offered`). Read whole, 100 a page, a busy space's rider and listing
+// were several sequential asks of rows mostly stack frames and tags nobody
+// reads (T-5305, as app_list's count was in T-5698).
+let LINE = [
+  'during.app',
+  'error.at',
+  'error.hits',
+  'error.version',
+  'error.tags',
+  'error.message',
+  'exception.type',
+  'exception.value',
+  'exception.stack',
+  'content.body',
+  'doc.title',
+  'notified',
+]
+
+// The open occurrences a filter names: the properties a line reads, a page of
+// 1000, which is every open occurrence of a busy space in one ask, or `whole`,
+// a page of 100 at a time.
 let opened = async (
   env: Env,
   space: Space,
@@ -121,12 +141,12 @@ let opened = async (
   filter: Built,
   all: boolean,
   send?: Send,
-  fields?: readonly string[],
+  whole = false,
 ): Promise<Bundle[]> => {
   let rows: Bundle[] = [], after = ''
   let seen = all ? line`` : line`!notified`
-  let size = fields ? 1000 : 100
-  let shape = fields ? line`.fields=${fields}` : line`*`
+  let size = whole ? 100 : 1000
+  let shape = whole ? line`*` : line`.fields=${LINE}`
   for (;;) {
     let past = after ? line` .after=${after}` : line``
     let query = line`.error ${sub(filter)} !archived ${sub(seen)} ${
@@ -149,18 +169,23 @@ let opened = async (
 }
 
 /** Every app's open occurrences in a space, in one read of the space's
- * tracker: what a listing or a reply needs without waking any app's store. */
+ * tracker: what a listing, a count or a reply needs without waking any app's
+ * store. */
 export let errorsIn = (env: Env, space: Space, who: Who, send?: Send) => ({
   read: (all: boolean) => opened(env, space, who, line`.during.app`, all, send),
-  // Every open occurrence, seen or not, with only the properties `fields`
-  // names: what a count needs, without each one's stack frames and tags.
-  only: (fields: readonly string[]) =>
-    opened(env, space, who, line`.during.app`, true, send, fields),
   // The open occurrences whose eid starts with this hex (a handle without its
-  // `#`, or a whole eid), seen or not: the tracker's eid index finds them, so
-  // naming one never reads the rest of the space's errors.
+  // `#`, or a whole eid), seen or not, whole: the tracker's eid index finds
+  // them, so naming one never reads the rest of the space's errors.
   starting: (hex: string) =>
-    opened(env, space, who, line`.during.app .entity.eid~=${hex}`, true, send),
+    opened(
+      env,
+      space,
+      who,
+      line`.during.app .entity.eid~=${hex}`,
+      true,
+      send,
+      true,
+    ),
 })
 
 export let errorsAt = (

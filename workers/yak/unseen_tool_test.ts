@@ -327,6 +327,55 @@ test("app_list's count folds occurrences into breaks in one ask", async () => {
   assertEquals(asked.length, 1)
 })
 
+// A reply in a space whose apps just broke a hundred times reads them in one
+// ask, and asks only what a line says of each (T-5305).
+test("a write's reply reads a space's many fresh breaks in one ask", async () => {
+  let { env, asked, send } = tracker(
+    Array.from(
+      { length: 150 },
+      (_, n) => row(`e${n}`, cook, 'boom', 'page /cookbook/'),
+    ),
+  )
+  let offered = await serve(
+    env,
+    space,
+    ada,
+    undefined,
+    false,
+    undefined,
+    () => Promise.resolve([cook]),
+    send,
+  )
+  assertEquals(offered.length, 150)
+  let reads = asked.filter((a) => a.init.method != 'POST')
+  assertEquals(reads.length, 1)
+  assertStringIncludes(decodeURIComponent(reads[0].path), '.fields=')
+})
+
+// The fields read still carry the mark a break was told with, so a break is
+// told once.
+test('a break told once reads back told', async () => {
+  await using p = platform('unseen-secret')
+  let { env } = p
+  let { dir, space, app } = await seeded(env)
+  await noted({ request: 'page /cookbook/', message: 'boom', version: 1 }, {
+    env,
+    space,
+    app,
+  })
+  let owner: Who = { person: ADA, role: 'owner' }
+  let fresh = await trackedIn(env, space, owner, false)
+  assertEquals(fresh.get(app.eid)?.length, 1)
+  await call({ env, dir, person: ADA }, 'app_errors', {
+    space: 'ada',
+    app: 'cookbook',
+  })
+  assertEquals((await trackedIn(env, space, owner, false)).size, 0)
+  let open = (await trackedIn(env, space, owner, true)).get(app.eid)!
+  assertEquals(open.map((h) => 'notified' in h), [true])
+  assertEquals((open[0].exception ?? open[0].error)?.message, 'boom')
+})
+
 test('brokenIn says each break plainly and leaves it news', async () => {
   let { env, asked, send } = dashboard
   let said = (await brokenIn(

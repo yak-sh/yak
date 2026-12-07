@@ -781,40 +781,20 @@ export let trackedIn = async (
   return by
 }
 
-// What makes an occurrence one break or another ({@link same}), and whose
-// it is: all a count reads of each.
-let telling = [
-  'during.app',
-  'error.at',
-  'error.version',
-  'error.tags',
-  'error.message',
-  'exception.type',
-  'exception.value',
-  'exception.stack',
-  'content.body',
-  'doc.title',
-]
-
 /** How many breaks each app in a space has open, by app eid: what `app_list`
- * says beside each app. It asks the space's tracker once for what tells
- * breaks apart ({@link breaks}), not every occurrence whole a page at a time,
- * so a space whose apps broke a thousand times answers as fast as one whose
- * broke once. */
+ * says beside each app. It asks the space's tracker once, for what a line
+ * reads of each occurrence (app-errors.ts), so a space whose apps broke a
+ * thousand times answers as fast as one whose broke once. */
 export let countedIn = async (
   env: Env,
   space: Space,
   who: Who,
   send?: Send,
-) => {
-  let by = new Map<string, Hit[]>()
-  if (space.trashed) return new Map<string, number>()
-  for (let row of await errorsIn(env, space, who, send).only(telling)) {
-    let app = String((row.during as { app?: unknown }).app)
-    by.set(app, [...by.get(app) ?? [], trackedHit(row)])
-  }
-  return new Map([...by].map(([app, hits]) => [app, breaks(hits)]))
-}
+) =>
+  new Map(
+    [...await trackedIn(env, space, who, true, send)]
+      .map(([app, hits]) => [app, breaks(hits)]),
+  )
 
 /** Each of these apps' open breaks in plain words, by app eid: what the
  * owner's dashboard shows, with what the space's Operator made of each. It
