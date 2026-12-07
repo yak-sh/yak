@@ -13,10 +13,12 @@ import {
   holding,
   hop,
   recall,
+  routed,
   spansOf,
   type Tally,
   tallying,
   traced,
+  valuesOnly,
   writing,
 } from './hops.ts'
 
@@ -86,6 +88,30 @@ test('a request reads once, until it writes to what it read', async () => {
   // Another request asks for itself, and outside every request it is a read.
   await tallying(new Map(), async () => assertEquals(await read(), 3))
   assertEquals([await read(), await read()], [4, 5])
+})
+
+test('a value-only write invalidates cached reads without invalidating routes', async () => {
+  let store = 'ada/notes'
+  let read = asking()
+  await tallying(new Map(), async () => {
+    assertEquals(await read(), 1)
+    let done = () => {}
+    let write = valuesOnly(
+      store,
+      () => writing(store, () => new Promise<void>((r) => done = r)),
+    )
+    assertEquals(routed(store), 0)
+    assertEquals(await read(), 2)
+    // A routing write alongside the reservation still moves the route.
+    await wrote(store)
+    assertEquals(routed(store), 2)
+    done()
+    await write
+    assertEquals(routed(store), 2)
+    assertEquals(await read(), 3)
+    forget(store)
+    assertEquals(routed(store), 3)
+  })
 })
 
 test('each run of a counted handler reads once, on a count of its own', async () => {

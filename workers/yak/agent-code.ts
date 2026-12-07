@@ -34,7 +34,7 @@ import { opened, operatorIn, operatorOf, ran } from './repl.ts'
 import type { Answer, Called, Timed } from '@yaks/code-mode'
 import { clock } from './timing.ts'
 import { sharing } from './lib/shared.ts'
-import { ambient, wrote } from './lib/hops.ts'
+import { ambient, routed } from './lib/hops.ts'
 import { META_STORE } from './directory.ts'
 import { url } from '@yaks/platform/host'
 import { type Env, hasScriptBrowser } from './env.ts'
@@ -99,8 +99,8 @@ export let coded = <T extends Options>(
     throw refuse('unavailable', 'code mode is unavailable on this kernel')
   }
   // The request the caller read the reach `opts` is built over, and where it
-  // stood then in its directory writes (`current`).
-  let asking = ambient(), read = wrote(META_STORE)
+  // stood then in its directory routes (`current`).
+  let asking = ambient(), read = routed(META_STORE)
   let held: ReturnType<typeof admitting> | undefined
   // A script's runner over `graph`, its tools those `over` lists.
   let admitting = (now: Ctx, over: Options, graph: Graph) => {
@@ -176,12 +176,12 @@ export let coded = <T extends Options>(
         current: async (fileApp) => {
           let drafting = files.draft == 'new' && fileApp &&
             fileApp == files.app
-          // The caller's own reach while the request has written nothing to
-          // the directory since the caller read it: reading it again cost a
-          // script 2 s before its first call (bug bdf40021).
+          // A budget reservation writes to the directory before the first
+          // bridge call, but changes no permissions. Only a write that could
+          // change the reach makes the script read it again (bug bdf40021).
           if (
             !drafting && read != null && ambient() == asking &&
-            wrote(META_STORE) == read
+            routed(META_STORE) == read
           ) {
             return held ??= admitting(ctx, opts, opts.graph)
           }
@@ -197,9 +197,9 @@ export let coded = <T extends Options>(
             : { graph, search: searching(now, reach) }
           return admitting(now, { ...opts, ...current }, graph)
         },
-        // The reach changes only with a directory write (an app made, a
-        // grant, a release): writes to an app's own store leave it standing.
-        standing: (writes) => wrote(META_STORE) ?? `${writes} writes`,
+        // Keep the runner until a write could change routes or permissions
+        // (an app made, a grant, a release).
+        standing: (writes) => routed(META_STORE) ?? `${writes} writes`,
         kept: resultStore(ctx, args, local),
         hears: opts.hears,
         ...repl ? { repl: repl.eid } : {},

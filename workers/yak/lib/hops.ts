@@ -108,13 +108,27 @@ export let hop = (name: string, n = 1, tally = here.getStore()) => {
   if (tally) tally.set(name, (tally.get(name) ?? 0) + n)
 }
 
+// A write may change values without moving the routes through a store. Keep
+// that distinction in the request that sends it, not in a global flag while
+// other calls (possibly writes to the same store) run alongside it.
+let values = new AsyncLocalStorage<string>()
+
+/** A write known by its caller not to change routes or permissions in `store`.
+ * Its values still invalidate ordinary read memos. */
+export let valuesOnly = <T>(store: string, work: () => T): T =>
+  values.run(store, work)
+
 /** A write to a store, counted when it is sent and again when it is answered,
  * so this request can tell a read made before it from one made after — and
  * from one made while it was in flight, which could have seen either
  * ({@link recall}). */
 export let writing = <T>(store: string, send: () => Promise<T>): Promise<T> => {
   let tally = here.getStore()
-  let mark = () => hop(`wrote:${store}`, 1, tally)
+  let routes = values.getStore() != store
+  let mark = () => {
+    hop(`wrote:${store}`, 1, tally)
+    if (routes) hop(`routed:${store}`, 1, tally)
+  }
   mark()
   return send().finally(mark)
 }
@@ -123,7 +137,10 @@ export let writing = <T>(store: string, send: () => Promise<T>): Promise<T> => {
  * reads again, as after its own write. For a request waiting on another's
  * write (versions.ts `waiting`), which its first reading would otherwise
  * answer for as long as it waits. */
-export let forget = (store: string) => hop(`wrote:${store}`)
+export let forget = (store: string) => {
+  hop(`wrote:${store}`)
+  hop(`routed:${store}`)
+}
 
 // How many times this request has marked a write to `store` (`writing`).
 let written = (store: string, tally: Tally) => tally.get(`wrote:${store}`) ?? 0
@@ -135,6 +152,15 @@ let written = (store: string, tally: Tally) => tally.get(`wrote:${store}`) ?? 0
 export let wrote = (store: string): number | undefined => {
   let tally = here.getStore()
   return tally && reads.has(tally) ? written(store, tally) : undefined
+}
+
+/** Where the request stands in writes that could change the store's routes
+ * or permissions. Like {@link wrote}, unavailable outside a live request. */
+export let routed = (store: string): number | undefined => {
+  let tally = here.getStore()
+  return tally && reads.has(tally)
+    ? tally.get(`routed:${store}`) ?? 0
+    : undefined
 }
 
 // Where this request keeps its reading of `store` at `key` since its last

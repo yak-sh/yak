@@ -8,14 +8,14 @@ import { affordable, type Model, ModelError } from '@yaks/model'
 import { mint } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { platform } from './testing.ts'
-import { directoryOf, stamp } from './directory.ts'
+import { directoryOf, META_STORE, stamp } from './directory.ts'
 import { byPerson, monthOf, type WorkSpend } from '@yaks/platform/meter'
 import { line } from '@yaks/query'
 import { meta } from './meta.ts'
 import { plans } from '@yaks/platform/standing'
 import { expired, reserved, settled, TAB, tabbed } from './model-spend.ts'
 import { accounted } from './meter.ts'
-import { type Tally, tallying } from './lib/hops.ts'
+import { routed, type Tally, tallying, wrote } from './lib/hops.ts'
 import {
   browseScript,
   reserveScript,
@@ -69,7 +69,12 @@ let price = { input: 0.15, output: 0.5 }
 
 test('a script reserves, settles once from CPU telemetry, and shares the space budget', async () => {
   let bill = { space: scripts.space, person: mint(), call: mint() }
-  await reserveScript(p.env, bill)
+  await tallying(new Map(), async () => {
+    let reach = routed(META_STORE), data = wrote(META_STORE)
+    await reserveScript(p.env, bill)
+    assertEquals(routed(META_STORE), reach)
+    assertEquals(wrote(META_STORE), data! + 2)
+  })
   assertAlmostEquals(await scripts.used(), 0.0026003, 1e-10)
   await settleScript(p.env, bill.call, [{ cpuTime: 500 }])
   await settleScript(p.env, bill.call, [{ cpuTime: 500 }])

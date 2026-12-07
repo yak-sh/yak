@@ -13,6 +13,7 @@ import { BudgetError } from '@yaks/platform/operator-wait'
 import { tooManyCalls, unaffordable } from '@yaks/platform/standing'
 import {
   directoryOf,
+  META_STORE,
   type Row,
   type Space,
   spaceOf,
@@ -20,6 +21,7 @@ import {
 } from './directory.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import { meta } from './meta.ts'
+import { valuesOnly } from './lib/hops.ts'
 
 type Env = { STORE: Namespace }
 export type Kind = 'models' | 'realtime' | 'texts'
@@ -285,7 +287,7 @@ export let reserved = async <T extends { dollars: number }>(
       throw new BudgetError(no)
     }
     try {
-      await stamp(env, {
+      let reservation = {
         entities: [
           {
             entity: { eid },
@@ -322,7 +324,10 @@ export let reserved = async <T extends { dollars: number }>(
             },
           },
         ],
-      })
+      }
+      // Holding budget changes the reservation and the meter, not who can
+      // reach an app. Keep the script's reach, but not its cached balances.
+      await valuesOnly(META_STORE, () => stamp(env, reservation))
       let released: Promise<boolean> | undefined
       return {
         value: value!,

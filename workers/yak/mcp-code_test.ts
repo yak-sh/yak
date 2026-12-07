@@ -2,12 +2,14 @@ import { equal, test } from '@yaks/testing'
 import { argsOf, mint, type Tool } from '@yaks/graph'
 import { listing } from '@yaks/mcp'
 import { platform } from './directory-probe.ts'
-import { directoryOf } from './directory.ts'
+import { directoryOf, stamp } from './directory.ts'
 import { operatorContext } from './operator.ts'
 import { operatorMemory } from './operator-testing.ts'
-import { compiler } from './testing.ts'
+import { compiler, platform as runtimePlatform } from './testing.ts'
 import { evaluate } from '../../packages/code-mode/testing.ts'
 import { coded } from './agent-code.ts'
+import { reserveScript } from './script-spend.ts'
+import { tallying } from './lib/hops.ts'
 
 test('remote MCP tools run in code mode while the connector keeps its published roster', async () => {
   let { env } = platform('mcp-code', {
@@ -116,4 +118,78 @@ test('a tool a host keeps out of scripts is listed for a direct call and found b
     true,
   )
   equal(ran, 0)
+})
+
+test('a billed script reads its reach again only after a routing write', async () => {
+  let { env } = runtimePlatform('mcp-code-billed')
+  env.LOADER = {} as NonNullable<typeof env.LOADER>
+  env.ESBUILD = compiler()
+  env.CODE_MODE = async (modules, bridge, signal, { bill } = {}) => {
+    if (!bill) throw new Error('Expected a billed script')
+    let release = await reserveScript(env, bill)
+    try {
+      return await evaluate(modules, bridge, signal)
+    } finally {
+      await release()
+    }
+  }
+  let person = mint(), dir = directoryOf(env.STORE)
+  let space = await dir.mint(person, 'books', 'Books', {
+    'x-yak-person': person,
+    'x-yak-role': 'owner',
+  })
+  let ctx = await operatorContext(
+    env,
+    { person },
+    (await dir.at(space))!,
+    () => dir,
+  )
+  let reopen = ctx.reopen!, refreshes = 0
+  ctx.reopen = (fresh) => {
+    if (fresh) refreshes++
+    return reopen(fresh)
+  }
+  let store = operatorMemory(), seen: number[] = []
+  let read: Tool = {
+    name: 'check_reach',
+    description: 'Check the reach refreshes',
+    inputSchema: { type: 'object' },
+    readOnly: true,
+    run: () => (seen.push(refreshes), []),
+  }
+  let write: Tool = {
+    ...read,
+    name: 'rename_space',
+    description: 'Rename the space',
+    readOnly: false,
+    run: async () => {
+      await stamp(env, {
+        entities: [{ entity: { eid: space }, space: { slug: 'new-books' } }],
+      })
+      return []
+    },
+  }
+  await tallying(new Map(), async () => {
+    let graph = store.g
+    let tools = coded({ graph, core: false, tools: [read, write] }, ctx)
+    let [said] = await tools.registry.get('code_mode')!.run({
+      entity: { eid: mint() },
+      call: {
+        args: {
+          script: `
+        await tools.yaks.check_reach({})
+        await tools.yaks.rename_space({})
+        await tools.yaks.check_reach({})
+        return true
+      `,
+        },
+      },
+    }, graph)
+    equal(
+      (said.output as { value: { error?: string; value: unknown } }).value
+        .value,
+      true,
+    )
+    equal(seen, [0, 1])
+  })
 })
