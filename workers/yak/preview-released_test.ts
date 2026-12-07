@@ -116,23 +116,32 @@ let rendering = answer(browsing, {
     system.after(ms <= PREVIEW_WAIT.maximum ? 0 : ms, callback),
 })
 let coldly: unknown[] = []
+let delayRead: PromiseWithResolvers<void> | undefined
 // While set, the browser answers only once the cold reader has been asked,
 // or a second has passed, and says which.
 let asked: PromiseWithResolvers<void> | undefined
 let askedFirst: boolean[] = []
 k = await fresh({}, (env) => {
   env.AI = {
-    run: (_model: string, input: unknown) => {
-      coldly.push(input)
-      asked?.resolve()
-      return Promise.resolve({
+    run: async (_model: string, input: unknown) => {
+      // The kernel also uses this binding for embeddings. Only a copy
+      // request should release the browser or be held by the test.
+      if (
+        (input as { response_format?: { type: string } })
+          ?.response_format?.type == 'json_object'
+      ) {
+        coldly.push(input)
+        asked?.resolve()
+        await delayRead?.promise
+      }
+      return {
         response: JSON.stringify({
           odd: [
             { line: 'Refresh', why: 'nobody asked' },
             { line: 'We never sell your data.', why: 'not on the page' },
           ],
         }),
-      })
+      }
     },
   } as unknown as typeof env.AI
   env.BROWSER = {
@@ -220,8 +229,10 @@ test('a cold reader names the lines of the page a visitor would find odd', async
     released: true,
     for: 'my book club',
   })
-  let read = JSON.stringify(coldly.at(-1))
-  assertStringIncludes(read, 'The page is for: my book club')
+  let read =
+    coldly.map((input) => JSON.stringify(input)).find((input) =>
+      input.includes('The page is for: my book club')
+    ) ?? ''
   assertStringIncludes(read, 'The open release')
   assertStringIncludes(
     String(said.text),
@@ -500,4 +511,30 @@ test('a cold read starts beside the browser, and the same words are read once', 
   } finally {
     asked = undefined
   }
+})
+
+test('a slow copy review does not hold the preview and its findings are kept', async () => {
+  let args = { space, app: 'open', released: true, for: 'my chess club' }
+  let read = delayRead = Promise.withResolvers()
+  asked = Promise.withResolvers()
+  let count = coldly.length
+  try {
+    let preview = await agent.answer('app_preview', args)
+    equal(askedFirst.at(-1), true)
+    equal(preview.value?.coldReadPending, true)
+    equal(preview.value?.odd, undefined)
+    assertStringIncludes(
+      String(preview.text),
+      'The copy review is still running.',
+    )
+    assertStringIncludes(String(preview.text), 'The open release')
+  } finally {
+    asked = delayRead = undefined
+    read.resolve()
+    await k.settled()
+  }
+  let again = await agent.answer('app_preview', args)
+  equal(coldly.length, count + 1)
+  equal(again.value?.coldReadPending, undefined)
+  assertStringIncludes(String(again.text), '- "Refresh" (nobody asked)')
 })

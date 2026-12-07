@@ -45,7 +45,7 @@ import {
 } from './directory.ts'
 import * as directoryPart from './directory.ts'
 import { copyOf } from './directory-copy.ts'
-import { background, caught, defect } from './defects.ts'
+import { background, caught, defect, within as observing } from './defects.ts'
 import {
   bearing,
   carried,
@@ -91,7 +91,7 @@ import { onHold } from './model-spend.ts'
 import { coldReadFiles } from './copy-files.ts'
 import { type Odd, oddLines, onPage } from '@yaks/copy'
 import { ModelError } from '@yaks/model'
-import { firstFound, system } from '@yaks/fp'
+import { firstFound, system, within as waitWithin } from '@yaks/fp'
 import { BucketUnavailable } from '@yaks/blob'
 import { Unavailable } from '@yaks/cloudflare/api'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
@@ -1328,12 +1328,23 @@ let rendering = async (
   }).finally(() => settling?.('browser_settle'))
   let { image, text, shots: _, ...diagnostics } = rendered
   let scroll = diagnostics.scroll
-  let read = text.trim() ? await reading : undefined
+  let read = text.trim() && reading
+    ? await previewStage(
+      ctx,
+      'preview_copy_grace',
+      () => waitWithin(reading, COLD_READ_GRACE, ctx.env.CLOCK),
+    )
+    : undefined
   let odd = read && onPage(read, text)
+  let readPending = read === null
   return {
     png: image,
     cost: browserDollars(rendered.duration),
-    diagnostics: odd ? { ...diagnostics, odd } : diagnostics,
+    diagnostics: {
+      ...diagnostics,
+      ...odd ? { odd } : {},
+      ...readPending ? { coldReadPending: true } : {},
+    },
     images: visit.screenshot === false || !image
       ? []
       : [{ data: image, mime_type: 'image/png' }],
@@ -1354,9 +1365,19 @@ let rendering = async (
         scroll
           ? `Scroll: ${scroll.blocking} ms blocking across ${scroll.tasks} long tasks.\n`
           : ''
-      }${report(rendered.accessibility)}${odd ? `\n${oddSaid(odd)}` : ''}`,
+      }${report(rendered.accessibility)}${
+        odd
+          ? `\n${oddSaid(odd)}`
+          : readPending
+          ? '\nThe copy review is still running. Preview again later to see its findings.'
+          : ''
+      }`,
   }
 }
+
+// Give an almost-complete copy review a short chance to join the reply,
+// without putting a slow model on the critical path after the browser.
+let COLD_READ_GRACE = 250
 
 // The cold read of an app's words (@yaks/copy `coldReader`): what a model
 // shown only the words its files put on its pages, and who it is for in the
@@ -1374,18 +1395,23 @@ let coldReading = (
   audience?: string,
 ): Promise<Odd[] | undefined> | undefined => {
   if (/(^|\/)style-guide\//.test(path.split(/[?#]/)[0])) return
-  let reading = previewStage(ctx, 'preview_cold_read', async () => {
-    let { files } = await drafting(
-      r2RawObjects(ctx.env.BLOBS),
-      ctx.dir,
-      app,
-      of,
-    )
-    return await coldReadFiles(ctx.env, space, files, audience)
-  }).catch((error) => {
-    caught(error, { app: `${space.slug}/${app.slug}` })
-    return undefined
-  })
+  let reading = apart(() =>
+    observing(ctx.env, { request: 'preview copy review' }, async () => {
+      try {
+        let { files } = await drafting(
+          r2RawObjects(ctx.env.BLOBS),
+          ctx.dir,
+          app,
+          of,
+        )
+        return await coldReadFiles(ctx.env, space, files, audience)
+      } catch (error) {
+        caught(error, { space: space.slug, app: app.slug })
+        return undefined
+      }
+    })
+  )
+  background(reading.then(() => {}, () => {}))
   return reading
 }
 

@@ -233,14 +233,23 @@ export let keptBatch = async (
  * Null for a module nobody kept there. */
 export let appModules = (
   store: Pick<Kept, 'read'>,
-): (module: AppModule) => Promise<string | null> =>
-async ({ name, batch }) => {
-  if (!batch) {
-    let bytes = await store.read(aloneKey(name))
-    return bytes && decode(bytes)
+): (module: AppModule) => Promise<string | null> => {
+  // Share pending reads within this reader only. Independent requests can
+  // share the completed batch (batchAt), never another request's promise.
+  let pending = new Map<string, Promise<Codes | null>>()
+  return async ({ name, batch }) => {
+    if (!batch) {
+      let bytes = await store.read(aloneKey(name))
+      return bytes && decode(bytes)
+    }
+    let reading = pending.get(batch)
+    if (!reading) {
+      reading = batchAt(store, batch).finally(() => pending.delete(batch))
+      pending.set(batch, reading)
+    }
+    let codes = await reading
+    return codes && Object.hasOwn(codes, name) ? codes[name] : null
   }
-  let codes = await batchAt(store, batch)
-  return codes && Object.hasOwn(codes, name) ? codes[name] : null
 }
 
 // The batches this isolate has read, newest last, up to `HELD` bytes of

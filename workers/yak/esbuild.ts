@@ -43,8 +43,8 @@ import {
   hashedModules as hashed,
   type Modules,
   packageEntries as packaged,
-  packFor,
   type Packing,
+  packingFor,
   type Pinned,
   scriptsIn,
   serverModules as uploaded,
@@ -491,17 +491,23 @@ class Unready extends Error {
 /** The pack of a page's modules, made now unless one is kept: what a page
  * another Worker answers asks for (facets/kernel-worker.ts `Site.pack`).
  * Null while the compiler cannot pack yet, and the page asks again. */
-export let packed = async (
+export let packed = (
   env: Env,
   roots: string[],
   assets: Assets,
-): Promise<Packing | null> => {
+): Promise<Packing | null> => packer(env, assets)(roots)
+
+// A page pack is read or compiled by its roots. When preparing several
+// pages, the compiler jobs share one read of the release's modules.
+let packer = (env: Env, assets: Assets) => {
   let modules = compiling(env)
-  return await keptPack(modules, await packKey(roots, assets)) ??
-    await packFor(modules, roots, assets).catch((e) => {
-      if (e instanceof Unready) return null
-      throw e
-    })
+  let pack = packingFor(modules, assets)
+  return async (roots: string[]): Promise<Packing | null> =>
+    await keptPack(modules, await packKey(roots, assets)) ??
+      await pack(roots).catch((e) => {
+        if (e instanceof Unready) return null
+        throw e
+      })
 }
 
 /** The packs of a built state's pages, made now unless kept: a draft's
@@ -533,11 +539,10 @@ export let pagesPacked = async (
       },
     ),
   )
+  let pack = packer(env, assets)
   await Promise.all(
     [...sets.values()].map((roots) =>
-      packed(env, roots, assets).catch((e) =>
-        caught(e, { request: 'esbuild pack', source })
-      )
+      pack(roots).catch((e) => caught(e, { request: 'esbuild pack', source }))
     ),
   )
 }

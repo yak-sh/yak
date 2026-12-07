@@ -3,6 +3,7 @@ import { test } from '@yaks/testing'
 import {
   addressOf,
   type AppModule,
+  appModules,
   compiledFiles,
   compiledName,
   keptBatch,
@@ -155,4 +156,22 @@ test('a batch read still under way for one ask never holds up another', async ()
   let stuck = { read: () => new Promise<null>(() => {}) }
   void served(stuck, { name: a, batch })
   assertEquals(await served(store, { name: a, batch }), 'export let a = 1')
+})
+
+test('one pack reading several modules concurrently fetches their batch once', async () => {
+  let a = '1'.repeat(64), b = '2'.repeat(64)
+  let { store, batch } = await batched([a, b], [
+    'export let a = 1',
+    'export let b = 2',
+  ])
+  let reads = 0
+  let read = appModules({ read: (key) => (reads++, store.read(key)) })
+  assertEquals(
+    await Promise.all([read({ name: a, batch }), read({ name: b, batch })]),
+    [
+      'export let a = 1',
+      'export let b = 2',
+    ],
+  )
+  assertEquals(reads, 1)
 })

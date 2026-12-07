@@ -678,8 +678,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
  * (@yaks/esbuild/pack), keep each file the pack makes under its own name,
  * as an app's compiled module is kept, and the record last, under
  * `packKey`. A page reads the record (`keptPack`) and loads its pack once one
- * is kept; a host packs after its release is live, never before. Null where
- * the host packs nothing.
+ * is kept. Null where the host packs nothing.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -707,63 +706,106 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
  * assertEquals(kept.has(`app-modules/${file}.js`), true)
  * ```
  */
-export let packFor = async (
+export let packFor = (
   modules: { store: Kept; bundle?: Modules['bundle'] },
   roots: string[],
   assets: Assets,
-): Promise<Packing | null> => {
-  if (!modules.bundle) return null
-  let key = await packKey(roots, assets)
-  let text = moduleTexts(modules, assets[IMPORTS]?.batches)
-  let texts = Object.fromEntries(
-    await Promise.all(
-      Object.entries(assets).flatMap(([path, { module }]) =>
-        module
-          ? [text(`./${path}`, module).then((code) => [path, code] as const)]
-          : []
-      ),
-    ),
-  )
-  // The package modules the release reaches, by address, which the pack
-  // takes in where the page's map names them.
+): Promise<Packing | null> => packingFor(modules, assets)(roots)
+
+/** Pack several pages of the same release in one invocation. A cold pack
+ * reads the app and package modules together, and other packs of that
+ * release in the same invocation reuse those inputs. Do not keep the
+ * returned function across requests: it shares reads still in flight.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { IMPORTS } from '@yaks/platform/fingerprint'
+ * let reads: string[] = [], bundled: string[][] = []
+ * let store = {
+ *   read: async (key: string) => {
+ *     reads.push(key)
+ *     return new TextEncoder().encode('export {}')
+ *   },
+ *   put: async () => {},
+ * }
+ * let pack = packingFor({
+ *   store,
+ *   bundle: async ({ roots }) => {
+ *     bundled.push(roots)
+ *     return { entries: {}, files: {}, links: {} }
+ *   },
+ * }, {
+ *   'main.ts': { sha: '', original: '', type: '', module: 'm' },
+ *   'other.ts': { sha: '', original: '', type: '', module: 'n' },
+ *   [IMPORTS]: { sha: '', original: '', type: '', graph: { '/__m/dep.js': [] } },
+ * })
+ * await Promise.all([pack(['main.ts']), pack(['other.ts'])])
+ * assertEquals(bundled.flat().sort(), ['main.ts', 'other.ts'])
+ * assertEquals(reads.length, 3)
+ * ```
+ */
+export let packingFor = (
+  modules: { store: Kept; bundle?: Modules['bundle'] },
+  assets: Assets,
+): (roots: string[]) => Promise<Packing | null> => {
   let imports = assets[IMPORTS]?.imports ?? {}
-  let packages = Object.fromEntries(
-    await Promise.all(
-      Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
-        node.includes(MODULES_AT)
-          ? [text(node, '').then((code) => [node, code] as const)]
-          : []
-      ),
-    ),
-  )
-  let record: Packing
-  try {
-    let packed = await modules.bundle({
-      roots,
-      modules: texts,
-      packages,
-      imports,
-    })
-    let files = Object.fromEntries(
-      await Promise.all(
-        Object.entries(packed.files).map(async ([file, text]) => {
-          let name = await addressOf(text)
-          await modules.store.put(
-            `${APP_MODULES}${name}.js`,
-            new TextEncoder().encode(text),
-          )
-          return [file, name] as const
-        }),
-      ),
-    )
-    record = { entries: packed.entries, files, links: packed.links }
-  } catch (e) {
-    if (!(e instanceof Unpacked)) throw e
-    record = { refused: e.message }
+  let reading:
+    | Promise<[Record<string, string>, Record<string, string>]>
+    | undefined
+  let read = () => {
+    let text = moduleTexts(modules, assets[IMPORTS]?.batches)
+    return Promise.all([
+      Promise.all(
+        Object.entries(assets).flatMap(([path, { module }]) =>
+          module
+            ? [text(`./${path}`, module).then((code) => [path, code] as const)]
+            : []
+        ),
+      ).then(Object.fromEntries),
+      Promise.all(
+        Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
+          node.includes(MODULES_AT)
+            ? [text(node, '').then((code) => [node, code] as const)]
+            : []
+        ),
+      ).then(Object.fromEntries),
+    ])
   }
-  await modules.store.put(
-    `${PACKS}${key}.json`,
-    new TextEncoder().encode(JSON.stringify(record)),
-  )
-  return record
+  return async (roots) => {
+    if (!modules.bundle) return null
+    let [key, [texts, packages]] = await Promise.all([
+      packKey(roots, assets),
+      reading ??= read(),
+    ])
+    let record: Packing
+    try {
+      let packed = await modules.bundle({
+        roots,
+        modules: texts,
+        packages,
+        imports,
+      })
+      let files = Object.fromEntries(
+        await Promise.all(
+          Object.entries(packed.files).map(async ([file, text]) => {
+            let name = await addressOf(text)
+            await modules.store.put(
+              `${APP_MODULES}${name}.js`,
+              new TextEncoder().encode(text),
+            )
+            return [file, name] as const
+          }),
+        ),
+      )
+      record = { entries: packed.entries, files, links: packed.links }
+    } catch (e) {
+      if (!(e instanceof Unpacked)) throw e
+      record = { refused: e.message }
+    }
+    await modules.store.put(
+      `${PACKS}${key}.json`,
+      new TextEncoder().encode(JSON.stringify(record)),
+    )
+    return record
+  }
 }

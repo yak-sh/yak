@@ -578,7 +578,9 @@ app_preview:
     for in the person's own words (for), names each line of the page a
     visitor would find odd, one
     that answers a question nobody asked, explains the system, or denies
-    something nobody suspected. Fix the reported problems and rewrite the odd
+    something nobody suspected. If the copy review is still running when the
+    browser finishes, the preview returns without those findings; preview again
+    later to see them. Fix the reported problems and rewrite the odd
     lines before deploying; findings are a report and never refuse a release. Automated
     checks do not prove conformance. Choose path, width (390 for a phone,
     {{widthDefault}} for desktop, default) and height (default {{heightDefault}}), each {{sizeRange}}
