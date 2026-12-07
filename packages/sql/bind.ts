@@ -132,6 +132,7 @@ import {
   tableOf,
 } from './render.ts'
 import { ARMS, cut, unionAllWithin } from './compound.ts'
+import { packed } from './wide.ts'
 
 // Text written with the names `v` stores its words under (./render.ts).
 let render = (n: Stmt | Cond, v: Vocab): Raw =>
@@ -6358,12 +6359,18 @@ let lower = (
   let paged = joinsOf(ctx)
   // Then the projected columns, if `.fields` asked for any.
   let fields = find<Fields>(cs, 'fields')
-  let cols: (string | Cond)[] = [ctx.d.membership]
-  for (let f of fields?.fields ?? []) {
-    let path = f.path.join('.')
-    let { expr, tag } = resolveField(ctx, path, undefined, true)
-    cols.push(as(raw(ctx.d.project(expr, tag)), path))
-  }
+  // A projection wider than a row is packed (./wide.ts).
+  let cols: (string | Cond)[] = [
+    ctx.d.membership,
+    ...packed(
+      1,
+      (fields?.fields ?? []).map((f) => {
+        let name = f.path.join('.')
+        let { expr, tag } = resolveField(ctx, name, undefined, true)
+        return { name, expr: raw(ctx.d.project(expr, tag)), tag }
+      }),
+    ),
+  ]
   // A numbered component page need not sort that component's whole history.
   // Try a bounded prefix in the exact requested order. Only when it holds a
   // complete page can later entities be excluded; a sparse recent prefix takes

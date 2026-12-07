@@ -21,7 +21,7 @@
 
 import type { And } from '@yaks/query'
 import type { Hop, Vocab } from '@yaks/vocab'
-import { type Expr, fn, lit, op, type Param } from '@yaks/sql/core'
+import { type Expr, fn, lit, op, type Param, unpacked } from '@yaks/sql/core'
 
 /** Whether `comp.prop` holds a JSON value. */
 export let isJsonb = (v: Vocab, comp: string, prop: string): boolean =>
@@ -80,7 +80,8 @@ let leafOf = (v: Vocab, path: string): Hop | null => {
 }
 
 /** A row of a query's raw answer, each `.fields` projection read as
- * {@link decoded} reads it in a component. A projected column is named by its
+ * {@link decoded} reads it in a component, a wide one unpacked first
+ * (@yaks/sql `unpacked`). A projected column is named by its
  * path (`comp.prop`, or one through references, `review.book.book.price`),
  * and read as the property it ends on. A `.distinct` or `.tally` row's `value`
  * is read as the property the query counts (`counted`, a boolean as
@@ -91,6 +92,7 @@ export let projected = <R extends Record<string, unknown>>(
   row: R,
   counted?: And,
 ): R => {
+  row = unpacked(row) as R
   let agg = counted?.clauses.find((c) =>
     c.kind == 'distinct' || c.kind == 'tally'
   ) as { path: string[] } | undefined

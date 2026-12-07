@@ -116,6 +116,7 @@ export {
 } from './driver.ts'
 export { held, type Tag, tagOf, tallied } from './sqlite.ts'
 export * from './compound.ts'
+export { COLUMNS, packed, type Projected, unpacked } from './wide.ts'
 export {
   fullLayout,
   logicalVocab,

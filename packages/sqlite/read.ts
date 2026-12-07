@@ -1,4 +1,4 @@
-import { logicalVocab } from '@yaks/sql/core'
+import { COLUMNS, logicalVocab } from '@yaks/sql/core'
 import { readingVocab } from './shape.ts'
 import { Unpointed } from './error.ts'
 import {
@@ -773,7 +773,7 @@ let joinedPlan = (
     width += fields.length + 1
     // The outer read and every nested projection fit workerd's column and
     // SQLite's joined-table limits. Wide entities keep the set-shaped gather.
-    if (width > 100 || p.joins.length + 1 > 60) {
+    if (width > COLUMNS || p.joins.length + 1 > 60) {
       return bounded(cache, key, null, 128)
     }
     // Read every value in one primary-key lookup. A scalar lookup pins the
