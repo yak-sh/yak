@@ -91,6 +91,10 @@ yak admin push apps/vale --space yourname --app vale --as admin
 yak --host yaks.app app_errors --space yourname --app vale --as admin
 ```
 
+A release pins the `@yaks/*` packages yaks.app serves when it compiles, and
+keeps them until the app's files change (T-6201). A change that uses a new
+toolkit export is deployed once `yak admin deploys` serves its commit.
+
 Check `app_errors` immediately after every deploy and fix new errors before
 continuing. A feature worktree is not a release source: deploying its snapshot
 can undo another landed change.
