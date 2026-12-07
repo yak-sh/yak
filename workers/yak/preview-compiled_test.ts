@@ -4,6 +4,9 @@
 import { equal, test } from '@yaks/testing'
 import { connector, fresh } from './probe.ts'
 import { compiler } from './testing.ts'
+import type { PackJob } from '@yaks/esbuild/pack'
+import { PACKER } from '@yaks/esbuild/file'
+import { PACKED_BY } from '../../packages/esbuild/container.ts'
 
 let PAGE = [
   {
@@ -83,7 +86,9 @@ test('a space releasing modules previews its draft as modules, asking the compil
   let k = await fresh({
     HASHED_MODULES_SPACES: '*',
     ESBUILD: compiler(async (req) => {
-      asked.push(await req.json())
+      let job = await req.json()
+      // Packing the draft's page is no compile.
+      if (!job.pack) asked.push(job)
       return new Response('no compile', { status: 500 })
     }),
   })
@@ -124,6 +129,43 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
   )
   equal(script.headers.get('content-type'), 'text/javascript; charset=utf-8')
   equal((await script.text()).includes(': number'), false)
+  await k.stop()
+})
+
+test('a draft preview in a space releasing modules loads its page packed from its first load', async () => {
+  let packed: string[][] = []
+  let k = await fresh({
+    HASHED_MODULES_SPACES: '*',
+    ESBUILD: compiler(async (req) => {
+      let { pack } = await req.json() as PackJob
+      packed.push(pack.roots)
+      return Response.json({
+        entries: { [pack.roots[0]]: 'pack-0.js' },
+        files: { 'pack-0.js': Object.values(pack.modules).join('\n') },
+        links: { 'pack-0.js': [] },
+      }, { headers: { [PACKED_BY]: String(PACKER) } })
+    }),
+  })
+  let agent = connector(k, k.owner.cookie)
+  let at = { space: k.owner.name, app: 'packed' }
+  await agent.tool('app_new', {
+    space: at.space,
+    slug: at.app,
+    title: 'Packed',
+  })
+  await agent.tool('app_files', { ...at, files: PAGE })
+  let preview = await agent.answer('app_preview', { ...at, screenshot: false })
+  equal(packed, [['main.ts']])
+  let link = new URL(String(preview.value?.url))
+  let page = await (await k.at(link.host, link.pathname)).text()
+  let src = /<script type="module" src="([^"]*pack-0\.js\?v=[a-f0-9]{64})"/
+    .exec(page)?.[1]
+  equal(typeof src, 'string', page)
+  let script = await k.at(
+    link.host,
+    new URL(src!, link).pathname + new URL(src!, link).search,
+  )
+  equal(script.status, 200)
   await k.stop()
 })
 

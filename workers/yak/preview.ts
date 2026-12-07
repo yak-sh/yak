@@ -70,6 +70,7 @@ import {
   hashedRelease,
   hashing,
   pageInputs,
+  pagesPacked,
 } from './esbuild.ts'
 import { configured } from './deploy_worker.ts'
 import { baseOf } from '@yaks/platform/woven'
@@ -570,6 +571,13 @@ let built = async (
     'preview_publish_files',
     () => files.finish({}, null, { [RECORD]: text }, hashed?.hashed),
   )
+  if (hashed) {
+    await previewStage(
+      ctx,
+      'preview_packs',
+      () => pagesPacked(ctx.env, source, parsed.config, keys, read),
+    )
+  }
   return record
 }
 

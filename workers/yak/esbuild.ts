@@ -29,6 +29,10 @@ import type { Objects } from '@yaks/blob'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { assetsIn } from './release.ts'
 import { keptPack, packKey, pagePacks, Unpacked } from '@yaks/platform/packs'
+import { pageRoots } from '@yaks/platform/asset-url'
+import { baseOf, hasBase } from '@yaks/platform/woven'
+import { platformPath } from '@yaks/platform/home-router'
+import { rootOf, type Serving } from '@yaks/platform/files'
 import { type Catalog, pins, plan, Unplanned } from '@yaks/esbuild'
 import { resolved } from '@yaks/esbuild/resolve'
 import type { CompiledPackage, Toolkit } from '@yaks/esbuild/compile'
@@ -57,7 +61,7 @@ import type { App, Space } from './directory.ts'
 import { ESM, type Module } from './dispatch.ts'
 import type { Env } from './env.ts'
 import { prefixOf } from './files.ts'
-import { r2Objects } from './lib/objects.ts'
+import { r2Objects, r2RawObjects } from './lib/objects.ts'
 import { countedSpend } from './meter.ts'
 import { refusedSpend } from '@yaks/platform/standing'
 import { background, caught } from './defects.ts'
@@ -498,6 +502,44 @@ export let packed = async (
       if (e instanceof Unready) return null
       throw e
     })
+}
+
+/** The packs of a built state's pages, made now unless kept: a draft's
+ * preview build makes them beside its files, so the state's first page loads
+ * its pack, not every module it reaches one request at a time (a fresh
+ * browser took 5–8 s over ~100 of them). `paths` are the state's files,
+ * `read` their bytes. A pack that fails leaves its page on its modules. */
+export let pagesPacked = async (
+  env: Env,
+  source: string,
+  config: Serving,
+  paths: string[],
+  read: (path: string) => Promise<Uint8Array | null>,
+): Promise<void> => {
+  if (!env.ESBUILD) return
+  let assets = await assetsIn(r2RawObjects(env.BLOBS), source)
+  if (!assets[IMPORTS]?.graph) return
+  let root = rootOf('', config).replace(/^\//, '')
+  let under = root ? `${root}/` : ''
+  let sets = new Map<string, string[]>()
+  await Promise.all(
+    paths.filter((p) => p.startsWith(under) && /\.html?$/.test(p)).map(
+      async (path) => {
+        let html = new TextDecoder().decode(await read(path) ?? undefined)
+        if (hasBase(html)) return
+        let base = baseOf('/', path.slice(under.length), false)
+        let roots = pageRoots(html, '/', '/', platformPath, base, assets)
+        if (roots.length) sets.set(roots.join('\n'), roots)
+      },
+    ),
+  )
+  await Promise.all(
+    [...sets.values()].map((roots) =>
+      packed(env, roots, assets).catch((e) =>
+        caught(e, { request: 'esbuild pack', source })
+      )
+    ),
+  )
 }
 
 /** A package version's entries, compiled once for the platform by the
