@@ -61,8 +61,10 @@ test('an embedding failure honors the store retry interval across reboot', async
       }),
     )
   assertEquals((await post('/vocab', {})).status, 200)
-  // Schema setup can leave an earlier continuation alarm. Delivering that
-  // alarm is outside this fixture: isolate the failed write's retry below.
+  // Schema setup, and the wake's work behind its answer (planner statistics
+  // among it), can leave an earlier continuation alarm. Delivering that alarm
+  // is outside this fixture: isolate the failed write's retry below.
+  await ctx.settled()
   await ctx.storage.deleteAlarm()
   let began = time.now()
   // A text the model is owed: an app's store holds none until it writes one.

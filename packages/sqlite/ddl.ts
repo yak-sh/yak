@@ -1222,10 +1222,9 @@ let extant = (driver: Driver, name: string) =>
 let holds = (driver: Driver, name: string) =>
   populated(driver, past([name], 0)).length > 0
 
-// Whether a table holds enough rows to analyze ({@link SMALL}): that many
-// billed rows at most.
-let many = (driver: Driver, name: string) =>
-  populated(driver, past([name])).length > 0
+// Whether a table holds `n` rows: that many billed rows at most.
+let holding = (driver: Driver, name: string, n: number) =>
+  populated(driver, past([name], n - 1)).length > 0
 
 /**
  * The tables whose statistics say they hold fewer than {@link SMALL} rows,
@@ -1388,11 +1387,13 @@ let owing = (
 /**
  * Analyze up to `n` of the tables `statistics` owes, one `ANALYZE` each, and
  * answer the receipt that follows: those tables no longer owed, and each
- * that holds fewer than {@link SMALL} rows remembered as empty and left
- * unanalyzed, since statistics saying it holds that few would have SQLite
- * scan it for every probe once it holds more ({@link small}). A table dropped since it was owed is no
- * longer owed. Each statement reads that table's index rows, so a caller
- * bounds `n` to keep a window short.
+ * that holds fewer than {@link SMALL} rows and has no statistics remembered
+ * as empty and left unanalyzed, since statistics saying it holds that few
+ * would have SQLite scan it for every probe once it holds more ({@link
+ * small}). One whose statistics stand is analyzed from two rows: a Durable
+ * Object may not delete them, so only an analysis replaces them. A table
+ * dropped since it was owed is no longer owed. Each statement reads that
+ * table's index rows, so a caller bounds `n` to keep a window short.
  */
 export let analyzing = (
   driver: Driver,
@@ -1403,10 +1404,13 @@ export let analyzing = (
   let taken = owed.slice(0, n)
   let empty = statistics.empty.filter((name) => !taken.includes(name))
   if (taken.length) sample(driver)
+  let stands = new Set(taken.length ? stat1(driver).map((r) => r.tbl) : [])
   for (let name of taken) {
     if (!extant(driver, name)) continue
-    if (many(driver, name)) driver.query({ t: 'analyze', table: name })
-    else empty.push(name)
+    let enough = stands.has(name) ? 2 : SMALL
+    if (holding(driver, name, enough)) {
+      driver.query({ t: 'analyze', table: name })
+    } else empty.push(name)
   }
   return { bytes: statistics.bytes, empty, owed: owed.slice(taken.length) }
 }

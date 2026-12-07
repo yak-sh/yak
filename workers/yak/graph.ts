@@ -1622,11 +1622,19 @@ export class Store extends Durable {
       // died before arming the next (`#holding`). Nobody waits for it: it is
       // recovered behind the answer that woke this object, which would
       // otherwise wait on this query, the first an isolate compiles, before
-      // its own (T-148354).
+      // its own (T-148354). So is the day's decision on planner statistics:
+      // the alarm works off what it owes, and a store that holds no wake or
+      // effect has no alarm to make it, so one analyzed at a few rows scanned
+      // its tables for every probe once it held hundreds (bug 79a23127).
       let owed = new Promise<void>((turn) => setTimeout(turn, 0))
         .then(() =>
           this.#maintenance(async () =>
-            this.#arm(await this.#owed(this.#now()))
+            this.#arm(
+              earliest(
+                await this.#owed(this.#now()),
+                this.#analyze(0) ? this.#soon() : null,
+              ),
+            )
           )
         )
         .catch((e) => defect(e, { request: 'owed alarm', store: this.#name() }))

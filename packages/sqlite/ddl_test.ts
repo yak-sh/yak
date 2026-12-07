@@ -1148,6 +1148,26 @@ test('statistics are never taken of a table holding fewer than SMALL rows', () =
   assertEquals(stat(), [{ tbl: 'few', stat: String(SMALL) }])
 })
 
+// A Durable Object may not delete a statistic, so one that stands, written
+// before this rule, is replaced by an analysis however few rows its table
+// holds, or a statistic of two rows would stand for four.
+test('a table whose statistics stand is analyzed again under SMALL rows', () => {
+  let d = Object.assign(mem(), { statistics: { bytes: () => 1 } })
+  d.query({
+    t: 'create table',
+    name: 'few',
+    cols: [{ name: 'id', type: 'integer', pk: true }],
+  })
+  d.query(insert('few', { id: 1 }, { id: 2 }))
+  d.query({ t: 'analyze' })
+  d.query(insert('few', { id: 3 }, { id: 4 }))
+  let owed = { bytes: 1, empty: [], owed: ['few'] }
+  assertEquals(analyzing(d, owed, 1), { ...owed, owed: [] })
+  assertEquals(scan(d, 'sqlite_stat1', undefined, ['tbl', 'stat']), [
+    { tbl: 'few', stat: '4' },
+  ])
+})
+
 // A Durable Object's statistics list Cloudflare's own tables, and its
 // authorizer refuses any statement naming one, so the decision never probes
 // them (bug c95c5a57).
