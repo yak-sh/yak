@@ -14,6 +14,7 @@
 // score is written on the round's own attempt: `writing{round, case, variant,
 // model, run, output{passed, total, by_type}}` with the `usage` and `cost` of
 // all its questions, where the round's tally and verdict read it.
+import { subpaths, used } from '@yaks/cli/config'
 import { compose, type Host, type Served } from '@yaks/cli/host'
 import * as fs from '@yaks/file/io'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
@@ -55,7 +56,9 @@ export let DATASET: string =
   'https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_s_cleaned.json'
 
 /** What a graph a question is answered in is made of: transcripts and their
- * runner, and the read tools (@yaks/memory's beside the graph's own). */
+ * runner, and the read tools (@yaks/memory's beside the graph's own). The
+ * host's providers join them (`answering`), since each marks the replies it
+ * writes there with words of its own: claude{response_id, session_id}. */
 let PLUGINS = [
   '@yaks/kernel',
   '@yaks/provenance',
@@ -95,10 +98,21 @@ export type Recall = {
   log?: (line: string) => void
 }
 
-let fresh = () =>
-  compose({ db: ':memory:', plugins: PLUGINS }, ['graph'], undefined, {
-    process: false,
-  })
+let fresh = (providers: readonly string[]) =>
+  compose(
+    { db: ':memory:', plugins: [...new Set([...PLUGINS, ...providers])] },
+    ['graph'],
+    undefined,
+    { process: false },
+  )
+
+// The host's plugins that serve models (`./provider`), as the harness finds
+// them (@yaks/harness/providers `configured`).
+let answering = async (host: Host): Promise<string[]> => {
+  let names = (hosted(host).plugins ?? []).map(used)
+  let facets = await subpaths(names.map((n) => [n, 'provider'] as const))
+  return names.filter((_, i) => facets[i])
+}
 
 // The dataset, fetched once into the cache.
 let dataset = async (path: string, log: (line: string) => void) => {
@@ -166,9 +180,10 @@ let answer = async (
     name: string
     effort?: string
     instructions: string
+    providers: readonly string[]
   },
 ): Promise<Answered> => {
-  let host = await fresh()
+  let host = await fresh(o.providers)
   try {
     await host.graph.apply(rows(item), { trusted: true })
     let h = hosted(host)
@@ -258,7 +273,8 @@ export let recall = async (
   let judgedBy = identityEid(MODEL, [judge])
   let { lent } = await here(hosted(host), { providers: o.providers })
   // The judge's sessions are written in a graph that lives as long as the run.
-  let judges = await fresh()
+  let providers = await answering(host)
+  let judges = await fresh(providers)
   try {
     let judged = lent.providers?.[judging]
     if (!judged) throw new Error(`no provider ${judging} is configured`)
@@ -300,6 +316,7 @@ export let recall = async (
           provider,
           name,
           effort: using.effort as string | undefined,
+          providers,
           instructions: told(
             String(comp(variant, 'variant').body ?? ''),
             String(comp(kase, 'case').body ?? ''),
