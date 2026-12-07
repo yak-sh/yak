@@ -195,7 +195,7 @@ export function cookingHTML(rows, who, recipes = []) {
   )
   let html =
     `<section class="cooking" aria-label="Live cooking"><header class="cooking_Header"><h2 class="cooking_Heading">Cook together</h2>
-    <p class="cooking_Description">Choose recipes, then work through their interleaved steps. Timers and progress follow you across devices.</p><p class="cooking_Description">Each timer uses the first duration written in its step (the upper end of a range). Check it before starting; use the duration buttons or enter custom seconds to adjust it. This page must be open to show an elapsed timer.</p></header>
+    <p class="cooking_Description">Choose recipes, then work through their interleaved steps. Timers and progress follow you across devices.</p><p class="cooking_Description">Each step’s timer starts at the time the step gives. Change it with the duration buttons or your own seconds, and keep this page open while a timer runs.</p></header>
     <p class="cook-error" role="alert" data-cook-error ${
       lastError ? '' : 'hidden'
     }>${escape(lastError)}</p>`
