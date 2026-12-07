@@ -1,6 +1,6 @@
 // What an Operator is told is personas in the graph (D-137704, "Layers"): the
 // platform's base persona in the directory, with the space's own worn on it,
-// then where it is. An edit to the base reaches the next turn.
+// then where it is. An edit to the base reaches the turns after BASE_HELD.
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -15,19 +15,23 @@ import {
 } from './operator-testing.ts'
 import { drain } from './operator-store.ts'
 import { operating } from './operator.ts'
-import { BASE, bases, personaFor } from './operator-persona.ts'
+import { BASE, BASE_HELD, bases, personaFor } from './operator-persona.ts'
 import { spaced } from './operator-persona.ts'
 import { link } from '@yaks/edge'
 import { KERNEL, meta } from './meta.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { PRICE } from '@yaks/platform/plans'
 import { short } from '@yaks/id'
+import { system } from '@yaks/fp'
 
 let owner = crypto.randomUUID()
 // The platform holds Anthropic's key, so the Operator is on Claude.
 let { env } = platform('operator-persona', {
   OPENAI_OPERATOR_API_KEY: 'probe',
 })
+// Moved past BASE_HELD, so an edit to the base is read again.
+let skew = 0
+env.CLOCK = { now: () => Date.now() + skew, after: system.after }
 let dir = directoryOf(env.STORE)
 let id = await dir.mint(owner, 'home', 'Home', {
   'x-yak-person': owner,
@@ -96,6 +100,8 @@ await meta(env).apply([{
   entity: { eid: BASE },
   doc: { body: 'Speak plainly, and keep every answer short.' },
 }], KERNEL)
+let kept = await said('Held')
+skew += BASE_HELD
 let second = await said('Again')
 let [persona] = await store.g.get([personaFor(space.eid)])
 let tasked = await said('Fix the chores app', crypto.randomUUID())
@@ -176,8 +182,9 @@ test('a doc the files no longer hold leaves the base', () => {
   assertEquals(String(first.instructions).includes('Gone now.'), false)
 })
 
-test('the guidance is a doc in the directory: an edit reaches the next turn', () => {
+test('the guidance is a doc in the directory: an edit reaches the turns after BASE_HELD', () => {
   assertStringIncludes(String(first.instructions), "Read the app's schema")
+  assertStringIncludes(String(kept.instructions), "Read the app's schema")
   assertStringIncludes(String(second.instructions), 'Speak plainly')
   assert(!String(second.instructions).includes("Read the app's schema"))
 })

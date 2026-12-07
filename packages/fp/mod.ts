@@ -917,6 +917,30 @@ export type Kept<K, T> = {
   delete(key: K): unknown
 }
 
+/** A {@link Kept} that forgets each value `ms` after it was kept, by `clock`:
+ * for answers that may change, held only as long as they may be stale. */
+/// let ago = 0
+/// let fading = expiring<string, number>(10, { now: () => ago })
+/// fading.set('a', 1)
+/// [fading.get('a'), (ago = 10, fading.has('a'))] -> [1, false]
+export let expiring = <K, T>(
+  ms: number,
+  clock: Pick<Clock, 'now'> = system,
+): Kept<K, T> => {
+  let at = new Map<K, [value: T, kept: number]>()
+  let live = (key: K) => {
+    let held = at.get(key)
+    if (held && clock.now() - held[1] < ms) return held
+    at.delete(key)
+  }
+  return {
+    has: (key) => !!live(key),
+    get: (key) => live(key)?.[0],
+    set: (key, value) => at.set(key, [value, clock.now()]),
+    delete: (key) => at.delete(key),
+  }
+}
+
 /** Keeps work alive past the caller that began it, as a Worker's `waitUntil`
  * does. */
 export type Hold = (work: Promise<void>) => void

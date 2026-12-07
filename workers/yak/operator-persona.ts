@@ -10,9 +10,10 @@
 // is and what it is called, and whatever the space adds to its text.
 //
 // An edge stays within one store, so the space's persona names the base by
-// its eid (`persona.base`) and the runner reads it from the directory at each
-// ask (@yaks/harness `wear`): a change to the base reaches every Operator on
-// its next turn, with nothing copied into the spaces.
+// its eid (`persona.base`) and the runner reads it from the directory
+// (@yaks/harness `wear`), each answer held in the isolate for BASE_HELD
+// (`heldBases`): a change to the base reaches every Operator within that,
+// with nothing copied into the spaces.
 import {
   type Bundle,
   type Comp,
@@ -40,6 +41,8 @@ import { choices, paceOf, type Speaking, voiceOf } from './speech.ts'
 import { speechFrom } from '@yaks/speech'
 import { BASE } from '@yaks/platform/operator-model'
 import { timePolicy } from '@yaks/platform/local-time'
+import { type Clock, expiring, type Kept, system } from '@yaks/fp'
+import { sharing } from './lib/shared.ts'
 
 /** The persona every Operator is worn on, kept in the directory: the file
  * plugins/yaks-app/persona/base.md, as each doc's eid is its file's name, and
@@ -72,6 +75,34 @@ let slots = (env: Host) => ({
   plus_emails: LETTERS.plus.toLocaleString('en-US'),
   time_policy: timePolicy,
 })
+
+/** How long an isolate holds what the directory said of the base. */
+export let BASE_HELD = 60_000
+
+// The base's answers, by what was asked, for every Operator this isolate
+// runs, timed by the env's clock.
+let heldBase = new WeakMap<Clock, Kept<string, Bundle[]>>()
+
+/** The directory as a turn wears the base from it ({@link bases}), each
+ * answer held for BASE_HELD. Every turn walks the base for its prompt and
+ * its tools, and read_open walks it again: asked of the directory each time,
+ * a directory stall stalled each of them (T-6042). */
+export let heldBases = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Reads => {
+  let dir = bases(env)
+  let clock = env.CLOCK ?? system
+  let held = heldBase.get(clock)
+  if (!held) heldBase.set(clock, held = expiring(BASE_HELD, clock))
+  return {
+    read: (q) =>
+      sharing(
+        held,
+        stringify(q as Parameters<typeof stringify>[0]),
+        async () => await dir.read(q),
+      ),
+    get: (eids) =>
+      sharing(held, `.entity.eid=${eids}`, async () => await dir.get(eids)),
+  }
+}
 
 /** Keep the base in the directory as plugins/yaks-app/persona says it,
  * writing only what the directory holds otherwise. */

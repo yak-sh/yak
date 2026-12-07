@@ -277,7 +277,13 @@ import {
   type Watching,
 } from './operator-schedules.ts'
 import { type Browsers, browserTools } from './operator-browser.ts'
-import { based, bases, personaFor, spaced } from './operator-persona.ts'
+import {
+  based,
+  bases,
+  heldBases,
+  personaFor,
+  spaced,
+} from './operator-persona.ts'
 import {
   BASE,
   type Choice,
@@ -1074,7 +1080,7 @@ export let operatorRoster = async (
   )
   // Every turn opens the Reads its persona lists, a stranger's helper's too:
   // the tool reaches only those, so it reads the whole store.
-  let wear = { bases: bases(ctx.env) }
+  let wear = { bases: heldBases(ctx.env) }
   let reads = namedTool(readOpen(wear))
   // An id given to a tool that names nothing there may be a Read's: its
   // refusal says to open it with read_open.
@@ -3466,8 +3472,8 @@ export let operating = (
     // The conversation forks for its work.
     tools: [],
     // Each ask wears the space's persona on the platform's base, read from
-    // the directory (operator-persona.ts).
-    wear: { bases: bases(env) },
+    // the directory and held briefly (operator-persona.ts `heldBases`).
+    wear: { bases: heldBases(env) },
     cachePrefix: {
       persona: BASE,
       key: 'yaks.app/operator',
@@ -3939,7 +3945,7 @@ export let operating = (
       : null
     let body = await readsNote(
       store.g,
-      bases(env),
+      heldBases(env),
       session,
       text,
       embed,
