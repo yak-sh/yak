@@ -140,9 +140,11 @@ let DIRECTORY_VIEWS = [
   'fee',
   'budget',
   'starter',
-  // What a space must set up, and the asker's directions (blockers).
+  // What a space must set up, the asker's directions, and a person's
+  // mark that a step outside yaks.app is done (blockers).
   'need',
   'directions',
+  'done',
   // A space's domains and phone numbers (space-pages).
   'hostname',
   'domain_order',
@@ -252,10 +254,10 @@ export let personChanges = (bundles: Bundle[]) => {
         // A borrowing space can draw credentials held by another space.
         return connections || !!scope?.owners.size
       }
-      // A space's blockers move with its connections as well as its
-      // seller, needs and apps.
+      // A space's blockers move with its connections and the donation
+      // access it grants as well as its seller, needs and apps.
       if (blockersSpace(line) != undefined) {
-        return other || connections || !!scope?.owners.size
+        return other || connections || loans || !!scope?.owners.size
       }
       if (
         line == CHAT_LINKS && linked.length &&

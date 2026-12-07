@@ -5,6 +5,7 @@ import { connectionsMoved } from './connections-page.ts'
 import { friendSide } from './friends.ts'
 import { allowancesLine, planLine } from './payment-rows.ts'
 import { personChanges, presenceWatches } from './person-lines.ts'
+import { blockers } from './blockers.ts'
 import { SIDE_SPACES, sideApps } from './side-rows.ts'
 import { spaceApps } from './space-apps.ts'
 import { spaceSettings } from './space-pages.ts'
@@ -173,4 +174,16 @@ test('a presence update refreshes the Friends watches of confirmed friends', asy
     ['bea'],
   )
   equal(affected(SIDE_SPACES, { person: 'bea' }), false)
+})
+
+test('a step marked done or a donation grant moves the space’s blockers', () => {
+  for (
+    let b of [
+      { entity: { eid: 'n' }, done: { at: 'now', by: 'ada' } },
+      {
+        entity: { eid: 'l' },
+        donation_loan: { lender: 'one', borrower: 'two' },
+      },
+    ]
+  ) equal(personChanges([b]).affects(blockers('one'), new Set()), true)
 })
