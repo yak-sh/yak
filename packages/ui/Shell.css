@@ -213,6 +213,12 @@
    Shut, it leaves the full width to the page. Narrower than a laptop it
    stands only while it is the address's target, over the page from the right,
    its edge casting a shadow on the page. */
+/* The aside's width is read on the aside alone, so a width set on it (a
+   drag of its grip, a page's own) styles nothing inside it again. */
+@property --shell-aside {
+  syntax: '*';
+  inherits: false;
+}
 .Shell_Aside {
   flex: 0 0 var(--shell-aside, 20rem);
   display: flex;
