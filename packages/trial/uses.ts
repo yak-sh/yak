@@ -8,7 +8,6 @@
  * attempt's writes laid over them, in order.
  * @module
  */
-import { keys, parse, valueAt } from '@yaks/copy'
 import type { Action, Behavior } from './behavior.ts'
 
 export type Files = Record<string, string>
@@ -92,41 +91,6 @@ export let score = async (app: string, files: Files): Promise<AppScore> => {
     tics: (Object.keys(TICS) as Tic[]).filter((t) => shown.has(t)),
   }
 }
-
-let hidden = /<(script|style|template)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi
-let worded =
-  /\b(?:placeholder|title|alt|aria-label|label)\s*=\s*(?:"([^"{}]+)"|'([^'{}]+)')/g
-let between = />([^<>{}]*\p{L}[^<>{}]*)</gu
-let entity = (s: string) =>
-  s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-
-// The words one file puts on a page: a copy file's snippets, the text and
-// worded attributes of markup, and the text between JSX tags.
-let words = (path: string, body: string): string[] => {
-  if (/(^|\/)copy\.json$/.test(path)) {
-    let copy = parse(body)
-    return keys(copy).flatMap((key) => valueAt(copy, key) ?? [])
-  }
-  if (!/\.(html?|[jt]sx)$/.test(path)) return []
-  let markup = body.replace(comments, '$1').replace(hidden, '')
-  return [
-    ...[...markup.matchAll(between)].map(([, text]) => text),
-    ...[...markup.matchAll(worded)].map(([, a, b]) => a ?? b),
-  ].map((text) => entity(text).replace(/\s+/g, ' ').trim())
-}
-
-/// appWords({ 'index.html': '<h1>Recipes</h1><script>x</script><input placeholder="Search">', 'copy.json': '{"a": "Add one"}' }) -> 'Add one\nRecipes\nSearch'
-/** The words an app's pages show, read from its files as a visitor would see
- * them, a line each, in no page's order: what a cold reader is shown of an
- * app no browser opened. Text a script builds at run time is missed. */
-export let appWords = (files: Files): string =>
-  [
-    ...new Set(
-      Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1)
-        .flatMap(([path, body]) => words(path, body)).filter(Boolean),
-    ),
-  ].join('\n')
 
 let str = (v: unknown) => typeof v == 'string' ? v : undefined
 

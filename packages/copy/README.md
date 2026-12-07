@@ -139,5 +139,12 @@ let odd = await read({
 oddLines(odd) // '- "Sold out marks come straight from the stall." (explains the system)'
 ```
 
-app_preview runs it on every page it renders (workers/yak/preview.ts), and the
-behavior trials score each app an attempt built with it (@yaks/trial/uses).
+An app no browser has opened is read from its files: `appWords(files)` is the
+words its pages show (`copy.json`'s snippets, the text and worded attributes of
+markup, the text between JSX tags), a line each, and `isWorded(path)` says which
+files hold any. `onPage(odd, text)` keeps the lines of such a read that one page
+shows.
+
+app_preview reads an app's words as it starts, beside its build and its browser,
+and says the lines each page it renders shows (workers/yak/preview.ts). The
+behavior trials score each app an attempt built with it (@yaks/trial/run).

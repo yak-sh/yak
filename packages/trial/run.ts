@@ -43,8 +43,8 @@ import { over } from '@yaks/spawn/over'
 import { render } from '@yaks/text'
 import { type Behavior, behaviorOf, status, type Trace } from './behavior.ts'
 import { unreturned } from './round.ts'
-import { appWords, builtApp, type Files, score } from './uses.ts'
-import type { Odd, Page } from '@yaks/copy'
+import { builtApp, type Files, score } from './uses.ts'
+import { appWords, type Odd, type Page } from '@yaks/copy'
 import { shown, side, sides, vocab } from './sides.ts'
 
 type Row = Record<string, unknown>

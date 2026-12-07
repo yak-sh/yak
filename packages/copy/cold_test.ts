@@ -1,5 +1,5 @@
 import { equal, suite } from '@yaks/testing'
-import { COLD, coldReader, odd } from './mod.ts'
+import { appWords, COLD, coldReader, odd, onPage } from './mod.ts'
 
 let page = {
   text: 'Wren’s Stall\nSold out marks come straight from the stall.\nOrder',
@@ -41,5 +41,42 @@ suite('a cold reader', ({ it }) => {
     let read = coldReader(() => Promise.resolve(String(++asked)))
     equal(await read({ text: ' \n' }), [])
     equal(asked, 0)
+  })
+
+  it("names, of an app's words, only the lines one of its pages holds", () =>
+    equal(
+      onPage([
+        { line: '“Sold out marks come straight from the stall.”', why: 'x' },
+        { line: 'We never sell your data.', why: 'y' },
+      ], page.text).map((o) => o.why),
+      ['x'],
+    ))
+
+  it("is shown an app's words: its copy, markup and JSX, never its code", () => {
+    let cases: [string, Record<string, string>, string][] = [
+      ['copy snippets and lists', {
+        'copy.json':
+          '{"hero": {"title": "Recipes", "tips": ["Salt", "Taste"]}}',
+      }, 'Recipes\nSalt\nTaste'],
+      ['markup without scripts, styles or comments', {
+        'index.html':
+          '<title>Box</title><style>p{}</style><!-- note --><p>Fish &amp; chips</p><script>let a = 1 < 2 > 0</script>',
+      }, 'Box\nFish & chips'],
+      ['worded attributes', {
+        'main.tsx':
+          `<input placeholder="Search recipes" aria-label='Search' value={q} />`,
+      }, 'Search recipes\nSearch'],
+      ['no code, nor a copy file that is not JSON yet', {
+        'copy.json': '{"a": ',
+        'app.ts': 'let a = b < c && d > e',
+        'data.json': '{"a":"b"}',
+      }, ''],
+      [
+        'each line once',
+        { 'a.html': '<b>Save</b>', 'b.tsx': '<b>Save</b>' },
+        'Save',
+      ],
+    ]
+    for (let [name, files, text] of cases) equal(appWords(files), text, name)
   })
 })

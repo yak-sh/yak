@@ -87,8 +87,8 @@ import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
 import { onHold } from './model-spend.ts'
-import { coldRead } from './copy-files.ts'
-import { type Odd, oddLines } from '@yaks/copy'
+import { coldReadFiles } from './copy-files.ts'
+import { type Odd, oddLines, onPage } from '@yaks/copy'
 import { ModelError } from '@yaks/model'
 import { firstFound, system } from '@yaks/fp'
 import { BucketUnavailable } from '@yaks/blob'
@@ -1271,7 +1271,7 @@ let rendering = async (
   app: App,
   visit: Visit,
   live = false,
-  audience?: string,
+  reading?: Promise<Odd[] | undefined>,
 ) => {
   ctx.doing?.('the browser is opening and checking the page')
   let { render } = await import('./browser.ts')
@@ -1318,7 +1318,8 @@ let rendering = async (
   }).finally(() => settling?.('browser_settle'))
   let { image, text, shots: _, ...diagnostics } = rendered
   let scroll = diagnostics.scroll
-  let odd = await coldReading(ctx, space, app, visit, text, audience)
+  let read = text.trim() ? await reading : undefined
+  let odd = read && onPage(read, text)
   return {
     png: image,
     cost: browserDollars(rendered.duration),
@@ -1347,31 +1348,35 @@ let rendering = async (
   }
 }
 
-// The cold read of a rendered page (@yaks/copy `coldReader`): what a model
-// shown only its text, and who it is for in the person's words, finds odd. A
-// step in making the app, never a gate: a read that fails is filed and the
+// The cold read of an app's words (@yaks/copy `coldReader`): what a model
+// shown only the words its files put on its pages, and who it is for in the
+// person's words, finds odd. It starts with the preview, beside the build
+// and the browser, and the page it renders names the lines it shows. A step
+// in making the app, never a gate: a read that fails is filed and the
 // preview answers without it. The style guide is the kit's, not the app's
 // copy.
-let coldReading = async (
+let coldReading = (
   ctx: Ctx,
   space: Space,
   app: App,
-  visit: Visit,
-  text: string,
+  of: AppDraft | null,
+  path: string,
   audience?: string,
-): Promise<Odd[] | undefined> => {
-  if (!text.trim() || new URL(visit.url).pathname.includes('/style-guide/')) {
-    return
-  }
-  ctx.doing?.('a cold reader is reading the page')
-  return await previewStage(
-    ctx,
-    'preview_cold_read',
-    () => coldRead(ctx.env, space, { text, for: audience }),
-  ).catch((error) => {
+): Promise<Odd[] | undefined> | undefined => {
+  if (/(^|\/)style-guide\//.test(path.split(/[?#]/)[0])) return
+  let reading = previewStage(ctx, 'preview_cold_read', async () => {
+    let { files } = await drafting(
+      r2RawObjects(ctx.env.BLOBS),
+      ctx.dir,
+      app,
+      of,
+    )
+    return await coldReadFiles(ctx.env, space, files, audience)
+  }).catch((error) => {
     caught(error, { app: `${space.slug}/${app.slug}` })
     return undefined
   })
+  return reading
 }
 
 let oddSaid = (odd: Odd[]) =>
@@ -1454,7 +1459,7 @@ let released = async (
   screenshot: boolean,
   keep: boolean,
   fallback: boolean,
-  audience?: string,
+  reading?: Promise<Odd[] | undefined>,
 ) => {
   let at = appUrl(space, app, ctx.env) + path
   let value: Record<string, unknown> = {
@@ -1491,7 +1496,7 @@ let released = async (
       scroll: !steps.length,
     },
     true,
-    audience,
+    reading,
   ).catch((error) => {
     if (!(error instanceof CallError) || error.code != 'browser_wait_expired') {
       throw error
@@ -1591,6 +1596,10 @@ export let preview = async (ctx: Ctx, args: Args) => {
       'Cloudflare Browser Rendering is not configured',
     )
   }
+  // The words are read while the draft builds and the browser renders.
+  let reading = browser
+    ? coldReading(ctx, space, app, of, path, audience)
+    : undefined
   if (!of) {
     return released(
       ctx,
@@ -1603,7 +1612,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       screenshot,
       keep,
       !live,
-      audience,
+      reading,
     )
   }
   let { draft, at, space: readySpace, app: readyApp } = await preparedDraft(
@@ -1655,7 +1664,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       scroll: !steps.length,
     },
     false,
-    audience,
+    reading,
   )
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   return {

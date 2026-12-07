@@ -2,6 +2,7 @@
 // as a visitor does and names the lines a visitor would find odd. An informed
 // writer can't be made to see its own leaks ("No photos of children, ever!"
 // answers a question nobody asked); a blank reader finds them odd.
+import { keys, parse, valueAt } from './mod.ts'
 
 /** A page as a visitor sees it: its visible text, and who it is for in the
  * words of the person it was made for, never a brief an agent wrote. */
@@ -45,18 +46,28 @@ export let odd = (reply: string, { text }: Page): Odd[] => {
     return []
   }
   let lines = (said as { odd?: unknown })?.odd
-  let page = plain(text)
   return Array.isArray(lines)
-    ? lines.flatMap((o) =>
-      typeof o?.line == 'string' && plain(o.line) &&
-        page.includes(plain(o.line))
-        ? [{
-          line: o.line.trim().replace(/^["“”]+|["“”]+$/g, ''),
-          why: String(o.why ?? '').trim(),
-        }]
-        : []
+    ? onPage(
+      lines.flatMap((o) =>
+        typeof o?.line == 'string'
+          ? [{
+            line: o.line.trim().replace(/^["“”]+|["“”]+$/g, ''),
+            why: String(o.why ?? '').trim(),
+          }]
+          : []
+      ),
+      text,
     )
     : []
+}
+
+/// onPage([{ line: 'No photos, ever!', why: 'nobody asked' }, { line: 'Elsewhere', why: 'x' }], 'Gallery\nNo photos, ever!') -> [{ line: 'No photos, ever!', why: 'nobody asked' }]
+/** The odd lines a page's text holds, however it spaces, cases or quotes
+ * them: what a read of an app's words ({@link appWords}) names of one of its
+ * pages. */
+export let onPage = (lines: Odd[], text: string): Odd[] => {
+  let page = plain(text)
+  return lines.filter(({ line }) => plain(line) && page.includes(plain(line)))
 }
 
 /** A cold reader over `ask`, one model call per page: `ask` sends the
@@ -75,3 +86,54 @@ export let oddLines = (lines: Odd[]): string =>
     `- ${JSON.stringify(line)}${why ? ` (${why})` : ''}`
   )
     .join('\n')
+
+/** Whether a file at `path` can put words on a page ({@link appWords}): a
+ * copy file, markup, or JSX. */
+export let isWorded = (path: string): boolean =>
+  /(^|\/)copy\.json$/.test(path) || /\.(html?|[jt]sx)$/.test(path)
+
+let comments = /\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|(^|[^:\\])\/\/.*$/gm
+
+let hidden = /<(script|style|template)\b[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi
+let named =
+  /\b(?:placeholder|title|alt|aria-label|label)\s*=\s*(?:"([^"{}]+)"|'([^'{}]+)')/g
+let between = />([^<>{}]*\p{L}[^<>{}]*)</gu
+let entity = (s: string) =>
+  s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+
+// The words one file puts on a page: a copy file's snippets (none from one
+// that is not JSON yet), the text and worded attributes of markup, and the
+// text between JSX tags.
+let attempt = <T>(read: () => T): T | undefined => {
+  try {
+    return read()
+  } catch {
+    return undefined
+  }
+}
+
+let words = (path: string, body: string): string[] => {
+  if (!isWorded(path)) return []
+  if (/(^|\/)copy\.json$/.test(path)) {
+    let copy = attempt(() => parse(body)) ?? {}
+    return keys(copy).flatMap((key) => valueAt(copy, key) ?? [])
+  }
+  let markup = body.replace(comments, '$1').replace(hidden, '')
+  return [
+    ...[...markup.matchAll(between)].map(([, text]) => text),
+    ...[...markup.matchAll(named)].map(([, a, b]) => a ?? b),
+  ].map((text) => entity(text).replace(/\s+/g, ' ').trim())
+}
+
+/// appWords({ 'index.html': '<h1>Recipes</h1><script>x</script><input placeholder="Search">', 'copy.json': '{"a": "Add one"}' }) -> 'Add one\nRecipes\nSearch'
+/** The words an app's pages show, read from its files as a visitor would see
+ * them, a line each, in no page's order: what a cold reader is shown of an
+ * app no browser opened. Text a script builds at run time is missed. */
+export let appWords = (files: Record<string, string>): string =>
+  [
+    ...new Set(
+      Object.entries(files).sort(([a], [b]) => a < b ? -1 : 1)
+        .flatMap(([path, body]) => words(path, body)).filter(Boolean),
+    ),
+  ].join('\n')

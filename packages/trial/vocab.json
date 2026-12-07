@@ -862,7 +862,7 @@
       "component": true,
       "type": "object",
       "embed": false,
-      "description": "on a behavior attempt that wrote an app's files: the lines of the app's words a cold reader found odd. A cheap model shown only the words the app's pages show (@yaks/trial/uses `appWords`) and the case's prompt, the person's own words, names each line a visitor would find odd (@yaks/copy `coldReader`). A score beside the attempt that informs a comparison; nothing passes, fails or is refused on it",
+      "description": "on a behavior attempt that wrote an app's files: the lines of the app's words a cold reader found odd. A cheap model shown only the words the app's pages show (@yaks/copy `appWords`) and the case's prompt, the person's own words, names each line a visitor would find odd (@yaks/copy `coldReader`). A score beside the attempt that informs a comparison; nothing passes, fails or is refused on it",
       "properties": {
         "app": {
           "$id": "urn:uuid:0e98c464-de45-46b7-839c-c34a29e44921",

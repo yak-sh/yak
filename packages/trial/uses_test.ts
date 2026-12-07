@@ -3,7 +3,7 @@ import { type Action, type Behavior, behaviorTally } from './behavior.ts'
 import { gather, load } from './round.ts'
 import { run } from './run.ts'
 import { open } from './testing.ts'
-import { appScore, appWords, score, takes } from './uses.ts'
+import { appScore, score, takes } from './uses.ts'
 
 let kitPage = `import { Button, Rows } from '@yaks/ui'
 import { Submit } from '@yaks/ux'
@@ -288,30 +288,4 @@ test('a run records the scores beside the attempt, and the tally reads them', as
     '  briar takes UI kits, client, live sync, optimistic updates, router views, @yaks/ui, @yaks/ux',
     `  odd: "Briar's list" (odd)`,
   ])
-})
-
-test('an app shows the words of its copy, markup and JSX, never its code', () => {
-  let cases: [string, Record<string, string>, string][] = [
-    ['copy snippets and lists', {
-      'copy.json': '{"hero": {"title": "Recipes", "tips": ["Salt", "Taste"]}}',
-    }, 'Recipes\nSalt\nTaste'],
-    ['markup without scripts, styles or comments', {
-      'index.html':
-        '<title>Box</title><style>p{}</style><!-- note --><p>Fish &amp; chips</p><script>let a = 1 < 2 > 0</script>',
-    }, 'Box\nFish & chips'],
-    ['worded attributes', {
-      'main.tsx':
-        `<input placeholder="Search recipes" aria-label='Search' value={q} />`,
-    }, 'Search recipes\nSearch'],
-    ['no code', {
-      'app.ts': 'let a = b < c && d > e',
-      'data.json': '{"a":"b"}',
-    }, ''],
-    [
-      'each line once',
-      { 'a.html': '<b>Save</b>', 'b.tsx': '<b>Save</b>' },
-      'Save',
-    ],
-  ]
-  for (let [name, files, text] of cases) equal(appWords(files), text, name)
 })

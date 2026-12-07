@@ -116,10 +116,15 @@ let rendering = answer(browsing, {
     system.after(ms <= PREVIEW_WAIT.maximum ? 0 : ms, callback),
 })
 let coldly: unknown[] = []
+// While set, the browser answers only once the cold reader has been asked,
+// or a second has passed, and says which.
+let asked: PromiseWithResolvers<void> | undefined
+let askedFirst: boolean[] = []
 k = await fresh({}, (env) => {
   env.AI = {
     run: (_model: string, input: unknown) => {
       coldly.push(input)
+      asked?.resolve()
       return Promise.resolve({
         response: JSON.stringify({
           odd: [
@@ -133,6 +138,13 @@ k = await fresh({}, (env) => {
   env.BROWSER = {
     fetch: async (req: Request) => {
       visits.push(await req.clone().json())
+      if (asked) {
+        let first = await Promise.race([
+          asked.promise.then(() => true),
+          new Promise<boolean>((done) => setTimeout(done, 1000, false)),
+        ])
+        askedFirst.push(first)
+      }
       return rendering(req)
     },
   } as unknown as typeof env.BROWSER
@@ -208,9 +220,9 @@ test('a cold reader names the lines of the page a visitor would find odd', async
     released: true,
     for: 'my book club',
   })
-  let asked = JSON.stringify(coldly.at(-1))
-  assertStringIncludes(asked, 'The page is for: my book club')
-  assertStringIncludes(asked, 'The open release')
+  let read = JSON.stringify(coldly.at(-1))
+  assertStringIncludes(read, 'The page is for: my book club')
+  assertStringIncludes(read, 'The open release')
   assertStringIncludes(
     String(said.text),
     'found these lines odd for a visitor. Rewrite or remove each, unless the person asked for it:\n- "Refresh" (nobody asked)\n',
@@ -472,5 +484,20 @@ test('an app without a draft or release points preview callers to app_files', as
     )
     assertStringIncludes(refusal.message, 'app_files')
     assertStringIncludes(refusal.message, 'released: false')
+  }
+})
+
+test('a cold read starts beside the browser, and the same words are read once', async () => {
+  let args = { space, app: 'open', released: true, for: 'my choir' }
+  asked = Promise.withResolvers()
+  try {
+    let count = coldly.length
+    await agent.answer('app_preview', args)
+    equal([askedFirst.at(-1), coldly.length], [true, count + 1])
+    let again = await agent.answer('app_preview', args)
+    equal(coldly.length, count + 1)
+    assertStringIncludes(String(again.text), '- "Refresh" (nobody asked)')
+  } finally {
+    asked = undefined
   }
 })

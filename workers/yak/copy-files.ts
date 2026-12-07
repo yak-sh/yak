@@ -1,15 +1,20 @@
 // Connect the copy package's release plan to the app's files and space budget.
 import {
+  appWords,
+  COLD,
+  coldAsk,
   coldReader,
   COPY,
   type CopyFiles,
   type Feedback,
   isCopyFile,
+  isWorded,
   type Odd,
   type Page,
   translateFiles,
   translating,
 } from '@yaks/copy'
+import { sha256 } from '@yaks/graph/sha256'
 import { ModelError } from '@yaks/model'
 import { addressed, type Files } from '@yaks/platform/versions'
 import type { Objects } from '@yaks/blob'
@@ -103,6 +108,40 @@ export let coldRead = (env: Env, space: Space, page: Page): Promise<Odd[]> =>
       max_tokens: 1024,
     })
   )(page)
+
+// A cold read is kept by what it asked (the model, its instructions and the
+// words), so the same words are read once, whichever preview asks again.
+let READS = 'cold-reads/'
+
+/** The lines of an app's words (@yaks/copy `appWords`) a cold reader finds
+ * odd, read from `files` before any page of them renders: {@link coldRead}
+ * once for each set of words and who it is for, and kept after. */
+export let coldReadFiles = async (
+  env: Env,
+  space: Space,
+  files: Files,
+  audience?: string,
+): Promise<Odd[]> => {
+  let raw = r2RawObjects(env.BLOBS)
+  let worded = Object.keys(files).filter(isWorded)
+  let page: Page = {
+    text: appWords(Object.fromEntries(
+      await Promise.all(
+        worded.map(async (path) =>
+          [path, await copyText(raw, files, path)] as const
+        ),
+      ),
+    )),
+    for: audience,
+  }
+  if (!page.text) return []
+  let key = READS + sha256(JSON.stringify([MODEL, COLD, coldAsk(page)]))
+  let kept = await raw.read(key)
+  if (kept) return JSON.parse(decoder.decode(kept))
+  let odd = await coldRead(env, space, page)
+  await raw.put(key, encoder.encode(JSON.stringify(odd)))
+  return odd
+}
 
 export let releaseCopy = async (
   env: Env,
