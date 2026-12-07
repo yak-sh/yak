@@ -15,6 +15,7 @@ import {
 import { spaceHost } from '@yaks/platform/host'
 import type { Fund } from '@yaks/platform/giving'
 import { paid } from '@yaks/platform/plans'
+import type { Provider } from '@yaks/platform/blockers'
 import { payments as config, sandboxPayments as sandbox } from './config.ts'
 import { sharing } from './lib/shared.ts'
 import { type Directory, directory, fetch, type Space } from './directory.ts'
@@ -196,3 +197,11 @@ export let via = config.via
 
 /** What people call the provider. */
 export let providerTitle = config.title
+
+/** What people call the provider and its bank debits, and where a seller
+ * turns those on. */
+export let provider: Provider = {
+  title: config.title,
+  ...config.bankDebit ? { bankDebit: config.bankDebit } : {},
+  ...config.methods ? { methods: config.methods } : {},
+}

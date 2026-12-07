@@ -105,7 +105,7 @@ export let deskFrame = (
     /** The frames drawn immediately when opening one of their paths. */
     framed?: DeskFrame[]
     /** the space the page is of, by its eid and its address */
-    space?: { eid: string; slug: string }
+    space?: { eid: string; slug: string; title?: string }
   },
 ) =>
   frame({
@@ -113,7 +113,12 @@ export let deskFrame = (
       ? { person: at.person, apex: at.apex }
       : undefined,
     blockers: at.person && at.space
-      ? { space: at.space.eid, slug: at.space.slug, person: at.person }
+      ? {
+        space: at.space.eid,
+        slug: at.space.slug,
+        ...at.space.title ? { title: at.space.title } : {},
+        person: at.person,
+      }
       : undefined,
     side: at.sidebar,
     title: at.title,
@@ -531,7 +536,13 @@ export let desk = (
       sidebar: deskSide(at, view, env, !!inspection),
       person: at.person,
       apex: apex(env),
-      space: at.spaceEid ? { eid: at.spaceEid, slug: at.space } : undefined,
+      space: at.spaceEid
+        ? {
+          eid: at.spaceEid,
+          slug: at.space,
+          ...space ? { title: named(space) } : {},
+        }
+        : undefined,
       title: titles[view],
       sub: whose,
       // A press on another of the space's pages draws its heading at once,

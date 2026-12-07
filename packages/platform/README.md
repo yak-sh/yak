@@ -81,6 +81,73 @@ reads (its stamps raise none either), and `"hold"` is what a hold on a space's
 budget commits. A word without it fences. `fences(vocab)` reads a write's class
 from a vocabulary loaded with `fenceKeywords`.
 
+## Blockers: what a space must set up
+
+A blocker is one step a person must take before something in a space works,
+asked for by whoever needs it and shown to the space's owners as a small card of
+steps (`@yaks/platform/blockers`, `blockers-view`, `blockers-browser`). Nothing
+keeps the list: it is computed from the requests, a needed or broken connection
+an app uses, and each `need{space, app, of}` in the directory.
+
+A step is one thing. The test is: can this be completed in isolation?
+
+- If it can, it is a step of its own, a `need` (or a needed connection). Setting
+  up Stripe, turning on ACH Direct Debit, granting another space donation access
+  and applying for nonprofit pricing are four steps, never one step with a
+  numbered list.
+- A step that can only be done after another names it in `need.requires`. It
+  shows as waiting, saying what it waits on, until that step is done.
+- `directions{body}` carries only what has no completion of its own: open a
+  page, sign in, which value goes in which box. It never points at a control
+  ("choose Set up payments below"): the step's own button, inside its pane, does
+  its action and says what it does with a verb.
+
+A step's done state is computed from where the truth lives, never a stored flag:
+`payments` from the seller's account status (`seller.ready`), `bank_debit` from
+its bank debit capability (`seller.bankDebit`), `donation_loan` from the
+`donation_loan` row granting `borrower`. Where nothing can tell, as with a
+provider's application reviewed by email, the need is `of: 'marked'` with a
+`title`, and the person marks it done from its pane; that `done{at, by}` mark is
+the record.
+
+Filing one, write each step as its own `need` row in the directory, with
+`requires` on every step that must wait, and directions only where a step leaves
+yaks.app:
+
+```json
+[
+  {
+    "entity": { "eid": "$pay" },
+    "need": { "space": "<space>", "app": "<app>", "of": "payments" }
+  },
+  {
+    "entity": { "eid": "$ach" },
+    "need": {
+      "space": "<space>",
+      "app": "<app>",
+      "of": "bank_debit",
+      "requires": "$pay"
+    }
+  },
+  {
+    "entity": { "eid": "$apply" },
+    "need": {
+      "space": "<space>",
+      "of": "marked",
+      "title": "Apply for nonprofit pricing",
+      "requires": "$pay"
+    },
+    "directions": {
+      "body": "Sign in to the church's Stripe account, then open [the application](https://…)."
+    }
+  }
+]
+```
+
+Done steps stay in the card, checked, so a person sees how far they are; the
+next step that can be done opens by itself, and the card goes once every step is
+done.
+
 ## What the platform and its clients share
 
 The kernel (`workers/yak`) and `yak admin` (@yaks/admin) both import these, so

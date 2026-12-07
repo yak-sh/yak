@@ -1,8 +1,8 @@
 /* What a person must do before something works: a raised card whose head is
-   a line saying how many steps are left, opening the list of them; each step
-   a row opening in place to its directions and the button to where it is
-   done. Its outline and what it is raised off are a raised surface's
-   (Surface.css). */
+   a line saying how far they are, opening the list of steps; each step a row
+   opening in place to its directions and the button that does it, a done
+   step checked and shut, a waiting one muted. Its outline and what it is
+   raised off are a raised surface's (Surface.css). */
 .Setup {
   display: grid;
   box-sizing: border-box;
@@ -25,9 +25,10 @@
 .Setup_Line::-webkit-details-marker {
   display: none;
 }
-/* A chevron at the head's far side, pointing where the card goes as it
-   opens. */
-.Setup_Head::after {
+/* A chevron at the far side of the head and of each step that opens,
+   pointing where it goes as it opens: the card up, a step down. */
+.Setup_Head::after,
+summary.Setup_Line::after {
   content: '';
   flex: none;
   width: .4em;
@@ -41,6 +42,12 @@
 .Setup[open] > .Setup_Head::after {
   transform: rotate(135deg);
 }
+summary.Setup_Line::after {
+  transform: rotate(135deg);
+}
+.Setup_Step[open] > summary.Setup_Line::after {
+  transform: rotate(-45deg);
+}
 .Setup[open] > .Setup_Head {
   border-bottom: 1px solid var(--border2);
 }
@@ -53,9 +60,15 @@
 .Setup_Item + .Setup_Item {
   border-top: 1px solid var(--border2);
 }
+.Setup_Count {
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 400;
+  white-space: nowrap;
+}
 .Setup_Line {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--half-gap) var(--gap);
   min-height: var(--tap);
@@ -63,8 +76,58 @@
   cursor: pointer;
   list-style: none;
 }
-.Setup_Line:hover {
-  background: var(--hover);
+div.Setup_Line {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  cursor: default;
+}
+/* A row that opens brightens under the pointer, as a press does
+   (Surface.css). */
+@media (hover: hover) and (pointer: fine) {
+  summary.Setup_Line:hover,
+  .Setup_Head:hover {
+    background: color-mix(in srgb, var(--card-fill, var(--card)),
+      var(--press-wash) var(--press-wash-weight));
+  }
+}
+/* The check a done step wears where its logo was, a logo's size. */
+.Setup_Check {
+  font-size: 1.9em;
+  justify-self: center;
+}
+.Setup_Item-done .Setup_Name,
+.Setup_Item-waiting .Setup_Name {
+  color: var(--muted);
+}
+/* A step just done ticks: its check grows in with a little overshoot. */
+.Setup_Item-fresh .Setup_Check {
+  animation: SetupTick .45s cubic-bezier(.3, 1.6, .5, 1) both;
+}
+@keyframes SetupTick {
+  from {
+    scale: .2;
+    opacity: 0;
+  }
+}
+/* A step opens and shuts with a short slide, where the browser can size
+   its content to auto. */
+.Setup_Step {
+  interpolate-size: allow-keywords;
+}
+.Setup_Step::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition: block-size .2s ease, content-visibility .2s allow-discrete;
+}
+.Setup_Step[open]::details-content {
+  block-size: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .Setup_Item-fresh .Setup_Check {
+    animation: none;
+  }
+  .Setup_Step::details-content {
+    transition: none;
+  }
 }
 .Setup_Text {
   display: grid;
@@ -100,9 +163,17 @@
   justify-self: start;
 }
 
+/* Every step done: the head says so, in the positive tone. */
+.Setup-done > .Setup_Head {
+  color: var(--positive);
+}
+
 /* Pinned at the window's foot at its right, above the Dock's launcher, and
-   growing upward as it opens; only its list scrolls. At a phone's width the
-   launcher rides the page's bar, so the card sits at the foot. */
+   growing upward as it opens. Taller than the window allows, what the head
+   opens scrolls beneath it. That is the details' own content box (a
+   browser lays a details' children in it, not in the details' grid), so
+   nothing in a step, its button least of all, is drawn past the card's
+   edge. */
 .Setup-corner {
   position: fixed;
   right: 1rem;
@@ -112,7 +183,8 @@
   max-height: calc(100dvh - 6rem);
   grid-template-rows: auto minmax(0, 1fr);
 }
-.Setup-corner > .Setup_List {
+.Setup-corner::details-content {
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }

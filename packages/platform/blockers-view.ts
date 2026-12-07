@@ -1,12 +1,18 @@
 /**
  * A space's blockers (./blockers.ts) as the card in the corner of its pages:
- * shut, a line saying how many steps are left; open, each step with what it
- * holds up and how it stands, opening to the asker's directions and the
- * button to the page where it is done. With nothing left there is no card.
+ * shut, a line saying how far the person is ("1 of 4"); open, each step with
+ * what it holds up and how it stands. Done steps sit checked and shut at the
+ * top, the next step that can be done opens by itself, and the steps waiting
+ * on another sit shut below, saying what they wait on, so the person never
+ * rereads the list to find their place. A step opens to the asker's
+ * directions and its button, inside its own pane: a link to the page where
+ * it is done, or a press that does it there (`NEED`). With nothing left to
+ * do there is no card, unless the person just finished, when it says the
+ * space is set up.
  *
  * The page draws an empty slot naming the space (`blockersSlot`), and the
  * browser fills it from the tab's page graph as the rows come and move
- * (./blockers-browser.ts), so a step done anywhere leaves the card at once.
+ * (./blockers-browser.ts), so a step done anywhere is checked off at once.
  * An address naming the card open, or one step in it (./blockers.ts
  * `blockersPath`), draws it so.
  *
@@ -15,16 +21,24 @@
 import { createElement as h, type ReactNode } from 'react'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
-import { Setup } from '@yaks/ui/Setup'
+import { Check, Setup } from '@yaks/ui/Setup'
 import { State } from '@yaks/ui/State'
 import type { Blocker, Standing } from './blockers.ts'
 
-/** Which space's card a slot holds, by its eid and its address, and whose
- * tab it is in. */
-export type BlockersView = { space: string; slug: string; person: string }
+/** Which space's card a slot holds, by its eid, its address and its title,
+ * and whose tab it is in. */
+export type BlockersView = {
+  space: string
+  slug: string
+  title?: string
+  person: string
+}
 
 /** The slot's mark, carrying its view. */
 export let SLOT = 'data-blockers'
+
+/** The mark on a press that does its step there, naming the need. */
+export let NEED = 'data-need'
 
 /** The name every step's fold shares, so opening one shuts the others. */
 let STEPS = 'blocker-step'
@@ -35,23 +49,59 @@ let STATES: Record<Standing, [tone: string, words: string]> = {
   unstarted: ['caution', 'Not started'],
   unfinished: ['caution', 'Not finished'],
   reviewing: ['info', 'Waiting on review'],
-}
-
-// What the step's button says it does.
-let GO: Record<Blocker['of'], string> = {
-  payments: 'Set up payments',
-  connection: 'Connect',
+  off: ['caution', 'Not turned on'],
+  ungranted: ['caution', 'Not granted'],
+  unmarked: ['caution', 'Not done'],
+  waiting: ['info', 'Waiting'],
+  done: ['positive', 'Done'],
 }
 
 /** The id of a step's fold, which an address names it by. */
 export let stepId = (request: string) => `blocker-${request}`
 
-let step = (b: Blocker, open: boolean): ReactNode => {
+/** The step that opens by itself: the first that can be done now. */
+export let next = (all: Blocker[]): Blocker | undefined =>
+  all.find((b) => b.state != 'done' && b.state != 'waiting')
+
+// Its button: a link to where it is done, leaving yaks.app in a new tab, or
+// a press doing it here.
+let action = (b: Blocker): ReactNode =>
+  b.href
+    ? h(Button, {
+      mod: 'go',
+      href: b.href,
+      ...(/^https?:/.test(b.href)
+        ? { target: '_blank', rel: 'noopener noreferrer' }
+        : {}),
+    }, b.go)
+    : h(Button, { mod: 'go', type: 'button', [NEED]: b.request }, b.go)
+
+let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
   let [tone, words] = STATES[b.state] ?? ['caution', b.state]
+  let done = b.state == 'done'
+  let waiting = b.state == 'waiting'
+  let line = h(
+    Setup.Line,
+    done ? { as: 'div' } : null,
+    done ? h(Check, null) : h(Setup.Mark, { src: b.logo }),
+    h(
+      Setup.Text,
+      null,
+      h(Setup.Name, null, b.title),
+      waiting && b.after?.length
+        ? h(Setup.Unblocks, null, `After ${b.after.join(', ')}`)
+        : b.unblocks.length
+        ? h(Setup.Unblocks, null, `Needed by ${b.unblocks.join(', ')}`)
+        : null,
+    ),
+    h(State, { mod: tone }, words),
+  )
+  let mods = [done && 'done', waiting && 'waiting', fresh && 'fresh']
+    .filter((m): m is string => !!m)
   return h(
     Setup.Item,
-    { key: b.request },
-    h(
+    { key: b.request, mod: mods },
+    done ? h(Setup.Step, { as: 'div', 'data-blocker': b.request }, line) : h(
       Setup.Step,
       {
         id: stepId(b.request),
@@ -59,20 +109,7 @@ let step = (b: Blocker, open: boolean): ReactNode => {
         open,
         'data-blocker': b.request,
       },
-      h(
-        Setup.Line,
-        null,
-        h(Setup.Mark, { src: b.logo }),
-        h(
-          Setup.Text,
-          null,
-          h(Setup.Name, null, b.title),
-          b.unblocks.length
-            ? h(Setup.Unblocks, null, `Needed by ${b.unblocks.join(', ')}`)
-            : null,
-        ),
-        h(State, { mod: tone }, words),
-      ),
+      line,
       h(
         Setup.Detail,
         null,
@@ -84,46 +121,56 @@ let step = (b: Blocker, open: boolean): ReactNode => {
             h(Markdown, { source: b.directions }),
           )
           : null,
-        h(Button, { mod: 'go', href: b.href }, GO[b.of]),
+        waiting ? null : action(b),
       ),
     ),
   )
 }
 
+/** What a card shows besides its steps: the steps that turned done since
+ * the person has been looking (`fresh`), and, once the last of them did,
+ * the title of the space it says is set up (`finished`). */
+export type Seen = { fresh?: ReadonlySet<string>; finished?: string }
+
 /**
- * The card of `all`, or nothing when none is left: open when `open` names
- * it (`true`) or one of its steps (that step's request), which then opens
- * too.
+ * The card of `all`, or nothing when none is left to do and the person did
+ * not just finish: open when `open` names it (`true`, opening the next step
+ * that can be done) or one of its steps (that step's request).
  */
 export let blockersCard = (
   all: Blocker[],
   open?: true | string,
-): ReactNode =>
-  all.length
-    ? h(
-      Setup,
-      {
-        mod: 'corner',
-        open: !!open,
-        'aria-label': 'Finish setting up',
-      },
+  { fresh = new Set(), finished }: Seen = {},
+): ReactNode => {
+  let done = all.filter((b) => b.state == 'done').length
+  let over = done == all.length
+  if (!all.length || over && finished == undefined) return null
+  let opening = open === true ? next(all)?.request : open
+  return h(
+    Setup,
+    {
+      mod: over ? ['corner', 'done'] : 'corner',
+      open: !!open || over,
+      'aria-label': 'Finish setting up',
+    },
+    h(
+      Setup.Head,
+      null,
+      over ? h(Check, null) : null,
       h(
-        Setup.Head,
+        Setup.Title,
         null,
-        h(Setup.Title, null, 'Finish setting up'),
-        h(
-          Setup.Count,
-          { 'aria-label': `${all.length} left` },
-          String(all.length),
-        ),
+        over ? `${finished} is set up` : 'Finish setting up',
       ),
-      h(
-        Setup.List,
-        null,
-        all.map((b) => step(b, open == b.request)),
-      ),
-    )
-    : null
+      h(Setup.Count, null, `${done} of ${all.length}`),
+    ),
+    h(
+      Setup.List,
+      null,
+      all.map((b) => step(b, opening == b.request, fresh.has(b.request))),
+    ),
+  )
+}
 
 /** The empty slot a page holds for the card of `view`'s space. */
 export let blockersSlot = (view: BlockersView): ReactNode =>

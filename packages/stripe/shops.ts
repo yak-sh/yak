@@ -65,6 +65,9 @@ export type Account = {
   charges_enabled?: boolean
   details_submitted?: boolean
   payouts_enabled?: boolean
+  /** each capability's status by name: `us_bank_account_ach_payments` is
+   * ACH Direct Debit, `active` once the account turned it on and may */
+  capabilities?: Record<string, string>
   /** `is_controller` true for an account the platform made; unset for one
    * a seller connected */
   controller?: { is_controller?: boolean }
@@ -203,8 +206,9 @@ export let link = (account: string, back: string) => ({
   refresh_url: back,
 })
 
-/** A Stripe account as a seller: `charges_enabled` is `ready` and
- * `details_submitted` is `submitted`.
+/** A Stripe account as a seller: `charges_enabled` is `ready`,
+ * `details_submitted` is `submitted`, and an active ACH Direct Debit
+ * capability is `bankDebit`.
  *
  * A missing field reads false rather than "unchanged". Stripe sends the whole
  * account object on every `account.updated`, so an absent flag is an absent
@@ -214,6 +218,7 @@ export let sellerOf = (a: Account): Seller => ({
   account: String(a.id ?? ''),
   ready: !!a.charges_enabled,
   submitted: !!a.details_submitted,
+  bankDebit: a.capabilities?.us_bank_account_ach_payments == 'active',
 })
 
 /** What Stripe charges a seller in the United States, from its pricing page

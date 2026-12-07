@@ -84,7 +84,7 @@ import { shelf } from './apps.ts'
 import { kernels } from '@yaks/platform/ladder'
 import { allowancesRow, paymentPart } from '@yaks/platform/payment-rows'
 import { donationsOf } from '@yaks/platform/donation-loans'
-import { providerTitle, via as paymentProvider } from './payments.ts'
+import { provider, via as paymentProvider } from './payments.ts'
 import { draftedApp, draftedRow } from '@yaks/platform/app-canvas'
 import { withLegacy } from '@yaks/platform/draft-choice'
 import { movedRow, movedSpace } from '@yaks/platform/connections-page'
@@ -296,7 +296,7 @@ export let personRows = async (
       (q) => dir.read(q),
       space,
       dir.apps(space),
-      providerTitle,
+      provider,
       env,
     )
     return blockerRows(person, blocked, all)

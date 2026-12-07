@@ -258,8 +258,8 @@ export type Plans = {
 }
 
 /** A seller's account as its provider reads it: its id, whether it may take
- * payments now, and whether its owner finished the provider's form, which
- * alone does not make it ready.
+ * payments now, whether its owner finished the provider's form, which
+ * alone does not make it ready, and whether it can take US bank debits.
  *
  * The house is a seller that sells on the host's own account rather than one
  * of its own: the host is the merchant, the provider's fees are the host's,
@@ -270,6 +270,7 @@ export type Seller = {
   account: string
   ready: boolean
   submitted: boolean
+  bankDebit?: boolean
   house?: boolean
 }
 

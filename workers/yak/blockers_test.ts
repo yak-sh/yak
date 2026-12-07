@@ -29,11 +29,22 @@ let made = await dir.apply({
 })
 let [give, mail] = made.map((b) => b.entity.eid)
 let gmail = crypto.randomUUID()
+let paying = crypto.randomUUID(), pricing = crypto.randomUUID()
 await meta(p.env).apply([
   {
-    entity: { eid: crypto.randomUUID() },
+    entity: { eid: paying },
     need: { space: space.eid, app: give, of: 'payments' },
-    directions: { body: 'Then apply for nonprofit pricing.' },
+    directions: { body: 'Use the church’s EIN.' },
+  },
+  {
+    entity: { eid: pricing },
+    need: {
+      space: space.eid,
+      app: give,
+      of: 'marked',
+      title: 'Apply for nonprofit pricing',
+      requires: paying,
+    },
   },
   {
     entity: { eid: gmail },
@@ -48,27 +59,31 @@ let seen = async (person: string) =>
     space.eid,
   ).map((b) => [b.title, b.unblocks, b.state, b.directions])
 
-test('an owner sees each open request as a blocker, and nobody else does', async () => {
+test('an owner sees each open request as a step, and nobody else does', async () => {
   equal(await seen(ann), [
-    [
-      'Connect Stripe',
-      ['Give'],
-      'unstarted',
-      'Then apply for nonprofit pricing.',
-    ],
+    ['Set up Stripe', ['Give'], 'unstarted', 'Use the church’s EIN.'],
     ['Connect Gmail', ['Mail'], 'needed', undefined],
+    ['Apply for nonprofit pricing', ['Give'], 'waiting', undefined],
   ])
   equal(await seen(bob), [])
 })
 
-test('a blocker goes once what fulfils it arrives', async () => {
+test('a step is done once what fulfils it arrives, or a person marks it', async () => {
   await meta(p.env).apply([
     { entity: { eid: gmail }, connection: { status: 'connected' } },
   ], KERNEL)
-  equal((await seen(ann)).map(([title]) => title), ['Connect Stripe'])
+  equal((await seen(ann)).map(([title]) => title), [
+    'Set up Stripe',
+    'Apply for nonprofit pricing',
+  ])
   await meta(p.env).apply([{
     entity: { eid: space.eid },
     seller: { via: 'stripe', account: 'acct_1', ready: true, submitted: true },
   }], KERNEL)
-  equal(await seen(ann), [])
+  equal((await seen(ann)).map(([, , state]) => state), ['done', 'unmarked'])
+  await meta(p.env).apply([{
+    entity: { eid: pricing },
+    done: { at: new Date().toISOString(), by: ann },
+  }], KERNEL)
+  equal((await seen(ann)).map(([, , state]) => state), ['done', 'done'])
 })

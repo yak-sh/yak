@@ -92,6 +92,8 @@ import { AGENTS, disconnecting, GRANTS } from '@yaks/platform/agents'
 import { agentsIn, disconnected } from './agent-rows.ts'
 import { paymentPart, paymentWrite } from '@yaks/platform/payment-rows'
 import { ownedSpace, paymentApply, paymentRead } from './payment-reads.ts'
+import { needDo, needWrite } from '@yaks/platform/blockers'
+import { shareDonationAccount } from './payments.ts'
 import { DRAFT_PREVIEW, makingApp } from '@yaks/platform/app-canvas'
 import { making, watchMaking } from './canvas-read.ts'
 import {
@@ -521,6 +523,37 @@ export let reachDoor = async (
         return Response.json(
           await paymentApply(paying.act, env, req, dir, space, person),
         )
+      }
+      // A step of a space's setup done from its pane, as its owner.
+      let step = needWrite(bundles)
+      if (step) {
+        let space = await ownedSpace(dir, person, step.space)
+        if (!space) {
+          return Response.json(
+            { error: 'Forbidden', message: 'Only the space’s owner may.' },
+            { status: 403 },
+          )
+        }
+        let asOwner = { 'x-yak-person': person }
+        await needDo(
+          {
+            read: (q) => dir.read(q),
+            mark: (need, done) =>
+              dir.stamp(
+                { entities: [{ entity: { eid: need }, done }] },
+                asOwner,
+              ),
+            lend: (borrower) =>
+              shareDonationAccount(env, dir, space, person, {
+                borrower,
+                withdraw: false,
+              }),
+          },
+          space.eid,
+          person,
+          step.need,
+        )
+        return Response.json(bundles)
       }
       let setting = settingsWrite(bundles)
       if (setting) {

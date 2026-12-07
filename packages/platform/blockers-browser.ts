@@ -2,8 +2,14 @@ import { inPage } from '@yaks/ui/in-page'
 /**
  * A space's blockers in the browser: the corner card (./blockers-view.ts)
  * drawn into its page's slot from the tab's page graph as the rows come and
- * move, so a step done anywhere leaves the card, and the last one done
- * leaves no card.
+ * move. A step that turns done while the person looks, whether they pressed
+ * it or the provider said so, ticks where it stands, and the next step that
+ * can be done opens by itself; a connection, which leaves the rows once
+ * connected, stays checked until the page goes. When the last step is done
+ * the card says the space is set up, and goes a moment later.
+ *
+ * A press that does its step here (`NEED`) writes `need_request` through the
+ * tab's graph, and the directory does it as the space's owner.
  *
  * What is open is in the address: opening the card puts `?blockers` on it
  * and opening a step `?blocker=<request>` (./blockers.ts `blockersPath`),
@@ -13,38 +19,81 @@ import { inPage } from '@yaks/ui/in-page'
  * @module
  */
 import { fragment } from '@yaks/html/dom'
+import { mint } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { pageGraph } from './page-graph.ts'
+import { actionFailure } from './account-browser.ts'
 import {
+  type Blocker,
   blockers,
   blockersHeld,
   blockerWords,
   ITEM,
+  needRequest,
   OPEN,
   opened,
 } from './blockers.ts'
-import { blockersCard, type BlockersView, SLOT } from './blockers-view.ts'
+import { blockersCard, type BlockersView, NEED, SLOT } from './blockers-view.ts'
 
 /** The part of a window the card keeps its address in. */
 export type Addressed = Pick<Window, 'location' | 'history'>
+
+/** How long the card says the space is set up before it goes. */
+export let FINISHED = 4000
 
 /** Keep the card in `slot` drawn from `graph`, and the address of `win`
  * saying what of it is open; the answer lets go. */
 export let bindBlockers = (
   slot: HTMLElement,
-  graph: Pick<Client, 'watch'>,
+  graph: Pick<Client, 'watch' | 'mutate'>,
   win: Addressed | null = slot.ownerDocument.defaultView,
+  wait: (go: () => void, ms: number) => unknown = setTimeout,
 ): () => void => {
   let doc = slot.ownerDocument
   let view = JSON.parse(slot.getAttribute(SLOT)!) as BlockersView
   let rows = graph.watch(blockers(view.space))
   let open = win ? opened(win.location.href) : undefined
-  let draw = () => {
+  // Each step as last drawn, and whether the card says it is all done.
+  let last = new Map<string, Blocker>()
+  let finished: string | undefined
+  let gone = false
+  let paint = (all: Blocker[], fresh: Set<string>) => {
     let next = slot.cloneNode(false) as HTMLElement
-    let all = blockersHeld(rows.value, view.space)
-    next.append(fragment(doc, blockersCard(all, open)))
+    let card = gone ? null : blockersCard(all, open, { fresh, finished })
+    next.append(fragment(doc, card))
     morph(slot, next)
+  }
+  let draw = () => {
+    let held = blockersHeld(rows.value, view.space)
+    let here = new Set(held.map((b) => b.request))
+    // A step that left the rows while shown was done: it stays, checked.
+    let left = [...last.values()].filter((b) => !here.has(b.request))
+      .map((b): Blocker => ({ ...b, state: 'done', after: undefined }))
+    let all = [
+      ...held.filter((b) => b.state == 'done'),
+      ...left,
+      ...held.filter((b) => b.state != 'done'),
+    ]
+    let fresh = new Set(
+      all.filter((b) =>
+        b.state == 'done' && last.has(b.request) &&
+        last.get(b.request)!.state != 'done'
+      ).map((b) => b.request),
+    )
+    last = new Map(all.map((b) => [b.request, b]))
+    // The step the person had open is done: the next one opens instead.
+    if (fresh.size && (open === true || fresh.has(open as string))) {
+      open = true
+    }
+    if (fresh.size && all.every((b) => b.state == 'done')) {
+      finished = view.title ?? view.slug
+      wait(() => {
+        gone = true
+        paint([], new Set())
+      }, FINISHED)
+    }
+    paint(all, fresh)
   }
   // What the card shows open, read from its folds once one turned.
   let shown = (): true | string | undefined => {
@@ -66,12 +115,36 @@ export let bindBlockers = (
       win.history.replaceState(win.history.state, '', href)
     }
   }
+  // A press doing its step here: the rows say when it is done.
+  let pressed = async (e: Event) => {
+    let go = (e.target as Element).closest<HTMLButtonElement>(`[${NEED}]`)
+    if (!go || go.disabled) return
+    go.disabled = true
+    let said = go.parentElement?.querySelector('[role=alert]')
+    said?.remove()
+    try {
+      await graph.mutate([
+        needRequest(mint(), view.space, go.getAttribute(NEED)!),
+      ], { optimistic: false })
+    } catch (error) {
+      let alert = doc.createElement('p')
+      alert.setAttribute('role', 'alert')
+      alert.textContent = actionFailure(
+        error,
+        'That did not go through. Try again.',
+      )
+      go.after(alert)
+    }
+    go.disabled = false
+  }
   // A fold's toggle does not bubble, so the slot hears it on the way down.
   slot.addEventListener('toggle', toggled, true)
+  slot.addEventListener('click', pressed)
   let off = rows.subscribe(draw)
   draw()
   return () => {
     slot.removeEventListener('toggle', toggled, true)
+    slot.removeEventListener('click', pressed)
     off()
     rows.close()
   }
@@ -80,7 +153,7 @@ export let bindBlockers = (
 /** Bind each slot a page brings, once, and let it go as its page leaves. */
 export let start = (
   doc: Document = document,
-  graphOf: (person: string) => Pick<Client, 'watch'> = (person) =>
+  graphOf: (person: string) => Pick<Client, 'watch' | 'mutate'> = (person) =>
     pageGraph([blockerWords], person),
 ) => {
   let bound = new Set<Element>()

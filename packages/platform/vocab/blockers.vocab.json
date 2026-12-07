@@ -5,7 +5,7 @@
       "$id": "urn:uuid:4a223ebe-eb0c-4d74-9b69-9a4569f983d4",
       "component": true,
       "type": "object",
-      "description": "One thing a person must do before something in a space works, as their page graph holds it: computed by the directory from an open request (a need or a needed connection) and what fulfils it, never stored. Of the space, its place in the list, the request it is (its eid is the row's `request`), what it is of, what to do, the service's logo, the apps it holds up, how it stands, the page it is done on, and the asker's directions.",
+      "description": "One step a person must take before something in a space works, as their page graph holds it: computed by the directory from an open request (a need or a needed connection) and what fulfils it, never stored. Of the space, its place in the list, the request it is (its eid is the row's `request`), what it is of, what to do, the service's logo, the apps it holds up, how it stands (`done` once fulfilled, `waiting` while a step it requires is not), what its button says and the page it opens (none for a step its button does, need_request), the asker's directions, and the titles of the steps it waits on.",
       "properties": {
         "space": {
           "$id": "urn:uuid:bcb74bb7-86c0-46be-8a3c-3f0fcc19639b",
@@ -42,6 +42,10 @@
           "$id": "urn:uuid:9b0d061a-b9f8-4f42-8410-b6926fd6c19f",
           "type": "string"
         },
+        "go": {
+          "$id": "urn:uuid:0f0a6199-5802-490e-8b54-ea1e68946cdf",
+          "type": "string"
+        },
         "href": {
           "$id": "urn:uuid:4a37469a-085d-4854-a37f-344ac665c315",
           "type": "string"
@@ -49,9 +53,43 @@
         "directions": {
           "$id": "urn:uuid:08ffa381-5437-4fb7-bd14-c3dd0046c4b7",
           "type": "string"
+        },
+        "after": {
+          "$id": "urn:uuid:0dcfe353-496e-489d-a763-c95dbc169063",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
-      "required": ["space", "rank", "request", "of", "title", "href"]
+      "required": [
+        "space",
+        "rank",
+        "request",
+        "of",
+        "title",
+        "go"
+      ]
+    },
+    "need_request": {
+      "$id": "urn:uuid:c2b61a4e-ed4c-4e89-87ce-ff331b46d9d3",
+      "component": true,
+      "type": "object",
+      "description": "A person in the space doing a step from its own pane (@yaks/platform/blockers `needDo`): granting the donation access a 'donation_loan' need names, or marking a 'marked' need done. Of the space, and the need. Done by the directory as the space's owner; nobody else may.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:6f99e239-b979-483c-be08-4428edfd1dba",
+          "type": "string"
+        },
+        "need": {
+          "$id": "urn:uuid:11307d33-1c7e-40e8-abab-d294e34ac17f",
+          "type": "string"
+        }
+      },
+      "required": [
+        "space",
+        "need"
+      ]
     }
   }
 }

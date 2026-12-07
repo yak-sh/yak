@@ -1598,7 +1598,7 @@
       "$id": "urn:uuid:146a514e-a439-4eee-8bbc-62c9ea8136d8",
       "component": true,
       "type": "object",
-      "description": "The connected account this space sells through, which is the merchant of its sales: `via` the payment provider it is held at (`stripe`), `account` the id every call names it by, `submitted` that they finished its form, and `ready` that it will take money for them. Everything else about the merchant is the provider's. `house` marks a space that sells on the platform's own account: the platform is the merchant and pays the provider's fees, no fee is taken, and there is no `account`. Only the platform writes it.",
+      "description": "The connected account this space sells through, which is the merchant of its sales: `via` the payment provider it is held at (`stripe`), `account` the id every call names it by, `submitted` that they finished its form, `ready` that it will take money for them, and `bankDebit` that it can take US bank debits (the provider's capability is active). Everything else about the merchant is the provider's. `house` marks a space that sells on the platform's own account: the platform is the merchant and pays the provider's fees, no fee is taken, and there is no `account`. Only the platform writes it.",
       "properties": {
         "via": {
           "$id": "urn:uuid:acbca2d1-cb85-47bc-9a82-c6b674c9c909",
@@ -1622,6 +1622,11 @@
         },
         "house": {
           "$id": "urn:uuid:b0bddd33-e52a-4714-a071-27f6922a049f",
+          "type": "boolean",
+          "stamped": true
+        },
+        "bankDebit": {
+          "$id": "urn:uuid:07ce5999-e391-40eb-8ae0-b59a7abcbc00",
           "type": "boolean",
           "stamped": true
         }

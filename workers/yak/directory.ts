@@ -225,12 +225,14 @@ export type Plan = {
  * the platform keeps only which provider it is (`via`), the id every call
  * names them by and the provider's two answers on whether they are ready —
  * `submitted` is "they finished the form", `ready` is "it will take money for
- * them", and the checkout door reads the second one alone. */
+ * them", and the checkout door reads the second one alone — and whether it
+ * can take US bank debits (`bankDebit`). */
 export type Seller = {
   via: string
   account: string
   ready: boolean
   submitted: boolean
+  bankDebit?: boolean
   /** it sells on the platform's own account, and `account` is '' */
   house?: boolean
 }
@@ -1119,6 +1121,7 @@ export type Row = MeteredRow & {
     account?: string | null
     ready?: boolean | null
     submitted?: boolean | null
+    bankDebit?: boolean | null
     house?: boolean | null
   }
   trend?: {
@@ -1763,6 +1766,7 @@ let sellerOf = (r: Row): Seller | null =>
       account: r.seller.account ?? '',
       ready: !!r.seller.ready,
       submitted: !!r.seller.submitted,
+      ...(r.seller.bankDebit ? { bankDebit: true } : {}),
       ...(r.seller.house ? { house: true } : {}),
     }
     : null

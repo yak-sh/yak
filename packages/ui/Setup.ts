@@ -1,15 +1,24 @@
 /**
- * What a person must do before something works, as a small card: a raised
- * `details` whose `Head` says how many steps are left and opens the `List`
- * of them. Each `Step` is a row that opens in place: its `Mark` (a logo),
- * its `Text` holding its `Name` (what to do) over what it holds up
- * (`Unblocks`), and how it stands (a `State`); open, its `Detail` holds the asker's `Directions` under a
- * `Label` and a `Button` to the page it is done on. Opening one step
- * shuts the others (their shared `name`).
+ * What a person must do before something works, as a small card of steps: a
+ * raised `details` whose `Head` says how far they are (`Count`, "1 of 4")
+ * and opens the `List` of them. Each step is one thing that can be completed
+ * in isolation. A `Step` is a row that opens in place: its `Mark` (a logo),
+ * its `Text` holding its `Name` (what to do) over what it holds up or waits
+ * on (`Unblocks`), how it stands (a `State`), and a chevron saying it opens;
+ * open, its `Detail` holds the asker's `Directions` under a `Label` and the
+ * `Button` that does the step, inside the step's own pane. Opening one step
+ * shuts the others (their shared `name`), and a step opens and shuts with a
+ * short slide.
+ *
+ * A done step stays in the list, checked (`Item-done`, its `Mark` a `Check`)
+ * and no longer opening, so the list reads as how far the person is; one
+ * just done ticks (`Item-fresh`). A step waiting on another is muted
+ * (`Item-waiting`). With every step done the card says so (`Setup-done`)
+ * before it goes.
  *
  * `Setup-corner` pins it at the window's foot, at its right above the Dock's
  * launcher, a card wide. It is shut as a line and grows upward as it opens;
- * only its list scrolls once it is taller than the window allows.
+ * once taller than the window allows it scrolls, its head staying put.
  *
  * Whether it and each step start open is the caller's (`open`), so an
  * address can name either.
@@ -17,10 +26,10 @@
  * @module
  */
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
+import { createElement as h, type ReactNode } from 'react'
 import { block, type Part } from './el.ts'
-import { Badge } from './Badge.ts'
 import { Button } from './Button.ts'
+import { Dot } from './Dot.ts'
 import { Logo } from './Logo.ts'
 import { State } from './State.ts'
 import { Surface, tagged } from './Surface.ts'
@@ -48,7 +57,7 @@ export let Setup:
   > = block(tagged(Surface.Raised, 'details'), 'Setup', {
     Head: 'summary',
     Title: 'span',
-    Count: Badge,
+    Count: 'span',
     List: 'ol',
     Item: 'li',
     Step: 'details',
@@ -62,47 +71,67 @@ export let Setup:
     Directions: 'div',
   })
 
+/** The check a done step wears where its logo was, and the head of a card
+ * whose steps are all done: the kit's checked `Dot`, a logo's size. */
+export let Check = (): ReactNode =>
+  h(Dot, { mod: ['check', 'positive'], className: 'Setup_Check' })
+
 /** What it is, in a line. */
 export let description =
-  'What a person must do before something works: a small card of steps, each opening to what to do and where.'
+  'What a person must do before something works: a small card of steps, each completable on its own, checked off as they are done.'
 
 /** A terminal lays the card and its steps out in the flow. */
 export let sheet = (c: Colors): Sheet => ({
   Setup: { col: true, gap: true },
   Setup_Head: { row: true, spaced: true, bold: true },
+  Setup_Count: { fg: c.muted },
   Setup_List: { col: true, gap: true },
   Setup_Line: { row: true, spaced: true },
+  'Setup_Item-done': { fg: c.muted },
+  'Setup_Item-waiting': { fg: c.muted },
   Setup_Unblocks: { fg: c.muted },
   Setup_Detail: { col: true, gap: true },
   Setup_Label: { fg: c.muted },
 })
 
+/** How a specimen step stands: what it shows, and whether it is done or
+ * waits. */
+type Standing = [tone: string, words: string, how?: 'done' | 'waiting']
+
+// Each specimen card's steps share a fold name of their own, so one card's
+// open step does not shut another's: a card takes the next group once its
+// steps are drawn.
+let group = 0
+
 // One step as a caller draws it, open or not.
 let step = (
   name: string,
-  unblocks: string,
-  state: [string, string],
+  under: string,
+  [tone, words, how]: Standing,
   open: boolean,
-  directions?: string[],
-) =>
-  h(
-    Setup.Item,
-    { key: name },
+  go: string,
+  directions?: ReactNode[],
+  fresh = false,
+): ReactNode => {
+  let line = h(
+    Setup.Line,
+    how == 'done' ? { as: 'div' } : null,
+    how == 'done' ? h(Check, null) : h(Setup.Mark, {}),
     h(
+      Setup.Text,
+      null,
+      h(Setup.Name, null, name),
+      h(Setup.Unblocks, null, under),
+    ),
+    h(State, { mod: tone }, words),
+  )
+  return h(
+    Setup.Item,
+    { key: name, mod: [how, fresh && 'fresh'].filter(Boolean) as string[] },
+    how == 'done' ? h(Setup.Step, { as: 'div' }, line) : h(
       Setup.Step,
-      { name: 'setup-specimen', open },
-      h(
-        Setup.Line,
-        null,
-        h(Setup.Mark, {}),
-        h(
-          Setup.Text,
-          null,
-          h(Setup.Name, null, name),
-          h(Setup.Unblocks, null, unblocks),
-        ),
-        h(State, { mod: state[0] }, state[1]),
-      ),
+      { name: `setup-specimen-${group}`, open },
+      line,
       h(
         Setup.Detail,
         null,
@@ -110,58 +139,141 @@ let step = (
           ? h(
             Setup.Directions,
             null,
-            h(Setup.Label, null, 'Directions from whoever asked'),
-            directions.map((p) => h('p', { key: p }, p)),
+            h(Setup.Label, null, 'Directions for this step'),
+            directions.map((p, i) => h('p', { key: i }, p)),
           )
           : null,
-        h(Button, { mod: 'go', href: '#' }, 'Open'),
+        how == 'waiting' ? null : h(Button, { mod: 'go', href: '#' }, go),
       ),
     ),
   )
+}
 
 let still = { position: 'relative', inset: 'auto' } as const
 
 let card = (
   open: boolean,
-  steps: ReturnType<typeof step>[],
-  mod?: string,
+  steps: ReactNode[],
+  { done = 0, mod, title = 'Finish setting up' }: {
+    done?: number
+    mod?: string
+    title?: string
+  } = {},
 ) =>
   h(
     Setup,
-    { open, mod, style: still },
+    { open, mod, style: still, 'data-group': group++ },
     h(
       Setup.Head,
       null,
-      h(Setup.Title, null, 'Finish setting up'),
-      h(Setup.Count, null, String(steps.length)),
+      mod == 'done' ? h(Check, null) : null,
+      h(Setup.Title, null, title),
+      h(Setup.Count, null, `${done} of ${steps.length}`),
     ),
     h(Setup.List, null, steps),
   )
 
-let stripe = (open: boolean) =>
-  step('Connect Stripe', 'Holds up Give', ['caution', 'Not started'], open, [
-    'Once Stripe’s form is done, apply for its nonprofit pricing.',
-    'Attach both letters.',
-  ])
-let gmail = step('Reconnect Gmail', 'Holds up Mailbox', [
-  'negative',
-  'Refused by the service',
-], false)
+let stripe = (how?: 'done', fresh = false) =>
+  step(
+    'Set up Stripe',
+    'Needed by Give',
+    how ? ['positive', 'Done', 'done'] : ['caution', 'Not started'],
+    !how,
+    'Set up payments',
+    ['Stripe asks for the church’s details and a representative’s ID.'],
+    fresh,
+  )
+let ach = (open: boolean) =>
+  step(
+    'Turn on ACH Direct Debit',
+    'Needed by Give',
+    ['caution', 'Not turned on'],
+    open,
+    'Open payment methods',
+    ['Sign in to the church’s Stripe account first.'],
+  )
+let waiting = (name: string) =>
+  step(
+    name,
+    'After Set up Stripe',
+    ['info', 'Waiting', 'waiting'],
+    false,
+    'Mark done',
+  )
+let pricing = (open: boolean) =>
+  step(
+    'Apply for nonprofit pricing',
+    'Needed by Give',
+    ['caution', 'Not done'],
+    open,
+    'Mark done',
+    [
+      'Name the group exemption GEN 6283 and the EIN 38-2339011.',
+      'Attach both letters.',
+    ],
+  )
+let gmail = step(
+  'Reconnect Gmail',
+  'Needed by Mailbox',
+  [
+    'negative',
+    'Refused by the service',
+  ],
+  false,
+  'Reconnect',
+)
 
-/** Shut, open with its steps shut, one step open with directions, one
- * step with none, and the corner's card held in the page's flow. */
-export let specimens = (): Specimen[] => [
-  ['Setup, shut', card(false, [stripe(false), gmail])],
-  ['Setup-corner', card(true, [stripe(false), gmail], 'corner')],
-  ['Setup, open', card(true, [stripe(false), gmail])],
-  ['Setup, a step open', card(true, [stripe(true), gmail])],
+/** Shut; open on the step to do now, the rest waiting on it; a step done
+ * and the next open; a step just ticked; one with no directions; every step
+ * done; and the corner's card held in the page's flow. */
+export let specimens = (): Specimen[] => (group = 0, [
+  ['Setup, shut', card(false, [stripe(), waiting('Turn on ACH Direct Debit')])],
+  [
+    'Setup, open on the step to do, the rest waiting',
+    card(true, [
+      stripe(),
+      waiting('Turn on ACH Direct Debit'),
+      waiting('Apply for nonprofit pricing'),
+    ]),
+  ],
+  [
+    'Setup, a step done and the next open',
+    card(true, [stripe('done'), ach(true), pricing(false), gmail], {
+      done: 1,
+    }),
+  ],
+  [
+    'Setup, a step just ticked',
+    card(true, [stripe('done', true), ach(false), pricing(true)], { done: 1 }),
+  ],
   [
     'Setup, a step with no directions',
     card(true, [
-      step('Connect Google Maps', 'Holds up Trips', [
-        'caution',
-        'Not connected',
-      ], true),
+      step(
+        'Connect Google Maps',
+        'Needed by Trips',
+        [
+          'caution',
+          'Not connected',
+        ],
+        true,
+        'Connect',
+      ),
     ]),
   ],
-]
+  [
+    'Setup-done',
+    card(true, [stripe('done')], {
+      done: 1,
+      mod: 'done',
+      title: 'Grove is set up',
+    }),
+  ],
+  [
+    'Setup-corner',
+    card(true, [stripe('done'), ach(true), pricing(false)], {
+      done: 1,
+      mod: 'corner',
+    }),
+  ],
+])

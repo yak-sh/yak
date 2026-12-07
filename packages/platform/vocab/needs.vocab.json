@@ -5,7 +5,7 @@
       "$id": "urn:uuid:38377fd2-d939-4021-8937-adc8cecf3d68",
       "component": true,
       "type": "object",
-      "description": "What a space must set up before something in it works, asked for by whoever needs it: of the space, for the app that needs it (none for the space itself), and what is needed. `of` is a setup the platform can tell is done: 'payments' is done once the space's seller can take payments (seller.ready). A key or a sign-in is asked as a needed connection (connection_need), never as a need. Whether it is still needed is computed, never kept (@yaks/platform/blockers).",
+      "description": "One step a person must take before something in a space works, asked for by whoever needs it: of the space, for the app that needs it (none for the space itself), and what the step is. A step is one thing that can be completed in isolation: anything with a completion of its own is a need of its own, and one that can only be done after another `requires` it and waits until that one is done. Directions carry only what has no completion of its own (open a page, sign in). `of` says how the platform tells it is done, from where the truth lives: 'payments' once the space's seller can take payments (seller.ready); 'bank_debit' once its account can take bank debits (seller.bankDebit, the provider's capability); 'donation_loan' once the space has granted the `borrower` space donation access (its donation_loan row); 'marked' for a step done outside yaks.app where nothing can tell (applying for a provider's pricing program), named by `title`, done once a person in the space marks it so (`done`), and that mark is the record. A key or a sign-in is asked as a needed connection (connection_need), never as a need. Whether a step is done is computed, never kept (@yaks/platform/blockers).",
       "properties": {
         "space": {
           "$id": "urn:uuid:805cf8f3-fca8-4ee7-b319-42c1a4a4934a",
@@ -22,23 +22,75 @@
         "of": {
           "$id": "urn:uuid:e2202b8e-60e8-43ec-993a-89e62adc9647",
           "type": "string",
-          "enum": ["payments"]
+          "enum": [
+            "payments",
+            "bank_debit",
+            "donation_loan",
+            "marked"
+          ]
+        },
+        "requires": {
+          "$id": "urn:uuid:16c13675-5e61-490e-9d2b-3e65043859b8",
+          "type": "string",
+          "ref": "need",
+          "death": "detach",
+          "description": "the need this one can only be done after; it shows as waiting until that one is done"
+        },
+        "borrower": {
+          "$id": "urn:uuid:665d2375-4063-4f02-b44d-6d6689b48980",
+          "type": "string",
+          "ref": "space",
+          "death": "cascade",
+          "description": "for 'donation_loan', the space to be granted donation access"
+        },
+        "title": {
+          "$id": "urn:uuid:d2b575a6-9108-4f64-bf4f-27bfb0e382ec",
+          "type": "string",
+          "description": "for 'marked', what to do, as a verb phrase: Apply for nonprofit pricing"
         }
       },
-      "required": ["space", "of"]
+      "required": [
+        "space",
+        "of"
+      ]
     },
     "directions": {
       "$id": "urn:uuid:ebefbfbe-abda-43d0-8199-7c11aa8c67e6",
       "component": true,
       "type": "object",
-      "description": "Markdown for the person who acts on a request (a need, or a needed connection), written by whoever asked: what to do once they leave yaks.app, and links to the documents it takes. Shown with the request, labelled apart from what the platform says about the service.",
+      "description": "Markdown for the person who acts on a request (a need, or a needed connection), written by whoever asked: what to do once they leave yaks.app, and links to the documents it takes. Only steps with no completion of their own (open a page, sign in, what to type where): anything that can be completed in isolation is a need of its own. Never point at a control: the step's own button does its action. Shown with the request, labelled apart from what the platform says about the service.",
       "properties": {
         "body": {
           "$id": "urn:uuid:fdd4ad85-92a9-4172-9148-33982986d2ef",
           "type": "string"
         }
       },
-      "required": ["body"]
+      "required": [
+        "body"
+      ]
+    },
+    "done": {
+      "$id": "urn:uuid:219a550d-fd3b-4ccb-ab7c-3536370d15d1",
+      "component": true,
+      "type": "object",
+      "description": "That a person in the space said the step a 'marked' need asks for is done, and when: the record of a step nothing else can tell is done. Written from the step's own pane (need_request).",
+      "properties": {
+        "at": {
+          "$id": "urn:uuid:28320cb4-d7db-4de5-bea2-74585ee23f92",
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "$id": "urn:uuid:d99e64d1-b650-41ea-83a4-61d070dcc3cd",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep"
+        }
+      },
+      "required": [
+        "at",
+        "by"
+      ]
     }
   }
 }

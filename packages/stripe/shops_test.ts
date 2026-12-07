@@ -54,7 +54,12 @@ test('an account is the charge-merchants-directly model, in full', async () => {
     email: 'ada@example.com',
     tags: { space: 'e-space', slug: 'ada' },
   })
-  equal(seller, { account: 'acct_1', ready: false, submitted: true })
+  equal(seller, {
+    account: 'acct_1',
+    ready: false,
+    submitted: true,
+    bankDebit: false,
+  })
   equal(s.asked[0].path, '/v1/accounts')
   // No `capabilities` (a dashboard of their own requests them, and
   // `transfers` is a destination charge's) and no `type` (the deprecated form
@@ -137,6 +142,7 @@ test('a code is traded once for the account it connected', async () => {
     account: 'acct_2',
     ready: true,
     submitted: true,
+    bankDebit: false,
   })
   equal(s.asked[0].path, 'https://connect.stripe.com/oauth/token')
   equal(s.asked[0].body, { grant_type: 'authorization_code', code: 'ac_1' })
@@ -415,9 +421,25 @@ test('an account event is the seller, an absent flag false', () => {
     {
       account: 'acct_1',
       about: 'seller',
-      seller: { account: 'acct_1', ready: true, submitted: false },
+      seller: {
+        account: 'acct_1',
+        ready: true,
+        submitted: false,
+        bankDebit: false,
+      },
     },
   )
+  // ACH Direct Debit counts once its capability is active, not before.
+  let debit = (status: string) =>
+    (event('account.updated', {
+      id: 'acct_1',
+      capabilities: { us_bank_account_ach_payments: status },
+    }) as { seller: { bankDebit: boolean } }).seller.bankDebit
+  equal([debit('active'), debit('pending'), debit('inactive')], [
+    true,
+    false,
+    false,
+  ])
   equal(event('account.application.deauthorized', {}), {
     account: 'acct_1',
     about: 'revoked',

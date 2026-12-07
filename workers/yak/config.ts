@@ -406,10 +406,20 @@ export let phoneConfig: Config = {
  * Worker's environment at its use; the prices are `[vars]` (wrangler.toml),
  * and a plan whose price is unset is not on sale. The secrets are the
  * owner's to set (README.md); a door whose secret is unset answers 503.
+ * `bankDebit` is what the provider calls US bank debits, and `methods` the
+ * page of a seller's dashboard where they turn them on (a space's blockers,
+ * @yaks/platform/blockers).
  */
-export let payments: Config & { via: string; title: string } = {
+export let payments: Config & {
+  via: string
+  title: string
+  bankDebit?: string
+  methods?: string
+} = {
   via: 'stripe',
   title: 'Stripe',
+  bankDebit: 'ACH Direct Debit',
+  methods: 'https://dashboard.stripe.com/settings/payment_methods',
   plugins: [{
     use: '@yaks/stripe',
     facets: ['graph'],
@@ -442,6 +452,8 @@ export let payments: Config & { via: string; title: string } = {
 export let sandboxPayments: typeof payments = {
   via: payments.via,
   title: payments.title,
+  bankDebit: payments.bankDebit,
+  methods: payments.methods,
   plugins: [{
     use: '@yaks/stripe',
     facets: ['graph'],

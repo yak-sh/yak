@@ -1480,7 +1480,12 @@ let talkPage = (
         ? { person: who.person, apex: apex(env) }
         : undefined,
       blockers: who.person && !who.visit
-        ? { space: space.eid, slug: space.slug, person: who.person }
+        ? {
+          space: space.eid,
+          slug: space.slug,
+          title: space.title,
+          person: who.person,
+        }
         : undefined,
       side: talkSide(env, space, who, beside, {
         plus,

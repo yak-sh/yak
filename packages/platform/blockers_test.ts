@@ -11,8 +11,10 @@ import {
   blockersOf,
   blockersRead,
   blockersSpace,
+  needDo,
+  needWrite,
 } from './blockers.ts'
-import { blockersCard, blockersSlot, stepId } from './blockers-view.ts'
+import { blockersCard, blockersSlot, NEED, stepId } from './blockers-view.ts'
 import { bindBlockers } from './blockers-browser.ts'
 import type { Bundle } from '@yaks/graph'
 
@@ -27,12 +29,19 @@ let asked = (over: Partial<Asked> = {}): Asked => ({
   connections: [],
   uses: [],
   needs: [],
+  lent: [],
+  spaces: new Map([['loved', 'Loved First']]),
   integrations: new Map([['gmail', { title: 'Gmail', logo: 'g.svg' }]]),
-  provider: 'Stripe',
+  provider: {
+    title: 'Stripe',
+    bankDebit: 'ACH Direct Debit',
+    methods: 'https://pay.example/methods',
+  },
   ...over,
 })
 
 let titles = (a: Asked) => blockersOf(a).map((b) => [b.title, b.unblocks])
+let states = (a: Asked) => blockersOf(a).map((b) => [b.title, b.state])
 
 let gmail = (status: string, directions?: string) => ({
   eid: 'c',
@@ -40,6 +49,20 @@ let gmail = (status: string, directions?: string) => ({
   status,
   ...directions ? { directions } : {},
 })
+
+// Locust Grove's setup: payments, then three steps each requiring it.
+let grove = [
+  { eid: 'p', of: 'payments', app: 'give' },
+  { eid: 'b', of: 'bank_debit', app: 'give', requires: 'p' },
+  { eid: 'l', of: 'donation_loan', borrower: 'loved', requires: 'p' },
+  {
+    eid: 'm',
+    of: 'marked',
+    title: 'Apply for nonprofit pricing',
+    requires: 'p',
+  },
+]
+let ready = { ready: true, submitted: true }
 
 test('a needed or broken connection an app uses for everyone blocks it', () => {
   let uses = [{ app: 'mail', connection: 'c' }]
@@ -63,30 +86,95 @@ test('a connection nothing uses, each person connects or only a trashed app uses
   ) equal(titles(asked({ connections, uses })), [])
 })
 
-test('payments block until the seller is ready, whatever stage it stands at', () => {
+test('payments stand where the seller does, done once it can take payments', () => {
   let needs = [{ eid: 'n', of: 'payments', app: 'give' }]
-  let at = (seller: Asked['seller']) =>
-    blockersOf(asked({ needs, seller })).map((b) => b.state)
-  equal(at(null), ['unstarted'])
-  equal(at({ ready: false, submitted: false }), ['unfinished'])
-  equal(at({ ready: false, submitted: true }), ['reviewing'])
-  equal(at({ ready: true, submitted: true }), [])
-  equal(at({ ready: false, submitted: false, house: true }), [])
+  let at = (seller: Asked['seller']) => states(asked({ needs, seller }))[0]
+  equal(at(null), ['Set up Stripe', 'unstarted'])
+  equal(at({ ready: false, submitted: false }), [
+    'Finish Stripe setup',
+    'unfinished',
+  ])
+  equal(at({ ready: false, submitted: true }), [
+    'Finish Stripe setup',
+    'reviewing',
+  ])
+  equal(at(ready), ['Set up Stripe', 'done'])
+  equal(at({ ready: false, submitted: false, house: true })[1], 'done')
 })
 
-test('several asks for payments are one step naming each app and each direction once', () => {
-  let [one, ...rest] = blockersOf(asked({
+test('each step is done from where its truth lives, and only then', () => {
+  let at = (over: Partial<Asked>) =>
+    states(asked({ needs: grove, seller: ready, ...over }))
+  equal(at({}), [
+    ['Set up Stripe', 'done'],
+    ['Turn on ACH Direct Debit', 'off'],
+    ['Grant Loved First donation access', 'ungranted'],
+    ['Apply for nonprofit pricing', 'unmarked'],
+  ])
+  equal(
+    at({
+      seller: { ...ready, bankDebit: true },
+      lent: ['loved'],
+      needs: grove.map((n) => n.eid == 'm' ? { ...n, done: true } : n),
+    }).map(([, state]) => state),
+    ['done', 'done', 'done', 'done'],
+  )
+})
+
+test('a step requiring an undone one waits on it, below the steps to do now', () => {
+  let all = blockersOf(asked({
+    needs: grove,
+    connections: [gmail('needed')],
+    uses: [{ app: 'mail', connection: 'c' }],
+  }))
+  equal(all.map((b) => [b.title, b.state, b.after]), [
+    ['Set up Stripe', 'unstarted', undefined],
+    ['Connect Gmail', 'needed', undefined],
+    ['Turn on ACH Direct Debit', 'waiting', ['Set up Stripe']],
+    ['Grant Loved First donation access', 'waiting', ['Set up Stripe']],
+    ['Apply for nonprofit pricing', 'waiting', ['Set up Stripe']],
+  ])
+})
+
+test('done steps come first, and a step done before its prerequisite is still done', () => {
+  let needs = grove.map((n) => n.eid == 'm' ? { ...n, done: true } : n)
+  equal(states(asked({ needs })).map(([t, s]) => `${s} ${t}`), [
+    'done Apply for nonprofit pricing',
+    'unstarted Set up Stripe',
+    'waiting Turn on ACH Direct Debit',
+    'waiting Grant Loved First donation access',
+  ])
+})
+
+test('each step says what its button does and where it goes', () => {
+  equal(
+    blockersOf(asked({ needs: grove, seller: ready })).map((b) => [
+      b.go,
+      b.href,
+    ]),
+    [
+      ['Set up payments', '/manage/grove/selling'],
+      ['Open payment methods', 'https://pay.example/methods'],
+      ['Grant donation access', undefined],
+      ['Mark done', undefined],
+    ],
+  )
+})
+
+test('asks for one setup by several apps are one step, each marked need its own', () => {
+  let all = blockersOf(asked({
     needs: [
       { eid: 'n1', of: 'payments', app: 'give', directions: 'Apply.' },
       { eid: 'n2', of: 'payments', app: 'mail', directions: 'Apply.' },
       { eid: 'n3', of: 'payments', directions: 'Attach both letters.' },
+      { eid: 'm1', of: 'marked', title: 'One' },
+      { eid: 'm2', of: 'marked', title: 'Two' },
     ],
   }))
-  equal(rest, [])
-  equal([one.request, one.unblocks, one.directions], [
-    'n1',
-    ['Give', 'Mail'],
-    'Apply.\n\nAttach both letters.',
+  equal(all.map((b) => [b.request, b.unblocks, b.directions ?? '']), [
+    ['n1', ['Give', 'Mail'], 'Apply.\n\nAttach both letters.'],
+    ['m1', [], ''],
+    ['m2', [], ''],
   ])
 })
 
@@ -94,7 +182,7 @@ test('rows round-trip in order, per person and space', () => {
   let all = blockersOf(asked({
     connections: [gmail('needed', 'Use the church account.')],
     uses: [{ app: 'mail', connection: 'c' }],
-    needs: [{ eid: 'n', of: 'payments', app: 'give' }],
+    needs: grove,
   }))
   let rows = blockerRows('ada', 'S', all)
   equal(blockersHeld(rows.toReversed(), 'S'), all)
@@ -103,7 +191,7 @@ test('rows round-trip in order, per person and space', () => {
   equal(blockersSpace(blockers('S')), 'S')
 })
 
-test('the read asks the space’s connections, links and needs, and the logos', async () => {
+test('the read asks the space’s connections, links, needs and grants, then logos and spaces', async () => {
   let rows: Record<string, Bundle[]> = {
     connection: [{
       entity: { eid: 'c' },
@@ -115,11 +203,27 @@ test('the read asks the space’s connections, links and needs, and the logos', 
       edge: { from: 'mail', to: 'c' },
       uses: {},
     }],
-    need: [{ entity: { eid: 'n' }, need: { space: 'S', of: 'payments' } }],
+    need: [
+      { entity: { eid: 'n' }, need: { space: 'S', of: 'payments' } },
+      {
+        entity: { eid: 'l' },
+        need: { space: 'S', of: 'donation_loan', borrower: 'B' },
+      },
+      {
+        entity: { eid: 'm' },
+        need: { space: 'S', of: 'marked', title: 'Apply' },
+        done: { at: 'x', by: 'ada' },
+      },
+    ],
+    donation_loan: [{
+      entity: { eid: 'd' },
+      donation_loan: { lender: 'S', borrower: 'B' },
+    }],
     integration: [{
       entity: { eid: 'i' },
       integration: { name: 'gmail', title: 'Gmail', logo: '<svg/>' },
     }],
+    entity: [{ entity: { eid: 'B' }, space: { slug: 'loved' } }],
   }
   let asks: string[] = []
   let read = (q: string) => {
@@ -131,83 +235,131 @@ test('the read asks the space’s connections, links and needs, and the logos', 
     read as never,
     { eid: 'S', slug: 'grove', seller: null },
     Promise.resolve(asked().apps),
-    'Stripe',
+    { title: 'Stripe' },
   )
-  equal(all.map((b) => [b.title, b.logo, b.directions]), [
-    ['Connect Stripe', undefined, undefined],
+  equal(all.map((b) => [b.title, b.state, b.logo, b.directions]), [
+    ['Grant loved donation access', 'done', undefined, undefined],
+    ['Apply', 'done', undefined, undefined],
+    ['Set up Stripe', 'unstarted', undefined, undefined],
     [
       'Connect Gmail',
+      'needed',
       'data:image/svg+xml,%3Csvg%2F%3E',
       'Sign in as the church.',
     ],
   ])
-  equal(asks.length, 4)
+  equal(asks.length, 6)
 })
 
-let two: Blocker[] = [
-  {
-    request: 'n',
-    of: 'payments',
-    title: 'Connect Stripe',
-    unblocks: ['Give'],
-    state: 'unstarted',
-    href: '/manage/grove/selling',
-    directions: 'Apply for **nonprofit** pricing.',
-  },
-  {
-    request: 'c',
-    of: 'connection',
-    title: 'Connect Gmail',
-    unblocks: ['Mail'],
-    state: 'needed',
-    href: '/manage/grove/connections#c',
-  },
-]
+test('a press marks a marked step done or grants a loan, and nothing else', async () => {
+  let did: unknown[] = []
+  let need = (of: Record<string, string>) => ({
+    read: () => Promise.resolve([{ entity: { eid: 'n' }, need: of }]),
+    mark: (
+      n: string,
+      done: unknown,
+    ) => (did.push(['mark', n, done]), Promise.resolve()),
+    lend: (b: string) => (did.push(['lend', b]), Promise.resolve()),
+  })
+  await needDo(need({ of: 'marked' }), 'S', 'ada', 'n', 'now')
+  await needDo(need({ of: 'donation_loan', borrower: 'B' }), 'S', 'ada', 'n')
+  equal(did, [['mark', 'n', { at: 'now', by: 'ada' }], ['lend', 'B']])
+  for (let  of of[{ of: 'payments' }, null]) {
+    let refused = await needDo(
+      {
+        ...need(of ?? {}),
+        read: () =>
+          Promise.resolve(of ? [{ entity: { eid: 'n' }, need: of }] : []),
+      },
+      'S',
+      'ada',
+      'n',
+    ).then(() => '', (e: Error) => e.message)
+    equal(refused.length > 0, true)
+  }
+  equal(
+    needWrite([{
+      entity: { eid: 'w' },
+      need_request: { space: 'S', need: 'n' },
+    }]),
+    {
+      space: 'S',
+      need: 'n',
+    },
+  )
+  equal(needWrite([{ entity: { eid: 'w' }, need: { space: 'S' } }]), undefined)
+})
 
-let html = (open?: true | string) => renderToString(blockersCard(two, open))
+let four = blockersOf(asked({ needs: grove, seller: ready }))
+  .map((b) => b.of == 'payments' ? { ...b, directions: 'Use the **EIN**.' } : b)
 
-test('no blockers draw no card', () => {
+let html = (all: Blocker[], open?: true | string, finished?: string) =>
+  parseHTML(
+    `<body>${renderToString(blockersCard(all, open, { finished }))}</body>`,
+  )
+    .document
+
+test('no steps, or every step done with nobody just finishing, draw no card', () => {
   equal(blockersCard([]), null)
+  equal(blockersCard(four.map((b) => ({ ...b, state: 'done' }))), null)
 })
 
-test('the card is shut, open, or open at one step, as its address says', () => {
-  let { document } = parseHTML(`<body>${html()}</body>`)
-  equal(document.querySelector('.Setup')!.hasAttribute('open'), false)
-  equal(document.querySelector('.Setup_Count')!.textContent, '2')
-  let open = parseHTML(`<body>${html('c')}</body>`).document
-  equal(open.querySelector('.Setup')!.hasAttribute('open'), true)
-  equal(
-    [...open.querySelectorAll('details[data-blocker][open]')].map((d) => d.id),
-    [stepId('c')],
-  )
-  equal(
-    parseHTML(`<body>${html(true)}</body>`).document
-      .querySelectorAll('details[data-blocker][open]').length,
-    0,
-  )
+test('the card says how far the person is, and opens on the next step to do', () => {
+  let shut = html(four)
+  equal(shut.querySelector('.Setup')!.hasAttribute('open'), false)
+  equal(shut.querySelector('.Setup_Count')!.textContent, '1 of 4')
+  let open = (to: true | string) =>
+    [...html(four, to).querySelectorAll('details[data-blocker][open]')]
+      .map((d) => d.id)
+  equal(open(true), [stepId('b')])
+  equal(open('m'), [stepId('m')])
 })
 
-test('a step says what it holds up, its asker’s directions and where it is done', () => {
-  let { document } = parseHTML(`<body>${html('n')}</body>`)
-  let step = document.getElementById(stepId('n'))!
-  equal(step.querySelector('.Setup_Unblocks')!.textContent, 'Needed by Give')
+test('a done step is checked and shut, a waiting one has no button', () => {
+  let doc = html(blockersOf(asked({ needs: grove })), true)
+  let done = html(four).querySelector('[data-blocker="p"]')!
+  equal(done.tagName, 'DIV')
+  equal(!!done.querySelector('.Setup_Check'), true)
+  let waiting = doc.getElementById(stepId('b'))!
   equal(
-    step.querySelector('.Setup_Directions strong')!.textContent,
-    'nonprofit',
+    waiting.querySelector('.Setup_Unblocks')!.textContent,
+    'After Set up Stripe',
   )
+  equal(waiting.querySelector('.Button'), null)
+})
+
+test('a step’s button sits in its pane: a link where it is done, or a press', () => {
+  let doc = html(four, true)
+  let go = (id: string) =>
+    doc.getElementById(stepId(id))!
+      .querySelector('.Setup_Detail > .Button')!
+  equal(go('b').textContent, 'Open payment methods')
+  equal(go('b').getAttribute('target'), '_blank')
+  equal(go('l').getAttribute(NEED), 'l')
+  equal(go('l').textContent, 'Grant donation access')
+  equal(go('m').textContent, 'Mark done')
+  let pay = html(blockersOf(asked({ needs: grove })), true)
   equal(
-    step.querySelector('.Setup_Detail > .Button-go')!.getAttribute('href'),
-    '/manage/grove/selling',
-  )
-  equal(
-    document.getElementById(stepId('c'))!.querySelector('.Setup_Directions'),
+    pay.querySelector('.Setup_Directions')?.textContent ?? null,
     null,
   )
+  equal(
+    pay.getElementById(stepId('p'))!.querySelector('.Button')!
+      .getAttribute('href'),
+    '/manage/grove/selling',
+  )
 })
 
-// A page holding the slot, its window's address and the tab's graph.
+test('every step done just now says the space is set up', () => {
+  let doc = html(four.map((b) => ({ ...b, state: 'done' })), undefined, 'Grove')
+  equal(doc.querySelector('.Setup_Title')!.textContent, 'Grove is set up')
+  equal(doc.querySelector('.Setup')!.className.includes('Setup-done'), true)
+})
+
+// A page holding the slot, its window's address and the tab's graph, its
+// timers run when the test says.
 let page = (href: string) => {
-  let view = { space: 'S', slug: 'grove', person: 'ada' }
+  let view = { space: 'S', slug: 'grove', title: 'Grove', person: 'ada' }
   let { document } = parseHTML(
     `<html><body>${renderToString(blockersSlot(view))}</body></html>`,
   )
@@ -221,12 +373,13 @@ let page = (href: string) => {
       },
     },
   }
-  let g = fixture(() => Promise.resolve([]))
+  let g = fixture((b) => Promise.resolve(b))
   let slot = document.querySelector<HTMLElement>('[data-blockers]')!
-  let stop = bindBlockers(slot, g, win as never)
+  let timers: (() => void)[] = []
+  let stop = bindBlockers(slot, g, win as never, (go) => timers.push(go))
   let set = (all: Blocker[]) =>
     g.set(blockers('S'), blockerRows('ada', 'S', all))
-  return { document, win, g, slot, stop, set }
+  return { document, win, g, slot, stop, set, timers }
 }
 
 // A fold turned. linkedom has no capture phase, so the toggle a browser
@@ -238,32 +391,79 @@ let toggle = (el: Element, open: boolean) => {
   el.dispatchEvent(new Event('toggle', { bubbles: true }))
 }
 
-test('the card comes with its rows and goes with the last of them', () => {
-  let p = page('https://yaks.app/grove')
-  equal(p.slot.querySelector('.Setup'), null)
-  p.set(two)
-  equal(p.slot.querySelectorAll('.Setup_Item').length, 2)
-  p.set(two.slice(1))
-  equal(p.slot.querySelector('.Setup_Count')!.textContent, '1')
-  p.set([])
-  equal(p.slot.querySelector('.Setup'), null)
+let undone = blockersOf(asked({
+  needs: grove,
+  connections: [gmail('needed')],
+  uses: [{ app: 'mail', connection: 'c' }],
+}))
+let opened = (p: ReturnType<typeof page>) =>
+  p.slot.querySelector<HTMLElement>('details[data-blocker][open]')?.dataset
+    .blocker
+let ticked = (p: ReturnType<typeof page>) =>
+  [...p.slot.querySelectorAll<HTMLElement>('.Setup_Item-fresh [data-blocker]')]
+    .map((d) => d.dataset.blocker)
+
+test('a step done while shown ticks, and the next one opens by itself', () => {
+  let p = page('https://yaks.app/grove?blocker=p')
+  p.set(undone)
+  equal(opened(p), 'p')
+  p.set(blockersOf(asked({
+    needs: grove,
+    seller: ready,
+    connections: [gmail('needed')],
+    uses: [{ app: 'mail', connection: 'c' }],
+  })))
+  equal(ticked(p), ['p'])
+  equal(opened(p), 'b')
+  equal(p.slot.querySelector('.Setup_Count')!.textContent, '1 of 5')
   p.stop()
   equal(p.g.open, [])
 })
 
+test('a connection that leaves the rows once connected stays, checked', () => {
+  let p = page('https://yaks.app/grove')
+  p.set(undone)
+  p.set(undone.filter((b) => b.of != 'connection'))
+  equal(ticked(p), ['c'])
+  equal(p.slot.querySelectorAll('.Setup_Item').length, 5)
+})
+
+test('the last step done says the space is set up, then the card goes', () => {
+  let p = page('https://yaks.app/grove')
+  let last = four.map((b) =>
+    b.request == 'm' ? b : { ...b, state: 'done' as const }
+  )
+  p.set(last)
+  equal(p.slot.querySelector('.Setup-done'), null)
+  p.set(four.map((b) => ({ ...b, state: 'done' })))
+  equal(p.slot.querySelector('.Setup_Title')!.textContent, 'Grove is set up')
+  p.timers.forEach((go) => go())
+  equal(p.slot.querySelector('.Setup'), null)
+})
+
+test('a press does its step through the tab’s graph', async () => {
+  let p = page('https://yaks.app/grove?blocker=l')
+  p.set(four)
+  let go = p.slot.querySelector<HTMLButtonElement>(`[${NEED}="l"]`)!
+  let { Event } = p.document.defaultView!
+  go.dispatchEvent(new Event('click', { bubbles: true }))
+  await Promise.resolve()
+  equal(p.g.wrote.map((w) => w[0].need_request), [{ space: 'S', need: 'l' }])
+})
+
 test('an address naming a step opens it, and opening folds writes the address', () => {
-  let p = page('https://yaks.app/grove/updates?blocker=c')
-  p.set(two)
-  equal(p.slot.querySelector('details[data-blocker][open]')!.id, stepId('c'))
-  toggle(p.slot.querySelector(`#${stepId('c')}`)!, false)
+  let p = page('https://yaks.app/grove/updates?blocker=m')
+  p.set(four)
+  equal(opened(p), 'm')
+  toggle(p.slot.querySelector(`#${stepId('m')}`)!, false)
   equal(p.win.location.href, 'https://yaks.app/grove/updates?blockers')
-  toggle(p.slot.querySelector(`#${stepId('n')}`)!, true)
-  equal(p.win.location.href, 'https://yaks.app/grove/updates?blocker=n')
+  toggle(p.slot.querySelector(`#${stepId('l')}`)!, true)
+  equal(p.win.location.href, 'https://yaks.app/grove/updates?blocker=l')
   toggle(p.slot.querySelector('.Setup')!, false)
   equal(p.win.location.href, 'https://yaks.app/grove/updates')
   equal(p.win.history.state, { kept: 1 })
   // A redraw keeps what the person opened.
   toggle(p.slot.querySelector('.Setup')!, true)
-  p.set(two)
+  p.set(four)
   equal(p.slot.querySelector('.Setup')!.hasAttribute('open'), true)
 })

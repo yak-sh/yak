@@ -1,32 +1,48 @@
 /**
  * Blockers: what a person must do before something in a space works, asked
- * for by whoever needs it. Nothing here is kept as a list. The requests are
- * the rows that already say something is missing:
+ * for by whoever needs it, as a short list of steps. Nothing here is kept as
+ * a list. The requests are the rows that already say something is missing:
  *
  * - a connection the space owns that is `needed` (an app asked for a key or a
  *   sign-in with connection_need) or `broken` (the service refused it), and
  *   that an app of the space uses for everyone (not one that asks each person
- *   to connect their own); done once it is connected;
- * - a `need{space, app, of}` in the directory: `of: 'payments'` is an app
- *   asking the space to take payments, done once the space's seller can
- *   (`seller.ready`, or the house account).
+ *   to connect their own); gone once it is connected;
+ * - a `need{space, app, of}` in the directory, one step each: `payments`
+ *   (the space's seller can take payments, `seller.ready`, or it is the
+ *   house), `bank_debit` (its account can take bank debits,
+ *   `seller.bankDebit`), `donation_loan` (it granted the `borrower` space
+ *   donation access, a `donation_loan` row), and `marked`, a step done
+ *   outside yaks.app that nothing can tell is done, done once a person in the
+ *   space marks it so (`done`), that mark being the record.
  *
- * Whoever asked may leave `directions{body}` on the request: Markdown for
- * the person, for what happens once they leave yaks.app (a provider's own
- * form, a document to send). A blocker is computed from those rows each time
- * (`blockersOf`), so it is gone the moment what fulfils it arrives, and the
- * request is never marked done by hand (M-59035).
+ * A step is one thing that can be completed in isolation. Anything with a
+ * completion of its own is a step of its own, and one that can only be done
+ * after another `requires` it and waits until that one is done. Whoever asked
+ * may leave `directions{body}` on the request: Markdown for the person, only
+ * for what has no completion of its own (open a page, sign in, what to type
+ * where), never pointing at a control, since the step's own button does its
+ * action.
+ *
+ * Each step's state is computed from those rows each time (`blockersOf`), so
+ * a step is done the moment what fulfils it arrives, and a request is never
+ * marked done by a flag (M-59035). A done need stays in the list, checked,
+ * so the person sees how far they are; the list is done steps, then those
+ * that can be done now, then those that wait.
  *
  * The directory answers a space's blockers as a read of the person, only to
  * an owner (`blockers`, `blockerRows`), and the page draws them as a small
  * card in the corner (./blockers-view.ts). The card, open, has an address of
- * its own, and so has each item in it (`blockersPath`).
+ * its own, and so has each item in it (`blockersPath`). A step the platform
+ * can do for the person (a grant, a mark) is a write of `need_request` from
+ * its pane (`needRequest`), done by the directory as the space's owner
+ * (`needDo`).
  *
  * @module
  */
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { type Built, line } from '@yaks/query'
+import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import blockersJson from './vocab/blockers.vocab.json' with { type: 'json' }
 import { dashboardPath, integrationLogo, managePath } from './routes.ts'
@@ -44,14 +60,20 @@ export let blockersSpace = (line: string): string | undefined =>
 /** The page row's words, for the tab's page graph. */
 export let blockerWords: VocabDoc = blockersJson as VocabDoc
 
-/** What a request is of: a connection to an outside service, or a setup the
- * platform does itself. */
-export type Of = 'connection' | 'payments'
+/** What a step is of: a connection to an outside service, or a need. */
+export type Of =
+  | 'connection'
+  | 'payments'
+  | 'bank_debit'
+  | 'donation_loan'
+  | 'marked'
 
-/** One thing to do: the request it is (`request`, the eid of the connection
- * or the need), what it is of, what to do, the service's logo, the titles of
- * the apps it holds up, how it stands, the page it is done on, and what the
- * asker wrote for the person. */
+/** One step: the request it is (`request`, the eid of the connection or the
+ * need), what it is of, what to do, the service's logo, the titles of the
+ * apps it holds up, how it stands, what its button says (`go`) and the page
+ * it opens (`href`; none for a step the button does itself, `needRequest`),
+ * what the asker wrote for the person, and the titles of the steps it waits
+ * on while it waits. */
 export type Blocker = {
   request: string
   of: Of
@@ -59,8 +81,10 @@ export type Blocker = {
   logo?: string
   unblocks: string[]
   state: Standing
-  href: string
+  go: string
+  href?: string
   directions?: string
+  after?: string[]
 }
 
 /** A connection as the space holds it. */
@@ -75,45 +99,79 @@ export type Held = {
  * every person who uses the app connects their own. */
 export type Use = { app: string; connection: string; each?: boolean }
 
-/** A `need` row of the space. */
+/** A `need` row of the space, and whether a person marked it done. */
 export type Need = {
   eid: string
   of: string
   app?: string
   directions?: string
+  requires?: string
+  borrower?: string
+  title?: string
+  done?: boolean
 }
+
+/** What the payment provider is called, what it calls bank debits, and the
+ * page of its dashboard where an account turns them on. */
+export type Provider = { title: string; bankDebit?: string; methods?: string }
 
 /** Everything a space's blockers are computed from. */
 export type Asked = {
   space: { slug: string }
-  seller: { ready: boolean; submitted: boolean; house?: boolean } | null
+  seller:
+    | {
+      ready: boolean
+      submitted: boolean
+      bankDebit?: boolean
+      house?: boolean
+    }
+    | null
   /** the space's apps, by title (else slug), any in the trash marked */
   apps: { eid: string; title: string; slug?: string; trashed?: unknown }[]
   connections: Held[]
   uses: Use[]
   needs: Need[]
+  /** the spaces it granted donation access, by eid */
+  lent: string[]
+  /** each space a need names, its title by eid */
+  spaces: Map<string, string>
   /** each integration's title and the address of its logo, by name */
   integrations: Map<string, { title: string; logo?: string }>
-  /** what the payment provider is called */
-  provider: string
+  provider: Provider
 }
 
-/** How a blocker stands: a connection with no credential yet, or one the
- * service refused; a setup not begun, begun and left unfinished, or sent
- * and waiting on the provider's review. */
+/** How a step stands: a connection with no credential yet, or one the
+ * service refused; payments not begun, begun and left unfinished, or sent
+ * and waiting on the provider's review; bank debits off; a grant not made;
+ * a step outside yaks.app not marked done; waiting on another step; done. */
 export type Standing =
   | 'needed'
   | 'broken'
   | 'unstarted'
   | 'unfinished'
   | 'reviewing'
+  | 'off'
+  | 'ungranted'
+  | 'unmarked'
+  | 'waiting'
+  | 'done'
 
 let paymentsState = (seller: Asked['seller']): Standing =>
   !seller ? 'unstarted' : seller.submitted ? 'reviewing' : 'unfinished'
 
+// The order steps of one standing take: the provider's own setup first.
+let ORDER: Of[] = ['payments', 'bank_debit', 'donation_loan', 'marked']
+
+// Where a step stands in the list: done, can be done now, or waiting.
+let place = (b: Blocker) => b.state == 'done' ? 0 : b.state == 'waiting' ? 2 : 1
+
 /**
- * The space's open requests as blockers, in the order a person does them:
- * payments first, then connections by title. A connection only some apps'
+ * The space's steps in the order a person reads them: done ones, then the
+ * ones that can be done now, then the ones waiting on another, each part in
+ * the provider's order (payments, bank debits, grants, marked steps) and
+ * connections last by title. Needs of one setup (payments, bank debits, a
+ * grant to one space) asked by several apps are one step naming each app;
+ * a marked need is always a step of its own. A connection only some apps'
  * people connect for themselves, or that nothing uses, holds nothing up and
  * is left out, as is every request whose app is in the trash.
  *
@@ -123,21 +181,24 @@ let paymentsState = (seller: Asked['seller']): Standing =>
  * let asked = {
  *   space: { slug: 'grove' },
  *   seller: null,
- *   apps: [{ eid: 'a', title: 'Give' }, { eid: 'b', title: 'Mail' }],
- *   connections: [
- *     { eid: 'c', integration: 'gmail', status: 'needed' },
- *     { eid: 'd', integration: 'voipms', status: 'connected' },
+ *   apps: [{ eid: 'a', title: 'Give' }],
+ *   connections: [],
+ *   uses: [],
+ *   needs: [
+ *     { eid: 'p', of: 'payments', app: 'a' },
+ *     { eid: 'n', of: 'marked', title: 'Apply for nonprofit pricing', requires: 'p' },
  *   ],
- *   uses: [{ app: 'b', connection: 'c' }, { app: 'b', connection: 'd' }],
- *   needs: [{ eid: 'n', of: 'payments', app: 'a', directions: 'Ask for the discount.' }],
- *   integrations: new Map([['gmail', { title: 'Gmail' }]]),
- *   provider: 'Stripe',
+ *   lent: [],
+ *   spaces: new Map(),
+ *   integrations: new Map(),
+ *   provider: { title: 'Stripe' },
  * }
- * assertEquals(blockersOf(asked).map((b) => [b.title, b.unblocks, b.state, b.href]), [
- *   ['Connect Stripe', ['Give'], 'unstarted', '/manage/grove/selling'],
- *   ['Connect Gmail', ['Mail'], 'needed', '/manage/grove/connections#c'],
+ * assertEquals(blockersOf(asked).map((b) => [b.title, b.state, b.after]), [
+ *   ['Set up Stripe', 'unstarted', undefined],
+ *   ['Apply for nonprofit pricing', 'waiting', ['Set up Stripe']],
  * ])
- * assertEquals(blockersOf({ ...asked, seller: { ready: true, submitted: true } }).length, 1)
+ * let ready = { ready: true, submitted: true }
+ * assertEquals(blockersOf({ ...asked, seller: ready }).map((b) => b.state), ['done', 'unmarked'])
  * ```
  */
 export let blockersOf = (asked: Asked): Blocker[] => {
@@ -147,26 +208,70 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       a.title || a.slug || a.eid,
     ]),
   )
-  let slug = asked.space.slug
-  let ready = !!asked.seller && (asked.seller.ready || !!asked.seller.house)
-  let payments = ready
-    ? []
-    : asked.needs.filter((n) =>
-      n.of == 'payments' && (!n.app || live.has(n.app))
-    )
-  let paying: Blocker[] = payments.length
-    ? [{
-      request: payments[0].eid,
-      of: 'payments',
-      title: `Connect ${asked.provider}`,
-      unblocks: unique(
-        payments.flatMap((n) => n.app ? [live.get(n.app)!] : []),
-      ),
-      state: paymentsState(asked.seller),
-      href: managePath('selling', slug),
-      ...said(payments.map((n) => n.directions)),
-    }]
-    : []
+  let { slug } = asked.space
+  let seller = asked.seller
+  let ready = !!seller && (seller.ready || !!seller.house)
+  let provider = asked.provider.title
+  // Needs of one setup are one step; a marked need is one of its own.
+  let groups = new Map<string, Need[]>()
+  for (let n of asked.needs) {
+    if (n.app && !live.has(n.app)) continue
+    if (!ORDER.includes(n.of as Of)) continue
+    let key = n.of == 'marked'
+      ? n.eid
+      : n.of == 'donation_loan'
+      ? `${n.of}|${n.borrower}`
+      : n.of
+    groups.set(key, [...groups.get(key) ?? [], n])
+  }
+  let step = (of: Of, needs: Need[]): Blocker => {
+    let [first] = needs
+    let base = {
+      request: first.eid,
+      of,
+      unblocks: unique(needs.flatMap((n) => n.app ? [live.get(n.app)!] : [])),
+      ...said(needs.map((n) => n.directions)),
+    }
+    if (of == 'payments') {
+      let state = ready ? 'done' : paymentsState(seller)
+      return {
+        ...base,
+        title: state == 'unfinished' || state == 'reviewing'
+          ? `Finish ${provider} setup`
+          : `Set up ${provider}`,
+        state,
+        go: 'Set up payments',
+        href: managePath('selling', slug),
+      }
+    }
+    if (of == 'bank_debit') {
+      return {
+        ...base,
+        title: `Turn on ${asked.provider.bankDebit ?? 'bank debits'}`,
+        state: seller?.bankDebit || seller?.house ? 'done' : 'off',
+        go: 'Open payment methods',
+        href: asked.provider.methods ?? managePath('selling', slug),
+      }
+    }
+    if (of == 'donation_loan') {
+      let to = first.borrower ?? ''
+      return {
+        ...base,
+        title: `Grant ${asked.spaces.get(to) ?? 'a space'} donation access`,
+        state: asked.lent.includes(to) ? 'done' : 'ungranted',
+        go: 'Grant donation access',
+      }
+    }
+    return {
+      ...base,
+      title: first.title?.trim() || 'Finish this step',
+      state: first.done ? 'done' : 'unmarked',
+      go: 'Mark done',
+    }
+  }
+  let needing = [...groups.values()].map((needs) =>
+    step(needs[0].of as Of, needs)
+  )
   let connecting = asked.connections
     .filter((c) => c.status == 'needed' || c.status == 'broken')
     .flatMap((c): Blocker[] => {
@@ -177,21 +282,44 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       )
       if (!unblocks.length) return []
       let face = asked.integrations.get(c.integration)
+      let verb = c.status == 'broken' ? 'Reconnect' : 'Connect'
       return [{
         request: c.eid,
         of: 'connection',
-        title: `${c.status == 'broken' ? 'Reconnect' : 'Connect'} ${
-          face?.title ?? c.integration
-        }`,
+        title: `${verb} ${face?.title ?? c.integration}`,
         ...face?.logo ? { logo: face.logo } : {},
         unblocks,
         state: c.status as Standing,
+        go: verb,
         href: `${managePath('connections', slug)}#${encodeURIComponent(c.eid)}`,
         ...said([c.directions]),
       }]
     })
     .sort((a, b) => a.title.localeCompare(b.title))
-  return [...paying, ...connecting]
+  // What each request is a step of, so a need can name the one it requires.
+  let of = new Map<string, Blocker>()
+  for (let [i, needs] of [...groups.values()].entries()) {
+    for (let n of needs) of.set(n.eid, needing[i])
+  }
+  for (let b of connecting) of.set(b.request, b)
+  let waited = needing.map((b, i) => {
+    if (b.state == 'done') return b
+    let before = unique(
+      [...groups.values()][i].flatMap((n) => {
+        let on = n.requires && of.get(n.requires)
+        return on && on != b && on.state != 'done' ? [on.title] : []
+      }),
+    )
+    return before.length
+      ? { ...b, state: 'waiting' as const, after: before }
+      : b
+  })
+  let rank = (b: Blocker) =>
+    b.of == 'connection' ? ORDER.length : ORDER.indexOf(b.of)
+  return [...waited, ...connecting]
+    .map((b, i) => [b, i] as const)
+    .sort(([a, i], [b, j]) => place(a) - place(b) || rank(a) - rank(b) || i - j)
+    .map(([b]) => b)
 }
 
 let unique = (titles: string[]) => [...new Set(titles)].sort()
@@ -210,37 +338,55 @@ export type Space = Pick<Asked, 'seller'> & { eid: string; slug: string }
 
 let comp = <T>(b: Bundle, name: string) => (b[name] ?? {}) as Partial<T>
 
+let body = (b: Bundle) => comp<{ body: string }>(b, 'directions').body
+
 /** The blockers of `space`, whose apps are `apps` (asked beside the rest),
- * read through `read`: its
- * connections, the links from its apps to them, its needs, and the
- * integrations its connections go through, each asked at once and the
- * integrations after, their logos at addresses on `host`. */
+ * read through `read`: its connections, the links from its apps to them,
+ * its needs, and the donation access it granted, each asked at once, and the
+ * integrations its connections go through and the spaces its needs name
+ * after, the logos at addresses on `host`. */
 export let blockersRead = async (
   read: Read,
   space: Space,
   apps: Asked['apps'] | Promise<Asked['apps']>,
-  provider: string,
+  provider: Provider,
   host: Host = {},
 ): Promise<Blocker[]> => {
-  let [roster, held, links, asks] = await Promise.all([
+  let [roster, held, links, asks, loans] = await Promise.all([
     apps,
     read(line`.connection.owner=${space.eid}&?directions`),
     read(line`.edge.from.app.space=${space.eid}&.uses`),
-    read(line`.need.space=${space.eid}&?directions`),
+    read(line`.need.space=${space.eid}&?directions&?done`),
+    read(line`.donation_loan.lender=${space.eid}`),
   ])
   let connections = held.map((b): Held => ({
     eid: b.entity.eid,
     integration: String(comp<Held>(b, 'connection').integration),
     status: String(comp<Held>(b, 'connection').status),
-    ...comp<{ body: string }>(b, 'directions').body
-      ? { directions: comp<{ body: string }>(b, 'directions').body }
-      : {},
+    ...body(b) ? { directions: body(b) } : {},
   }))
+  let needs = asks.map((b): Need => {
+    let need = comp<Need>(b, 'need')
+    return drop({
+      eid: b.entity.eid,
+      of: String(need.of),
+      app: need.app,
+      requires: need.requires,
+      borrower: need.borrower,
+      title: need.title,
+      directions: body(b),
+      done: b.done ? true : undefined,
+    })
+  })
   let open = connections.filter((c) =>
     c.status == 'needed' || c.status == 'broken'
   )
   let names = [...new Set(open.map((c) => c.integration))]
-  let faces = names.length ? await read(line`.integration.name=${names}`) : []
+  let named = [...new Set(needs.flatMap((n) => n.borrower ?? []))]
+  let [faces, spaces] = await Promise.all([
+    names.length ? read(line`.integration.name=${names}`) : [],
+    named.length ? read(line`.entity.eid=${named}&.space&?doc`) : [],
+  ])
   return blockersOf({
     space,
     seller: space.seller,
@@ -254,16 +400,15 @@ export let blockersRead = async (
         each: !!comp<{ each: boolean }>(b, 'uses').each,
       }
     }),
-    needs: asks.map((b) => {
-      let need = comp<Need>(b, 'need')
-      let body = comp<{ body: string }>(b, 'directions').body
-      return {
-        eid: b.entity.eid,
-        of: String(need.of),
-        ...need.app ? { app: String(need.app) } : {},
-        ...body ? { directions: body } : {},
-      }
-    }),
+    needs,
+    lent: loans.map((b) =>
+      String(comp<{ borrower: string }>(b, 'donation_loan').borrower)
+    ),
+    spaces: new Map(spaces.map((b) => [
+      b.entity.eid,
+      comp<{ title: string }>(b, 'doc').title ||
+      String(comp<{ slug: string }>(b, 'space').slug),
+    ])),
     integrations: new Map(faces.map((b) => {
       let i = comp<
         { name: string; title: string; logo: string; image: string }
@@ -274,6 +419,63 @@ export let blockersRead = async (
     })),
     provider,
   })
+}
+
+/** A step done from its pane, as the page writes it: the space and the
+ * need. */
+export type NeedRequest = { space: string; need: string }
+
+/** The step `need` of `space` done from its pane, as a write. */
+export let needRequest = (
+  eid: string,
+  space: string,
+  need: string,
+): Bundle => ({ entity: { eid }, need_request: { space, need } })
+
+/** The step a write of `bundles` does, when it is one, else undefined. */
+export let needWrite = (bundles: Bundle[]): NeedRequest | undefined => {
+  let [b, ...rest] = bundles
+  let asked = b?.need_request as Partial<NeedRequest> | undefined
+  return !rest.length && typeof asked?.space == 'string' &&
+      typeof asked.need == 'string'
+    ? { space: asked.space, need: asked.need }
+    : undefined
+}
+
+/** What doing a step takes: reading the directory, writing a mark as the
+ * person, and granting donation access to a space as the space's owner. */
+export type Doing = {
+  read: Read
+  mark: (need: string, done: { at: string; by: string }) => Promise<unknown>
+  lend: (borrower: string) => Promise<unknown>
+}
+
+/**
+ * Do the step `need` of the space `space` as `person`, its owner: grant the
+ * donation access it names, or mark a step outside yaks.app done. Any other
+ * step is done where its button leaves for, and is refused here.
+ */
+export let needDo = async (
+  doing: Doing,
+  space: string,
+  person: string,
+  need: string,
+  at: string = new Date().toISOString(),
+): Promise<void> => {
+  let [row] = await doing.read(line`.entity.eid=${need}&.need.space=${space}`)
+  let asked = row && comp<Need>(row, 'need')
+  if (asked?.of == 'marked') {
+    await doing.mark(need, { at, by: person })
+  } else if (asked?.of == 'donation_loan' && asked.borrower) {
+    await doing.lend(asked.borrower)
+  } else {
+    throw new CallError(
+      'arguments',
+      row
+        ? 'That step is done on the page its button opens.'
+        : 'That step is not one of this space’s.',
+    )
+  }
 }
 
 // A property the row has no word on is left out, as the graph keeps it.
