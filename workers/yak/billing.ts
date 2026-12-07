@@ -168,12 +168,16 @@ export let stale = (now: Plan | null, next: Plan, stands: Stands) => {
 // write, not because a second write happened to be harmless. Over any row of
 // properties, because sell.ts derives a seller's row the same way and the rule
 // is the rule rather than the plan's own.
+// A flag a row never held reads false, so a row written before the flag
+// existed has not moved when the next one says false (sell.ts `bankDebit`).
 export let moved = <T extends Record<string, unknown>>(
   now: T | null,
   next: T,
 ) => {
   let out: Record<string, unknown> = {}
-  for (let [k, v] of Object.entries(next)) if (!now || now[k] !== v) out[k] = v
+  for (let [k, v] of Object.entries(next)) {
+    if (!now || (v === false ? !!now[k] : now[k] !== v)) out[k] = v
+  }
   return out
 }
 

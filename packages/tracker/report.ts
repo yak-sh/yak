@@ -780,10 +780,14 @@ export let door =
     if (request.method != 'POST') {
       return no(405, 'method_not_allowed', 'a report is posted')
     }
-    let bot = unwatched(request), { check } = filing
-    let breaks = (await received(request, filing.refusal))
-      .filter((b) => !bot || !!check && b.source == check)
-    if (!breaks.length) return new Response(null, { status: 204 })
+    let breaks = await received(request, filing.refusal)
+    // Only a bot's render is dropped before the ceiling: a person's page spends
+    // the allowance with every post, a post with no break in it too, so a page
+    // in a loop is told to stop whatever it sends.
+    if (unwatched(request)) {
+      breaks = breaks.filter((b) => !!filing.check && b.source == filing.check)
+      if (!breaks.length) return new Response(null, { status: 204 })
+    }
     if (filing.flooding?.()) {
       return no(429, 'too_many_reports', 'too many breaks reported this minute')
     }
