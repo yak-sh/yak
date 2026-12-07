@@ -11,9 +11,10 @@
 //
 // An edge stays within one store, so the space's persona names the base by
 // its eid (`persona.base`) and the runner reads it from the directory
-// (@yaks/harness `wear`), each answer held in the isolate for BASE_HELD
-// (`heldBases`): a change to the base reaches every Operator within that,
-// with nothing copied into the spaces.
+// (@yaks/harness `wear`), each answer held in the isolate for BASE_HELD and
+// then refreshed behind the next ask (`heldBases`): a change to the base
+// reaches every Operator within that and one turn, with nothing copied into
+// the spaces.
 import {
   type Bundle,
   type Comp,
@@ -42,7 +43,7 @@ import { speechFrom } from '@yaks/speech'
 import { BASE } from '@yaks/platform/operator-model'
 import { timePolicy } from '@yaks/platform/local-time'
 import { type Clock, expiring, type Kept, system } from '@yaks/fp'
-import { sharing } from './lib/shared.ts'
+import { refreshing } from './lib/shared.ts'
 
 /** The persona every Operator is worn on, kept in the directory: the file
  * plugins/yaks-app/persona/base.md, as each doc's eid is its file's name, and
@@ -76,31 +77,45 @@ let slots = (env: Host) => ({
   time_policy: timePolicy,
 })
 
-/** How long an isolate holds what the directory said of the base. */
+/** How long an isolate holds what the directory said of the base before it
+ * reads it again behind the next ask. */
 export let BASE_HELD = 60_000
 
 // The base's answers, by what was asked, for every Operator this isolate
-// runs, timed by the env's clock.
-let heldBase = new WeakMap<Clock, Kept<string, Bundle[]>>()
+// runs, timed by the env's clock: fresh for BASE_HELD, and the last answer
+// after that.
+let heldBase = new WeakMap<
+  Clock,
+  { fresh: Kept<string, Bundle[]>; last: Map<string, Bundle[]> }
+>()
 
 /** The directory as a turn wears the base from it ({@link bases}), each
- * answer held for BASE_HELD. Every turn walks the base for its prompt and
- * its tools, and read_open walks it again: asked of the directory each time,
- * a directory stall stalled each of them (T-6042). */
+ * answer held for BASE_HELD and then answered from the last while a read
+ * refreshes it. Every turn walks the base for its prompt and its tools,
+ * read_open walks it again, and a tool's miss walks it for a Read the id may
+ * name: asked of the directory each time, a directory stall stalled each of
+ * them (T-6042), and a minute's hold still left one stall a turn, since turns
+ * are minutes apart (T-5699). Only an isolate's first ask waits. */
 export let heldBases = (env: Pick<Env, 'STORE' | 'META' | 'CLOCK'>): Reads => {
   let dir = bases(env)
   let clock = env.CLOCK ?? system
   let held = heldBase.get(clock)
-  if (!held) heldBase.set(clock, held = expiring(BASE_HELD, clock))
+  if (!held) {
+    heldBase.set(
+      clock,
+      held = { fresh: expiring(BASE_HELD, clock), last: new Map() },
+    )
+  }
+  let { fresh, last } = held
+  let ask = (key: string, read: () => Promise<Bundle[]>) =>
+    refreshing(fresh, last, key, read, 'operator base')
   return {
     read: (q) =>
-      sharing(
-        held,
+      ask(
         stringify(q as Parameters<typeof stringify>[0]),
         async () => await dir.read(q),
       ),
-    get: (eids) =>
-      sharing(held, `.entity.eid=${eids}`, async () => await dir.get(eids)),
+    get: (eids) => ask(`.entity.eid=${eids}`, async () => await dir.get(eids)),
   }
 }
 

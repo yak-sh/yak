@@ -1022,3 +1022,44 @@ export let sharing = <K, T>(
     return answer
   }, hold)
 }
+
+/**
+ * {@link sharing}, for an answer that changes rarely and must never be waited
+ * on twice: once `kept` lets a key go, the answer before it, held in `last`,
+ * is handed back at once while one read refreshes both behind it, kept alive
+ * by `hold`. A refresh that fails is handed to `failed` and keeps the answer
+ * before, so the next ask tries again. Only the first ask for a key waits.
+ */
+/// let elapsed = 0
+/// let fresh = expiring<string, number>(10, { now: () => elapsed })
+/// let prior = new Map<string, number>()
+/// let count = 0
+/// let asking = () => Promise.resolve(++count)
+/// let rarely = () => refreshing(fresh, prior, 'k', asking, { failed: () => {} })
+/// let early = await rarely()
+/// elapsed = 10
+/// let stale = await rarely()
+/// await new Promise((done) => setTimeout(done))
+/// [early, stale, await rarely(), count] -> [1, 1, 2, 2]
+export let refreshing = <K, T>(
+  kept: Kept<K, T>,
+  last: Kept<K, T>,
+  key: K,
+  read: () => Promise<T>,
+  { failed, ...options }: {
+    failed: (error: unknown) => void
+    scope?: Scope
+    hold?: Hold
+  },
+): Promise<T> => {
+  let ask = () =>
+    sharing(kept, key, async () => {
+      let answer = await read()
+      last.set(key, answer)
+      return answer
+    }, options)
+  if (kept.has(key) || !last.has(key)) return ask()
+  let refresh = ask().then(() => {}, failed)
+  options.hold?.(refresh)
+  return Promise.resolve(last.get(key) as T)
+}

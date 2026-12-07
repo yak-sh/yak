@@ -1,6 +1,7 @@
 // What an Operator is told is personas in the graph (D-137704, "Layers"): the
 // platform's base persona in the directory, with the space's own worn on it,
-// then where it is. An edit to the base reaches the turns after BASE_HELD.
+// then where it is. An edit to the base reaches the turns after BASE_HELD,
+// once the turn that found it stale has read it again behind its answer.
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
@@ -102,6 +103,8 @@ await meta(env).apply([{
 }], KERNEL)
 let kept = await said('Held')
 skew += BASE_HELD
+// The first ask past the hold is answered from the last read and refreshes it.
+await said('Stale')
 let second = await said('Again')
 let [persona] = await store.g.get([personaFor(space.eid)])
 let tasked = await said('Fix the chores app', crypto.randomUUID())

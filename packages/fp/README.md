@@ -334,6 +334,12 @@ ask reads again. `kept` is a Map, a WeakMap or any store with `has`, `get`,
 `set` and `delete` (`Kept`); with a Map, `limit` keeps the newest asked keys.
 `lazy(load)` is the same for one value, such as a module or a client.
 
+`refreshing(kept, last, key, read, { failed, scope?, hold? })` is `sharing` for
+an answer that changes rarely: once `kept` (an `expiring` one) lets a key go,
+the answer before, held in `last`, is handed back at once while one read
+refreshes both behind it. Only the first ask for a key waits on a read; a
+refresh that fails goes to `failed`, and the next ask tries again.
+
 A promise settles safely only in the I/O context that made it: a Worker drops a
 wake one request gives another once that request has ended. So a read under way
 is shared only within `scope` (a `Scope`: the host's object for the current
