@@ -1,5 +1,5 @@
 import { type Client, client, type ClientOpts } from '@yaks/client'
-import { loadVocab, narrow, type VocabDoc } from '@yaks/vocab'
+import { beside, loadVocab, type VocabDoc } from '@yaks/vocab'
 import { docs } from './vocab.ts'
 
 /** The app's API address, additional page vocabulary and client transports. */
@@ -20,9 +20,7 @@ export let page = async (
   let response = await get(new Request(new URL('vocab.json', base)))
   if (!response.ok) throw new Error(`Game vocabulary: HTTP ${response.status}`)
   let stored = await response.json() as VocabDoc[]
-  let local = [...docs, ...words].map((doc) =>
-    narrow(doc, (name) => !stored.some((remote) => remote.$defs?.[name]))
-  )
+  let local = beside(stored, [...docs, ...words])
   let front = client(loadVocab([...stored, ...local]), [], {
     url: new URL(base.pathname.slice(0, -1), base).href,
     ...options,

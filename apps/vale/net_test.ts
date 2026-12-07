@@ -12,6 +12,7 @@ import provenance from '../../packages/provenance/vocab.json' with {
   type: 'json',
 }
 import { docDoc } from '@yaks/doc'
+import { docs as gameDocs } from '@yaks/game/vocab'
 import { apiDoc } from '@yaks/api/vocab'
 
 test('a vocabulary 500 recovers before the page can query created', async () => {
@@ -47,6 +48,13 @@ test('a vocabulary 500 recovers before the page can query created', async () => 
   let page = client(vocab, [], { vault: false, wireVault: false })
   assertEquals(page.read('.player&.created.by="person"&*'), [])
   page.close()
+})
+
+test("a store serving the page's own package words opens with them once", async () => {
+  let get = () =>
+    Promise.resolve(Response.json([words, core, provenance, ...gameDocs]))
+  let vocab = await vocabulary(new URL('https://example.test/vale/api/'), get)
+  assertEquals(vocab.comp('game_room')?.name, 'game_room')
 })
 
 test('creature builds use the server answer without matching computed current locally', async () => {

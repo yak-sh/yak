@@ -86,3 +86,28 @@ export let pick = (
     ...(kinds ? { kinds } : {}),
   }
 }
+
+/**
+ * A page's own documents beside the ones its store serves: each narrowed (see
+ * `narrow`) to the words no stored document declares. A store serves the words
+ * of every package its app uses, so a page that also imports one of those
+ * packages' vocabularies would otherwise declare its words twice; the store's
+ * declaration is the one kept.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * import { beside, loadVocab } from '@yaks/vocab'
+ *
+ * let room = { component: true, type: 'object', properties: {} } as const
+ * let stored = [{ label: '@yaks/game', $defs: { game_room: room } }]
+ * let mine = [{ $defs: { game_room: room, Panel: room } }]
+ * assertEquals(loadVocab([...stored, ...beside(stored, mine)]).all.sort(), [
+ *   'Panel',
+ *   'game_room',
+ * ])
+ * ```
+ */
+export let beside = (stored: VocabDoc[], local: VocabDoc[]): VocabDoc[] => {
+  let said = new Set(stored.flatMap((d) => Object.keys(d.$defs ?? {})))
+  return local.map((doc) => narrow(doc, (name) => !said.has(name)))
+}

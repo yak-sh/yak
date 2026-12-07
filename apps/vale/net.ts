@@ -22,7 +22,7 @@ import {
   WriteUnknown,
 } from '@yaks/client'
 import { comp, num, str } from './bundle.ts'
-import { loadVocab, type VocabDoc } from '@yaks/vocab'
+import { beside, loadVocab, type VocabDoc } from '@yaks/vocab'
 import { areaOf, looksOf, placeOf, REACH } from './area.ts'
 import { writer } from './chat.ts'
 import { watchDesigns } from './design-watch.ts'
@@ -56,13 +56,14 @@ export type Me = {
  * and the world and chat show anyone's. */
 export type Hero = Look & { eid: string; position: Place | null }
 
-// The store's words include this app's vocabulary and the platform's. A
-// failed request waits for the store to recover before the page opens a client.
-export let vocabulary = async (base: URL, get?: Get, clock?: Clock) =>
-  loadVocab([
-    ...await read<VocabDoc>(new URL('vocab.json', base), get, clock),
-    ...pageDocs(),
-  ])
+// The store's words include this app's vocabulary, the platform's and those of
+// the packages it uses, such as @yaks/game's, which the page's own words also
+// carry: the store's are kept. A failed request waits for the store to recover
+// before the page opens a client.
+export let vocabulary = async (base: URL, get?: Get, clock?: Clock) => {
+  let stored = await read<VocabDoc>(new URL('vocab.json', base), get, clock)
+  return loadVocab([...stored, ...beside(stored, pageDocs())])
+}
 
 /** A hero, off their player row and their newest look row. */
 let heroOf = (b: Bundle, look?: Bundle): Hero => ({
