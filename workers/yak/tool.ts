@@ -376,9 +376,10 @@ export let notMember = async (
   )
 }
 
-// The spaces the caller holds a seat in and the exact next call naming one,
-// the nearest to what they `named` or else their own, or, holding none, how
-// to get one.
+// The spaces the caller holds a seat in and the exact next call naming one:
+// the nearest to what they `named`, or, naming nothing, their own. A name
+// none of theirs is near gets no retry, since any space it picked would be
+// a guess at a different one. Holding none, how to get one.
 let yours = async (
   ctx: Pick<Ctx, 'dir' | 'person'>,
   seats?: Seat[],
@@ -389,11 +390,14 @@ let yours = async (
   let open = mine.filter(({ space }) => !active || !space.trashed)
   let slugs = open.map(({ space }) => space.slug)
   if (slugs.length) {
-    let pick = nearest(named, slugs, 1)[0] ??
-      open.find((s) => s.own)?.space.slug ?? slugs.toSorted()[0]
-    return `Your spaces are ${listed(slugs)}. Retry with space: ` +
-      `${JSON.stringify(pick)}, or call ${appList()} with no arguments to ` +
-      'see every app in them.'
+    let pick = named
+      ? nearest(named, slugs, 1)[0]
+      : open.find((s) => s.own)?.space.slug ?? slugs.toSorted()[0]
+    let every = `call ${appList()} with no arguments to see every app in them.`
+    return `Your spaces are ${listed(slugs)}. ` +
+      (pick
+        ? `Retry with space: ${JSON.stringify(pick)}, or ${every}`
+        : `None is named like ${named}; ${every}`)
   }
   return mine.length
     ? `Your spaces are in the trash. Call ${appList()} to see them.`
@@ -1002,6 +1006,7 @@ let awake = async (
   app?: App,
   preview = false,
   fileTarget?: string,
+  unnamed = false,
 ) => {
   if (space.trashed) {
     // Administrative app access can stand in for an owner seat on the app
@@ -1026,14 +1031,34 @@ let awake = async (
         ? 'Then retry app_preview.'
         : app
         ? undefined
-        // A call into the space itself, app_new's: the caller's spaces that
-        // are not in the trash are as good a place, so they are named.
-        : await yours(ctx, undefined, true, space.slug),
+        : await elsewhere(ctx, space, unnamed, role == 'owner'),
     )
   }
   if (app?.trashed) {
     throw refuse('conflict', inTrash(`${space.slug}/${app.slug}`, app.eid))
   }
+}
+
+// After a call into a space in the trash, app_new's: where the call went
+// when it named none (the caller's own space, which they may not know by its
+// slug), the retry once it is back, and the caller's spaces that are not in
+// the trash, each as good a place.
+let elsewhere = async (
+  ctx: Ctx,
+  space: Space,
+  unnamed: boolean,
+  restores: boolean,
+) => {
+  let open = (ctx.person ? await ctx.dir.seats(ctx.person) : [])
+    .filter((s) => !s.space.trashed && s.space.eid != space.eid)
+    .map((s) => s.space.slug)
+  return [
+    unnamed ? `The call named no space, so it went to ${space.slug}.` : '',
+    restores ? 'Restore it, then retry the call.' : '',
+    open.length
+      ? `Or retry it naming another of your spaces as space: ${listed(open)}.`
+      : '',
+  ].filter(Boolean).join(' ') || undefined
 }
 
 // An app named with its space, `jeff/hollow-dice`, as its address reads:
@@ -1061,6 +1086,7 @@ let seated = async (
   trash: boolean,
 ) => {
   apart(args)
+  let named = args.space != null && args.space !== ''
   let selected: Space | undefined
   for (let attempt = 0;; attempt++) {
     let scope = { ...ctx, dir: ctx.reopen?.() ?? ctx.dir }
@@ -1081,7 +1107,9 @@ let seated = async (
         page?.role,
         page?.administrative,
       )
-      if (write && !trash) await awake(scope, space, who)
+      if (write && !trash) {
+        await awake(scope, space, who, undefined, false, undefined, !named)
+      }
       admitted(ctx, space, who, page?.roster)
       if (write) ctx.ahead?.(space, who)
       return { space, who }

@@ -873,6 +873,16 @@ test(
           name,
         )
       }
+      // app_new there says the retry once it is back, its only space being
+      // this one; nothing names another.
+      assertStringIncludes(
+        (await assertRejects(
+          () =>
+            agent.tool('app_new', { space: binspace50, slug: 'x', title: 'X' }),
+          Error,
+        )).message,
+        `${binned}\nRestore it, then retry the call.`,
+      )
       // App read access and an editor seat each let the caller see the trash.
       // Only the retained owner seat grants space restoration.
       for (let caller of [admin, editor]) {
