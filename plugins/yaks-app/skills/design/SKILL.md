@@ -124,6 +124,8 @@ The words on a page are part of its design. They go in `copy.json`
 - An empty list invites the first action. “No recipes yet. Add a recipe.”
 - When the person gave no text, write real text for their subject, never lorem
   ipsum.
+- Reviews, customers, figures, prices, guarantees and promises like "No ads"
+  come only from the person. Leave out any they didn't give.
 
 ## What a default page looks like
 
