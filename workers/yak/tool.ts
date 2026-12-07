@@ -777,9 +777,10 @@ let entered = async (
   over: boolean,
   app?: string,
   fileAliases = false,
+  every = true,
 ): Promise<{ space: Space; page?: Partial<Page> }> => {
   if (args.space == null && app) {
-    let found = await ctx.dir.holding(app, ctx.person, over, true)
+    let found = await ctx.dir.holding(app, ctx.person, over, every)
     if (found?.page?.space) return { space: found.page.space, page: found.page }
     if (found?.holding.length) {
       return { space: await ownSpace(ctx, app, found.holding) }
@@ -847,7 +848,7 @@ let entered = async (
     )
   }
   let slug = args.space
-  let page = await ctx.dir.page(slug, app ?? null, ctx.person, over, true)
+  let page = await ctx.dir.page(slug, app ?? null, ctx.person, over, every)
   return page.space
     ? { space: page.space, page }
     : { space: await named(ctx, slug) }
@@ -1311,7 +1312,16 @@ async function reached(
     try {
       let { space, page } = selectedSpace
         ? { space: await scope.dir.at(selectedSpace.eid), page: undefined }
-        : await entered(scope, args, over, slug, files && !files.allowMissing)
+        : await entered(
+          scope,
+          args,
+          over,
+          slug,
+          files && !files.allowMissing,
+          // Read-only app_files answers carry no space news. Resolve aliases
+          // or explain a miss with the roster only if the direct lookup fails.
+          !files || !!files.preview || write,
+        )
       if (!space) throw refuse('missing', 'the selected space no longer exists')
       selectedSpace = space
       // Bind identities as soon as a target has been observed. A failed

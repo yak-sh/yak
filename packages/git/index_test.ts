@@ -10,7 +10,7 @@ import { keyEid, keys } from '@yaks/key'
 import { storage } from '@yaks/sqlite'
 import { mem, spy } from '../sqlite/testing.ts'
 import { COMPAT } from './comp.ts'
-import { diffTrees, index, listFiles, listTrees } from './index.ts'
+import { commitTrees, diffTrees, index, listFiles, listTrees } from './index.ts'
 import { DIR, FILE, sorted, treeBody, treeEntries } from './tree.ts'
 import { carriedOf } from './import.ts'
 import { oid } from './oid.ts'
@@ -178,6 +178,29 @@ test('a large manifest reuses stored Git blobs under a 100-bind limit', async ()
   let reads = bytes.reads()
   assertEquals(await objects.files(manifest), want)
   assertEquals(bytes.reads(), reads)
+})
+
+test('commit roots are resolved in one graph read, without reading tree bodies', async () => {
+  let { g, git, bytes } = fixture()
+  let tree = await git.files(deployed(bytes))
+  let make = (message: string) =>
+    git.commit({ tree, author: AUTHOR, committer: COMMITTER, message })
+  let one = await make('release'), two = await make('draft')
+  let calls = 0
+  let reads = bytes.reads()
+  let roots = await commitTrees(
+    {
+      read: (query) => {
+        calls++
+        return g.read(query)
+      },
+    },
+    bytes,
+    [one.oid, two.oid, one.oid],
+  )
+  assertEquals(roots, new Map([[one.oid, tree.oid], [two.oid, tree.oid]]))
+  assertEquals(calls, 1)
+  assertEquals(bytes.reads() - reads, 2)
 })
 
 test('trees listed together read what they share once', async () => {

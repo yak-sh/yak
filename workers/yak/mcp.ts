@@ -578,9 +578,10 @@ let ahead = async (
     apart(target)
     let app = String(target.app)
     let over = appAdminStanding(name, target)
+    let every = name != 'app_files' || !over
     await (typeof target.space == 'string'
-      ? dir.page(target.space, app, who.person, over, true)
-      : dir.holding(app, who.person, over, true))
+      ? dir.page(target.space, app, who.person, over, every)
+      : dir.holding(app, who.person, over, every))
   }
 }
 

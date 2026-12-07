@@ -8,6 +8,7 @@ import {
   commitParts,
   type CommitTree,
   commitTree,
+  commitTrees,
   diffTrees,
   DIR,
   index,
@@ -416,16 +417,28 @@ export let changesAt = async (
   })
 }
 
-export let atCommit = async (env: Bound, commit: string) => {
-  let held = recalled(env, commit)?.files
-  if (held) return held
+/** Read commit manifests together so shared directories and blob addresses
+ * are read once even when neither commit is in this isolate's cache. */
+export let atCommits = async (env: Bound, commits: string[]) => {
+  let out = new Map<string, Record<string, string>>()
+  let miss = []
+  for (let commit of new Set(commits)) {
+    let held = recalled(env, commit)?.files
+    if (held) out.set(commit, held)
+    else miss.push(commit)
+  }
+  if (!miss.length) return out
   let { objects, bytes } = objectsOf(env)
-  return remember(
-    env,
-    commit,
-    await atTree(env, await commitTree(objects, bytes, commit)),
-  )
+  let roots = await commitTrees(objects, bytes, miss)
+  let files = await atTrees(env, [...roots.values()])
+  for (let [commit, root] of roots) {
+    out.set(commit, remember(env, commit, files.get(root)!))
+  }
+  return out
 }
+
+export let atCommit = async (env: Bound, commit: string) =>
+  (await atCommits(env, [commit])).get(commit)!
 
 let receivedCommit = async (
   storage: ReturnType<typeof objectsOf>,

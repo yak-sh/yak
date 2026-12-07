@@ -36,7 +36,7 @@ import { link } from '@yaks/edge'
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { keyed, valueOf } from '@yaks/key'
-import { line } from '@yaks/query'
+import { line, sub } from '@yaks/query'
 import { lanes } from '@yaks/fp'
 import {
   type Commit,
@@ -112,21 +112,31 @@ export type Index = {
  * read: the files that moved since are named while it comes. */
 export type Base = { tree: Oids | Promise<Oids | undefined>; files: Files }
 
+/** Resolve Git commits to their root trees in one batch. */
+export let commitTrees = async (
+  g: Pick<Writes, 'read'>,
+  bytes: Blobs,
+  commits: string[],
+): Promise<Map<string, string>> => {
+  let ids = [...new Set(commits)]
+  let shas = await addresses(g, ids, 'commit')
+  let trees = new Map<string, string>()
+  await lanes(6)(ids, async (commit) => {
+    let sha = shas.get(commit)
+    let body = sha ? await bytes.get(sha) : undefined
+    let tree = body && treeOf(body)
+    if (!tree) throw new Error(`git: missing commit tree ${commit}`)
+    trees.set(commit, tree)
+  })
+  return trees
+}
+
 /** Resolve a Git commit to its root tree. */
 export let commitTree = async (
   g: Pick<Writes, 'read'>,
   bytes: Blobs,
   commit: string,
-): Promise<string> => {
-  let [row] = await g.read(
-    line`.gitobj.type=commit&.${BLOB}&.entity.eid=${commit}`,
-  )
-  let sha = (row?.[BLOB] as Comp | undefined)?.sha
-  let body = typeof sha == 'string' ? await bytes.get(sha) : undefined
-  let tree = body && treeOf(body)
-  if (!tree) throw new Error(`git: missing commit tree ${commit}`)
-  return tree
-}
+): Promise<string> => (await commitTrees(g, bytes, [commit])).get(commit)!
 
 /** List the files below a tree, without reading any file bodies. */
 export let listFiles = async (
@@ -146,15 +156,25 @@ type Entry = { name: string; oid: string; dir: boolean }
 
 // The address each object's bytes are kept under, by object id: a hundred ids
 // to a read, and the reads sent together.
-let addresses = async (g: Pick<Writes, 'read'>, ids: string[]) => {
+let addresses = async (
+  g: Pick<Writes, 'read'>,
+  ids: string[],
+  type?: Kind,
+) => {
+  let objects = type == null ? line`.${GITOBJ}` : line`.${GITOBJ}.type=${type}`
   let chunks = []
   for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
   let rows = await Promise.all(
-    chunks.map((part) => g.read(line`.${GITOBJ}&.${BLOB}&.entity.eid=${part}`)),
+    chunks.map((part) =>
+      g.read(line`${sub(objects)}&.${BLOB}&.entity.eid=${part}`)
+    ),
   )
-  return new Map(
-    rows.flat().map((row) => [row.entity.eid, String((row[BLOB] as Comp).sha)]),
-  )
+  let shas = new Map<string, string>()
+  for (let row of rows.flat()) {
+    let sha = (row[BLOB] as Comp).sha
+    if (typeof sha == 'string') shas.set(row.entity.eid, sha)
+  }
+  return shas
 }
 
 let entriesOf = (body: Uint8Array): Entry[] =>

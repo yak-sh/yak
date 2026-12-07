@@ -30,6 +30,7 @@ import {
   atCommit,
   backfilled,
   BODY,
+  draftCommit,
   held,
   MAIN,
   prepared,
@@ -45,6 +46,7 @@ import { record } from './versions.ts'
 import { pins } from '@yaks/platform/versions'
 import { digest } from '@yaks/graph/sha256'
 import { mint } from '@yaks/graph/identity'
+import { drafting, type Written } from './written.ts'
 
 let ADA = 'a0000000-0000-4000-8000-0000000000ad'
 let by = { 'x-yak-person': ADA, 'x-yak-role': 'owner' }
@@ -355,6 +357,74 @@ let asked = (env: Env) => {
   }
   return queries
 }
+
+test('a cold draft reads its commit and the live commit together', async () => {
+  let p = platform('a probe secret')
+  let { env } = p
+  let { app } = await standing(env)
+  let live = await deploy(p, app, 1, {
+    'index.html': 'live',
+    'keep.txt': 'keep from live',
+    'lib/a.js': 'shared subtree',
+  })
+  let commit = await headOf(env, app)
+  assert(commit)
+  let id = mint(), at = '2026-12-01T00:00:00Z'
+  let body = utf8.encode('edited')
+  let edited = await digest(body)
+  await pins(r2Objects(env.BLOBS)).put(edited, body)
+  let tip = await draftCommit(
+    env,
+    id,
+    {
+      'index.html': edited,
+      'lib/a.js': live['lib/a.js'],
+    },
+    at,
+    commit,
+    live,
+  )
+  // Use the same object store but none of the warmed commit manifests.
+  let cold = { ...env }
+  let queries = asked(cold)
+  let rows: Written[] = [{
+    eid: mint(),
+    draft: id,
+    path: 'index.html',
+    sha: edited,
+    was: live['index.html'],
+    size: body.length,
+    at,
+    by: ADA,
+  }]
+  let draft = await drafting(
+    r2Objects(env.BLOBS),
+    {
+      git: cold,
+      written: () => Promise.resolve(rows),
+    },
+    { ...app, commit },
+    {
+      eid: id,
+      base: 0,
+      by: ADA,
+      via: null,
+      at,
+      previewed: null,
+      branch: null,
+      commit: tip.sha,
+    },
+  )
+  assertEquals(draft.files, { ...live, 'index.html': edited })
+  assertEquals(draft.rows, rows)
+  assertEquals(draft.unreleased, true)
+  let roots = queries.filter((q) => q.includes('.gitobj.type=commit'))
+  assertEquals(roots.length, 1)
+  assertStringIncludes(roots[0], commit)
+  assertStringIncludes(roots[0], tip.sha)
+  // One query per tree level, not a walk for each commit.
+  assertEquals(queries.length, 4)
+})
 
 test('the next deploy follows the last one and moves the branch', async () => {
   let p = platform('a probe secret')

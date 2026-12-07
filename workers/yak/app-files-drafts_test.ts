@@ -29,8 +29,9 @@ let run = (
   args: Record<string, unknown>,
   call: string = crypto.randomUUID(),
   who?: Ctx['who'],
+  directory = dir,
 ) => {
-  let ctx: Ctx = { env, dir, person: ADA, call, who }
+  let ctx: Ctx = { env, dir: directory, person: ADA, call, who }
   let tool = TOOLS.find((t) => t.name == name)!
   return tool.run(
     ctx,
@@ -66,6 +67,28 @@ test('files resolve a former slug and an exact title, and report a free slug to 
     (await run('app_files', { app: title })).value?.draft,
     open.value?.draft,
   )
+})
+
+test('file lookups at a current slug admit with no space-wide app listing', async () => {
+  let app = await made('files-at-address')
+  let directory = {
+    ...dir,
+    page: (...args: Parameters<typeof dir.page>) => {
+      equal(args[4], false)
+      return dir.page(...args)
+    },
+    holding: (...args: Parameters<typeof dir.holding>) => {
+      equal(args[3], false)
+      return dir.holding(...args)
+    },
+    apps: () => {
+      throw new Error('listing a known app must not read the space roster')
+    },
+  }
+  for (let at of [{ space: space.slug, app }, { app }]) {
+    let answer = await run('app_files', at, undefined, undefined, directory)
+    equal(answer.value?.files, [])
+  }
 })
 
 test('a released draft handle names the release and the current draft', async () => {

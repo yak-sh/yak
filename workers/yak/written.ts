@@ -48,7 +48,13 @@ import { assetKey, atRelease, filesAt, filesIn, viewOf } from './release.ts'
 import { vouched, type Who } from './session.ts'
 import { refuse } from './tool.ts'
 import { META } from '@yaks/platform/release-index'
-import { atCommit, type Bound, draftCommit, type Held } from './gitobj.ts'
+import {
+  atCommit,
+  atCommits,
+  type Bound,
+  draftCommit,
+  type Held,
+} from './gitobj.ts'
 import { type Line, line } from '@yaks/query'
 import { directoryPages } from '@yaks/platform/directory-pages'
 import { caught } from './defects.ts'
@@ -509,14 +515,12 @@ export let overlaid = (base: Files, rows: Written[]): Files => {
  * with a dot. */
 export let draftRoot = (app: Pick<App, 'eid'>) => `.drafts/${app.eid}`
 
-let servingFiles = async (
-  raw: Objects,
-  app: App,
-  git?: Bound,
-) => {
-  let snapshot = app.source ? filesAt(raw, app.source) : Promise.resolve({})
+let snapshotOf = (raw: Objects, app: App): Promise<Files> =>
+  app.source ? filesAt(raw, app.source) : Promise.resolve({})
+
+let servingFiles = async (raw: Objects, app: App, git?: Bound) => {
   let [built, source] = await Promise.all([
-    snapshot,
+    snapshotOf(raw, app),
     app.commit && git ? atCommit(git, app.commit) : null,
   ])
   return {
@@ -555,19 +559,29 @@ export let drafting = async (
   raw: Objects,
   dir: Pick<Directory, 'written' | 'git'>,
   app: App,
-  of: AppDraft | null,
+  selected: AppDraft | null | Promise<AppDraft | null>,
 ): Promise<Draft> => {
-  let live = servingFiles(raw, app, dir.git)
-  let [{ files, rows, base, committed }, { source }] = await Promise.all([
-    over(dir, app, of, live.then(({ files }) => files)),
-    live,
+  // The serving build can be read while the directory chooses a draft.
+  let snapshot = snapshotOf(raw, app)
+  // A draft-selection refusal still takes precedence over this read failing.
+  snapshot.catch(() => {})
+  let of = await selected
+  let ids = [app.commit, of?.commit].filter((id): id is string => !!id)
+  let [built, manifests, rows] = await Promise.all([
+    snapshot,
+    dir.git && ids.length ? atCommits(dir.git, ids) : null,
+    of ? dir.written(app, of.eid) : [],
   ])
+  let source = app.commit ? manifests?.get(app.commit) : undefined
+  let base = source ? withBuild(source, built) : built
+  let committed = of?.commit ? manifests?.get(of.commit) : undefined
+  let files = overlaid(base, committedRows(rows, committed))
   let root = draftRoot(app)
   return {
     of,
     root,
     files,
-    committed: committed ?? source,
+    committed: committed ?? source ?? built,
     rows,
     unreleased: !same(base, files),
     view: viewOf(raw, root, files),
@@ -587,31 +601,24 @@ export let holding = async (raw: Objects, dir: Directory, app: App) => {
   ])
   let paths = new Set(Object.keys(base))
   for (let d of drafts) {
-    let { files } = await over(dir, app, d, Promise.resolve(base))
+    let [rows, committed] = await Promise.all([
+      dir.written(app, d.eid),
+      d.commit && dir.git ? atCommit(dir.git, d.commit) : undefined,
+    ])
+    let files = overlaid(base, committedRows(rows, committed))
     for (let path of Object.keys(files)) paths.add(path)
   }
   return [...paths]
 }
 
-// The draft's own writes laid over `base`.
-let over = async (
-  dir: Pick<Directory, 'written' | 'git'>,
-  app: App,
-  of: AppDraft | null,
-  base: Promise<Files>,
-) => {
-  let [files, rows, committed] = await Promise.all([
-    base,
-    of ? dir.written(app, of.eid) : Promise.resolve([]),
-    of?.commit && dir.git ? atCommit(dir.git, of.commit) : null,
-  ])
-  let changes = committed
+// A draft commit supplies hashes only for paths the draft touched. Untouched
+// paths come from the current release, not the draft's old base.
+let committedRows = (rows: Written[], committed?: Files) =>
+  committed
     ? rows.map((row) =>
       owned(row.path) ? { ...row, sha: committed[row.path] ?? null } : row
     )
     : rows
-  return { files: overlaid(files, changes), rows, base: files, committed }
-}
 
 /** Import open drafts during the same sweep that imports their releases. */
 export let importDrafts = async (

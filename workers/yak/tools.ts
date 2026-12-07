@@ -5718,7 +5718,7 @@ let OURS: Row[] = [
       let draft = () =>
         c.time(
           'draft',
-          async () => drafting(blobs, ctx.dir, app, await mine()),
+          () => drafting(blobs, ctx.dir, app, mine()),
         )
       let at = (d: Draft, path: string) => `${d.root}/${path}`
       let selectedDraft = (d: Draft) => d.of?.eid ?? (id == NEW ? id : null)
