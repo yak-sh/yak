@@ -87,7 +87,11 @@ let drawThread = (
   let head = said || earlier.length
     ? h(
       Transcript.Row,
-      { key, className: 'OperatorReply', hidden: hidden || undefined },
+      {
+        key,
+        className: 'OperatorReply',
+        'data-folded': hidden ? '' : undefined,
+      },
       divider,
       said,
       earlier.length

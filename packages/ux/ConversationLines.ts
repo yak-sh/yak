@@ -5,7 +5,8 @@ import { useNow } from '@yaks/ui/Time'
 
 /** The moment an item entered a conversation. */
 export type Timed = { at?: string }
-/** How a row stands: `hidden` while a fold before it is closed. */
+/** How a row stands: `hidden`, a line folded away in a closed fold, keeps its
+ * place in the list undrawn (`data-folded`, @yaks/ui Transcript). */
 export type RowAs = { hidden?: boolean }
 export type DatedRow<L extends Timed> = (
   line: L,

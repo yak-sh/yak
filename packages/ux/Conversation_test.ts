@@ -116,7 +116,7 @@ let page = (
   let rows = () => [...pane.querySelectorAll('.Transcript_Lines > [id^=row-]')]
   let swollen = new Map<string, number>()
   let tall = (row: Element) =>
-    row.hasAttribute('hidden') ? 0 : 100 + (swollen.get(row.id) ?? 0)
+    row.hasAttribute('data-folded') ? 0 : 100 + (swollen.get(row.id) ?? 0)
   let motion: ScrollBehavior[] = []
   let grown = below, y = 0
   let height = () => grown + rows().reduce((n, row) => n + tall(row), 0)

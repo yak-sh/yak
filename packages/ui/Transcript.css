@@ -23,6 +23,14 @@
   padding-block-end: 1.25rem;
   margin-block-end: -1.25rem;
 }
+/* A row folded away, a closed fold's line: it keeps its place in the list,
+   undrawn. Folded is its own mark, not `hidden`: for each rule on a page that
+   asks `:has(… [hidden])`, the browser looks again up the ancestors of every
+   element whose `hidden` changes, about 8 ms a rule for a fold of 32 rows at
+   a phone's speed, and a fold closing changes many rows at once. */
+.Transcript_Lines [data-folded] {
+  display: none;
+}
 .Transcript_Bubble {
   width: fit-content;
   max-width: 85%;

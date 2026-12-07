@@ -237,7 +237,7 @@ let rowsOf = (el: HTMLElement): Element[] => {
 // stand hidden in it too, so none is brought to fill the pane: brought, every
 // line of a long conversation would be read and drawn, never seen.
 let foldedFirst = (el: HTMLElement): boolean =>
-  el.contains(rowsOf(el)[0]?.closest('[hidden]') ?? null)
+  el.contains(rowsOf(el)[0]?.closest('[data-folded]') ?? null)
 
 export let transcriptRow = (
   line: Line,
@@ -246,7 +246,7 @@ export let transcriptRow = (
 ): JSX.Element => {
   let props = {
     id: `row-${line.id}`,
-    hidden: hidden || undefined,
+    'data-folded': hidden ? '' : undefined,
     'data-line-at': line.at,
     'data-line-of': line.of?.join(','),
     'data-line-seq': line.seq,

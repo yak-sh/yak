@@ -545,15 +545,18 @@ test('the app view opens its replies and folds other messages in place', () => {
   let others = fold('1 message about other things')!
   let aside = p.box.querySelector('#row-aside')!
   equal(others.hasAttribute('open'), false)
-  equal(aside.hasAttribute('hidden'), true)
+  equal(aside.hasAttribute('data-folded'), true)
   act(() => {
     others.open = true
     others.dispatchEvent(new p.Event('toggle'))
   })
   equal(others.hasAttribute('open'), true)
-  equal(aside.hasAttribute('hidden'), false)
+  equal(aside.hasAttribute('data-folded'), false)
   equal(fold('2 replies')?.hasAttribute('open'), true)
-  equal(p.box.querySelector('#row-progress')?.hasAttribute('hidden'), false)
+  equal(
+    p.box.querySelector('#row-progress')?.hasAttribute('data-folded'),
+    false,
+  )
   let quoted = p.box.querySelector('.OperatorReply_Quote')
   equal(quoted?.getAttribute('href'), '#row-asked')
   equal(
@@ -572,7 +575,7 @@ test('the app view opens its replies and folds other messages in place', () => {
   equal(rows().every((row, i) => row == drawn[i]), true)
   equal(rows().length, drawn.length)
   equal(fold('2 replies')?.hasAttribute('open'), false)
-  equal(p.box.querySelector('#row-progress')?.hasAttribute('hidden'), true)
+  equal(p.box.querySelector('#row-progress')?.hasAttribute('data-folded'), true)
   let label = p.box.querySelector('#row-asked .Transcript_Origin')!
   let link = label.querySelector('a')!
   equal(label.textContent, 'You, in Recipe Box')
@@ -607,7 +610,7 @@ test('choosing an app threads the conversation without drawing a line again', ()
   equal(p.box.querySelector('.OperatorReply'), null)
   act(() => p.talk.focus({ slug: 'recipes', title: 'Recipe Box' }))
   equal(p.box.querySelector('.OperatorReply') != null, true)
-  equal(p.box.querySelector('#row-aside')?.hasAttribute('hidden'), true)
+  equal(p.box.querySelector('#row-aside')?.hasAttribute('data-folded'), true)
   equal(rows().length, drawn.length)
   equal(rows().every((row) => drawn.includes(row)), true)
 })
