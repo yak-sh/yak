@@ -1730,6 +1730,34 @@ test('a space trying modules releases each script as its own, named in the page 
   )
 })
 
+test("a private app's named module loads for a guest its worker gave the page, and its page does not", async () => {
+  await using s = await scenario(compiles, true, {
+    HASHED_MODULES_SPACES: 'ada',
+  })
+  await s.write({
+    'index.html': `<head></head>${PAGE}`,
+    'main.ts': 'export let m: number = 1',
+  })
+  await s.tool('app_deploy')
+  let page = await (await s.response('')).text()
+  let main = JSON.parse(
+    /<script type="importmap">(.*?)<\/script>/.exec(page)![1],
+  ).imports['/cookbook/main.ts']
+  await s.tool('app_set', { access: 'private' })
+  let module = await s.response(main.slice('/cookbook/'.length))
+  assertEquals(
+    [module.status, module.headers.get('cache-control')],
+    [200, 'private, max-age=31536000, immutable'],
+  )
+  assertEquals(await module.text(), 'export let m = 1')
+  let shut = await s.response('')
+  await shut.body?.cancel()
+  assertEquals(shut.status, 303)
+  let unnamed = await s.response(`main.ts?v=${'e'.repeat(64)}`)
+  await unnamed.body?.cancel()
+  assertEquals(unnamed.status, 303)
+})
+
 test("a release's references, modules and index share one read of each file", async () => {
   await using s = await scenario(compiles, true, {
     HASHED_MODULES_SPACES: 'ada',

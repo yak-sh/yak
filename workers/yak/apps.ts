@@ -77,6 +77,8 @@ import {
 import {
   appFile,
   fileCache,
+  moduleNamed,
+  moduleServed,
   pageTag,
   reporting,
   unchanged,
@@ -3890,6 +3892,21 @@ let served = async (
     if (found) return json(found, 'not_found')
   }
   let mayRead = to.seen == 'page'
+  // A compiled module or a page's pack, named by its content (`?v=`), is the
+  // same bytes at every app's address (@yaks/platform/kept `moduleAt`), so
+  // neither the app's access nor its worker has anything to decide about it:
+  // a page a private app's worker hands a guest loads its scripts. A name
+  // nothing is kept under goes on to the worker and the files, as does every
+  // one Site's cache asks about.
+  let script = !edge && moduleNamed(req, path)
+  if (script) {
+    let got = await c.time(
+      'module',
+      () => files.door(env).fetch(new Request(moduleAt(script))),
+    )
+    let module = await moduleServed(req, got, sharedFiles(app))
+    if (module) return wall(module)
+  }
   // An icon loaded by an address that names no version, or an old one (an
   // older page, a manifest, a list drawn from a row without its release),
   // moves to the address the browser keeps, whoever wrote the link, before

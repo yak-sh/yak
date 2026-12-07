@@ -480,7 +480,9 @@ page, but only after your worker has received the request, and not for the calls
 your worker makes through `env.FILES`. So a guest holding an invitation card
 reaches your route, and your route can return a page to them. The rest of
 `private` still applies: they cannot call the store endpoints, and they cannot
-request a file directly.
+request a file directly. The scripts a page loads are the exception: the
+compiled modules and packs its HTML names with `?v=` load for anyone, so a page
+your worker returns runs without your worker serving its scripts.
 
 Everything said above of `env.STORE` applies to `env.APP` too. It takes a path,
 not a URL. The grant naming your store is refused by every other store. Your
