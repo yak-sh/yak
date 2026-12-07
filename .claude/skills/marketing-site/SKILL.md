@@ -230,6 +230,22 @@ the Operator once they have it. "$9 a month for more" left every reader
 asking more of what. And any page that holds people's details has to say who
 can see them.
 
+A reader with no context at all, which can keep the product's real name and
+see the page as drawn, is a bare `claude -p` run from an empty directory
+outside the repo, given a screenshot taken with `yak admin browse --stranger
+--wait 3000`:
+
+```sh
+claude -p --setting-sources "" --strict-mcp-config --tools Read \
+  --allowedTools Read --model claude-haiku-5-5 \
+  --system-prompt "You read Hacker News." "Read ./phone.png: …"
+```
+
+Without `--stranger` the browse is signed in as checks, and the page shows
+what only a member sees. Readers of a row of logos with no names (T-6278)
+could not say what the logos were or what "Works with" meant; name the
+service beside its logo.
+
 The same words stopped 114 readers of 32 first screens, whatever the pitch
 (T-156524):
 
