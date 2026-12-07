@@ -422,6 +422,13 @@ test('an icon linked from the setup page downloads from the apex', async () => {
   assert((await download.arrayBuffer()).byteLength < 10_000)
 })
 
+test('Agents reads the person’s grants in its first directory trip', async () => {
+  await (await get(managePath('agents'))).body?.cancel()
+  let page = await get(managePath('agents'))
+  await page.body?.cancel()
+  assertStringIncludes(page.headers.get('server-timing') ?? '', 'hops;dur=1,')
+})
+
 test('the name is the person’s, saved on their Profile', async () => {
   let named = await saveAccount(k, them, { name: 'Dana' })
   assertEquals(named.status, 200)

@@ -805,6 +805,9 @@ let foresee = (
     dir.nameAt(person),
     seats,
     ...view == 'shared' ? [dir.granted(person)] : [],
+    // Agents lists the person's grants (grant-rows.ts `listing`), read after
+    // identity.ts loads: asked here, they travel in the page's first trip.
+    ...view == 'agents' ? [dir.grants(person)] : [],
     // Profile's linked chat accounts (side.ts `personRows`, CHAT_LINKS).
     ...view == 'profile' ? [dir.ownConnections(person)] : [],
     // The invite's code is on the person row. Its referral counts need their
