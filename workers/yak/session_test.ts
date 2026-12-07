@@ -268,8 +268,9 @@ test('a returning anonymous browser keeps its cookie without renewal', async () 
   assertEquals(again.headers.get('set-cookie'), null)
 })
 
-test('a sign-in lent to one render serves its person and never becomes a session', async () => {
-  let person = '00000000-0000-4000-8000-000000000012'
+// A render's sign-in, served through the door: who it says, the cookie the
+// answer sets, and the person its page token says.
+let rendering = async (person: string) => {
   let lent = await sign({
     person,
     space: 'garden',
@@ -282,22 +283,37 @@ test('a sign-in lent to one render serves its person and never becomes a session
       await whoIs(req, ENV, () => Promise.resolve('owner'), 'garden'),
     ))
   let who = await served.json()
-  assertEquals(who.person, person)
-  assertEquals(served.headers.get('set-cookie'), null)
   let store = 'garden/flowers'
-  let token = await paging(
-    SECRET,
-    store,
-    crypto.randomUUID(),
-    person,
-    who.until,
-    who.via,
-    who.session,
-  )
-  assertEquals((await paged(token, ENV, store))?.person, person)
+  let token = await paging(SECRET, store, crypto.randomUUID(), {
+    person: who.person,
+    exp: who.until,
+    via: who.via,
+    session: who.session,
+    render: who.render,
+  })
+  return {
+    req,
+    person: who.person,
+    set: served.headers.get('set-cookie'),
+    paged: (await paged(token, ENV, store))?.person,
+  }
+}
+
+test('a sign-in lent to one render serves its person and never becomes a session', async () => {
+  let person = '00000000-0000-4000-8000-000000000012'
+  let { req, ...seen } = await rendering(person)
+  assertEquals(seen, { person, set: null, paged: person })
   let renewed = await slid(req, ENV, new Response('ok'))
   assertEquals(renewed.headers.get('set-cookie'), null)
   assertEquals(await browsers(ENV, person), [])
+})
+
+test('a render lent after its person signed out everywhere still serves them', async () => {
+  let person = crypto.randomUUID()
+  await keepPeople(person)
+  await endAll(ENV, person)
+  let { req: _, ...seen } = await rendering(person)
+  assertEquals(seen, { person, set: null, paged: person })
 })
 
 let oldSession = await sign({
@@ -441,20 +457,21 @@ test('a page and worker visit preserve a browser instrument without turning it i
   assertEquals(await granted(req, SECRET, 'eve/game'), who)
   assertEquals(await granted(req, SECRET, 'eve/other'), null)
   let exp = Math.floor(Date.now() / 1000) + SESSION
-  let page = await paging(SECRET, 'eve/game', 'game', null, exp, who.via)
+  let page = await paging(SECRET, 'eve/game', 'game', {
+    person: null,
+    exp,
+    via: who.via,
+  })
   assertEquals(await paged(page, ENV, 'eve/game'), {
     person: null,
     exp,
     via: who.via,
   })
   assertEquals(await paged(page, ENV, 'eve/other'), null)
-  let old = await paging(
-    SECRET,
-    'eve/game',
-    'game',
-    '00000000-0000-4000-8000-000000000011',
+  let old = await paging(SECRET, 'eve/game', 'game', {
+    person: '00000000-0000-4000-8000-000000000011',
     exp,
-  )
+  })
   let oldPage = await paged(old, ENV, 'eve/game')
   assertEquals([oldPage?.person, oldPage?.exp], [
     '00000000-0000-4000-8000-000000000011',
@@ -515,15 +532,12 @@ let credential = async (person = crypto.randomUUID()) => {
 }
 let copies = await credential()
 let independent = await credential(copies.person)
-let pageCopy = await paging(
-  SECRET,
-  'copies/app',
-  'app',
-  copies.person,
-  copies.claims.exp,
-  copies.claims.via,
-  copies.claims.session,
-)
+let pageCopy = await paging(SECRET, 'copies/app', 'app', {
+  person: copies.person,
+  exp: copies.claims.exp,
+  via: copies.claims.via,
+  session: copies.claims.session,
+})
 test('sign-out ends copied cookies and page tokens while another browser keeps working', async () => {
   assertEquals(
     (await paged(pageCopy, ENV, 'copies/app'))?.person,

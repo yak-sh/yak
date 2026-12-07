@@ -44,13 +44,23 @@ export let prior = (person: string, via: string) =>
 export let sessionId = (claims: Claims & { via: string }) =>
   claims.session ?? prior(claims.person, claims.via)
 
+/** A browser credential as the directory weighs it: its person, the
+ * instrument it came in on, the session row it names, and whether it is a
+ * sign-in lent to one render (lib/token.ts `render`), rowless by design. */
+export type Credential = {
+  person: string
+  via: string
+  session?: string
+  render?: true
+}
+
 /** Why a browser's session is not `person`'s now, as the directory says
- * it, or null while it is. */
+ * it, or null while it is. Signing out everywhere ends every rowless copy
+ * sealed before session rows; a render's sign-in is rowless because it is
+ * never a session, so only its person's standing ends it. */
 export let unheld = async (
   env: Env,
-  person: string,
-  via: string,
-  session?: string,
+  { person, via, session, render }: Credential,
   dir: Directory = directoryAt(env),
 ): Promise<string | null> => {
   let { cancelled, ended, present, session: kept } = await dir
@@ -62,7 +72,7 @@ export let unheld = async (
     ? 'the directory has no such person'
     : cancelled
     ? 'it was signed out'
-    : !session && ended
+    : !session && !render && ended
     ? 'its person signed out everywhere'
     : !kept
     ? session ? 'the directory has no row for it' : null
@@ -75,11 +85,9 @@ export let unheld = async (
 
 export let held = async (
   env: Env,
-  person: string,
-  via: string,
-  session?: string,
+  credential: Credential,
   dir?: Directory,
-) => !await unheld(env, person, via, session, dir)
+) => !await unheld(env, credential, dir)
 
 export let keep = async (
   env: Env,

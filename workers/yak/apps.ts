@@ -3113,15 +3113,13 @@ let appAccess = async (
   let at = paper
     ? `${bare}~${paper.token}/`
     : walls && !path.startsWith('/api/') && env.SESSION_SECRET
-    ? `${bare}~${await paging(
-      env.SESSION_SECRET,
-      store,
-      app.eid,
-      who.person,
-      lasting(who.until),
-      who.via,
-      who.session,
-    )}/`
+    ? `${bare}~${await paging(env.SESSION_SECRET, store, app.eid, {
+      person: who.person,
+      exp: lasting(who.until),
+      via: who.via,
+      session: who.session,
+      render: who.render,
+    })}/`
     : bare
   let earlier = app.access != 'friends'
     ? await beforeGuest?.(req, path, who, paper)
@@ -4191,6 +4189,7 @@ let presented = async (
     role: await roleOf(p.person),
     until: p.exp,
     ...(p.session ? { session: p.session } : {}),
+    ...(p.render ? { render: p.render } : {}),
     ...(p.via ? { via: p.via } : {}),
   }
 }

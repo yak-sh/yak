@@ -1943,7 +1943,8 @@ export let callback: Door<Env> = async ({ env, req, path, space }) => {
   let [at, began, [b]] = held
     ? await Promise.all([
       dir.space(held.space),
-      !held.session || live(env, held.person, held.via ?? '', held.session),
+      !held.session ||
+      live(env, { ...held, via: held.via ?? '', session: held.session }),
       eid ? readOf(env)(line`.entity.eid=${eid}&.${CONNECTION}`) : [],
     ])
     : [null, false, []]

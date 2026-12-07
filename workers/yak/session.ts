@@ -71,6 +71,9 @@ export type Who = {
   until?: number
   /** The revocable browser credential behind a page token. */
   session?: string
+  /** The caller came in on a sign-in lent to one render (lib/token.ts
+   * `render`), which names no session row, and neither does its page token. */
+  render?: true
 }
 
 /**
@@ -117,7 +120,7 @@ export let sessionReading = async (
   let claims = await verify(token, secret)
   if (!claims) return null
   let via = claims.via ?? `session:${sha256(token)}`
-  return await browsers.held(env, claims.person, via, claims.session, dir)
+  return await browsers.held(env, { ...claims, via }, dir)
     ? { ...claims, via }
     : null
 }
@@ -130,7 +133,7 @@ export let lapsed = async (req: Request, env: Env, dir?: Directory) => {
   let claims = token && secret ? await verify(token, secret) : null
   if (!claims) return null
   let via = claims.via ?? `session:${sha256(token!)}`
-  let why = await browsers.unheld(env, claims.person, via, claims.session, dir)
+  let why = await browsers.unheld(env, { ...claims, via }, dir)
   return why ? { person: claims.person, why } : null
 }
 
@@ -189,7 +192,9 @@ export let whoIs = async (
     via: instrumentEid(claims.via ?? `session:${sha256(token)}`),
     // Render sign-ins are deliberately rowless. A derived session ID on
     // their page token would require a browser session the render never made.
-    session: claims.render ? claims.session : browsers.sessionId(claims),
+    ...claims.render
+      ? { render: true as const }
+      : { session: browsers.sessionId(claims) },
   }
 }
 

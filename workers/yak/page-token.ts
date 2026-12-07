@@ -21,6 +21,7 @@ type Page = {
   exp: number
   via?: string
   session?: string
+  render?: true
 }
 
 let DAY = 24 * 60 * 60
@@ -31,16 +32,16 @@ let DAY = 24 * 60 * 60
 export let lasting = (until: number | undefined, now = Date.now()) =>
   until ?? Math.ceil(now / 1000 / DAY) * DAY + SESSION
 
+/** What a page token carries of the credential that loaded the page. */
+export type Loaded = Pick<Page, 'person' | 'exp' | 'via' | 'session' | 'render'>
+
 /** A page token: this person (or nobody) on this one app's store, until
  * `exp`. */
 export let paging = (
   secret: string,
   store: string,
   app: string,
-  person: string | null,
-  exp: number,
-  via?: string,
-  session?: string,
+  { person, exp, via, session, render }: Loaded,
 ) =>
   seal(
     'page',
@@ -51,6 +52,7 @@ export let paging = (
       exp,
       ...(via ? { via } : {}),
       ...(session ? { session } : {}),
+      ...(render ? { render } : {}),
     } satisfies Page,
     secret,
   )
@@ -80,18 +82,19 @@ export let paged = async (
   ) return null
   if (p.exp * 1000 <= now) return null
   if (
-    p.person && !await held(
-      env,
-      p.person,
-      p.via ?? `page:${sha256(sealed)}`,
-      p.session,
-    )
+    p.person && !await held(env, {
+      person: p.person,
+      via: p.via ?? `page:${sha256(sealed)}`,
+      session: p.session,
+      ...(p.render === true ? { render: true as const } : {}),
+    })
   ) return null
   return {
     person: typeof p.person == 'string' ? p.person : null,
     exp: p.exp,
     ...(attached ? { attached: true as const } : {}),
     ...(p.session ? { session: p.session } : {}),
+    ...(p.render === true ? { render: true as const } : {}),
     via: instrumentEid(
       typeof p.via == 'string' && p.via ? p.via : `page:${sha256(sealed)}`,
     ),

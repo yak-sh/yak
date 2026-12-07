@@ -28,6 +28,7 @@ type Ticket = {
   person: string
   via: string
   session?: string
+  render?: true
   exp: number
   origin: string
   space: string
@@ -83,6 +84,7 @@ export let startPanel: Answer = async ({ env, req, path, space, app, who }) => {
       person: claims.person,
       via: claims.via,
       session: claims.session,
+      ...claims.render ? { render: true as const } : {},
       exp: Math.min(claims.exp, Math.floor(Date.now() / 1000) + 4 * 3600),
       origin,
       space: space.eid,
@@ -139,7 +141,7 @@ export let answerPanel = async (
   let dir = directoryAt(env)
   let [{ space, app, role }, signed] = await Promise.all([
     dir.target(ticket.space, ticket.person, ticket.app),
-    held(env, ticket.person, ticket.via, ticket.session, dir),
+    held(env, ticket, dir),
   ])
   if (!signed) return problem('signin', 401)
   if (
