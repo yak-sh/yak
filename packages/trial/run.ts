@@ -43,7 +43,8 @@ import { over } from '@yaks/spawn/over'
 import { render } from '@yaks/text'
 import { type Behavior, behaviorOf, status, type Trace } from './behavior.ts'
 import { unreturned } from './round.ts'
-import { appScore } from './uses.ts'
+import { appWords, builtApp, type Files, score } from './uses.ts'
+import type { Odd, Page } from '@yaks/copy'
 import { shown, side, sides, vocab } from './sides.ts'
 
 type Row = Record<string, unknown>
@@ -556,6 +557,10 @@ export type Asking = {
   again?: (c: Call) => Promise<Said | undefined>
   /** the most a call costs, where no earlier row says */
   quote?: (c: Call) => Promise<number | undefined>
+  /** reads the words of an app an attempt built cold, as a visitor would
+   * (@yaks/copy `coldReader`), and names the model that read them; absent
+   * where no model is lent for it */
+  cold?: { model: string; read: (page: Page) => Promise<Odd[]> }
 }
 
 // A session over, as what it said, cost and used; nothing while it runs.
@@ -844,6 +849,19 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
   let ran: Ran = { asked: 0, returned: 0, failed: 0, left: 0, spent: 0 }
   let held = 0
 
+  // What a cold reader finds odd in an app an attempt built, told who it is
+  // for by the case's prompt, the person's own words. An app that shows no
+  // words, or a read that fails, leaves the attempt unread.
+  let coldRead = async (built: { app: string; files: Files }, said: string) => {
+    let text = appWords(built.files)
+    if (!answers.cold || !text) return
+    let { model, read } = answers.cold
+    return await read({ text, for: said }).then(
+      (odd) => ({ app: built.app, model, odd }),
+      (e) => out(`cold read of ${built.app}: ${(e as Error).message}`),
+    )
+  }
+
   // Write what a call said on the row that asked it. Answers whether the
   // row is returned.
   let settle = async (c: Call, end: Said, ms?: number) => {
@@ -855,8 +873,10 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       : end.reply
       ? c.read(end.reply)
       : undefined
-    let scored = c.behavior && end.trace &&
-      appScore(c.behavior.spec, end.trace.actions)
+    let built = c.behavior && end.trace &&
+      builtApp(c.behavior.spec, end.trace.actions)
+    let scored = built && score(built.app, built.files)
+    let cold = built && await coldRead(built, c.text)
     await g.apply([{
       entity: { eid: c.row },
       [c.comp]: some({
@@ -867,6 +887,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       }),
       ...Object.keys(end.usage ?? {}).length ? { usage: end.usage } : {},
       ...scored ? { app_score: scored } : {},
+      ...cold ? { cold_read: cold } : {},
       ...end.cost == null
         ? {}
         : { cost: { dollars: end.cost, reported: !!end.reported } },

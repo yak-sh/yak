@@ -16,6 +16,11 @@ import { CallError } from '@yaks/tools/errors'
 import { type Action, type Behavior, reply, type Trace } from './behavior.ts'
 import { tokens as estimateTokens } from './mod.ts'
 import type { Asking, Call, Said } from './run.ts'
+import { coldReader } from '@yaks/copy'
+
+/** The cheap model that reads a built app's words cold (@yaks/copy
+ * `coldReader`), one call per app, and the host provider it is asked on. */
+export let COLD = { provider: 'claude', model: 'claude-haiku-5-5' }
 
 let plugins = [
   '@yaks/kernel',
@@ -188,6 +193,29 @@ export let fixtureAsking = (
     },
     close: async () =>
       await (await providers?.catch(() => undefined))?.lent.release?.(),
+    cold: {
+      model: COLD.model,
+      read: (page) =>
+        coldReader(async (instructions, text) => {
+          let { lent } = await (providers ??= here(hosted(host)))
+          let model = lent.providers?.[COLD.provider]
+          if (!model) throw new Error(`no configured provider ${COLD.provider}`)
+          let reply = await model({
+            model: COLD.model,
+            instructions,
+            items: [{ kind: 'user', text }],
+            tools: [],
+            tokens: 1024,
+            signal: host.stopping,
+          })
+          return reply.items.flatMap((i) =>
+            i.kind == 'assistant' ? [i.text] : []
+          ).join('\n')
+        })(page).catch((error) => {
+          host.report?.(error, { tags: { cold_read: COLD.model } })
+          throw error
+        }),
+    },
     ask: async (call) => {
       if (!call.behavior) return { stop: 'expected a behavior case' }
       let [[p], m] = await Promise.all([

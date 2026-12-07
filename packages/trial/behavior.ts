@@ -101,9 +101,13 @@ export let status = (spec: Behavior, trace: Trace): string => {
   ].join(', ')
 }
 
-// How many of a variant's built apps take each check, of those it applies to.
-let apps = (scores: AppScore[]): string[] =>
-  scores.length
+type Cold = { app: string; odd: { line: string; why?: string }[] }
+
+// How many of a variant's built apps take each check, of those it applies to,
+// how many draw no tic, and how many lines a cold reader found odd in each it
+// read.
+let apps = (scores: AppScore[], colds: Cold[]): string[] =>
+  scores.length || colds.length
     ? [`apps: ${
       [
         ...Object.entries(CHECKS).flatMap(([key, label]) => {
@@ -113,12 +117,35 @@ let apps = (scores: AppScore[]): string[] =>
             ? [`${label} ${on.filter((v) => v).length}/${on.length}`]
             : []
         }),
-        `no AI tics ${
-          scores.filter((s) => !s.tics?.length).length
-        }/${scores.length}`,
+        ...scores.length
+          ? [
+            `no AI tics ${
+              scores.filter((s) => !s.tics?.length).length
+            }/${scores.length}`,
+          ]
+          : [],
+        ...colds.length ? [oddPerApp(colds)] : [],
       ].join(', ')
     }`]
     : []
+
+/// oddPerApp([{ app: 'a', odd: [{ line: 'x' }, { line: 'y' }] }, { app: 'b', odd: [] }]) -> '1 odd line per app (2 in 2 apps)'
+/** The lines a cold reader found odd, per app it read. */
+export let oddPerApp = (colds: Cold[]): string => {
+  let n = colds.reduce((sum, c) => sum + c.odd.length, 0)
+  let per = Math.round(n / colds.length * 10) / 10
+  return `${per} odd line${
+    per == 1 ? '' : 's'
+  } per app (${n} in ${colds.length} app${colds.length == 1 ? '' : 's'})`
+}
+
+// What a cold reader found odd in one attempt's app, a line each.
+let oddOf = (c?: Cold) =>
+  c
+    ? c.odd.map(({ line, why }) =>
+      `\n  odd: ${JSON.stringify(line)}${why ? ` (${why})` : ''}`
+    ).join('')
+    : ''
 
 /** What a returned attempt counts toward its variant's passes, as passed of
  * tried: a behavior attempt is one pass or one miss, and a benchmark run's
@@ -164,12 +191,14 @@ export let behaviorTally = (
         } cached)`
         : ''
       let app = row.app_score as AppScore | undefined
+      let cold = row.cold_read as Cold | undefined
       return {
         counted: counted(w),
         app,
+        cold,
         line: `${label(c)} #${w.run ?? 1} — ${result(w)}${tokens}${
           app ? `\n  ${takes(app)}` : ''
-        }`,
+        }${oddOf(cold)}`,
       }
     })
     let sum = (key: string) =>
@@ -188,7 +217,10 @@ export let behaviorTally = (
     } cached input)`
     return [
       heading,
-      ...apps(lines.flatMap((l) => l.app ?? [])),
+      ...apps(
+        lines.flatMap((l) => l.app ?? []),
+        lines.flatMap((l) => l.cold ?? []),
+      ),
       ...lines.map((l) => l.line),
     ]
       .join('\n')

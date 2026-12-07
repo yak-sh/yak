@@ -6280,6 +6280,9 @@ importers:
       '@yaks/cli':
         specifier: 0.2.36
         version: link:../cli
+      '@yaks/copy':
+        specifier: 0.2.36
+        version: link:../copy
       '@yaks/doc':
         specifier: 0.2.36
         version: link:../doc

@@ -1,9 +1,12 @@
 // Connect the copy package's release plan to the app's files and space budget.
 import {
+  coldReader,
   COPY,
   type CopyFiles,
   type Feedback,
   isCopyFile,
+  type Odd,
+  type Page,
   translateFiles,
   translating,
 } from '@yaks/copy'
@@ -53,6 +56,54 @@ export let writeCopyFiles = async (
   }
 }
 
+type Request = {
+  messages: { role: string; content: string }[]
+  response_format: { type: 'json_object' }
+  max_tokens: number
+}
+
+// One request of the copy model, on the space's budget: its reply's text.
+let asking = (env: Env, space: Space, visitor?: string) =>
+async (
+  input: Request,
+): Promise<string> => {
+  let run = metered(
+    await keyed(env),
+    () => Promise.resolve(space),
+    undefined,
+    visitor,
+  )
+  try {
+    let result = await run.run(MODEL, input)
+    if (
+      result == null || typeof result != 'object' ||
+      !('response' in result) || typeof result.response != 'string'
+    ) {
+      throw new Error('The copy model returned no text')
+    }
+    return result.response
+  } catch (error) {
+    if (error instanceof ModelError && error.code == 'limit') {
+      throw refuse('limit', error.message)
+    }
+    throw error
+  }
+}
+
+/** The lines of a page a cold reader (@yaks/copy `coldReader`) finds odd,
+ * read on the space's budget: one request of the copy model. */
+export let coldRead = (env: Env, space: Space, page: Page): Promise<Odd[]> =>
+  coldReader((instructions, text) =>
+    asking(env, space)({
+      messages: [
+        { role: 'system', content: instructions },
+        { role: 'user', content: text },
+      ],
+      response_format: { type: 'json_object' },
+      max_tokens: 1024,
+    })
+  )(page)
+
 export let releaseCopy = async (
   env: Env,
   space: Space,
@@ -80,29 +131,7 @@ export let releaseCopy = async (
     texts(standing, live),
     texts(paths, candidate),
   ])
-  let translate = translating(async (input) => {
-    let run = metered(
-      await keyed(env),
-      () => Promise.resolve(space),
-      undefined,
-      feedback?.visitor,
-    )
-    try {
-      let result = await run.run(MODEL, input)
-      if (
-        result == null || typeof result != 'object' ||
-        !('response' in result) || typeof result.response != 'string'
-      ) {
-        throw new Error('The copy translator returned no text')
-      }
-      return result.response
-    } catch (error) {
-      if (error instanceof ModelError && error.code == 'limit') {
-        throw refuse('limit', error.message)
-      }
-      throw error
-    }
-  })
+  let translate = translating(asking(env, space, feedback?.visitor))
   return await writeCopyFiles(
     env,
     space,

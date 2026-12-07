@@ -115,7 +115,21 @@ let rendering = answer(browsing, {
   after: (ms, callback) =>
     system.after(ms <= PREVIEW_WAIT.maximum ? 0 : ms, callback),
 })
+let coldly: unknown[] = []
 k = await fresh({}, (env) => {
+  env.AI = {
+    run: (_model: string, input: unknown) => {
+      coldly.push(input)
+      return Promise.resolve({
+        response: JSON.stringify({
+          odd: [
+            { line: 'Refresh', why: 'nobody asked' },
+            { line: 'We never sell your data.', why: 'not on the page' },
+          ],
+        }),
+      })
+    },
+  } as unknown as typeof env.AI
   env.BROWSER = {
     fetch: async (req: Request) => {
       visits.push(await req.clone().json())
@@ -185,6 +199,23 @@ test('a public release opens as a visitor sees it', async () => {
   equal(visits.at(-1)!.cookies, [])
   assertStringIncludes(String(said.text), 'as a visitor sees it')
   assertStringIncludes(String(said.text), 'The open release')
+})
+
+test('a cold reader names the lines of the page a visitor would find odd', async () => {
+  let said = await agent.answer('app_preview', {
+    space,
+    app: 'open',
+    released: true,
+    for: 'my book club',
+  })
+  let asked = JSON.stringify(coldly.at(-1))
+  assertStringIncludes(asked, 'The page is for: my book club')
+  assertStringIncludes(asked, 'The open release')
+  assertStringIncludes(
+    String(said.text),
+    'found these lines odd for a visitor. Rewrite or remove each, unless the person asked for it:\n- "Refresh" (nobody asked)\n',
+  )
+  equal(String(said.text).includes('We never sell'), false)
 })
 
 test('the released page check files an over-budget scroll', async () => {

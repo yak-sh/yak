@@ -34,7 +34,10 @@ Write its pages, theme and words yourself, so it has one design. A helper can
 look something up or check a page, but never writes part of the app. Before
 releasing, look at app_preview's screenshots at both widths as the person who
 asked would see them, do what the design page's last section says, and fix what
-you find.
+you find. After you write or change words a visitor sees, app_preview the page
+with `for`: who the app is for, quoted from the person's own message. Its cold
+reader, a model that knows nothing of your conversation, lists the lines a
+visitor would find odd; rewrite each one for the visitor, or remove it.
 
 Before you write a new app's files, or change what an existing one does, read
 the guide, which every agent building on yaks.app is taught from: `guide` with

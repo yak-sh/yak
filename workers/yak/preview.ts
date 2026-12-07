@@ -87,6 +87,8 @@ import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
 import { COOKIE, opened, sign } from './lib/token.ts'
 import { onHold } from './model-spend.ts'
+import { coldRead } from './copy-files.ts'
+import { type Odd, oddLines } from '@yaks/copy'
 import { ModelError } from '@yaks/model'
 import { firstFound, system } from '@yaks/fp'
 import { BucketUnavailable } from '@yaks/blob'
@@ -1267,6 +1269,7 @@ let rendering = async (
   app: App,
   visit: Visit,
   live = false,
+  audience?: string,
 ) => {
   ctx.doing?.('the browser is opening and checking the page')
   let { render } = await import('./browser.ts')
@@ -1313,10 +1316,11 @@ let rendering = async (
   }).finally(() => settling?.('browser_settle'))
   let { image, text, shots: _, ...diagnostics } = rendered
   let scroll = diagnostics.scroll
+  let odd = await coldReading(ctx, space, app, visit, text, audience)
   return {
     png: image,
     cost: browserDollars(rendered.duration),
-    diagnostics,
+    diagnostics: odd ? { ...diagnostics, odd } : diagnostics,
     images: visit.screenshot === false || !image
       ? []
       : [{ data: image, mime_type: 'image/png' }],
@@ -1337,9 +1341,43 @@ let rendering = async (
         scroll
           ? `Scroll: ${scroll.blocking} ms blocking across ${scroll.tasks} long tasks.\n`
           : ''
-      }${report(rendered.accessibility)}`,
+      }${report(rendered.accessibility)}${odd ? `\n${oddSaid(odd)}` : ''}`,
   }
 }
+
+// The cold read of a rendered page (@yaks/copy `coldReader`): what a model
+// shown only its text, and who it is for in the person's words, finds odd. A
+// step in making the app, never a gate: a read that fails is filed and the
+// preview answers without it. The style guide is the kit's, not the app's
+// copy.
+let coldReading = async (
+  ctx: Ctx,
+  space: Space,
+  app: App,
+  visit: Visit,
+  text: string,
+  audience?: string,
+): Promise<Odd[] | undefined> => {
+  if (!text.trim() || new URL(visit.url).pathname.includes('/style-guide/')) {
+    return
+  }
+  ctx.doing?.('a cold reader is reading the page')
+  return await previewStage(
+    ctx,
+    'preview_cold_read',
+    () => coldRead(ctx.env, space, { text, for: audience }),
+  ).catch((error) => {
+    caught(error, { app: `${space.slug}/${app.slug}` })
+    return undefined
+  })
+}
+
+let oddSaid = (odd: Odd[]) =>
+  odd.length
+    ? `A cold reader, shown only this page's text, found these lines odd for a visitor. Rewrite or remove each, unless the person asked for it:\n${
+      oddLines(odd)
+    }\n`
+    : "A cold reader, shown only this page's text, found no line odd.\n"
 
 let previewStage = <T>(ctx: Ctx, name: string, run: () => Promise<T>) =>
   waiting(name, () => ctx.clock ? ctx.clock.time(name, run) : run())
@@ -1414,6 +1452,7 @@ let released = async (
   screenshot: boolean,
   keep: boolean,
   fallback: boolean,
+  audience?: string,
 ) => {
   let at = appUrl(space, app, ctx.env) + path
   let value: Record<string, unknown> = {
@@ -1437,14 +1476,21 @@ let released = async (
   let cookies = signed
     ? [await signedIn(ctx.env, who.person!, space, new URL(at).host)]
     : []
-  let shot = await rendering(ctx, space, app, {
-    url: at,
-    view,
-    cookies,
-    steps,
-    screenshot,
-    scroll: !steps.length,
-  }, true).catch((error) => {
+  let shot = await rendering(
+    ctx,
+    space,
+    app,
+    {
+      url: at,
+      view,
+      cookies,
+      steps,
+      screenshot,
+      scroll: !steps.length,
+    },
+    true,
+    audience,
+  ).catch((error) => {
     if (!(error instanceof CallError) || error.code != 'browser_wait_expired') {
       throw error
     }
@@ -1516,6 +1562,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
     () => inPreviewApp(ctx, args, !live || steps.length > 0),
   )
   let keep = args.keep === true
+  let audience = typeof args.for == 'string' ? args.for : undefined
   if (keep && (!live || !screenshot)) {
     throw refuse(
       'arguments',
@@ -1554,6 +1601,7 @@ export let preview = async (ctx: Ctx, args: Args) => {
       screenshot,
       keep,
       !live,
+      audience,
     )
   }
   let { draft, at, space: readySpace, app: readyApp } = await preparedDraft(
@@ -1593,13 +1641,20 @@ export let preview = async (ctx: Ctx, args: Args) => {
       value,
     }
   }
-  let shot = await rendering(ctx, space, app, {
-    url,
-    view,
-    steps,
-    screenshot,
-    scroll: !steps.length,
-  })
+  let shot = await rendering(
+    ctx,
+    space,
+    app,
+    {
+      url,
+      view,
+      steps,
+      screenshot,
+      scroll: !steps.length,
+    },
+    false,
+    audience,
+  )
   Object.assign(value, shot.diagnostics, { cost: shot.cost })
   return {
     text: shot.said(

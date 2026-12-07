@@ -572,8 +572,12 @@ app_preview:
     messages, JavaScript errors, the page's HTTP status, whether the page fits
     the window's width (and what reaches past its edge when it scrolls
     sideways), and an axe-core WCAG 2.1 AA accessibility report (rule, element and one-line fix per problem,
-    plus elements needing manual review). Fix the reported problems before
-    deploying; findings are a report and never refuse a release. Automated
+    plus elements needing manual review), and the lines a cold reader finds
+    odd: a model shown only the page's text, and who it is for in the
+    person's own words (for), names each line a visitor would find odd, one
+    that answers a question nobody asked, explains the system, or denies
+    something nobody suspected. Fix the reported problems and rewrite the odd
+    lines before deploying; findings are a report and never refuse a release. Automated
     checks do not prove conformance. Choose path, width (390 for a phone,
     {{widthDefault}} for desktop, default) and height (default {{heightDefault}}), each {{sizeRange}}
     CSS pixels, and wait, {{captureRange}} milliseconds. Longer capture

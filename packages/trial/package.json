@@ -59,6 +59,7 @@
     "@yaks/api": "0.2.36",
     "@yaks/blob": "0.2.36",
     "@yaks/cli": "0.2.36",
+    "@yaks/copy": "0.2.36",
     "@yaks/doc": "0.2.36",
     "@yaks/effects": "0.2.36",
     "@yaks/embedding": "0.2.36",

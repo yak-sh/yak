@@ -319,11 +319,22 @@ zero model tokens:
   animation). The design guide names them as what a yaks app never has; this
   score shows whether that line still changes what a model builds.
 
-The tally prints, for each variant, how many of its apps take each check and how
-many draw no tic, and under each attempt what its app takes, misses and shows. A
-score never passes or fails an attempt. It is the other half of the context
-ratchet: the smallest instructions that build the app taking the most of what
-yaks.app offers.
+Beside it, a cold reader reads the app's words:
+`cold_read{app, model, odd: [{line, why}]}`. The words are what the app's pages
+show, read from its files (`appWords`: `copy.json`'s snippets, the text and
+worded attributes of its markup, the text between JSX tags; text a script builds
+at run time is missed). A cheap model (Haiku on the host's `claude` provider,
+one call per app) is shown only those words and the case's prompt, the person's
+own words, and names each line a visitor would find odd: one that answers a
+question nobody asked, explains the system, or denies something nobody suspected
+(@yaks/copy `coldReader`).
+
+The tally prints, for each variant, how many of its apps take each check, how
+many draw no tic and how many odd lines its apps hold per app, and under each
+attempt what its app takes, misses and shows, and each odd line. A score never
+passes or fails an attempt. It is the other half of the context ratchet: the
+smallest instructions that build the app taking the most of what yaks.app
+offers.
 
 `yak trial ablate <persona> --suite packages/trial/suites/standing.json` prints
 a round file. Its variants are the persona as worn, the persona without each

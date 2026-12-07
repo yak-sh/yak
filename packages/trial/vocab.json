@@ -846,6 +846,48 @@
         "router"
       ]
     },
+    "cold_read": {
+      "$id": "urn:uuid:286b3f7d-01ab-41a0-ad69-b749a462f194",
+      "component": true,
+      "type": "object",
+      "embed": false,
+      "description": "on a behavior attempt that wrote an app's files: the lines of the app's words a cold reader found odd. A cheap model shown only the words the app's pages show (@yaks/trial/uses `appWords`) and the case's prompt, the person's own words, names each line a visitor would find odd (@yaks/copy `coldReader`). A score beside the attempt that informs a comparison; nothing passes, fails or is refused on it",
+      "properties": {
+        "app": {
+          "$id": "urn:uuid:0e98c464-de45-46b7-839c-c34a29e44921",
+          "type": "string",
+          "description": "the slug of the app it read"
+        },
+        "model": {
+          "$id": "urn:uuid:58b34030-6a33-43a6-b55a-3b5dfd9ad4c6",
+          "type": "string",
+          "description": "the model that read it, by name"
+        },
+        "odd": {
+          "$id": "urn:uuid:d63181c1-c9c4-4120-92ba-7655c9a1b7e2",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "line": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "line"
+            ]
+          },
+          "description": "each odd line, quoted from the app's words, and why a visitor would find it odd"
+        }
+      },
+      "required": [
+        "app",
+        "odd"
+      ]
+    },
     "pair": {
       "$id": "urn:uuid:ce66d1b8-4a3b-4e0f-a6f4-a57bee8b1733",
       "component": true,

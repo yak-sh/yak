@@ -108,3 +108,36 @@ key takes `theirs`'s. With no base, every key `theirs` holds is its own.
 leading part of it names (`cost.free` into `cost`), or at the end of the file
 when none does. A key that is a whole number (`"1"`) is read first in its
 object, as JSON objects order them in JavaScript.
+
+## The cold reader
+
+A writer who knows how a page was made can't see the lines that only make sense
+to someone who was there: "No photos of children, ever!" answers a question
+nobody asked, and "Sold out marks come straight from the stall." explains the
+system. A model that knows nothing of it finds them odd.
+
+`coldReader(ask)` reads a page that way, one model call per page. It is given
+the page as a visitor sees it, `{text, for}`: its visible text, and who it is
+for in the person's own words, never a brief an agent wrote. `ask` sends `COLD`
+(the reader's instructions) and the page to a model and answers the reply's
+text; `odd` reads the reply as the lines the page holds that a visitor would
+find odd, each `{line, why}`. A line the page does not hold is dropped.
+
+```ts
+import { coldReader, oddLines } from '@yaks/copy'
+
+// A model that finds the stall's second line odd.
+let ask = () =>
+  Promise.resolve(
+    '{"odd": [{"line": "Sold out marks come straight from the stall.", "why": "explains the system"}]}',
+  )
+let read = coldReader(ask)
+let odd = await read({
+  text: 'Wren’s Stall\nSold out marks come straight from the stall.',
+  for: 'my farm stand',
+})
+oddLines(odd) // '- "Sold out marks come straight from the stall." (explains the system)'
+```
+
+app_preview runs it on every page it renders (workers/yak/preview.ts), and the
+behavior trials score each app an attempt built with it (@yaks/trial/uses).

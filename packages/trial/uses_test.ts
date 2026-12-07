@@ -3,7 +3,7 @@ import { type Action, type Behavior, behaviorTally } from './behavior.ts'
 import { gather, load } from './round.ts'
 import { run } from './run.ts'
 import { open } from './testing.ts'
-import { appScore, score, takes } from './uses.ts'
+import { appScore, appWords, score, takes } from './uses.ts'
 
 let kitPage = `import { Button, Rows } from '@yaks/ui'
 import { Submit } from '@yaks/ux'
@@ -148,22 +148,64 @@ test('a run records the scores beside the attempt, and the tally reads them', as
     }],
     plan: { variants: ['now'], cases: ['briar'], personas: [false] },
   })
-  let actions = [act({ app: 'briar', path: 'main.tsx', content: kitPage })]
+  let content = kitPage + `\nlet top = () => <h1>Briar's list</h1>`
+  let actions = [act({ app: 'briar', path: 'main.tsx', content })]
+  let read: unknown[] = []
   await run(g, round, {
     cap: 1,
     asking: {
       ask: () =>
         Promise.resolve({ reply: '', trace: { actions, requests: 1 } }),
+      cold: {
+        model: 'haiku',
+        read: (page) => {
+          read.push(page)
+          return Promise.resolve([{ line: "Briar's list", why: 'odd' }])
+        },
+      },
     },
   })
   let all = await gather(g, round)
   let [attempt] = all.filter((b) => b.writing)
   equal((attempt.app_score as { optimistic: boolean }).optimistic, true)
+  equal(read, [{ text: "Briar's list", for: 'Add a list.' }])
+  equal(attempt.cold_read, {
+    app: 'briar',
+    model: 'haiku',
+    odd: [{ line: "Briar's list", why: 'odd' }],
+  })
   let label = (b: (typeof all)[number]) =>
     String((b.doc as { title?: string } | undefined)?.title)
-  equal(behaviorTally(all, label).split('\n').slice(1, 4), [
-    'apps: UI kits 1/1, client 1/1, live sync 1/1, optimistic updates 1/1, router views 1/1, no AI tics 1/1',
+  equal(behaviorTally(all, label).split('\n').slice(1, 5), [
+    'apps: UI kits 1/1, client 1/1, live sync 1/1, optimistic updates 1/1, router views 1/1, no AI tics 1/1, 1 odd line per app (1 in 1 app)',
     'Briar #1 — pass (? input, ? output, ? cached)',
     '  briar takes UI kits, client, live sync, optimistic updates, router views, @yaks/ui, @yaks/ux',
+    `  odd: "Briar's list" (odd)`,
   ])
+})
+
+test('an app shows the words of its copy, markup and JSX, never its code', () => {
+  let cases: [string, Record<string, string>, string][] = [
+    ['copy snippets and lists', {
+      'copy.json': '{"hero": {"title": "Recipes", "tips": ["Salt", "Taste"]}}',
+    }, 'Recipes\nSalt\nTaste'],
+    ['markup without scripts, styles or comments', {
+      'index.html':
+        '<title>Box</title><style>p{}</style><!-- note --><p>Fish &amp; chips</p><script>let a = 1 < 2 > 0</script>',
+    }, 'Box\nFish & chips'],
+    ['worded attributes', {
+      'main.tsx':
+        `<input placeholder="Search recipes" aria-label='Search' value={q} />`,
+    }, 'Search recipes\nSearch'],
+    ['no code', {
+      'app.ts': 'let a = b < c && d > e',
+      'data.json': '{"a":"b"}',
+    }, ''],
+    [
+      'each line once',
+      { 'a.html': '<b>Save</b>', 'b.tsx': '<b>Save</b>' },
+      'Save',
+    ],
+  ]
+  for (let [name, files, text] of cases) equal(appWords(files), text, name)
 })

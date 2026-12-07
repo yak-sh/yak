@@ -335,3 +335,4 @@ export let merge = (
 
 export * from './locales.ts'
 export * from './translation.ts'
+export * from './cold.ts'
