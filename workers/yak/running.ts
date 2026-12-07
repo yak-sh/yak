@@ -2,7 +2,8 @@
 // (T-123372, T-123489).
 //
 // Cloudflare leaves a busy Durable Object on the code it started with for up
-// to the deploy's deadline (wrangler.toml `code_update_strategy`) and moves an
+// to its host's deadline (`code_update_strategy`: wrangler.toml for the kernel,
+// packages/platform object-hosts.ts for the Store and Builder) and moves an
 // idle one within seconds. Every request to an object carries the version its
 // caller runs (door.ts `doorOf` for a store, `fetchOf` for the Wire and the
 // Builder), so an object knows when a newer caller reaches it. An object

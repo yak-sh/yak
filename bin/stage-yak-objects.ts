@@ -200,7 +200,9 @@ let updateFor = (kind: ObjectHost): Update => {
   let update = objectHosts[kind].update
   // Let the fixture reach the deadline without holding its Worker open for
   // the full Operator window.
-  return update.mode === 'deferred' ? { ...update, max_delay: 10 } : update
+  return update.mode === 'deferred'
+    ? { ...update, max_delay: Math.min(update.max_delay, 10) }
+    : update
 }
 let kernel = 'index.ts'
 let ownership = Object.fromEntries(classes.map((kind) => [kind, source]))

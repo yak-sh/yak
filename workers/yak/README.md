@@ -131,11 +131,13 @@ data, even when older code is deployed.
 ### Store and Builder releases
 
 `yak-store` and `yak-builder` own the production Store and Builder namespaces.
-The staging hosts have the `-staging` suffix. The Store host defers updates like
-the kernel did, up to 30 minutes, since an immediate update restarts every live
-Store at once and cuts its calls. It updates immediately only for the reasons
-the kernel's deploy used (wrangler.ts `urgency`): a Store runtime or vocabulary
-change (the `graph:` line of its version's message), a platform fix marked with
+The staging hosts have the `-staging` suffix. The Store host defers updates for
+5 seconds, so the calls in flight finish without every live Store restarting at
+once; a longer deferral left calls sent on the new version queued unanswered for
+one to two minutes on a store active at the deploy (packages/platform
+object-hosts.ts). It updates immediately only for the reasons the kernel's
+deploy used (wrangler.ts `urgency`): a Store runtime or vocabulary change (the
+`graph:` line of its version's message), a platform fix marked with
 `Fixes-Platform-Bug: <bug eid>` since its serving commit, or a failing recipe
 box API. The Builder host defers updates until an object hibernates, with up to
 30 minutes for active Operator turns, and takes a marked platform fix or a
