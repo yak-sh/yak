@@ -5958,8 +5958,15 @@ export class Store extends Durable {
   // leaves, and, behind a request's answer (`remake`), the filter made again,
   // at most once a `REMAKE`: a clock's tick or a socket's message asks the
   // directory nothing it need not. A read changes nothing, and asks nothing
-  // once a check found the filter current.
-  async #eidsAfter(wrote: boolean, remake = true): Promise<void> {
+  // once a check found the filter current. What fails here is reported, and
+  // fails neither the answer nor the socket's handler it follows.
+  #eidsAfter(wrote: boolean, remake = true): Promise<void> {
+    return this.#eidsKept(wrote, remake).catch((error) =>
+      defect(error, { request: 'eid filter', store: this.#name() })
+    )
+  }
+
+  async #eidsKept(wrote: boolean, remake: boolean): Promise<void> {
     if (!this.#keepsEids()) return
     if (wrote || !this.#eidsCurrent) {
       // What the directory did not hear is said again behind the answer.

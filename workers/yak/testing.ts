@@ -584,6 +584,16 @@ export let lasting = (
     ringing.set(name, delivery)
     return delivery
   }
+  // A socket's event a test delivers itself (an object's webSocketMessage or
+  // webSocketClose), held as the runtime holds a handler's work: the platform
+  // closes its storage only once the handler settles, and a handler that
+  // throws fails the test as an alarm delivery that throws does.
+  let hold = (handled: void | Promise<unknown>) => {
+    if (!handled) return
+    let work = handled.catch((error) => void failed.push(error))
+    retained.add(work)
+    void work.finally(() => retained.delete(work))
+  }
   let disposed = false
   let ring = async (): Promise<void> => {
     if (disposed) return
@@ -679,6 +689,7 @@ export let lasting = (
     states,
     sockets,
     builder: build.builder,
+    hold,
     recovery,
     ring,
     settled,

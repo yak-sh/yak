@@ -105,7 +105,7 @@ p.env.BUILDER = {
       linked.add(pair)
       let [client, server] = [pair[0], pair[1]]
       let object = p.builder(String(id))
-      client.send = (data) => void object.webSocketMessage(server, data)
+      client.send = (data) => p.hold(object.webSocketMessage(server, data))
       // What the object says reaches the client half once it is accepted,
       // as the runtime holds a socket's messages until then: first what the
       // object said as it took the socket.
@@ -125,7 +125,7 @@ p.env.BUILDER = {
       client.close = () => {
         if (client.readyState == 3) return
         client.readyState = server.readyState = 3
-        void object.webSocketClose(server)
+        p.hold(object.webSocketClose(server))
         client.emit('close')
       }
       server.close = () => {

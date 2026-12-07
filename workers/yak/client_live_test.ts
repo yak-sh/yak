@@ -44,10 +44,11 @@ test('kit views show the same app changes across tabs without a refresh', async 
           browser.dispatchEvent(new MessageEvent('message', { data }))
         }
       }
-      browser.send = (data) => void object.webSocketMessage(worker, data)
+      browser.send = (data) =>
+        runtime.hold(object.webSocketMessage(worker, data))
       browser.close = () => {
         browser.readyState = 3
-        void object.webSocketClose(worker)
+        runtime.hold(object.webSocketClose(worker))
       }
       browser.readyState = 1
       browser.dispatchEvent(new Event('open'))

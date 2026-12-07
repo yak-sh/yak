@@ -968,10 +968,12 @@ test('a page socket pushes presence to confirmed friends through hibernation and
           webSocket: linked(
             pair,
             (data) =>
-              void runtime.object(String(id)).webSocketMessage(ws, data),
+              runtime.hold(
+                runtime.object(String(id)).webSocketMessage(ws, data),
+              ),
             () => {
               ws.readyState = 3
-              void runtime.object(String(id)).webSocketClose(ws)
+              runtime.hold(runtime.object(String(id)).webSocketClose(ws))
             },
           ),
         })
@@ -1099,13 +1101,13 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
   let opened: ReturnType<typeof linked>[] = []
   let joined = new Set<Pair[1]>()
   let join = (name: string, res: Response, object: {
-    webSocketMessage: (ws: Pair[1], data: string) => unknown
+    webSocketMessage: (ws: Pair[1], data: string) => void | Promise<void>
     webSocketClose: (
       ws: Pair[1],
       code: number,
       reason: string,
       clean: boolean,
-    ) => unknown
+    ) => void | Promise<void>
   }) => {
     equal(res.status, 101)
     sources.push(name)
@@ -1117,8 +1119,8 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
     let server = pair[1]
     let wire = linked(
       pair,
-      (data) => void object.webSocketMessage(server, data),
-      () => void object.webSocketClose(server, 1000, '', true),
+      (data) => runtime.hold(object.webSocketMessage(server, data)),
+      () => runtime.hold(object.webSocketClose(server, 1000, '', true)),
     )
     opened.push(wire)
     return Object.assign(res, { webSocket: wire })
