@@ -39,6 +39,10 @@ export let DAYS = 90
 let TAG = /^utm_(source|medium|campaign|content|term)$/
 let CLICK = /^[a-z]{1,8}clid$/
 
+/** A query parameter that records where a link came from, not what it opens. */
+export let attributionTag = (name: string): boolean =>
+  TAG.test(name) || CLICK.test(name)
+
 // A value is whatever the link said, so it is capped rather than trusted.
 let CAP = 200
 
@@ -105,7 +109,7 @@ export let inviteAt = (path: string) =>
 export let cameFrom = (url: URL, now = Date.now()): Came | null => {
   let said: Record<string, string> = {}
   for (let [k, v] of url.searchParams) {
-    if ((TAG.test(k) || CLICK.test(k)) && v) said[k] = v.slice(0, CAP)
+    if (attributionTag(k) && v) said[k] = v.slice(0, CAP)
   }
   let app = appIn(url.searchParams)
   let invite = inviteAt(url.pathname)

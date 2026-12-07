@@ -5,6 +5,7 @@ import { test, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { connector, fresh, signIn } from './probe.ts'
 import { chatPath, dashboardPath } from '@yaks/platform/routes'
+import { checking } from '@yaks/platform/bots'
 import { WAKE, WARM } from './door.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Stored } from '@yaks/workerd/cache'
@@ -76,6 +77,44 @@ test('a Dashboard asks the directory once for everything it draws', async () => 
   directory.length = 0
   assertEquals(await open(), 200)
   assertEquals(directory, ['/reads'])
+})
+
+test('attribution tags open the Dashboard without redirecting to chat', async () => {
+  let path = dashboardPath(slug)
+  let address = new URL(checking(`https://yaks.app${path}`))
+  let res = await k.at('yaks.app', path + address.search, {
+    redirect: 'manual',
+    headers: { cookie: them.cookie },
+  })
+  let body = await res.text()
+  assertEquals(res.status, 200)
+  assertEquals(res.headers.get('location'), null)
+  assert(parseHTML(body).document.querySelector('.Dash_AskBox'))
+  let campaign = await k.at(
+    'yaks.app',
+    path + '?utm_campaign=dashboard&fbclid=click',
+    {
+      method: 'HEAD',
+      redirect: 'manual',
+      headers: { cookie: them.cookie },
+    },
+  )
+  await campaign.body?.cancel()
+  assertEquals(campaign.status, 200)
+})
+
+test('a legacy Dashboard chat link keeps its query when it moves', async () => {
+  let query = '?say=Find%20my%20notes&utm_source=agent-check'
+  let res = await k.at('yaks.app', dashboardPath(slug) + query, {
+    redirect: 'manual',
+    headers: { cookie: them.cookie },
+  })
+  await res.body?.cancel()
+  assertEquals(res.status, 301)
+  assertEquals(
+    res.headers.get('location'),
+    `https://yaks.app${chatPath(slug)}${query}`,
+  )
 })
 
 test('a Dashboard sends its apps and ask box before its activity', async () => {

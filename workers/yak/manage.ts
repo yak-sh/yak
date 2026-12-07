@@ -114,6 +114,7 @@ import { billedDomains } from './domains.ts'
 import type { SpacePage } from '@yaks/platform/space-pages-view'
 import { pageTool, spaceHeld } from './space-pages.ts'
 import { aboutPath, SWITCH_FROM, switchPage } from '@yaks/platform/space-switch'
+import { attributionTag } from './arrival.ts'
 
 // The identity part, asked for at request time rather than imported at the
 // top: it carries the OAuth provider, whose `cloudflare:` modules exist only
@@ -209,6 +210,10 @@ export let manage = async (
   if ('moved' in at) return moved(req, hostUrl(env, at.moved) + url.search)
   let dir = dirOf()
   let q = url.searchParams
+  // Keep old chat links working without treating campaign or browser-check
+  // tags as a request to leave the Dashboard.
+  let dashboardChat = 'space' in at && at.view == 'dashboard' &&
+    [...q.keys()].some((name) => !attributionTag(name))
   let conversationRead = 'space' in at && at.view == 'operator' && !at.open &&
     !at.door && req.method == 'GET' && !q.has('attachment') &&
     (q.has('talk') || q.has('counts'))
@@ -219,7 +224,7 @@ export let manage = async (
   let ahead = (person: string) => {
     let reads = req.method == 'GET' || req.method == 'HEAD'
     if ('space' in at) {
-      let dashboard = at.view == 'dashboard' && !url.search
+      let dashboard = at.view == 'dashboard' && !dashboardChat
       let chat = !!at.open && !url.searchParams.has('attachment')
       if (req.method == 'GET' && (dashboard || chat)) {
         note = foreseen(env, person, at.space, (env, space) => {
@@ -528,7 +533,7 @@ export let manage = async (
   // its query (`?app=`, `?from=`, `?say=`), and opens it there still.
   if (view == 'dashboard' && writes(who.role) && !space.trashed) {
     if (!reading) return nothingHere(env)
-    if (url.search) {
+    if (dashboardChat) {
       return moved(req, hostUrl(env, chatPath(space.slug)) + url.search)
     }
     let { dashboardPage } = await c.time(
