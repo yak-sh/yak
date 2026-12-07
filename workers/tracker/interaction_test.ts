@@ -143,3 +143,17 @@ test('a save behind what the page shows is counted, and filed only past its budg
     'Slow interaction: app → saved took 3400 ms (budget 3000 ms)',
   )
 })
+
+test('a press to another page whose budget the visitor’s network spent alone is counted, and filed only when the server’s own time spent it', async () => {
+  let crossing = (gateway: number) => ({
+    page: 'home',
+    target: 'open-login',
+    ms: 1166,
+    ...phases(1166, 0, 623, 524),
+    gateway,
+  })
+  let filed = async (gateway: number) =>
+    (await send([crossing(gateway)]))[0].map((r) => [!!r.timing, !!r.error])
+  equal(await filed(54), [[true, false]])
+  equal(await filed(400), [[true, false], [false, true]])
+})

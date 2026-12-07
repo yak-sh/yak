@@ -421,11 +421,12 @@ let COLUMNS = [
   ], ['cookies', '/cookies']]],
 ] as const
 
-// The footer's pages answered per person, which a look ahead would ask to
+// The footer's page answered per person, which a look ahead would ask to
 // sign somebody in for. Every other one is the same for everyone and kept at
 // the edge, where few visit it, so the page warms it (`warmAhead`) before a
-// press waits for it to be drawn.
-let PERSONAL = ['/login', '/agent']
+// press waits for it to be drawn. So is a stranger's sign-in card; identity.ts
+// answers a look ahead at it for nobody else, so it signs nobody in.
+let PERSONAL = ['/agent']
 let warmed = (href: string) =>
   !href.includes('#') && !PERSONAL.includes(href) ? { [WARM]: href } : {}
 
@@ -496,6 +497,7 @@ export let Plan = (
       <Button
         mod='go'
         href={free ? '/login' : GET_PLAN}
+        {...free ? warmed('/login') : {}}
         data-cta={cta}
         {...copy.text(`${at}.go`)}
       />

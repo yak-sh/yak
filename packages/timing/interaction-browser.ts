@@ -11,6 +11,7 @@ import {
   NAVIGATION_DETAILS,
   phases,
   type Point,
+  serverOwn,
 } from './interaction.ts'
 
 type Browser = Window & typeof globalThis
@@ -179,6 +180,7 @@ let crossed = (
     let server = nav && !restored ? nav.responseEnd : 0
     let ready = restored ? end : nav?.domInteractive || end
     let ray = !restored && navigationRay(nav?.serverTiming)
+    let gateway = restored ? undefined : serverOwn(nav?.serverTiming)
     let navigation = nav && !restored
       ? Object.fromEntries(
         NAVIGATION_DETAILS.flatMap((key) =>
@@ -193,6 +195,7 @@ let crossed = (
       ...phases(ms, 0, server, end - ready),
       ...ray ? { ray } : {},
       ...navigation ? { navigation } : {},
+      ...gateway == null ? {} : { gateway },
     })
   }
   if (restored) painted(win, finish)

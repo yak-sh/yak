@@ -22,6 +22,9 @@ export type Point = {
   render: number
   ray?: string
   navigation?: Navigation
+  // For a press that crossed to another page, the server's own time on it
+  // (`serverOwn`), within `server`.
+  gateway?: number
 }
 export let OPEN_PATH: string = INTERACTION_PATH + '?open=1'
 export let OPEN_SOURCES = [
@@ -126,6 +129,20 @@ export type Open = {
   busy?: Busy
 }
 export type Batch = { id: string; at: number; points: Point[]; open?: Open }
+
+/** The server's own time on a page, as its Server-Timing says it: the
+ * gateway's, or the front's when the front answered or passed it on. None
+ * when it said neither. */
+/// serverOwn([{ name: 'gateway', duration: 40 }, { name: 'front', duration: 54 }]) -> 54
+/// serverOwn([{ name: 'yak-ray', duration: 0 }]) -> undefined
+export let serverOwn = (
+  timing: readonly { name: string; duration: number }[] | undefined,
+): number | undefined => {
+  let own = (timing ?? []).filter((t) =>
+    t.name == 'gateway' || t.name == 'front'
+  )
+  return own.length ? Math.max(...own.map((t) => t.duration)) : undefined
+}
 export type Phases = Pick<Point, 'input' | 'server' | 'script' | 'render'>
 
 /** Split one elapsed interval, accounting for each millisecond once. The

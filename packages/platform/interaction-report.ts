@@ -208,6 +208,7 @@ let point = (value: unknown): Point | undefined => {
   ) return
   let ray = rayOf(value.ray)
   let navigation = navigationOf(value.navigation)
+  let { gateway } = value
   return {
     page,
     target,
@@ -218,6 +219,7 @@ let point = (value: unknown): Point | undefined => {
     render,
     ...ray ? { ray } : {},
     ...navigation ? { navigation } : {},
+    ...duration(gateway) ? { gateway } : {},
   }
 }
 
@@ -314,6 +316,12 @@ let networkWait = (open: Open, milestone: string): number | undefined => {
 // page runs before it arrives. Unless the server's own time alone spent it
 // too: that wait is never the network's, as on an open just after a deploy
 // whose gateway took 5.7 s of an 18 s open (T-3836).
+let networkSpent = (
+  wait: number | undefined,
+  gateway: number | undefined,
+  budget: number,
+) => (wait ?? 0) > budget && (gateway ?? 0) <= budget
+
 let slowOpen = (
   seen: Batch,
   { sink, commit, environment, opened, app }: Reporting,
@@ -323,9 +331,7 @@ let slowOpen = (
   let offset = requestOffset(open)
   return openMilestones(open).flatMap(({ name, ms: elapsed, budget }) => {
     if (elapsed == null) return []
-    let excused = (networkWait(open, name) ?? 0) > budget &&
-      (open.gateway ?? 0) <= budget
-    if (excused) return []
+    if (networkSpent(networkWait(open, name), open.gateway, budget)) return []
     let ms = elapsed - offset
     if (ms <= budget) return []
     let kind = openName(opened.page, open, name)
@@ -388,7 +394,17 @@ let rows = (
     let budget = budgetOf(p.target)
     // A reload is counted, never a slow press: its time is the page
     // standing blank until the new one paints. One nobody chose is a bug.
-    if (!cause && (p.ms <= budget || reloading(p.target))) return []
+    // A press that crossed to another page is judged as an open is: one whose
+    // budget the visitor's network spent alone delivering the page is not
+    // the site's, as on a London VM whose page the edge sent in 54 ms and
+    // whose browser took 623 ms to receive (T-5579). The edge judges a
+    // redirect on the way itself (workers/yak/front `slowRedirect`).
+    let wait = p.gateway == null ? undefined : p.server - p.gateway
+    if (
+      !cause &&
+      (p.ms <= budget || reloading(p.target) ||
+        networkSpent(wait, p.gateway, budget))
+    ) return []
     return capture({
       name: cause ? 'Unexpected reload' : 'Slow interaction',
       message: cause
@@ -416,6 +432,7 @@ let rows = (
         script: p.script,
         render: p.render,
         ...p.ray ? { ray: p.ray } : {},
+        ...p.gateway == null ? {} : { gateway: p.gateway },
         ...p.navigation,
         ...app ? { app } : {},
         account: 'person',
