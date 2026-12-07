@@ -33,6 +33,11 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow-x: auto; /* what is wider than the line scrolls within its stage */
+  /* What is fixed to the window (an open Shell's shade and sidebar, a
+     Modal's backdrop) is fixed to its stage, so it stays in the figure and
+     never lies over the page and its presses. The top layer (a popover, a
+     dialog shown modal) still opens over the whole window. */
+  contain: layout;
 }
 
 /* Even: figures share the line alike, as many as fit at 16rem or more, so
