@@ -651,9 +651,9 @@ test('a deploy says how many round trips it took', async () => {
   let { written, resent, deploy, listing, reread, listed } = deployRoundTrips
   for (let { stmts } of [written, resent, deploy, listing]) assert(stmts > 0)
   // The first draft writes its Git objects and content-addressed files using
-  // the bytes already in hand. A resend reuses the same draft without touching
-  // the bucket.
-  assertEquals({ hops: written.hops, r2: written.r2 }, { hops: 5, r2: 5 })
+  // the bytes already in hand, in one apply that asks the git store nothing
+  // first. A resend reuses the same draft without touching the bucket.
+  assertEquals({ hops: written.hops, r2: written.r2 }, { hops: 4, r2: 5 })
   assertEquals(resent.r2, 0)
   assert(deploy.hops <= 33, JSON.stringify(deploy))
   // Deploy reads the page once, for validation and packing alike, opens the
