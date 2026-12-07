@@ -116,25 +116,43 @@ test('a release keeps what it compiled in one write, and serves each module from
   assertEquals(await text({ name: '../secret', batch }), null)
 })
 
-test("a page's modules, asked for apart, read their batch once", async () => {
+let batched = async (names: string[], codes: string[]) => {
   let store = bytes()
+  let batch = await keptBatch(
+    store,
+    new Map(names.map((name, i) => [name, codes[i]])),
+  )
+  return { store, batch: batch! }
+}
+
+let served = async (
+  store: Parameters<typeof servedAppModule>[0],
+  module: AppModule,
+) => await (await servedAppModule(store, module))?.text() ?? null
+
+test("a page's modules, asked for apart, read their batch once", async () => {
+  let a = 'd'.repeat(64), b = 'e'.repeat(64)
+  let { store, batch } = await batched([a, b], [
+    'export let a = 1',
+    'export let b = 2',
+  ])
   let reads = 0
   let read = store.read
   store.read = (key) => (reads++, read(key))
-  let a = 'd'.repeat(64), b = 'e'.repeat(64)
-  let batch = await keptBatch(
-    store,
-    new Map([[a, 'export let a = 1'], [b, 'export let b = 2']]),
-  )
-  let texts = await Promise.all(
-    [a, b, a].map(async (name) =>
-      await (await servedAppModule(store, { name, batch }))?.text()
-    ),
-  )
+  let texts = []
+  for (let name of [a, b, a]) texts.push(await served(store, { name, batch }))
   assertEquals(texts, [
     'export let a = 1',
     'export let b = 2',
     'export let a = 1',
   ])
   assertEquals(reads, 1)
+})
+
+test('a batch read still under way for one ask never holds up another', async () => {
+  let a = 'f'.repeat(64)
+  let { store, batch } = await batched([a], ['export let a = 1'])
+  let stuck = { read: () => new Promise<null>(() => {}) }
+  void served(stuck, { name: a, batch })
+  assertEquals(await served(store, { name: a, batch }), 'export let a = 1')
 })

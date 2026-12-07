@@ -247,40 +247,33 @@ async ({ name, batch }) => {
 // them: a page's first visit asks for each of its modules apart, and every
 // one that misses the Files cache would read and parse its whole batch
 // again. A batch is named by the names it holds, and each name by its
-// code, so a batch read from any store is the same batch. One not found is
-// not held, as shared groups are not (workers/yak/shared-files.ts).
-let batchesRead = new Map<
-  string,
-  { codes: Promise<Codes | null>; size: number }
->()
+// code, so a batch read from any store is the same batch. Only a batch read
+// is held, never a read under way: each module is its own request, and a
+// Worker drops a promise one request settles for another once the first has
+// ended (`handle_cross_request_promise_resolution`). One not found is not
+// held, as shared groups are not (workers/yak/shared-files.ts).
+let batchesRead = new Map<string, { codes: Codes; size: number }>()
 let HELD = 16 << 20
 type Codes = Record<string, string>
-let batchAt = (store: Pick<Kept, 'read'>, batch: string) => {
+let batchAt = async (store: Pick<Kept, 'read'>, batch: string) => {
   let hit = batchesRead.get(batch)
   if (hit) {
     batchesRead.delete(batch)
     batchesRead.set(batch, hit)
     return hit.codes
   }
-  let entry = {
-    size: 0,
-    codes: store.read(batchKey(batch)).then((bytes) => {
-      entry.size = (bytes?.byteLength ?? 0) * 2
-      return bytes && JSON.parse(decode(bytes)) as Codes
-    }),
+  let bytes = await store.read(batchKey(batch))
+  if (!bytes) return null
+  let codes = JSON.parse(decode(bytes)) as Codes
+  batchesRead.delete(batch)
+  batchesRead.set(batch, { codes, size: bytes.byteLength * 2 })
+  let size = [...batchesRead.values()].reduce((n, e) => n + e.size, 0)
+  for (let [key, held] of batchesRead) {
+    if (size <= HELD || key == batch) break
+    batchesRead.delete(key)
+    size -= held.size
   }
-  let drop = () => batchesRead.get(batch) == entry && batchesRead.delete(batch)
-  batchesRead.set(batch, entry)
-  entry.codes.then((codes) => {
-    if (!codes) return drop()
-    let size = [...batchesRead.values()].reduce((n, e) => n + e.size, 0)
-    for (let [key, held] of batchesRead) {
-      if (size <= HELD || key == batch) break
-      batchesRead.delete(key)
-      size -= held.size
-    }
-  }, drop)
-  return entry.codes
+  return codes
 }
 
 /** Where a release's `batches` (each of its modules kept in a batch, by
