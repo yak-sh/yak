@@ -540,7 +540,16 @@ test('the app view opens its replies and folds other messages in place', () => {
     [...p.box.querySelectorAll('summary')].find((s) =>
       s.textContent?.includes(name)
     )?.closest('details')
-  equal(fold('1 message about other things')?.hasAttribute('open'), false)
+  let others = fold('1 message about other things')!
+  let aside = p.box.querySelector('#row-aside')!
+  equal(others.hasAttribute('open'), false)
+  equal(aside.hasAttribute('hidden'), true)
+  act(() => {
+    others.open = true
+    others.dispatchEvent(new p.Event('toggle'))
+  })
+  equal(others.hasAttribute('open'), true)
+  equal(aside.hasAttribute('hidden'), false)
   equal(fold('2 replies')?.hasAttribute('open'), true)
   let quoted = p.box.querySelector('.OperatorReply_Quote')
   equal(quoted?.getAttribute('href'), '#row-asked')
@@ -552,8 +561,13 @@ test('the app view opens its replies and folds other messages in place', () => {
   let all = Array.from(p.box.querySelectorAll('button')).find((button) =>
     button.textContent == 'All messages'
   )!
+  let rows = () => [...p.box.querySelectorAll('[id^="row-"]')]
+  let drawn = rows()
   act(() => void all.dispatchEvent(new p.Event('click', { bubbles: true })))
   equal(fold('1 message about other things'), undefined)
+  // Each line keeps its row whichever view shows it.
+  equal(rows().every((row, i) => row == drawn[i]), true)
+  equal(rows().length, drawn.length)
   equal(fold('2 replies')?.hasAttribute('open'), false)
   let label = p.box.querySelector('#row-asked .Transcript_Origin')!
   let link = label.querySelector('a')!

@@ -5,9 +5,12 @@ import { useNow } from '@yaks/ui/Time'
 
 /** The moment an item entered a conversation. */
 export type Timed = { at?: string }
+/** How a row stands: `hidden` while a fold before it is closed. */
+export type RowAs = { hidden?: boolean }
 export type DatedRow<L extends Timed> = (
   line: L,
   divider?: ReactNode,
+  as?: RowAs,
 ) => ReactNode
 
 /** Draw a divider at the start of each run with the same displayed age. */

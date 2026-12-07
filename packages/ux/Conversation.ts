@@ -47,13 +47,19 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Transcript } from '@yaks/ui/parts'
 import { useNow } from '@yaks/ui/Time'
-import { type DatedRow, datedRows, type Timed } from './ConversationLines.ts'
+import {
+  type DatedRow,
+  datedRows,
+  type RowAs,
+  type Timed,
+} from './ConversationLines.ts'
 import { type Anchored, anchored, scroller } from './anchored.ts'
 export {
   activityRuns,
   type DatedRow,
   DatedRows,
   datedRows,
+  type RowAs,
 } from './ConversationLines.ts'
 import { Box, type BoxProps } from './ConversationBox.ts'
 import {
@@ -213,7 +219,7 @@ let addressed = (el: HTMLElement) => {
 }
 
 // The rows under `at` that no other row holds: its children that are rows,
-// and those a wrapper between holds (a fold of messages about other things).
+// and those a wrapper between holds (a fold in a line, a thread's replies).
 let rowsIn = (at: Element): Element[] =>
   [...at.children].flatMap((c) => c.id.startsWith('row-') ? [c] : rowsIn(c))
 // The conversation's own rows, read down from its list of lines: a long
@@ -228,10 +234,11 @@ let rowsOf = (el: HTMLElement): Element[] => {
 export let transcriptRow = (
   line: Line,
   divider?: ReactNode,
-  before?: string,
+  { hidden, before }: RowAs & { before?: string } = {},
 ): JSX.Element => {
   let props = {
     id: `row-${line.id}`,
+    hidden: hidden || undefined,
     'data-line-at': line.at,
     'data-line-of': line.of?.join(','),
     'data-line-seq': line.seq,
@@ -263,7 +270,7 @@ let activityRows = (lines: Line[], visible: Set<string>) => {
   let before: string | undefined
   for (let i = lines.length - 1; i >= 0; i--) {
     let line = lines[i]
-    if (line.transient) rows.push(transcriptRow(line, undefined, before))
+    if (line.transient) rows.push(transcriptRow(line, undefined, { before }))
     else if (visible.has(line.id)) before = line.id
   }
   return rows.reverse()

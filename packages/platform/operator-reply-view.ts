@@ -6,7 +6,12 @@ import {
   Quote,
   Transcript,
 } from '@yaks/ui/parts'
-import { type DatedRow, datedRows, type Line } from '@yaks/ux/conversation'
+import {
+  type DatedRow,
+  datedRows,
+  type Line,
+  type RowAs,
+} from '@yaks/ux/conversation'
 import type { ChatMark } from './operator-replies.ts'
 
 export type ChatLine = Line & { chat?: ChatMark }
@@ -44,6 +49,7 @@ let drawThread = (
   quoted: boolean,
   now: number,
   divider?: ReactNode,
+  { hidden }: RowAs = {},
 ) => {
   let latest = lines.at(-1)!
   let { chat } = latest
@@ -52,6 +58,7 @@ let drawThread = (
     {
       key: `reply-${chat?.to ?? latest.id}`,
       className: 'OperatorReply',
+      hidden: hidden || undefined,
     },
     divider,
     chat && quoted ? quote(chat) : null,
@@ -76,12 +83,23 @@ let drawThread = (
   )
 }
 
-/** Thread and app grouping over the visible transcript, in display order. */
+/** Which folds of messages about other things are open, each known by the
+ * first line it folds. */
+export type Others = {
+  open: (first: string) => boolean
+  toggle: (first: string, open: boolean) => void
+}
+
+/** Thread and app grouping over the visible transcript, in display order.
+ * Every line keeps its row in the one list whether an app is chosen or not,
+ * so choosing one draws no row again: a fold of messages about other things
+ * is a row before theirs, which stand hidden while it is closed. */
 export let displayReplies = (
   shown: Line[],
   row: DatedRow<Line>,
   now: number,
   app?: string,
+  others?: Others,
 ): ReactNode[] => {
   let lines: ChatLine[] = shown
   let byRequest = new Map<string, ChatLine[]>()
@@ -103,10 +121,18 @@ export let displayReplies = (
     if (other && last?.other) last.items.push(item)
     else groups.push({ at: b.at, items: [item], other })
   }
-  let draw = ({ line, thread }: Item, divider?: ReactNode) =>
+  let draw = ({ line, thread }: Item, divider?: ReactNode, as?: RowAs) =>
     thread
-      ? drawThread(thread, row, !!app, !follows(lines, thread), now, divider)
-      : row(line, divider)
+      ? drawThread(
+        thread,
+        row,
+        !!app,
+        !follows(lines, thread),
+        now,
+        divider,
+        as,
+      )
+      : row(line, divider, as)
   let shownGroups = groups.flatMap(({ at, items, other }) => {
     let count = other
       ? items.reduce(
@@ -124,26 +150,42 @@ export let displayReplies = (
   })
   return datedRows(
     shownGroups,
-    ({ at, items, count }, time) =>
-      count
-        ? h(
+    ({ at, items, count }, time) => {
+      if (!count) return draw(items[0], time)
+      let first = items[0].line.id
+      let open = others?.open(first) ?? false
+      return [
+        h(
           Transcript.Row,
-          { key: 'other-' + items[0].line.id },
+          { key: 'other-' + first },
           time,
           h(
             More,
-            { mod: 'quiet' },
+            {
+              mod: 'quiet',
+              open,
+              onToggle: (e: { currentTarget: { open: boolean } }) => {
+                let opened = e.currentTarget.open
+                if (opened != open) others?.toggle(first, opened)
+              },
+            },
             h(
               More.Summary,
               null,
               `${count} message${count == 1 ? '' : 's'} about other things`,
             ),
-            h(More.Body, null, datedRows(items, draw, now, at)),
           ),
-        )
-        : draw(items[0], time),
+        ),
+        ...datedRows(
+          items,
+          (item, divider) => draw(item, divider, { hidden: !open }),
+          now,
+          at,
+        ),
+      ]
+    },
     now,
-  )
+  ).flat()
 }
 
 export let replyViews = (
