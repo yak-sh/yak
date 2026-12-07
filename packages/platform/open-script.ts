@@ -1,8 +1,12 @@
 import { NAVIGATION_DETAILS } from '@yaks/timing/interaction'
 import { RAY_TIMING } from '@yaks/trace/browser'
 
-// The picture and its replacement share this state across document.open().
-// The small inline observer starts before either one's first frame.
+let HEAD_START = 'yak-head-start'
+
+/** First script in a platform document, before other scripts or styles. */
+export let openHeadStart =
+  `<script data-yak-head-start>performance.mark('${HEAD_START}')</script>`
+
 let PUSH_OPEN = '_yak_open'
 
 /** The visible page still opening or whose primary content failed to arrive. */
@@ -22,6 +26,7 @@ export let plainAddress = (address: string): string => {
   return url.href
 }
 
+// The picture and its replacement share an observer across document.open().
 let OPENING = `(endpoint, source) => {
   if (top != self) return
   let key = Symbol.for('yaks.open')
@@ -37,6 +42,8 @@ let OPENING = `(endpoint, source) => {
       new URLSearchParams(location.search).get('utm_source') == 'agent-check'
     let nav = performance.getEntriesByType('navigation')[0]
     let picture = !!source
+    let headStart = picture ? undefined
+      : performance.getEntriesByName('${HEAD_START}', 'mark')[0]?.startTime
     let ua = navigator.userAgent
     let short = Math.min(screen.width, screen.height)
     let long = Math.max(screen.width, screen.height)
@@ -48,8 +55,8 @@ let OPENING = `(endpoint, source) => {
       source: pushed ? 'push' : source || 'cold', picture, device,
       installed: !!navigator.standalone ||
         matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches,
-      // When this script first ran, in the first document's head: what came
-      // before was the browser starting the document, what follows it parsing.
+      headStart,
+      // When the observer ran, after the earlier head setup scripts.
       head: performance.now(),
       paint: null, usable: null,
       server: picture || !nav || !nav.responseStart ? null : nav.responseStart - nav.requestStart,
@@ -109,18 +116,22 @@ let OPENING = `(endpoint, source) => {
       if (!id) return
       open.navigation = navigation()
       if (nav?.decodedBodySize) open.bytes = nav.decodedBodySize
-      // The page's own scripts and sheets that arrived last before it was
-      // usable, or before it was left.
+      // The last files in before usable (or leaving). Keep the last sheet
+      // even when later JS chunks would otherwise crowd it out: it can hold
+      // the first paint and any inline script after it.
       let until = open.usable ?? performance.now()
-      let waited = performance.getEntriesByType('resource')
+      let resources = performance.getEntriesByType('resource')
         .filter((r) => typeof r.name == 'string' && /^(script|link|other)$/.test(r.initiatorType) &&
           r.name.startsWith(location.origin + '/') && r.responseEnd <= until)
-        .sort((a, b) => b.responseEnd - a.responseEnd).slice(0, 3)
-        .map((r) => ({
-          name: new URL(r.name).pathname.split('/').pop().slice(0, 64),
-          start: r.startTime, worker: r.workerStart, end: r.responseEnd,
-          bytes: r.transferSize,
-        }))
+        .sort((a, b) => b.responseEnd - a.responseEnd)
+      let last = resources.slice(0, 3)
+      let sheet = resources.find((r) => /\\.css$/i.test(new URL(r.name).pathname))
+      if (sheet && !last.includes(sheet)) last[2] = sheet
+      let waited = last.map((r) => ({
+        name: new URL(r.name).pathname.split('/').pop().slice(0, 64),
+        start: r.startTime, worker: r.workerStart, end: r.responseEnd,
+        bytes: r.transferSize,
+      }))
       if (waited.length) open.waited = waited
       // What held the main thread before then.
       if (busyObserver) {

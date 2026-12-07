@@ -1,3 +1,4 @@
+import { openHeadStart } from '@yaks/platform/open-script'
 import type { Picked } from '@yaks/platform/side-rows'
 import type { Bundle } from '@yaks/graph'
 import {
@@ -175,6 +176,7 @@ let documented = (
     framed ? ', viewport-fit=cover' : ''
   }">
 <meta name="color-scheme" content="light dark">
+${openHeadStart}
 ${importMap(file)}${
     framed
       ? `

@@ -109,9 +109,9 @@ export type Open = {
   stage?: string
   left?: boolean
   hidden?: boolean
-  // When the first document's head ran its first script, finished parsing
-  // and drew its first frame after, and whether it was hidden before it was
-  // sent: what a slow paint waited on in the page.
+  // When the first document's earliest head script and then its open
+  // observer ran, before the document finished parsing and drew a frame.
+  headStart?: number
   head?: number
   // The kind of this site's page the person left for it (`pageKind`).
   from?: string
@@ -122,8 +122,7 @@ export type Open = {
   // when the front Worker held it longer), within `server`.
   gateway?: number
   ray?: string
-  // The scripts and sheets whose last bytes came last before the page was
-  // usable: what a slow open waited on.
+  // The last files in before usable, keeping a stylesheet slot when present.
   waited?: Waited[]
   // What held the main thread before the page was usable.
   busy?: Busy

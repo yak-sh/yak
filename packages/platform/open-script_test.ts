@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { openScript } from './open-script.ts'
+import { openHeadStart, openScript } from './open-script.ts'
 import { reportInteractions } from './interaction-report.ts'
 import type { Batch } from '@yaks/timing/interaction'
 import type { TimingRow } from '@yaks/timing'
@@ -52,6 +52,11 @@ let browser = (
   let history = {
     replaceState: (_state: unknown, _title: string, url: string) =>
       location.href = url,
+  }
+  let startHead = (at: number) => {
+    clock = at
+    let script = parseHTML(openHeadStart).document.querySelector('script')!
+    new Function('performance', script.textContent!)(performance)
   }
   let run = (source?: 'picture' | 'shell' | 'push', at = clock) => {
     clock = at
@@ -114,6 +119,7 @@ let browser = (
     for (let fn of frames.splice(0)) fn()
   }
   return {
+    startHead,
     run,
     document,
     parsed,
@@ -429,6 +435,43 @@ test('a slow open names the files of its own that arrived last before it was usa
     Array(2).fill(
       '_people.js 200→3900 ms (worker 201) 1000 B; _react.js 200→3000 ms 1000 B; _dates.js 200→2000 ms 1000 B',
     ),
+  )
+})
+
+test('slow Dashboard openings keep the first head checkpoint and the sheet later chunks would hide', async () => {
+  let file = (path: string, responseEnd: number) => ({
+    name: 'https://yaks.app/_yak/' + path,
+    initiatorType: 'link',
+    startTime: 2110,
+    workerStart: 2130,
+    responseEnd,
+    transferSize: 1000,
+  })
+  let b = browser(undefined, undefined, navigation, [
+    file('pages.0123456789.css?v=1', 4680),
+    file('chunk.A.js?theme=other.css', 4830),
+    file('chunk.B.js', 4860),
+    file('chunk.C.js', 4890),
+  ])
+  b.startHead(2100)
+  b.run(undefined, 3865)
+  b.parsed(4976)
+  b.frame(5000, 4823)
+  let rows = await reported(b, { page: 'dashboard' })
+  equal(
+    incidents(rows).map(({ tags }) => {
+      let phase = tags as typeof tags & { headStart?: number; waited?: string }
+      return [phase.headStart, phase.head, phase.waited]
+    }),
+    Array(2).fill([
+      2100,
+      3865,
+      [
+        'chunk.C.js 2110→4890 ms (worker 2130) 1000 B',
+        'chunk.B.js 2110→4860 ms (worker 2130) 1000 B',
+        'pages.0123456789.css 2110→4680 ms (worker 2130) 1000 B',
+      ].join('; '),
+    ]),
   )
 })
 

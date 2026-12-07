@@ -95,6 +95,9 @@ test('a Dashboard sends its apps and ask box before its activity', async () => {
   assert(full.querySelector('.Dash_Updates'))
   assert(full.querySelector('.Dash script[data-page-graph]'))
   assertEquals((await body.read()).done, true)
+  assert(
+    opening.head.querySelector('script')?.hasAttribute('data-yak-head-start'),
+  )
   // The sidebar is hidden on a phone. Its layout helper must not prevent
   // the apps and ask box from painting while the helper's module loads.
   assert(opening.querySelector('[data-fit-list]'))

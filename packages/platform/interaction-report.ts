@@ -138,6 +138,7 @@ let opening = (value: unknown): Open | undefined => {
     stage,
     left,
     hidden,
+    headStart,
     head,
     from,
     parsed,
@@ -157,6 +158,7 @@ let opening = (value: unknown): Open | undefined => {
     left != null && typeof left != 'boolean' ||
     hidden != null && typeof hidden != 'boolean' ||
     unseen != null && typeof unseen != 'boolean' ||
+    headStart != null && !duration(headStart) ||
     head != null && !duration(head) ||
     from != null && !(typeof from == 'string' && PATH.test(from)) ||
     parsed != null && !duration(parsed) || frame != null && !duration(frame) ||
@@ -184,6 +186,7 @@ let opening = (value: unknown): Open | undefined => {
     ...stage == null ? {} : { stage },
     ...left ? { left } : {},
     ...hidden ? { hidden } : {},
+    ...headStart == null ? {} : { headStart },
     ...head == null ? {} : { head },
     ...from == null ? {} : { from: leftFor(from) },
     ...parsed == null ? {} : { parsed },
@@ -359,6 +362,7 @@ let slowOpen = (
         ...open.server == null ? {} : { server: open.server },
         ...open.gateway == null ? {} : { gateway: open.gateway },
         estimated: open.estimated,
+        ...open.headStart == null ? {} : { headStart: open.headStart },
         ...open.head == null ? {} : { head: open.head },
         ...open.from == null ? {} : { from: open.from },
         ...open.parsed == null ? {} : { parsed: open.parsed },
