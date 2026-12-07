@@ -154,6 +154,7 @@ let service = operatorService(env, held, {
         ...call('graph_schema', { space: 'clerk', component: 'meeting' }),
         ...call('app_preview', { app: 'notices', released: true }),
         ...call('tool_load', { names: ['subscription_cancel'] }),
+        ...call('tool_load', { names: ['task_update'] }),
       ]
       : cancel
       ? call('subscription_cancel', { subscription: cancel })
@@ -430,6 +431,9 @@ test('a subscription turn reads its space schema and explains unavailable tools'
     'Use app_list for the released address and graph_query',
   )
   assertEquals(refused.includes('subscription_cancel is not held'), false)
+  // A firing carries on no task, so it updates none, and says what instead.
+  assertStringIncludes(refused, 'task_update is not held in this turn')
+  assertStringIncludes(refused, 'Tell the person what you would change')
 })
 
 test("a subscription's firing cancels that subscription, and no other", () => {

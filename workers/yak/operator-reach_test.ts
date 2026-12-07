@@ -300,7 +300,7 @@ test('the spaces an Operator reaches are read with their apps, in one trip', () 
 test('someone with no seat at home reaches nothing the Operator was let into', () => {
   assertEquals(outsider.there, null)
   assertEquals(outsider.apps, [])
-  assertStringIncludes(outsider.writes, 'does not open that space')
+  assertStringIncludes(outsider.writes, 'so it cannot open')
 })
 
 test('only a space its owner sits in is let in, and Remove takes it back out', () => {

@@ -635,8 +635,9 @@ let OUTSIDE =
   "visitors wrote, another thread's note, or what an app's page sent), so " +
   'it holds reads, telling ' +
   'the person, and for a break app_files, app_preview, app_deploy, app_rollback and ' +
-  "app_errors, plus subscription_cancel for the person's subscriptions, or for a subscription's firing that subscription alone. The person's own next message gives " +
-  'back every tool.'
+  "app_errors, plus subscription_cancel for the person's subscriptions, or for a subscription's firing that subscription alone, and task_update on the task this turn carries on, where it has one. " +
+  'Tell the person what you would change instead (notification_send); ' +
+  'their own next message gives back every tool.'
 
 // Why a member's turn on RCS (operator-channels.ts `UNPROVEN`) holds only
 // some of the Operator's tools.
@@ -666,6 +667,23 @@ let OPEN = new Set(['feedback'])
 // What a turn on words from outside the space keeps of a member's own tools:
 // telling the person, and reporting a platform bug.
 let TELLING = new Set(['platform_bug', 'text_send', 'notification_send'])
+
+// task_update narrowed to the task a turn carries on (`ON_TASK`): a turn on
+// words from outside the space keeps its own record, and no other task.
+let ownTask = (t: Tool, task: string): Tool => {
+  let { task: _, updates: __, ...properties } = t.parameters
+    .properties as Record<string, unknown>
+  let required = (t.parameters.required as string[] | undefined)
+    ?.filter((name) => name != 'task' && name != 'updates')
+  return {
+    ...t,
+    description: t.description +
+      ' This turn updates only the task it carries on, so it takes no task.',
+    parameters: { ...t.parameters, properties, required },
+    run: ({ updates: _, ...args }, context) =>
+      t.run({ ...args, task }, context),
+  }
+}
 
 // The tools a turn holds, and the rest withheld with why.
 let holding = (
@@ -3209,6 +3227,9 @@ export let operating = (
             'for the rows the page shows. To read a public page, open the address ' +
             'with your web tools if available.'
         }
+        if (t.name == 'code_mode') {
+          return reason + ' Call the read tools directly instead.'
+        }
         if (t.name == 'subscription_cancel') {
           return reason +
             ' Use subscription_list to find the subscription and ' +
@@ -3222,10 +3243,13 @@ export let operating = (
           [
             ...sessionTools(g, children).filter((t) => t.name == 'fork'),
             consulting,
-            ...roster,
+            ...roster.map((t) =>
+              task && t.name == 'task_update' ? ownTask(t, task) : t
+            ),
           ],
           (t) =>
-            !!t.readOnly || channel == 'error' && RELEASING.has(t.name) &&
+            !!t.readOnly || !!task && t.name == 'task_update' ||
+            channel == 'error' && RELEASING.has(t.name) &&
               (t.name != 'app_rollback' || !!rollbackApp),
           why,
         ),

@@ -1767,7 +1767,12 @@ for (
       '.section-top .button-row button:nth-of-type(2)',
       'No element matched the selector.',
     ],
-    ['button::-p-text(Study this pack)', 'Page IDs: #mobile-packs'],
+    [
+      'button::-p-text(Study this pack)',
+      'No visible element matched this Puppeteer selector within the wait. ' +
+      'Compare its text with the visible controls and page text below',
+    ],
+    ['button > > nothing', 'The selector is not valid CSS: '],
     [
       '[data-pack-id="missing"]',
       'The page had 1 element(s) with [data-pack-id].',

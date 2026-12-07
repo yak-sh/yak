@@ -911,10 +911,15 @@ let callerIn = async (
       ? ctx.who.spaceEid != space.eid
       : ctx.who?.space && ctx.who.space != space.slug
   ) {
+    let own = ctx.who?.space
     throw refuse(
       'access',
-      `this credential does not open that space — ${appList()} lists the spaces it can open. ` +
-        `To open ${space.slug}, connect with a credential that reaches it.`,
+      (own
+        ? `this credential reaches only ${own}, so it cannot open ${space.slug}. ` +
+          `Leave space out, or name ${own}, to read ${own}; `
+        : `this credential reaches one other space, not ${space.slug}; `) +
+        `${appList()} lists every space it opens. To open ${space.slug}, ` +
+        'connect with a credential that reaches it.',
     )
   }
   let who = asCaller(

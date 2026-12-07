@@ -1235,8 +1235,16 @@ let pageSummary = (selector: string) =>
         (matches.length > 3 ? '; …' : '') +
         '. Show one first (the step that opens it), or wait for a visible element.'
     }
-  } catch {
-    // Puppeteer also accepts selectors beyond CSS.
+  } catch (e) {
+    // Puppeteer also accepts selectors beyond CSS, which the page cannot
+    // search for; say which kind the wait was for, and how to compare it.
+    finding = /::-p-|^(?:text|aria|xpath|pierce)\\/|>>>/.test(wanted)
+      ? 'No visible element matched this Puppeteer selector within the wait. ' +
+        (/::-p-text\\(/.test(wanted)
+          ? 'Compare its text with the visible controls and page text below, '
+          : 'Compare it with the visible controls below, ') +
+        'or select by one of the page IDs.'
+      : 'The selector is not valid CSS: ' + brief(e?.message) + '.'
   }
   let headings = 'h1, h2, [role="heading"]'
   let landmarks = Array.from(document.querySelectorAll(

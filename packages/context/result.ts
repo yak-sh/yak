@@ -36,20 +36,36 @@ let root = (value: unknown) => {
 
 // The lexer ends its span just after the bad escape. Repair that one string
 // at a time so comments, interpolation, and existing escapes keep their text.
+// What is left after the repairs is the filter and the error it still has,
+// if any, so a syntax error past an escape is the one reported.
 let escaped = (filter: string, error: unknown) => {
+  let inserted: number[] = []
   for (let i = 0; i < 16; i++) {
-    if (!(error instanceof LexError)) return
-    let escape = error.message.match(BAD_ESCAPE)?.[1]
-    let at = error.span.end - 2
-    if (!escape || filter.slice(at, at + 2) != escape) return
+    let escape = error instanceof LexError &&
+      error.message.match(BAD_ESCAPE)?.[1]
+    let at = error instanceof LexError ? error.span.end - 2 : -1
+    if (!escape || filter.slice(at, at + 2) != escape) break
     filter = filter.slice(0, at) + '\\' + filter.slice(at)
+    inserted.push(at)
     try {
       parse(filter)
-      return filter
+      return { filter }
     } catch (next) {
       error = next
     }
   }
+  return inserted.length ? { filter, error, inserted } : undefined
+}
+
+// A key written as a path, `{.title}`, and the shorthand it means.
+let keyHint = (filter: string, error: Error & { span: { start: number } }) => {
+  if (!error.message.endsWith('as object key')) return ''
+  let path = filter.slice(error.span.start).match(/^\.([A-Za-z_]\w*)/)?.[1]
+  return path
+    ? `An object key is a name, not a path: write {${path}} or ` +
+      `{${path}: .${path}} for {.${path}}. `
+    : 'An object key is a name or a quoted string: write {title} or ' +
+      '{title: .title}. '
 }
 
 let nullOperand = (filter: string, error: RuntimeError) => {
@@ -141,22 +157,32 @@ let caseHint = (value: Value, error: RuntimeError) => {
   }, retry with the same id and ${JSON.stringify({ query: example })}.`
 }
 
-let jqFailure = (error: Error, filter: string, value: Value): Error => {
+// `inserted` are where the escape repairs put a backslash, so a position is
+// said as it stands in the caller's own text.
+let jqFailure = (
+  error: Error,
+  filter: string,
+  value: Value,
+  inserted: number[] = [],
+): Error => {
   if (
     error instanceof ParseError || error instanceof LexError &&
       !BAD_ESCAPE.test(error.message)
   ) {
-    let before = filter.slice(0, error.span.start).split('\n')
+    let start = error.span.start
+    let before = filter.slice(0, start).split('\n')
+    let column = before.at(-1)!.length + 1 -
+      inserted.filter((at) => at < start && at >= start - before.at(-1)!.length)
+        .length
     let path = rows(value)?.path
     let query = path ? `${path}[:3]` : '.'
     return new Error(
-      `jq syntax error at line ${before.length}, column ${
-        before.at(-1)!.length + 1
-      }: ` +
+      `jq syntax error at line ${before.length}, column ${column}: ` +
         `${error.message}. ` +
         (error.message == 'Unterminated string literal'
           ? 'Close the string with a double quote. '
           : '') +
+        keyHint(filter, error) +
         `Try ${JSON.stringify({ query })}. Input root is ${root(value)}.`,
     )
   }
@@ -200,10 +226,18 @@ export let jqOver = (
   } catch (error) {
     let fixed = escaped(filter, error)
     if (!fixed) throw jqFailure(error as Error, filter, value as Value)
+    if (fixed.error) {
+      throw jqFailure(
+        fixed.error as Error,
+        fixed.filter,
+        value as Value,
+        fixed.inserted,
+      )
+    }
     try {
-      return run(fixed, value as Value, options)
+      return run(fixed.filter, value as Value, options)
     } catch (error) {
-      throw jqFailure(error as Error, fixed, value as Value)
+      throw jqFailure(error as Error, fixed.filter, value as Value)
     }
   }
 }

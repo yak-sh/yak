@@ -22,8 +22,11 @@ export let TOO = {
   script: 'script exceeds 64 KiB; read large data with a tool inside the ' +
     'script, or split the work across code_mode calls',
   args: 'tool arguments exceed 64 KiB; split the rows across several calls',
-  calls: 'execution allows 16 tool calls; write many rows in one call ' +
-    '(graph_apply takes many bundles), or continue in another code_mode call',
+  calls: (n: number) =>
+    `execution allows ${n} tool calls, and this would be call ${n + 1}; ` +
+    `the ${n} before it ran, so don't repeat them. Batch instead of calling ` +
+    'once per row: one graph_apply({bundles: [...]}) writes every row, and ' +
+    'one graph_query reads many. Continue the rest in another code_mode call',
   system: 'result exceeds the 32 MiB system safety limit; this is likely an ' +
     'accidental result, so narrow the query or calculation',
 }

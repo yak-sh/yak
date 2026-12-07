@@ -86,6 +86,23 @@ test('jq accepts regex escapes alongside valid jq escapes', async () => {
   )
 })
 
+test('a jq syntax refusal names the error past a repaired escape, and a key written as a path', async () => {
+  for (
+    let [query, said] of [
+      ['.result[] | select(.name | test("row\\.")) | {', 'column 46'],
+      ['.result[] | {.name}', 'write {name} or {name: .name} for {.name}'],
+    ]
+  ) {
+    let error = await assertRejects(
+      () => queryResult(g, summary.id, query, source, person),
+      CallError,
+    )
+    ok(error.message.includes('as object key'), error.message)
+    ok(!error.message.includes('Invalid escape'), error.message)
+    ok(error.message.includes(said), error.message)
+  }
+})
+
 test('a jq slice refusal supplies a query that can read the sliced target', async () => {
   for (
     let [query, path, type, values] of [

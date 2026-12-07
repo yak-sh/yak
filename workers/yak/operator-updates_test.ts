@@ -5,6 +5,7 @@ import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import type { Item, Request } from '@yaks/model'
 import { decisionRequestId } from '@yaks/platform/operator-decisions'
+import { breakTask } from '@yaks/platform/task-rows'
 import { inputOf } from '@yaks/session/intake'
 import type { Comp } from '@yaks/graph'
 import { directoryOf } from './directory.ts'
@@ -188,6 +189,7 @@ let FIXING = {
   app_errors: true,
   notification_send: true,
   subscription_cancel: true,
+  task_update: true,
   mail_send: false,
   graph_apply: false,
   code_mode: false,
@@ -208,6 +210,7 @@ test('a fixed break tells its person only what the Operator wrote them, linked t
       subject: 'Recipes: printing works again',
       text: 'The print button stopped working. I fixed it; nothing to do.',
     }),
+    call('task_update', { status: 'done' }),
     said('Fixed print.ts; app_deploy answered 200.'),
   )
   await receive(store, {
@@ -233,6 +236,9 @@ test('a fixed break tells its person only what the Operator wrote them, linked t
     ),
     false,
   )
+  // It closes the app's break task, the one task it can update.
+  let [task] = await store.g.get([breakTask('recipes')])
+  assertEquals((task?.task as { status?: string } | undefined)?.status, 'done')
   let all = (await read(ada)).updates
   let fixed = all.find((u) => u.subject == 'Recipes: printing works again')!
   // It opens its run's chat at the call that wrote it, and that call is a

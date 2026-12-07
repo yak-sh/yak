@@ -673,12 +673,19 @@ export let unsaid = (
         had.length == 1 ? 'its declaration' : 'their declarations'
       } from ${file}. `
       : ''
+    let meant = taken.flatMap((n) => {
+      let said = meaningOf(n)
+      return said ? [`the platform's ${n}: ${said.replace(/\.+$/, '')}`] : []
+    })
     throw refuse(
       'arguments',
       `${file}: ${taken.join(', ')} ${
         taken.length == 1 ? 'is a component' : 'are components'
-      } the platform already declares. ${reuse}` +
-        'Rename any conflicting declaration you keep to an app-specific name. ' +
+      } the platform already declares${
+        meant.length ? ` (${meant.join('; ')})` : ''
+      }. ${reuse}` +
+        'Rename any conflicting declaration you keep to an app-specific name, ' +
+        `such as trip_${taken[0]}. ` +
         'The platform reserves these names so a name means the same thing in every store. ' +
         `The reserved names: ${reserved().join(' ')} (the ` +
         `guide's "Reserved component names", ${GUIDE})`,
@@ -702,6 +709,17 @@ let unnamed = (doc: VocabDoc): string[] => {
     ...Object.keys(k.with ?? {}),
   ])
   return [...new Set(named.filter((c) => !spoken.has(c)))]
+}
+
+// What the platform says a reserved component is, from its declaration.
+let meaningOf = (name: string): string | undefined => {
+  let defs = [...coreDocs(), ...platformDocs(), ...gitDocs()]
+    .flatMap((d) => d.$defs?.[name] ?? []) as {
+      component?: boolean
+      description?: unknown
+    }[]
+  let def = defs.find((d) => d.component === true) ?? defs[0]
+  return typeof def?.description == 'string' ? def.description : undefined
 }
 
 /** The properties of a component every app's store already has, or nothing

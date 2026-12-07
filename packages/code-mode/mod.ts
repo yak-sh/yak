@@ -326,10 +326,7 @@ export let execute = async (
         )
       }
       if (calls.length >= limits.calls) {
-        throw new CallError(
-          'limit',
-          TOO.calls.replace('16', String(limits.calls)),
-        )
+        throw new CallError('limit', TOO.calls(limits.calls))
       }
       if (!input || typeof input != 'object' || Array.isArray(input)) {
         throw new CallError('args', 'tool arguments must be an object')
