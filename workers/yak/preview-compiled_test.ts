@@ -126,3 +126,37 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
   equal((await script.text()).includes(': number'), false)
   await k.stop()
 })
+
+test('a draft’s first preview in a space releasing modules compiles only the scripts its release did not', async () => {
+  let base = compiler()
+  let compiled: string[] = []
+  let k = await fresh({
+    HASHED_MODULES_SPACES: '*',
+    ESBUILD: {
+      ...base,
+      compiled: (path, source, options) => {
+        compiled.push(path)
+        return base.compiled(path, source, options)
+      },
+    },
+  })
+  let agent = connector(k, k.owner.cookie)
+  let at = { space: k.owner.name, app: 'kept' }
+  await agent.tool('app_new', { space: at.space, slug: at.app, title: 'Kept' })
+  await agent.tool('app_files', {
+    ...at,
+    files: [
+      ...PAGE,
+      { path: 'lib.ts', content: 'export let m: number = 2' },
+    ],
+  })
+  await agent.tool('app_deploy', at)
+  compiled.length = 0
+  await agent.tool('app_files', {
+    ...at,
+    files: [{ path: 'main.ts', content: 'let n: number = 3' }],
+  })
+  await agent.answer('app_preview', { ...at, screenshot: false })
+  equal(compiled, ['main.ts'])
+  await k.stop()
+})

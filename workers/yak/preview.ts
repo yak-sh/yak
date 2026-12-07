@@ -515,8 +515,10 @@ let built = async (
   ctx.doing?.('the draft is building its preview files')
   let main = sourceOf(parsed.config, (path) => keys.includes(path))
   // A space whose releases are modules of their own previews its drafts as
-  // they will release (D-499), beside the preview before; the bundle compile
-  // makes what cannot be.
+  // they will release (D-499), beside the preview before where it was built,
+  // else the release (a draft's first write leaves a state before it that no
+  // preview built, and compiling beside nothing compiled every script and
+  // package again); the bundle compile makes what cannot be.
   let hashed = hashing(ctx.env, space)
     ? await previewStage(ctx, 'preview_modules', () =>
       hashedRelease(
@@ -525,7 +527,7 @@ let built = async (
         `${source}/`,
         files.manifest,
         keys.includes(main) ? main : null,
-        previous ?? app.source,
+        prev ? previous : app.source,
       ))
     : null
   let made: Compiled = hashed
