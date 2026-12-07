@@ -117,7 +117,8 @@ export type Provider = { title: string; bankDebit?: string; methods?: string }
 
 /** Everything a space's blockers are computed from. */
 export type Asked = {
-  space: { slug: string }
+  /** the space, by its address and its title */
+  space: { slug: string; title?: string }
   seller:
     | {
       ready: boolean
@@ -208,6 +209,9 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       a.title || a.slug || a.eid,
     ]),
   )
+  // An app called what the space is says nothing the card does not.
+  let holds = (titles: string[]) =>
+    unique(titles).filter((t) => t != asked.space.title)
   let { slug } = asked.space
   let seller = asked.seller
   let ready = !!seller && (seller.ready || !!seller.house)
@@ -229,7 +233,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
     let base = {
       request: first.eid,
       of,
-      unblocks: unique(needs.flatMap((n) => n.app ? [live.get(n.app)!] : [])),
+      unblocks: holds(needs.flatMap((n) => n.app ? [live.get(n.app)!] : [])),
       ...said(needs.map((n) => n.directions)),
     }
     if (of == 'payments') {
@@ -275,12 +279,11 @@ export let blockersOf = (asked: Asked): Blocker[] => {
   let connecting = asked.connections
     .filter((c) => c.status == 'needed' || c.status == 'broken')
     .flatMap((c): Blocker[] => {
-      let unblocks = unique(
-        asked.uses.filter((u) =>
-          u.connection == c.eid && !u.each && live.has(u.app)
-        ).map((u) => live.get(u.app)!),
-      )
-      if (!unblocks.length) return []
+      let using = asked.uses.filter((u) =>
+        u.connection == c.eid && !u.each && live.has(u.app)
+      ).map((u) => live.get(u.app)!)
+      if (!using.length) return []
+      let unblocks = holds(using)
       let face = asked.integrations.get(c.integration)
       let verb = c.status == 'broken' ? 'Reconnect' : 'Connect'
       return [{
@@ -334,7 +337,11 @@ let said = (bodies: (string | undefined)[]) => {
 export type Read = (q: Built) => Promise<Bundle[]>
 
 /** The space a read of blockers is about, as the directory knows it. */
-export type Space = Pick<Asked, 'seller'> & { eid: string; slug: string }
+export type Space = Pick<Asked, 'seller'> & {
+  eid: string
+  slug: string
+  title?: string
+}
 
 let comp = <T>(b: Bundle, name: string) => (b[name] ?? {}) as Partial<T>
 
@@ -388,7 +395,7 @@ export let blockersRead = async (
     named.length ? read(line`.entity.eid=${named}&.space&?doc`) : [],
   ])
   return blockersOf({
-    space,
+    space: { slug: space.slug, title: space.title },
     seller: space.seller,
     apps: roster,
     connections,

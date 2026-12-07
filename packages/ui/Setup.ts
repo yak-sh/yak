@@ -2,11 +2,13 @@
  * What a person must do before something works, as a small card of steps: a
  * raised `details` whose `Head` says how far they are (`Count`, "1 of 4")
  * and opens the `List` of them. Each step is one thing that can be completed
- * in isolation. A `Step` is a row that opens in place: its `Mark` (a logo),
- * its `Text` holding its `Name` (what to do) over what it holds up or waits
- * on (`Unblocks`), how it stands (a `State`), and a chevron saying it opens;
- * open, its `Detail` holds the asker's `Directions` under a `Label` and the
- * `Button` that does the step, inside the step's own pane. Opening one step
+ * in isolation. A `Step` is a row that opens in place: its `Mark` (a logo)
+ * level with the first line of its `Text`, which holds its `Name` (what to
+ * do) over a `Note` of how it stands (a `State`) and what it holds up or
+ * waits on (`Unblocks`), two lines at most, and a chevron saying it opens;
+ * open, its `Detail` holds the asker's `Directions`, inset under the name
+ * and smaller, and the `Button` that does the step, inside the step's own
+ * pane. Opening one step
  * shuts the others (their shared `name`), and a step opens and shuts with a
  * short slide.
  *
@@ -49,9 +51,9 @@ export let Setup:
     | 'Mark'
     | 'Text'
     | 'Name'
+    | 'Note'
     | 'Unblocks'
     | 'Detail'
-    | 'Label'
     | 'Directions',
     Part
   > = block(tagged(Surface.Raised, 'details'), 'Setup', {
@@ -65,9 +67,9 @@ export let Setup:
     Mark: Logo.Mark,
     Text: 'span',
     Name: 'span',
+    Note: 'span',
     Unblocks: 'span',
     Detail: 'div',
-    Label: 'h4',
     Directions: 'div',
   })
 
@@ -90,8 +92,8 @@ export let sheet = (c: Colors): Sheet => ({
   'Setup_Item-done': { fg: c.muted },
   'Setup_Item-waiting': { fg: c.muted },
   Setup_Unblocks: { fg: c.muted },
+  Setup_Note: { row: true, spaced: true, fg: c.muted },
   Setup_Detail: { col: true, gap: true },
-  Setup_Label: { fg: c.muted },
 })
 
 /** How a specimen step stands: what it shows, and whether it is done or
@@ -121,9 +123,13 @@ let step = (
       Setup.Text,
       null,
       h(Setup.Name, null, name),
-      h(Setup.Unblocks, null, under),
+      h(
+        Setup.Note,
+        null,
+        h(State, { mod: tone }, words),
+        under ? h(Setup.Unblocks, null, under) : null,
+      ),
     ),
-    h(State, { mod: tone }, words),
   )
   return h(
     Setup.Item,
@@ -139,7 +145,6 @@ let step = (
           ? h(
             Setup.Directions,
             null,
-            h(Setup.Label, null, 'Directions for this step'),
             directions.map((p, i) => h('p', { key: i }, p)),
           )
           : null,

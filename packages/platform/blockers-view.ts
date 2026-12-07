@@ -88,13 +88,17 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
       Setup.Text,
       null,
       h(Setup.Name, null, b.title),
-      waiting && b.after?.length
-        ? h(Setup.Unblocks, null, `After ${b.after.join(', ')}`)
-        : b.unblocks.length
-        ? h(Setup.Unblocks, null, `Needed by ${b.unblocks.join(', ')}`)
-        : null,
+      h(
+        Setup.Note,
+        null,
+        h(State, { mod: tone }, words),
+        waiting && b.after?.length
+          ? h(Setup.Unblocks, null, `After ${b.after.join(', ')}`)
+          : b.unblocks.length
+          ? h(Setup.Unblocks, null, `Needed by ${b.unblocks.join(', ')}`)
+          : null,
+      ),
     ),
-    h(State, { mod: tone }, words),
   )
   let mods = [done && 'done', waiting && 'waiting', fresh && 'fresh']
     .filter((m): m is string => !!m)
@@ -114,12 +118,7 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
         Setup.Detail,
         null,
         b.directions
-          ? h(
-            Setup.Directions,
-            null,
-            h(Setup.Label, null, 'Directions for this step'),
-            h(Markdown, { source: b.directions }),
-          )
+          ? h(Setup.Directions, null, h(Markdown, { source: b.directions }))
           : null,
         waiting ? null : action(b),
       ),

@@ -34,7 +34,14 @@ import {
   OPEN,
   opened,
 } from './blockers.ts'
-import { blockersCard, type BlockersView, NEED, SLOT } from './blockers-view.ts'
+import {
+  blockersCard,
+  type BlockersView,
+  NEED,
+  next,
+  SLOT,
+  stepId,
+} from './blockers-view.ts'
 
 /** The part of a window the card keeps its address in. */
 export type Addressed = Pick<Window, 'location' | 'history'>
@@ -59,10 +66,16 @@ export let bindBlockers = (
   let finished: string | undefined
   let gone = false
   let paint = (all: Blocker[], fresh: Set<string>) => {
-    let next = slot.cloneNode(false) as HTMLElement
+    let drawn = slot.cloneNode(false) as HTMLElement
     let card = gone ? null : blockersCard(all, open, { fresh, finished })
-    next.append(fragment(doc, card))
-    morph(slot, next)
+    drawn.append(fragment(doc, card))
+    morph(slot, drawn)
+    // A browser shuts a fold put in open beside an open one of its name,
+    // which a step moving up the list as it is done leaves for a moment;
+    // opening it once in place shuts the other instead.
+    let want = open === true ? next(all)?.request : open
+    let step = want && doc.getElementById(stepId(want))
+    if (step && !step.hasAttribute('open')) step.setAttribute('open', '')
   }
   let draw = () => {
     let held = blockersHeld(rows.value, view.space)

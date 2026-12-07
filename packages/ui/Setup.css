@@ -4,6 +4,8 @@
    step checked and shut, a waiting one muted. Its outline and what it is
    raised off are a raised surface's (Surface.css). */
 .Setup {
+  /* the width of a step's logo or check, which its directions sit past */
+  --setup-mark: 1.5em;
   display: grid;
   box-sizing: border-box;
   width: min(23rem, 100%);
@@ -66,10 +68,13 @@ summary.Setup_Line::after {
   font-weight: 400;
   white-space: nowrap;
 }
+/* A step's row: its mark level with the name's first line, the name given
+   the width, and how it stands on the line under it, so a row is two lines
+   at most. */
 .Setup_Line {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
+  grid-template-columns: var(--setup-mark) minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--half-gap) var(--gap);
   min-height: var(--tap);
   padding: var(--half-gap) var(--gap);
@@ -77,8 +82,14 @@ summary.Setup_Line::after {
   list-style: none;
 }
 div.Setup_Line {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: var(--setup-mark) minmax(0, 1fr);
   cursor: default;
+}
+.Setup_Line > :first-child {
+  justify-self: center;
+}
+summary.Setup_Line::after {
+  margin-top: calc(.5lh - .2em);
 }
 /* A row that opens brightens under the pointer, as a press does
    (Surface.css). */
@@ -110,28 +121,32 @@ div.Setup_Line {
 .Setup_Name {
   overflow-wrap: anywhere;
 }
-.Setup_Unblocks {
+.Setup_Note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--half-gap);
   color: var(--muted);
   font-size: var(--small);
 }
+.Setup_Note > .State {
+  font-size: inherit;
+}
+/* Open, a step's directions and button sit under its name, past its mark,
+   in the smaller size, so they read apart from the row. */
 .Setup_Detail {
   display: grid;
   gap: var(--gap);
-  padding: 0 var(--gap) var(--gap);
+  padding: 0 var(--gap) var(--gap) calc(var(--gap) * 2 + var(--setup-mark));
 }
 .Setup_Directions {
   display: grid;
   gap: var(--half-gap);
+  font-size: var(--small);
   overflow-wrap: anywhere;
 }
 .Setup_Directions > * {
   margin: 0;
-}
-.Setup_Label {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--small);
-  font-weight: 700;
 }
 .Setup_Detail > .Button {
   justify-self: start;

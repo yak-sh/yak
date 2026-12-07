@@ -467,3 +467,15 @@ test('an address naming a step opens it, and opening folds writes the address', 
   p.set(four)
   equal(p.slot.querySelector('.Setup')!.hasAttribute('open'), true)
 })
+
+test('an app called what the space is goes unnamed in what a step holds up', () => {
+  equal(
+    titles(asked({ space: { slug: 'grove', title: 'Give' }, needs: grove })),
+    [
+      ['Set up Stripe', []],
+      ['Turn on ACH Direct Debit', []],
+      ['Grant Loved First donation access', []],
+      ['Apply for nonprofit pricing', []],
+    ],
+  )
+})
