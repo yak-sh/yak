@@ -152,6 +152,17 @@ await dir.apply({
 let limited = await call({ ...ctx, person: editor }, 'commands', {
   app: 'recipes',
 })
+// The reach already says each seat's role: asking the directory again would
+// be a second round trip on every listing.
+let seatless = {
+  ...dir,
+  role: () => Promise.reject(new Error('read the seat again')),
+}
+let reread = await call(
+  { ...ctx, person: editor, dir: seatless },
+  'commands',
+  {},
+)
 
 test('listing installed commands marks their text as heard', () => {
   equal([named.heard, unnamed.heard, namedCopy.heard, includingCopy.heard], [
@@ -183,6 +194,8 @@ test('naming an app returns its components, commands and notes in order', () => 
   ok(!named.text!.includes('internal'))
   ok(named.text!.includes('owner_recipe() reads'))
   ok(!limited.text!.includes('owner_recipe'))
+  ok(!reread.text!.includes('owner_recipe'), reread.text)
+  ok(reread.text!.includes('find_recipe'), reread.text)
   equal(named.value, qualified.value)
 })
 

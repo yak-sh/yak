@@ -44,7 +44,6 @@ import { uiMeta, VIEW_MIME } from '@yaks/tools/app-view'
 import { asCaller, refuse } from './tool.ts'
 import { mode, reads } from '@yaks/member'
 import type { Reach } from './reach.ts'
-import type { Who } from './session.ts'
 import { r2Objects } from './lib/objects.ts'
 import { prefixOf } from './files.ts'
 import { told } from './stream.ts'
@@ -87,8 +86,13 @@ export let at = (space: Space, app: App) => `${space.slug}/${app.slug}`
 // answers, and a call for the other says which spaces have it.
 //
 // The directory answers membership, spaces and apps together.
+//
+// Each row carries the caller's seat role in its space, so whoever lists or
+// runs a command already knows who is asking without reading the seat again.
 export let reachable = (ctx: Pick<Ctx, 'dir' | 'person'>) =>
   ctx.dir.reachable(ctx.person)
+
+type Reached = Awaited<ReturnType<typeof reachable>>[number]
 
 // Every store the caller reaches: every app in every space they belong to,
 // since an entity spans apps and only the whole set can compose it (T-32698).
@@ -111,12 +115,12 @@ export let inReach = async (ctx: Ctx): Promise<Reach[]> =>
     },
   )
 
-let whoIn = async (ctx: Ctx, space: Space): Promise<Who> =>
-  asCaller(ctx, await ctx.dir.role(space, ctx.person))
-
 // The apps a call means: all the caller can reach, or the one it named —
 // `recipes`, or `yourname/recipes` where two spaces spell one slug.
-export let picked = (all: { space: Space; app: App }[], said: string) => {
+export let picked = <R extends { space: Space; app: App }>(
+  all: R[],
+  said: string,
+) => {
   if (!said) return all
   let [one, two] = said.split('/')
   return all.filter((r) =>
@@ -128,10 +132,10 @@ export let picked = (all: { space: Space; app: App }[], said: string) => {
 // app they reach and what it offers, so the next call is the right one rather
 // than another guess. An app declaring nothing is left out — naming it would
 // only say where not to look.
-let offered = async (ctx: Ctx, mine: { space: Space; app: App }[]) => {
+let offered = async (ctx: Ctx, mine: Reached[]) => {
   let said: string[] = []
-  for (let { space, app } of mine) {
-    let who = await whoIn(ctx, space)
+  for (let { space, app, role } of mine) {
+    let who = asCaller(ctx, role)
     let names = Object.entries(await toolsOf(ctx.env, space, app))
       .filter(([, tool]) =>
         tool.discoverable !== false &&
@@ -489,10 +493,10 @@ export let runCommand = async (
           : ' You have no apps yet. app_new makes one.'),
     )
   }
-  let found: { space: Space; app: App; tool: ToolDef }[] = []
-  for (let { space, app } of mine) {
-    let tool = (await toolsOf(ctx.env, space, app))[name]
-    if (tool) found.push({ space, app, tool })
+  let found: (Reached & { tool: ToolDef })[] = []
+  for (let reached of mine) {
+    let tool = (await toolsOf(ctx.env, reached.space, reached.app))[name]
+    if (tool) found.push({ ...reached, tool })
   }
   if (found.length > 1) {
     throw refuse(
@@ -513,8 +517,8 @@ export let runCommand = async (
       }. commands lists them with their arguments.`,
     )
   }
-  let { space, app, tool } = found[0]
-  let who = await whoIn(actor, space)
+  let { space, app, role, tool } = found[0]
+  let who = asCaller(actor, role)
   return {
     ...await commandAt(
       ctx.env,
@@ -574,7 +578,7 @@ export let commandListing = async (
   let tools = await Promise.all(
     apps.map(({ space, app }) => toolsOf(ctx.env, space, app)),
   )
-  let callers = await Promise.all(apps.map(({ space }) => whoIn(actor, space)))
+  let callers = apps.map(({ role }) => asCaller(actor, role))
   let named = said && apps.length == 1 ? apps[0] : undefined
   let heard = !!named?.app.installed
   for (let [i, { space, app }] of apps.entries()) {
