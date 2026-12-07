@@ -9,7 +9,11 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
   let k = await kernel()
   try {
     let agent = connector(k, (await signIn(k)).cookie)
-    await agent.tool('app_new', { slug: 'guestbook', title: 'Guestbook' })
+    await agent.tool('app_new', {
+      kit: false,
+      slug: 'guestbook',
+      title: 'Guestbook',
+    })
     await agent.tool('app_files', {
       app: 'guestbook',
       path: 'vocab.json',

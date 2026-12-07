@@ -107,7 +107,12 @@ test('space_set sets the logo its Operator is given and apps keep their own icon
         '.Identity .Identity_Avatar',
       )!
     }
-    await agent.tool('app_new', { space: slug, slug: 'notes', title: 'Notes' })
+    await agent.tool('app_new', {
+      kit: false,
+      space: slug,
+      slug: 'notes',
+      title: 'Notes',
+    })
     await agent.tool('app_deploy', { space: slug, app: 'notes' })
     let icon = async () =>
       new Uint8Array(

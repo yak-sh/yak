@@ -79,7 +79,13 @@ test('an app declares its own commands, and command runs them', async () => {
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
-      .exec(await agent.tool('app_new', { slug: 'runs', title: 'Run club' }))![
+      .exec(
+        await agent.tool('app_new', {
+          kit: false,
+          slug: 'runs',
+          title: 'Run club',
+        }),
+      )![
         1
       ]
     let app = { space, app: 'runs' }
@@ -353,7 +359,11 @@ test(
       let agent = connector(k, jeff.cookie)
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
-          await agent.tool('app_new', { slug: 'box', title: 'Recipe box' }),
+          await agent.tool('app_new', {
+            kit: false,
+            slug: 'box',
+            title: 'Recipe box',
+          }),
         )![
           1
         ]
@@ -498,7 +508,7 @@ test('a kind declared under kinds deploys, and its add writes it whole', async (
   let k = await kernel()
   try {
     let agent = connector(k, (await k.account()).cookie)
-    await agent.tool('app_new', { slug: 'meals', title: 'Meals' })
+    await agent.tool('app_new', { kit: false, slug: 'meals', title: 'Meals' })
     await agent.tool('app_files', {
       app: 'meals',
       files: [{
@@ -568,6 +578,7 @@ test(
         let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
           .exec(
             await agent.tool('app_new', {
+              kit: false,
               slug,
               title,
               ...(access ? { access } : {}),
@@ -696,7 +707,11 @@ test('graph_schema answers the index, a word whole, and a kind', async () => {
   try {
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
-    await agent.tool('app_new', { slug: 'cookbook', title: 'Cookbook' })
+    await agent.tool('app_new', {
+      kit: false,
+      slug: 'cookbook',
+      title: 'Cookbook',
+    })
     await agent.tool('app_files', {
       app: 'cookbook',
       op: 'write',
@@ -870,7 +885,11 @@ test('graph_schema answers every word whole within its output schema', async () 
   try {
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
-    await agent.tool('app_new', { slug: 'cookbook', title: 'Cookbook' })
+    await agent.tool('app_new', {
+      kit: false,
+      slug: 'cookbook',
+      title: 'Cookbook',
+    })
     await agent.tool('app_files', {
       app: 'cookbook',
       op: 'write',
@@ -911,7 +930,11 @@ test('graph_apply takes the bundle a client sends, and the server decides', asyn
   try {
     let jeff = await k.account()
     let agent = connector(k, jeff.cookie)
-    await agent.tool('app_new', { slug: 'cookbook', title: 'cookbook' })
+    await agent.tool('app_new', {
+      kit: false,
+      slug: 'cookbook',
+      title: 'cookbook',
+    })
     let { tools } = await agent.call('tools/list')
     let input = (tools as { name: string; inputSchema: object }[])
       .find((t) => t.name == 'graph_apply')!.inputSchema

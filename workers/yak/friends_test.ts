@@ -152,6 +152,7 @@ test('nobody friends themselves or a person who is not on yaks.app', async () =>
 await connector(k, eve.cookie).answer('friend_add', { email: fay.email })
 await connector(k, fay.cookie).answer('friend_add', { email: eve.email })
 await connector(k, eve.cookie).tool('app_new', {
+  kit: false,
   space: eveSpace.slug,
   slug: 'gift',
   title: 'Gift',
@@ -250,6 +251,7 @@ test('only a confirmed friend can be picked', async () => {
 // private app of her own.
 let faySpace = await k.dir.own(fay.person)
 await connector(k, fay.cookie).tool('app_new', {
+  kit: false,
   space: faySpace.slug,
   slug: 'secret',
   title: 'Secret',
@@ -610,6 +612,7 @@ test('a friends-only release follows confirmation and removal across its read do
       headers: { ...init?.headers, ...(p ? { cookie: p.cookie } : {}) },
     })
   await agent.tool('app_new', {
+    kit: false,
     slug,
     title: 'Friends-only calendar',
     access: 'public',

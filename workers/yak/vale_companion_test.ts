@@ -14,7 +14,12 @@ test('a Mossvale command becomes a playable objective with queryable progress', 
     let who = await seed(k, [{ slug: 'companionlab', apps: [] }])
     let agent = connector(k, who.cookie)
     let at = { space: 'companionlab', app: 'vale' }
-    await agent.tool('app_new', { ...at, slug: 'vale', title: 'Mossvale' })
+    await agent.tool('app_new', {
+      kit: false,
+      ...at,
+      slug: 'vale',
+      title: 'Mossvale',
+    })
     await agent.tool('app_files', {
       ...at,
       files: [

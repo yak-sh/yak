@@ -40,7 +40,11 @@ test('MCP discovery fetches zero app Stores and a named write fetches only its a
     let agent = connector(k, person.cookie)
     let space = ''
     for (let app of ['recipes', 'chores', 'garden']) {
-      let made = await agent.tool('app_new', { slug: app, title: app })
+      let made = await agent.tool('app_new', {
+        kit: false,
+        slug: app,
+        title: app,
+      })
       space ||= /https:\/\/([a-z0-9-]+)\.yaks\.app/.exec(made)![1]
       await agent.tool('app_files', {
         space,

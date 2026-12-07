@@ -81,6 +81,7 @@ test('the library tools add, list, read and remove an app’s documents', async 
     let agent = connector(k, who.cookie)
     let at = { space: 'church', app: 'library' }
     await agent.tool('app_new', {
+      kit: false,
       ...at,
       slug: 'library',
       title: 'Catechism',
@@ -226,7 +227,12 @@ let wideLibrary = await (async () => {
   let who = await seed(k, [{ slug: 'wide', apps: [] }])
   let agent = connector(k, who.cookie)
   let at = { space: 'wide', app: 'library' }
-  await agent.tool('app_new', { ...at, slug: 'library', title: 'Library' })
+  await agent.tool('app_new', {
+    kit: false,
+    ...at,
+    slug: 'library',
+    title: 'Library',
+  })
   await agent.tool('app_deploy', at)
   let added = await agent.answer('library_add', {
     ...at,

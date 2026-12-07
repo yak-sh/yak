@@ -10,7 +10,12 @@ let k = await fresh({}, (value) => env = value)
 cleanup(() => k.stop())
 let owner = await signIn(k), agent = connector(k, owner.cookie)
 let host = `${owner.name}.${k.host}`, app = 'personal-calendar'
-await agent.tool('app_new', { slug: app, title: 'Sign-ups', access: 'private' })
+await agent.tool('app_new', {
+  kit: false,
+  slug: app,
+  title: 'Sign-ups',
+  access: 'private',
+})
 await agent.tool('app_deploy', { app })
 let space = (await k.dir.seats(owner.person))[0].space
 let person = crypto.randomUUID(), other = crypto.randomUUID()
@@ -139,6 +144,7 @@ let anonymousText = await anonymous.text()
 
 // A second app cannot use a token from the first app's store.
 await agent.tool('app_new', {
+  kit: false,
   slug: 'other-calendar',
   title: 'Other',
   access: 'private',

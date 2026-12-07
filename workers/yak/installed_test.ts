@@ -28,7 +28,7 @@ test('an installed copy runs like its space, or sandboxed', async () => {
     let offer = `notes-${tag}`
     let wrote = async (space: string, app: string) => {
       await owned(k, me.person, space)
-      await agent.tool('app_new', { space, slug: app, title: app })
+      await agent.tool('app_new', { kit: false, space, slug: app, title: app })
       await agent.tool('app_files', {
         space,
         app,
@@ -193,7 +193,7 @@ test('an installed copy runs like its space, or sandboxed', async () => {
     )
     // The current bundle interface can explicitly aim at the copy too.
     await change([{ ...soup, $app: 'notes' }])
-    await guest.tool('app_new', { slug: 'pantry', title: 'Pantry' })
+    await guest.tool('app_new', { kit: false, slug: 'pantry', title: 'Pantry' })
     await guest.tool('app_files', {
       app: 'pantry',
       files: [{
@@ -375,6 +375,7 @@ test("a stranger's unreviewed release installs sandboxed, a reviewed one does no
       })
     }
     await publisher.tool('app_new', {
+      kit: false,
       space: mine,
       slug: 'notes',
       title: 'Notes',

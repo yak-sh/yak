@@ -45,7 +45,12 @@ let app = async () => {
   })
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'built' }
-  await agent.tool('app_new', { space: at.space, slug: at.app, title: 'Built' })
+  await agent.tool('app_new', {
+    kit: false,
+    space: at.space,
+    slug: at.app,
+    title: 'Built',
+  })
   return {
     asked,
     write: (files: typeof PAGE) => agent.tool('app_files', { ...at, files }),
@@ -94,7 +99,12 @@ test('a space releasing modules previews its draft as modules, asking the compil
   })
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'built' }
-  await agent.tool('app_new', { space: at.space, slug: at.app, title: 'Built' })
+  await agent.tool('app_new', {
+    kit: false,
+    space: at.space,
+    slug: at.app,
+    title: 'Built',
+  })
   await agent.tool('app_files', { ...at, files: PAGE })
   await agent.answer('app_preview', { ...at, screenshot: false })
   await agent.tool('app_deploy', at)
@@ -105,7 +115,12 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
   let k = await fresh({ HASHED_MODULES_SPACES: '*', ESBUILD: compiler() })
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'kit' }
-  await agent.tool('app_new', { space: at.space, slug: at.app, title: 'Kit' })
+  await agent.tool('app_new', {
+    kit: false,
+    space: at.space,
+    slug: at.app,
+    title: 'Kit',
+  })
   await agent.tool('app_files', {
     ...at,
     files: [
@@ -149,6 +164,7 @@ test('a draft preview in a space releasing modules loads its page packed from it
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'packed' }
   await agent.tool('app_new', {
+    kit: false,
     space: at.space,
     slug: at.app,
     title: 'Packed',
@@ -184,7 +200,12 @@ test('a draft’s first preview in a space releasing modules compiles only the s
   })
   let agent = connector(k, k.owner.cookie)
   let at = { space: k.owner.name, app: 'kept' }
-  await agent.tool('app_new', { space: at.space, slug: at.app, title: 'Kept' })
+  await agent.tool('app_new', {
+    kit: false,
+    space: at.space,
+    slug: at.app,
+    title: 'Kept',
+  })
   await agent.tool('app_files', {
     ...at,
     files: [

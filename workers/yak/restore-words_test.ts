@@ -14,7 +14,7 @@ test('a word another app took while an app was in the trash stays its own after 
       slug: string,
       defs: Record<string, Record<string, unknown>>,
     ) => {
-      await agent.tool('app_new', { slug, title: slug })
+      await agent.tool('app_new', { kit: false, slug, title: slug })
       await agent.tool('app_files', {
         app: slug,
         path: 'vocab.json',

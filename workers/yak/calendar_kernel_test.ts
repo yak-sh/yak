@@ -13,7 +13,12 @@ let owner = await signIn(k)
 let agent = connector(k, owner.cookie)
 let host = `${owner.email.split('@')[0]}.${k.host}`
 let slug = `calendar${crypto.randomUUID().slice(0, 6)}`
-await agent.tool('app_new', { slug, title: 'Calendar', access: 'public' })
+await agent.tool('app_new', {
+  kit: false,
+  slug,
+  title: 'Calendar',
+  access: 'public',
+})
 await agent.tool('app_files', {
   app: slug,
   op: 'write',
@@ -83,7 +88,12 @@ let shut = await k.at(host, path, { headers: { cookie: owner.cookie } })
 
 // Simulate an immutable release whose event word predates the platform's.
 let legacy = `legacy${crypto.randomUUID().slice(0, 6)}`
-await agent.tool('app_new', { slug: legacy, title: 'Legacy', access: 'public' })
+await agent.tool('app_new', {
+  kit: false,
+  slug: legacy,
+  title: 'Legacy',
+  access: 'public',
+})
 let space = (await k.dir.space(owner.name))!
 let app = (await k.dir.app(space, legacy))!
 let store = appStore(env.STORE, space, app, env)
@@ -111,7 +121,12 @@ let oldText = await oldFeed.text()
 // An app whose worker draws its own feed, and one whose worker passes. The
 // namespace is bound last, so every request above asked no worker.
 let drawn = `drawn${crypto.randomUUID().slice(0, 6)}`
-await agent.tool('app_new', { slug: drawn, title: 'Drawn', access: 'public' })
+await agent.tool('app_new', {
+  kit: false,
+  slug: drawn,
+  title: 'Drawn',
+  access: 'public',
+})
 let asked: string[] = []
 env.DISPATCH = {
   get: () => ({

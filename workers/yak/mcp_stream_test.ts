@@ -57,7 +57,13 @@ test('the stream names its session and replays a missed line', async () => {
     // An app of his own, whose views are what move — the one list an app's
     // deploy still moves, now that its commands are not tools (T-34541).
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
-      .exec(await agent.tool('app_new', { slug: 'walks', title: 'Walks' }))![1]
+      .exec(
+        await agent.tool('app_new', {
+          kit: false,
+          slug: 'walks',
+          title: 'Walks',
+        }),
+      )![1]
     let tools = (view: string) =>
       vocabFile({ walk: { text: txt } }, {
         log_walk: { description: 'Every walk so far', query: '.walk', view },
@@ -166,7 +172,11 @@ test(
       // beside the two the `jog` it declares is worth (@yaks/platform/app-commands).
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
-          await agent.tool('app_new', { slug: 'runs', title: 'Run club' }),
+          await agent.tool('app_new', {
+            kit: false,
+            slug: 'runs',
+            title: 'Run club',
+          }),
         )![1]
       await agent.tool('app_files', {
         space,
@@ -225,7 +235,11 @@ test(
       assertEquals(init.capabilities.logging, {})
       let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
         .exec(
-          await agent.tool('app_new', { slug: 'walks', title: 'Walks' }),
+          await agent.tool('app_new', {
+            kit: false,
+            slug: 'walks',
+            title: 'Walks',
+          }),
         )![1]
       let manifest = (view?: string) =>
         vocabFile({ walk: { text: txt } }, {

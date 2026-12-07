@@ -246,7 +246,7 @@ test('an invited person gets a space of their own', async () => {
     let jeff = await signIn(k)
     let his = connector(k, jeff.cookie)
     let mine = jeff.email.split('@')[0]
-    await his.tool('app_new', { slug: 'recipes', title: 'Recipes' })
+    await his.tool('app_new', { kit: false, slug: 'recipes', title: 'Recipes' })
     await his.tool('app_files', {
       app: 'recipes',
       op: 'write',
@@ -282,7 +282,11 @@ test('an invited person gets a space of their own', async () => {
       `as ${hers}/cooking`,
     )
     assertStringIncludes(
-      await agent.tool('app_new', { slug: 'notes', title: 'Notes' }),
+      await agent.tool('app_new', {
+        kit: false,
+        slug: 'notes',
+        title: 'Notes',
+      }),
       `app ${hers}/notes `,
     )
   } finally {
@@ -305,7 +309,12 @@ test(
       let mine = jeff.email.split('@')[0]
       let host = `${mine}.yaks.app`
       for (let slug of ['arena', 'ledger']) {
-        await his.tool('app_new', { slug, title: slug, access: 'private' })
+        await his.tool('app_new', {
+          kit: false,
+          slug,
+          title: slug,
+          access: 'private',
+        })
         await his.tool('app_files', {
           app: slug,
           op: 'write',
@@ -399,7 +408,11 @@ test('a project document is an entity, and search finds it', async () => {
   try {
     let jeff = await signIn(k)
     let agent = connector(k, jeff.cookie)
-    await agent.tool('app_new', { slug: 'idler-rpg', title: 'Idler' })
+    await agent.tool('app_new', {
+      kit: false,
+      slug: 'idler-rpg',
+      title: 'Idler',
+    })
     await agent.tool('app_files', {
       app: 'idler-rpg',
       files: [{
@@ -470,7 +483,7 @@ test('the answers four builders had to guess at', async () => {
   try {
     let them = await signIn(k)
     let agent = connector(k, them.cookie)
-    await agent.tool('app_new', { slug: 'diary', title: 'Diary' })
+    await agent.tool('app_new', { kit: false, slug: 'diary', title: 'Diary' })
     await agent.tool('app_files', {
       app: 'diary',
       op: 'write',

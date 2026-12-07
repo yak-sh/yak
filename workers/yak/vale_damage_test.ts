@@ -19,7 +19,12 @@ test('the Mossvale owner turns a hero’s damage off and on', async () => {
     let owner = await seed(k, [{ slug: 'damagelab', apps: [] }])
     let agent = connector(k, owner.cookie)
     let at = { space: 'damagelab', app: 'vale' }
-    await agent.tool('app_new', { ...at, slug: 'vale', title: 'Mossvale' })
+    await agent.tool('app_new', {
+      kit: false,
+      ...at,
+      slug: 'vale',
+      title: 'Mossvale',
+    })
     await agent.tool('app_files', {
       ...at,
       files: [

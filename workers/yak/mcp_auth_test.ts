@@ -209,7 +209,13 @@ test('the door before anyone signs in', async () => {
     let jeff = await signIn(k)
     let agent = connector(k, jeff.cookie)
     let space = /https:\/\/([a-z0-9-]+)\.yaks\.app/
-      .exec(await agent.tool('app_new', { slug: 'runs', title: 'Run club' }))![
+      .exec(
+        await agent.tool('app_new', {
+          kit: false,
+          slug: 'runs',
+          title: 'Run club',
+        }),
+      )![
         1
       ]
     await agent.tool('app_files', {
@@ -446,6 +452,7 @@ test('signed out: the gallery, the guide, and one public app', async () => {
       access?: string,
     ) => {
       await agent.tool('app_new', {
+        kit: false,
         space: ada30,
         slug,
         title: slug,
