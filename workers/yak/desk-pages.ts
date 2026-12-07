@@ -3,7 +3,13 @@ import { Head } from '@yaks/ui/parts'
 // The dashboard's pages, apart from pages.ts so a page that only serves a
 // space never compiles them. Its sidebar is composed by desk-sidebar.ts.
 import { deskSide } from './desk-sidebar.ts'
-import { type DeskFrame, deskTemplate, frame, FRAMED } from './frame.ts'
+import {
+  accountFrame,
+  type DeskFrame,
+  deskTemplate,
+  frame,
+  FRAMED,
+} from './frame.ts'
 import { AGENT } from './docs.ts'
 import { Button, Card, Field, Icon } from '@yaks/ui/parts'
 import { icons } from './icons.ts'
@@ -445,8 +451,15 @@ export let desk = (
   // the space it changes.
   let space = accountView(view) ? null : picked(at)
   let whose = space ? named(space) : 'Your account'
+  // A press on one of the side's space's pages names that space over its
+  // title, from the person's own pages too, and one on their own pages names
+  // those.
   let framed: DeskFrame[] = [
-    { paths: [`${MANAGE}/${encodeURIComponent(at.space)}`], eyebrow: whose },
+    {
+      paths: [`${MANAGE}/${encodeURIComponent(at.space)}`],
+      eyebrow: named(picked(at)),
+    },
+    accountFrame,
   ]
   // The space pickers open this page in another owned space
   // (@yaks/platform/space-switch `switchPage`). Show loading immediately,

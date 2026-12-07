@@ -63,7 +63,7 @@ import { asset, chatPreloads, preloads } from './sheets.ts'
 import { aboutPath, talkSide } from './talk-sidebar.ts'
 import { countOf, type Counts } from '@yaks/platform/side-parts'
 import { type Ways, Ways as Reaching } from './operator-ways.ts'
-import { deskTemplate, frame, FRAMED } from './frame.ts'
+import { accountFrame, deskTemplate, frame, FRAMED } from './frame.ts'
 import { FRAME } from '@yaks/ui/navigate'
 import { apex, spaceHost, url } from '@yaks/platform/host'
 import { earlyDraftScript } from '@yaks/platform/operator-early-draft'
@@ -1498,7 +1498,12 @@ let talkPage = (
       sub: shown.sub,
       updates: { plus, count: countOf(beside.waiting) },
       tools: page.app ? showing(page.app) : null,
-      content: [conversationFrame(space), manageFrame(space), content],
+      content: [
+        conversationFrame(space),
+        manageFrame(space),
+        deskTemplate(accountFrame, { body: true }),
+        content,
+      ],
       contentScroll: page.chat ? 'end' : undefined,
       aside: aside
         ? {

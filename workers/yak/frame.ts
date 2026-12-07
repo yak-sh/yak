@@ -31,12 +31,13 @@ import {
   Head,
   Icon,
   Layer,
+  Loading,
   Shell,
   Skip,
   Stack,
   Toolbar,
 } from '@yaks/ui/parts'
-import { managePath } from '@yaks/platform/routes'
+import { ACCOUNT, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
 import { OWN, SCROLL } from '@yaks/web/picture'
 import { icons } from './icons.ts'
@@ -108,6 +109,16 @@ export let deskTemplate = (
     { key: at.paths[0], [FRAME]: at.paths.join(' ') },
     opts.body ? h(Stack, { className: 'Desk_Body' }, kids) : kids,
   )
+}
+
+/** What a press on a link to one of the person's own pages draws at once,
+ * from any signed-in page, while its page comes. A page held for a newer
+ * deploy loads the next one whole, and a press from Billing to Friends showed
+ * nothing for 217 ms until that document painted. */
+export let accountFrame: DeskFrame = {
+  paths: [`${MANAGE}/${ACCOUNT}`],
+  eyebrow: 'Your account',
+  content: h(Loading, { state: 'account' }),
 }
 
 /** The layout (pages.ts `shell`) of a page drawn in the frame. */

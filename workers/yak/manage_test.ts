@@ -278,6 +278,39 @@ test('a space’s chat pages hold Manage’s frame, so a press on Manage draws a
   )
 })
 
+// The frame a press on `to` draws from the page at `from`, as navigate's
+// `frameOf` finds it: the first whose path holds `to`.
+let frameFrom = async (from: string, to: string) => {
+  let { document } = parseHTML(await (await get(from)).text())
+  return [...document.querySelectorAll<HTMLTemplateElement>(
+    `#content template[${FRAME}]`,
+  )].find((t) =>
+    t.getAttribute(FRAME)!.split(' ').some((p) => to.startsWith(`${p}/`))
+  )?.content
+}
+
+test('every signed-in page holds the person’s own pages’ frame, so a press on one draws at once', async () => {
+  let friends = managePath('friends')
+  for (let from of [managePath('billing', slug), profile, home]) {
+    let frame = await frameFrom(from, friends)
+    assertEquals(
+      [
+        frame?.querySelector('.Desk_Head')?.textContent?.includes(
+          'Your account',
+        ),
+        frame?.querySelector('[role="status"]')?.textContent,
+      ],
+      [true, 'Loading…'],
+      from,
+    )
+  }
+})
+
+test('the person’s own pages name the side’s space over a press on its pages', async () => {
+  let frame = await frameFrom(profile, apps)
+  assertEquals(frame?.querySelector('.Desk_Head')?.textContent, slug)
+})
+
 test('Manage uses the platform icons for a space that has a logo', async () => {
   let slug = 'branded-space'
   let eid = await owned(k, them.person, slug)
