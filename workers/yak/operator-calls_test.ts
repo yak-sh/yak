@@ -1,4 +1,8 @@
-import { browserLine, type VoiceState } from '@yaks/platform/operator-voice'
+import {
+  browserLine,
+  pageWords,
+  type VoiceState,
+} from '@yaks/platform/operator-voice'
 // Calling the Operator (operator-calls.ts): whom a ring on the platform's
 // number answers, the stream door's refusals, the `voice` channel, and one
 // call's conversation with its line, speech and Operator stood in for.
@@ -934,6 +938,14 @@ test('in a voice room, the model is told who is speaking and what it heard is ke
   c.told().done!()
   await until(() => c.noted.length > 0)
   equal(c.noted, [['Ann: Is the barn open?', false]])
+})
+
+// Beside a tab, the talking model answers much itself, so it is told the page
+// the caller is on, as the Operator is with each ask.
+test('a browser call tells its talking model the page the caller is on', () => {
+  let c = talkingCall(false, {}, browserLine)
+  c.call.viewing!(pageWords({ page: 'https://a.com/soup', title: 'Soup' }))
+  equal(c.known, ['The caller is on the page "Soup" (https://a.com/soup).'])
 })
 
 test('a recorded call answers small talk itself, keeping it in the conversation, and asks the Operator what needs a tool', async () => {

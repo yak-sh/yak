@@ -40,6 +40,26 @@ export let browserPage = (
   }
 }
 
+/** The page beside a call, as the talking model is told it: its title and
+ * address, and what the caller selected there.
+ *
+ * ```ts
+ * import { pageWords } from '@yaks/platform/operator-voice'
+ * import { equal } from '@yaks/testing'
+ * equal(
+ *   pageWords({ page: 'https://a.com/soup', title: 'Soup', selection: 'leeks' }),
+ *   'The caller is on the page "Soup" (https://a.com/soup), and selected "leeks" there.',
+ * )
+ * equal(pageWords(null), 'The caller is on a page their browser keeps from you.')
+ * ```
+ */
+export let pageWords = (page: PageContext | null): string =>
+  page
+    ? `The caller is on the page "${page.title || page.page}" (${page.page})${
+      page.selection ? `, and selected "${page.selection}" there` : ''
+    }.`
+    : 'The caller is on a page their browser keeps from you.'
+
 export let browserLine: Line = {
   format: { encoding: 'linear16', rate: VOICE_RATE },
   perMinute: 0,

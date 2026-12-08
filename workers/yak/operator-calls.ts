@@ -39,6 +39,7 @@ import {
   browserApp,
   browserLine,
   browserPage,
+  pageWords,
   type VoiceState,
 } from '@yaks/platform/operator-voice'
 import { voiceFeedback } from '@yaks/platform/operator-voice-feedback'
@@ -344,6 +345,8 @@ export type Call = {
   ended: Promise<void>
   /** on a line many share, `name` began speaking */
   spoke?: (name: string) => void
+  /** beside a tab in the browser, the page the caller is on now, in words */
+  viewing?: (page: string) => void
 }
 
 /** How long one of the caller's turns waited, in milliseconds from their
@@ -1140,6 +1143,9 @@ export let talking = (o: Talking): Call => {
       who = name
       if (!c.over()) talker?.tell(`${name} is speaking.`)
     },
+    viewing: (page) => {
+      if (!c.over()) talker?.tell(page)
+    },
   }
 }
 
@@ -1760,6 +1766,7 @@ let openCall = async (
   },
 ) => {
   let { setup, speech, seen, browser } = options
+  let viewed: string | undefined
   let held = ticket.browser
     ? {
       line: {
@@ -1770,6 +1777,14 @@ let openCall = async (
           let page = browserPage(data)
           if (page !== undefined) {
             ticket.browser!.page = page ?? undefined
+            // A talking model answers much itself, so it is told the page
+            // as the caller moves, as the Operator is with each ask.
+            let words = pageWords(page)
+            let call = callOf(space.eid, ticket.person)
+            if (words != viewed && call?.id == ticket.call) {
+              viewed = words
+              call.viewing?.(words)
+            }
             return {}
           }
           return browserLine.frame(data)
