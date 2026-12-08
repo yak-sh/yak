@@ -1,5 +1,6 @@
 // The deploy history's pure seams: how Wrangler's JSON joins uploads to
 // commits, where a data boundary is, and which version a rollback may land on.
+import * as io from '@yaks/file/io'
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertRejects, assertThrows } from '@std/assert'
 import { Interrupted } from '@yaks/tools/errors'
@@ -412,6 +413,33 @@ test('a lasting Cloudflare API outage still fails the read', async () => {
   let w = wrangled([1, 1, 1, 0])
   await assertRejects(() => w.read, Error, '503 Service Unavailable')
   assertEquals(w.runs(), 3)
+})
+
+test("a 500 behind Cloudflare's 10013 is known by Wrangler's log and retried", async () => {
+  let runs = 0
+  let read = wrangler(
+    '/repo',
+    ['deployments', 'list', '--json'],
+    new AbortController().signal,
+    {
+      run: async (_cwd, _cmd, _args, _stopping, env = {}) => {
+        if (runs++) return { code: 0, output: '', stdout: '[]' }
+        await io.writeTextFile(
+          env.WRANGLER_LOG_PATH,
+          '-- START CF API RESPONSE: Internal Server Error 500\n',
+        )
+        return {
+          code: 1,
+          output:
+            '✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak/deployments) failed.\n\n  An unknown error has occurred. [code: 10013]',
+          stdout: '',
+        }
+      },
+      wait: () => Promise.resolve(),
+    },
+  )
+  assertEquals(await read, '[]')
+  assertEquals(runs, 2)
 })
 
 test('a permanent Wrangler failure is not retried', async () => {

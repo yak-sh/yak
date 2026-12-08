@@ -8,6 +8,7 @@ import { CallError, Interrupted } from '@yaks/tools/errors'
 import { sleep } from '@yaks/fp'
 import {
   failure,
+  logged,
   retried,
   type StepResult,
   WRANGLER,
@@ -428,8 +429,9 @@ export let needGit = async (
   return r.out.trim()
 }
 
-/** Run Wrangler in the Worker's directory. A passing Cloudflare API outage
- * is retried (@yaks/cloudflare/wrangler `retried`); a lasting one throws its
+/** Run Wrangler in the Worker's directory, its debug log kept (`logged`) so
+ * a failure's HTTP status is known. A passing Cloudflare API outage is
+ * retried (@yaks/cloudflare/wrangler `retried`); a lasting one throws its
  * `failure`. */
 export let wrangler = async (
   root: string,
@@ -444,7 +446,10 @@ export let wrangler = async (
   let [cmd, ...argv] = [...WRANGLER, ...args]
   let r = await retried(
     args,
-    () => run(`${root}/workers/yak`, cmd, argv, stopping, login),
+    () =>
+      logged((log) =>
+        run(`${root}/workers/yak`, cmd, argv, stopping, { ...login, ...log })
+      ),
     { wait, signal: stopping },
   )
   if (r.code) throw failure(args, r)

@@ -27,6 +27,7 @@ import { once, sleep } from '@yaks/fp'
 import {
   command,
   DEPLOY_ATTEMPTS,
+  logged,
   noted,
   retried,
   type StepResult,
@@ -267,18 +268,6 @@ let forwarded = async (
     }
   }
   return tail + decoder.decode()
-}
-
-let logTail = (path: string) => {
-  try {
-    using file = io.openSync(path)
-    let bytes = new Uint8Array(Math.min(file.statSync().size, 65536))
-    file.seekSync(-bytes.length, io.SeekMode.End)
-    let size = file.readSync(bytes) ?? 0
-    return new TextDecoder().decode(bytes.subarray(0, size))
-  } catch {
-    return ''
-  }
 }
 
 // The Workers this one is a contract with, deployed from the same
@@ -1884,7 +1873,7 @@ if (import.meta.main) {
     })
   }
   // env(1) execs wrangler in its own place, so the pid signalled is the same.
-  let spawned = async (
+  let spawned = (
     argv: string[],
     unpinned = false,
   ): Promise<StepResult> => {
@@ -1898,33 +1887,24 @@ if (import.meta.main) {
       : wrangler
     let capture = deploying(argv) ||
       command(argv) == 'versions' && argv.includes('upload')
-    let log = capture ? io.makeTempFileSync({ suffix: '.log' }) : undefined
-    try {
-      // Every other command talks to the person at the terminal as wrangler
-      // itself would: `secret put` reads the secret from stdin, and with none
-      // it uploads an empty one and says "Success".
+    // Every other command talks to the person at the terminal as wrangler
+    // itself would: `secret put` reads the secret from stdin, and with none
+    // it uploads an empty one and says "Success".
+    let go = async (env?: Record<string, string>): Promise<StepResult> => {
       let child = spawnCommand(cmd, {
         args: [...args, ...argv],
         cwd: dir,
         stdin: capture ? 'null' : 'inherit',
-        ...(log
-          ? {
-            env: {
-              WRANGLER_LOG_PATH: log,
-              WRANGLER_WRITE_LOGS: 'true',
-              WRANGLER_LOG_SANITIZE: 'true',
-            },
-            stdout: 'piped' as const,
-            stderr: 'piped' as const,
-          }
+        ...(env
+          ? { env, stdout: 'piped' as const, stderr: 'piped' as const }
           : {}),
       }).spawn()
       children.add(child)
       try {
         let completed = await Promise.allSettled([
           child.status,
-          capture ? forwarded(child.stdout, system.stdout) : '',
-          capture ? forwarded(child.stderr, system.stderr) : '',
+          env ? forwarded(child.stdout, system.stdout) : '',
+          env ? forwarded(child.stderr, system.stderr) : '',
         ])
         for (let result of completed) {
           if (result.status == 'rejected') throw result.reason
@@ -1932,17 +1912,12 @@ if (import.meta.main) {
         let [status, stdout, stderr] = completed.map((result) =>
           (result as PromiseFulfilledResult<unknown>).value
         ) as [system.CommandStatus, string, string]
-        return {
-          code: status.code,
-          output: `${stdout}\n${stderr}`,
-          log: log ? logTail(log) : '',
-        }
+        return { code: status.code, output: `${stdout}\n${stderr}` }
       } finally {
         children.delete(child)
       }
-    } finally {
-      if (log) io.removeSync(log)
     }
+    return capture ? logged(go) : go()
   }
   let run = (argv: string[], unpinned = false): Promise<number> =>
     runStep(argv, (argv) => spawned(argv, unpinned), {

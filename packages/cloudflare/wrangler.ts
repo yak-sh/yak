@@ -18,6 +18,7 @@
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
 import pinned from 'wrangler/package.json' with { type: 'json' }
+import * as io from '@yaks/file/io'
 import { backoff, sleep } from '@yaks/fp'
 
 export let WRANGLER_VERSION = pinned.version
@@ -88,6 +89,28 @@ let transient = ({ output, log = '' }: StepResult) => {
   return status
     ? status.startsWith('5') || (malformed && Number(status) < 400)
     : malformed
+}
+
+/** Run Wrangler with its sanitized debug log written to a file of its own,
+ * and answer that log's last 64 KiB as the result's `log`. Wrangler prints a
+ * JSON API error's code but not its HTTP status, which only that log holds:
+ * without it `failure` and `retried` cannot tell a 500 behind Cloudflare's
+ * 10013 from a refusal. Every run whose failure is reported or retried goes
+ * through here. */
+export let logged = async <T extends StepResult>(
+  run: (env: Record<string, string>) => Promise<T>,
+): Promise<T> => {
+  let path = await io.makeTempFile({ prefix: 'wrangler-', suffix: '.log' })
+  try {
+    let result = await run({
+      WRANGLER_LOG_PATH: path,
+      WRANGLER_WRITE_LOGS: 'true',
+      WRANGLER_LOG_SANITIZE: 'true',
+    })
+    return { ...result, log: io.tailTextSync(path, 65536)?.text ?? '' }
+  } finally {
+    await io.remove(path, { force: true })
+  }
 }
 
 /** What a failed Wrangler run throws. Cloudflare's API failing is one
