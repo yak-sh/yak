@@ -1,6 +1,6 @@
 import { More, native as more } from './More.ts'
 import { native as pairs } from './Pairs.ts'
-import { Attachments, native as attachments } from './Attachments.ts'
+import { Attachments, native as attachments, PageMark } from './Attachments.ts'
 import { native as notice } from './Notice.ts'
 import { native as body } from './Body.ts'
 /**
@@ -28,6 +28,8 @@ import { Menu } from './Menu.ts'
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 // @ts-types="./lucide.d.ts"
 import arrowDown from 'lucide/dist/esm/icons/arrow-down.mjs'
+// @ts-types="./lucide.d.ts"
+import mic from 'lucide/dist/esm/icons/mic.mjs'
 
 // Back to the newest entry, its arrow pointing down to it.
 let Newest: FunctionComponent<{ children?: ReactNode }> = (
@@ -229,14 +231,20 @@ export let specimens = (): Specimen[] => [
         h(
           Transcript.Entry,
           { mod: 'theirs' },
-          h(Transcript.Bubble, {}, 'Why is this list cut off?'),
+          h(
+            Transcript.Bubble,
+            {},
+            h(ChannelBadge, { of: mic, label: 'By voice in chat' }),
+            h(PageMark, { page: 'Recipes', href: '#', src: PAGE }),
+            'Why is this list cut off?',
+          ),
           h(
             Attachments,
             { mod: 'end' },
             h(
               Attachments.Picture,
               { href: '#' },
-              h(Attachments.Image, { alt: 'Page snapshot.jpg', src: PAGE }),
+              h(Attachments.Image, { alt: 'kitchen.jpg', src: PAGE }),
             ),
           ),
         ),

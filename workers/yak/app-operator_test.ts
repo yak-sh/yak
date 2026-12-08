@@ -682,11 +682,13 @@ test('the app’s browser session opens its platform frame and sends into the sa
   assertEquals(talk.status, 200)
   let html = (await talk.json()).html
   assertStringIncludes(html, 'Make it June.')
-  // A small mark of the page it shows, not the picture at its size.
+  // The browser icon alone, in the words' bubble beside how they came, not
+  // the picture at its size among the files, naming the page it shows.
   let mark = parseHTML(`<div>${html}</div>`).document.querySelector(
-    '.Attachments_Picture-page',
+    '.Transcript_Bubble > .Attachments_Picture-page',
   )
-  assertEquals(mark?.textContent, 'Dues')
+  assertEquals(mark?.textContent, '')
+  assertEquals(mark?.getAttribute('data-tip'), 'The page you had open: Dues')
   assertEquals(mark?.getAttribute('href'), `?attachment=${request}&file=0`)
 })
 

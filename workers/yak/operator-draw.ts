@@ -51,7 +51,7 @@ import {
   type Beside,
   called,
   draw,
-  type Filed,
+  Filed,
   files,
   joined,
   type Kind,
@@ -65,6 +65,7 @@ import {
   type Names,
   type Naming,
   opened,
+  paged,
   reply,
   type Said,
   step,
@@ -165,15 +166,16 @@ export let spoken = (b: Bundle, body: string) => {
  * original (operator-page.ts `?attachment=`, answered on either page). `row`
  * is the request or the step's result the files came with. */
 export let attached = (row: string, sent: Filed[], mod?: 'end') =>
-  files(
-    sent.map(({ name, mime, captured }, i) => ({
-      name,
-      mime,
-      ...captured == null ? {} : { captured },
-      href: `?attachment=${row}&file=${i}`,
-    })),
-    mod,
-  )
+  files(linked(row, sent), mod)
+
+// Each file as it opens from its row.
+let linked = (row: string, sent: Filed[]): Filed[] =>
+  sent.map(({ name, mime, captured }, i) => ({
+    name,
+    mime,
+    ...captured == null ? {} : { captured },
+    href: `?attachment=${row}&file=${i}`,
+  }))
 
 // A file a step made or read, opened in place from its message's
 // attachment (`?attachment=`), its words as a page of their own (`&shown`).
@@ -199,21 +201,29 @@ export type Kept = {
 }
 
 /** A person's input: their words, marked with the channel they came by
- * (from `room`, where a chat room's), and the files that came with them. */
+ * (from `room`, where a chat room's) and the page they were sent from (its
+ * picture, `paged`), and the files that came with them. */
 export let input = (b: Bundle, body: string, kept?: Kept, room?: string) => {
   let held = kept?.files ?? []
   let said = spoken(b, body)
+  let shown = kept && !kept.local ? linked(kept.message, held) : held
+  let words = said && (sourceOf(b) != null || said != unsaid(held))
+  let marks = words ? shown.filter(paged) : []
   return h(
     Fragment,
     null,
-    said && (sourceOf(b) != null || said != unsaid(held))
-      ? yours(said, via(b, room))
+    words
+      ? yours(
+        said,
+        h(
+          Fragment,
+          null,
+          via(b, room),
+          ...marks.map((f, i) => h(Filed, { key: i, ...f })),
+        ),
+      )
       : null,
-    kept?.local
-      ? files(held, 'end')
-      : kept
-      ? attached(kept.message, held, 'end')
-      : null,
+    files(shown.filter((f) => !marks.includes(f)), 'end'),
   )
 }
 

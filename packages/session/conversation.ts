@@ -32,7 +32,6 @@ import { Host, type Options } from '@yaks/markdown'
 import {
   Attachments,
   Body,
-  Icon,
   Logo,
   More,
   Notice,
@@ -40,7 +39,7 @@ import {
   StepLabel,
   Transcript,
 } from '@yaks/ui/parts'
-import { icons as attachmentIcons } from '@yaks/ui/Attachments'
+import { PageMark } from '@yaks/ui/Attachments'
 import { Fold } from '@yaks/ux/conversation'
 import {
   type Bundle,
@@ -262,7 +261,7 @@ export let fileSize = (n: number): string =>
 /** A file as a conversation draws it, sent or held in a box to send: a
  * picture as itself, any other file as its kind and name, and the picture a
  * page took of itself as the words were sent (`captured`, the page's name)
- * as a small mark of that page, which opens it. What differs is given: where
+ * as the browser icon alone (@yaks/ui `PageMark`), which opens it. What differs is given: where
  * its original opens (`href`), a picture's source where that is not it
  * (`src`), and for one held, its `size`, a `note` and how to take it back
  * (`remove`, what its button carries). */
@@ -278,6 +277,13 @@ export type Filed = Sent & {
   remove?: Record<string, unknown>
 }
 
+/** Whether a file is the picture a page took of itself (`captured`), which
+ * rides in the words' bubble beside how they came rather than among the
+ * files sent with them. */
+export let paged = (
+  { mime, captured }: Pick<Filed, 'mime' | 'captured'>,
+): boolean => captured != null && PICTURES.includes(mime ?? '')
+
 /** One file, as `Filed` says. */
 export let Filed = (
   { name, mime, captured, href, src, width, height, size, note, remove }: Filed,
@@ -292,19 +298,9 @@ export let Filed = (
     width,
     height,
   })
-  if (captured != null && PICTURES.includes(mime ?? '')) {
-    return h(
-      Attachments.Picture,
-      {
-        href,
-        target: href ? '_blank' : undefined,
-        mod: 'page',
-        title: `The page you had open: ${captured}`,
-      },
-      image,
-      h(Icon, { of: attachmentIcons.page }),
-      h(Attachments.Name, null, captured),
-    )
+  if (paged({ mime, captured })) {
+    let target = href ? '_blank' : undefined
+    return h(PageMark, { page: captured!, href, src, target }) as ReactElement
   }
   return PICTURES.includes(mime ?? '')
     ? h(

@@ -50,9 +50,13 @@
    one line, at its top, the icon centred in it, so it sits on the first
    line's middle however many lines follow, and whether it is a mark or a
    button. */
-/* Beside words drawn as Markdown, the mark floats at their first line. */
-.Transcript_Bubble > .Transcript_Via {
+/* Beside words drawn as Markdown, the marks float at their first line, side
+   by side: how the words came, then the page they were sent from
+   (@yaks/ui Attachments `Picture-page`). */
+.Transcript_Bubble > .Transcript_Via,
+.Transcript_Bubble > .Attachments_Picture-page {
   float: left;
+  margin-right: .4em;
 }
 .Transcript_Via {
   display: inline-flex;

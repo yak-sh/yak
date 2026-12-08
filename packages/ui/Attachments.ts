@@ -7,14 +7,15 @@
  * `Size`, a `Note` where one is needed and a `Remove` that takes it back,
  * the cross a pill takes back by (`Pills.Remove`), over a picture's corner.
  * `Picture-page` is a picture a page took of itself as a message was sent,
- * context beside the words rather than something the person chose: a small
- * mark, the page's icon (`icons.page`) and its `Name`, its `Image` kept
- * unseen for the lightbox to open.
+ * context beside the words rather than something the person chose: drawn
+ * by `PageMark`, only the browser icon (`icons.page`), in the words' bubble
+ * beside the mark of the channel they came by, naming the page on hover and
+ * keyboard focus, its `Image` kept unseen for the lightbox to open.
  *
  * @module
  */
 import type { Sheet } from './sheet.ts'
-import { createElement as h } from 'react'
+import { createElement as h, type FunctionComponent } from 'react'
 import { block, el, type Part } from './el.ts'
 import type { Colors, Native, Specimen } from './theme.ts'
 import { Pills } from './Pills.ts'
@@ -56,9 +57,24 @@ export let Attachments:
       Frame: 'iframe',
     },
   )
-/** The icons its parts wear, for a caller drawing them: `page` beside a
+/** The icons its parts wear, for a caller drawing them: `page` for a
  * page's own picture (`Picture-page`). */
 export let icons = { page: appWindow }
+
+/** The picture a page took of itself as a message was sent: the browser
+ * icon alone, opening the picture (`href`, its `src` where that is not it)
+ * over the page, and naming the `page` it shows. */
+export let PageMark: FunctionComponent<
+  { page: string; href?: string; src?: string; target?: string }
+> = ({ page, href, src, target }) => {
+  let label = `The page you had open: ${page}`
+  return h(
+    Attachments.Picture,
+    { href, target, mod: 'page', 'data-tip': label, 'aria-label': label },
+    h(Attachments.Image, { src: src ?? href, alt: label, loading: 'lazy' }),
+    h(Icon, { of: appWindow }),
+  )
+}
 
 /** What this part presents. */
 export let description = 'Pictures and files, each linking to its original.'
@@ -101,13 +117,7 @@ export let specimens = (): Specimen[] => [
     h(
       Attachments,
       { mod: 'end' },
-      h(
-        Attachments.Picture,
-        { href: '#', mod: 'page', title: 'The page you had open: Recipes' },
-        h(Attachments.Image, { alt: 'Page snapshot.jpg', src: PICTURE }),
-        h(Icon, { of: appWindow }),
-        h(Attachments.Name, {}, 'Recipes'),
-      ),
+      h(PageMark, { page: 'Recipes', href: '#', src: PICTURE }),
     ),
   ],
   [
