@@ -48,8 +48,8 @@ import {
 } from '@yaks/esbuild/link'
 import type { Packed, PackJob } from '@yaks/esbuild/pack'
 import { reached } from './asset-url.ts'
-import { type Assets, IMPORTS, type Packing } from './fingerprint.ts'
-import { packKey, PACKS, Unpacked } from './packs.ts'
+import { type Assets, IMPORTS, type Pack, type Packing } from './fingerprint.ts'
+import { keptPack, packKey, PACKS, Unpacked } from './packs.ts'
 export type { Pack, Packing } from './fingerprint.ts'
 import { script } from './files.ts'
 import { type Files, LOCK, own } from './versions.ts'
@@ -692,11 +692,17 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
   return assets
 }
 
-/** Pack the modules a page loads from `roots` in its release's `assets`
- * (@yaks/esbuild/pack), keep each file the pack makes under its own name,
- * as an app's compiled module is kept, and the record last, under
- * `packKey`. A page reads the record (`keptPack`) and loads its pack once one
- * is kept. Null where the host packs nothing.
+/** A stage of work as a host's clock times it: its name, the work, and
+ * what it was of (a page's roots). */
+export type Staged = <T>(
+  stage: string,
+  work: () => Promise<T>,
+  of?: string,
+) => Promise<T>
+
+/** The pack of the modules a page loads from `roots` in its release's
+ * `assets` (`packsFor`): the one kept under `packKey`, else made now. Null
+ * where the host packs nothing.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -724,26 +730,24 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
  * assertEquals(kept.has(`app-modules/${file}.js`), true)
  * ```
  */
-export let packFor = (
+export let packFor = async (
   modules: { store: Kept; bundle?: Modules['bundle'] },
   roots: string[],
   assets: Assets,
-): Promise<Packing | null> => packingFor(modules, assets)(roots)
+): Promise<Packing | null> => (await packsFor(modules, [roots], assets))[0]
 
-/** A stage of work as a host's clock times it: its name, the work, and
- * what it was of (a page's roots). */
-export type Staged = <T>(
-  stage: string,
-  work: () => Promise<T>,
-  of?: string,
-) => Promise<T>
-
-/** Pack several pages of the same release in one invocation. A cold pack
- * reads the app and package modules together, and other packs of that
- * release in the same invocation reuse those inputs. Do not keep the
- * returned function across requests: it shares reads still in flight.
- * `time` hears the shared read (`pack_read`) and each page's compile
- * (`pack_bundle`) and keeping of its files (`pack_keep`).
+/** The packs of several pages of one release, each page by its `roots`: a
+ * page's kept under `packKey` where one is, and the rest made together in
+ * one compile (@yaks/esbuild/pack), its files each kept under its own name,
+ * as an app's compiled module is kept, and each page's record last, naming
+ * its own entries and the files they reach (`pageOf`). A page reads its
+ * record (`keptPack`) and loads its pack once one is kept. One compile of
+ * every page reads and minifies the modules they share once, where a compile
+ * a page made the container do that work a page at a time, all at once.
+ * Modules that will not pack together are packed a page at a time, so one
+ * page's refusal is its own. Null for each where the host packs nothing.
+ * `time` hears the read of the modules (`pack_read`), the compile
+ * (`pack_bundle`) and the keeping of its files (`pack_keep`).
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -752,100 +756,138 @@ export type Staged = <T>(
  * let store = {
  *   read: async (key: string) => {
  *     reads.push(key)
- *     return new TextEncoder().encode('export {}')
+ *     return key.startsWith('packs/') ? null : new TextEncoder().encode('')
  *   },
  *   put: async () => {},
  * }
- * let pack = packingFor({
+ * let packs = await packsFor({
  *   store,
  *   bundle: async ({ roots }) => {
  *     bundled.push(roots)
- *     return { entries: {}, files: {}, links: {} }
+ *     return {
+ *       entries: { 'main.ts': 'pack-0.js', 'other.ts': 'pack-1.js' },
+ *       files: { 'pack-0.js': 'a', 'pack-1.js': 'b', 'chunk.js': 'c' },
+ *       links: { 'pack-0.js': ['./chunk.js'], 'pack-1.js': [], 'chunk.js': [] },
+ *     }
  *   },
- * }, {
+ * }, [['main.ts'], ['other.ts']], {
  *   'main.ts': { sha: '', original: '', type: '', module: 'm' },
  *   'other.ts': { sha: '', original: '', type: '', module: 'n' },
  *   [IMPORTS]: { sha: '', original: '', type: '', graph: { '/__m/dep.js': [] } },
  * })
- * await Promise.all([pack(['main.ts']), pack(['other.ts'])])
- * assertEquals(bundled.flat().sort(), ['main.ts', 'other.ts'])
- * assertEquals(reads.length, 3)
+ * assertEquals(bundled, [['main.ts', 'other.ts']])
+ * assertEquals(packs.map((p) => p && 'files' in p && Object.keys(p.files)), [
+ *   ['pack-0.js', 'chunk.js'],
+ *   ['pack-1.js'],
+ * ])
  * ```
  */
-export let packingFor = (
+export let packsFor = async (
   modules: { store: Kept; bundle?: Modules['bundle'] },
+  pages: string[][],
   assets: Assets,
   time: Staged = (_, work) => work(),
-): (roots: string[]) => Promise<Packing | null> => {
+): Promise<(Packing | null)[]> => {
+  let { bundle } = modules
+  if (!bundle) return pages.map(() => null)
+  let keys = await Promise.all(pages.map((roots) => packKey(roots, assets)))
+  let kept = await Promise.all(keys.map((key) => keptPack(modules, key)))
+  let cold = pages.filter((_, i) => !kept[i])
+  if (!cold.length) return kept
   let imports = assets[IMPORTS]?.imports ?? {}
-  let reading:
-    | Promise<[Record<string, string>, Record<string, string>]>
-    | undefined
-  let read = () => {
+  let [texts, packages] = await time('pack_read', () => {
     let text = moduleTexts(modules, assets[IMPORTS]?.batches)
-    return time('pack_read', () =>
-      Promise.all([
-        Promise.all(
-          Object.entries(assets).flatMap(([path, { module }]) =>
-            module
-              ? [
-                text(`./${path}`, module).then((code) => [path, code] as const),
-              ]
-              : []
-          ),
-        ).then(Object.fromEntries),
-        Promise.all(
-          Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
-            node.includes(MODULES_AT)
-              ? [text(node, '').then((code) => [node, code] as const)]
-              : []
-          ),
-        ).then(Object.fromEntries),
-      ]) as Promise<[Record<string, string>, Record<string, string>]>)
-  }
-  return async (roots) => {
-    if (!modules.bundle) return null
-    let [key, [texts, packages]] = await Promise.all([
-      packKey(roots, assets),
-      reading ??= read(),
+    let all = (texts: Promise<[string, string]>[]) =>
+      Promise.all(texts).then(Object.fromEntries) as Promise<
+        Record<string, string>
+      >
+    return Promise.all([
+      all(
+        Object.entries(assets).flatMap(([path, { module }]) =>
+          module ? [text(`./${path}`, module).then((code) => [path, code])] : []
+        ),
+      ),
+      all(
+        Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
+          node.includes(MODULES_AT)
+            ? [text(node, '').then((code) => [node, code])]
+            : []
+        ),
+      ),
     ])
-    let record: Packing
-    let page = roots.join(' ')
-    try {
-      let packed = await time('pack_bundle', () =>
-        modules.bundle!({
-          roots,
-          modules: texts,
-          packages,
-          imports,
-        }), page)
-      let files = Object.fromEntries(
-        await time('pack_keep', () =>
-          Promise.all(
-            Object.entries(packed.files).map(async ([file, text]) => {
-              let name = await addressOf(text)
-              await modules.store.put(
-                `${APP_MODULES}${name}.js`,
-                new TextEncoder().encode(text),
-              )
-              return [file, name] as const
-            }),
-          ), page),
-      )
-      record = {
-        entries: packed.entries,
-        files,
-        links: packed.links,
-        ...packed.later ? { later: packed.later } : {},
-      }
-    } catch (e) {
-      if (!(e instanceof Unpacked)) throw e
-      record = { refused: e.message }
-    }
+  })
+  // The files of one compile of `of`, each kept under its own name.
+  let made = async (of: string[][]): Promise<Pack> => {
+    let roots = [...new Set(of.flat())].sort()
+    let packed = await time(
+      'pack_bundle',
+      () => bundle({ roots, modules: texts, packages, imports }),
+      roots.join(' '),
+    )
+    let files = Object.fromEntries(
+      await time('pack_keep', () =>
+        Promise.all(
+          Object.entries(packed.files).map(async ([file, text]) => {
+            let name = await addressOf(text)
+            await modules.store.put(
+              `${APP_MODULES}${name}.js`,
+              new TextEncoder().encode(text),
+            )
+            return [file, name] as const
+          }),
+        )),
+    )
+    return { ...packed, files }
+  }
+  let refused = (e: unknown) => {
+    if (e instanceof Unpacked) return { refused: e.message }
+    throw e
+  }
+  let alone = (roots: string[]) =>
+    made([roots]).then((pack) => pageOf(roots, pack), refused)
+  let packs: Packing[] = cold.length == 1
+    ? [await alone(cold[0])]
+    : await made(cold).then(
+      (pack) => cold.map((roots) => pageOf(roots, pack)),
+      (e) => {
+        refused(e)
+        return Promise.all(cold.map(alone))
+      },
+    )
+  let next = 0
+  return await Promise.all(kept.map(async (had, i) => {
+    if (had) return had
+    let record = packs[next++]
     await modules.store.put(
-      `${PACKS}${key}.json`,
+      `${PACKS}${keys[i]}.json`,
       new TextEncoder().encode(JSON.stringify(record)),
     )
     return record
+  }))
+}
+
+/// pageOf(['a.ts'], { entries: { 'a.ts': 'pack-0.js', 'b.ts': 'pack-1.js' }, files: { 'pack-0.js': 'x', 'pack-1.js': 'y', 'c.js': 'z', 'd.js': 'w' }, links: { 'pack-0.js': ['./c.js', 'preact'], 'pack-1.js': ['./c.js'], 'c.js': [], 'd.js': [] }, later: { 'c.js': ['./d.js'] } }) -> { entries: { 'a.ts': 'pack-0.js' }, files: { 'pack-0.js': 'x', 'c.js': 'z', 'd.js': 'w' }, links: { 'pack-0.js': ['./c.js', 'preact'], 'c.js': [], 'd.js': [] }, later: { 'c.js': ['./d.js'] } }
+/** A page's part of a pack made for several: its own roots' entries, and
+ * the files they reach by import or `import()`. */
+export let pageOf = (roots: string[], pack: Pack): Pack => {
+  let reach = new Set<string>()
+  let next = roots.map((root) => pack.entries[root])
+  while (next.length) {
+    let file = next.pop()!
+    if (reach.has(file) || !Object.hasOwn(pack.files, file)) continue
+    reach.add(file)
+    for (let to of [...pack.links[file] ?? [], ...pack.later?.[file] ?? []]) {
+      if (to.startsWith('./')) next.push(to.slice(2))
+    }
+  }
+  let held = <V>(of: Record<string, V>) =>
+    Object.fromEntries(Object.entries(of).filter(([file]) => reach.has(file)))
+  return {
+    entries: Object.fromEntries(
+      roots.map((root) => [root, pack.entries[root]]),
+    ),
+    files: held(pack.files),
+    links: held(pack.links),
+    ...pack.later ? { later: held(pack.later) } : {},
   }
 }

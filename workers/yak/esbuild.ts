@@ -28,7 +28,7 @@ import type { Answer, Ask, Plan, Strip } from '@yaks/esbuild'
 import type { Objects } from '@yaks/blob'
 import { type Assets, IMPORTS } from '@yaks/platform/fingerprint'
 import { assetsIn } from './release.ts'
-import { keptPack, packKey, pagePacks, Unpacked } from '@yaks/platform/packs'
+import { keptPack, pagePacks, Unpacked } from '@yaks/platform/packs'
 import { pageRoots } from '@yaks/platform/asset-url'
 import { baseOf, hasBase } from '@yaks/platform/woven'
 import { platformPath } from '@yaks/platform/home-router'
@@ -44,7 +44,7 @@ import {
   type Modules,
   packageEntries as packaged,
   type Packing,
-  packingFor,
+  packsFor,
   type Pinned,
   scriptsIn,
   serverModules as uploaded,
@@ -489,31 +489,31 @@ class Unready extends Error {
 /** The pack of a page's modules, made now unless one is kept: what a page
  * another Worker answers asks for (facets/kernel-worker.ts `Site.pack`).
  * Null while the compiler cannot pack yet, and the page asks again. */
-export let packed = (
+export let packed = async (
   env: Env,
   roots: string[],
   assets: Assets,
-): Promise<Packing | null> => packer(env, assets)(roots)
+): Promise<Packing | null> => (await packedPages(env, [roots], assets))[0]
 
-// A page pack is read or compiled by its roots. When preparing several
-// pages, the compiler jobs share one read of the release's modules.
-let packer = (env: Env, assets: Assets, time: Timer = untimed) => {
-  let modules = compiling(env)
-  let pack = packingFor(modules, assets, time)
-  return async (roots: string[]): Promise<Packing | null> =>
-    await keptPack(modules, await packKey(roots, assets)) ??
-      await pack(roots).catch((e) => {
-        if (e instanceof Unready) return null
-        throw e
-      })
-}
+// Pages' packs, each by its roots, made in one compile unless kept
+// (@yaks/platform/hashed `packsFor`).
+let packedPages = (
+  env: Env,
+  pages: string[][],
+  assets: Assets,
+  time: Timer = untimed,
+): Promise<(Packing | null)[]> =>
+  packsFor(compiling(env), pages, assets, time).catch((e) => {
+    if (e instanceof Unready) return pages.map(() => null)
+    throw e
+  })
 
-/** The packs of a built state's pages, made now unless kept: a draft's
- * preview build makes them beside its files, so the state's first page loads
- * its pack, not every module it reaches one request at a time (a fresh
- * browser took 5–8 s over ~100 of them). `paths` are the state's files,
+/** The packs of a built state's pages, made now in one compile unless kept:
+ * a draft's preview build makes them beside its files, so the state's first
+ * page loads its pack, not every module it reaches one request at a time (a
+ * fresh browser took 5–8 s over ~100 of them). `paths` are the state's files,
  * `read` their bytes. A pack that fails leaves its page on its modules.
- * `time` hears each stage of packing (@yaks/platform/hashed `packingFor`). */
+ * `time` hears each stage of packing (@yaks/platform/hashed `packsFor`). */
 export let pagesPacked = async (
   env: Env,
   source: string,
@@ -538,11 +538,8 @@ export let pagesPacked = async (
       },
     ),
   )
-  let pack = packer(env, assets, time)
-  await Promise.all(
-    [...sets.values()].map((roots) =>
-      pack(roots).catch((e) => caught(e, { request: 'esbuild pack', source }))
-    ),
+  await packedPages(env, [...sets.values()], assets, time).catch((e) =>
+    caught(e, { request: 'esbuild pack', source })
   )
 }
 

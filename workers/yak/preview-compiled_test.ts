@@ -150,7 +150,7 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
   await k.stop()
 })
 
-test('a draft preview in a space releasing modules loads its page packed from its first load', async () => {
+test('a draft preview in a space releasing modules loads each page packed from its first load, its pages packed in one compile', async () => {
   let packed: string[][] = []
   let exposed: string[] = []
   let blobs = bucket()
@@ -168,10 +168,11 @@ test('a draft preview in a space releasing modules loads its page packed from it
           Object.hasOwn(decode(bytes) ?? {}, RECORD)
         ) exposed.push(key)
       }
+      let files = pack.roots.map((root, i) => [`pack-${i}.js`, root])
       return Response.json({
-        entries: { [pack.roots[0]]: 'pack-0.js' },
-        files: { 'pack-0.js': Object.values(pack.modules).join('\n') },
-        links: { 'pack-0.js': [] },
+        entries: Object.fromEntries(files.map(([file, root]) => [root, file])),
+        files: Object.fromEntries(files),
+        links: Object.fromEntries(files.map(([file]) => [file, []])),
       }, { headers: { [PACKED_BY]: String(PACKER) } })
     }),
   })
@@ -183,20 +184,31 @@ test('a draft preview in a space releasing modules loads its page packed from it
     slug: at.app,
     title: 'Packed',
   })
-  await agent.tool('app_files', { ...at, files: PAGE })
+  await agent.tool('app_files', {
+    ...at,
+    files: [
+      ...PAGE,
+      {
+        path: 'about.html',
+        content: '<script type="module" src="about.ts"></script>',
+      },
+      { path: 'about.ts', content: 'let a: number = 2' },
+    ],
+  })
   let preview = await agent.answer('app_preview', { ...at, screenshot: false })
-  equal(packed, [['main.ts']])
+  equal(packed, [['about.ts', 'main.ts']])
   equal(exposed, [])
   let link = new URL(String(preview.value?.url))
-  let page = await (await k.at(link.host, link.pathname)).text()
-  let src = /<script type="module" src="([^"]*pack-0\.js\?v=[a-f0-9]{64})"/
-    .exec(page)?.[1]
-  equal(typeof src, 'string', page)
-  let script = await k.at(
-    link.host,
-    new URL(src!, link).pathname + new URL(src!, link).search,
-  )
-  equal(script.status, 200)
+  // Each page loads its own script's file of the pack.
+  let loaded = async (path: string) => {
+    let page = await (await k.at(link.host, link.pathname + path)).text()
+    let src = /<script type="module" src="([^"]*pack-\d\.js\?v=[a-f0-9]{64})"/
+      .exec(page)?.[1]
+    let url = new URL(src ?? '', link)
+    return await (await k.at(link.host, url.pathname + url.search)).text()
+  }
+  equal(await loaded(''), 'main.ts')
+  equal(await loaded('about'), 'about.ts')
   await k.stop()
 })
 
