@@ -552,13 +552,21 @@ export let taskEntry = async (
   return { task, child: wordsOf(child) }
 }
 
+/** The tools a session keeps its own context with as it goes: drop leaves
+ * its own lines out (./drop.ts), summarize puts its own summary in their
+ * place and expand reads them again (./summarize.ts). */
+export let contextTools = (g: Graph): Tool[] => [
+  dropTool(g),
+  summarizeTool(g),
+  expandTool(),
+]
+
 /** The model-facing tools: fork and spawn use the same admission and spawn
- * write as taskEntry; drop leaves the caller's own lines out (./drop.ts),
- * and summarize puts its own summary in their place (./summarize.ts). */
+ * write as taskEntry, then {@link contextTools}. */
 export let sessionTools = (g: Graph, limits: ChildLimits = {}): Tool[] => {
   let fork = delegation(g, limits, limits.forkLatest ? 'latest' : true)
   let spawn = delegation(g, limits, false)
-  return [fork, spawn, dropTool(g), summarizeTool(g), expandTool(), {
+  return [fork, spawn, ...contextTools(g), {
     name: 'notice',
     description:
       'Append your words as passive context to a session without waking it, identified as coming from your session. Sequence is assigned atomically; do not guess entry.seq.',

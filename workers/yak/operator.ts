@@ -46,6 +46,7 @@ import {
   type Answer,
   answerOf,
   type ChildLimits,
+  contextTools,
   forkAnswer,
   forkProgress,
   forkReceipt,
@@ -3288,6 +3289,9 @@ export let operating = (
       }
       return kept(confirmed(deferred(listened([
         ...odd,
+        // What the session keeps in front of it is its own to manage, in
+        // any turn: these change no row but its own lines' marks.
+        ...contextTools(g),
         ...holding(
           [
             ...sessionTools(g, children).filter((t) => t.name == 'fork'),
@@ -3341,6 +3345,7 @@ export let operating = (
       ...seated
         ? sessionTools(g, children).filter((t) => t.name == 'fork')
         : [],
+      ...contextTools(g),
       // A conversation and its forks start helpers, which start no other.
       ...seated && !(row?.spawned && !row.fork && !topicOf(row))
         ? [consulting]

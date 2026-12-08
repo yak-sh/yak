@@ -50,8 +50,8 @@ import {
   writing,
 } from './recall.ts'
 import { gather, keyed, unreturned } from './round.ts'
-import { type Compacts, MANAGES } from './behavior.ts'
-import { sessionTools } from '@yaks/session'
+import type { Compacts } from './behavior.ts'
+import { contextTools } from '@yaks/session'
 import paper from './recall-paper.json' with { type: 'json' }
 
 /** Where LongMemEval-S is published (https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned). */
@@ -160,8 +160,7 @@ let session = async (o: {
     instructions: o.instructions,
     tools: [
       ...o.tools,
-      ...compacts == 'harness' ? [] : sessionTools(o.host.graph)
-        .filter((t) => MANAGES.includes(t.name)),
+      ...compacts == 'harness' ? [] : contextTools(o.host.graph),
     ],
     ...compacts == 'model' ? { compact: false } : {},
   })

@@ -14,9 +14,9 @@ import {
 } from '@yaks/model'
 import {
   CONTENT,
+  contextTools,
   ENTRY,
   said,
-  sessionTools,
   statusOf,
   summarizing,
   textOf,
@@ -29,7 +29,6 @@ import {
   type Compacts,
   EDIT,
   edited,
-  MANAGES,
   reply,
   rewritten,
   type Scoring,
@@ -186,9 +185,7 @@ export let attempt = async (o: Attempt): Promise<Said> => {
     }])
   }
   let compacts = o.compacts ?? 'harness'
-  let own = compacts == 'harness'
-    ? []
-    : sessionTools(host.graph).filter((t) => MANAGES.includes(t.name))
+  let own = compacts == 'harness' ? [] : contextTools(host.graph)
   a = agent({
     h: { g: host.graph, fx: host.fx, vocab: host.vocab, me: host.me },
     model,

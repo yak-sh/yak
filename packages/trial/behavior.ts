@@ -39,9 +39,6 @@ export let filler = (n: number): string => {
  * checkpoint, or both. */
 export type Compacts = 'harness' | 'model' | 'both'
 
-/** The session tools a model keeps its own context with (@yaks/session). */
-export let MANAGES = ['drop', 'summarize', 'expand']
-
 export type Behavior = {
   tools: (Tool & { fixtures: Fixture[] })[]
   /** The conversation before the case's message: each earlier message of the

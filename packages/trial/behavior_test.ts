@@ -1,12 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import type { Model, Usage } from '@yaks/model'
-import {
-  type Behavior,
-  type Compacts,
-  grade,
-  MANAGES,
-  type Trace,
-} from './behavior.ts'
+import { type Behavior, type Compacts, grade, type Trace } from './behavior.ts'
 import { attempt, rewriting } from './behavior-run.ts'
 
 let spec: Behavior = {
@@ -251,7 +245,7 @@ let long = async (compacts: Compacts) => {
   return {
     reads: trace.actions.length,
     checkpoints: trace.checkpoints,
-    manages: MANAGES.filter((n) => offered.has(n)),
+    manages: ['drop', 'summarize', 'expand'].filter((n) => offered.has(n)),
     // Every request it made is counted, its summaries' too.
     counted: (ended.usage as Usage).input_tokens == spent,
   }
