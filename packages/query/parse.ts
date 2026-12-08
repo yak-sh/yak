@@ -1061,12 +1061,14 @@ let parts = (tok: string, prev?: string, next?: string): string[] => {
   if (tok.endsWith(',') && VALUED.test(tok) && !(next && clauseish(next))) {
     throw new SyntaxIssue(LIST)
   }
-  let out: string[] = []
-  for (let p of splitOutside(tok.replace(/^,+|,+$/g, ''), ',', true)) {
-    if (out.length && VALUED.test(out[out.length - 1])) {
-      out[out.length - 1] += ',' + p
-    } else out.push(p)
-  }
+  // The first clause that takes an operator holds the rest as its value,
+  // joined once: a list of n values is read in one pass, never re-tested as
+  // it grows.
+  let pieces = splitOutside(tok.replace(/^,+|,+$/g, ''), ',', true)
+  let valued = pieces.findIndex((p) => VALUED.test(p))
+  let out = valued < 0
+    ? pieces
+    : [...pieces.slice(0, valued), pieces.slice(valued).join(',')]
   return out.filter(Boolean)
 }
 

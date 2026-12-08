@@ -4,7 +4,7 @@
 // one, the design leaked coupling.
 
 import { test } from '@yaks/testing'
-import { assertEquals, assertThrows } from '@std/assert'
+import { assert, assertEquals, assertThrows } from '@std/assert'
 import {
   absent,
   after,
@@ -768,3 +768,14 @@ refused([
   ['?@yaks/model:cost[x]', 'not a clause'],
   ['.meeting?@yaks/model:doc', 'is written .meeting&?@yaks/model:doc'],
 ])
+
+// An inbox asks after every thread it holds in one line, thousands of ids
+// long. A list costs a pass over it, not a pass per member: twenty thousand
+// read in a quadratic took seconds.
+test('a long any-of list reads in one pass', () => {
+  let ids = Array.from({ length: 20000 }, (_, i) => `e${i}`)
+  let t = performance.now()
+  assertEquals(parse(`.entity.eid=${ids}`), and(eq('entity.eid', list(...ids))))
+  let ms = performance.now() - t
+  assert(ms < 1000, `read 20000 ids in ${Math.round(ms)}ms`)
+})
