@@ -52,7 +52,8 @@ import { APP_ROLES } from '@yaks/platform/app-authority'
 // namespace; we do not set it, because a test must not need the account.
 import type { Caller } from '@yaks/egress'
 import { sleep, system } from '@yaks/fp'
-import { before, resending } from '@yaks/workerd/fetch'
+import { before, readable, resending } from '@yaks/workerd/fetch'
+import { opaque } from '@yaks/durable-object/resets'
 import {
   AppWorkerTimeout,
   type DispatchTiming,
@@ -562,7 +563,9 @@ export let nowhere = (e: unknown) => missing(e) || unreachable(e)
 // store, its serving version, and the members told. Both ways the app's code
 // can fall over come through here, because they are one event: a worker that
 // answers 500 and a worker that throws are the same app not working. A break
-// in a command's run names the command.
+// in a command's run names the command. The runtime failing the dispatch in
+// its own words (`opaque`) is no break of the app's: it is the platform's,
+// filed there alone.
 export let workerBreak = async (
   env: Env,
   space: Space,
@@ -573,6 +576,14 @@ export let workerBreak = async (
 ) => {
   if (refused(error) || refusal(error.message)) return
   let request = `worker ${req.method} ${new URL(req.url).pathname}`
+  if (opaque(error as unknown)) {
+    return caught(error, {
+      request,
+      space: space.slug,
+      app: app.slug,
+      command: details.command,
+    })
+  }
   let version = app.version
   let dispatch = error instanceof AppWorkerTimeout ? error.dispatch : undefined
   await noted({
@@ -760,16 +771,27 @@ let called = <T>(
     try {
       let name = scriptName(scriptOf(space, app))
       stage = 'dispatch'
+      let send = async (out: Request) => {
+        out.signal.throwIfAborted()
+        let attempt: DispatchTiming['attempts'][number] = { sent: age() }
+        attempts.push(attempt)
+        out.headers.set(DISPATCH_TRACE, `${id}:${attempts.length}`)
+        let response = await script(dispatch, name, app, who, opts.cpuMs)
+          .fetch(out, { signal: out.signal })
+        attempt.headers = age()
+        return response
+      }
+      // The runtime can fail a dispatch inside itself, naming only a
+      // reference (`opaque`): an app icon failed so after five seconds, and
+      // the same read answered in 100 ms when the browser asked again (bug
+      // 4d11ab2c). A read is sent once more on a fresh stub within the
+      // caller's deadline; a write keeps its one send.
       let worker = {
-        fetch: async (out: Request) => {
-          let attempt: DispatchTiming['attempts'][number] = { sent: age() }
-          attempts.push(attempt)
-          out.headers.set(DISPATCH_TRACE, `${id}:${attempts.length}`)
-          let response = await script(dispatch, name, app, who, opts.cpuMs)
-            .fetch(out, { signal: out.signal })
-          attempt.headers = age()
-          return response
-        },
+        fetch: (out: Request) =>
+          send(out).catch((e) => {
+            if (!opaque(e) || !readable(out)) throw e
+            return send(out)
+          }),
       }
       // A shared cache fill can lose a dispatch while the gateway serves the
       // same page. Resend the read once within the page's original deadline.

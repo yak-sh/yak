@@ -8,7 +8,9 @@ export type Bound = {
   fetch(req: Request, init?: Pick<RequestInit, 'signal'>): Promise<Response>
 }
 
-let readable = (req: Request) =>
+/** A read, which may be sent again: replaying a write or an upgrade can
+ * repeat its act. */
+export let readable = (req: Request): boolean =>
   (req.method == 'GET' || req.method == 'HEAD') && !req.headers.has('upgrade')
 
 /** How many ms the caller of a hop still waits for its answer. */

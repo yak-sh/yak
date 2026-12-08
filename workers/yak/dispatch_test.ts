@@ -1155,6 +1155,62 @@ test('a no the worker threw is not the app breaking', async () => {
   assertEquals(wrote.length, 0, 'a relayed no filed something')
 })
 
+// The runtime failing a dispatch inside itself names only a reference: no
+// code of the app's ran into it. A read is sent once more and its answer
+// stands; one that fails again is the platform's to fix, never the app's.
+let internal = () => new Error('internal error; reference = jotmorsa6pc6fm1')
+let flaky = (fails: number) => {
+  let sent: string[] = []
+  let get = () => ({
+    fetch: (r: Request) => {
+      sent.push(r.method)
+      return sent.length <= fails
+        ? Promise.reject(internal())
+        : Promise.resolve(new Response('icon'))
+    },
+  })
+  return { sent, env: envOf(get) }
+}
+
+test('a read the runtime failed is sent again, and its answer stands', async () => {
+  wrote = []
+  let { sent, env } = flaky(1)
+  let out = await ran(env, space, app, visit('/icon.png'), who)
+  assertEquals([out!.status, await out!.text()], [200, 'icon'])
+  assertEquals([sent, wrote], [['GET', 'GET'], []])
+})
+
+test("a runtime failure is the platform's, never the app's break", async () => {
+  wrote = []
+  let { sent, env } = flaky(2)
+  let out = await within(
+    env,
+    {},
+    () => ran(env, space, app, visit('/icon.png'), who),
+    clock(),
+  )
+  assertEquals([out!.status, sent.length], [500, 2])
+  assertEquals([kept().length, shared().length], [0, 1])
+  let tags = (shared()[0].error as { tags: Record<string, unknown> }).tags
+  assertEquals([tags.space, tags.app, tags.source], [
+    'jeff',
+    'recipes',
+    undefined,
+  ])
+})
+
+test('a write the runtime failed keeps its one send', async () => {
+  wrote = []
+  let { sent, env } = flaky(1)
+  let post = new Request('https://jeff.yaks.app/recipes/save', {
+    method: 'POST',
+    body: '{}',
+  })
+  let out = await ran(env, space, app, post, who)
+  assertEquals([out!.status, sent], [500, ['POST']])
+  assertEquals(kept().length, 0)
+})
+
 // The shim is the only thing standing between the app's code and the grant,
 // so it is run, not read: written out beside a worker.js that reports what
 // it was given, and imported as the module the namespace would run.
