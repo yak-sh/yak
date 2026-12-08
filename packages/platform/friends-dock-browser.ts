@@ -188,6 +188,9 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
     morph(root, next)
     root.setAttribute('aria-label', drawn.label)
     root.setAttribute('data-dock-on', drawn.on)
+    // The list is as tall as its friends; a conversation stands as tall as
+    // the pane may, its box at the foot as messages come.
+    root.classList.toggle('Sidecar_Pane-tall', !!drawn.on)
     let toasts = car.querySelector<HTMLElement>(`[${TOASTS}]`)
     if (toasts) {
       let fresh = toasts.cloneNode(false) as HTMLElement

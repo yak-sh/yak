@@ -538,7 +538,6 @@ export let dock = (view: DockView) =>
     Sidecar.Pane,
     {
       id: DOCK,
-      mod: 'tall',
       role: 'tabpanel',
       hidden: true,
       'aria-label': 'Friends',
