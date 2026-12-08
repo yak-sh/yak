@@ -133,10 +133,13 @@ including application callback failures, propagate unchanged.
 The adapter awaits `request.onSubmit` immediately before the paid POST and
 `request.onAck` with `openai{response_id}` at the first provider
 acknowledgement. Supplying `onSubmit` prevents automatic paid retries, including
-a 401 credential refresh. Credential loading may retry before submission. The
-low-level transport offers the same boundary through `run(request, { submit })`,
-passing the wire request body to the callback. Its `event` callback is awaited
-before the next frame; a callback failure propagates without a provider retry.
+a 401 credential refresh. If the endpoint explicitly rejects the effort setting
+with HTTP 400, the adapter corrects the request once without it or the default
+summary, under the same submission checkpoint. It does not retry an uncertain
+submission. Credential loading may retry before submission. The low-level
+transport offers the same boundary through `run(request, { submit })`, passing
+the wire request body to the callback. Its `event` callback is awaited before
+the next frame; a callback failure propagates without a provider retry.
 
 Supply `receipts` to save private
 [media receipts](../model/README.md#generated-media-recovery) before image

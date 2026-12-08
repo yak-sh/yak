@@ -117,6 +117,9 @@ export type RunOptions = {
   /** Await durable submission immediately before POST. Its presence forbids
    * replay, including authentication refresh, after an uncertain outcome. */
   submit?: (request: ResponseRequest) => unknown
+  /** Correct an HTTP 400 that explicitly rejects reasoning.effort. Receives
+   * the corrected wire request; does not claim a second paid submission. */
+  omitRejectedReasoning?: (request: ResponseRequest) => void
   /** Do not replay once callers expose partial output. Checked after failure. */
   noRetry?: boolean | (() => boolean)
   /** Stable conversation affinity. Local Codex probes observed reuse with
@@ -390,7 +393,28 @@ let explain = (body: string, secrets: string[]) => {
     : detail?.trim()
     ? detail.trim()
     : undefined
-  return { code, reason }
+  return { code, reason, param: error.param }
+}
+
+let rejectedEffort = (param: unknown, reason: string | undefined) =>
+  param === 'reasoning.effort' || param == null &&
+    reason ===
+      "Unsupported parameter: 'reasoning.effort' is not supported with this model."
+
+let withoutEffort = (
+  request: Record<string, unknown>,
+): Record<string, unknown> | undefined => {
+  let { reasoning } = request
+  if (!record(reasoning) || !('effort' in reasoning)) return
+  let rest = { ...reasoning }
+  delete rest.effort
+  // The adapter asks for this summary by default. A model that rejects the
+  // effort field may not support the entire reasoning block.
+  if (rest.summary === 'auto') delete rest.summary
+  let revised = { ...request }
+  if (Object.keys(rest).length) revised.reasoning = rest
+  else delete revised.reasoning
+  return revised
 }
 
 let eventCode = (frame: ResponseEvent | undefined) => {
@@ -680,6 +704,7 @@ export let transport = (options: ResponseOptions): {
     )
     remember(auth)
     let refreshed = false
+    let corrected = false
     let failures = 0
     let waited = 0
     let requestId = id()
@@ -714,7 +739,7 @@ export let transport = (options: ResponseOptions): {
       run.signal?.throwIfAborted()
       let { endpoint, payload, headers } = prepared
 
-      await run.submit?.(JSON.parse(payload))
+      if (!corrected) await run.submit?.(JSON.parse(payload))
       run.signal?.throwIfAborted()
 
       // One deadline spans this whole exchange — the connect, the wait on the
@@ -777,7 +802,24 @@ export let transport = (options: ResponseOptions): {
           // diagnostic body drops. A broken 401 body is not a retryable 200.
           let body = await response.text().catch(() => '')
           let status = response.status
-          let { code, reason } = explain(body, secrets)
+          let { code, reason, param } = explain(body, secrets)
+          if (
+            status == 400 && code == 'unsupported_parameter' && !corrected &&
+            run.omitRejectedReasoning && rejectedEffort(param, reason) &&
+            !dog.signal?.aborted &&
+            !(typeof run.noRetry == 'function' ? run.noRetry() : run.noRetry)
+          ) {
+            let revised = withoutEffort(shaped)
+            if (revised) {
+              // The provider rejected the request before starting generation.
+              // Correct the payload once under the same submission claim.
+              shaped = revised
+              prepared = prepare()
+              run.omitRejectedReasoning(JSON.parse(prepared.payload))
+              corrected = true
+              continue
+            }
+          }
           let kept = limits(response.headers)
           let wait = waitOf(kept, reason ?? '', clock.now())
           let rate = limited(status, code) ? wait : undefined

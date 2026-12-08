@@ -476,6 +476,7 @@ let ask =
               await submitted(req)
             }
             : undefined,
+          omitRejectedReasoning: (request) => wire = request,
           signal,
           noRetry: () => checkpointed || !!req.onText && textIndexes.size > 0,
           conversation: req.conversation,

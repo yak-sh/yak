@@ -1,6 +1,12 @@
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
-import type { Mark, MediaReceipt, MediaReceipts, Request } from '@yaks/model'
+import {
+  type Mark,
+  type MediaReceipt,
+  type MediaReceipts,
+  ModelError,
+  type Request,
+} from '@yaks/model'
 import { responses } from './responses.ts'
 import { ResponseError, transport } from './transport.ts'
 
@@ -193,6 +199,119 @@ test('durable submission suppresses paid retries including credential refresh', 
     }
     await assertRejects(() => client.run({ model: 'm', input: [] }, run))
     assertEquals([posts, refreshed, submitted], [1, 0, 1])
+  }
+})
+
+let effortRefusal = {
+  code: 'unsupported_parameter',
+  message:
+    "Unsupported parameter: 'reasoning.effort' is not supported with this model.",
+}
+
+// A production Operator sends a submission hook, so a plain retry with a
+// changed Request would try to claim the same paid call twice.
+test('Responses corrects an explicit reasoning refusal under one submission checkpoint', async () => {
+  for (
+    let error of [effortRefusal, {
+      code: effortRefusal.code,
+      param: 'reasoning.effort',
+    }]
+  ) {
+    let trace: string[] = [],
+      sent: unknown[] = [],
+      receipt: MediaReceipt | undefined
+    let model = responses({
+      credential,
+      background: true,
+      fetch: (_url, init) => {
+        trace.push('post')
+        sent.push(JSON.parse(String(init?.body)))
+        return Promise.resolve(
+          sent.length == 1 ? Response.json({ error }, { status: 400 }) : sse({
+            type: 'response.completed',
+            response: {
+              id: 'response-1',
+              model: 'served',
+              status: 'completed',
+              output: [{ type: 'message', content: [{ text: 'Finished.' }] }],
+            },
+          }),
+        )
+      },
+    })
+    let reply = await model({
+      model: 'requested',
+      effort: 'low',
+      anchor: 'previous',
+      items: [{ kind: 'user', text: 'Finish.' }],
+      tools: [{ name: 'echo', description: 'echo', parameters: {} }],
+      onSubmit: () => {
+        trace.push('submit')
+        return Promise.resolve()
+      },
+      onAck: () => {
+        trace.push('ack')
+        return Promise.resolve()
+      },
+      onReceipt: (value) => {
+        receipt = value
+        return Promise.resolve()
+      },
+    })
+    let { reasoning, ...corrected } = sent[0] as Record<string, unknown>
+    assertEquals(reasoning, { effort: 'low', summary: 'auto' })
+    assertEquals(sent[1], corrected)
+    assertEquals(receipt?.input, corrected)
+    assertEquals(trace, ['submit', 'post', 'post', 'ack'])
+    assertEquals(reply.items, [{ kind: 'assistant', text: 'Finished.' }])
+  }
+})
+
+test('Responses checkpoint prevents replay after correcting only an explicit effort refusal', async () => {
+  for (
+    let [status, error, next] of [
+      [400, { ...effortRefusal, param: 'tools' }],
+      [400, { ...effortRefusal, param: ['reasoning.effort'] }],
+      [400, { ...effortRefusal, code: 'unsupported_value' }],
+      [400, { ...effortRefusal, message: 'An option is unsupported.' }],
+      [403, effortRefusal],
+      [400, effortRefusal, 400],
+      [400, effortRefusal, 401],
+      [400, effortRefusal, 503],
+    ] as const
+  ) {
+    let posts = 0, submissions = 0, refreshes = 0
+    let model = responses({
+      credential,
+      refresh: () => {
+        refreshes++
+        return credential()
+      },
+      fetch: () => {
+        posts++
+        return Promise.resolve(
+          Response.json({ error }, {
+            status: posts == 1 ? status : next ?? 503,
+          }),
+        )
+      },
+    })
+    await assertRejects(
+      () =>
+        model({
+          model: 'requested',
+          effort: 'low',
+          items: [],
+          tools: [],
+          onSubmit: () => {
+            submissions++
+            return Promise.resolve()
+          },
+        }),
+      ModelError,
+      `HTTP ${next ?? status}`,
+    )
+    assertEquals([posts, submissions, refreshes], [next ? 2 : 1, 1, 0])
   }
 })
 
