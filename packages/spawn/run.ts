@@ -106,7 +106,7 @@ import {
 import { owed } from '@yaks/persona'
 import { promptEntry, snapshot } from '@yaks/context'
 import { type Adapter, adapters as known } from './adapters.ts'
-import { type Account, offered } from './accounts.ts'
+import { type Account, assigning, offered } from './accounts.ts'
 import { continuing } from './brief.ts'
 import { complete } from './completion.ts'
 import { type Asked, asked, carry, going, proc } from './asked.ts'
@@ -284,8 +284,8 @@ export let watcherOf = async (
 
 /**
  * The account a first run signs in with: the one its request names, else the
- * offered account (`account{offered}`) of its CLI's provider further under
- * its weekly pace (@yaks/model `freest`), and none where its CLI keeps no
+ * offered account (`account{offered}`) of its CLI's provider with the most
+ * room (@yaks/model `freest`), and none where its CLI keeps no
  * account or its provider offers none.
  *
  * ```ts
@@ -579,47 +579,12 @@ export let start = async (
   if (!adapter) return null
   if (row[PROCESS] && !await requested(g, session)) return null
   if (admit && !await admit()) return null
-  // A run signs in with the account its request records, else is given an
-  // offered one. A CLI that runs only on offered accounts (`offeredOnly`)
-  // never signs in with the box's default login, the owner's own.
-  let recorded = job.account
-  let account = await accountFor(g, adapter, job, o.clock?.now())
-  if (account) job = { ...job, account }
-  if (adapter.offeredOnly && !job.account) {
-    throw new Error(
-      `no ${adapter.account} account is offered to runs, so ${session} ` +
-        'starts nothing',
-    )
-  }
-  let selection = {
-    entity: { eid: String(job.ask.through) },
-    using: {
-      ...job.ask.to ? { model: String(job.ask.to) } : {},
-      ...job.account ? { account: job.account.eid } : {},
-    },
-  }
+  let request = job
+  let thread = comp(row, SESSION)?.id
   if (row?.[PROCESS]) {
     // A session that ran before carries on its provider's thread, given what
     // it was told since. One whose start was cut off before its provider
     // began a thread begins now, given everything it was told.
-    let thread = comp(row, SESSION)?.id
-    // A thread begun before its request recorded an account sits in the
-    // box's default login; one just given an account carries on there, so
-    // the thread moves with it, or its provider finds no conversation.
-    if (thread != null && !recorded && job.account) {
-      let { account: _, ...bare } = job
-      let from = signedIn(
-        adapter.account!,
-        { get: (name) => runEnv(adapter, bare, o)[name] },
-      )
-      if (from && from != job.account.home) {
-        await moveThread(
-          { runner: adapter.account!, dir: from },
-          job.account.home,
-          String(thread),
-        )
-      }
-    }
     let said = thread == null
       ? await everything(g, session)
       : await unanswered(g, session)
@@ -638,13 +603,47 @@ export let start = async (
     : o.worktrees
     ? checkoutOf(session, o.worktrees)
     : o.cwd
-  if (!await take(g, session, row, home ?? system.cwd())) return null
+  // Resolve unstamped requests and reserve their account in the same write
+  // that takes the run. The next pick sees this one before checkout or launch.
+  let account = await assigning(g, async () => {
+    let chosen = await accountFor(g, adapter, request, o.clock?.now())
+    if (adapter.offeredOnly && !chosen) {
+      throw new Error(
+        `no ${adapter.account} account is offered to runs, so ${session} ` +
+          'starts nothing',
+      )
+    }
+    // A thread begun before its request recorded an account lives in the
+    // box's default login. Move it before recording the selected login.
+    if (row[PROCESS] && thread != null && !request.account && chosen) {
+      let from = signedIn(
+        adapter.account!,
+        { get: (name) => runEnv(adapter, request, o)[name] },
+      )
+      if (from && from != chosen.home) {
+        await moveThread(
+          { runner: adapter.account!, dir: from },
+          chosen.home,
+          String(thread),
+        )
+      }
+    }
+    let selection = {
+      entity: { eid: String(request.ask.through) },
+      using: {
+        ...request.ask.to ? { model: String(request.ask.to) } : {},
+        ...chosen ? { account: chosen.eid } : {},
+      },
+    }
+    return await take(g, session, row, home ?? system.cwd(), selection)
+      ? chosen
+      : false
+  })
+  if (account === false) return null
+  if (account) job = { ...job, account }
   let run: Run
   let t: Tail
   try {
-    // Keep the resolved choice on the request before launch, including requests
-    // written directly by helpers. A later provider default cannot change it.
-    await g.apply([selection])
     let cwd = job.bare
       ? await emptied(session, o)
       : o.worktrees
@@ -717,6 +716,7 @@ let take = async (
   session: string,
   row: Bundle | undefined,
   cwd: string,
+  selection: Bundle,
 ): Promise<boolean> => {
   if (going(row)) return false
   if (unlaunched(row) && await watcherOf(g, row) != 'over') return false
@@ -739,7 +739,7 @@ let take = async (
           watcher: token(p.watcher),
         },
       },
-    }])
+    }, selection])
     return true
   } catch (e) {
     if (e instanceof Stale) return false

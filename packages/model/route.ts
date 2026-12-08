@@ -207,7 +207,7 @@ export let onward = (
 
 /** An account an offering may run on (`account`), and what it is called,
  * for the reason. */
-export type Account = { account: Eid; name: string }
+export type Account = { account: Eid; name: string; running?: number }
 
 /** The account chosen and, in one line, why; `full` where its plan has no
  * room, as every account's had none. */
@@ -268,16 +268,20 @@ const CAP = 0.5
 // at its limit; short of it, the week is its pace's to weigh.
 const FULL = 90
 
+// Allow for work already assigned since the meter last reported. Short-window
+// headroom weighs twice as much as the same difference in weekly pace.
+const RUN = 20
+
 /**
- * The account further under its weekly pace ({@link pace}): the most points
- * between the share of its week gone and the share used, less what a reset of
- * its limit on one model gives back, half that limit's reading. A week that
- * has reset since its reading is unused, and an account nothing has read yet
- * goes first, so its first run reads it. An account whose five hours are
+ * Rank account headroom by weekly pace ({@link pace}), five-hour usage, and
+ * work already assigned. Subtract five-hour usage and 20 points per assigned
+ * run from half the points under weekly pace. A reset or unread five-hour
+ * window counts as unused. A fresh or unread week starts with full headroom.
+ * An account whose five hours are
  * spent or nearly so, or whose week is used up, goes after every account
  * with room, however close its week is to resetting, and the answer says
  * `full` where none has any. An account a person's session runs on (`kept`)
- * goes after every other account under its pace, so spawns leave it to the
+ * goes after the other accounts while any is under pace, so spawns leave it to the
  * person: it is taken only where every other is over pace or spent. Nothing
  * where there are no accounts.
  *
@@ -317,6 +321,8 @@ const FULL = 90
  * equal(freest({ accounts, readings: [week('a', 100), { ...week('a', 100), model: 'fable' }, week('b', 70)], now })?.account, 'b')
  * equal(freest({ accounts, readings: [hours('a', 100, '2026-11-13T23:00:00Z')], now })?.account, 'a')
  * equal(freest({ accounts: accounts.slice(0, 1), readings: [hours('a', 100)], now })?.full, true)
+ * equal(freest({ accounts, readings: [week('a', 20), hours('a', 40), week('b', 50)], now })?.account, 'b')
+ * equal(freest({ accounts: [{ ...accounts[0], running: 1 }, accounts[1]], readings: [week('a', 20), week('b', 50)], now })?.account, 'b')
  * equal(freest({ accounts: [], readings: [], now }), undefined)
  * // An account a person's session runs on is left to it while another is
  * // under its pace, and taken once every other is over.
@@ -348,31 +354,39 @@ export let freest = (
     ).sort((x, y) => (y.at ?? '').localeCompare(x.at ?? ''))[0]
   // The reading of a window it has spent: its five hours nearly used, or its
   // week used up, however far under pace a Fable reset would put it.
-  let spent = (a: Account) =>
-    [newest(a, WEEK), newest(a, HOURS)].find((r) =>
+  let spent = (week?: Reading, hours?: Reading) =>
+    [week, hours].find((r) =>
       r && current(r) && r.used >= (r.window == WEEK ? 100 : FULL)
     )
   // Points under pace, and what the reason says where it is not a number.
-  let weigh = (a: Account): { under: number; fresh?: string } => {
-    let r = newest(a, WEEK)
-    if (!r) return { under: Infinity, fresh: 'has no reading of its week' }
-    if (!current(r)) return { under: Infinity, fresh: 'has a fresh week' }
+  let weigh = (a: Account, r?: Reading): { under: number; fresh?: string } => {
+    if (!r) return { under: 100, fresh: 'has no reading of its week' }
+    if (!current(r)) return { under: 100, fresh: 'has a fresh week' }
     let cap = newest(a, WEEK, true)
     let running = cap && current(cap)
     return {
       under: Math.round(pace(r, now, running ? cap.used * CAP : 0).under),
     }
   }
-  let weighed = asked.accounts.map((a) => ({
-    ...a,
-    ...weigh(a),
-    spent: spent(a),
-    kept: kept.has(a.account),
-  }))
-  // Spent goes last; before it, a kept account weighs with those over pace.
-  let tier = (w: typeof weighed[0]) =>
-    w.spent ? 2 : w.kept || w.under < 0 ? 1 : 0
-  weighed.sort((x, y) => tier(x) - tier(y) || y.under - x.under)
+  let weighed = asked.accounts.map((a) => {
+    let week = newest(a, WEEK)
+    let hours = newest(a, HOURS)
+    let used = hours && current(hours) ? hours.used : 0
+    let running = a.running ?? 0
+    let pace = weigh(a, week)
+    return {
+      ...a,
+      ...pace,
+      used,
+      running,
+      score: pace.under / 2 - used - running * RUN,
+      spent: spent(week, hours),
+      kept: kept.has(a.account),
+    }
+  })
+  let spare = weighed.some((w) => !w.kept && !w.spent && w.under >= 0)
+  let tier = (w: typeof weighed[0]) => w.spent ? 2 : w.kept && spare ? 1 : 0
+  weighed.sort((x, y) => tier(x) - tier(y) || y.score - x.score)
   if (!weighed.length) return
   let said = (w: typeof weighed[0]) =>
     `${w.name} ${
@@ -381,6 +395,8 @@ export let freest = (
         : w.fresh ??
           `is ${Math.abs(w.under)} points ${w.under < 0 ? 'over' : 'under'} ` +
             'its weekly pace'
+    }${!w.spent && w.used ? `, ${w.used}% of its five hours used` : ''}${
+      w.running ? `, ${w.running} assigned` : ''
     }${w.kept ? ', kept for an operator' : ''}`
   return {
     account: weighed[0].account,

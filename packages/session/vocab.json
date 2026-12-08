@@ -941,7 +941,7 @@
           "type": "string",
           "ref": "account",
           "death": "keep",
-          "description": "on a request a spawn runs, the account its provider's CLI signs in with (@yaks/model `account`): the one named, else the offered one further under its weekly pace, kept so every later run of the session uses it too"
+          "description": "on a request a spawn runs, the account its provider's CLI signs in with (@yaks/model `account`): the one named, else an offered account ranked by weekly pace, five-hour use and assigned runs. The session keeps it for later runs"
         },
         "why": {
           "$id": "urn:uuid:7cbb8fe7-f931-4ec9-8233-6b87a7889862",

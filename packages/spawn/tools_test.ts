@@ -1,4 +1,4 @@
-import { whole } from '@yaks/query'
+import { line, whole } from '@yaks/query'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -21,7 +21,7 @@ import { docDoc } from '@yaks/doc'
 import { taskDoc } from '@yaks/task'
 import { notifyDoc } from '@yaks/notify'
 import { provenanceDoc } from '@yaks/provenance'
-import { modelDoc } from '@yaks/model'
+import { accountEid, modelDoc } from '@yaks/model'
 import { personaDoc } from '@yaks/persona'
 import {
   actorOf,
@@ -125,6 +125,56 @@ let through = async (
 
 let body = (bundles: Bundle[]) =>
   String(comp(bundles[0], 'content')?.body ?? '')
+
+test('a burst of spawns shares five-hour headroom across Claude and Codex', async () => {
+  let { g } = host()
+  let claude = identityEid('provider', ['claude'])
+  let codex = identityEid('provider', ['codex'])
+  let bob = accountEid('/u/.claude-bob')
+  let jeff = accountEid('/u/.claude-jeff')
+  let openai = accountEid('/u/.codex')
+  let tasks = ['one', 'two', 'three', 'four'].map(() => mint())
+  await g.apply([
+    ...[claude, codex].map((eid, i) => ({
+      entity: { eid },
+      provider: { name: i ? 'codex' : 'claude', transport: 'process' },
+    })),
+    ...[
+      [bob, claude, '/u/.claude-bob', 35],
+      [jeff, claude, '/u/.claude-jeff', 0],
+      [openai, codex, '/u/.codex', 5],
+    ].flatMap(([eid, provider, home, used]) => [
+      {
+        entity: { eid: String(eid) },
+        account: { provider, home, offered: true },
+      },
+      {
+        entity: { eid: mint() },
+        rate_limit: { account: eid, provider, used, window: 300 },
+      },
+    ]),
+    ...tasks.map((eid) => ({ entity: { eid }, task: {} })),
+  ])
+  let spawn = async (task: string, provider?: string) => {
+    await through(g, 'session_spawn', { task, ...provider ? { provider } : {} })
+    let [row] = await g.get([task], ['claim'])
+    let session = comp(row, 'claim')!.session
+    let [request] = await g.read(
+      line`.entry.session=${String(session)} .using *`,
+    )
+    return {
+      session: String(session),
+      account: comp(request, 'using')?.account,
+    }
+  }
+  let first = await spawn(tasks[0], claude)
+  assertEquals(first.account, jeff)
+  await g.apply([{ entity: { eid: first.session }, process: { pid: 1 } }])
+  let burst = await Promise.all(tasks.slice(1, 3).map((task) => spawn(task)))
+  assertEquals(burst.map((res) => res.account).sort(), [jeff, openai].sort())
+  await g.apply([{ entity: { eid: first.session }, exit: { code: 0 } }])
+  assertEquals((await spawn(tasks[3], claude)).account, jeff)
+})
 
 test('a duration is what a person says', () => {
   assertEquals(every('45m', 0), 45 * 60_000)

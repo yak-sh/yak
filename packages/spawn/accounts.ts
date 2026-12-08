@@ -7,6 +7,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { absolute } from '@yaks/file/local'
 import { ACCOUNTS } from '@yaks/model'
 import { freest, type Reading } from '@yaks/model/route'
+import { line } from '@yaks/query'
 
 /** An account a run signs in with: its row, and its directory. */
 export type Account = { eid: string; home: string }
@@ -18,21 +19,25 @@ let comp = (b: Bundle | undefined, name: string): Comp | undefined =>
 export let accountOf = async (g: Graph, eid: string): Promise<Account> => {
   let a = comp((await g.get([eid], ['account']))[0], 'account')
   if (!a?.home) throw new Error(`${eid} names no account`)
-  if (!open(a, systemClock.now())) {
+  if (!open(a, systemClock.now(), a.home)) {
     throw new Error(`${a.home} is not offered to runs`)
   }
   return { eid, home: String(a.home) }
 }
 
-// An account a run may be given: offered, and its plan not yet ended.
-let open = (a: Comp, now: number) =>
-  a.offered === true && !(Date.parse(String(a.expires)) <= now)
+// Codex already uses the box's login by default. Include that account when
+// it has a row, unless it was explicitly withdrawn.
+let codex = identityEid('provider', ['codex'])
+let open = (a: Comp, now: number, defaultCodex?: unknown) =>
+  (a.offered === true ||
+    a.offered == null && a.provider == codex &&
+      a.home === defaultCodex) &&
+  !(Date.parse(String(a.expires)) <= now)
 
 /**
- * The accounts of a CLI's provider offered to runs (`account{offered}`), the
- * only ones a spawn signs in with: one never falls back to the box's default
- * login. An account whose plan has ended (`account{expires}`) is offered no
- * longer.
+ * The accounts of a CLI's provider offered to runs (`account{offered}`),
+ * including Codex's existing login. Accounts past `account{expires}` are
+ * left out.
  *
  * ```ts
  * import { offeredTo } from '@yaks/spawn'
@@ -44,12 +49,14 @@ export let offeredTo = async (
   g: Graph,
   runner: string,
   now: number = systemClock.now(),
+  defaultCodex?: string,
 ): Promise<Bundle[]> => {
   let provider = identityEid('provider', [runner])
-  return (await g.read('.account *')).filter((b) => {
-    let a = comp(b, 'account')
-    return a && open(a, now) && a.provider == provider && a.home
-  })
+  return (await g.read(line`.account.provider=${provider} .fields=account`))
+    .filter((b) => {
+      let a = comp(b, 'account')
+      return a && open(a, now, defaultCodex) && a.home
+    })
 }
 
 // The accounts a person's live session runs on (`session{operator}` not
@@ -65,6 +72,68 @@ let operated = async (g: Graph, homes: Map<string, string>) => {
   ).map(([eid]) => eid)
 }
 
+// Count the first account request once per session. A request committed before
+// its process starts takes a share too, so a burst sees its own assignments.
+let assigned = async (g: Graph) => {
+  let rows = await g.read(
+    line`.entry .using.account !ask !lines .entry.session.session
+      !entry.session.exit !entry.session.stop !entry.session.native
+      .entry.session.session.ended!=true .order=entry.seq
+      .fields=entry.session,using.account`,
+  )
+  let seen = new Set<unknown>()
+  let counts = new Map<string, number>()
+  for (let row of rows) {
+    let session = comp(row, 'entry')?.session
+    if (seen.has(session)) continue
+    seen.add(session)
+    let account = String(comp(row, 'using')?.account)
+    counts.set(account, (counts.get(account) ?? 0) + 1)
+  }
+  return counts
+}
+
+// Account selection and its graph write share a turn. The turn ends before a
+// caller waits on a process, while queued requests are visible to the next pick.
+let turns = new WeakMap<Graph, Promise<unknown>>()
+export let assigning = <T>(g: Graph, choose: () => Promise<T>): Promise<T> => {
+  let turn = (turns.get(g) ?? Promise.resolve()).then(choose)
+  turns.set(g, turn.catch(() => {}))
+  return turn
+}
+
+/** Rank offered account rows with the usage and assignments in this graph. */
+export let best = async (
+  g: Graph,
+  rows: Bundle[],
+  now: number,
+): Promise<(Account & { full?: true }) | undefined> => {
+  if (!rows.length) return
+  let homes = new Map(
+    rows.map((b) => [b.entity.eid, String(comp(b, 'account')!.home)]),
+  )
+  let [readings, kept, running] = await Promise.all([
+    g.read(line`.rate_limit.account=${[...homes.keys()]} .fields=rate_limit`),
+    operated(g, homes),
+    assigned(g),
+  ])
+  let chosen = freest({
+    accounts: [...homes].map(([account, home]) => ({
+      account,
+      name: home.slice(home.lastIndexOf('/') + 1),
+      running: running.get(account),
+    })),
+    readings: readings.map((b) => b.rate_limit as Reading),
+    now,
+    kept,
+  })
+  return chosen && {
+    eid: chosen.account,
+    home: homes.get(chosen.account)!,
+    ...chosen.full ? { full: chosen.full } : {},
+  }
+}
+
 /** The offered account a run is best given, and whether its plan is full.
  * One a person's live session runs on is left to that person while another
  * is under its pace ({@link freest} `kept`). */
@@ -77,25 +146,7 @@ export let offered = async (
   let rows = (await offeredTo(g, runner, now)).filter((b) =>
     accepts(b.entity.eid)
   )
-  let homes = new Map(
-    rows.map((b) => [b.entity.eid, String(comp(b, 'account')!.home)]),
-  )
-  let chosen = freest({
-    accounts: [...homes].map(([account, home]) => ({
-      account,
-      name: home.slice(home.lastIndexOf('/') + 1),
-    })),
-    readings: (await g.read('.rate_limit *')).map((b) =>
-      b.rate_limit as Reading
-    ),
-    now,
-    kept: await operated(g, homes),
-  })
-  return chosen && {
-    eid: chosen.account,
-    home: homes.get(chosen.account)!,
-    ...chosen.full ? { full: chosen.full } : {},
-  }
+  return best(g, rows, now)
 }
 
 /** Whether the offered account for a local process model is already full.

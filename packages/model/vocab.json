@@ -390,7 +390,7 @@
         "offered": {
           "$id": "urn:uuid:faa4853a-02e7-4824-a0d5-a63c350f6e27",
           "type": "boolean",
-          "description": "a run may be given it: a spawn that names no account runs on the offered account of its provider further under its weekly pace (@yaks/model `freest`)"
+          "description": "a run may be given it: a spawn that names no account runs on the offered account of its provider ranked by weekly pace, five-hour use and assigned runs (@yaks/model `freest`)"
         },
         "expires": {
           "$id": "urn:uuid:cccb30a0-ec55-4944-98d8-6ac997e314d3",

@@ -26,8 +26,10 @@ import { line } from '@yaks/query'
 import { argsOf, who } from '@yaks/graph/call'
 import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
+import { system } from '@yaks/fp'
 import type { Runs } from '@yaks/graph/tools'
 import { human } from '@yaks/id'
+import { accountHome } from '@yaks/model'
 import { EXIT, PROCESS } from '@yaks/process/vocab'
 import {
   carrying,
@@ -46,7 +48,7 @@ import {
 import { render } from '@yaks/text'
 import { CallError } from '@yaks/tools/errors'
 import { changes } from '@yaks/session/wait'
-import { offeredTo } from './accounts.ts'
+import { assigning, best, offeredTo } from './accounts.ts'
 import { spelling } from './asked.ts'
 import { adapters } from './adapters.ts'
 import { briefs } from './brief.ts'
@@ -82,6 +84,32 @@ let PREVIEW = {
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
+
+let automatic = async (
+  g: Graph,
+  model: string,
+  now: number,
+  defaultCodex?: string,
+) => {
+  let providers = await g.read('.provider.transport=process .fields=provider')
+  let eligible = await Promise.all(providers.map(async (row) => {
+    let p = comp(row, 'provider')!
+    let cli = str(p.name)
+    if (p.machine || p.recorded || adapters[cli]?.account !== cli) return []
+    if (model && await spelling(g, row.entity.eid, model) == null) return []
+    return offeredTo(g, cli, now, defaultCodex)
+  }))
+  let accounts = eligible.flat()
+  let choice = await best(g, accounts, now)
+  if (!choice) {
+    throw new CallError(
+      'provider',
+      'no local CLI account is available for this spawn; name a provider or offer an account',
+    )
+  }
+  let row = accounts.find((b) => b.entity.eid == choice.eid)!
+  return { provider: str(comp(row, 'account')?.provider), account: choice.eid }
+}
 
 // The disk and the environment are a box's. A host with neither (yaks.app's
 // connector, which runs these tools for the sessions a developer's machine
@@ -318,7 +346,7 @@ export let runs = (
       let model = str(args.model)
       let persona = str(args.persona)
       let on = (await one(graph, task))!
-      if (model && await spelling(graph, provider, model) == null) {
+      if (provider && model && await spelling(graph, provider, model) == null) {
         throw new CallError(
           'model',
           `${str(args.provider)} does not serve ${str(args.model)}`,
@@ -366,8 +394,10 @@ export let runs = (
       // A spawn runs the provider as a command (./run.ts). One reached over
       // HTTP has no command to run, so a session and a claim for it would hold
       // the task for work that never starts.
-      let served = comp(await one(graph, provider), 'provider')
-      if (served?.transport != 'process') {
+      let served = provider
+        ? comp(await one(graph, provider), 'provider')
+        : undefined
+      if (provider && served?.transport != 'process') {
         throw new CallError(
           'provider',
           `${str(served?.name) || str(args.provider)} is not a command ` +
@@ -377,25 +407,17 @@ export let runs = (
             '`yak session new`',
         )
       }
+      if (!provider && args.account != null) {
+        throw new CallError(
+          'provider',
+          'name the provider when naming an account',
+        )
+      }
       let effort = str(args.effort)
-      let cli = str(served.api ?? served.name)
+      let cli = str(served?.api ?? served?.name)
       let account = args.account == null
         ? undefined
         : await named(graph, str(args.account), cli)
-      // A CLI that runs only on an offered account never falls back to the
-      // box's default login: with none offered, nothing starts. One a
-      // developer's machine lends signs in as that machine does
-      // (./machines.ts).
-      if (
-        !account && !served.machine && adapters[cli]?.offeredOnly &&
-        !(await offeredTo(graph, cli)).length
-      ) {
-        throw new CallError(
-          'account',
-          `no ${cli} account is offered to spawns, so none starts: offer ` +
-            'one (`account{offered: true}`) first',
-        )
-      }
       let session = uuid()
       let parent = str(comp(call, ENTRY)?.session) || str(who(call)?.via)
       let owner = parent ? await one(graph, parent) : undefined
@@ -412,38 +434,68 @@ export let runs = (
       // lease is guarded, so handing an agent work a run still going holds
       // rejects the whole transaction rather than starting a second run on
       // it.
-      await graph.apply(
-        signed([
-          {
-            entity: { eid: session },
-            [SESSION]: {
-              source: call.entity.eid,
-              operator: false,
-              ...(persona ? { persona } : {}),
+      await assigning(graph, async () => {
+        let now = system.now()
+        if (!provider) {
+          let { env } = await box()
+          let choice = await automatic(
+            graph,
+            model,
+            now,
+            accountHome('codex', env.get),
+          )
+          provider = choice.provider
+          account = choice.account
+        } else if (!account && !served?.machine && adapters[cli]?.account) {
+          let defaultCodex = cli == 'codex'
+            ? accountHome('codex', (await box()).env.get)
+            : undefined
+          account = (await best(
+            graph,
+            await offeredTo(graph, cli, now, defaultCodex),
+            now,
+          ))?.eid
+          if (!account && adapters[cli]?.offeredOnly) {
+            throw new CallError(
+              'account',
+              `no ${cli} account is offered to spawns, so none starts: offer ` +
+                'one (`account{offered: true}`) first',
+            )
+          }
+        }
+        await graph.apply(
+          signed([
+            {
+              entity: { eid: session },
+              [SESSION]: {
+                source: call.entity.eid,
+                operator: false,
+                ...(persona ? { persona } : {}),
+              },
+              ...owner?.session
+                ? {
+                  spawned: {
+                    parent,
+                    ...call.entry ? { call: call.entity.eid } : {},
+                  },
+                }
+                : {},
             },
-            ...owner?.session
-              ? {
-                spawned: {
-                  parent,
-                  ...call.entry ? { call: call.entity.eid } : {},
-                },
-              }
-              : {},
-          },
-          {
-            entity: { eid: uuid() },
-            [ENTRY]: { session },
-            [CONTENT]: { body: instruction },
-            using: {
-              provider,
-              ...(model ? { model } : {}),
-              ...(effort ? { effort } : {}),
-              ...(account ? { account } : {}),
+            {
+              entity: { eid: uuid() },
+              [ENTRY]: { session },
+              [CONTENT]: { body: instruction },
+              using: {
+                provider,
+                ...(model ? { model } : {}),
+                ...(effort ? { effort } : {}),
+                ...(account ? { account } : {}),
+              },
             },
-          },
-          { entity: { eid: task }, claim: { session } },
-        ], who(call)),
-      )
+            { entity: { eid: task }, claim: { session } },
+          ], who(call)),
+        )
+      })
       let row = (await one(graph, session))!
       return [said(
         call,

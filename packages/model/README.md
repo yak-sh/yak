@@ -403,15 +403,15 @@ another property of what is asked.
 `pace(window, now, back)` is a window's usage against its pace: the share of it
 gone, the points used less `back`, the points a reset gives back, and the
 difference (`{gone, spent, under}`). `freest({accounts, readings, now})` chooses
-which of a provider's accounts a run signs in with: the one further under its
-weekly pace, the week's reading less half its limit on one model (Claude's cap
-on Fable is half the week, and a Fable reset gives that share back). A week that
-has reset since its reading is unused, and an account nothing has read yet goes
-first. An account whose five hours read 90% used or more, or whose week reads
-100%, and have not reset, goes after every account with room, however near its
-reset or far under pace a Fable reset would put it. It answers `{account, why}`,
-and `full` where even the chosen account has no room. `bin/pace.ts` prints the
-same pace for `claude-budget`, so the two agree.
+which account a run signs in with. It starts with half the points under weekly
+pace, then subtracts five-hour usage and 20 points per assigned run. A fresh or
+unread week starts with full headroom. Weekly pace credits the share a reset
+gives back (for example, Fable's share of Claude's week). An account whose five
+hours read 90% used or more, or whose week reads 100%, and have not reset, goes
+after every account with room, however near its reset or far under pace a Fable
+reset would put it. It answers `{account, why}`, and `full` where even the
+chosen account has no room. `bin/pace.ts` prints the same weekly pace for
+`claude-budget`.
 
 In a graph the offerings are data: a **routes** edge from the row whose `using`
 is the default to a `serves` edge, `routes{pinned}` on the one that is pinned,

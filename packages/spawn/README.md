@@ -94,15 +94,17 @@ config directory (`~/.claude`, `~/.claude-teams-bob`); a second account is one
 more row. A request names one in `using{account}`
 (`yak session spawn T-1
 --provider claude --account .claude-teams-bob`). One
-that names none is given, on its first run, the account of its CLI's provider
-marked `account{offered}` that is further under its weekly pace, as its
-`rate_limit` rows read and leaving out the Fable share a reset gives back, as
-`claude-budget` does (`accountFor`, @yaks/model `freest`); an account nothing
-has read yet goes first, and one whose five hours are spent, or nearly, or whose
-week is used up, goes last. An account a person's live session runs on
-(`session{operator}` not `ended`, whose transcript file sits in its directory)
-is left to that person: a spawn takes it only when every other account is over
-pace or spent. The choice is recorded on the request, so every later run of the
+that names none is given an offered account for its CLI. Omit the provider to
+choose across local CLI accounts, including the box's existing Codex login. The
+picker combines weekly pace, five-hour usage, and the number of running or
+queued sessions assigned to each account
+(`rate_limit{account, window,
+used, resets}`, @yaks/model `freest`). The
+five-hour reading can come from the cache that `claude-budget` uses. A fresh or
+unread window counts as unused, and a spent account goes last. An account a
+person's live session runs on (`session{operator}` not `ended`, whose transcript
+file sits in its directory) is left to them while another account has room and
+is under pace. The choice is recorded on the request, so every later run of the
 session carries on its thread in the same account. A run its plan's limit ends
 moves instead, where another offered account has room: its thread moves to that
 account's transcripts (@yaks/session `moveThread`), the request names the new
