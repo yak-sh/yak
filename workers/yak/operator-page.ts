@@ -1666,13 +1666,13 @@ if (offer) navigator.setAppBadge?.(Number(offer.dataset.badge) + ${app})?.catch(
 // page's icon.
 let lateScript = (from: string) =>
   html(run(`
-if (document.querySelector('[data-later]')) fetch(${
+if (document.querySelector('[data-operator-lists]')) fetch(${
     JSON.stringify(from)
   }, { signal }).then((r) => r.ok ? r.json() : null).catch(() => null).then((got) => {
 if (signal.aborted) return
-for (let slot of document.querySelectorAll('[data-later]')) {
+for (let slot of document.querySelectorAll('[data-operator-lists]')) {
   let made = document.createElement('template')
-  made.innerHTML = got ? got[slot.dataset.later] ?? '' : slot.dataset.later == 'waits' ? ${
+  made.innerHTML = got ? got[slot.dataset.operatorLists] ?? '' : slot.dataset.operatorLists == 'waits' ? ${
     JSON.stringify(UNREAD)
   } : ''
   slot.replaceWith(made.content)
@@ -1767,7 +1767,8 @@ let besides = (listed: Listed[], at: string, here: string, waits: boolean) =>
 // Where lists not in yet are put once the page has them (`lateScript`):
 // those that wait on the person in their Updates, the others beside the
 // conversation. It says nothing while they are read.
-let later = (part: 'waits' | 'other') => h('div', { 'data-later': part })
+let later = (part: 'waits' | 'other') =>
+  h('div', { 'data-operator-lists': part })
 
 // The person's servers' lists, read from now and never holding a page back:
 // `drawn` gives them where they are in by the time it is drawn, or null,

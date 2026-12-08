@@ -308,11 +308,14 @@ test('pages draw without lists their machine has not answered, saying nothing wh
   // In the aside the lists stand hidden around their slot.
   let chat = (await page(chatPage(slow, space, held, 'new'))).document
   let lists = chat.querySelector('#aside .Talk_Lists')!
-  assertEquals(lists.querySelector('[data-later=other]')?.textContent, '')
+  assertEquals(
+    lists.querySelector('[data-operator-lists=other]')?.textContent,
+    '',
+  )
   assert(lists.hasAttribute('hidden'))
   // What waits on the person comes into their Updates.
   let { document, from } = await page(updatesPage(slow, space, held))
-  let slot = document.querySelector('.Updates [data-later=waits]')!
+  let slot = document.querySelector('.Updates [data-operator-lists=waits]')!
   assertEquals(slot.textContent, '')
   assertEquals(document.querySelector('.Asks_Item'), null)
   open()
