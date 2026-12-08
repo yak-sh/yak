@@ -37,3 +37,9 @@ export let runReporter = (
   }
   new Function(...Object.keys(globals), code)(...Object.values(globals))
 }
+
+/** The platform's reporter, as a page loads it by its address
+ * (public/report.js, @yaks/platform/page-script). */
+export let REPORTER = await Deno.readTextFile(
+  new URL('./public/report.js', import.meta.url),
+)

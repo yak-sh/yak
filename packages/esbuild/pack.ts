@@ -34,13 +34,14 @@ export type PackJob = {
   }
 }
 
-/** A pack: the file each root became, each file's text, and what each
- * imports statically, another of its files by `./<file>` or a bare
- * specifier, which a page preloads. */
+/** A pack: the file each root became, each file's text, what each imports
+ * statically, another of its files by `./<file>` or a bare specifier, which
+ * a page preloads, and what else it may load (`laterOf`). */
 export type Packed = {
   entries: Record<string, string>
   files: Record<string, string>
   links: Record<string, string[]>
+  later?: Record<string, string[]>
 }
 
 /** Modules a pack would not load as they load alone. */
@@ -157,6 +158,30 @@ let linksOf = (files: Record<string, string>) =>
     }),
   )
 
+// What each file may load beside its static links, where it may load any:
+// another of the pack's files or a bare specifier by `import()`, an address
+// from the origin's root as written, and `*` for a computed specifier
+// (./file.ts `scriptLater`).
+let laterOf = (files: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(files).flatMap(([file, js]) => {
+      let out = new Set<string>()
+      for (let { n: spec, d } of parse(js)[0]) {
+        if (d == -2) continue
+        if (spec == null) {
+          if (d > -1) out.add('*')
+        } else if (spec.startsWith('/') && !spec.startsWith('//')) {
+          out.add(spec)
+        } else if (d == -1 || spec.includes(':')) continue
+        else if (RELATIVE.test(spec)) {
+          let to = spec.replace(/^\.\//, '')
+          if (Object.hasOwn(files, to)) out.add(`./${to}`)
+        } else out.add(spec)
+      }
+      return out.size ? [[file, [...out]]] : []
+    }),
+  )
+
 /** The modules `roots` reach, packed: one file a root, and chunks the roots
  * share. Throws {@link Unpackable} for modules that would not load packed
  * as they load alone or that esbuild refuses, and for a root no module is;
@@ -221,5 +246,6 @@ export let packModules = async (
     ),
     files: built.files,
     links: linksOf(built.files),
+    later: laterOf(built.files),
   }
 }

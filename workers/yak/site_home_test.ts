@@ -173,7 +173,7 @@ test("the home app's page wears the platform's reporter once, posting to the ape
   assertEquals(reports.length, 1)
   let [report] = reports
   assert(report)
-  assertStringIncludes(report, ' async ')
+  assertStringIncludes(report, ' async')
   assert(
     front.text.indexOf('yaks.early-report') < front.text.indexOf(report),
   )

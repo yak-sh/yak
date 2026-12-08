@@ -26,8 +26,8 @@ export let FILE_COMPILER = 2
 
 /** What a pack of an app's own modules makes (./pack.ts), as a number: a
  * pack kept under another is made again. Raise it whenever the same modules
- * would pack to other bytes. */
-export let PACKER = 8
+ * would pack to other bytes, or to another record. */
+export let PACKER = 9
 
 /** How a file compiles beyond what its path says: the package an app's JSX
  * is automatic from (`preact`, `react`), or classic `React.createElement`
@@ -558,6 +558,92 @@ export let scriptLinks = (
   }
   return [...out]
 }
+
+/** What a page may load through the script at `path` beside what it imports
+ * statically (`scriptLinks`), read from its compiled module `js`: what it
+ * imports by `import()`, another of the app's `scripts` as `./<path>` or a
+ * bare specifier as written, and what it imports by an address from the
+ * origin's root (`/lib/a.ts`), as written. An `import()` of a computed
+ * specifier is `*`: it may load anything. A module that does not lex is `*`
+ * too. What a page's map names is read off these and the static links
+ * (@yaks/platform/asset-url `assetMaps`).
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   scriptLater(
+ *     'ui/main.ts',
+ *     "import { a } from '../lib/a.ts'\nimport '/lib/b.ts'\n" +
+ *       "let v = () => import('./views.ts'), m = () => import('marked')",
+ *     new Set(['lib/a.ts', 'lib/b.ts', 'ui/views.ts']),
+ *   ),
+ *   ['/lib/b.ts', './ui/views.ts', 'marked'],
+ * )
+ * assertEquals(scriptLater('a.ts', 'import(name)', new Set()), ['*'])
+ * ```
+ */
+export let scriptLater = (
+  path: string,
+  js: string,
+  scripts: ReadonlySet<string>,
+): string[] => {
+  let lexed: readonly { n?: string; d: number }[]
+  try {
+    lexed = parse(js)[0]
+  } catch {
+    return ['*']
+  }
+  let out = new Set<string>()
+  for (let { n: spec, d } of lexed) {
+    if (d == -2) continue
+    if (spec == null) {
+      if (d > -1) out.add('*')
+      continue
+    }
+    if (spec.startsWith('/') && !spec.startsWith('//')) out.add(spec)
+    else if (d == -1 || spec.includes(':')) continue
+    else if (!/^\.\.?\//.test(spec)) out.add(spec)
+    else {
+      let to = decodeURIComponent(
+        new URL(spec, `https://app.invalid/${path}`).pathname.slice(1),
+      )
+      let at = found(to, (p) => scripts.has(p))
+      if (at) out.add(`./${at}`)
+    }
+  }
+  return [...out]
+}
+
+/** Each entry module of `packages` by its address under `origin`, and every
+ * bare specifier its package imports, statically or by `import()`: what a
+ * page may load once it loads any of the package's modules, which it reaches
+ * only through an entry.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(
+ *   packageLater([
+ *     { entries: { md: 'a.js', 'md/x': 'b.js' }, imports: ['hl'] },
+ *     { entries: { hl: 'c.js' }, imports: [] },
+ *   ], 'https://y'),
+ *   { 'https://y/__m/a.js': ['hl'], 'https://y/__m/b.js': ['hl'] },
+ * )
+ * ```
+ */
+export let packageLater = (
+  packages: Pick<KeptPackage, 'entries' | 'imports'>[],
+  origin: string,
+): Record<string, string[]> =>
+  Object.fromEntries(
+    packages.flatMap(({ entries, imports }) =>
+      imports.length
+        ? Object.values(entries).map((file) => [
+          `${origin}${MODULES_AT}${file}`,
+          imports,
+        ])
+        : []
+    ),
+  )
 
 /** Each path from the app's root that the script at `path` imports, by
  * `import` or `import()`, naming none of the app's `scripts` but one a

@@ -735,6 +735,7 @@ export let hashedRelease = async (
         subpaths: prior[IMPORTS]?.subpaths ?? [],
         basis: prior[IMPORTS]?.basis ?? '',
         graph: prior[IMPORTS]?.graph ?? {},
+        later: prior[IMPORTS]?.later,
         linking: prior[IMPORTS]?.linking,
         loose: prior[IMPORTS]?.loose,
         batches: prior[IMPORTS]?.batches,

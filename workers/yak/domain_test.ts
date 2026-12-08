@@ -144,7 +144,7 @@ test('a hostname finds its app, and only one app', async () => {
     // 404 on this hostname, and nothing reported (T-33040).
     assertStringIncludes(
       html,
-      '<script data-yak-at="/" data-yak-version="1">',
+      '<script data-yak-at="/" data-yak-version="1" data-yak-open=',
     )
     let shot = await k.at(herbusiness101, '/photo.png')
     assertEquals(shot.status, 200)

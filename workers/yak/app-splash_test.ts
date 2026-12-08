@@ -3,6 +3,7 @@
 // served for good to anyone holding the address.
 import { assert, assertStringIncludes } from '@std/assert'
 import { equal, test } from '@yaks/testing'
+import { splashes, startup } from '@yaks/platform/splash'
 import { connector, fresh, seed } from './probe.ts'
 
 let PNG = new Uint8Array([137, 80, 78, 71])
@@ -51,15 +52,15 @@ test("a release draws its app's splash once, and its pages and manifest name it"
       k.at(host, path, { headers: cookie ? { cookie } : {} })
 
     let page = await (await get('/cards/')).text()
-    let links = [...page.matchAll(
-      /<link rel="apple-touch-startup-image" href="([^"]+)" media="([^"]+)">/g,
-    )]
-    equal(links.length + 1, drawn.length)
+    let [, set] = /<meta data-yak-splash="([^"]+)" data-yak-splash-dark>/
+      .exec(page)!
+    let links = startup(set, true, [390, 844, 3])
+    equal(splashes({ light: '', dark: '-' }).length + 1, drawn.length)
     assert(drawn.some((svg) => svg.includes('fill="#fbf4e4"')))
     assert(drawn.some((svg) => svg.includes('fill="#222222"')))
-    assertStringIncludes(links.at(-1)![2], '(prefers-color-scheme: dark)')
+    assertStringIncludes(links.at(-1)!.media, '(prefers-color-scheme: dark)')
 
-    let image = await get(new URL(links[0][1], 'https://x').pathname, '')
+    let image = await get(new URL(links[0].href, 'https://x').pathname, '')
     equal(image.status, 200)
     equal(new Uint8Array(await image.arrayBuffer()), PNG)
     assertStringIncludes(image.headers.get('cache-control')!, 'immutable')

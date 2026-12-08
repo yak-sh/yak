@@ -240,21 +240,28 @@ test('a muted script error keeps its browser and script loading modes', async ()
   let scripts = [
     { src: `${at}main.js`, type: 'module' },
     { src: 'https://cdn.test/lib.js', crossOrigin: 'anonymous' },
+    { src: 'https://ads.test/tag.js' },
     { src: '' },
   ]
   equal(await muted(scripts), [[
     'Script error.',
     `    at ${at}\n    at https://cdn.test/lib.js\n` +
+    '    at https://ads.test/tag.js\n' +
     'Browser: Test Browser/1.0\n' +
     `Scripts: [{"src":"${at}main.js","type":"module","crossOrigin":""},` +
     '{"src":"https://cdn.test/lib.js","type":"classic","crossOrigin":"anonymous"},' +
+    '{"src":"https://ads.test/tag.js","type":"classic","crossOrigin":""},' +
     '{"src":"","type":"classic","crossOrigin":""}]',
   ]])
 })
 
 test('a muted script error on a page that loaded none from elsewhere is not filed', async () =>
   equal(
-    await muted([{ src: `${at}main.js`, type: 'module' }, { src: '' }]),
+    await muted([
+      { src: `${at}main.js`, type: 'module' },
+      { src: '' },
+      { src: 'https://yaks.test/_yak/report.1.js', crossOrigin: 'anonymous' },
+    ]),
     [],
   ))
 

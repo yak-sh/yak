@@ -23,10 +23,10 @@
 // hashes (@yaks/platform/woven `admitted`).
 import type { Bar } from '@yaks/platform/visits'
 import { type Kept, sharing } from '@yaks/fp'
-import { inline, type Script, tagged } from '@yaks/platform/woven'
+import { inline, type Script, type Sourced, tagged } from '@yaks/platform/woven'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { openScript } from '@yaks/platform/open-script'
-import { EARLY_REPORT, reportTag } from '@yaks/platform/early-report'
+import { EARLY_REPORT } from '@yaks/platform/early-report'
 import { SEEN } from '@yaks/platform/ladder'
 
 type Assets = { fetch: (req: Request) => Promise<Response> }
@@ -59,25 +59,22 @@ export type Scripts = {
    * the mount (@yaks/platform/routes `API_AT`): the release listener's and
    * the pencil's doors. */
   api?: string | null
-  /** A same-origin reporter asset for the platform's own apex pages. */
-  reporter?: string
+  /** Where the page loads each of the platform's scripts, by its file's
+   * name (`report.js`): the page then wears them by address, and its
+   * opening alone inline. */
+  files?: (name: string) => string
   bar?: Bar | null
 }
 
-type Woven = { scripts: Script[]; name: string }
+// A script inline, and the name of its file.
+type Filed = Script & { file: string }
+type Woven = { scripts: Filed[]; name: string }
 
 let read = async (assets: Assets): Promise<Woven> => {
-  let scripts = await Promise.all(FILES.map(async (path): Promise<Script> => {
+  let scripts = await Promise.all(FILES.map(async (path): Promise<Filed> => {
     let res = await assets.fetch(new Request(`https://assets.invalid${path}`))
     if (!res.ok) throw new Error(`page script ${path}: ${res.status}`)
-    let source = await res.text()
-    return await inline(
-      path == '/report.js'
-        ? `${source}\n;${openScript()}`
-        : path == '/release.js'
-        ? `;(() => {\n${source}\n})()`
-        : source,
-    )
+    return { ...await inline(await res.text()), file: path.slice(1) }
   }))
   let sum = await crypto.subtle.digest(
     'SHA-256',
@@ -91,7 +88,7 @@ let read = async (assets: Assets): Promise<Woven> => {
 // Read once per isolate: the files are the deploy's own and never change
 // under it. A failed read is not kept, so the next page asks again.
 let held = new WeakMap<Assets, Woven>()
-let early: Promise<Script> | undefined
+let opening: Promise<Script> | undefined
 
 /** The platform's scripts this deploy weaves into pages, by one name of
  * their bytes. The release listener's tag carries the name its page was
@@ -117,7 +114,7 @@ export let pageScript = async (
   assets: Assets,
   at: string,
   version: number,
-  { badge, draft, bar, preview, byline, edit, api, reporter }: Scripts,
+  { badge, draft, bar, preview, byline, edit, api, files }: Scripts,
   failed: (error: unknown) => void,
   share: <K, T>(
     kept: Kept<K, T>,
@@ -128,7 +125,7 @@ export let pageScript = async (
   try {
     let { scripts, name } = await share(held, assets, () => read(assets))
     let [report, release, badged, barred, location, pencil, install, ran] =
-      scripts
+      scripts.map((s): Script | Sourced => files ? { src: files(s.file) } : s)
     if (draft) {
       return tagged(at, version, [
         [location],
@@ -140,7 +137,7 @@ export let pageScript = async (
     let timings = api
       ? INTERACTION_PATH
       : `${at.replace(/\/$/, '')}/_web/assets/interaction`
-    let worn: [Script, Record<string, string>][] = [
+    let worn: [Script | Sourced, Record<string, string>][] = [
       [release, { ...doors, 'data-yak-scripts': name }],
       [location, {}],
       [install, {}],
@@ -172,19 +169,14 @@ export let pageScript = async (
         'data-yak-keep-says': bar.says,
       }])
     }
-    let first = reporter
-      ? await (early ??= inline(`${EARLY_REPORT}\n;${openScript()}`))
-      : report
-    let opening = tagged(at, version, [
-      [first, { 'data-yak-open': `${timings}?open=1` }],
+    // The early error buffer and the observer of the page's opening, which
+    // must see it from its start, before the reporter they hand to.
+    let open = await (opening ??= inline(`${EARLY_REPORT}\n;${openScript()}`))
+    return tagged(at, version, [
+      [open, { 'data-yak-open': `${timings}?open=1` }],
+      [report, {}],
+      ...worn,
     ])
-    let rest = tagged(at, version, worn)
-    return {
-      tags: opening.tags +
-        (reporter ? reportTag(reporter, at, undefined, version) : '') +
-        rest.tags,
-      hashes: [...opening.hashes, ...rest.hashes],
-    }
   } catch (e) {
     failed(e)
     return { tags: '', hashes: [] }

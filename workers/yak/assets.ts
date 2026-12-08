@@ -49,6 +49,7 @@ let of = (specifier: string) => new URL(import.meta.resolve(specifier))
 // Each classic script can be woven inline or loaded on its own.
 let cornerPiece = (name: string): Asset => ({
   name,
+  named: true,
   body: async () => {
     let piece = await Deno.readTextFile(here('../../packages/platform/' + name))
     return `;(() => {\nlet { inCorner, shade, withBody } = (${cornerTools})()\n${piece}\n})()\n`
@@ -110,9 +111,20 @@ export let ASSETS: Asset[] = [
     file: here('../../packages/platform/operator-voice.css'),
     named: true,
   },
+  // Wrapped, so none of its names land in the page's global scope.
   {
     name: 'release.js',
-    bundle: here('../../packages/platform/release-entry.js'),
+    named: true,
+    body: async (signal) => {
+      let code = await make({
+        name: 'release.js',
+        bundle: here('../../packages/platform/release-entry.js'),
+      }, signal)
+      let text = typeof code == 'string'
+        ? code
+        : new TextDecoder().decode(code as Uint8Array)
+      return `;(() => {\n${text}\n})()\n`
+    },
   },
   cornerPiece('badge.js'),
   cornerPiece('edit.js'),
@@ -347,7 +359,11 @@ export let ASSETS: Asset[] = [
     bundle: of('@yaks/platform/interaction-browser'),
     named: true,
   },
-  { name: '_install.js', bundle: of('@yaks/platform/install-browser') },
+  {
+    name: '_install.js',
+    bundle: of('@yaks/platform/install-browser'),
+    named: true,
+  },
   // Session replay (@yaks/replay): the gate every platform page loads
   // (sheets.ts `replay`), the recorder it loads for a tab it records, and
   // the admin's player and heatmap with the player's sheet.
@@ -379,6 +395,9 @@ export let ASSETS: Asset[] = [
     'note.js',
     'cta.js',
     'saving.js',
+    'location.js',
+    'seen.js',
+    'visit.js',
     'township-dues.js',
     'carousel.js',
     'walk.js',

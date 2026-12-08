@@ -34,6 +34,14 @@ export type Asset = {
   /** At `IMPORTS`: what each module imports statically, which a page
    * preloads: each script by `./<path>`, each package module by address. */
   graph?: Record<string, string[]>
+  /** At `IMPORTS`: what a module may load beside its static imports, by its
+   * node as in `graph`, where it may load any: what it imports by
+   * `import()`, an address from the origin's root, and `*`, anything, for a
+   * computed specifier; a package's entry, every bare specifier its package
+   * imports (@yaks/esbuild/file `scriptLater`, `packageLater`). A page's map
+   * names what its scripts reach over both; a release from before it was
+   * kept names everything. */
+  later?: Record<string, string[]>
   /** At `IMPORTS`: how the release's module workers were linked
    * (@yaks/esbuild/link `Linking`), which the next release reads. */
   linking?: {
@@ -60,13 +68,16 @@ export type Asset = {
 export type Assets = Record<string, Asset>
 
 /** A page's modules packed after its release went live (@yaks/esbuild/pack):
- * the file each of its scripts became, each file's compiled name, and what
- * each imports statically, another file by `./<file>` or a bare specifier.
- * Every file is served at the app's root with `?v=` naming it. */
+ * the file each of its scripts became, each file's compiled name, what each
+ * imports statically, another file by `./<file>` or a bare specifier, and
+ * what else each may load (`later`, as at `Asset.later`), which a pack from
+ * before it was kept does not say. Every file is served at the app's root
+ * with `?v=` naming it. */
 export type Pack = {
   entries: Record<string, string>
   files: Record<string, string>
   links: Record<string, string[]>
+  later?: Record<string, string[]>
 }
 
 /** A pack record: the pack, or why the page's modules are not packed, so no

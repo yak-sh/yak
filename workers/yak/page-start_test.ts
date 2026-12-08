@@ -10,7 +10,7 @@ import { test } from '@yaks/testing'
 import { broken } from '@yaks/tracker/report'
 import { parseHTML } from 'linkedom'
 import { client, connector, kernel, seed, unique } from './probe.ts'
-import { BROWSER_UA, runReporter } from './report-testing.ts'
+import { BROWSER_UA, REPORTER, runReporter } from './report-testing.ts'
 
 let space = unique('start')
 let host = `${space}.yaks.app`
@@ -19,11 +19,11 @@ let site = `https://${host}/site/`
 // The page at `page` as served, its reporter run first, and each sent body.
 let opened = (html: string, page: string) => {
   let { document, window } = parseHTML(html)
-  let reporter = document.querySelector('script')!
+  let reporter = document.querySelector('script[data-yak-at][src]')!
   let sent: Blob[] = []
   Object.defineProperty(document, 'currentScript', { value: reporter })
   let fetch = () => Promise.resolve(new Response(null, { status: 404 }))
-  runReporter(reporter.textContent ?? '', page, { fetch }, {
+  runReporter(REPORTER, page, { fetch }, {
     document,
     sendBeacon: (_, body) => (sent.push(body), true),
     addEventListener: window.addEventListener.bind(window),
@@ -31,7 +31,9 @@ let opened = (html: string, page: string) => {
     setTimeout: () => 0,
     clearTimeout: () => {},
   })
-  let main = document.querySelector('script[src]') as HTMLScriptElement
+  let main = document.querySelector(
+    'script[src]:not([data-yak-at])',
+  ) as HTMLScriptElement
   // An event at the window, or at an element, which the browser hands the
   // window's capturing listener as the event's target.
   let raise = (props: object, target?: Element) => {

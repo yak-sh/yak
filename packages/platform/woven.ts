@@ -16,7 +16,7 @@ import { esc } from './escape.ts'
 import { apex, type Host, url } from './host.ts'
 import { free, type Metered } from './meter.ts'
 import { foreign, MANIFEST, pageAt } from './routes.ts'
-import { type Drawn, ICON_512, splashAt, startupLinks } from './splash.ts'
+import { type Drawn, ICON_512, splashAt, splashMark } from './splash.ts'
 
 /** Where a page resolves its relative URLs from, as anywhere on the web: its
  * own folder under the mount `at`, so about/index.html's `../style.css` is the
@@ -205,7 +205,7 @@ let pinTags = (
       : '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">') +
     (!app.splash || has('link', 'rel', 'apple-touch-startup-image')
       ? ''
-      : startupLinks(at, app.splash))
+      : splashMark(at, app.splash))
 }
 
 // A browser fetches the manifest a page links without the person's cookies
@@ -422,11 +422,13 @@ export let pinnedPage = (
   )
 }
 
-// The platform's own scripts are woven into a page's text rather than named
-// by a `src`. Each must run before the page's own code, which made them
-// blocking scripts, and a blocking script is a round trip the parser waits on
-// before anything paints, on every load, warm or cold. Inline, they cost the
-// page a few kilobytes and no request.
+// The platform's own scripts must not hold up the page. A page wears the
+// opening (the early error buffer and the observer of its first paint and
+// final layout) inline, since it must see the page from its start, and
+// every other script by its address of its bytes, asynchronously, which the
+// browser keeps for good: the page's HTML stays small on every load, and a
+// warm load fetches none of them. A page with a Content-Security-Policy of
+// its own wears them all inline, admitted by their hashes (`admitted`).
 //
 // Each tag says where its app is mounted for this browser (`data-yak-at`) and
 // which release the page is (`data-yak-version`): the scripts read their doors
@@ -458,19 +460,25 @@ export let inline = async (source: string): Promise<Script> => {
   }
 }
 
+/** A platform script a page loads by its address. */
+export type Sourced = { src: string }
+
 /** The tags a page mounted at `at`, of release `version`, wears for `worn`,
  * each script with the attributes it reads beside the two every one does,
- * and the hashes a policy needs to admit them (`admitted`).
+ * and the hashes a policy needs to admit those inline (`admitted`). One by
+ * address loads without holding up the page, from the platform's origin.
  *
  * ```ts
  * import { inline, tagged } from '@yaks/platform/woven'
  * import { equal } from '@yaks/testing'
  * let s = await inline('go()')
  * equal(
- *   tagged('/a/', 3, [[s, { 'data-yak-edit': 'x"y' }]]),
+ *   tagged('/a/', 3, [[s, { 'data-yak-edit': 'x"y' }], [{ src: '/b.js' }]]),
  *   {
  *     tags: '<script data-yak-at="/a/" data-yak-version="3" ' +
- *       'data-yak-edit="x&quot;y">go()</script>',
+ *       'data-yak-edit="x&quot;y">go()</script>' +
+ *       '<script src="/b.js" async="" crossorigin="anonymous" ' +
+ *       'fetchpriority="low" data-yak-at="/a/" data-yak-version="3"></script>',
  *     hashes: [s.hash],
  *   },
  * )
@@ -479,18 +487,26 @@ export let inline = async (source: string): Promise<Script> => {
 export let tagged = (
   at: string,
   version: number,
-  worn: [Script, Record<string, string>?][],
+  worn: [Script | Sourced, Record<string, string>?][],
 ) => ({
-  tags: worn.map(([{ text }, attrs = {}]) =>
+  tags: worn.map(([script, attrs = {}]) =>
     `<script ${
       Object.entries({
+        ...'src' in script
+          ? {
+            src: script.src,
+            async: '',
+            crossorigin: 'anonymous',
+            fetchpriority: 'low',
+          }
+          : {},
         'data-yak-at': at,
         'data-yak-version': String(version),
         ...attrs,
       }).map(([name, value]) => `${name}="${esc(value)}"`).join(' ')
-    }>${text}</script>`
+    }>${'text' in script ? script.text : ''}</script>`
   ).join(''),
-  hashes: worn.map(([{ hash }]) => hash),
+  hashes: worn.flatMap(([script]) => 'hash' in script ? [script.hash] : []),
 })
 
 // One directive's sources with the hashes added, unless adding them would

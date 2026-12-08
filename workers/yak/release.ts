@@ -340,14 +340,16 @@ let withAssets = async (
   // What the pages' maps name for bare specifiers, a file of the release's
   // own that no address serves.
   if (hashed) {
-    let { imports, subpaths, basis, graph, linking, server, loose, batches } =
+    let { imports, subpaths, basis, graph, later, linking, server, loose } =
       hashed
+    let { batches } = hashed
     files[IMPORTS] = await write(
       JSON.stringify({
         imports,
         subpaths,
         basis,
         graph,
+        later,
         linking,
         server,
         loose,
@@ -362,6 +364,7 @@ let withAssets = async (
       subpaths,
       basis,
       graph,
+      ...later ? { later } : {},
       ...linking ? { linking } : {},
       ...server ? { server } : {},
       ...loose ? { loose } : {},

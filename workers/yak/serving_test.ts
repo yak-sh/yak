@@ -74,7 +74,7 @@ import { addressed } from '@yaks/platform/versions'
 import { APP_WARM, appMark, iconAt } from '@yaks/platform/routes'
 import { REACH, TAB_PERSON } from '@yaks/platform/page-graph'
 import { generatedIconKey } from '@yaks/platform/app-icon'
-import { splashPrefix } from '@yaks/platform/splash'
+import { splashPrefix, startup } from '@yaks/platform/splash'
 import { digest } from '@yaks/graph/sha256'
 import { r2RawObjects } from './lib/objects.ts'
 import { handler as gateway } from './kernel.ts'
@@ -159,7 +159,9 @@ test('a page is served with its base and its reporter', async () => {
   assertEquals(page.status, 200)
   let html = await page.text()
   assert(html.includes('<base href="/cookbook/">'), html)
-  assertEquals(woven(html).length, 6, html)
+  // The opening inline, and the platform's other scripts by address.
+  assertEquals(woven(html).length, 1, html)
+  assertEquals(html.split('data-yak-at="/cookbook/"').length - 1, 7, html)
   assertStringIncludes(html, 'data-yak-at="/cookbook/" data-yak-version="1"')
   // And the client an app imports is the platform's own, beside the doors it
   // wraps.
@@ -1843,9 +1845,9 @@ test('worker HTML carries its reporter without changing its page or headers', as
       )
       let body = await page.text()
       let scripts = woven(body)
-      assertEquals(scripts.length, 6)
+      assertEquals(scripts.length, 7)
       assertEquals(body.includes('_app-'), false)
-      assertEquals(body.split(`data-yak-at="${at}"`).length - 1, 6)
+      assertEquals(body.split(`data-yak-at="${at}"`).length - 1, 7)
       assertStringIncludes(unwoven(body), html)
       // The worker's own policy still holds, and lets the platform's inline
       // scripts run by their hashes and nothing else.
@@ -1860,7 +1862,7 @@ test('worker HTML carries its reporter without changing its page or headers', as
     })
     let page = await k.at('/cookbook/menu')
     let body = await page.text()
-    assertEquals(body.split('data-yak-at="/cookbook/"').length - 1, 6)
+    assertEquals(body.split('data-yak-at="/cookbook/"').length - 1, 7)
     assertStringIncludes(unwoven(body), html)
   }
 })
@@ -2720,7 +2722,8 @@ test('a worker storefront can install without opening its private files', async 
     assertStringIncludes(html, 'content="black-translucent"')
     let touch =
       /rel="apple-touch-icon" sizes="180x180" href="([^"]+)"/.exec(html)![1]
-    let splash = /rel="apple-touch-startup-image" href="([^"]+)"/.exec(html)![1]
+    let set = /<meta data-yak-splash="([^"]+)"/.exec(html)![1]
+    let splash = startup(set, false, [440, 956, 3])[0].href
     let live = '/_web/install' + path
     let manifest = await (await get(live)).json()
     assertEquals(manifest.background_color, '#123456')
@@ -3231,7 +3234,7 @@ test("a visitor's page wears the bar that keeps what they made", async () => {
     tags,
     'data-yak-keep="https://yaks.app/install?name=notes" data-yak-keep-says="Keep it"',
   )
-  assertEquals(hashes.length, 6)
+  assertEquals(hashes.length, 7)
 })
 
 // The badge is a door (T-131901): a published app's opens its own page on

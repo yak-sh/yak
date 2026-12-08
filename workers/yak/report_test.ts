@@ -19,7 +19,7 @@ import { COPY } from './page-copy.ts'
 import { test, until } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
-import { BROWSER_UA, runReporter } from './report-testing.ts'
+import { BROWSER_UA, REPORTER, runReporter } from './report-testing.ts'
 import {
   client,
   connector,
@@ -384,7 +384,7 @@ test('a break names the page version that ran, not the newest release', async ()
       Number.isInteger(version),
       'the served page names its reporter version',
     )
-    let code = reporter.textContent ?? ''
+    let code = REPORTER
     let old = browser(code, page, version)
     await meta(k).apply([
       {
@@ -475,7 +475,7 @@ test('a page that dies on its first import says so', async () => {
 
     let address = `https://${jeff62}.yaks.app/weather/`
     let opened = browser(
-      reporter.textContent ?? '',
+      REPORTER,
       address,
       Number(reporter.dataset.yakVersion),
     )
@@ -511,8 +511,8 @@ test('a page that dies on its first import says so', async () => {
   }
 })
 
-// The reporter as a served page carries it: the first of the platform's
-// inline scripts (page-script.ts).
+// The first of the platform's scripts a served page carries, which says
+// what the reporter it loads by address reads (page-script.ts).
 let reporterIn = (html: string): HTMLScriptElement => {
   let { document } = parseHTML(html)
   let reporter = document.querySelector<HTMLScriptElement>(

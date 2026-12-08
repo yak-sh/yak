@@ -34,7 +34,9 @@ import {
   MODULES,
   MODULES_AT,
   packageKey,
+  packageLater,
   packageLinks,
+  scriptLater,
   scriptLinks,
   Unexported,
 } from '@yaks/esbuild/file'
@@ -106,6 +108,8 @@ export type Hashed = {
    * script by `./<path>` (`scriptLinks`), and each package module by its
    * address (`packageLinks`). */
   graph: Record<string, string[]>
+  /** What else each module may load (./fingerprint.ts `Asset.later`). */
+  later?: Record<string, string[]>
   /** How its module workers were linked (@yaks/esbuild/link). */
   linking?: Linking
   /** Where the compiled modules its server source reached are kept together
@@ -562,13 +566,19 @@ export let hashedModules = async (
       all.has(at) && !all.has(path)
     ),
   )
+  // And what else each may load (`Hashed.later`), read the same way.
+  let ownLater: Record<string, string[]> = {}
   let ownGraph = Object.fromEntries(
     await Promise.all(scripts.map(async (path) => {
-      let was = previous?.graph?.[`./${path}`]
+      let node = `./${path}`
+      let was = previous?.graph?.[node]
       if (
-        was && previous!.loose && previous!.modules[path] == named.get(path)
+        was && previous!.loose && previous!.later &&
+        previous!.modules[path] == named.get(path)
       ) {
-        return [`./${path}`, was] as const
+        let later = previous!.later[node]
+        if (later) ownLater[node] = later
+        return [node, was] as const
       }
       let js = output.get(named.get(path)!) ?? await modules.compile(
         path,
@@ -576,7 +586,9 @@ export let hashedModules = async (
         options,
       )
       Object.assign(loose, looseImports(path, js, all))
-      return [`./${path}`, scriptLinks(path, js, all)] as const
+      let later = scriptLater(path, js, all)
+      if (later.length) ownLater[node] = later
+      return [node, scriptLinks(path, js, all)] as const
     })),
   )
   // Each module worker its scripts start, linked, since no map reaches one.
@@ -597,7 +609,9 @@ export let hashedModules = async (
   // its own entry, a leaf's empty, so one missing was never reached.
   let reach = (graph: Record<string, string[]>, imports: Hashed['imports']) =>
     reached(graph, imports, Object.keys(ownGraph))
-  if (standing && [...wanted].every((spec) => spec in standing.imports)) {
+  if (
+    standing?.later && [...wanted].every((spec) => spec in standing.imports)
+  ) {
     let graph = { ...packagesOf(standing.graph), ...ownGraph }
     let nodes = reach(graph, standing.imports)
     if (nodes.every((node) => graph[node])) {
@@ -605,6 +619,7 @@ export let hashedModules = async (
         ...standing,
         modules: Object.fromEntries(named),
         graph: Object.fromEntries(nodes.map((node) => [node, graph[node]])),
+        later: { ...packagesOf(standing.later), ...ownLater },
       })
     }
   }
@@ -624,6 +639,7 @@ export let hashedModules = async (
     graph: Object.fromEntries(
       reach(graph, imports).map((node) => [node, graph[node] ?? []]),
     ),
+    later: { ...packageLater(compiled, modules.origin), ...ownLater },
   })
 }
 
@@ -656,8 +672,9 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
       module,
     }
   }
-  let { imports, subpaths, basis, graph, linking, server, loose, batches } =
+  let { imports, subpaths, basis, graph, later, linking, server, loose } =
     hashed
+  let { batches } = hashed
   assets[IMPORTS] = {
     sha: '',
     original: '',
@@ -666,6 +683,7 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
     subpaths,
     basis,
     graph,
+    ...later ? { later } : {},
     ...linking ? { linking } : {},
     ...server ? { server } : {},
     ...loose && Object.keys(loose).length ? { loose } : {},
@@ -797,7 +815,12 @@ export let packingFor = (
           }),
         ),
       )
-      record = { entries: packed.entries, files, links: packed.links }
+      record = {
+        entries: packed.entries,
+        files,
+        links: packed.links,
+        ...packed.later ? { later: packed.later } : {},
+      }
     } catch (e) {
       if (!(e instanceof Unpacked)) throw e
       record = { refused: e.message }

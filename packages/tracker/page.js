@@ -161,11 +161,12 @@
   let elsewhere = (all) =>
     all.map((s) => s.src).filter((src) => src && !mine(at(src) || location))
   // A muted "Script error." on a page that loaded no script from another
-  // origin came from none of the page's scripts: the browser mutes only a
-  // script from elsewhere, so it was an extension's or the browser's own.
+  // origin without `crossorigin` came from none of the page's scripts: the
+  // browser mutes only such a script, so it was an extension's or the
+  // browser's own. The platform's own scripts load with it.
   let stranger = (e) =>
     muted(e) && e.message == 'Script error.' &&
-    !elsewhere(scripts()).length
+    !elsewhere(scripts().filter((s) => !s.crossOrigin)).length
   // A module the browser would not link (an import naming what its module
   // does not export) throws before any of the page's code ran, so its
   // SyntaxError's stack names no frame: Chrome's is its message alone,

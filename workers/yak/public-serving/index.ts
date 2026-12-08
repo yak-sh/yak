@@ -256,7 +256,7 @@ let fileHost = (
     host: {
       APEX: env.APEX,
       ASSETS: env.ASSETS,
-      reporter: () => asset(env, 'report.js'),
+      script: (name: string) => asset(env, name),
       client,
       releaseAssets,
       // A page's pack is read here; one not kept yet the kernel makes, where

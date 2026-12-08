@@ -1073,7 +1073,7 @@ let pageWithPartials = (page: Response, read: ReadPartial) =>
 
 let pageHost = (env: Env) => ({
   ...env,
-  reporter: () => siteAsset(env, 'report.js'),
+  script: (name: string) => siteAsset(env, name),
   client,
   releaseAssets: (source?: string | null) => releaseAssets(env, source),
   pack: async (roots: string[], assets: Assets) =>

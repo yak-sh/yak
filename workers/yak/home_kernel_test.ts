@@ -327,7 +327,7 @@ test('the front page is served at the space root', async () => {
   // off its tag, so the tag has to name the address the page was served at.
   assertStringIncludes(
     served,
-    '<script data-yak-at="/" data-yak-version="1">',
+    '<script data-yak-at="/" data-yak-version="1" data-yak-open=',
   )
 
   // The page's own relative URLs, resolved as a browser would and then

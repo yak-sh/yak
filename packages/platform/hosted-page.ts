@@ -35,7 +35,9 @@ type PageApp = Parameters<typeof pinned>[2] & {
 
 type PageHost = Host & {
   ASSETS: Parameters<typeof pageScript>[0]
-  reporter(): string
+  /** Where a page loads the platform's script `name` (`report.js`) from:
+   * its address of its bytes on the platform's origin. */
+  script(name: string): string
   client(): string | null
   releaseAssets(source?: string | null): Promise<Assets>
   pageLinks(
@@ -121,10 +123,9 @@ export let reported = async (
     env.ASSETS,
     at,
     version,
-    {
-      ...scripts,
-      reporter: scripts.api && !policy ? env.reporter() : undefined,
-    },
+    // A page's own policy admits the platform's scripts by their hashes,
+    // so it wears them inline.
+    policy ? scripts : { ...scripts, files: env.script },
     env.failed,
     env.share,
   )

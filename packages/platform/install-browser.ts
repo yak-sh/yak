@@ -1,12 +1,33 @@
 // Read the page's colours with the browser's CSS cascade, including linked
 // sheets, custom properties and the active colour scheme. The manifest
 // request carries the result so it can be kept by the installer for launch.
+// On an iPhone or iPad, name the app's splash images for this screen
+// (./splash.ts `splashMark`), which iOS reads when the page is added to the
+// home screen.
+import { startup } from './splash.ts'
 ;(() => {
   let start = (doc: Document) => {
     let view = doc.defaultView
+    if (!view || view.top != view) return
+    let splash = doc.querySelector<HTMLMetaElement>('meta[data-yak-splash]')
+    // Only iOS says whether the page runs from the home screen.
+    if (splash && 'standalone' in view.navigator) {
+      let images = startup(
+        splash.dataset.yakSplash!,
+        splash.hasAttribute('data-yak-splash-dark'),
+        [view.screen.width, view.screen.height, view.devicePixelRatio],
+      )
+      for (let { href, media } of images) {
+        let link = doc.createElement('link')
+        link.rel = 'apple-touch-startup-image'
+        link.href = href
+        link.media = media
+        doc.head.append(link)
+      }
+    }
     let manifest = doc.querySelector<HTMLLinkElement>('link[data-yak-manifest]')
     let meta = doc.querySelector<HTMLMetaElement>('meta[data-yak-theme-color]')
-    if (!view || (!manifest && !meta) || view.top != view) return
+    if (!manifest && !meta) return
 
     let canvas = doc.createElement('canvas')
     canvas.width = canvas.height = 1

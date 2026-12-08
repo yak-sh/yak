@@ -12,6 +12,7 @@ import { esc } from './escape.ts'
 import { installFile } from './install-icons.ts'
 import type { LinkRewriter } from './page-links.ts'
 import { heldIn, moduleQuery } from '@yaks/esbuild/file'
+import { parse as lex } from 'es-module-lexer/js'
 
 /** Where a release asset's reference to the app's API belongs. A release
  * holds the app's files and never its API, but a module's `./api/client.js`
@@ -320,6 +321,13 @@ let imported = (
   assets: Assets,
 ) => {
   let imports: Record<string, string> = {}
+  // What must be reached for an entry to be named (`reachable`): the page
+  // names the rest itself.
+  let needs = new Map<string, string[]>()
+  let need = (key: string, value: string, ...nodes: string[]) => {
+    if (!Object.hasOwn(imports, key)) needs.set(key, nodes)
+    imports[key] = value
+  }
   let modules = [...html.matchAll(SCRIPT)].some(([, attrs]) =>
     typeOf(attrs) == 'module'
   )
@@ -343,20 +351,27 @@ let imported = (
     packedAt(mount, path, assets) ??
       moduleHref(`${mount}${encoded(path)}`, path, assets)
   for (let [path, asset] of Object.entries(assets)) {
-    if (path == IMPORTS) Object.assign(imports, asset.imports)
-    else if (asset.module) {
+    if (path == IMPORTS) {
+      for (let [spec, to] of Object.entries(asset.imports ?? {})) {
+        need(spec, to, spec)
+      }
+    } else if (asset.module) {
       modules = true
-      imports[`${mount}${encoded(path)}`] = moduleAt(path)
+      let at = moduleAt(path)
+      need(`${mount}${encoded(path)}`, at, `./${path}`, at)
     }
   }
   // And each path its scripts import that a compile finds a script at, at
   // that script's module.
   for (let [path, at] of Object.entries(assets[IMPORTS]?.loose ?? {})) {
-    if (assets[at]?.module) imports[`${mount}${encoded(path)}`] = moduleAt(at)
+    if (!assets[at]?.module) continue
+    let to = moduleAt(at)
+    need(`${mount}${encoded(path)}`, to, `./${at}`, to)
   }
   // A pack's files import each other as written, from the app's root.
   for (let [file, name] of Object.entries(assets[IMPORTS]?.pack?.files ?? {})) {
-    imports[`${mount}${file}`] = `${mount}${file}?v=${name}`
+    let to = `${mount}${file}?v=${name}`
+    need(`${mount}${file}`, to, to)
   }
   if (modules) {
     imports[`${mount}api/assets/${release}/api/`] = `${mount}api/`
@@ -366,7 +381,96 @@ let imported = (
       }
     }
   }
-  return imports
+  let reach = reachable(html, mount, bare, reserved, base, assets, imports)
+  return reach
+    ? Object.fromEntries(
+      Object.entries(imports).filter(([key]) =>
+        needs.get(key)?.some((node) => reach.has(node)) ?? true
+      ),
+    )
+    : imports
+}
+
+// What a page's own scripts may load: each node of its release's module
+// graph and each bare specifier they reach, over both what each module
+// imports statically and what else it may load (fingerprint.ts
+// `Asset.later`), so the page's map names those alone. Null where that cannot
+// be known: a release or pack from before it was kept, or a script that
+// computes what it imports, which may load anything.
+let reachable = (
+  html: string,
+  mount: string,
+  bare: string,
+  reserved: (path: string) => boolean,
+  base: string,
+  assets: Assets,
+  imports: Record<string, string>,
+): Set<string> | null => {
+  let record = assets[IMPORTS]
+  let pack = record?.pack
+  if (!record?.graph || !record.later || (pack && !pack.later)) return null
+  let graph = pack
+    ? { ...record.graph, ...packGraph(mount, pack, pack.links) }
+    : record.graph
+  let later = pack
+    ? { ...record.later, ...packGraph(mount, pack, pack.later) }
+    : record.later
+  // The node of the script an address names, from the page's base.
+  let node = (ref: string) => {
+    let path = localAsset(ref, mount, bare, reserved, base)?.path
+    let at = path && decoded(path)
+    if (!at) return null
+    at = record.loose?.[at] ?? at
+    return assets[at]?.module ? packedAt(mount, at, assets) ?? `./${at}` : null
+  }
+  let roots: string[] = []
+  for (let [, attrs, body] of html.matchAll(SCRIPT)) {
+    // An author's own map may name any module by any specifier.
+    if (typeOf(attrs) == 'importmap') return null
+    if (!SCRIPTS.has(typeOf(attrs))) continue
+    let src = attrOf(attrs, 'src')
+    if (src) {
+      let at = node(src)
+      if (at) roots.push(at)
+      continue
+    }
+    let lexed
+    try {
+      lexed = lex(body)[0]
+    } catch {
+      if (/\bimport\b/.test(body)) return null
+      continue
+    }
+    for (let { n, d } of lexed) {
+      if (d == -2) continue
+      if (n == null) {
+        if (d > -1) return null
+      } else if (ADDRESS.test(n)) {
+        let at = node(n)
+        if (at) roots.push(at)
+      } else if (!n.includes(':')) roots.push(n)
+    }
+  }
+  let seen = new Set<string>()
+  let anything = false
+  let has = (edges: Record<string, unknown>, at: string) =>
+    Object.hasOwn(edges, at)
+  // A node is followed as it is where the graph holds it; an address from
+  // the origin's root to its script's node; a bare specifier, kept, to the
+  // module the map names for it.
+  let visit = (at: string | null | undefined): void => {
+    if (at == '*') anything = true
+    if (!at || at == '*' || seen.has(at)) return
+    let held = at.startsWith('./') || at.includes('://') ||
+      has(graph, at) || has(later, at)
+    if (!held && ADDRESS.test(at)) return visit(node(at))
+    seen.add(at)
+    if (!held) return visit(imports[at])
+    for (let next of graph[at] ?? []) visit(next)
+    for (let next of later[at] ?? []) visit(next)
+  }
+  for (let root of roots) visit(root)
+  return anything ? null : seen
 }
 
 /** Every module `from` reaches by static imports in a release's module
@@ -409,7 +513,11 @@ export let reached = (
 
 // A pack's files by their addresses, and what each imports statically, as
 // `reached` walks them.
-let packGraph = (mount: string, { files, links }: Pack) => {
+let packGraph = (
+  mount: string,
+  { files }: Pack,
+  links: Record<string, string[]> = {},
+) => {
   let href = (file: string) => `${mount}${file}?v=${files[file]}`
   return Object.fromEntries(
     Object.entries(links).map(([file, to]) => [
@@ -437,7 +545,7 @@ let reaches = (
   let graph = assets[IMPORTS]?.graph
   if (!graph) return ''
   let pack = assets[IMPORTS]?.pack
-  if (pack) graph = { ...graph, ...packGraph(mount, pack) }
+  if (pack) graph = { ...graph, ...packGraph(mount, pack, pack.links) }
   let roots = [...html.matchAll(SCRIPT)].flatMap(([, attrs]) => {
     let src = typeOf(attrs) == 'module' && attrOf(attrs, 'src')
     let path = src && localAsset(src, mount, bare, reserved, base)?.path

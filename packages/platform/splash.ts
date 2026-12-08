@@ -22,7 +22,7 @@ import { MARK } from './opening.ts'
 
 /** A screen as CSS reads it: its width and height in portrait, in points,
  * and how many pixels a point is. */
-type Screen = readonly [width: number, height: number, ratio: number]
+export type Screen = readonly [width: number, height: number, ratio: number]
 
 // Every iPhone and iPad screen that runs a current iOS. A device whose size
 // is missing here opens on a blank screen, as every app did before.
@@ -65,23 +65,10 @@ export type Splash = {
   background: string
 }
 
-/** Every image a palette's set holds, light first.
- *
- * ```ts
- * import { splashes } from '@yaks/platform/splash'
- * import { equal } from '@yaks/testing'
- * let set = splashes({ light: '#ffffff', dark: null })
- * equal(set[0].name, '1320x2868')
- * equal(set[0].media, 'screen and (device-width: 440px) and ' +
- *   '(device-height: 956px) and (-webkit-device-pixel-ratio: 3) and ' +
- *   '(orientation: portrait)')
- * equal(set[1].name, '2868x1320')
- * equal(splashes({ light: '#fff', dark: '#000' }).at(-1)!.name, '2048x1536-dark')
- * ```
- */
-export let splashes = (palette: Palette): Splash[] =>
+// Each image of `palette`'s set for `screens`, light first.
+let shots = (screens: readonly Screen[], palette: Palette): Splash[] =>
   [false, ...palette.dark ? [true] : []].flatMap((dark) =>
-    SCREENS.flatMap(([w, h, ratio]) =>
+    screens.flatMap(([w, h, ratio]) =>
       (['portrait', 'landscape'] as const).map((orientation) => {
         let [width, height] = orientation == 'portrait'
           ? [w * ratio, h * ratio]
@@ -102,6 +89,22 @@ export let splashes = (palette: Palette): Splash[] =>
       })
     )
   )
+
+/** Every image a palette's set holds, light first.
+ *
+ * ```ts
+ * import { splashes } from '@yaks/platform/splash'
+ * import { equal } from '@yaks/testing'
+ * let set = splashes({ light: '#ffffff', dark: null })
+ * equal(set[0].name, '1320x2868')
+ * equal(set[0].media, 'screen and (device-width: 440px) and ' +
+ *   '(device-height: 956px) and (-webkit-device-pixel-ratio: 3) and ' +
+ *   '(orientation: portrait)')
+ * equal(set[1].name, '2868x1320')
+ * equal(splashes({ light: '#fff', dark: '#000' }).at(-1)!.name, '2048x1536-dark')
+ * ```
+ */
+export let splashes = (palette: Palette): Splash[] => shots(SCREENS, palette)
 
 /** One image of the set as SVG: its background, and the icon (`icon`, a
  * `data:` URL) at the opening screen's size, corner and place.
@@ -152,9 +155,12 @@ export let splashPrefix = (
   app: Parameters<typeof declarationsPrefix>[1],
 ): string => `${declarationsPrefix(space, app)}splash/`
 
+// Where a set's images are, below the app's mount `at`.
+let setAt = (at: string, key: string) => `${at}api/splash/${key}/`
+
 /** Where a page asks for one image of a set, below the app's mount `at`. */
 export let splashAt = (at: string, key: string, name: string): string =>
-  `${at}api/splash/${key}/${name}.png`
+  `${setAt(at, key)}${name}.png`
 
 /** The key and image a request below `api/` asks for, or null.
  *
@@ -172,22 +178,53 @@ export let splashAsked = (path: string) => {
   return m ? { key: m[1], name: m[2] } : null
 }
 
-/** The tags a page names its set with.
+/** What a page says of its set: where it is, and whether it holds a dark
+ * half. The page's install script (./install-browser.ts) names the images of
+ * the one screen it runs on (`startup`), so a page carries its own device's
+ * links rather than one for every screen of every iPhone and iPad.
  *
  * ```ts
- * import { startupLinks } from '@yaks/platform/splash'
- * import { assertStringIncludes } from '@std/assert'
- * let tags = startupLinks('/box/', { key: '0123456789abcdef', dark: false })
- * assertStringIncludes(tags, '<link rel="apple-touch-startup-image" ' +
- *   'href="/box/api/splash/0123456789abcdef/1320x2868.png" media="screen and')
+ * import { splashMark } from '@yaks/platform/splash'
+ * import { equal } from '@yaks/testing'
+ * equal(splashMark('/box/', { key: '0123456789abcdef', dark: true }),
+ *   '<meta data-yak-splash="/box/api/splash/0123456789abcdef/" data-yak-splash-dark>')
  * ```
  */
-export let startupLinks = (at: string, drawn: Drawn): string =>
-  splashes({ light: '', dark: drawn.dark ? '-' : null }).map((s) =>
-    `<link rel="apple-touch-startup-image" href="${
-      splashAt(at, drawn.key, s.name)
-    }" media="${s.media}">`
-  ).join('')
+export let splashMark = (at: string, drawn: Drawn): string =>
+  `<meta data-yak-splash="${esc(setAt(at, drawn.key))}"${
+    drawn.dark ? ' data-yak-splash-dark' : ''
+  }>`
+
+/** The startup images a device names from the set at `set`
+ * (`splashMark`), for its screen as the browser reports it, in either
+ * orientation: none for a screen the set holds no image for.
+ *
+ * ```ts
+ * import { startup } from '@yaks/platform/splash'
+ * import { equal } from '@yaks/testing'
+ * let set = '/box/api/splash/0123456789abcdef/'
+ * equal(startup(set, false, [852, 393, 3]).map((s) => s.href), [
+ *   set + '1179x2556.png', set + '2556x1179.png',
+ * ])
+ * equal(startup(set, true, [393, 852, 3]).length, 4)
+ * equal(startup(set, false, [1920, 1080, 1]), [])
+ * ```
+ */
+export let startup = (
+  set: string,
+  dark: boolean,
+  [w, h, ratio]: Screen,
+): { href: string; media: string }[] => {
+  let screen = SCREENS.find(([sw, sh, sr]) =>
+    sw == Math.min(w, h) && sh == Math.max(w, h) && sr == ratio
+  )
+  return screen
+    ? shots([screen], { light: '', dark: dark ? '-' : null }).map((s) => ({
+      href: `${set}${s.name}.png`,
+      media: s.media,
+    }))
+    : []
+}
 
 /** The key a set is drawn under: what it is drawn from, and how. */
 export let splashKey = async (

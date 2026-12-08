@@ -82,3 +82,85 @@ test('a pack refused, or none, leaves the page on its modules', () => {
     ok(html.includes('href="/box/lib/n.ts?v=n"'), html)
   }
 })
+
+// A release whose scripts reach some of what it holds: main.ts imports
+// lib/n.ts and later views.ts, which later imports marked; marked's package
+// imports hl. Nothing reaches other.ts, x_test.ts or `unused`.
+let M = 'https://yaks.app/__m/md.js', H = 'https://yaks.app/__m/hl.js'
+let U = 'https://yaks.app/__m/u.js'
+let wide = (later?: Record<string, string[]>): Assets => ({
+  'main.ts': { ...a, module: 'm' },
+  'lib/n.ts': { ...a, module: 'n' },
+  'views.ts': { ...a, module: 'v' },
+  'other.ts': { ...a, module: 'o' },
+  'x_test.ts': { ...a, module: 't' },
+  [IMPORTS]: {
+    ...a,
+    imports: { preact: P, marked: M, hl: H, unused: U },
+    graph: {
+      './main.ts': ['./lib/n.ts'],
+      './lib/n.ts': ['preact'],
+      './views.ts': [],
+      './other.ts': ['unused'],
+      './x_test.ts': ['./main.ts'],
+      [P]: [],
+      [U]: [],
+    },
+    ...later ? { later } : {},
+  },
+})
+let reaching = {
+  './main.ts': ['./views.ts'],
+  './views.ts': ['marked'],
+  [M]: ['hl'],
+}
+let named = (html: string, assets: Assets) =>
+  Object.keys(mapOf(
+    assetMaps(html, '/', '/', 'r', () => false, '/', null, () => true, assets),
+  )).filter((key) => !key.startsWith('/api/')).sort()
+
+test("a page's map names only what its scripts may load", () => {
+  equal(named(page, wide(reaching)), [
+    '/lib/n.ts',
+    '/main.ts',
+    '/views.ts',
+    'hl',
+    'marked',
+    'preact',
+  ])
+  let inline = '<script type="module">import "preact"; import("/views.ts")' +
+    '</script>'
+  equal(named(inline, wide(reaching)), ['/views.ts', 'hl', 'marked', 'preact'])
+  let rooted = { ...reaching, './views.ts': ['/other.ts'] }
+  equal(named(page, wide(rooted)).includes('unused'), true)
+})
+
+test('a page whose scripts may load anything, or whose release does not say, names everything', () => {
+  let all = named(page, wide())
+  equal(all.length, 9)
+  equal(named(page, wide({ ...reaching, './views.ts': ['*'] })), all)
+  for (
+    let html of [
+      '<script>import(name)</script>',
+      '<script type="importmap">{"imports":{}}</script>' + page,
+    ]
+  ) equal(named(html, wide(reaching)).length, 9)
+})
+
+test("a packed page's map names what its pack may load", () => {
+  let packed = (later?: Record<string, string[]>) =>
+    withPack(wide(reaching), {
+      entries: { 'main.ts': 'pack-0.js' },
+      files: { 'pack-0.js': 'e', 'chunk-x.js': 'c' },
+      links: { 'pack-0.js': ['./chunk-x.js'], 'chunk-x.js': [] },
+      ...later ? { later } : {},
+    })
+  equal(named(page, packed({ 'chunk-x.js': ['marked'] })), [
+    '/chunk-x.js',
+    '/main.ts',
+    '/pack-0.js',
+    'hl',
+    'marked',
+  ])
+  equal(named(page, packed()).length, 11)
+})

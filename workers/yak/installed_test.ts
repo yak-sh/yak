@@ -247,7 +247,7 @@ test('an installed copy runs like its space, or sandboxed', async () => {
     )
     assertStringIncludes(
       html,
-      `<script data-yak-at="${mine}" data-yak-version="2">`,
+      `<script data-yak-at="${mine}" data-yak-version="2" data-yak-open=`,
     )
 
     // The API hears the token, from its path or as a bearer, and never the
