@@ -609,7 +609,7 @@ export let assemble = (
         host,
         contributions.flatMap(({ effects, options, plugin }) =>
           effects.filter((e) =>
-            e.option && optionsOf(plugin, options)[e.option] !== true
+            e.option && !set(optionsOf(plugin, options)[e.option])
           )
             .map((e) => e.name)
         ),
@@ -931,6 +931,10 @@ export let assemble = (
     },
   }
 }
+
+// An effect's `option` is on when its plugin's config sets it: true, or a
+// list that names something to work on.
+let set = (v: unknown): boolean => Array.isArray(v) ? v.length > 0 : v === true
 
 /** Load only the roles served, then assemble once the host can lend storage. */
 export let assembly = async (

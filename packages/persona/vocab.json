@@ -205,6 +205,12 @@
       "start": true,
       "description": "reconcile repository skill files at startup and while the filesystem changes, only when skills mirroring is enabled",
       "option": "skills"
+    },
+    "persona_shipped": {
+      "effect": true,
+      "start": true,
+      "description": "keep each persona the config's `shipped` names as files in the primary checkout (its directory and the key its eids derive from) in the graph as the files say it, at startup and whenever the files change",
+      "option": "shipped"
     }
   },
   "kinds": {

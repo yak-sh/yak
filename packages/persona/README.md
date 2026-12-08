@@ -186,6 +186,27 @@ agrees. Both take texts rather than a directory, so a host without a filesystem
 is handed them when it is built. yaks.app's Operator is worn on one:
 `plugins/yaks-app/persona/`, kept in its directory.
 
+A host that does not wear such a persona can still keep it, to map, ablate and
+show it like its own: `shipped` in the config names each one by its directory in
+the primary checkout and the key its eids derive from
+(`derivedEid(key + '|' + name)`), as the host that wears it derives them.
+
+```json
+{
+  "use": "@yaks/persona",
+  "with": {
+    "shipped": [
+      { "dir": "plugins/yaks-app/persona", "key": "operator-persona" }
+    ]
+  }
+}
+```
+
+The `persona_shipped` effect keeps each at startup and polls its files, keeping
+them again when they change. They are kept as written: a slot the wearing host
+fills (`{{plus_price}}`) stays a slot. A set `shipped` refuses is reported once
+each time it changes, and the graph keeps what it last said.
+
 ## Repository skills
 
 Skills are reusable instructions, not tools. A skill has a stable minted id and

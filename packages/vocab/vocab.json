@@ -230,7 +230,7 @@
         "option": {
           "$id": "urn:uuid:caafbb7f-6c97-4320-8615-f5f9109cd107",
           "type": "string",
-          "description": "the declaring plugin's boolean option that must be true for a run to be owed"
+          "description": "the declaring plugin's option that must be set, true or a non-empty list, for a run to be owed"
         },
         "tries": {
           "$id": "urn:uuid:bee4c53c-979f-4a4e-8687-2e0d76f1f1b1",
