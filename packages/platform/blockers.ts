@@ -32,7 +32,8 @@
  * The directory answers a space's blockers as a read of the person, only to
  * an owner (`blockers`, `blockerRows`), and the page draws them as a small
  * card in the corner (./blockers-view.ts). The card, open, has an address of
- * its own, and so has each item in it (`blockersPath`). A step the platform
+ * its own, and so has each item in it (`blockersPath`); a page opened at one
+ * draws it as a to-do sheet in the middle of the page instead. A step the platform
  * can do for the person (a grant, a mark) is a write of `need_request` from
  * its pane (`needRequest`), done by the directory as the space's owner
  * (`needDo`).

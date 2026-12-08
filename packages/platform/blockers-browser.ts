@@ -14,7 +14,11 @@ import { inPage } from '@yaks/ui/in-page'
  * What is open is in the address: opening the card puts `?blockers` on it
  * and opening a step `?blocker=<request>` (./blockers.ts `blockersPath`),
  * replacing the address in place, so it can be copied and opened again to
- * the same view. A page opened at either draws the card so.
+ * the same view. A page opened at either draws it so, as the sheet in the
+ * middle of the page. Minimizing the sheet (its press, its head, the page
+ * around it, or Escape) shuts it into the corner card, and the corner
+ * card's press expands it again, the card moving between the two as it
+ * turns.
  *
  * @module
  */
@@ -39,6 +43,7 @@ import {
   type BlockersView,
   NEED,
   next,
+  SIZE,
   SLOT,
   stepId,
 } from './blockers-view.ts'
@@ -61,13 +66,15 @@ export let bindBlockers = (
   let view = JSON.parse(slot.getAttribute(SLOT)!) as BlockersView
   let rows = graph.watch(blockers(view.space))
   let open = win ? opened(win.location.href) : undefined
+  // An address naming something open draws it as the sheet.
+  let sheet = open != undefined
   // Each step as last drawn, and whether the card says it is all done.
   let last = new Map<string, Blocker>()
   let finished: string | undefined
   let gone = false
   let paint = (all: Blocker[], fresh: Set<string>) => {
     let drawn = slot.cloneNode(false) as HTMLElement
-    let card = gone ? null : blockersCard(all, open, { fresh, finished })
+    let card = gone ? null : blockersCard(all, open, { fresh, finished, sheet })
     drawn.append(fragment(doc, card))
     morph(slot, drawn)
     // A browser shuts a fold put in open beside an open one of its name,
@@ -122,6 +129,10 @@ export let bindBlockers = (
     let step = open === true && was === undefined &&
       next([...last.values()])?.request
     if (step) doc.getElementById(stepId(step))?.setAttribute('open', '')
+    address()
+  }
+  // The address saying what is open.
+  let address = () => {
     if (!win) return
     let to = new URL(win.location.href)
     to.searchParams.delete(OPEN)
@@ -133,8 +144,35 @@ export let bindBlockers = (
       win.history.replaceState(win.history.state, '', href)
     }
   }
+  // The sheet turned into the corner card, shut, or the card into the
+  // sheet, open on the step open in it or else the next one to do; the card
+  // moving from one place to the other where the browser can show it.
+  let resize = (to: boolean) => {
+    if (to == sheet) return
+    sheet = to
+    open = sheet ? open ?? true : undefined
+    let redraw = () => paint([...last.values()], new Set())
+    let move = doc.startViewTransition
+    if (move) move.call(doc, redraw)
+    else redraw()
+    address()
+  }
+  // A press on what turns it, or, in the sheet, on its head (which would
+  // otherwise shut it in place).
+  let sized = (e: Event) => {
+    let at = e.target as Element
+    let to = at.closest(`[${SIZE}]`)?.getAttribute(SIZE) ??
+      (sheet && at.closest('.Setup_Head') ? 'corner' : undefined)
+    if (!to) return
+    e.preventDefault()
+    resize(to == 'sheet')
+  }
+  let escaped = (e: KeyboardEvent) => {
+    if (e.key == 'Escape' && sheet && !gone) resize(false)
+  }
   // A press doing its step here: the rows say when it is done.
   let pressed = async (e: Event) => {
+    sized(e)
     let go = (e.target as Element).closest<HTMLButtonElement>(`[${NEED}]`)
     if (!go || go.disabled) return
     go.disabled = true
@@ -158,11 +196,13 @@ export let bindBlockers = (
   // A fold's toggle does not bubble, so the slot hears it on the way down.
   slot.addEventListener('toggle', toggled, true)
   slot.addEventListener('click', pressed)
+  doc.addEventListener('keydown', escaped)
   let off = rows.subscribe(draw)
   draw()
   return () => {
     slot.removeEventListener('toggle', toggled, true)
     slot.removeEventListener('click', pressed)
+    doc.removeEventListener('keydown', escaped)
     off()
     rows.close()
   }

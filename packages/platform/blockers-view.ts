@@ -14,14 +14,17 @@
  * browser fills it from the tab's page graph as the rows come and move
  * (./blockers-browser.ts), so a step done anywhere is checked off at once.
  * An address naming the card open, or one step in it (./blockers.ts
- * `blockersPath`), draws it so.
+ * `blockersPath`), draws it so, and as a sheet in the middle of the page
+ * (`Setup-sheet`) rather than the card in the corner: a link sent to the
+ * person opens on what it is for. The sheet minimizes back into the corner
+ * card, and the corner card expands into the sheet (`SIZE`).
  *
  * @module
  */
 import { createElement as h, type ReactNode } from 'react'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
-import { Check, Setup } from '@yaks/ui/Setup'
+import { Check, Progress, Resize, Setup } from '@yaks/ui/Setup'
 import { State } from '@yaks/ui/State'
 import type { Blocker, Standing } from './blockers.ts'
 
@@ -39,6 +42,10 @@ export let SLOT = 'data-blockers'
 
 /** The mark on a press that does its step there, naming the need. */
 export let NEED = 'data-need'
+
+/** The mark on what turns the card into the sheet (`sheet`) or back
+ * (`corner`), naming the one it turns into. */
+export let SIZE = 'data-size'
 
 /** The name every step's fold shares, so opening one shuts the others. */
 let STEPS = 'blocker-step'
@@ -127,9 +134,14 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
 }
 
 /** What a card shows besides its steps: the steps that turned done since
- * the person has been looking (`fresh`), and, once the last of them did,
- * the title of the space it says is set up (`finished`). */
-export type Seen = { fresh?: ReadonlySet<string>; finished?: string }
+ * the person has been looking (`fresh`), once the last of them did the
+ * title of the space it says is set up (`finished`), and whether it stands
+ * as the sheet in the middle of the page (`sheet`). */
+export type Seen = {
+  fresh?: ReadonlySet<string>
+  finished?: string
+  sheet?: boolean
+}
 
 /**
  * The card of `all`, or nothing when none is left to do and the person did
@@ -139,18 +151,24 @@ export type Seen = { fresh?: ReadonlySet<string>; finished?: string }
 export let blockersCard = (
   all: Blocker[],
   open?: true | string,
-  { fresh = new Set(), finished }: Seen = {},
+  { fresh = new Set(), finished, sheet = false }: Seen = {},
 ): ReactNode => {
   let done = all.filter((b) => b.state == 'done').length
   let over = done == all.length
   if (!all.length || over && finished == undefined) return null
   let opening = open === true ? next(all)?.request : open
-  return h(
+  let card = h(
     Setup,
     {
-      mod: over ? ['corner', 'done'] : 'corner',
-      open: !!open || over,
+      key: 'card',
+      mod: over
+        ? [sheet ? 'sheet' : 'corner', 'done']
+        : sheet
+        ? 'sheet'
+        : 'corner',
+      open: sheet || !!open || over,
       'aria-label': 'Finish setting up',
+      ...(sheet ? { role: 'dialog', 'aria-modal': true } : {}),
     },
     h(
       Setup.Head,
@@ -161,7 +179,9 @@ export let blockersCard = (
         null,
         over ? `${finished} is set up` : 'Finish setting up',
       ),
+      sheet ? h(Progress, { done, of: all.length }) : null,
       h(Setup.Count, null, `${done} of ${all.length}`),
+      over ? null : h(Resize, { sheet, [SIZE]: sheet ? 'corner' : 'sheet' }),
     ),
     h(
       Setup.List,
@@ -169,6 +189,9 @@ export let blockersCard = (
       all.map((b) => step(b, opening == b.request, fresh.has(b.request))),
     ),
   )
+  return sheet
+    ? [h(Setup.Backdrop, { key: 'backdrop', [SIZE]: 'corner' }), card]
+    : card
 }
 
 /** The empty slot a page holds for the card of `view`'s space. */

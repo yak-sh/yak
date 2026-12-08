@@ -14,7 +14,13 @@ import {
   needDo,
   needWrite,
 } from './blockers.ts'
-import { blockersCard, blockersSlot, NEED, stepId } from './blockers-view.ts'
+import {
+  blockersCard,
+  blockersSlot,
+  NEED,
+  SIZE,
+  stepId,
+} from './blockers-view.ts'
 import { bindBlockers } from './blockers-browser.ts'
 import type { Bundle } from '@yaks/graph'
 
@@ -485,4 +491,61 @@ test('the card opened by hand opens on the next step that can be done', () => {
   p.set(four)
   toggle(p.slot.querySelector('.Setup')!, true)
   equal(opened(p), 'b')
+})
+
+let size = (p: ReturnType<typeof page>) =>
+  p.slot.querySelector('.Setup-sheet')
+    ? 'sheet'
+    : p.slot.querySelector('.Setup-corner')
+    ? 'corner'
+    : undefined
+let press = (p: ReturnType<typeof page>, at: string) => {
+  let { Event } = p.document.defaultView!
+  let click = new Event('click', { bubbles: true, cancelable: true })
+  p.slot.querySelector(at)!.dispatchEvent(click)
+  return click.defaultPrevented
+}
+
+test('a link opens the sheet on its step, which minimizes into the corner card', () => {
+  let p = page('https://yaks.app/grove?blocker=m')
+  p.set(four)
+  equal([size(p), opened(p)], ['sheet', 'm'])
+  equal(!!p.slot.querySelector('.Setup_Backdrop'), true)
+  equal(p.slot.querySelector('.Setup')!.getAttribute('role'), 'dialog')
+  equal(press(p, `[${SIZE}="corner"].Setup_Resize`), true)
+  equal([size(p), p.slot.querySelector('.Setup')!.hasAttribute('open')], [
+    'corner',
+    false,
+  ])
+  equal(p.slot.querySelector('.Setup_Backdrop'), null)
+  equal(p.win.location.href, 'https://yaks.app/grove')
+  // The corner card expands it again, on the next step to do.
+  press(p, `[${SIZE}="sheet"]`)
+  equal([size(p), opened(p)], ['sheet', 'b'])
+  equal(p.win.location.href, 'https://yaks.app/grove?blockers')
+})
+
+test('the sheet’s head, the page around it and Escape minimize it', () => {
+  let p = page('https://yaks.app/grove?blockers')
+  p.set(four)
+  equal(press(p, '.Setup_Title'), true)
+  equal(size(p), 'corner')
+  press(p, `[${SIZE}="sheet"]`)
+  press(p, '.Setup_Backdrop')
+  equal(size(p), 'corner')
+  press(p, `[${SIZE}="sheet"]`)
+  let { Event } = p.document.defaultView!
+  p.document.dispatchEvent(
+    Object.assign(new Event('keydown'), { key: 'Escape' }),
+  )
+  equal(size(p), 'corner')
+})
+
+test('a page opened with nothing named draws the corner card, opened by hand in place', () => {
+  let p = page('https://yaks.app/grove')
+  p.set(four)
+  equal(size(p), 'corner')
+  equal(press(p, '.Setup_Title'), false)
+  toggle(p.slot.querySelector('.Setup')!, true)
+  equal([size(p), opened(p)], ['corner', 'b'])
 })
