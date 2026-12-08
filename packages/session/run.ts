@@ -386,9 +386,9 @@ let prepared = async (g: Graph, session: Eid) => {
     : status
 }
 
-// What a pass that takes a step reads of its transcript, once (./react.ts
-// `reading`), and the status the step starts in: every check before the step
-// judges the reading the step then acts on.
+// What a tool call's pass reads of its transcript, once (./react.ts
+// `reading`), and the status the call starts in: every check before the call
+// judges the reading the call then acts on.
 let readied = async (
   g: Graph,
   session: Eid,
@@ -628,11 +628,14 @@ let advance = (
       report: (error) => r.report?.(error, session, 'lease'),
     }, async (stopping) => {
       if (stopping.aborted) return
-      let { read, status } = await readied(g, session, r)
-      if (ENDED.includes(status)) {
+      // The transcript's own status, never its turn reading's: a reading can
+      // hold a call without its answer, and an ended transcript read as
+      // running would be admitted again and never settle its place.
+      if (ENDED.includes(await prepared(g, session))) {
         await end()
         return
       }
+      let read = await reading(g, session, r)
       if (!await admitted(g, session, r)) return
       let s = pass.took = await step(g, session, { ...r, stopping }, read)
       await r.each?.(s, session)

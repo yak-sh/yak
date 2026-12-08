@@ -12,7 +12,7 @@ import {
 } from '@yaks/graph'
 import { storage } from '@yaks/sqlite'
 import { mem } from '../sqlite/testing.ts'
-import { effectDoc, effects, LEASE, leaseEid } from '@yaks/effects'
+import { effectDoc, effects, enqueue, LEASE, leaseEid } from '@yaks/effects'
 import { loadVocab, pick } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel/vocab'
 import { type Model, modelDoc, type Request } from '@yaks/model'
@@ -488,4 +488,64 @@ test('a native continuation whose input becomes imported before requeue loses ad
   assertEquals(p.asked.length, 0)
   assertEquals(prepared, 0)
   assertEquals(reported, [])
+})
+
+// A turn's reading holds the words that came while a call ran, and the call
+// they came during, but not the result below its page: read off it alone, the
+// transcript would look still running.
+test('a child that ended settles its place though its turn reading holds a call without its answer', async () => {
+  let at = 0
+  let line = (eid: string, b: Record<string, Comp> = {}): Bundle => ({
+    ...b,
+    entity: { eid },
+    entry: { session: 'helper', seq: ++at },
+  })
+  let turn = (n: number): Bundle[] => [
+    line(`ask-${n}`, { ask: {}, attempt: {} }),
+    line(`call-${n}`, {
+      call: { to: toolEid('slow'), source: `ask-${n}` },
+      tool_async: {},
+    }),
+    line(`result-${n}`, { result: { call: `call-${n}` } }),
+  ]
+  let { g, r, fx, asked } = fixture([
+    { entity: { eid: toolEid('slow') }, tool: { name: 'slow' } },
+    {
+      entity: { eid: 'helper' },
+      session: { id: 'helper' },
+      spawned: { parent: 'root' },
+      dispatch: { state: 'active', order: 1 },
+      admitted: {},
+    },
+    line('helper:input', {
+      content: { body: 'work' },
+      using: { provider: P, model: M },
+    }),
+    line('ask-0', { ask: {}, attempt: {} }),
+    line('call-0', {
+      call: { to: toolEid('slow'), source: 'ask-0' },
+      tool_async: {},
+    }),
+    // The parent's words, landing while the call ran.
+    line('steer', {
+      content: { body: 'and fix the other one too' },
+      channel: { name: 'session' },
+    }),
+    line('result-0', { result: { call: 'call-0' } }),
+    ...Array.from({ length: 60 }, (_, n) => turn(n + 1)).flat(),
+    line('ask-last', { ask: {}, attempt: {} }),
+    line('helper:output', {
+      output: { source: 'ask-last' },
+      content: { body: 'done' },
+    }),
+  ])
+  assertEquals(statusOf(await transcript(g, 'helper')), 'settled')
+  // Recovery runs a child that still holds a place after its transcript ended.
+  fx.handle(running(g, r))
+  await enqueue(g, 'session_run', 'helper')
+  await fx.work(g)
+  let [helper] = await g.get(['helper'])
+  assertEquals(dispatch(helper)?.state, 'settled')
+  assertEquals(helper.admitted, undefined)
+  assertEquals(asked.length, 0)
 })
