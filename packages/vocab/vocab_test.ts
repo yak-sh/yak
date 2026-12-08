@@ -1414,6 +1414,37 @@ test('an unknown property is refused with what its component holds', () => {
   )
 })
 
+test('an unknown property names the component joining two kinds', () => {
+  let w = loadVocab({
+    $defs: {
+      shelf: { component: true, properties: {} },
+      book: {
+        component: true,
+        properties: { title: { type: 'string' } },
+      },
+      placement: {
+        component: true,
+        properties: {
+          shelf: { type: 'string', ref: 'entity' },
+          volume: { type: 'string', ref: 'book' },
+        },
+      },
+      label: {
+        component: true,
+        properties: {
+          shelf: { type: 'string' },
+          book: { type: 'string', ref: 'entity' },
+        },
+      },
+    },
+    kinds: { shelf: {}, book: {} },
+  })
+  let message = assertThrows(() => w.aim('shelf.book'), Unknown).message
+  assertStringIncludes(message, '.placement.shelf=…&.placement.volume=…')
+  assert(!message.includes('.shelf&.book'))
+  assert(!message.includes('.label.'))
+})
+
 // A name alone that no component has is refused with where to look: the
 // components a kind of that name is, a near component, or a near property with
 // its component; the eid alone is the spine's.

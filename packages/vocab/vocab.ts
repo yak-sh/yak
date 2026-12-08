@@ -1008,6 +1008,24 @@ let NAMES = new Set(['name', 'label', 'title'])
 let TITLE = 'title'
 let RARE = 3
 
+// A generic entity reference can name its target in the property, as in
+// member{space, person, role}.
+let joining = (v: Vocab, from: string, to: string): string[] => {
+  if (from == to || !v.kind(to)?.is.length) return []
+  return v.all.flatMap((c) => {
+    if (c == from || c == to) return []
+    let refs = v.props(c).map((p) => {
+      let ref = v.prop(c, p)?.ref
+      return { p, target: ref == SPINE ? p : ref }
+    })
+    let left = refs.filter(({ target }) => target == from)
+    let right = refs.filter(({ target }) => target == to)
+    return left.flatMap(({ p }) =>
+      right.map(({ p: q }) => `\`.${c}.${p}=…&.${c}.${q}=…\``)
+    )
+  })
+}
+
 /** The refusal for properties a component does not declare: one wording,
  * whether a query or a write named them. Where it can name nothing the caller
  * was closer to (a marker has no properties to be close to), the component is
@@ -1035,6 +1053,9 @@ export let unknownProps = (
       `${comp}.${q} references the ${p}: .${comp}.${q}.${p}.${f}=…${same}`,
     ]
   })
+  let joins = tail?.length == 0 && !through.length
+    ? props.flatMap((p) => joining(v, comp, p))
+    : []
   // A component named as a property (`person.email`) is worn beside it.
   let worn = props.flatMap((p) => {
     if (p == comp || !v.comp(p)) return []
@@ -1042,7 +1063,7 @@ export let unknownProps = (
     if (tail?.length && v.prop(p, tail[0])) {
       return [`${presence}.${tail.join('.')}`]
     }
-    if (through.length) return []
+    if (through.length || joins.length) return []
     let f = first(p)
     return [
       f ? `${presence}.${f}=… or ${presence} for presence` : presence,
@@ -1104,7 +1125,7 @@ export let unknownProps = (
     return op ? [op(`${comp}.<prop>`)] : directive ? [directive(comp)] : []
   })
   let elsewhere = !tail || near.length || named.length || reached.length ||
-      through.length || ops.length
+      through.length || joins.length || ops.length
     ? []
     : props.flatMap((p) => {
       if (p == TITLE && comp != 'doc' && v.prop('doc', TITLE)) {
@@ -1120,7 +1141,11 @@ export let unknownProps = (
         ? [`Try ${paths.join(' or ')}`]
         : []
     })
-  let exact = reached.length ? [`Try ${reached.join(' or ')}`] : elsewhere
+  let exact = joins.length
+    ? [`Try ${joins.join(' or ')}`]
+    : reached.length
+    ? [`Try ${reached.join(' or ')}`]
+    : elsewhere
   let fallback =
     tail && !near.length && !exact.length && !named.length && !through.length &&
       !worn.length && !ops.length && !props.includes(comp)
