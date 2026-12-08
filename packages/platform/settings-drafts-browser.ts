@@ -7,7 +7,18 @@ import {
   type BrowserOpts,
 } from '@yaks/draft/browser'
 import type { Bundle } from '@yaks/graph'
+import { CallError } from '@yaks/tools/errors'
 import { credentialDraftPlace } from './credential-draft-place.ts'
+
+// A session that ended sends the door's fetch on to the sign-in page, whose
+// HTML is no answer: the person is asked to sign in again.
+let signedOut = (response: Response) =>
+  response.redirected && new URL(response.url).pathname == '/login'
+    ? new CallError(
+      'arguments',
+      'Sign in again to sync your settings draft. A recovery copy is kept on this device.',
+    )
+    : null
 
 export let settingsDrafts = (
   opts: BrowserOpts & { scope: string },
@@ -24,6 +35,8 @@ export let settingsDrafts = (
   let rows: Bundle[] = []
   let read = fetch(url, { signal: AbortSignal.timeout(10_000) })
     .then(async (response) => {
+      let out = signedOut(response)
+      if (out) throw out
       if (response.status != 200) {
         throw new Error(
           'Your settings draft could not sync. A recovery copy is kept on this device.',
@@ -49,6 +62,8 @@ export let settingsDrafts = (
           body: JSON.stringify({ bundles }),
           signal: AbortSignal.timeout(10_000),
         })
+        let out = signedOut(response)
+        if (out) throw out
         if (response.status != 200) {
           throw new Error(
             bundles.some((b) =>
