@@ -422,14 +422,15 @@
     color: var(--text);
   }
 
-  /* The site's sign-in check sets data-signed on the root. */
-  .Nav_Open,
-  :root[data-signed] .Nav_SignIn {
+  /* The site's sign-in check sets data-signed on the root: a stranger reads
+     Sign in and Sign up, a person signed in their Dashboard. */
+  :root:not([data-signed]) .Nav_Open,
+  :root[data-signed] .Nav_SignIn,
+  :root[data-signed] .Nav_SignUp {
     display: none;
   }
 
-  :root[data-signed] .Nav_Open {
-    display: revert;
+  .Nav_Open {
     touch-action: manipulation;
   }
 

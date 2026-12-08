@@ -6,8 +6,9 @@
 //
 // The nav is the same places on every page (site_test.ts); the page a link
 // names marks it with aria-current, and the home page marks the name instead.
-// Signed in, a person reads "Open yaks.app" where "Sign in" is: the page
-// leaves with it (sheets.ts `sheeted`). The mark in both is the seated yak,
+// A stranger reads Sign in and a Sign up button; signed in, a person reads a
+// Dashboard button where they are: the page leaves with it (sheets.ts
+// `sheeted`). The mark in both is the seated yak,
 // idling (mascot.ts `Idle`, idle.js); the home page's hero is its own.
 import type { ReactNode } from 'react'
 import { SiteHeader } from '@yaks/platform/site-header'

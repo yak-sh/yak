@@ -324,17 +324,26 @@ test('the style guide demonstrates every shared component', async () => {
 })
 
 // Story pages have a shorter bar and link to their own pricing section.
-// Other pages link to /pricing. A person signed in
-// reads "Open yaks.app" where "Sign in" was, on every page as it leaves.
+// Other pages link to /pricing. A stranger reads Sign in and Sign up, both to
+// the sign-in card; a person signed in reads "Dashboard" there instead, on
+// every page as it leaves.
 test('the home nav links to its sections and other pages share their nav', () => {
-  let want = ['/#how', '/gallery', '/pricing', '/docs', '/login', '/manage']
+  let want = [
+    '/#how',
+    '/gallery',
+    '/pricing',
+    '/docs',
+    '/login',
+    '/login',
+    '/manage',
+  ]
   let drawn = [...parseHTML(top).document.querySelectorAll('.Nav a')]
   assertEquals(drawn.map((a) => a.getAttribute('href')), want)
   for (let page of branded) {
     let { document } = parseHTML(sheeted(read(page), {}).body)
     let nav = [...document.querySelectorAll('.Nav a')]
     assert(nav.length, `${page} has no nav`)
-    let home = ['/gallery', '#cost', '/docs', '/login', '/manage']
+    let home = ['/gallery', '#cost', '/docs', '/login', '/login', '/manage']
     let current = document.querySelector('.Top [aria-current="page"]')
     if (page == 'index.html' || page == 'pricing.html') {
       assertEquals(
@@ -349,7 +358,7 @@ test('the home nav links to its sections and other pages share their nav', () =>
     )
     assertEquals(
       document.querySelector('.Nav_Open')?.textContent,
-      'Open yaks.app',
+      'Dashboard',
       page,
     )
   }
@@ -358,7 +367,7 @@ test('the home nav links to its sections and other pages share their nav', () =>
 test('an older home release still offers the signed-in link', () => {
   let previous = read('index.html')
     .replace('class="AppShell_Bar Top"', 'class="Top"')
-    .replace(/<a class="Nav_Link Nav_Open"[^>]*>[^<]*<\/a>/, '')
+    .replace(/<a [^>]*class="[^"]*Nav_Open[^"]*"[^>]*>[^<]*<\/a>/, '')
   let { document } = parseHTML(sheeted(previous, {}).body)
   assertEquals(document.querySelectorAll('.Nav_Open').length, 1)
   assertEquals(
@@ -639,9 +648,9 @@ test('the gallery is a page of this site, drawn rather than filed', async () => 
   let nav = one.split('<nav class="Nav"')[1].split('</nav>')[0]
   assertEquals(
     [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]),
-    ['/#how', '/gallery', '/pricing', '/docs', '/login', '/manage'],
+    ['/#how', '/gallery', '/pricing', '/docs', '/login', '/login', '/manage'],
   )
-  assertStringIncludes(nav, '>Open yaks.app</a>')
+  assertStringIncludes(nav, '>Dashboard</a>')
   assertEquals(links(one.split('<footer')[1]), FOOT)
   assertStringIncludes(sitemap(null), `<loc>${url}</loc>`)
   // And the home page points at it, since it is in no nav.
@@ -784,7 +793,7 @@ test('every public page hands a stranger sign-in, never /connect', () => {
     let body = read(page).split('</head>')[1] ?? ''
     assert(!body.includes('href="/connect"'), `${page} points at /connect`)
   }
-  let doors = [...parsed('index.html').querySelectorAll('a.Button-go')]
+  let doors = [...parsed('index.html').querySelectorAll('main a.Button-go')]
     .map((a) => a.getAttribute('href'))
   assertEquals(doors, [
     '/login',

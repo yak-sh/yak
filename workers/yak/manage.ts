@@ -379,14 +379,14 @@ export let manage = async (
   }
   let asked = url.searchParams.get('space')
   if (asked && !SLUG.test(asked)) return nothingHere(env)
-  // `/manage` opens a new chat in the space the person opens first, and an
+  // `/manage` opens the Dashboard of the space the person opens first, and an
   // address from before the space was in the path (`?space=`, or none for
   // their own) is sent on to where its page is now, so links in letters keep
   // working.
   if ('first' in at || 'legacy' in at) {
     let account = 'legacy' in at && accountView(at.legacy)
     let own = account || asked ? null : await dir.own(person)
-    // The chat `/manage` opens asks the space's Operator before anything.
+    // The Dashboard `/manage` opens waits on its Operator's part.
     if (own && 'first' in at) woken(env, own.eid)
     let slug = account ? '' : asked ?? own!.slug
     let to = new URL(landing(at, slug), hostUrl(env))

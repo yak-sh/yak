@@ -3,13 +3,13 @@ import { test } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
-import { SiteOpen } from './site-header.ts'
+import { SiteDashboard } from './site-header.ts'
 import { island } from './site-nav.ts'
 
 let page = (prerendering = false, who: unknown = null, pencil?: string) => {
   let { document, Event } = parseHTML(
     `<html><head><script data-yak-at="/" data-yak-version="7"></script></head><body>${
-      markup(h(SiteOpen, null))
+      markup(h(SiteDashboard, null))
     }</body></html>`,
   )
   Object.assign(document, { prerendering })
@@ -59,10 +59,10 @@ let page = (prerendering = false, who: unknown = null, pencil?: string) => {
   }
 }
 
-test('an early Open yaks.app tap joins the document already being prefetched', async () => {
+test('an early Dashboard tap joins the document already being prefetched', async () => {
   let { tap, module, prefetch, opened, requests, fallback } = page()
   assertEquals(tap(), true)
-  assertEquals(requests, ['/login/who?chat', '/manage'])
+  assertEquals(requests, ['/login/who?dashboard', '/manage'])
   module.resolve({
     ready: (_link, _to, first) => async () => {
       opened.resolve(await (await first).text())
@@ -78,7 +78,7 @@ test('a prerendered Home waits for activation to check sign-in and warm the Oper
   assertEquals(requests, [])
   activate()
   activate()
-  assertEquals(requests, ['/login/who?chat', '/manage'])
+  assertEquals(requests, ['/login/who?dashboard', '/manage'])
 })
 
 // A page of the home app is the same for everyone; its writer's check answers
@@ -102,8 +102,8 @@ test('a home app page draws the pencil its sign-in check answers, and only that 
     }
   }
   assertEquals(await drawn('/edit.js'), {
-    asked: '/login/who?chat&pencil',
+    asked: '/login/who?dashboard&pencil',
     tag: ['/edit.js', '/home/', '7'],
   })
-  assertEquals(await drawn(), { asked: '/login/who?chat', tag: null })
+  assertEquals(await drawn(), { asked: '/login/who?dashboard', tag: null })
 })

@@ -33,7 +33,7 @@ import {
   talkPath,
 } from '@yaks/platform/routes'
 import { WAKE } from './door.ts'
-import { CHAT, WHO } from '@yaks/platform/site-nav'
+import { DASHBOARD, WHO } from '@yaks/platform/site-nav'
 import { type CanvasSlot, SLOT } from '@yaks/platform/app-canvas-view'
 import { AHEAD, FRAME, NAVIGATE } from '@yaks/ui/navigate'
 import { system } from '@yaks/fp'
@@ -116,10 +116,10 @@ test('a space’s own address is its apps’, all of it', async () => {
   )
 })
 
-test('the apex opens a chat with the space’s Operator, whose Manage opens its settings', async () => {
+test('the apex opens the space’s Dashboard, whose Operator and Manage are under it', async () => {
   let first = await get(MANAGE)
   assertEquals(first.status, 302)
-  assertEquals(first.headers.get('location'), to(home))
+  assertEquals(first.headers.get('location'), to(dashboardPath(slug)))
   // The space's own address is its Dashboard (T-3702), its Operator's new
   // chat is under it, and Manage is its settings (D-473).
   assertEquals(home, `/${slug}/operator`)
@@ -214,23 +214,23 @@ test('the apex and a space’s pages share a speculative Operator wake', async (
 test('the home sign-in check opts into waking only the signed-in Operator', async () => {
   let { slug, ask, wakes } = await wakeProbe()
   let who = async (path: string, cookie?: string) => {
-    let { signedIn, chat } = await (await ask(path, cookie)).json()
-    return { signedIn, chat, wakes: wakes() }
+    let { signedIn, dashboard } = await (await ask(path, cookie)).json()
+    return { signedIn, dashboard, wakes: wakes() }
   }
-  let opening = `${WHO}?${CHAT}`
+  let opening = `${WHO}?${DASHBOARD}`
   assertEquals(await who(opening, ''), {
     signedIn: false,
-    chat: undefined,
+    dashboard: undefined,
     wakes: 0,
   })
   assertEquals(await who(WHO), {
     signedIn: true,
-    chat: undefined,
+    dashboard: undefined,
     wakes: 0,
   })
   assertEquals(await who(opening), {
     signedIn: true,
-    chat: chatPath(slug),
+    dashboard: dashboardPath(slug),
     wakes: 1,
   })
 })
@@ -371,8 +371,8 @@ test('the dashboard’s old addresses move to their pages', async () => {
   let billing = `/manage/${slug}/billing?paid=1`
   for (
     let [from, was, now, method] of [
-      [host, '/_yaks', home],
-      [host, '/_yaks/', home],
+      [host, '/_yaks', dashboardPath(slug)],
+      [host, '/_yaks/', dashboardPath(slug)],
       [host, '/_yaks/billing?paid=1', billing],
       ['yaks.app', `/manage/billing?space=${slug}&paid=1`, billing],
       ['yaks.app', '/manage/settings', `/manage/${slug}/settings`],
@@ -723,7 +723,7 @@ test('nobody else sees or changes the space', async () => {
   )
   assertEquals(
     (await get(MANAGE, other.cookie)).headers.get('location'),
-    to(chatPath(other.email.split('@')[0])),
+    to(dashboardPath(other.email.split('@')[0])),
   )
   let name = await title()
   let away = { space: `away-${crypto.randomUUID().slice(0, 6)}` }
@@ -767,7 +767,7 @@ test('a person makes a space, opens it first, and signs out', async () => {
     }))
       .headers.get('location')
   let own = ada.email.split('@')[0]
-  let mine = `https://yaks.app${chatPath(own)}`
+  let mine = `https://yaks.app${dashboardPath(own)}`
   assertEquals(await opens(), mine)
   // Her one free space on the Plus plan makes room for another.
   let [first] = await meta(k).query(`.space.slug=${own}`)
@@ -780,7 +780,7 @@ test('a person makes a space, opens it first, and signs out', async () => {
   assertEquals(await opens(), mine)
 
   await saveAccount(k, ada, { first: fresh })
-  assertEquals(await opens(), theirs)
+  assertEquals(await opens(), `https://yaks.app${dashboardPath(fresh)}`)
 
   let out = await post(LOGOUT, {})
   assertEquals(out.status, 303)

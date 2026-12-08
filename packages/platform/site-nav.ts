@@ -2,14 +2,15 @@ import { AHEAD, READY } from '@yaks/ui/navigate'
 import { MANAGE } from './routes.ts'
 
 export let WHO = '/login/who'
-/** The site's sign-in check also wakes the Operator it will open next. */
-export let CHAT = 'chat'
+/** The site's sign-in check also answers the Dashboard the nav opens, and
+ * wakes its Operator, whose part the Dashboard waits on. */
+export let DASHBOARD = 'dashboard'
 /** And answers the pencil's tag for a person who may write the site's pages,
  * which the page then draws (public/edit.js at `pencil`). */
 export let PENCIL = 'pencil'
 
 /** The site's cached pages paint and warm the remembered link first. For a
- * newly recognized session, the check supplies the chat directly. A Home
+ * newly recognized session, the check supplies the Dashboard directly. A Home
  * that the browser prerenders waits for activation before starting either
  * request, so it cannot compete with a conversation the person is opening.
  * A page of the home app, the same for everyone, names its `pencil` script:
@@ -25,7 +26,7 @@ export let island = (module: string, pencil?: string) =>
   let mark = (on) => root.toggleAttribute('data-signed', on)
   try { mark(!!localStorage.getItem(key)) } catch {}
   let remembered = root.hasAttribute('data-signed')
-  let checking = fetch('${WHO}?${CHAT}${
+  let checking = fetch('${WHO}?${DASHBOARD}${
     pencil ? `&${PENCIL}` : ''
   }').then((r) => r.ok ? r.json() : null, () => null)
   let linkToOpen = () => document.querySelector('.Nav_Open')
@@ -48,7 +49,7 @@ export let island = (module: string, pencil?: string) =>
     }
   }).catch((error) => globalThis.reportError?.(error))
   let warm = async () => {
-    let to = remembered ? '${MANAGE}' : (await checking)?.chat
+    let to = remembered ? '${MANAGE}' : (await checking)?.dashboard
     if (!to) return
     let first = fetch(to, {
       headers: { accept: 'text/html', '${AHEAD}': 'prefetch' },

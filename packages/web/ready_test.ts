@@ -16,7 +16,7 @@ let WORKSPACE = `<html><head><title>Hazel · yaks.app</title>
 let home = () => {
   let { document, window, Event } = parseHTML(
     `<html><head><title>yaks.app</title></head><body><div data-site-home>` +
-      `<a class="Nav_Open" href="/manage">Open yaks.app</a></div></body></html>`,
+      `<a class="Nav_Open" href="/manage">Dashboard</a></div></body></html>`,
   )
   let address = new URL('https://yaks.app/')
   let time = clock()

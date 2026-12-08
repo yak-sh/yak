@@ -7,7 +7,7 @@ export { asset, client } from '@yaks/platform/site-assets'
 import { type Host, url } from '@yaks/platform/host'
 import { createElement as h } from 'react'
 import { markup } from '@yaks/html'
-import { SiteOpen } from '@yaks/platform/site-header'
+import { SiteDashboard } from '@yaks/platform/site-header'
 import { island } from '@yaks/platform/site-nav'
 import { DATA_TIMING } from '@yaks/platform/ladder'
 import { INTERACTION_PATH, OPEN_PATH } from '@yaks/timing/interaction'
@@ -223,7 +223,7 @@ export let sheeted = (html: string, env: Host, names = NAMES) => {
       '<header class="AppShell_Bar Top">',
     ).replace(
       /<a\b[^>]*\sclass="[^"]*\bNav_SignIn\b[^"]*"[^>]*>[^<]*<\/a>/,
-      (a) => html.includes('Nav_Open') ? a : a + markup(h(SiteOpen, null)),
+      (a) => html.includes('Nav_Open') ? a : a + markup(h(SiteDashboard, null)),
     )
     .replace(
       NAMING,

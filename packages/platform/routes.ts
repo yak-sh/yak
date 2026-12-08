@@ -655,13 +655,13 @@ export let framed = (address: string): boolean => {
 }
 /** Where an address that names no space (`/manage`, or one from before the
  * space was in the path) is now, for `space`: a page names its own, and none
- * is the space's chat. */
+ * is the space's Dashboard. */
 export let landing = (
   at: { first: true } | { legacy: Exclude<ManageView, 'versions'> },
   space: string,
 ): string =>
   'first' in at
-    ? chatPath(space)
+    ? dashboardPath(space)
     : talks(at.legacy)
     ? talkPath(at.legacy, space)
     : managePath(at.legacy, space)

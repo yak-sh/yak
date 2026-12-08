@@ -190,6 +190,7 @@ import {
 } from './signin-pages.ts'
 import {
   chatPath,
+  dashboardPath,
   hostOf,
   LOGOUT,
   MANAGE,
@@ -243,7 +244,7 @@ import {
   signedOut,
 } from './session.ts'
 import type { SessionSeed } from './browser-sessions.ts'
-import { CHAT, PENCIL, WHO } from '@yaks/platform/site-nav'
+import { DASHBOARD, PENCIL, WHO } from '@yaks/platform/site-nav'
 import { versionOf } from './running.ts'
 import { background, caught, defect, failing, refusing } from './defects.ts'
 import { step } from './funnel.ts'
@@ -1719,21 +1720,21 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
     })
   }
 
-  // The site's navigation can wake an existing Operator as soon as the
-  // browser's session is known, and draws the pencil for a person who may
+  // The site's navigation learns the Dashboard it opens, and wakes that
+  // space's Operator, as soon as the browser's session is known, and draws the pencil for a person who may
   // write the site's pages (site.ts `pencil`). Deploy checks only need the
   // sign-in answer.
   if (path == WHO && req.method == 'GET') {
     let person = await browser(env, req)
-    let waking = async () => {
-      if (!person || !url.searchParams.has(CHAT)) return
+    let opening = async () => {
+      if (!person || !url.searchParams.has(DASHBOARD)) return
       let own = (await dirOf(env).seats(person, 'owner').catch((error) => {
         caught(error, { request: 'home Operator wake' })
         return []
       })).find((s) => s.own)?.space
       if (!own || own.trashed) return
       woken(env, own.eid)
-      return chatPath(own.slug)
+      return dashboardPath(own.slug)
     }
     let drawing = async () => {
       if (!person || !url.searchParams.has(PENCIL)) return
@@ -1744,11 +1745,11 @@ let ours = async (req: Request, env: Env): Promise<Response> => {
         },
       ) ?? undefined
     }
-    let [chat, pencil] = await Promise.all([waking(), drawing()])
+    let [dashboard, pencil] = await Promise.all([opening(), drawing()])
     return Response.json({
       signedIn: !!person,
       deploy: versionOf(env.CF_VERSION_METADATA),
-      chat,
+      dashboard,
       pencil,
     }, {
       headers: { 'cache-control': 'private, no-store' },

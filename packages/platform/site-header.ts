@@ -1,7 +1,7 @@
 /** The navigation shared by yaks.app's generated and request-rendered pages. @module */
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { WARM } from '@yaks/ui/ahead'
-import { AppShell } from '@yaks/ui/parts'
+import { AppShell, Button } from '@yaks/ui/parts'
 import { MANAGE } from './routes.ts'
 
 let NAV = [
@@ -22,8 +22,10 @@ let HOME_NAV = [
 // press waits for it to be drawn. A section of this page is no page to warm.
 let warmed = (href: string) => href.includes('#') ? {} : { [WARM]: href }
 
-export let SiteOpen = (): ReactElement<{ className: string; href: string }> =>
-  h('a', { className: 'Nav_Link Nav_Open', href: MANAGE }, 'Open yaks.app')
+/** What a person signed in reads where Sign in and Sign up are: the button to
+ * their Dashboard, the page `/manage` opens. */
+export let SiteDashboard = (): ReactElement =>
+  h(Button, { mod: 'go', className: 'Nav_Open', href: MANAGE }, 'Dashboard')
 
 export let SiteHeader = (
   { path, sections, mark, text, attr }: {
@@ -73,7 +75,15 @@ export let SiteHeader = (
         ...warmed('/login'),
         ...text('frame.nav.sign-in'),
       }),
-      h(SiteOpen, null),
+      // The sign-in card is the sign-up one: "Sign in or sign up".
+      h(Button, {
+        mod: 'go',
+        className: 'Nav_SignUp',
+        href: '/login',
+        ...warmed('/login'),
+        ...text('frame.nav.sign-up'),
+      }),
+      h(SiteDashboard, null),
     ),
   )
 }
