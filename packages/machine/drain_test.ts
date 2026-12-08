@@ -1,7 +1,7 @@
 // A leaving worker stops waiting without stopping a command or losing its receipt.
 import { equal, ok, test } from '@yaks/testing'
 import type { Machine } from './mod.ts'
-import { machineTools } from './tools.ts'
+import { machineOperations, machineTools } from './tools.ts'
 
 let fixture = (name: string) => {
   let stop = new AbortController()
@@ -33,6 +33,7 @@ let fixture = (name: string) => {
     signal: stop.signal,
   }
   return {
+    machine: m,
     tool,
     ctx,
     killed: () => killed,
@@ -55,5 +56,21 @@ for (let name of ['shell', 'wait']) {
       f.recovering()
       ok((await f.tool.recover!({}, f.ctx))?.includes('process command'))
     }
+  })
+}
+
+// A host's effects worker lends its leaving the same way a session lends a
+// call's signal.
+for (let name of ['shell', 'wait']) {
+  let f = fixture(name)
+  test(`${name} as an effect hands back the process when its worker leaves`, async () => {
+    let ops = machineOperations(f.machine, { signal: f.ctx.signal })
+    let { body } = await ops[name]({
+      command: 'long command',
+      process: 'command',
+      timeout: 2_000_000,
+    })
+    ok(body?.includes('process command still running'))
+    equal(f.killed(), false)
   })
 }

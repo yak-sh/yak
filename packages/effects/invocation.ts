@@ -44,6 +44,9 @@ export type OperationContext = {
   source: Eid
   actor?: Actor
   progress: (answer: EffectAnswer) => Promise<void>
+  /** Aborts when the worker running it leaves the pool. An operation that
+   * only waits on work that goes on without it answers where that stands. */
+  signal?: AbortSignal
 }
 
 /** The words and data one operation answers together. */
@@ -148,6 +151,7 @@ export let answering =
         id: key,
         source,
         actor: invocation.call ? invocation.actor : e.actor,
+        signal: attempt?.leaving,
         progress: async (partial) => {
           try {
             await write([{

@@ -86,6 +86,7 @@ export let workspaceEffects = (
           return await machineOperations(workspace, {
             cwd: () => target.cwd,
             call: ctx.id,
+            signal: ctx.signal,
           })[name](args)
         })
       },

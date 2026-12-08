@@ -37,6 +37,9 @@ import { CallError } from '@yaks/tools/errors'
 export type MachineOpts = {
   /** The durable invocation when a host calls outside a session runner. */
   call?: string
+  /** aborts when whoever is waiting goes away, as a call's own signal does: a
+   * host's effects worker leaving the pool (@yaks/effects `Attempt.leaving`) */
+  signal?: AbortSignal
   /** how long `shell` waits for its command before answering the process id
    * instead (ms, default 5000); a `timeout` argument overrides it per call */
   budget?: number
@@ -229,6 +232,8 @@ export let machineOperations = (
 > => {
   let lines = o.lines ?? Number.MAX_SAFE_INTEGER
   let here = async (ctx?: ToolContext) => await o.cwd?.(ctx)
+  // A wait ends when its caller goes; the command goes on, and its receipt.
+  let leaving = (ctx?: ToolContext) => ctx?.signal ?? o.signal
 
   let told = async (id: string, head: string, p: Proc) => ({
     body: [head, ...await m.tail(id, lines)].join('\n'),
@@ -247,17 +252,15 @@ export let machineOperations = (
         ctx?.call.entity.eid ?? o.call,
         ctx?.session,
       )
-      let p = await settle(m, id, {
-        ms: end - Date.now(),
-        signal: ctx?.signal,
-      }) ?? {}
+      let signal = leaving(ctx)
+      let p = await settle(m, id, { ms: end - Date.now(), signal }) ?? {}
       return {
         body: await shellResult(
           m,
           id,
           p,
           lines,
-          ctx?.signal?.aborted ? undefined : ms,
+          signal?.aborted ? undefined : ms,
         ),
         value: processValue(id, p),
       }
@@ -265,14 +268,15 @@ export let machineOperations = (
     wait: async (args, ctx) => {
       let id = String(args.process ?? '')
       let ms = Number(args.timeout ?? 60_000)
-      let p = await settle(m, id, { ms, signal: ctx?.signal })
+      let signal = leaving(ctx)
+      let p = await settle(m, id, { ms, signal })
       if (!p) return { body: `no such process: ${id}` }
       return told(
         id,
         p.exit
           ? `process ${id} ${code(p.exit.code)}`
           : `process ${id} still running${pid(p)}${
-            ctx?.signal?.aborted ? '' : ` after ${ms}ms`
+            signal?.aborted ? '' : ` after ${ms}ms`
           }`,
         p,
       )

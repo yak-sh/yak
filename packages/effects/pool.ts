@@ -239,6 +239,10 @@ export type Attempt = {
    * until the worker leaves: a failure after that is thrown, and the run goes
    * back to the pool with the tries it has left. */
   retry?: <T>(body: () => Promise<T>) => Promise<T>
+  /** Aborts when the worker that started the run leaves the pool. The run
+   * still goes to its end under its claim, so a handler that only waits on
+   * something going on without it (a command, a process) may answer early. */
+  leaving?: AbortSignal
 }
 
 /** The longest a worker waits between passes (ms): how soon a run another
@@ -657,6 +661,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     // A success puts the count back at this attempt, the first: only a run
     // that has failed before has anything to write.
     let attempt: Attempt = {
+      leaving: loop?.signal,
       last: () => tries >= limit(s),
       defer: (delay, reason) => {
         if (!Number.isFinite(delay) || delay <= 0) {
