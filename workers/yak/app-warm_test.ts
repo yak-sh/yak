@@ -5,8 +5,9 @@ import { WARMING } from './dispatch.ts'
 import type { App, Space } from './directory.ts'
 import type { Env } from './env.ts'
 
-// An environment whose dispatch namespace records each start it is sent.
-let site = () => {
+// An environment whose dispatch namespace records each start it is sent, and
+// fails them with `fails`, one each, until it runs out.
+let site = (...fails: string[]) => {
   let started: string[] = []
   let env = {
     APEX: 'yaks.app',
@@ -14,7 +15,10 @@ let site = () => {
       get: (name: string) => ({
         fetch: (r: Request) => {
           if (r.headers.has(WARMING)) started.push(`${name} ${r.url}`)
-          return Promise.resolve(new Response(null, { status: 204 }))
+          let fail = fails.shift()
+          return fail
+            ? Promise.reject(new Error(fail))
+            : Promise.resolve(new Response(null, { status: 204 }))
         },
       }),
     },
@@ -62,4 +66,28 @@ test('a page starts the first few of the apps it draws', async () => {
   )
   await s.settled()
   assertEquals(s.started.length, 8)
+})
+
+let OPAQUE = 'internal error; reference = oec6j4s7j2824om86sf4d5s6'
+
+test('a start the namespace fails in its own words is sent once more', async () => {
+  let s = site(OPAQUE, 'Worker not found.')
+  let mail = app('mail')
+  warmApp(s.env, space, mail, 0)
+  await s.settled()
+  assertEquals(s.started.length, 2)
+  warmApp(s.env, space, mail, 1)
+  await s.settled()
+  assertEquals(s.started.length, 2)
+})
+
+test('a start that fails twice is tried again on the next draw', async () => {
+  let s = site(OPAQUE, OPAQUE)
+  let mail = app('mail', 'worker.js')
+  warmApp(s.env, space, mail, 0)
+  await s.settled()
+  assertEquals(s.started.length, 2)
+  warmApp(s.env, space, mail, 1)
+  await s.settled()
+  assertEquals(s.started.length, 3)
 })

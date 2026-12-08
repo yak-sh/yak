@@ -10,6 +10,7 @@ import type { Env } from './env.ts'
 import { nowhere, script, scriptName, WARMING } from './dispatch.ts'
 import { ahead } from './door.ts'
 import { wake } from './used.ts'
+import { opaque } from '@yaks/durable-object/resets'
 import { spaceHost } from '@yaks/platform/host'
 
 // An app started in the last minute is still up: a page drawn again, or a
@@ -39,16 +40,24 @@ export let warmApp = (
   wake(env, storeName(space, app))
   let { DISPATCH } = env
   if (!DISPATCH || app.worker === '') return
+  let start = () =>
+    script(DISPATCH, name, app, { person: null, role: null }).fetch(
+      new Request(`https://${spaceHost(env, space.slug)}/${app.slug}/`, {
+        method: 'HEAD',
+        headers: { [WARMING]: '1' },
+      }),
+    )
   ahead(
     async () => {
       try {
-        return await script(DISPATCH, name, app, { person: null, role: null })
-          .fetch(
-            new Request(`https://${spaceHost(env, space.slug)}/${app.slug}/`, {
-              method: 'HEAD',
-              headers: { [WARMING]: '1' },
-            }),
-          )
+        // The namespace can fail a start in its own opaque words: looking up
+        // a script that was never uploaded once hung 5 s and failed so,
+        // where every other lookup answered `Worker not found` (bug
+        // e1871a99). A start changes nothing, so it is sent once more on a
+        // fresh stub, and a second failure is reported.
+        return await start().catch((e) =>
+          opaque(e) ? start() : Promise.reject(e)
+        )
       } catch (error) {
         if (nowhere(error)) return new Response(null)
         if (warm.get(key) == now) warm.delete(key)
