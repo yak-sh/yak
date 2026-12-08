@@ -30,7 +30,9 @@
     "./views": "./views.ts",
     "./grid": "./grid.ts",
     "./adopt": "./adopt.ts",
-    "./adoption": "./adoption.ts"
+    "./adoption": "./adoption.ts",
+    "./bearing": "./bearing.ts",
+    "./voids": "./voids.ts"
   },
   "runs": {
     "./vocab": [

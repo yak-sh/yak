@@ -489,12 +489,12 @@ it, takes 35 attempts per arm (./verdict.ts `more`); at a 0.2 drop, 16. On Haiku
 5.5 a standing-suite attempt of up to six requests under N-1 took about 57k
 input tokens, 36k of them cached, and 500 output: $0.0027 at list price. One
 response from the same context, the persona cached, is about $0.0005. So, for
-N-1's 22 contained documents and 9 behaviors at a 0.1 drop (315 attempts per
-variant):
+the 35 documents N-1 carries when worn and the nine behaviors the standing
+suite's behavior cases check, at a 0.1 drop (315 attempts per variant):
 
 | map                                         | variants | one response | six requests |
 | ------------------------------------------- | -------- | ------------ | ------------ |
-| each document left out alone                | 23       | $3.60        | $20          |
+| each document left out alone                | 36       | $5.70        | $31          |
 | by passage (about 140), leaving out each    | 141      | $22          | $120         |
 | by passage, bisected, 15 passages that bear | about 97 | $15          | $82          |
 
