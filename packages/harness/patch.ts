@@ -141,15 +141,22 @@ export let checkpointed = (
   }
 }
 
-let taskFor = async (g: Graph, session: Eid, named: string, fixer: boolean) => {
-  let [held] = await g.read(
-    line`.claim.session=${session}&.task&.limit=1&?doc&?claim`,
-  )
-  if (held) return held
+// The task a hand-off is for: the one named, else the one the session holds,
+// else the one its work infers. A session holding several names one.
+let taskFor = async (
+  g: Graph,
+  session: Eid,
+  named: string,
+  fixer: boolean,
+): Promise<Bundle | Bundle[] | undefined> => {
   if (named) {
     let [task] = await g.read(line`.entity.eid=${named}&.task&?doc&?claim`)
     return task
   }
+  let held = await g.read(
+    line`.claim.session=${session}&.task&.limit=2&?doc&?claim`,
+  )
+  if (held.length) return held.length == 1 ? held[0] : held
   if (fixer) {
     let ids = await workedOn(g, session)
     if (!ids.length) return undefined
@@ -231,6 +238,11 @@ export let submitPatch = (
       let { at, patch } = await saved.save()
       let task = await taskFor(g, session, named, !!owner?.fixer)
       if (named && !task) return `No task ${named}; nothing handed over.`
+      if (Array.isArray(task)) {
+        return `You hold several tasks, among them ${
+          task.map(human(g.vocab)).join(' and ')
+        }; name the one to hand over. Nothing handed over.`
+      }
       let text = patch.diff ?? ''
       if (!text && !task) return 'Nothing changed in /workspace; no patch sent.'
       let about = task
@@ -304,15 +316,17 @@ export let submitPatch = (
     description:
       'Hand your changes in /workspace to the session holding the task, or to a lander. ' +
       'The recipient reads, checks and lands the patch and finishes any work that needs the box. ' +
-      'Say what it fixes, how you checked it and what is left. Name the task if you hold none ' +
-      'and it cannot be inferred. You may hand over a task without a patch. End your turn after.',
+      'Say what it fixes, how you checked it and what is left. Name the task when you hold ' +
+      'several, or none and it cannot be inferred. You may hand over a task without a patch. ' +
+      'Each call hands over one task. End your turn after.',
     parameters: {
       type: 'object',
       properties: {
         summary: { type: 'string' },
         task: {
           type: 'string',
-          description: 'the task the work is for, when you hold none',
+          description:
+            'the task the work is for, when you hold several or none',
         },
       },
       required: ['summary'],

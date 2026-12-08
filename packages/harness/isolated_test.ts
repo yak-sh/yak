@@ -283,6 +283,33 @@ test('submit_patch hands a fixer’s patch and claim, not old task or prompt tex
   }
 })
 
+test('a fixer holding several tasks hands over the one it names, and is asked to name one', async () => {
+  let o = await office('')
+  try {
+    await o.g.apply([
+      { entity: { eid: 'task' }, task: {}, claim: { session: 'fixer' } },
+      { entity: { eid: 'dep' }, task: {}, claim: { session: 'fixer' } },
+    ], { trusted: true })
+    let r = await o.scope('fixer', o.runner)
+    let hand = (args: Record<string, string>, call: string) =>
+      r.tools.find((t) => t.name == 'submit_patch')!.run(args, {
+        session: 'fixer',
+        call: { entity: { eid: call } },
+        entries: [],
+      })
+    ok(String(await hand({ summary: 'x' }, 'c1')).includes('name the one'))
+    await hand({ summary: 'Needs the box.', task: 'dep' }, 'c2')
+    let [lander] = await o.g.read('.lands.from=fixer')
+    let held = await o.g.get(['task', 'dep'], ['claim'])
+    equal(
+      held.map((t) => (t.claim as Comp).session),
+      ['fixer', lander.entity.eid],
+    )
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('a saved fixer patch survives a reset and goes once to the new claim holder', async () => {
   let original: string | undefined
   let o = await office((id) => id === (original ??= id) ? PATCH : '')
