@@ -66,6 +66,20 @@ test('shared readers exclude a writer across hardlink names', async () => {
   ok(writer.tryLockSync(true))
 })
 
+test('a recursive remove takes a tree whose directories its owner left unreadable', async () => {
+  let locked = async (at: string) => {
+    await io.mkdir(`${at}/work/work`, { recursive: true })
+    await io.writeTextFile(`${at}/work/file`, 'x')
+    await io.chmod(`${at}/work/work`, 0)
+    await io.chmod(`${at}/work`, 0o500)
+    return at
+  }
+  await io.remove(await locked(`${root}/async`), { recursive: true })
+  io.removeSync(await locked(`${root}/sync`), { recursive: true })
+  let left = (await Array.fromAsync(io.readDir(root))).map((e) => e.name)
+  equal(left.filter((name) => name == 'async' || name == 'sync'), [])
+})
+
 test('a forced remove of a path already gone succeeds, and an unforced one throws', async () => {
   let missing = `${root}/never`
   throws(() => io.removeSync(missing, { recursive: true }))

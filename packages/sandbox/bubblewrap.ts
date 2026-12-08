@@ -243,16 +243,10 @@ export let sandboxProvider = (
     }
   }
   let marker = (ref: SandboxRef) => `${root}/.${ref.id}.released`
-  // overlayfs leaves its scratch unreadable, and a stopped sandbox needs none
-  // of it: the next start makes it again.
-  let unmount = async (ref: SandboxRef) => {
-    let { overlay } = location(ref)
-    if (!await exists(overlay)) return
-    if (await exists(`${overlay}/work`)) {
-      await io.chmod(`${overlay}/work`, 0o700)
-    }
-    await io.remove(overlay, { recursive: true })
-  }
+  // A stopped sandbox needs none of overlayfs's scratch: the next start makes
+  // it again.
+  let unmount = (ref: SandboxRef) =>
+    io.remove(location(ref).overlay, { recursive: true, force: true })
   let archiveStopped = async (ref: SandboxRef) => {
     if (!archive) return
     await unmount(ref)

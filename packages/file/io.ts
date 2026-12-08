@@ -15,6 +15,7 @@ export {
   relative,
   resolve,
 } from 'node:path'
+import { fileURLToPath } from 'node:url'
 export { fileURLToPath, pathToFileURL } from 'node:url'
 
 export type Path = string | URL
@@ -237,12 +238,51 @@ export type RemoveOptions = { recursive?: boolean; force?: boolean }
 let gone = (o: RemoveOptions) => (error: unknown) => {
   if (!(o.force && isNotFound(error))) throw error
 }
+let pathOf = (path: Path) => path instanceof URL ? fileURLToPath(path) : path
+// A tree removed whole goes even where its owner left a directory it cannot
+// read or write (overlayfs makes its work directory mode 000): each directory
+// in it is opened to its owner, and the removal runs again. A directory owned
+// by someone else cannot be, and the removal's own refusal stands.
+let openUp = async (path: string): Promise<void> => {
+  let { mode } = await fsp.lstat(path)
+  if ((mode & fs.constants.S_IFMT) != fs.constants.S_IFDIR) return
+  if ((mode & 0o700) != 0o700) await fsp.chmod(path, mode | 0o700)
+  for (let name of await fsp.readdir(path)) await openUp(join(path, name))
+}
+let openUpSync = (path: string): void => {
+  let { mode } = fs.lstatSync(path)
+  if ((mode & fs.constants.S_IFMT) != fs.constants.S_IFDIR) return
+  if ((mode & 0o700) != 0o700) fs.chmodSync(path, mode | 0o700)
+  for (let name of fs.readdirSync(path)) openUpSync(join(path, name))
+}
+let rmTree = async (path: Path) => {
+  try {
+    await fsp.rm(path, { recursive: true })
+  } catch (error) {
+    if (!isPermissionDenied(error)) throw error
+    await openUp(pathOf(path)).catch(() => Promise.reject(error))
+    await fsp.rm(path, { recursive: true })
+  }
+}
+let rmTreeSync = (path: Path) => {
+  try {
+    fs.rmSync(path, { recursive: true })
+  } catch (error) {
+    if (!isPermissionDenied(error)) throw error
+    try {
+      openUpSync(pathOf(path))
+    } catch {
+      throw error
+    }
+    fs.rmSync(path, { recursive: true })
+  }
+}
 export let remove = async (
   path: Path,
   o: RemoveOptions = {},
 ): Promise<void> => {
   try {
-    if (o.recursive) await fsp.rm(path, { recursive: true })
+    if (o.recursive) await rmTree(path)
     else if ((await fsp.lstat(path)).isDirectory()) await fsp.rmdir(path)
     else await fsp.unlink(path)
   } catch (error) {
@@ -251,7 +291,7 @@ export let remove = async (
 }
 export let removeSync = (path: Path, o: RemoveOptions = {}): void => {
   try {
-    if (o.recursive) fs.rmSync(path, { recursive: true })
+    if (o.recursive) rmTreeSync(path)
     else if (fs.lstatSync(path).isDirectory()) fs.rmdirSync(path)
     else fs.unlinkSync(path)
   } catch (error) {
