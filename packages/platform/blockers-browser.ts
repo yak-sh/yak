@@ -26,6 +26,7 @@ import { fragment } from '@yaks/html/dom'
 import { mint } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
+import { openOverlay } from '@yaks/ui/overlays'
 import { pageGraph } from './page-graph.ts'
 import { actionFailure } from './account-browser.ts'
 import {
@@ -171,9 +172,6 @@ export let bindBlockers = (
     e.preventDefault()
     resize(to == 'sheet')
   }
-  let escaped = (e: KeyboardEvent) => {
-    if (e.key == 'Escape' && sheet && !gone) resize(false)
-  }
   // A press doing its step here: the rows say when it is done.
   let pressed = async (e: Event) => {
     sized(e)
@@ -200,13 +198,17 @@ export let bindBlockers = (
   // A fold's toggle does not bubble, so the slot hears it on the way down.
   slot.addEventListener('toggle', toggled, true)
   slot.addEventListener('click', pressed)
-  doc.addEventListener('keydown', escaped)
+  // On the page's stack of what Escape closes, while it is the sheet.
+  let unstack = openOverlay(slot, () => resize(false), {
+    opener: null,
+    shown: () => sheet && !!slot.querySelector('.Setup-sheet'),
+  })
   let off = rows.subscribe(draw)
   draw()
   return () => {
     slot.removeEventListener('toggle', toggled, true)
     slot.removeEventListener('click', pressed)
-    doc.removeEventListener('keydown', escaped)
+    unstack()
     off()
     rows.close()
   }
