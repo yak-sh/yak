@@ -74,7 +74,8 @@ From `@yaks/extension`:
 - `answering(call, seen)`, `needs(tool)`, `unlent(failed)` and `line(control)`
   decide an answer from what the tab gave.
 - `site`, `host` and `pattern` name a site and Chrome's permission for it.
-- `ORIGIN` and `chatAt(parent)` are where the panel opens the chat.
+- `ORIGIN` and `chatAt(parent)` are where the panel opens the chat, and
+  `signingIn(url)` says whether a tab is still in yaks.app's sign-in.
 
 ## Signing in and the space
 

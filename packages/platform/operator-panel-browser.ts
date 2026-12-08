@@ -670,10 +670,13 @@ export let mountPanel = (
     if (shown && !was && !problem.hidden) readAgain()
     newest()
   }, { signal: signal.signal })
+  // A link opens in a tab of its own, apart from the space picker's, which
+  // opens the chat again in this frame in the space chosen.
   doc.addEventListener('click', (event) => {
     let link = (event.target as Element).closest<HTMLAnchorElement>('a[href]')
     if (
       !link || event.defaultPrevented || link.closest('.Toast') ||
+      link.hasAttribute('data-space-choice') ||
       link.hash && link.pathname == location.pathname
     ) return
     if (

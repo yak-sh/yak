@@ -7,3 +7,13 @@ export let ORIGIN = 'https://yaks.app'
  * yaks.app opens it signed in as the person is there, in their own space. */
 export let chatAt = (parent: string): string =>
   `${ORIGIN}/_operator-panel?${new URLSearchParams({ parent })}`
+
+/// signingIn('https://yaks.app/login/code') -> true
+/// signingIn('') -> true
+/// signingIn('https://yaks.app/checks/operator') -> false
+/** Whether a tab is still on its way through yaks.app's sign-in: on its
+ * pages, or not yet at any address. The chat opens again once the person is
+ * past it. */
+export let signingIn = (url = ''): boolean =>
+  !url || url == 'about:blank' ||
+  /^https:\/\/yaks\.app\/login(?:[/?#]|$)/.test(url)

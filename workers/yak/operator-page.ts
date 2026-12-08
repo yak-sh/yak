@@ -442,6 +442,8 @@ export let operatorAnswer = async (
     if (part) await operatorDoor(env, space, who, 'turn-timing', part)
     return empty
   }
+  // A panel reads its conversation and attachments and sends; beside a tab
+  // in the extension, it also calls by voice.
   if (
     panel && !(req.method == 'GET' &&
         (q.has('talk') &&
@@ -451,7 +453,9 @@ export let operatorAnswer = async (
           q.has('attachment') &&
             [...q.keys()].every((key) =>
               ['attachment', 'file'].includes(key)
-            )) ||
+            ) ||
+          panel.lent && [...q.keys()].every((key) => key == 'voice') &&
+            q.has('voice')) ||
       req.method == 'POST' && !q.size)
   ) return undefined
   // A conversation's address from before the chat app (`?open=`), sent on

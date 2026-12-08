@@ -51,3 +51,30 @@ test('the browser call uses the Operator socket with only the kernel’s vouch',
   equal(request.headers.get('x-yak-person'), person)
   equal(request.headers.has('x-yak-call'), false)
 })
+
+test('beside a tab in the extension, the panel calls by voice; an app’s panel does not', async () => {
+  let env = {
+    BUILDER: {
+      idFromName: (id: string) => id,
+      get: () => ({
+        fetch: () => Promise.resolve(new Response(null, { status: 204 })),
+      }),
+    },
+  } as unknown as Env
+  let ask = async (panel: Parameters<typeof operatorAnswer>[4]) =>
+    (await operatorAnswer(
+      new Request('https://yaks.app/_operator-panel?voice=1', {
+        headers: { origin: 'https://yaks.app', upgrade: 'websocket' },
+      }),
+      env,
+      space,
+      { person, role: 'owner' },
+      panel,
+    ))?.status
+  let origin = 'chrome-extension://' + 'a'.repeat(32)
+  equal(await ask({ origin, lent: true }), 204)
+  equal(
+    await ask({ origin: 'https://choir.yaks.app', app: 'music' }),
+    undefined,
+  )
+})

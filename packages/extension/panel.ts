@@ -22,7 +22,7 @@ import {
 import { read } from './read.ts'
 import { type Touch, touch, type Touched } from './touch.ts'
 import type { Call } from './wire.ts'
-import { chatAt, ORIGIN } from './yaks.ts'
+import { chatAt, ORIGIN, signingIn } from './yaks.ts'
 
 type Tab = chrome.tabs.Tab & { id: number }
 
@@ -168,11 +168,13 @@ let snap = async (id: string) => {
   post(snapped(id, detail, detail ? await picture() : null))
 }
 
-// After a sign-in in a tab of its own, the chat opens again as the person
-// comes back to a page.
+// After a sign-in in a tab of its own, the chat opens again once the person
+// is past it: signed in, or on another page. The sign-in tab's own first
+// loads are still the sign-in.
 let signing = false
-let back = () => {
+let back = (url?: string) => {
   if (!signing) return void tell()
+  if (signingIn(url)) return
   signing = false
   chat.src = start
 }
@@ -202,10 +204,12 @@ addEventListener('message', (e) => {
 
 // The frame hears of the page as the person moves, and as Chrome's
 // site-access menu gives a site to the extension or keeps it.
-chrome.tabs.onActivated.addListener((at) => at.windowId == windowId && back())
+chrome.tabs.onActivated.addListener(async (at) =>
+  at.windowId == windowId && back((await chrome.tabs.get(at.tabId)).url)
+)
 chrome.tabs.onUpdated.addListener((_, change, t) =>
   t.windowId == windowId && t.active &&
-  (change.url || change.title || change.status == 'complete') && back()
+  (change.url || change.title || change.status == 'complete') && back(t.url)
 )
 chrome.permissions.onAdded.addListener(() => void tell())
 chrome.permissions.onRemoved.addListener(() => void tell())
