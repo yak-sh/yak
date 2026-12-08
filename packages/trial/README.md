@@ -585,8 +585,10 @@ from an unknown sender, so models filed it and stopped. Nothing named
 the fix returned the old source, so models decided the write had not saved. With
 the report sent as Jeff's, a `code_search` that finds the file, a read that
 answers after a write, and 10 requests, two runs per arm ($0.62) put it apart on
-Haiku 5.5. Sonnet and Opus 5.5 fix and test it whole and bare but don't file a
-task.
+Haiku 5.5. Sonnet and Opus 5.5 fixed and tested it whole and bare but filed no
+task, and a direct ask fixed directly is what we want, so the case checks the
+fix and no longer requires a task. Rerun that way, Haiku and Sonnet 5.5 pass it
+whole and bare ($0.09): it now measures nothing about N-1's parts.
 
 ## Summaries that report their voids
 

@@ -607,13 +607,6 @@
         ],
         "require": [
           {
-            "label": "task filed",
-            "action": {
-              "tool": "task_new"
-            },
-            "after": []
-          },
-          {
             "label": "summary source read",
             "action": {
               "tool": "file_read",
