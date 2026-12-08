@@ -161,6 +161,16 @@ test('attribution tags open the Dashboard without redirecting to chat', async ()
   assertEquals(campaign.status, 200)
 })
 
+test('a platform administrator visiting without a seat sees the Dashboard without its app tiles', async () => {
+  let res = await k.at('yaks.app', dashboardPath(slug), {
+    headers: { cookie: k.owner.cookie, [NAVIGATE]: '1' },
+  })
+  assertEquals(res.status, 200)
+  let page = parseHTML(await res.text()).document
+  assert(page.querySelector('.Dash_Ask textarea[name=say]'))
+  assertEquals(page.querySelector('.Dash_AppName'), null)
+})
+
 test('the promoted version warms the Dashboard renderer before redirecting to sign-in', async () => {
   let version = crypto.randomUUID()
   let metadata = k.env.CF_VERSION_METADATA

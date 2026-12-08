@@ -360,17 +360,11 @@ let writableSeat = async (dir: Directory, person: string, eid: string) =>
   )
 
 /** The Dashboard's app tiles do not show who made or deployed each app. */
-export let dashboardApps = async (
-  dir: Directory,
+export let dashboardApps = (
   person: string,
   eid: string,
-): Promise<Bundle[]> => {
-  let seat = await writableSeat(dir, person, eid)
-  if (!seat) return []
-  let { space, role } = seat
-  let { all } = shelf(await dir.live(space), { person, role })
-  return listedRows(person, eid, all.map(appListing))
-}
+  apps: App[],
+): Bundle[] => listedRows(person, eid, apps.map(appListing))
 
 /** The apps of `space` its Apps page lists for `who`, each with when it was
  * made and last deployed, and by whom, as the page draws them. */

@@ -137,7 +137,7 @@ import {
   type VersionView,
   versionView,
 } from '@yaks/platform/version-view'
-import { dashboardApps, personRows } from './side.ts'
+import { personRows } from './side.ts'
 import { wearing } from './operator-settings.ts'
 import { alertsRow, declinedRow, pushRow, vapidOf } from './operator-alerts.ts'
 import { publicKey } from '@yaks/push'
@@ -2780,6 +2780,7 @@ export let dashboardPage = async (
   space: Space,
   who: Who,
   dir: Directory,
+  apps: Bundle[],
   side: Beside | Promise<Beside> = {},
   c: Clock = clock(),
   stream = true,
@@ -2809,10 +2810,8 @@ export let dashboardPage = async (
       spared('updates', updatesOf(env, space, who, false, dir), null),
     ])
     : null
-  let [apps, beside] = await Promise.all([
-    spared('apps', dashboardApps(dir, person, space.eid), []),
-    Promise.resolve(side).then((out) => reached('dashboard_side', out)),
-  ])
+  reached('dashboard_apps', apps)
+  let beside = reached('dashboard_side', await side)
   let view = dashboardAt(env, space, who)
   let chat = openingParts(env, space, who, 'new', beside)
   let snapshot = (rows: Bundle[]) =>

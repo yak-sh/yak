@@ -87,6 +87,7 @@ import { json } from '@yaks/platform/refused'
 import { moved, redirect, shelf } from './apps.ts'
 import {
   appsFor,
+  dashboardApps,
   listedApps,
   personRows,
   pickable,
@@ -448,7 +449,8 @@ export let manage = async (
       chat,
     )
   }
-  let { space, role, administrative } = reached('page_read', await paged)
+  let read = reached('page_read', await paged)
+  let { space, role, administrative } = read
   readSeat = true
   if (caller?.spaceEid && space && caller.spaceEid != space.eid) {
     return json(
@@ -491,8 +493,14 @@ export let manage = async (
     : undefined
   let chosen = view == 'operator' ? url.searchParams.get('app') : null
   let from = url.searchParams.get(SWITCH_FROM)
+  let shelfOnPage = dashboardRead && 'roster' in read && read.roster
+    ? shelf(read.roster, who)
+    : null
   let roster: ReturnType<typeof appsFor> | undefined
-  let apps = () => roster ??= appsFor(dir, space, who)
+  let apps = () =>
+    roster ??= shelfOnPage
+      ? Promise.resolve(shelfOnPage.mine)
+      : appsFor(dir, space, who)
   let destination: string | undefined
   if (
     reading && chat == 'new' && writes(who.role) && !space.trashed &&
@@ -616,8 +624,24 @@ export let manage = async (
     let stream = !req.headers.has(FRESH) &&
       req.headers.get(NAVIGATE) != '1' &&
       req.headers.get('sec-fetch-mode') != 'cors'
+    // An administrative visit may see the page without a seat in the space.
+    // The tiles belong to its writable members, like their live Dashboard rows.
+    let tiles = dashboardApps(
+      person,
+      space.eid,
+      writes(role ?? null) ? shelfOnPage?.all ?? [] : [],
+    )
     return ready(
-      dashboardPage(env, space, who, dir, sidebar(false, false), c, stream),
+      dashboardPage(
+        env,
+        space,
+        who,
+        dir,
+        tiles,
+        sidebar(false, false),
+        c,
+        stream,
+      ),
     )
   }
   // Its Matches are its members' to pick in (matches.ts).
