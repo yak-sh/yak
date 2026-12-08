@@ -1,4 +1,4 @@
-// "Get set up on yaks.app" (D-138669): one field for an email address. What
+// The email part, "Or start with your email address" (D-138669): one field for an email address. What
 // the person types is a draft until they send it; sent, it is a
 // `signin_request` bundle in the tab's graph, drawn going through the phases
 // of apply() as the band above draws its letter, and its effect, the one on

@@ -613,7 +613,7 @@ test('the address sent runs through apply() in the tab, and its effect asks yaks
   let s = setup(root)
   match(
     s.section.textContent!,
-    /the one thing on this page that leaves the tab/,
+    /the one thing on this page that sends anything from the tab/,
   )
   s.type('ann@example.com')
   s.send()

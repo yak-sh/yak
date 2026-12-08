@@ -1,5 +1,5 @@
 // The one write on yak.sh that leaves the tab (D-138669): the address typed
-// into "Get set up on yaks.app" is a `signin_request` in the page's graph, a
+// into the email part (setup.ts) is a `signin_request` in the page's graph, a
 // rule fills in yaks.app's sign-in door, and after the commit an effect posts
 // the address to that door, which sends the Operator's letter. Its vocabulary
 // and its effect, as a package's facets, for yak.ts to compose.

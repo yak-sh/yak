@@ -212,10 +212,10 @@ export let SECTIONS: Section[] = [
     eid: SETUP,
     pane: '4f7c2a9e-1b5d-4c83-a6e0-9d3b8f2c7a15',
     view: 'Setup',
-    title: 'Get set up on yaks.app.',
+    title: 'Or start with your email address, and yaks.app sets you up.',
     body: part(
       "Type your email address, and the Operator, yaks.app's assistant, writes to you. Its letter has a code and a link that signs you in. Reply to it, and the Operator sets you up: `yak` installed and signed in, yaks.app added to Claude or ChatGPT, and your first app online.",
-      "This is the one thing on this page that leaves the tab. What you type becomes a bundle in the graph here and goes through `apply()` like every command in the walk through the graph below; its effect then posts your address to the same sign-in yaks.app's own page uses. Nothing more is sent until you reply.",
+      "This is the one thing on this page that sends anything from the tab. What you type becomes a bundle in the graph here and goes through `apply()` like every command in the walk through the graph below; its effect then posts your address to the same sign-in yaks.app's own page uses. Nothing more is sent until you reply.",
     ),
   },
   {
