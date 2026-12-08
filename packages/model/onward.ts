@@ -54,12 +54,15 @@ export let refused = (error: unknown): error is ModelError =>
 /** One model of a chain: what asks it, and the name it is asked by. */
 export type Link = { model: Model; name: string }
 
+type Links = Iterable<Link> | AsyncIterable<Link>
+
 /**
  * A model that asks `chain(req)` in order: the first link answers the step,
  * and a link {@link refused} before producing output passes the step to the
  * next, even where the provider acknowledged the request first. `passed`
- * hears each such failure with the name it was asked by. Other failures are
- * thrown as they came.
+ * hears each such failure with the name it was asked by. A chain can yield
+ * a selected model immediately and discover others when it needs them.
+ * Other failures are thrown as they came.
  *
  * ```ts
  * import { type Model, ModelError, onward } from '@yaks/model'
@@ -90,15 +93,29 @@ export type Link = { model: Model; name: string }
  * equal(await ask(started('credit'), ok), 'credit')
  * equal(await ask(failing('model')), 'model')
  * equal(heard, ['m0', 'm0', 'm0', 'm1'])
+ * let discoveries = 0
+ * let lazy = (primary: Model) => onward(async function* () {
+ *   yield { model: primary, name: 'primary' }
+ *   discoveries++
+ *   yield { model: ok, name: 'fallback' }
+ * })({ model: 'primary', items: [], tools: [] })
+ * equal((await lazy(ok)).model, 'primary')
+ * equal(discoveries, 0)
+ * equal((await lazy(failing('model'))).model, 'fallback')
+ * equal(discoveries, 1)
  * ```
  */
 export let onward = (
-  chain: (req: Request) => Link[] | Promise<Link[]>,
+  chain: (req: Request) => Links | Promise<Links>,
   passed?: (name: string, error: ModelError) => void,
 ): Model =>
 async (req) => {
-  let links = await chain(req)
-  for (let [i, link] of links.entries()) {
+  let refusedBy: { name: string; error: ModelError } | undefined
+  for await (let link of await chain(req)) {
+    if (refusedBy) {
+      req.signal?.throwIfAborted()
+      passed?.(refusedBy.name, refusedBy.error)
+    }
     let begun = false
     try {
       return await link.model({
@@ -115,9 +132,10 @@ async (req) => {
       })
     } catch (error) {
       req.signal?.throwIfAborted()
-      if (!refused(error) || begun || i == links.length - 1) throw error
-      passed?.(link.name, error)
+      if (!refused(error) || begun) throw error
+      refusedBy = { name: link.name, error }
     }
   }
-  throw new ModelError('provider', 'No model answers this step')
+  throw refusedBy?.error ??
+    new ModelError('provider', 'No model answers this step')
 }

@@ -2587,13 +2587,18 @@ export let operating = (
       p,
       Object.assign(
         onward(
-          async (req) =>
-            chainOf(
+          async function* (req) {
+            yield { model: m, name: req.model }
+            let chain = chainOf(
               { provider: p, model: req.model },
               await namings(),
               agents.operator,
               serves,
-            ).map((c) => ({ model: charged[c.provider], name: c.model })),
+            )
+            for (let c of chain.slice(1)) {
+              yield { model: charged[c.provider], name: c.model }
+            }
+          },
           (name, error) =>
             caught(error, { request: 'operator model', model: name }),
         ),
