@@ -55,6 +55,10 @@ test('a stage says the rows stores read while it ran', async () => {
       `scan_heaviest;dur=900;desc="select 'a'  'b' from 'x'", ` +
       'quiet;dur=0, quiet_from;dur=0, quiet_to;dur=0',
   )
+  assertEquals(
+    c.header().match(/(?<=, )heaviest;[^,]*/)?.[0],
+    `heaviest;dur=900;desc="select 'a'  'b' from 'x'"`,
+  )
 })
 
 test("a stage's first run says when it began and ended", async () => {

@@ -52,7 +52,7 @@
 // stage ran (`time`), when it read any. Stages that run at once each count
 // the other's rows. `<stage>_heaviest` is the most rows one statement read
 // then, when one read 512 or more, and its `desc` that statement's shape
-// (hops.ts `heavy`).
+// (hops.ts `heavy`). `heaviest` alone is the same for the whole request.
 import {
   counts,
   heaviest,
@@ -147,11 +147,13 @@ export let clock = (now: () => number = Date.now) => {
     stages: () => stages().join(', '),
     header: (prefix = '') => {
       let { hops, r2 } = counts(tally)
+      let most = heaviest(tally)
       return [
         ...stages(),
         `hops;dur=${hops}`,
         `stmts;dur=${tally.get('stmts') ?? 0}`,
         ...(tally.has('rows') ? [`rows;dur=${tally.get('rows')}`] : []),
+        ...most ? [`heaviest;dur=${most[0]};desc="${printable(most[1])}"`] : [],
         ...(tally.has('wake') ? [`wake;dur=${tally.get('wake')}`] : []),
         ...[...tally].filter(([name]) =>
           name.endsWith('_wait') || name.startsWith('at_')
