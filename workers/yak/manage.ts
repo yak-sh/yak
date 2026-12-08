@@ -37,7 +37,6 @@ import { paymentRead } from './payment-reads.ts'
 import { allowancesLine, type Part } from '@yaks/platform/payment-rows'
 import { type DeskPage, nothingHere, sentence } from './pages.ts'
 import { askOf } from '@yaks/platform/connections-page'
-import { desk as deskPage } from './desk-pages.ts'
 import { logoed, logoImage, logoPosted } from './logo.ts'
 import { monogram } from '@yaks/platform/monogram'
 import type { LogoSize } from '@yaks/platform/space-logo'
@@ -680,7 +679,10 @@ export let manage = async (
     reading && view == 'billing' && role && !space.trashed &&
     who.role != 'owner'
   ) {
-    let support = await supportFor(env, walkTo(space.slug, space.eid), dir)
+    let [support, { desk: deskPage }] = await Promise.all([
+      supportFor(env, walkTo(space.slug, space.eid), dir),
+      import('./desk-pages.ts'),
+    ])
     if (support) {
       return deskPage({
         person,
@@ -1216,6 +1218,7 @@ let desk = async (
     ? agentsIn(env, dir, owner)
     : undefined
   let [
+    { desk: deskPage },
     { here, all },
     drawn,
     picks,
@@ -1228,6 +1231,7 @@ let desk = async (
     support,
     machines,
   ] = await Promise.all([
+    import('./desk-pages.ts'),
     shelved,
     // The rows a page drawn from the page graph's reads is drawn from,
     // carried for its first paint: Apps' apps, as the directory answers them
@@ -1425,6 +1429,7 @@ let mine = async (
   }
   if (req.method != 'POST') foresee(dir, person, view)
   let [
+    { desk: deskPage },
     picks,
     name,
     own,
@@ -1432,6 +1437,7 @@ let mine = async (
     provider,
     drawn,
   ] = await Promise.all([
+    import('./desk-pages.ts'),
     pickable(dir, person),
     dir.nameAt(person),
     dir.own(person),

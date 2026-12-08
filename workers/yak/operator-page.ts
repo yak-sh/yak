@@ -113,10 +113,7 @@ import {
   TEXTING,
   textingOf,
 } from '@yaks/platform/operator-settings'
-import {
-  operatorSettingsView,
-  type OperatorView,
-} from '@yaks/platform/operator-settings-view'
+import type { OperatorView } from '@yaks/platform/operator-settings-view'
 import {
   ACCOUNT,
   accountOf,
@@ -144,7 +141,6 @@ import { dashboardApps, personRows } from './side.ts'
 import { wearing } from './operator-settings.ts'
 import { alertsRow, declinedRow, pushRow, vapidOf } from './operator-alerts.ts'
 import { publicKey } from '@yaks/push'
-import { offered, sampled } from './speech.ts'
 import { ModelError } from '@yaks/model'
 import { CallError } from '@yaks/tools/errors'
 import { paneOf } from './operator-view.ts'
@@ -658,6 +654,7 @@ export let operatorAnswer = async (
   }
   if (q.has('sample') && req.method == 'GET') {
     try {
+      let { sampled } = await import('./speech.ts')
       let pace = q.get('pace') ?? undefined
       let { bytes, type } = await sampled(env, space, q.get('sample')!, pace)
       return new Response(bytes, {
@@ -1191,6 +1188,8 @@ export let operatorBody = async (
   let at = managePath('operator', seen.slug)
   let person = who.person ?? ''
   let [
+    { offered },
+    { operatorSettingsView },
     space,
     { pa, beyond },
     phone,
@@ -1201,6 +1200,8 @@ export let operatorBody = async (
     chats,
     keys,
   ] = await Promise.all([
+    import('./speech.ts'),
+    import('@yaks/platform/operator-settings-view'),
     settingsAt(env, seen, who),
     reachOf(dir, walkTo(seen.slug, seen.eid), person),
     phoneAddress(env, seen.sender),
