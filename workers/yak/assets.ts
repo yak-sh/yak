@@ -219,6 +219,14 @@ export let ASSETS: Asset[] = [
     ...operator,
     named: true,
   },
+  // The friends dock framed in an app's side-car, its half of their talk
+  // (@yaks/platform/friends-pane-browser).
+  {
+    name: '_friends-pane.js',
+    bundle: of('@yaks/platform/friends-pane-browser'),
+    ...operator,
+    named: true,
+  },
   // The Profile page kept current (@yaks/platform/profile-browser).
   {
     name: '_profile.js',

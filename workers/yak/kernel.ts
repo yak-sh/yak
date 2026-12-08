@@ -83,6 +83,7 @@
 //     anything else           the front page's own file, page or api door at
 //                             that path: the space's apps own the first path
 //                             segment, the front page answers what is left
+import { FRIENDS_PANE } from '@yaks/platform/friends-pane'
 import { PILOT_ROOT } from '@yaks/platform/managed-browser-pilot'
 import { compose, type WorkerFacet } from '@yaks/workerd/compose'
 import { headed } from '@yaks/workerd/upgrade'
@@ -320,6 +321,11 @@ let onHost: HostRoute = async (req, env, host, r, next) => {
   if (host == apex(env) && /^\/_operator-panel(?:\/|$)/.test(asked)) {
     let { answerPanel } = await import('./operator-panel.ts')
     let answer = await answerPanel(req, env)
+    if (answer) return answer
+  }
+  if (host == apex(env) && asked == FRIENDS_PANE) {
+    let { answerFriendsPane } = await import('./friends-pane.ts')
+    let answer = await answerFriendsPane(req, env)
     if (answer) return answer
   }
   if (platform(host, asked, env)) {

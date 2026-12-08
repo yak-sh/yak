@@ -89,8 +89,9 @@ let held = async (rows: Bundle[]) => {
 // A phone's window for `doc`, 844px tall: its history, at a page's own
 // address, and its visual viewport, which `keyboard` shortens by that many
 // px; `typing` moves focus into a field or out. The window is its own, as
-// what is set on linkedom's is set on globalThis.
-let phone = (doc: Document, Made: typeof Event) => {
+// what is set on linkedom's is set on globalThis; it is the tab's, unless
+// `framed` in another's.
+let phone = (doc: Document, Made: typeof Event, framed = false) => {
   let steps: unknown[] = [null], at = 0, visible = 844
   let focused: Element | null = null
   let grew: (() => void)[] = []
@@ -144,6 +145,7 @@ let phone = (doc: Document, Made: typeof Event) => {
       },
     },
   )
+  Object.assign(win, { parent: framed ? new EventTarget() : win })
   Object.defineProperty(doc, 'defaultView', { value: win })
   Object.defineProperty(doc, 'activeElement', {
     get: () => focused ?? doc.body,
@@ -534,6 +536,15 @@ test('at a phone’s width the open pane stands on a step of history at the same
   ph!.back()
   equal([d.car().state().open, ph!.steps()], [undefined, [null]])
   d.toggle('open')
+  d.toggle('closed')
+  equal(ph!.steps(), [null])
+})
+
+test("a dock framed in an app's side-car leaves history to its parent", async () => {
+  let ph: ReturnType<typeof phone>
+  let d = await bound([], (doc, made) => ph = phone(doc, made, true))
+  d.toggle('open')
+  equal([d.car().state().open, ph!.steps()], ['friends', [null]])
   d.toggle('closed')
   equal(ph!.steps(), [null])
 })

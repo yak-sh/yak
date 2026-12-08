@@ -135,10 +135,14 @@ export let bindDock = (root: HTMLElement, o: Docking): () => void => {
       : undefined
     list?.held.newest()
   }
-  // The step in history the open panel stands on, at a phone's width.
+  // The step in history the open panel stands on, at a phone's width. A
+  // dock framed in an app's side-car (./friends-pane.ts) is a pane's width
+  // at every width, and history is its parent's.
   let stepped = false
   let step = () => {
-    if (stepped || !win?.matchMedia?.(PHONE).matches) return
+    if (stepped || win?.parent != win || !win?.matchMedia?.(PHONE).matches) {
+      return
+    }
     let state = win.history.state
     win.history.pushState({ ...state, [STEP]: true }, '', win.location.href)
     stepped = true

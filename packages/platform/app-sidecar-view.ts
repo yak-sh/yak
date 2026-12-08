@@ -1,7 +1,8 @@
 /**
  * yaks.app's side-car as an app's page wears it (./app-sidecar.ts), drawn
  * from the kit once, as the deploy builds it: its markup (@yaks/ui
- * `Sidecar`, holding the edit tab and the Operator's chat) and its look,
+ * `Sidecar`, holding the edit tab, the person's friends and the Operator's
+ * chat) and its look,
  * yaks.app's linen theme and the parts it holds, scoped to the shadow root
  * it stands in so the app's own sheets and its never meet.
  *
@@ -17,10 +18,12 @@ import pencil from 'lucide/dist/esm/icons/pencil.mjs'
 import message from 'lucide/dist/esm/icons/message-circle.mjs'
 import { kit, linen, stylesheet } from '@yaks/ui'
 import { CHAT } from './operator-corner.ts'
+import { DOCK, FRIENDS_TAB, friendsTab } from './friends-dock-view.ts'
 import { EDIT } from './app-sidecar.ts'
 
-/** The side-car an app's page holds: the edit tab, the Operator's chat
- * nearest the yak, and the chat's pane, shut. The yak's picture is the
+/** The side-car an app's page holds: the edit tab, the friends tab, the
+ * Operator's chat nearest the yak, and the panes of friends and the chat,
+ * shut. The yak's picture is the
  * platform's, which the page names when it draws it. */
 export let appSidecarView = () =>
   h(
@@ -29,6 +32,13 @@ export let appSidecarView = () =>
     h(
       Sidecar.Panes,
       null,
+      h(Sidecar.Pane, {
+        id: DOCK,
+        role: 'tabpanel',
+        hidden: true,
+        'aria-label': 'Friends',
+        'data-pane': FRIENDS_TAB,
+      }),
       h(Sidecar.Pane, {
         id: pane(CHAT),
         mod: 'tall',
@@ -51,6 +61,7 @@ export let appSidecarView = () =>
           face: h(Icon, { of: pencil }),
           mode: true,
         }),
+        friendsTab(),
         item({
           name: CHAT,
           label: 'Chat with the Operator',
@@ -63,8 +74,8 @@ export let appSidecarView = () =>
   )
 
 // The look's own: the shadow root's host stands apart from the app's
-// sheets, over everything the app draws, and the chat's frame fills its
-// pane.
+// sheets, over everything the app draws, and the frames of friends and the
+// chat fill their panes.
 let OWN = `
 :host {
   all: initial !important;
@@ -76,17 +87,29 @@ let OWN = `
 }
 .Sidecar_Pane > iframe {
   display: block;
-  flex: 1;
+  flex: 0 1 auto;
   width: 100%;
   min-height: 0;
   border: 0;
   border-radius: inherit;
   background: var(--card);
 }
+.Sidecar_Pane-tall > iframe {
+  flex: 1;
+}
 `
 
 /** The parts the side-car holds, and what edit mode puts in it. */
-let WORN = ['Surface', 'Button', 'Field', 'Badge', 'Dot', 'Icon', 'Sidecar']
+let WORN = [
+  'Surface',
+  'Button',
+  'Field',
+  'Badge',
+  'Dot',
+  'Icon',
+  'Identity',
+  'Sidecar',
+]
 
 /** The look: linen and the parts it holds, every sheet's `:root` the shadow
  * root's host. */

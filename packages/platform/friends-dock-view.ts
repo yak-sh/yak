@@ -49,6 +49,7 @@ import UserPlus from 'lucide/dist/esm/icons/user-plus.mjs'
 import Users from 'lucide/dist/esm/icons/users.mjs'
 import type { Befriended, FriendMessage } from './account-rows.ts'
 import { appTile } from './app-tile.ts'
+import { FACE, FRIENDS_TAB } from './friends-pane.ts'
 import { empty, said } from './page-parts.ts'
 import { activityOf, online, seenWords } from './presence.ts'
 import { possessive } from '@yaks/text'
@@ -70,14 +71,10 @@ export type DockAt = {
 /** A message as the dock holds it. */
 export type Held = FriendMessage & { eid: string }
 
-/** The side-car's tab and pane the dock draws into. */
-export let FRIENDS_TAB = 'friends'
+export { FACE, FRIENDS_TAB }
 
 /** The dock's element, its pane of the side-car. */
 export let DOCK = pane(FRIENDS_TAB)
-
-/** The mark on the tab's face, which the dock draws into. */
-export let FACE = 'data-dock-face'
 
 /** The mark on the side-car's toasts, which the dock draws into. */
 export let TOASTS = 'data-dock-toasts'

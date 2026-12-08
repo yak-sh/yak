@@ -1,7 +1,8 @@
 /**
  * yaks.app's side-car on an app's pages, for a member who may write the app
  * (public/edit.js loads this, apps.ts `editOf`): the yak, the Operator's
- * chat in its pane (./operator-corner.ts), and the edit tab. Pressed, edit
+ * chat in its pane (./operator-corner.ts), the person's friends in theirs
+ * (./friends-corner.ts), and the edit tab. Pressed, edit
  * loads edit mode (./edit-mode.ts, at the app's `./api/_edit.js`) and the
  * app's store client, and edit mode has the pill while it is on: how many
  * changes, the release's message, Save and Done. Edit mode stays on across
@@ -16,6 +17,8 @@
  */
 import { sidecar } from '@yaks/ux/sidecar'
 import { CHAT, operatorCorner } from './operator-corner.ts'
+import { friendsCorner } from './friends-corner.ts'
+import { FRIENDS_TAB } from './friends-pane.ts'
 import type { PageContext } from './operator-panel.ts'
 
 /** The tab that turns edit mode on and off. */
@@ -34,8 +37,8 @@ export type Opening = {
   version: () => string | undefined
 }
 
-/** Keep the side-car drawn in `root` moving: its chat, edit mode, and edit
- * mode kept on across a reload. */
+/** Keep the side-car drawn in `root` moving: its chat, its friends, edit
+ * mode, and edit mode kept on across a reload. */
 export let appSidecar = (o: Opening) => {
   let { root, host, at, api, ask } = o
   let doc = host.ownerDocument
@@ -113,6 +116,12 @@ export let appSidecar = (o: Opening) => {
     at: new URL(at, win.location.href).href,
     ask,
     context: given,
+  })
+  friendsCorner({
+    pane: car.querySelector<HTMLElement>(`[data-pane="${FRIENDS_TAB}"]`)!,
+    tab: car.querySelector<HTMLElement>(`[data-item="${FRIENDS_TAB}"]`)!,
+    side,
+    platform: ask,
   })
 
   let kept = (on: boolean) => {
