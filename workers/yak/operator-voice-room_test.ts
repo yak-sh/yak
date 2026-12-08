@@ -211,6 +211,62 @@ test("a stranger's voice turn reads no tool calls of a member who has since left
   equal(left.read[from].filter((line) => /^(call|result):/.test(line)), [])
 })
 
+// A talking model knows the conversation from its instructions as its
+// session opens: appended once the stream is open, GPT-Live said it aloud
+// after its greeting, as though new.
+test("a talking call's model knows the conversation as its session opens, and is told nothing after", async () => {
+  let { env, dir } = platform('voice-known')
+  let space = (await dir.at(
+    await owned({ dir, person: crypto.randomUUID() }, 'barn'),
+  ))!
+  let room = {
+    via: 'discord',
+    connection: crypto.randomUUID(),
+    server: 'barn',
+    room: 'lounge',
+  }
+  let stream = new URL(await roomCall(env, space, room, 'ann'))
+  let ticket = (await opened<Ticket>(
+    'call',
+    stream.searchParams.get('call')!,
+    env.SESSION_SECRET!,
+  ))!
+  let wire: Socket = {
+    send: () => {},
+    close: () => {},
+    addEventListener: () => {},
+  }
+  let c = await calling(
+    env,
+    operating(operatorMemory(), env),
+    space,
+    ticket,
+    () => undefined,
+    {
+      setup: { ...setupOf(env, space), talks: true },
+      perMinute: 0,
+      hangup: () => Promise.resolve(),
+      line: 'discord',
+    },
+  )
+  equal(
+    c.how.instructions.endsWith('They have not talked with you before.'),
+    true,
+  )
+  let told: string[] = []
+  let spent = () => ({ seconds: 0, dollars: 0 })
+  let call = c.talks({ stream: { wire, line: roomLine } }, () => ({
+    send: () => {},
+    say: () => {},
+    tell: (text) => void told.push(text),
+    spent,
+    close: spent,
+  }))
+  c.begin(call)
+  await new Promise((r) => setTimeout(r, 0))
+  equal(told, [])
+})
+
 // Asked aloud to take notes, the call is marked; once it ends, the Operator
 // writes them from every line the call kept, never its audio, into the
 // Updates of everyone in the space.

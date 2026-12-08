@@ -433,12 +433,6 @@ export type Talking = Around & {
   /** the Operator's own tools, for a larger model the talking model hands
    * hard requests to on its provider's side (`BACKEND`) */
   tools?: Tools
-  /** what it is told as the call starts: the time and the newest of the
-   * conversation (operator-glance.ts `recentText`). Nothing more is pushed to
-   * it mid-call: a duplex model speaks up when told something, so it would
-   * talk over a muted, silent caller each time the work moved (T-5663); its
-   * status tools (`looks`) read how things stand when it is asked */
-  recent?: () => Promise<string>
   /** each line said on the call, the caller's or (`said`) the model's, for
    * their conversation, settled once it is kept there */
   note: NonNullable<Talk['note']>
@@ -1123,10 +1117,6 @@ export let talking = (o: Talking): Call => {
       ),
   }, o.hello)
   c.limit(() => talker?.say(GOODBYE))
-  // What it knows of the conversation as the call starts.
-  o.recent?.().then((text) => {
-    if (text && !c.over()) talker?.tell(text)
-  }).catch(c.report)
   return {
     typed: () => {},
     paused: () => {},
@@ -1509,6 +1499,10 @@ export let calling = async (
       return undefined
     })
     : undefined
+  // What a talking model knows as its session opens: the time and the
+  // newest of the conversation, in its instructions. Appended to a stream
+  // already open, GPT-Live speaks up, and said it aloud after the greeting.
+  let known = setup.talks ? await recentText(glance) : undefined
   let how: {
     instructions: string
     tools: Tool[]
@@ -1517,9 +1511,11 @@ export let calling = async (
     addressed: (words: string) => boolean
     listening?: boolean
   } = {
-    instructions: `${
-      instructed(name, setup.duplex, roomTitle, !!ticket.browser)
-    }\n\n${FIXED}`,
+    instructions: [
+      instructed(name, setup.duplex, roomTitle, !!ticket.browser),
+      FIXED,
+      known,
+    ].filter(Boolean).join('\n\n'),
     tools,
     // Its name, which its hearing expects. Words that name it are said to
     // it, as in a group text (@yaks/session/turn), and so are words its name
@@ -1578,7 +1574,6 @@ export let calling = async (
         activity: o.activity,
         failed: o.failed,
         looks: looked,
-        recent: () => recentText(glance),
         // Behind a talking model the Operator answers with the fastest model.
         ask: asking(CALL_MODELS[0], ticket.call),
         note: transcribed,

@@ -90,11 +90,10 @@ export let voiceFeedback = (
         })
     })
   }
-  let before = async () => {
-    let mine = turn
-    if (!mine) return
-    if (!mine.played) await (mine.first ??= lead(mine))
-    if (turn != mine || mine.updated || mine.progress) return
+  // The progress line, said once the call has been quiet `PROGRESS_AFTER`
+  // since its last sound: never over or right after the model's own words.
+  let arm = (mine: Turn) => {
+    mine.progress?.()
     mine.since ??= time.now()
     mine.progress = time.after(
       Math.max(0, mine.since + PROGRESS_AFTER - time.now()),
@@ -104,6 +103,13 @@ export let voiceFeedback = (
         mine.update = update(mine)
       },
     )
+  }
+  let before = async () => {
+    let mine = turn
+    if (!mine) return
+    if (!mine.played) await (mine.first ??= lead(mine))
+    if (turn != mine || mine.updated || mine.progress) return
+    arm(mine)
   }
   return {
     begin: () => {
@@ -115,6 +121,9 @@ export let voiceFeedback = (
       if (!synthesized && !turn.played) turn.lead?.abort()
       turn.played = true
       turn.release?.()
+      if (turn.updated) return
+      turn.since = time.now()
+      if (turn.progress) arm(turn)
     },
     before,
     work: () => {
