@@ -115,7 +115,6 @@ import {
 import { SIDE_SPACES } from '@yaks/platform/side-rows'
 import { billedDomains } from './domains.ts'
 import type { SpacePage } from '@yaks/platform/space-pages-view'
-import { pageTool, spaceHeld } from './space-pages.ts'
 import { aboutPath, SWITCH_FROM, switchPage } from '@yaks/platform/space-switch'
 import { attributionTag } from './arrival.ts'
 
@@ -863,6 +862,7 @@ let createGivingApp = async (
 ) => {
   let slug = 'give'
   for (let n = 2; slugs.includes(slug); n++) slug = `give-${n}`
+  let { pageTool } = await import('./space-pages.ts')
   let make = pageTool(env, dir, person)
   try {
     await make('app_new', {
@@ -1336,7 +1336,9 @@ let desk = async (
     // The rows a page drawn from the page graph's reads is drawn from
     // (@yaks/platform/space-pages-view), carried for its first paint.
     view == 'settings' || view == 'domains' || view == 'trash'
-      ? spaceHeld(env, dir, owner, space.eid, view, q.get('q') ?? '')
+      ? import('./space-pages.ts').then(({ spaceHeld }) =>
+        spaceHeld(env, dir, owner, space.eid, view, q.get('q') ?? '')
+      )
       : undefined,
     // As the page asked them ahead (`rowsAhead`), by its walk.
     view == 'billing'
@@ -1697,6 +1699,7 @@ let saved = async (
       })
     }
     try {
+      let { pageTool } = await import('./space-pages.ts')
       await pageTool(env, dir, who.person)('app_set', {
         space: space.slug,
         app: app.eid,
@@ -1721,6 +1724,7 @@ let saved = async (
       })
     }
     let name = app.title || app.slug
+    let { pageTool } = await import('./space-pages.ts')
     let call = pageTool(env, dir, who.person)
     try {
       await call(trash ? 'app_delete' : 'app_restore', {

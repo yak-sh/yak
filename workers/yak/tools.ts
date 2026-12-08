@@ -360,7 +360,13 @@ import {
   spaceHost,
   url as hostUrl,
 } from '@yaks/platform/host'
-import { foreign, manageAt, pageAt, planSettings } from '@yaks/platform/routes'
+import {
+  foreign,
+  manageAt,
+  pageAt,
+  planSettings,
+  styleGuideRead,
+} from '@yaks/platform/routes'
 import { fileAppMatches, SLUG } from '@yaks/platform/names'
 import { fileOperation } from '@yaks/platform/file-operation'
 import { globs, platformPath } from './router.ts'
@@ -450,7 +456,6 @@ import {
   whatChanged,
   withBuild,
 } from '@yaks/platform/versions'
-import { styleGuideRead } from '@yaks/platform/app-style-guide'
 import {
   atTree,
   atTrees,

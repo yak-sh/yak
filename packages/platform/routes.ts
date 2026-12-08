@@ -727,6 +727,11 @@ export let APP_GUIDE_ASSETS = [APP_GUIDE_CSS, APP_SPECIMENS_JS]
 export let appGuideRead = (method: string, path: string): boolean =>
   (method == 'GET' || method == 'HEAD') && APP_GUIDE_ASSETS.includes(path)
 
+/** A read of an app's style guide. */
+export let styleGuideRead = (method: string, path: string) =>
+  (method == 'GET' || method == 'HEAD') &&
+  ['/style-guide', '/style-guide/', '/style-guide.html'].includes(path)
+
 /** The platform admin's directory, on the platform's own host (admin.ts). */
 export let ADMIN = '/admin'
 export let ADMIN_CONNECTIONS = `${ADMIN}/connections`

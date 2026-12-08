@@ -8,9 +8,7 @@ import { FILE } from './release-file.ts'
 import { decodeHTMLAttribute } from 'entities'
 import { APP_GUIDE_ASSETS, APP_GUIDE_CSS, APP_SPECIMENS_JS } from './routes.ts'
 
-export let styleGuideRead = (method: string, path: string) =>
-  (method == 'GET' || method == 'HEAD') &&
-  ['/style-guide', '/style-guide/', '/style-guide.html'].includes(path)
+export { styleGuideRead } from './routes.ts'
 
 /** Generate the stock examples once for the platform's shared guide asset. */
 export let appSpecimens = () =>

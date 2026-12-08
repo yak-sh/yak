@@ -89,7 +89,7 @@ import {
   versionPath,
 } from '@yaks/platform/routes'
 import { SLUG } from '@yaks/platform/names'
-import { CONTEXT } from './app-operator.ts'
+import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import {
   PLATFORM_BACKGROUND,
   PLATFORM_DARK_BACKGROUND,
@@ -388,10 +388,10 @@ export let conversation = (rows: Bundle[], now = Date.now()) =>
   }))
 
 // What an app's page gave for the corner's note (`?about=`, public/edit.js):
-// a JSON object of at most a send's context (app-operator.ts `CONTEXT`), or
+// a JSON object within the Operator's context limit, or
 // none.
 let aboutOf = (said: string | null) => {
-  if (!said || said.length > CONTEXT) return undefined
+  if (!said || said.length > OPERATOR_CONTEXT_LIMIT) return undefined
   try {
     let about = JSON.parse(said)
     return about && typeof about == 'object' && !Array.isArray(about)

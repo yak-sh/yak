@@ -19,3 +19,5 @@ export let operatorCall = (path: string, args: unknown) => {
 /** Whether the caller can safely send this Operator request again. */
 export let replayableOperatorCall = (path: string, args: unknown): boolean =>
   operatorCall(path, args) != null
+/** The most context a message sends to the Operator, as JSON. */
+export let OPERATOR_CONTEXT_LIMIT = 4000

@@ -21,7 +21,6 @@ import {
 } from '@yaks/notify/whereabouts'
 import { type Built, line, sub } from '@yaks/query'
 import { ordered } from '@yaks/platform/presence'
-import { canon } from './signin.ts'
 import { friendsOf, friendWhereabouts, standingsOf } from './friend-reads.ts'
 import { nameOf } from './names.ts'
 import {
@@ -220,6 +219,7 @@ let otherOf = async (dir: Directory, args: Record<string, unknown>) => {
     }
     return person
   }
+  let { canon } = await import('./signin.ts')
   let email = canon(text(args.email, 'email'))
   if (!sendable(email)) {
     throw refuse('arguments', 'Give their yaks.app sign-in email.')

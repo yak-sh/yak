@@ -3,11 +3,10 @@ import { etagOf } from './asset-response.ts'
 import * as fence from './files.ts'
 import { CLEAN_PAGE, decodedPath, FILE, VERSION } from './release-file.ts'
 import { baseOf } from './woven.ts'
-import { ADDRESS, MANIFEST } from './routes.ts'
+import { ADDRESS, MANIFEST, styleGuideRead } from './routes.ts'
 import { assetAtPage, staticCaching } from './kept.ts'
 import { parse as parseRedirects, sentOn } from './file-redirects.ts'
 import { copyHeaders, type PageCopy } from './page-copy.ts'
-import { guidePage, styleGuideRead } from './app-style-guide.ts'
 import type { ReadPartial } from './partials.ts'
 import { type AppModule, queried } from '@yaks/esbuild/file'
 
@@ -235,6 +234,7 @@ export let appFile = async (
     return sent
   }
   if (guide && !fromWorker && styleGuideRead(req.method, path)) {
+    let { guidePage } = await import('./app-style-guide.ts')
     got = await guidePage(got, guide.read, guide.title, guide.address)
   }
   // A folder asked for without its slash is sent to it (files.ts `resolve`),

@@ -82,7 +82,6 @@ import {
 } from '@yaks/platform/files'
 import { assetAtPage, moduleAt } from '@yaks/platform/kept'
 import { moduleNamed, moduleServed } from '@yaks/platform/app-file'
-import { guidePage, styleGuideRead } from '@yaks/platform/app-style-guide'
 import { CLEAN_PAGE, door as filesDoor, fileBytes, prefixOf } from './files.ts'
 import { spaceHost } from '@yaks/platform/host'
 import { r2Objects, r2RawObjects, servedObjects } from './lib/objects.ts'
@@ -194,6 +193,7 @@ import {
   previewRead,
   previewWait,
   previewWaiting,
+  styleGuideRead,
 } from '@yaks/platform/routes'
 import { tagged, waiting, watching as byDeadline } from './lib/waits.ts'
 import { apart } from './lib/hops.ts'
@@ -2000,6 +2000,7 @@ let serve = async (
   if (pass) worker = null
   let res = worker ?? await read()
   if (guide) {
+    let { guidePage } = await import('@yaks/platform/app-style-guide')
     res = await guidePage(
       res,
       partialsFor(env, space, app),

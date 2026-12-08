@@ -66,7 +66,6 @@ import { reportAudience } from '@yaks/platform/report-audience'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
-import { styleGuideRead } from '@yaks/platform/app-style-guide'
 import {
   appPreview,
   mapped,
@@ -181,6 +180,7 @@ import {
   QUERY_PASS,
   queryPath,
   signInAt,
+  styleGuideRead,
 } from '@yaks/platform/routes'
 import { platformPath } from './router.ts'
 import { covered } from '@yaks/platform/home-router'

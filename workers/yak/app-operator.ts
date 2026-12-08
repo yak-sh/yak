@@ -41,6 +41,7 @@ import { itsApp } from './dispatch.ts'
 import { bound, type Env } from './env.ts'
 import { writes } from '@yaks/member'
 import { chatPath } from '@yaks/platform/routes'
+import { OPERATOR_CONTEXT_LIMIT } from '@yaks/platform/operator-door'
 import { url } from '@yaks/platform/host'
 import { keepFile, PAGE, type Request as Intake } from './operator-channels.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -113,9 +114,6 @@ export let told = async (
 /** The most a tell says, and the longest key it is named by. */
 export let SAY = 4000
 export let KEY = 200
-
-/** The most a send's context holds, as JSON. */
-export let CONTEXT = 4000
 
 let EID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 let SHA = /^[0-9a-f]{64}$/
@@ -192,7 +190,7 @@ export let record: Answer = async (
   if (
     !eid(item) || !say || say.length > SAY ||
     !context || typeof context != 'object' || Array.isArray(context) ||
-    JSON.stringify(context).length > CONTEXT ||
+    JSON.stringify(context).length > OPERATOR_CONTEXT_LIMIT ||
     ((cameFromApp || event != null) && !eid(event)) ||
     !Array.isArray(ids) ||
     !ids.every((id) => typeof id == 'string' && SHA.test(id))
@@ -358,12 +356,12 @@ export let send: Answer = async (
     !Array.isArray(context)
   if (
     !say || say.length > SAY || !plain ||
-    JSON.stringify(context).length > CONTEXT
+    JSON.stringify(context).length > OPERATOR_CONTEXT_LIMIT
   ) {
     return json(
       400,
       'arguments',
-      `send says something (at most ${SAY} characters), with context an object of at most ${CONTEXT} characters as JSON`,
+      `send says something (at most ${SAY} characters), with context an object of at most ${OPERATOR_CONTEXT_LIMIT} characters as JSON`,
     )
   }
   let request = crypto.randomUUID()

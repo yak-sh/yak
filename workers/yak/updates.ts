@@ -55,7 +55,6 @@ import { background, caught } from './defects.ts'
 import { attachmentKey } from './attachment-key.ts'
 import { type Directory, directory, directoryOf, fetch } from './directory.ts'
 import { EID, inApp } from './tool.ts'
-import { linkOf } from './preview.ts'
 import { draftsOf, theirs } from './written.ts'
 import { CallError, refused as toolRefused } from '@yaks/tools/errors'
 import { refusal } from '@yaks/api/refuse'
@@ -684,6 +683,7 @@ export let shownAnswer = async (
   let of = named?.draft ??
     theirs(await draftsOf(dir, found.app), found.who)
   if (!of) return missing('draft')
+  let { linkOf } = await import('./preview.ts')
   let { at } = await linkOf(ctx, space, found.app, found.who, of)
   return new Response(null, { status: 302, headers: { location: at } })
 }
