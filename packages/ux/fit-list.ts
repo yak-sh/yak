@@ -1,11 +1,13 @@
 import { inPage } from '@yaks/ui/in-page'
-type Browser = Pick<
-  typeof globalThis,
-  | 'getComputedStyle'
-  | 'ResizeObserver'
-  | 'requestAnimationFrame'
-  | 'cancelAnimationFrame'
->
+type Browser =
+  & Pick<
+    typeof globalThis,
+    | 'getComputedStyle'
+    | 'ResizeObserver'
+    | 'requestAnimationFrame'
+    | 'cancelAnimationFrame'
+  >
+  & Partial<Pick<typeof globalThis, 'MutationObserver'>>
 
 /** Fit `list` once to its scroller: every row shown that fits whole above
  * what follows the list, the rest hidden behind More, unless More stands
@@ -62,7 +64,20 @@ export let fitList = (list: HTMLElement, win: Browser): () => void => {
     more.setAttribute('aria-expanded', String(open))
     label.textContent = more.title = open ? 'Less' : 'More'
   }
-  let fit = () => fitOnce(list, win)
+  // A list drawn again (the side redrawn from its rows) is fitted before the
+  // frame that would show it whole: what the fit itself changes is never
+  // heard as such a change.
+  let drawn = win.MutationObserver && new win.MutationObserver(() => fit())
+  let fit = () => {
+    fitOnce(list, win)
+    drawn?.takeRecords()
+  }
+  drawn?.observe(list, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['hidden'],
+  })
   let toggle = () => {
     let first = rows().find((row) => row.hidden)
     expand(!!first)
@@ -83,6 +98,7 @@ export let fitList = (list: HTMLElement, win: Browser): () => void => {
   fit()
   return () => {
     size.disconnect()
+    drawn?.disconnect()
     if (frame != null) win.cancelAnimationFrame(frame)
     more.removeEventListener('click', toggle)
   }
