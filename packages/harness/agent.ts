@@ -222,6 +222,8 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   instructions?: string | ((session: Eid) => Promise<string>)
   /** Changing this scope refreshes instructions even with a warm prefix cache. */
   instructionScope?: Deps['instructionScope']
+  /** How the host projects history into a request (@yaks/session). */
+  projection?: Deps['projection']
   /** Which of a transcript's lines a turn reads, for whom it acts. */
   readable?: Deps['readable']
   /** The persona base shared by this application's transcripts. */
@@ -614,6 +616,7 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
       ? opened(opts.instructions)
       : undefined,
     instructionScope: opts.instructionScope,
+    projection: opts.projection,
     readable: opts.readable,
     requestInstructions: opts.cachePrefix && (async (session) => {
       let { persona, ...cache } = opts.cachePrefix!

@@ -1526,6 +1526,11 @@
           "type": "string",
           "description": "the host instruction scope at this ask; a different scope refreshes instructions even while the provider prefix stays cached"
         },
+        "projection": {
+          "$id": "urn:uuid:6478401a-faba-40d4-9371-a21818970247",
+          "type": "string",
+          "description": "on an ask, how its host projected the conversation's history into the request (its files and media); an anchor recorded under another projection is not continued, and the conversation is sent whole once"
+        },
         "window": {
           "$id": "urn:uuid:9efec021-935b-475a-9b7e-589d64c738ca",
           "type": "integer",

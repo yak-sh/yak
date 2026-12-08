@@ -416,6 +416,12 @@ export type Deps = {
   ) => Promise<Pick<Request, 'instructions' | 'cachePrefix'>>
   /** The host authority or context whose cached instructions may be reused. */
   instructionScope?: (session: Eid) => string | Promise<string>
+  /** How the host projects a conversation's history into a request: its
+   * files and media (`contextItems`). Each ask records it; an anchor
+   * recorded under another projection is not continued, so what the
+   * provider holds of the history is replaced, once, by the history as it
+   * is projected now. */
+  projection?: string
   /** Resolve inherited base instructions for future asks without rewriting
    * history; a host whose instructions differ by transcript reads its own. */
   resolveInstructions?: (
@@ -2174,9 +2180,11 @@ export let react = async (
   let sameTold = !requested?.instructions ||
     comp(asked ?? {} as Bundle, 'sending')?.told ==
       sha256(requested.instructions)
+  let sameProjection = (deps.projection ?? null) ===
+    (comp(asked ?? {} as Bundle, 'sending')?.projection ?? null)
   let anchorId =
     providerModel.anchor && asked && sameModel && sameAuthority && sameTold &&
-      !refused
+      sameProjection && !refused
       ? providerModel.anchor(asked)
       : undefined
   let heldTools = anchorId ? await toolsSent(g, asked) : undefined
@@ -2563,6 +2571,7 @@ export let react = async (
           from: from ?? null,
           told: told?.entity.eid ?? null,
           ...authority == null ? {} : { scope: authority },
+          ...deps.projection ? { projection: deps.projection } : {},
           // What it was offered, deferred tools too: a resumed ask sends
           // again what these entries loaded of them.
           ...executor ? { tools: tools.map((tool) => tool.name) } : {},

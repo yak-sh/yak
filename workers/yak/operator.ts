@@ -108,7 +108,12 @@ import { activitySource } from '@yaks/platform/operator-activity'
 import type { Calling } from '@yaks/tunnel/hosted'
 import { platform, ready, served } from './providers.ts'
 import { artifactsOf } from '@yaks/blob/attachment'
-import { attached, fileContext, showing } from './operator-inputs.ts'
+import {
+  attached,
+  fileContext,
+  PROJECTION,
+  showing,
+} from './operator-inputs.ts'
 import { agents, operatorProviders } from './config.ts'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import {
@@ -3688,6 +3693,7 @@ export let operating = (
         ? undefined
         : await unseated(store, session, work.held, dir())
     },
+    projection: PROJECTION,
     // A room can change whose authority it acts with between turns.
     instructionScope: async (session) => {
       let ctx = await (await workFor(session)).ctx

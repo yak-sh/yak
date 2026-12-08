@@ -407,6 +407,28 @@ test('an anchored turn sends only what its conversation lacks, and continues onl
   ])
 })
 
+test('a conversation anchored under another projection of its history is sent whole once, then anchors again', async () => {
+  let g = world()
+  let { model, asked } = scripted([
+    says('r1', 'one'),
+    says('r2', 'two'),
+    says('r3', 'three'),
+  ])
+  let deps: Deps = {
+    model,
+    tools: [echo],
+    mint,
+    requestInstructions: () => Promise.resolve({ instructions: 'Be brief.' }),
+  }
+  assertEquals(await rest(g, ids.s, deps), 'settled')
+  for (let words of ['files now go as text', 'and again']) {
+    await appendEntry(g, ids.s, words)
+    deps = { ...deps, projection: 'documents as text' }
+    assertEquals(await rest(g, ids.s, deps), 'settled')
+  }
+  assertEquals(asked.map((a) => a.anchor), [undefined, undefined, 'r2'])
+})
+
 test('an ask answered by another model than it asked names the one that answered', async () => {
   let answered = async (name: string) => {
     let g = world()
