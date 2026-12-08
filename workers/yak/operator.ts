@@ -2308,10 +2308,13 @@ export let operating = (
     let fallback = { provider, model: name }
     if (options.name) return [fallback]
     space ??= await spaceOf(store)
-    let own = space ? await namedBy(g, personaFor(space)) : undefined
+    let [own, common] = await Promise.all([
+      space ? namedBy(g, personaFor(space)) : undefined,
+      namedBy(bases(env), BASE),
+    ])
     let all = [
       onMachine(own?.provider) ? undefined : own,
-      await namedBy(bases(env), BASE),
+      common,
     ]
     return [
       ...all.filter((c): c is Choice => !!c && !!implementations[c.provider]),
@@ -4122,8 +4125,29 @@ export let operating = (
     })
   }
 
-  // What any words given need first: the model and persona rows, the space
-  // and the person.
+  let selecting = async (
+    held: Asker,
+    space: Space,
+    asked?: string,
+    from?: string,
+    background = false,
+  ) =>
+    chosen(
+      await current(space.eid),
+      asked,
+      from,
+      servedTo(held, space),
+      firstTo(held, space, background),
+    )
+
+  let preparing = async (held: Asker, space: Space) => {
+    await base()
+    await g.apply([
+      ...await spaced(g.storage, bases(env), space, env),
+      { entity: { eid: held.person }, person: {} },
+    ], { trusted: true })
+  }
+
   let readying = async (
     held: Asker,
     space: Space,
@@ -4131,18 +4155,8 @@ export let operating = (
     from?: string,
     background = false,
   ) => {
-    let selected = await chosen(
-      await current(space.eid),
-      asked,
-      from,
-      servedTo(held, space),
-      firstTo(held, space, background),
-    )
-    await base()
-    await g.apply([
-      ...await spaced(g.storage, bases(env), space, env),
-      { entity: { eid: held.person }, person: {} },
-    ], { trusted: true })
+    let selected = await selecting(held, space, asked, from, background)
+    await preparing(held, space)
     return selected
   }
 
@@ -4151,26 +4165,37 @@ export let operating = (
   // been, or the one a sign-up by text has; the model chosen for them; and
   // what is written beside them.
   let listening: Operator['listening'] = async (held, space, o = {}) => {
-    let [selected, session] = await Promise.all([
-      readying(
+    let prepared = preparing(held, space).then(() =>
+      reached('admit_persona', null)
+    )
+    let using = Promise.all([
+      selecting(
         held,
         space,
         o.model,
         o.provider,
         UNASKED.has(o.channel ?? ''),
-      ).then((model) => reached('admit_ready', model)),
-      o.resume ??
-        (o.signup
-          ? derivedEid(`operator-signup|${space.eid}|${held.person}`)
-          : rootAt(store, space.eid, held.person)),
-    ])
+      ).then((model) => reached('admit_model', model)),
+      prepared,
+    ]).then(([selected]) =>
+      reached(
+        'admit_ready',
+        usingOf(selected.model, selected.provider, o.effort),
+      )
+    )
+    using.catch(() => {})
+    let session = o.resume ??
+      (o.signup
+        ? derivedEid(`operator-signup|${space.eid}|${held.person}`)
+        : await rootAt(store, space.eid, held.person))
     if (!await conversed(store, session)) {
+      await using
       await started(session, held.person, space)
     }
     reached('admit_session', null)
     return {
       session,
-      using: usingOf(selected.model, selected.provider, o.effort),
+      using,
       beside: async (words, { files = [], said = '' } = {}) => {
         let channel = words.channel?.name
         let theirs = words.by == held.person && !o.signup && !words.system &&
@@ -4204,9 +4229,10 @@ export let operating = (
             )
             : none,
           theirs || o.signup
-            ? readsBeside(session, said, space, !!o.signup, share).then((b) =>
-              reached('admit_reads', b)
+            ? prepared.then(() =>
+              readsBeside(session, said, space, !!o.signup, share)
             )
+              .then((b) => reached('admit_reads', b))
             : none,
         ])
         return [carried, ...notes.flat()]
@@ -4245,16 +4271,12 @@ export let operating = (
       let session = comp(kept, 'entry')?.session
       if (typeof session == 'string') return { task: '', session, input }
       let open = await listening(held, space, o)
-      let given = {
-        ...words(open.session, id, text, by, o),
-        using: open.using,
-      }
-      await take(
-        g,
-        given,
-        await open.beside(given, { files: o.files, said: text }),
-        { trusted: true },
-      )
+      let given = words(open.session, id, text, by, o)
+      let [using, beside] = await Promise.all([
+        open.using,
+        open.beside(given, { files: o.files, said: text }),
+      ])
+      await take(g, { ...given, using }, beside, { trusted: true })
       reached('admit_taken', null)
       open.told()
       return { task: '', session: open.session, input }
@@ -4681,7 +4703,7 @@ export let operating = (
 /** Where words for a person go ({@link Operator.listening}). */
 export type Listening = {
   session: string
-  using: Comp
+  using: Promise<Comp>
   beside: (
     words: Intake,
     o?: { files?: File[]; said?: string },

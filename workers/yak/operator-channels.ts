@@ -625,10 +625,10 @@ export let hear = async (
       ...from ? { from } : {},
       channel: channelOf(channel, framing),
       files: files.map(attachedOf),
-      using: open.using,
       system: OWN.has(channel),
     }
-    let [beside, inherited] = await Promise.all([
+    let [using, beside, inherited] = await Promise.all([
+      open.using,
       open.beside(words, { files, said: text }),
       unsaid(
         g,
@@ -639,7 +639,7 @@ export let hear = async (
     ])
     let { fresh } = await take(
       g,
-      words,
+      { ...words, using },
       [...beside, ...inherited],
       { trusted: true },
     )
