@@ -2,7 +2,7 @@ import { clock, equal, test, throws } from '@yaks/testing'
 import { browserRun, type Driver, type Frame, type Viewer } from './mod.ts'
 import { requestAllowed, type Site } from './site.ts'
 
-let site: Site = {
+let site = {
   origin: 'https://test.example',
   dependencies: ['https://assets.example'],
   pages: ['/'],
@@ -16,7 +16,7 @@ let site: Site = {
   },
   challenge: { path: '/challenge', submit: '/challenge' },
   signedIn: { path: '/inside', marker: 'h1', cookies: ['session'] },
-}
+} satisfies Site
 
 test('site policy limits top-level form submissions and isolates dependencies', () => {
   let ask = (url: string, method = 'POST', top = true, navigation = true) =>

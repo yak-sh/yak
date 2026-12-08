@@ -1,9 +1,9 @@
 import type { Page } from '@cloudflare/puppeteer'
 import { equal, test } from '@yaks/testing'
 import { signIn } from './sign-in.ts'
-import type { Site } from './site.ts'
+import type { Login, SignInSite } from './site.ts'
 
-let site: Site = {
+let site = {
   origin: 'https://test.example',
   pages: ['/'],
   login: {
@@ -15,7 +15,7 @@ let site: Site = {
     button: '#submit',
   },
   signedIn: { path: '/account', marker: 'h1', cookies: [] },
-}
+} satisfies SignInSite
 
 let submitOf = (
   result:
@@ -26,7 +26,7 @@ let submitOf = (
     | 'edge'
     | 'network'
     | 'timeout',
-  site: Site,
+  site: SignInSite,
   invalid?: Partial<ValidityState>,
 ) => {
   let steps: string[] = []
@@ -38,8 +38,8 @@ let submitOf = (
     events.get('Network.' + name)?.({ requestId: 'login', ...event })
   let button = {
     evaluate: (
-      read: (el: unknown, login: Site['login']) => unknown,
-      login: Site['login'],
+      read: (el: unknown, login: Login) => unknown,
+      login: Login,
     ) =>
       Promise.resolve(read({
         form: {
@@ -84,7 +84,7 @@ let submitOf = (
   let form = {
     evaluate: (
       _read: unknown,
-      _login: Site['login'],
+      _login: Login,
       _at: string,
       _submit: string,
       focus?: 'username' | 'password',

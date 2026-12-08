@@ -27,6 +27,8 @@ import {
   browserLogins,
   browserRevision,
   callBrowser,
+  extensionLogin,
+  extensionRun,
   migrateBrowserSignIns,
   viewerRef,
 } from './managed-browser.ts'
@@ -118,6 +120,13 @@ let browserFor = async (
   start = false,
 ) => {
   let { principal, space } = await browserOn(ctx, args)
+  // An extension run signs in to nothing: browser_start names only the
+  // build, and browser_act the reference it returned.
+  if (
+    start
+      ? args.connection == null && args.extension != null
+      : args.connection == extensionRun(principal)
+  ) return { login: extensionLogin(ctx.env, principal), principal, space }
   if (start) await migrateBrowserSignIns(ctx.env, space.eid)
   let login = browserId(args.connection)
     ? await browserLogin(ctx.env, args.connection, principal)
@@ -147,13 +156,18 @@ let recovery = (
   connection: string,
   run: string,
   restore = false,
+  extension?: string,
 ) => {
   let target = { space: space.slug, connection }
   let status = `browser_act ${
     JSON.stringify({ ...target, run, action: { kind: 'status' } })
   }`
   let start = `browser_start ${
-    JSON.stringify({ ...target, ...restore ? { restore } : {} })
+    JSON.stringify(
+      extension
+        ? { space: space.slug, extension }
+        : { ...target, ...restore ? { restore } : {} },
+    )
   }`
   let connections = manageAt(space.slug, 'connections', ctx.env)
   let operator = url(ctx.env, chatPath(space.slug))
@@ -214,19 +228,20 @@ export let managedBrowserTools: Row[] = [
     destructive: false,
     input: {
       type: 'object',
-      required: ['connection'],
       properties: {
         space,
-        connection: string('Connection reference from browser_connections.'),
+        connection: string(
+          'Connection reference from browser_connections. Leave it out with extension to sign in to no site.',
+        ),
         restore: { type: 'boolean' },
         extension: string(
-          'An https address of a ZIP of an unpacked extension build to load. Needs a browser machine registered to the space. browser_act {kind:"extension"} opens its side panel, or {kind:"extension",path} another of its pages.',
+          'An https address of a ZIP of an unpacked extension build to load. Needs a browser machine registered to the space. Without connection, the run signs in to no site and its tabs reach only yaks.app. browser_act {kind:"extension"} opens its side panel, or {kind:"extension",path} another of its pages.',
         ),
       },
     },
     run: async (ctx, args) => {
       let { space, login, principal } = await browserFor(ctx, args, true)
-      let connection = login.row.entity.eid
+      let { connection } = login
       let machine = await browserMachine(ctx.env, ctx.dir, space)
       if (args.extension != null && !extensionAddress(args.extension)) {
         throw refuse(
@@ -251,7 +266,14 @@ export let managedBrowserTools: Row[] = [
         machine,
         ...args.extension ? { extension: args.extension as string } : {},
       }
-      let advice = recovery(ctx, space, connection, lease.id, lease.remember)
+      let advice = recovery(
+        ctx,
+        space,
+        connection,
+        lease.id,
+        lease.remember,
+        lease.extension,
+      )
       let run = await valid(
         callBrowser(ctx.env, connection, (browser) =>
           browser.start(
@@ -279,7 +301,9 @@ export let managedBrowserTools: Row[] = [
         space,
         text: run.mode == 'challenge'
           ? `Waiting for sign-in or verification. ${advice.verify}`
-          : 'Browser opened and signed in.',
+          : login.row
+          ? 'Browser opened and signed in.'
+          : 'Browser opened with the extension loaded. Open its side panel with browser_act {kind:"extension"}.',
         value: {
           run: lease.id,
           connection,
@@ -307,7 +331,7 @@ export let managedBrowserTools: Row[] = [
       let { space, login, principal } = await browserFor(ctx, args)
       let connection = browserId(args.connection)
         ? args.connection
-        : login.row.entity.eid
+        : login.connection
       let action = command(args.action)
       if (!action || !browserId(args.run)) {
         throw refuse(

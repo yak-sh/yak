@@ -435,7 +435,8 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
       await forget(record.revision)
       await rearm()
     }
-    if (!restored) await signIn(entry, run)
+    // A site with no sign-in form, as an extension run's, opens as it is.
+    if (!restored && record.site?.login) await signIn(entry, run)
     if (record.opening) {
       record.opening.restored = restored
       await save(record)

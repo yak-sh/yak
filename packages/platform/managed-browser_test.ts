@@ -7,6 +7,7 @@ import {
   managedBrowserDollars,
 } from './managed-browser.ts'
 import { pilotSite } from './managed-browser-pilot.ts'
+import { extensionSite } from './managed-browser-sites.ts'
 import type { Lease, Usage } from './managed-browser-wire.ts'
 
 let fixture = (
@@ -200,6 +201,14 @@ test('browser access binds account, space, agent and conversation and charges on
     dollars: managedBrowserDollars(15_000, 15_000, 3),
     outcome: 'closed',
   }])
+})
+
+test('a run on a site with nothing to sign in to opens ready for the agent', async () => {
+  let { run, lease } = fixture(undefined, Infinity, true)
+  equal(await run.start(lease, extensionSite('test.example'), false), {
+    mode: 'agent',
+    restored: false,
+  })
 })
 
 test('a resent start completes the same run after the object was reset during sign-in', async () => {

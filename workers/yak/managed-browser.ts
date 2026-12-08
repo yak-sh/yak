@@ -16,7 +16,11 @@ import {
   type PilotProof,
   pilotSite,
 } from '@yaks/platform/managed-browser-pilot'
-import { browserSite } from '@yaks/platform/managed-browser-sites'
+import {
+  browserSite,
+  EXTENSION_ID,
+  extensionSite,
+} from '@yaks/platform/managed-browser-sites'
 import { integrationEid, known, loginCredential } from '@yaks/connections'
 import { pasted } from '@yaks/connections/form'
 import { secretEid } from '@yaks/secrets'
@@ -135,8 +139,20 @@ let siteLogin = (env: Env, row: Bundle | undefined, who: Member) => {
       !(owner == who.person && name == PILOT_ID &&
         row.entity.eid == connectionId(who.person, who.space)))
   ) return
-  return { row, site, name }
+  return { connection: row.entity.eid, row, site, name }
 }
+
+/** An extension run is its person's in its space, apart from any connection:
+ * it signs in to nothing. */
+export let extensionRun = (who: Member) =>
+  identityEid('browser_extension', [who.space, who.person])
+
+export let extensionLogin = (env: Env, who: Member) => ({
+  connection: extensionRun(who),
+  row: undefined,
+  site: extensionSite(apex(env)),
+  name: EXTENSION_ID,
+})
 
 export let browserLogin = async (env: Env, connection: string, who: Member) => {
   let at = connection == oldConnectionId(who.person, who.space)
@@ -159,7 +175,11 @@ export let browserLogins = async (env: Env, who: Member) => {
 
 let authorized = async (env: Env, lease: Lease) => {
   let [login, seat, caller] = await Promise.all([
-    browserLogin(env, lease.connection, lease),
+    lease.integration != EXTENSION_ID
+      ? browserLogin(env, lease.connection, lease)
+      : lease.extension && lease.connection == extensionRun(lease)
+      ? extensionLogin(env, lease)
+      : undefined,
     seatFor(env, lease.person, lease.space),
     callerStands(env, lease),
   ])
@@ -245,7 +265,7 @@ export let browserObject = (
     },
     credential: async (lease) => {
       let login = await authorized(env, lease)
-      if (!login) return
+      if (!login?.row) return
       let c = ctxOf(env)
       let integration = await known(c.graph.read, login.name)
       if (integration?.hosts.includes(new URL(login.site.origin).hostname)) {

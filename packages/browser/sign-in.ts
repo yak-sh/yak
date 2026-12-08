@@ -1,6 +1,6 @@
 import type { ElementHandle, Page } from '@cloudflare/puppeteer'
 import type { Driver, SignIn } from './mod.ts'
-import type { Site } from './site.ts'
+import type { SignInSite as Site } from './site.ts'
 
 let address = (site: Site, path: string) => new URL(path, site.origin).href
 

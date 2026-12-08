@@ -342,3 +342,27 @@ test('a different member cannot open the owner’s browser viewer', async () => 
   )
   equal(reply.status, 404)
 })
+
+test('an extension run signs in to nothing and needs the space’s browser machine', async () => {
+  let operator = {
+    env,
+    dir,
+    person: owner,
+    call: mint(),
+    who: {
+      person: owner,
+      via: 'session' as const,
+      actor: peterson,
+      agent: 'operator',
+    },
+  }
+  let refused = await assertRejects(
+    () =>
+      call(operator, 'browser_start', {
+        space: 'peterson',
+        extension: 'https://checks.test/extension.zip',
+      }),
+    Error,
+  )
+  assertStringIncludes(refused.message, 'needs a browser machine')
+})

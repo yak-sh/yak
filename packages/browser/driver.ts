@@ -321,7 +321,7 @@ let from = async (
         () => credentialsPresent,
         () =>
           submitting || verifying && (
-              at(page, site, site.login.path) ||
+              !!site.login && at(page, site, site.login.path) ||
               !!site.challenge && at(page, site, site.challenge.path)
             ),
         own,
@@ -549,7 +549,7 @@ let from = async (
     }
     await clear?.()
     await select(checkpoint.selected)
-    verifying = at(tab().page, site, site.login.path) ||
+    verifying = !!site.login && at(tab().page, site, site.login.path) ||
       !!site.challenge && at(tab().page, site, site.challenge.path)
     credentialsPresent = verifying
   }
@@ -564,12 +564,14 @@ let from = async (
       return await observe()
     },
     signIn: async (find) => {
-      let page = await fresh({ cookies: [] }, site.login.path, true)
+      let { login } = site
+      if (!login) return 'signed-in'
+      let page = await fresh({ cookies: [] }, login.path, true)
         .catch((error) => {
           let page = tab()?.page
           if (
             !(error instanceof Error && error.name == 'TimeoutError') ||
-            !browser.connected || !page || !at(page, site, site.login.path)
+            !browser.connected || !page || !at(page, site, login.path)
           ) {
             throw error
           }
@@ -578,7 +580,7 @@ let from = async (
         })
       let result = await signIn(
         page,
-        site,
+        { ...site, login },
         find,
         (allowed) => submitting = allowed,
         report,

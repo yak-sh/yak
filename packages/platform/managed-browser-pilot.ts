@@ -1,4 +1,4 @@
-import type { Site } from '@yaks/browser/site'
+import type { SignInSite } from '@yaks/browser/site'
 import { markup } from '@yaks/html'
 import { Button, Field, Form } from '@yaks/ui/parts'
 import { createElement as h } from 'react'
@@ -12,7 +12,7 @@ export let pilotIn = ({ eid, slug }: { eid: string; slug: string }) =>
   slug == 'checks' || eid == 'f9e359e0-37cc-4f80-bcc8-0973f06765fb' ||
   eid == 'e7f3a4a5-bf3a-43d5-a3d4-8489aa47495d'
 
-export let pilotSite = (apex: string): Site => ({
+export let pilotSite = (apex: string): SignInSite => ({
   origin: `https://checks.${apex}`,
   pages: [PILOT_ROOT],
   login: {
@@ -139,7 +139,7 @@ let redirect = (path: string, ...cookies: string[]) => {
 
 export let browserPilot = async (
   req: Request,
-  site: Site,
+  site: SignInSite,
   auth: PilotAuth,
 ): Promise<Response> => {
   let { pathname, origin } = new URL(req.url)

@@ -1,23 +1,27 @@
+/** How a site's sign-in form is filled from the vault. */
+export type Login = {
+  path: string
+  form: string
+  submit: string
+  username: string
+  password: string
+  button: string
+  /** Exact HTTPS endpoint a scripted form posts to. Native forms stay on
+   * the page's origin and POST to submit. */
+  endpoint?: string
+  /** An enrolled follow-up request made only during a scripted sign-in. */
+  follow?: { method: 'POST' | 'PATCH'; url: string }
+}
+
 /** An enrolled site. Only its top-level pages are interactive. The driver
  * does not expose credentialed pages as observations or accept agent actions
- * on them. */
+ * on them. A site without `login` has nothing to sign in to: a run opens on
+ * its first page. */
 export type Site = {
   origin: string
   dependencies?: readonly string[]
   pages: readonly string[]
-  login: {
-    path: string
-    form: string
-    submit: string
-    username: string
-    password: string
-    button: string
-    /** Exact HTTPS endpoint a scripted form posts to. Native forms stay on
-     * the page's origin and POST to submit. */
-    endpoint?: string
-    /** An enrolled follow-up request made only during a scripted sign-in. */
-    follow?: { method: 'POST' | 'PATCH'; url: string }
-  }
+  login?: Login
   challenge?: {
     path: string
     submit: string
@@ -31,6 +35,9 @@ export type Site = {
     storage?: readonly string[]
   }
 }
+
+/** A site with a sign-in form to fill. */
+export type SignInSite = Site & { login: Login }
 
 export type Credential = { username: string; password: string }
 
@@ -81,16 +88,17 @@ export let requestAllowed = (
   if (top) {
     if (method == 'POST') {
       return path != null &&
-        ((!site.login.endpoint && path == site.login.submit) ||
+        ((!!site.login && !site.login.endpoint &&
+          path == site.login.submit) ||
           path == site.challenge?.submit)
     }
     return method == 'GET' && path != null &&
-      (site.pages.includes(path) || path == site.login.path ||
+      (site.pages.includes(path) || path == site.login?.path ||
         path == site.challenge?.path || path == site.signedIn.path)
   }
   if (navigation) return false
   if (submitting) {
-    let { endpoint, follow } = site.login
+    let { endpoint, follow } = site.login ?? {}
     if (url == endpoint && (method == 'POST' || method == 'OPTIONS')) {
       return true
     }
@@ -116,5 +124,5 @@ export let readable = (site: Site, url: string): boolean => {
   let path = destination(site, url)
   return path != null &&
     (site.pages.includes(path) || path == site.signedIn.path) &&
-    path != site.login.path && path != site.challenge?.path
+    path != site.login?.path && path != site.challenge?.path
 }
