@@ -350,7 +350,6 @@ export let fixing = (g: Graph, options: Options = {}) => {
       }
     }
     let session = continuing ? latest.entity.eid : uuid()
-    let title = str(comp(task, 'doc')?.title)
     let asked = [
       {
         entity: { eid: session },
@@ -362,7 +361,7 @@ export let fixing = (g: Graph, options: Options = {}) => {
         entry: { session },
         content: {
           body: [
-            [human(g.vocab)(task), title].filter(Boolean).join(' — '),
+            human(g.vocab)(task),
             last,
             ...(continuing
               ? [

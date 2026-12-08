@@ -16,7 +16,9 @@ deno add jsr:@yaks/heal
   (`source: app`) is fixed in yaks.app only when yaks.app caused it, and its bug
   is archived with `bug_archive` and its reason when the app's own code did,
   which archives the platform's record and leaves the owner's. The count and
-  stack belong to the tracker alone.
+  stack belong to the tracker alone. Task titles and opening notices identify
+  bugs by reference; report text stays in the tracker as evidence, not in the
+  automatic work instructions.
 - `fixer{bug, hits, deployed}` sits on a requested fixer session. `bug` is the
   tracker bug's global eid, kept across stores and deletion. `hits` and
   `deployed` record the report count and the latest yaks.app deployment time
@@ -108,15 +110,16 @@ answers the request. Anyone can write a bug's words, so the fixer runs isolated:
 a sandbox holding a snapshot of the source, without the box's shell, keys or CLI
 ([@yaks/harness](../harness/README.md#sessions-outside-words-start)). It hands
 its fix to a lander with `submit_patch`; the lander takes the task's claim and
-does the steps below that need the box. The entry names the task and the fixer's
-last step: once the fix is live, resolve the bug with its explanation through
-`cli`'s `bug resolve`, which the tracker requires of every resolution
-([tracker](../tracker/README.md#resolving-a-bug)). Its instructions name the
-authoritative tracker and require a `bug show` readback there. Both commands
-remove inherited `YAKS_HOST` defensively for bare `yak`, while preserving the
-configured `cli` and config; an explicit `--config` already selects its graph.
-Only the platform tracker uses `--source yaks.app`; resolving the same bug in
-another tracker does not complete the authoritative tracker's work.
+does the steps below that need the box. The entry identifies the task by id and
+gives the fixer's last step: once the fix is live, resolve the bug with its
+explanation through `cli`'s `bug resolve`, which the tracker requires of every
+resolution ([tracker](../tracker/README.md#resolving-a-bug)). Its instructions
+name the authoritative tracker and require a `bug show` readback there. Both
+commands remove inherited `YAKS_HOST` defensively for bare `yak`, while
+preserving the configured `cli` and config; an explicit `--config` already
+selects its graph. Only the platform tracker uses `--source yaks.app`; resolving
+the same bug in another tracker does not complete the authoritative tracker's
+work.
 
 Three gates precede the request; a gate refusing it still leaves the task filed:
 

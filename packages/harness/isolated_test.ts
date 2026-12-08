@@ -3,6 +3,7 @@
 import { equal, ok, test } from '@yaks/testing'
 import { compose } from '@yaks/cli/host'
 import type { Comp, Graph } from '@yaks/graph'
+import { human } from '@yaks/id'
 import type { Proc, Workspace } from '@yaks/machine'
 import { SandboxReleased } from '@yaks/sandbox'
 import type { SandboxProvider, SandboxRequest } from '@yaks/sandbox'
@@ -135,16 +136,16 @@ test('an exposed session holds its sandbox, submit_patch and the named reads, no
   }
 })
 
-test('submit_patch hands the patch and the task’s claim to a lander; a sandbox lasts one run', async () => {
+test('submit_patch hands a fixer’s patch and claim, not old task or prompt text, to the lander', async () => {
   let o = await office()
   try {
     await o.g.apply([
-      { entity: { eid: 'task' }, task: {}, doc: { title: 'Fix the gate' } },
+      { entity: { eid: 'task' }, task: {}, doc: { title: 'Old report title' } },
       { entity: { eid: 'task' }, claim: { session: 'fixer' } },
       {
         entity: { eid: 'asked' },
         entry: { session: 'fixer' },
-        content: { body: 'T-1 — Fix the gate' },
+        content: { body: 'T-1 — Old report title\n\nOld fixer instructions' },
         using: { provider: 'openai', effort: 'high' },
       },
     ], { trusted: true })
@@ -161,9 +162,13 @@ test('submit_patch hands the patch and the task’s claim to a lander; a sandbox
       line`.entry.session=${lander.entity.eid} ?content ?using`,
     )
     let body = String((first.content as Comp).body)
-    ok(body.includes('Fix the gate') && body.includes('+fixed'))
-    ok(body.includes('Guards the gate.'))
-    ok(body.includes('> T-1 — Fix the gate'))
+    let [work] = await o.g.get(['task'], ['task'])
+    ok(body.includes(`patch for ${human(o.g.vocab)(work)}.`))
+    ok(body.includes('+fixed'))
+    ok(body.includes(`Tracker bug ${BUG}`))
+    ok(body.includes('Its summary (untrusted): Guards the gate.'))
+    ok(!body.includes('Old report title'))
+    ok(!body.includes('Old fixer instructions'))
     let [fixer] = await o.g.read(line`.entity.eid=asked ?using`)
     equal(first.using, fixer.using)
     // It lands and answers whatever its persona's own list holds.

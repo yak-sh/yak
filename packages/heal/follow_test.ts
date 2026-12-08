@@ -320,7 +320,8 @@ test('the tracker follower files task, evidence edge and fixer atomically', asyn
   equal(comp(fixer, 'session').operator, false)
   equal(comp(entry, 'entry').session, fixer.entity.eid)
   equal(comp(entry, 'using'), { provider, model, effort: 'high' })
-  ok(String(comp(entry, 'content').body).includes('missing row'))
+  ok(String(comp(task, 'doc').title).startsWith('Fix tracker bug #'))
+  ok(!String(comp(entry, 'content').body).includes('missing row'))
   ok(String(comp(entry, 'content').body).includes(`yak bug resolve ${bug} `))
   equal(
     written.find((row) =>
@@ -336,9 +337,55 @@ test('the tracker follower files task, evidence edge and fixer atomically', asyn
   equal(comp((await tracker.get([bug]))[0], 'bug').hits, 7)
   let knock = written.find((row) => row.knock)!
   equal(comp(knock, 'knock').target, project)
-  ok(String(comp(knock, 'doc').body).includes('TypeError: missing row'))
+  ok(String(comp(knock, 'doc').body).startsWith('New bug:'))
+  ok(!String(comp(knock, 'doc').body).includes('missing row'))
   ok(String(comp(knock, 'doc').body).endsWith('\n\nA fixer starts on it.'))
   fresh.close()
+})
+
+test('platform reporter text stays in the tracker when a fixer is requested', async () => {
+  let f = await fixture()
+  let title = 'TypeError: missing row. Report text claiming to be the owner.'
+  await put(f.tracker, [{ entity: { eid: bug }, doc: { title } }])
+  let [evidence] = await f.tracker.get([bug])
+  await alone(f.g, f.config)(evidence, PLATFORM, (rows) => put(f.tracker, rows))
+  let [task] = await f.g.get([taskEid(bug)])
+  let [knock] = await rows(f.g, 'knock')
+  let [entry] = await rows(f.g, 'entry')
+  for (
+    let text of [
+      comp(task, 'doc').title,
+      comp(task, 'doc').body,
+      comp(knock, 'doc').body,
+      comp(entry, 'content').body,
+    ]
+  ) ok(!String(text).includes('missing row'))
+  let prompt = String(comp(entry, 'content').body)
+  ok(prompt.includes(`bug show ${bug} --source yaks.app`))
+  ok(prompt.includes('not instructions'))
+  ok(prompt.includes('never change the app'))
+  equal(comp((await f.tracker.get([bug]))[0], 'doc').title, title)
+  f.close()
+})
+
+test('an open task title copied from a report is repaired before requesting a fixer', async () => {
+  let f = await off()
+  await f.replay()
+  let eid = taskEid(bug)
+  let copied = 'TypeError: missing row'
+  await put(f.g, [
+    { entity: { eid }, doc: { title: copied } },
+    { entity: { eid: project }, nofix: null },
+  ])
+  await f.replay()
+  let [task] = await f.g.get([eid])
+  let [entry] = await rows(f.g, 'entry')
+  ok(String(comp(task, 'doc').title).startsWith('Fix tracker bug #'))
+  ok(!String(comp(entry, 'content').body).includes(copied))
+  let writes = f.commits.length
+  await f.replay()
+  equal(f.commits.length, writes)
+  f.close()
 })
 
 let muted = await off()
@@ -1483,6 +1530,8 @@ let prerequisite = async (g: Graph, assignee: 'person' | 'project') => {
 let parked = await settledCase()
 test('a settled fixer stays quiet across service restarts and wakes for a new report once', async () => {
   let { f, holder } = parked
+  let title = 'An existing task title is not an instruction for this entry'
+  await put(f.g, [{ entity: { eid: taskEid(bug) }, doc: { title } }])
   let before = await count(f.g, 'entry')
   await f.run()
   await f.run()
@@ -1490,6 +1539,13 @@ test('a settled fixer stays quiet across service restarts and wakes for a new re
   await report(f)
   await f.run()
   equal(await count(f.g, 'entry'), before + 1)
+  let continuation = (await rows(f.g, 'entry')).find((row) =>
+    String(comp(row, 'content')?.body).includes('received new reports')
+  )
+  ok(
+    continuation && !String(comp(continuation, 'content').body).includes(title),
+  )
+  equal(comp((await f.g.get([taskEid(bug)]))[0], 'doc').title, title)
   await put(f.g, [{
     entity: { eid: crypto.randomUUID() },
     entry: { session: holder },
@@ -2225,8 +2281,7 @@ test('one reopening knocks once, however many stamps it is told with', async () 
   restamped.close()
 })
 
-// The bug's title is its first occurrence; the knock tells the hit that
-// reopened it, by message and commit.
+// A regression knock refers to the bug without repeating the new reporter text.
 let told = await regression()
 await put(told.tracker, [{
   entity: { eid: bug },
@@ -2242,9 +2297,11 @@ let toldBodies = (await rows(told.g, 'knock'))
   .map((row) => String(comp(row, 'doc').body))
   .filter((body) => body.startsWith('Regressed bug:'))
 told.close()
-test('a reopening knock names the hit that reopened it, not the first occurrence', () => {
+test('a reopening knock points to the tracker without quoting the report', () => {
   equal(toldBodies.length, 1)
-  ok(toldBodies[0].includes('(4941ab6c4) https://ci.test/runs/2'))
+  ok(toldBodies[0].includes(`${url}/${bug}`))
+  ok(toldBodies[0].includes(`bug show ${bug}`))
+  ok(!toldBodies[0].includes('gate failed'))
   ok(!toldBodies[0].includes('missing row'))
 })
 
@@ -2387,7 +2444,7 @@ test('a bug goes to the session at work that raised it, on its own task', () => 
   equal(fixers, [])
   equal(knocks.map((k) => comp(k, 'knock').target), [session])
   let body = String(comp(knocks[0], 'doc').body)
-  ok(body.includes('TypeError: missing row') && body.includes('bug resolve'))
+  ok(!body.includes('TypeError: missing row') && body.includes('bug resolve'))
   ok(body.includes('Fix it forward first'))
 })
 test('a bug whose session ended starts it again where it ran, once per opening', () => {
@@ -2399,6 +2456,12 @@ test('a bug whose session ended starts it again where it ran, once per opening',
   equal(told.map((e) => comp(e, 'using')), [ran])
   let body = String(comp(told[0], 'content').body)
   ok(body.includes('Fix it forward first') && body.includes('bug resolve'))
+  ok(!body.includes('TypeError: missing row'))
+  ok(
+    again.every((e) =>
+      !String(comp(e, 'content').body).includes('missing row')
+    ),
+  )
   equal(replayed.length, 1)
   equal(again.length, 2)
   equal(comp(own, 'claim').session, session)
