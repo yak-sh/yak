@@ -41,9 +41,9 @@ let cut = (s: string, n = CAP) => s.length > n ? s.slice(0, n) + ' …' : s
 
 /** What the model is told: its instructions, then the part with its record
  * and every behavior that exists, numbered. */
-/// let { text } = ask({ eid: 'm', id: 'M-1', title: 'Fork', text: 'fork fork', feedback: true }, [{ eid: 'b', title: 'Work is delegated' }])
-/// text.includes('1. Work is delegated') -> true
-/// text.includes('It is a correction') -> true
+/// let asked = ask({ eid: 'm', id: 'M-1', title: 'Fork', text: 'fork fork', feedback: true }, [{ eid: 'b', title: 'Work is delegated' }])
+/// asked.text.includes('1. Work is delegated') -> true
+/// asked.text.includes('It is a correction') -> true
 export let ask = (
   part: Part,
   known: Known[],
@@ -127,10 +127,10 @@ export let read = (
   ]
 }
 
-// The last JSON object in a reply.
-let parsed = (
+/** The last JSON object in a reply, or nothing where there is none. */
+export let parsed = (
   reply: string,
-): { shapes?: unknown[]; new?: unknown[] } | undefined => {
+): Record<string, unknown[] | undefined> | undefined => {
   let from = reply.indexOf('{'), to = reply.lastIndexOf('}')
   if (from < 0 || to < from) return undefined
   try {
@@ -141,10 +141,13 @@ let parsed = (
   }
 }
 
-let text = (b: Bundle | undefined): string => {
+/** A part's words: its doc's body and its content's, where it has both (a
+ * skill's description, then the skill). */
+/// text({ entity: { eid: 's' }, doc: { body: 'when' }, content: { body: 'how' } }) -> 'when\n\nhow'
+export let text = (b: Bundle | undefined): string => {
   let doc = b?.doc as { body?: unknown } | undefined
   let content = b?.content as { body?: unknown } | undefined
-  return String(doc?.body || content?.body || '')
+  return [doc?.body, content?.body].filter(Boolean).map(String).join('\n\n')
 }
 
 // The first line Jeff's words are quoted on, as far as a sentence goes: what

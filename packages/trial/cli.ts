@@ -608,6 +608,162 @@ export let commands: CliCommand[] = [{
     return 0
   },
 }, {
+  name: 'trial_merge',
+  noun: 'trial',
+  verb: 'merge',
+  description:
+    "Tidy the behavior map (./merge.ts). With `to`, a cheap model proposes which behaviors name the same thing, then, with those merged, which of each part's `shapes` links it doesn't plainly bear on, and the plan is written to that file as JSON with titles, to be checked and edited. With `from`, a checked plan is written: each group keeps its first behavior, the rest fold into it with every `shapes`, `cites` and `checks` link moved, and each listed link is dropped. Prints the counts before and after.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      to: { type: 'string', description: 'propose a plan into this file' },
+      from: { type: 'string', description: 'write the plan in this file' },
+      jobs: {
+        type: 'integer',
+        minimum: 1,
+        description: 'parts asked at once (default 6)',
+      },
+    },
+  },
+  run: async (args, host, context) => {
+    let { human } = await import('@yaks/id')
+    let { line: q } = await import('@yaks/query')
+    let { relationIn } = await import('@yaks/edge')
+    let { here, hosted } = await import('@yaks/harness/local')
+    let { readTextFile, writeTextFile } = await import('@yaks/file/io')
+    let { text } = await import('./map.ts')
+    let m = await import('./merge.ts')
+    let { COLD } = await import('./behavior-run.ts')
+    type Link = import('./merge.ts').Link
+    let title = (b: Bundle) =>
+      String((b.doc as { title?: unknown })?.title ?? '')
+    let behaviors = await host.graph.read(q`.behavior&*`)
+    let known = behaviors.map((b) => ({ eid: b.entity.eid, title: title(b) }))
+    let isBehavior = new Set(known.map((k) => k.eid))
+    let links: Link[] = []
+    for (let rel of ['shapes', 'cites', 'checks'] as const) {
+      for (let b of await host.graph.read(q`.${rel}&*`)) {
+        let { from, to } = b.edge as { from: Eid; to: Eid }
+        if (rel == 'cites' ? isBehavior.has(from) : isBehavior.has(to)) {
+          links.push({ from, to, rel })
+        }
+      }
+    }
+    let count = (ls: Link[], n: number) =>
+      `${n} behaviors, ${ls.filter((l) => l.rel == 'shapes').length} shapes, ${
+        ls.filter((l) => l.rel == 'cites').length
+      } cites, ${ls.filter((l) => l.rel == 'checks').length} checks`
+    context.out(`now: ${count(links, known.length)}`)
+    let names = new Map(known.map((k) => [k.eid, k.title]))
+    if (args.from) {
+      let file = JSON.parse(await readTextFile(String(args.from)))
+      let plan = {
+        merge: (file.merge as { eid: Eid }[][]).map((g) => g.map((b) => b.eid)),
+        drop: file.drop as { part: Eid; behavior: Eid }[],
+      }
+      let rels = {
+        shapes: relationIn(host.vocab, 'shapes'),
+        cites: relationIn(host.vocab, 'cites'),
+        checks: relationIn(host.vocab, 'checks'),
+      }
+      await host.graph.apply(m.written(plan, links, rels))
+      let left = known.length - plan.merge.flat().length + plan.merge.length
+      let after = m.moved(plan.merge, links).filter((l) =>
+        !plan.drop.some((d) => d.part == l.from && d.behavior == l.to)
+      )
+      context.out(`written: ${count(after, left)}`)
+      return 0
+    }
+    if (!args.to) throw new Error('give to (propose) or from (write)')
+    let { lent } = await here(hosted(host))
+    let model = lent.providers?.[COLD.provider]
+    if (!model) throw new Error(`no configured provider ${COLD.provider}`)
+    let spent = { input: 0, output: 0, cost: 0 }
+    let asked = async (a: { instructions: string; text: string }) => {
+      let reply = await model({
+        model: COLD.model,
+        instructions: a.instructions,
+        items: [{ kind: 'user', text: a.text }],
+        tools: [],
+        tokens: 8192,
+        signal: host.stopping,
+      })
+      spent.input += reply.usage?.input_tokens ?? 0
+      spent.output += reply.usage?.output_tokens ?? 0
+      spent.cost += reply.cost ?? 0
+      return reply.items.flatMap((i) => i.kind == 'assistant' ? [i.text] : [])
+        .join('\n')
+    }
+    let checked = new Set(
+      links.filter((l) => l.rel == 'checks').map((l) => l.to),
+    )
+    let merge = m.same(known, await asked(m.sameAsk(known)), checked)
+    let after = m.moved(merge, links)
+    let id = human(host.vocab)
+    let shaping = Map.groupBy(
+      after.filter((l) => l.rel == 'shapes'),
+      (l) => l.from,
+    )
+    let parts = await host.graph.get([...shaping.keys()])
+    let drop: { part: Eid; behavior: Eid }[] = []
+    let left = [...parts]
+    await Promise.all(
+      Array.from({ length: Number(args.jobs) || 6 }, async () => {
+        for (let b = left.shift(); b; b = left.shift()) {
+          let shaped = shaping.get(b.entity.eid)!.map((l) => ({
+            eid: l.to,
+            title: names.get(l.to) ?? '',
+          }))
+          let part = {
+            eid: b.entity.eid,
+            id: id(b),
+            title: title(b),
+            text: text(b),
+          }
+          let reply = await asked(m.bearsAsk(part, shaped)).catch((e) => {
+            host.report?.(e, { tags: { trial_merge: part.eid } })
+            return ''
+          })
+          for (let e of m.bears(shaped, reply)) {
+            drop.push({ part: part.eid, behavior: e })
+          }
+        }
+      }),
+    )
+    await lent.release?.()
+    let handles = new Map(parts.map((b) => [b.entity.eid, id(b) || title(b)]))
+    await writeTextFile(
+      String(args.to),
+      JSON.stringify(
+        {
+          merge: merge.map((g) =>
+            g.map((eid) => ({ eid, title: names.get(eid) }))
+          ),
+          drop: drop.map((d) => ({
+            ...d,
+            id: handles.get(d.part),
+            title: names.get(d.behavior),
+          })),
+        },
+        null,
+        2,
+      ),
+    )
+    let behaviorsLeft = known.length - merge.flat().length + merge.length
+    let kept = after.filter((l) =>
+      !drop.some((d) => d.part == l.from && d.behavior == l.to)
+    )
+    context.out(
+      `proposed: ${merge.length} merges, ${drop.length} drops; ${
+        count(kept, behaviorsLeft)
+      }\n${spent.input} input and ${spent.output} output tokens${
+        spent.cost ? `, $${spent.cost.toFixed(2)}` : ''
+      }`,
+    )
+    return 0
+  },
+}, {
   name: 'trial_run',
   noun: 'trial',
   verb: 'run',

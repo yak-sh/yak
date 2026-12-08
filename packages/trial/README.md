@@ -482,6 +482,20 @@ rows.
 yak trial map N-1,N-28 --skills --dry   # print what it would write
 ```
 
+`yak trial merge` tidies the map (./merge.ts). With `--to`, Haiku 5.5 is handed
+every behavior and names the groups that say the same thing, then, with those
+merged, each part with the behaviors it is linked to and names the ones its
+words plainly aim at; the plan, merges and the links to drop with their titles,
+is written to that file to be checked and edited. With `--from`, a checked plan
+is written: each group keeps its first behavior (one a case checks, where there
+is one), the rest fold into it with every `shapes`, `cites` and `checks` link
+moved onto it, and each dropped link goes.
+
+```sh
+yak trial merge --to .scratch/plan.json     # propose; read and edit the file
+yak trial merge --from .scratch/plan.json   # write it
+```
+
 What each part holds up is read from ablation rounds, never stored
 (./bearing.ts). A variant that leaves out a group of parts is compared with the
 whole persona on each behavior, pooling the behavior's cases, by the
