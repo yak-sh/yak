@@ -418,6 +418,8 @@ let addresses: [string, ReturnType<typeof managed>][] = [
   ['/ada/apps', null],
   ['/ada/updates/x', null],
   ['/gallery', null],
+  ['/games', null],
+  ['/manage/games/dashboard', { space: 'games', view: 'dashboard' }],
   ['/admin', null],
   ['/404', null],
   ['/manage/ada', { moved: '/ada/operator' }],
