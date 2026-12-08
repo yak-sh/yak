@@ -42,7 +42,7 @@ type Asking = {
   at: string
   here: string
   operator: string
-  app: App
+  app?: App
   base: string
   request: string
   count: number
@@ -52,8 +52,13 @@ type Asking = {
 export type Panel = {
   at: string
   ticket: string
-  app: App
+  /** the app whose thread it shows; none for the person's whole
+   * conversation, beside a tab their browser lends (`lent`) */
+  app?: App
   parentOrigin: string
+  /** its parent is a browser extension beside any web page, whose page it
+   * carries, rather than an app on `parentOrigin` */
+  lent?: true
   root: string
   person: string
   space: string
@@ -68,7 +73,7 @@ type ReplyStep = { task: string; at?: string; refresh?: boolean; go?: Go[] }
 
 type Talk = {
   task: () => string | undefined
-  latestReply: (app: string) => string | undefined
+  latestReply: (app?: string) => string | undefined
   heard: (step: ReplyStep) => void
   hearing: (heard: Hearing[]) => void
   read: (html: string) => string[]
@@ -123,7 +128,7 @@ export type PanelParts = {
       fold: { line: string; chat?: string; before?: string },
       signal: AbortSignal,
     ) => Promise<unknown>
-    threaded: { root: string; app: App; onlyApp: true }
+    threaded?: { root: string; app: App; onlyApp: true }
   }) => Talk
 }
 
@@ -134,6 +139,10 @@ export let mountPanel = (
   { words, dates, browserDrafts, mountAsk, mountTalk }: PanelParts,
 ): void => {
   let { at, ticket, app, root, person, space, place, parentOrigin } = panel
+  // The pages its parent may say it sits over: the app's, or any.
+  let pages = panel.lent ? null : parentOrigin
+  // What the panel follows: its app's, or with none everything.
+  let mine = (slug?: string) => !app || slug == app.slug
   let signal = new AbortController()
   let doc = document
   let element = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -144,7 +153,7 @@ export let mountPanel = (
   let problem = element('[data-panel-problem]')
   let form = element<HTMLFormElement>('#ask')
   let ask = element('[data-ask]')
-  let seenKey = `yaks:operator-panel-read:${space}:${person}:${app.slug}`
+  let seenKey = `yaks:operator-panel-read:${space}:${person}:${app?.slug ?? ''}`
   let shown = false
   let seen = ''
   try {
@@ -179,7 +188,7 @@ export let mountPanel = (
     let data = await promise
     clearTimeout(timer)
     pending.delete(id)
-    let detail = pageContext(data.detail, parentOrigin) ?? fallback
+    let detail = pageContext(data.detail, pages) ?? fallback
     let image = data.image instanceof Blob && data.image.type == 'image/jpeg' &&
         data.image.size <= SNAPSHOT_BYTES
       ? data.image
@@ -302,7 +311,7 @@ export let mountPanel = (
       connect: (address) => new WebSocket(address, protocols(ticket)),
     })
   let newest = () => {
-    let latest = talk.latestReply(app.slug)
+    let latest = talk.latestReply(app?.slug)
     let unread = !!latest && gotBaseline && latest != seen
     if (!gotBaseline || shown) {
       gotBaseline = true
@@ -381,7 +390,7 @@ export let mountPanel = (
     older: async (before, reading) =>
       (await talked({ before }, 'Earlier lines of the Operator chat', reading))
         .html,
-    threaded: { root, app, onlyApp: true },
+    ...app ? { threaded: { root, app, onlyApp: true } } : {},
   })
   // The message being sent: its form, and the page it carries once read.
   let submission:
@@ -446,7 +455,7 @@ export let mountPanel = (
       file instanceof File && !!file.name
     )
     let names = files.map((file) => file.name)
-    let shot = page && pictured(page, devicePixelRatio, panel.app.slug)
+    let shot = page && pictured(page, devicePixelRatio, app?.slug)
     let undo = talk.sent(request, body, names, shot ? [shot] : [])
     let taking = attach(sent, request)
     submission = { form: sent, page: taking }
@@ -464,7 +473,7 @@ export let mountPanel = (
     void taking.then(({ image, detail }) => {
       if (failed) return
       // At the size it was made, which the page says as it is captured.
-      let made = detail && pictured(detail, devicePixelRatio, panel.app.slug)
+      let made = detail && pictured(detail, devicePixelRatio, app?.slug)
       if (!image || !made) return void (shot && talk.sent(request, body, names))
       let src = URL.createObjectURL(image)
       images.add(src)
@@ -553,7 +562,7 @@ export let mountPanel = (
   )
   lightboxes(doc)
   let movePage = (moves?: Go[], recovered = false) => {
-    let own = (moves ?? []).filter((move) => move.app == app.slug)
+    let own = (moves ?? []).filter((move) => mine(move.app))
     for (let move of recovered ? latestOffers(own) : own) {
       let to = destination(move.to)
       if (!to || !once(move.turn)) continue
@@ -595,10 +604,10 @@ export let mountPanel = (
       }
       if (step?.task == root) movePage(step.go)
     }
-    talk.hearing(told.captions.filter((c) => c.app == app.slug))
+    talk.hearing(told.captions.filter((c) => mine(c.app)))
     let mark = told.writingChat
     if (!told.typing || !mark) return void (writing = '')
-    if (mark.root != root || mark.app != app.slug || told.typing == writing) {
+    if (mark.root != root || !mine(mark.app) || told.typing == writing) {
       return
     }
     let text = writing = told.typing
@@ -630,7 +639,7 @@ export let mountPanel = (
     let was = shown
     shown = event.data.open === true
     if (!shown && was) turns.obscured()
-    page = pageContext(event.data.page, parentOrigin)
+    page = pageContext(event.data.page, pages)
     if (shown && !was && !problem.hidden) readAgain()
     newest()
   }, { signal: signal.signal })

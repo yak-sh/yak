@@ -1,6 +1,9 @@
 // The unpacked extension for a configuration, written to a directory the
-// browser loads: the manifest, the background and popup bundled by esbuild
-// with the configuration in them, the popup's page and styles, and the icons.
+// browser loads: the manifest, the background and side panel bundled by
+// esbuild with the configuration in them, the panel's page, its stylesheet
+// (@yaks/ui's parts it wears, in the linen theme and pencil skin the host's
+// own pages wear, then its own rules) with the files that points at, and the
+// icons.
 //
 //   deno run -A packages/extension/build.ts <config.json> <outdir>
 
@@ -9,11 +12,52 @@ import { fileURLToPath } from 'node:url'
 import { type Config, configOf } from './connect.ts'
 import { manifest, SIZES } from './manifest.ts'
 import { png } from './icon.ts'
+import { type Composition, kit, linen, pencil, stylesheet } from '@yaks/ui'
 
 let HERE = fileURLToPath(new URL('.', import.meta.url))
 
 // Each bundle: the module it starts, and the function it calls there.
-let ENTRIES = { background: 'start', popup: 'popup' }
+let ENTRIES = { background: 'start', panel: 'panel' }
+
+// The kit's parts the panel wears (./screen.ts), and what they stand on.
+let WORN = [
+  'base',
+  'Surface',
+  'Button',
+  'Field',
+  'Dot',
+  'State',
+  'Notice',
+  'Card',
+  'More',
+  'Rows',
+]
+let worn: Composition = {
+  kits: { base: Object.fromEntries(WORN.map((name) => [name, kit[name]])) },
+  theme: linen,
+  skin: pencil,
+}
+
+// A file the kit's sheet points at by its whole address, copied under `ui/`.
+let FILED = /url\("(file:\/\/[^"#]+)(#[^"]*)?"\)/g
+
+/** The panel's stylesheet, and the files it points at by where they go. */
+let styles = async (): Promise<Record<string, Uint8Array | string>> => {
+  let files: Record<string, Uint8Array | string> = {}
+  let css = (await stylesheet(worn)).replace(
+    FILED,
+    (_, file, fragment = '') => {
+      let at = `ui/${file.split('/').pop()}`
+      files[at] = file
+      return `url("${at}${fragment}")`
+    },
+  )
+  for (let [at, file] of Object.entries(files)) {
+    files[at] = await Deno.readFile(new URL(file as string))
+  }
+  files['panel.css'] = css + '\n' + await Deno.readTextFile(HERE + 'panel.css')
+  return files
+}
 
 let script = async (config: Config, name: string, starts: string) => {
   let out = await bundle({
@@ -37,10 +81,11 @@ let script = async (config: Config, name: string, starts: string) => {
 /** Write the unpacked extension for a configuration to `dir`. */
 export let build = async (config: Config, dir: string): Promise<string[]> => {
   await Deno.mkdir(dir, { recursive: true })
+  await Deno.mkdir(`${dir}/ui`, { recursive: true })
   let files: Record<string, Uint8Array | string> = {
     'manifest.json': JSON.stringify(manifest(config), null, 2) + '\n',
-    'popup.html': await Deno.readTextFile(HERE + 'popup.html'),
-    'popup.css': await Deno.readTextFile(HERE + 'popup.css'),
+    'panel.html': await Deno.readTextFile(HERE + 'panel.html'),
+    ...await styles(),
   }
   for (let [name, starts] of Object.entries(ENTRIES)) {
     files[`${name}.js`] = await script(config, name, starts)

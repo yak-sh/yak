@@ -407,12 +407,18 @@ let aboutOf = (said: string | null) => {
 // a draft, Stop, a request sent, and its conversations read again. A plain
 // read of its settings is none of these; it is the dashboard's to draw,
 // around `operatorBody`.
+/** A panel's frame the request comes from: the app whose thread it shows,
+ * none for the person's whole conversation, and the origin its parent is on,
+ * whose pages ride with its messages, or any web page's for a parent that
+ * is a browser extension (`lent`). */
+export type Panelled = { app?: string; origin: string; lent?: true }
+
 export let operatorAnswer = async (
   req: globalThis.Request,
   env: Env,
   space: Space,
   who: Who,
-  panel?: { app: string; origin: string },
+  panel?: Panelled,
 ): Promise<Response | undefined> => {
   let arrived = Date.now()
   let url = new URL(req.url)
@@ -474,7 +480,7 @@ export let operatorAnswer = async (
     let file = await operatorDoor(env, space, who, 'attachment', {
       id: q.get('attachment'),
       file: Number(q.get('file')),
-      ...panel ? { app: panel.app } : {},
+      ...panel?.app ? { app: panel.app } : {},
     }).catch((e) => e?.status == 404 ? null : Promise.reject(e)) as
       | { name: string; mime: string; address: string }
       | null
@@ -769,7 +775,7 @@ export let operatorAnswer = async (
     let request = String(form.get('request') || crypto.randomUUID())
     // The app open beside the chat, which the words are about, and the page
     // of yaks.app they were written on, which its box names (operator-box.ts `Ask`).
-    let app = panel?.app ?? String(form.get('app') ?? '')
+    let app = panel ? panel.app ?? '' : String(form.get('app') ?? '')
     let thread = panel ? '' : String(form.get('thread') ?? '')
     // The tab of that app in front of them (operator-view.ts `paneOf`).
     let pane = paneOf(
@@ -778,7 +784,8 @@ export let operatorAnswer = async (
     )
     let given = aboutOf(String(form.get('context') ?? ''))
     let said = String(form.get('page') ?? '')
-    let attached = panel && pageContext({ ...given, page: said }, panel.origin)
+    let attached = panel &&
+      pageContext({ ...given, page: said }, panel.lent ? null : panel.origin)
     // The picture the page took of itself rides last, marked as the page it
     // shows, apart from the files the person chose (operator-files.ts `File`).
     if (snapshot?.length && attached && attached.screenshot) {
@@ -801,7 +808,8 @@ export let operatorAnswer = async (
       : given
     let page = new URL(
       panel
-        ? attached && attached.page || aboutPath(space.slug, app)
+        ? attached && attached.page ||
+          (app ? aboutPath(space.slug, app) : chatPath(space.slug))
         : said.startsWith(MANAGE + '/') || context && /^https:\/\//.test(said)
         ? said
         : chatPath(space.slug),
@@ -882,8 +890,11 @@ export let operatorAnswer = async (
       headers: { 'cache-control': 'private, no-store' },
     })
   }
-  let appChat = panel?.app ??
-    (SLUG.test(q.get('app') ?? '') ? q.get('app') : null)
+  let appChat = panel
+    ? panel.app ?? null
+    : SLUG.test(q.get('app') ?? '')
+    ? q.get('app')
+    : null
   // One line of a conversation as data, for a fold the page opens of a line
   // it holds (operator-talk-browser.ts `mountTalk`), with the outside chat
   // the fold opens (`chat`) whole: read from where the page's reads start
@@ -1939,31 +1950,46 @@ post(why == 'restore' ? 'restore' : 'problem')
     `<style>${panelStyles}</style>`,
   )
 
-/** The app's thread, drawn in the frame without the dashboard around it. */
+/** An Operator conversation drawn in a frame without the dashboard around
+ * it: an app's thread, or with no app the person's whole conversation, beside
+ * a tab their browser lends (`lent`, @yaks/extension). */
 export let panelPage = async (
   env: Env,
   space: Space,
   who: Who,
-  app: App,
+  app: App | null,
   ticket: string,
   parentOrigin: string,
+  lent = false,
 ): Promise<Response> => {
   let at = managePath('operator', space.slug)
-  let talked = await conversationOf(env, space, who, at, '', { app: app.slug })
-  let here = aboutPath(space.slug, app.slug)
+  let talked = await conversationOf(
+    env,
+    space,
+    who,
+    at,
+    '',
+    app ? { app: app.slug } : {},
+  )
+  let here = app ? aboutPath(space.slug, app.slug) : chatPath(space.slug)
   let asking = {
     ...askingAt(env, space, here),
     at: PANEL,
-    app: { slug: app.slug, title: app.title },
-    about: app.title || app.slug,
+    ...app
+      ? {
+        app: { slug: app.slug, title: app.title },
+        about: app.title || app.slug,
+      }
+      : { about: 'this page' },
   }
   let place = 'operator:' +
     (talked.begun || (talked.title ? talked.root : 'new'))
   let given = {
     at: PANEL,
     ticket,
-    app: asking.app,
+    ...asking.app ? { app: asking.app } : {},
     parentOrigin,
+    ...lent ? { lent: true } : {},
     root: talked.root,
     person: who.person!,
     space: space.eid,
@@ -1979,7 +2005,9 @@ export let panelPage = async (
     null,
     200,
     html(panelView({
-      title: app.title,
+      empty: app
+        ? `No messages about ${app.title} yet.`
+        : `Ask ${space.operator} about the page you’re on.`,
       chat: here,
       composer: h(Ask, { asking, place }),
       content: h('div', { dangerouslySetInnerHTML: { __html: talked.html } }),

@@ -1,6 +1,7 @@
-// The extension's Manifest V3 `manifest.json`, made from a configuration. It
-// may reach its host and the host's spaces from the start; every other site is
-// an optional permission, asked for one site at a time (./consent.ts).
+// The extension's Manifest V3 `manifest.json`, made from a configuration. Its
+// toolbar button opens its side panel (./panel.ts). It may reach its host and
+// the host's spaces from the start; every other site is an optional
+// permission, asked for one site at a time (./consent.ts).
 
 import pkg from './package.json' with { type: 'json' }
 import type { Config } from './connect.ts'
@@ -17,7 +18,8 @@ export type Manifest = {
   version: string
   description: string
   icons: Record<string, string>
-  action: { default_popup: string; default_icon: Record<string, string> }
+  action: { default_title: string; default_icon: Record<string, string> }
+  side_panel: { default_path: string }
   background: { service_worker: string; type: 'module' }
   permissions: string[]
   host_permissions: string[]
@@ -34,7 +36,8 @@ export let manifest = (config: Config): Manifest => {
     description: config.description ??
       `Lets your agent on ${config.name} see the page you're on.`,
     icons,
-    action: { default_popup: 'popup.html', default_icon: icons },
+    action: { default_title: config.name, default_icon: icons },
+    side_panel: { default_path: 'panel.html' },
     background: { service_worker: 'background.js', type: 'module' },
     permissions: [
       'activeTab',
@@ -43,6 +46,7 @@ export let manifest = (config: Config): Manifest => {
       'identity',
       'tabs',
       'alarms',
+      'sidePanel',
     ],
     host_permissions: [
       `${config.origin}/*`,

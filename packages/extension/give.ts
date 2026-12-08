@@ -2,7 +2,7 @@
 // What each need asks of the tab, in the browser (./answer.ts `Need`): the
 // page read, a screenshot, its controls, a step on one, a navigation. Each
 // decision is a pure module's (./act.ts, ./answer.ts); this file only reaches
-// the browser, and the person, through the popup.
+// the browser, and the person, through the side panel and the badge.
 
 import type { Answered, Need, Seen } from './answer.ts'
 import { confirms, doing, named } from './act.ts'
@@ -22,10 +22,6 @@ type Give = (call: Call['call'], tab: Tab, by: number) => Promise<Partial<Seen>>
 let LOAD = 10_000
 
 let wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
-
-/** Bring the popup forward to ask the person something. Chrome opens it only
- * in a focused window; otherwise the badge asks. */
-export let pop = (): Promise<void> => chrome.action.openPopup().catch(() => {})
 
 let touched = async (tab: Tab, t: Touch): Promise<Touched> =>
   (await chrome.scripting.executeScript({
@@ -70,7 +66,6 @@ let confirmed = async (
       doing: doing(call, control),
     },
   })
-  pop()
   let yes = await until(
     (s) => s.confirm?.id == id ? s.confirm.yes : undefined,
     by - Date.now(),

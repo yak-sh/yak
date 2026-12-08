@@ -9,9 +9,9 @@ import { client as oauth, OAuthError } from '@yaks/oauth'
 import { answer, type Call, callOf, PING } from './wire.ts'
 import { answering, asks, lends, needs, type Seen } from './answer.ts'
 import { allowed, ask, NONE, site } from './consent.ts'
-import { type Config, socket } from './connect.ts'
+import { type Config, lending, socket, ticketOf } from './connect.ts'
 import { aims } from './act.ts'
-import { GIVE, pop } from './give.ts'
+import { GIVE } from './give.ts'
 import { kept, provider, register } from './signin.ts'
 import { asked } from './screen.ts'
 import { PERSON } from './tools.ts'
@@ -24,9 +24,9 @@ let SIGNED_OUT = (config: Config) =>
   `${config.name} no longer accepts this sign-in. Sign in again.`
 
 /** What the tab the person is on gives for a call, on a site they allowed,
- * waiting on the person until `by`: a site not allowed is asked about, and a
- * screenshot Chrome refuses until the person clicks the extension's button
- * waits for that click, which opening the popup is. */
+ * waiting on the person until `by`: a site not allowed is asked about in the
+ * side panel, and a screenshot Chrome refuses until the person clicks the
+ * extension's button waits for that click, which opening the panel is. */
 let look = async (
   call: Call['call'],
   by = Date.now() + PERSON,
@@ -43,7 +43,6 @@ let look = async (
   let asking = asks(call, seen)
   if (asking) {
     await keep({ consent: ask(asking)(consent) })
-    pop()
     let yes = await until(
       ({ consent = NONE }) =>
         allowed(asking)(consent)
@@ -163,21 +162,51 @@ export let start = (config: Config): void => {
     await keep({ grant: undefined, space: undefined, link: undefined })
   }
 
-  // What the popup asks for, by name.
+  // A ticket to the host's chat with the person's agent in their space, for
+  // the side panel to frame on the extension's own origin.
+  let ticket = async () => {
+    let { client, space } = await stored()
+    if (!config.panel || !client || !space) {
+      throw new Error('Sign in and choose your space first.')
+    }
+    let token = await grant(client.id).token()
+    if (!token) throw new Error(SIGNED_OUT(config))
+    let parent = new URL(chrome.runtime.getURL('')).origin
+    let res = await fetch(lending({ panel: config.panel }, space, parent), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    })
+    let body = await res.json().catch(() => ({}))
+    if (res.status == 401) {
+      await keep({ grant: undefined, link: undefined })
+      throw new Error(SIGNED_OUT(config))
+    }
+    return ticketOf(body) ??
+      Promise.reject(
+        new Error(body?.message ?? `${config.name} could not open the chat.`),
+      )
+  }
+
+  // What the side panel asks for, by name, answered with what it gives.
   let DOES: Record<string, () => Promise<unknown>> = {
     signin,
     signout,
     connect,
+    ticket,
   }
 
   chrome.runtime.onMessage.addListener((m, _, reply) => {
     let does = DOES[m?.do]
     if (!does) return false
-    keep({ error: undefined }).then(does)
-      .catch((e) => keep({ error: said(e) }))
-      .finally(() => reply({}))
+    keep({ error: undefined }).then(does).then(
+      (value) => reply({ value }),
+      (e) => keep({ error: said(e) }).finally(() => reply({})),
+    )
     return true
   })
+  // The toolbar button opens the side panel, in the window it is pressed in.
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
+    .catch((e) => keep({ error: said(e) }))
   // The badge says whether anything waits on the person.
   chrome.storage.onChanged.addListener(async () => {
     let { consent = NONE, lend, confirm } = await stored()

@@ -8,7 +8,15 @@ import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { derivedEid } from '@yaks/graph/identity'
-import { connector, fresh, kernel, seed, signIn, unique } from './probe.ts'
+import {
+  bearerFor,
+  connector,
+  fresh,
+  kernel,
+  seed,
+  signIn,
+  unique,
+} from './probe.ts'
 import { storeName } from './directory.ts'
 import { GRANT, owning } from './dispatch.ts'
 import { platform } from './directory-rows-probe.ts'
@@ -26,7 +34,7 @@ import { blobKey } from './uploads.ts'
 import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 import { pageModule } from './page-module-probe.ts'
-import { PANEL_MESSAGE } from '@yaks/platform/operator-panel'
+import { PANEL_LEND, PANEL_MESSAGE } from '@yaks/platform/operator-panel'
 import { fetch as directoryFetch } from './directory.ts'
 import { servingCopy } from './serving-probe.ts'
 
@@ -680,6 +688,78 @@ test('the app’s browser session opens its platform frame and sends into the sa
   )
   assertEquals(mark?.textContent, 'Dues')
   assertEquals(mark?.getAttribute('href'), `?attachment=${request}&file=0`)
+})
+
+test("a browser extension's sign-in opens the frame of the person's whole conversation, which carries any page it sits beside", async () => {
+  let parent = 'chrome-extension://' + 'abcdefghijklmnop'.repeat(2)
+  let bearer = await bearerFor(k, cookie)
+  let lend = (
+    headers: Record<string, string>,
+    q = `?space=${slug}&parent=${parent}`,
+    method = 'POST',
+  ) => k.at('yaks.app', PANEL_LEND + q, { method, headers })
+  let refused = await Promise.all([
+    lend({ cookie }),
+    lend(
+      { authorization: 'Bearer ' + bearer },
+      `?space=${slug}&parent=https://${appHost}`,
+    ),
+    lend({ authorization: 'Bearer ' + bearer, origin: 'https://' + appHost }),
+    lend(
+      { authorization: 'Bearer ' + bearer },
+      `?space=nowhere&parent=${parent}`,
+    ),
+    lend({ authorization: 'Bearer ' + bearer }, undefined, 'GET'),
+  ].map(async (asked) => {
+    let r = await asked
+    await r.body?.cancel()
+    return r.status
+  }))
+  assertEquals(refused, [401, 403, 403, 403, 405])
+  let lent = await lend({ authorization: 'Bearer ' + bearer, origin: parent })
+  assertEquals(lent.status, 200)
+  let { ticket, until } = await lent.json()
+  assertEquals(until > Date.now() / 1000, true)
+  let frame = await k.at('yaks.app', `/_operator-panel?ticket=${ticket}`, {
+    headers: embedded,
+  })
+  assertEquals(frame.status, 200)
+  assertStringIncludes(
+    frame.headers.get('content-security-policy')!,
+    'frame-ancestors ' + parent,
+  )
+  let page = await frame.text()
+  assertStringIncludes(page, 'about the page you’re on')
+  assertStringIncludes(page, '"lent":true')
+  let request = crypto.randomUUID()
+  let form = new FormData()
+  form.set('request', request)
+  form.set('say', 'What does this recipe need?')
+  form.set('page', 'http://example.com/soup')
+  form.set('context', JSON.stringify({ title: 'Soup', selection: 'leeks' }))
+  let headers = { authorization: 'Bearer ' + ticket }
+  let sent = await k.at('yaks.app', '/_operator-panel', {
+    method: 'POST',
+    body: form,
+    headers,
+  })
+  assertEquals(sent.status, 200, await sent.clone().text())
+  await k.settled()
+  let { entries } = JSON.parse(
+    String(
+      (await connector(k, cookie).answer('operator_read', {
+        space: slug,
+        task: request,
+      })).text,
+    ),
+  )
+  let [words] = entries.filter((e: { content?: { body: string } }) =>
+    e.content?.body == 'What does this recipe need?'
+  )
+  assertStringIncludes(words.channel.framing, 'http://example.com/soup')
+  assertStringIncludes(words.channel.framing, '"selection":"leeks"')
+  let talk = await k.at('yaks.app', '/_operator-panel?talk=1', { headers })
+  assertStringIncludes((await talk.json()).html, 'What does this recipe need?')
 })
 
 test('a panel opens from current authority during directory overload and honors sign-out', async () => {

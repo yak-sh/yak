@@ -1,12 +1,14 @@
 # @yaks/extension
 
-A browser extension that lends the tab a person is on to their agent. The agent
-calls a browser tool, the host sends the call down a socket to the extension,
-and the extension answers from the tab: its address and title, its visible text,
-what the person selected, a screenshot, or its links, buttons and fields; and it
-clicks, types and navigates there. Nothing is read or done on a site until the
-person allows that site, and a step that sends, buys, posts or deletes waits for
-the person to press **Do it**.
+A browser extension that holds a person's agent beside any page, in Chrome's
+side panel, and lends it the tab they are on. The panel frames the host's chat
+with the agent and tells it of the page beside it. The agent calls a browser
+tool, the host sends the call down a socket to the extension, and the extension
+answers from the tab: its address and title, its visible text, what the person
+selected, a screenshot, or its links, buttons and fields; and it clicks, types
+and navigates there. Nothing is read or done on a site until the person allows
+that site, and a step that sends, buys, posts or deletes waits for the person to
+press **Do it**.
 
 The package is the extension's core and knows no host. A host is a
 **configuration**, given as data, and `build.ts` makes an unpacked Chrome
@@ -24,6 +26,9 @@ extension (Manifest V3) for it.
   an error (`./wire`).
 - A **site** is a page's origin, `https://example.com`. **Consent** is the list
   of sites the person allowed, and the one site the agent is asking about.
+- The **panel** is the extension's side panel, one per window, following the tab
+  active in it. It frames the host's **chat** with the agent, and a **glance**
+  is the page beside it as a message carries it (`./frame`).
 
 ## Example
 
@@ -57,6 +62,7 @@ equal(refused.error?.startsWith('The person has not allowed you'), true)
 | `@yaks/extension`       | everything below except the build                                                                                                    |
 | `@yaks/extension/wire`  | `call`, `answer`, `callOf`, `answerOf`, `PING`, and `protocols` and `bearerOf` for the socket's bearer                               |
 | `@yaks/extension/tools` | `TOOLS`, `toolOf` and `PERSON`: the browser tools a host declares to its model, and how long one that `waits` may wait on the person |
+| `@yaks/extension/frame` | `FRAME`, `heard`, `viewing`, `snapped` and `glance`: the messages between the panel and the chat it frames                           |
 | `@yaks/extension/build` | `build(config, dir)`: the unpacked extension                                                                                         |
 
 From `@yaks/extension`:
@@ -71,12 +77,13 @@ From `@yaks/extension`:
   from what the tab gave.
 - `site`, `allow`, `revoke`, `allowed`, `ask`, `dismiss` and `pattern` are
   consent.
-- `configOf`, `socket`, `spaceOf` and `spaceHost` are the connection.
+- `configOf`, `socket`, `spaceOf` and `spaceHost` are the connection, and
+  `lending`, `framed` and `ticketOf` the chat's ticket.
 - `registration`, `register`, `provider` and `kept` are signing in.
-- `manifest(config)` is the extension's `manifest.json`,
-  `screen(config,
-  state)` the popup's HTML, and `asked(state)` whether its
-  badge shows.
+- `manifest(config)` is the extension's `manifest.json`, `screen(config, state)`
+  the panel's own part as HTML, `chatting(config,
+  state)` whether it frames
+  the chat, and `asked(state)` whether the badge shows.
 
 ## The host's side
 
@@ -143,14 +150,14 @@ any run of backticks inside it, introduced as written by the site.
 
 Every call waits for the site it aims at to be allowed: the tab's site, or for
 `browser_navigate` the site it goes to (`aims`). On a site the person has not
-allowed, the extension raises its badge, opens its popup when the window is
-focused (`chrome.action.openPopup`), and asks **Allow on example.com?**; the
-browser grants a site's permission only during a click
+allowed, the extension raises its badge, and the panel asks **Share
+example.com?**; the browser grants a site's permission only during a click
 (`chrome.permissions.request` with `pattern(site)`). The call waits for their
 answer, at most `PERSON` (two minutes), and is then answered: what it asked for,
-or that they said no or did not answer. Allowed sites are listed in the popup,
-each with a button to remove it. Every tool is declared with `waits`, so a host
-waits `PERSON` longer than it would for the browser alone.
+or that they said no or did not answer. The panel says whether the tab's site is
+shared, with a button to share it or stop, and lists every shared site under the
+space's name, each with a button to remove it. Every tool is declared with
+`waits`, so a host waits `PERSON` longer than it would for the browser alone.
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -171,7 +178,7 @@ enough. `activeTab` is what the person grants a tab by clicking the extension's
 button on it, and it lasts while that tab stays on the same site. So a
 screenshot keeps per-site consent: when Chrome refuses one (`unlent`), the
 extension waits for the person's click, at most `PERSON`, with its badge raised
-and the popup saying where to click. Opening the popup is the click, and the
+and the panel saying where to click. Opening the panel is the click, and the
 screenshot is taken then. A person who does not click is an answer telling the
 agent to ask them to.
 
@@ -207,8 +214,8 @@ equal(controls.map((c) => [c.ref, c.role, c.name, !!c.submits]), [
 ### Do it
 
 A step that sends, buys, posts or deletes waits for the person to press **Do
-it** in the popup, which opens itself when the window is focused. The rule is
-the extension's own (`confirms`), read from the element and the action:
+it** in the panel, with the badge raised until they answer. The rule is the
+extension's own (`confirms`), read from the element and the action:
 
 - a click on a submit button, or on an element whose name has a word such as
   send, buy, pay, order, post, publish, delete or confirm (`weighty`);
@@ -232,6 +239,34 @@ equal(confirms(click({ confirm: false }), send), true)
 equal(confirms(click(), { ref: 'e3', role: 'link', name: 'Next' }), false)
 ```
 
+## The side panel
+
+The toolbar button opens the panel
+(`chrome.sidePanel.setPanelBehavior({openPanelOnActionClick: true})`). At its
+top it says which space it is signed in to and how the socket to it stands, the
+site of the tab it follows and whether that site is shared, and what the agent
+waits on the person for; under that it frames the host's chat, once the person
+signed in and chose a space on a host whose configuration names a `panel`.
+
+The chat is the host's page, on the host's origin, and opens with a ticket: the
+background, bearing its token, asks
+`POST <panel>/lend?space=<space>&parent=<the
+extension's origin>` for
+`{ticket, until}` (`lending`, `ticketOf`), and the panel frames
+`<panel>?ticket=<ticket>` (`framed`). The frame asks again when it says its
+ticket is spent (`renew`). Only `./frame` messages cross into it: the panel
+tells it of the page beside it as the person moves (`viewing`), and answers each
+`snapshot` it asks for as a message leaves with a glance and a JPEG of the tab
+(`snapped`). On a site the person has not shared, it tells it of no page.
+
+```ts
+import { equal } from '@yaks/testing'
+import { heard, viewing } from '@yaks/extension/frame'
+
+equal(viewing(null).page, null)
+equal(heard({ name: 'yaks:operator-panel', type: 'renew' }), { type: 'renew' })
+```
+
 ## Signing in
 
 The extension registers itself with the host as a public OAuth client
@@ -252,20 +287,24 @@ space's name, or pastes its address (`spaceOf`).
 deno run -A packages/extension/build.ts <config.json> <outdir>
 ```
 
-writes `manifest.json`, `background.js` and `popup.js` (bundled by esbuild with
-the configuration in them), `popup.html`, `popup.css` and icons drawn by code.
-Load the directory at `chrome://extensions` with Developer mode on, through
-**Load unpacked**.
+writes `manifest.json`, `background.js` and `panel.js` (bundled by esbuild with
+the configuration in them), `panel.html`, `panel.css` (@yaks/ui's parts the
+panel wears, in the linen theme and pencil skin, then `./panel.css`) with the
+files it points at under `ui/`, and icons drawn by code. Load the directory at
+`chrome://extensions` with Developer mode on, through **Load unpacked**.
 
-The manifest asks for `activeTab`, `scripting`, `storage`, `identity`, `tabs`
-and `alarms` (which wakes the service worker each minute to reconnect). It may
-reach the host and its spaces (`https://<host>/*`, `https://*.<host>/*`), and
-every other site is an optional permission (`*://*/*`), asked for one site at a
-time.
+The manifest asks for `activeTab`, `scripting`, `storage`, `identity`, `tabs`,
+`sidePanel` and `alarms` (which wakes the service worker each minute to
+reconnect). It may reach the host and its spaces (`https://<host>/*`,
+`https://*.<host>/*`), and every other site is an optional permission
+(`*://*/*`), asked for one site at a time.
 
 ## Limits
 
-- Chrome only: the glue (`background.ts`, `popup.ts`) uses `chrome.*`.
+- Chrome only: the glue (`background.ts`, `panel.ts`) uses `chrome.*`, and the
+  side panel is Chrome's (114 and later).
+- Chrome opens the side panel only on a click, so an ask that comes while it is
+  closed raises the badge, and the person opens the panel to answer it.
 - It uses the top frame of the active tab in the last focused window; frames
   inside the page and shadow roots are neither read nor touched, and `read`
   skips form fields, which `browser_elements` lists.

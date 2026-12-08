@@ -1,14 +1,26 @@
-// The popup, drawn from what the extension knows: whether the person signed
-// in, the space they chose, how the socket is, and their consent. It is HTML
-// text, so a test reads it on a parsed document. Each button names what it
-// does in `data-do` (and a site in `data-site`); the popup's glue runs that.
+// The side panel's own part, drawn from what the extension knows: whether the
+// person signed in, the space they chose and how the socket to it is, the
+// site of the tab the panel follows and whether they allowed it, and what the
+// agent waits on them for. Under it the panel frames the host's chat
+// (./frame.ts), which this does not draw. It is HTML text of @yaks/ui's
+// parts, so a test reads it on a parsed document. Each button names what it
+// does in `data-do` (and a site in `data-site`); the panel's glue runs that.
 
-import { Field } from '@yaks/ui/parts'
-import { createElement as h } from 'react'
-import { renderToStaticMarkup as renderToString } from 'react-dom/server'
+import {
+  Button,
+  Card,
+  Field,
+  More,
+  Notice,
+  Rows,
+  State as Standing,
+} from '@yaks/ui/parts'
+import { heading } from '@yaks/ui/Card'
+import { createElement as h, Fragment, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { Config } from './connect.ts'
 import { spaceHost } from './connect.ts'
-import { type Consent, host } from './consent.ts'
+import { allowed, type Consent, host, site } from './consent.ts'
 
 /** How the socket to the space is. */
 export type Link = 'connecting' | 'connected' | 'offline'
@@ -16,12 +28,15 @@ export type Link = 'connecting' | 'connected' | 'offline'
 /** A step the agent asks the person to let it do. */
 export type Asked = { site: string; doing: string }
 
-/** What the popup shows. */
+/** What the panel shows. */
 export type State = {
   signed: boolean
   space?: string
   link?: Link
   consent: Consent
+  /** The address of the tab the panel follows: the active one in its
+   * window. */
+  tab?: string
   /** The site of a tab the agent wants a screenshot of, waiting on the
    * person's click on the extension's button there. */
   lend?: string
@@ -44,78 +59,202 @@ let ENTITY: Record<string, string> = {
 /** Text as HTML. */
 export let esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ENTITY[c])
 
-let button = (does: string, label: string, site?: string) =>
-  `<button data-do="${does}"${site ? ` data-site="${esc(site)}"` : ''}>${
-    esc(label)
-  }</button>`
+/** A press that names what it does, and the site it does it to. */
+let press = (
+  does: string,
+  label: string,
+  { site, mod }: { site?: string; mod?: string } = {},
+) =>
+  h(Button, {
+    type: 'button',
+    mod,
+    'data-do': does,
+    ...site ? { 'data-site': site } : {},
+  }, label)
 
-let LINKS: Record<Link, (at: string) => string> = {
-  connecting: (at) => `Connecting to ${at}…`,
-  connected: (at) =>
-    `Connected to ${at}. Your agent there can ask about the page you're on.`,
-  offline: (at) => `Can't reach ${at}. Trying again.`,
+let LINKS: Record<Link, { tone: string; word: string }> = {
+  connecting: { tone: 'active', word: 'Connecting' },
+  connected: { tone: 'positive', word: 'Connected' },
+  offline: { tone: 'negative', word: 'Offline, trying again' },
 }
 
-let signin = (config: Config) =>
-  `<p>${
-    esc(config.description ?? `Lets ${config.name} see the page you're on.`)
-  }</p>${button('signin', `Sign in to ${config.name}`)}`
+let welcome = (config: Config) =>
+  h(
+    Card,
+    { className: 'Panel_Welcome' },
+    heading(config.name),
+    h(
+      Card.Sub,
+      null,
+      config.description ?? `Lets ${config.name} see the page you're on.`,
+    ),
+    h(
+      Card.Actions,
+      null,
+      press('signin', `Sign in to ${config.name}`, {
+        mod: 'go',
+      }),
+    ),
+  )
 
 let choose = (config: Config) =>
-  `<form data-do="space"><label>Your space<span class="space">` +
-  renderToString(h(Field, {
-    name: 'space',
-    placeholder: 'e.g. oak-street',
-    autocomplete: 'off',
-    required: true,
-  })) +
-  `<span>.${esc(new URL(config.origin).host)}</span></span></label>` +
-  `<button>Connect</button></form>`
+  h(
+    Card,
+    { className: 'Panel_Welcome' },
+    heading('Which space?'),
+    h(
+      Card.Sub,
+      null,
+      'Your agent runs in one of your spaces. Type its name, or paste its address.',
+    ),
+    h(
+      'form',
+      { 'data-do': 'space', className: 'Panel_Space' },
+      h(
+        'label',
+        { className: 'Panel_Name' },
+        h(Field, {
+          name: 'space',
+          placeholder: 'e.g. oak-street',
+          autoComplete: 'off',
+          'aria-label': 'Your space',
+          required: true,
+        }),
+        h('span', null, `.${new URL(config.origin).host}`),
+      ),
+      h(Button, { mod: 'go' }, 'Connect'),
+    ),
+  )
 
-let linked = (config: Config, space: string, link: Link) =>
-  `<p class="link ${link}">${esc(LINKS[link](spaceHost(config, space)))}</p>`
+// The space, how the socket to it stands, and folded under them what most
+// people seldom change: the sites allowed, the space, signing out.
+let space = (config: Config, s: State, at: string) => {
+  let { tone, word } = LINKS[s.link ?? 'connecting']
+  return h(
+    More,
+    { className: 'Panel_Space' },
+    h(
+      More.Summary,
+      null,
+      h('strong', null, spaceHost(config, at)),
+      h(Standing, { mod: tone }, word),
+    ),
+    h(
+      More.Body,
+      null,
+      s.consent.sites.length
+        ? h(
+          Rows,
+          { 'aria-label': 'Sites it can see' },
+          s.consent.sites.map((at) =>
+            h(
+              Rows.Item,
+              { key: at },
+              h(Rows.Name, null, host(at)),
+              h(
+                Rows.Actions,
+                null,
+                press('revoke', 'Remove', { site: at, mod: 'quiet' }),
+              ),
+            )
+          ),
+        )
+        : h(Notice, null, 'No site is shared yet.'),
+      h(
+        'div',
+        { className: 'Panel_Account' },
+        press('change', 'Change space', { mod: 'quiet' }),
+        press('signout', 'Sign out', { mod: 'quiet' }),
+      ),
+    ),
+  )
+}
 
-let asking = (site: string) =>
-  `<section class="ask"><strong>Allow on ${esc(host(site))}?</strong>` +
-  `<p class="Ask_Text">Your agent asked to use this site. It reads or does something on a page only when it asks.</p>` +
-  `${button('allow', 'Allow', site)}${button('dismiss', 'Not now')}</section>`
+// The site of the tab the panel follows, and whether the agent may see it.
+let here = (s: State) => {
+  let on = site(s.tab ?? '')
+  if (!on) {
+    return h(
+      'div',
+      { className: 'Panel_Site' },
+      h(Standing, null, 'This page can’t be shared'),
+    )
+  }
+  let shared = allowed(on)(s.consent)
+  return h(
+    'div',
+    { className: 'Panel_Site' },
+    h('strong', { className: 'Panel_Host' }, host(on)),
+    h(
+      Standing,
+      { mod: shared ? 'positive' : undefined },
+      shared ? 'Shared' : 'Not shared',
+    ),
+    shared
+      ? press('revoke', 'Stop sharing', { site: on, mod: 'quiet' })
+      : press('allow', 'Share this site', { site: on }),
+  )
+}
 
-let lending = (site: string) =>
-  `<section class="ask"><strong>Your agent wants a screenshot of ${
-    esc(host(site))
-  }</strong>` +
-  `<p class="Ask_Text">Chrome lets it take one only after you click this extension's button on that tab. Go to the tab and click the button there.</p></section>`
+let ask = (title: string, body: ReactNode[], actions: ReactNode[]) =>
+  h(
+    Card,
+    { className: 'Panel_Ask', role: 'alert' },
+    heading(title),
+    ...body,
+    actions.length ? h(Card.Actions, null, ...actions) : null,
+  )
+
+let asking = (at: string) =>
+  ask(`Share ${host(at)}?`, [
+    h(
+      Card.Sub,
+      null,
+      'Your agent asked to use this site. It reads or does something on a page only when it asks.',
+    ),
+  ], [
+    press('allow', 'Share', { site: at, mod: 'go' }),
+    press('dismiss', 'Not now', { mod: 'quiet' }),
+  ])
+
+let lending = (at: string) =>
+  ask(`Your agent wants a screenshot of ${host(at)}`, [
+    h(
+      Card.Sub,
+      null,
+      "Chrome lets it take one only after you click this extension's button on that tab. Go to the tab and click the button there.",
+    ),
+  ], [])
 
 let confirming = (c: Asked) =>
-  `<section class="ask"><strong>Do this on ${esc(host(c.site))}?</strong>` +
-  `<p class="doing Ask_Text">${esc(c.doing)}</p>` +
-  `<p class="Ask_Text">Your agent waits for you, and does nothing unless you press Do it.</p>` +
-  `${button('yes', 'Do it')}${button('no', "Don't")}</section>`
+  ask(`Do this on ${host(c.site)}?`, [
+    h('p', { className: 'Panel_Doing' }, c.doing),
+    h(
+      Card.Sub,
+      null,
+      'Your agent waits for you, and does nothing unless you press Do it.',
+    ),
+  ], [
+    press('yes', 'Do it', { mod: 'go' }),
+    press('no', "Don't", { mod: 'quiet' }),
+  ])
 
-let sites = (c: Consent) =>
-  c.sites.length
-    ? `<section><h2>Sites it can read</h2><ul>${
-      c.sites.map((s) =>
-        `<li>${esc(host(s))}${button('revoke', 'Remove', s)}</li>`
-      ).join('')
-    }</ul></section>`
-    : ''
-
-/** The popup's HTML for a state. */
+/** The panel's own part for a state, as HTML. */
 export let screen = (config: Config, s: State): string =>
-  `<h1>${esc(config.name)}</h1>` +
-  (s.error ? `<p class="error">${esc(s.error)}</p>` : '') +
-  (!s.signed
-    ? signin(config)
-    : !s.space
-    ? choose(config)
-    : linked(config, s.space, s.link ?? 'connecting') +
-      (s.confirm ? confirming(s.confirm) : '') +
-      (s.consent.asking ? asking(s.consent.asking) : '') +
-      (s.lend ? lending(s.lend) : '') + sites(s.consent) +
-      `<footer>${button('change', 'Change space')}${
-        button('signout', 'Sign out')
-      }</footer>`)
+  renderToStaticMarkup(h(
+    'div',
+    { className: 'Panel_Top' },
+    s.error ? h(Notice, { mod: 'negative', role: 'alert' }, s.error) : null,
+    !s.signed ? welcome(config) : !s.space ? choose(config) : h(
+      Fragment,
+      null,
+      space(config, s, s.space),
+      here(s),
+      s.confirm ? confirming(s.confirm) : null,
+      s.consent.asking ? asking(s.consent.asking) : null,
+      s.lend ? lending(s.lend) : null,
+    ),
+  ))
 
 /// asked({ consent: { sites: [], asking: 'https://a.com' } }) -> true
 /// asked({ consent: { sites: [] } }) -> false
@@ -123,3 +262,8 @@ export let screen = (config: Config, s: State): string =>
 export let asked = (
   s: Pick<State, 'consent' | 'lend' | 'confirm'>,
 ): boolean => !!(s.consent.asking || s.lend || s.confirm)
+
+/** Whether the panel frames the host's chat: once the person signed in and
+ * chose a space, on a host that has one. */
+export let chatting = (config: Config, s: Pick<State, 'signed' | 'space'>) =>
+  !!(config.panel && s.signed && s.space)

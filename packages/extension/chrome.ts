@@ -1,8 +1,8 @@
 /// <reference types="chrome" />
-// What the background and the popup keep in `chrome.storage.local`, and how
+// What the background and the side panel keep in `chrome.storage.local`, and how
 // they reach it. Both are thin glue over the pure modules beside this one;
 // storage is the one place they share, and its change events are how the
-// popup hears the background.
+// panel hears the background.
 
 import type { Tokens } from '@yaks/oauth'
 import type { Consent } from './consent.ts'
@@ -19,7 +19,7 @@ export type Stored = {
   /** The site of a tab a screenshot waits on the person's click on. */
   lend?: string
   /** A step waiting on the person's Do it, by its call's id, and their
-   * answer once the popup keeps it. */
+   * answer once the panel keeps it. */
   confirm?: Asked & { id: string; yes?: boolean }
   link?: Link
   error?: string
@@ -41,7 +41,7 @@ export let keep = async (patch: Stored): Promise<void> => {
 
 /** What `found` finds in what is kept, as soon as it finds anything, or
  * undefined once `ms` pass: how the background waits on the person, whose
- * answers the popup keeps. */
+ * answers the panel keeps. */
 export let until = <T>(
   found: (s: Stored) => T | undefined,
   ms: number,

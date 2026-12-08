@@ -1,4 +1,5 @@
-/** The frame around an app's Operator conversation. @module */
+/** The frame around an Operator conversation beside a page: an app's
+ * thread, or the person's whole conversation beside a tab they lend. @module */
 import { createElement as h, type ReactNode } from 'react'
 import { Button, ErrorNotice, IconButton } from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
@@ -63,7 +64,8 @@ export let panelProblem = (signIn: boolean, chat?: string) =>
   )
 
 export type PanelView = {
-  title: string
+  /** what it says while the conversation holds no message */
+  empty: string
   chat: string
   content: ReactNode
   composer: ReactNode
@@ -72,7 +74,7 @@ export type PanelView = {
 /** The same conversation and message box, and what closes it. The app it
  * sits over goes with every message as its context, so the panel names it
  * only in its box's placeholder. */
-export let panelView = ({ title, chat, content, composer }: PanelView) =>
+export let panelView = ({ empty, chat, content, composer }: PanelView) =>
   h(
     'section',
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
@@ -93,7 +95,7 @@ export let panelView = ({ title, chat, content, composer }: PanelView) =>
       h(
         'p',
         { className: 'OperatorPanel_Empty', 'data-panel-empty': '' },
-        `No messages about ${title} yet.`,
+        empty,
       ),
     ),
     h('div', { className: 'OperatorPanel_Write', 'data-ask': '' }, composer),

@@ -183,7 +183,7 @@ let unallowed = (s: Seen, on: string) =>
     : s.answered == 'none'
     ? `The person has not answered whether you may use ${
       host(on)
-    }. The extension still asks them in its popup; ask them to open it and choose.`
+    }. The extension still asks them in its side panel; ask them to open it and choose.`
     : `The person has not allowed you to use ${
       host(on)
     } yet. The extension is asking them now; try again once they allow it.`
@@ -254,15 +254,15 @@ export let answering = (call: Call['call'], seen: Seen): Answer => {
 }
 
 /** Whether a call waits on the person's consent for the site it aims at: the
- * glue keeps the question for the popup, and waits for their answer. */
+ * glue keeps the question for the side panel, and waits for their answer. */
 export let asks = (call: Call['call'], seen: Seen): string | null => {
   let on = site(aims(call, seen.url))
   return TOLD[call.tool] && on && !seen.allowed && !seen.answered ? on : null
 }
 
 /** Whether a screenshot waits on the person's click on the extension's
- * button, on the site it names: the glue keeps it for the popup, and takes it
- * again once the popup opens. */
+ * button, on the site it names: the glue keeps it for the side panel, and takes it
+ * again once the panel opens. */
 export let lends = (call: Call['call'], seen: Seen): string | null => {
   let on = site(seen.url)
   return needs(call.tool) == 'shot' && on && unlent(seen.failed) ? on : null

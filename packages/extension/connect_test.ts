@@ -30,4 +30,8 @@ test('a configuration is read from JSON, or said to be wrong', () => {
     'Its origin is written https://x.dev, with no path.',
   )
   equal(configOf([]), 'It needs a `name`.')
+  equal(
+    configOf({ ...YAKS, panel: 'http://yaks.app/_operator-panel' }),
+    'Its `panel` is an https address.',
+  )
 })

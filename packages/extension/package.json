@@ -6,6 +6,7 @@
     ".": "./mod.ts",
     "./wire": "./wire.ts",
     "./tools": "./tools.ts",
+    "./frame": "./frame.ts",
     "./build": "./build.ts"
   },
   "runs": {
@@ -17,10 +18,13 @@
     ],
     "./tools": [
       "browser"
+    ],
+    "./frame": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
-  "description": "A browser extension that lends a person's tab to their agent: reading and acting on the page with per-site consent, a Do it before any step that sends, buys, posts or deletes, and an unpacked Chrome extension built from a configuration.",
+  "description": "A browser extension that holds a person's agent beside any page in the browser's side panel, and lends it the tab: reading and acting on the page with per-site consent, a Do it before any step that sends, buys, posts or deletes, and an unpacked Chrome extension built from a configuration.",
   "dependencies": {
     "@yaks/blob": "0.2.36",
     "@yaks/fp": "0.2.36",

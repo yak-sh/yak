@@ -1,8 +1,15 @@
-/** The app's embedded Operator chat and its page context. @module */
+/** An Operator chat framed beside a page, an app’s or a browser extension’s side panel’s, and the page’s context. @module */
 
 export let PANEL = '/_operator-panel'
 export let PANEL_START = '/operator/panel'
-export let PANEL_MESSAGE = 'yaks:operator-panel'
+/** Where a browser extension signed in to the platform trades its token for
+ * a panel's ticket to the person's own conversation in a space, the panel
+ * it shows beside any page (@yaks/extension). */
+export let PANEL_LEND = PANEL + '/lend'
+/** The name each message between the frame and its parent carries: an app's
+ * page, or a browser extension's side panel, whose half of them is
+ * @yaks/extension/frame. */
+export { FRAME as PANEL_MESSAGE } from '@yaks/extension/frame'
 /** The most a page snapshot sent with a message may weigh, in bytes: the
  * visible page at the device's pixel ratio, as a JPEG. */
 export let SNAPSHOT_BYTES = 3_000_000
@@ -107,16 +114,31 @@ export let pictured = (
 /** What the picture of a page is called among a message's files. */
 export let SNAPSHOT = 'Page snapshot.jpg'
 
-/** Bound the app-supplied context before drawing it or keeping it with a turn. */
+/** Bound the context a panel's parent supplies before drawing it or keeping
+ * it with a turn. An app's page is on the app's `origin`, over https; a tab
+ * the person lends from their browser (@yaks/extension) is on any web page,
+ * which `origin` null takes.
+ *
+ * ```ts
+ * import { pageContext } from '@yaks/platform/operator-panel'
+ * import { equal } from '@yaks/testing'
+ * let page = { page: 'http://example.com/a', title: 'A' }
+ * equal(pageContext(page, 'https://a.yaks.app'), null)
+ * equal(pageContext(page, null)?.page, 'http://example.com/a')
+ * equal(pageContext({ page: 'chrome://newtab/' }, null), null)
+ * ```
+ */
 export let pageContext = (
   given: unknown,
-  origin: string,
+  origin: string | null,
 ): PageContext | null => {
   if (!given || typeof given != 'object') return null
   let value = given as Record<string, unknown>
   if (typeof value.page != 'string' || value.page.length > 2000) return null
   let address = URL.parse(value.page)
-  if (!address || address.origin != origin || address.protocol != 'https:') {
+  let web = address?.protocol == 'https:' ||
+    origin == null && address?.protocol == 'http:'
+  if (!address || !web || origin != null && address.origin != origin) {
     return null
   }
   let text = (name: string, length: number) =>
