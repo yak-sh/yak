@@ -41,6 +41,7 @@ export let appSidecarView = () =>
     h(
       Sidecar.Bar,
       null,
+      yak(),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
@@ -58,7 +59,6 @@ export let appSidecarView = () =>
         }),
         h(Sidecar.Edit, { role: 'group', 'aria-label': 'Edit mode' }),
       ),
-      yak(),
     ),
   )
 

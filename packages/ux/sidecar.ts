@@ -94,6 +94,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
   let doc = root.ownerDocument
   let win = doc.defaultView
   let pill = root.querySelector<HTMLElement>('.Sidecar_Pill')
+  let bar = root.querySelector<HTMLElement>('.Sidecar_Bar')
   let capsule = pill?.querySelector<HTMLElement>('.Sidecar_Capsule') ??
     Object.assign(doc.createElement('span'), { className: 'Sidecar_Capsule' })
   capsule.setAttribute('aria-hidden', 'true')
@@ -116,6 +117,16 @@ export let bindSidecar = (root: HTMLElement): Bound => {
       el.style.setProperty('--i', String(shown.length - 1 - i))
     })
     root.style.setProperty('--n', String(shown.length))
+    span()
+  }
+  // How far in from the window's right edge the bar reaches, for a page
+  // whose own controls at its foot stop short of it (a chat's box). Only a
+  // side-car in the page's own tree says so; one in an app's shadow keeps
+  // to itself.
+  let span = () => {
+    if (!bar || !win || root.getRootNode() != doc) return
+    let reach = win.innerWidth - bar.getBoundingClientRect().left
+    doc.documentElement.style.setProperty('--sidecar-span', reach + 'px')
   }
   // The capsule under the open tab, sliding there from the tab it was
   // under, as wide as each, on the tokens' beat and spring.
@@ -299,6 +310,7 @@ export let bindSidecar = (root: HTMLElement): Bound => {
   waits()
   root.addEventListener('click', click)
   root.addEventListener('animationend', ended)
+  root.addEventListener('transitionend', span)
   doc.addEventListener('pointerdown', away)
   win?.addEventListener('scroll', scrolled, { passive: true })
   for (let pane of root.querySelectorAll<HTMLElement>(PANE)) {
@@ -316,6 +328,10 @@ export let bindSidecar = (root: HTMLElement): Bound => {
       changed?.disconnect()
       root.removeEventListener('click', click)
       root.removeEventListener('animationend', ended)
+      root.removeEventListener('transitionend', span)
+      if (root.getRootNode() == doc) {
+        doc.documentElement.style.removeProperty('--sidecar-span')
+      }
       doc.removeEventListener('pointerdown', away)
       win?.removeEventListener('scroll', scrolled)
     },

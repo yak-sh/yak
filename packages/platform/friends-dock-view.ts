@@ -251,7 +251,6 @@ let adding = (open: boolean) =>
     Button,
     {
       type: 'button',
-      mod: 'add',
       'data-dock-ask': '',
       'aria-expanded': String(open),
       'aria-controls': open ? 'dock-friend-ask' : undefined,

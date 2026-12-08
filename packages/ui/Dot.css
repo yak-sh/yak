@@ -12,6 +12,9 @@
   border: max(1px, 0.09em) solid var(--dot);
   background: var(--dot);
 }
+.Dot[hidden] {
+  display: none;
+}
 .Dot::before,
 .Dot::after {
   position: absolute;

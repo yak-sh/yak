@@ -9,11 +9,8 @@
    for less motion sees each change drawn at once. */
 .Sidecar {
   --sidecar-edge: max(1rem, env(safe-area-inset-right));
-  /* A page with a bar of its own at the window's foot (a chat's box) lifts
-     it over the bar by the bar's height (--sidecar-lift). */
-  --sidecar-foot: calc(max(1rem, env(safe-area-inset-bottom)) +
-    var(--sidecar-lift, 0px));
-  --sidecar-yak: 52px;
+  --sidecar-foot: max(1rem, env(safe-area-inset-bottom));
+  --sidecar-yak: 44px;
   position: fixed;
   right: var(--sidecar-edge);
   bottom: var(--sidecar-foot);
@@ -48,6 +45,10 @@
    share the place while they pass. A pane has no head of its own: its tab
    names it. What it holds scrolls inside it, so its outline stays. */
 .Sidecar_Panes {
+  /* The room over the bar: the window, less its foot, the bar, the gap and
+     what a page keeps at its head (--sidecar-top). */
+  --sidecar-room: calc(100dvh - var(--sidecar-foot) - var(--sidecar-yak) -
+    6px - .75rem - var(--sidecar-top, 4rem));
   display: grid;
   width: min(24rem, 100vw - 2 * var(--sidecar-edge));
 }
@@ -61,8 +62,7 @@
   flex-direction: column;
   box-sizing: border-box;
   min-height: 0;
-  max-height: min(36rem, 100dvh - var(--sidecar-foot) - var(--sidecar-yak) -
-    2.5rem);
+  max-height: var(--sidecar-room);
   margin: 0;
   padding: 0;
   background: var(--card-fill, var(--card));
@@ -75,8 +75,7 @@
 /* A pane holding a conversation stands as tall as it may, so its box stays
    at the foot as messages come. */
 .Sidecar_Pane-tall {
-  height: min(36rem, 100dvh - var(--sidecar-foot) - var(--sidecar-yak) -
-    2.5rem);
+  height: min(36rem, var(--sidecar-room));
 }
 .Sidecar_Pane > * {
   min-height: 0;
@@ -151,35 +150,27 @@
   display: none;
 }
 
-/* ---- The bar: the pill and the yak -------------------------------------- */
+/* ---- The bar: the yak at the head of the pill ----------------------------
+   One raised pill, the yak first and the tabs after it. Tucked, the tabs
+   fold away and the pill closes round the yak. */
 
 .Sidecar_Bar {
   display: flex;
   align-items: center;
-  gap: .5rem;
+  gap: 2px;
+  max-width: calc(100vw - 2 * var(--sidecar-edge));
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--card-fill, var(--card));
 }
 .Sidecar_Pill {
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--card-fill, var(--card));
-  transform-origin: right center;
-  transition: opacity var(--motion) var(--ease-out),
-    scale var(--motion-slow) var(--ease-spring),
-    translate var(--motion-slow) var(--ease-spring);
 }
-/* Tucked, the pill goes into the yak after its tabs have. */
 .Sidecar[data-tucked] .Sidecar_Pill {
-  opacity: 0;
-  scale: .4;
-  translate: calc(var(--sidecar-yak) / 2) 0;
   pointer-events: none;
-  transition-duration: var(--motion);
-  transition-timing-function: var(--ease-in);
-  transition-delay: calc(var(--n, 1) * var(--motion-stagger));
 }
 
 /* A tab: its face, what waits on it, and its name under the pointer. Its
@@ -258,7 +249,7 @@
   z-index: -1;
   inset: 0;
   border-radius: 999px;
-  background: var(--card-fill, var(--card));
+  background: var(--accent);
   box-shadow: 0 0 0 var(--stroke, 1px) var(--graphite, var(--border2)),
     0 2px 6px color-mix(in srgb, var(--text) 18%, transparent);
   pointer-events: none;
@@ -266,9 +257,13 @@
 .Sidecar[data-editing] .Sidecar_Capsule {
   display: none;
 }
-/* A mode turned on (edit) is lit, as a pressed tab. */
+/* A mode turned on (edit) is lit, as a pressed tab; the open tab's words
+   are light on its capsule. */
 .Sidecar_Item[aria-pressed='true'] {
   background: var(--accent);
+  color: var(--bg);
+}
+.Sidecar_Item[aria-selected='true'] {
   color: var(--bg);
 }
 .Sidecar_Face {
@@ -298,7 +293,7 @@
   font-size: var(--small);
   font-variant-numeric: tabular-nums;
 }
-.Sidecar_Item[aria-pressed='true'] .Sidecar_Of {
+.Sidecar_Item:is([aria-pressed='true'], [aria-selected='true']) .Sidecar_Of {
   color: inherit;
 }
 .Sidecar_Item .Badge {
@@ -355,8 +350,8 @@
 }
 /* What edit mode says and offers wraps onto more lines where there is more
    to say, and the pill rounds to hold them. */
-.Sidecar[data-editing] .Sidecar_Pill {
-  border-radius: calc(var(--sidecar-yak) / 2);
+.Sidecar[data-editing] .Sidecar_Bar {
+  border-radius: calc(var(--sidecar-yak) / 2 + 3px);
 }
 .Sidecar_Edit > [hidden] {
   display: none;
@@ -385,9 +380,11 @@
   height: var(--sidecar-yak);
   flex: none;
   margin: 0;
-  padding: 4px;
+  padding: 2px;
+  border: 0;
   border-radius: 50%;
-  background: var(--card-fill, var(--card));
+  background: transparent;
+  color: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition: rotate calc(2 * var(--motion-slow)) var(--ease-spring),

@@ -1,8 +1,7 @@
 /**
  * yaks.app's own controls over any page, pinned to the window's foot at its
- * right where a thumb reaches: a floating `Pill` of tabs, and the `Yak`, a
- * round button beside it, as a phone's floating tab bar sets its search
- * apart. Each `Item` is a tab with its `Face` (an icon, a few faces), what
+ * right where a thumb reaches: a floating `Bar`, the `Yak` at its head and
+ * the `Pill` of tabs after it. Each `Item` is a tab with its `Face` (an icon, a few faces), what
  * waits on it (`Of`, "3/4"; a `Badge`; an `Unread` dot, in the negative
  * tone as a badge is) and a `Tip` naming it
  * under the pointer. A tab opens its `Pane`, which rises over the pill out
@@ -69,8 +68,8 @@ export let Sidecar:
     Panes: 'div',
     Pane: tagged(Surface.Raised, 'section'),
     Toasts: 'div',
-    Bar: 'div',
-    Pill: Surface.Raised,
+    Bar: Surface.Raised,
+    Pill: 'div',
     Capsule: 'span',
     Item: 'button',
     Face: 'span',
@@ -80,13 +79,13 @@ export let Sidecar:
     Tip: 'span',
     Edit: 'div',
     Words: 'span',
-    Yak: Surface.Press,
+    Yak: 'button',
     Mark: 'img',
   })
 
 /** What it is, in a line. */
 export let description =
-  "yaks.app's controls in a page's corner: a pill of tabs, the yak beside it, and the pane a tab opens."
+  "yaks.app's controls in a page's corner: a pill with the yak at its head, its tabs, and the pane a tab opens."
 
 /** A terminal lays it in the flow: the panes over the bar, the bar a row. */
 export let sheet = (c: Colors): Sheet => ({
@@ -236,6 +235,7 @@ let drawn = (
     h(
       Sidecar.Bar,
       null,
+      yak(YAK, tucked ? h(Badge, null, '2') : null),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
@@ -248,7 +248,6 @@ let drawn = (
           h(Button, { mod: 'quiet', type: 'button' }, 'Done'),
         ),
       ),
-      yak(YAK, tucked ? h(Badge, null, '2') : null),
     ),
   )
 

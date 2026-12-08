@@ -35,12 +35,12 @@ export let sidecarView = (friends: DockView) =>
     h(
       Sidecar.Bar,
       null,
+      yak(YAK),
       h(
         Sidecar.Pill,
         { role: 'tablist', 'aria-label': 'yaks.app' },
         setupTab(),
         friendsTab(),
       ),
-      yak(YAK),
     ),
   )

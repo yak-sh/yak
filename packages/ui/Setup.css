@@ -134,10 +134,13 @@ summary.Setup_Line::after {
 }
 /* Open, a step's directions and button sit under its name, past its mark,
    in the smaller size, so they read apart from the row. */
+/* What an open step says to do, and its button, in a well of their own
+   under the step's lines, so they read apart from its name and standing. */
 .Setup_Detail {
   display: grid;
   gap: var(--gap);
-  padding: 0 var(--gap) var(--gap) calc(var(--gap) * 2 + var(--setup-mark));
+  margin: 0 var(--gap) var(--gap) calc(var(--gap) * 2 + var(--setup-mark));
+  padding: var(--gap);
 }
 .Setup_Directions {
   display: grid;

@@ -74,7 +74,7 @@ export let Setup:
     Name: 'span',
     Note: 'span',
     Unblocks: 'span',
-    Detail: 'div',
+    Detail: tagged(Surface.Well, 'div'),
     Directions: 'div',
     Records: 'div',
   })

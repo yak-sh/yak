@@ -104,7 +104,20 @@ export let bindBlockers = (
     // opening it once in place shuts the other instead.
     let want = open === true ? next(all)?.request : open
     let step = want && doc.getElementById(stepId(want))
-    if (step && !step.hasAttribute('open')) step.setAttribute('open', '')
+    if (step && !step.hasAttribute('open')) {
+      step.setAttribute('open', '')
+      reveal(step)
+    }
+  }
+  // The open step in view, as much of it as the pane holds: all of it,
+  // its button included, or from its top when it is taller than the pane.
+  let reveal = (step: HTMLElement) => {
+    let box = pane.firstElementChild as HTMLElement | null
+    if (!box || pane.hidden) return
+    let s = box.getBoundingClientRect()
+    let r = step.getBoundingClientRect()
+    if (r.top < s.top || r.height > s.height) box.scrollTop += r.top - s.top
+    else if (r.bottom > s.bottom) box.scrollTop += r.bottom - s.bottom
   }
   let draw = () => {
     let held = blockersHeld(rows.value, view.space)
@@ -142,6 +155,7 @@ export let bindBlockers = (
     if (side.state().open != SETUP) return
     let step = pane.querySelector<HTMLElement>('details[data-blocker][open]')
     open = step?.dataset.blocker ?? true
+    if (step) reveal(step)
     address()
   }
   // The pane opened, on the next step that can be done unless one is named,
@@ -151,6 +165,8 @@ export let bindBlockers = (
     if (state.open == SETUP && was.open != SETUP) {
       open ??= true
       paint([...last.values()], new Set())
+      let step = pane.querySelector<HTMLElement>('details[data-blocker][open]')
+      if (step) reveal(step)
     } else if (was.open == SETUP && state.open != SETUP) open = undefined
     else return
     address()

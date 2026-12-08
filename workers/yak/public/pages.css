@@ -1554,14 +1554,15 @@
     margin-top: 0;
     padding-block: .5rem 1rem;
   }
-  /* yaks.app's side-car stands over the box, clear of its Send. */
-  :root:has(.Talk_Box) {
-    --sidecar-lift: 4rem;
-  }
   @media (max-width: 700px) {
     .Talk_Column,
     .Talk_Box {
       padding-inline: 1rem;
+    }
+    /* The box ends short of yaks.app's side-car in the window's corner,
+       which says how far in from the edge it reaches (--sidecar-span). */
+    .Talk_Box {
+      padding-right: calc(var(--sidecar-span, 0px) + .5rem);
     }
     .Talk_Hello {
       padding-top: 10vh;
