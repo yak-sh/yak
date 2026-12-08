@@ -262,7 +262,11 @@ export let store = (storage: Storage, config: Config) => {
   let mark = async (
     bug: string,
     name: 'resolved' | 'archived' | 'taken' | 'reopened',
-    said: Partial<Explanation> & { task?: string; reason?: string } = {},
+    said: Partial<Explanation> & {
+      task?: string
+      reason?: string
+      settle?: boolean
+    } = {},
   ): Promise<void> => {
     // A fixer's mark has no tool: only heal writes it, through this door.
     if (name == 'taken') {

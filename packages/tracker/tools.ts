@@ -173,7 +173,7 @@ export let bug = async (
 // archival with its reason, or a reopening, which takes the resolution back.
 let written = (
   name: 'resolved' | 'archived' | 'reopened',
-  said: Record<string, string>,
+  said: Record<string, string | boolean>,
 ): Partial<Bundle> => name == 'reopened' ? { resolved: null } : { [name]: said }
 let answer = (
   call: Bundle,
@@ -255,8 +255,11 @@ export let runs = (
       if (!remote && !bug) throw new CallError('bug', `not a bug: ${eid}`)
       // A resolution carries its explanation to each store it marks, and an
       // archival its reason.
-      let said: Record<string, string> = name == 'resolved'
-        ? await full(explanation(args)) as Record<string, string>
+      let said: Record<string, string | boolean> = name == 'resolved'
+        ? {
+          ...await full(explanation(args)),
+          ...typeof args.settle == 'boolean' ? { settle: args.settle } : {},
+        }
         : name == 'archived' && args.reason != null
         ? { reason: String(args.reason) }
         : {}

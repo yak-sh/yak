@@ -257,7 +257,7 @@ export let delivery =
 export let marking = (
   bug: string,
   name: keyof typeof doors,
-  said: Record<string, string> = {},
+  said: Record<string, string | boolean> = {},
 ): { door: string; body: string } => ({
   door: doors[name],
   body: JSON.stringify({ bug, ...said }),
@@ -271,7 +271,7 @@ export let mark = async (
   bug: string,
   name: keyof typeof doors,
   go: typeof fetch = fetch,
-  said: Record<string, string> = {},
+  said: Record<string, string | boolean> = {},
   scope = 'platform',
 ): Promise<boolean> => {
   let { door, body } = marking(bug, name, said)

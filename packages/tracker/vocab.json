@@ -410,6 +410,11 @@
           "$id": "urn:uuid:6b33f900-0a63-4fab-901c-bf7887fae79f",
           "type": "string",
           "description": "Whether it can happen again, and why."
+        },
+        "settle": {
+          "$id": "urn:uuid:7c4b0c05-b181-4b89-be77-c7057d59a662",
+          "type": "boolean",
+          "description": "False when the fix only applies to this tracker group. Leave linked reports open and do not rerun work stopped by those reports."
         }
       }
     },
@@ -441,7 +446,7 @@
     },
     "bug_settle": {
       "effect": true,
-      "description": "Archive, in a space's tracker, the reports of a person's app that a resolved bug's occurrences stand for, and resolve with the resolution's explanation a bug of the space's they leave with no open occurrence, so its owner and Operator stop hearing of a break yaks.app fixed; and hand each space whose Operator conversations the bug stopped (occurrences tagged rerun) the faults they were filed under, so it runs them again.",
+      "description": "Unless the resolution is for the tracker group alone, archive, in a space's tracker, the reports of a person's app that a resolved bug's occurrences stand for, and resolve with the resolution's explanation a bug of the space's they leave with no open occurrence, so its owner and Operator stop hearing of a break yaks.app fixed; and hand each space whose Operator conversations the bug stopped (occurrences tagged rerun) the faults they were filed under, so it runs them again.",
       "created": [
         "resolved"
       ],
@@ -567,6 +572,10 @@
         "recur": {
           "type": "string",
           "description": "Whether it can happen again, and why."
+        },
+        "settle": {
+          "type": "boolean",
+          "description": "False to resolve this group only (for example, a fix to grouping), without closing linked reports or rerunning affected work. Omit for an ordinary resolution of the underlying failure."
         }
       },
       "idempotent": true,

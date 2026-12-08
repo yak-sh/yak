@@ -63,7 +63,8 @@ export type Options = {
  * owner, `retained`). Only occurrences from before the resolution are closed
  * or run again; a later one is the bug back, open in both. Archiving again
  * changes nothing, and an owner runs its work once for each bug, so a retry
- * is safe.
+ * is safe. A resolution of the group alone (`settle: false`), such as a
+ * fix to how reports are grouped, does neither.
  *
  * ```ts
  * import { settle } from './effects.ts'
@@ -102,6 +103,7 @@ export let settle = async (
   let [row] = await g.get([eid])
   if (!row?.bug || !row.resolved) return
   let resolved = comp(row, 'resolved')
+  if (resolved.settle === false) return
   let until = str(resolved.at)
   let why = str(resolved.cause) || str(resolved.broke)
   let reason = why ? `Fixed by yaks.app: ${why}` : 'Fixed by yaks.app'

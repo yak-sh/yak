@@ -61,6 +61,11 @@ named by anything but a full sha, at every door. The tool asks for `broke` too:
 yak bug resolve <bug> --broke '…' --cause '…' --since <sha> --fix <sha> --recur '…'
 ```
 
+If the fix only changes how the platform groups reports, pass `--settle=false`
+to resolve the platform group without closing the linked app reports or
+rerunning affected work. Leave the flag out when the fix also addresses those
+reports.
+
 Nothing resolves a bug on its own. A bug that stopped, went quiet or passed on a
 rerun is not resolved: it stays open until an agent finds its cause, fixes it
 and sees the fix live. A fixer resolves its bug as its last step

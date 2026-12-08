@@ -603,6 +603,16 @@ test('a resolution records the full commit hashes and when the fix went live', a
   let { since, fix, live } = comp(row, 'resolved')
   equal([since, fix, live], [head, head, '2026-10-02T00:00:00.000Z'])
 })
+test('a grouping-only resolution carries the opt-out to the remote tracker', async () => {
+  let grouped = await marking(undefined, undefined, false)
+  await grouped.call('bug_resolve', {
+    source: 'yaks.app',
+    bug: ids[0],
+    settle: false,
+  })
+  let [row] = await grouped.worker.get([ids[0]], ['resolved'])
+  equal(comp(row, 'resolved').settle, false)
+})
 test('a short sha that names no one commit is refused, saying why', async () => {
   let said = (fix: string) =>
     platformHome.call('bug_resolve', { bug: ids[0], fix }).then(

@@ -330,17 +330,27 @@ async (request: Request): Promise<Response> => {
     }
     // A fixer's mark names its task, a short name; a resolution says why, a
     // few sentences each, and an archival its reason. Neither is a body of text.
-    let said: Record<string, number> = name == 'taken'
+    let said: Record<string, number | 'boolean'> = name == 'taken'
       ? { task: 100 }
       : name == 'resolved'
-      ? { broke: 2000, cause: 2000, since: 64, fix: 64, live: 64, recur: 2000 }
+      ? {
+        broke: 2000,
+        cause: 2000,
+        since: 64,
+        fix: 64,
+        live: 64,
+        recur: 2000,
+        settle: 'boolean',
+      }
       : name == 'archived'
       ? { reason: 2000 }
       : {}
     let wrong = refusal(body, said)
     if (wrong) return json({ error: wrong }, 400)
-    // What refusal admits: the bug, and each field it takes as a string.
-    let { bug, ...rest } = body as { bug: string } & Record<string, string>
+    // What refusal admits: the bug and the fields declared above.
+    let { bug, ...rest } = body as
+      & { bug: string }
+      & Record<string, string | boolean>
     try {
       await tracker.mark(bug, name, rest)
     } catch (error) {
@@ -362,7 +372,7 @@ async (request: Request): Promise<Response> => {
 function refusal(
   // deno-lint-ignore no-explicit-any
   body: any,
-  said: Record<string, number>,
+  said: Record<string, number | 'boolean'>,
 ) {
   if (!body || typeof body != 'object' || Array.isArray(body)) {
     return 'body must be an object naming the bug'
@@ -375,6 +385,12 @@ function refusal(
   }
   for (let [key, most] of Object.entries(said)) {
     let value = body[key]
+    if (most == 'boolean') {
+      if (value !== undefined && typeof value != 'boolean') {
+        return `${key} must be a boolean`
+      }
+      continue
+    }
     if (value == undefined) continue
     if (typeof value != 'string') return `${key} must be a string`
     if (value.length > most) {

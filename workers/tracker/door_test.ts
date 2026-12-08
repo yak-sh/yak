@@ -406,6 +406,8 @@ for (
       "since takes a commit's full sha, 40 or 64 hex characters; 5b74f5116e",
     ],
     [{ bug: other, cause: 7 }, 'cause must be a string'],
+    [{ bug: other, settle: 'false' }, 'settle must be a boolean'],
+    [{ bug: other, settle: null }, 'settle must be a boolean'],
     [{ bug: other, why: 'a' }, 'why is not a field here'],
     [{ bug: 'B-1' }, 'bug global eid or handle required'],
   ] as const
@@ -416,6 +418,51 @@ for (
     ok((await response.json()).error.includes(said))
   })
 }
+test('a grouping-only resolution leaves linked app reports and stopped work alone', async () => {
+  let owned = fixture()
+  let app = crypto.randomUUID(), occurrence = crypto.randomUUID()
+  await owned.ingest(capture(Error('app still failing'), {
+    eid: occurrence,
+    sink: () => {},
+    during: { app, space },
+  }))
+  await owned.drain()
+
+  let reruns = 0, settlements = 0
+  let g = store(ram(vocab, options), {
+    sink: () => {},
+    settle: (_scope, eids, reason, said) => {
+      settlements++
+      return owned.settle(eids, reason, said)
+    },
+    rerun: () => Promise.resolve(++reruns),
+  })
+  await g.ingest(capture(Error('platform misgrouped the report'), {
+    at: '2026-10-18T15:49:30Z',
+    sink: () => {},
+    tags: { source: 'app', scope: space, occurrence, rerun: space },
+  }))
+  await g.drain()
+  let [group] = await g.bugs()
+  let route = door(g, platform, secret)
+  let response = await route(request('/resolve', marker, {
+    bug: group.entity.eid,
+    broke: 'Reports from different apps were grouped together.',
+    cause: 'The tracker ignored which app failed.',
+    recur: 'New reports are grouped by app.',
+    settle: false,
+  }))
+  equal(response.status, 200)
+  await g.drain()
+  let [resolved] = await g.bugs(undefined, '.bug.status=resolved')
+  equal(resolved.entity.eid, group.entity.eid)
+  equal((resolved.resolved as Comp).settle, false)
+  equal([settlements, reruns], [0, 0])
+  equal((await owned.bugs(undefined, '.bug.status=open')).length, 1)
+  let [report] = await owned.graph.get([occurrence], ['archived'])
+  equal(report.archived, undefined)
+})
+
 test('bug marking tickets cannot submit error captures', async () => {
   equal((await markDoor(request('/errors', marker, []))).status, 403)
 })
