@@ -63,6 +63,7 @@ import {
   appGuideRead,
   BROWSE,
   collapsed,
+  DASHBOARD_WARM_VERSION,
   foreign,
   guarded,
   handedOff,
@@ -77,6 +78,7 @@ import {
   queryRequest,
   sameOrigin,
   signInReturn,
+  spaced,
   spaceDoor,
   timedOut,
 } from '@yaks/platform/routes'
@@ -726,13 +728,23 @@ let serving = async (
         let asset = await shared(req, env.SITE, path)
         if (asset) return finished(asset, req, env, at, cold, said)
       }
-      if (
-        manageRequest && manage && !('moved' in manage) &&
-        !('door' in manage) &&
-        !routedCookie(req, env)
-      ) {
+      let atSpace = manageRequest && spaced(path)
+      let dashboard = atSpace && 'view' in atSpace &&
+        atSpace.view == 'dashboard' &&
+        !req.headers.has(DASHBOARD_WARM_VERSION) &&
+        !req.headers.has('Cloudflare-Workers-Version-Overrides')
+      let login = (
+          manageRequest && manage && !('moved' in manage) &&
+          !('door' in manage)
+        )
+        ? manageRequest
+        : dashboard
+        ? req
+        : null
+      if (login && !routedCookie(req, env)) {
+        let redirect = signInReturn(login, env)
         return finished(
-          signInReturn(manageRequest, env),
+          dashboard ? keep(req, redirect) : redirect,
           req,
           env,
           at,

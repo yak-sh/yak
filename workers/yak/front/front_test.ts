@@ -6,7 +6,12 @@ import { languageCookie, LANGUAGES } from '@yaks/copy'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
 import { immutable, packageAt, pageAt, SEEN } from '@yaks/platform/kept'
 import type { Conversion } from '../arrival.ts'
-import { ADMIN_BROWSE, BROWSE, previewWait } from '@yaks/platform/routes'
+import {
+  ADMIN_BROWSE,
+  BROWSE,
+  DASHBOARD_WARM_VERSION,
+  previewWait,
+} from '@yaks/platform/routes'
 import { BROWSE_ID, WIRE } from '@yaks/platform/browser-wire'
 import { routes, VERSION } from '@yaks/workerd/worker'
 import { SITE_CHECKED } from '../kept-page.ts'
@@ -912,6 +917,36 @@ test('a signed-out Manage read redirects at the edge with its return URL', async
   await f.go('https://yaks.app/manage/updates')
   await f.go('https://yaks.app/manage/ada/no/such/page')
   assertEquals(f.forwarded.length, 7)
+  assertEquals(f.asked, [])
+})
+
+test('only a signed-out Dashboard read without a version override redirects at the edge', async () => {
+  let f = front(() => page())
+  let url = 'https://yaks.app/ada?utm_source=search'
+  for (let method of ['GET', 'HEAD']) {
+    let res = await f.go(url, { method })
+    assertEquals(res.status, 303)
+    assertEquals(
+      new URL(res.headers.get('location')!).searchParams.get('return'),
+      url,
+    )
+    assertStringIncludes(res.headers.get('set-cookie')!, 'yak_came=')
+  }
+  assertEquals(f.forwarded.length, 0)
+  let version = crypto.randomUUID()
+  for (
+    let headers of [
+      { cookie: 'yak_session=expired' },
+      { [DASHBOARD_WARM_VERSION]: version },
+      { 'Cloudflare-Workers-Version-Overrides': `yak="${version}"` },
+    ]
+  ) {
+    await f.go(url, {
+      method: 'HEAD',
+      headers: new Headers(headers as Record<string, string>),
+    })
+  }
+  assertEquals(f.forwarded.length, 3)
   assertEquals(f.asked, [])
 })
 

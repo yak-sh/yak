@@ -76,6 +76,7 @@ import { vouched, type Who, whoIs } from './session.ts'
 import { asking, bearerIn } from './asking.ts'
 import { upgrading } from './protocol.ts'
 import { writes } from '@yaks/member'
+import { rayOf } from '@yaks/trace/browser'
 import { type Clock, clock } from './timing.ts'
 import { foreseen, noting, prepared, woken } from './build-door.ts'
 import { DAYS } from './views.ts'
@@ -207,6 +208,9 @@ let rosterOf = (at: SpaceAt, conversationRead: boolean): Roster =>
     ? 'live'
     : true
 
+// Only the isolate that loaded the renderer for this deployment can say so.
+let dashboardWarm: { version: string; at: number; ray?: string } | undefined
+
 // A person's spaces and account, at the apex (T-39354): the person's own
 // pages at `/manage/account/<page>`, each space's settings at
 // `/manage/<space>/<page>` (T-136122), and its Operator at its own address,
@@ -334,8 +338,8 @@ export let manage = async (
     ? { person: null, until: undefined, session: undefined }
     : await c.time('auth', () => whoIs(req, env, ahead, null, dir))
   if (!person && socket) return json(401, 'signed_out', 'Sign in again.')
+  let version = env.CF_VERSION_METADATA?.id
   if (!person) {
-    let version = env.CF_VERSION_METADATA?.id
     // The deployment's HEAD loads the same renderer a signed-in page uses.
     // It still redirects to sign-in and never opens the space's stores.
     if (
@@ -343,8 +347,19 @@ export let manage = async (
       req.headers.get(DASHBOARD_WARM_VERSION) == version
     ) {
       await c.time('page_modules', () => import('./operator-page.ts'))
+      dashboardWarm = {
+        version,
+        at: Date.now(),
+        ray: rayOf(req.headers.get('cf-ray')),
+      }
     }
     return signInReturn(req, env)
+  }
+  if (dashboardRead && dashboardWarm && dashboardWarm.version == version) {
+    let { at, ray } = dashboardWarm
+    c.include(
+      `dashboard_warm_age;dur=${Date.now() - at}${ray ? `;desc="${ray}"` : ''}`,
+    )
   }
   if (url.searchParams.has('settings-draft')) {
     let { settingsDraft } = await import('./settings-draft.ts')

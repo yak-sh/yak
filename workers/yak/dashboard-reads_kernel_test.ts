@@ -165,10 +165,11 @@ test('the promoted version warms the Dashboard renderer before redirecting to si
   let version = crypto.randomUUID()
   let metadata = k.env.CF_VERSION_METADATA
   k.env.CF_VERSION_METADATA = { id: version }
+  let ray = '0123456789abcdef-ORD'
   let warm = async (wanted: string) => {
     let response = await k.at('yaks.app', dashboardPath(slug), {
       method: 'HEAD',
-      headers: { [DASHBOARD_WARM_VERSION]: wanted },
+      headers: { [DASHBOARD_WARM_VERSION]: wanted, 'cf-ray': ray },
       redirect: 'manual',
     })
     await response.body?.cancel()
@@ -187,6 +188,13 @@ test('the promoted version warms the Dashboard renderer before redirecting to si
       ),
     )
     assert(live.get('server-timing')?.split(', ').includes('hops;dur=0'))
+    let page = await k.at('yaks.app', dashboardPath(slug), {
+      headers: { cookie: them.cookie },
+    })
+    await page.body?.cancel()
+    let timing = page.headers.get('server-timing') ?? ''
+    assert(timing.match(/dashboard_warm_age;dur=\d+/))
+    assert(timing.includes(`desc="${ray}"`))
   } finally {
     k.env.CF_VERSION_METADATA = metadata
   }
