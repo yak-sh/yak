@@ -504,19 +504,28 @@ non-inferiority test a round's verdict uses:
 - **idle**: some variant without the part did no worse on the behavior.
 - **bears**: every variant without it that told did worse; `alone` when it was
   left out by itself, else `within` the smallest group that did worse.
-- **untold**: no variant without it told yet.
+- **untold**: no variant without it told yet, or no case measures the behavior
+  though the part `shapes` it.
 
 A bisection finds the parts that bear without one variant per part: leave out
 each half, keep the halves that did no worse, halve again those that did worse,
 run again those it could not tell, and stop when each part that bears is left
 out alone. Idle is said of each part on its own, and two idle parts can hold a
 behavior up between them, so the last round leaves out every part idle on every
-behavior together; only that variant is adopted.
+behavior it shapes together; only that variant is adopted. A part idle on every
+behavior the cases measure is still kept while a behavior it shapes goes
+unmeasured. Every round before the last is a probe (`bar{probe}`): its verdicts
+feed the bisection, and a win in it adopts nothing.
+
+The cases and model are those that tell the persona's parts apart (Which model a
+case measures on): `--cases` and `--model` name them, and each round is keyed by
+the persona, the model and its place in the bisection.
 
 ```sh
-yak trial ablate N-1 --suite packages/trial/suites/standing.json --halves > r1.json
+yak trial ablate N-1 --suite packages/trial/suites/standing.json --halves \
+  --model claude-haiku-5-5 --cases digest-schedule,ask-after-topic --runs 24 > r1.json
 yak trial load r1.json && yak trial run <r1> --cap 5
-yak trial ablate N-1 --suite packages/trial/suites/standing.json --after <r1> > r2.json
+yak trial ablate N-1 --suite … --model claude-haiku-5-5 --cases … --after <r1> > r2.json
 # … until it prints "nothing left to cut"
 yak trial bearing <r1>,<r2>,…
 ```

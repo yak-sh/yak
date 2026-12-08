@@ -8,14 +8,17 @@
  *   worse there: the rest of the persona holds the behavior up without it.
  * - It `bears` a behavior when every variant without it that told did worse
  *   there; `within` is the smallest such group, 1 when it was left out alone.
- * - Otherwise it is `untold`: no variant without it gave a call yet.
+ * - Otherwise it is `untold`: no variant without it gave a call yet, or no
+ *   case measures the behavior though the part `shapes` it (./map.ts).
  *
  * A bisection (`split`) leaves out halves, keeps halves that told no worse,
  * halves again those that did worse, and runs again those it could not
  * tell, until each part that bears is left out alone. Idle is said of each
  * part on its own: two idle parts can hold a behavior up between them, so
  * dropping every idle part is trialed as one more variant (`idle`) before
- * anyone adopts it.
+ * anyone adopts it. A part idle on every behavior the cases measured still
+ * holds up what it shapes and they don't, so it is idle only once each
+ * behavior it shapes was told.
  * @module
  */
 import type { Bundle, Eid, Graph } from '@yaks/graph'
@@ -43,7 +46,8 @@ export type Bearing = {
   /** with `bears`: how many parts the smallest variant that did worse left
    * out with it, itself included */
   within?: number
-  variant: Eid
+  /** the variant that says so; none where no case measures the behavior */
+  variant?: Eid
 }
 
 /** Each variant's call on each behavior its attempts reached. */
@@ -87,8 +91,14 @@ export let told = (o: {
 /// let t = (variant: string, parts: string[], call: string) => ({ variant, behavior: 'b', parts, passes: [[0, 0], [0, 0]], call }) as never
 /// bearing([t('v1', ['a', 'b'], 'worse'), t('v2', ['a'], 'no worse'), t('v3', ['b'], 'worse')]).map((x) => [x.part, x.holds, x.within]) -> [['a', 'idle', undefined], ['b', 'bears', 1]]
 /// bearing([t('v1', ['a', 'b'], "can't tell")]).map((x) => x.holds) -> ['untold', 'untold']
-/** What each part holds up of each behavior, from every variant's calls. */
-export let bearing = (calls: Told[]): Bearing[] => {
+/// bearing([t('v1', ['a'], 'no worse')], new Map([['a', ['b', 'c']]])).map((x) => [x.behavior, x.holds]) -> [['b', 'idle'], ['c', 'untold']]
+/** What each part holds up of each behavior, from every variant's calls, and
+ * of each behavior it `shapes` that no call measured: untold. */
+export let bearing = (
+  calls: Told[],
+  /** each part's behaviors, by the `shapes` edges from it */
+  shapes: Map<Eid, Eid[]> = new Map(),
+): Bearing[] => {
   let at = new Map<string, Bearing>()
   let rank = (b: Bearing) =>
     b.holds == 'idle' ? 0 : b.holds == 'bears' ? 1 + (b.within ?? 0) : Infinity
@@ -108,6 +118,13 @@ export let bearing = (calls: Told[]): Bearing[] => {
         : { part, behavior: t.behavior, holds: 'untold', variant: t.variant }
       let was = at.get(key)
       if (!was || rank(mine) < rank(was)) at.set(key, mine)
+    }
+  }
+  let parts = new Set(calls.flatMap((t) => t.parts))
+  for (let part of parts) {
+    for (let behavior of shapes.get(part) ?? []) {
+      let key = `${part}|${behavior}`
+      if (!at.has(key)) at.set(key, { part, behavior, holds: 'untold' })
     }
   }
   return [...at.values()]
@@ -153,6 +170,16 @@ export let idle = (rows: Bearing[]): Eid[] => {
     .map(([part]) => part)
 }
 
+/** Each edge's far ends, by its near one. */
+let fromTo = (edges: Bundle[]): Map<Eid, Eid[]> => {
+  let by = new Map<Eid, Eid[]>()
+  for (let e of edges) {
+    let { from, to } = e.edge as { from: Eid; to: Eid }
+    by.set(from, [...by.get(from) ?? [], to])
+  }
+  return by
+}
+
 /** What a set of ablation rounds told, read from the graph: their attempts,
  * the whole persona their bars name, each variant's left-out parts (the
  * documents at the far end of the `contains` edges its `sets` take off), and
@@ -161,7 +188,14 @@ export let idle = (rows: Bearing[]): Eid[] => {
 export let measured = async (
   g: Graph,
   rounds: Eid[],
-): Promise<{ calls: Told[]; against: Eid; drop: number; rows: Bundle[] }> => {
+): Promise<{
+  calls: Told[]
+  /** each left-out part's behaviors, by the `shapes` edges from it */
+  shapes: Map<Eid, Eid[]>
+  against: Eid
+  drop: number
+  rows: Bundle[]
+}> => {
   let gathered = await Promise.all(rounds.map((r) => gather(g, r)))
   let seen = new Set<Eid>()
   let rows = gathered.flat().filter((b) =>
@@ -193,11 +227,13 @@ export let measured = async (
   let checked = cases.length
     ? await g.read(and(eq('edge.from', list(...cases)), present('checks')))
     : []
-  let checks = new Map<Eid, Eid[]>()
-  for (let e of checked) {
-    let { from, to } = e.edge as { from: Eid; to: Eid }
-    checks.set(from, [...checks.get(from) ?? [], to])
-  }
+  let checks = fromTo(checked)
+  let parts = [...new Set([...drops.values()].flat())]
+  let shapes = fromTo(
+    parts.length
+      ? await g.read(and(eq('edge.from', list(...parts)), present('shapes')))
+      : [],
+  )
   return {
     calls: told({
       all: rows,
@@ -206,6 +242,7 @@ export let measured = async (
       checks,
       drop: bar.drop,
     }),
+    shapes,
     against: bar.against,
     drop: bar.drop,
     rows,

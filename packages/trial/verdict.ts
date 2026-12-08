@@ -69,7 +69,14 @@ export let more = (
   return lo
 }
 
-export type Bar = { against: Eid; drop: number; rise: number; at?: string }
+export type Bar = {
+  against: Eid
+  drop: number
+  rise: number
+  at?: string
+  /** a bisection's step: a win adopts nothing */
+  probe?: boolean
+}
 
 /** One variant's attempts that returned: passed of tried, the tokens spent
  * over the attempts that say what they spent, and the same by case. A
@@ -140,6 +147,7 @@ export let barOf = (
     drop: Number(b.drop ?? 0),
     rise: Number(b.rise ?? 0),
     ...b.at ? { at: String(b.at) } : {},
+    ...b.probe ? { probe: true } : {},
   }
   let first = all.map((r) => comp(r, 'writing').at).filter((at) => at)
     .map(String).sort()[0]

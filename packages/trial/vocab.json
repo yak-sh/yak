@@ -143,7 +143,7 @@
       "component": true,
       "type": "object",
       "embed": false,
-      "description": "on a behavior round: the bar its variants are held to, stated before it runs. A variant is no worse than the current setup (`against`) when the 95% interval of its fall in pass share stays under `drop`, and its mean tokens per attempt rise no more than `rise`. The tally reads the verdict from the round's rows (@yaks/trial/verdict); a bar stamped after an attempt returned gives none. It refuses nothing",
+      "description": "on a behavior round: the bar its variants are held to, stated before it runs. A variant is no worse than the current setup (`against`) when the 95% interval of its fall in pass share stays under `drop`, and its mean tokens per attempt rise no more than `rise`. The tally reads the verdict from the round's rows (@yaks/trial/verdict); a bar stamped after an attempt returned gives none, and a `probe` adopts nothing. It refuses nothing",
       "properties": {
         "against": {
           "$id": "urn:uuid:518bb612-03b6-4a44-9b87-26568e660576",
@@ -164,6 +164,11 @@
           "type": "number",
           "minimum": 0,
           "description": "the largest rise in mean input and output tokens per attempt, as a share of the current setup's, that still counts as no worse"
+        },
+        "probe": {
+          "$id": "urn:uuid:523841ed-97d9-4425-a158-329ad808ab4f",
+          "type": "boolean",
+          "description": "a step of a bisection (@yaks/trial/bearing): its verdicts say what each part holds up, and a win adopts nothing"
         },
         "at": {
           "$id": "urn:uuid:3bf290f1-9957-49d7-8e91-0c6071b86603",

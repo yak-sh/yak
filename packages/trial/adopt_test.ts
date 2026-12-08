@@ -60,9 +60,11 @@ let round = (arms: Record<string, Arm>): RoundFile => ({
   ),
 })
 
-let adopt = async (arms: Record<string, Arm>) => {
+let adopt = async (arms: Record<string, Arm>, probe?: boolean) => {
   let g = await open()
-  let { round: eid } = await load(g, round(arms))
+  let file = round(arms)
+  if (probe) file.bar = { ...file.bar!, probe }
+  let { round: eid } = await load(g, file)
   return { g, eid, said: await adoptWin(g, eid) }
 }
 
@@ -108,7 +110,7 @@ test('a model no worse that spends no fewer tokens is no win; a smaller one is, 
   equal((await adoptions(g)).map((a) => a.adoption.what), ['model'])
 })
 
-test('a round that owes attempts, or whose variants are worse, adopts nothing', async () => {
+test("a round that owes attempts, whose variants are worse, or that is a bisection's probe adopts nothing", async () => {
   let short = 'x'.repeat(200)
   let owing = await adopt({
     now: { body: 'x'.repeat(400) },
@@ -121,6 +123,11 @@ test('a round that owes attempts, or whose variants are worse, adopts nothing', 
   })
   equal(worse.said, undefined)
   equal(await adoptions(worse.g), [])
+  let probe = await adopt({
+    now: { body: 'x'.repeat(400) },
+    short: { body: short },
+  }, true)
+  equal(probe.said, undefined)
 })
 
 // Adopting changes what the fleet runs: an ablation's win takes the document

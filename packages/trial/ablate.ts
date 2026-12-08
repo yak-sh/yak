@@ -15,7 +15,7 @@
  */
 import type { Bundle, Eid } from '@yaks/graph'
 import type { Worn } from '@yaks/persona'
-import type { RoundFile } from './skill.ts'
+import type { RoundFile, Using } from './skill.ts'
 
 /** What a model's migration guidance says of a persona: the documents it no
  * longer needs, by id, and text it asks to add. */
@@ -35,6 +35,9 @@ export type Ablation = {
   version: string
   /** the round file whose cases, model and skill the round reuses */
   suite: RoundFile
+  /** the model asked, in place of the suite's: the one its cases tell parts
+   * apart on (./calibrate.ts) */
+  using?: Using
   /** the documents each variant leaves out, by eid; each contained
    * document alone where absent */
   groups?: Eid[][]
@@ -44,6 +47,8 @@ export type Ablation = {
   drop: number
   rise: number
   guided?: Guidance
+  /** a bisection's step: its bar is a probe, so a win adopts nothing */
+  probe?: boolean
 }
 
 /** A variant's key and title for the group it leaves out: its documents'
@@ -77,7 +82,9 @@ let without = (worn: Worn, gone: (b: Bundle) => boolean): Worn => ({
 /// let file = ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, guided: { drop: ['b'], add: 'Be brief.' } })
 /// file.variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a', 'b'], ['N-1@x.-b', 'a'], ['N-1@x.guided', 'a\n\nBe brief.']]
 /// file.variants!.map((v) => v.sets) -> [[], [{ entity: { eid: 'ea' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }, { entity: { eid: 'p' }, doc: { body: 'P\n\nBe brief.' } }]]
+/// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [['a', 'b']], probe: true }).bar -> { against: 'N-1@x.whole', drop: 0.1, rise: 0.2, probe: true }
 /// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [['a', 'b']] }).variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a+b', '']]
+/// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite: { ...suite, using: { provider: 'codex', model: 'g' } }, key: 'r', drop: 0.1, rise: 0.2, using: { provider: 'claude', model: 'h' } }).using -> { provider: 'claude', model: 'h' }
 /** The round file of one ablation: the whole persona, then one variant
  * without each group of documents it contains, then the guided variant. */
 export let ablated = (o: Ablation): RoundFile => {
@@ -142,8 +149,13 @@ export let ablated = (o: Ablation): RoundFile => {
     skill: o.suite.skill,
     output: o.suite.output,
     behavior: true,
-    ...o.suite.using ? { using: o.suite.using } : {},
-    bar: { against: whole, drop: o.drop, rise: o.rise },
+    ...o.using ?? o.suite.using ? { using: o.using ?? o.suite.using } : {},
+    bar: {
+      against: whole,
+      drop: o.drop,
+      rise: o.rise,
+      ...o.probe ? { probe: true } : {},
+    },
     variants,
     plan: {
       variants: variants.map((v) => v.key),

@@ -214,7 +214,7 @@ export let commands: CliCommand[] = [{
   noun: 'trial',
   verb: 'ablate',
   description:
-    "Write a behavior round file that sets a persona as worn against the same persona without each document it contains, one variant apiece, and against the persona as a model's guidance prunes it. Its cases and model are the suite file's, and its bar names the whole persona as current: a deletion is kept only where its variant is no worse (`yak trial tally`). Prints the file; load it with `yak trial load`.",
+    "Write a behavior round file that sets a persona as worn against the same persona without each document it contains, one variant apiece, and against the persona as a model's guidance prunes it. Its cases and model are the suite file's unless `cases` and `model` name others, and its bar names the whole persona as current: a deletion is kept only where its variant is no worse (`yak trial tally`). Prints the file; load it with `yak trial load`.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -256,6 +256,16 @@ export let commands: CliCommand[] = [{
         description:
           'a JSON file of a model\'s guidance: {"drop": [document ids], "add": "text"}',
       },
+      model: {
+        type: 'string',
+        description:
+          "the model, by name, in place of the suite's: the one the cases tell parts apart on (`yak trial apart`)",
+      },
+      provider: {
+        type: 'string',
+        description: 'the provider, by name (default claude, with a model)',
+      },
+      effort: { type: 'string', description: 'the effort, where it takes one' },
       halves: {
         type: 'boolean',
         description:
@@ -265,7 +275,7 @@ export let commands: CliCommand[] = [{
         type: 'array',
         items: { type: 'string' },
         description:
-          "carry a bisection on from its rounds so far, the last one last: each group the last did worse without is halved, each it couldn't tell is run again, and once nothing is left to cut, one variant leaves out every document idle for every behavior (./bearing.ts)",
+          "carry a bisection on from its rounds so far, the last one last: each group the last did worse without is halved, each it couldn't tell is run again, and once nothing is left to cut, one variant leaves out every document idle for every behavior it shapes (./bearing.ts)",
       },
     },
   },
@@ -302,20 +312,28 @@ export let commands: CliCommand[] = [{
       typeof path == 'string' ? JSON.parse(await readTextFile(path)) : undefined
     let served = (eids: Eid[]) => docs.filter((d) => eids.includes(d))
     let groups: Eid[][] | undefined
+    // A bisection's steps are probes; only its last variant, every idle part
+    // left out together, may be adopted on a win.
+    let probe = !!args.halves
     if (args.halves) groups = halves(docs)
     let after = Array.isArray(args.after)
       ? args.after.flatMap((r) => String(r).split(','))
       : []
     if (after.length) {
       let rounds = await Promise.all(after.map((r) => find(host.graph, r)))
-      let { calls } = await measured(host.graph, rounds)
+      let { calls, shapes } = await measured(host.graph, rounds)
       let last = new Set(
         (await gather(host.graph, rounds.at(-1)!)).filter((b) => b.variant)
           .map((b) => b.entity.eid),
       )
-      groups = split(calls.filter((t) => last.has(t.variant))).map(served)
-      let rest = served(idle(bearing(calls)))
-      if (!groups.length && rest.length > 1) groups = [rest]
+      let latest = calls.filter((t) => last.has(t.variant))
+      groups = split(latest).map(served)
+      probe = groups.length > 0
+      let rest = served(idle(bearing(calls, shapes)))
+      let ran = latest.some((t) =>
+        t.parts.length == rest.length && rest.every((p) => t.parts.includes(p))
+      )
+      if (!groups.length && rest.length && !ran) groups = [rest]
       if (!groups.length) {
         context.out('nothing left to cut: see `yak trial bearing`')
         return 0
@@ -328,9 +346,14 @@ export let commands: CliCommand[] = [{
       edges,
       version,
       suite: await read(args.suite),
-      key: typeof args.key == 'string'
-        ? args.key
-        : `ablate-${version.replace('@', '-')}`,
+      // Each round of a bisection, and each model's, under its own key, so
+      // loading the next never writes over the one before.
+      key: typeof args.key == 'string' ? args.key : [
+        'ablate',
+        version.replace('@', '-'),
+        ...typeof args.model == 'string' ? [args.model] : [],
+        ...after.length ? [after.length + 1] : [],
+      ].join('-'),
       cases: Array.isArray(args.cases)
         ? args.cases.flatMap((c) => String(c).split(','))
         : undefined,
@@ -339,6 +362,14 @@ export let commands: CliCommand[] = [{
       rise: typeof args.rise == 'number' ? args.rise : 0.2,
       guided: await read(args.guided),
       groups,
+      probe,
+      using: typeof args.model == 'string'
+        ? {
+          provider: typeof args.provider == 'string' ? args.provider : 'claude',
+          model: args.model,
+          ...typeof args.effort == 'string' ? { effort: args.effort } : {},
+        }
+        : undefined,
     })
     context.out(JSON.stringify(file, null, 2))
     return 0
@@ -512,7 +543,7 @@ export let commands: CliCommand[] = [{
   noun: 'trial',
   verb: 'bearing',
   description:
-    "Say what each part of a persona holds up, from its ablation rounds: for each part and each behavior its cases `checks` (a case that checks none stands for itself), whether it bears it (a variant without it did worse there; `within` how many parts that variant left out), is idle (a variant without it did no worse) or is untold yet (./bearing.ts). Read from the rounds' rows, never stored.",
+    "Say what each part of a persona holds up, from its ablation rounds: for each part and each behavior its cases `checks` (a case that checks none stands for itself), whether it bears it (a variant without it did worse there; `within` how many parts that variant left out), is idle (a variant without it did no worse) or is untold yet, as is each behavior it `shapes` that no case measured (./bearing.ts). Read from the rounds' rows, never stored.",
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -534,8 +565,8 @@ export let commands: CliCommand[] = [{
     let words = (Array.isArray(args.rounds) ? args.rounds : [args.rounds])
       .flatMap((r) => String(r).split(','))
     let rounds = await Promise.all(words.map((r) => find(host.graph, r)))
-    let { calls, rows } = await measured(host.graph, rounds)
-    let held = bearing(calls)
+    let { calls, shapes, rows } = await measured(host.graph, rounds)
+    let held = bearing(calls, shapes)
     let eids = [...new Set(held.flatMap((r) => [r.part, r.behavior]))]
     let known = new Map(
       [...rows, ...await host.graph.get(eids)].map((b) => [b.entity.eid, b]),

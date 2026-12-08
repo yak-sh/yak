@@ -183,7 +183,8 @@ export let adopting = async (
 }
 
 /** Adopts a behavior round's win, once it owes nothing and adopted nothing
- * yet: says what it adopted, or nothing. */
+ * yet, unless its bar is a bisection's probe: says what it adopted, or
+ * nothing. */
 export let adoptWin = async (
   graph: Graph,
   round: Eid,
@@ -192,7 +193,7 @@ export let adoptWin = async (
   let head = all.find((b) => b.entity.eid == round)
   if (!head || !behaviorOf(head) || all.some(unreturned)) return
   let { bar, late } = barOf(head, all)
-  let won = bar && !late && winner(bar, all)
+  let won = bar && !late && !bar.probe && winner(bar, all)
   if (!won) return
   let had = await graph.read(
     line`.adoption .adoption.round=${round} .limit=1 .fields=entity.eid`,

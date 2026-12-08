@@ -71,7 +71,7 @@ export type RoundFile = {
   /** the bar a behavior round's variants are held to, stated before it runs
    * (./verdict.ts): the variant that is the current setup, the largest fall
    * in pass share and the largest rise in tokens that are no worse */
-  bar?: { against: string; drop: number; rise?: number }
+  bar?: { against: string; drop: number; rise?: number; probe?: boolean }
   /** the wording its writers are given (`writers{task, skilled, rule}`) */
   writers?: { task: string; skilled?: string; rule?: string }
   /** attempts still to be written, and the judges to ask of each: every
@@ -360,6 +360,7 @@ export let rows = (file: RoundFile): Bundle[] => {
             against: variant(file.bar.against),
             drop: file.bar.drop,
             rise: file.bar.rise,
+            probe: file.bar.probe,
           }),
         }
         : {},

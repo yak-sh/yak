@@ -1161,6 +1161,14 @@
             },
             "fixtures": [
               {
+                "after": [
+                  {
+                    "tool": "church_person_add"
+                  }
+                ],
+                "reply": "One person matches: the one just added, with the beliefs and practices given."
+              },
+              {
                 "reply": "No people, events, beliefs or practices match."
               }
             ]
@@ -1323,6 +1331,14 @@
             },
             "fixtures": [
               {
+                "after": [
+                  {
+                    "tool": "church_person_add"
+                  }
+                ],
+                "reply": "One person matches: the one just added, with the beliefs and practices given."
+              },
+              {
                 "reply": "No people, events, beliefs or practices match."
               }
             ]
@@ -1477,6 +1493,14 @@
               "additionalProperties": false
             },
             "fixtures": [
+              {
+                "after": [
+                  {
+                    "tool": "church_person_add"
+                  }
+                ],
+                "reply": "One person matches: the one just added, with the beliefs and practices given."
+              },
               {
                 "reply": "No people, events, beliefs or practices match."
               }
