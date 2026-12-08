@@ -429,8 +429,9 @@ let from = async (
         'This extension has no side panel. Name the page to open with path.',
       )
     }
-    let page = new URL(panel, origin + '/').href
-    if (!own(page)) {
+    let page = URL.canParse(panel, origin + '/') &&
+      new URL(panel, origin + '/').href
+    if (!page || !own(page)) {
       throw new BrowserActionError(
         'Navigation refused. Give a path inside the extension.',
       )
