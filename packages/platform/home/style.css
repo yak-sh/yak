@@ -988,33 +988,13 @@
   padding: .18rem .45rem;
 }
 
-.Home_Scene-sell {
-  container-type: inline-size;
-}
-
-/* A payment becomes an order: the pipe between them fills as it is read. */
+/* A payment becomes an order: the pipe between them fills as it is read.
+   The checkout sits over its orders at every width: a feature's picture
+   column is never wide enough for both side by side with whole lines. */
 .Home_Checkout {
   --k: 10;
   display: grid;
   gap: .4rem;
-}
-
-@container (min-width: 24rem) {
-  .Home_Checkout {
-    grid-template-columns: minmax(0, 1fr) 2rem minmax(0, 1fr);
-    align-items: center;
-  }
-
-  .Home_Pipe {
-    width: auto;
-    height: .3rem;
-  }
-
-  .Home_Pipe::after {
-    inset: 0 auto 0 0;
-    width: calc(clamp(0, var(--v, 1) * 2.5, 1) * 100%);
-    height: auto;
-  }
 }
 
 .Home_PaymentAction {
@@ -1026,11 +1006,13 @@
   font-weight: 700;
 }
 
+/* An order is one line: the buyer, the amount, Paid. */
 .Home_Order {
   display: grid;
   grid-template-columns: 1fr auto auto;
   gap: .45rem;
   padding-block: .25rem;
+  white-space: nowrap;
 }
 
 .Home_Address {
