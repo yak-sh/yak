@@ -3582,7 +3582,12 @@ export let operating = (
         o.signup || topicOf(row)
           ? undefined
           : ctx.then((c) =>
-            writes(c.role) ? oracleMap(c, g, o.space, apps) : undefined
+            writes(c.role)
+              ? oracleMap(c, g, currentSpace, {
+                reach: apps,
+                shapes: !options.latencyTrial,
+              })
+              : undefined
           ).then((map) => reached('app_map', map)),
         whereaboutsItem(env, o.person, o.space).catch(
           failed('operator whereabouts'),
@@ -3711,7 +3716,9 @@ export let operating = (
       return [text]
     },
     projection:
-      `${PROJECTION}, current space oracle map, individual Reads and recall`,
+      `${PROJECTION}, current space oracle map, individual Reads and recall${
+        options.latencyTrial ? ', app kind names' : ''
+      }`,
     // A room can change whose authority it acts with between turns.
     instructionScope: async (session) => {
       let ctx = await (await workFor(session)).ctx

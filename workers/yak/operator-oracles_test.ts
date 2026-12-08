@@ -221,8 +221,19 @@ await meta(env).apply([{
   doc: { body: 'Use metric units throughout this space.' },
 }], KERNEL)
 await release('Use millilitres for liquids.')
-await oracleMap(ctx, store.g, space.eid)
+await oracleMap(ctx, store.g, space)
 let refreshed = await oracleContext(ctx, store.g, app.eid)
+test('the compact map names app kinds and commands while the oracle supplies the properties', async () => {
+  let map = await oracleMap(ctx, store.g, space, { shapes: false })
+  let topic = await oracleTopic(ctx, store.g, short(oracleOf(owner, app.eid)))
+  assertEquals(topic, oracleOf(owner, app.eid))
+  assertStringIncludes(
+    map,
+    'app home/recipes: Recipe box, kinds recipe; does recipes',
+  )
+  assertEquals(map.includes('recipe{serves}'), false)
+  assertStringIncludes(refreshed, 'recipe{serves?: number (People fed)}')
+})
 let hidden = crypto.randomUUID()
 await store.g.apply([
   {
@@ -320,7 +331,7 @@ await dir.apply({
   }],
 }, { 'x-yak-person': owner, 'x-yak-role': 'owner' })
 let secondContext = await operatorContext(env, { person: second }, space)
-let secondMap = await oracleMap(secondContext, store.g, space.eid)
+let secondMap = await oracleMap(secondContext, store.g, space)
 let secondOracle = await oracleContext(secondContext, store.g, app.eid)
 let projectionDoor = operatorApi(store, state(), {
   seat: () => Promise.resolve(null),

@@ -73,13 +73,10 @@ let sources = (
     .map((b) => projected(person, subject, b))
 
 type Subjects = { spaces: Space[]; apps: { space: Space; app: App }[] }
-let subjects = async (
-  ctx: Ctx,
-  reached?: ReturnType<typeof inReach>,
-): Promise<Subjects> => {
+let subjects = async (ctx: Ctx): Promise<Subjects> => {
   let [spaces, apps] = await Promise.all([
     ctx.dir.spaces(ctx.person),
-    reached ?? inReach(ctx),
+    inReach(ctx),
   ])
   return {
     spaces: [...new Map(
@@ -108,44 +105,45 @@ let topics = (person: string, { spaces, apps }: Subjects): Bundle[] => [
   ]),
 ]
 
-/** The current space's map shared by a conversation and its work forks: each app with
- * what it holds and the commands it declares for its regular tasks, so a file
- * or a fact that belongs in one is known to have a home there, and a task a
- * command (T-162679, D-162751). The lines come from the caller's roster
- * (standing.ts `listed`), so no app's notes, memories or connector guide are
- * read for it. */
+/** The current space's map shared by a conversation and its work forks.
+ * Its roster lists the apps, their kinds and the commands they declare
+ * (T-162679, D-162751). `shapes` adds the kind properties to the map. */
 export let oracleMap = async (
   ctx: Ctx,
   g: Graph,
-  space: string,
-  reached?: ReturnType<typeof inReach>,
+  space: Space,
+  { reach, shapes = true }: {
+    reach?: ReturnType<typeof inReach>
+    shapes?: boolean
+  } = {},
 ): Promise<string> => {
-  let all = await subjects(ctx, reached)
-  let here = {
-    spaces: all.spaces.filter((s) => s.eid == space),
-    apps: all.apps.filter((a) => a.space.eid == space),
-  }
+  let apps = (await (reach ?? inReach(ctx))).filter((a) =>
+    a.space.eid == space.eid
+  )
   let [, lines] = await Promise.all([
-    keep(g, topics(ctx.person, here)),
-    listed(ctx, all.apps, { space }),
+    keep(g, topics(ctx.person, { spaces: [space], apps })),
+    listed(ctx, apps, { space: space.eid }),
   ])
   return [
     '## Oracles',
     'This map describes the current space. Use commands to discover what apps in other spaces hold and do.',
-    ...here.spaces.flatMap((s) => [
-      `- ${short(oracleOf(ctx.person, s.eid))} space ${safe(s.slug)}: ${
-        safe(s.title)
-      }`,
-      ...lines.filter((l) => l.space.eid == s.eid).map((l) =>
-        `  - ${short(oracleOf(ctx.person, l.app.eid))} app ${
-          safe(s.slug + '/' + l.app.slug)
-        }: ${safe(l.app.title)}, ${safe(holds(l.kinds))}${
-          l.does.length ? `; does ${safe(l.does.join(', '))}` : ''
-        }${l.noted ? '; its notes say how' : ''}${
-          l.shapes.map((k) => `\n    - kind ${safe(k)}`).join('')
-        }`
-      ),
-    ]),
+    ...shapes
+      ? []
+      : ['Use graph_schema on the app and kind to read its properties.'],
+    `- ${short(oracleOf(ctx.person, space.eid))} space ${safe(space.slug)}: ${
+      safe(space.title)
+    }`,
+    ...lines.map(({ app, kinds, does, noted, shapes: detail }) =>
+      `  - ${short(oracleOf(ctx.person, app.eid))} app ${
+        safe(space.slug + '/' + app.slug)
+      }: ${safe(app.title)}, ${
+        shapes
+          ? safe(holds(kinds))
+          : `kinds ${safe((kinds.length ? kinds : ['doc']).join(', '))}`
+      }${does.length ? `; does ${safe(does.join(', '))}` : ''}${
+        noted ? '; its notes say how' : ''
+      }${shapes ? detail.map((k) => `\n    - kind ${safe(k)}`).join('') : ''}`
+    ),
   ].join('\n')
 }
 
