@@ -165,3 +165,21 @@ test('a kit tooltip appears after pointer hover and cancels when the pointer lea
   await time.advance(300)
   assertEquals(document.querySelector('[role=tooltip]'), null)
 })
+
+test('focus a press gave shows no tip; focus the keyboard moves does', async () => {
+  let { document, button, Event } = documentOf()
+  tips(document)
+  let tipped = async (...events: string[]) => {
+    for (let type of events) {
+      ;(type == 'focusin' ? button : document).dispatchEvent(
+        new Event(type, { bubbles: true }),
+      )
+    }
+    await settled()
+    let tip = document.querySelector('[role=tooltip]')
+    button.dispatchEvent(new Event('focusout', { bubbles: true }))
+    return !!tip
+  }
+  assertEquals(await tipped('pointerdown', 'focusin'), false)
+  assertEquals(await tipped('keydown', 'focusin'), true)
+})

@@ -142,7 +142,9 @@ export let Float: FunctionComponent<FloatProps> = (
     : h(Fragment, null, children)
 }
 
-let tipped = new WeakSet<Document>()
+// A page runs several independently bundled scripts, each of which may ask
+// for the tooltip: the document says it has one.
+let tipped = Symbol.for('@yaks/ui/tips')
 
 /** One delegated kit tooltip per document, shown on hover or keyboard focus,
  * above its anchor and outside clipping ancestors. */
@@ -150,8 +152,9 @@ export let tips = (
   doc: Document = globalThis.document,
   clock: Clock = system,
 ): void => {
-  if (!doc?.body || tipped.has(doc)) return
-  tipped.add(doc)
+  let marked = doc as Document & { [tipped]?: true }
+  if (!doc?.body || marked[tipped]) return
+  marked[tipped] = true
 
   let tip = doc.createElement('div')
   tip.className = 'Surface_Raised Overlay Tip'
@@ -216,7 +219,15 @@ export let tips = (
   // still opening, when no other popover may open, and its microtasks run
   // before that is done; so the tip of what took focus opens in the next
   // task, unless focus has left it by then (`hide` cancels it).
-  doc.addEventListener('focusin', (e) => show(target(e), 0))
+  // Focus a press gave shows no tip: a tap or click says what it pressed.
+  let pressed = false
+  doc.addEventListener('focusin', (e) => {
+    if (!pressed) show(target(e), 0)
+  })
   doc.addEventListener('focusout', hide)
-  doc.addEventListener('pointerdown', hide, true)
+  doc.addEventListener('pointerdown', () => {
+    pressed = true
+    hide()
+  }, true)
+  doc.addEventListener('keydown', () => pressed = false, true)
 }
