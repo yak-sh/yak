@@ -121,9 +121,73 @@ let words = (path: string, body: string): string[] => {
   }
   let markup = body.replace(comments, '$1').replace(hidden, '')
   return [
-    ...[...markup.matchAll(between)].map(([, text]) => text),
+    ...(/\.[jt]sx$/.test(path)
+      ? jsxText(markup)
+      : [...markup.matchAll(between)].map(([, text]) => text)),
     ...[...markup.matchAll(named)].map(([, a, b]) => a ?? b),
   ].map((text) => entity(text).replace(/\s+/g, ' ').trim())
+    .filter((text) => /\p{L}/u.test(text))
+}
+
+// Where, after this much code, a `<` opens a JSX element rather than
+// comparing: at the start, or after an operator, an opening bracket, a
+// comma or `return`.
+let opens = (code: string) => /(^|[(\[{,;=:?&|!>]|\breturn)\s*$/.test(code)
+
+/// jsxText('let n = a < b ? 1 : 2\nreturn <p>Hi {n > 1 && <b>all</b>} there</p>') -> ['Hi ', 'all', ' there']
+/** The text between a TSX or JSX module's tags: what its elements show,
+ * never its code, however much of that code compares with `<` and `>`. */
+export let jsxText = (src: string): string[] => {
+  let out: string[] = []
+  let i = 0
+  // Skips a quoted string or template from its opening quote.
+  let quoted = () => {
+    let q = src[i++]
+    while (i < src.length && src[i] != q) i += src[i] == '\\' ? 2 : 1
+    i++
+  }
+  // Code until `stop` at depth 0 (or the end), entering each JSX element.
+  let code = (stop: string) => {
+    let from = i, depth = 0
+    while (i < src.length) {
+      let c = src[i]
+      if (c == '"' || c == "'" || c == '`') quoted()
+      else if (
+        c == '<' && /[A-Za-z>]/.test(src[i + 1] ?? '') &&
+        opens(src.slice(from, i))
+      ) element()
+      else if ('([{'.includes(c)) depth++, i++
+      else if (')]}'.includes(c)) {
+        if (!depth && c == stop) return
+        depth--, i++
+      } else i++
+    }
+  }
+  // One element from its `<`: tag and attributes, then children to its close.
+  let element = () => {
+    i++
+    while (i < src.length && src[i] != '>') {
+      if (src[i] == '{') i++, code('}'), i++
+      else if (src[i] == '"' || src[i] == "'") quoted()
+      else if (src[i] == '/' && src[i + 1] == '>') return void (i += 2)
+      else i++
+    }
+    i++
+    let text = ''
+    while (i < src.length) {
+      let c = src[i]
+      if (c == '{') out.push(text), text = '', i++, code('}'), i++
+      else if (c == '<' && src[i + 1] == '/') {
+        out.push(text)
+        while (i < src.length && src[i] != '>') i++
+        return void i++
+      } else if (c == '<') out.push(text), text = '', element()
+      else text += c, i++
+    }
+    out.push(text)
+  }
+  code('')
+  return out.filter((t) => /\p{L}/u.test(t))
 }
 
 /// appWords({ 'index.html': '<h1>Recipes</h1><script>x</script><input placeholder="Search">', 'copy.json': '{"a": "Add one"}' }) -> 'Add one\nRecipes\nSearch'

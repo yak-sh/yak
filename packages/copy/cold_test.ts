@@ -71,6 +71,13 @@ suite('a cold reader', ({ it }) => {
         'app.ts': 'let a = b < c && d > e',
         'data.json': '{"a":"b"}',
       }, ''],
+      ['JSX text, never the code around or inside it', {
+        'main.tsx': [
+          "let [a, setA] = useState<string>('')",
+          'let pairs = xs.sort((a, b) => b[1] - a[1]); let i = 0, j = 0; while (i < n && j > 0) i++',
+          'return <main><h1>Ledger</h1>{rows.length ? rows.map((r) => <p key={r.id}>{r.name} owes</p>) : <p>No entries yet</p>}</main>',
+        ].join('\n'),
+      }, 'Ledger\nowes\nNo entries yet'],
       [
         'each line once',
         { 'a.html': '<b>Save</b>', 'b.tsx': '<b>Save</b>' },
