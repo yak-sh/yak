@@ -1683,6 +1683,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     throw new Error(`${o.provider.name}'s duplex model joins no call`)
   }
   let set = setup(t, o, format)
+  // The talker's models after the one set up, newest first: a session
+  // refused before it started, as by an account that may not use the newest
+  // yet, is opened again on the next.
+  let older = t.models.slice(t.models.indexOf(set.model) + 1)
   if (set.backend && !t.backends.includes(set.backend.model)) {
     throw new Error(
       `${o.provider.name}'s ${set.model} hands no work to ${set.backend.model}`,
@@ -1751,90 +1755,104 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     else if (opens.began) opens.quiet += audio.length / perSecond(format)!
     if (opens.quiet >= PAUSED) opens = undefined
   }
-  let s = stream(
-    o,
-    o.provider.live + t.path(set.model),
-    t.opening(set),
-    (data) => {
-      for (let x of t.read(data, set.model, set.backend?.model)) {
-        if (x.ready && held) { for (let m of held.splice(0)) s.send(m) }
-        if (x.ready) held = undefined
-        if (x.hearing) {
-          said()
-          hearing += x.hearing
-          o.told.hearing?.(hearing)
-          heardPause()
-          if (spoke && !interrupted && meant(hearing) >= OVER) {
-            interrupted = true
-            o.told.over?.()
-          }
-        }
-        if (x.saying) {
-          if (quiet >= QUIET) heard()
-          saying += x.saying
-          spokenPause()
-        }
-        if (x.audio) {
-          spoken(x.audio)
-          if (sounds(x.audio, format)) {
-            if (saying) spokenPause()
-            stop()
-          }
-          o.told.audio(x.audio)
-        }
-        // One refused event leaves the stream open: a stream that failed
-        // closes, and is lost.
-        if (x.error) o.told.refused?.(x.error)
-        if (x.spent) backed += x.spent
-        let call = x.call
-        if (call) {
-          stop()
-          heard()
-          Promise.resolve(o.told.call(
-            call.name,
-            call.args,
-            !o.listening || !!o.addressed?.(latest),
-          ))
-            .catch((error) => ({
-              text: `That did not work: ${error?.message ?? error}`,
-              from: 'the system',
-            }))
-            .then((output) =>
-              t.result(call.id, wording(output, `the ${call.name} tool`))
-                .forEach(send)
-            )
-        }
-        let id = x.delegated
-        if (id) {
-          stop()
-          heard(), said()
-          let request = asked.trim()
-          asked = ''
-          if (!request) continue
-          Promise.resolve(
-            o.told.delegate?.(
-              request,
-              !o.listening || !!o.addressed?.(latest),
-            ),
-          )
-            .catch((error) => ({
-              text: `That did not work: ${error?.message ?? error}`,
-              from: 'the system',
-            }))
-            .then((output) => {
-              if (output) {
-                t.answer(id, wording(output, 'the delegate')).forEach(send)
-              }
-            })
+  let opened = (): ReturnType<typeof stream> => {
+    let me: ReturnType<typeof stream> = stream(
+      o,
+      o.provider.live + t.path(set.model),
+      t.opening(set),
+      (data) => s == me && reading(data),
+      (reason) => {
+        if (s != me) return
+        heard()
+        said()
+        o.told.lost?.(reason)
+      },
+    )
+    return me
+  }
+  let reading = (data: unknown) => {
+    for (let x of t.read(data, set.model, set.backend?.model)) {
+      if (x.ready && held) { for (let m of held.splice(0)) s.send(m) }
+      if (x.ready) held = undefined
+      if (x.hearing) {
+        said()
+        hearing += x.hearing
+        o.told.hearing?.(hearing)
+        heardPause()
+        if (spoke && !interrupted && meant(hearing) >= OVER) {
+          interrupted = true
+          o.told.over?.()
         }
       }
-    },
-    (reason) => {
-      heard()
-      said()
-      o.told.lost?.(reason)
-    },
-  )
+      if (x.saying) {
+        if (quiet >= QUIET) heard()
+        saying += x.saying
+        spokenPause()
+      }
+      if (x.audio) {
+        spoken(x.audio)
+        if (sounds(x.audio, format)) {
+          if (saying) spokenPause()
+          stop()
+        }
+        o.told.audio(x.audio)
+      }
+      // One refused event leaves the stream open: a stream that failed
+      // closes, and is lost. Refused before it started, it opens again on
+      // the next model (`older`).
+      if (x.error) o.told.refused?.(x.error)
+      let next = x.error && held && older.shift()
+      if (next) {
+        s.close()
+        set = { ...set, model: next }
+        s = opened()
+        return
+      }
+      if (x.spent) backed += x.spent
+      let call = x.call
+      if (call) {
+        stop()
+        heard()
+        Promise.resolve(o.told.call(
+          call.name,
+          call.args,
+          !o.listening || !!o.addressed?.(latest),
+        ))
+          .catch((error) => ({
+            text: `That did not work: ${error?.message ?? error}`,
+            from: 'the system',
+          }))
+          .then((output) =>
+            t.result(call.id, wording(output, `the ${call.name} tool`))
+              .forEach(send)
+          )
+      }
+      let id = x.delegated
+      if (id) {
+        stop()
+        heard(), said()
+        let request = asked.trim()
+        asked = ''
+        if (!request) continue
+        Promise.resolve(
+          o.told.delegate?.(
+            request,
+            !o.listening || !!o.addressed?.(latest),
+          ),
+        )
+          .catch((error) => ({
+            text: `That did not work: ${error?.message ?? error}`,
+            from: 'the system',
+          }))
+          .then((output) => {
+            if (output) {
+              t.answer(id, wording(output, 'the delegate')).forEach(send)
+            }
+          })
+      }
+    }
+  }
+  let s = opened()
   let spent = () => {
     let seconds = bytes / perSecond(format)!
     return { seconds, dollars: seconds / 60 * t.perMinute + backed }

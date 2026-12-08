@@ -1267,6 +1267,46 @@ test('GPT-Live is started, takes its own turns, keeps each side’s words as lin
   equal(done, 2)
 })
 
+test('GPT-Live refused before its session started opens again on the next model, and a refusal after it does not', () => {
+  let s = socket()
+  let told: string[] = []
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1.1',
+    format: MULAW,
+    instructions: 'Be brief.',
+    open: s.open,
+    told: {
+      audio: () => {},
+      refused: (why) => void told.push(`refused: ${why}`),
+      lost: (why) => void told.push(`lost: ${why}`),
+      call: () => Promise.resolve(''),
+    },
+  })
+  let error = (message: string) =>
+    s.fire('message', JSON.stringify({ type: 'error', error: { message } }))
+  let models = () =>
+    s.json().filter((m) => m.type == 'session.start').map((m) =>
+      m.session.model
+    )
+  s.fire('open')
+  stream.send(new Uint8Array(160).fill(0x10))
+  error('No access to model `gpt-live-1.1`')
+  s.fire('open')
+  equal(models(), ['gpt-live-1.1', 'gpt-live-1'])
+  s.fire('message', JSON.stringify({ type: 'session.started' }))
+  equal(s.json().at(-1).type, 'session.input_audio.append')
+  error('Too long.')
+  equal(models(), ['gpt-live-1.1', 'gpt-live-1'])
+  s.fire('close', undefined, 1006)
+  equal(told, [
+    'refused: No access to model `gpt-live-1.1`',
+    'refused: Too long.',
+    'lost: the stream closed',
+  ])
+})
+
 test('GPT-Live keeps its final reply while the caller stays quiet', async () => {
   let time = clock()
   let s = socket()
