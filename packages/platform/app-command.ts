@@ -118,38 +118,56 @@ export let commandReply = async (
   if (!mayCall(tool.floor, who.person, who.role)) {
     throw new CallError('access', `${name} requires the app ${tool.floor}`)
   }
-  return await invoke<Reply>(tool, args, {
-    worker: async (path, args) => {
-      if (!door.worker) throw new Error('app worker is unavailable')
-      return { ...await door.worker(path, args), heard: true }
-    },
-    query: async (line) => {
-      let read = await door.query(line)
-      let rows = Array.isArray(read) ? read.map(said) : read
-      let n = Array.isArray(rows) ? rows.length : 1
-      return {
-        text: `${name}: ${
-          Array.isArray(rows) ? `${n} ${n == 1 ? 'row' : 'rows'}` : 'answered'
-        } in ${at}\n\n${display(rows)}`,
-        value: { rows },
-        heard: true,
-      }
-    },
-    apply: async (bundles) => {
-      let { entities, aliases } = await door.apply({ entities: bundles })
-      // Each entity written, by the alias it was minted under where it had
-      // one: the words carry what the data does.
-      let named = new Set(Object.values(aliases))
-      let said = [
-        ...Object.entries(aliases).map(([alias, eid]) => `${alias}=${eid}`),
-        ...entities.filter((eid) => !named.has(eid)),
-      ]
-      return {
-        text: `${name}: wrote ${entities.length} ${
-          entities.length == 1 ? 'entity' : 'entities'
-        } in ${at}${said.length ? `: ${said.join(', ')}` : ''}`,
-        value: { entities, aliases },
-      }
-    },
-  })
+  return await named(name, at, () =>
+    invoke<Reply>(tool, args, {
+      worker: async (path, args) => {
+        if (!door.worker) throw new Error('app worker is unavailable')
+        return { ...await door.worker(path, args), heard: true }
+      },
+      query: async (line) => {
+        let read = await door.query(line)
+        let rows = Array.isArray(read) ? read.map(said) : read
+        let n = Array.isArray(rows) ? rows.length : 1
+        return {
+          text: `${name}: ${
+            Array.isArray(rows) ? `${n} ${n == 1 ? 'row' : 'rows'}` : 'answered'
+          } in ${at}\n\n${display(rows)}`,
+          value: { rows },
+          heard: true,
+        }
+      },
+      apply: async (bundles) => {
+        let { entities, aliases } = await door.apply({ entities: bundles })
+        // Each entity written, by the alias it was minted under where it had
+        // one: the words carry what the data does.
+        let named = new Set(Object.values(aliases))
+        let said = [
+          ...Object.entries(aliases).map(([alias, eid]) => `${alias}=${eid}`),
+          ...entities.filter((eid) => !named.has(eid)),
+        ]
+        return {
+          text: `${name}: wrote ${entities.length} ${
+            entities.length == 1 ? 'entity' : 'entities'
+          } in ${at}${said.length ? `: ${said.join(', ')}` : ''}`,
+          value: { entities, aliases },
+        }
+      },
+    }))
+}
+
+// A refusal of what a command was sent says which command and where: a
+// caller running several reads "title is required" as about none of them.
+let named = async <T>(
+  name: string,
+  at: string,
+  run: () => T | Promise<T>,
+) => {
+  try {
+    return await run()
+  } catch (e) {
+    if (!(e instanceof CallError) || e.code != 'arguments') throw e
+    let said = new CallError(e.code, `${name} in ${at}: ${e.summary}`, e.detail)
+    said.ask = e.ask
+    throw said
+  }
 }

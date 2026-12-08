@@ -408,10 +408,10 @@ let yours = async (
 
 // The space's Operator store, which a caller names as an app called
 // `operator` after its page (/manage/<space>/operator): the doors it has.
-let ownStore = (space: Space) =>
+let ownStore = (space: string) =>
   `The Operator's own store is no app: the Operator reads and writes it ` +
   `with self: true, and the platform's admin with yak admin query|apply ` +
-  `${space.slug} --operator. `
+  `${space} --operator. `
 
 // The most of a space's apps a refusal names, closest first; app_list names
 // them all.
@@ -534,7 +534,11 @@ export let noApp = async (
         : build
         ? ' This space has no active apps.'
         : ' This space has no active apps. app_new makes one.') +
-      (slug == 'operator' ? ` ${ownStore(space).trimEnd()}` : '') +
+      // A space named where an app goes may mean that space's own store,
+      // which is no app either.
+      (slug == 'operator' || spaceRead
+        ? ` ${ownStore(spaceRead ? String(slug) : space.slug).trimEnd()}`
+        : '') +
       ` ${appList(space.slug)} lists active app slugs and trash eids.` +
       (retained
         ? ' Use an active app slug or the eid listed for a deleted app.'

@@ -514,12 +514,37 @@ let typed = (arg: string, schema: Arg, v: unknown) => {
 // declared is dropped: it can fill no hole, and refusing it would only teach
 // the model to guess again. One the caller may leave out and did is dropped
 // too, and what is missing from here is what makes a hole absent below.
-let args = (tool: ToolDef, sent: Record<string, unknown>) =>
-  Object.fromEntries(
+let args = (tool: ToolDef, sent: Record<string, unknown>) => {
+  lacking(tool, sent)
+  return Object.fromEntries(
     Object.entries(tool.input)
       .filter(([arg]) => sent[arg] != null || needed(tool).includes(arg))
       .map(([arg, schema]) => [arg, typed(arg, schema, sent[arg])]),
   )
+}
+
+/** Every argument a command takes, as a refusal says them: `title: string,
+ * body?: string`, a `?` on each one a call may leave out. */
+export let takes = (tool: ToolDef) =>
+  Object.entries(tool.input).map(([arg, schema]) =>
+    `${arg}${needed(tool).includes(arg) ? '' : '?'}${
+      schema.type ? `: ${[schema.type].flat().join(' | ')}` : ''
+    }`
+  ).join(', ')
+
+// The arguments a call left out that its command needs, refused together and
+// beside everything the command takes, so one retry sends them all.
+let lacking = (tool: ToolDef, sent: Record<string, unknown>) => {
+  let missing = needed(tool).filter((arg) =>
+    arg in tool.input && sent[arg] == null
+  )
+  if (!missing.length) return
+  throw new CallError(
+    'arguments',
+    `${missing.join(', ')} ${missing.length == 1 ? 'is' : 'are'} required`,
+    `It takes ${takes(tool)}.`,
+  )
+}
 
 // A variable the caller left empty, travelling as a value. It takes the key
 // that held it with it: a column nobody named is a column nobody writes, never

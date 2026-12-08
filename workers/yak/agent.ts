@@ -86,7 +86,7 @@ import { elapsed, wrote } from './lib/hops.ts'
 import { titling } from './session.ts'
 import { type Ctx, type Out, type Tool as Sugar, TOOLS } from './tools.ts'
 import { ceiling, serve, unseenBlock } from './unseen.ts'
-import { appVocab, packagesOf, platformVocab } from './vocab.ts'
+import { appVocab, directoryWord, packagesOf, platformVocab } from './vocab.ts'
 import { CallError } from '@yaks/tools/errors'
 import { lined } from '@yaks/platform/page-wire'
 import { scope, unasked } from './query-line.ts'
@@ -672,6 +672,11 @@ let held = (
       let hint = await queryRefusal(e, one, location)
       let word = e instanceof Error && e.name == 'Unknown' &&
         /^unknown prop: \.(\w+)(?= |$)/.exec(e.message)?.[1]
+      let elsewhere = !hint && word && location != META_STORE &&
+        directoryWord(word)
+      if (elsewhere) {
+        throw new CallError('Unknown', `unknown prop: .${word}`, elsewhere)
+      }
       if (!hint && word) {
         let drafts = where.filter(({ app, who }) =>
           !app.version && !who.guest && writes(who.role)

@@ -67,6 +67,11 @@ let words = (extra: Record<string, unknown> = {}) =>
   loadVocab([callDoc, toolDoc, kernelDoc, provenanceDoc, idDoc, {
     $defs: {
       person: { component: true, properties: {} },
+      // A row that refers to a person, named where a person is meant.
+      pet: {
+        component: true,
+        properties: { owner: { type: 'string', ref: 'person' } },
+      },
       // What a runner's owner is: a process, and its ending (@yaks/process).
       process: { component: true, properties: { pid: { type: 'integer' } } },
       exit: { component: true, properties: { code: { type: 'integer' } } },
@@ -1201,8 +1206,12 @@ test('a reference arrives as the eid it names, of the kind it declares', async (
 test('a write naming nothing of its kind is refused, and mints nothing', async () => {
   let { g, r } = named([mark()])
   await r.ensure()
-  await g.apply([{ entity: { eid: 'c1' }, content: { body: 'not a person' } }])
-  for (let who of ['ghost', 'c1']) {
+  await g.apply([
+    { entity: { eid: 'p1' }, person: {} },
+    { entity: { eid: 'c1' }, content: { body: 'not a person' } },
+    { entity: { eid: 'c2' }, pet: { owner: 'p1' } },
+  ])
+  for (let who of ['ghost', 'c1', 'c2']) {
     let answer = await r.call(called('person_mark', { who }))
     assertEquals(
       (answer.find((b) => b.refusal)!.refusal as Comp).code,
@@ -1212,7 +1221,10 @@ test('a write naming nothing of its kind is refused, and mints nothing', async (
       body(answer.find((b) => b.refusal)),
       `who takes a person's id or name: ${who} names no person: ${
         who == 'c1'
-          ? 'it names an entity that is not a person;'
+          ? 'it names an entity of content, not a person;'
+          : who == 'c2'
+          ? 'it names an entity of pet, not a person; its pet.owner is p1, ' +
+            'the person to pass;'
           : 'a person is named by'
       }`,
     )

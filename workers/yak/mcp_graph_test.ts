@@ -515,7 +515,15 @@ test('result_query carries the kept result refusal through the connector', async
     await assertRejects(
       () => caller.tool('result_query', { ...args, id: crypto.randomUUID() }),
       Error,
-      'run the original query again',
+      'nor in any other space of yours',
+    )
+    // Read from the caller's own space, the refusal names where it is kept.
+    await assertRejects(
+      () => caller.tool('result_query', { id, query: '.count' }),
+      Error,
+      `it is kept in the space ${space}. Call result_query with ${
+        JSON.stringify({ space, id, query: '.count' })
+      }.`,
     )
     await assertRejects(
       () => other.tool('result_query', args),

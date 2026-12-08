@@ -505,10 +505,17 @@ let built = async (
   if (parsed.refused.length) {
     throw refuse('arguments', parsed.refused.join('\n'))
   }
-  if (outside(parsed.config).length) {
+  let bound = outside(parsed.config)
+  if (bound.length) {
     throw refuse(
       'arguments',
-      'Draft previews support the app graph store; remove external resource bindings from the draft to preview it',
+      `A draft preview runs on the app's graph store alone, and this ` +
+        `draft's wrangler config binds ${bound.join(', ')}, which only a ` +
+        'release runs with. Release the draft with app_deploy, then call ' +
+        `app_preview with ${
+          JSON.stringify({ space: space.slug, app: app.slug, released: true })
+        }; or take ${bound.join(', ')} out of the draft's wrangler config ` +
+        'to preview it as a draft.',
     )
   }
   let keys = Object.keys(start)

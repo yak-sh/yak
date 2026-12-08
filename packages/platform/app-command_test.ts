@@ -1,7 +1,7 @@
 // A worker command's HTTP answer as both human text and its existing data.
 import { test } from '@yaks/testing'
-import { assertEquals, assertStringIncludes } from '@std/assert'
-import { workerReply } from './app-command.ts'
+import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import { commandReply, workerReply } from './app-command.ts'
 
 test('JSON command answers show fields and keep their raw answer', async () => {
   let payload = { player: 'Elder Wren', level: 'tombsands', x: 27 }
@@ -34,4 +34,29 @@ test('JSON MIME suffix and charset render as fields', async () => {
   let out = await workerReply(res, 'inspect', 'yourname/vale')
   assertStringIncludes(out.text, '**state**: `"ready"`')
   assertEquals(out.value.answer, '{"state":"ready"}')
+})
+
+test('a command refused its arguments names itself and its app', async () => {
+  let tool = {
+    description: 'Add a guest',
+    input: { title: { type: 'string' }, note: { type: 'string' } },
+    required: ['title'],
+    apply: { doc: { title: '$title' } },
+  }
+  let none = () => Promise.reject(new Error('nothing reached'))
+  let refused = await assertRejects(() =>
+    commandReply(
+      'yourname/guests',
+      { person: 'ada', role: 'owner' },
+      'add_guest',
+      tool,
+      { note: 'hi' },
+      { apply: none, query: none },
+    )
+  )
+  assertEquals(
+    (refused as Error).message,
+    'add_guest in yourname/guests: title is required\n' +
+      'It takes title: string, note?: string.',
+  )
 })

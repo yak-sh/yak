@@ -530,21 +530,52 @@ export let runCommand = async (
     !lookup && !guest && !actor.operatorScope?.administrative &&
     mayCall(tool.floor, who.person, who.role)
   ) actor.ahead?.(space, who)
+  let answer = await commandAt(
+    ctx.env,
+    space,
+    app,
+    who,
+    name,
+    tool,
+    args,
+    acting(ctx.env, space, app, who),
+  ).catch((e) => {
+    throw e instanceof CallError && e.code == 'arguments'
+      ? retried(e, name, at(space, app), tool, args)
+      : e
+  })
   return {
-    ...await commandAt(
-      ctx.env,
-      space,
-      app,
-      who,
-      name,
-      tool,
-      args,
-      acting(ctx.env, space, app, who),
-    ),
+    ...answer,
     // The space on an answer is for the news rider, which reads and marks
     // unseen errors. A declared lookup must leave that news untouched.
     ...!lookup ? { space } : {},
   }
+}
+
+// An argument refusal ended with the call that works: what was sent, each
+// required argument it lacks held by a placeholder, inside `args`.
+let retried = (
+  e: CallError,
+  name: string,
+  app: string,
+  tool: ToolDef,
+  sent: Record<string, unknown>,
+) => {
+  let lacked = (tool.required ?? []).filter((arg) => sent[arg] == null)
+  if (!lacked.length) return e
+  let args = {
+    ...sent,
+    ...Object.fromEntries(lacked.map((arg) => [arg, `<${arg}>`])),
+  }
+  let said = new CallError(
+    e.code,
+    e.summary,
+    `${e.detail ? `${e.detail} ` : ''}Call command with ${
+      JSON.stringify({ name, app, args })
+    }.`,
+  )
+  said.ask = e.ask
+  return said
 }
 
 /** One command, as `commands` says it. */

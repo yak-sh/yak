@@ -1,5 +1,5 @@
 import type { Graph } from '@yaks/graph'
-import { keepResult, readResult } from './results.ts'
+import { holdsResult, keepResult, readResult } from './results.ts'
 
 /** Result storage is bookkeeping after the kernel has authorized its reader. */
 export let resultRequest = async (
@@ -11,6 +11,9 @@ export let resultRequest = async (
   let source = { entity: { eid: String(args.source ?? crypto.randomUUID()) } }
   if (path == 'keep') {
     return Response.json(await keepResult(g, args.value, source, reader))
+  }
+  if (path == 'has') {
+    return Response.json(await holdsResult(g, String(args.id), reader))
   }
   if (path == 'read') {
     return Response.json(await readResult(g, String(args.id), reader))

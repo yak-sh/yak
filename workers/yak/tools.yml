@@ -620,8 +620,10 @@ app_preview:
     releases it, what was released. A new app's first draft is released
     with app_deploy and its address handed over, not this link. Browser use
     costs $0.09 per hour from the space's monthly
-    budget; the result reports the estimated cost. External database, bucket
-    and Durable Object bindings are not available in a draft preview.
+    budget; the result reports the estimated cost. A draft whose wrangler
+    config binds d1_databases, r2_buckets, vectorize, durable_objects or
+    migrations is refused: those run only in a release, so release it with
+    app_deploy and preview with released: true.
     A draft worker's external service calls still reach those services.
 app_deploy:
   title: Release a version

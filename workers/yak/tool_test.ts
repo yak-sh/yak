@@ -214,6 +214,10 @@ test('a read naming a space as its app says it is a space and how to read it', a
   let ctx = { dir: { reachable: () => reach }, person: 'p' } as unknown as Ctx
   let said = async (slug: string) =>
     (await noApp(ctx, space, slug, apps)).detail ?? ''
+  let own = (slug: string) =>
+    " The Operator's own store is no app: the Operator reads and writes it " +
+    "with self: true, and the platform's admin with yak admin query|apply " +
+    `${slug} --operator.`
   let isSpace = (slug: string) =>
     ` ${slug} is a space, not an app: app and in= each name one app, as <space>/<app>. Leave them out to read every app you can reach, or name one app app_list(space: '${slug}') lists.`
   assertEquals(
@@ -223,10 +227,10 @@ test('a read naming a space as its app says it is a space and how to read it', a
     [
       `no app checks in checks.${
         isSpace('checks')
-      } Active apps (closest first): packcheck.`,
+      } Active apps (closest first): packcheck.${own('checks')}`,
       `no app work in checks.${
         isSpace('work')
-      } Active apps (closest first): packcheck.`,
+      } Active apps (closest first): packcheck.${own('work')}`,
       'no app packchek in checks. Active apps (closest first): packcheck. Retry with {"app":"checks/packcheck"} if that is the app you meant.',
     ],
   )

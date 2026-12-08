@@ -269,7 +269,11 @@ test('the call fills the template, typed by the input', () => {
   assertEquals(filled(hello.hi, {}), { apply: { doc: {} } })
   assertEquals(
     assertThrows(() => filled(tools.log_run, { who: 'Ada' }), Error).message,
-    'miles is required',
+    'miles is required\nIt takes who: string, miles: number.',
+  )
+  assertEquals(
+    assertThrows(() => filled(tools.log_run, {}), Error).message,
+    'who, miles are required\nIt takes who: string, miles: number.',
   )
   assertEquals(
     assertThrows(

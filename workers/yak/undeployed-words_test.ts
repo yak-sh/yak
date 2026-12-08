@@ -35,6 +35,13 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       Error,
       ".thanks_card is missing from the draft's vocab.json. Read the draft with app_files",
     )
+    let platform = await assertRejects(() => read('.budget'), Error)
+    if (
+      !platform.message.includes(
+        ".budget is a word of yaks.app's own directory",
+      ) ||
+      platform.message.includes('vocab.json declares are installed')
+    ) throw platform
     let write = (comp: string) =>
       agent.tool('graph_apply', {
         app: 'guestbook',

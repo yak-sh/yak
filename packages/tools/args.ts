@@ -102,6 +102,37 @@ let ids = (v: unknown): string[] =>
 let missing = (key: string, kind: string, refusal: string): CallError =>
   new CallError('arguments', takes(key, kind, refusal))
 
+// A component someone wrote: not the id every row has, nor one the store
+// stamps (created).
+let written = (vocab: Graph['vocab'], comp: string) => {
+  let props = comp != 'entity' && vocab.comp(comp) ? vocab.props(comp) : null
+  return !!props &&
+    (!props.length || props.some((p) => !vocab.prop(comp, p)?.stamped))
+}
+
+// What an entity named in place of a `kind` is: its title and the components
+// written to it, and the `kind` it refers to where it holds one (a task's filed.project), which
+// is most often the one the caller meant.
+let otherwise = async (graph: Graph, eid: string, kind: string) => {
+  let [row] = await graph.get([eid])
+  let comps = Object.keys(row ?? {}).filter((c) => written(graph.vocab, c))
+  let title = (row?.doc as { title?: unknown } | undefined)?.title
+  let pointed = comps.flatMap((c) =>
+    graph.vocab.props(c).flatMap((p) => {
+      let to = (row[c] as Record<string, unknown>)[p]
+      return graph.vocab.prop(c, p)?.ref == kind && typeof to == 'string'
+        ? [`its ${c}.${p} is ${to}, the ${kind} to pass`]
+        : []
+    })
+  )
+  return [
+    `it names ${
+      typeof title == 'string' && title ? `“${title}”, ` : ''
+    }an entity of ${comps.join(', ') || 'no components'}, not a ${kind}`,
+    ...pointed,
+  ].join('; ')
+}
+
 /**
  * Tool references are resolved here once: ids and registered aliases first,
  * then an exact document title of the declared kind. A name must identify one
@@ -170,7 +201,7 @@ export let resolved = async (
             ? `${said[i]} names nothing`
             : `${said[i]} names no ${kind}: ${
               row && row[TOMBSTONE] == null
-                ? `it names an entity that is not a ${kind}`
+                ? await otherwise(graph, eids[i], kind)
                 : `nothing here has that id`
             }; ${namedBy(graph.vocab, kind)}`,
         )

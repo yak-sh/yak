@@ -41,22 +41,45 @@ export let keepResult = async (
 
 /**
  * The refusal of a kept result the scope read does not hold, naming `where`
- * it looked and how to read it in the scope its summary names: a result is
- * kept in the space (or app, or catalogue) of the call that kept it, and
- * code_mode's `results.read` reads only code_mode's own.
+ * it looked: a result is kept in the space (or app, or catalogue) of the call
+ * that kept it, and code_mode's `results.read` reads only code_mode's own.
+ * `found` is where else the caller's spaces were searched for it: the call
+ * that reads it there, or null where none keeps it.
  *
  * ```ts
  * missingResult('the space acme').message
- * // 'That kept result is not in the space acme. Call result_query with id, query: ".", and the space and app from its summary (or scope: "catalogue"). If the scope already matches, run the original query again.'
+ * // 'That kept result is not in the space acme. A result is kept where the call that made it ran: call result_query with the space and app its summary names (or scope: "catalogue" for a public directory tool\'s), or run that call again.'
+ * missingResult('the space acme', null).message
+ * // 'That kept result is not in the space acme, nor in any other space of yours. Run the call that made it again for a new result.'
+ * missingResult('the space acme', { space: 'work', id: 'r1', query: '.' }).message
+ * // 'That kept result is not in the space acme: it is kept in the space work. Call result_query with {"space":"work","id":"r1","query":"."}.'
  * ```
  */
-export let missingResult = (where = 'this scope') =>
+export let missingResult = (
+  where = 'this scope',
+  found?: Record<string, unknown> | null,
+) =>
   refuse(
     'missing',
-    `That kept result is not in ${where}. Call result_query with id, query: ".", ` +
-      'and the space and app from its summary (or scope: "catalogue"). ' +
-      'If the scope already matches, run the original query again.',
+    found
+      ? `That kept result is not in ${where}: it is kept in the space ` +
+        `${found.space}. Call result_query with ${JSON.stringify(found)}.`
+      : found === null
+      ? `That kept result is not in ${where}, nor in any other space of ` +
+        'yours. Run the call that made it again for a new result.'
+      : `That kept result is not in ${where}. A result is kept where the ` +
+        'call that made it ran: call result_query with the space and app its ' +
+        'summary names (or scope: "catalogue" for a public directory ' +
+        "tool's), or run that call again.",
   )
+
+/** Whether `reader` keeps the result `id` in this graph: what a refusal asks
+ * of each of the caller's spaces to say where a result is. */
+export let holdsResult = async (g: Graph, id: string, reader: string) => {
+  let [row] = await g.get([id], ['context_output'])
+  return (row?.context_output as { reader?: string } | undefined)?.reader ==
+    reader
+}
 
 // A call's id, as a code_mode receipt (`calls[].id`) names it, read as if it
 // were a kept result's.

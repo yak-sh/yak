@@ -217,6 +217,23 @@ export let reserved = once((): string[] =>
     ...new Set(componentsOf([...coreDocs(), ...platformDocs(), ...gitDocs()])),
   ].sort()
 )
+// The words only yaks.app's directory says: a space, its plan, its spending,
+// its connections. No app's store holds one, and none may declare it.
+let directoryOnly = once(() => {
+  let core = new Set(componentsOf(coreDocs()))
+  return new Set(componentsOf(platformDocs()).filter((c) => !core.has(c)))
+})
+/** Where a word only the directory says lives, when an app's store is asked
+ * for it: what this store answers instead of declaring it, which the reserved
+ * name forbids. Undefined for any other word. */
+export let directoryWord = (word: string): string | undefined =>
+  directoryOnly().has(word)
+    ? `.${word} is a word of yaks.app's own directory, where the platform ` +
+      'keeps spaces, people, plans, spending and connections. No app’s store ' +
+      'holds it, and no vocab.json may declare it. graph_query here reads ' +
+      "this app's own rows: graph_schema() lists their words, and " +
+      "connection_list reads a space's connections."
+    : undefined
 // The most of an app's own components a refusal lists.
 let OWN = 12
 /** Where a word of the caller's own comes from, ending a refusal of one the
@@ -254,6 +271,8 @@ export let taught = (
   released = true,
 ): string => {
   let word = /^unknown prop: \.(\w+)/.exec(message)?.[1]
+  let elsewhere = word && directoryWord(word)
+  if (elsewhere) return `${message.replace(/ — .*$/s, '')} — ${elsewhere}`
   let teaches = /^unknown (prop: \.\w|component)/.test(message) &&
     !(word && (ELSEWHERE[word] || grammarWord(word))) &&
     !message.includes(url(env, '/docs.md'))

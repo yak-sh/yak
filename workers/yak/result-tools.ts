@@ -21,17 +21,25 @@ import {
 /** A running Operator already stands inside the space's durable graph. */
 export type ResultHost = { graph: Graph; person: string; space: string }
 
-// A refusal of a result the scope does not hold, naming the scope it read.
-let within = async <T>(where: string, read: () => Promise<T>): Promise<T> => {
+// A refusal of a result the scope does not hold, naming the scope it read,
+// and where else it is kept when `look` finds out.
+let within = async <T>(
+  where: string,
+  read: () => Promise<T>,
+  look?: () => Promise<Record<string, unknown> | null>,
+): Promise<T> => {
   try {
     return await read()
   } catch (error) {
     if (error instanceof CallError && error.code == 'missing') {
-      throw missingResult(where)
+      throw missingResult(where, await look?.())
     }
     throw error
   }
 }
+
+// The most of a caller's other spaces a missing result is looked for in.
+let LOOKED = 12
 
 export let resultStore = (ctx: Ctx, args: Args = {}, local?: ResultHost) => {
   args = { ...args }
@@ -86,9 +94,32 @@ export let resultStore = (ctx: Ctx, args: Args = {}, local?: ResultHost) => {
       throw error
     }
     let { space } = admitted
+    // A result kept by a call in another of the caller's spaces is read there:
+    // the refusal names which, and the call that reads it.
+    let look = async () => {
+      let person = ctx.person!
+      let mine = (await ctx.dir.spaces(person))
+        .filter((s) => s.eid != space.eid).slice(0, LOOKED)
+      let held = await Promise.all(
+        mine.map((s) =>
+          resultDoor(ctx.env, s, person, 'has', { id: body.id }).catch(() =>
+            false
+          )
+        ),
+      )
+      let at = mine.find((_, i) => held[i] === true)
+      return at
+        ? {
+          space: at.slug,
+          id: body.id,
+          ...body.query == null ? {} : { query: body.query },
+        }
+        : null
+    }
     let value = await within(
       `the space ${space.slug}`,
       () => resultDoor(ctx.env, space, ctx.person!, path, body),
+      body.id == null ? undefined : look,
     )
     return value && typeof value == 'object' && 'id' in value
       ? { ...value, space: space.slug }
