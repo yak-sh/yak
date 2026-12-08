@@ -25,6 +25,11 @@ export type Action =
   | { kind: 'extension'; path?: string }
   | { kind: 'dialog'; accept: boolean }
   | { kind: 'wait'; target: number }
+  /** The file a link targets, or with none the page itself as a PDF. */
+  | { kind: 'download'; target?: number }
+
+/** A file a page offered, its bytes in base64. */
+export type Download = { name: string; type: string; base64: string }
 
 export type Observation = {
   text: string
@@ -32,6 +37,7 @@ export type Observation = {
   tabs: { id: number; active: boolean }[]
   dialog: boolean
   image?: string
+  file?: Download
 }
 
 export type BrowserNext = 'connection' | 'verify' | 'status' | 'restart'
@@ -47,6 +53,8 @@ export type Driver = {
   readonly waitingForSignIn?: boolean
   act(action: Action): Promise<Observation>
   signIn(find: () => Promise<Credential | undefined>): Promise<SignIn>
+  /** Type an emailed or texted code into the waiting verification step. */
+  verify(code: string): Promise<SignIn>
   restore(state: SignInState): Promise<boolean>
   clean(): Promise<SignInState | undefined>
   input(input: Input): Promise<void>
@@ -65,6 +73,7 @@ export type Run = {
   get mode(): Mode
   act(action: Action): Promise<Observation>
   signIn(): Promise<Mode>
+  verify(code: string): Promise<Mode>
   restore(state: SignInState): Promise<boolean>
   join(id: string, viewer: Viewer): Promise<boolean>
   leave(id: string): Promise<void>
@@ -287,6 +296,32 @@ export let browserRun = (
             return mode
           },
           true,
+          signInFailed,
+        )
+      }),
+    verify: (code) =>
+      run(async () => {
+        if (mode != 'challenge') {
+          throw new BrowserActionError(
+            'No verification step is waiting. Check status before sending a code.',
+            'status',
+          )
+        }
+        return await guarded(
+          'verifying the sign-in',
+          async () => {
+            await change('signing-in')
+            let result = await driver.verify(code)
+            if (typeof result == 'object') {
+              await change('challenge')
+              throw new BrowserActionError(result.failed, result.next)
+            }
+            if (result == 'signed-in' && await clean()) await change('agent')
+            else if (result == 'challenge') await change('challenge')
+            else await close()
+            return mode
+          },
+          false,
           signInFailed,
         )
       }),

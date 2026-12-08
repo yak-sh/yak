@@ -289,3 +289,54 @@ export let signIn = async (
     2 * wait,
   )
 }
+
+let ONE_TIME = 'input[autocomplete~="one-time-code"]'
+
+/** Type an emailed or texted code into the site's verification step and send
+ * it: its enrolled field and button, else a one-time-code input and Enter.
+ * The step stays waiting when the site does not sign in. */
+export let verify = async (
+  page: Page,
+  site: Site,
+  code: string,
+  submitting: (allowed: boolean) => void,
+  wait: number,
+): Promise<SignIn> => {
+  let field = await before(page.waitForSelector(
+    site.challenge?.field ?? ONE_TIME,
+    { visible: true, timeout: wait },
+  ))
+  if (!field) {
+    return {
+      failed:
+        'The website shows no field for a verification code. Ask the person to take over and finish verifying.',
+      next: 'verify',
+    }
+  }
+  await field.evaluate((el) => {
+    if (el instanceof HTMLInputElement) el.value = ''
+  })
+  await field.focus()
+  await page.keyboard.sendCharacter(code)
+  let { account, signedIn } = outcomeAt(site)
+  submitting(true)
+  try {
+    let waiting = before(page.waitForFunction(
+      (account, marker) =>
+        location.href == account && !!document.querySelector(marker),
+      { timeout: 2 * wait },
+      account,
+      signedIn,
+    ))
+    let button = site.challenge?.button &&
+      await page.$(site.challenge.button)
+    let [done] = await Promise.all([
+      waiting,
+      button ? button.click() : page.keyboard.press('Enter'),
+    ])
+    await done?.dispose()
+    return done ? 'signed-in' : 'challenge'
+  } finally {
+    submitting(false)
+  }
+}

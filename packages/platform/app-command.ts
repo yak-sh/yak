@@ -33,6 +33,84 @@ export type Acts = {
   ) => Promise<{ entities: string[]; aliases: Record<string, string> }>
   query: (line: string) => Promise<unknown>
   worker?: (path: string, args: Record<string, unknown>) => Promise<Reply>
+  /** A file the caller hands the app, kept among the app's uploads as the
+   * caller, where its host has files to hand: a space's Operator attachment. */
+  file?: (given: Given) => Promise<Handed>
+}
+
+/** A file argument as a caller names it: an Operator attachment's id, and the
+ * name to keep it under where it says one. */
+export type Given = { attachment: string; name?: string }
+
+/** A file as the app is handed it: its upload's address, as `POST
+ * ./api/blob` answers it, and what it is. */
+export type Handed = {
+  url: string
+  sha: string
+  name: string
+  type: string
+  size: number
+}
+
+let givenOf = (v: unknown, k: string): Given => {
+  let o = typeof v == 'string'
+    ? { attachment: v }
+    : v && typeof v == 'object' && !Array.isArray(v)
+    ? v as Record<string, unknown>
+    : {}
+  let id = typeof o.attachment == 'string'
+    ? o.attachment.replace(/^attachment\s+/, '').trim()
+    : ''
+  if (!/^[0-9a-f]{64}$/.test(id)) {
+    throw new CallError(
+      'arguments',
+      `${k} is a file: an attachment id, as a conversation or browser_act's ` +
+        'download names it, or {attachment, name}',
+    )
+  }
+  let name = typeof o.name == 'string' ? o.name.trim() : ''
+  return { attachment: id, ...name ? { name } : {} }
+}
+
+/** The arguments with each file argument (`"format": "file"`) handed to the
+ * app: an attachment the caller names becomes the app's upload, said as its
+ * address where the argument is a string and whole otherwise.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let sha = 'a'.repeat(64)
+ * let tool = { description: 'File a receipt', worker: '/receipts',
+ *   input: { pdf: { type: 'object', format: 'file' },
+ *            at: { type: 'string', format: 'file' } } }
+ * let file = ({ attachment, name }: { attachment: string; name?: string }) =>
+ *   Promise.resolve({ url: `./api/blob/${attachment}`, sha: attachment,
+ *     name: name ?? 'file', type: 'application/pdf', size: 3 })
+ * equal(
+ *   await handedFiles(tool, { pdf: { attachment: sha, name: 'r.pdf' },
+ *     at: `attachment ${sha}` }, { file }),
+ *   { pdf: { url: `./api/blob/${sha}`, sha, name: 'r.pdf',
+ *            type: 'application/pdf', size: 3 },
+ *     at: `./api/blob/${sha}` },
+ * )
+ * ``` */
+export let handedFiles = async (
+  tool: Pick<ToolDef, 'input'>,
+  args: Record<string, unknown>,
+  door: Pick<Acts, 'file'>,
+): Promise<Record<string, unknown>> => {
+  let files = Object.entries(tool.input).filter(([k, arg]) =>
+    arg.format == 'file' && args[k] != null
+  )
+  if (!files.length) return args
+  if (!door.file) {
+    throw new CallError('arguments', 'Files cannot be handed to an app here.')
+  }
+  let out = { ...args }
+  for (let [k, arg] of files) {
+    let handed = await door.file(givenOf(args[k], k))
+    out[k] = arg.type == 'string' ? handed.url : handed
+  }
+  return out
 }
 
 /** Keep the worker's bytes for clients and show JSON as readable fields. */
@@ -118,8 +196,9 @@ export let commandReply = async (
   if (!mayCall(tool.floor, who.person, who.role)) {
     throw new CallError('access', `${name} requires the app ${tool.floor}`)
   }
+  let sent = await named(name, at, () => handedFiles(tool, args, door))
   return await named(name, at, () =>
-    invoke<Reply>(tool, args, {
+    invoke<Reply>(tool, sent, {
       worker: async (path, args) => {
         if (!door.worker) throw new Error('app worker is unavailable')
         return { ...await door.worker(path, args), heard: true }

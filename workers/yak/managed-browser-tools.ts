@@ -4,14 +4,15 @@ import {
   type Principal,
 } from '@yaks/platform/managed-browser-wire'
 import { PILOT_ID } from '@yaks/platform/managed-browser-pilot'
-import type { BrowserNext } from '@yaks/browser'
+import type { BrowserNext, Download } from '@yaks/browser'
+import { unbase64 } from './bytes.ts'
 import { apex, url } from '@yaks/platform/host'
 import {
   browserSite,
   browserSiteTitle,
 } from '@yaks/platform/managed-browser-sites'
 import { chatPath, manageAt } from '@yaks/platform/routes'
-import { known } from '@yaks/connections'
+import { known, knownAll, knownIn } from '@yaks/connections'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import { comp, ctxOf } from './connections.ts'
@@ -43,9 +44,16 @@ let signInAdvice = async (ctx: Ctx, space: Space, requested?: unknown) => {
   let rows = await ctx.dir.read(
     line`.connection.owner=${space.eid}&.fields=connection.integration`,
   )
+  let named = (row: (typeof rows)[number]) =>
+    String(comp(row, 'connection').integration ?? '')
+  let integrations = await knownAll(
+    ctxOf(ctx.env).graph.read,
+    [...new Set(rows.map(named))].filter(Boolean),
+  )
   let sites = rows.flatMap((row) => {
-    let name = String(comp(row, 'connection').integration ?? '')
-    return name != PILOT_ID && browserSite(name, apex(ctx.env))
+    let name = named(row)
+    return name != PILOT_ID &&
+        browserSite(name, apex(ctx.env), knownIn(integrations, name))
       ? [{ name, eid: row.entity.eid }]
       : []
   })
@@ -201,6 +209,21 @@ let valid = async <T>(
   )
 }
 
+/** A file a page offered, kept among the space's Operator attachments: what
+ * the conversation, library_add and an app command taking a file read it by. */
+let keptDownload = async (ctx: Ctx, space: Space, file: unknown) => {
+  let { name, type, base64 } = file as Download
+  let { keepFile } = await import('./operator-channels.ts')
+  let { attachmentId } = await import('./operator-files.ts')
+  let kept = await keepFile(ctx.env, space, name, type, unbase64(base64))
+  return {
+    attachment: attachmentId(kept),
+    name: kept.name,
+    type: kept.mime,
+    size: kept.size,
+  }
+}
+
 export let managedBrowserTools: Row[] = [
   {
     name: 'browser_connections',
@@ -341,7 +364,7 @@ export let managedBrowserTools: Row[] = [
       }
       let run = args.run
       let advice = recovery(ctx, space, connection, run)
-      let { image, ...value } = await valid(
+      let { image, file, ...value } = await valid(
         callBrowser(
           ctx.env,
           connection,
@@ -350,7 +373,11 @@ export let managedBrowserTools: Row[] = [
         ),
         advice,
       )
-      let text = value.mode == 'challenge'
+      let kept = file ? await keptDownload(ctx, space, file) : undefined
+      if (kept) value.file = kept
+      let text = kept
+        ? `Downloaded ${kept.name} (${kept.type}, ${kept.size} bytes) as attachment ${kept.attachment}. library_add, sandbox_write and an app command taking a file read it by that id.`
+        : value.mode == 'challenge'
         ? `Waiting for sign-in or verification. ${advice.verify}`
         : value.mode == 'person'
         ? `Under human control. ${advice.status}`

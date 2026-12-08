@@ -8,7 +8,7 @@ import {
 } from './managed-browser.ts'
 import { pilotSite } from './managed-browser-pilot.ts'
 import { extensionSite } from './managed-browser-sites.ts'
-import type { Lease, Usage } from './managed-browser-wire.ts'
+import { command, type Lease, type Usage } from './managed-browser-wire.ts'
 
 let fixture = (
   savedFor?: number,
@@ -56,6 +56,7 @@ let fixture = (
       Promise.resolve({ text: 'Ready', targets: [], tabs: [], dialog: false }),
     signIn: () => Promise.resolve(challenge ? 'challenge' : 'signed-in'),
     restore: () => Promise.resolve(false),
+    verify: () => Promise.resolve('signed-in' as const),
     clean: () => Promise.resolve({ cookies: [] }),
     input: () => Promise.resolve(),
     watch: () => Promise.resolve(() => Promise.resolve()),
@@ -356,6 +357,39 @@ test('browser actions explain when verification requires a handoff', async () =>
   equal(await run.act(lease, lease.id, { kind: 'status' }), {
     mode: 'challenge',
   })
+})
+
+test('a code sent for the waiting verification step hands the run back to the agent', async () => {
+  let { start, run, lease } = fixture(undefined, Infinity, true)
+  await start()
+  equal(await run.act(lease, lease.id, { kind: 'code', text: '123456' }), {
+    mode: 'agent',
+  })
+  equal(
+    (await run.act(lease, lease.id, { kind: 'observe' })).text,
+    'Ready',
+  )
+})
+
+test('a download names a link or nothing, and a code is a short code', () => {
+  equal(
+    [
+      { kind: 'download' },
+      { kind: 'download', target: 3 },
+      { kind: 'download', target: 0 },
+      { kind: 'code', text: '123-456' },
+      { kind: 'code', text: '12' },
+      { kind: 'code', text: '<script>' },
+    ].map(command),
+    [
+      { kind: 'download' },
+      { kind: 'download', target: 3 },
+      undefined,
+      { kind: 'code', text: '123-456' },
+      undefined,
+      undefined,
+    ],
+  )
 })
 
 test('twenty received viewer messages cost one relay request', () => {

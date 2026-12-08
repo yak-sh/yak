@@ -1,3 +1,4 @@
+import type { Given, Handed } from '@yaks/platform/app-command'
 import { appRoleStanding } from './directory.ts'
 import { releasesPrefix } from '@yaks/platform/file-root'
 import { browsersOf } from './attribution.ts'
@@ -1391,6 +1392,54 @@ export let acting = (env: Env, space: Space, app: App, who: Who) => {
     query: (line: string) => {
       if (!appReads(app.access, who)) no('not_a_reader')
       return queried(env, space, app, who, lined(line))
+    },
+    // An Operator attachment handed to the app: its bytes kept among the
+    // app's uploads as the caller, the same write `POST ./api/blob` makes,
+    // so the app's upload floor and what it accepts hold.
+    file: async ({ attachment, name }: Given): Promise<Handed> => {
+      let [{ openedAttachment }, uploads, { mimeOf }] = await Promise.all([
+        import('./attachments.ts'),
+        import('./uploads.ts'),
+        import('@yaks/blob'),
+      ])
+      // The space's attachments are its members': a guest of one app, a
+      // visitor or a customer reaches none.
+      if (!who.person || who.guest || who.visit || who.service) {
+        throw refuse(
+          'access',
+          `Only a member of ${space.slug} hands its attachments to an app.`,
+        )
+      }
+      let denied = await uploads.belowFloor(env, space, app, who)
+      if (denied) throw refuse('access', denied.message)
+      let bytes = await openedAttachment(env, space, attachment)
+      if (!bytes) {
+        throw refuse(
+          'missing',
+          `${space.slug} keeps no attachment ${attachment}. Use an id the ` +
+            "conversation or browser_act's download gave.",
+        )
+      }
+      let called = name ?? `attachment-${attachment.slice(0, 12)}`
+      let file = await uploads.uploaded(
+        env,
+        space,
+        app,
+        metaOf(store, { ...vouched(who), ...await named(env, who) }),
+        bytes,
+        {
+          mime: mimeOf(called),
+          name: called,
+          accepts: await uploads.acceptsOf(env, space, app),
+        },
+      )
+      return {
+        url: `./api/blob/${file.path}`,
+        sha: file.sha,
+        name: file.name,
+        type: file.mime,
+        size: file.bytes,
+      }
     },
   }
 }

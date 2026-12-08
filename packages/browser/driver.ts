@@ -12,17 +12,21 @@ import {
   Action,
   BrowserActionError,
   BrowserPaused,
+  type Download,
   Driver,
   Frame,
   Input,
   Observation,
 } from './mod.ts'
 import { OPEN, openSession, type Sessions } from './session.ts'
-import { signIn } from './sign-in.ts'
+import { signIn, verify } from './sign-in.ts'
 import { bounded } from './time.ts'
 import {
   Cookie,
   destination,
+  hostCookie,
+  keeps,
+  listed,
   readable,
   requestAllowed,
   SignInState,
@@ -131,16 +135,15 @@ let present = async (
 
 let kept = async (page: Page, site: Site): Promise<Cookie[]> =>
   (await page.cookies(site.origin)).flatMap((cookie) =>
-    site.signedIn.cookies.includes(cookie.name) && cookie.secure &&
-      cookie.httpOnly &&
-      cookie.domain === new URL(site.origin).hostname && !cookie.partitionKey
+    keeps(site, cookie) && cookie.secure &&
+      hostCookie(site, cookie.domain) && !cookie.partitionKey
       ? [{
         name: cookie.name,
         value: cookie.value,
         path: cookie.path,
         expires: cookie.expires,
         secure: true,
-        httpOnly: true,
+        httpOnly: cookie.httpOnly,
         sameSite: cookie.sameSite,
       }]
       : []
@@ -149,8 +152,7 @@ let kept = async (page: Page, site: Site): Promise<Cookie[]> =>
 let cookieIn = (page: Page, site: Site, cookies: Cookie[]) =>
   page.setCookie(
     ...cookies.filter((c) =>
-      site.signedIn.cookies.includes(c.name) && c.secure === true &&
-      c.httpOnly === true &&
+      keeps(site, c) && c.secure === true &&
       (c.expires < 0 || c.expires > Date.now() / 1000)
     ).map(({ expires, ...c }) => ({
       ...c,
@@ -270,6 +272,101 @@ let results = (page: Page) =>
   }), TARGETS)
 
 let nextDocument = (tab: Tab) => tab.navigation
+
+// The largest file a page hands over: an Operator attachment's size.
+let FILE = 16 * 1024 * 1024
+
+let base64 = (bytes: Uint8Array) => {
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(text)
+}
+
+// What a file is called: the name its response gives, else its address's last
+// segment, else the page's title.
+let fileName = (disposition: string | null, at: string, type: string) => {
+  let said = disposition ?? ''
+  let name = said.match(/filename\*=(?:UTF-8'')?([^;]+)/i)?.[1] ??
+    said.match(/filename="?([^";]+)"?/i)?.[1] ??
+    new URL(at).pathname.split('/').filter(Boolean).at(-1) ?? 'download'
+  try {
+    name = decodeURIComponent(name)
+  } catch { /* kept as sent */ }
+  name = [...name].filter((c) => c >= ' ' && c != '/' && c != '\\').join('')
+    .trim().slice(0, 120) || 'download'
+  return type == 'application/pdf' && !/\.pdf$/i.test(name)
+    ? name + '.pdf'
+    : name
+}
+
+let tooLarge = () =>
+  new BrowserActionError(
+    'Download refused. The file is larger than 16 MiB.',
+  )
+
+/** The file a link targets, fetched by the page as the signed-in site, or
+ * with no link the page itself printed as a PDF. */
+let download = async (
+  page: Page,
+  site: Site,
+  target?: number,
+): Promise<Download> => {
+  if (target == null) {
+    let bytes = await page.pdf({ printBackground: true, timeout: 4 * WAIT })
+    if (bytes.length > FILE) throw tooLarge()
+    let title = (await page.title()).trim() || 'page'
+    return {
+      name: fileName(null, `https://x/${title}`, 'application/pdf'),
+      type: 'application/pdf',
+      base64: base64(bytes),
+    }
+  }
+  let link = await (await selected(page, target)).evaluate((el) =>
+    el instanceof HTMLAnchorElement && el.href ? el.href : null
+  )
+  if (!link || !requestAllowed(site, link, 'GET', false, false)) {
+    throw new BrowserActionError(
+      'Download refused. Choose a link to a file on this site, or download with no target to save the page as a PDF.',
+    )
+  }
+  type Got =
+    | { status: number }
+    | { size: number }
+    | { type: string; disposition: string | null; base64: string }
+  let got: Got = await page.evaluate(
+    async (url, most): Promise<Got> => {
+      let res = await fetch(url, { credentials: 'include' })
+      if (!res.ok) return { status: res.status }
+      let blob = await res.blob()
+      if (blob.size > most) return { size: blob.size }
+      let bytes = new Uint8Array(await blob.arrayBuffer())
+      let text = ''
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+      }
+      return {
+        type: blob.type.split(';')[0] || 'application/octet-stream',
+        disposition: res.headers.get('content-disposition'),
+        base64: btoa(text),
+      }
+    },
+    link,
+    FILE,
+  )
+  if ('size' in got) throw tooLarge()
+  if (!('base64' in got)) {
+    throw new BrowserActionError(
+      `Download failed. The website answered HTTP ${got.status}.`,
+    )
+  }
+  return {
+    name: fileName(got.disposition, link, got.type),
+    type: got.type,
+    base64: got.base64,
+  }
+}
 
 let from = async (
   browser: Browser,
@@ -452,12 +549,12 @@ let from = async (
     switch (action.kind) {
       case 'observe':
         return
+      case 'download':
+        return await download(page, site, action.target)
       case 'navigate':
-        if (
-          !site.pages.includes(action.path) && action.path != site.signedIn.path
-        ) {
+        if (!listed(site, action.path) && action.path != site.signedIn.path) {
           throw new BrowserActionError(
-            'Navigation refused. This path is outside the pilot’s supported pages. Stay on the pilot site or close the run.',
+            'Navigation refused. This path is outside the site’s enrolled pages. Stay on its pages or close the run.',
           )
         }
         await pageAt(page, site, action.path)
@@ -569,8 +666,9 @@ let from = async (
     act: async (action) => {
       if (!tabs.size) await add(site.pages[0])
       await nextDocument(tab())
-      await act(action)
-      return await observe()
+      let file = await act(action)
+      let seen = await observe()
+      return file && typeof file == 'object' ? { ...seen, file } : seen
     },
     signIn: async (find) => {
       let { login } = site
@@ -598,6 +696,19 @@ let from = async (
       verifying = result == 'challenge'
       return result
     },
+    verify: async (code) => {
+      let { login } = site
+      if (!verifying || !login) return 'challenge'
+      let result = await verify(
+        tab().page,
+        { ...site, login },
+        code,
+        (allowed) => submitting = allowed,
+        WAIT,
+      )
+      verifying = result != 'signed-in'
+      return result
+    },
     restore: async (state) => {
       let page = await fresh(state, site.signedIn.path, true)
       if (
@@ -614,10 +725,11 @@ let from = async (
       await nextDocument(active)
       if (!await signedIn(active.page, site)) return
       let state = await stateOf(active.page, site)
+      let named = site.signedIn.cookies.filter((name) => name != '*')
       if (
-        !site.signedIn.cookies.every((name) =>
-          state.cookies.some((c) => c.name == name)
-        ) || site.signedIn.storage?.some((name) => !state.storage?.[name])
+        !named.every((name) => state.cookies.some((c) => c.name == name)) ||
+        site.signedIn.cookies.includes('*') && !state.cookies.length ||
+        site.signedIn.storage?.some((name) => !state.storage?.[name])
       ) return
       let page = await fresh(state, site.signedIn.path, true)
       if (
@@ -748,6 +860,7 @@ export let managedDriver = async (
     },
     act: (action) => recorded(session.page.act(action)),
     signIn: (find) => session.page.signIn(find),
+    verify: (code) => session.page.verify(code),
     restore: async (cookies) => {
       let restored = await session.page.restore(cookies)
       if (restored) await capture()

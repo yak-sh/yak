@@ -1089,7 +1089,11 @@ integration_set:
     it in the integration directory at https://yaks.app/integrations, apart
     from any app, where anyone may find it and add it to a space of theirs
     with their own key; listed: false takes it out. Nobody reviews a listing.
-    Documentation: https://yaks.app/docs/code.
+    browser enrolls the service's website sign-in for the space's hosted
+    browser, for an integration whose fields are username and password: its
+    pages, login form, code step and signed-in page, as data; browser_start
+    then signs in with the saved connection. Documentation:
+    https://yaks.app/docs/code.
 integration_list:
   title: Search the integration directory
   step:
@@ -2333,7 +2337,7 @@ operator_retry:
 browser_connections:
   title: Browser connections
   description: |
-    List the space’s saved sign-ins for supported websites. Pass the connection reference and the same space to browser_start.
+    List the space’s saved sign-ins for supported websites. Pass the connection reference and the same space to browser_start. Any website joins them as data: ask for a connection with username and password fields (store_connection_need, its hosts the site's), then enroll its sign-in with integration_set browser.
   step:
     doing: Find browser sign-in
     done: Listed browser sign-in
@@ -2351,7 +2355,7 @@ browser_start:
 browser_act:
   title: Use a managed browser
   description: |
-    Use the browser with a narrow action. The action object takes kind observe, navigate (path), click, hover or wait (target), type (target and text), key (key), wheel (dx and dy), tab (optional tab), closeTab, dialog (accept), signIn, status or close. Use status to check whether the browser is ready. When the browser asks for a two-step code, ask the person to take over in the Operator and hand the browser back. Observe again when the mode is agent.
+    Use the browser with a narrow action. The action object takes kind observe, navigate (path), click, hover or wait (target), type (target and text), key (key), wheel (dx and dy), tab (optional tab), closeTab, dialog (accept), download (optional target), code (text), signIn, status or close. Use status to check whether the browser is ready. download with a link's target keeps the file it links to (a PDF receipt), and with no target the page itself as a PDF, among the space's Operator attachments, and answers its attachment id, which library_add, sandbox_write and an app command taking a file read. When the browser asks for an emailed or texted code, send it with code once the person or their mail gives it to you, or ask the person to take over in the Operator and hand the browser back. Observe again when the mode is agent.
   step:
     doing: Use the managed browser
     done: Used the managed browser

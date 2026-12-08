@@ -1,6 +1,6 @@
 import type { Page } from '@cloudflare/puppeteer'
 import { equal, test } from '@yaks/testing'
-import { signIn } from './sign-in.ts'
+import { signIn, verify } from './sign-in.ts'
 import type { Login, SignInSite } from './site.ts'
 
 let site = {
@@ -207,4 +207,63 @@ test('a required field outside the saved credentials leaves the run open for tak
   equal(await run(), 'challenge')
   equal(steps.includes('click'), false)
   equal(reports, [])
+})
+
+// A page at the verification step: its code field, and whether sending the
+// code signs in.
+let verifying = (accepted: boolean, field = true) => {
+  let steps: string[] = []
+  let input = {
+    evaluate: () => Promise.resolve(steps.push('clear')),
+    focus: () => Promise.resolve(steps.push('focus')),
+  }
+  let page = {
+    waitForSelector: (selector: string) => {
+      steps.push('find ' + selector)
+      return Promise.resolve(field ? input : null)
+    },
+    keyboard: {
+      sendCharacter: (text: string) =>
+        Promise.resolve(steps.push('type ' + text)),
+      press: (key: string) => Promise.resolve(steps.push('press ' + key)),
+    },
+    $: (selector: string) =>
+      Promise.resolve(steps.push('button ' + selector) && null),
+    waitForFunction: () => {
+      if (accepted) return Promise.resolve({ dispose: () => Promise.resolve() })
+      let expired = new Error('Still verifying')
+      expired.name = 'TimeoutError'
+      return Promise.reject(expired)
+    },
+  } as unknown as Page
+  return { page, steps }
+}
+
+test('a code is typed into the verification field and sent, signing in when the site accepts it', async () => {
+  let { page, steps } = verifying(true)
+  let sending: boolean[] = []
+  let enrolled = {
+    ...site,
+    challenge: { path: '/verify', submit: '/verify', field: '#code' },
+  }
+  equal(
+    await verify(page, enrolled, '123456', (on) => sending.push(on), 10),
+    'signed-in',
+  )
+  equal(steps, ['find #code', 'clear', 'focus', 'type 123456', 'press Enter'])
+  equal(sending, [true, false])
+})
+
+test('a code the site does not accept leaves the step waiting, and no field asks for takeover', async () => {
+  equal(
+    await verify(verifying(false).page, site, '1', () => {}, 10),
+    'challenge',
+  )
+  let { page, steps } = verifying(true, false)
+  equal(await verify(page, site, '1', () => {}, 10), {
+    failed:
+      'The website shows no field for a verification code. Ask the person to take over and finish verifying.',
+    next: 'verify',
+  })
+  equal(steps, ['find input[autocomplete~="one-time-code"]'])
 })

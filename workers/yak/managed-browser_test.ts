@@ -21,6 +21,7 @@ import {
   viewerRef,
 } from './managed-browser.ts'
 import { ctxOf } from './connections.ts'
+import { attached } from './attachments.ts'
 import { kv, platform, signedInAs } from './testing.ts'
 
 let oauth = kv()
@@ -316,6 +317,120 @@ test('the Operator and member agents can start a browser with the space’s stor
     equal(await loginCredential(ctx, login.row), fields)
   }
   equal(started.map(({ lease }) => lease.person), [member, owner])
+})
+
+test('an owner enrolls any website’s sign-in as data, and the browser signs in there', async () => {
+  let ctx = ctxOf(env)
+  let [row] = await ctx.graph.apply(
+    await need(ctx.graph.read, {
+      owner: peterson,
+      integration: 'shop-orders',
+      hosts: ['www.shop.example'],
+      fields: [
+        { name: 'username', label: 'Username', shown: true },
+        { name: 'password', label: 'Password' },
+      ],
+    }),
+  )
+  let eid = row.entity.eid
+  await connect(ctx, eid, {
+    fields: { username: 'shopper@example.test', password: 'fixture password' },
+  })
+  let operator = {
+    env,
+    dir,
+    person: owner,
+    call: mint(),
+    who: {
+      person: owner,
+      via: 'session' as const,
+      actor: peterson,
+      agent: 'operator',
+    },
+  }
+  let browser = {
+    origin: 'https://www.shop.example',
+    pages: ['/orders', '/orders/*'],
+    login: {
+      path: '/signin',
+      form: 'form#signin',
+      submit: '/signin',
+      username: '#email',
+      password: '#password',
+      button: 'button[type=submit]',
+    },
+    challenge: { path: '/verify', submit: '/verify', field: '#code' },
+    signedIn: { path: '/orders', marker: 'main.orders', cookies: ['*'] },
+  }
+  let set = (browser: unknown) =>
+    call(operator, 'integration_set', {
+      space: 'peterson',
+      integration: 'shop-orders',
+      browser,
+    })
+  let elsewhere = await assertRejects(
+    () => set({ ...browser, origin: 'https://evil.example' }),
+    Error,
+  )
+  assertStringIncludes(elsewhere.message, 'evil.example is not among')
+  let malformed = await assertRejects(
+    () => set({ ...browser, pages: 'orders' }),
+    Error,
+  )
+  assertStringIncludes(malformed.message, 'pages is a list')
+  assertStringIncludes((await set(browser)).text, 'signs in at')
+  let args = { space: 'peterson' }
+  let listed = await call(operator, 'browser_connections', args)
+  equal(
+    (listed.value!.connections as { connection: string; site: string }[]).find((
+      c,
+    ) => c.site == 'shop-orders'),
+    { connection: eid, site: 'shop-orders' },
+  )
+  started.length = 0
+  await call(operator, 'browser_start', { ...args, connection: eid })
+  equal(started.map(({ site }) => site), [browser])
+  let pdf = new TextEncoder().encode('%PDF-1.7 receipt')
+  let downloading = {
+    ...operator,
+    env: {
+      ...env,
+      MANAGED_BROWSER: {
+        getByName: () => ({
+          act: () =>
+            Promise.resolve({
+              value: {
+                mode: 'agent',
+                text: 'Order 7',
+                file: {
+                  name: 'receipt-7.pdf',
+                  type: 'application/pdf',
+                  base64: btoa(String.fromCharCode(...pdf)),
+                },
+              },
+              refusal: null,
+            }),
+        }),
+      } as unknown as Env['MANAGED_BROWSER'],
+    },
+  }
+  let got = await call(downloading, 'browser_act', {
+    ...args,
+    connection: eid,
+    run: mint(),
+    action: { kind: 'download', target: 4 },
+  })
+  let file = got.value!.file as { attachment: string; name: string }
+  assertStringIncludes(got.text, `attachment ${file.attachment}`)
+  equal(file.name, 'receipt-7.pdf')
+  equal(
+    await attached(env, (await dir.at(peterson))!, file.attachment),
+    pdf,
+  )
+  await set({})
+  await assertRejects(() =>
+    call(operator, 'browser_start', { ...args, connection: eid })
+  )
 })
 
 test('a different member cannot open the owner’s browser viewer', async () => {

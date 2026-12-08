@@ -1,4 +1,4 @@
-import type { Site } from '@yaks/browser/site'
+import { type Site, siteHosts, siteOf } from '@yaks/browser/site'
 import { PILOT_ID, pilotSite } from './managed-browser-pilot.ts'
 
 let ARKIVDIGITAL: Site = {
@@ -48,6 +48,26 @@ export let extensionSite = (apex: string): Site => ({
 export let browserSiteTitle = (name: string, title?: string): string =>
   title || SITES.get(name)?.title || name
 
-/** The hosted browser only fills credentials at a site with an enrolled form. */
-export let browserSite = (name: string, apex: string): Site | undefined =>
-  name == PILOT_ID ? pilotSite(apex) : SITES.get(name)?.site
+/** A site a person enrolled on their integration (@yaks/connections
+ * `browser`), where every host it reaches may receive the integration's
+ * credential; none where any is outside them. */
+export let enrolledSite = (
+  integration?: { browser?: unknown; hosts: readonly string[] },
+): Site | undefined => {
+  if (!integration?.browser) return
+  let site = siteOf(integration.browser)
+  return siteHosts(site).every((host) => integration.hosts.includes(host))
+    ? site
+    : undefined
+}
+
+/** The hosted browser only fills credentials at a site with an enrolled form:
+ * one the platform built, or one its integration enrolls as data. */
+export let browserSite = (
+  name: string,
+  apex: string,
+  integration?: { browser?: unknown; hosts: readonly string[] },
+): Site | undefined =>
+  name == PILOT_ID
+    ? pilotSite(apex)
+    : SITES.get(name)?.site ?? enrolledSite(integration)

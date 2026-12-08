@@ -162,6 +162,10 @@ export type Integration = {
   /** its own hosted MCP server's address, which a person connects by signing
    * in to their account there (./mcp.ts), as well as or instead of a key */
   mcp?: string
+  /** how the space's hosted browser signs in to the service's website with
+   * this integration's username and password, as @yaks/browser's `Site`
+   * says it; its owner enrolls it (`set`) */
+  browser?: Record<string, unknown>
   /** a call that answers 2xx once its credential works, `METHOD url` on one
    * of its hosts: Cloudflare's `GET …/user/tokens/verify` */
   check?: string
@@ -489,7 +493,13 @@ export let publishing = (on: boolean): { at: string } | null =>
  * is gone) is nobody's to change. */
 export let set = async (
   read: Read,
-  a: About & { owner: Eid; integration: string; listed?: boolean },
+  a: About & {
+    owner: Eid
+    integration: string
+    listed?: boolean
+    /** its browser sign-in, as the host read it; null clears it */
+    browser?: Record<string, unknown> | null
+  },
 ): Promise<Bundle[]> => {
   let name = a.integration
   let [held] = await read(
@@ -508,7 +518,10 @@ export let set = async (
   if (i.owner != a.owner) {
     throw new CallError('owner', `only the space that made ${name} changes it`)
   }
-  let patch = told(a)
+  let patch: Record<string, unknown> = {
+    ...told(a),
+    ...a.browser === undefined ? {} : { browser: a.browser },
+  }
   // Published again, it keeps the moment it was first published.
   let listing = a.listed == null || a.listed == !!held[PUBLISHED]
     ? {}

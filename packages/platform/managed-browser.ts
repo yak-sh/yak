@@ -623,6 +623,8 @@ export let managedBrowser = (deps: BrowserDeps): ManagedBrowser => {
           }
           case 'status':
             return { mode: run!.mode }
+          case 'code':
+            return { mode: await run!.verify(action.text) }
           default:
             return { ...await run!.act(action), mode: run!.mode }
         }

@@ -3,10 +3,12 @@ import { discoverIcon, suppliedIcon } from './integration-icons.ts'
 // page that only serves a space never compiles the roster's words (T-148886).
 import { integrationDirectory } from './catalog.ts'
 import { line } from '@yaks/query'
+import { loginFields } from '@yaks/connections/form'
 import {
   ABOUT,
   attach,
   CONNECTION,
+  fieldsOf,
   integrationEid,
   known,
   PUBLISHED,
@@ -49,6 +51,52 @@ import {
 } from './connections.ts'
 
 // ---- the tools (T-38030) ---------------------------------------------------
+
+/** A browser sign-in an owner enrolls on their integration, read as the
+ * hosted browser follows it (@yaks/browser `siteOf`): every host it reaches
+ * among the integration's, which keeps a username and a password. An empty
+ * one clears it. */
+let enrolling = async (
+  read: Parameters<typeof known>[0],
+  name: string,
+  given: unknown,
+) => {
+  if (
+    given && typeof given == 'object' && !Array.isArray(given) &&
+    !Object.keys(given).length
+  ) return null
+  let { siteHosts, siteOf, SiteRefused } = await import('@yaks/browser/site')
+  let site
+  try {
+    site = siteOf(given)
+  } catch (e) {
+    if (e instanceof SiteRefused) {
+      throw refuse('arguments', `browser: ${e.message}`)
+    }
+    throw e
+  }
+  let i = await known(read, name)
+  let outside = siteHosts(site).filter((host) => !i?.hosts.includes(host))
+  if (outside.length) {
+    throw refuse(
+      'arguments',
+      `browser: ${outside.join(', ')} ${
+        outside.length == 1 ? 'is' : 'are'
+      } not among ${name}'s hosts (${
+        i?.hosts.join(', ') || 'none'
+      }), where its credential may go`,
+    )
+  }
+  if (!i || !loginFields(fieldsOf(i))) {
+    throw refuse(
+      'arguments',
+      `browser: ${name} keeps no username and password. Ask for a ` +
+        'connection with fields username and password ' +
+        '(store_connection_need) before enrolling its sign-in',
+    )
+  }
+  return site as Record<string, unknown>
+}
 
 // Attaching a connected credential remains a platform verb. The package owns
 // need and list; published.ts translates their former connector arguments.
@@ -367,6 +415,23 @@ let CONNECTIONS: Row[] = [
             'agent helping them: where to sign up, which page issues the ' +
             'key, what to paste',
         ),
+        browser: {
+          type: 'object',
+          description: "how the space's hosted browser signs in to the " +
+            "service's website with the integration's username and " +
+            'password fields; an empty object clears it. ' +
+            '{origin: "https://www.example.com", pages: ["/orders", ' +
+            '"/orders/*"] (paths a run may open, * one segment), login: ' +
+            '{path, form, submit, username, password, button} (the sign-in ' +
+            "page, its form's selector, the path it posts to, and its " +
+            "fields' and button's selectors), challenge: {path, submit, " +
+            'field?, button?} (where an emailed or texted code is typed, ' +
+            'sent with browser_act {kind:"code"}), signedIn: {path, ' +
+            'marker, cookies} (a page and a selector showing it is signed ' +
+            'in, and the session cookie names kept, or ["*"] for every ' +
+            'secure one)}. Its origin and sign-in addresses must be among ' +
+            "the integration's hosts",
+        },
         listed: {
           type: 'boolean',
           description: 'true lists it in the integration directory at ' +
@@ -395,12 +460,16 @@ let CONNECTIONS: Row[] = [
       let image = args.image == null
         ? undefined
         : await suppliedIcon(ctx.env, name, space.eid, String(args.image))
+      let browser = args.browser == null
+        ? undefined
+        : await enrolling(c.graph.read, name, args.browser)
       let bundles = await set(c.graph.read, {
         image,
         ...about,
         owner: space.eid,
         integration: name,
         ...args.listed == null ? {} : { listed: args.listed == true },
+        ...browser === undefined ? {} : { browser },
       })
       if (bundles.length) await c.graph.apply(bundles)
       let i = await known(c.graph.read, name)
@@ -412,10 +481,16 @@ let CONNECTIONS: Row[] = [
       )).length > 0
       let said = (['title', 'tagline', 'site'] as const)
         .filter((k) => i?.[k]).map((k) => `${k} ${i![k]}`).join('; ')
+      let signsIn = i?.browser
+        ? `\n\nThe space's browser signs in at ${
+          String(i.browser.origin)
+        }: browser_connections lists its connection once its username and ` +
+          'password are saved, and browser_start opens it.'
+        : ''
       return {
         space,
         text:
-          `${name} says: ${said || 'no title, tagline or site'}.${
+          `${name} says: ${said || 'no title, tagline or site'}.${signsIn}${
             i?.instructions
               ? `\n\nHow to get its key:\n\n${i.instructions}`
               : '\n\nIt says nothing yet of how to get its key.'

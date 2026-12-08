@@ -35,9 +35,13 @@ export type Usage = {
   outcome: string
 }
 
-export type Command = Action | { kind: 'status' } | { kind: 'signIn' } | {
-  kind: 'close'
-}
+export type Command =
+  | Action
+  | { kind: 'status' }
+  | { kind: 'signIn' }
+  | { kind: 'close' }
+  /** An emailed or texted code for the waiting verification step. */
+  | { kind: 'code'; text: string }
 type ViewerMessage = { kind: 'ack' } | { kind: 'take' } | { kind: 'back' } | {
   kind: 'input'
   input: Input
@@ -81,6 +85,16 @@ export let command = (data: unknown): Command | undefined => {
       return { kind }
     case 'navigate':
       return typed(path, 256) ? { kind, path } : undefined
+    case 'download':
+      return target == null
+        ? { kind }
+        : integer(target, 1, 60)
+        ? { kind, target }
+        : undefined
+    case 'code':
+      return typeof text == 'string' && /^[A-Za-z0-9-]{3,12}$/.test(text)
+        ? { kind, text }
+        : undefined
     case 'extension':
       return path == null
         ? { kind }

@@ -21,7 +21,14 @@ import {
   EXTENSION_ID,
   extensionSite,
 } from '@yaks/platform/managed-browser-sites'
-import { integrationEid, known, loginCredential } from '@yaks/connections'
+import {
+  type Integration,
+  integrationEid,
+  known,
+  knownAll,
+  knownIn,
+  loginCredential,
+} from '@yaks/connections'
 import { pasted } from '@yaks/connections/form'
 import { secretEid } from '@yaks/secrets'
 import { jittered, moved, retried, unserved } from '@yaks/durable-object/resets'
@@ -129,11 +136,16 @@ let ready = (row: Bundle | undefined): row is Bundle =>
 export let browserRevision = (connection: string, who: Member) =>
   identityEid('browser_sign_in', [connection, who.space, who.person])
 
-let siteLogin = (env: Env, row: Bundle | undefined, who: Member) => {
+let siteLogin = (
+  env: Env,
+  row: Bundle | undefined,
+  who: Member,
+  integration?: Integration,
+) => {
   if (!ready(row)) return
-  let { owner, integration } = comp(row, 'connection')
-  let name = String(integration)
-  let site = browserSite(name, apex(env))
+  let name = String(comp(row, 'connection').integration)
+  let { owner } = comp(row, 'connection')
+  let site = browserSite(name, apex(env), integration)
   if (
     !site || (owner != who.space &&
       !(owner == who.person && name == PILOT_ID &&
@@ -158,7 +170,14 @@ export let browserLogin = async (env: Env, connection: string, who: Member) => {
   let at = connection == oldConnectionId(who.person, who.space)
     ? connectionId(who.person, who.space)
     : connection
-  return siteLogin(env, await connectionRow(env, at), who)
+  let row = await connectionRow(env, at)
+  let name = row && String(comp(row, 'connection').integration)
+  return siteLogin(
+    env,
+    row,
+    who,
+    name ? await known(ctxOf(env).graph.read, name) : undefined,
+  )
 }
 
 export let browserLogins = async (env: Env, who: Member) => {
@@ -167,8 +186,17 @@ export let browserLogins = async (env: Env, who: Member) => {
     { live: true },
   )
   let personal = await connectionRow(env, connectionId(who.person, who.space))
-  return [...rows, personal].flatMap((row) => {
-    let login = siteLogin(env, row, who)
+  let all = [...rows, personal].filter((row) => !!row)
+  let integrations = await knownAll(ctxOf(env).graph.read, [
+    ...new Set(all.map((row) => String(comp(row, 'connection').integration))),
+  ])
+  return all.flatMap((row) => {
+    let login = siteLogin(
+      env,
+      row,
+      who,
+      knownIn(integrations, String(comp(row, 'connection').integration)),
+    )
     return login ? [login] : []
   })
 }

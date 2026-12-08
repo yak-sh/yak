@@ -6,6 +6,15 @@ declares its login form, permitted destinations, sign-in challenge and safe
 page. The controller serializes browser work and pauses agent input and
 observations while signing in or when a person has control.
 
+A site is data (`Site` in `@yaks/browser/site`), and `siteOf` reads one given as
+JSON, so a person enrolls a website without code: its pages (`*` stands for one
+path segment), its login form's selectors, a challenge step where an emailed or
+texted code is typed (`Run.verify`), and the page and session cookies that show
+it is signed in (`*` keeps every secure cookie of its host or a parent domain).
+The action `download` hands back the file a link on a page targets, fetched by
+the page as the signed-in site, or with no link the page itself printed as a
+PDF.
+
 `@yaks/browser/cloudflare` implements the driver with Browser Run and uses
 Puppeteer privately. `@yaks/browser/session` handles the lifetime of one-off
 browser visits.

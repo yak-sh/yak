@@ -122,6 +122,10 @@ let fixture = () => {
     },
     clean: () => Promise.resolve(verified ? { cookies: [] } : undefined),
     restore: () => Promise.resolve(false),
+    verify: (code) => {
+      verified = code == '123456'
+      return Promise.resolve(verified ? 'signed-in' : 'challenge')
+    },
     input: () => {
       verified = true
       return Promise.resolve()
@@ -230,6 +234,17 @@ test('only the controller sees a challenge and the agent resumes on a fresh safe
   equal(await run.handBack('one'), true)
   equal(await run.act({ kind: 'observe' }), observed)
   equal(await run.input('one', { kind: 'key', key: 'Enter' }), false)
+  await run.close()
+})
+
+test('an emailed or texted code the agent sends finishes the verification step', async () => {
+  let { open } = fixture()
+  let run = open()
+  await throws(() => run.verify('123456'), 'No verification step is waiting')
+  equal(await run.signIn(), 'challenge')
+  equal(await run.verify('000000'), 'challenge')
+  equal(await run.verify('123456'), 'agent')
+  equal(await run.act({ kind: 'observe' }), observed)
   await run.close()
 })
 
