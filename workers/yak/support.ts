@@ -38,7 +38,7 @@ import { type Host, replyTo, url as hostUrl } from '@yaks/platform/host'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
 import { REPO } from '@yaks/platform/names'
 import { SHORT } from '@yaks/id'
-import type { Directory } from './directory.ts'
+import { type App, type Directory, type Space, url } from './directory.ts'
 import { admin } from './tool.ts'
 import { caught } from './defects.ts'
 import { VERSION } from './running.ts'
@@ -112,6 +112,31 @@ export type Thread = {
  * words, and where it goes when that is not the platform's public address
  * (`to`). */
 export type Letter = { subject: string; lines: string[]; to?: string }
+
+export let appAddress = (space: Pick<Space, 'slug'>, app: Pick<App, 'slug'>) =>
+  `${space.slug}/${app.slug}`
+
+export let appLines = (
+  space: Space,
+  app: App,
+  version: number | null,
+  env: Host,
+): string[] => [
+  `app ${appAddress(space, app)}${version ? ` v${version}` : ''}`,
+  url(space, app, env),
+]
+
+export let reportedApp = async (
+  dir: Pick<Directory, 'appAt'>,
+  eid: string,
+): Promise<Awaited<ReturnType<Directory['appAt']>>> => {
+  try {
+    return await dir.appAt(eid)
+  } catch (error) {
+    caught(error, { request: 'resolve support app' })
+    return null
+  }
+}
 
 type Row = Record<string, unknown>
 
@@ -518,11 +543,11 @@ export let transcript = (
 
 /** Where a thread came from, as the platform reads it: whose, which space
  * and app at which versions, and the run and call it was said in. */
-export let context = (t: Thread): string =>
+export let context = (t: Thread, address?: string): string =>
   [
     ['person', t.person ?? 'signed out'],
     ['space', t.space],
-    ['app', t.app && `${t.app}${t.version ? ` v${t.version}` : ''}`],
+    ['app', t.app && `${address ?? t.app}${t.version ? ` v${t.version}` : ''}`],
     ['release', t.release],
     ['yak', t.yak],
     ['session', t.session],
@@ -668,12 +693,15 @@ export let owns = async (
 export let adding = async (
   store: Meta,
   env: Host,
-  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'platform' | 'sitting'>,
+  dir: Pick<Directory, 'nameAt' | 'emailAt' | 'platform' | 'sitting' | 'appAt'>,
   t: Thread,
   said: Said,
   headers: Record<string, string>,
 ): Promise<string> => {
-  let me = await signer(dir, said.person)
+  let [me, target] = await Promise.all([
+    signer(dir, said.person),
+    t.app ? reportedApp(dir, t.app) : null,
+  ])
   return await say(
     store,
     env,
@@ -681,7 +709,15 @@ export let adding = async (
     said,
     {
       subject: `feedback: ${t.title}`,
-      lines: [me.from, `yaks.app ${VERSION} · ${new Date().toISOString()}`],
+      lines: [
+        me.from,
+        ...target
+          ? appLines(target.space, target.app, t.version, env)
+          : t.app
+          ? [`app ${t.app}`]
+          : [],
+        `yaks.app ${VERSION} · ${new Date().toISOString()}`,
+      ],
       ...me.to ? { to: me.to } : {},
     },
     headers,

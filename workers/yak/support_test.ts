@@ -349,7 +349,10 @@ test('a thread is opened, answered and read in the same place', async () => {
 
   // TaskMaster sees it waiting, and answers it as the platform's admin.
   let listed = await (await support()).json()
-  ok(listed.threads.some((t: { eid: string }) => t.eid == thread))
+  let item = listed.threads.find((t: { eid: string }) => t.eid == thread)
+  ok(item)
+  assertStringIncludes(item.appAddress, '/board')
+  assertStringIncludes(item.text, `app ${item.appAddress}`)
   equal((await support({ thread, text: 'x' }, them.cookie)).status, 403)
   // By the handle the box's graph shows it as, as the letter's answer line
   // reads there.
@@ -382,7 +385,9 @@ test('a thread is opened, answered and read in the same place', async () => {
   let more = await feedback(agent, { thread, text: 'Thank you!' })
   let mine = more.value.messages.at(-1)!
   equal([mine.from, mine.words], ['person', 'Thank you!'])
-  ok((await letterOf(mine.message))?.delivered)
+  let followup = await letterOf(mine.message)
+  ok(followup?.delivered)
+  assertStringIncludes(String(followup?.doc.body), `app ${item.appAddress}`)
   equal(more.value.completed, null)
   ok((await threadIds({ open: 'true' })).includes(thread), 'reopened')
 })

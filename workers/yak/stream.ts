@@ -45,6 +45,7 @@
 // The roster alone, not the package: its root carries the MCP SDK and zod,
 // which a Wire waking to pass a line along never runs (T-37977).
 import { rosterLine } from '@yaks/mcp/roster'
+import { locks } from '@yaks/fp'
 import {
   type Activity,
   ACTIVITY_LINE,
@@ -53,6 +54,7 @@ import {
   type OperatorLink,
 } from '@yaks/platform/connected-activity'
 import { activityWire } from '@yaks/platform/connected-activity-wire'
+import { following, type Target } from '@yaks/feedback/session'
 import { type Attempt, refusalWire } from '@yaks/platform/refusal-loop'
 import { appendNews, type News } from '@yaks/platform/wire-news'
 import { watched } from '@yaks/api/reached'
@@ -197,6 +199,7 @@ export class Wire extends Durable {
   news: News | undefined
   #activity?: ReturnType<typeof activityWire>
   #refusals?: ReturnType<typeof refusalWire>
+  #lock = locks()
 
   get activity() {
     return this.#activity ??= activityWire(this.keys, this.clock)
@@ -365,6 +368,27 @@ export class Wire extends Durable {
     return await this.keys.get<Record<string, Roster>>('listed') ?? {}
   }
 
+  async #sessionApp(req: Request, url: URL): Promise<Response> {
+    let key = 'session-apps'
+    let read = async () =>
+      await this.keys.get<Record<string, Target>>(key) ?? {}
+    if (req.method == 'GET') {
+      return Response.json(
+        (await read())[url.searchParams.get('session') ?? ''] ?? null,
+      )
+    }
+    let { session, target } = await req.json() as {
+      session: string
+      target: Target
+    }
+    await this.#lock(key, async () => {
+      let held = await read()
+      let next = following(held, session, target, KEPT)
+      if (held != next) await this.keys.put(key, next)
+    })
+    return new Response(null, { status: 204 })
+  }
+
   // One session's roster, recorded as the newest of the KEPT.
   async keep(all: Record<string, Roster>, held: Asked) {
     delete all[held.session]
@@ -479,6 +503,7 @@ export class Wire extends Durable {
       await this.activity.finish(await req.json() as Activity)
       return new Response(null, { status: 204 })
     }
+    if (path == '/session/app') return this.#sessionApp(req, url)
     if (path == '/refusal') {
       this.#refusals ??= refusalWire(this.keys, Date.now)
       return Response.json(await this.#refusals(await req.json() as Attempt))
@@ -651,6 +676,45 @@ let activityChange = async (
 
 export let activityFinished = (env: Env, person: string, step: Activity) =>
   activityChange(env, person, 'finish', step)
+
+export let rememberApp = async (
+  env: Env,
+  person: string,
+  session: string,
+  target: Target,
+): Promise<void> => {
+  if (!env.WIRE) return
+  try {
+    let r = await posted(env, person, 'session/app', { session, target }, true)
+    await r.body?.cancel()
+    if (!r.ok) throw new Error(`Wire app context write returned ${r.status}`)
+  } catch (error) {
+    caught(error, { request: 'mcp session app write' })
+  }
+}
+
+export let lastApp = async (
+  env: Env,
+  person: string,
+  session: string,
+): Promise<Target | null> => {
+  if (!env.WIRE) return null
+  try {
+    let r = await wireOf(env, person)(() =>
+      new Request(
+        `http://wire/session/app?session=${encodeURIComponent(session)}`,
+      )
+    )
+    if (!r.ok) {
+      await r.body?.cancel()
+      throw new Error(`Wire app context read returned ${r.status}`)
+    }
+    return await r.json()
+  } catch (error) {
+    caught(error, { request: 'mcp session app read' })
+    return null
+  }
+}
 
 export let eraseActivity = (env: Env, person: string) =>
   activityChange(env, person, 'erase', null)

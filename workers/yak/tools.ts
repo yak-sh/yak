@@ -5517,6 +5517,7 @@ let OURS: Row[] = [
           throw refuse('missing', 'the new app no longer exists here')
         }
         app = pair.app
+        ctx.activityApp?.(app)
       }
       // Its schema is laid now, behind the answer (T-143070), in the object
       // started beside the directory's write: the person's first write or

@@ -43,6 +43,7 @@ export type Asked = {
   call?: string
   person: string
   who?: Caller
+  mcpSession?: string
   operator?: OperatorScope
   patience?: number
   /** Read this run's answer without starting any work. */
@@ -191,6 +192,7 @@ export let outlasted = async (
   secret?: string,
   include?: (header: string) => void,
   time: Clock = system,
+  onContext?: (context: unknown) => Promise<void>,
 ): Promise<Bundle[]> => {
   let name = asked.tool
   let start = time.now()
@@ -263,6 +265,7 @@ export let outlasted = async (
           (before ? '\n' + before.trimEnd() : '') || undefined,
     )
   }
+  if (!heard.late && heard.context != null) await onContext?.(heard.context)
   return heard.said.map((b) => {
     let content = b.content as { body?: string } | undefined
     return before && content

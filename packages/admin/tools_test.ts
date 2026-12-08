@@ -308,10 +308,17 @@ test('support lists threads with their outcome and fixes, narrowed on request, a
     }])
     let asked: (string | null)[] = []
     let accounts: (string | null)[] = []
-    let thread = { eid: 't1', title: 'It scrolls', link: 'L', text: 'T' }
+    let thread = {
+      eid: 't1',
+      title: 'It scrolls',
+      link: 'L',
+      text: 'T',
+      appAddress: 'home/board',
+    }
     let done = {
       ...thread,
       eid: 't0',
+      appAddress: undefined,
       completed: { at: 'A', by: null },
       messages: [{ fixes: [{ eid: 'f', title: 'Wrap the board' }] }],
     }
@@ -327,7 +334,7 @@ test('support lists threads with their outcome and fixes, narrowed on request, a
     }, async () => {
       equal(
         body(await ask('admin_support')),
-        't1  It scrolls  ·  open\n' +
+        't1  It scrolls  ·  app home/board  ·  open\n' +
           't0  It scrolls  ·  completed A  ·  fix Wrap the board',
       )
       equal(
@@ -338,7 +345,7 @@ test('support lists threads with their outcome and fixes, narrowed on request, a
             person: 'jeff@yak.sh',
           }),
         ),
-        't1  It scrolls  ·  open',
+        't1  It scrolls  ·  app home/board  ·  open',
       )
       equal(body(await ask('admin_support', { thread: 't1' })), 'T\nL')
       await ask('admin_support', {

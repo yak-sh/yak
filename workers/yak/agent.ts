@@ -109,6 +109,8 @@ import { AIM, NARROW, pageFor, UNDO } from './guide.ts'
 import { caught } from './defects.ts'
 import { outlasted } from './outlast.ts'
 import { runKey } from './outlast-home.ts'
+import { followsApp, type Target } from '@yaks/feedback/session'
+import { rememberApp } from './stream.ts'
 import { attachmentCore } from './attachment-core.ts'
 import { manifest, VOCABS } from '@yaks/platform/manifest'
 import { r2RawObjects } from './lib/objects.ts'
@@ -251,6 +253,10 @@ export let answered = async (
 export let running =
   (ctx: Ctx, t: Sugar) => (args: Record<string, unknown>, call?: Eid) => {
     let invocation = { ...ctx, ...(call ? { call } : {}) }
+    let session = followsApp(t.name) ? ctx.mcpSession : undefined
+    let remember = session
+      ? (target: Target) => rememberApp(ctx.env, ctx.person, session, target)
+      : undefined
     let operator = t.name == 'app_preview' ? ctx.operatorScope : undefined
     let objects = ctx.outlast || operator ? ctx.env.OUTLAST : undefined
     let delayed = objects && t.outlasts?.(args, invocation)
@@ -273,6 +279,7 @@ export let running =
               person: ctx.person,
               ...(call ? { call } : {}),
               ...(ctx.who ? { who: ctx.who } : {}),
+              ...(session ? { mcpSession: session } : {}),
               ...operator ? { operator } : {},
               ...(patience == null ? {} : { patience }),
             },
@@ -280,6 +287,7 @@ export let running =
             ctx.env.SESSION_SECRET,
             timedFor(ctx, call),
             ctx.env.CLOCK,
+            remember && ((context) => remember(context as Target)),
           ),
         t.name,
       )
@@ -291,8 +299,23 @@ export let running =
     let { staged } = ctx
     let own = call && staged && !ctx.clock ? clock() : undefined
     let timed = own ? { ...invocation, clock: own } : invocation
+    let target: Omit<Target, 'at'> | undefined
+    if (remember) {
+      timed.activityApp = (app) => {
+        target = { app: app.eid, space: app.space }
+        ctx.activityApp?.(app)
+      }
+    }
     let ran = t.run(timed, args)
-      .then((out) => answered(timed, out, call, looks(t, args)))
+      .then(async (out) => {
+        if (target) {
+          await remember?.({
+            ...target,
+            at: ctx.env.CLOCK?.now() ?? Date.now(),
+          })
+        }
+        return answered(timed, out, call, looks(t, args))
+      })
     return own ? ran.finally(() => staged?.(call!, own.stages())) : ran
   }
 

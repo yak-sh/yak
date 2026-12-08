@@ -7,6 +7,7 @@ import { mint } from '@yaks/graph'
 import { texts } from '@yaks/tools'
 import { imagesIn, valueIn } from '@yaks/tools/value'
 import { connector, fresh, seed, unique } from './probe.ts'
+import { HELLO } from './mcp-probe.ts'
 import { sugared } from './agent.ts'
 import { operatorContext } from './operator.ts'
 import { Outlast } from './outlast-object.ts'
@@ -554,6 +555,49 @@ test('app_deploy through the door runs in its caller’s object, each set of arg
     let deploys = keys.filter((key) => key.includes('|app_deploy|'))
     assertEquals(deploys.length, 2)
     assertEquals(deploys[0], deploys[1])
+  } finally {
+    await k.stop()
+  }
+})
+
+test('feedback keeps the last app opened by app_new, outlasting deploy and outlasting preview', async () => {
+  let k = await fresh({}, (env) => outlasts(env))
+  try {
+    let space = unique('feedback-app')
+    let { cookie } = await seed(k, [{ slug: space, apps: ['site'] }])
+    let agent = connector(k, cookie)
+    let preparer = connector(k, cookie)
+    await agent.call('initialize', HELLO)
+    await preparer.tool('app_files', {
+      space,
+      app: 'site',
+      path: 'index.html',
+      content: '<h1>Site</h1>',
+    })
+    let say = (text: string) => agent.tool('feedback', { text })
+
+    await agent.tool('app_new', {
+      space,
+      slug: 'board',
+      title: 'Board',
+      kit: false,
+    })
+    assertStringIncludes(
+      await say('The new board needs a label.'),
+      `${space}/board`,
+    )
+
+    await agent.tool('app_deploy', { space, app: 'site' })
+    assertStringIncludes(
+      await say('The site heading wraps.'),
+      `${space}/site v1`,
+    )
+
+    await agent.tool('app_preview', { space, app: 'board', screenshot: false })
+    assertStringIncludes(
+      await say('The preview needs more room.'),
+      `${space}/board`,
+    )
   } finally {
     await k.stop()
   }

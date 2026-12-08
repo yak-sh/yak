@@ -80,6 +80,8 @@ export type Ctx = {
   activityLink?: (call: string, space: string, open: unknown) => void
   /** An app admitted for this connector call. */
   activityApp?: (app: App) => void
+  /** The transport session sealed for this person, if this call supplied one. */
+  mcpSession?: string
   /** Says what a call that outlasts its caller (outlast.ts) is doing now, for
    * a caller who hears it is still running: "restoring the sandbox's files". */
   doing?: (step: string) => void

@@ -4,17 +4,19 @@
 // (comp.ts), and an answer is written as that person through their verified
 // instrument, never as anyone the request names.
 import * as dirPart from './directory.ts'
-import { directory } from './directory.ts'
+import { type Directory, directory } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { adminWho } from './asking.ts'
 import { meta } from './meta.ts'
 import { vouched } from './session.ts'
 import {
   answer,
+  appAddress,
   context,
   link,
   listed,
   read,
+  reportedApp,
   type Thread,
   transcript,
 } from './support.ts'
@@ -26,11 +28,23 @@ let no = (status: number, code: string, message: string) =>
 
 // A thread as TaskMaster reads it: everything the store holds about it, and
 // the same as words, each message with the id an answer names in reply_to.
-let whole = (t: Thread, env: Env) => ({
+let whole = (t: Thread, env: Env, address?: string) => ({
   ...t,
+  ...address ? { appAddress: address } : {},
   link: link(env, t.eid),
-  text: `${context(t)}\n\n${transcript(t, null, true)}`,
+  text: `${context(t, address)}\n\n${transcript(t, null, true)}`,
 })
+
+let reader = (dir: Directory, env: Env) => {
+  let addresses = new Map<string, ReturnType<typeof reportedApp>>()
+  return async (t: Thread) => {
+    if (!t.app) return whole(t, env)
+    let at = addresses.get(t.app)
+    if (!at) addresses.set(t.app, at = reportedApp(dir, t.app))
+    let app = await at
+    return whole(t, env, app ? appAddress(app.space, app.app) : undefined)
+  }
+}
 
 export let fetch = async (req: Request, env: Env): Promise<Response> => {
   if (req.method != 'GET' && req.method != 'POST') {
@@ -55,6 +69,7 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
     )
   }
   let store = meta(env)
+  let show = reader(dir, env)
   let eid = said('thread')
   if (!eid) {
     if (form) return no(400, 'no_thread', 'name the thread to answer')
@@ -67,11 +82,11 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       words: said('words'),
       person,
     })
-    return Response.json({ threads: threads.map((t) => whole(t, env)) })
+    return Response.json({ threads: await Promise.all(threads.map(show)) })
   }
   let t = await read(store, eid)
   if (!t) return no(404, 'no_thread', `no thread ${eid}`)
-  if (!form) return Response.json(whole(t, env))
+  if (!form) return Response.json(await show(t))
   let reply_to = said('reply_to')
   if (reply_to && !t.messages.some((m) => m.eid == reply_to)) {
     return no(400, 'no_message', `no message ${reply_to} in ${eid}`)
@@ -100,5 +115,5 @@ export let fetch = async (req: Request, env: Env): Promise<Response> => {
       ...who.via ? { via: who.via } : {},
     }),
   )
-  return Response.json(whole((await read(store, t.eid))!, env))
+  return Response.json(await show((await read(store, t.eid))!))
 }

@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
-    "./hosted": "./hosted.ts"
+    "./hosted": "./hosted.ts",
+    "./session": "./session.ts"
   },
   "license": "Apache-2.0",
   "description": "The feedback tool and support thread workflow for yak and yaks.app.",

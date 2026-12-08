@@ -1109,6 +1109,7 @@ let answered = async (
     activity: observation?.bound,
     activityLink: observation?.link,
     activityApp: observation?.app,
+    mcpSession: instrument || undefined,
     clock: c,
     // A write's answer ends with what is unseen in its space (agent.ts
     // `answered`), and this request counts its reads (hops.ts), so that

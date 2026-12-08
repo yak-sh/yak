@@ -3,15 +3,16 @@ import { RECEIPT, submit, type Support } from '@yaks/feedback/hosted'
 import { line } from '@yaks/query'
 import { replyTo, url as hostUrl } from '@yaks/platform/host'
 import { within } from '@yaks/workerd/rate'
-import { url } from './directory.ts'
 import { caught, failing } from './defects.ts'
 import { opened, seal } from './lib/token.ts'
 import { meta } from './meta.ts'
 import { EITHER } from './preauth.ts'
 import { VERSION } from './running.ts'
 import { titling, vouched } from './session.ts'
+import { lastApp } from './stream.ts'
 import {
   adding,
+  appLines,
   asking,
   lately,
   link,
@@ -40,6 +41,28 @@ let location = async (ctx: Ctx, args: Args) => {
   let at: Args = { app: args.app }
   apart(at)
   let named = at.space ?? args.space
+  if (at.app == null && ctx.mcpSession) {
+    let last = await lastApp(ctx.env, ctx.person, ctx.mcpSession)
+    if (last) {
+      let { space, app } = await ctx.dir.target(
+        last.space,
+        ctx.person,
+        last.app,
+      )
+        .catch((error) => {
+          caught(error, { tool: 'feedback', request: 'resolve session app' })
+          return { space: null, app: null }
+        })
+      let scope = ctx.who?.spaceEid ?? ctx.who?.space
+      if (
+        app && space &&
+        (!scope || scope == space.eid || scope == space.slug) &&
+        (named == null || named == space.eid || named == space.slug)
+      ) {
+        return { space, app }
+      }
+    }
+  }
   let space = named != null
     ? await ctx.dir.space(text(named, 'space'))
     : await ownSpace(ctx, at.app).catch((e) => {
@@ -131,8 +154,11 @@ let support = (ctx: Ctx, args: Args): Support<Thread> => {
         subject: `feedback: ${title(words)}`,
         lines: [
           me.from,
-          ...where ? [`space ${where}`] : [],
-          ...app && space ? [url(space, app, env)] : [],
+          ...app && space
+            ? appLines(space, app, app.version, env)
+            : where
+            ? [`space ${where}`]
+            : [],
           ...yak ? [`yak ${yak}`] : [],
           `yaks.app ${VERSION} · ${at}`,
         ],

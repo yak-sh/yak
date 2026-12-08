@@ -136,14 +136,22 @@ test('feedback reaches the platform, in the words it was said in', async () => {
   let k = await kernel()
   let kitchen43 = unique('kitchen43')
   try {
-    let them = await seed(k, [{ slug: kitchen43, apps: ['recipes'] }])
+    let them = await seed(k, [{ slug: kitchen43, apps: ['recipes', 'board'] }])
     let agent = connector(k, them.cookie)
+    let other = connector(k, them.cookie)
+    await agent.call('initialize', HELLO)
+    await other.call('initialize', HELLO)
     let app = { space: kitchen43, app: 'recipes' }
     await agent.tool('app_files', {
       ...app,
       files: [{ path: 'index.html', content: '<h1>Recipes</h1>' }],
     })
     await agent.tool('app_deploy', app)
+    await agent.tool('app_files', {
+      space: kitchen43,
+      app: 'board',
+      op: 'list',
+    })
 
     let words = 'She said renaming an app is impossible to find. I looked ' +
       'for app_rename and there is no such tool.'
@@ -201,23 +209,36 @@ test('feedback reaches the platform, in the words it was said in', async () => {
     )
     assertStringIncludes(JSON.stringify(one.report.space), them.eids[kitchen43])
 
-    // And with no app: the space still rides along, and the letter carries no
+    // The explicit app did not replace the one this session last opened.
+    await agent.tool('feedback', { text: 'The board scrolls sideways.' })
+    let implicit = await letter(k, 'hello@yaks.app', 'scrolls sideways')
+    assertStringIncludes(implicit.body, `app ${kitchen43}/board`)
+
+    // In another MCP session the space still rides along, and the letter carries no
     // link to a page nobody named.
-    let plain = await agent.tool('feedback', {
+    let plain = await other.tool('feedback', {
       text: 'The sign-in code took four minutes to arrive.',
     })
     assertStringIncludes(plain, 'people who run yaks.app')
     let second = await letter(k, 'hello@yaks.app', 'four minutes')
     assertEquals(second.body.includes('/recipes/'), false)
-    let [, noApp] = await meta(k).query(
+    let reports = await meta(k).query(
       `.report&.created.by=${them.person}&?doc`,
-    ) as unknown as { report: { app: unknown; version: unknown } }[]
+    ) as unknown as {
+      doc: { body: string }
+      report: { app: unknown; version: unknown }
+    }[]
+    let noApp = reports.find((row) => row.doc.body.includes('four minutes'))!
+    let board = reports.find((row) => row.doc.body.includes('sideways'))!
+    assertStringIncludes(
+      JSON.stringify(board.report.app),
+      them.eids[`${kitchen43}/board`],
+    )
     assertEquals(noApp.report.app, undefined)
     assertEquals(noApp.report.version, undefined)
 
     // A few an hour is plenty. The fourth is a pause, not a no: it says the
     // ones already sent are kept, and where to write if it cannot wait.
-    await agent.tool('feedback', { text: 'The board scrolls sideways.' })
     let stopped = await assertRejects(
       () => agent.tool('feedback', { text: 'And again.' }),
       Error,

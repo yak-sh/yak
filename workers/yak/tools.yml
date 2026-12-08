@@ -1863,7 +1863,9 @@ feedback:
     done: 'Sent feedback to the yaks.app team'
     icon: send
   description: >-
-    {{feedback}} For feedback about yaks.app itself, include the app if relevant.
+    {{feedback}} Pass app when it is known. When omitted, a signed-in MCP
+    session uses the app it most recently opened through app_new, app_deploy,
+    app_files, or app_preview.
     Use app_errors for errors in the app you are building.
     You can send feedback signed out. Sign in to read replies to account threads.
     Documentation is at https://yaks.app/docs/errors.

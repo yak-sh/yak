@@ -151,10 +151,12 @@ let within = (cwd: string | undefined, path: string) => {
 // One support thread in a list: its id and title, then whether it is
 // completed, and the fixes it was answered with.
 let listing = (t: SupportThread) => {
+  let app = t.appAddress ?? t.app
   let fixes = (t.messages ?? []).flatMap((m) => m.fixes)
     .map((f) => f.title ?? f.eid)
   return [
     `${t.eid}  ${t.title}`,
+    ...app ? [`app ${app}`] : [],
     t.completed ? `completed ${t.completed.at ?? ''}`.trim() : 'open',
     ...fixes.length ? [`fix ${fixes.join('; ')}`] : [],
   ].join('  ·  ')

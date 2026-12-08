@@ -615,6 +615,8 @@ export type SupportThread = {
   title: string
   link: string
   text: string
+  app?: string | null
+  appAddress?: string
   completed: { at: string | null; by: string | null } | null
   messages?: { fixes: { eid: string; title: string | null }[] }[]
 }

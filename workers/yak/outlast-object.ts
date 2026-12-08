@@ -40,6 +40,8 @@ import type { Asked, ScriptRun } from './outlast.ts'
 import { PUBLISHED } from './published.ts'
 import type { Ctx, Tool } from './tool.ts'
 import { TOOLS } from './tools.ts'
+import { followsApp, type Target } from '@yaks/feedback/session'
+import { rememberApp } from './stream.ts'
 
 let toolNamed = (name: string) =>
   TOOLS.find((tool) => tool.name == name) ??
@@ -93,6 +95,10 @@ let ran = async (
     clock: c,
     ...asked.who ? { who: asked.who } : {},
   }
+  let app: Omit<Target, 'at'> | undefined
+  if (followsApp(asked.tool)) {
+    ctx.activityApp = (at) => app = { app: at.eid, space: at.space }
+  }
   try {
     let said = await c.counting(async () => {
       if (asked.operator) {
@@ -138,7 +144,11 @@ let ran = async (
         },
       }, options.script)
     })
-    return { said, timing: c.header('tool_') }
+    let context = app && { ...app, at: env.CLOCK?.now() ?? Date.now() }
+    if (context && asked.mcpSession) {
+      await rememberApp(env, asked.person, asked.mcpSession, context)
+    }
+    return { said, timing: c.header('tool_'), context }
   } catch (e) {
     if (e instanceof CallError) {
       return {

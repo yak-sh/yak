@@ -17,7 +17,7 @@ export let KEPT: number = 15 * 60_000
 
 /** How a call ended: its answer, or the refusal it said. */
 export type Ended =
-  & { timing?: string }
+  & { timing?: string; context?: unknown }
   & (
     | { said: Bundle[] }
     | { failed: string }
