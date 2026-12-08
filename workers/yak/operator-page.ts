@@ -1962,12 +1962,14 @@ let lentSpaces = async (
     owner: role == 'owner',
     own: !!own,
     operator: space.operator,
+    logo: logoPath(space),
   }))
   let at = picked.find((s) => s.slug == here.slug) ?? {
     slug: here.slug,
     title: here.title ?? '',
     owner: false,
     own: false,
+    logo: logoPath(here),
   }
   return choice(
     at,

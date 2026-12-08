@@ -113,7 +113,43 @@ let row = (...kids: unknown[]) =>
     ...kids as never[],
   )
 
-let open = (scheme?: 'light' | 'dark') =>
+// A space as the switcher lists it: its logo where it has one, else its
+// first letter, its name, and who its Operator is.
+let space = (name: string, note: string, logo?: string) =>
+  h(
+    Identity,
+    {},
+    logo
+      ? h(Identity.Avatar, { as: 'img', src: logo, alt: '' })
+      : h(Identity.Avatar, { 'aria-hidden': 'true' }, name.charAt(0)),
+    h(
+      Identity.Text,
+      {},
+      h(Identity.Name, {}, name),
+      h(Identity.Note, {}, note),
+    ),
+  )
+
+// A logo for the specimens: a filled circle, drawn inline.
+let LOGO =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e8b04a'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23b4462b'/%3E%3C/svg%3E"
+
+let sorts = [
+  h(Select.Option, { 'aria-selected': 'true' }, 'Recent'),
+  h(Select.Option, { mod: 'hover' }, 'Name'),
+  h(Select.Option, {}, 'Most used'),
+]
+
+let spaces = [
+  h(Select.Option, { 'aria-selected': 'true' }, space('Jeff', 'Elihu', LOGO)),
+  h(Select.Option, { mod: 'hover' }, space('Craft & Concept', 'Ember')),
+]
+
+let open = (
+  scheme?: 'light' | 'dark',
+  button: unknown[] = [h(Select.Value, {}, 'Recent')],
+  options: unknown[] = sorts,
+) =>
   h(
     'div',
     {
@@ -128,7 +164,7 @@ let open = (scheme?: 'light' | 'dark') =>
     h(
       Menu.Fold,
       { open: true },
-      h(Select.Button, { 'aria-label': 'Sort' }, h(Select.Value, {}, 'Recent')),
+      h(Select.Button, { 'aria-label': 'Sort' }, ...button as never[]),
       // Drawn in place: Select.List is a popover, shown only once opened.
       h(
         Menu,
@@ -138,9 +174,7 @@ let open = (scheme?: 'light' | 'dark') =>
           className: 'Select_List',
           'aria-label': 'Sort',
         },
-        h(Select.Option, { 'aria-selected': 'true' }, 'Recent'),
-        h(Select.Option, { mod: 'hover' }, 'Name'),
-        h(Select.Option, {}, 'Most used'),
+        ...options as never[],
       ),
     ),
   )
@@ -208,6 +242,13 @@ export let specimens = (): Specimen[] => [
   ],
   ['Select, open', open()],
   ['Select, open, dark', open('dark')],
+  [
+    'Select, open, spaces',
+    open('light', [
+      h(Identity.Avatar, { as: 'img', mod: 'small', src: LOGO, alt: '' }),
+      h(Select.Value, {}, 'Jeff'),
+    ], spaces),
+  ],
   [
     'Select, closed, dark',
     h(

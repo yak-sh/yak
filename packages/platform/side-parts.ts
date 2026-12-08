@@ -11,7 +11,6 @@
 import { createElement as h } from 'react'
 import type { IconNode } from 'lucide'
 // @ts-types="@yaks/ui/lucide"
-import Check from 'lucide/dist/esm/icons/check.mjs'
 // @ts-types="@yaks/ui/lucide"
 import Ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 // @ts-types="@yaks/ui/lucide"
@@ -328,7 +327,6 @@ export let choice = (
           counted
             ? acrossBadge({ slug: s.slug, count: countOf(counts, s.slug) })
             : null,
-          s.slug == here.slug ? h(Identity.Mark, {}, glyph(Check)) : null,
         )
       ),
       make
