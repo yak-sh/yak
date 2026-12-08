@@ -2669,6 +2669,9 @@ let paged = (
   }
 }
 
+let callerName = (row: Row | undefined) =>
+  row && nameOf(row.doc?.title, row.email?.address ?? '') || null
+
 let grantNames = (rows: Row[]): Map<string, string[]> => {
   let names = new Map<string, string[]>()
   for (let { grant } of rows) {
@@ -3688,9 +3691,7 @@ export let directoryRows = (rows: {
         let caller = rows.find((row) => row.entity.eid == person)
         said = {
           ...said,
-          title:
-            caller && nameOf(caller.doc?.title, caller.email?.address ?? '') ||
-            null,
+          title: callerName(caller),
           browsers: rows.filter((row) =>
             row.browser?.by && idOf(row.browser.by) == person
           ).map((row) => instrumentEid(row.entity.eid)),
@@ -3700,12 +3701,18 @@ export let directoryRows = (rows: {
     },
     // The same for a space named by its eid, as an object keyed by it knows
     // it (build.ts `#operate`): the space and the seat of whoever is asking,
-    // in one read, and no apps.
-    seat: async (eid: string, person: string, over = false) => {
+    // in one read, with their name where requested.
+    seat: async (
+      eid: string,
+      person: string,
+      over = false,
+      { caller = false }: { caller?: boolean } = {},
+    ) => {
       let rows = await query(
         chain([
           line`(.entity.eid=${eid}&.space&${sub(SPACE_ABOUT)})`,
           line`|(.member.space=${eid}&.member.person=${person})`,
+          ...caller ? [line`|(.entity.eid=${person}&?doc&?email)`] : [],
           ...over
             ? [
               line`|(.space.store=${PLATFORM_SPACE})`,
@@ -3714,7 +3721,7 @@ export let directoryRows = (rows: {
             : [],
         ]),
       )
-      return paged(
+      let page = paged(
         rows,
         rows.find((row) => row.space && row.entity.eid == eid),
         null,
@@ -3722,6 +3729,12 @@ export let directoryRows = (rows: {
         over,
         false,
       )
+      return {
+        ...page,
+        ...caller
+          ? { title: callerName(rows.find((b) => b.entity.eid == person)) }
+          : {},
+      }
     },
     // The page of the one space among the person's seats holding a live app
     // at `app`: what a call naming an app and no space means (tool.ts
@@ -5566,12 +5579,8 @@ export let directoryRows = (rows: {
     // (`presence{hidden}`), read off the same row as their name.
     presenceHidden: async (person: string): Promise<boolean> =>
       !!(await one(line`.entity.eid=${person}`))?.presence?.hidden,
-    nameAt: async (person: string): Promise<string | null> => {
-      let row = await one(line`.entity.eid=${person}`)
-      return row
-        ? nameOf(row.doc?.title, row.email?.address ?? '') || null
-        : null
-    },
+    nameAt: async (person: string): Promise<string | null> =>
+      callerName(await one(line`.entity.eid=${person}`)),
     // Whether this person is a newcomer (`newcomerIs`).
     newcomer: async (person: string) =>
       newcomerIs(await one(line`.entity.eid=${person}`)),

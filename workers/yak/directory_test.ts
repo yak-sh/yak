@@ -526,6 +526,35 @@ test('directory live: a space’s apps out of the trash', async () => {
   assertEquals(live.map((a) => a.eid), ['a5'])
 })
 
+test('the directory can read a caller’s name with their seat in one request', async () => {
+  let person = crypto.randomUUID()
+  let space = crypto.randomUUID()
+  let g = graph({ storage: ram(routingVocab), vocab: routingVocab })
+  await g.apply([
+    { entity: { eid: space }, space: { slug: 'cedar', store: 'cedar' } },
+    { entity: { eid: person }, person: {}, doc: { title: 'Ada Maple' } },
+    {
+      entity: { eid: crypto.randomUUID() },
+      member: { space, person, role: 'editor' },
+    },
+  ])
+  let trips = 0
+  let dir = directory(fixture({
+    query: (q) => {
+      trips++
+      return g.read(q as Taken) as Promise<dirPart.Row[]>
+    },
+    apply: () => Promise.resolve([]),
+  }))
+  let got = await dir.seat(space, person, false, { caller: true })
+  assertEquals([got.space?.eid, got.role, got.title], [
+    space,
+    'editor',
+    'Ada Maple',
+  ])
+  assertEquals(trips, 1)
+})
+
 // A page read names every app of its space, so asking them again in the same
 // request costs no trip, until the request writes to the directory.
 test('directory page: its apps answer the request again, until it writes', async () => {

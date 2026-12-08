@@ -514,15 +514,20 @@ export let speakerOf = async (
   env: Env,
   space: Space,
   request: Request,
-  seated?: Role | null,
+  seated?: { role: Role | null; title: string | null },
 ) => {
   if (OWN.has(request.channel) || UNASKED.has(request.channel)) return ''
-  let dir = directoryOf(env.STORE)
-  let who = writerOf(request)
-  let [called, role] = await Promise.all([
-    dir.nameAt(who),
-    seated === undefined ? dir.role(space, who) : seated,
-  ])
+  let called = seated?.title, role = seated?.role
+  if (!seated) {
+    let dir = directoryOf(env.STORE)
+    let who = writerOf(request)
+    let [name, seat] = await Promise.all([
+      dir.nameAt(who),
+      dir.role(space, who),
+    ])
+    called = name
+    role = seat
+  }
   let name = called || request.address || 'someone'
   return speaker(name, proofOf(request), role ?? null, space)
 }
@@ -1942,11 +1947,13 @@ export let handleChannels = (
           space: await dir.at(request.space),
           role: null,
           administrative: false,
+          title: null,
         }
         : await dir.seat(
           request.space,
           person,
           person == request.person && request.administrative === true,
+          { caller: true },
         )
       let { space } = access
       let intake = [`at_seat;dur=${Date.now() - began}`]
@@ -2034,7 +2041,9 @@ export let handleChannels = (
             env,
             space,
             marked,
-            writerOf(marked) == person ? access.role ?? null : undefined,
+            writerOf(marked) == person
+              ? { role: access.role ?? null, title: access.title ?? null }
+              : undefined,
           )
           intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
           return { marked, subject, speaker }
