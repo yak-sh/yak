@@ -10,6 +10,7 @@
     "./strip": "./strip.ts",
     "./file": "./file.ts",
     "./link": "./link.ts",
+    "./inline": "./inline.ts",
     "./pack": "./pack.ts",
     "./resolve": "./resolve.ts",
     "./dependencies": "./dependencies.ts"

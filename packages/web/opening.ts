@@ -362,12 +362,12 @@ let SCRIPT = `(o, pages, forgot) => {
 
 // The script as every page carries it, without the indents that make it
 // readable here.
-let SAID = SCRIPT.replace(/\n\s+/g, '\n')
+export let openingProgram: string = SCRIPT.replace(/\n\s+/g, '\n')
 
 /** The style and script a page's head carries for `o`, before any file it
  * names. */
-export let openingHead = (o: Opening): string =>
-  `${style(o)}<script ${OPENING}>(${SAID})(${JSON.stringify(o)},${
+export let openingHead = (o: Opening, program = openingProgram): string =>
+  `${style(o)}<script ${OPENING}>(${program})(${JSON.stringify(o)},${
     JSON.stringify(PAGES)
   },${JSON.stringify(FORGOT)})</script>`
 

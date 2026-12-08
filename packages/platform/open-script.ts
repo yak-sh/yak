@@ -27,7 +27,7 @@ export let plainAddress = (address: string): string => {
 }
 
 // The picture and its replacement share an observer across document.open().
-let OPENING = `(endpoint, source) => {
+export let openProgram: string = `(endpoint, source) => {
   if (top != self) return
   let key = Symbol.for('yaks.open')
   let held = window[key]
@@ -256,8 +256,9 @@ let OPENING = `(endpoint, source) => {
 export let openScript = (
   endpoint?: string,
   source?: 'picture' | 'shell' | 'push',
+  program = openProgram,
 ): string =>
-  `(${OPENING})(${
+  `(${program})(${
     endpoint
       ? JSON.stringify(endpoint)
       : 'document.currentScript.dataset.yakOpen'

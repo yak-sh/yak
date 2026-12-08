@@ -10,6 +10,10 @@ import { builtinModules } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { planned, scriptImports } from './assets.ts'
 import type { ObjectHost } from '@yaks/platform/object-hosts'
+import { inline } from '@yaks/esbuild/inline'
+import { openProgram } from '@yaks/platform/open-script'
+import { openingProgram } from '@yaks/web/opening'
+import { recoveryProgram } from '@yaks/web/release-recovery'
 
 /** The entry's static imports, leaving every dynamic door unopened. */
 export let closure = (meta: Metafile, entry: string): Set<string> => {
@@ -171,6 +175,15 @@ export let carried = async (publicDir: string) => {
   return out
 }
 
+let headScripts = async () => {
+  let [open, opening, recovery] = await Promise.all([
+    inline(openProgram),
+    inline(openingProgram),
+    inline(recoveryProgram),
+  ])
+  return JSON.stringify({ open, opening, recovery })
+}
+
 /** The query Worker has one entry and no asset manifest. A single module
  * lets esbuild discard unused exports across its shared app-serving code. */
 export let bundleServing = async (
@@ -192,7 +205,10 @@ export let bundleServing = async (
       ...base,
       define: {
         ...base.define,
-        ...site && { YAK_DOCS: JSON.stringify(await carried(publicDir)) },
+        ...site && {
+          YAK_DOCS: JSON.stringify(await carried(publicDir)),
+          YAK_HEAD_SCRIPTS: await headScripts(),
+        },
       },
       entryPoints: [`${entry}/index.ts`],
       splitting: entry == 'public-serving',
@@ -225,7 +241,12 @@ export let bundle = async (
   )
   if (entryPoint == 'index.ts') {
     try {
-      let built = await build({ ...base, splitting: false, outdir: output })
+      let built = await build({
+        ...base,
+        define: { ...base.define, YAK_HEAD_SCRIPTS: await headScripts() },
+        splitting: false,
+        outdir: output,
+      })
       io.writeTextFileSync(meta, JSON.stringify(available(built.metafile!)))
     } finally {
       stop()

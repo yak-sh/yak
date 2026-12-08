@@ -23,6 +23,16 @@ import { importMap } from './page-imports.ts'
 import { DOOR } from '@yaks/replay/privacy'
 import { esc } from './html.ts'
 
+declare const YAK_HEAD_SCRIPTS: {
+  open?: string
+  opening?: string
+  recovery?: string
+} | undefined
+
+let programs = typeof YAK_HEAD_SCRIPTS == 'undefined'
+  ? undefined
+  : YAK_HEAD_SCRIPTS
+
 /** What the page scripts `names` import, preloaded (assets.ts
  * `scriptImports`): a phone fetches it beside the scripts, instead of
  * learning of each file from the one before. Each is at the site's root,
@@ -144,14 +154,23 @@ export let links = (
   ) + `<script data-yak-early-report>${EARLY_REPORT}</script>\n`
   let timed = base ? base + DATA_TIMING + '?open=1' : OPEN_PATH
   let icon = favicon ? faviconTag(at('favicon-32.png')) : ''
-  let opens = openingHead({
-    ...opening(at('apple-touch-icon.png'), url(env, '/api/report')),
-    deployment: env.CF_VERSION_METADATA?.id,
-    deployedAt: env.CF_VERSION_METADATA?.timestamp,
-    retryBlank: base == null,
-  })
-  return `${opens}${base ? '' : releaseRecovery()}${reported ? '' : reporter}${
-    reported ? '' : `<script data-yak-open="${timed}">${openScript()}</script>`
+  let opens = openingHead(
+    {
+      ...opening(at('apple-touch-icon.png'), url(env, '/api/report')),
+      deployment: env.CF_VERSION_METADATA?.id,
+      deployedAt: env.CF_VERSION_METADATA?.timestamp,
+      retryBlank: base == null,
+    },
+    programs?.opening,
+  )
+  return `${opens}${base ? '' : releaseRecovery(programs?.recovery)}${
+    reported ? '' : reporter
+  }${
+    reported
+      ? ''
+      : `<script data-yak-open="${timed}">${
+        openScript(undefined, undefined, programs?.open)
+      }</script>`
   }${interaction(env, names, base)}${base ? '' : replay(env, names)}
 ${icon}
 <link rel="preload" href="${at(FONT)}" as="font" type="font/woff2" crossorigin>

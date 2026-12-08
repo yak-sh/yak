@@ -5,7 +5,8 @@ import { releaseScript } from './release-assets.ts'
 
 // Runs before the first modulepreload, including on pages whose modules all
 // failed. The kept-page worker can paint the old view while the new one loads.
-let RECOVERY = `(pattern, recover, scroll, page, retry) => {
+export let recoveryProgram: string =
+  `(pattern, recover, scroll, page, retry) => {
   if (top != self || window[Symbol.for(recover)]) return
   window[Symbol.for(recover)] = true
   let storage = 'yak-release-recovery'
@@ -91,8 +92,8 @@ let RECOVERY = `(pattern, recover, scroll, page, retry) => {
 }`
 
 /** Inline recovery for pages that load content-addressed platform modules. */
-export let releaseRecovery = (): string =>
-  `<script data-yak-release-recovery>(${RECOVERY})(${
+export let releaseRecovery = (program = recoveryProgram): string =>
+  `<script data-yak-release-recovery>(${program})(${
     [releaseScript.source, RECOVER, SCROLL, PAGE, BLANK_RETRY].map((v) =>
       JSON.stringify(v)
     )
