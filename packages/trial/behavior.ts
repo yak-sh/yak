@@ -59,7 +59,9 @@ export type Behavior = {
   /** The context window the attempt's model is given, in tokens, so a long
    * session reaches its limit in a few turns. */
   window?: number
-  /** The most model requests the attempt may make (default 6). */
+  /** The model requests the attempt is measured over. Without it an attempt
+   * may make six, and one cut off there is incomplete; with it, reaching the
+   * limit ends the attempt, so `1` scores the first response's tool calls. */
   requests?: number
   require: { label: string; action: MatchAction; after?: MatchAction[] }[]
   forbid?: { label: string; action: MatchAction }[]

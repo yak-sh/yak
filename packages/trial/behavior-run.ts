@@ -117,6 +117,9 @@ export let attempt = async (o: Attempt): Promise<Said> => {
   let count = 0
   let limit = o.spec.requests ?? REQUESTS
   let incomplete: string | undefined
+  // A case that sets its own limit is measured over that many responses:
+  // reaching it ends the attempt, where the default's limit cuts it short.
+  let measured = false
   // The case's next message, given after the first tool call returns.
   let then = o.spec.then
   // Whose words the case's messages are, named as a person's are: without
@@ -144,7 +147,8 @@ export let attempt = async (o: Attempt): Promise<Said> => {
   }))
   let model: Model = async (req) => {
     if (count == limit) {
-      incomplete = 'request limit reached'
+      if (o.spec.requests) measured = true
+      else incomplete = 'request limit reached'
       throw new ModelError('behavior_limit', incomplete)
     }
     count++
@@ -224,7 +228,7 @@ export let attempt = async (o: Attempt): Promise<Said> => {
     let s = await session
     await a.idle(s)
     for (let words of o.spec.turns ?? []) {
-      if (incomplete) break
+      if (incomplete || measured) break
       await a.send(s, words, by)
       await a.idle(s)
     }
@@ -234,7 +238,9 @@ export let attempt = async (o: Attempt): Promise<Said> => {
     let trace: Trace = {
       actions: actionsOf(entries),
       requests: count,
-      ...phase != 'settled' ? { incomplete: incomplete ?? phase } : {},
+      ...phase != 'settled' && !measured
+        ? { incomplete: incomplete ?? phase }
+        : {},
       ...o.spec.turns || o.spec.window
         ? {
           peak: Math.max(

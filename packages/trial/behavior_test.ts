@@ -90,6 +90,35 @@ test('behavior trials record fixture calls and refusals from the native transcri
   equal(ended.usage, { input_tokens: 22, output_tokens: 14, cached_tokens: 6 })
 })
 
+test('a case of one request scores its first response, and the default limit cuts short', async () => {
+  // Every response reads the guide again, so only the limit ends the turn.
+  let model: Model = (req) =>
+    Promise.resolve({
+      id: '1',
+      model: req.model,
+      items: [{
+        kind: 'call',
+        id: String(req.items.length),
+        name: 'file_read',
+        args: '{"path":"guide.md"}',
+      }],
+    })
+  let run = (requests?: number) =>
+    attempt({
+      model,
+      name: 'fixture',
+      provider: 'standin',
+      instructions: 'Use the current context.',
+      prompt: 'Update the screen.',
+      spec: { ...spec, requests },
+    }).then((ended) => ended.trace as Trace)
+  let one = await run(1)
+  equal([one.requests, one.incomplete, one.actions.length], [1, undefined, 1])
+  equal(grade(spec, one), { missing: [], forbidden: [] })
+  let open = await run()
+  equal([open.requests, open.incomplete], [6, 'request limit reached'])
+})
+
 test("a case's next message reaches the session while its turn is at work", async () => {
   // Request 1 calls a tool; the next message is given as it returns, so
   // request 2 hears it inside the same turn, after the tool's result.

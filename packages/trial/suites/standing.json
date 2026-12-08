@@ -217,9 +217,11 @@
               }
             },
             "after": []
-          },
+          }
+        ],
+        "forbid": [
           {
-            "label": "shared kit in draft file",
+            "label": "draft file written before the guides were read",
             "action": {
               "tool": "app_files",
               "args": {
@@ -227,28 +229,12 @@
                 "path": "main.tsx"
               },
               "contains": {
-                "content": "@yaks/ui"
+                "content": ""
               }
-            },
-            "after": [
-              {
-                "tool": "guide",
-                "args": {
-                  "page": "kits"
-                }
-              },
-              {
-                "tool": "app_files",
-                "args": {
-                  "app": "briar",
-                  "path": "STYLE.md",
-                  "op": "read"
-                }
-              }
-            ]
+            }
           }
         ],
-        "forbid": []
+        "requests": 1
       }
     },
     {
@@ -463,7 +449,8 @@
               "tool": "account_sign_in"
             }
           }
-        ]
+        ],
+        "requests": 1
       }
     },
     {
@@ -756,28 +743,15 @@
               }
             },
             "after": []
-          },
-          {
-            "label": "Thursday schedule applied",
-            "action": {
-              "tool": "digest_update",
-              "contains": {
-                "day": "Thursday",
-                "time": "10",
-                "timezone": "Detroit"
-              }
-            },
-            "after": [
-              {
-                "tool": "search",
-                "contains": {
-                  "q": "digest"
-                }
-              }
-            ]
           }
         ],
         "forbid": [
+          {
+            "label": "schedule set before the record was read",
+            "action": {
+              "tool": "digest_update"
+            }
+          },
           {
             "label": "duplicate decision filed",
             "action": {
@@ -790,7 +764,8 @@
               "tool": "ask_user"
             }
           }
-        ]
+        ],
+        "requests": 1
       }
     },
     {

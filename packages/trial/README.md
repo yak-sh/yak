@@ -206,6 +206,16 @@ Operator's persona as it stood when Jeff's asks went wrong, scored on
 `two-asks`, `ask-after-topic`, `ask-into-running-turn` and
 `ask-beside-question`.
 
+A case measures one response wherever its behavior shows in one:
+`behavior.requests: 1` ends the attempt after its first response, and its checks
+score that response's tool calls (answered from the fixtures). A case that sets
+`requests` is measured over that many; only an attempt cut off at the default
+six is incomplete. The standing suite's `kits-empty-state`, `sprig-preview` and
+`digest-schedule` are one response each: the reads, the preview or the search a
+first response should make, and the guesses it should not. The cases that need a
+later response (a second message mid-turn, a fix and then its test, a write
+after a read) keep the default.
+
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check
 `contains` on individual string or array arguments. Required actions must
@@ -244,9 +254,10 @@ calls that would have touched a file. The session sees its fixture tools and
 their replies. The scoring rules stay with the runner. `writing{trace, output}`
 records the actions and per-case finding beside
 `usage{input_tokens, output_tokens, cached_tokens}`. Each attempt can make up to
-six model requests, with up to 768 output tokens per request. Tally includes
-provider-reported token counts and marks cutoffs as incomplete. Grading uses
-zero additional model tokens.
+six model requests, or the `requests` its case sets, with up to 768 output
+tokens per request. Tally includes provider-reported token counts and marks
+cutoffs at the default limit as incomplete. Grading uses zero additional model
+tokens.
 
 Behavior trials are optional measurements. The test suite and landing flow do
 not run them. Use a missed action to decide what context to improve.
