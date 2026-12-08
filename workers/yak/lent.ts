@@ -14,7 +14,7 @@ import {
 import { lending, type Lends } from '@yaks/host/lending'
 import { taking } from '@yaks/host/words'
 import { posts } from './config.ts'
-import { load } from './load.ts'
+import { load } from './gateway-load.ts'
 
 // Options with `add` beside them, each still read from the env as it is
 // accessed.

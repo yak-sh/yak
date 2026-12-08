@@ -13,7 +13,7 @@
 // Two kinds of output, by who reads them.
 //
 // 1. The modules the Worker imports are made, never kept: content.ts (the
-//    words), load.ts and operator-load.ts (the stores' facets, as literal
+//    words), load.ts, operator-load.ts and gateway-load.ts (facets as literal
 //    imports esbuild can bundle) and worker-facets.ts (the Worker's own).
 //    They are gitignored, and bin/workspace-dependencies writes them
 //    (`--modules`) wherever the Worker is checked out, built, type-checked or
@@ -41,11 +41,13 @@ import { members } from '@yaks/cli/dependencies'
 import {
   domains,
   embedding,
+  mailDomains,
   operatorConfig,
   payments,
   phoneConfig,
   posts,
   providing,
+  sandboxPayments,
   serving,
   worker,
 } from './config.ts'
@@ -61,6 +63,7 @@ import { vocabs } from './load-gen.ts'
 let HERE = new URL('.', import.meta.url)
 let TARGET = new URL('content.ts', HERE)
 let LOAD = new URL('load.ts', HERE)
+let GATEWAY = new URL('gateway-load.ts', HERE)
 let OPERATED = new URL('operator-load.ts', HERE)
 let WORKER = new URL('worker-facets.ts', HERE)
 let PLUGIN = new URL('../../plugins/yaks-app/', HERE)
@@ -437,20 +440,20 @@ manifests.push(
     ),
   })),
 )
+let stores = Object.values(worker.stores)
+let transport = [
+  ...Object.values(posts),
+  phoneConfig,
+  payments,
+  sandboxPayments,
+  mailDomains,
+]
 await put(
   LOAD,
   loader(
     [
       ...new Set([
-        ...imports(
-          [
-            ...Object.values(worker.stores),
-            ...Object.values(posts),
-            phoneConfig,
-            payments,
-          ],
-          manifests,
-        ),
+        ...imports([...stores, ...transport], manifests),
         ...vocabs(manifests),
       ]),
     ],
@@ -475,6 +478,15 @@ await put(
       says: 'The graph facets config.ts `embedding` names, by plugin.',
     }],
   ),
+)
+// The gateway invokes store tools and borrows transport providers. The stores
+// run their graph effects in their own Workers.
+await put(
+  GATEWAY,
+  loader([
+    ...imports(stores, manifests, ['tools']),
+    ...imports(transport, manifests, ['graph']),
+  ], local),
 )
 // The Operator's store loads only its own config's facets (operator-store.ts),
 // not load.ts's every vocabulary: a chat page's first visit wakes it.

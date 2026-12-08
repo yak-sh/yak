@@ -113,5 +113,6 @@ node_modules
 # their sources wherever the Worker is built or tested (bin/workspace-dependencies).
 /workers/yak/content.ts
 /workers/yak/load.ts
+/workers/yak/gateway-load.ts
 /workers/yak/operator-load.ts
 /workers/yak/worker-facets.ts
