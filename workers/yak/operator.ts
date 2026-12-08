@@ -310,7 +310,7 @@ import {
   topicOf,
 } from './operator-oracles.ts'
 import { attachmentKey } from './attachment-key.ts'
-import { outsiders, spaceConnections } from './connections.ts'
+import { connectionNamed, outsiders, spaceConnections } from './connections.ts'
 import { sandboxed } from '@yaks/platform/installs'
 
 type Store = OperatorStore
@@ -3245,8 +3245,21 @@ export let operating = (
             }),
             ...came,
             place: space.title || space.slug,
-            ours: (connection, app, anyone) =>
-              outsiders(env, space, connection, app, anyone),
+            // The app as the tool finds it: by slug, eid, or space/slug.
+            ours: async (connection, app, anyone) => {
+              let at = await inApp({ ...ctx }, { app })
+              return outsiders(env, at.space, connection, at.app.eid, anyone)
+            },
+            named: async (args) => {
+              let [{ app }, named] = await Promise.all([
+                inApp({ ...ctx }, { ...args }),
+                connectionNamed(env, String(args.connection)),
+              ])
+              return {
+                app: app.title || app.slug,
+                ...named ?? { service: String(args.connection) },
+              }
+            },
             connections: async (args, tool) => {
               let scope = { ...ctx }
               let call = { ...args }

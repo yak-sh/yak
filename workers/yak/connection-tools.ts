@@ -128,6 +128,10 @@ let CONNECTIONS: Row[] = [
           'the name the app reads it as, env.NAME in worker.js and from ' +
             "./api/env in a page; omit for the service's name in capitals",
         ),
+        why: str(
+          'what the app needs it for, as the person reads it when asked to ' +
+            'approve: "to save your reading plan to a sheet"',
+        ),
         anyone: {
           type: 'boolean',
           description: 'true lets anyone using the app call out through it, ' +

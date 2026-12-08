@@ -1175,6 +1175,24 @@ export let spaceKeeps = async (env: Env, space: string, connection: string) =>
   EID.test(connection) &&
   (await keptConnections(env, space, [connection])).length > 0
 
+/** Connection `connection` as a person knows it: its service's title, and
+ * the account it signs in as where the service named one; null where there
+ * is no such connection. */
+export let connectionNamed = async (env: Env, connection: string) => {
+  let read = readOf(env)
+  let [row] = EID.test(connection)
+    ? await read(line`.entity.eid=${connection}&.${CONNECTION}`)
+    : []
+  if (!row) return null
+  let c = comp(row, CONNECTION)
+  let i = await known(read, integrationOf(row))
+  let account = String(c.account ?? '')
+  return {
+    service: String(i?.title || c.title || integrationOf(row)),
+    ...account ? { account } : {},
+  }
+}
+
 /** The names of the space's own connections this app is linked to. */
 export let spaceConnections = async (env: Env, space: Space, app: App) => {
   let links = await readOf(env)(line`.edge.from=${app.eid}&.${USES}`)

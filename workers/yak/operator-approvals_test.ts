@@ -308,33 +308,55 @@ test('connection_attach runs with a connection the space keeps for an app only t
           ? [...anyone ? ['anyone who opens the app'] : [], ...reach[app]]
           : null,
       ),
+    // Each app by its title, each connection by its service and account.
+    named: ({ app, connection }) =>
+      Promise.resolve({
+        app: `${app} app`.replace(/^./, (c) => c.toUpperCase()),
+        ...connection == 'esv'
+          ? { service: 'ESV' }
+          : { service: 'Google Sheets', account: 'ada@x.com' },
+      }),
   })
   let asked = async (args: Record<string, unknown>) => {
     let said = String(await attach.run(args))
     return said == 'ran' ? 'ran' : texts.at(-1)!.words.split('? Tap')[0]
   }
+  let why = "to show the day's reading"
   let cases: [Record<string, unknown>, string][] = [
     [{ app: 'a', connection: 'esv' }, 'ran'],
     [{ app: 'a', connection: 'esv', anyone: false }, 'ran'],
     [
-      { app: 'a', connection: 'esv', anyone: true },
-      'Give the app a the connection esv, for anyone who opens the app to call out through',
-    ],
-    [{ app: 'a', connection: 'mine' }, 'Give the app a the connection mine'],
-    [
-      { app: 'a', connection: 'mine', anyone: true },
-      'Give the app a the connection mine, for anyone who opens the app to call out through',
+      { app: 'a', connection: 'esv', anyone: true, why },
+      "Let A app use your ESV connection to show the day's reading, so anyone who opens the app can call out through it",
     ],
     [
-      { app: 'guests', connection: 'esv' },
-      'Give the app guests the connection esv, for people invited to this app alone to call out through',
+      { app: 'a', connection: 'mine', why: 'save your reading plan.' },
+      'Let A app use your Google Sheets account ada@x.com to save your reading plan',
     ],
     [
-      { app: 'copy', connection: 'esv', anyone: false },
-      'Give the app copy the connection esv, for anyone its join policy lets in and code another space published to call out through',
+      { app: 'a', connection: 'mine', anyone: true, why },
+      "Let A app use your Google Sheets account ada@x.com to show the day's reading, so anyone who opens the app can call out through it",
+    ],
+    [
+      { app: 'guests', connection: 'esv', why },
+      "Let Guests app use your ESV connection to show the day's reading, so people invited to this app alone can call out through it",
+    ],
+    [
+      { app: 'copy', connection: 'esv', anyone: false, why },
+      "Let Copy app use your ESV connection to show the day's reading, so anyone its join policy lets in and code another space published can call out through it",
     ],
   ]
   for (let [args, said] of cases) equal(await asked(args), said)
+  // Asked with no reason, it is refused until the Operator gives one.
+  let refused = await assertRejects(() =>
+    Promise.resolve(attach.run({ app: 'a', connection: 'mine' }))
+  )
+  equal(
+    (refused as Error).message.startsWith(
+      'Say in why what A app needs your Google Sheets account ada@x.com for',
+    ),
+    true,
+  )
 })
 
 // member_add as a turn asks it where its person reads at `at`.
@@ -1002,6 +1024,6 @@ test('a connection the owner gives an app runs unasked, and its answer notes who
       call: entries[0],
       entries,
     }),
-    'ran\n\nNote: People invited to this app alone can now call out through esv from the app bible.',
+    'ran\n\nNote: People invited to this app alone can now call out through the connection esv from bible.',
   )
 })

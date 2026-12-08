@@ -958,7 +958,9 @@ connection_attach:
     setting follows the integration's default. Google Maps, Mapbox, AccuWeather,
     OpenWeatherMap and WeatherAPI default to visitor access. Set anyone to true
     to allow visitors where the integration permits it, or false to restrict
-    access to app members. An app answering
+    access to app members. Say in why what the app needs it for, in the
+    person's terms ("to save your reading plan to a sheet"): where the person
+    is asked to approve, that is how the question ends. An app answering
     another app's service operation already calls out through its own
     connections for every caller, and needs neither. Find the
     connection id with store_connection_list. No key or token passes through

@@ -144,6 +144,10 @@ export type Turn = {
     app: string,
     anyone?: boolean,
   ) => Promise<string[] | null>
+  /** how the person knows the app and the connection a connection_attach
+   * names: the app's title, the connection's service and the account it
+   * signs in as (connections.ts `connectionNamed`) */
+  named?: (args: Args) => Promise<Named>
   /** The space's connections the app already uses, for an act widening it. */
   connections?: (args: Args, tool: Widening) => Promise<string[]>
   texted?: boolean
@@ -211,7 +215,28 @@ let widening = (tool: string, args: Args): Widening | undefined => {
 /** A privileged act: what it does, as the person reads it asked, and the
  * arguments it is asked with where they differ from the call's; what it
  * opens to whom, which its answer notes when it runs unasked (`note`). */
-type Escalation = string | { say: string; args?: Args; note?: string }
+type Escalation = string | {
+  say: string
+  args?: Args
+  note?: string
+  /** what the call must say before it can be asked, refused where it is */
+  lacking?: string
+}
+
+/** An app and a connection as a person knows them. */
+export type Named = { app: string; service: string; account?: string }
+
+// A connection as a person knows it: "your Google Sheets account
+// ada@example.com", "your ESV connection".
+let yourConnection = (n: Pick<Named, 'service' | 'account'>) =>
+  `your ${n.service} ${n.account ? `account ${n.account}` : 'connection'}`
+
+// Why an act is wanted, as the purpose its question ends with: "to save your
+// reading plan to a sheet".
+let purpose = (why: unknown) => {
+  let said = String(why ?? '').trim().replace(/[.?!]+$/, '')
+  return !said || /^(to|for|so)\b/i.test(said) ? said : `to ${said}`
+}
 
 /** Whether a call's privileged act waits for the person's tap: only where
  * someone else's words may be asking for it. The person's own words, by a
@@ -295,19 +320,34 @@ export let ESCALATING: Record<
   // where the act or the integration's default opens it, its guests and
   // joiners, or a sandboxed copy's publisher's code, which its answer names
   // when the person asked for it.
-  connection_attach: async (a, { ours }) => {
+  // It is said by the app's title and the connection's service and account,
+  // never a slug or an id, with why the app wants it.
+  connection_attach: async (a, { ours, named }) => {
     let anyone = typeof a.anyone == 'boolean' ? a.anyone : undefined
     let outside = await ours?.(String(a.connection), String(a.app), anyone) ??
       (anyone ? ['anyone who opens the app'] : null)
     if (outside?.length === 0) return
-    let say = `Give the app ${a.app} the connection ${a.connection}`
-    if (!outside?.length) return say
+    let n = await named?.(a)
+    let app = n?.app ?? String(a.app)
+    let connection = n ? yourConnection(n) : `the connection ${a.connection}`
+    let why = purpose(a.why)
+    let say = `Let ${app} use ${connection}${why && ` ${why}`}`
     return {
-      say: `${say}, for ${listed(outside)} to call out through`,
-      note: capital(
-        `${listed(outside)} can now call out through ${a.connection} ` +
-          `from the app ${a.app}.`,
-      ),
+      say: outside?.length
+        ? `${say}, so ${listed(outside)} can call out through it`
+        : say,
+      ...outside?.length
+        ? {
+          note: capital(
+            `${listed(outside)} can now call out through ${connection} ` +
+              `from ${app}.`,
+          ),
+        }
+        : {},
+      ...why ? {} : {
+        lacking: `Say in why what ${app} needs ${connection} for, as the ` +
+          'person will read it: "to save your reading plan to a sheet".',
+      },
     }
   },
   store_attach: (a) =>
@@ -669,6 +709,7 @@ export let confirming = (
     connections: string[],
   ) => {
     let call = typeof act == 'string' ? { say: act } : act
+    if (call.lacking) throw refuse('arguments', call.lacking)
     let using = connections.length
       ? `, with the app using the space's ${listed(connections)} ` +
         plural(connections)

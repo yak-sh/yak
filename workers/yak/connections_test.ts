@@ -35,6 +35,7 @@ import {
   CLIENT,
   comp,
   connecting,
+  connectionNamed,
   connectionsOf,
   connectionsRow,
   ctxOf,
@@ -802,6 +803,10 @@ test('who outside the space a connection it keeps would reach through an app', a
     s.at.apply([{ entity: { eid: app.eid }, ...bundle }], KERNEL)
   assertEquals(await reach(), [])
   assertEquals(await outsiders(s.p.env, s.space, 'mine', 'notes'), null)
+  assertEquals(await connectionNamed(s.p.env, connection), {
+    service: 'Weather',
+  })
+  assertEquals(await connectionNamed(s.p.env, 'mine'), null)
   assertEquals(await outsiders(s.p.env, s.space, connection, 'gone'), null)
   // The space's own owner holding a grant on the app too is still the space.
   await s.at.apply([{
