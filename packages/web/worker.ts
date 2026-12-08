@@ -92,6 +92,9 @@ export type Keeping = {
   report?: string
   broke?: string
   pictures?: boolean
+  /** Let the browser check the picture cache before starting a stopped
+   * worker. Set false to apply the worker's own lookup deadline to opens. */
+  staticPictures?: boolean
   failed?: (why: Failure) => string
   drew?: (html: string) => boolean
   /** How long a file waits on the kept files before the network answers it,
@@ -253,21 +256,29 @@ export type InstallLike = {
  * ])
  * ```
  */
-export let routes = (forget: string[], shellOnly: string[] = []): Route[] => [
+export let routes = (
+  forget: string[],
+  shellOnly: string[] = [],
+  staticPictures = true,
+): Route[] => [
   ...[...forget, ...shellOnly.flatMap((path) => [path, path + '/*'])]
     .map((pathname): Route => ({
       condition: { urlPattern: { pathname } },
       source: 'fetch-event',
     })),
-  {
-    condition: {
-      requestMode: 'navigate',
-      requestDestination: 'document',
-      requestMethod: 'GET',
-      runningStatus: 'not-running',
-    },
-    source: { cacheName: PAGES },
-  },
+  ...staticPictures
+    ? [
+      {
+        condition: {
+          requestMode: 'navigate',
+          requestDestination: 'document',
+          requestMethod: 'GET',
+          runningStatus: 'not-running',
+        },
+        source: { cacheName: PAGES },
+      } satisfies Route,
+    ]
+    : [],
   {
     condition: {
       requestMode: 'same-origin',
@@ -357,9 +368,11 @@ export let keeping = (
   scope.addEventListener('install', (e) => {
     if (!pictures || !e.addRoutes) return
     e.waitUntil(
-      e.addRoutes(routes(opts.forget, shells.map(([path]) => path))).catch((
-        error,
-      ) => tell(error, 'The worker could not route its kept pages')),
+      e.addRoutes(
+        routes(opts.forget, shells.map(([path]) => path), opts.staticPictures),
+      ).catch((error) =>
+        tell(error, 'The worker could not route its kept pages')
+      ),
     )
   })
   scope.addEventListener('activate', (e) => {

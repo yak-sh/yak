@@ -788,6 +788,50 @@ test('a stopped worker routes its opens to the kept pictures, the paths that for
   equal(none, [])
 })
 
+test('opting out of static pictures keeps the bounded navigation lookup and offline pictures', async () => {
+  let time = clock()
+  let stalled = Promise.withResolvers<void>()
+  let hold = false
+  let w = worker(2, { staticPictures: false }, {
+    match: (name) =>
+      hold && name == PAGES ? stalled.promise : Promise.resolve(),
+  }, time)
+  let added: Route[] = []
+  await w.install((r) => (added.push(...r), Promise.resolve()))
+  // No browser-side cache route can take the navigation before the fetch
+  // handler starts its timer. Same-origin requests can still skip startup.
+  equal(added, [
+    {
+      condition: { urlPattern: { pathname: '/logout' } },
+      source: 'fetch-event',
+    },
+    {
+      condition: {
+        requestMode: 'same-origin',
+        requestMethod: 'GET',
+        runningStatus: 'not-running',
+      },
+      source: 'network',
+    },
+  ])
+
+  let path = '/checks'
+  await w.leave(path, page('last seen'))
+  w.site.set(path, page('current'))
+  hold = true
+  let opened = w.open(path)
+  try {
+    await time.advance(250)
+    equal(await opened, page('current'))
+  } finally {
+    hold = false
+    stalled.resolve()
+    await w.settled()
+  }
+  w.navigator.onLine = false
+  equal((await w.open(path))?.includes('last seen'), true)
+})
+
 test('a network-only upgrade drops old pictures without reopening any window', async () => {
   let w = worker(2, { pictures: false })
   await (await w.scope.caches.open('yak-pages')).put(

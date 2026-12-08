@@ -30,6 +30,9 @@ keeping(globalThis as unknown as Scope, {
   opens,
   address: plainAddress,
   shelled: framed,
+  // A static navigation route checks the cache outside the fetch handler's
+  // 250 ms online deadline. On iPhone, keep pictures but look them up there.
+  staticPictures: !/\biPhone\b/.test(globalThis.navigator.userAgent),
   shellOnly: { [ADMIN]: openingShell(look) },
   opening: (source) =>
     `(${keptDraftScript()}, ${openScript(OPEN_PATH, source)})`,
