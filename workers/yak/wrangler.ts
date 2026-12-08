@@ -1631,48 +1631,34 @@ export let warmDashboard = async (
   version: string,
   get: typeof fetch = fetch,
   note = console.log,
-  staged = false,
 ) => {
   let target = DASHBOARD_WARM[at]
   if (!target) return false
   let started = Date.now()
-  let deadline = started + 2_000
   try {
-    do {
-      let response = await get(target.url, {
-        method: 'HEAD',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
-        headers: {
-          'Cloudflare-Workers-Version-Overrides':
-            `${target.worker}="${version}"`,
-          [DASHBOARD_WARM_VERSION]: version,
-        },
-      })
-      let timing = response.headers.get('server-timing') ?? ''
-      let served = /dashboard_version;desc="([^"]+)"/.exec(timing)?.[1]
-      let pageModules = /(?:^|,\s*)page_modules;dur=([\d.]+)/.exec(timing)?.[1]
-      let ms = Date.now() - started
-      let ray = response.headers.get('cf-ray')
-      note(
-        `Dashboard warm ${at}${
-          staged ? ' before promotion' : ''
-        }: HTTP ${response.status}, ${ms} ms, version ${
-          served ?? 'unreported'
-        } (wanted ${version})${
-          pageModules == null ? '' : `, page modules ${pageModules} ms`
-        }${ray ? `, ray ${ray}` : ''}`,
-      )
-      await response.body?.cancel()
-      if (served == version) {
-        return response.status == 303 && pageModules != null
-      }
-      if (!staged) return false
-      // A colo can still be serving the previous deployment. Try again while
-      // the one warm-up budget has time for the new isolate to answer.
-      await sleep(Math.max(0, Math.min(125, deadline - Date.now())))
-    } while (Date.now() < deadline)
-    return false
+    let response = await get(target.url, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(2_000),
+      headers: {
+        'Cloudflare-Workers-Version-Overrides': `${target.worker}="${version}"`,
+        [DASHBOARD_WARM_VERSION]: version,
+      },
+    })
+    let timing = response.headers.get('server-timing') ?? ''
+    let served = /dashboard_version;desc="([^"]+)"/.exec(timing)?.[1]
+    let pageModules = /(?:^|,\s*)page_modules;dur=([\d.]+)/.exec(timing)?.[1]
+    let ms = Date.now() - started
+    let ray = response.headers.get('cf-ray')
+    note(
+      `Dashboard warm ${at}: HTTP ${response.status}, ${ms} ms, version ${
+        served ?? 'unreported'
+      } (wanted ${version})${
+        pageModules == null ? '' : `, page modules ${pageModules} ms`
+      }${ray ? `, ray ${ray}` : ''}`,
+    )
+    await response.body?.cancel()
+    return response.status == 303 && served == version && pageModules != null
   } catch {
     note(`Dashboard warm ${at}: no response in ${Date.now() - started} ms`)
     return false
@@ -1751,11 +1737,6 @@ export let updateMode = async (
 let UPLOADED = /Worker Version ID: ([0-9a-f]{8}-[0-9a-f-]{27})/
 let MIGRATING = /pending Durable Object migration/
 
-type WarmDeployment = {
-  current: () => Promise<ReturnType<typeof sole>>
-  warm: (version: string) => Promise<boolean>
-}
-
 /// staged(['deploy', '--message', 'm', '-c', 'b.toml']).upload -> ['versions', 'upload', '--message', 'm', '-c', 'b.toml']
 /// staged(['--env', 's', 'deploy', '-c', 'b.toml', '--message', 'm']).promote('v1') -> ['versions', 'deploy', 'v1@100%', '--yes', '--env', 's', '-c', 'b.toml', '--message', 'm']
 /// staged(['deploy', '--config=b.toml', '--message', 'm', '-e', 's']).triggers -> ['triggers', 'deploy', '--config=b.toml', '-e', 's']
@@ -1802,7 +1783,6 @@ export let stagedDeploy = async (
   declined: () => boolean,
   note = console.log,
   wentLive?: (version: string) => void,
-  warming?: WarmDeployment,
 ): Promise<number> => {
   let steps = staged(args)
   let { code, output } = await upload(steps.upload)
@@ -1815,22 +1795,6 @@ export let stagedDeploy = async (
   if (!version) {
     note('wrangler versions upload named no version; nothing went live')
     return 1
-  }
-  // A version override can reach a version that takes zero traffic. Warm
-  // that isolate before it starts taking visits. Urgent object updates and
-  // deployments without a single serving version take the direct path.
-  if (warming && !kept(args, UPDATE_MODE).length) {
-    let current = await warming.current()
-    let previous = current?.versions[0]?.version_id
-    if (previous && previous != version) {
-      let stage = steps.promote(version)
-      stage.splice(2, 1, `${previous}@100%`, `${version}@0%`)
-      let message = stage.indexOf('--message')
-      if (message >= 0) stage[message + 1] = messageOf(current)
-      let prepared = await run(stage)
-      if (declined()) return prepared
-      if (!prepared) await warming.warm(version)
-    }
   }
   let promoted = await run(steps.promote(version))
   if (promoted || declined()) return promoted
@@ -2007,15 +1971,6 @@ if (import.meta.main) {
         console.log,
         (version) => {
           dashboard = { version, warmed: warmDashboard(at, version) }
-        },
-        DASHBOARD_WARM[at] && {
-          current: () =>
-            cloudflare.deployments('wrangler.toml', envs(args)).then(
-              sole,
-              () => undefined,
-            ),
-          warm: (version) =>
-            warmDashboard(at, version, fetch, console.log, true),
         },
       )
       : run(args)
