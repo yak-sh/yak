@@ -2,8 +2,10 @@
  * A press: a word or a glyph that does something when pressed. `Button-add`
  * offers to add what is not there yet, `Button-danger` destroys something,
  * `Button-go` is the one to press where a sheet offers one, and
- * `Button-quiet` stays out of the way until the pointer finds it. What a
- * press does is the caller's.
+ * `Button-quiet` stays out of the way until the pointer finds it, and
+ * `Button-round` is a circle (a launcher, a glyph on a fan), as wide as it
+ * stands tall: a part sizes one by re-pointing `--control-height` on it. What
+ * a press does is the caller's.
  *
  * @module
  */
@@ -73,6 +75,14 @@ export let specimens = (): Specimen[] => [
   ['Button-danger', h(Button, { type: 'button', mod: 'danger' }, 'delete')],
   ['Button-go', h(Button, { type: 'button', mod: 'go' }, 'save')],
   ['Button-quiet', h(Button, { type: 'button', mod: 'quiet' }, '×')],
+  [
+    'Button-round',
+    h(
+      Button,
+      { type: 'button', mod: 'round', 'aria-label': 'Add item' },
+      h(Icon, { of: plus }),
+    ),
+  ],
   [
     'With an icon',
     h(Button, { type: 'button' }, h(Icon, { of: plus }), 'Add item'),

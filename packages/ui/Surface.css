@@ -106,6 +106,20 @@
   box-sizing: border-box;
   block-size: max(var(--control-height), var(--tap));
 }
+/* A circle, as wide as it stands tall, in every skin and at every width: its
+   height is the control's (above), so a part sizes one by re-pointing
+   --control-height on it, never its width or height. Its outline, hatch and
+   fill follow its radius. Its two classes outweigh a skin's .Button
+   padding and radius. */
+.Button.Button-round {
+  aspect-ratio: 1;
+  inline-size: auto;
+  min-inline-size: 0;
+  padding: 0;
+  --button-padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
 :is(textarea.Field, :where([data-yak-kit]) textarea):not(.Field-bare) {
   min-block-size: max(var(--control-height), var(--tap));
 }
