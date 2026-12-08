@@ -5,6 +5,7 @@ import { type Bundle, graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
 import { kernelDoc } from '@yaks/kernel'
+import { machineOperations } from '@yaks/machine/tools'
 import { sandboxDoc } from './vocab.ts'
 import { sandboxes } from './testing.ts'
 import {
@@ -161,6 +162,87 @@ test('a retried start reads its process after an acknowledgement is lost', async
   let { workspace } = await provider.connect({ id: 'workbench' })
   equal(await workspace.start(command, undefined, 'ask'), 'ask')
   equal(sandbox.ran, [command])
+})
+
+let stopping = async (
+  error: Error,
+  after: Awaited<ReturnType<Box['getProcess']>>,
+) => {
+  let ns = sandboxes().WORKBENCH
+  let kills = 0
+  let provider = cloudflareProvider({
+    ...ns,
+    get: (id) => ({
+      ...ns.get(String(id)),
+      getProcess: () =>
+        Promise.resolve(
+          kills ? after : { pid: 123, status: 'running' },
+        ),
+      killProcess: () => {
+        kills++
+        return Promise.reject(error)
+      },
+    }),
+  }, { ephemeral: true })
+  let { workspace } = await provider.connect({ id: 'workbench' })
+  return {
+    stop: () =>
+      machineOperations(workspace).stop({ process: 'build', grace: 0 }),
+    kills: () => kills,
+  }
+}
+
+let completed = (id: string) =>
+  `Command '${id}' not found or already completed in session 'sandbox-default'`
+
+for (let remote of [false, true]) {
+  test(`Cloudflare stop returns the exit when completion races the ${remote ? 'remote' : 'local'} kill`, async () => {
+    let error = remote
+      ? Object.assign(
+        new Error(`CommandNotFoundError: ${completed('build')}`),
+        {
+          remote: true,
+        },
+      )
+      : Object.assign(new Error(completed('build')), {
+        name: 'CommandNotFoundError',
+      })
+    let { stop, kills } = await stopping(error, {
+      pid: 123,
+      status: 'failed',
+      exitCode: 7,
+    })
+    equal(await stop(), {
+      body: 'process build exited 7',
+      value: { process: 'build', pid: 123, exit: { code: 7 } },
+    })
+    equal(kills(), 1)
+  })
+}
+
+test('Cloudflare stop reports a process that disappears during the kill', async () => {
+  let { stop, kills } = await stopping(
+    new Error(`CommandNotFoundError: ${completed('build')}`),
+    null,
+  )
+  equal(await stop(), { body: 'no such process: build' })
+  equal(kills(), 1)
+})
+
+test('Cloudflare stop still throws when the process is active or the kill fails for another reason', async () => {
+  let exited = { status: 'completed', exitCode: 0 }
+  for (
+    let [error, after] of [
+      [new Error(`CommandNotFoundError: ${completed('build')}`), {
+        status: 'running',
+      }],
+      [new Error(`CommandNotFoundError: ${completed('other')}`), exited],
+      [new Error('connection lost'), exited],
+    ] as const
+  ) {
+    let { stop } = await stopping(error, after)
+    equal(await throws(stop, error.message), error)
+  }
 })
 
 test('Cloudflare refuses unsupported provenance, images and existing addresses without RPC', async () => {

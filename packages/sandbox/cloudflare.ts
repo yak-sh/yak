@@ -530,6 +530,17 @@ export let cloudflareProvider = (
 // What the container calls a process that has not ended yet.
 let RUNNING = new Set(['starting', 'running'])
 
+let missingOnKill = (error: unknown, id: string): boolean => {
+  if (!(error instanceof Error)) return false
+  // Durable Object RPC can put the SDK error's name in a plain Error message.
+  let said = error.name == 'Error'
+    ? error.message
+    : `${error.name}: ${error.message}`
+  return said.startsWith(
+    `CommandNotFoundError: Command '${id}' not found or already completed in session '`,
+  )
+}
+
 let lines = (said: string) => said ? said.replace(/\n$/, '').split('\n') : []
 
 /**
@@ -566,7 +577,15 @@ let workspaceOf = (box: Box): Workspace => ({
     return [...lines(stdout), ...lines(stderr)].slice(-n)
   },
   kill: async (id) => {
-    await box.killProcess(id)
+    try {
+      await box.killProcess(id)
+    } catch (error) {
+      if (!missingOnKill(error, id)) throw error
+      // The command can finish between stop's status read and the kill, or
+      // before a retried kill. Only accept the refusal if nothing remains to kill.
+      let p = await box.getProcess(id)
+      if (p && RUNNING.has(p.status)) throw error
+    }
   },
   read: async (path) => (await box.readFile(path)).content,
   stat: shellStat((script) => checked(box, `cd ${CWD} || exit 1\n${script}`)),

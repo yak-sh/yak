@@ -290,15 +290,16 @@ export let machineOperations = (
       let grace = Number(args.grace ?? o.grace ?? 2000)
       await m.kill(id, 'SIGTERM')
       p = await settle(m, id, { ms: grace })
-      if (!p?.exit) {
+      if (p && !p.exit) {
         await m.kill(id, 'SIGKILL')
         p = await settle(m, id, { ms: grace })
       }
+      if (!p) return { body: `no such process: ${id}` }
       return {
-        body: p?.exit
+        body: p.exit
           ? `process ${id} ${code(p.exit.code)}`
           : `process ${id} signalled, no exit recorded yet`,
-        value: processValue(id, p ?? {}),
+        value: processValue(id, p),
       }
     },
     read: async (args, ctx) => {
