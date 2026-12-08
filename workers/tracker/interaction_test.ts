@@ -157,3 +157,36 @@ test('a press to another page whose budget the visitor’s network spent alone i
   equal(await filed(54), [[true, false]])
   equal(await filed(400), [[true, false], [false, true]])
 })
+
+test('slow sign-in reports keep only fixed form and destination labels without changing the bug key', async () => {
+  let signIn = { ...point('submit', 2200), page: 'login' }
+  let [rows] = await send([
+    { ...signIn, form: '/login/code', destination: 'operator' },
+    { ...signIn, form: '/login/code?private=1', destination: 'operator' },
+    { ...signIn, form: '/login/link', destination: '/my-space/operator' },
+    { ...signIn, destination: 'operator' },
+    {
+      ...signIn,
+      target: 'open-login',
+      form: '/login',
+      destination: 'operator',
+    },
+  ])
+  let reports = rows.flatMap((row) => row.error ? [row.error as Comp] : [])
+  equal(reports.map(({ fault }) => fault), [
+    ...Array(4).fill('interaction|login → submit'),
+    'interaction|login → open-login',
+  ])
+  equal(
+    reports.map((
+      { tags },
+    ) => [(tags as Comp).form, (tags as Comp).destination]),
+    [
+      ['/login/code', 'operator'],
+      [undefined, undefined],
+      ['/login/link', undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+    ],
+  )
+})

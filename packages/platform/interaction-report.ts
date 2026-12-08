@@ -25,6 +25,7 @@ import {
   budgetOf,
   interactionPage,
   interactionTarget,
+  loginForm,
   pageKind,
   reloading,
   unexpected,
@@ -211,7 +212,8 @@ let point = (value: unknown): Point | undefined => {
   ) return
   let ray = rayOf(value.ray)
   let navigation = navigationOf(value.navigation)
-  let { gateway } = value
+  let { gateway, destination } = value
+  let form = target == 'submit' && loginForm(value.form)
   return {
     page,
     target,
@@ -221,6 +223,10 @@ let point = (value: unknown): Point | undefined => {
     script,
     render,
     ...ray ? { ray } : {},
+    ...form ? { form } : {},
+    ...form && typeof destination == 'string' && interactionPage(destination)
+      ? { destination }
+      : {},
     ...navigation ? { navigation } : {},
     ...duration(gateway) ? { gateway } : {},
   }
@@ -436,6 +442,8 @@ let rows = (
         script: p.script,
         render: p.render,
         ...p.ray ? { ray: p.ray } : {},
+        ...p.form ? { form: p.form } : {},
+        ...p.destination ? { destination: p.destination } : {},
         ...p.gateway == null ? {} : { gateway: p.gateway },
         ...p.navigation,
         ...app ? { app } : {},

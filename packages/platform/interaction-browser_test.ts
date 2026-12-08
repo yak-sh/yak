@@ -4,6 +4,7 @@ import { reloaded } from './interaction-browser.ts'
 import {
   interactionPage,
   interactionTarget,
+  loginForm,
   pageKind,
   targetKind,
 } from './interaction.ts'
@@ -104,4 +105,17 @@ test('every page an address names is one a timing may be reported from', () => {
   let kinds = paths.map((path) => pageKind(path))
   equal(kinds.filter((kind) => !interactionPage(kind)), [])
   equal(kinds.slice(2, 4), ['invited', 'dashboard'])
+})
+
+test('only fixed sign-in form paths can accompany an interaction report', () => {
+  equal(
+    ['/login', '/login/code', '/login/link', '/login/handoff', '/login/google']
+      .map(loginForm),
+    ['/login', '/login/code', '/login/link', '/login/handoff', '/login/google'],
+  )
+  for (
+    let path of ['/login/code?private=1', '/login/my-space', '/login#private']
+  ) {
+    equal(loginForm(path), undefined)
+  }
 })

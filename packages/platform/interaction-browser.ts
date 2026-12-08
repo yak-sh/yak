@@ -1,7 +1,7 @@
 import { interactions } from '@yaks/timing/interaction-browser'
 import { type Batch, phases, type Point } from '@yaks/timing/interaction'
 import { CHECK } from './bots.ts'
-import { pageKind, reloadTarget, targetKind } from './interaction.ts'
+import { loginForm, pageKind, reloadTarget, targetKind } from './interaction.ts'
 
 type Browser = Window & typeof globalThis
 
@@ -79,6 +79,7 @@ if (view && view.top == view) {
   let listening = interactions(view, {
     page: (url) => pageKind(url.pathname, url.searchParams.has('app')),
     target: targetKind,
+    form: loginForm,
     send,
     explicit: (target) => target == 'home-background',
     measured: checked

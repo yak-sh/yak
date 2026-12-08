@@ -89,17 +89,36 @@ let browser = (
     if (key) input('keydown', now - 1)
     return input('click', now)
   }
-  let install = (explicit?: (target: string) => boolean) =>
+  let submit = (action: string, override?: string) => {
+    let attr = (key: string, value?: string) => (name: string) =>
+      name == key ? value ?? null : null
+    let form = { nodeType: 1, getAttribute: attr('action', action) }
+    let event = new Event('submit', { cancelable: true })
+    Object.defineProperties(event, {
+      isTrusted: { value: true },
+      timeStamp: { value: now },
+      composedPath: { value: () => [form] },
+      submitter: { value: { getAttribute: attr('formaction', override) } },
+    })
+    win.dispatchEvent(event)
+    return event
+  }
+  let install = (
+    explicit?: (target: string) => boolean,
+    form?: (pathname: string) => string | undefined,
+  ) =>
     interactions(scope as unknown as Browser, {
       page: (url) => url.pathname.slice(1),
       target: (_at, _url, event) => event,
       send: (batch) => seen.push(batch),
       explicit,
+      form,
     })
   return {
     install,
     observe: (entry: object) => observed.push(entry as PerformanceEntry),
     click,
+    submit,
     change: (moves = false) => change([changed(moves)]),
     at: (t: number) => now = t,
     result: (input: Event) => {
@@ -234,6 +253,38 @@ test('native navigation finishes at the next document’s contentful paint, its 
     ray,
     navigation: { fetchStart: 90, responseEnd: 125, domInteractive: 130 },
   }])
+})
+
+test('a form crossing reports the submitter action and the page it opened', () => {
+  let form = (path: string) => path == '/login/code' ? path : undefined
+  for (let canceled of [false, true]) {
+    let storage = new Map<string, string>()
+    let before = browser('/login', 1_000, storage)
+    before.install(undefined, form)
+    before.at(10)
+    let submitted = before.submit('/login', '/login/code?private=value#secret')
+    if (canceled) submitted.preventDefault()
+    before.at(30)
+    before.leave()
+    let after = browser('/dashboard', 1_020, storage)
+    after.observe({
+      entryType: 'paint',
+      name: 'first-contentful-paint',
+      startTime: 500,
+    })
+    after.at(520)
+    after.install(undefined, form)
+    after.leave()
+    equal(
+      after.seen().map(({ page, target, form, destination }) => [
+        page,
+        target,
+        form,
+        destination,
+      ]),
+      canceled ? [] : [['login', 'submit', '/login/code', 'dashboard']],
+    )
+  }
 })
 
 test('a document whose navigation began after the page left does not finish its input', () => {

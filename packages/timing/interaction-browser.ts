@@ -21,6 +21,7 @@ type Scheduler = {
 type Labels = {
   page: (url: URL) => string
   target: (el: Element, url: URL, event: string) => string
+  form?: (pathname: string) => string | undefined
   send: (batch: Batch) => void
   explicit?: (target: string) => boolean
   measured?: (point: Point, began: number) => void
@@ -38,6 +39,7 @@ type Input = {
 }
 // `before` is the leaving document's time origin and `left` when it went.
 type Crossing = Pick<Input, 'page' | 'target' | 'began'> & {
+  form?: string
   before: number
   left: number
 }
@@ -157,6 +159,7 @@ let crossed = (
   win: Browser,
   store: ReturnType<typeof local>,
   record: (point: Point) => void,
+  labels: Labels,
   restored = false,
 ) => {
   let held = store.read()
@@ -172,6 +175,11 @@ let crossed = (
   let nav = perf.getEntriesByType('navigation')[0] as
     | PerformanceNavigationTiming & Navigation
     | undefined
+  let form = !restored && held.target == 'submit' &&
+    typeof held.form == 'string' && labels.form?.(held.form)
+  let landing = form
+    ? { form, destination: labels.page(new URL(win.location.href)) }
+    : {}
   let finish = (end: number) => {
     let ms = perf.timeOrigin + end - held.began
     if (ms < 0 || win.document.visibilityState == 'hidden') return
@@ -194,6 +202,7 @@ let crossed = (
       ms,
       ...phases(ms, 0, server, end - ready),
       ...ray ? { ray } : {},
+      ...landing,
       ...navigation ? { navigation } : {},
       ...gateway == null ? {} : { gateway },
     })
@@ -234,7 +243,7 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
 
   let store = local(win)
   let recent: Input | undefined
-  let crossing: { input: Input; event?: Event } | undefined
+  let crossing: { input: Input; event?: Event; form?: string } | undefined
   let events = new WeakMap<Event, Input>()
   let timings: PerformanceEventTiming[] = []
   let remember = (entries: PerformanceEntry[]) => {
@@ -357,8 +366,15 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
     if (!labels.explicit?.(input.target)) look(input)
     if (to && e.type == 'click' && sameDocument(to, here)) {
       localFrame(input, () => !e.defaultPrevented || !!input.changed)
-    } else if (to) crossing = { input, event: e }
-    else crossing = undefined
+    } else if (to) {
+      crossing = {
+        input,
+        event: e,
+        form: e.type == 'submit' && input.target == 'submit'
+          ? labels.form?.(to.pathname)
+          : undefined,
+      }
+    } else crossing = undefined
   }
 
   let capture = { capture: true, passive: true }
@@ -395,6 +411,7 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
       store.keep({
         page,
         target,
+        ...next.form ? { form: next.form } : {},
         began: perf.timeOrigin + began,
         before: perf.timeOrigin,
         left: perf.timeOrigin + perf.now(),
@@ -403,8 +420,8 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
     flush()
   })
   win.addEventListener('pageshow', (e) => {
-    if (e.persisted) crossed(win, store, record, true)
+    if (e.persisted) crossed(win, store, record, labels, true)
   })
-  crossed(win, store, record)
+  crossed(win, store, record, labels)
   return true
 }

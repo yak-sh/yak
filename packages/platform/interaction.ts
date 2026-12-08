@@ -53,6 +53,18 @@ let PAGES = new Set([
 ])
 export let interactionPage = (page: string): boolean => PAGES.has(page)
 
+// These forms share a generic submit target. Only fixed routes may accompany
+// it; no form values, queries, fragments, or other paths are recorded.
+let LOGIN_FORMS = new Set([
+  '/login',
+  '/login/code',
+  '/login/link',
+  '/login/handoff',
+  '/login/google',
+])
+export let loginForm = (path: unknown): string | undefined =>
+  typeof path == 'string' && LOGIN_FORMS.has(path) ? path : undefined
+
 /** The platform view named by an address, independent of who is viewing it. */
 export let pageKind = (path: string, app = false): string => {
   if (path.endsWith('/_web/data')) return 'app-data'

@@ -21,6 +21,9 @@ export type Point = {
   script: number
   render: number
   ray?: string
+  // Fixed caller-supplied labels for a form and the page it opened.
+  form?: string
+  destination?: string
   navigation?: Navigation
   // For a press that crossed to another page, the server's own time on it
   // (`serverOwn`), within `server`.
