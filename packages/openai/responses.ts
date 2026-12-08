@@ -296,6 +296,7 @@ export let body = (
       }
       : {},
     ...req.tokens ? { max_output_tokens: req.tokens } : {},
+    ...req.serviceTier ? { service_tier: req.serviceTier } : {},
     ...req.anchor ? { previous_response_id: req.anchor } : {},
   }, store)
 }
@@ -670,10 +671,16 @@ let delivery = async (
 ): Promise<Reply> => {
   let artifacts = await generatedImages(output, images)
   let thinking = thought(output)
+  let tier = response.service_tier
   return {
     id: str(response.id),
     model: str(response.model),
     ...thinking ? { thought: thinking } : {},
+    ...tier == 'fast' || tier == 'priority'
+      ? { serviceTier: 'fast' as const }
+      : tier == 'default'
+      ? { serviceTier: 'standard' as const }
+      : {},
     ...response.cache_expires_at !== undefined
       ? { cacheExpiresAt: cacheExpiry(response.cache_expires_at) ?? null }
       : {},

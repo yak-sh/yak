@@ -2365,12 +2365,13 @@ export let operating = (
         reached('payer', space)
         // The space may ask its provider to keep the cached prefix longer than
         // the default (@yaks/model `cache{retention}` on its persona).
-        let [[own], payer] = paying
+        let [[own], work] = paying
           ? await Promise.all([
             g.get([personaFor(paying.space)], ['cache']),
-            workFor(paying.session).then((work) => work.space),
+            workFor(paying.session),
           ])
           : [[], null]
+        let payer = work ? await work.space : null
         let kept = reached(
           'cache_policy',
           comp(own, 'cache')?.retention as number | undefined,
@@ -2390,6 +2391,12 @@ export let operating = (
         )
         let reply = await charged({
           ...req,
+          ...options.latencyTrial && from == 'openai' &&
+              req.model == 'gpt-6.2-sol' && req.onText &&
+              work?.held.conversation && work.channel == 'chat' &&
+              !work.held.signup
+            ? { serviceTier: 'fast' as const }
+            : {},
           ...!options.model && from != 'openai' && from != 'anthropic' &&
               req.turnContext?.length
             ? {

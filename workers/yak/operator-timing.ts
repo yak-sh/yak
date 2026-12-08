@@ -297,7 +297,9 @@ export let measuredModel = (
             model: reply?.model || req.model,
             at,
             ms: end - at,
-            ...reply?.transport ? { stages: `${reply.transport};dur=0` } : {},
+            stages: [reply?.transport, reply?.serviceTier]
+              .filter(Boolean).map((stage) => `${stage};dur=0`).join(', ') ||
+              undefined,
             ...first == null ? {} : { first: Math.max(0, first - at) },
             ...last == null ? {} : { last: Math.max(0, last - at) },
             ...tokensOf(reply),

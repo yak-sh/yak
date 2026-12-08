@@ -480,6 +480,33 @@ test('equivalent tool registries produce an identical request prefix', () => {
   assertEquals(body(req).prompt_cache_key, undefined)
 })
 
+test('a Fast response carries the provider’s reported processing tier', async () => {
+  let model = responses({
+    credential: () => ({ token: 'mock', base: 'https://api.openai.com/v1' }),
+    fetch: (_, init) => {
+      assertEquals(JSON.parse(String(init?.body)).service_tier, 'fast')
+      return Promise.resolve(
+        new Response(
+          sse({
+            type: 'response.completed',
+            response: {
+              id: 'r',
+              model: req.model,
+              status: 'completed',
+              service_tier: 'priority',
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+      )
+    },
+  })
+  assertEquals(
+    (await model({ ...req, serviceTier: 'fast' })).serviceTier,
+    'fast',
+  )
+})
+
 test('prefix expiry is explicit metadata, not stored response lifetime or cached tokens', async () => {
   for (let value of [1791021900, 'bad', undefined]) {
     let model = responses({

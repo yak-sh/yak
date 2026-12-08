@@ -8,6 +8,7 @@ export type Acknowledgement = {
   provider: string
   mark: Mark
   tariff?: Price
+  serviceTier?: 'fast'
   requestedAt: number
 }
 

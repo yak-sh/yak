@@ -225,15 +225,41 @@ let recovered = async (
   let reply = await model?.retrieve?.(pending.mark, signal)
   if (!reply) return
   let result = {
-    reply: pricedReply(reply, pending.tariff),
+    reply: pricedReply(reply, pending.tariff, pending.serviceTier),
     mark: model.mark?.(reply, { requestedAt: pending.requestedAt }),
   }
   await results.save(call, result)
   return result
 }
 
-let pricedReply = (reply: Awaited<ReturnType<Model>>, tariff?: Price) => {
-  let cost = measured(reply, tariff)
+// Fast processing doubles Sol's token rates. A separately charged search
+// keeps its own price, and a provider can serve a Fast request at Standard.
+let fastRates = (price: Price): Price => ({
+  input: price.input * 2,
+  output: price.output * 2,
+  ...price.cached == null ? {} : { cached: price.cached * 2 },
+  ...price.cache_write == null ? {} : { cache_write: price.cache_write * 2 },
+  ...price.cache_write_1h == null
+    ? {}
+    : { cache_write_1h: price.cache_write_1h * 2 },
+  ...price.cache_write_12h == null
+    ? {}
+    : { cache_write_12h: price.cache_write_12h * 2 },
+  ...price.web_search == null ? {} : { web_search: price.web_search },
+})
+
+let pricedReply = (
+  reply: Awaited<ReturnType<Model>>,
+  tariff?: Price,
+  tier?: 'fast',
+) => {
+  let cost = measured(
+    reply,
+    tariff && tier == 'fast' &&
+      reply.serviceTier != 'standard'
+      ? fastRates(tariff)
+      : tariff,
+  )
   if (cost && (!Number.isFinite(cost.dollars) || cost.dollars < 0)) {
     throw new Error('Hosted provider returned no valid request cost')
   }
@@ -341,8 +367,11 @@ export let accounted = (
         ),
       ])
       // Held and charged at what the request can be billed.
-      let tariff = listed &&
+      let standard = listed &&
         retained(listed, req.cacheRetention, req.cachePrefix?.retention)
+      let tariff = standard && req.serviceTier == 'fast'
+        ? fastRates(standard)
+        : standard
       let window = info?.context ??
         (tariff && Object.values(tariff).every((p) => p == 0) ? 0 : undefined)
       let unbounded = !own && unboundable(req, tariff, window)
@@ -425,7 +454,8 @@ export let accounted = (
               await results.acknowledge(call, {
                 provider: source,
                 mark,
-                tariff: tariff || undefined,
+                tariff: standard || undefined,
+                serviceTier: req.serviceTier,
                 requestedAt,
               })
               acknowledged = true
@@ -481,7 +511,7 @@ export let accounted = (
         }
         throw error
       }
-      reply = pricedReply(reply, tariff || undefined)
+      reply = pricedReply(reply, standard || undefined, req.serviceTier)
       try {
         await results?.save(call, {
           reply,

@@ -54,6 +54,32 @@ let info = () =>
 let withModel = (space: typeof boundary.space, raw: Model) =>
   accounted(p.env, () => Promise.resolve(space), raw)
 
+test('Fast reserves the higher token price and settles the tier that served the reply', async () => {
+  let { space, used } = await fixture()
+  for (let serviceTier of ['standard', 'fast'] as const) {
+    let call = mint()
+    let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
+      assertEquals(ask.serviceTier, 'fast')
+      assertAlmostEquals((await reservation(p.env, call))!.dollars, 0.006)
+      await ask.onSubmit!()
+      return {
+        id: 'tiered',
+        model: ask.model,
+        items: [],
+        serviceTier,
+        usage: { input_tokens: 100, output_tokens: 5 },
+      }
+    }, { info })
+    let reply = await withModel(space, raw)({
+      ...req,
+      call,
+      serviceTier: 'fast',
+    })
+    assertAlmostEquals(reply.cost!, serviceTier == 'fast' ? 0.00021 : 0.000105)
+  }
+  assertAlmostEquals(await used(), 0.000315)
+})
+
 for (
   let [output, requested, expected] of [
     [32_000, undefined, 32_000],

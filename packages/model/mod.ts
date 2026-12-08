@@ -291,6 +291,8 @@ export type Request = {
   /** Output modalities requested of a model that can generate media. */
   modalities?: ('text' | 'image' | 'audio')[]
   effort?: string
+  /** Processing tier the caller requests when the provider offers it. */
+  serviceTier?: 'fast'
   instructions?: string
   items: Item[]
   tools: Tool[]
@@ -390,6 +392,8 @@ export type Reply = {
   usage?: Usage
   /** Where the adapter uses a persistent connection for this reply. */
   transport?: 'websocket'
+  /** Processing tier the provider used, where it reports one. */
+  serviceTier?: 'standard' | 'fast'
   /** Effective cached-prefix expiry, not response/credential retention. Adapters
    * supply explicit expiry; the resolver applies documented retention. Null
    * means the provider sent an invalid value; it must not gain a fallback. */
