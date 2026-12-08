@@ -83,6 +83,19 @@ index a8b1cbd6e3903c40b163bcfe6e3ab2095c103ac2..a3f148c19551efdd329d6748e37a1496
    hasChildNodes() { return !!this.lastChild; }
    isSameNode(node) { return this === node; }
  
+diff --git a/cjs/shared/parse-from-string.js b/cjs/shared/parse-from-string.js
+index 84a9fdf35ee4aafe84b74583839d75ff70336674..ae498412fc056b7694db8b1225315ed560eaa224 100644
+--- a/cjs/shared/parse-from-string.js
++++ b/cjs/shared/parse-from-string.js
+@@ -86,7 +86,7 @@ const parseFromString = (document, isHTML, markupLanguage) => {
+ 
+       let end = node[END];
+       for (const name of keys(attributes))
+-        attribute(node, end, document.createAttribute(name), attributes[name], active);
++        attribute(node, end, document.createAttribute(isHTML && !ownerSVGElement ? name.toLowerCase() : name), attributes[name], active);
+     },
+ 
+     // #text, #comment
 diff --git a/esm/html/element.js b/esm/html/element.js
 index b3201f82cb70feab79c4a21cff68e26701cd8f89..5a176b82cd029679522209eb90e646fadcbd7031 100644
 --- a/esm/html/element.js
@@ -168,10 +181,32 @@ index 46161e8bfbf4ab80ee4b09622ea2730f1bd3f7f2..5e78e58806a6c1e20da513f1fc34ba8e
    hasChildNodes() { return !!this.lastChild; }
    isSameNode(node) { return this === node; }
  
+diff --git a/esm/shared/parse-from-string.js b/esm/shared/parse-from-string.js
+index 08c6fe39b2e84cb7a04e56f8f8cf27bb06ec6f3d..ab6d09531e605b06211697bba5fda4f568cdace1 100644
+--- a/esm/shared/parse-from-string.js
++++ b/esm/shared/parse-from-string.js
+@@ -84,7 +84,7 @@ export const parseFromString = (document, isHTML, markupLanguage) => {
+ 
+       let end = node[END];
+       for (const name of keys(attributes))
+-        attribute(node, end, document.createAttribute(name), attributes[name], active);
++        attribute(node, end, document.createAttribute(isHTML && !ownerSVGElement ? name.toLowerCase() : name), attributes[name], active);
+     },
+ 
+     // #text, #comment
 diff --git a/worker.js b/worker.js
-index fa7dc792b82e558ed5265cbe5b175e7a859264cf..b52518c6c4bf6d57171a3abcd58f0406e05eb746 100644
+index fa7dc792b82e558ed5265cbe5b175e7a859264cf..fa3a1f2f411a5c8a88f821107907eec9296b4453 100644
 --- a/worker.js
 +++ b/worker.js
+@@ -2313,7 +2313,7 @@ const parseFromString = (document, isHTML, markupLanguage) => {
+ 
+       let end = node[END];
+       for (const name of keys(attributes))
+-        attribute(node, end, document.createAttribute(name), attributes[name], active);
++        attribute(node, end, document.createAttribute(isHTML && !ownerSVGElement ? name.toLowerCase() : name), attributes[name], active);
+     },
+ 
+     // #text, #comment
 @@ -2701,7 +2701,7 @@ const wm = new WeakMap();
  
  function dispatch(event, listener) {

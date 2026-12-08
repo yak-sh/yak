@@ -192,7 +192,7 @@ settings:
 patchedDependencies:
   '@cloudflare/puppeteer@1.4.0': 2f5547bad838b182f3ec3197f15badc7929d079a0d5f26c6b218b83a345dfbbf
   '@hyzyla/pdfium@3.0.0': 13b521d0d22a4ef1c25a8dd057dce84603326d66edc79f702c4330068546c3ce
-  linkedom@0.18.15: 756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36
+  linkedom@0.18.15: 0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52
 
 importers:
 
@@ -335,7 +335,7 @@ importers:
         version: 0.4.1
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       lucide:
         specifier: 1.31.0
         version: 1.31.0
@@ -853,7 +853,7 @@ importers:
         version: 11.11.1
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       lucide:
         specifier: 1.31.0
         version: 1.31.0
@@ -1571,7 +1571,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -1667,7 +1667,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/design:
     dependencies:
@@ -1711,7 +1711,7 @@ importers:
         version: link:../vocab
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/discord:
     dependencies:
@@ -2014,7 +2014,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -2193,7 +2193,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/face:
     dependencies:
@@ -2343,7 +2343,7 @@ importers:
         version: link:../tui
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -2416,7 +2416,7 @@ importers:
         version: 26.1.0(supports-color@10.2.2)
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -2486,7 +2486,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -3037,7 +3037,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
@@ -3171,7 +3171,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -3244,7 +3244,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -4135,7 +4135,7 @@ importers:
         version: link:../vocab
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
     devDependencies:
       '@std/assert':
         specifier: npm:@jsr/std__assert@^1.0.0
@@ -4288,7 +4288,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -4612,7 +4612,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -4655,7 +4655,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/process:
     dependencies:
@@ -4971,7 +4971,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/research:
     dependencies:
@@ -5425,7 +5425,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -5790,7 +5790,7 @@ importers:
         version: link:../tools
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -5837,7 +5837,7 @@ importers:
     devDependencies:
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/text:
     dependencies:
@@ -5862,7 +5862,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       marked:
         specifier: 18.2.0
         version: 18.2.0
@@ -6125,7 +6125,7 @@ importers:
         version: link:../tools
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -6373,7 +6373,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -6590,7 +6590,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -6839,7 +6839,7 @@ importers:
         version: link:../testing
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
 
   packages/workerd:
     dependencies:
@@ -6992,7 +6992,7 @@ importers:
         version: link:../tui
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       preact-render-to-string:
         specifier: 6.7.0
         version: 6.7.0(preact@10.29.7)
@@ -7434,7 +7434,7 @@ importers:
         version: 0.4.1
       linkedom:
         specifier: ^0.18.12
-        version: 0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36)
+        version: 0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52)
       lucide:
         specifier: 1.31.0
         version: 1.31.0
@@ -11882,7 +11882,7 @@ snapshots:
 
   lines-and-columns@1.2.4: {}
 
-  linkedom@0.18.15(patch_hash=756a5881ad450f48728d5f46aa04a7c9f1247dc23922f0361b05709d0a441c36):
+  linkedom@0.18.15(patch_hash=0e94ca71c7ec3ba31776b2d2e0a27c5f874424b0935bd313bb41f435d1089b52):
     dependencies:
       css-select: 7.0.0
       cssomnom: 0.1.11
