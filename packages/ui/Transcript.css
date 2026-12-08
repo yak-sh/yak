@@ -11,15 +11,15 @@
 .Transcript_Lines > * {
   min-width: 0;
 }
-/* A row off screen is neither laid out nor painted, so a long conversation
-   costs what is in view: opening a fold restyles and paints the rows shown,
-   not all of them. Each keeps the height it last had, guessed until first
-   seen. Painting stays inside the row, so its box takes in the gap under
-   it, where its last line's ⋯ shows, without moving the next row: pointing
-   at a line, focusing it or opening its menu lays out and paints no other. */
+/* Each row is laid out and painted on its own, so a change inside one moves
+   no other. Every row has its true height, never a guess: a row skipped off
+   screen (`content-visibility: auto`) takes its height only as the reader
+   scrolls to it, and moves what they read. Painting stays inside the row,
+   so its box takes in the gap under it, where its last line's ⋯ shows,
+   without moving the next row: pointing at a line, focusing it or opening
+   its menu lays out and paints no other. */
 .Transcript_Lines > .Transcript_Row {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 4rem;
+  contain: layout style paint;
   padding-block-end: 1.25rem;
   margin-block-end: -1.25rem;
 }

@@ -610,15 +610,20 @@ export let Conversation: ((p: ConversationProps) => JSX.Element) & {
       durable.some((id, i) =>
         !was.durable.has(id) && (i > known || was.activity.has(id))
       )
-    let returning = at.current.drew && !away
+    // Where the page holds the reader to be can come a drawing after they
+    // moved, once its graph lands what it was told: only a change in it to
+    // other than it was last told is its owner's (their Newest), and
+    // otherwise the list, which heard the reader, says whether they follow
+    // the newest.
+    let told = away != at.current.drew && away != at.current.away
+    if (away != at.current.drew) at.current.away = away
     at.current.drew = away
-    at.current.away = away
-    if (away) {
-      if (at.current.list?.follows()) at.current.list.read(false)
-      at.current.list?.hold()
-    } else {
-      if (arrived || returning) newest(arrived)
-      else at.current.list?.hold()
+    let list = at.current.list
+    if (told && !away) newest()
+    else if (list?.follows() && !told && arrived) newest(arrived)
+    else {
+      if (told && list?.follows()) list.read(false)
+      list?.hold()
     }
   })
   return h(

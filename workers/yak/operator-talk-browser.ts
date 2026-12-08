@@ -232,16 +232,16 @@ export let mountTalk = (
   let state = (task: string) =>
     front.ent(readerAt(task)) ?? { entity: { eid: readerAt(task) } }
   // What the conversation emits: where its reader is, or a fold opened or
-  // closed.
-  let change = (b: Bundle) => {
-    put([b])
-    if (isOpen(b)) unfolded(b.entity.eid)
-    if (held && b.entity.eid == readerAt(held.task)) {
-      let { take = TAKE } = conversingOf(front.ent(b.entity.eid))
-      if (take > wanted) wanted = take, ask()
-    }
-    draw()
-  }
+  // closed, drawn once the page graph holds it.
+  let change = (b: Bundle) =>
+    put([b], () => {
+      if (isOpen(b)) unfolded(b.entity.eid)
+      if (held && b.entity.eid == readerAt(held.task)) {
+        let { take = TAKE } = conversingOf(front.ent(b.entity.eid))
+        if (take > wanted) wanted = take, ask()
+      }
+      draw()
+    })
   // Each line a step sent, drawn from its entries as the server draws it.
   // The person's words sent with files this page holds (a page's picture)
   // stay drawn from their entry however the line comes back, so the

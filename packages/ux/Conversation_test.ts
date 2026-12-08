@@ -55,10 +55,12 @@ let page = (
   given = lines(3),
   reduced = false,
   news?: (line: Line) => boolean,
-  { below = 2700, bring, display }: {
+  { below = 2700, bring, display, lag = false }: {
     below?: number
     bring?: (take: number) => { lines: Line[]; more: boolean }
     display?: ConversationProps['display']
+    // its owner's graph lands what it is told after drawing again (`land`)
+    lag?: boolean
   } = {},
 ) => {
   let { document, window, Event } = parseHTML(
@@ -174,6 +176,7 @@ let page = (
   let status: string | null = null
   let more = false
   if (bring) ({ lines: given, more } = bring(0))
+  let landing: Bundle[] = []
   let draw = (next: Line[] = given, now = status) => {
     given = next
     status = now
@@ -181,6 +184,7 @@ let page = (
       h(Conversation, {
         e: front.ent(at) ?? { entity: { eid: at } },
         onChange: (b: Bundle) => {
+          if (lag) return void (landing.push(b), draw())
           front.mutate([b])
           let take = conversingOf(front.ent(at)).take
           if (bring && take) ({ lines: given, more } = bring(take))
@@ -210,6 +214,7 @@ let page = (
       draw()
     },
     draw,
+    land: () => (front.mutate(landing.splice(0)), draw()),
     scroll: (to: number) => {
       clock += 1000
       pane.dispatchEvent(new Event('wheel'))
@@ -302,6 +307,21 @@ test('it stays at the newest as lines arrive, until the reader scrolls up', () =
   equal(p.state().away, false)
   p.grow(300)
   equal(p.newest(), true)
+})
+
+test('a reader scrolled up stays there as lines arrive before their owner holds that they left', () => {
+  using p = page('', lines(3), false, undefined, { lag: true })
+  p.scroll(900)
+  p.grow(600)
+  p.draw(lines(5))
+  equal(p.pane.scrollTop, 900)
+  p.land()
+  equal([p.pane.scrollTop, p.state().away], [900, true])
+  p.scroll(p.pane.scrollHeight)
+  p.land()
+  p.grow(300)
+  p.draw(lines(6))
+  equal([p.newest(), p.state().away], [true, false])
 })
 
 test('a line drawn as the server drew it, then from its entries, keeps its row', () => {

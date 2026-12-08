@@ -21,7 +21,9 @@ let pane = (
   let list = document.getElementById('list')!
   let rows = () => [...list.children]
   let guessed = new Set<Element>()
-  let tall = (row: Element) => guessed.has(row) ? 40 : 100
+  // rows laid out taller than the rest, by id
+  let grown = new Map<string, number>()
+  let tall = (row: Element) => guessed.has(row) ? 40 : grown.get(row.id) ?? 100
   let y = 0, shown = 300
   let height = () => rows().reduce((n, row) => n + tall(row), 0)
   let clamp = (v: number) => Math.max(0, Math.min(v, height() - shown))
@@ -108,6 +110,13 @@ let pane = (
       pane.scrollTop = to
       pane.dispatchEvent(new Event('scroll'))
     },
+    // the reader's scroll before the browser tells of it with the next frame
+    drag: (to: number) => {
+      pane.dispatchEvent(new Event('wheel'))
+      pane.scrollTop = to
+    },
+    // a row laid out at another height, with nothing put in or taken out
+    grow: (id: string, to: number) => grown.set(id, to),
     // The browser runs frame callbacks before laying out and reporting sizes.
     frame: () => (runFrame(), deliver()),
     deliver,
@@ -223,4 +232,30 @@ test('a panel that grows to fit its transcript can redraw on follow, but not dur
   equal(p.height(), 600)
   p.runFrame()
   equal(p.top(), 150)
+})
+
+test('a row above laid out taller while the reader scrolls moves nothing they read', () => {
+  let p = pane('end')
+  p.put(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])
+  p.scroll(300)
+  p.grow('b', 300)
+  p.scroll(250)
+  equal([p.top(), p.held.follows()], [450, false])
+})
+
+test('a line arriving before a scroll up is told of leaves the reader where they scrolled', () => {
+  let p = pane('end')
+  p.put(['a', 'b', 'c', 'd', 'e', 'f'])
+  p.drag(180)
+  p.put(['a', 'b', 'c', 'd', 'e', 'f', 'g'])
+  equal([p.top(), p.held.follows()], [180, false])
+})
+
+test('a row above reported taller puts a reader away from the end back before the frame paints', () => {
+  let p = pane('end', undefined, true)
+  p.frame()
+  p.scroll(100)
+  p.grow('a', 200)
+  p.deliver()
+  equal(p.top(), 200)
 })

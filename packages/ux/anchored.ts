@@ -14,16 +14,21 @@
  * Only the reader moves themselves away from the edge: a scroll is theirs
  * within `GESTURE` of their own touch, wheel, key or press, and any other (the
  * browser clamping the pane as the list shrank, a redraw) is a change it puts
- * them back from. A reader whose view reaches the edge follows it, so a list
- * that shrank to fit its pane, or never filled it, is followed.
+ * them back from. Their scroll moves their place by as far as they scrolled,
+ * so an item above changing size meanwhile moves nothing they read, and a
+ * change heard before their scroll is told of takes it as theirs first, so it
+ * never puts them back at an edge they are leaving. A reader whose view
+ * reaches the edge follows it, so a list that shrank to fit its pane, or never
+ * filled it, is followed.
  *
  * Its owner brings older items at the far edge (`older`): it is told whenever
  * the reader's view is within a screen of that edge, a list too short to
  * scroll included, so they come before the reader reaches it.
  *
  * It watches what the list holds (`content`) and the place that scrolls it
- * (`pane`), and puts the reader back after every change. It corrects for
- * a reported resize in the next animation frame. The browser's own scroll
+ * (`pane`), and puts the reader back after every change. A reader away from
+ * the edge is put back from a reported resize before the frame paints; the
+ * rest of the hold comes in the next animation frame. The browser's own scroll
  * anchoring is turned off while it holds the pane, since the two would both
  * move the reader. It draws nothing and works on any list drawn into the
  * page, by a renderer or by hand.
@@ -210,27 +215,32 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
       if ((gap || 0) <= (clientHeight || 0)) o.older?.()
     })
   }
+  // The view put where the reader's place is in the list as it lies now,
+  // and the items that came meanwhile seen, unless told to leave them.
+  let settle = (tell = true) => {
+    let now = laid()
+    state.anchor = rekey(state.anchor, ids, now.ids)
+    if (tell) known(now.ids)
+    let by = state.anchor && topOf(state.anchor, now)
+    if (by && Math.abs(by) >= 1) pane.scrollTop += by
+    y = pane.scrollTop
+  }
   let place = () => {
     if (state.follow) {
       if (!edge()) toEdge(sliding)
       return
     }
     if (!state.anchor) return read()
-    let now = laid()
-    state.anchor = rekey(state.anchor, ids, now.ids)
-    known(now.ids)
-    let by = state.anchor && topOf(state.anchor, now)
-    if (by && Math.abs(by) >= 1) pane.scrollTop += by
-    y = pane.scrollTop
+    settle()
     // Nothing left past the view: they are at the edge, and follow it.
     if (edge() && !fresh.size) follow(true)
   }
   // Rows put in that the browser has not laid out yet. Until it has, a row
-  // drawn with `content-visibility: auto` (@yaks/ui Transcript) stands at
-  // its guessed height, so a list read meanwhile is shorter than it will
-  // be, and the browser clamps the pane to it. Its first size, reported
-  // once it is laid out whole, holds the reader again; meanwhile, a reader
-  // at the clamped edge is not taken to follow it.
+  // drawn with `content-visibility: auto` stands at its guessed height, so a
+  // list read meanwhile is shorter than it will be, and the browser clamps
+  // the pane to it. Its first size, reported once it is laid out whole,
+  // holds the reader again; meanwhile, a reader at the clamped edge is not
+  // taken to follow it.
   let fresh = new Set<Element>()
   let watch = (records: MutationRecord[]) => {
     if (!sizes || !records.length) return
@@ -253,9 +263,40 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
       sizes.observe(row)
     }
   }
+  // Whether the reader is touching, wheeling or flinging the list now.
+  let theirs = () => clock() - touched <= GESTURE
+  // Whether the reader scrolled the pane since it was last held or read,
+  // and the page has not told of it yet: it moved while they are scrolling,
+  // and not to its foot, where the browser clamps a pane whose list shrank.
+  let unheard = () =>
+    theirs() && Math.abs(pane.scrollTop - y) >= 1 &&
+    pane.scrollTop + pane.clientHeight < pane.scrollHeight - 2
+  // The reader scrolled the pane from where it was last held: their place
+  // moves as far as they scrolled, and whatever moved under them meanwhile
+  // (an item above laid out taller, items put in) is put back. A reader
+  // following the edge is just where they are.
+  let moved = () => {
+    let was = y
+    let now = pane.scrollTop
+    if (!state.follow && state.anchor) {
+      let { id, offset } = state.anchor
+      state.anchor = { id, offset: offset + now - was }
+      settle()
+    }
+    let at = edge()
+    if (at) sliding = false
+    // Where they are first: their owner may draw again when told they left
+    // the edge. A slide moves toward the edge; any move away leaves it.
+    read()
+    let way = start ? -1 : 1
+    follow(follows(state.follow, { was: was * way, now: now * way, end: at }))
+  }
   let hold = () => {
     if (idle()) return
     watch(changes?.takeRecords?.() ?? [])
+    // A scroll of the reader's not yet told of (its event comes with the
+    // next frame) is theirs: a change heard first would put them back.
+    if (unheard()) moved()
     place()
     near()
   }
@@ -270,18 +311,13 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
       return
     }
     touched = t
-    let now = pane.scrollTop
-    let was = y
-    let at = edge()
-    if (at) sliding = false
-    // Where they are first: their owner may draw again when told they left
-    // the edge. A slide moves toward the edge; any move away leaves it.
-    read()
-    let way = start ? -1 : 1
-    follow(follows(state.follow, { was: was * way, now: now * way, end: at }))
+    moved()
     near()
   }
+  // A touch while the list is idle is on what is shown over it, not this
+  // list's reader.
   let reader = (ev: Event) => {
+    if (idle()) return
     if (ev.type == 'keydown' && (ev.target as Element)?.matches?.(EDITABLE)) {
       return
     }
@@ -312,6 +348,13 @@ export let anchored = (pane: HTMLElement, o: AnchoredOptions): Anchored => {
     ? new win.ResizeObserver(() => {
       for (let row of fresh) sizes?.unobserve(row)
       fresh.clear()
+      // A reader away from the edge is put back before this frame paints
+      // what moved them, unless they are scrolling it now. Nothing they are
+      // told of changes here, so nothing is drawn while sizes are delivered.
+      if (
+        !stopped && !idle() && !state.follow && state.anchor &&
+        !unheard()
+      ) settle(false)
       // Holding can bring other lazy rows into view or have onFollow/onUnseen
       // redraw the transcript. Either can resize a box during delivery.
       resizeFrame ??= win.requestAnimationFrame(() => {
