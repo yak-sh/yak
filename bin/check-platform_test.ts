@@ -123,15 +123,32 @@ let files: Record<string, unknown> = {
   'workers/edge/front/workers.json': {
     ...config({}, ['esnext']),
     entries: ['index.ts'],
+    nodeModules: ['node:zlib'],
+  },
+  'workers/edge/query/workers.json': {
+    ...config({}, ['esnext']),
+    entries: ['index.ts'],
+    nodeModules: ['node:async_hooks', 'node:zlib'],
   },
   'workers/edge/public/copied/workers.json': {
     compilerOptions: { lib: ['invalid'] },
   },
 }
-for (let [path, contents] of Object.entries(files)) {
+// The runtime a Worker deploys with supplies its Node modules, or doesn't.
+let wrangler: Record<string, string> = {
+  'workers/edge/wrangler.toml': 'compatibility_flags = ["nodejs_compat"]',
+  'workers/edge/front/wrangler.toml': 'name = "edge-front"',
+  'workers/edge/query/wrangler.toml': 'compatibility_flags = ["nodejs_als"]',
+}
+for (
+  let [path, contents] of [
+    ...Object.entries(files).map(([p, c]) => [p, JSON.stringify(c)]),
+    ...Object.entries(wrangler),
+  ]
+) {
   let target = `${fixture}/${path}`
   Deno.mkdirSync(target.replace(/\/[^/]+$/, ''), { recursive: true })
-  Deno.writeTextFileSync(target, JSON.stringify(contents))
+  Deno.writeTextFileSync(target, contents)
 }
 let root = new URL(`file://${fixture}/`)
 let browser = await platformConfig(root, 'browser')
@@ -157,6 +174,7 @@ test('platform entrypoints follow declared exports and nested Workers keep separ
       'workers/edge/conform.ts',
       'workers/edge/front/index.ts',
       'workers/edge/index.ts',
+      'workers/edge/query/index.ts',
     ].map((p) => new URL(p, root).href),
   )
   let capabilities = Object.fromEntries(
@@ -179,6 +197,10 @@ test('platform entrypoints follow declared exports and nested Workers keep separ
   })
   assertEquals(capabilities['workers/edge/front/index.ts'], {
     nodeModules: [],
+    hostOnly: [],
+  })
+  assertEquals(capabilities['workers/edge/query/index.ts'], {
+    nodeModules: ['node:async_hooks'],
     hostOnly: [],
   })
   assertEquals(browser.config.imports?.['@cloudflare/workers-types'], undefined)

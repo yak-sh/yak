@@ -3,6 +3,7 @@
 // of the worker that loads them.
 import { members } from '@yaks/cli/dependencies'
 import { fileURLToPath } from 'node:url'
+import { parse } from 'smol-toml'
 import { runtimeExports, type RuntimeManifest } from './package-runtimes.ts'
 
 export type Config = {
@@ -89,6 +90,24 @@ export function mergeConfigs(
 
 let read = (at: URL) => JSON.parse(Deno.readTextFileSync(at))
 
+/** The declared Node modules a deployed Worker can load: a Worker whose
+ * wrangler.toml sits beside its workers.json has them only under
+ * `nodejs_compat`, and node:async_hooks alone under `nodejs_als`. */
+let supplied = (directory: URL, declared: string[]) => {
+  let toml
+  try {
+    toml = Deno.readTextFileSync(new URL('wrangler.toml', directory))
+  } catch (error) {
+    if (error instanceof Deno.errors.NotFound) return declared
+    throw error
+  }
+  let flags = (parse(toml).compatibility_flags ?? []) as string[]
+  if (flags.some((flag) => flag.startsWith('nodejs_compat'))) return declared
+  return flags.includes('nodejs_als')
+    ? declared.filter((name) => name == 'node:async_hooks')
+    : []
+}
+
 // A standalone compiler keeps its own globals while taking resolution from
 // package manifests, just as the workspace's runtime and bundler do.
 let packageImports = (root: URL, platform: string): Record<string, string> => {
@@ -171,7 +190,7 @@ export async function platformConfig(root: URL, platform: string) {
       entries.push(...own)
       boundaries.push({
         entries: own.sort(),
-        nodeModules: (worker?.nodeModules ?? []).toSorted(),
+        nodeModules: supplied(directory, worker?.nodeModules ?? []).toSorted(),
         hostOnly: (worker?.hostOnly ?? []).map((file) =>
           new URL(file, directory).href
         ).sort(),
