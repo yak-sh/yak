@@ -253,14 +253,13 @@ let mount = (root) => {
   }
 
   let phone = demo.querySelector('.Home_Phone')
-  let ask = demo.querySelector('.Home_Ask')
   // On a wide screen the tabs span the page, but keep to the words' column
-  // while they pass beside the phone, its picks and its box.
+  // while they pass beside the phone and its picks.
   let beside = () => {
     if (narrow.matches) return false
     let row = contents.getBoundingClientRect()
     return row.bottom > phone.getBoundingClientRect().top &&
-      row.top < ask.getBoundingClientRect().bottom
+      row.top < picks.getBoundingClientRect().bottom
   }
 
   let draw = (motion = !calm.matches) => {
