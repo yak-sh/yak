@@ -169,6 +169,11 @@ for the quote and settlement. The same rate is included in `list()` as
 quoted from the input text. The native call returns a `Response` with the audio
 body.
 
+Native DistilBERT sentiment classification uses the published input-token rate.
+It accepts a single nonempty `text` string, uses its size to bound the charge
+even when the catalogue gives no context window, and settles at the reserved
+amount if no usage is reported.
+
 ## Embedding
 
 `@yaks/workers-ai/graph` lends the host an embedder named `workers-ai`

@@ -24,6 +24,7 @@ import {
   type MediaRecord,
   type Model,
   ModelError,
+  promptBound,
   weigh,
 } from '@yaks/model'
 import { records } from '@yaks/secrets'
@@ -1294,6 +1295,43 @@ test('./api/ai/run answers embeddings and bills their published input-only rate'
   )
   assertEquals(v.asked.length, 1)
   assertAlmostEquals((await v.spent()).meter!.models, 0.0118 * 3 / 1_000_000)
+})
+
+test('./api/ai/run returns classifications and holds their input cost without a context window', async () => {
+  let model = '@cf/huggingface/distilbert-sst-2-int8'
+  let input = { text: 'I love this notebook.' }
+  let answer = [{ label: 'POSITIVE', score: 0.99 }]
+  let rate = 0.0263
+  // The provider returns labels but no usage, so the reserved bound settles.
+  let cost = promptBound(input, Infinity) * rate / 1_000_000
+  let v = await direct(() => answer, {
+    models: MONTH - 1.5 * cost,
+    env: {
+      MODEL_FETCH: () =>
+        Promise.resolve(
+          new Response(`Text Classification • Hugging Face
+| Unit Pricing | $${rate} per M input tokens |`),
+        ),
+    },
+  })
+  cleanup(v.close)
+  for (
+    let invalid of [{ text: '' }, { text: [input.text] }, {
+      ...input,
+      requests: [input],
+    }]
+  ) {
+    assertEquals((await v.run({ model, input: invalid })).status, 400)
+  }
+  assertEquals(v.asked, [])
+  assertEquals(await v.run({ model, input }), { status: 200, said: answer })
+  assertAlmostEquals(
+    await sourceTotal(v.env, (await v.spent()).eid, 'workers-ai'),
+    cost,
+    0.0000005,
+  )
+  assertEquals((await v.run({ model, input })).status, 429)
+  assertEquals(v.asked, [{ model, input, options: undefined }])
 })
 
 test('./api/ai/run returns speech bytes and charges for the submitted text', async () => {

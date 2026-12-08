@@ -75,6 +75,45 @@ test('embedding pages price input tokens without charging for the vector output'
   )
 })
 
+test('classification pricing is input-only even without a published context window', async () => {
+  let name = '@cf/huggingface/distilbert-sst-2-int8'
+  let info = await modelInfo(
+    name,
+    () =>
+      Promise.resolve(
+        new Response(`# distilbert-sst-2-int8
+
+Text Classification • Hugging Face
+
+| Model Info | |
+| --- | --- |
+| Unit Pricing | $0.0263 per M input tokens |`),
+      ),
+  )
+  assertEquals(info, {
+    name,
+    price: { input: 0.0263, output: 0 },
+  })
+  assertEquals(
+    pagePrice('Text Classification • Hugging Face\nNo published price', name),
+    undefined,
+  )
+  assertEquals(
+    pagePrice(
+      'Text Classification • BAAI\n| Unit Pricing | $0.00311 per M input tokens |',
+      '@cf/baai/bge-reranker-base',
+    ),
+    undefined,
+  )
+  assertEquals(
+    pagePrice(
+      'Text Classification • Hugging Face\n| Unit Pricing | $0.0263 per M input tokens, variable output rate |',
+      name,
+    ),
+    undefined,
+  )
+})
+
 test('the Workers AI catalogue offers speech at its native input rate', async () => {
   let read: string[] = []
   let model = workersAi({

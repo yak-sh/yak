@@ -34,7 +34,22 @@ export let listed = (r: Listing): Listed => {
   }
 }
 
-export let pagePrice = (body: string): Price | undefined => {
+// The catalogue's Text Classification category also includes rerankers. Only
+// this model's documented input is known to be one text string.
+export let singleTextClassifier = (name: string) =>
+  name == '@cf/huggingface/distilbert-sst-2-int8'
+
+export let pagePrice = (body: string, name = ''): Price | undefined => {
+  if (
+    singleTextClassifier(name) && /^Text Classification[^\S\r\n]*•/im.test(body)
+  ) {
+    let rate = Number(
+      body.match(
+        /^\| Unit Pricing\s*\|\s*\$(\d+(?:\.\d+)?) per (?:M|million) input tokens\s*\|[^\S\r\n]*$/im,
+      )?.[1],
+    )
+    if (Number.isFinite(rate)) return { input: rate, output: 0 }
+  }
   let input = body.match(/\$([\d.]+) per (?:M|million) input tokens/i)
   let output = body.match(/\$([\d.]+) per (?:M|million) output tokens/i)
   let cache = body.match(/\$([\d.]+) per (?:M|million) cached input tokens/i)
@@ -80,7 +95,7 @@ let readInfo = async (
   if (!res.ok) throw new Error(`Workers AI model page says ${res.status}`)
   let body = await res.text()
   let context = body.match(/Context Window[^\n]*?([\d,]+) tokens/i)
-  let price = pagePrice(body)
+  let price = pagePrice(body, name)
   let speechPerThousand = speechPrice(body)
   return {
     reads: pageReads(body),

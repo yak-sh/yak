@@ -19,7 +19,7 @@ import {
   type Spending,
 } from '@yaks/model'
 import { music, musicQuote, pricedAudio } from './audio.ts'
-import { modelInfo, type Published } from './list.ts'
+import { modelInfo, type Published, singleTextClassifier } from './list.ts'
 import {
   type Binding,
   failure,
@@ -142,6 +142,21 @@ export let native = (
     let sent = input && typeof input == 'object'
       ? input as Record<string, unknown>
       : {}
+    let classifier = singleTextClassifier(model) && price?.output == 0
+    if (classifier) {
+      let text = sent.text
+      let keys = Object.keys(sent)
+      if (
+        typeof text != 'string' || !text.length || keys.length != 1 ||
+        keys[0] != 'text'
+      ) {
+        throw new ModelError(
+          'bad_request',
+          'Text classification needs a single nonempty text string',
+        )
+      }
+      input = sent = { text }
+    }
     let structured = 'questions' in sent
     let choices = Number(sent.n ?? 1)
     if (
@@ -177,7 +192,10 @@ export let native = (
           : null
       }
       if (track) return musicQuote(model, sent, remaining)
-      if (info.context == null) return null
+      // For classification only the single text can incur a charge. Its
+      // bytes bound the input tokens even without a published context window.
+      let context = info.context ?? (classifier ? Infinity : undefined)
+      if (context == null) return null
       // Every choice bills the prompt again; each embedded text fills at
       // most its own context window.
       let { tools, ...said } = sent
@@ -186,7 +204,7 @@ export let native = (
         : 1
       let quote = affordable(
         { ...price!, output: price!.output * choices },
-        choices * promptBound(said, info.context * texts, tools),
+        choices * promptBound(said, context * texts, tools),
         remaining,
         desired,
       )
