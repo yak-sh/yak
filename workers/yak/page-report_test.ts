@@ -8,6 +8,7 @@ import { createElement as h } from 'react'
 import { Loading } from '@yaks/ui/Loading'
 import { retryLoading } from '@yaks/ui/interaction'
 import { faultOf } from '@yaks/tracker'
+import { keep } from '@yaks/web/keep'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
 import { within } from './defects.ts'
@@ -366,6 +367,73 @@ test('a parser-time throw reaches the tracker when the reporter arrives', async 
   equal(sent.length, 1)
   let [row] = await filed(sent[0].body)
   ok(JSON.stringify(row).includes('parser-time throw'))
+})
+
+test('the page files a rejected service worker registration with its browser error and state', async () => {
+  let html = await shell({}, 'Operator', null, 200, '').text()
+  let { document, window, sent } = loaded(html, at)
+  let script = 'https://yaks.app/_yak/_keep.a969476247.js'
+  let error = new DOMException(
+    "Failed to register a ServiceWorker for scope ('https://yaks.app/') with script ('https://yaks.app/worker.js'): Timed out while trying to start the Service Worker.",
+    'AbortError',
+  )
+  error.stack = `AbortError: ${error.message}\n    at ${script}:216:6910`
+  let attempts: string[] = []
+  let reject!: (error: DOMException) => void
+  let registration = new Promise<never>((_, fail) => reject = fail)
+  let workers = {
+    register: (path: string) => (attempts.push(path), registration),
+    controller: null as { state: string } | null,
+    addEventListener: () => {},
+  }
+  let now = 500
+  let shown = 'visible'
+  let navigator = { onLine: true, serviceWorker: workers }
+  Object.defineProperty(document, 'visibilityState', { get: () => shown })
+  keep(
+    {
+      document,
+      navigator,
+      performance: { timeOrigin: 0, now: () => now },
+      MutationObserver: window.MutationObserver,
+      addEventListener: window.addEventListener.bind(window),
+      reportError: (failure: Error) => {
+        equal(failure.name, 'AbortError')
+        window.dispatchEvent(Object.assign(new window.Event('error'), {
+          error: failure,
+          filename: script,
+          lineno: 216,
+        }))
+      },
+    } as unknown as Parameters<typeof keep>[0],
+    '/worker.js',
+  )
+  window.dispatchEvent(new window.Event('load'))
+  equal(attempts, ['/worker.js'])
+  equal(sent.length, 0)
+  now += 300_004
+  shown = 'hidden'
+  navigator.onLine = false
+  workers.controller = { state: 'activated' }
+  reject(error)
+  await registration.catch(() => {})
+  equal(sent.length, 1)
+  let [row] = await filed(sent[0].body)
+  let exception = row.exception as Comp
+  equal(exception.value, error.message)
+  equal(exception.stack, error.stack)
+  equal(
+    faultOf(row),
+    ":error: failed to register a serviceworker for scope ('https:# with script ('https:#: timed out while trying to start the service worker.@at https:#",
+  )
+  ok(
+    String(exception.cause).includes(JSON.stringify({
+      elapsedMs: 300_004,
+      before: { online: true, visibility: 'visible', controller: 'none' },
+      after: { online: false, visibility: 'hidden', controller: 'activated' },
+    })),
+  )
+  equal(attempts, ['/worker.js'])
 })
 
 test('the iOS shell is filed from no page, tagged as it says, at its commit', async () => {

@@ -44,12 +44,13 @@ export type Window = {
     }
   location: { href: string }
   navigator: {
+    onLine?: boolean
     serviceWorker?: Pick<
       ServiceWorkerContainer,
       'register' | 'controller' | 'addEventListener'
     >
   }
-  performance: { timeOrigin: number }
+  performance: { timeOrigin: number; now?(): number }
   innerHeight: number
   setTimeout(run: () => void, ms: number): number
   clearTimeout(id?: number): void
@@ -377,6 +378,45 @@ export let snapshot = (win: Window): Snapshot => {
  * its picture. Further changes join the pending snapshot. */
 export let QUIET = 1_000
 
+// Only the browser sees its internal startup phase. Report what the page
+// observed on either side of register(), without trying another request.
+let register = async (
+  win: Window,
+  workers: NonNullable<Window['navigator']['serviceWorker']>,
+  worker: string,
+) => {
+  let report = () => ({
+    online: win.navigator.onLine,
+    visibility: win.document.visibilityState,
+    controller: workers.controller?.state ?? 'none',
+  })
+  let now = () => win.performance.now?.() ?? Date.now()
+  let before = report()
+  let started = now()
+  try {
+    await workers.register(worker)
+  } catch (error) {
+    let original = error instanceof Error || error instanceof DOMException
+      ? error
+      : new Error(String(error))
+    let detail = new Error(
+      'Service worker registration: ' + JSON.stringify({
+        elapsedMs: Math.max(0, Math.round(now() - started)),
+        before,
+        after: report(),
+      }),
+      { cause: original.cause },
+    )
+    // Keep the browser's error and frame for the existing tracker group;
+    // put per-attempt values only in its cause, never in the message.
+    detail.stack = undefined
+    let failure = new Error(original.message, { cause: detail })
+    failure.name = original.name
+    failure.stack = original.stack
+    win.reportError?.(failure)
+  }
+}
+
 /** Register `worker` for the page in `win`, and keep the page with it.
  * A page matching `pending` is still opening. Keep it after the navigator
  * delivers its contents. */
@@ -443,7 +483,7 @@ export let keep = (win: Window, worker: string, pending?: string): void => {
     loaded = true
     if (workers.controller) seed()
     else workers.addEventListener('controllerchange', seed, { once: true })
-    workers.register(worker).catch((e) => win.reportError?.(e))
+    void register(win, workers, worker)
   }
   if (win.document.readyState == 'complete') start()
   else win.addEventListener('load', start)
