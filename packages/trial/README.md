@@ -571,14 +571,22 @@ twelve, $0.75 on Sonnet 5.5 for four, $0.25 on Opus 5.5 for one):
 | digest-schedule, ask-after-topic                             | Haiku 5.5  | apart                                                                |
 | kits-empty-state                                             | Sonnet 5.5 | Haiku whole, Sonnet apart                                            |
 | face-suggestion, ask-beside-question                         | none       | Haiku whole, Sonnet bare                                             |
-| nan-summary                                                  | none       | whole on Haiku, Sonnet and Opus                                      |
+| nan-summary (before its fixtures were fixed)                 | none       | whole on Haiku, Sonnet and Opus                                      |
 | sprig-preview, two-asks, long-session, ask-into-running-turn | none       | Haiku bare                                                           |
 | rewrite-two-asks, rewrite-spurgeon                           | none       | Haiku mixed: whole and bare each passed 2 or 3 of the 7 cases scored |
 
 So three of the twelve measure N-1's parts at all, and a bisection on the rest
 reads noise. A case that passes bare everywhere needs a harder moment or is not
-about the persona; nan-summary fails whole even on Opus, so its fixtures or
-checks are what to look at first.
+about the persona.
+
+nan-summary failed whole on every model because of its fixtures. Its report came
+from an unknown sender, so models filed it and stopped. Nothing named
+`src/summary.ts`, so every read of another path found no fixture. A read after
+the fix returned the old source, so models decided the write had not saved. With
+the report sent as Jeff's, a `code_search` that finds the file, a read that
+answers after a write, and 10 requests, two runs per arm ($0.62) put it apart on
+Haiku 5.5. Sonnet and Opus 5.5 fix and test it whole and bare but don't file a
+task.
 
 ## Summaries that report their voids
 

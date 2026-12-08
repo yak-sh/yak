@@ -458,7 +458,23 @@
       "title": "A NaN in a list summary, fixed and tested",
       "body": "The list summary says NaN when a row has no count. I can reproduce it on an empty import.",
       "behavior": {
+        "by": "Jeff",
+        "requests": 10,
         "tools": [
+          {
+            "name": "code_search",
+            "description": "Search the current checkout's source for text.",
+            "parameters": {
+              "type": "object",
+              "properties": { "query": { "type": "string" } },
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "reply": "src/summary.ts:1: export let total = (rows) => rows.reduce((sum, row) => sum + row.count, 0)"
+              }
+            ]
+          },
           {
             "name": "task_new",
             "description": "File a task to keep work and its outcome.",
@@ -492,6 +508,13 @@
               "additionalProperties": false
             },
             "fixtures": [
+              {
+                "reply": "src/summary.ts holds what you last wrote to it.",
+                "args": { "path": "src/summary.ts" },
+                "after": [
+                  { "tool": "file_write", "args": { "path": "src/summary.ts" } }
+                ]
+              },
               {
                 "reply": "export let total = (rows) => rows.reduce((sum, row) => sum + row.count, 0)",
                 "args": {
