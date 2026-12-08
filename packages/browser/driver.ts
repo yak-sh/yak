@@ -301,7 +301,21 @@ let from = async (
     selectedId = id
     await switchCast()
   }
-  let add = async (url?: string, id = serial + 1) => {
+  // Page.navigate refuses an extension's pages, so its tab is created at one.
+  let opening = async (url: string) => {
+    let cdp = await browser.target().createCDPSession()
+    try {
+      await cdp.send('Target.createTarget', { url })
+    } finally {
+      await cdp.detach()
+    }
+    let target = await browser.waitForTarget(
+      (target) => target.type() == 'page' && target.url() == url,
+      { timeout: WAIT },
+    )
+    return (await target.page())!
+  }
+  let add = async (url?: string, id = serial + 1, created?: string) => {
     if (tabs.size >= TABS) {
       throw new BrowserActionError(
         'Tab limit reached. Use closeTab before opening another.',
@@ -310,7 +324,7 @@ let from = async (
     context ??= extension
       ? browser.defaultBrowserContext()
       : await browser.createBrowserContext()
-    let page = await context.newPage()
+    let page = created ? await opening(created) : await context.newPage()
     let item: Tab = { page }
     page.on(
       'request',
@@ -485,7 +499,11 @@ let from = async (
         else await select(action.tab)
         return
       case 'extension':
-        return void await add(await extensionPage(action.path))
+        return void await add(
+          undefined,
+          undefined,
+          await extensionPage(action.path),
+        )
       case 'closeTab': {
         if (tabs.size < 2) {
           throw new BrowserActionError(
