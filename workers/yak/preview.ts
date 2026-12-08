@@ -588,7 +588,16 @@ let built = async (
       hashed
         ? (assets) =>
           previewStage(ctx, 'preview_packs', () =>
-            pagesPacked(ctx.env, source, parsed.config, keys, read, assets)
+            pagesPacked(
+              ctx.env,
+              source,
+              parsed.config,
+              keys,
+              read,
+              assets,
+              (stage, work, of) =>
+                previewStage(ctx, `preview_${stage}`, work, of),
+            )
               .catch((e) =>
                 caught(e, { request: 'preview page packs', source })
               ))

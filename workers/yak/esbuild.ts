@@ -48,6 +48,7 @@ import {
   type Pinned,
   scriptsIn,
   serverModules as uploaded,
+  type Staged,
   subpathsOf,
 } from '@yaks/platform/hashed'
 import {
@@ -398,12 +399,9 @@ let packedIn = async (
 }
 
 /** A stage of compiling timed by the caller's clock: its name, the work, and
- * what it was of (a package's name and version) where there is one. */
-export type Timer = <T>(
-  stage: string,
-  work: () => Promise<T>,
-  of?: string,
-) => Promise<T>
+ * what it was of (a package's name and version, a page's roots) where there
+ * is one. */
+export type Timer = Staged
 
 let untimed: Timer = (_, work) => work()
 
@@ -499,9 +497,9 @@ export let packed = (
 
 // A page pack is read or compiled by its roots. When preparing several
 // pages, the compiler jobs share one read of the release's modules.
-let packer = (env: Env, assets: Assets) => {
+let packer = (env: Env, assets: Assets, time: Timer = untimed) => {
   let modules = compiling(env)
-  let pack = packingFor(modules, assets)
+  let pack = packingFor(modules, assets, time)
   return async (roots: string[]): Promise<Packing | null> =>
     await keptPack(modules, await packKey(roots, assets)) ??
       await pack(roots).catch((e) => {
@@ -514,7 +512,8 @@ let packer = (env: Env, assets: Assets) => {
  * preview build makes them beside its files, so the state's first page loads
  * its pack, not every module it reaches one request at a time (a fresh
  * browser took 5–8 s over ~100 of them). `paths` are the state's files,
- * `read` their bytes. A pack that fails leaves its page on its modules. */
+ * `read` their bytes. A pack that fails leaves its page on its modules.
+ * `time` hears each stage of packing (@yaks/platform/hashed `packingFor`). */
 export let pagesPacked = async (
   env: Env,
   source: string,
@@ -522,6 +521,7 @@ export let pagesPacked = async (
   paths: string[],
   read: (path: string) => Promise<Uint8Array | null>,
   assets: Assets,
+  time: Timer = untimed,
 ): Promise<void> => {
   if (!env.ESBUILD || !assets[IMPORTS]?.graph) return
   let root = rootOf('', config).replace(/^\//, '')
@@ -538,7 +538,7 @@ export let pagesPacked = async (
       },
     ),
   )
-  let pack = packer(env, assets)
+  let pack = packer(env, assets, time)
   await Promise.all(
     [...sets.values()].map((roots) =>
       pack(roots).catch((e) => caught(e, { request: 'esbuild pack', source }))

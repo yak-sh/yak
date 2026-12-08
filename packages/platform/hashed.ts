@@ -730,10 +730,20 @@ export let packFor = (
   assets: Assets,
 ): Promise<Packing | null> => packingFor(modules, assets)(roots)
 
+/** A stage of work as a host's clock times it: its name, the work, and
+ * what it was of (a page's roots). */
+export type Staged = <T>(
+  stage: string,
+  work: () => Promise<T>,
+  of?: string,
+) => Promise<T>
+
 /** Pack several pages of the same release in one invocation. A cold pack
  * reads the app and package modules together, and other packs of that
  * release in the same invocation reuse those inputs. Do not keep the
  * returned function across requests: it shares reads still in flight.
+ * `time` hears the shared read (`pack_read`) and each page's compile
+ * (`pack_bundle`) and keeping of its files (`pack_keep`).
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
@@ -765,6 +775,7 @@ export let packFor = (
 export let packingFor = (
   modules: { store: Kept; bundle?: Modules['bundle'] },
   assets: Assets,
+  time: Staged = (_, work) => work(),
 ): (roots: string[]) => Promise<Packing | null> => {
   let imports = assets[IMPORTS]?.imports ?? {}
   let reading:
@@ -772,22 +783,25 @@ export let packingFor = (
     | undefined
   let read = () => {
     let text = moduleTexts(modules, assets[IMPORTS]?.batches)
-    return Promise.all([
-      Promise.all(
-        Object.entries(assets).flatMap(([path, { module }]) =>
-          module
-            ? [text(`./${path}`, module).then((code) => [path, code] as const)]
-            : []
-        ),
-      ).then(Object.fromEntries),
-      Promise.all(
-        Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
-          node.includes(MODULES_AT)
-            ? [text(node, '').then((code) => [node, code] as const)]
-            : []
-        ),
-      ).then(Object.fromEntries),
-    ])
+    return time('pack_read', () =>
+      Promise.all([
+        Promise.all(
+          Object.entries(assets).flatMap(([path, { module }]) =>
+            module
+              ? [
+                text(`./${path}`, module).then((code) => [path, code] as const),
+              ]
+              : []
+          ),
+        ).then(Object.fromEntries),
+        Promise.all(
+          Object.keys(assets[IMPORTS]?.graph ?? {}).flatMap((node) =>
+            node.includes(MODULES_AT)
+              ? [text(node, '').then((code) => [node, code] as const)]
+              : []
+          ),
+        ).then(Object.fromEntries),
+      ]) as Promise<[Record<string, string>, Record<string, string>]>)
   }
   return async (roots) => {
     if (!modules.bundle) return null
@@ -796,24 +810,27 @@ export let packingFor = (
       reading ??= read(),
     ])
     let record: Packing
+    let page = roots.join(' ')
     try {
-      let packed = await modules.bundle({
-        roots,
-        modules: texts,
-        packages,
-        imports,
-      })
+      let packed = await time('pack_bundle', () =>
+        modules.bundle!({
+          roots,
+          modules: texts,
+          packages,
+          imports,
+        }), page)
       let files = Object.fromEntries(
-        await Promise.all(
-          Object.entries(packed.files).map(async ([file, text]) => {
-            let name = await addressOf(text)
-            await modules.store.put(
-              `${APP_MODULES}${name}.js`,
-              new TextEncoder().encode(text),
-            )
-            return [file, name] as const
-          }),
-        ),
+        await time('pack_keep', () =>
+          Promise.all(
+            Object.entries(packed.files).map(async ([file, text]) => {
+              let name = await addressOf(text)
+              await modules.store.put(
+                `${APP_MODULES}${name}.js`,
+                new TextEncoder().encode(text),
+              )
+              return [file, name] as const
+            }),
+          ), page),
       )
       record = {
         entries: packed.entries,
