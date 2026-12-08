@@ -769,7 +769,11 @@ export let updating = async (
 /** Tell a space's people something, through its Operator's store: the
  * kernel's to bring (build.ts `/operator/tell`), for nobody in particular.
  * A failure is reported, and never fails what it tells of. */
-export let tell = async (env: Env, space: Space, telling: Telling) => {
+export let tell = async (
+  env: Env,
+  space: Pick<Space, 'eid' | 'slug'>,
+  telling: Telling,
+) => {
   try {
     await recordUpdate(env, space.eid, telling)
   } catch (e) {

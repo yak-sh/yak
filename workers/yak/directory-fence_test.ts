@@ -6,6 +6,7 @@ import { d1 } from '../../packages/d1/testing.ts'
 import { resolvers } from '@yaks/fp'
 import { enqueue } from '@yaks/effects'
 import { type Bundle, type Comp, graph } from '@yaks/graph'
+import { Stale } from '@yaks/graph/errors'
 import { whereaboutsEid } from '@yaks/notify/whereabouts'
 import { secretEid } from '@yaks/secrets'
 import { storage as sqliteStorage } from '@yaks/sqlite'
@@ -334,6 +335,59 @@ await proof(
         receipts: { fences: 0, current: true },
         seat: { fences: 1, current: false },
       })
+  },
+)
+
+await proof(
+  'a read-only package call records its answer without a fence',
+  async () => {
+    let f = await fixture()
+    let id = crypto.randomUUID()
+    let response = await f.ask('/call', {
+      id,
+      name: 'connection_list',
+      args: { owner: 'space' },
+      space: 'space',
+    })
+    let body = await response.text()
+    let [call] = await f.at.query(line`.entity.eid=${id}&.call`)
+    let [result] = await f.at.query(line`.result.call=${id}&?content`)
+    let fences = f.begins.length
+    let current = f.core().valid(f.initial)
+    // A content edit is not exempt merely because its row also receives a
+    // result component. Only a guarded creation is ledger bookkeeping.
+    let content = { body: 'Revised content' }
+    let other = crypto.randomUUID()
+    let g = await f.graph()
+    let refused = await Promise.try(() =>
+      g.apply([{
+        entity: { eid: 'app' },
+        result: { call: id },
+        content,
+        $was: { entity: { eid: null } },
+      }])
+    ).then(() => false, (e) => e instanceof Stale)
+    let afterRefusal = f.begins.length
+    await f.at.apply([{
+      entity: { eid: other },
+      call: { to: (call.call as Comp).to },
+    }], KERNEL)
+    await f.at.apply([{
+      entity: { eid: 'app' },
+      result: { call: other },
+      content,
+    }], KERNEL)
+    let afterEdit = f.begins.length
+    return () => {
+      ok(response.ok, body)
+      equal((call?.call as Comp)?.id, id)
+      ok(result?.content)
+      equal(fences, 0)
+      ok(current)
+      ok(refused)
+      equal(afterRefusal, 0)
+      equal(afterEdit, 1)
+    }
   },
 )
 

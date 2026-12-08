@@ -42,6 +42,7 @@ import * as dirPart from './directory.ts'
 import {
   directory,
   type MeteredApp,
+  type MeteredSpace,
   type Space,
   stampInPages,
   storeName,
@@ -343,11 +344,14 @@ let unmoved = (
  * other space is still read. `counts` is the analytics' figures for an app,
  * or null where no credential was given and only storage is measured. */
 export let measured = async (
-  spaces: { space: Space; apps: MeteredApp[] }[],
+  spaces: { space: MeteredSpace; apps: MeteredApp[] }[],
   { sizesOf, counts, daysOf, month, now }: {
-    sizesOf: (space: Space, apps: MeteredApp[]) => Promise<Map<string, number>>
-    counts: ((space: Space, app: MeteredApp) => Counts) | null
-    daysOf?: (space: Space, app: MeteredApp) => ByDay
+    sizesOf: (
+      space: MeteredSpace,
+      apps: MeteredApp[],
+    ) => Promise<Map<string, number>>
+    counts: ((space: MeteredSpace, app: MeteredApp) => Counts) | null
+    daysOf?: (space: MeteredSpace, app: MeteredApp) => ByDay
     month: string
     now: Date
   },
@@ -453,7 +457,7 @@ type Dir = ReturnType<typeof directory>
  * `capped`), each named by the space, the month and the standing, so the hourly
  * reading that finds it again tells nobody twice. Null for a space with nothing
  * to hear. */
-export let capNotice = (space: Space, now: Date, env: Host = {}) => {
+export let capNotice = (space: MeteredSpace, now: Date, env: Host = {}) => {
   let standing = capped(space, now)
   return standing && {
     words: capLine(space, standing, env, now),
@@ -465,7 +469,12 @@ export let capNotice = (space: Space, now: Date, env: Host = {}) => {
 // Each line told to the space's owners, in their Updates and the way each
 // chose to be alerted (operator-updates.ts `tell`, which reports its own
 // failures).
-let capsTold = async (env: Env, dir: Dir, spaces: Space[], now: Date) => {
+let capsTold = async (
+  env: Env,
+  dir: Dir,
+  spaces: MeteredSpace[],
+  now: Date,
+) => {
   let { tell } = await import('./operator-updates.ts')
   for (let space of spaces) {
     let notice = capNotice(space, now, env)
@@ -508,10 +517,10 @@ export let sweep = async (env: Env, now = new Date()) => {
   let days = answer ? daysOfAnswer(answer) : null
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
   // Every space a page at a time, and what the meter needs of their apps
-  // (directory.ts `inPages`, `meteredApps`): the sweep runs inside the
+  // (`meteredSpaces` and `meteredApps`): the sweep runs inside the
   // directory's own object, which answers others between its reads. An app
   // whose space is gone is nobody's to measure, and not read.
-  let all = await dir.all()
+  let all = await dir.meteredSpaces()
   let every = await dir.meteredApps(all)
   let apps = Map.groupBy(every, (a) => a.space)
   let elsewhere = Map.groupBy(
@@ -602,7 +611,7 @@ export let full = async (
 // bucket is waited out.
 export let fileSizes = async (
   env: Env,
-  space: Space,
+  space: Pick<Space, 'store'>,
   apps: Parameters<typeof outside>[1] = [],
   tries?: number,
   wait?: number,

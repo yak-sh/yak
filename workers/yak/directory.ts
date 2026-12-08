@@ -1782,12 +1782,22 @@ let tunnelOf = (r: Row): Tunnel | null =>
     }
     : null
 
-export let spaceOf = (r: Row): Space => ({
+/** The space fields the hourly meter and trial sweeps need. */
+export type MeteredSpace =
+  & Metered
+  & Pick<Space, 'eid' | 'store' | 'operator' | 'trashed'>
+
+let meteredSpaceOf = (r: Row): MeteredSpace => ({
   ...meteredOf(r),
   eid: r.entity.eid,
   store: r.space!.store ?? unrooted(r.entity.eid, r.space!.slug),
-  title: r.doc?.title || r.space!.slug,
   operator: calledOf(r),
+  trashed: trashedOf(r),
+})
+
+export let spaceOf = (r: Row): Space => ({
+  ...meteredSpaceOf(r),
+  title: r.doc?.title || r.space!.slug,
   voice: r.operator?.voice ?? null,
   voice_speed: r.operator?.voice_speed ?? null,
   voice_model: r.operator?.voice_model ?? null,
@@ -1827,7 +1837,6 @@ export let spaceOf = (r: Row): Space => ({
   fee: r.fee?.bps ?? null,
   preview: previewOf(r),
   told: r.notified != null,
-  trashed: trashedOf(r),
   slugs: slugsOf(r.former),
   tunnel: tunnelOf(r),
   tunnelTrashed: r.tunnel_trashed?.at ?? null,
@@ -3205,6 +3214,25 @@ let PAGED = 250
 
 // How many spaces one read of their apps names (`allApps`, `meteredApps`).
 let SPACES = 50
+
+// Read only the fields the hourly jobs use. Projecting avoids hydrating
+// unrelated rows (including text) while the directory serves requests.
+let SPACE_METER = joined(
+  [
+    'plan',
+    'comped',
+    'comp',
+    'plan_trial',
+    'credit',
+    'budget',
+    'starter',
+    'visitor_share',
+    'meter',
+    'operator',
+    'trashed',
+  ].map((part) => line`?${part}`),
+  '&',
+)
 
 // What the meter reads of an app: where its bytes are, its last reading,
 // and whether it is in the trash.
@@ -4979,11 +5007,12 @@ export let directoryRows = (rows: {
         .map(restoreOf)
         .sort((a, b) => b.at.localeCompare(a.at)),
     // Every space there is, and every app, a page at a time: only the
-    // kernel's own sweeps ask (the meter, usage.ts, among them), which run
-    // inside the directory's object. A tool always works in one space, and a
-    // person only ever sees their own.
+    // kernel's own sweeps running inside the directory ask. A tool works
+    // in one space, and a person only ever sees their own.
     all: async (): Promise<Space[]> =>
       (await inPages(line`.space&${sub(SPACE_ABOUT)}`)).map(spaceOf),
+    meteredSpaces: async (): Promise<MeteredSpace[]> =>
+      (await inPages(line`.space&${sub(SPACE_METER)}`)).map(meteredSpaceOf),
     // Every app of these spaces, a few spaces at a time, each read sought
     // by the apps' space. Paged in the number's order instead, a page of the
     // apps' hundreds of shapes read and sorted all 2,680 of them, every page
@@ -5265,7 +5294,7 @@ export let directoryRows = (rows: {
     friendOfOwner: (space: string, person: string) =>
       ownerFriend(query, space, person),
     // Everyone who owns a space, by person eid.
-    owners: async (space: Space): Promise<string[]> =>
+    owners: async (space: Pick<Space, 'eid'>): Promise<string[]> =>
       (await query(line`.member.space=${space.eid}&.member.role=owner`))
         .map((r) => r.member && idOf(r.member.person))
         .filter((p): p is string => !!p),

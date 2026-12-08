@@ -13,7 +13,7 @@
 //   transaction refuses a spend past the budget, so no refusal reads a copied
 //   balance: a copy that has not heard of it shows a slightly older one.
 
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { comps, dead } from '@yaks/graph/bundle'
 import { PROVENANCE } from '@yaks/graph/provenance'
 import type { Keywords, Vocab } from '@yaks/vocab'
@@ -86,6 +86,12 @@ export let fences = (vocab: Vocab): Fences => {
     let c = classOf(name)
     return c == 'none' || c == 'own' || held && c == 'hold'
   }
+  // Content can belong to a published skill. Only a new receipt's body is
+  // ledger bookkeeping; the guard prevents this from editing an existing row.
+  let receipt = (b: Bundle) =>
+    classOf('result') == 'own' &&
+    (b.result as Comp | undefined)?.call != null &&
+    b.$was?.entity?.eid === null
   let unfenced = (bundles: Bundle[], held = false) => {
     let own = new Set(
       bundles.filter((b) => comps(b).some(([n]) => classOf(n) == 'own'))
@@ -95,6 +101,7 @@ export let fences = (vocab: Vocab): Fences => {
       !dead(b) &&
       comps(b).every(([name]) =>
         free(name, held) ||
+        name == 'content' && receipt(b) ||
         STAMPS.has(name) && (held || own.has(b.entity.eid))
       )
     )

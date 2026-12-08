@@ -4233,7 +4233,7 @@ export class Store extends Durable {
     return await this.#ran(
       url ? `${request!.method} ${url.pathname}` : name,
       () => this.#tracing(name, run, request),
-      url && asked(url),
+      url && url.pathname != '/call' ? asked(url) : undefined,
       name,
     )
   }
@@ -6318,6 +6318,9 @@ export class Store extends Durable {
         Error(`The directory held a request ${arrived + held} ms`),
         {
           request: `directory ${request.method} ${path}`,
+          tool: path == '/call' && request.method == 'POST'
+            ? doing?.about
+            : undefined,
           arrived_ms: String(arrived),
           quiet_ms: String(quiet),
           quiet_rows: String(busy),
@@ -7851,7 +7854,7 @@ export class Store extends Durable {
       if (!kernel) return json({ error: 'NotFound', message: 'no route' }, 404)
       try {
         let { name, args, id = crypto.randomUUID(), source, space } = JSON
-          .parse(await readBody(request)) as {
+          .parse(await elapsed('call_body_wait', () => readBody(request))) as {
             name: string
             args: Comp
             id?: string
@@ -7872,6 +7875,9 @@ export class Store extends Durable {
         if (!tools.some((t) => t.name == name)) {
           throw new Refused(`no store tool ${name}`)
         }
+        // Name only the selected tool, never its arguments, in stall reports.
+        let doing = this.#doing.getStore()
+        if (doing) doing.about = name
         // A directory call is answered with what its packages owe a direct
         // caller beside its tool's answer (@yaks/connections: the
         // integration a connection goes through), as the box answers one.
@@ -7884,7 +7890,7 @@ export class Store extends Durable {
             ...reply ? { reply } : {},
           })
           : this.#host.runner
-        await run.ensure([name])
+        await elapsed('call_register_wait', () => run.ensure([name]), name)
         let vouch = this.#vouchOf(request)
         this.#vouch(vouch)
         let call = signed([{
@@ -7894,7 +7900,10 @@ export class Store extends Durable {
           ...(vouch.person ? { by: vouch.actor ?? vouch.person } : {}),
           ...(vouch.via ? { via: vouch.via } : {}),
         })[0]
-        let answer = answerOf(await run.call(call), id)
+        let answer = answerOf(
+          await elapsed('call_run_wait', () => run.call(call), name),
+          id,
+        )
         let failure = answer.find((b) => b.refusal || b.exception)
         if (failure) {
           return json({
@@ -7902,7 +7911,13 @@ export class Store extends Durable {
             message: (failure.content as Comp)?.body,
           }, failure.exception ? 500 : 400)
         }
-        return json(await this.#speak(answer))
+        return json(
+          await elapsed(
+            'call_speak_wait',
+            async () => await this.#speak(answer),
+            name,
+          ),
+        )
       } catch (e) {
         return refuse(e, request)
       }

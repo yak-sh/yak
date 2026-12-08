@@ -29,7 +29,7 @@ import { starterOf, topUp } from '@yaks/platform/meter'
 import { planSettings } from '@yaks/platform/routes'
 import { isFleetAddress, isTestAddress } from '@yaks/platform/bots'
 import * as dirPart from './directory.ts'
-import { directory, type Space, stamp } from './directory.ts'
+import { directory, type MeteredSpace, type Space, stamp } from './directory.ts'
 import { bound, type Env } from './env.ts'
 import { meta } from './meta.ts'
 import { owe } from './mail.ts'
@@ -95,7 +95,7 @@ let seen = async (env: Env, people: string[]): Promise<number | null> => {
 
 // A space with no trial yet, as the sweep gives it one: when it was made and
 // whether it is its owner's first (`started`).
-let made = async (env: Env, space: Space) => {
+let made = async (env: Env, space: Pick<Space, 'eid'>) => {
   let [[row], [first]] = await Promise.all([
     meta(env).query(line`.entity.eid=${space.eid}&.fields=created.at`),
     meta(env).query(line`.started.space=${space.eid}&.fields=entity.eid`),
@@ -113,7 +113,7 @@ export let trials = async (env: Env, now = new Date()): Promise<number> => {
   if (from == null || now.getTime() < from) return 0
   let dir = directory(bound(env.DIRECTORY, dirPart.fetch, env))
   let n = 0
-  for (let space of await dir.all()) {
+  for (let space of await dir.meteredSpaces()) {
     try {
       if (await kept(env, space, from, now)) n++
     } catch (e) {
@@ -123,7 +123,7 @@ export let trials = async (env: Env, now = new Date()): Promise<number> => {
   return n
 }
 
-let kept = async (env: Env, space: Space, from: number, now: Date) => {
+let kept = async (env: Env, space: MeteredSpace, from: number, now: Date) => {
   let at = now.getTime()
   let trial = space.trial
   let starting: Trial | null = null
@@ -183,7 +183,7 @@ let kept = async (env: Env, space: Space, from: number, now: Date) => {
 // never to an address the fleet or a test holds.
 let sent = async (
   env: Env,
-  space: Space,
+  space: Pick<Space, 'eid' | 'slug' | 'operator'>,
   owners: string[],
   addresses: (string | null)[],
   note: Parameters<typeof letter>[0],

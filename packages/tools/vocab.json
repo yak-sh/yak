@@ -5,6 +5,7 @@
     "call": {
       "$id": "urn:uuid:bb13d2df-778c-4964-be30-0faffa877527",
       "component": true,
+      "fence": "own",
       "type": "object",
       "description": "A recorded tool invocation. To find calls by the referenced tool’s name, query .call.to.tool.name=graph_query. To include the name on the referenced tool row, use .fields=call.to.tool.name. Use .call.name=graph_query to match the name the caller supplied, when recorded. The call’s execution{state} says whether it is running, done, failed or interrupted. The reply is a separate result{call, ms, value} row in the same store, with refusal{code} or exception{type, value} when applicable.",
       "properties": {
@@ -58,6 +59,7 @@
     "result": {
       "$id": "urn:uuid:4b700c7a-d183-492c-865b-7df754b899d3",
       "component": true,
+      "fence": "own",
       "embed": false,
       "type": "object",
       "description": "What a tool returned, and how long the call took. To read a call’s result in the store that recorded it, query .result.call=<call-eid>&.fields=result with the call’s full eid. The reverse filter .results selects calls that have a result.",
@@ -171,6 +173,7 @@
     "execution": {
       "$id": "urn:uuid:ac8d8de3-6126-440e-a1b9-109506ef6579",
       "component": true,
+      "fence": "own",
       "type": "object",
       "description": "Who holds a recorded tool invocation; its state is computed from the interruption mark and explicitly named answers.",
       "properties": {
@@ -198,6 +201,7 @@
     "tool": {
       "$id": "urn:uuid:05a09cbb-4bde-4e55-b4ff-ef684129f51f",
       "component": true,
+      "fence": "own",
       "journal": false,
       "type": "object",
       "description": "A registered tool that callers can invoke.",

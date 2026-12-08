@@ -519,7 +519,7 @@ export let results = (
         !!call.wake,
       ),
       content: { body: worded(said) },
-      $was: { result: { call: null } },
+      $was: { entity: { eid: null }, result: { call: null } },
     },
     {
       entity: { eid: call.entity.eid },
