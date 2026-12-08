@@ -61,7 +61,7 @@ import type { App, Space } from './directory.ts'
 import { ESM, type Module } from './dispatch.ts'
 import type { Env } from './env.ts'
 import { prefixOf } from './files.ts'
-import { r2Objects, r2RawObjects } from './lib/objects.ts'
+import { r2Objects } from './lib/objects.ts'
 import { countedSpend } from './meter.ts'
 import { refusedSpend } from '@yaks/platform/standing'
 import { background, caught } from './defects.ts'
@@ -521,10 +521,9 @@ export let pagesPacked = async (
   config: Serving,
   paths: string[],
   read: (path: string) => Promise<Uint8Array | null>,
+  assets: Assets,
 ): Promise<void> => {
-  if (!env.ESBUILD) return
-  let assets = await assetsIn(r2RawObjects(env.BLOBS), source)
-  if (!assets[IMPORTS]?.graph) return
+  if (!env.ESBUILD || !assets[IMPORTS]?.graph) return
   let root = rootOf('', config).replace(/^\//, '')
   let under = root ? `${root}/` : ''
   let sets = new Map<string, string[]>()

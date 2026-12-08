@@ -7,6 +7,9 @@ import { compiler } from './testing.ts'
 import type { PackJob } from '@yaks/esbuild/pack'
 import { PACKER } from '@yaks/esbuild/file'
 import { PACKED_BY } from '../../packages/esbuild/container.ts'
+import { RECORD } from '@yaks/platform/preview'
+import { decode, META } from '@yaks/platform/release-index'
+import { bucket } from './binding-probe.ts'
 
 let PAGE = [
   {
@@ -149,11 +152,22 @@ test('a draft preview in a space releasing modules loads its TypeScript page scr
 
 test('a draft preview in a space releasing modules loads its page packed from its first load', async () => {
   let packed: string[][] = []
+  let exposed: string[] = []
+  let blobs = bucket()
   let k = await fresh({
+    BLOBS: blobs.r2,
     HASHED_MODULES_SPACES: '*',
     ESBUILD: compiler(async (req) => {
       let { pack } = await req.json() as PackJob
       packed.push(pack.roots)
+      // At this point the pack has not landed. Another preview must not
+      // find a build record yet and skip preparation.
+      for (let [key, bytes] of blobs.held) {
+        if (
+          key.includes('/.releases/') && key.endsWith(META) &&
+          Object.hasOwn(decode(bytes) ?? {}, RECORD)
+        ) exposed.push(key)
+      }
       return Response.json({
         entries: { [pack.roots[0]]: 'pack-0.js' },
         files: { 'pack-0.js': Object.values(pack.modules).join('\n') },
@@ -172,6 +186,7 @@ test('a draft preview in a space releasing modules loads its page packed from it
   await agent.tool('app_files', { ...at, files: PAGE })
   let preview = await agent.answer('app_preview', { ...at, screenshot: false })
   equal(packed, [['main.ts']])
+  equal(exposed, [])
   let link = new URL(String(preview.value?.url))
   let page = await (await k.at(link.host, link.pathname)).text()
   let src = /<script type="module" src="([^"]*pack-0\.js\?v=[a-f0-9]{64})"/

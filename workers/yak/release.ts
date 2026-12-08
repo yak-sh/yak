@@ -608,23 +608,32 @@ export let staged = (
     previous?: string | null,
     texts?: Record<string, string>,
     hashed?: Hashed,
+    // Work that needs the final asset names, but not a published index.
+    beforePublish?: (assets: Assets) => Promise<void>,
   ): Promise<{ files: Files; index: Index | null }> => {
     let prior = previous ? await atRelease(raw, previous) : null
-    let assets = await withAssets(reader, files, config, prior, hashed)
-    let seen = alike(assets.index, [prior, built])
-    let index = await checkedIndex(
+    let { index: candidate, scans: assetsScans } = await withAssets(
       reader,
-      await packed(reader, assets.index, seen, texts),
-      seen,
-      new Map([...scans, ...assets.scans]),
+      files,
+      config,
+      prior,
+      hashed,
     )
+    let seen = alike(candidate, [prior, built])
+    let assets = assetsOf(candidate)
+    let [index] = await Promise.all([
+      packed(reader, candidate, seen, texts).then((index) =>
+        checkedIndex(reader, index, seen, new Map([...scans, ...assetsScans]))
+      ),
+      beforePublish?.(assets),
+    ])
     await Promise.all([
       written(raw, prefix, index),
       departed(
         raw,
         prefix.slice(0, prefix.lastIndexOf('/') + 1),
         previous,
-        assetsOf(index),
+        assets,
       ),
     ])
     return { files: manifest(), index }

@@ -566,18 +566,24 @@ let built = async (
   let record: Built = { worker, previous }
   let text = JSON.stringify(record)
   await files.files.put(`${source}/${RECORD}`, encode(text))
-  await previewStage(
-    ctx,
-    'preview_publish_files',
-    () => files.finish({}, null, { [RECORD]: text }, hashed?.hashed),
-  )
-  if (hashed) {
-    await previewStage(
-      ctx,
-      'preview_packs',
-      () => pagesPacked(ctx.env, source, parsed.config, keys, read),
-    )
-  }
+  // The index contains RECORD, which tells other preview requests they
+  // can skip this build. Do not expose it while the packs are still being
+  // made: a concurrent preview would load all the loose modules instead.
+  await previewStage(ctx, 'preview_publish_files', () =>
+    files.finish(
+      {},
+      null,
+      { [RECORD]: text },
+      hashed?.hashed,
+      hashed
+        ? (assets) =>
+          previewStage(ctx, 'preview_packs', () =>
+            pagesPacked(ctx.env, source, parsed.config, keys, read, assets)
+              .catch((e) =>
+                caught(e, { request: 'preview page packs', source })
+              ))
+        : undefined,
+    ))
   return record
 }
 
