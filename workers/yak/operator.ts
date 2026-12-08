@@ -925,6 +925,7 @@ export let operatorRoster = async (
     member = true,
     session,
     connecting,
+    appReach,
     trials,
     remote: allowRemote = member,
     unscripted,
@@ -942,6 +943,8 @@ export let operatorRoster = async (
     record?: { app: string; space: string }
     // The person's servers, when the step already asked for them.
     connecting?: ReturnType<typeof connectedTools>
+    /** Current app reach already being read for this step. */
+    appReach?: ReturnType<typeof inReach>
   },
 ): Promise<Tool[]> => {
   ctx.dir = ctx.reopen!()
@@ -957,7 +960,7 @@ export let operatorRoster = async (
     ? connecting ?? connectedTools(ctx, asking)
     : Promise.resolve([])
   connecting.catch(() => {})
-  let reach = reached('reach', await inReach(ctx))
+  let reach = reached('reach', await (appReach ?? inReach(ctx)))
   let g = reached('vocab', await reaching(ctx, reach))
   // A tool's answer in words is the call's own, as at the connector's door:
   // only what it wrote for an app goes on to the app (ledger.ts). The
@@ -1695,7 +1698,6 @@ let working = async (
   if (channel == HANDOFF) {
     reach = localReach(reach)
   }
-  let apps = dir.reachable(o.person)
   let platform = admin({ dir, person: o.person })
   let space = (open?.() ?? directoryOf(env.STORE)).at(o.space).then((s) => {
     if (!s || s.trashed) throw refuse('missing', 'That space is gone.')
@@ -1714,6 +1716,7 @@ let working = async (
   let remote = !o.signup && channel != HANDOFF && proven(channel)
   let here = { ...openedFor.here, remote }
   let ctx = openedFor.ctx.then((ctx) => ({ ...ctx, remote }))
+  let apps = inReach(here)
   let google = googleAccounts(env, here, { eid: o.space })
   for (let asked of [reach, apps, platform, space, ctx, google]) {
     asked.catch(() => {})
@@ -1723,6 +1726,7 @@ let working = async (
     space,
     here,
     ctx,
+    apps,
     channel,
     platform,
     files: o.files ?? [],
@@ -2347,10 +2351,10 @@ export let operating = (
         reached('payer', space)
         // The space may ask its provider to keep the cached prefix longer than
         // the default (@yaks/model `cache{retention}` on its persona).
-        let [[own], payer] = space
+        let [[own], payer] = paying
           ? await Promise.all([
-            g.get([personaFor(space)], ['cache']),
-            dir().at(space),
+            g.get([personaFor(paying.space)], ['cache']),
+            workFor(paying.session).then((work) => work.space),
           ])
           : [[], null]
         let kept = comp(own, 'cache')?.retention as number | undefined
@@ -2914,7 +2918,7 @@ export let operating = (
         q`.entity.eid=${session}&.fields=spawned.parent,fork.from,session.topic`,
       ),
     ])
-    let { space: at, here, ctx: context, files, held: work } = working
+    let { space: at, here, ctx: context, apps, files, held: work } = working
     // The person's servers need only them and the space's eid, so they are
     // asked beside the reach and the space.
     let [channel, confirm] = await Promise.all([
@@ -2971,6 +2975,7 @@ export let operating = (
         member,
         session,
         connecting,
+        appReach: apps,
         remote,
         trials,
         ...channel == PAGE && work?.record_app
@@ -3544,7 +3549,7 @@ export let operating = (
         )
         return reached('turn_items', [{ kind: 'instruction', text }])
       }
-      let [{ space, ctx, held: o }, [row], asked] = await Promise.all([
+      let [{ space, ctx, apps, held: o }, [row], asked] = await Promise.all([
         workFor(session),
         g.read(q`.entity.eid=${session}&.fields=session.topic`),
         requestAt(store, session),
@@ -3577,7 +3582,7 @@ export let operating = (
         o.signup || topicOf(row)
           ? undefined
           : ctx.then((c) =>
-            writes(c.role) ? oracleMap(c, g, o.space) : undefined
+            writes(c.role) ? oracleMap(c, g, o.space, apps) : undefined
           ).then((map) => reached('app_map', map)),
         whereaboutsItem(env, o.person, o.space).catch(
           failed('operator whereabouts'),

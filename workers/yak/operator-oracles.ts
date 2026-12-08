@@ -73,10 +73,13 @@ let sources = (
     .map((b) => projected(person, subject, b))
 
 type Subjects = { spaces: Space[]; apps: { space: Space; app: App }[] }
-let subjects = async (ctx: Ctx): Promise<Subjects> => {
+let subjects = async (
+  ctx: Ctx,
+  reached?: ReturnType<typeof inReach>,
+): Promise<Subjects> => {
   let [spaces, apps] = await Promise.all([
     ctx.dir.spaces(ctx.person),
-    inReach(ctx),
+    reached ?? inReach(ctx),
   ])
   return {
     spaces: [...new Map(
@@ -115,8 +118,9 @@ export let oracleMap = async (
   ctx: Ctx,
   g: Graph,
   space: string,
+  reached?: ReturnType<typeof inReach>,
 ): Promise<string> => {
-  let all = await subjects(ctx)
+  let all = await subjects(ctx, reached)
   let here = {
     spaces: all.spaces.filter((s) => s.eid == space),
     apps: all.apps.filter((a) => a.space.eid == space),
