@@ -147,6 +147,58 @@ let windowed = (g: Graph, context: number) =>
 let kinds = async (g: Graph, s: string) =>
   (await transcript(g, s)).map((b) => kindOf(b))
 
+test('complete reads dispatch during a streamed reply and finish only once', async () => {
+  let g = world()
+  let ended = Promise.withResolvers<void>()
+  let read = Promise.withResolvers<void>()
+  let landed = Promise.withResolvers<Bundle>()
+  let tool = { ...echo, readOnly: true, run: () => (read.resolve(), 'read') }
+  let write = { ...echo, name: 'write' }
+  let early = {
+    kind: 'call' as const,
+    id: 'stream-read',
+    name: tool.name,
+    args: '{}',
+  }
+  let later = { ...early, id: 'stream-write', name: write.name }
+  let apply = g.apply.bind(g)
+  g.apply = async (...args) => {
+    let rows = await apply(...args)
+    let call = rows.find((row) =>
+      (row.call as Comp | undefined)?.id == early.id
+    )
+    if (call) landed.resolve(call)
+    return rows
+  }
+  let deps: Deps = {
+    asyncTools: true,
+    streaming: true,
+    tools: [tool, write],
+    model: async (req) => {
+      req.onCall!(early)
+      req.onCall!(later)
+      await ended.promise
+      return { id: 'streamed', model: req.model, items: [early, later] }
+    },
+  }
+  let step = react(g, ids.s, deps)
+  try {
+    let first = await landed.promise
+    await react(g, ids.s, { ...deps, runCall: first.entity.eid })
+    await read.promise
+    assertEquals((await transcript(g, ids.s)).filter((b) => b.call).length, 1)
+  } finally {
+    ended.resolve()
+    await step
+  }
+  let rows = await transcript(g, ids.s)
+  assertEquals(rows.filter((b) => b.call).map((b) => (b.call as Comp).id), [
+    early.id,
+    later.id,
+  ])
+  assertEquals(rows.filter((b) => b.result).length, 1)
+})
+
 let calls = (...calls: [string, string][]): Reply => ({
   id: 'r1',
   model: 'fake-1',

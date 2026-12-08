@@ -1752,27 +1752,31 @@ The platform admin's [Operator timings](https://yaks.app/admin/operator-timings)
 page joins
 `turn_part{turn, phase, at, ms, name, model, first, last, cache,
 cached, uncached, budget, space, session, commit}`
-by the accepted request ID. The browser clocks Send to the store's receipt and
-the first painted reply text or “Message saved.”, whichever it draws first. The
-server records edge intake, the Builder round trip and store wake, time waiting
-to take up the request, context assembly, session admission, the `fork` tool's
-admission, and each tool invocation. It records model input counting, spend
-reservation, provider submission to first output, last streamed text and
-completion, and store acceptance to the turn's end. Model-only tool responses
-have first output and completion but no last text delta. Cache status is known
-when the provider reports its cached input count.
+by the accepted request ID. The browser clocks Send to the store's receipt, the
+“Message saved.” acknowledgment, and the first painted reply text. The server
+records edge intake, the Builder round trip and store wake, time waiting to take
+up the request, context assembly, session admission, the `fork` tool's
+admission, and each tool invocation. It records when a streamed call is ready
+and how long a saved call waited for dispatch. A fully streamed read can begin
+while the model is still writing, through the same effect that runs completed
+calls. It records model input counting, spend reservation, provider submission
+to first output and first text, last streamed text and completion, and store
+acceptance to the turn's end. Model-only tool responses have first output and
+completion but no last text delta. Cache status is known when the provider
+reports its cached input count.
 
 Server and browser durations use their own clocks. Browser first-word
 measurements require the conversation to stay visible from Send through the
-first paint. If the tab or conversation is hidden first, only the store receipt
-is reported. The trace keeps model and tool names, timings and token counts. The
-browser sends one small report per observed Send, and timing uses the existing
-tracker queue and no model tokens. A budget breach files a `Slow turn: …`
-occurrence with the turn ID and its admin trace address. The tracker groups it
-by phase or tool so the same issue reaches the fixer as one bug. A step several
-turns share is recorded in each, and files one occurrence. A tool's `waited`
-stage, such as the `wait`s an `app_preview` was asked for, is its caller's
-choice rather than latency, and the budget does not count it.
+first paint. A new conversation inherits the Send clock from the page that
+opened it. Hiding the tab or conversation ends paint measurement. The trace
+keeps model and tool names, timings and token counts. The browser sends a small
+report for each observation, and timing uses the existing tracker queue and no
+model tokens. A budget breach files a `Slow turn: …` occurrence with the turn ID
+and its admin trace address. The tracker groups it by phase or tool so the same
+issue reaches the fixer as one bug. A step several turns share is recorded in
+each, and files one occurrence. A tool's `waited` stage, such as the `wait`s an
+`app_preview` was asked for, is its caller's choice rather than latency, and the
+budget does not count it.
 
 An outlasting tool reports `outlast_rpc` from the caller beside the stages
 returned by Outlast. The RPC includes the run, so these times are not additive.

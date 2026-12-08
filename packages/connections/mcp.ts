@@ -336,6 +336,7 @@ export type Remote = {
    * already. */
   shown: (kept?: Bundle[]) => Promise<Shown[]>
   list: (at?: string) => Promise<RemoteCommand[]>
+  catalogue: () => Promise<{ commands: RemoteCommand[]; instructions: Told[] }>
   call: (
     at: string,
     name: string,
@@ -652,9 +653,12 @@ export let remoteCommands = (
       await c.close().catch(host.report)
     }
   }
-  let listing = async (s: Reached): Promise<RemoteCommand[]> => {
+  let listing = async (
+    s: Reached,
+    read = () => using(s, (c) => c.list()),
+  ): Promise<RemoteCommand[]> => {
     try {
-      return await using(s, async (c) => described(s, await c.list()))
+      return described(s, await read())
     } catch (e) {
       let auth = challenged(s, e)
       let description =
@@ -679,9 +683,7 @@ export let remoteCommands = (
       }]
     }
   }
-  let list = async (at = ''): Promise<RemoteCommand[]> => {
-    let all = (await servers()).filter((s) => !at || integration(s.id) == at)
-    let commands = (await Promise.all(all.map(listing))).flat()
+  let distinctCommands = (all: Reached[], commands: RemoteCommand[]) => {
     let names = commands.map((c) => nameOf(c.namespace, c.name))
     try {
       checkToolNames(names.map((name) => ({ name })))
@@ -704,6 +706,13 @@ export let remoteCommands = (
         ),
       ]
     }
+  }
+  let list = async (at = ''): Promise<RemoteCommand[]> => {
+    let all = (await servers()).filter((s) => !at || integration(s.id) == at)
+    return distinctCommands(
+      all,
+      (await Promise.all(all.map((s) => listing(s)))).flat(),
+    )
   }
   // One ask on a connection already open, sent as it was asked: the server's
   // tools are listed only for its own status, or to say why a call failed,
@@ -783,25 +792,47 @@ export let remoteCommands = (
   // Each server the person reaches, with what it says to read before its
   // tools (the protocol's `instructions`). One that cannot be reached is not
   // told of; its tools say why where they are listed.
-  let told = async (): Promise<Told[]> =>
-    (await Promise.all((await servers()).map(async (s) => {
-      try {
-        let text = (await using(s, (c) => c.instructions()))?.trim() ?? ''
-        return [{
-          label: s.label,
-          namespace: s.server.namespace!,
-          url: s.server.machine
-            ? new URL(s.server.url, MACHINE).pathname
-            : s.server.url,
-          ...s.server.machine ? { machine: s.server.machine } : {},
-          by: whose(s),
-          text: text && cut(text),
-        }]
-      } catch (e) {
-        if (!challenged(s, e) && !away(s, e)) host.report(e)
-        return []
-      }
-    }))).flat()
+  let instructions = async (
+    s: Reached,
+    read = () => using(s, (c) => c.instructions()),
+  ): Promise<Told[]> => {
+    try {
+      let text = (await read())?.trim() ?? ''
+      return [{
+        label: s.label,
+        namespace: s.server.namespace!,
+        url: s.server.machine
+          ? new URL(s.server.url, MACHINE).pathname
+          : s.server.url,
+        ...s.server.machine ? { machine: s.server.machine } : {},
+        by: whose(s),
+        text: text && cut(text),
+      }]
+    } catch (e) {
+      if (!challenged(s, e) && !away(s, e)) host.report(e)
+      return []
+    }
+  }
+  let told = async () =>
+    (await Promise.all((await servers()).map((s) => instructions(s)))).flat()
+  // The tool declarations and the server's words share one initialization.
+  // Keep the same separate outcomes for a listing or an instruction failure.
+  let catalogue = async () => {
+    let all = await servers()
+    let found = await Promise.all(all.map((s) =>
+      using(s, (c) =>
+        Promise.all(
+          [
+            listing(s, () => c.list()),
+            instructions(s, () => c.instructions()),
+          ] as const,
+        ))
+    ))
+    return {
+      commands: distinctCommands(all, found.flatMap(([tools]) => tools)),
+      instructions: found.flatMap(([, told]) => told),
+    }
+  }
   let configure = async (settings: Settings) => {
     if (!person) throw refuse('access', 'Sign in to connect an MCP server.')
     let { machine } = settings
@@ -1163,6 +1194,7 @@ export let remoteCommands = (
     tools,
     shown,
     list,
+    catalogue,
     call,
     calls,
     told,

@@ -3039,6 +3039,15 @@ let submission
 let turns = turnClock((part) => {
   navigator.sendBeacon?.('${at}?turn-timing=1', JSON.stringify(part))
 })
+let turnKey = (request) => 'operator-turn:${space.eid}:${who.person}:' + request
+try {
+  let key = turnKey(open)
+  let sentAt = sessionStorage.getItem(key)
+  if (sentAt) {
+    sessionStorage.removeItem(key)
+    turns.resume(open, Number(sentAt))
+  }
+} catch { /* Timing is optional when the tab disallows storage. */ }
 let draftClient = {
   ...page.store,
   apply: async (bundles) => {
@@ -3637,10 +3646,14 @@ let send = async (b) => {
     }
     boxed.hold([])
     boxed.set({ request: crypto.randomUUID(), said: 'Message saved.' })
-    let seen = turns.visible(request, 'acknowledgment', chatShowing)
-    if (here) return void (refresh(), poll())
-    await Promise.race([seen, sleep(100)])
-    if (signal.aborted) return
+    if (here) {
+      void turns.visible(request, 'acknowledgment', chatShowing)
+      return void (refresh(), poll())
+    }
+    let sentAt = turns.handoff(request)
+    try {
+      if (sentAt != null) sessionStorage.setItem(turnKey(request), String(sentAt))
+    } catch { /* Timing is optional when the tab disallows storage. */ }
     let app = canvas()
     location.assign(chats + request + (app ? '?app=' + encodeURIComponent(app.dataset.app) : ''))
   } catch (error) {

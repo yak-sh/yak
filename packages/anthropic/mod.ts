@@ -35,6 +35,7 @@ import {
   type Request,
   submitted,
   type Tool,
+  type ToolCall,
   type Usage,
 } from '@yaks/model'
 import { stallMs, watched } from '@yaks/model/stall'
@@ -274,6 +275,13 @@ let sources = (cited: Citation[] = [], linked: Set<string>, text: string) =>
     return ` [${title}](<${url.href.replaceAll('>', '%3E')}>)`
   }).join('')
 
+let toolCall = (block: Content): ToolCall => ({
+  kind: 'call',
+  id: block.id!,
+  name: block.name!,
+  args: block.json ?? JSON.stringify(block.input ?? {}),
+})
+
 /** A reply's items in the order the model wrote them. Text runs on across the
  * blocks its citations split it into and the searches and fetches the API ran
  * within it, and each web page it cites is linked after the text citing it.
@@ -284,12 +292,7 @@ export let items = (content: Content[]): Item[] => {
   let ran = false
   for (let b of content) {
     if (b.type == 'tool_use') {
-      out.push({
-        kind: 'call',
-        id: b.id!,
-        name: b.name!,
-        args: b.json ?? JSON.stringify(b.input ?? {}),
-      })
+      out.push(toolCall(b))
     } else if (b.type == 'text') {
       let last = out.at(-1)
       if (last?.kind != 'assistant') linked = new Set()
@@ -357,6 +360,12 @@ let read = async (req: Request, response: Response): Promise<Message> => {
         prose = true
       }
       if (type == 'tool_use') prose = false
+    }
+    if (req.onCall && e.type == 'content_block_stop' && e.index != null) {
+      let block = message.content[e.index]
+      if (block?.type == 'tool_use' && block.id && block.name) {
+        req.onCall(toolCall(block))
+      }
     }
     let text = e.delta?.type == 'text_delta' ? e.delta.text : undefined
     if (text) req.onText?.({ index: ordinal.get(e.index!) ?? 0, text })

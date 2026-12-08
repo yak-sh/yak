@@ -157,7 +157,7 @@ import { writes } from '@yaks/member'
 import { inReach } from './declared.ts'
 import { connected, reaching } from './agent.ts'
 import { coded } from './agent-code.ts'
-import { connectedInstructions, connectedTools } from './connected-mcp.ts'
+import { connectedCatalogue, connectedTools } from './connected-mcp.ts'
 import { decisionRelay, relayTools, waitingOn } from './operator-relay.ts'
 import { listsOf } from './operator-lists.ts'
 import { ledger } from './ledger.ts'
@@ -194,6 +194,7 @@ import {
 } from './lib/hops.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { embedder, FLOORS, withheld } from './embedding.ts'
+import { sharingText } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
 import { readsNote } from './operator-reads.ts'
 import {
@@ -2019,6 +2020,15 @@ export let operating = (
       `operator work ${session}`,
       () => working(env, store, session, options.directory),
     )
+  let catalogueFor = (
+    session: string,
+    { here, eid }: Awaited<ReturnType<typeof working>>,
+  ) =>
+    recallHop(
+      PLATFORM_STORE,
+      `operator catalogue ${session}`,
+      () => connectedCatalogue(here, operatorAsking(store, eid, session)),
+    )
   // What a subscription watches, read as the person its wake is set for:
   // over the space through their reach, as their graph_query reads it, or
   // over this store (operator-schedules.ts).
@@ -2970,7 +2980,7 @@ export let operating = (
       }
     }).catch(() => {})
     let [
-      { eid, space: at, here, ctx: context, files, held: work },
+      working,
       task,
       [row],
     ] = await Promise.all([
@@ -2980,6 +2990,7 @@ export let operating = (
         q`.entity.eid=${session}&.fields=spawned.parent,fork.from,session.topic`,
       ),
     ])
+    let { space: at, here, ctx: context, files, held: work } = working
     // The person's servers need only them and the space's eid, so they are
     // asked beside the reach and the space.
     let channel = await channelAt(store, session, work)
@@ -2993,7 +3004,7 @@ export let operating = (
     let remote = !work?.signup && channel != HANDOFF && proven(channel) &&
       !heard
     let connecting = remote
-      ? connectedTools(here, operatorAsking(store, eid, session))
+      ? catalogueFor(session, working).then((catalogue) => catalogue.tools)
       : Promise.resolve([])
     connecting.catch(() => {})
     let space = await at
@@ -3702,16 +3713,18 @@ export let operating = (
     // Only a session opened on a topic carries its compiled instructions.
     instructions: async (session) => {
       reached('instructing', null)
-      let [{ eid, space: at, here, ctx: context, held: work }, [row]] =
-        await Promise.all([
-          workFor(session),
-          g.read(q`.entity.eid=${session}&.fields=session.topic`),
-        ])
+      let [working, [row]] = await Promise.all([
+        workFor(session),
+        g.read(q`.entity.eid=${session}&.fields=session.topic`),
+      ])
+      let { space: at, here, ctx: context, held: work } = working
       // Reply channels carry no personal server instructions.
       let servers =
         work?.signup || !proven(await channelAt(store, session, work))
           ? Promise.resolve('')
-          : connectedInstructions(here, operatorAsking(store, eid, session))
+          : catalogueFor(session, working).then((catalogue) =>
+            catalogue.instructions
+          )
       servers.catch(() => {})
       let space = await at
       if (work?.signup) return outside(space) + '\n\n' + SIGNUP
@@ -3776,10 +3789,13 @@ export let operating = (
         }
         // A step shared by several turns reports its tool's stages to each:
         // the ones its run named, and the waits it made.
-        let stages = work.phase == 'context'
-          ? stagedSince(work.at)
-          : [stagedFor(work.call), waitedSince(work.at)].filter(Boolean)
-            .join(', ') || undefined
+        let stages = work.phase == 'context' ? stagedSince(work.at) : [
+          Number.isFinite(work.queued) &&
+          `dispatch;dur=${Math.max(0, work.at - work.queued!)}`,
+          stagedFor(work.call),
+          waitedSince(work.at),
+        ].filter(Boolean)
+          .join(', ') || undefined
         let nested = work.phase == 'context' ? [] : calledFor(work.call)
         for (let turn of turns) {
           if (nested.length) recordTurn(env, turn, ...nested)
@@ -3904,10 +3920,10 @@ export let operating = (
   // longer has in front of it (@yaks/session `recall`). The hosted embedder
   // reserves and settles spend around an inference call. Give that path
   // more time than the box's deadline, while bounding how long intake waits.
-  let recalling = (reader: Reader) =>
+  let recalling = (reader: Reader, share: ReturnType<typeof sharingText>) =>
     recall({
       graph: seenBy(store, reader),
-      meaning: store.meaningFor?.(reader),
+      meaning: store.meaningFor?.(reader, share),
       floors: FLOORS,
       report: (e) => void caught(e, { request: 'operator recall' }),
     }, 2_500)
@@ -3916,12 +3932,13 @@ export let operating = (
     text: string,
     held: Asker,
     space: Space,
+    share: ReturnType<typeof sharingText>,
   ): Promise<Bundle[]> => {
     // Read as the person reads the store: someone outside the space recalls
     // only what is theirs (operator-access.ts `sight`).
     let seat = await dir().seat(space.eid, held.person, held.administrative)
     let member = !!seat.administrative || writes(seat.role ?? null)
-    let body = await recalling({ person: held.person, member }).said(
+    let body = await recalling({ person: held.person, member }, share).said(
       text,
       new Date().toISOString(),
       {
@@ -3947,6 +3964,7 @@ export let operating = (
     text: string,
     space: Space,
     signup: boolean,
+    share = sharingText(text),
   ): Promise<Bundle[]> => {
     let embed = env.AI
       ? embedder({
@@ -3961,7 +3979,7 @@ export let operating = (
       heldBases(env),
       session,
       text,
-      embed,
+      embed && share(embed),
       signup,
     ).catch((e) => {
       caught(e, { request: 'operator reads' })
@@ -4064,6 +4082,7 @@ export let operating = (
         let channel = words.channel?.name
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
+        let share = sharingText(said)
         // Each is read apart from the others, at once: the session's row,
         // and the notes beside the words (recall, decisions, Reads).
         let none = Promise.resolve<Bundle[]>([])
@@ -4082,7 +4101,7 @@ export let operating = (
             !o.signup && !o.resume,
           ).then((b) => reached('admit_carried', b)),
           theirs
-            ? before(session, said, held, space).then((b) =>
+            ? before(session, said, held, space, share).then((b) =>
               reached('admit_recalled', b)
             )
             : none,
@@ -4092,7 +4111,7 @@ export let operating = (
             )
             : none,
           theirs || o.signup
-            ? readsBeside(session, said, space, !!o.signup).then((b) =>
+            ? readsBeside(session, said, space, !!o.signup, share).then((b) =>
               reached('admit_reads', b)
             )
             : none,
@@ -4402,6 +4421,7 @@ export let operating = (
         // The agent's words are its own, said for the person (M-31958).
         let said = { ...words, by: held.actor ?? words.by }
         let changes = await reopened(said)
+        let share = sharingText(words.body)
         return {
           words: {
             ...said,
@@ -4417,9 +4437,15 @@ export let operating = (
           beside: [
             await carrying(words.session, held, space, { files }),
             ...changes,
-            ...await before(words.session, words.body, held, space),
+            ...await before(words.session, words.body, held, space, share),
             ...changes.length
-              ? await readsBeside(words.session, words.body, space, false)
+              ? await readsBeside(
+                words.session,
+                words.body,
+                space,
+                false,
+                share,
+              )
               : [],
           ],
         }

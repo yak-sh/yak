@@ -262,6 +262,7 @@ export type Tool = {
 /** Output text only; never private reasoning or partial tool arguments.
  * Index identifies the final assistant item order in Reply.items. */
 export type TextDelta = { index: number; id?: string; text: string }
+export type ToolCall = Extract<Item, { kind: 'call' }>
 export type Request = {
   /** The original request entity, stable across delivery recovery. */
   call?: string
@@ -280,6 +281,9 @@ export type Request = {
   /** Optional cancellation of this request, not of independent tool processes. */
   signal?: AbortSignal
   onText?: (delta: TextDelta) => void
+  /** A complete tool call whose arguments have finished streaming. The same
+   * call is included in the final reply. */
+  onCall?: (call: ToolCall) => void
   model: string
   /** Explicit model-native inputs, such as lyrics or duration. A provider
    * supporting native inputs validates them; never inferred from prose. */

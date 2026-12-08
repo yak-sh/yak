@@ -27,6 +27,24 @@ export type Embedder<Input = string> = {
   embed: (input: Input) => Float32Array | Promise<Float32Array>
 }
 
+/** Share one query vector across searches in the same operation. Separate
+ * vector spaces and other texts still go to their own embedders. */
+export let sharingText = (text: string): (embedder: Embedder) => Embedder => {
+  let asked = new Map<string, Promise<Float32Array>>()
+  return (embedder: Embedder): Embedder => ({
+    ...embedder,
+    embed: (input) => {
+      if (input !== text) return embedder.embed(input)
+      let held = asked.get(embedder.model)
+      if (!held) {
+        held = Promise.resolve().then(() => embedder.embed(input))
+        asked.set(embedder.model, held)
+      }
+      return held
+    },
+  })
+}
+
 /**
  * What an embedder throws for a text it will not take, as distinct from an
  * embedder that cannot be reached: the sweep drops a refused text and carries

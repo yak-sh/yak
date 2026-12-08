@@ -15,7 +15,7 @@ import { CODEX, responses } from '@yaks/openai'
 import { resolve } from '@yaks/render'
 import { statusViews, statusVocab } from './status.ts'
 
-test('streaming records ask before dispatch, projects text without durable token writes, and finalizes same entry', async () => {
+test('streaming records the ask and first words, then batches later tokens in the same entry', async () => {
   const h = await harness()
   let release!: () => void, started!: () => void
   const gate = new Promise<void>((r) => release = r)
@@ -35,6 +35,7 @@ test('streaming records ask before dispatch, projects text without durable token
   const a = await local({
     h,
     streaming: true,
+    checkpointMs: 60_000,
     model: async (req) => {
       const asks = await h.g.read('.ask&*')
       assertEquals(asks.length, 1)
@@ -72,7 +73,7 @@ test('streaming records ask before dispatch, projects text without durable token
     assert(output)
     assertEquals((output.content as Comp).body, 'x'.repeat(100))
     const [raw] = await h.g.get([output.entity.eid])
-    assertEquals((raw.content as Comp).body, '')
+    assertEquals((raw.content as Comp).body, 'x')
     release()
     await a.idle(id)
     const final = await a.transcript(id)

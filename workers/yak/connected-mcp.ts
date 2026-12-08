@@ -11,6 +11,7 @@ import { manageAt } from '@yaks/platform/routes'
 import {
   type Ask,
   type Offered,
+  type RemoteCommand,
   remoteCommands,
   type Told,
 } from '@yaks/connections/mcp'
@@ -307,8 +308,11 @@ export let connectedInstructions = async (
   ctx: Ctx,
   asking?: Calling,
 ): Promise<string> =>
+  instructionsOf(ctx, await (await commands(ctx, asking)).told())
+
+let instructionsOf = async (ctx: Ctx, instructions: Told[]) =>
   (await Promise.all(
-    (await (await commands(ctx, asking)).told()).map(async (told) =>
+    instructions.map(async (told) =>
       heardFrom(
         told,
         ctx.person,
@@ -324,37 +328,60 @@ export let connectedTools = async (
   ctx: Ctx,
   asking?: Calling,
 ): Promise<GraphTool[]> =>
-  (await listConnectedCommands(ctx, '', asking)).map((command) => ({
-    name: nameOf(command.namespace, command.name),
-    title: command.title,
-    ...command.step ? { step: command.step } : {},
-    description: command.description,
-    inputSchema: command.input as Record<string, unknown>,
-    readOnly: command.readOnly,
-    openWorld: true,
-    meta: {
-      server: command.at,
-      remoteName: command.name,
-      namespace: command.namespace,
-      ...command.machine ? { machine: command.machine } : {},
-    },
-    run: async (call) => {
-      let out = await runConnectedCommand(
-        ctx,
-        command.at,
-        command.name,
-        argsOf(call),
-        asking,
-      )
-      return [{
-        entity: { eid: '$said' },
-        content: { body: out.text },
-        output: { source: call.entity.eid, value: out.value },
-        ...out.heard ? { heard: {} } : {},
-        ...out.value?.isError ? { refusal: { code: 'mcp_tool' } } : {},
-      }]
-    },
-  }))
+  (await listConnectedCommands(ctx, '', asking)).map((one) =>
+    connectedTool(ctx, one, asking)
+  )
+
+/** One server discovery supplies both the Operator's instructions and tools. */
+export let connectedCatalogue = async (
+  ctx: Ctx,
+  asking?: Calling,
+): Promise<{ tools: GraphTool[]; instructions: Promise<string> }> => {
+  let { commands: listed, instructions } = await (await commands(ctx, asking))
+    .catalogue()
+  let said = instructionsOf(ctx, instructions)
+  said.catch(() => {})
+  return {
+    tools: listed.map((one) => connectedTool(ctx, one, asking)),
+    instructions: said,
+  }
+}
+
+let connectedTool = (
+  ctx: Ctx,
+  command: RemoteCommand,
+  asking?: Calling,
+): GraphTool => ({
+  name: nameOf(command.namespace, command.name),
+  title: command.title,
+  ...command.step ? { step: command.step } : {},
+  description: command.description,
+  inputSchema: command.input as Record<string, unknown>,
+  readOnly: command.readOnly,
+  openWorld: true,
+  meta: {
+    server: command.at,
+    remoteName: command.name,
+    namespace: command.namespace,
+    ...command.machine ? { machine: command.machine } : {},
+  },
+  run: async (call) => {
+    let out = await runConnectedCommand(
+      ctx,
+      command.at,
+      command.name,
+      argsOf(call),
+      asking,
+    )
+    return [{
+      entity: { eid: '$said' },
+      content: { body: out.text },
+      output: { source: call.entity.eid, value: out.value },
+      ...out.heard ? { heard: {} } : {},
+      ...out.value?.isError ? { refusal: { code: 'mcp_tool' } } : {},
+    }]
+  },
+})
 
 // The lists a server offers the person's Operator page, as mcp_connect takes
 // them: none said leaves them, and each said replaces them all.

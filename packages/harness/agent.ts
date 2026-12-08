@@ -543,6 +543,9 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
     tools,
     named: opts.named,
     toolSnapshot: async (phase, session, boundary, open) => {
+      const key = boundary ?? session
+      const held = phase === 'call' && offered.get(key)
+      if (held) return [...tools, ...held]
       if (!name) {
         let using = await (opts.defaultUsing?.() ?? defaultUsing(h.g))
         let [row] = await h.g.get([String(using.model)])
@@ -556,9 +559,6 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
         h.g,
         seed({ provider, model: name, tools }),
       ))
-      const key = boundary ?? session
-      const held = phase === 'call' && offered.get(key)
-      if (held) return [...tools, ...held]
       const served = await remote(session)
       const all = [...tools, ...served]
       const twice = [

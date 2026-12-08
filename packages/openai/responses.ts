@@ -22,6 +22,7 @@ import {
   type Reply,
   type Request,
   submitted,
+  type ToolCall,
   UNANCHORED,
   type Usage,
 } from '@yaks/model'
@@ -311,6 +312,13 @@ export let thought = (done: Frame[]): string | undefined =>
 /** Completed output items as neutral items; reasoning ({@link thought}) and
  * anything else the API adds are not part of the conversation and are
  * dropped. */
+let toolCall = (item: Frame): ToolCall => ({
+  kind: 'call',
+  id: str(item.call_id),
+  name: str(item.name),
+  args: str(item.arguments, '{}'),
+})
+
 export let items = (done: Frame[]): Item[] => {
   let out: Item[] = []
   for (let item of done) {
@@ -324,12 +332,7 @@ export let items = (done: Frame[]): Item[] => {
         ...item.id ? { id: str(item.id) } : {},
       })
     } else if (item.type == 'function_call') {
-      out.push({
-        kind: 'call',
-        id: str(item.call_id),
-        name: str(item.name),
-        args: str(item.arguments, '{}'),
-      })
+      out.push(toolCall(item))
     }
   }
   return out
@@ -467,6 +470,7 @@ let ask =
       let output: Frame[] = []
       let receipt: MediaReceipt | undefined
       let checkpointed = false
+      let deliveredCall = false
       let out = await client.run(
         wire,
         {
@@ -479,7 +483,9 @@ let ask =
             : undefined,
           omitRejectedReasoning: (request) => wire = request,
           signal,
-          noRetry: () => checkpointed || !!req.onText && textIndexes.size > 0,
+          noRetry: () =>
+            checkpointed || deliveredCall ||
+            !!req.onText && textIndexes.size > 0,
           conversation: req.conversation,
           ...req.stallTimeout == null
             ? {}
@@ -500,6 +506,16 @@ let ask =
               event.type == 'response.output_item.done' && record(event.item)
             ) {
               output.push(event.item)
+              if (
+                req.onCall && event.item.type == 'function_call' &&
+                event.item.status !== 'incomplete' &&
+                typeof event.item.call_id == 'string' &&
+                typeof event.item.name == 'string' &&
+                typeof event.item.arguments == 'string'
+              ) {
+                deliveredCall = true
+                req.onCall(toolCall(event.item))
+              }
             }
             let terminal = event.type == 'response.completed'
             let complete = terminal && response?.status == 'completed' &&

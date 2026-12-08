@@ -39,7 +39,8 @@ test('Send measures the first displayed words and still records a later receipt'
   turns.received('turn')
   await turns.visible('turn', 'acknowledgment')
   equal(parts, [
-    { turn: 'turn', name: 'reply', at: 1100, ms: 40, received: 60 },
+    { turn: 'turn', name: 'reply', at: 1100, ms: 40 },
+    { turn: 'turn', name: 'received', at: 1100, ms: 60 },
   ])
 })
 
@@ -50,7 +51,7 @@ test('a tab hidden between paint frames reports the receipt, not time until the 
   turns.received('turn')
   let ack = turns.visible('turn', 'acknowledgment')
   frame(13)
-  equal(parts, [])
+  equal(parts, [{ turn: 'turn', at: 1100, name: 'received', ms: 1780 }])
   showing(false)
   wait(202825)
   showing(true)
@@ -69,7 +70,7 @@ test('a conversation hidden before its receipt does not measure a paint after it
   equal(parts, [{ turn: 'turn', at: 1100, name: 'received', ms: 1300 }])
 })
 
-test('a slow receipt and acknowledgment in a visible conversation are still reported', async () => {
+test('the receipt and acknowledgment leave the reply clock running after navigation', async () => {
   let { turns, parts, wait, frame } = clock()
   turns.start('turn')
   wait(2772)
@@ -78,11 +79,18 @@ test('a slow receipt and acknowledgment in a visible conversation are still repo
   frame(17)
   frame(16)
   await ack
-  equal(parts, [{
-    turn: 'turn',
-    at: 1100,
-    name: 'acknowledgment',
-    ms: 2805,
-    received: 2772,
-  }])
+  let at = turns.handoff('turn')!
+  turns.close()
+  let next = clock()
+  next.wait(3200)
+  next.turns.resume('turn', at)
+  let reply = next.turns.visible('turn', 'reply')
+  next.frame(17)
+  next.frame(16)
+  await reply
+  equal(parts, [
+    { turn: 'turn', at: 1100, name: 'received', ms: 2772 },
+    { turn: 'turn', at: 1100, name: 'acknowledgment', ms: 2805 },
+  ])
+  equal(next.parts, [{ turn: 'turn', at: 1100, name: 'reply', ms: 3233 }])
 })

@@ -81,8 +81,9 @@ import {
 } from './reach.ts'
 import { narrowed } from './lexicon.ts'
 import { queried } from './page-graph.ts'
-import { META_STORE, ranked } from './directory.ts'
+import { META_STORE, ranked, releaseOf } from './directory.ts'
 import { elapsed, wrote } from './lib/hops.ts'
+import { sharing } from './lib/shared.ts'
 import { titling } from './session.ts'
 import { type Ctx, type Out, type Tool as Sugar, TOOLS } from './tools.ts'
 import { ceiling, serve, unseenBlock } from './unseen.ts'
@@ -791,15 +792,31 @@ let held = (
 // `beneath`), and here the word is the platform's. Each store still decides
 // what it takes: a write routes each component to the store that declares it
 // (@yaks/reach `written`).
-let spoken = async (ctx: Ctx, reach: Reach[]): Promise<Vocab> => {
+let spokenBy = new WeakMap<Ctx['env']['BLOBS'], Map<string, Vocab>>()
+let spoken = (ctx: Ctx, reach: Reach[]): Promise<Vocab> => {
+  let apps = ranked(reach, (r) => r.app).filter((r) =>
+    r.app.store != META_STORE
+  )
+  let key = JSON.stringify(apps.map(({ app, space }) => [
+    space.store,
+    app.store,
+    app.source,
+    releaseOf(app),
+  ]))
+  let bucket = ctx.env.BLOBS
+  let kept = spokenBy.get(bucket)
+  if (!kept) spokenBy.set(bucket, kept = new Map())
+  return sharing(kept, key, () => speaking(ctx, apps), 32)
+}
+
+let speaking = async (ctx: Ctx, apps: Reach[]): Promise<Vocab> => {
   // Each store's words as the document it keeps, read once per request
   // (reach.ts `vocabAt`): the roster already asked for them (standing.ts
   // `kindsOf`).
   // The directory's vocabulary belongs to the directory, not an app's
   // declaration; the store applies its own vocabulary to the query.
   let said = await Promise.all(
-    ranked(reach, (r) => r.app).filter((r) => r.app.store != META_STORE)
-      .map((r) => vocabAt(ctx.env, r.space, r.app)),
+    apps.map((r) => vocabAt(ctx.env, r.space, r.app)),
   )
   let defs: Record<string, PropSchema> = {}
   let kinds: Record<string, KindDecl> = {}

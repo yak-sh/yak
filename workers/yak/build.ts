@@ -1,4 +1,4 @@
-import { browserPart } from '@yaks/platform/operator-timing'
+import { browserPart, browserParts } from '@yaks/platform/operator-timing'
 import { recording, recordTurn } from './operator-timing.ts'
 // A space's Operator's object: one Durable Object per space, named by its
 // eid, holding the Operator's store (operator-store.ts) and running its work
@@ -204,6 +204,8 @@ export class Builder extends Durable {
    * carries them (hops.ts `reported`, door.ts `metered`).
    */
   override async fetch(request: Request): Promise<Response> {
+    let arrived = Date.now()
+    let cold = !this.#store
     let url = new URL(request.url)
     // A warm start has no answer to protect from the Operator's work.
     if (url.pathname == WARM) {
@@ -216,7 +218,10 @@ export class Builder extends Durable {
     this.#asked++
     let answer
     try {
-      answer = await tallying(tally, () => this.#answer(request, url))
+      answer = await tallying(
+        tally,
+        () => this.#answer(request, url, arrived, cold),
+      )
     } catch (e) {
       // An object past the rows it may read or write (@yaks/durable-object
       // `bounded`) answers how long to wait, at whichever door met it.
@@ -239,7 +244,12 @@ export class Builder extends Durable {
     this.#asked--
   }
 
-  async #answer(request: Request, url: URL): Promise<Response> {
+  async #answer(
+    request: Request,
+    url: URL,
+    arrived: number,
+    cold: boolean,
+  ): Promise<Response> {
     if (url.pathname == READY && request.method == 'POST') {
       if (request.headers.get('x-yak-kernel') != '1') return no(403, NOBODY)
       let { on, person } = await request.json() as {
@@ -601,7 +611,7 @@ export class Builder extends Durable {
             request.headers.get('x-yak-person'),
           )
         }
-        return await this.#operate(request)
+        return await this.#operate(request, arrived, cold)
       } catch (e) {
         if (stopped(e)) throw e
         return no(
@@ -646,11 +656,14 @@ export class Builder extends Durable {
     )
   }
 
-  async #operate(request: Request): Promise<Response> {
+  async #operate(
+    request: Request,
+    arrived: number,
+    cold: boolean,
+  ): Promise<Response> {
     let person = request.headers.get('x-yak-person')
     let spaceId = request.headers.get(SPACE)
     if (!person || !spaceId) return no(401, NOBODY)
-    let arrived = Date.now()
     let reading = this.#stored()
     reading.catch(() => {})
     // The space and the person's seat in it, as the kernel read them; read
@@ -743,21 +756,10 @@ export class Builder extends Durable {
         let [row] = await read.store.g.get([part.turn], ['operator_request'])
         let saved = row?.operator_request as Comp | undefined
         if (saved?.person == person && saved.channel == 'chat') {
-          let receipt = part.name == 'received' ? part.ms : part.received
           recordTurn(
             this.#env,
             { turn: part.turn, space: spaceId },
-            ...receipt == null ? [] : [{
-              phase: 'send to store',
-              at: part.at,
-              ms: receipt,
-            }],
-            ...part.name == 'received' ? [] : [{
-              phase: 'first word',
-              name: part.name,
-              at: part.at,
-              ms: part.ms,
-            }],
+            ...browserParts(part),
           )
         }
       }
@@ -806,6 +808,7 @@ export class Builder extends Durable {
             phase: 'wake store',
             at: arrived,
             ms: awake - arrived,
+            name: cold ? 'cold' : 'warm',
           }, {
             phase: 'store intake',
             at: awake,
@@ -1404,6 +1407,11 @@ export class Builder extends Durable {
       let person = (held as Paged).read?.person
       if (tab && person) {
         ws.serializeAttachment({ ...held, tab })
+        if (tab.visible && tab.focused && !this.#operator) {
+          this.#ctx.waitUntil?.(
+            this.#work().catch((e) => caught(e, { request: 'operator warm' })),
+          )
+        }
         return void this.#present(person).catch((e) =>
           caught(e, { request: 'operator whereabouts' })
         )

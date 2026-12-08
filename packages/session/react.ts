@@ -87,6 +87,7 @@ import {
   spent,
   TOOL,
   type Tool as Declared,
+  type ToolCall,
   UNANCHORED,
   USAGE,
 } from '@yaks/model'
@@ -307,7 +308,7 @@ export type WorkTiming =
   }
   & (
     | { phase: 'context'; ms: number; ask: Eid }
-    | { phase: 'tool'; ms: number; call: Eid; name: string }
+    | { phase: 'tool'; ms: number; call: Eid; name: string; queued?: number }
   )
 
 /** What `react` is handed beside the graph. */
@@ -1322,6 +1323,17 @@ export let react = async (
       attempt: { by: null },
       interrupted: { code: UNANCHORED },
     }, [line({ notice: {}, [OUTPUT]: { source: ask.entity.eid } }, e.message)])
+  let callLine = (ask: Bundle, item: ToolCall, args: Comp | undefined) =>
+    line({
+      [CALL]: {
+        to: toolEid(item.name),
+        name: item.name,
+        id: item.id,
+        ...args ? { args } : {},
+        source: ask.entity.eid,
+      },
+      ...deps.asyncTools ? { tool_async: {} } : {},
+    }, args ? undefined : item.args)
   let complete = async (
     ask: Bundle,
     reply: Reply,
@@ -1331,6 +1343,7 @@ export let react = async (
     // prefix it caches lasts (@yaks/model `CacheContext`).
     requestedAt?: number,
     saved?: ModelResult,
+    streamedCalls?: ReadonlySet<string>,
   ): Promise<Step> => {
     // The model that answered, where the reply names another than the one
     // asked: an alias is answered by a release, and the release is what has a
@@ -1438,6 +1451,7 @@ export let react = async (
             }),
         )
       } else if (item.kind == 'call') {
+        if (streamedCalls?.has(item.id)) continue
         // The model's arguments are JSON text; a call's are the object it
         // spells. Text that spells no object is kept as the model wrote it, so
         // the transcript resends it verbatim, and the call is refused (`served`).
@@ -1448,21 +1462,9 @@ export let react = async (
         // the runner refuses it before reading its arguments (@yaks/tools).
         // The name the model wrote is kept beside the tool it names, since a
         // name nobody serves names no tool row: its refusal says that name.
-        let args = objectIn(item.args)
-        added.push(line(
-          {
-            [CALL]: {
-              to: toolEid(item.name),
-              name: item.name,
-              id: item.id,
-              ...args ? { args } : {},
-              source: ask.entity.eid,
-            },
-            ...deps.asyncTools ? { tool_async: {} } : {},
-            ...reply.cut && item == reply.items.at(-1) ? { cut: {} } : {},
-          },
-          args ? undefined : item.args,
-        ))
+        let row = callLine(ask, item, objectIn(item.args))
+        if (reply.cut && item == reply.items.at(-1)) row.cut = {}
+        added.push(row)
       }
     }
     // One entry per answer, said as a line too, so a person reading the
@@ -1785,13 +1787,10 @@ export let react = async (
     known.map((tool) => [toolEid(tool.name), tool]),
   )
   let targets = [
-    ...new Set([
-      ...known.map((t) => toolEid(t.name)),
-      ...entries.flatMap((b) => {
-        let to = comp(b, CALL)?.to
-        return typeof to == 'string' ? [to] : []
-      }),
-    ]),
+    ...new Set(entries.flatMap((b) => {
+      let to = comp(b, CALL)?.to
+      return typeof to == 'string' && !toolEntities.has(to) ? [to] : []
+    })),
   ]
   for (let b of targets.length ? await g.get(targets, [TOOL]) : []) {
     let t = known.find((t) => t.name == comp(b, TOOL)?.name)
@@ -1854,6 +1853,7 @@ export let react = async (
                   ms: now() - at,
                   call: call.entity.eid,
                   name: tool.name,
+                  queued: Date.parse(String(comp(call, 'created')?.at ?? '')),
                 })
               }
             }),
@@ -2584,8 +2584,10 @@ export let react = async (
     ...executor?.name ? { inference: { executor: executor.name } } : {},
   })
   const stream: Streams = new Map()
+  let streamedCalls = new Set<string>()
   let tail = Promise.resolve(), streamFailure: unknown
   let accepting = true, pendingDeltas = 0
+  let beganText = false
   let due: ReturnType<typeof setTimeout> | undefined
   const checkpointMs = deps.checkpointMs ?? CHECKPOINT
   const enqueue = (work: () => Promise<void>) => {
@@ -2638,6 +2640,36 @@ export let react = async (
   let kept = keep.filter((b) => !stored.has(b.entity.eid))
   ;[ask] = (await g.apply([ask, ...pending, ...kept], { trusted: true }))
     .filter((b) => b.entity.eid == ask.entity.eid)
+  if (deps.streaming && deps.asyncTools && !executor) {
+    let names = new Set(req.tools.map((tool) => tool.name))
+    let reads = new Set(
+      tools.filter((tool) =>
+        tool.readOnly && !tool.withheld && names.has(tool.name)
+      ).map((tool) => tool.name),
+    )
+    let heldForReply = false
+    req.onCall = (item) => {
+      if (!accepting || heldForReply) return
+      let args = objectIn(item.args)
+      if (!reads.has(item.name) || !args) {
+        // Keep later calls in response order behind an earlier call that
+        // must wait for completion.
+        heldForReply = true
+        return
+      }
+      enqueue(async () => {
+        if (streamedCalls.has(item.id)) return
+        await g.apply([
+          {
+            entity: ask.entity,
+            $was: { attempt: { by: token(comp(ask, 'attempt')?.by) } },
+          },
+          callLine(ask, item, args),
+        ], { trusted: true })
+        streamedCalls.add(item.id)
+      })
+    }
+  }
   if (deps.streaming) {
     req.onText = ({ index, id, text }) => {
       if (!accepting) return
@@ -2681,6 +2713,15 @@ export let react = async (
         pendingDeltas--
         active.writer.append(text)
         active.text += text
+        // Put the first visible token on the wire as soon as it is durable.
+        // Batch subsequent deltas at the normal checkpoint cadence.
+        if (!beganText && text.trim()) {
+          beganText = true
+          if (checkpointMs > 0) {
+            clearTimeout(due)
+            await store()
+          }
+        }
         if (checkpointMs > 0 && !due && accepting) {
           due = setTimeout(() => {
             if (accepting) enqueue(store)
@@ -2994,5 +3035,7 @@ export let react = async (
     providerModel,
     stream,
     requestedAt,
+    undefined,
+    streamedCalls,
   )
 }

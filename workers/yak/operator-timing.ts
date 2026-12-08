@@ -225,8 +225,10 @@ export let measuredModel = (
     let step = tally && steps.get(tally)
     if (!step || !req.call) return await base(req)
     let started = Date.now(), sent: number | undefined
-    let first: number | undefined, last: number | undefined
+    let first: number | undefined, firstText: number | undefined
+    let last: number | undefined
     let reply: Reply | undefined
+    let calls: Part[] = []
     let mark = () => first ??= Date.now()
     try {
       return reply = await base({
@@ -242,7 +244,18 @@ export let measuredModel = (
         onText: req.onText && ((delta) => {
           mark()
           last = Date.now()
+          if (delta.text.trim()) firstText ??= last
           req.onText?.(delta)
+        }),
+        onCall: req.onCall && ((call) => {
+          calls.push({
+            phase: 'tool ready',
+            name: call.name,
+            at: Date.now(),
+            ms: 0,
+            key: 'tool ready|' + req.call + '|' + call.id,
+          })
+          req.onCall?.(call)
         }),
       })
     } finally {
@@ -256,22 +269,35 @@ export let measuredModel = (
         ]
         : []
       for (let turn of step.turns) {
-        recordTurn(env, turn, {
-          phase: 'provider preparation',
-          at: step.at,
-          ms: at - step.at,
-          key: 'prepare|' + key,
-        }, {
-          phase: 'model',
-          name: provider,
-          model: reply?.model || req.model,
-          at,
-          ms: end - at,
-          ...first == null ? {} : { first: Math.max(0, first - at) },
-          ...last == null ? {} : { last: Math.max(0, last - at) },
-          ...tokensOf(reply),
-          key,
-        }, ...costs.map((part) => ({ ...part, key: part.phase + '|' + key })))
+        recordTurn(
+          env,
+          turn,
+          {
+            phase: 'provider preparation',
+            at: step.at,
+            ms: at - step.at,
+            key: 'prepare|' + key,
+          },
+          {
+            phase: 'model',
+            name: provider,
+            model: reply?.model || req.model,
+            at,
+            ms: end - at,
+            ...first == null ? {} : { first: Math.max(0, first - at) },
+            ...last == null ? {} : { last: Math.max(0, last - at) },
+            ...tokensOf(reply),
+            key,
+          },
+          ...firstText == null ? [] : [{
+            phase: 'first text',
+            at,
+            ms: Math.max(0, firstText - at),
+            key: 'first text|' + key,
+          }],
+          ...calls,
+          ...costs.map((part) => ({ ...part, key: part.phase + '|' + key })),
+        )
       }
     }
   }, base)

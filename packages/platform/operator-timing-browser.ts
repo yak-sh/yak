@@ -10,7 +10,8 @@ type Send = {
   at: number
   received?: number
   obscured?: boolean
-  first?: Pick<SeenTurnPart, 'name' | 'ms'>
+  reply?: number
+  acknowledgment?: number
 }
 
 /** Clock Send, its receipt, and the first displayed Operator words. A send
@@ -24,21 +25,23 @@ export let turnClock = (
   let pending = new Map<string, Send>()
   let now = () => win.performance.now()
   let shown = () => win.document.visibilityState == 'visible'
-  let report = (turn: string, sent: Send) => {
-    if (sent.received == null || !sent.first && !sent.obscured) return
-    pending.delete(turn)
+  let report = (
+    turn: string,
+    sent: Send,
+    name: SeenTurnPart['name'],
+    ms: number,
+  ) => {
     post({
       turn,
       at: Math.round(win.performance.timeOrigin + sent.at),
-      ...sent.first
-        ? { ...sent.first, received: sent.received }
-        : { name: 'received', ms: sent.received },
+      name,
+      ms,
     })
   }
   let obscured = () => {
     for (let [id, sent] of pending) {
-      if (!sent.first) sent.obscured = true
-      report(id, sent)
+      sent.obscured = true
+      if (sent.received != null) pending.delete(id)
     }
   }
   let visibility = () => {
@@ -56,7 +59,23 @@ export let turnClock = (
       let sent = pending.get(id)
       if (!sent || sent.received != null) return
       sent.received = Math.round(now() - sent.at)
-      report(id, sent)
+      report(id, sent, 'received', sent.received)
+      if (sent.reply != null || sent.obscured) pending.delete(id)
+    },
+    handoff: (id: string) => {
+      let sent = pending.get(id)
+      if (!sent || sent.obscured || sent.reply != null || !shown()) return
+      pending.delete(id)
+      return Math.round(win.performance.timeOrigin + sent.at)
+    },
+    resume: (id: string, at: number) => {
+      let start = at - win.performance.timeOrigin
+      if (
+        shown() && Number.isFinite(start) && now() - start >= 0 &&
+        now() - start < 10 * 60_000
+      ) {
+        pending.set(id, { at: start, received: 0 })
+      }
     },
     forget: (id: string) => pending.delete(id),
     visible: (
@@ -65,18 +84,21 @@ export let turnClock = (
       showing = () => true,
     ) => {
       let sent = pending.get(id)
-      if (!sent || sent.first || sent.obscured || !shown() || !showing()) {
+      if (
+        !sent || sent[name] != null || sent.obscured || !shown() || !showing()
+      ) {
         return Promise.resolve()
       }
       return new Promise<void>((resolve) => {
         win.requestAnimationFrame(() =>
           win.requestAnimationFrame(() => {
             if (
-              pending.get(id) == sent && !sent.first && !sent.obscured &&
+              pending.get(id) == sent && sent[name] == null && !sent.obscured &&
               shown() && showing()
             ) {
-              sent.first = { name, ms: Math.round(now() - sent.at) }
-              report(id, sent)
+              let ms = sent[name] = Math.round(now() - sent.at)
+              report(id, sent, name, ms)
+              if (name == 'reply' && sent.received != null) pending.delete(id)
             }
             resolve()
           })

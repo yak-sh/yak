@@ -236,3 +236,16 @@ export let browserPart = (
     (received === undefined || duration(received))
   ) return { turn, ms, at, name, received }
 }
+
+export let browserParts = (part: SeenTurnPart): Part[] => {
+  let { at, name, ms } = part
+  let receipt = name == 'received' ? ms : part.received
+  return [
+    ...receipt == null ? [] : [{ phase: 'send to store', at, ms: receipt }],
+    ...name == 'received' ? [] : [{
+      phase: name == 'reply' ? 'first word' : 'acknowledgment',
+      at,
+      ms,
+    }],
+  ]
+}

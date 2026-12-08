@@ -195,11 +195,15 @@ export let operatorStore = async (
       caught(error, { request: 'operator embedding', ...context }),
     log: (line, ...detail) => console.warn(`yak operator ${line}`, ...detail),
   })
-  let rank = vectors && ((opts?: ReadOpts) =>
-    ranking(vectors.model, {
-      ...held(),
-      screen: (line) => store.screen(line, opts),
-    }))
+  let rank = vectors &&
+    ((opts?: ReadOpts, share?: (model: Embedder) => Embedder) =>
+      ranking(() => {
+        let model = vectors.model()
+        return model && share ? share(model) : model
+      }, {
+        ...held(),
+        screen: (line) => store.screen(line, opts),
+      }))
   let graphed = operatorGraph(plan, {
     vectors: swept,
     meaning: rank?.(),
@@ -269,8 +273,8 @@ export let operatorStore = async (
   return {
     ...graphed,
     ...swept ? { vectors: swept } : {},
-    meaningFor: rank && ((reader: Reader): Meaning => {
-      let meaning = rank(sight({ g: graphed.g, marks }, reader))
+    meaningFor: rank && ((reader: Reader, share): Meaning => {
+      let meaning = rank(sight({ g: graphed.g, marks }, reader), share)
       return (words, opts) =>
         meaning(words, { ...opts, within: opts?.within || '*' })
     }),
@@ -295,7 +299,10 @@ export type OperatorStore = ReturnType<typeof operatorGraph> & {
   /** its vectors' drains, where the object lends an embedder */
   vectors?: Sleeper
   /** meaning ranked only among what the reader can read in this store */
-  meaningFor?: (reader: Reader) => Meaning
+  meaningFor?: (
+    reader: Reader,
+    share?: (model: Embedder) => Embedder,
+  ) => Meaning
   /** where the logo of each integration named is drawn from, as the
    * platform keeps it (connections.ts `logosOf`), where the object lends it */
   logos?: (named: string[]) => Promise<Record<string, string | null>>
