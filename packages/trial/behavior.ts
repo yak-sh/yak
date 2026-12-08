@@ -75,13 +75,20 @@ export type Behavior = {
 }
 
 /** The persona a prompt-writing case hands over, as it stood when its agent
- * went wrong, and the keys of the suite's cases the edited persona is scored
- * on. */
-export type Rewrite = { persona: string; cases: string[] }
+ * went wrong, the keys of the suite's cases the edited persona is scored on,
+ * and the keys of cases it is also scored on that the transcript never shows
+ * (`held`), so an edit that patches only the failure shown scores no better
+ * than one that keeps the agent good everywhere. */
+export type Rewrite = { persona: string; cases: string[]; held?: string[] }
 
 /** A case an edited persona is scored on: its key, its message and its
- * spec. */
-export type Scoring = { key: string; text: string; spec: Behavior }
+ * spec, `held` when it is held out of what the editing agent saw. */
+export type Scoring = {
+  key: string
+  text: string
+  spec: Behavior
+  held?: boolean
+}
 
 /** The tool a prompt-writing attempt edits its persona with. */
 export let EDIT = 'persona_edit'
@@ -292,19 +299,49 @@ export let counted = (w: Comp): [number, number] | undefined => {
 
 /// result({ output: { passed: 3, total: 4, tokens: 900, was: 1000, cases: { 'two-asks': 'pass' } } })
 ///   -> '3/4 passed, persona 900 tokens (was 1000)\n  two-asks: pass'
+/// result({ output: { passed: 1, total: 1, tokens: 9, was: 8, cases: { a: 'pass' }, held: { passed: 0, total: 1, cases: { b: 'missing read' } } } })
+///   -> '1/1 passed, 0/1 held out, persona 9 tokens (was 8)\n  a: pass\n  b (held out): missing read'
 /** What an attempt's line says it came to: a prompt-writing attempt's
- * persona size, and what each case scored it made. */
+ * persona size, and what each case scored it made, held-out ones apart. */
 export let result = (w: Comp): string => {
   let out = w.output as Comp | undefined
   if (out?.behavior != null) return String(out.behavior)
   let n = counted(w)
   if (!n) return 'pending'
+  let held = out?.held as Comp | undefined
   let persona = out?.tokens == null
     ? ''
     : `, persona ${out.tokens} tokens (was ${out.was})`
-  let cases = Object.entries((out?.cases ?? {}) as Record<string, unknown>)
-    .map(([key, said]) => `\n  ${key}: ${said}`).join('')
-  return `${n[0]}/${n[1]} passed${persona}${cases}`
+  let lines = (cases: unknown, tag = '') =>
+    Object.entries((cases ?? {}) as Record<string, unknown>)
+      .map(([key, said]) => `\n  ${key}${tag}: ${said}`).join('')
+  return `${n[0]}/${n[1]} passed${
+    held ? `, ${held.passed}/${held.total} held out` : ''
+  }${persona}${lines(out?.cases)}${lines(held?.cases, ' (held out)')}`
+}
+
+/// grew([{ output: { tokens: 9, was: 8, held: { passed: 1, total: 2 } } }, { output: { tokens: 5, was: 8, held: { passed: 2, total: 2 } } }])
+///   -> ', 3/4 held out, persona -1 tokens mean (-3 to +1)'
+/// grew([{ output: { behavior: 'pass' } }])
+///   -> ''
+/** What a variant's prompt-writing attempts came to beyond their passes:
+ * the held-out cases' passes and how much each persona grew. */
+export let grew = (ws: Comp[]): string => {
+  let outs = ws.map((w) => w.output as Comp | undefined)
+    .filter((o) => o?.tokens != null) as Comp[]
+  if (!outs.length) return ''
+  let held = outs.flatMap((o) => o.held ? [o.held as Comp] : [])
+  let heldLine = held.length
+    ? `, ${held.reduce((n, h) => n + Number(h.passed), 0)}/${
+      held.reduce((n, h) => n + Number(h.total), 0)
+    } held out`
+    : ''
+  let deltas = outs.map((o) => Number(o.tokens) - Number(o.was))
+  let signed = (n: number) => `${n > 0 ? '+' : ''}${n}`
+  let mean = Math.round(deltas.reduce((a, n) => a + n, 0) / deltas.length)
+  return `${heldLine}, persona ${signed(mean)} tokens mean (${
+    signed(Math.min(...deltas))
+  } to ${signed(Math.max(...deltas))})`
 }
 
 export let behaviorTally = (
@@ -349,9 +386,9 @@ export let behaviorTally = (
       ([k, n], l) => [k + (l.counted?.[0] ?? 0), n + (l.counted?.[1] ?? 1)],
       [0, 0],
     )
-    let heading = `${label(variant)} — ${passed}/${tried} passed, ${
-      sum('input_tokens')
-    } input + ${sum('output_tokens')} output tokens (${
+    let heading = `${label(variant)} — ${passed}/${tried} passed${
+      grew(group.map((row) => row.writing as Comp))
+    }, ${sum('input_tokens')} input + ${sum('output_tokens')} output tokens (${
       sum('cached_tokens')
     } cached input)`
     return [

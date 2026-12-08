@@ -323,6 +323,7 @@ test('a prompt-writing case is asked with the cases it names, found under its sk
     variants: [{ key: 'now', title: 'Now', body: 'Edit well.' }],
     cases: [
       { key: 'two', title: 'Two', body: 'Do one.', behavior: two },
+      { key: 'one', title: 'One', body: 'Do it.', behavior: two },
       {
         key: 'fix',
         title: 'Fix',
@@ -330,7 +331,7 @@ test('a prompt-writing case is asked with the cases it names, found under its sk
         behavior: {
           tools: [],
           require: [],
-          rewrite: { persona: 'Do one.', cases: ['two'] },
+          rewrite: { persona: 'Do one.', cases: ['two'], held: ['one'] },
         },
       },
     ],
@@ -338,5 +339,8 @@ test('a prompt-writing case is asked with the cases it names, found under its sk
   })
   let [call] = await owed(g, round)
   equal(call.behavior?.instructions, 'Edit well.')
-  equal(call.behavior?.scoring, [{ key: 'two', text: 'Do one.', spec: two }])
+  equal(call.behavior?.scoring, [
+    { key: 'two', text: 'Do one.', spec: two },
+    { key: 'one', text: 'Do it.', spec: two, held: true },
+  ])
 })

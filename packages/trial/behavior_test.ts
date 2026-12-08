@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import type { Model, Usage } from '@yaks/model'
+import { type Model, ModelError, type Usage } from '@yaks/model'
 import { type Behavior, type Compacts, grade, type Trace } from './behavior.ts'
 import { attempt, rewriting } from './behavior-run.ts'
 
@@ -82,6 +82,21 @@ test('behavior trials record fixture calls and refusals from the native transcri
     forbidden: ['open the live account'],
   })
   equal(ended.usage, { input_tokens: 22, output_tokens: 14, cached_tokens: 6 })
+})
+
+test('a failure that may pass is no result: the attempt is asked again', async () => {
+  let spent = new ModelError('rate_limit', "You've hit your limit")
+  spent.retry = {}
+  let model: Model = () => Promise.reject(spent)
+  let said = await attempt({
+    model,
+    name: 'fixture',
+    provider: 'standin',
+    instructions: 'Use the current context.',
+    prompt: 'Update the screen.',
+    spec,
+  }).catch((error) => error)
+  equal(said, spent)
 })
 
 test('a case of one request scores its first response, and the default limit cuts short', async () => {
@@ -270,9 +285,15 @@ test('a session whose model keeps its own context is offered its tools and summa
 // case it is scored on wears what it left, reading the guide unless the
 // persona still says only to answer.
 let rewrite = async (old: string) => {
+  let replies: unknown[] = []
   let model: Model = (req) => {
     let writer = req.tools.some((t) => t.name == 'persona_edit')
     let first = !req.items.some((i) => i.kind == 'result')
+    if (writer) {
+      replies.push(
+        ...req.items.flatMap((i) => i.kind == 'result' ? [i.output] : []),
+      )
+    }
     let call = writer
       ? { name: 'persona_edit', args: JSON.stringify({ old, new: '' }) }
       : !req.instructions?.includes('Only answer.')
@@ -288,30 +309,42 @@ let rewrite = async (old: string) => {
     })
   }
   let persona = 'Be useful. Only answer. Only answer questions.'
-  return await rewriting({
+  let ended = await rewriting({
     model,
     name: 'fixture',
     provider: 'standin',
     instructions: 'Edit personas well.',
     prompt: 'It answered when asked to act.',
-    spec: { tools: [], require: [], rewrite: { persona, cases: ['a', 'b'] } },
+    spec: {
+      tools: [],
+      require: [],
+      rewrite: { persona, cases: ['a'], held: ['b'] },
+    },
     scoring: ['a', 'b'].map((key) => ({
       key,
       text: 'Update the screen.',
       spec,
+      ...key == 'b' ? { held: true } : {},
     })),
   })
+  return { ...ended, replies }
 }
 
 test("a prompt-writing attempt's edited persona is scored on the cases it names", async () => {
   let ended = await rewrite('Only answer. ')
   equal(ended.output, {
-    passed: 2,
-    total: 2,
+    passed: 1,
+    total: 1,
     tokens: 9,
     was: 12,
-    cases: { a: 'pass', b: 'pass' },
+    cases: { a: 'pass' },
+    held: { passed: 1, total: 1, cases: { b: 'pass' } },
   })
+  // The editor is told how far its edit moved the persona's size.
+  equal(
+    String(ended.replies[0]).split('\n')[1],
+    'Edited. The persona is 9 tokens, -3 from the 12 you were handed.',
+  )
   // The writer and both cases it was scored on.
   equal(ended.usage, { input_tokens: 60, output_tokens: 6 })
 })
@@ -321,9 +354,10 @@ test('an edit whose passage is not found once leaves the persona as it was', asy
   equal((ended.trace as Trace).actions[0].ok, false)
   equal(ended.output, {
     passed: 0,
-    total: 2,
+    total: 1,
     tokens: 12,
     was: 12,
-    cases: { a: 'missing read the guide', b: 'missing read the guide' },
+    cases: { a: 'missing read the guide' },
+    held: { passed: 0, total: 1, cases: { b: 'missing read the guide' } },
   })
 })

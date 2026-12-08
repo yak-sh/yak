@@ -197,19 +197,25 @@ with its own `drop`, `summarize` and `expand` (@yaks/session) and no checkpoint;
 or `both`. `yak trial recall` honors it too.
 
 A prompt-writing case measures how an agent edits a persona. Its message is a
-transcript of an agent going wrong, and `behavior.rewrite{persona, cases}` is
-the persona that agent wore and the keys of the suite's cases to score the edit
-on. The attempt is handed the persona after the message and edits it with
-`persona_edit` (`old`, found once, replaced by `new`). The persona it leaves is
-then the instructions of an attempt at each named case, and the attempt comes to
-`output{passed, total, tokens, was, cases}`: how many of them passed, the
-persona's size in tokens beside the size it was handed, and each case's result.
-So a round over the variants' instructions for writing prompts (a skill before
-and after a change) scores what their edits do and what they cost. The standing
-suite's `rewrite-two-asks` and `rewrite-spurgeon` hand over the yaks.app
-Operator's persona as it stood when Jeff's asks went wrong, scored on
-`two-asks`, `ask-after-topic`, `ask-into-running-turn` and
-`ask-beside-question`.
+transcript of an agent going wrong, and `behavior.rewrite{persona, cases, held}`
+is the persona that agent wore, the keys of the suite's cases to score the edit
+on, and the keys of cases the transcript never shows. The attempt is handed the
+persona after the message and edits it with `persona_edit` (`old`, found once,
+replaced by `new`); each edit answers with the persona's size against the size
+it was handed. The persona it leaves is then the instructions of an attempt at
+each named case, and the attempt comes to
+`output{passed, total, tokens, was, cases, held}`: how many of the shown cases
+passed, the persona's size in tokens beside the size it was handed, each case's
+result, and the held-out cases' own `{passed, total, cases}`. A patch for the
+failure shown that breaks other work shows in `held`. The tally gives each
+variant's held-out passes and how much its personas grew. So a round over the
+variants' instructions for writing prompts (a skill before and after a change)
+scores what their edits do and what they cost. The standing suite's
+`rewrite-two-asks` and `rewrite-spurgeon` hand over the yaks.app Operator's
+persona as it stood when Jeff's asks went wrong, scored on `two-asks`,
+`ask-after-topic`, `ask-into-running-turn` and `ask-beside-question`, and held
+out on `sprig-preview` and `digest-schedule`, the cases the persona as handed
+passes.
 
 A case measures one response wherever its behavior shows in one:
 `behavior.requests: 1` ends the attempt after its first response, and its checks
@@ -935,7 +941,9 @@ at a time (six by default): the writers, then the judges of what was written.
   instruction flag. A host that runs no sessions asks a model directly
   (`asking`): one request, the call's words as the person's turn, no tools, at
   most `TOKENS` written. A refusal there (a spent budget, an unknown model)
-  stops the run; a failure that may pass leaves its call for the next.
+  stops the run; a failure that may pass leaves its call for the next. A
+  behavior attempt that meets a failure that may pass (a spent plan window)
+  stops the run too, rather than being scored as incomplete.
 - **It says the cost first**: the mean of what earlier rows of the kind cost (a
   writer by arm, a judge by form) for each call owed, at list price, and where
   no row says, the most a call can cost at its model's price. It asks nothing

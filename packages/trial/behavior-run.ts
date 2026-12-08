@@ -119,6 +119,9 @@ export let attempt = async (o: Attempt): Promise<Said> => {
   let limit = o.spec.requests ?? REQUESTS
   let out = o.spec.output ?? tokens
   let incomplete: string | undefined
+  // A failure that may pass (a spent plan window, a provider short of
+  // capacity) is no result of the case: the attempt is asked again later.
+  let passing: ModelError | undefined
   // A case that sets its own limit is measured over that many responses:
   // reaching it ends the attempt, where the default's limit cuts it short.
   let measured = false
@@ -174,6 +177,7 @@ export let attempt = async (o: Attempt): Promise<Said> => {
         throw error
       }
       incomplete = error.message
+      if (error.retry) passing = error
       throw new ModelError(error.code, error.message)
     }
   }
@@ -244,6 +248,7 @@ export let attempt = async (o: Attempt): Promise<Said> => {
         want('cost'),
       )),
     ]
+    if (passing) throw passing
     let asked = entries.filter((row) => row.usage)
     let phase = statusOf(entries)
     let trace: Trace = {
@@ -307,8 +312,11 @@ let editing = (persona: string) => ({
         '`old` must appear in the persona exactly once',
       )
     }
+    let [now, was] = [estimateTokens(text), estimateTokens(persona)]
     return Promise.resolve(
-      `Edited. The persona is ${estimateTokens(text)} tokens.`,
+      `Edited. The persona is ${now} tokens, ${now > was ? '+' : ''}${
+        now - was
+      } from the ${was} you were handed.`,
     )
   },
 })
@@ -339,10 +347,21 @@ export let rewriting = async (
       compacts: undefined,
     })
   ))
-  let cases = Object.fromEntries(o.scoring.map((c, at) => {
+  let said = o.scoring.map((c, at) => {
     let trace = scored[at].trace
-    return [c.key, trace ? status(c.spec, trace) : 'incomplete']
-  }))
+    return [c.key, trace ? status(c.spec, trace) : 'incomplete'] as const
+  })
+  let part = (held: boolean) => {
+    let cases = Object.fromEntries(
+      said.filter((_, at) => !!o.scoring[at].held == held),
+    )
+    return {
+      passed: Object.values(cases).filter((s) => s == 'pass').length,
+      total: Object.keys(cases).length,
+      cases,
+    }
+  }
+  let [shown, held] = [part(false), part(true)]
   let all = [wrote, ...scored]
   let total = (key: string) => {
     let ns = all.map((s) => s.usage?.[key]).filter((n) => n != null)
@@ -361,11 +380,12 @@ export let rewriting = async (
     cost: costs.length ? costs.reduce((a, n) => a + n!, 0) : undefined,
     reported: all.every((s) => s.reported),
     output: {
-      passed: Object.values(cases).filter((said) => said == 'pass').length,
-      total: o.scoring.length,
+      passed: shown.passed,
+      total: shown.total,
       tokens: estimateTokens(text),
       was: estimateTokens(persona),
-      cases,
+      cases: shown.cases,
+      ...held.total ? { held } : {},
     },
   }
 }
@@ -454,6 +474,8 @@ export let fixtureAsking = (
         return { stop: `no configured model ${provider}/${name}` }
       }
       let { scoring, ...behavior } = call.behavior
+      // A failure that may pass ends the run and leaves the call owed: the
+      // next run asks it again rather than scoring it.
       return await (behavior.spec.rewrite ? rewriting : attempt)({
         ...behavior,
         scoring: scoring ?? [],
@@ -465,6 +487,11 @@ export let fixtureAsking = (
         compacts: call.behavior.compacts,
         prompt: call.text,
         signal: host.stopping,
+      }).catch((error) => {
+        if (error instanceof ModelError && error.retry) {
+          return { stop: `${provider}/${name}: ${error.message}` }
+        }
+        throw error
       })
     },
   }

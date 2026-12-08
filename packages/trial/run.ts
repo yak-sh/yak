@@ -361,9 +361,10 @@ export let owed = async (
   // under the round's skill, as its suite loaded them.
   let scoring = new Map<string, Scoring>()
   let wanted = new Set(
-    attempts.filter(unreturned).flatMap((a) =>
-      specOf(of(a).kase)?.rewrite?.cases ?? []
-    ),
+    attempts.filter(unreturned).flatMap((a) => [
+      ...specOf(of(a).kase)?.rewrite?.cases ?? [],
+      ...specOf(of(a).kase)?.rewrite?.held ?? [],
+    ]),
   )
   if (wanted.size) {
     let [skill] = await g.get([str(comp(head, 'round').skill)], ['doc'])
@@ -395,9 +396,15 @@ export let owed = async (
             instructions: str(comp(variant, 'variant').body),
             ...specOf(kase)?.rewrite
               ? {
-                scoring: specOf(kase)!.rewrite!.cases.map((key) =>
-                  scoring.get(key)!
-                ),
+                scoring: [
+                  ...specOf(kase)!.rewrite!.cases.map((key) =>
+                    scoring.get(key)!
+                  ),
+                  ...(specOf(kase)!.rewrite!.held ?? []).map((key) => ({
+                    ...scoring.get(key)!,
+                    held: true,
+                  })),
+                ],
               }
               : {},
             ...comp(variant, 'variant').compacts

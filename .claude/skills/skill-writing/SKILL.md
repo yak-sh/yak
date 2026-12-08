@@ -204,6 +204,12 @@ or widen it. Add one only where nothing there caused the miss, and then say what
 good looks like, not what to avoid: a rule written for one case is how the next
 case goes wrong (M-58, M-4404, M-14769).
 
+The bar for an edit is the one it is scored by: the agent wearing the persona
+behaves as well or better, on this failure and on cases nobody showed you, and
+the persona is shorter than the one you were handed. For every instruction
+there is a way to say it in fewer words. Models tend to take the owner's words
+and expand on them; distill them instead (M-118).
+
 ## Which agents load a skill
 
 A skill here reaches Claude Code, native harness sessions and agents on the
