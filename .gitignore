@@ -12,6 +12,9 @@ node_modules
 # caches and each run's tsconfig.
 .types/
 
+# Yak test and type-check caches when the sandbox uses the checkout as HOME.
+/.cache/yak/
+
 # wrangler dev's bundle scratch beside a Worker's config (workers/*)
 .wrangler/
 
