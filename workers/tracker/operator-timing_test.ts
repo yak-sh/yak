@@ -6,6 +6,7 @@ import {
   COMPILE,
   compilerStages,
   RAN,
+  REMOTE,
   stagesOf,
   turnRows,
   WAKE,
@@ -173,6 +174,21 @@ test('a sandbox call is slow beyond its wake, and the wake on its own budget', (
     `Slow turn: tool sandbox_shell wake took ${
       WAKE + 1000
     } ms (budget ${WAKE} ms)`,
+  ])
+})
+
+test("an MCP tool is slow only beyond its server's own time", () => {
+  let mcp = (ms: number, remote: number) =>
+    turnRows({ turn: turn.turn }, {
+      at,
+      phase: 'tool',
+      ms,
+      name: 'DeepWiki__read_wiki_structure',
+      stages: `directory_wait;dur=195, ${REMOTE};dur=${remote}`,
+    }).flatMap((row) => row.error ? [(row.error as Comp).message] : [])
+  equal(mcp(2881, 2600), [])
+  equal(mcp(4000, 1500), [
+    'Slow turn: tool DeepWiki__read_wiki_structure took 4000 ms (budget 2000 ms, beside 1500 ms in the MCP server)',
   ])
 })
 

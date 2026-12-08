@@ -1779,7 +1779,9 @@ each, and files one occurrence. A tool's `waited` stage, such as the `wait`s an
 budget does not count it. For a connected MCP tool, `mcp_call` measures the SDK
 call through receipt of the result, including protocol setup if the SDK session
 was cold. The full tool time includes platform access checks and credential
-lookup; for a cached client those happen before `mcp_call`.
+lookup; for a cached client those happen before `mcp_call`. The server's own
+time is not yaks.app's latency, so the tool's budget leaves `mcp_call` out and
+holds only the platform's part around it.
 
 An outlasting tool reports `outlast_rpc` from the caller beside the stages
 returned by Outlast. The RPC includes the run, so these times are not additive.

@@ -83,6 +83,13 @@ export let WAKE = 45_000
  * around it. */
 export let RAN = 'command'
 
+/** The stage a connected MCP tool reports for the time its call to the
+ * person's server took (workers/yak connected-mcp.ts `measureCall`), protocol
+ * setup included where its session was cold: that server's own time, on
+ * hardware nobody here runs, so the tool's budget leaves it out and holds
+ * only what yaks.app spent around the call. */
+export let REMOTE = 'mcp_call'
+
 /** The stage a tool reports for the time the compiler's container spent on
  * the app's code once it was up (@yaks/esbuild/container `compiler`): a
  * service of its own, so the tool's budget leaves it out and the compile is
@@ -141,6 +148,7 @@ export let turnRows = (
   let woke = stageOf(part.stages, WOKE)
   let ran = stageOf(part.stages, RAN)
   let compiled = stageOf(part.stages, COMPILED)
+  let remote = stageOf(part.stages, REMOTE)
   let ms = Math.round(part.ms)
   let name = part.name ? `${part.phase} ${part.name}` : part.phase
   // One step can serve several turns and is recorded in each: keyed by the
@@ -180,9 +188,10 @@ export let turnRows = (
       },
     })
   let asides = Object.fromEntries(
-    Object.entries({ waited, called, browsed, woke, ran, compiled }).filter((
-      [, n],
-    ) => n),
+    Object.entries({ waited, called, browsed, woke, ran, compiled, remote })
+      .filter((
+        [, n],
+      ) => n),
   )
   let said = [
     waited && `${waited} ms of waits it was asked for`,
@@ -194,9 +203,10 @@ export let turnRows = (
       : `${woke} ms waking its sandbox`),
     ran && `${ran} ms running its command`,
     compiled && `${compiled} ms in the compiler`,
+    remote && `${remote} ms in the MCP server`,
   ].filter(Boolean)
   let beside = said.length ? `, beside ${said.join(' and ')}` : ''
-  let own = ms - waited - called - browsed - woke - ran - compiled
+  let own = ms - waited - called - browsed - woke - ran - compiled - remote
   return [
     row,
     ...budget != null && own > budget
