@@ -20,6 +20,10 @@
  * anyone adopts it. A part idle on every behavior the cases measured still
  * holds up what it shapes and they don't, so it is idle only once each
  * behavior it shapes was told.
+ *
+ * With the bar reversed it finds the parts that hurt, where the model does
+ * better with no persona than with the whole: it halves again each group
+ * the persona did better without, until each such part is left out alone.
  * @module
  */
 import type { Bundle, Eid, Graph } from '@yaks/graph'
@@ -35,6 +39,9 @@ export type Told = {
   parts: Eid[]
   passes: [[number, number], [number, number]]
   call: Call
+  /** it passed more often than the whole persona, by the 95% interval: what
+   * it left out hurts the behavior */
+  better: boolean
 }
 
 export type Holds = 'bears' | 'idle' | 'untold'
@@ -80,12 +87,14 @@ export let told = (o: {
       // A behavior the whole persona never brings about tells nothing of
       // any part: leaving one out can only fail it as often.
       if (!mine[1] || !whole[0]) return []
+      let interval = newcombe(mine, whole)
       return [{
         variant,
         behavior,
         parts,
         passes: [mine, whole] as Told['passes'],
-        call: call(newcombe(mine, whole), o.drop),
+        call: call(interval, o.drop),
+        better: interval[0] > 0,
       }]
     })
   })
@@ -141,28 +150,46 @@ export let halves = <T>(xs: T[]): T[][] => {
   return [xs.slice(0, mid), xs.slice(mid)].filter((h) => h.length)
 }
 
-/// let g = (parts: string[], call: string) => ({ variant: parts.join(''), behavior: 'b', parts, passes: [[0, 0], [0, 0]], call }) as never
+/// let g = (parts: string[], call: string, better = false) => ({ variant: parts.join(''), behavior: 'b', parts, passes: [[0, 0], [0, 0]], call, better }) as never
 /// split([g(['a', 'b'], 'worse'), g(['c', 'd'], 'no worse'), g(['e'], 'worse'), g(['f', 'g'], "can't tell")]) -> [['a'], ['b'], ['f', 'g']]
+/// split([g(['a', 'b'], 'no worse', true), g(['c', 'd'], 'no worse'), g(['e'], 'no worse', true)], true) -> [['a'], ['b']]
 /** The groups a bisection leaves out next: each group that did worse on any
  * behavior, cut in half; each it could not tell on any and did worse on
  * none, again, to be run more; none of a group that did no worse
- * everywhere, nor of a single part that did worse (it bears). */
-export let split = (calls: Told[]): string[][] => {
-  let groups = new Map<string, { parts: Eid[]; calls: Call[] }>()
+ * everywhere, nor of a single part that did worse (it bears).
+ *
+ * With the bar reversed (`hurts`), it looks for the parts that hurt: each
+ * group the persona did better without on any behavior is cut in half, and
+ * a single part that did better is found (`hurting`). */
+export let split = (calls: Told[], hurts = false): string[][] => {
+  let groups = new Map<string, { parts: Eid[]; calls: Told[] }>()
   for (let t of calls) {
     let key = t.parts.join('|')
     let g = groups.get(key) ?? { parts: t.parts, calls: [] }
-    g.calls.push(t.call)
+    g.calls.push(t)
     groups.set(key, g)
   }
   return [...groups.values()].flatMap(({ parts, calls }) =>
-    calls.includes('worse')
+    hurts
+      ? calls.some((t) => t.better) && parts.length > 1 ? halves(parts) : []
+      : calls.some((t) => t.call == 'worse')
       ? parts.length > 1 ? halves(parts) : []
-      : calls.includes("can't tell")
+      : calls.some((t) => t.call == "can't tell")
       ? [parts]
       : []
   )
 }
+
+/// let h = (parts: string[], better: boolean) => ({ variant: parts.join(''), behavior: 'b', parts, passes: [[0, 0], [0, 0]], call: 'no worse', better }) as never
+/// hurting([h(['a', 'b'], true), h(['a'], true), h(['b'], false)]) -> ['a']
+/** The parts that hurt: each left out alone by a variant that did better
+ * than the whole persona on some behavior. */
+export let hurting = (calls: Told[]): Eid[] => [
+  ...new Set(
+    calls.filter((t) => t.better && t.parts.length == 1)
+      .map((t) => t.parts[0]),
+  ),
+]
 
 /// idle([{ part: 'a', behavior: 'x', holds: 'idle', variant: 'v' }, { part: 'a', behavior: 'y', holds: 'idle', variant: 'v' }, { part: 'b', behavior: 'x', holds: 'idle', variant: 'v' }, { part: 'b', behavior: 'y', holds: 'bears', within: 1, variant: 'w' }]) -> ['a']
 /** The parts idle for every behavior they were told on: what one last

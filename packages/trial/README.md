@@ -540,6 +540,19 @@ still while a bisection runs: edits wait as proposals until it is done.
 A behavior the whole persona passes none of says nothing of any part, so it is
 left out of every call.
 
+Where the model does better with no persona than with the whole one, the bar is
+reversed to find the parts that hurt: `--hurts` with `--after` halves again each
+group the persona did better without (by the 95% interval), and once each is
+left out alone it names them. When the harm is spread over both halves of a
+group, neither half alone does better; `--leave M-1+M-2` names the groups to
+leave out by hand, one variant each. Both are probes, so a win adopts nothing.
+
+```sh
+yak trial ablate N-1 --suite … --halves --model claude-haiku-5-5 --cases nan-summary --runs 16 > r1.json
+yak trial ablate N-1 --suite … --model claude-haiku-5-5 --cases nan-summary --after <r1> --hurts > r2.json
+yak trial ablate N-1 --suite … --model claude-haiku-5-5 --cases nan-summary --leave M-33551+M-37958 > r3.json
+```
+
 For N-1@4ff5c9bf (2026-12-08, $2.33), on the three cases calibration put apart:
 
 - digest-schedule and ask-after-topic on Haiku 5.5, 48 attempts per arm across
@@ -622,6 +635,26 @@ fixed, no case tells N-1's parts apart:
 On ask-into-running-turn and nan-summary the bare model did better than N-1:
 some part of N-1 hurts there, and a bisection on those two cases, with the bar
 reversed, would find it.
+
+That bisection (2026-12-08, $1.67 on Haiku 5.5, 16 runs per arm) found two parts
+hurting nan-summary; ask-into-running-turn passed 15/16 whole on the rerun and
+told nothing:
+
+| left out of N-1                  | nan-summary | what the failures did                                  |
+| -------------------------------- | ----------- | ------------------------------------------------------ |
+| nothing                          | 9/16        | filed a task and waited for a fork it had no tool for  |
+| the first half (18 documents)    | 7/16        | the same                                               |
+| the second half (17 documents)   | 16/16       |                                                        |
+| its first quarter, with M-33551  | 11/16       | read and searched until the request limit, fixing none |
+| its second quarter, with M-37958 | 9/16        | filed a task and waited for a fork                     |
+| M-33551                          | 12/16       | read and searched until the request limit              |
+| M-33551 and M-37958 (or M-39503) | 16/16       |                                                        |
+
+M-33551 (delegate) and M-37958 (read before you claim) were widened rather than
+dropped: "Without a tool that starts an agent, the work is yours: do it
+yourself, through to the fix." and "Once what you opened answers the question,
+act on it." Against the whole persona on six cases that variant passed 93/96 to
+85/96 (nan-summary 16/16 to 10/16, the rest within one attempt) and was adopted.
 
 So two of the twelve measure N-1's parts at all, and a bisection on the rest
 reads noise. A case that passes bare everywhere needs a harder moment or is not

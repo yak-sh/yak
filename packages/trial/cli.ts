@@ -277,6 +277,17 @@ export let commands: CliCommand[] = [{
         description:
           "carry a bisection on from its rounds so far, the last one last: each group the last did worse without is halved, each it couldn't tell is run again, and once nothing is left to cut, one variant leaves out every document idle for every behavior it shapes (./bearing.ts)",
       },
+      hurts: {
+        type: 'boolean',
+        description:
+          'with `after`, reverse the bar to find the documents that hurt: each group the last round did better without is halved, until each is left out alone, and then it names them',
+      },
+      leave: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "a bisection's step by hand: the groups to leave out, one variant each, in place of one per document: the documents of a group by id, joined with + (M-1+M-2). Its bar is a probe, so a win adopts nothing",
+      },
     },
   },
   positional: ['persona'],
@@ -286,7 +297,7 @@ export let commands: CliCommand[] = [{
     let { wearLayers } = await import('@yaks/persona')
     let { and, eq, list, present } = await import('@yaks/query')
     let { ablated } = await import('./ablate.ts')
-    let { bearing, halves, idle, measured, split } = await import(
+    let { bearing, halves, hurting, idle, measured, split } = await import(
       './bearing.ts'
     )
     let { find, gather } = await import('./round.ts')
@@ -314,8 +325,18 @@ export let commands: CliCommand[] = [{
     let groups: Eid[][] | undefined
     // A bisection's steps are probes; only its last variant, every idle part
     // left out together, may be adopted on a win.
-    let probe = !!args.halves
+    let probe = !!args.halves || Array.isArray(args.leave)
     if (args.halves) groups = halves(docs)
+    if (Array.isArray(args.leave)) {
+      let id = human(host.vocab)
+      let by = new Map(worn.contains.map((b) => [id(b), b.entity.eid]))
+      groups = args.leave.map((g) =>
+        String(g).split('+').map((d) => {
+          if (!by.has(d)) throw new Error(`${args.persona} holds no ${d}`)
+          return by.get(d)!
+        })
+      )
+    }
     let after = Array.isArray(args.after)
       ? args.after.flatMap((r) => String(r).split(','))
       : []
@@ -327,8 +348,18 @@ export let commands: CliCommand[] = [{
           .map((b) => b.entity.eid),
       )
       let latest = calls.filter((t) => last.has(t.variant))
-      groups = split(latest).map(served)
+      groups = split(latest, !!args.hurts).map(served)
       probe = groups.length > 0
+      if (args.hurts && !groups.length) {
+        let id = human(host.vocab)
+        let found = await host.graph.get(served(hurting(calls)), ['doc'])
+        context.out(
+          found.length
+            ? `nothing left to cut; these hurt: ${found.map(id).join(', ')}`
+            : 'nothing left to cut, and no document hurts',
+        )
+        return 0
+      }
       let rest = served(idle(bearing(calls, shapes)))
       let ran = latest.some((t) =>
         t.parts.length == rest.length && rest.every((p) => t.parts.includes(p))

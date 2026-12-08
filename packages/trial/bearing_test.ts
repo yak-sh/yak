@@ -2,7 +2,7 @@
 // then quarters, each compared with the whole persona on each behavior.
 
 import { equal, test } from '@yaks/testing'
-import { bearing, idle, split, told } from './bearing.ts'
+import { bearing, hurting, idle, split, told } from './bearing.ts'
 
 // `n` attempts of `variant` at `kase`, `k` of them passing.
 let tries = (variant: string, kase: string, k: number, n: number) =>
@@ -86,4 +86,26 @@ test('the next round names the part that bears, alone', () => {
   )
   // The round of quarters leaves nothing more to cut.
   equal(split(calls.filter((t) => t.parts.length == 1)), [])
+})
+
+test('with the bar reversed, a half the persona did better without is cut again until the part that hurts is alone', () => {
+  let hurt = (rows: ReturnType<typeof tries>[], drops: [string, string[]][]) =>
+    told({
+      all: [...tries('whole', 'fix', 9, 16), ...rows.flat()],
+      against: 'whole',
+      drops: new Map(drops),
+      checks: new Map(),
+      drop: 0.1,
+    })
+  let halves = hurt(
+    [tries('-ab', 'fix', 16, 16), tries('-cd', 'fix', 9, 16)],
+    [['-ab', ['a', 'b']], ['-cd', ['c', 'd']]],
+  )
+  equal(split(halves, true), [['a'], ['b']])
+  let alone = hurt(
+    [tries('-a', 'fix', 16, 16), tries('-b', 'fix', 10, 16)],
+    [['-a', ['a']], ['-b', ['b']]],
+  )
+  equal(split(alone, true), [])
+  equal(hurting(alone), ['a'])
 })
