@@ -26,7 +26,7 @@ let worker = (
   waits: {
     open?: () => Promise<void>
     put?: (name: string) => Promise<void>
-    match?: () => Promise<void>
+    match?: (name: string) => Promise<void>
   } = {},
 ) => {
   let stores = new Map<string, Map<string, Response>>()
@@ -35,7 +35,7 @@ let worker = (
     stores.set(name, held)
     return {
       match: async (r: RequestInfo | URL) => {
-        await waits.match?.()
+        await waits.match?.(name)
         return held.get(key(r))?.clone()
       },
       put: async (r: RequestInfo | URL, res: Response) => {
@@ -456,6 +456,78 @@ test('a cold stylesheet starts streaming while its cache write is pending', asyn
   }
   w.site.clear()
   assertEquals(await w.ask(path), 'body{color:red}')
+})
+
+test('a stylesheet starts its normal fetch without waiting for Cache Storage', async () => {
+  let sheet = '/_yak/pages.css'
+  let release = Promise.withResolvers<void>()
+  let w = worker(2, { fileWait: 60_000 }, {
+    match: (name) => name == FILES ? release.promise : Promise.resolve(),
+  })
+  w.site.set(sheet, 'body{color:red}')
+  let response = w.respond(sheet, { destination: 'style' })!
+  try {
+    equal(w.asked, [sheet])
+    equal(await (await response).text(), 'body{color:red}')
+  } finally {
+    release.resolve()
+    await response
+    await w.settled()
+  }
+  equal(
+    await (await w.scope.caches.open(FILES)).match('https://yaks.app' + sheet)
+      .then((res) => res?.text()),
+    'body{color:red}',
+  )
+})
+
+test('only the actual stylesheet can outrun a kept copy', async () => {
+  let sheet = '/_yak/pages.0123456789.css'
+  for (
+    let fallback of [
+      () => Promise.reject(Error('no network')),
+      () => Promise.resolve(new Response('not found', { status: 404 })),
+      () =>
+        Promise.resolve(
+          new Response('current sheet', {
+            headers: { 'cache-control': 'no-store' },
+          }),
+        ),
+    ]
+  ) {
+    let release = Promise.withResolvers<void>()
+    let w = worker(2, { fileWait: 60_000 }, { match: () => release.promise })
+    await (await w.scope.caches.open(FILES)).put(
+      'https://yaks.app' + sheet,
+      new Response('kept sheet'),
+    )
+    w.site.set(sheet, fallback)
+    let response = w.ask(sheet, { destination: 'style' })
+    try {
+      equal(w.asked, [sheet])
+      release.resolve()
+      equal(await response, 'kept sheet')
+    } finally {
+      release.resolve()
+      await response
+      await w.settled()
+    }
+  }
+})
+
+test('a stylesheet fallback is still served, but not kept, on a cache miss', async () => {
+  let sheet = '/_yak/pages.0123456789.css'
+  let w = worker()
+  w.site.set(sheet, () =>
+    Promise.resolve(
+      new Response('current sheet', {
+        headers: { 'cache-control': 'no-store' },
+      }),
+    ))
+  equal(await w.ask(sheet, { destination: 'style' }), 'current sheet')
+  await w.settled()
+  equal(w.stores.get(FILES)?.size, 0)
+  equal(w.asked, [sheet])
 })
 
 test('a file the browser reads before the kept files open is still kept', async () => {

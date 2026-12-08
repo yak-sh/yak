@@ -640,30 +640,45 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
   let whole = (res: Response) =>
     res.ok && !res.redirected &&
     !/\bno-store\b/.test(res.headers.get('cache-control') ?? '')
-  // A file is answered from what was kept, or from the network once the
-  // kept files are slower than `fileWait`: the cache only saves the trip, so
-  // the page never waits on it. A slow cache is Safari's Cache Storage
-  // opening cold, which the network answers, so it is not told; a read that
-  // fails is.
+  // Files usually prefer the kept bytes. Start a stylesheet's normal fetch
+  // alongside the lookup, though: the page cannot paint without the sheet,
+  // and the browser's HTTP cache can answer before Cache Storage does.
   let fileWait = opts.fileWait ?? FILE_WAIT
   let file = async (req: Request, event?: FetchLike) => {
+    let network = req.destination == 'style' ? scope.fetch(req) : undefined
     let files = caches.open(FILES)
+    let lookup = files.then((files) => files.match(req, { ignoreVary: true }))
+      .catch((error) => {
+        event?.waitUntil(
+          tell(error, 'The worker could not read its kept files') ??
+            Promise.resolve(),
+        )
+        return undefined
+      })
     let late: ReturnType<typeof setTimeout> | undefined
-    let kept = await Promise.race([
-      files.then((files) => files.match(req, { ignoreVary: true }))
-        .catch((error) => {
-          event?.waitUntil(
-            tell(error, 'The worker could not read its kept files') ??
-              Promise.resolve(),
-          )
-          return undefined
-        }),
-      new Promise<null>((done) =>
-        late = setTimeout(() => done(null), fileWait)
+    let kept = Promise.race([
+      lookup,
+      new Promise<undefined>((done) =>
+        late = setTimeout(() => done(undefined), fileWait)
       ),
-    ]).finally(() => clearTimeout(late))
-    if (kept) return kept
-    let got = await scope.fetch(req)
+    ])
+    let first = await (network
+      ? Promise.any([
+        kept.then((res) => res ? { res, kept: true } : Promise.reject()),
+        // A 404, redirect or fallback for an old fingerprint cannot beat
+        // the actual kept sheet. Still return it if no kept copy turns up.
+        network.then((res) =>
+          whole(res) ? { res, kept: false } : Promise.reject()
+        ),
+      ]).catch(() => undefined)
+      : kept.then((res) => res && { res, kept: true }))
+      .finally(() => clearTimeout(late))
+    if (first?.kept) {
+      void network?.then((res) => res.body?.cancel()).catch(() => {})
+      return first.res
+    }
+    void lookup.then((res) => res?.body?.cancel()).catch(() => {})
+    let got = first?.res ?? await (network ?? scope.fetch(req))
     if (whole(got)) {
       // Cache Storage consumes the whole body. Let the browser read its
       // branch of the stream while the worker keeps the other one, split
