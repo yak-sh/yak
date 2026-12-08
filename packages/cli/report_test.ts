@@ -190,6 +190,32 @@ test('relative reporter spool resolves with its config, not process cwd', async 
   }
 })
 
+// What a stopping host aborts with is its own winding down: a model call or
+// tool that rejects with it, and whoever catches that, reports nothing.
+test('a host that stops reports its own abort as no failure', async () => {
+  let dir = await Deno.makeTempDir()
+  let config = { ...trackerConfig(dir), db: ':memory:' }
+  let log = console.error
+  console.error = () => {}
+  let host = await compose(config, ['graph', '@yaks/tracker'], undefined, {})
+  try {
+    host.stop()
+    void Promise.reject(host.stopping!.reason)
+    await new Promise((done) => setTimeout(done, 0))
+    await host.report?.(host.stopping!.reason)
+    await host.report?.(new Error('broken while stopping'))
+  } finally {
+    await host.close()
+    console.error = log
+  }
+  let records = await Array.fromAsync(files(config.tracker.spool).source())
+  let thrown = records.flatMap((r) => r.rows).flatMap((row) =>
+    row.exception ? [comp(row, 'exception')] : []
+  )
+  await Deno.remove(dir, { recursive: true })
+  equal(thrown.map((e) => e.value), ['broken while stopping'])
+})
+
 // A rejection nobody held, a refusal's too, answered no one: the host it
 // surfaced in reports it once and goes on answering.
 test('a host reports a stray rejection and lives on', async () => {

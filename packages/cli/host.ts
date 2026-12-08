@@ -455,7 +455,11 @@ let composed = async (
     : undefined
   let path = dbOf(config)
   let clock = opts.clock ?? system
-  let report = reporter(
+  // What `stop` aborts with: the host winding down. Whatever was waiting on
+  // it (a model call, a tool, a subscription) rejects with that very reason,
+  // which is this host's own doing and never a failure, wherever it is caught.
+  let stopping = new AbortController()
+  let told = reporter(
     opts.readOnly ? {} : config,
     { via: selfEid() },
     // Asked now and awaited only by a report: the commit is this run's, and
@@ -464,6 +468,13 @@ let composed = async (
       ? config.tracker.commit ?? revision()
       : undefined,
     { command: command(process.args), roles: roles.join(',') },
+  )
+  let report = Object.assign(
+    (error: unknown, context?: Parameters<typeof told>[1]) =>
+      error === stopping.signal.reason
+        ? Promise.resolve()
+        : told(error, context),
+    { close: told.close },
   )
   opts.reader?.overrun?.((error, asker) => void report(error, asked(asker)))
   let cleanup = async (step: string, release: () => void | Promise<void>) => {
@@ -692,7 +703,6 @@ let composed = async (
     let endings = new Set<Promise<void>>()
     let closed = false
     let doing: Host['duties'] | undefined
-    let stopping = new AbortController()
     let self = writer(vocab)
     // The store's print, digested by the platform before the store is bound,
     // so the schema below finds it made.
