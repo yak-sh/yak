@@ -70,23 +70,24 @@ export type PanelView = {
   /** the conversation as the server drew it, HTML the page hydrates over */
   conversation: string
   composer: ReactNode
+  /** whether it draws its own close; Chrome's side panel has one already */
+  closable?: boolean
 }
 
 /** The same conversation and message box, and what closes it. The app it
  * sits over goes with every message as its context, so the panel names it
  * only in its box's placeholder. */
 export let panelView = (
-  { empty, chat, conversation, composer }: PanelView,
+  { empty, chat, conversation, composer, closable = true }: PanelView,
 ) =>
   h(
     'section',
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
     h(EntityPopup, null),
     h(LightboxShell, null),
-    h(IconButton, {
+    closable && h(IconButton, {
       of: closeIcon,
       label: 'Close',
-      mod: 'quiet',
       className: 'OperatorPanel_Close',
       'data-panel-close': '',
     }),

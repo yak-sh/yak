@@ -168,6 +168,20 @@ test('mounted over what the server drew in the side panel, it changes nothing', 
   equal({ html: box.innerHTML, reported }, { html: drawn, reported: [] })
 })
 
+test('the panel closes from a kit button, and only where nothing else closes it', () => {
+  let close = (closable?: boolean) =>
+    parseHTML(markup(panelView({
+      empty: '',
+      chat: '',
+      conversation: '',
+      composer: null,
+      ...closable == null ? {} : { closable },
+    }))).document.querySelector('[data-panel-close]')?.classList.contains(
+      'quiet',
+    ) ?? null
+  equal([close(), close(false)], [false, null])
+})
+
 test("a step's lines are drawn from the entries its frame sends, as the server draws them", () => {
   using p = page([asked, call])
   let all = [asked, call, result, answer]

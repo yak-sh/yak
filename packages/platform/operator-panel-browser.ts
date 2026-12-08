@@ -625,7 +625,10 @@ export let mountPanel = (
       shown: () => true,
     }),
   )
-  element('[data-panel-close]').addEventListener('click', () => post('close'))
+  doc.querySelector('[data-panel-close]')?.addEventListener(
+    'click',
+    () => post('close'),
+  )
   globalThis.addEventListener('message', (event) => {
     if (
       event.source != parent || event.origin != parentOrigin ||
