@@ -74,6 +74,15 @@ export let clock = (now: () => number = Date.now) => {
   let spanned = new Set<string>()
   let mark = (name: string, ms: number, desc?: string | null) =>
     marks.push(`${name};dur=${ms}${desc ? `;desc=${desc}` : ''}`)
+  let span = (name: string, at: number, desc?: string | null) => {
+    let end = now()
+    mark(name, end - at, desc)
+    if (!spanned.has(name)) {
+      spanned.add(name)
+      mark(`${name}_from`, at - born)
+      mark(`${name}_to`, end - born)
+    }
+  }
   let stages = () => [
     ...marks,
     ...[...sums].map(([name, ms]) => `${name};dur=${ms}`),
@@ -84,7 +93,7 @@ export let clock = (now: () => number = Date.now) => {
       try {
         return work()
       } finally {
-        mark(name, now() - at)
+        span(name, at)
       }
     },
     // One stage that happens many times — a put per file — summed under one
@@ -118,12 +127,7 @@ export let clock = (now: () => number = Date.now) => {
       try {
         return out = await work()
       } finally {
-        mark(name, now() - at, out === undefined ? null : said?.(out))
-        if (!spanned.has(name)) {
-          spanned.add(name)
-          mark(`${name}_from`, at - born)
-          mark(`${name}_to`, now() - born)
-        }
+        span(name, at, out === undefined ? null : said?.(out))
         let read = (tally.get('rows') ?? 0) - rows
         if (read) mark(`${name}_rows`, read)
         let most = heaviest(tally, heard)

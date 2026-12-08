@@ -15,12 +15,9 @@ import { Button } from '@yaks/ui/Button'
 import { Composer } from '@yaks/ui/Composer'
 import { Card } from '@yaks/ui/Card'
 import { Form } from '@yaks/ui/Form'
-import { Icon } from '@yaks/ui/Icon'
 import { IconButton } from '@yaks/ui/parts'
 import { Time } from '@yaks/ui/Time'
 import { MarkdownInline } from '@yaks/markdown'
-// @ts-types="@yaks/ui/lucide"
-import ArrowUpRight from 'lucide/dist/esm/icons/arrow-up-right.mjs'
 // @ts-types="@yaks/ui/lucide"
 import x from 'lucide/dist/esm/icons/x.mjs'
 import type { Bundle } from '@yaks/graph'
@@ -64,6 +61,8 @@ export type Dashboard = {
   updates: Update[]
 }
 
+type Opening = Pick<Dashboard, 'pending' | 'apps' | 'suggestions'>
+
 // Most opened first, then by name.
 let opened = (a: Broken, b: Broken) =>
   (b.visits ?? 0) - (a.visits ?? 0) ||
@@ -71,26 +70,34 @@ let opened = (a: Broken, b: Broken) =>
 
 /** The Dashboard of `view`'s space as `rows` hold it, or `pending`, before
  * they are in. */
+export let dashboardOpening = (
+  view: DashboardView,
+  rows: Bundle[],
+  pending = false,
+): Opening => ({
+  pending,
+  apps: listedOf(rows, view.space.eid).toSorted(opened),
+  suggestions: suggestionsOf(rows, view.space.eid),
+})
+
 export let dashboardOf = (
   view: DashboardView,
   rows: Bundle[],
   pending = false,
 ): Dashboard => {
   let { eid, operator } = view.space
-  let apps = listedOf(rows, eid).toSorted(opened)
-  let titles = new Map(apps.map((a) => [a.eid, a.title || a.slug]))
+  let opening = dashboardOpening(view, rows, pending)
+  let titles = new Map(opening.apps.map((a) => [a.eid, a.title || a.slug]))
   let fixes = fixesOf(rows, eid)
   let now = workingOf(fixes)
   return {
-    pending,
-    apps,
+    ...opening,
     did: worked(operator, releasesOf(rows, eid), fixes, titles),
     working: now?.app
       ? `fixing a break in ${titles.get(now.app) ?? 'an app'}`
       : now?.asked
       ? `“${now.asked}”`
       : undefined,
-    suggestions: suggestionsOf(rows, eid),
     updates: updatesIn(rows, eid),
   }
 }
@@ -127,18 +134,17 @@ let tile = (at: string, a: Broken, first: boolean) => {
       href: `${at}/${a.home ? '' : `${a.slug}/`}`,
       target: '_self',
     },
-    h(Icon, { of: ArrowUpRight, className: 'Dash_Opens' }),
     h(
       'span',
       { className: 'Dash_Icon', ...mark.backdrop },
-      h('img', { ...mark.image, width: 56, height: 56 }),
+      h('img', { ...mark.image, width: 56, height: 56, fetchPriority: 'low' }),
     ),
     h('span', { className: 'Dash_AppName' }, a.title || a.slug),
     h('span', { className: 'Dash_AppSub' }, opens(a)),
   )
 }
 
-let appsPart = (view: DashboardView, { apps, pending }: Dashboard) =>
+let appsPart = (view: DashboardView, { apps, pending }: Opening) =>
   h(
     'section',
     { className: 'Dash_Apps', 'aria-labelledby': 'dash-apps' },
@@ -415,13 +421,15 @@ export let dashboardActivity = (view: DashboardView, read: Dashboard) => [
   updatesPart(view, read),
 ]
 
+/** The apps and ask box that can paint while the activity is still coming. */
+export let dashboardPanels = (view: DashboardView, read: Opening) => [
+  appsPart(view, read),
+  askPart(view, read.suggestions),
+]
+
 /** The Dashboard of `view`'s space, as `read` says it. */
 export let dashboardView = (
   view: DashboardView,
   read: Dashboard,
   activity: Kids = dashboardActivity(view, read),
-) => [
-  appsPart(view, read),
-  askPart(view, read.suggestions),
-  activity,
-]
+) => [...dashboardPanels(view, read), activity]

@@ -15,6 +15,28 @@ export let sessionCookie = (req: Request, env: Host = {}, now = Date.now()) => {
     (now < SHARED_UNTIL ? cookieValue(header) : null)
 }
 
+// Browsing, page admission and renewal verify the same seal on one request.
+// Only the signature is shared. Each door still checks directory standing.
+let verified = new WeakMap<Request, {
+  token: string
+  secret: string
+  claims: ReturnType<typeof verify>
+}>()
+
+export let verifiedSession = async (
+  req: Request,
+  token: string,
+  secret: string,
+) => {
+  let read = verified.get(req)
+  if (read?.token != token || read.secret != secret) {
+    read = { token, secret, claims: verify(token, secret) }
+    verified.set(req, read)
+  }
+  let claims = await read.claims
+  return claims && claims.exp * 1000 > Date.now() ? claims : null
+}
+
 /** An apex cookie is host-only, secure and rooted, so no space can shadow it. */
 export let hostCookie = (token: string, life: number) =>
   cookie(token, '', life).replace(`${COOKIE}=`, `${HOST_COOKIE}=`)
@@ -37,7 +59,7 @@ export let protectedCookie = async (req: Request, env: Env, res: Response) => {
     !cookieValue(req.headers.get('cookie'), HOST_COOKIE) &&
     sessionCookie(req, env)
   if (token && env.SESSION_SECRET) {
-    let claims = await verify(token, env.SESSION_SECRET) ??
+    let claims = await verifiedSession(req, token, env.SESSION_SECRET) ??
       await opened<{ exp: number }>('browser', token, env.SESSION_SECRET)
     let life = Math.floor((claims?.exp ?? 0) - Date.now() / 1000)
     if (life > 0) {

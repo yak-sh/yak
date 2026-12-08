@@ -239,6 +239,21 @@ export let manage = async (
   let conversationRead = 'space' in at && at.view == 'operator' && !at.open &&
     !at.door && req.method == 'GET' && !q.has('attachment') &&
     (q.has('talk') || q.has('counts'))
+  let dashboardRead = 'space' in at && at.view == 'dashboard' &&
+    !dashboardChat && (req.method == 'GET' || req.method == 'HEAD')
+  let dashboardModules: Promise<typeof import('./operator-page.ts')> | undefined
+  let readPage = (at: SpaceAt, person: string) =>
+    c.time(
+      'page_read',
+      () =>
+        managingSpace(
+          dir,
+          at.space,
+          person,
+          at.view,
+          rosterOf(at, conversationRead),
+        ),
+    )
   let page: ReturnType<typeof managingSpace> | undefined
   // The colo's note of which space's Operator this member reaches.
   let note: Promise<string | null> | undefined
@@ -257,13 +272,7 @@ export let manage = async (
           reached(space ? 'operator_foreseen' : 'operator_unforeseen', null)
         )
       }
-      page = managingSpace(
-        dir,
-        at.space,
-        person,
-        at.view,
-        rosterOf(at, conversationRead),
-      )
+      page = readPage(at, person)
       page.catch(() => {})
       if (conversationRead) {
         if (q.has('talk') && !q.has('line') && !q.has('counts')) {
@@ -286,6 +295,15 @@ export let manage = async (
             : undefined,
           chat,
         )
+      }
+      if (dashboardRead) {
+        // Load the renderer while the directory is answering the signed
+        // request. A failed load is observed again if this page needs it.
+        dashboardModules = c.time(
+          'page_modules',
+          () => import('./operator-page.ts'),
+        )
+        void dashboardModules.catch(() => {})
       }
     } else if ('account' in at && reads) {
       foresee(dir, person, at.account)
@@ -314,7 +332,7 @@ export let manage = async (
     ? { person: caller.person, until: caller.until, session: undefined }
     : socket
     ? { person: null, until: undefined, session: undefined }
-    : await whoIs(req, env, ahead, null, dir)
+    : await c.time('auth', () => whoIs(req, env, ahead, null, dir))
   if (!person && socket) return json(401, 'signed_out', 'Sign in again.')
   if (!person) return signInReturn(req, env)
   if (url.searchParams.has('settings-draft')) {
@@ -378,8 +396,7 @@ export let manage = async (
     return everyUpdate(req, env, dir, person, until, asked, c)
   }
   let view = at.view
-  let paged = page ??
-    managingSpace(dir, at.space, person, view, rosterOf(at, conversationRead))
+  let paged = page ?? readPage(at, person)
   if (
     !page && !conversationRead &&
     (req.method == 'GET' || req.method == 'HEAD') && !at.door
@@ -564,10 +581,10 @@ export let manage = async (
     if (dashboardChat) {
       return moved(req, hostUrl(env, chatPath(space.slug)) + url.search)
     }
-    let { dashboardPage } = await c.time(
+    let { dashboardPage } = await (dashboardModules ?? c.time(
       'page_modules',
       () => import('./operator-page.ts'),
-    )
+    ))
     // Its frame waits on no Builder: the activity streams in behind it, and
     // its side watches the Updates counts once drawn, as a streamed Operator
     // open's does. Cold Builders just after sign-in held it 500 ms (T-3196).
@@ -862,7 +879,9 @@ let foresee = (
     ...view == 'operator' && chat ? [dir.listings(person)] : [],
     ...here?.drawn
       ? [
-        dir.lines(walkTo(here.slug, here.space.then((s) => s?.eid ?? ''))),
+        ...view == 'dashboard' ? [] : [
+          dir.lines(walkTo(here.slug, here.space.then((s) => s?.eid ?? ''))),
+        ],
         ...rowsAhead(dir, person, view, seats, here),
       ]
       : [],
@@ -905,15 +924,11 @@ let rowsAhead = (
     return [agentsIn(at.env, dir, person), dir.provenance(walk)]
   }
   if (view == 'new') return [agentsIn(at.env, dir, person)]
-  // The Dashboard's parts (operator-page.ts `dashboardPage`): its apps with
-  // who made them, its agents' work, what its suggestions are picked by, and
-  // the directory's share of its Updates (updates.ts `offersIn`), so the page
-  // waits on nothing but its Operator once it knows the space.
+  // The Dashboard's suggestions, and the directory's share of its Updates
+  // (`offersIn`). Recent work is read with the streamed activity so its
+  // release history cannot hold the first byte.
   if (view == 'dashboard') {
     return [
-      dir.provenance(walk),
-      // Its names are the page's to give.
-      dir.agentWork(walk, ''),
       dir.suggesting(walk, [], person),
       offered(dir, walk, person),
       // Friends' requests and messages, which only the person's own space

@@ -339,6 +339,37 @@ export let visitDay = async (
   return visitDayRows(env, eid, appsOf(apps, eid).map((a) => a.eid))
 }
 
+let appListing = (a: App): Listed => ({
+  eid: a.eid,
+  slug: a.slug,
+  title: a.title,
+  source: a.source,
+  generatedIcon: a.generatedIcon,
+  home: a.home || undefined,
+  access: a.access,
+  gallery: pilled(standing(a)) || undefined,
+  installed: !!a.installed || undefined,
+  visits: a.meter?.visits || undefined,
+})
+
+let writableSeat = async (dir: Directory, person: string, eid: string) =>
+  (await dir.seatedIn(person, [eid])).find((s) =>
+    !s.space.trashed && writes(s.role)
+  )
+
+/** The Dashboard's app tiles do not show who made or deployed each app. */
+export let dashboardApps = async (
+  dir: Directory,
+  person: string,
+  eid: string,
+): Promise<Bundle[]> => {
+  let seat = await writableSeat(dir, person, eid)
+  if (!seat) return []
+  let { space, role } = seat
+  let { all } = shelf(await dir.live(space), { person, role })
+  return listedRows(person, eid, all.map(appListing))
+}
+
 /** The apps of `space` its Apps page lists for `who`, each with when it was
  * made and last deployed, and by whom, as the page draws them. */
 export let listedApps = async (
@@ -357,16 +388,7 @@ export let listedApps = async (
       ...s.by && made.writers.has(s.by) ? { name: made.writers.get(s.by) } : {},
     }
   return all.map((a) => ({
-    eid: a.eid,
-    slug: a.slug,
-    title: a.title,
-    source: a.source,
-    generatedIcon: a.generatedIcon,
-    home: a.home || undefined,
-    access: a.access,
-    gallery: pilled(standing(a)) || undefined,
-    installed: !!a.installed || undefined,
-    visits: a.meter?.visits || undefined,
+    ...appListing(a),
     made: named(made.of.get(a.eid)?.made),
     deployed: named(made.of.get(a.eid)?.deployed),
   }))
@@ -478,9 +500,7 @@ let sideRows = async (
   let offered = suggestedSpace(line)
   let eid = apps ?? offers ?? listed ?? work ?? offered
   if (!eid) return []
-  let seat = (await dir.seatedIn(person, [eid])).find((s) =>
-    !s.space.trashed && writes(s.role)
-  )
+  let seat = await writableSeat(dir, person, eid)
   if (!seat) return []
   let { space, role } = seat
   let who = { person, role }

@@ -1,6 +1,6 @@
-// What a space's Dashboard waits on (T-3990): the directory once, for the
-// space and every part it draws, and its Operator, which a colo's note of the
-// space starts beside that read rather than after it.
+// What a space's Dashboard waits on (T-3990, T-6440): one directory trip
+// before the opening panels. Recent work and the Operator's activity can
+// come later.
 import { test, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { connector, fresh, signIn } from './probe.ts'
@@ -13,15 +13,20 @@ import { system } from '@yaks/fp'
 import { parseHTML } from 'linkedom'
 
 // Every call through `ns`, by its path, each let through once `gate` opens.
-let watched = (ns: Namespace, calls: string[], gate: () => Promise<void>) => {
+let watched = (
+  ns: Namespace,
+  calls: string[],
+  gate: (at: URL) => Promise<void>,
+) => {
   let get = ns.get.bind(ns)
   ns.get = ((id: Parameters<Namespace['get']>[0]) => {
     let stub = get(id)
     let fetch = stub.fetch.bind(stub)
     return Object.assign(Object.create(stub), {
       fetch: async (req: Request) => {
-        calls.push(new URL(req.url).pathname)
-        await gate()
+        let at = new URL(req.url)
+        calls.push(at.pathname)
+        await gate(at)
         return fetch(req)
       },
     })
@@ -43,13 +48,21 @@ let shelf = (): Stored => {
 let directory: string[] = []
 let operator: string[] = []
 let held: Promise<void> | undefined
+let activityHeld: Promise<void> | undefined
+let releaseRead = false
 let builderHeld: Promise<void> | undefined
 // Moved past the window a page's wake of the Operator lasts (build-door.ts
 // `woken`), so the next open is the first in a while.
 let skew = 0
 let k = await fresh({}, (env) => {
   env.CLOCK = { ...system, now: () => Date.now() + skew }
-  watched(env.STORE, directory, () => held ?? Promise.resolve())
+  watched(env.STORE, directory, (at) => {
+    if (activityHeld && at.searchParams.get('q')?.includes('.deploy.app.')) {
+      releaseRead = true
+      return activityHeld
+    }
+    return held ?? Promise.resolve()
+  })
   watched(env.BUILDER, operator, () => builderHeld ?? Promise.resolve())
   let notes = shelf()
   env.OPERATOR_CACHE = () => Promise.resolve(notes)
@@ -69,14 +82,33 @@ let open = async () => {
   return res.status
 }
 
-test('a Dashboard asks the directory once for everything it draws', async () => {
+test('a Dashboard opens after one directory trip while Recent work waits', async () => {
   // The first open mints the invite's code in the background (manage.ts
   // `foresee`); the page measured is one opened after it.
   await open()
   await k.settled()
   directory.length = 0
-  assertEquals(await open(), 200)
-  assertEquals(directory, ['/reads'])
+  let activity = Promise.withResolvers<void>()
+  activityHeld = activity.promise
+  let body: ReadableStreamDefaultReader<Uint8Array> | undefined
+  try {
+    let res = await k.at('yaks.app', dashboardPath(slug), {
+      headers: { cookie: them.cookie },
+    })
+    assertEquals(res.status, 200)
+    body = res.body!.getReader()
+    let opening = new TextDecoder().decode((await body.read()).value)
+    assertEquals(
+      parseHTML(opening).document.querySelector('.Dash_AppName')?.textContent,
+      'Notes',
+    )
+    await until(() => releaseRead)
+    assertEquals(directory.slice(0, 2), ['/reads', '/query'])
+  } finally {
+    activityHeld = undefined
+    activity.resolve()
+    await body?.cancel()
+  }
 })
 
 test('attribution tags open the Dashboard without redirecting to chat', async () => {

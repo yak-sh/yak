@@ -3368,7 +3368,8 @@ let served = async (
     return answer
   }
   if (step.to == 'manage') {
-    return (await import('./manage.ts')).manage(req, env, c)
+    let { manage } = await c.time('manage_modules', () => import('./manage.ts'))
+    return manage(req, env, c)
   }
   if (step.to == 'kept') return step.page
   // Its pages tell the browser whose this hostname's storage is now

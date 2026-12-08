@@ -1002,13 +1002,16 @@
     color: var(--text);
     text-align: center;
   }
-  .Dash_Opens {
+  .Dash_App::after {
+    content: '';
     position: absolute;
     top: .45rem;
     right: .45rem;
     width: 14px;
     height: 14px;
-    color: var(--muted);
+    background: var(--muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7h10v10M7 17 17 7'/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
   .Dash_Icon {
     display: block;

@@ -140,7 +140,7 @@ import {
   type VersionView,
   versionView,
 } from '@yaks/platform/version-view'
-import { personRows } from './side.ts'
+import { dashboardApps, personRows } from './side.ts'
 import { wearing } from './operator-settings.ts'
 import { alertsRow, declinedRow, pushRow, vapidOf } from './operator-alerts.ts'
 import { publicKey } from '@yaks/push'
@@ -217,11 +217,12 @@ import {
 import {
   dashboardActivity,
   dashboardOf,
+  dashboardOpening,
+  dashboardPanels,
   type DashboardView,
   dashboardView,
   VIEW_ATTR as DASHBOARD,
 } from '@yaks/platform/dashboard-view'
-import { spaceApps } from '@yaks/platform/space-apps'
 import {
   offerRows,
   type UpdateFilter,
@@ -2700,7 +2701,12 @@ let dashboardOn = (
       'data-view': 'dashboard',
       [DASHBOARD]: JSON.stringify(view),
     },
-    dashboardView(view, dashboardOf(view, rows ?? [], !rows), activity),
+    activity
+      ? [
+        ...dashboardPanels(view, dashboardOpening(view, rows ?? [], !rows)),
+        activity,
+      ]
+      : dashboardView(view, dashboardOf(view, rows ?? [], !rows)),
   ),
 })
 
@@ -2729,7 +2735,15 @@ export let dashboardPage = async (
         return none
       },
     )
+  let recent: Bundle[] = []
+  let work = spared(
+    'work',
+    personRows(dir, person, agentWork(space.eid), env),
+    [],
+  )
+    .then((rows) => recent = rows)
   let activity = Promise.all([
+    work,
     spared(
       'fixes',
       operatorDoor(env, space, who, 'fixes', {}) as Promise<Fix[]>,
@@ -2737,9 +2751,8 @@ export let dashboardPage = async (
     ),
     spared('updates', updatesOf(env, space, who, false, dir), null),
   ])
-  let [apps, work, offered, beside] = await Promise.all([
-    spared('apps', personRows(dir, person, spaceApps(space.eid), env), []),
-    spared('work', personRows(dir, person, agentWork(space.eid), env), []),
+  let [apps, offered, beside] = await Promise.all([
+    spared('apps', dashboardApps(dir, person, space.eid), []),
     spared(
       'suggestions',
       personRows(dir, person, suggestions(space.eid), env),
@@ -2748,7 +2761,7 @@ export let dashboardPage = async (
     Promise.resolve(side).then((out) => reached('dashboard_side', out)),
   ])
   let view = dashboardAt(env, space, who)
-  let rows = [...apps, ...work, ...offered]
+  let rows = [...apps, ...offered]
   let finish = (all: Bundle[], waiting = 0, pending = false) =>
     html([
       dashboardActivity(view, dashboardOf(view, all, pending)),
@@ -2765,10 +2778,11 @@ export let dashboardPage = async (
   // Past `ACTIVITY_WAIT` the page is finished with the activity still
   // pending, and the browser's watches (dashboard-browser.ts) fill it in.
   let contents = within(activity, ACTIVITY_WAIT, env.CLOCK).then((read) => {
-    if (!read) return finish(rows, 0, true)
-    let [fixes, news] = read
+    if (!read) return finish([...rows, ...recent], 0, true)
+    let [work, fixes, news] = read
     return finish([
       ...rows,
+      ...work,
       ...fixRows(person, space.eid, fixes),
       ...(news?.read ?? []).flatMap((r) => [
         ...updateRows(person, r.space.eid, r.cards),

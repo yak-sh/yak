@@ -19,7 +19,7 @@
 // is minted as, and the renewal that makes a session slide. The doors that
 // mint one (identity.ts) and the router the renewal hangs off (index.ts) are
 // elsewhere; what a session is belongs beside who is asking.
-import { COOKIE, cookie, opened, seal, sign, verify } from './lib/token.ts'
+import { COOKIE, cookie, opened, seal, sign } from './lib/token.ts'
 import type { Directory, Role } from './directory.ts'
 import type { Env } from './env.ts'
 import { apex, type Host } from '@yaks/platform/host'
@@ -29,7 +29,11 @@ import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Claims } from './lib/token.ts'
 import * as browsers from './browser-sessions.ts'
-import { HOST_COOKIE, sessionCookie } from './browser-cookie.ts'
+import {
+  HOST_COOKIE,
+  sessionCookie,
+  verifiedSession,
+} from './browser-cookie.ts'
 
 import { APP_ROLES, FRIEND_READER } from '@yaks/platform/app-authority'
 import type { ServiceAuthority } from '@yaks/connections'
@@ -108,6 +112,18 @@ export type Caller = {
 
 export let nobody: Who = { person: null, role: null }
 
+let liveSession = async (
+  env: Env,
+  token: string,
+  claims: Claims,
+  dir?: Directory,
+) => {
+  let via = claims.via ?? `session:${sha256(token)}`
+  return await browsers.held(env, { ...claims, via }, dir)
+    ? { ...claims, via }
+    : null
+}
+
 /** The cookie's person and live credential, before its space is checked. */
 export let sessionReading = async (
   req: Request,
@@ -117,12 +133,8 @@ export let sessionReading = async (
   let secret = env.SESSION_SECRET
   let token = sessionCookie(req, env)
   if (!token || !secret) return null
-  let claims = await verify(token, secret)
-  if (!claims) return null
-  let via = claims.via ?? `session:${sha256(token)}`
-  return await browsers.held(env, { ...claims, via }, dir)
-    ? { ...claims, via }
-    : null
+  let claims = await verifiedSession(req, token, secret)
+  return claims && await liveSession(env, token, claims, dir)
 }
 
 /** The person a cookie that verifies names, and why the directory no longer
@@ -130,7 +142,9 @@ export let sessionReading = async (
 export let lapsed = async (req: Request, env: Env, dir?: Directory) => {
   let secret = env.SESSION_SECRET
   let token = sessionCookie(req, env)
-  let claims = token && secret ? await verify(token, secret) : null
+  let claims = token && secret
+    ? await verifiedSession(req, token, secret)
+    : null
   if (!claims) return null
   let via = claims.via ?? `session:${sha256(token!)}`
   let why = await browsers.unheld(env, { ...claims, via }, dir)
@@ -159,7 +173,7 @@ export let sessionPerson = async (
   let secret = env.SESSION_SECRET
   let token = sessionCookie(req, env)
   if (!token || !secret) return null
-  return (await verify(token, secret))?.person ?? null
+  return (await verifiedSession(req, token, secret))?.person ?? null
 }
 
 export let whoIs = async (
@@ -172,13 +186,13 @@ export let whoIs = async (
   let secret = env.SESSION_SECRET
   let token = sessionCookie(req, env)
   if (!token || !secret) return nobody
-  let offered = await verify(token, secret)
-  let [claims, role] = await Promise.all([
-    sessionAt(req, env, space, dir),
-    offered && (!offered.space || offered.space == space)
-      ? roleOf(offered.person)
-      : null,
-  ])
+  let offered = await verifiedSession(req, token, secret)
+  let [claims, role] = offered && (!offered.space || offered.space == space)
+    ? await Promise.all([
+      liveSession(env, token, offered, dir),
+      roleOf(offered.person),
+    ])
+    : [null, null]
   if (!claims) {
     let browser = await browserOf(req, secret, env)
     return browser
@@ -305,7 +319,7 @@ export let browserOf = async (
 ): Promise<Browser | null> => {
   let token = sessionCookie(req, env)
   if (!token || !secret) return null
-  let claims = await verify(token, secret)
+  let claims = await verifiedSession(req, token, secret)
   if (claims) {
     return browserIdentity(
       claims.via ?? `session:${sha256(token)}`,
@@ -400,7 +414,7 @@ export let minted = async (
  * its directory claim and unfinished attribution receipts for that person. */
 export let signedOut = async (req: Request, env: Env, secret: string) => {
   let token = sessionCookie(req, env)
-  let claims = token && await verify(token, secret)
+  let claims = token && await verifiedSession(req, token, secret)
   if (claims) {
     let via = claims.via ?? `session:${sha256(token!)}`
     await browsers.end(env, {
@@ -449,7 +463,8 @@ export let browsing = async (
 ): Promise<Response> => {
   let secret = env.SESSION_SECRET
   if (!secret) return serve(req)
-  let offered = await verify(
+  let offered = await verifiedSession(
+    req,
     sessionCookie(req, env) ?? '',
     secret,
   )
@@ -520,7 +535,7 @@ export let slid = async (
   if (res.status == 101 || !env.SESSION_SECRET || sets(res)) return res
   let token = sessionCookie(req, env)
   if (!token) return res
-  let offered = await verify(token, env.SESSION_SECRET)
+  let offered = await verifiedSession(req, token, env.SESSION_SECRET)
   // A cookie sealed before 2c05d0f6 is re-minted on sight, whatever its age,
   // so the old ones leave as their people come back (lib/token_legacy.ts).
   if (
