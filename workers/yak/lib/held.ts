@@ -138,3 +138,24 @@ let said = (r: Ran, now: number) =>
   `${r.what}${r.about ? ` ${r.about}` : ''} ${r.rows} rows ${span(r, now)} ms` +
   (r.end == null ? ' running' : '') +
   (r.shape ? `, ${r.most} in one: ${r.shape}` : '')
+
+/**
+ * How late a request reached an object, and how much of that was before the
+ * object's incarnation began (`unborn`): the runtime's, starting it after a
+ * deploy or a storage reset. Only the rest (`late`) can be the object's.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * // Sent at 1000, the object born at 2500, the request taken at 3000.
+ * assertEquals(lateness(1000, 2500, 3000), { arrived: 2000, unborn: 1500, late: 500 })
+ * // Sent to an object already running, all its lateness can be the object's.
+ * assertEquals(lateness(1000, 0, 3000), { arrived: 2000, unborn: 0, late: 2000 })
+ * // No stamp says nothing late.
+ * assertEquals(lateness(NaN, 2500, 3000), { arrived: 0, unborn: 0, late: 0 })
+ * ```
+ */
+export let lateness = (sent: number, born: number, received: number) => {
+  let arrived = Number.isFinite(sent) ? Math.max(0, received - sent) : 0
+  let unborn = Math.min(arrived, Math.max(0, born - (received - arrived)))
+  return { arrived, unborn, late: arrived - unborn }
+}

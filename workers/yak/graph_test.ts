@@ -2767,6 +2767,56 @@ for (
   })
 }
 
+// A directory whose clock, while it stalls, finds each look later, and the
+// stalls filed while `run` asks it. `ask(late)` sends a request stamped that
+// long before now.
+let stalls = async (
+  run: (
+    ask: (late?: number) => Promise<Response>,
+    clock: { pass: (ms: number) => void; stall: (ms: number) => void },
+  ) => Promise<unknown>,
+) => {
+  let at = Date.now(), stall = 0
+  let store = new Store(state(PLATFORM_STORE), {}, undefined, {
+    now: () => at += stall,
+  })
+  let asked = 0
+  let ask = (late = 0) =>
+    store.fetch(
+      new Request(`http://store/query?q=.space%26.limit=${++asked}`, {
+        headers: { 'x-store': PLATFORM_STORE, [SENT]: String(at - late) },
+      }),
+    )
+  let reported: Bundle[] = []
+  let env = {
+    ERRORS: {
+      send: (rows: Bundle[]) => Promise.resolve(void reported.push(...rows)),
+    },
+  }
+  await within(env, {}, () =>
+    run(ask, {
+      pass: (ms) => void (at += ms),
+      stall: (ms) => void (stall = ms),
+    }), clock())
+  return reported.map((row) =>
+    (row.error as Comp).tags as Record<string, string>
+  )
+}
+
+// A request held while the directory ran nothing else waited on its own
+// calls out, and the storage confirming its writes.
+test('a request held while the directory ran nothing else is not its stall', async () => {
+  equal(
+    await stalls(async (ask, { pass, stall }) => {
+      await ask()
+      pass(10_000)
+      stall(500)
+      await ask()
+    }),
+    [],
+  )
+})
+
 // A directory request the directory held a second or more is filed with what
 // the directory ran meanwhile; one that only arrived late while it ran
 // nothing heavy was held by its caller or the network, and is not.

@@ -511,7 +511,7 @@ import {
   stopped,
 } from './defects.ts'
 import { standing, tagged } from './lib/waits.ts'
-import { held, type Ran } from './lib/held.ts'
+import { held, lateness, type Ran } from './lib/held.ts'
 import { mask } from '@yaks/query/core'
 import {
   apart,
@@ -6258,8 +6258,9 @@ export class Store extends Durable {
 
   // A directory request this object held a second or more: what it waited
   // on, how late it arrived, and what this object ran meanwhile
-  // (lib/held.ts). A request that arrives late waited behind other work,
-  // which only the work itself can name, since the object's clock stands
+  // (lib/held.ts). Lateness from before this incarnation began is the
+  // runtime's, starting it. A request that arrives late waited behind other
+  // work, which only the work itself can name, since the object's clock stands
   // still while it computes. It is this object's stall only when the object
   // took nothing else on for a second of that wait (`quiet`), as a busy
   // object cannot, and one piece of work read BUSY rows in that quiet. An
@@ -6286,8 +6287,15 @@ export class Store extends Durable {
   #slow(request: Request): (() => void) | undefined {
     if (request.headers.get('x-store') != PLATFORM_STORE) return
     let received = this.#now()
-    let sent = Number(request.headers.get(SENT) ?? NaN)
-    let arrived = Number.isFinite(sent) ? Math.max(0, received - sent) : 0
+    // Sent before this incarnation began, a request waited first on the
+    // runtime making it: a deploy's restart, or the reset after a storage
+    // error, which live came after an immediate update and made the
+    // directory start twice (bug 73244693, 2026-12-08 12:18 and 20:20 UTC).
+    let { arrived, unborn, late } = lateness(
+      Number(request.headers.get(SENT) ?? NaN),
+      this.#born,
+      received,
+    )
     let stands = standing()
     return () => {
       let now = this.#now()
@@ -6296,7 +6304,7 @@ export class Store extends Durable {
       let copied = waits?.spent('copy begin') ?? 0
       let confirmed = (doing && this.#confirms.get(doing)) ?? 0
       let held = now - received - copied - confirmed
-      if (arrived + held < SLOW) return
+      if (late + held < SLOW) return
       let url = new URL(request.url), path = url.pathname
       // Both repair doors are called by a fill after the reader was answered.
       // Failures of the repair itself are reported by `mend`.
@@ -6307,25 +6315,29 @@ export class Store extends Durable {
       if (now - this.#slowSaid < SLOW_TOLD && (!fence || this.#slowFence)) {
         return
       }
-      let ran = this.#lately.during(
-        received - arrived,
-        now,
-        doing,
-      )
-      let quiet = this.#lately.quiet(received - arrived, received, doing)
+      let from = received - late
+      let ran = this.#lately.during(from, now, doing)
+      let quiet = this.#lately.quiet(from, received, doing)
       let busy = this.#lately.busiest(received - quiet, received, doing)
-      if (held < SLOW && (quiet < SLOW || busy < BUSY)) return
+      // Held while this object ran nothing else and no write's turn stood
+      // before it, a request waited on its own calls out and on the
+      // storage's confirming its writes: the runtime's time. Live, a tool's
+      // writes were confirmed a second late while the directory was idle
+      // (bug 73244693, 2026-12-08 02:15 UTC).
+      let holding = held >= SLOW && (fence || ran.named.length > 0)
+      if (!holding && (quiet < SLOW || busy < BUSY)) return
       this.#slowSaid = now
       this.#slowFence = fence
       let blockers = waits?.longest()
       defect(
-        Error(`The directory held a request ${arrived + held} ms`),
+        Error(`The directory held a request ${late + held} ms`),
         {
           request: `directory ${request.method} ${path}`,
           tool: path == '/call' && request.method == 'POST'
             ? doing?.about
             : undefined,
           arrived_ms: String(arrived),
+          before_start_ms: unborn ? String(unborn) : undefined,
           quiet_ms: String(quiet),
           quiet_rows: String(busy),
           held_ms: String(held),
