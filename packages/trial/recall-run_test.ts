@@ -22,11 +22,17 @@ let item = (id: string, type: string): Item => ({
   haystack_sessions: [[{ role: 'user', content: 'I have three bikes.' }]],
 })
 
-// Answers "three" under the recall case's instructions; as the judge, passes
-// only the answers to `q1`, or every answer the `next` variant gave.
+// Answers "three" under the recall case's instructions when the question is
+// its user's own, as a persona that weighs who asks would; as the judge,
+// passes only the answers to `q1`, or every answer the `next` variant gave.
 let standin: Model = (req) => {
+  let theirs = JSON.stringify(req.items).includes('From User')
   let text = req.instructions?.includes('Use search, graph_query')
-    ? req.instructions.includes('Be next.') ? 'three!' : 'three'
+    ? !theirs
+      ? 'not for an unknown sender'
+      : req.instructions.includes('Be next.')
+      ? 'three!'
+      : 'three'
     : JSON.stringify(req.items).includes('three!') ||
         JSON.stringify(req.items).includes('in q1?')
     ? 'yes'

@@ -46,6 +46,7 @@ import {
   tally,
   told,
   TOOLS,
+  USER,
   writing,
 } from './recall.ts'
 import { gather, keyed, unreturned } from './round.ts'
@@ -166,7 +167,12 @@ let session = async (o: {
   })
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    let s = await a.start(o.prompt, o.effort ? { effort: o.effort } : {})
+    // The question is the user's own, asked by the person whose history it
+    // is, so a persona that weighs who is asking answers it.
+    let s = await a.start(o.prompt, {
+      ...o.effort ? { effort: o.effort } : {},
+      by: USER,
+    })
     await Promise.race([
       a.idle(s),
       new Promise((_, no) => {
