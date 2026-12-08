@@ -8,7 +8,8 @@
  * Each variant says what adopting it writes (`variant{sets}`): the whole
  * persona nothing, a variant without a document the `contains` taken off the
  * edge that includes it, and the guided variant those edges' and its added
- * text after the persona's own.
+ * text after the persona's own. The round names the suite's cases by key and
+ * carries none of them.
  * @module
  */
 import type { Bundle, Eid } from '@yaks/graph'
@@ -102,7 +103,10 @@ export let ablated = (o: Ablation): RoundFile => {
   ]
   // By default the behavior cases: a whole benchmark (the recall case) runs
   // only where it is named, as it costs as much as all of them many times
-  // over, and a qualitative case is matched, never run.
+  // over, and a qualitative case is matched, never run. They are named, not
+  // copied: each resolves to the suite's case as the graph holds it
+  // (./skill.ts `rows`), so loading an ablation never writes over a case
+  // the graph holds newer than this checkout's suite file.
   let cases = o.cases ??
     (o.suite.cases ?? []).filter((c) => c.behavior).map((c) => c.key)
   return {
@@ -114,7 +118,6 @@ export let ablated = (o: Ablation): RoundFile => {
     ...o.suite.using ? { using: o.suite.using } : {},
     bar: { against: whole, drop: o.drop, rise: o.rise },
     variants,
-    cases: (o.suite.cases ?? []).filter((c) => cases.includes(c.key)),
     plan: {
       variants: variants.map((v) => v.key),
       cases,

@@ -371,7 +371,9 @@ smallest instructions that build the app taking the most of what yaks.app
 offers.
 
 `yak trial ablate <persona> --suite packages/trial/suites/standing.json` prints
-a round file. Its variants are the persona as worn, the persona without each
+a round file. It names the suite's cases by key and carries none of them, so
+loading it never writes over a case the graph holds newer than your checkout's
+suite file. Its variants are the persona as worn, the persona without each
 document it contains (one variant apiece), and, with `--guided <file>`, the
 persona as a model's migration guidance prunes it
 (`{"drop": [ids], "add": "text"}`). Its bar names the whole persona as current.

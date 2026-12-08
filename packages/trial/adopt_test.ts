@@ -141,13 +141,15 @@ test('an ablation win edits the persona as worn, and its revert restores it', as
   ])
   let say = voice(vocab)
   let worn = async () => say((await wear(g.storage, vocab)(p))!)
+  let { bar: _, ...suite } = round({})
+  await load(g, suite)
   let file = ablated({
     worn: (await wear(g.storage, vocab)(p))!,
     say,
     id: (d) => String((d.doc as Any).title),
     edges: new Map([[a, ea], [b, eb]]),
     version: 'Tester@1',
-    suite: round({}),
+    suite,
     key: 'ablate',
     drop: 0.1,
     rise: 0.2,
