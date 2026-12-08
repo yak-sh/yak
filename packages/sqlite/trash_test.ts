@@ -4,7 +4,9 @@ import { graph, Refused, type Storage } from '@yaks/graph'
 import { restoreTrash, restoring } from '@yaks/graph/trash'
 import { ram } from '@yaks/ram'
 import { loadVocab } from '@yaks/vocab'
-import { preparedStore } from './testing.ts'
+import { preparedDriver, snapshot } from './testing.ts'
+import { storage } from './mod.ts'
+import { trashSql } from './trash.ts'
 
 let vocab = loadVocab({
   $defs: {
@@ -31,13 +33,14 @@ let vocab = loadVocab({
     },
   },
 })
+let opened = () => {
+  let driver = preparedDriver(snapshot(vocab))
+  cleanup(() => driver[Symbol.dispose]())
+  return { driver, store: storage(driver, vocab, { schemaReady: () => true }) }
+}
 let makers: Record<string, () => Storage> = {
   RAM: () => ram(vocab),
-  SQLite: () => {
-    let store = preparedStore(vocab)
-    cleanup(() => store[Symbol.dispose]())
-    return store
-  },
+  SQLite: () => opened().store,
 }
 
 for (let [name, make] of Object.entries(makers)) {
@@ -284,4 +287,22 @@ test('one restore spanning deletion groups retains each original creation source
     { at: '2026-01-01T00:00:00.000Z' },
     { at: '2026-01-02T00:00:00.000Z' },
   ])
+})
+
+// A page of the newest deletions reads them off an index in that order: the
+// box sorted all 815,722 saved rows, bodies and all, for a page of 20 (37 s).
+test('a page of the newest saved deletions sorts nothing', () => {
+  let { driver } = opened()
+  let sorts = (page = {}) =>
+    driver.query({ t: 'explain query plan', of: trashSql(undefined, page) })
+      .some((r) =>
+        /^SCAN _yaks_trash$|TEMP B-TREE FOR ORDER BY/.test(
+          String(r.detail),
+        ) && r.parent != 0
+      )
+  equal([
+    sorts(),
+    sorts({ after: 'b1' }),
+    sorts({ before: { id: 'b', at: 'a' } }),
+  ], [false, false, false])
 })

@@ -488,9 +488,21 @@ export let indexed = (
       // that stood is retired as the vocabulary's own are (`retired`).
       ...vocab.prop('entity', 'num') ? SPINED_INDEXES : [],
       ...vocab.comp('archetype') ? [] : [pointedIndex(vocab)],
+      TRASHED,
       ...held,
     ]
     : held
+}
+// Saved deletions newest first (./trash.ts `trashSql`), read off an index in
+// that order: without it, a page of 20 sorted the whole trash, bodies and
+// all, 815,722 rows and 1.7 GB of disk on the box, holding `yak serve` 37 s.
+// A storage install owes it to maintenance over a standing trash (./owe.ts).
+let TRASHED: CreateIndex = {
+  t: 'create index',
+  name: '_yaks_trash_at',
+  on: TRASH,
+  cols: [col('at'), col('batch')],
+  ifNot: true,
 }
 // One entity to a number in each series, and the number's own lookup: a
 // number is read without its letter (@yaks/id `ids`). A storage install
