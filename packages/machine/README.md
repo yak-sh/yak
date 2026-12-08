@@ -68,8 +68,10 @@ The launch filesystem retains a private receipt, output and exit observation.
 Recreating the connector and workspace recovers them without relaunching the
 command. Concurrent starts of one call serialize at the target; conflicting
 command or cwd arguments are refused. A crash in the ambiguous interval between
-claim and launch leaves a receipt to inspect, not permission to run again. Local
-@yaks/process recovery leaves these workspace-qualified runs alone.
+claim and launch leaves a receipt to inspect, not permission to run again. So
+the `shell` effect is idempotent: a run a worker handover or deploy cuts short
+runs again and reads the process its call started. Local @yaks/process recovery
+leaves these workspace-qualified runs alone.
 
 `read`, `write` and `stat` are one control script each and start no command.
 `stat(paths)` says what each path names once its links are followed (`file`,

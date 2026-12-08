@@ -5,8 +5,8 @@
       "effect": true,
       "call": true,
       "tries": 1,
-      "idempotent": false,
-      "description": "Start a command in a workspace and return its output and process receipt."
+      "idempotent": true,
+      "description": "Start a command in a workspace and return its output and process receipt. A run a handover or deploy cuts runs again and reads the process its call already started."
     },
     "wait": {
       "effect": true,
