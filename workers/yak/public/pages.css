@@ -1995,10 +1995,9 @@
 }
 
 /* The sign-in's door (signin-pages.ts `door`): the home page's hero, its
-   sky (_sky.css) over it and the yak on its line, with the words laid out
-   in the sky as the hero's are (@yaks/platform/home style.css
-   `.Story_Hero`): a kicker, the title, and the box with its button on one
-   line. */
+   sky over it and the yak on its line, the words laid in the sky as the
+   hero's are (@yaks/platform/home sky.css `.Door_Words`). Here only how this
+   page frames them. */
 @layer sections {
   body.Door {
     display: block;
@@ -2016,70 +2015,16 @@
     min-height: calc(92svh - clamp(3rem, 9vh, 6rem));
     color: var(--sky-ink);
   }
-  .Door_Words {
-    display: grid;
-    gap: clamp(1rem, 1.8vw, 1.5rem);
-    max-width: 38rem;
-  }
   .Door_Words > *,
   .Door_Words form,
   .Door_Words form p {
     margin: 0;
   }
-  .Door_Words p,
-  .Door_Words .Form_Hint {
+  .Door_Words p {
     color: inherit;
   }
-  .Door_Words a {
-    color: var(--sky-accent);
-  }
-  .Door_Words .Hello_Kicker {
-    color: var(--sky-accent);
-  }
-  .Door_Title {
-    font-size: clamp(2.35rem, 3.9vw + 1rem, 3.75rem);
-    font-weight: 800;
-    line-height: 1.12;
-    text-wrap: balance;
-    color: light-dark(#293843, #f1f1f8);
-    margin: 0;
-  }
-  .Door_Lead {
-    max-width: 30em;
-    font-size: var(--small);
-  }
-  .Door_Words .Form_Label {
-    color: inherit;
-  }
-  /* The box and its button, as the hero's (home style.css `.Home_Ask`):
-     the button beside the box, both pressed into the sky. */
-  .Door_Line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: .65rem;
-    align-items: center;
-  }
-  .Door_Field {
-    width: 100%;
+  .Door_Words input {
     text-align: start;
-    --well: light-dark(#fafbff, #222e40);
-    --hollow: inset 0 1px 3px light-dark(#34446325, #0e152164);
-    --radius: .95rem;
-  }
-  .Door_Field::placeholder {
-    color: light-dark(#546176, #b2bece);
-  }
-  .Door_Field.Code {
-    letter-spacing: .3em;
-  }
-  .Door_Field.Code::placeholder {
-    letter-spacing: normal;
-    font-size: var(--size);
-    font-weight: 400;
-  }
-  .Door_Line > .Button {
-    --radius: 1.5rem;
-    --control-pad-inline: 1rem;
   }
   .Door .Pictured {
     margin: 0;
@@ -2106,12 +2051,6 @@
     left: 82%;
   }
   @media (max-width: 30rem) {
-    .Door_Line {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .Door_Line > .Button {
-      justify-self: end;
-    }
     .Door .Hello_Yak {
       width: 4.5rem;
       margin-left: -1rem;

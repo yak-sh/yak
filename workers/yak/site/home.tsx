@@ -445,6 +445,7 @@ export let Told = (
         <>
           <script type='module' src='_home.js' />
           <Walk />
+          <script src='door.js' defer />
           <script src='cta.js' defer />
           {head}
         </>

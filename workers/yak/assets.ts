@@ -25,6 +25,7 @@ import { parse } from 'es-module-lexer/js'
 import { halved } from '@yaks/ui'
 import { compactStyle } from '@yaks/esbuild/inline'
 import {
+  doorScript,
   homeFigures,
   homeScript,
   homeStyle,
@@ -342,6 +343,7 @@ export let ASSETS: Asset[] = [
   ...homeFigures,
   { name: 'sky.js', file: skyScript, named: true },
   { name: '_sky.css', file: skyStyle, named: true },
+  { name: 'door.js', file: doorScript, named: true },
   {
     name: '_connected-activity.css',
     file: here('../../packages/platform/connected-activity.css'),

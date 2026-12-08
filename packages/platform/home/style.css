@@ -1164,3 +1164,115 @@
     }
   }
 }
+
+/* Going to sign in in the hero (door.js): what stands under the hero drops
+   and fades away and is gone, the hero's words go up and out, the sign-in's
+   come up in their place, and the yak hops. Back plays it the other way.
+   For anyone who asks for less motion, only the fades. */
+.Story_Page:is([data-door='leaving'], [data-door='in']) :is(.Home_Desk > :not(.Story_Hero), .Home_After, .Home_Foot) {
+  animation: Door-drop .5s cubic-bezier(.5, 0, .75, 0) both;
+  pointer-events: none;
+}
+
+.Story_Page:is([data-door='in'], [data-door='closing']) :is(.Home_Desk > :not(.Story_Hero), .Home_After, .Home_Foot, .Home_Words > :not(.Hello_Yak, .Sky_End, .Door_Words)) {
+  display: none;
+}
+
+.Story_Page[data-door='back'] :is(.Home_Desk > :not(.Story_Hero), .Home_After, .Home_Foot) {
+  animation: Door-drop .5s cubic-bezier(.25, 1, .5, 1) reverse both;
+}
+
+.Story_Page[data-door='leaving'] .Home_Words > :not(.Hello_Yak, .Sky_End, .Door_Words) {
+  animation: Door-rise .4s ease-in both;
+  pointer-events: none;
+}
+
+.Story_Page[data-door='back'] .Home_Words > :not(.Hello_Yak, .Sky_End, .Door_Words) {
+  animation: Door-rise .4s ease-out reverse both;
+}
+
+.Story_Page .Home_Words > .Door_Words {
+  animation: Door-come .5s cubic-bezier(.25, 1, .5, 1) both;
+}
+
+.Story_Page[data-door='closing'] .Home_Words > .Door_Words {
+  animation: Door-rise .4s ease-in both;
+  pointer-events: none;
+}
+
+:is(.Wander, .Hello_Yak)[data-cheer] {
+  animation: Door-cheer 1.1s cubic-bezier(.3, .7, .4, 1);
+}
+
+@keyframes Door-drop {
+  to {
+    opacity: 0;
+    translate: 0 4rem;
+  }
+}
+
+@keyframes Door-rise {
+  to {
+    opacity: 0;
+    translate: 0 -1.5rem;
+  }
+}
+
+@keyframes Door-come {
+  from {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+
+/* a hop, a spin in the air, and a little bounce as he lands */
+@keyframes Door-cheer {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 1;
+  }
+  12% {
+    translate: 0 4%;
+    scale: 1.08 .9;
+  }
+  40% {
+    translate: 0 -38%;
+    rotate: -8deg;
+    scale: .96 1.06;
+  }
+  62% {
+    translate: 0 -30%;
+    rotate: 8deg;
+  }
+  82% {
+    translate: 0 2%;
+    rotate: 0deg;
+    scale: 1.06 .94;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .Story_Page[data-door] :is(.Home_Desk > :not(.Story_Hero), .Home_After, .Home_Foot, .Home_Words > *) {
+    animation-duration: .2s;
+  }
+
+  @keyframes Door-drop {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes Door-rise {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes Door-come {
+    from {
+      opacity: 0;
+    }
+  }
+}

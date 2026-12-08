@@ -26,9 +26,10 @@
 // the Start Free button, slid along its post to stay in the window, and he
 // lowers it as he gets up (`rise`), before he walks.
 //
-// A touch on the sky: a touch on the sun or the moon turns the sky once
-// around, through the other scene and back to where it was (`spin`), the
-// sun and the moon both going the one way across it, stars
+// A touch on the sky: a touch on the sun or the moon, or a `sky-turn` event
+// on the window, turns the sky once around, through the other scene and back
+// to where it was (`spin`), the sun and the moon both going the one way
+// across it, stars
 // brighten as a pointer passes them, and a tap on the night sky sends a
 // shooting star through it from beyond the window's edge. A touch on words
 // or a control is the page's, not the sky's. For anyone who asks for less
@@ -921,6 +922,11 @@
         if (dark.matches && !calm.matches) brighten(e.clientX, e.clientY)
       })
     }, { passive: true })
+    // A page that changes what stands under the sky turns it once around,
+    // as a touch on the sun or the moon does (door.js).
+    addEventListener('sky-turn', () => {
+      if (active() && !turning) spin()
+    })
     addEventListener('click', (e) => {
       if (!active() || page(e.target) || getSelection()?.toString()) return
       if (over(e.clientX, e.clientY)) {

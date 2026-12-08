@@ -4,6 +4,7 @@ export const homeStyle: URL = new URL('./style.css', import.meta.url)
 export const homeScript: URL = new URL('./story.js', import.meta.url)
 export const skyStyle: URL = new URL('./sky.css', import.meta.url)
 export const skyScript: URL = new URL('./sky.js', import.meta.url)
+export const doorScript: URL = new URL('./door.js', import.meta.url)
 
 export const homeFigures: { name: string; file: URL }[] = [
   ...POSES.map((name) => ({
