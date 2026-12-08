@@ -4,6 +4,9 @@ export type Stage = {
   contents: Promise<string>
 }
 
+/** Markup stages in the order their markers appear in the document. */
+export type Staging = Stage | Stage[]
+
 /** A page whose opening markup is sent while the rest is being drawn. A
  * streamed one says `no-transform`: an edge that compresses it holds what it
  * has until the stream ends (Cloudflare's brotli kept a sign-in card's code
@@ -13,19 +16,19 @@ export type Stage = {
 export let staged = (
   open: string,
   close: string,
-  later?: Stage,
+  later?: Staging,
   init: ResponseInit = {},
 ): Response => {
-  if (!later) return new Response(open + close, init)
-  if (later.marker) {
-    let at = open.indexOf(later.marker)
-    if (at >= 0) {
-      close = open.slice(at + later.marker.length) + close
-      open = open.slice(0, at)
-    }
-  }
+  let stages = later ? [later].flat() : []
+  if (!stages.length) return new Response(open + close, init)
+  let chunks = stages.map(({ marker, contents }) => {
+    let at = marker ? open.indexOf(marker) : -1
+    let before = at >= 0 ? open.slice(0, at) : open
+    open = marker && at >= 0 ? open.slice(at + marker.length) : ''
+    return { before, contents: contents.catch(() => '') }
+  })
+  let end = open + close
   let bytes = new TextEncoder()
-  let end = later.contents.then((html) => html + close, () => close)
   let headers = new Headers(init.headers)
   let cache = headers.get('cache-control')
   headers.set(
@@ -34,10 +37,12 @@ export let staged = (
   )
   let body = new ReadableStream<Uint8Array>({
     async start(body) {
-      body.enqueue(bytes.encode(open))
-      let last = await end
       try {
-        body.enqueue(bytes.encode(last))
+        body.enqueue(bytes.encode(chunks[0].before))
+        for (let [i, chunk] of chunks.entries()) {
+          let after = chunks[i + 1]?.before ?? end
+          body.enqueue(bytes.encode(await chunk.contents + after))
+        }
         body.close()
       } catch {
         // The reader cancelled before the rest arrived.

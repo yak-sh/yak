@@ -100,7 +100,7 @@ import { kinds } from '@yaks/data-editor'
 import type { Domain } from '@yaks/platform/domain-pages'
 import type { Held, SpaceView } from '@yaks/platform/space-pages-view'
 import { importMap } from './page-imports.ts'
-import { type Stage, staged } from '@yaks/web/stage'
+import { staged, type Staging } from '@yaks/web/stage'
 import { BUILD, BUILD_HEADER, SCROLL, SCROLLING } from '@yaks/web/picture'
 
 export type Kids = ReactNode
@@ -156,7 +156,7 @@ let documented = (
   headers: Record<string, string> = {},
   layout = '',
   head = '',
-  later?: Stage,
+  later?: Staging,
   assets?: string,
   preview?: Preview,
   dates = true,
@@ -445,7 +445,7 @@ export let shell = (
   headers: Record<string, string> = {},
   layout = '',
   head = '',
-  later?: Stage,
+  later?: Staging,
 ) =>
   documented(
     env,

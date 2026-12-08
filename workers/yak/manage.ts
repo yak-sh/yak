@@ -532,12 +532,12 @@ export let manage = async (
     return tasksPage(req, env, space, who, () => sidebar(false), url)
   }
   // Chat and Updates boot the Operator with their read, so its wake cannot
-  // start owed work before that read. Their links warm once the page is
-  // drawn, with only the app already asked for starting alongside it.
+  // start owed work before that read. Warm their app links and the Dashboard's
+  // roster once the opening response is ready.
   if (canWarm) {
     if (!chat && view != 'updates') {
       woken(env, space.eid)
-      warmRoster()
+      if (!dashboardRead) warmRoster()
     } else if (chosen) {
       warm((mine) => {
         let app = mine.find((app) => app.slug == chosen)
@@ -926,9 +926,6 @@ let rowsAhead = (
     return [agentsIn(at.env, dir, person), dir.provenance(walk)]
   }
   if (view == 'new') return [agentsIn(at.env, dir, person)]
-  // The ask box shows Suggestions. Recent work, offers and messages are
-  // read with the streamed activity, once the page knows the person's seat.
-  if (view == 'dashboard') return [dir.suggesting(walk, [], person)]
   if (view == 'billing') {
     return [
       dir.domainOrders(walk),

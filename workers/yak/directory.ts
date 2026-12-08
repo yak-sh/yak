@@ -4922,8 +4922,7 @@ export let directoryRows = (rows: {
     // The facts the suggestions on the Dashboard of the space at `walk` are
     // picked by (@yaks/platform/dashboard `Uses`), but whether it sells,
     // which its row says: for `person`, about `apps`, and the suggestions
-    // they dismissed there. By the walk, so a page asks it beside the read
-    // that learns the space (manage.ts `foresee`).
+    // they dismissed there. The Dashboard can ask once its apps are visible.
     suggesting: async (
       walk: Walk,
       apps: Pick<App, 'eid' | 'phone'>[],

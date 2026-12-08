@@ -194,7 +194,7 @@ let suggestion = (view: DashboardView, s: Suggestion) =>
 
 // The box to ask the Operator for something new, and what to try: sending
 // starts a conversation and opens it.
-let askPart = (view: DashboardView, all: Suggestion[]) => {
+let askPart = (view: DashboardView, offered: Kids) => {
   let { slug, operator } = view.space
   return h(
     Card,
@@ -227,14 +227,7 @@ let askPart = (view: DashboardView, all: Suggestion[]) => {
       }),
       h(Composer.Send, { type: 'submit' }, 'Send'),
     ),
-    all.length
-      ? h(
-        'div',
-        { className: 'Dash_Suggests' },
-        h('span', { className: 'Dash_SuggestLead' }, 'Try'),
-        all.map((s) => suggestion(view, s)),
-      )
-      : null,
+    offered,
   )
 }
 
@@ -421,10 +414,28 @@ export let dashboardActivity = (view: DashboardView, read: Dashboard) => [
   updatesPart(view, read),
 ]
 
+/** The suggestion links that can arrive after the Ask form. */
+export let dashboardSuggestions = (
+  view: DashboardView,
+  all: Suggestion[],
+): Kids =>
+  all.length
+    ? h(
+      'div',
+      { className: 'Dash_Suggests' },
+      h('span', { className: 'Dash_SuggestLead' }, 'Try'),
+      all.map((s) => suggestion(view, s)),
+    )
+    : null
+
 /** The apps and ask box that can paint while the activity is still coming. */
-export let dashboardPanels = (view: DashboardView, read: Opening) => [
+export let dashboardPanels = (
+  view: DashboardView,
+  read: Opening,
+  offered = dashboardSuggestions(view, read.suggestions),
+) => [
   appsPart(view, read),
-  askPart(view, read.suggestions),
+  askPart(view, offered),
 ]
 
 /** The Dashboard of `view`'s space, as `read` says it. */

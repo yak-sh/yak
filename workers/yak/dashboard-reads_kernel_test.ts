@@ -1,6 +1,6 @@
 // What a space's Dashboard waits on (T-3990, T-6440): one directory trip
-// before the opening panels. Recent work and the Operator's activity can
-// come later.
+// before the opening panels. Suggestions, Recent work and the Operator's
+// activity can come later.
 import { test, until } from '@yaks/testing'
 import { assert, assertEquals } from '@std/assert'
 import { connector, fresh, signIn } from './probe.ts'
@@ -48,7 +48,9 @@ let directory: string[] = []
 let operator: string[] = []
 let held: Promise<void> | undefined
 let activityHeld: Promise<void> | undefined
-let releaseRead = false
+let suggestionsHeld: Promise<void> | undefined
+let activityRequested = false
+let suggestionsRequested = false
 let builderHeld: Promise<void> | undefined
 // Moved past the window a page's wake of the Operator lasts (build-door.ts
 // `woken`), so the next open is the first in a while.
@@ -57,11 +59,16 @@ let k = await fresh({}, (env) => {
   env.CLOCK = { ...system, now: () => Date.now() + skew }
   watched(env.STORE, directory, (req) => {
     let queries = new URL(req.url).searchParams.getAll('q')
-    if (activityHeld && queries.some((q) => q.includes('.deploy.app.'))) {
-      releaseRead = true
-      return activityHeld
-    }
-    return held ?? Promise.resolve()
+    let offers = suggestionsHeld &&
+      queries.some((q) => q.includes('dismissed_suggestions'))
+    let work = activityHeld && queries.some((q) => q.includes('.deploy.app.'))
+    if (offers) suggestionsRequested = true
+    if (work) activityRequested = true
+    return Promise.all([
+      held,
+      offers ? suggestionsHeld : undefined,
+      work ? activityHeld : undefined,
+    ]).then(() => {})
   })
   watched(env.BUILDER, operator, () => builderHeld ?? Promise.resolve())
   let notes = shelf()
@@ -82,32 +89,45 @@ let open = async () => {
   return res.status
 }
 
-test('a Dashboard opens after one directory trip while Recent work waits', async () => {
+test('a Dashboard opens after one directory trip while suggestions and activity wait', async () => {
   // The first open mints the invite's code in the background (manage.ts
   // `foresee`); the page measured is one opened after it.
   await open()
   await k.settled()
   directory.length = 0
   let activity = Promise.withResolvers<void>()
+  let suggestions = Promise.withResolvers<void>()
   activityHeld = activity.promise
+  suggestionsHeld = suggestions.promise
+  let opening = k.at('yaks.app', dashboardPath(slug), {
+    headers: { cookie: them.cookie },
+  })
+  let response: Response | undefined
+  opening.then((res) => response = res)
   let body: ReadableStreamDefaultReader<Uint8Array> | undefined
   try {
-    let res = await k.at('yaks.app', dashboardPath(slug), {
-      headers: { cookie: them.cookie },
-    })
+    let res = await until(() => response)
     assertEquals(res.status, 200)
     body = res.body!.getReader()
-    let opening = new TextDecoder().decode((await body.read()).value)
+    let html = new TextDecoder().decode((await body.read()).value)
+    let page = parseHTML(html).document
     assertEquals(
-      parseHTML(opening).document.querySelector('.Dash_AppName')?.textContent,
+      page.querySelector('.Dash_AppName')?.textContent,
       'Notes',
     )
-    await until(() => releaseRead)
+    assert(page.querySelector('.Dash_Ask textarea[name=say]'))
+    assertEquals(page.querySelector('.Dash_Suggests'), null)
+    await until(() => activityRequested && suggestionsRequested, {
+      label: 'the suggestions and activity reads',
+    })
     assertEquals(directory[0], '/reads')
   } finally {
     activityHeld = undefined
+    suggestionsHeld = undefined
     activity.resolve()
-    await body?.cancel()
+    suggestions.resolve()
+    if (body) await body.cancel()
+    else await (await opening).body?.cancel()
   }
 })
 
@@ -149,7 +169,7 @@ test('a legacy Dashboard chat link keeps its query when it moves', async () => {
   )
 })
 
-test('a Dashboard sends its apps and ask box before its activity', async () => {
+test('a Dashboard sends its apps and ask box before suggestions and activity', async () => {
   let res = await k.at('yaks.app', dashboardPath(slug), {
     headers: { cookie: them.cookie },
   })
@@ -159,9 +179,14 @@ test('a Dashboard sends its apps and ask box before its activity', async () => {
   let opening = parseHTML(first).document
   assertEquals(opening.querySelector('.Dash_AppName')?.textContent, 'Notes')
   assert(opening.querySelector('.Dash_Ask textarea[name=say]'))
+  assertEquals(opening.querySelector('.Dash_Suggests'), null)
   assertEquals(opening.querySelector('.Dash_Updates'), null)
+  let suggestions = decode.decode((await body.read()).value)
+  let withSuggestions = parseHTML(first + suggestions).document
+  assert(withSuggestions.querySelector('.Dash_Ask .Dash_Suggests a[data-ask]'))
+  assertEquals(withSuggestions.querySelector('.Dash_Updates'), null)
   let last = decode.decode((await body.read()).value)
-  let full = parseHTML(first + last).document
+  let full = parseHTML(first + suggestions + last).document
   assert(full.querySelector('.Dash_Work'))
   assert(full.querySelector('.Dash_Updates'))
   assert(full.querySelector('.Dash script[data-page-graph]'))

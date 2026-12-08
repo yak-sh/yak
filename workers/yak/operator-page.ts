@@ -36,7 +36,7 @@ import {
   type ReactNode as Node,
 } from 'react'
 import { markup as renderToString } from '@yaks/html'
-import type { Stage } from '@yaks/web/stage'
+import type { Staging } from '@yaks/web/stage'
 import { Button, Card, Empty, Icon, Stack } from '@yaks/ui/parts'
 import { WAS } from './operator-approval-card.ts'
 import type { Env } from './env.ts'
@@ -215,6 +215,7 @@ import {
   dashboardOf,
   dashboardOpening,
   dashboardPanels,
+  dashboardSuggestions,
   type DashboardView,
   dashboardView,
   VIEW_ATTR as DASHBOARD,
@@ -1454,7 +1455,7 @@ let talkPage = (
   beside: Beside,
   page: TalkPage,
   others: TalkPage[] = [],
-  rest?: Stage,
+  rest?: Staging,
 ) => {
   let at = managePath('operator', space.slug)
   let { listed } = page
@@ -2688,6 +2689,7 @@ let dashboardOn = (
   view: DashboardView,
   rows: Bundle[] | null,
   activity?: Node,
+  offered?: Node,
 ): TalkPage => ({
   title: 'Dashboard',
   sub: new URL(view.at).host,
@@ -2705,7 +2707,11 @@ let dashboardOn = (
     },
     activity
       ? [
-        ...dashboardPanels(view, dashboardOpening(view, rows ?? [], !rows)),
+        ...dashboardPanels(
+          view,
+          dashboardOpening(view, rows ?? [], !rows),
+          offered,
+        ),
         activity,
       ]
       : dashboardView(view, dashboardOf(view, rows ?? [], !rows)),
@@ -2753,17 +2759,24 @@ export let dashboardPage = async (
     ),
     spared('updates', updatesOf(env, space, who, false, dir), null),
   ])
-  let [apps, offered, beside] = await Promise.all([
+  let [apps, beside] = await Promise.all([
     spared('apps', dashboardApps(dir, person, space.eid), []),
+    Promise.resolve(side).then((out) => reached('dashboard_side', out)),
+  ])
+  let view = dashboardAt(env, space, who)
+  let offered = within(
     spared(
       'suggestions',
       personRows(dir, person, suggestions(space.eid), env),
       [],
     ),
-    Promise.resolve(side).then((out) => reached('dashboard_side', out)),
-  ])
-  let view = dashboardAt(env, space, who)
-  let rows = [...apps, ...offered]
+    ACTIVITY_WAIT,
+    env.CLOCK,
+  ).then((rows) => rows ?? [])
+  let offerSlot = h('template', { 'data-dashboard-suggestions': '' })
+  let offerContents = offered.then((rows) =>
+    html(dashboardSuggestions(view, dashboardOpening(view, rows).suggestions))
+  )
   let finish = (all: Bundle[], waiting = 0, pending = false) =>
     html([
       dashboardActivity(view, dashboardOf(view, all, pending)),
@@ -2779,21 +2792,25 @@ export let dashboardPage = async (
   // and nothing it could press.
   // Past `ACTIVITY_WAIT` the page is finished with the activity still
   // pending, and the browser's watches (dashboard-browser.ts) fill it in.
-  let contents = within(activity, ACTIVITY_WAIT, env.CLOCK).then((read) => {
-    if (!read) return finish([...rows, ...recent], 0, true)
-    let [work, fixes, news] = read
-    return finish([
-      ...rows,
-      ...work,
-      ...fixRows(person, space.eid, fixes),
-      ...(news?.read ?? []).flatMap((r) => [
-        ...updateRows(person, r.space.eid, r.cards),
-        ...offerRows(person, r.space.eid, r.offers),
-      ]),
-    ], news?.updates.filter((u) => u.needs).length)
-  }).catch((error) => {
-    caught(error, { request: 'dashboard activity', space: space.slug })
-    return finish(rows)
+  let workReady = within(activity, ACTIVITY_WAIT, env.CLOCK)
+  let contents = offered.then((ideas) => {
+    let rows = [...apps, ...ideas]
+    return workReady.then((read) => {
+      if (!read) return finish([...rows, ...recent], 0, true)
+      let [work, fixes, news] = read
+      return finish([
+        ...rows,
+        ...work,
+        ...fixRows(person, space.eid, fixes),
+        ...(news?.read ?? []).flatMap((r) => [
+          ...updateRows(person, r.space.eid, r.cards),
+          ...offerRows(person, r.space.eid, r.offers),
+        ]),
+      ], news?.updates.filter((u) => u.needs).length)
+    }).catch((error) => {
+      caught(error, { request: 'dashboard activity', space: space.slug })
+      return finish(rows)
+    })
   })
   let slot = h('template', { 'data-dashboard-activity': '' })
   let chat = openingParts(env, space, who, 'new', beside)
@@ -2803,9 +2820,12 @@ export let dashboardPage = async (
       space,
       who,
       beside,
-      dashboardOn(view, rows, slot),
+      dashboardOn(view, apps, slot, offerSlot),
       [chat],
-      { marker: html(slot), contents },
+      [
+        { marker: html(offerSlot), contents: offerContents },
+        { marker: html(slot), contents },
+      ],
     ))
 }
 
