@@ -75,3 +75,12 @@
   height: 1rem;
   margin-block-start: calc((1lh - 1rem) / 2);
 }
+
+/* A card's action spans its foot, level with its neighbours' however long
+   their lists run. */
+.Plan > .Button {
+  align-self: end;
+  justify-self: stretch;
+  justify-content: center;
+  text-align: center;
+}
