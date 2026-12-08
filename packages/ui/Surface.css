@@ -167,6 +167,12 @@
    holding both shares the name (timeline-scope), and the
    rule fades in over the first rem scrolled past the bar. A bar with no such
    scroller, or one at rest at the top (a foot, at the end), has no line. */
+/* Named at the root too, so a bar with no scroller finds a timeline that
+   never runs, and stays bare: one whose name finds none at all is drawn
+   as if scrolled. */
+:root {
+  timeline-scope: --under;
+}
 .Surface_Bar::after {
   opacity: 0;
   animation: Surface_Under linear both;
