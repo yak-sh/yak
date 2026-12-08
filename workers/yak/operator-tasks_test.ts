@@ -205,6 +205,25 @@ test('a browser-only registration keeps its machine ID when it detaches', async 
   equal(await registeredMachines(store.g), [{ id, name, browser: undefined }])
 })
 
+test("a browser an owner's agent attaches stands on the owner's seat", async () => {
+  let store = operatorMemory()
+  let agent = crypto.randomUUID()
+  let key_hash = 'd'.repeat(64)
+  await working(
+    store,
+    { person, member: true, actor: agent },
+    'machine_register',
+    {
+      machine: 'browser',
+      clis: [],
+      browser_key_hash: key_hash,
+    },
+  )
+  equal((await registeredMachines(store.g)).map(({ browser }) => browser), [
+    { owner: person, key_hash },
+  ])
+})
+
 test("a session asked of a developer's machine runs there and reports on its task", async () => {
   // A populated space has all the tables a scoped status read can use.
   using db = durable(snapshot(operatorVocab))

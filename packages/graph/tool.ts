@@ -52,6 +52,22 @@ export let who = (call: Bundle): Actor | null => {
     : null
 }
 
+/** The person a call acts for: `call.person` when an agent makes it on their
+ * behalf, otherwise its actor (`who`). An agent stays the author of what it
+ * writes; this is the person whose standing the call relies on.
+ *
+ * ```ts
+ * import { personOf } from '@yaks/graph/call'
+ *
+ * personOf({ entity: { eid: 'c' }, call: { actor: { by: 'a' }, person: 'p' } }) // 'p'
+ * personOf({ entity: { eid: 'c' }, call: { actor: { by: 'p' } } }) // 'p'
+ * ```
+ */
+export let personOf = (call: Bundle): string | undefined => {
+  let person = part(call, 'call')?.person
+  return typeof person == 'string' && person ? person : who(call)?.by
+}
+
 // A semantic edit transfers the whole identity pair. Keeping a missing `via`
 // from the original author would let the editor borrow that author's session.
 // Comparing the patched request keeps no-op edits and bookkeeping neutral.

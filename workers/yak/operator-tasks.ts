@@ -108,7 +108,7 @@ export let working = async (
   let out = await invoke(
     {
       entity: { eid: crypto.randomUUID() },
-      call: { name, args, actor },
+      call: { name, args, actor, person: reader.person },
       $actor: actor,
     },
     tool,

@@ -17,7 +17,7 @@
 
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { argsOf, who } from '@yaks/graph/call'
+import { argsOf, personOf, who } from '@yaks/graph/call'
 import { Stale } from '@yaks/graph/errors'
 import { signed } from '@yaks/graph/provenance'
 import type { Runs } from '@yaks/graph/tools'
@@ -421,7 +421,10 @@ export let runs = (): Runs => ({
           'Provide the SHA-256 hash of the machine connector credential.',
         )
       }
-      rows[0].machine_browser = key ? { owner: actor.by, key_hash: key } : null
+      // The browser stands on its person's seat in the space, even when
+      // their agent registers it.
+      let owner = personOf(call) ?? actor.by
+      rows[0].machine_browser = key ? { owner, key_hash: key } : null
     }
     // A provider's name is the space's: one another person's machine holds
     // under this name is theirs.

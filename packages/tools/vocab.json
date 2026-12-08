@@ -45,6 +45,14 @@
           "type": "object",
           "stamped": true,
           "description": "The by/via identity pair of whoever last changed the executable request. Server-owned; an empty pair means automation. When absent, the creation author still owns the request."
+        },
+        "person": {
+          "$id": "urn:uuid:49308bdd-6792-44c9-9b0a-53be63b9d1be",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "optional: the person an agent's call acts for, whose seat it stands on; the actor stays the agent. Server-owned."
         }
       }
     },
