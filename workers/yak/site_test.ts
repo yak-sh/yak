@@ -1032,8 +1032,43 @@ test('the home page describes itself at the prices the code charges', () => {
   }
   for (let tier of TIERS) {
     let card = parsed('pricing.html').querySelector(cardOf(tier))!
-    let price = card.querySelector('.Plan_Price')!.textContent!
-    assertEquals(price, PRICE[tier] ? `$${PRICE[tier]} per month` : NAMES[tier])
+    let price = card.querySelector('.Plan_Price')!
+    assertEquals(
+      (price.querySelector('[data-per="month"]') ?? price).textContent,
+      PRICE[tier] ? `$${PRICE[tier]} per month` : NAMES[tier],
+    )
+  }
+})
+
+// Over the plans a Billing switch, Monthly until a visitor chooses, turns
+// each paid card (the site's sheet shows what says the chosen interval) to
+// its yearly price and what that saves on twelve months, and shows Plus's
+// included domain, marked, which Plus includes only by the year.
+test('the Billing switch turns the plan cards to their yearly prices, savings and yearly lines', () => {
+  for (let page of ['index.html', 'pricing.html']) {
+    let document = parsed(page)
+    let chosen = document.querySelector('.Billing input[checked]')
+    assertEquals(chosen?.getAttribute('value'), 'month', page)
+    for (let tier of ['plus', 'pro'] as const) {
+      let says = (per: string) =>
+        [...document.querySelectorAll(`${cardOf(tier)} [data-per="${per}"]`)]
+          .map((e) => flat(e.textContent!))
+      let [price, note, ...lines] = says('year')
+      assertEquals(says('month')[0], `$${PRICE[tier]} per month`, page)
+      assertEquals(price, `$${YEARLY[tier]} per year`, page)
+      assertStringIncludes(
+        note,
+        `saving $${12 * PRICE[tier] - YEARLY[tier]!}`,
+        page,
+      )
+      assertEquals(
+        lines,
+        tier == 'plus'
+          ? ['A custom domain like ourbookclub.com is included Yearly']
+          : [],
+        page,
+      )
+    }
   }
 })
 

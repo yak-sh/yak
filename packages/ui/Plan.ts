@@ -1,6 +1,7 @@
 /**
  * Comparable offers in a grid. Each Plan holds a Price, a Note, a List
- * and an action, aligned across the Plans that sit beside it.
+ * and an action, aligned across the Plans that sit beside it. A `Mark`
+ * after an item's words says what it comes with (Yearly).
  *
  * @module
  */
@@ -18,7 +19,7 @@ export let Plans: Part = block('div', 'Plans', {})
 export let Plan:
   & Part
   & Record<
-    'Price' | 'Label' | 'Per' | 'Note' | 'List' | 'Item' | 'Credit',
+    'Price' | 'Label' | 'Per' | 'Note' | 'List' | 'Item' | 'Credit' | 'Mark',
     Part
   > = block(Card, 'Plan', {
     Price: 'h3',
@@ -28,6 +29,7 @@ export let Plan:
     List: 'ul',
     Item: 'li',
     Credit: 'li',
+    Mark: 'span',
   })
 
 export let description = 'Comparable offers, with aligned prices and actions.'
@@ -40,6 +42,7 @@ export let sheet = (c: Colors): Sheet => ({
   Plan_Note: { fg: c.muted },
   Plan_List: { indent: 2 },
   Plan_Credit: { fg: c.accent, bold: true },
+  Plan_Mark: { fg: c.accent, bold: true },
 })
 
 let offer = (price: string, note: string, feature: string, current = false) =>
@@ -65,6 +68,7 @@ let offer = (price: string, note: string, feature: string, current = false) =>
         'A free first issue',
       ),
       h(Plan.Item, null, feature),
+      h(Plan.Item, null, 'A tote bag ', h(Plan.Mark, null, 'Yearly')),
     ),
     h(Button, { type: 'button' }, 'Choose'),
   )

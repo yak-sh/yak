@@ -74,6 +74,19 @@ export let priceTag = ({ cents, interval }: Price): string =>
 export let planAmount = (tier: Tier, interval: Interval = 'month'): number =>
   (interval == 'year' ? YEARLY[tier] ?? 0 : PRICE[tier]) * 100
 
+/** What paying a plan by the year saves on twelve months of it, in cents.
+ *
+ * ```ts
+ * import { planSaving } from '@yaks/platform/price'
+ * import { equal } from '@yaks/testing'
+ * equal(planSaving('plus'), 12 * 1200 - 12000)
+ * equal(planSaving('pro'), 12 * 4900 - 49000)
+ * equal(planSaving('free'), 0)
+ * ```
+ */
+export let planSaving = (tier: Tier): number =>
+  YEARLY[tier] ? 12 * planAmount(tier) - planAmount(tier, 'year') : 0
+
 /** The list price of a paid plan at its billing interval. */
 export let planPrice = (
   tier: 'plus' | 'pro',

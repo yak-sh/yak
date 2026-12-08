@@ -1551,6 +1551,18 @@
     justify-self: center;
   }
 
+  /* Monthly or Yearly over the plans (home Billing): what the cards say
+     for the interval it says, and nothing they say for the other. Monthly
+     until a visitor chooses, and wherever no switch is. */
+  .Billing {
+    justify-content: center;
+  }
+
+  :where(.Cost):not(:has(.Billing [value='year']:checked)) [data-per='year'],
+  :where(.Cost):has(.Billing [value='year']:checked) [data-per='month'] {
+    display: none;
+  }
+
   /* The gallery (gallery.ts), a page kind on its <body>: a grid of cards
      as wide as the home page's, so as many columns fit as the screen has
      room for. */

@@ -3,6 +3,7 @@ import { keys, read } from '@yaks/copy'
 import { Button, Card, Field, Form, Plans } from '@yaks/ui'
 import type { ReactNode } from 'react'
 import {
+  Billing,
   FEATURES,
   HOMEPAGE,
   type Landing,
@@ -318,10 +319,12 @@ export let SupportContract = () => (
   />
 )
 
-/** The allowance on an included domain's renewal. */
+/** The allowance on an included domain's renewal, in the plans' yearly view
+ * (`Billing`), where the domain shows as a plan's. */
 export let RenewalNote = () => (
   <p
     className='Note Note-small'
+    data-per='year'
     {...text('pricing.plans.renewal', {
       credit: <span>{amount(domainCredit('pro'))} per year</span>,
     })}
@@ -338,6 +341,7 @@ export let Cost = ({ story }: { story?: boolean } = {}) => (
       {...text(story ? 'home.story.pricing.heading' : 'home.cost.title')}
     />
     <CostNote />
+    <Billing copy={{ attr, text }} />
     <Plans>
       <Plan
         copy={{ attr, text }}

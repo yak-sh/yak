@@ -152,6 +152,12 @@
       "note": "Your web address, like %{yours}, comes with a place for your apps, their data and the people you invite. We call that a %{space}. Your first space is free. Each subscription pays for one space.",
       "space": "space",
       "per": "per month",
+      "year": "per year",
+      "billing": {
+        "label": "Billing",
+        "month": "Monthly",
+        "year": "Yearly"
+      },
       "free": {
         "note": "Your first space.",
         "credit": "%{credit} of bonus building credit on sign up.",
@@ -165,9 +171,10 @@
       },
       "plus": {
         "note": "The Plus plan, or %{year}.",
+        "saving": "The Plus plan, saving %{saving} a year.",
         "credit": "%{credit} of bonus building credit when upgrading to this plan.",
         "domain": "Attach your custom domain",
-        "renewal": "A custom domain like %{domain} is included when paid annually",
+        "renewal": "A custom domain like %{domain} is included",
         "payments": "Take payments with Stripe",
         "badge": "No yaks.app badge",
         "change": "Your Operator, or your own assistant, makes the changes",
@@ -176,6 +183,7 @@
       },
       "pro": {
         "note": "The Pro plan, or %{year}.",
+        "saving": "The Pro plan, saving %{saving} a year.",
         "credit": "%{credit} of bonus building credit when upgrading to this plan.",
         "domain": "Attach your custom domain",
         "renewal": "A custom domain like %{domain} is included",

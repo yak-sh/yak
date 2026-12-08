@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { Button, Card, Plan as Offer, Plans } from '@yaks/ui'
-import { Plan } from '@yaks/platform/home'
+import { Billing, Plan } from '@yaks/platform/home'
 import { planLimits } from '@yaks/platform/plan-details'
 import { NAMES, TIERS } from '@yaks/platform/plans'
 import { Page } from './frame.tsx'
@@ -54,6 +54,7 @@ export let Pricing = () => (
     </section>
     <section className='Cost' aria-labelledby='plans'>
       <h2 className='Title' id='plans' {...text('pricing.plans.title')} />
+      <Billing copy={{ attr, text }} />
       <Plans>
         {TIERS.map((plan) => (
           <Plan

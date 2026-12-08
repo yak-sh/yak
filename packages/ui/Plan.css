@@ -84,3 +84,16 @@
   justify-content: center;
   text-align: center;
 }
+
+/* What an item comes with, after its words: a small tag in the accent. */
+.Plan_Mark {
+  display: inline-block;
+  padding: 0 0.5em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: var(--fine, var(--small));
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+}

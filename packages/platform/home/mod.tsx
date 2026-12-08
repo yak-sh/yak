@@ -8,6 +8,7 @@ import {
   Form,
   Icon,
   IconButton,
+  Pills,
   Plan as Offer,
 } from '@yaks/ui'
 // @ts-types="@yaks/ui/lucide"
@@ -16,8 +17,14 @@ import chevronLeft from 'lucide/dist/esm/icons/chevron-left.mjs'
 import chevronRight from 'lucide/dist/esm/icons/chevron-right.mjs'
 import { WARM } from '@yaks/ui/ahead'
 import { buildingCredit, planFacts } from '../plan-details.ts'
-import { NAMES, type Tier } from '../plans.ts'
-import { amount, planAmount, planPrice } from '../price.ts'
+import { domainCredit, NAMES, type Tier } from '../plans.ts'
+import {
+  amount,
+  type Interval,
+  planAmount,
+  planPrice,
+  planSaving,
+} from '../price.ts'
 import { GET_PLAN } from '../routes.ts'
 import { DEMOS, SCENES, TURNS } from './demos.ts'
 import { GAME_DEMOS, GAME_FEATURES, GAME_SCENES } from './games.ts'
@@ -423,14 +430,65 @@ let PERSONAL = ['/agent']
 let warmed = (href: string) =>
   !href.includes('#') && !PERSONAL.includes(href) ? { [WARM]: href } : {}
 
-/** The monthly list price on a public plan card. */
-export let PublicPlanPrice = ({ copy, plan }: { copy: Copy; plan: Tier }) => (
+/** Monthly or Yearly: which price the plan cards beside it show. The kit's
+ * pills as radios, so it turns them with no script: the site's sheet shows
+ * what a card says for the chosen interval (`Per`). Monthly until a visitor
+ * chooses. */
+export let Billing = ({ copy }: { copy: Copy }) => (
+  <Pills
+    className='Billing'
+    role='radiogroup'
+    {...copy.attr('aria-label', 'home.cost.billing.label')}
+  >
+    {(['month', 'year'] as const).map((per) => (
+      <Pills.Item key={per}>
+        <Pills.Input
+          type='radio'
+          name='billing'
+          value={per}
+          defaultChecked={per == 'month'}
+        />
+        <span {...copy.text(`home.cost.billing.${per}`)} />
+      </Pills.Item>
+    ))}
+  </Pills>
+)
+
+// What a card says for one billing interval, shown while the Billing
+// switch beside it says that interval.
+let Per = ({ per, children }: { per: Interval; children: ReactNode }) => (
+  <span data-per={per}>{children}</span>
+)
+
+// A paid plan's list price at an interval, and what it is charged per.
+let ListPrice = ({ copy, plan, per }: {
+  copy: Copy
+  plan: Tier
+  per: Interval
+}) => (
+  <>
+    {amount(planAmount(plan, per))}{' '}
+    <Offer.Per {...copy.text(`home.cost.${per == 'year' ? 'year' : 'per'}`)} />
+  </>
+)
+
+/** The monthly list price on a public plan card, and on a card the Billing
+ * switch turns (`yearly`), the yearly one too. */
+export let PublicPlanPrice = ({ copy, plan, yearly }: {
+  copy: Copy
+  plan: Tier
+  yearly?: boolean
+}) => (
   <Offer.Price>
-    {plan == 'free' ? NAMES.free : (
-      <>
-        {amount(planAmount(plan))} <Offer.Per {...copy.text('home.cost.per')} />
-      </>
-    )}
+    {plan == 'free'
+      ? NAMES.free
+      : yearly
+      ? (['month', 'year'] as const).map((per) => (
+        <Per key={per} per={per}>
+          <ListPrice copy={copy} plan={plan} per={per} />
+        </Per>
+      ))
+      : <ListPrice copy={copy} plan={plan} per='month' />}
   </Offer.Price>
 )
 
@@ -443,23 +501,50 @@ export let PublicPlanCredit = ({ copy, plan }: { copy: Copy; plan: Tier }) => (
   />
 )
 
-/** The comparison price on a public card, or the free plan's note. */
-export let PublicPlanNote = ({ copy, plan, at }: {
+/** The comparison price on a public card, or the free plan's note; on a
+ * paid card the Billing switch turns (`yearly`), what paying by the year
+ * saves, beside the yearly price. */
+export let PublicPlanNote = ({ copy, plan, at, yearly }: {
   copy: Copy
   plan: Tier
   at?: string
-}) => (
-  <Offer.Note
-    className='Note Note-small'
-    {...copy.text(
-      at ?? `home.cost.${plan}.note`,
-      plan == 'free' ? {} : { year: <span>{planPrice(plan, 'year')}</span> },
-    )}
-  />
-)
+  yearly?: boolean
+}) => {
+  let note = at ?? `home.cost.${plan}.note`
+  if (plan == 'free') {
+    return <Offer.Note className='Note Note-small' {...copy.text(note)} />
+  }
+  let year = { year: <span>{planPrice(plan, 'year')}</span> }
+  if (!yearly) {
+    return <Offer.Note className='Note Note-small' {...copy.text(note, year)} />
+  }
+  return (
+    <Offer.Note className='Note Note-small'>
+      <Per per='month'>
+        <span {...copy.text(note, year)} />
+      </Per>
+      <Per per='year'>
+        <span
+          {...copy.text(`home.cost.${plan}.saving`, {
+            saving: <span>{amount(planSaving(plan))}</span>,
+          })}
+        />
+      </Per>
+    </Offer.Note>
+  )
+}
+
+// Whether a card's line is something its plan includes only when paid by
+// the year, read from what the plan includes each way: an included domain's
+// renewal (plans.ts DOMAIN_CREDIT).
+let yearOnly = (plan: Tier, item: string) =>
+  item == 'renewal' && !domainCredit(plan, 'month') &&
+  domainCredit(plan, 'year') > 0
 
 /** The same plan card on the home and pricing pages, with room for a page's
- * selection of features. */
+ * selection of features. Its price and note turn with the Billing switch
+ * beside it, and a line its plan includes only by the year shows, marked,
+ * in the yearly view alone. */
 export let Plan = (
   { copy, plan, items, slots, cta }: {
     copy: Copy
@@ -473,8 +558,8 @@ export let Plan = (
   let free = plan == 'free'
   return (
     <Offer as='div' mod={!free && plan}>
-      <PublicPlanPrice copy={copy} plan={plan} />
-      <PublicPlanNote copy={copy} plan={plan} />
+      <PublicPlanPrice copy={copy} plan={plan} yearly />
+      <PublicPlanNote copy={copy} plan={plan} yearly />
       <Offer.List>
         <Offer.Credit>
           <Icon className='Plan_CreditIcon' of={gift} />
@@ -483,9 +568,16 @@ export let Plan = (
         {Object.values(planFacts(plan)).map((fact) => (
           <Offer.Item key={fact}>{fact}</Offer.Item>
         ))}
-        {items.map((item) => (
-          <Offer.Item key={item} {...copy.text(`${at}.${item}`, slots)} />
-        ))}
+        {items.map((item) =>
+          yearOnly(plan, item)
+            ? (
+              <Offer.Item key={item} data-per='year'>
+                <span {...copy.text(`${at}.${item}`, slots)} />{' '}
+                <Offer.Mark {...copy.text('home.cost.billing.year')} />
+              </Offer.Item>
+            )
+            : <Offer.Item key={item} {...copy.text(`${at}.${item}`, slots)} />
+        )}
       </Offer.List>
       <Button
         mod='go'
