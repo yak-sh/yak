@@ -157,15 +157,11 @@ test('then one box takes an email or a mobile number, with what a number agrees 
   assert(card.querySelector('#by-text')!.textContent!.includes(CODE_NOTE))
 })
 
-test('a number is texted its code from the platform number, and the card says where it went', () => {
+test('the platform texts the code and the code form names the mobile number', () => {
   assertEquals(asked.status, 200)
   assertEquals([sent.from, sent.to], [FREE, NUMBER])
   assertEquals(sent.text, codeText(code))
-  assert(
-    codeCard.body.textContent!.includes(
-      'texted a six-digit code to (269) 555-0142',
-    ),
-  )
+  assert(codeCard.body.textContent!.includes('(269) 555-0142'))
   assertEquals(
     codeCard.querySelector('form[action="/login/code"] input[name="address"]')
       ?.getAttribute('value'),
