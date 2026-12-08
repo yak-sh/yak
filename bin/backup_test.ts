@@ -1,0 +1,183 @@
+import { assert, assertEquals, assertMatch, assertRejects } from '@std/assert'
+import { test } from '@yaks/testing'
+import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
+
+let script = fileURLToPath(new URL('./backup', import.meta.url))
+let text = (bytes: Uint8Array) => new TextDecoder().decode(bytes).trim()
+let sqlite = async (db: string, sql: string) => {
+  let out = await new Deno.Command('sqlite3', {
+    args: [
+      '-batch',
+      '-bail',
+      '-init',
+      '/dev/null',
+      '-noheader',
+      '-list',
+      db,
+      sql,
+    ],
+  }).output()
+  assert(out.success, text(out.stderr))
+  return text(out.stdout)
+}
+
+let fixture = async () => {
+  let root = await Deno.makeTempDir({ prefix: 'yak-backup-' })
+  let data = `${root}/data`
+  let stage = `${root}/stage`
+  let remote = `${root}/remote`
+  let restore = `${root}/restored`
+  let tools = `${root}/bin`
+  for (let dir of [stage, tools, `${data}/images`]) {
+    await Deno.mkdir(dir, { recursive: true })
+  }
+  await Deno.writeTextFile(`${data}/images/ab12`, 'image bytes')
+  await Deno.writeTextFile(
+    `${tools}/df`,
+    '#!/bin/bash\nprintf "Filesystem 1024-blocks Used Available Capacity Mounted on\\n"\n' +
+      'printf "fixture 10000 1000 %s 50%% /\\n" "$FIXTURE_FREE"\n',
+    { mode: 0o700 },
+  )
+  // A test has no systemd user manager. Still run the commands it would cap.
+  await Deno.writeTextFile(
+    `${tools}/systemd-run`,
+    `#!/bin/bash
+set -eu
+while [[ $1 == --* || $1 == -p ]]; do
+  if [[ $1 == -p ]]; then shift 2; else shift; fi
+done
+exec "$@"
+`,
+    { mode: 0o700 },
+  )
+  await sqlite(
+    `${data}/tracker.db`,
+    'create table reports(n); insert into reports values(42);',
+  )
+  return {
+    data,
+    remote,
+    restore,
+    run: (args: string[], free: number) =>
+      new Deno.Command(script, {
+        args,
+        env: {
+          PATH: `${tools}:${Deno.env.get('PATH')}`,
+          FIXTURE_FREE: String(free),
+          YAK_BACKUP_BOUND: '1',
+          YAK_DATA: data,
+          YAK_BACKUP_SNAPSHOT_DIR: stage,
+          YAK_BACKUP_TRASH_DIR: `${root}/failed`,
+          YAK_BACKUP_REMOTE: remote,
+          YAK_BACKUP_RESERVE: '100',
+        },
+      }).output(),
+    close: () => Deno.remove(root, { recursive: true }),
+  }
+}
+
+let supported = Deno.build.os == 'linux' && (await new Deno.Command('bash', {
+  args: [
+    '-c',
+    "command -v sqlite3 zstd rclone awk flock >/dev/null && sqlite3 :memory: 'select pgno from sqlite_dbpage limit 0'",
+  ],
+}).output()).success
+
+test(
+  'low-space backup restores pages from both the database and its WAL',
+  async () => {
+    let f = await fixture()
+    let path = `${f.data}/yak.db`
+    let db = new DatabaseSync(path)
+    try {
+      db.exec(`
+        PRAGMA page_size=4096;
+        PRAGMA journal_mode=WAL;
+        PRAGMA wal_autocheckpoint=0;
+        CREATE TABLE entity (id INTEGER PRIMARY KEY, body BLOB);
+        INSERT INTO entity VALUES (1, zeroblob(300000));
+        PRAGMA wal_checkpoint(TRUNCATE);
+        UPDATE entity SET body='from WAL' WHERE id=1;
+        INSERT INTO entity VALUES (2, 'also from WAL');
+        INSERT INTO entity VALUES (3, zeroblob(400000));
+      `)
+      assert((await Deno.stat(`${path}-wal`)).size > 0)
+      assert((await Deno.stat(path)).size > 45 * 1024)
+      let backup = await f.run([], 145)
+      assert(backup.success, text(backup.stderr))
+      assertMatch(text(backup.stdout), /streaming yak\.db with 45 KiB/)
+      let restored = await f.run(['restore', f.restore], 145)
+      assert(restored.success, text(restored.stderr))
+      assertEquals(
+        await sqlite(
+          `${f.restore}/yak.db`,
+          'select body from entity where id < 3 order by id;' +
+            'select length(body) from entity where id = 3; pragma quick_check;',
+        ),
+        'from WAL\nalso from WAL\n400000\nok',
+      )
+      assertEquals(
+        await sqlite(`${f.restore}/tracker.db`, 'select n from reports'),
+        '42',
+      )
+    } finally {
+      db.close()
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)
+
+test(
+  'a compressed snapshot that reaches the reserve never publishes a night',
+  async () => {
+    let f = await fixture()
+    try {
+      await sqlite(
+        `${f.data}/yak.db`,
+        'create table entity(body); insert into entity values(randomblob(300000));',
+      )
+      let backup = await f.run([], 145)
+      assert(!backup.success)
+      assertMatch(
+        text(backup.stderr),
+        /reached the 45 KiB free above the reserve/,
+      )
+      await assertRejects(() => Deno.stat(f.remote), Deno.errors.NotFound)
+    } finally {
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)
+
+test(
+  'low-space backup does not publish a damaged database',
+  async () => {
+    let f = await fixture()
+    try {
+      let db = `${f.data}/yak.db`
+      await sqlite(
+        db,
+        `
+        PRAGMA page_size=4096;
+        CREATE TABLE entity (body BLOB);
+        INSERT INTO entity VALUES (zeroblob(300000));
+      `,
+      )
+      // Damage the type byte of the entity b-tree root, not the schema page.
+      using file = await Deno.open(db, { write: true })
+      await file.seek(4096, Deno.SeekMode.Start)
+      assertEquals(await file.write(Uint8Array.of(0xff)), 1)
+      let backup = await f.run([], 145)
+      assert(!backup.success)
+      assertMatch(text(backup.stdout), /streaming yak\.db/)
+      assertMatch(text(backup.stderr), /malformed|failed quick_check/i)
+      await assertRejects(() => Deno.stat(f.remote), Deno.errors.NotFound)
+    } finally {
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)
