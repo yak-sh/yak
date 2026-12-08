@@ -33,6 +33,7 @@ import { toolEid } from '@yaks/tools/result'
 import { type Comp, identityEid } from '@yaks/graph'
 import {
   aboutPath,
+  chatFrame,
   chatPage,
   installing,
   operatorAnswer,
@@ -534,6 +535,24 @@ test('the page lists every way to reach the Operator below its helpers, each one
     form.querySelector('button')?.textContent?.trim(),
     'Add to Talk',
   )
+})
+
+test('the Operator’s opening frame draws the pane its page keeps, and the page only adds below it', async () => {
+  let ways = await waysOf(p.env, space, true, [])
+  // The parts the pane shows, top to bottom.
+  let pane = async (drawing: Promise<Response>) => {
+    let { document } = parseHTML(await (await drawing).text())
+    let body = document.querySelector('#aside .Frame_AsideBody')!
+    return [...body.querySelectorAll(':scope > *, :scope > * > *')]
+      .filter((el) => !el.closest('[hidden]'))
+      .map((el) => el.getAttribute('class') ?? el.localName)
+  }
+  for (let beside of [{}, { ways }]) {
+    let frame = await pane(chatFrame(p.env, space, who, 'new', beside))
+    let page = await pane(chatPage(p.env, space, who, 'new', beside))
+    assert(frame.some((c) => c.includes('ConnectedAgents')), String(frame))
+    assertEquals(page.slice(0, frame.length), frame)
+  }
 })
 
 test('a space with no chat connection is reached by its address, and offers no platform to anyone but its owner', async () => {

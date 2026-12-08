@@ -3,9 +3,11 @@
  * (./talk-views.ts), drawn in the browser (./updates-day.ts): the last day's
  * visits to the person's apps, from the page graph's `dayVisits` and the
  * side's apps, and, in their own space, the friends on yaks.app now, from
- * their friends' rows. Each is read only once the view holding it first
- * shows, then kept current. A line the page drew stands until its rows
- * answer, so a line said again the same is never drawn twice.
+ * their friends' rows. Each is read once the view holding it shows, or, while
+ * it stands hidden, once the page is idle: drawn as it showed, a line would
+ * push every Update under it down. Then each is kept current. A line the
+ * page drew stands until its rows answer, so a line said again the same is
+ * never drawn twice.
  *
  * The slot is `[data-updates-day]`, saying what it draws for (`Day`).
  *
@@ -30,18 +32,26 @@ import {
 import { VIEW, VIEWED } from './talk-views.ts'
 import { pageGraph } from './page-graph.ts'
 
+// When the page has nothing else to do.
+let whenIdle = (run: () => void) =>
+  'requestIdleCallback' in globalThis
+    ? void requestIdleCallback(run, { timeout: 2000 })
+    : void setTimeout(run, 500)
+
 /** Draw the day's lines in the slot `root` from `graph`, once the view
- * holding it shows; the answer lets go. */
+ * holding it shows or the page is `idle`; the answer lets go. */
 export let bindDay = (
   root: HTMLElement,
   graph: Pick<Client, 'watch'>,
+  idle: (run: () => void) => void = whenIdle,
 ): () => void => {
   let { space, friends } = JSON.parse(root.getAttribute(DAY)!) as Day
   let view = root.closest<HTMLElement>(`[${VIEW}]`)
   let watched: Watch[] = []
-  let start = () => {
-    if (watched.length || view?.hidden) return
-    view?.removeEventListener(VIEWED, start)
+  let gone = false
+  let start = (hidden = false) => {
+    if (gone || watched.length || view?.hidden && !hidden) return
+    view?.removeEventListener(VIEWED, showing)
     let apps = graph.watch(sideApps(space))
     let day = graph.watch(dayVisits(space))
     let mates = friends ? graph.watch(FRIENDS) : undefined
@@ -67,10 +77,13 @@ export let bindDay = (
     for (let w of watched) w.subscribe(draw)
     draw()
   }
-  view?.addEventListener(VIEWED, start)
+  let showing = () => start()
+  view?.addEventListener(VIEWED, showing)
   start()
+  if (!watched.length) idle(() => start(true))
   return () => {
-    view?.removeEventListener(VIEWED, start)
+    gone = true
+    view?.removeEventListener(VIEWED, showing)
     for (let w of watched) w.close()
   }
 }

@@ -25,6 +25,31 @@ type Labels = {
   send: (batch: Batch) => void
   explicit?: (target: string) => boolean
   measured?: (point: Point, began: number) => void
+  // Watch the page from `from` (a frame drawn) until its layout holds still,
+  // then say when it last moved and how many parts did; returns how to end
+  // the watch now.
+  settle?: Settle
+}
+/** A watch of a page's layout from a frame it drew until it holds still. */
+export type Settle = (
+  from: number,
+  done: (held: { settled: number; moved: number }) => void,
+) => () => void
+// The press's point once its page holds still: from the press to the final
+// layout (`settled`) and how many parts moved after the frame `end` drew.
+let settling = (
+  settle: Settle | undefined,
+  point: Point,
+  end: number,
+  done: (point: Point) => void,
+) => {
+  if (!settle) return done(point), () => {}
+  return settle(end, ({ settled, moved }) =>
+    done({
+      ...point,
+      settled: point.ms + Math.max(0, settled - end),
+      ...moved ? { moved } : {},
+    }))
 }
 type Input = {
   event: Event
@@ -32,6 +57,9 @@ type Input = {
   began: number
   page: string
   target: string
+  // a press on a link to a page of this site, whose page is timed to its
+  // final layout
+  goes?: boolean
   owned?: boolean
   scheduled?: boolean
   done?: boolean
@@ -158,7 +186,7 @@ let firstPaint = (win: Browser, finish: (end: number) => void) => {
 let crossed = (
   win: Browser,
   store: ReturnType<typeof local>,
-  record: (point: Point) => void,
+  record: (point: Point, end: number) => void,
   labels: Labels,
   restored = false,
 ) => {
@@ -205,7 +233,7 @@ let crossed = (
       ...landing,
       ...navigation ? { navigation } : {},
       ...gateway == null ? {} : { gateway },
-    })
+    }, end)
   }
   if (restored) painted(win, finish)
   else if (held.before != perf.timeOrigin && nav?.type != 'reload') {
@@ -239,6 +267,21 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
     points.push(point)
     if (points.length == MAX_POINTS) flush()
     else if (!timer) timer = win.setTimeout(flush, DELAY)
+  }
+  // Presses whose pages are still being watched, each ended (and so
+  // recorded as far as it was watched) before the batch leaves.
+  let watching = new Set<() => void>()
+  let settled = (point: Point, end: number, done = record) => {
+    let held = false
+    let stop = settling(labels.settle, point, end, (p) => {
+      held = true
+      done(p)
+    })
+    if (held) watching.delete(stop)
+    else watching.add(stop)
+  }
+  let landed = () => {
+    for (let stop of [...watching]) stop()
   }
 
   let store = local(win)
@@ -288,8 +331,12 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
         end - (ready ?? heard?.processingEnd ?? end),
       ),
     }
-    labels.measured?.(point, began)
-    record(point)
+    let measured = (p: Point) => {
+      labels.measured?.(p, began)
+      record(p)
+    }
+    if (input.goes) settled(point, end, measured)
+    else measured(point)
   }
   let localFrame = (input = recent, check = () => true) => {
     if (!input || input.owned || input.scheduled || input.done) return
@@ -362,6 +409,7 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
       return
     }
     input.target = labels.target(button ?? at, here, e.type)
+    if (to && e.type == 'click') input.goes = true
     events.set(e, input)
     if (!labels.explicit?.(input.target)) look(input)
     if (to && e.type == 'click' && sameDocument(to, here)) {
@@ -401,7 +449,7 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
     })
   })
   doc.addEventListener('visibilitychange', () => {
-    if (doc.visibilityState == 'hidden') flush()
+    if (doc.visibilityState == 'hidden') landed(), flush()
   })
   win.addEventListener('pagehide', () => {
     let next = crossing
@@ -417,11 +465,12 @@ export let interactions = (win: Browser, labels: Labels): boolean => {
         left: perf.timeOrigin + perf.now(),
       })
     }
+    landed()
     flush()
   })
   win.addEventListener('pageshow', (e) => {
-    if (e.persisted) crossed(win, store, record, labels, true)
+    if (e.persisted) crossed(win, store, settled, labels, true)
   })
-  crossed(win, store, record, labels)
+  crossed(win, store, settled, labels)
   return true
 }

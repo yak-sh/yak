@@ -277,7 +277,7 @@ test('a server’s lists are read on one connection, each call sent without list
   )
 })
 
-test('pages draw without lists their machine has not answered, saying nothing while they are read, and they fill in after', async () => {
+test('the chat draws without lists its machine has not answered, at its pane’s foot, and Updates draws them in place', async () => {
   await connect([needs])
   let held = { person: ada, role: 'owner' as const, space: space.eid }
   let { binding } = operatorService(
@@ -305,33 +305,31 @@ test('pages draw without lists their machine has not answered, saying nothing wh
       from: text.match(/fetch\("([^"]+lists=1[^"]*)"/)?.[1],
     }
   }
-  // In the aside the lists stand hidden around their slot.
-  let chat = (await page(chatPage(slow, space, held, 'new'))).document
+  // In the aside the lists stand hidden around their slot, last in the pane,
+  // so they move nothing when they come.
+  let { document: chat, from } = await page(chatPage(slow, space, held, 'new'))
   let lists = chat.querySelector('#aside .Talk_Lists')!
   assertEquals(
     lists.querySelector('[data-operator-lists=other]')?.textContent,
     '',
   )
   assert(lists.hasAttribute('hidden'))
-  // What waits on the person comes into their Updates.
-  let { document, from } = await page(updatesPage(slow, space, held))
-  let slot = document.querySelector('.Updates [data-operator-lists=waits]')!
-  assertEquals(slot.textContent, '')
-  assertEquals(document.querySelector('.Asks_Item'), null)
+  assertEquals(lists.parentElement!.lastElementChild, lists)
+  // What waits on the person stands above their Updates, so Updates waits
+  // for it: drawn after, it would push every Update down.
+  let drawing = updatesPage(slow, space, held)
   open()
+  let { document } = await page(drawing)
+  let asks = (await one()).asks.length
+  assertEquals(document.querySelector('[data-operator-lists=waits]'), null)
+  assertEquals(document.querySelectorAll('.Updates .Asks_Item').length, asks)
   let got = await (await operatorAnswer(
     new Request(`https://yaks.app${from}`),
     slow,
     space,
     held,
   ))!.json()
-  let asks = (await one()).asks.length
   let rows = parseHTML(`<div>${got.waits}</div>`).document
   assertEquals(rows.querySelectorAll('.Asks_Item').length, asks)
   assertEquals([got.waiting, got.other], [asks, ''])
-  // a choice there comes back to the Updates
-  assertEquals(
-    new URL(from!, 'https://yaks.app').searchParams.get('back'),
-    `/${space.slug}/updates`,
-  )
 })

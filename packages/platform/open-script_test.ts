@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import { openHeadStart, openScript } from './open-script.ts'
+import { openHeadStart, openScript, settleProgram } from './open-script.ts'
 import { reportInteractions } from './interaction-report.ts'
 import type { Batch } from '@yaks/timing/interaction'
 import type { TimingRow } from '@yaks/timing'
@@ -266,7 +266,7 @@ let incidents = (rows: Bundle[]) =>
 test('a direct cold Home open keeps the full time but grades from the request', async () => {
   let rows = await reported(coldHome(7182.8, 9452, 9824.1), { page: 'home' })
   let timing = rows.filter((row) => row.timing) as TimingRow[]
-  equal(timing.map((row) => Math.round(row.timing.total)), [9452, 9824])
+  equal(timing.map((row) => Math.round(row.timing.total)), [9452, 9824, 9452])
   equal(
     incidents(rows).map(({ level, tags }) => [
       level,
@@ -297,7 +297,7 @@ test('a cold open whose network alone spent the budget before the first byte is 
   let graded = async (serverTiming: { name: string; duration: number }[]) => {
     let b = coldHome(11045.8, 12100, 14000, { serverTiming })
     let rows = await reported(b, { page: 'login' })
-    equal(rows.filter((row) => row.timing).length, 2)
+    equal(rows.filter((row) => row.timing).length, 3)
     return incidents(rows).map(({ tags }) => Math.round(tags.ms))
   }
   equal(await graded(timing(20)), [])
@@ -326,7 +326,7 @@ test('a cold open whose network spent the budget delivering the page body is cou
       serverTiming: [{ name: 'gateway', duration: 97 }],
     })
     let rows = await reported(b, { page: 'login' })
-    equal(rows.filter((row) => row.timing).length, 2)
+    equal(rows.filter((row) => row.timing).length, 3)
     return incidents(rows).map(({ tags }) => Math.round(tags.ms))
   }
   equal(await graded(13981.8), [])
@@ -375,6 +375,7 @@ test('a cold document opened from a notification records paint, readiness and th
     installed: true,
     paint: 360,
     usable: 360,
+    settled: 360,
     server: 120,
     estimated: false,
     controlled: false,
@@ -595,9 +596,10 @@ test('a picture and its replacement report one paired sample and use the picture
   equal(timings.map((row) => [row.timing.total, row.during.entity]), [
     [590, person],
     [980, person],
+    [590, person],
   ])
   equal(timings[0].timing.counts.server, 300)
-  equal(timings.map((row) => row.timing.counts.overBudget), [1, 0])
+  equal(timings.map((row) => row.timing.counts.overBudget), [1, 0, 0])
   let errors = rows.filter((row) => row.error)
   equal(
     errors.map((row) =>
@@ -620,7 +622,7 @@ test('a picture whose page the network alone held past the usable budget is coun
     b.entries.set('yak-usable', { startTime: 5449 })
     b.parsed(5460)
     let rows = await reported(b, { page: 'connections' })
-    equal(rows.filter((row) => row.timing).length, 2)
+    equal(rows.filter((row) => row.timing).length, 3)
     return rows.flatMap((row) =>
       row.error
         ? [(row.error as { fault: string }).fault.split(' ').at(-1)]
@@ -717,6 +719,7 @@ test("an offline kept picture reports its paint and its worker's answer without 
     installed: true,
     paint: 90,
     usable: null,
+    settled: 90,
     server: null,
     estimated: true,
     controlled: false,
@@ -746,6 +749,7 @@ test('a shell paints on the picture budget and is usable on the cold one', async
     [
       [200, 0],
       [2400, 0],
+      [200, 0],
     ],
   )
 })
@@ -766,7 +770,7 @@ test('a picture left before its page is usable says how far its bootstrap came',
     person: crypto.randomUUID(),
   })
   let timings = rows.filter((row) => row.timing) as TimingRow[]
-  equal(timings.map((row) => row.timing.counts.left), [undefined, 1])
+  equal(timings.map((row) => row.timing.counts.left), [undefined, 1, undefined])
   let [tags] = rows.flatMap((row) =>
     row.error ? [(row.error as { tags: Record<string, unknown> }).tags] : []
   )
@@ -799,4 +803,127 @@ test('a browser that leaves out navigation timestamps keeps those it gave', asyn
     180,
     false,
   ])
+})
+
+// A page whose every element's box is its `data-box` ("x y width height",
+// none where it has none), on a clock the test moves; returns the watch's
+// answer once it holds still.
+let watched = (markup: string) => {
+  let { document, MutationObserver } = parseHTML(
+    `<html><body>${markup}</body></html>`,
+  )
+  let box = (el: Element) => {
+    let [x, y, width, height] = (el.getAttribute('data-box') ?? '0 0 0 0')
+      .split(' ').map(Number)
+    return { left: x, top: y, x, y, width, height }
+  }
+  let boxed = (root: Element) => {
+    for (let el of [root, ...root.querySelectorAll('*')]) {
+      Object.assign(el, { getBoundingClientRect: () => box(el) })
+    }
+  }
+  boxed(document.body)
+  let clock = 0
+  let timers: { at: number; run: () => void; id: number }[] = []
+  let ids = 0
+  let later = (run: () => void, ms = 0) => {
+    timers.push({ at: clock + ms, run, id: ++ids })
+    return ids
+  }
+  let held: { settled: number; moves: unknown[]; moved: number } | undefined
+  let end = new Function(
+    'window',
+    'document',
+    'performance',
+    'setTimeout',
+    'clearTimeout',
+    'requestAnimationFrame',
+    'addEventListener',
+    'removeEventListener',
+    `return (${settleProgram})`,
+  )(
+    { MutationObserver, scrollX: 0, scrollY: 0 },
+    document,
+    { now: () => clock },
+    (run: () => void, ms: number) => later(run, ms),
+    (id: number) => timers = timers.filter((t) => t.id != id),
+    (run: () => void) => later(run, 16),
+    () => {},
+    () => {},
+  )(0, (got: typeof held) => held = got)
+  // Each timer due by `until`, in order, a tick of the microtasks between
+  // them so mutations are heard.
+  let to = async (until: number) => {
+    await Promise.resolve()
+    while (!held) {
+      timers.sort((a, b) => a.at - b.at)
+      let next = timers[0]
+      if (!next || next.at > until) break
+      timers.shift()
+      clock = next.at
+      next.run()
+      await Promise.resolve()
+    }
+    clock = Math.max(clock, until)
+  }
+  return { document, boxed, to, end, held: () => held }
+}
+
+let PAGE = `<div class="Frame" data-box="0 0 1280 800">
+  <nav class="Side" data-box="0 0 240 800"></nav>
+  <main class="Body" data-box="240 0 1040 800"><form class="Ask" data-box="448 740 600 40"></form></main>
+  <aside class="Aside" hidden></aside>
+</div>`
+
+test('a pane shown after the first paint moves the parts it narrows, once each', async () => {
+  let page = watched(PAGE)
+  await page.to(300)
+  let body = page.document.querySelector('.Body')!
+  page.document.querySelector('.Aside')!.removeAttribute('hidden')
+  page.document.querySelector('.Aside')!.setAttribute(
+    'data-box',
+    '960 0 320 800',
+  )
+  body.setAttribute('data-box', '240 0 720 800')
+  page.document.querySelector('.Ask')!.setAttribute(
+    'data-box',
+    '260 740 680 40',
+  )
+  await page.to(5000)
+  let held = page.held()!
+  equal([held.settled, held.moved], [316, 1])
+  equal(held.moves, [{ at: 316, what: 'div.Frame>main.Body', by: 320 }])
+})
+
+test('a page whose parts fill their own places holds still at its first paint', async () => {
+  let page = watched(PAGE)
+  await page.to(300)
+  let ask = page.document.querySelector('.Ask')!
+  ask.innerHTML = '<textarea data-box="448 740 560 40"></textarea>'
+  page.boxed(ask)
+  await page.to(5000)
+  equal(page.held(), { settled: 0, moves: [], moved: 0 })
+})
+
+test('a page waits for its conversation before it holds still, however long', async () => {
+  let page = watched(
+    PAGE.replace(
+      '<form',
+      '<div data-operator-opening data-box="240 0 720 700"></div><form',
+    ),
+  )
+  await page.to(4000)
+  equal(page.held(), undefined)
+  let body = page.document.querySelector('.Body')!
+  body.querySelector('[data-operator-opening]')!.remove()
+  body.setAttribute('data-box', '240 0 720 800')
+  await page.to(9000)
+  equal([page.held()?.settled, page.held()?.moved], [4016, 1])
+})
+
+test('the person’s own input ends the watch with what moved before it', async () => {
+  let page = watched(PAGE)
+  await page.to(300)
+  page.end()
+  equal(page.held(), { settled: 0, moves: [], moved: 0 })
 })

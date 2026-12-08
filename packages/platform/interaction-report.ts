@@ -9,6 +9,7 @@ import {
   interactionRows,
   MAX_MS,
   MAX_POINTS,
+  type Move,
   type Navigation,
   NAVIGATION_DETAILS,
   type Open,
@@ -16,6 +17,7 @@ import {
   openMilestones,
   openName,
   type Point,
+  settledName,
   type Waited,
 } from '@yaks/timing/interaction'
 import { capture, type Context, type Sink } from '@yaks/tracker/report'
@@ -85,6 +87,32 @@ let waitedLine = (files: Waited[]) =>
     } ${bytes} B`
   ).join('; ')
 
+// A part's path, its last steps of tag and first class (open-script.ts
+// `settleProgram`): never a word of the page's own.
+let PART = /^>?[a-z][\w-]*(\.[\w-]+)?(:\d+)?(>[a-z][\w-]*(\.[\w-]+)?(:\d+)?)?$/
+
+// At most five moves, each when, which part and by how far.
+let movesOf = (value: unknown): Move[] | undefined => {
+  if (!Array.isArray(value) || !value.length || value.length > 5) return
+  let moves = value.map((move): Move | undefined => {
+    if (!OBJECT(move)) return
+    let { at, what, by } = move
+    if (
+      !duration(at) || typeof what != 'string' || what.length > 96 ||
+      !PART.test(what) || !duration(by)
+    ) return
+    return { at, what, by }
+  })
+  if (moves.every((m) => m != null)) return moves
+}
+
+// The parts that moved after the first paint, as a line.
+let movesLine = (moves: Move[]) =>
+  moves.map(({ at, what, by }) =>
+    `${what} ${Math.round(by)} px at ${Math.round(at)} ms`
+  )
+    .join('; ')
+
 let INVOKER = /^[a-z-]{1,24}$/
 let count = (n: unknown): n is number =>
   Number.isSafeInteger(n) && (n as number) > 0
@@ -133,6 +161,8 @@ let opening = (value: unknown): Open | undefined => {
     installed,
     paint,
     usable,
+    settled,
+    moved,
     server,
     estimated,
     controlled,
@@ -166,12 +196,16 @@ let opening = (value: unknown): Open | undefined => {
     gateway != null && !duration(gateway) ||
     bytes != null && !(Number.isSafeInteger(bytes) && bytes >= 0) ||
     !milestone(paint) || !milestone(usable) || !milestone(server) ||
-    paint != null && usable != null && usable < paint
+    settled !== undefined && !milestone(settled) ||
+    moved != null && !Number.isSafeInteger(moved) ||
+    paint != null && usable != null && usable < paint ||
+    paint != null && settled != null && settled < paint
   ) return
   let navigation = navigationOf(value.navigation)
   let ray = rayOf(value.ray)
   let waited = waitedOf(value.waited)
   let busy = busyOf(value.busy)
+  let moves = movesOf(value.moves)
   return {
     source,
     picture,
@@ -179,6 +213,9 @@ let opening = (value: unknown): Open | undefined => {
     installed,
     paint,
     usable,
+    ...settled === undefined ? {} : { settled },
+    ...moved ? { moved } : {},
+    ...moves ? { moves } : {},
     server,
     estimated,
     ...controlled == null ? {} : { controlled },
@@ -212,7 +249,7 @@ let point = (value: unknown): Point | undefined => {
   ) return
   let ray = rayOf(value.ray)
   let navigation = navigationOf(value.navigation)
-  let { gateway, destination } = value
+  let { gateway, destination, settled, moved } = value
   let form = target == 'submit' && loginForm(value.form)
   return {
     page,
@@ -229,6 +266,8 @@ let point = (value: unknown): Point | undefined => {
       : {},
     ...navigation ? { navigation } : {},
     ...duration(gateway) ? { gateway } : {},
+    ...duration(settled) && settled >= ms ? { settled } : {},
+    ...duration(settled) && settled >= ms && count(moved) ? { moved } : {},
   }
 }
 
@@ -340,6 +379,9 @@ let slowOpen = (
   let offset = requestOffset(open)
   return openMilestones(open).flatMap(({ name, ms: elapsed, budget }) => {
     if (elapsed == null) return []
+    // A page that never moved was laid out as it painted, which `paint`
+    // already judged.
+    if (name == 'settled' && !open.moved) return []
     if (networkSpent(networkWait(open, name), open.gateway, budget)) return []
     let ms = elapsed - offset
     if (ms <= budget) return []
@@ -384,6 +426,8 @@ let slowOpen = (
         ...open.hidden ? { hidden: true } : {},
         ...open.waited ? { waited: waitedLine(open.waited) } : {},
         ...open.busy ? { busy: busyLine(open.busy) } : {},
+        ...open.moved ? { moved: open.moved } : {},
+        ...open.moves ? { moves: movesLine(open.moves) } : {},
         account: 'person',
         entrypoint: 'browser interaction',
       },
@@ -410,27 +454,32 @@ let rows = (
     // whose browser took 623 ms to receive (T-5579). The edge judges a
     // redirect on the way itself (workers/yak/front `slowRedirect`).
     let wait = p.gateway == null ? undefined : p.server - p.gateway
+    // A press is done once its page holds still: one drawn in time whose
+    // parts moved after is as slow as its last move (`settled`).
+    let took = Math.max(p.ms, p.settled ?? 0)
+    let late = p.ms <= budget && took > budget
     if (
       !cause &&
-      (p.ms <= budget || reloading(p.target) ||
+      (took <= budget || reloading(p.target) ||
         networkSpent(wait, p.gateway, budget))
     ) return []
+    if (late) name = settledName(p)
     return capture({
       name: cause ? 'Unexpected reload' : 'Slow interaction',
       message: cause
         ? `${p.page} reloaded under the person (${cause}), blank ${
           Math.round(p.ms)
         } ms`
-        : `${name} took ${Math.round(p.ms)} ms${
-          Object.hasOwn(ANSWERS, p.target) ? ` (budget ${budget} ms)` : ''
-        }`,
+        : `${name} took ${Math.round(took)} ms${
+          late ? `, drawn at ${Math.round(p.ms)} ms and moving after` : ''
+        }${Object.hasOwn(ANSWERS, p.target) ? ` (budget ${budget} ms)` : ''}`,
     }, {
       sink,
       commit,
       environment,
       eid: derivedEid(`interaction|${seen.id}|${i}`),
       at: new Date(seen.at).toISOString(),
-      level: cause ? 'error' : graded(p.ms, budget),
+      level: cause ? 'error' : graded(took, budget),
       fault: `interaction|${name}`,
       during: { kind: 'browser interaction' },
       tags: {
@@ -445,6 +494,8 @@ let rows = (
         ...p.form ? { form: p.form } : {},
         ...p.destination ? { destination: p.destination } : {},
         ...p.gateway == null ? {} : { gateway: p.gateway },
+        ...p.settled == null ? {} : { settled: p.settled },
+        ...p.moved ? { moved: p.moved } : {},
         ...p.navigation,
         ...app ? { app } : {},
         account: 'person',

@@ -367,3 +367,26 @@ equal(rows.length, TRACE_MAX_SPANS + 1)
 equal(rows[1].rows_read, { n: 5000 })
 equal(rows[1].statements, { n: 5000 })
 ```
+
+## Browser opens and presses
+
+A page a person opens reports its **open** (`@yaks/timing/interaction` `Open`):
+`paint`, its first contentful paint; `usable`, when it takes input; and
+`settled`, when it reached its final layout. A page's load is `settled`: its
+first paint, or the last time a part of it moved after that. `moved` counts the
+parts that moved and `moves` names the first few, each when, which part (the
+last steps of its path of tag and first class) and by how many pixels. Each
+milestone is a timing row with its budget's `overBudget` count; the `settled`
+row also counts `moved` and `shifted`, the opens that moved at all.
+
+A press on a link to a page or pane of the site (`Point`) is timed to the frame
+that drew its result (`ms`) and, where its page is watched, to that page's final
+layout (`settled`, counted under `<page> → <target> settled`). A press is judged
+by the later of the two.
+
+The watch is the page's inline open observer (@yaks/platform/open-script
+`settleProgram`). It compares the page's parts frame by frame until nothing has
+moved for a second and nothing is still coming (an Operator conversation or a
+person's lists, `stillComing`); the person's own input ends it. A part moved
+where it moved both on screen and in the content it scrolls with, so a scroll or
+lines streaming in under a pinned box move nothing.

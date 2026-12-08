@@ -26,6 +26,175 @@ export let plainAddress = (address: string): string => {
   return url.href
 }
 
+/** What is still coming on a page: an Operator conversation or a person's
+ * lists that will be drawn into the place held for them. A page holding one
+ * in sight has not reached its final layout. */
+export let stillComing =
+  ':is([data-operator-opening], [data-operator-lists]):not([hidden], [hidden] *)'
+
+/**
+ * Watch a page's layout from `from` (a frame it drew) until it holds still,
+ * then call `done({ settled, moves })`: when its layout last changed (`from`
+ * where it never did) and each move, `{ at, what, by }`, at most five of
+ * them, with `moved` saying how many there were.
+ *
+ * Its elements are read breadth first, a few hundred and a few levels deep,
+ * each named by its path of tag and first class, so a part drawn again (a
+ * page swapped in place) is still the same part. An element moved where it
+ * moved both in the window and in the content it scrolls with, by two
+ * pixels or more across or down, or in width: a page scrolled for the person
+ * or a conversation's lines streaming in under a pinned box moves nothing
+ * they see, and a part filling in its own reserved place moves nothing. Of
+ * a part that moved, what moved inside it with it is not counted again.
+ *
+ * It holds still once nothing changed for `QUIET` ms and nothing is still
+ * coming (`stillComing`), or after `LONGEST`; the person's own input, or the
+ * page going out of sight, ends it at once: what follows is theirs. Returns
+ * a function that ends it now (a page left).
+ */
+export let settleProgram: string = `(from, done) => {
+  let QUIET = 1000
+  let LONGEST = 15000
+  let MOST = 400
+  let DEEP = 8
+  let MOVE = 2
+  let doc = document
+  if (!window.MutationObserver || !doc.body || !doc.body.getBoundingClientRect) {
+    done({ settled: from, moves: [], moved: 0 })
+    return () => {}
+  }
+  let skip = /^(script|style|template|link|meta|noscript)$/
+  let named = (el) => {
+    let first = (el.getAttribute('class') ?? '').trim().split(/\\s+/)[0]
+    return el.localName + (first ? '.' + first : '')
+  }
+  let shape = () => {
+    let seen = new Map()
+    let level = [[doc.body, '']]
+    for (let depth = 0; depth < DEEP && level.length && seen.size < MOST; depth++) {
+      let next = []
+      for (let [el, path] of level) {
+        let counts = {}
+        for (let kid of el.children) {
+          if (seen.size >= MOST) break
+          if (skip.test(kid.localName)) continue
+          let name = named(kid)
+          let n = counts[name] = (counts[name] ?? 0) + 1
+          let key = path + '>' + name + (n > 1 ? ':' + n : '')
+          let r = kid.getBoundingClientRect()
+          if (!r.width && !r.height) continue
+          let x = r.left, y = r.top
+          for (let up = kid.parentElement; up && up != doc.documentElement; up = up.parentElement) {
+            x += up.scrollLeft || 0
+            y += up.scrollTop || 0
+          }
+          seen.set(key, {
+            view: [r.left, r.top, r.width],
+            page: [x + (window.scrollX || 0), y + (window.scrollY || 0), r.width],
+            el: kid,
+          })
+          next.push([kid, key])
+        }
+      }
+      level = next
+    }
+    return seen
+  }
+  let far = (a, b) => Math.max(...a.map((n, i) => Math.abs(n - b[i])))
+  let moves = []
+  let moved = 0
+  let last = from
+  let note = (at, what, by) => {
+    moved++
+    last = Math.max(last, at)
+    if (moves.length < 5) {
+      moves.push({ at: Math.round(at), what: what.split('>').slice(-2).join('>').slice(-96), by: Math.round(by) })
+    }
+  }
+  let compare = (was, now, at) => {
+    let shifted = []
+    for (let [key, part] of now) {
+      let before = was.get(key)
+      if (!before) continue
+      let by = Math.min(far(before.view, part.view), far(before.page, part.page))
+      if (by < MOVE) continue
+      if (shifted.some((k) => key.startsWith(k + '>'))) continue
+      if (part.el.getAnimations?.().some((a) => a.playState == 'running')) continue
+      shifted.push(key)
+      note(at, key, by)
+    }
+  }
+  let ended = false
+  let was = shape()
+  let quiet = performance.now()
+  let dirty = false
+  let timer = 0
+  let idle = 0
+  let watch = new window.MutationObserver(() => wake())
+  watch.observe(doc, { subtree: true, childList: true, attributes: true, characterData: true })
+  let shifts
+  if (window.PerformanceObserver?.supportedEntryTypes?.includes('layout-shift')) {
+    shifts = new window.PerformanceObserver((list) => {
+      for (let e of list.getEntries()) {
+        if (e.hadRecentInput || e.startTime < from) continue
+        let source = (e.sources ?? []).find((s) => s.node?.nodeType == 1)
+        let name = source ? named(source.node) : 'page'
+        let by = source
+          ? far([source.previousRect.x, source.previousRect.y, source.previousRect.width],
+            [source.currentRect.x, source.currentRect.y, source.currentRect.width])
+          : 0
+        if (by >= MOVE) note(e.startTime, '>' + name, by)
+      }
+      wake()
+    })
+    shifts.observe({ type: 'layout-shift', buffered: true })
+  }
+  let inputs = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'resize']
+  let end = () => {
+    if (ended) return
+    ended = true
+    clearTimeout(timer)
+    watch.disconnect()
+    shifts?.disconnect()
+    for (let type of inputs) removeEventListener(type, end, true)
+    doc.removeEventListener('visibilitychange', hidden)
+    done({ settled: Math.round(last), moves, moved })
+  }
+  let hidden = () => doc.visibilityState == 'hidden' && end()
+  let tick = () => {
+    soon = false
+    if (ended) return
+    let now = performance.now()
+    // A change no mutation says (a sheet or font in) is read once a second.
+    if (dirty || ++idle % 5 == 0) {
+      dirty = false
+      let shaped = shape()
+      let before = moved
+      compare(was, shaped, now)
+      if (moved > before) quiet = now
+      was = shaped
+    }
+    if (doc.querySelector('${stillComing}')) quiet = now
+    if (now - from >= LONGEST || now - quiet >= QUIET && now - from >= QUIET) return end()
+    timer = setTimeout(tick, 200)
+  }
+  // A change is read in the frame that draws it, once however many came.
+  let soon = false
+  let wake = () => {
+    dirty = true
+    if (ended || soon) return
+    soon = true
+    clearTimeout(timer)
+    timer = setTimeout(() => requestAnimationFrame(tick), 0)
+  }
+  for (let type of inputs) addEventListener(type, end, { capture: true, passive: true })
+  doc.addEventListener('visibilitychange', hidden)
+  for (let type of ['load', 'error']) doc.addEventListener(type, wake, true)
+  doc.fonts?.addEventListener?.('loadingdone', wake)
+  timer = setTimeout(tick, 200)
+  return end
+}`
+
 // The picture and its replacement share an observer across document.open().
 export let openProgram: string = `(endpoint, source) => {
   if (top != self) return
@@ -58,7 +227,7 @@ export let openProgram: string = `(endpoint, source) => {
       headStart,
       // When the observer ran, after the earlier head setup scripts.
       head: performance.now(),
-      paint: null, usable: null,
+      paint: null, usable: null, settled: null,
       server: picture || !nav || !nav.responseStart ? null : nav.responseStart - nav.requestStart,
       estimated: false,
       controlled: self.origin !== 'null' && !!navigator.serviceWorker?.controller,
@@ -96,7 +265,10 @@ export let openProgram: string = `(endpoint, source) => {
     let observer
     let saw = () => performance.getEntriesByName('first-contentful-paint')[0]?.startTime
     let send = (leaving = false) => {
-      if (sent || (!leaving && (!ready || open.paint == null))) return
+      if (sent || (!leaving && (!ready || open.paint == null || open.settled == null))) return
+      // Left before it held still: its layout as far as it was watched.
+      stopSettling?.()
+      if (sent) return
       sent = true
       if (leaving && open.usable == null) open.left = true
       if (document.visibilityState == 'hidden') open.hidden = true
@@ -113,6 +285,10 @@ export let openProgram: string = `(endpoint, source) => {
         }
       }
       if (open.usable != null) open.usable = Math.max(open.usable, open.paint ?? 0)
+      // A page that never moved was laid out as it painted.
+      if (open.settled != null) {
+        open.settled = open.moved ? Math.max(open.settled, open.paint ?? 0) : open.paint
+      }
       if (!id) return
       open.navigation = navigation()
       if (nav?.decodedBodySize) open.bytes = nav.decodedBodySize
@@ -169,12 +345,24 @@ export let openProgram: string = `(endpoint, source) => {
         void fetch(endpoint, { method: 'POST', body, keepalive: true }).catch(() => {})
       }
     }
+    // From its first paint, the page's layout until it holds still: its
+    // load is the time to that final layout, and each move after the first
+    // paint is said.
+    let settle = ${settleProgram}
+    let stopSettling
     let paint = (ms, estimated) => {
       if (open.paint != null) return
       observer?.disconnect()
       open.paint = ms
       open.estimated = estimated
       if (picture) performance.mark('yak-picture-paint', { startTime: ms })
+      stopSettling = settle(ms, ({ settled, moves, moved }) => {
+        open.settled = Math.max(settled, open.paint)
+        if (moved) open.moved = moved
+        if (moves.length) open.moves = moves
+        performance.mark('yak-settled', { startTime: open.settled, detail: { moved, moves } })
+        send()
+      })
       send()
     }
     // Long frames, from before this script ran, to tell a busy main thread
@@ -216,6 +404,9 @@ export let openProgram: string = `(endpoint, source) => {
     }))
     held = {
       frame,
+      // A move in place (@yaks/timing/interaction-browser) watched the same
+      // way, from the frame it drew.
+      settle,
       // How far a picture's bootstrap came (@yaks/web/picture).
       step: (stage) => open.stage = stage,
       swapping: () => replaced = performance.now(),

@@ -27,10 +27,17 @@ let page = (friends: boolean, drew: Said = {}) => {
   let slot = doc.querySelector<HTMLElement>(`[${DAY}]`)!
   slot.append(fragment(doc, dayCards(drew)))
   let g = graph((b: Bundle[]) => Promise.resolve(b))
-  bindDay(slot, g)
+  let idle: (() => void)[] = []
+  bindDay(slot, g, (run) => idle.push(run))
   let cards = () => [...doc.querySelectorAll('.Update-day')]
   let said = () => cards().map((c) => c.textContent)
-  return { g, said, cards, updates: () => show(doc, views, views[1]) }
+  return {
+    g,
+    said,
+    cards,
+    updates: () => show(doc, views, views[1]),
+    idle: () => idle.splice(0).forEach((run) => run()),
+  }
 }
 
 let FIVE = 'In the last day, your apps had 5 visits. Recipes was the busiest.'
@@ -46,15 +53,27 @@ let apps = appRows('ada', 'club', [
   { eid: 'c', slug: 'chores', title: 'Chores' },
 ])
 
-test('Updates shown in place say the last day’s visits and the friends here, read only once they show', () => {
+test('Updates shown in place say the last day’s visits and the friends here, read once they show', () => {
   let { g, said, updates } = page(true)
-  equal(g.open, [], 'nothing is read while they stand hidden')
   updates()
   equal(g.open, [sideApps('club'), dayVisits('club'), FRIENDS])
   g.set(sideApps('club'), apps)
   g.set(dayVisits('club'), dayRows('club', new Map([['r', 4], ['c', 1]])))
   g.set(FRIENDS, bo)
   equal(said(), [FIVE, 'Friends on yaks.app now: Bo is online.'])
+})
+
+test('Updates held hidden read their day once the page is idle, so they show with it said', () => {
+  let { g, said, updates, idle } = page(true)
+  equal(g.open, [], 'nothing is read before the page is idle')
+  idle()
+  equal(g.open, [sideApps('club'), dayVisits('club'), FRIENDS])
+  g.set(sideApps('club'), apps)
+  g.set(dayVisits('club'), dayRows('club', new Map([['r', 4], ['c', 1]])))
+  equal(said(), [FIVE])
+  updates()
+  equal(g.open.length, 3, 'showing them reads nothing again')
+  equal(said(), [FIVE])
 })
 
 test('a line the page drew stands until its rows answer, and is the same card when they say it again', () => {

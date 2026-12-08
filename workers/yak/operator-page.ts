@@ -2167,6 +2167,7 @@ let openingParts = (
     current: [open],
     here,
     chat,
+    column: true,
     main: [
       column(
         '',
@@ -2198,11 +2199,15 @@ let openingParts = (
     script: `<script type="module" async src="${
       asset(env, '_operator-opening.js')
     }"></script>${preloads(['_operator-opening.js'])}`,
+    // The pane the conversation's page draws, as far as it is known before
+    // the conversation is in: the ways to reach the Operator and the fold
+    // of connected agents. What the read brings goes below them.
     aside: beside.ways && h(Aside, {
       aside,
       now: Date.now(),
       reach: h(Reaching, { space, ways: beside.ways, here }),
     }),
+    activity: who.person && !who.visit ? h(ConnectedAgents, null) : undefined,
     app,
     canvasSlot: who.person
       ? canvasSlotAt(env, space, who.person, chat)
@@ -2404,7 +2409,9 @@ let chatParts = async (
       h(Glance, { aside: happening }),
     ],
     asideDescription: glanceOf(happening).label,
-    activity: work || agents ? [work, agents] : undefined,
+    // The fold its opening frame drew first, then what the conversation's
+    // read brought, below it: nothing drawn at first moves.
+    activity: work || agents ? [agents, work] : undefined,
     script: chatScript(
       (name) => asset(env, name),
       talked.aside ?? { turn: null, helpers: [] },
@@ -2509,19 +2516,23 @@ export let updatesPage = async (
         ),
       }))
   }
-  let [news, beside, day] = await Promise.all([
+  // The rows of their lists that wait on them stand above their Updates, so
+  // the page waits for them: drawn after, they would push every Update down.
+  let [news, beside, day, listed] = await Promise.all([
     updatesOf(env, space, who, opened, dir),
     side,
     opened
       ? Promise.resolve(side).then((b) => dayIn(env, space, who, b, dir))
       : undefined,
+    listingOf(env, who.person, space.eid).then((l) => l.read()),
   ])
   let chat = openingParts(env, space, who, 'new', beside)
+  let at = managePath('operator', space.slug)
   return c.measure('render', () =>
     talkPage(env, space, who, beside, {
       title: 'Updates',
       status: 200,
-      listed: null,
+      listed,
       current: ['updates'],
       here,
       skip: ['#content', 'Skip to content'],
@@ -2530,7 +2541,7 @@ export let updatesPage = async (
         updateColumn(space, who),
         updates(env, space, {
           news,
-          lists: later('waits'),
+          lists: besides(listed, at, here, true),
           apps: beside.apps,
           friends: ownSpace(space, who, beside),
           person: who.person ?? '',

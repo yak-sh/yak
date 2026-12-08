@@ -545,6 +545,20 @@ let TIMELINE = `(async () => {
     },
     server: {},
   })
+  // When the page reached its final layout, and what moved after its first
+  // paint (open-script.ts \`settleProgram\`).
+  let settled = performance.getEntriesByName('yak-settled')[0]
+  if (settled) out.push({
+    name: 'settled',
+    url: location.href,
+    ms: round(settled.startTime),
+    parts: {
+      moved: settled.detail?.moved ?? 0,
+      ...Object.fromEntries((settled.detail?.moves ?? []).map((m, i) =>
+        ['move' + (i + 1), m.what + ' ' + m.by + 'px at ' + m.at])),
+    },
+    server: {},
+  })
   // The pages the navigator fetched (its yak-fetch marks), how many of
   // them ahead, and the server's time on them all: the load its looking
   // ahead puts on the server.

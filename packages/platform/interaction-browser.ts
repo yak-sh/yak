@@ -1,4 +1,4 @@
-import { interactions } from '@yaks/timing/interaction-browser'
+import { interactions, type Settle } from '@yaks/timing/interaction-browser'
 import { type Batch, phases, type Point } from '@yaks/timing/interaction'
 import { CHECK } from './bots.ts'
 import { loginForm, pageKind, reloadTarget, targetKind } from './interaction.ts'
@@ -58,6 +58,13 @@ export let reloaded = (win: Browser, page: string): Promise<Point | null> => {
   })
 }
 
+// The page's open observer (open-script.ts), which watches its layout once
+// drawn: a press is timed to its page's final layout the same way.
+let openSettle = (win: Browser): Settle | undefined =>
+  (win as unknown as Record<symbol, { settle?: Settle } | undefined>)[
+    Symbol.for('yaks.open')
+  ]?.settle
+
 let view = typeof document == 'undefined' ? null : document.defaultView
 if (view && view.top == view) {
   let endpoint = document.querySelector('[data-yak-interaction]')
@@ -82,6 +89,9 @@ if (view && view.top == view) {
     form: loginForm,
     send,
     explicit: (target) => target == 'home-background',
+    settle: (from, done) =>
+      openSettle(view)?.(from, done) ??
+        (done({ settled: from, moved: 0 }), () => {}),
     measured: checked
       ? (point, began) =>
         performance.measure('yak-interaction', {

@@ -598,7 +598,7 @@ export let manage = async (
         env,
         space,
         who,
-        sidebar(false),
+        sidebar(),
         updateFilter(url.searchParams),
         !lookingAhead(req),
         c,
@@ -637,7 +637,7 @@ export let manage = async (
         who,
         dir,
         tiles,
-        sidebar(false, false),
+        sidebar(true, false),
         c,
         stream,
       ),
@@ -913,7 +913,11 @@ let foresee = (
   chat = false,
 ) => {
   let seats = dir.seated(person)
-  let sided = view == 'matches' || view == 'operator' && chat
+  // Every page holding the Operator's view draws its pane with the ways to
+  // reach it from the first paint: the chat, and the Dashboard and Updates,
+  // which hold the chat as a view of theirs.
+  let sided = view == 'matches' || view == 'dashboard' || view == 'updates' ||
+    view == 'operator' && chat
   // The invite's code, minted while the person is anywhere on the dashboard,
   // so Invite only reads it.
   background(

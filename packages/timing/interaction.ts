@@ -28,7 +28,16 @@ export type Point = {
   // For a press that crossed to another page, the server's own time on it
   // (`serverOwn`), within `server`.
   gateway?: number
+  // For a press that went to a page or a pane: from the press to the page's
+  // final layout (`ms` or later), and how many of its parts moved after the
+  // frame that first drew it.
+  settled?: number
+  moved?: number
 }
+/** A part of a page that moved after its first paint: when (from the
+ * navigation's start), its path's last two steps of tag and first class,
+ * and by how many pixels. */
+export type Move = { at: number; what: string; by: number }
 export let OPEN_PATH: string = INTERACTION_PATH + '?open=1'
 export let OPEN_SOURCES = [
   'cold',
@@ -98,6 +107,12 @@ export type Open = {
   installed: boolean
   paint: number | null
   usable: number | null
+  // When the page reached its final layout: its first paint, or the last
+  // time a part of it moved after that. Its load is this time.
+  settled?: number | null
+  // How many parts moved after the first paint, and the first few.
+  moved?: number
+  moves?: Move[]
   server: number | null
   estimated: boolean
   // The page has a service worker controller.
@@ -166,6 +181,10 @@ export let interactionName = (
   { page, target }: Pick<Point, 'page' | 'target'>,
 ): string => `${page} → ${target}`
 
+/** The name a press's time to its final layout is counted under. */
+export let settledName = (p: Pick<Point, 'page' | 'target'>): string =>
+  `${interactionName(p)} settled`
+
 // T-3503's fast-4G runs: 152–512 ms to the picture and 945–1441 ms
 // to a fresh reopen, with cold paint and usable usually within 2.1 and 3.3 s.
 // T-3578's live shell painted in 60–140 ms: a page drawn from the phone
@@ -179,6 +198,11 @@ export let openMilestones = (
   return [
     { name: 'paint', ms: open.paint, budget: paint },
     { name: 'usable', ms: open.usable, budget: usable },
+    // A page is loaded once it is laid out as it stays: a part that moves
+    // after the first paint makes the load as long as that.
+    ...open.settled === undefined
+      ? []
+      : [{ name: 'settled', ms: open.settled, budget: usable }],
   ]
 }
 
@@ -195,21 +219,36 @@ export let interactionRows = (
   commit?: string,
   opened?: { page: string; person?: string | null },
 ): TimingRow[] => {
-  let events = points.map((p): Measure => ({
-    kind: INTERACTION,
-    name: interactionName(p),
-    stage: 'end',
-    time: 0,
-    duration: p.ms,
-    counts: {
-      under16: Number(p.ms < FRAME),
-      under100: Number(p.ms < SLOW),
-      input: p.input,
-      server: p.server,
-      script: p.script,
-      render: p.render,
+  let events = points.flatMap((p): Measure[] => [
+    {
+      kind: INTERACTION,
+      name: interactionName(p),
+      stage: 'end',
+      time: 0,
+      duration: p.ms,
+      counts: {
+        under16: Number(p.ms < FRAME),
+        under100: Number(p.ms < SLOW),
+        input: p.input,
+        server: p.server,
+        script: p.script,
+        render: p.render,
+      },
     },
-  }))
+    ...p.settled == null ? [] : [{
+      kind: INTERACTION,
+      name: settledName(p),
+      stage: 'end' as const,
+      time: 0,
+      duration: p.settled,
+      counts: {
+        under100: Number(p.settled < SLOW),
+        moved: p.moved ?? 0,
+        // a page that moved after it was first drawn
+        shifted: Number(!!p.moved),
+      },
+    }],
+  ])
   if (open && opened) {
     for (let { name, ms, budget } of openMilestones(open)) {
       events.push({
@@ -226,6 +265,9 @@ export let interactionRows = (
           ...open.controlled == null
             ? {}
             : { controlled: Number(open.controlled) },
+          ...name == 'settled'
+            ? { moved: open.moved ?? 0, shifted: Number(!!open.moved) }
+            : {},
           ...name == 'paint'
             ? {
               estimated: Number(open.estimated && ms != null),
