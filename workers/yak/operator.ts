@@ -2119,7 +2119,7 @@ export let operating = (
     ...options.model ? { [provider]: options.model } : served(
       env,
       () => platform(env),
-      options.latencyTrial ? operatorSocketProviders : operatorProviders,
+      operatorSocketProviders,
     ),
     [MACHINE]: machine(),
     [MACHINE_ONLY]: machine(true),
@@ -3430,7 +3430,7 @@ export let operating = (
         : undefined,
     compactWithCurrent: (using) => using?.provider == local,
     compactIdle: {
-      tokens: options.latencyTrial ? 28_000 : 64_000,
+      tokens: 28_000,
       schedule: (work) => retain(tallying(new Map(), work)),
       applies: async (session, model) => {
         if (model != 'gpt-6.2-sol') return false

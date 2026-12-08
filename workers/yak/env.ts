@@ -391,7 +391,7 @@ export type Env = {
   REGIONAL_ROUTE_SPACES?: string
   /** Comma-separated space IDs using experimental Operator reply threads. */
   OPERATOR_THREAD_SPACES?: string
-  /** Comma-separated space IDs in the Operator latency trial. */
+  /** Comma-separated space IDs trialing Fast, app kind prompts and Read warming. */
   OPERATOR_LATENCY_TRIAL_SPACES?: string
   // The spaces, by slug and comma between, whose apps release each script as
   // a module of its own and packages from /__m/ (D-499), beside the
