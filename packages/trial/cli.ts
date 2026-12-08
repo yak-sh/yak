@@ -5,7 +5,7 @@
 // (./round.ts). Each only hands the work the host's graph and what it read
 // from this machine.
 import type { CliCommand } from '@yaks/cli/host'
-import type { Eid } from '@yaks/graph'
+import type { Bundle, Eid } from '@yaks/graph'
 
 let round = {
   type: 'string',
@@ -415,6 +415,195 @@ export let commands: CliCommand[] = [{
             : `void, the original opened ${v.reads} times in ${v.sessions} sessions, last ${v.last}`
         }`
       ).join('\n') || 'no document summarizes another',
+    )
+    return 0
+  },
+}, {
+  name: 'trial_map',
+  noun: 'trial',
+  verb: 'map',
+  description:
+    "Map each part of personas and each skill to the behaviors it was written for (./map.ts): a cheap model is handed the part's words, its memory's context and feedback, the entry its words came from, the commits that name or added it, and the behaviors that exist, and the answer is written as `shapes` edges from the part, or a new behavior{} that `cites` its correction. A part that already shapes a behavior is left alone. Prints what each part shapes.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['personas'],
+    properties: {
+      personas: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'the personas whose own text and every document they carry or read are mapped (N-1,N-28)',
+      },
+      skills: {
+        type: 'boolean',
+        description: 'map every skill with text too',
+      },
+      jobs: {
+        type: 'integer',
+        minimum: 1,
+        description: 'parts asked at once (default 6)',
+      },
+      dry: {
+        type: 'boolean',
+        description: 'print what would be written, and write nothing',
+      },
+    },
+  },
+  positional: ['personas'],
+  run: async (args, host, context) => {
+    let { mint } = await import('@yaks/graph')
+    let { human } = await import('@yaks/id')
+    let { wear } = await import('@yaks/persona')
+    let { line: q } = await import('@yaks/query')
+    let { relationIn } = await import('@yaks/edge')
+    let { holding } = await import('@yaks/memory/tools')
+    let { here, hosted } = await import('@yaks/harness/local')
+    let { command } = await import('@yaks/process/command')
+    let { ask, read, recorded } = await import('./map.ts')
+    let { COLD } = await import('./behavior-run.ts')
+    let id = human(host.vocab)
+    let said = (Array.isArray(args.personas) ? args.personas : [args.personas])
+      .flatMap((p) => String(p).split(',')).filter(Boolean)
+    let addressed = await host.graph.address(said)
+    let parts = new Map<Eid, Bundle>()
+    for (let p of said) {
+      let worn = await wear(host.storage, host.vocab)(addressed.get(p) ?? p)
+      if (!worn) throw new Error(`no persona is ${p}`)
+      for (let b of [worn.persona, ...worn.contains, ...worn.names]) {
+        parts.set(b.entity.eid, b)
+      }
+    }
+    if (args.skills) {
+      for (let b of await host.graph.read(q`.skill&.content.body&*`)) {
+        parts.set(b.entity.eid, b)
+      }
+    }
+    let shaping = new Set(
+      (await host.graph.read(q`.shapes&*`))
+        .map((b) => (b.edge as { from: Eid }).from),
+    )
+    let todo = [...parts.values()].filter((b) =>
+      !shaping.has(b.entity.eid) &&
+      String(
+        (b.doc as { body?: unknown })?.body ||
+          (b.content as { body?: unknown })?.body || '',
+      ).trim()
+    )
+    let known = (await host.graph.read(q`.behavior&*`)).map((b) => ({
+      eid: b.entity.eid,
+      title: String((b.doc as { title?: unknown })?.title ?? ''),
+    }))
+    let git = async (...a: string[]) => {
+      let ran = await command('git', { args: a }).output()
+        .catch(() => undefined)
+      return ran?.success ? new TextDecoder().decode(ran.stdout) : ''
+    }
+    // The commits that name a part by its id, or touched a skill's file, the
+    // earliest first: the ones that added it say why.
+    let commits = async (b: Bundle, handle: string) => {
+      let named = /^[A-Z]-\d+$/.test(handle)
+        ? await git(
+          'log',
+          '--reverse',
+          '-E',
+          `--grep=\\b${handle}\\b`,
+          '--format=%B%x00',
+        )
+        : ''
+      let title = String((b.doc as { title?: unknown })?.title ?? '')
+      let file = b.skill && title
+        ? await git(
+          'log',
+          '--reverse',
+          '--format=%B%x00',
+          '--',
+          `.claude/skills/${title}/SKILL.md`,
+          `plugins/*/skills/${title}/SKILL.md`,
+        )
+        : ''
+      return [named, file].flatMap((s) => s.split('\0'))
+        .map((m) => m.trim()).filter(Boolean).slice(0, 4)
+    }
+    let ways = {
+      holding: (words: string, by: Eid) => holding(host.graph, words, by),
+      before: async (session: Eid, seq: number) =>
+        (await host.graph.read(
+          q`.entry.session=${session}&.entry.seq<${seq}&.content.body&*&.order=-entry.seq&.limit=1`,
+        ))[0],
+    }
+    let rel = {
+      shapes: relationIn(host.vocab, 'shapes'),
+      cites: relationIn(host.vocab, 'cites'),
+    }
+    let { lent } = await here(hosted(host))
+    let model = lent.providers?.[COLD.provider]
+    if (!model) throw new Error(`no configured provider ${COLD.provider}`)
+    let titles = new Map(known.map((k) => [k.eid, k.title]))
+    let spent = { input: 0, output: 0, cost: 0 }
+    let left = [...todo]
+    context.out(
+      `${todo.length} parts to map of ${parts.size}, ${known.length} behaviors known`,
+    )
+    let one = async (b: Bundle) => {
+      let handle = id(b)
+      let part = {
+        ...await recorded(ways, b, handle),
+        commits: await commits(b, handle),
+      }
+      let asked = ask(part, known)
+      let reply = await model({
+        model: COLD.model,
+        instructions: asked.instructions,
+        items: [{ kind: 'user', text: asked.text }],
+        tools: [],
+        tokens: 1024,
+        signal: host.stopping,
+      })
+      spent.input += reply.usage?.input_tokens ?? 0
+      spent.output += reply.usage?.output_tokens ?? 0
+      spent.cost += reply.cost ?? 0
+      let rows = read(
+        part,
+        known,
+        reply.items.flatMap((i) => i.kind == 'assistant' ? [i.text] : [])
+          .join('\n'),
+        { ...rel, mint },
+      )
+      let fresh = new Set<Eid>()
+      for (let r of rows) {
+        if (!r.behavior) continue
+        let title = String((r.doc as { title: string }).title)
+        known.push({ eid: r.entity.eid, title })
+        titles.set(r.entity.eid, title)
+        fresh.add(r.entity.eid)
+      }
+      if (rows.length && !args.dry) await host.graph.apply(rows)
+      let shaped = rows.filter((r) => r.shapes).map((r) => {
+        let to = (r.edge as { to: Eid }).to
+        return `  ${fresh.has(to) ? '+ ' : ''}${titles.get(to)}`
+      })
+      context.out(
+        `${handle} ${part.title.slice(0, 60)}\n${
+          shaped.join('\n') || '  (nothing)'
+        }`,
+      )
+    }
+    let jobs = Number(args.jobs) || 6
+    await Promise.all(Array.from({ length: jobs }, async () => {
+      for (let b = left.shift(); b; b = left.shift()) {
+        let at = b
+        await one(at).catch((e) => {
+          host.report?.(e, { tags: { trial_map: at.entity.eid } })
+          context.out(`${id(at)} failed: ${e instanceof Error ? e.message : e}`)
+        })
+      }
+    }))
+    await lent.release?.()
+    context.out(
+      `${todo.length} parts, ${known.length} behaviors; ${spent.input} input and ${spent.output} output tokens${
+        spent.cost ? `, $${spent.cost.toFixed(2)}` : ''
+      }`,
     )
     return 0
   },

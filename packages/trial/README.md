@@ -465,6 +465,23 @@ did. The graph keeps that as a map:
 - `checks`, an edge from a case to the behavior it checks. A case that checks
   none stands for itself.
 
+`yak trial map` reads the `shapes` edges from what is recorded (./map.ts). For
+the personas' own text, each document they carry or read, and with `--skills`
+each skill, Haiku 5.5 is handed the part's words, its memory's `context`,
+whether it is `feedback`, the entry its words came from (the part itself where
+it is an entry, else the earliest entry of the person it corrects holding its
+first quoted line) with the entry that entry answered, the commits that name it
+or touched a skill's file, and every behavior that exists. It names the
+behaviors the part was written for, written as `shapes` edges, and lines for any
+none covers, written as new behaviors that `cites` the part's entry and, where
+it is feedback, the part. A part that already shapes something is skipped, so a
+rerun maps only new parts; Jeff's corrections to the map are edits to these
+rows.
+
+```sh
+yak trial map N-1,N-28 --skills --dry   # print what it would write
+```
+
 What each part holds up is read from ablation rounds, never stored
 (./bearing.ts). A variant that leaves out a group of parts is compared with the
 whole persona on each behavior, pooling the behavior's cases, by the

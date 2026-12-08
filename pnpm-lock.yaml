@@ -6289,6 +6289,9 @@ importers:
       '@yaks/doc':
         specifier: 0.2.36
         version: link:../doc
+      '@yaks/edge':
+        specifier: 0.2.36
+        version: link:../edge
       '@yaks/effects':
         specifier: 0.2.36
         version: link:../effects
@@ -6365,9 +6368,6 @@ importers:
         specifier: 10.29.7
         version: 10.29.7(preact-render-to-string@6.7.0)
     devDependencies:
-      '@yaks/edge':
-        specifier: 0.2.36
-        version: link:../edge
       '@yaks/kernel':
         specifier: 0.2.36
         version: link:../kernel

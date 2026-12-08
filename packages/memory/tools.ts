@@ -90,7 +90,7 @@ let held = async (
 // them can be older than the words themselves. The store's full-text index
 // finds the entities holding the phrase, and the words are then compared as
 // written.
-let holding = async (
+export let holding = async (
   graph: Pick<Graph, 'read'>,
   said: string,
   by: string,
