@@ -9,10 +9,11 @@
  * (https://github.com/garrytan/gstack, `lib/design-lint/`, MIT), which ported
  * them from Nutlope/hallmark's sloplint (MIT), with ids from
  * pbakaus/impeccable (Apache-2.0). Here they read the CSS through postcss and
- * the HTML through linkedom.
+ * the HTML through htmlparser2.
  * @module
  */
-import { parseHTML } from 'linkedom'
+import * as dom from 'domutils'
+import { parseDocument } from 'htmlparser2'
 import postcss, {
   type AtRule,
   type Declaration,
@@ -63,10 +64,15 @@ let quotedEmoji =
 let eyebrowClass =
   /\b(eyebrow|kicker|overline|superhead|pre-?(title|head(ing)?)|section-?label|rubric|strap(line)?)\b/i
 let skipTags = new Set(
-  'FIGCAPTION LABEL LEGEND CAPTION TH DT SUMMARY OPTION CODE KBD BUTTON SELECT NAV TIME A'
+  'figcaption label legend caption th dt summary option code kbd button select nav time a'
     .split(' '),
 )
-let skipAncestors = 'form, fieldset, table, nav, menu, dl, label, button'
+let skipAncestors = new Set(
+  'form fieldset table nav menu dl label button'.split(' '),
+)
+let headings = /^h[1-6]$/
+let blocks = /^(p|ul|ol|h[1-6]|img|br)$/
+let leaves = /^(span|i|div|li|button|a|td|h[1-6])$/
 
 let html = /\.html?$/
 let code = /\.(html?|[cm]?[jt]sx?)$/
@@ -96,11 +102,11 @@ export let tells = (files: Files): Tell[] => {
   )
   for (let [path, body] of Object.entries(files)) {
     if (!code.test(path)) continue
-    let page = html.test(path)
+    let page = html.test(path) ? parse(body) : null
     let where = (text: string) => `${path}:${lineAt(body, body.indexOf(text))}`
-    let text = page ? visible(body) : body.replace(comments, '$1')
-    if (page) marked(where, body, rules, eyebrows).forEach(tell)
-    else {
+    if (page) marked(where, page, rules, eyebrows).forEach(tell)
+    let text = page ? visible(page) : body.replace(comments, '$1')
+    if (!page) {
       for (let m of text.matchAll(quotedEmoji)) {
         tell({ tic: 'emoji', at: where(m[0]), what: m[2] })
       }
@@ -284,29 +290,51 @@ let styled = (
 
 // The tics only the markup shows: a short label set over a heading, and an
 // emoji standing in for an icon.
+type Document = ReturnType<typeof parseDocument>
+type Element = ReturnType<typeof dom.findAll>[number]
+
+let inControl = (tag: Element) => {
+  for (let parent = tag.parent; parent; parent = parent.parent) {
+    if (dom.isTag(parent) && skipAncestors.has(parent.name)) return true
+  }
+  return false
+}
+
 let marked = (
   where: (text: string) => string,
-  body: string,
+  document: Document,
   rules: Styled[],
   eyebrows: Set<string>,
 ): Tell[] => {
-  let document = parse(body)
   let out: Tell[] = []
-  let matching = (el: Element) =>
-    rules.filter((r) =>
-      r.key == el.localName ||
-      [...el.classList].some((c) => r.key.split('.').includes(c))
+  let matching = (el: Element) => {
+    let classes: string[] = (el.attribs.class ?? '').split(/\s+/).filter(
+      Boolean,
     )
+    return rules.filter((r) =>
+      r.key == el.name || classes.some((c) => r.key.split('.').includes(c))
+    )
+  }
 
-  for (let h of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
-    let a = h.previousElementSibling
+  for (
+    let heading of dom.findAll(
+      (tag) => headings.test(tag.name),
+      document.children,
+    )
+  ) {
+    let a = dom.prevElementSibling(heading)
     if (
-      !a || skipTags.has(a.tagName) || a.closest(skipAncestors) ||
-      a.querySelector('p, ul, ol, h1, h2, h3, h4, h5, h6, img, br, a[href]') ||
-      /status|alert/.test(a.getAttribute('role') ?? '') ||
-      a.hasAttribute('aria-live')
+      !a || skipTags.has(a.name) || inControl(a) ||
+      dom.existsOne(
+        (tag) =>
+          blocks.test(tag.name) ||
+          tag.name == 'a' && Object.hasOwn(tag.attribs, 'href'),
+        a.children,
+      ) ||
+      /status|alert/.test(a.attribs.role ?? '') ||
+      Object.hasOwn(a.attribs, 'aria-live')
     ) continue
-    let text = (a.textContent ?? '').trim().replace(/\s+/g, ' ')
+    let text = dom.textContent(a).trim().replace(/\s+/g, ' ')
     let words = text.split(/[\s·/|—–]+/).filter(Boolean)
     // Long text says something, and a figure, date or count carries a fact.
     if (!text || words.length > 7 || text.length > 56) continue
@@ -327,16 +355,21 @@ let marked = (
       /mono/i.test(value('font-family')),
       /small-caps/.test(value('font-variant-caps') + value('font-variant')),
     ].filter(Boolean).length
-    if (eyebrowClass.test(a.className) || signals >= 2) {
+    if (eyebrowClass.test(a.attribs.class ?? '') || signals >= 2) {
       out.push({ tic: 'eyebrow', at: where(text), what: text })
     }
   }
 
-  let leaves = 'span, i, div, li, button, a, td, h1, h2, h3, h4, h5, h6'
-  for (let el of document.querySelectorAll(leaves)) {
-    let text = (el.textContent ?? '').trim()
+  for (
+    let el of dom.findAll(
+      (tag) => leaves.test(tag.name),
+      document.children,
+    )
+  ) {
+    let text = dom.textContent(el).trim()
     if (
-      !el.children.length && (onlyEmoji.test(text) || opensOnEmoji.test(text))
+      !el.children.some(dom.isTag) &&
+      (onlyEmoji.test(text) || opensOnEmoji.test(text))
     ) {
       out.push({ tic: 'emoji', at: where(text), what: text.slice(0, 32) })
     }
@@ -344,22 +377,32 @@ let marked = (
   return out
 }
 
-// A page as a document; linkedom takes a fragment's first element as the
-// whole document.
 let parse = (body: string) =>
-  parseHTML(
+  parseDocument(
     /<html[\s>]/i.test(body) ? body : `<html><body>${body}</body></html>`,
   )
-    .document
 
 // What a visitor reads of a page: its text, less scripts and styles, a
 // space between elements' text so a heading never runs into the next line.
-let visible = (body: string) => {
-  let document = parse(body)
-  let hidden = document.querySelectorAll('script, style, template, noscript')
-  for (let el of hidden) el.remove()
-  let texts = document.createTreeWalker(document.documentElement, 4)
-  let out: string[] = []
-  while (texts.nextNode()) out.push(texts.currentNode.textContent ?? '')
-  return out.join(' ')
+let visible = (document: Document) => {
+  for (
+    let tag of dom.findAll(
+      (node) => /^(script|style|template|noscript)$/.test(node.name),
+      document.children,
+    )
+  ) {
+    dom.removeElement(tag)
+  }
+  let html = dom.findOne(
+    (tag) => tag.name == 'html',
+    document.children,
+    false,
+  )
+  return dom.find(
+    (node) => node.type == 'text',
+    html?.children ?? document.children,
+    true,
+    Infinity,
+  )
+    .map(dom.textContent).join(' ')
 }

@@ -456,6 +456,8 @@
     "react-dom": "19.3.0",
     "@yaks/html": "0.2.36",
     "html2canvas-pro": "2.6.6",
+    "domutils": "3.2.2",
+    "htmlparser2": "10.1.0",
     "@yaks/match": "0.2.36",
     "@yaks/wake": "0.2.36"
   },
