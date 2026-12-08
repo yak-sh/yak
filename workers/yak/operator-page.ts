@@ -1918,12 +1918,13 @@ export let panelProblemPage = (env: Env, why: PanelProblem): Response =>
     'Operator chat',
     null,
     200,
-    html(panelProblem(why == 'signin')) + `<script type="module">
+    html(panelProblem(why == 'restore' ? 'connect' : why)) +
+      `<script type="module">
 import { layer } from ${script(asset(env, '_overlays.js'))}
 const name = ${script(PANEL_MESSAGE)}
 const why = ${script(why)}
 const post = (type) => parent.postMessage({ name, type }, '*')
-document.querySelector('[data-panel-retry]').onclick = () => post(why == 'signin' ? 'signin' : 'renew')
+document.querySelector('[data-panel-retry]').onclick = () => post(why == 'signin' || why == 'signedout' ? 'signin' : 'renew')
 // The page is a layer over its parent's: Escape asks the parent to close it.
 layer(document.documentElement, () => post('escape'), { opener: null, shown: () => true })
 addEventListener('message', (event) => {

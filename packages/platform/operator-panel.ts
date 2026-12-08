@@ -10,7 +10,10 @@ export { FRAME as PANEL_MESSAGE } from '@yaks/extension/frame'
  * visible page at the device's pixel ratio, as a JPEG. */
 export let SNAPSHOT_BYTES = 3_000_000
 
-export type PanelProblem = 'signin' | 'connect' | 'restore'
+/** Why the panel shows no chat: its session ended (`signin`), the person
+ * opened it signed out (`signedout`), it could not connect, or its ticket is
+ * spent (`restore`). */
+export type PanelProblem = 'signin' | 'signedout' | 'connect' | 'restore'
 
 /** How long before its ticket's time the panel asks for a new one, in ms. */
 export let RENEW_EARLY = 60_000

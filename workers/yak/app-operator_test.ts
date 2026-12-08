@@ -701,7 +701,12 @@ test("the extension's side panel opens the person's whole conversation on their 
     open({}, ours),
     open({ cookie }, `parent=https://${appHost}`),
   ])
-  assertStringIncludes(signedOut.page, 'Sign in')
+  // Signed out, it greets them rather than saying a session ended.
+  assertStringIncludes(
+    signedOut.page,
+    'Sign in to yaks.app to talk with your Operator here.',
+  )
+  assertEquals(signedOut.page.includes('The chat session ended'), false)
   assertEquals(stranger.status, 403)
   // Signed in, it is sent on with a ticket for their space, which a space
   // they hold no seat in falls back to.

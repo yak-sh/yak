@@ -1,7 +1,14 @@
 /** The frame around an Operator conversation beside a page: an app's
  * thread, or the person's whole conversation beside a tab they lend. @module */
 import { createElement as h, type ReactNode } from 'react'
-import { Button, ErrorNotice, IconButton, State, Surface } from '@yaks/ui/parts'
+import {
+  Button,
+  ErrorNotice,
+  IconButton,
+  Notice,
+  State,
+  Surface,
+} from '@yaks/ui/parts'
 import { EntityPopup } from '@yaks/ux/entity-popup'
 import { LightboxShell } from '@yaks/ux/lightbox'
 import { closeIcon } from '@yaks/ui/modal-head'
@@ -38,7 +45,12 @@ body.OperatorPanel { display: block; margin: 0; padding: 0; height: 100dvh; }
 .OperatorPanel_Link.State-positive > :not(.Dot) { display: none; }
 `
 
-export let panelProblem = (signIn: boolean, chat?: string) =>
+/** What the panel says in place of the chat, and the one press it offers:
+ * Sign in, or Retry beside the chat on yaks.app. */
+export let panelProblem = (
+  why: 'signin' | 'signedout' | 'connect',
+  chat?: string,
+) =>
   h(
     'div',
     {
@@ -46,22 +58,28 @@ export let panelProblem = (signIn: boolean, chat?: string) =>
       'data-panel-problem': '',
       hidden: !!chat,
     },
-    h(
-      ErrorNotice,
-      null,
-      signIn
-        ? 'The chat session ended. Sign in to continue.'
-        : 'Chat could not connect. Try again.',
-    ),
+    why == 'signedout'
+      ? h(Notice, null, 'Sign in to yaks.app to talk with your Operator here.')
+      : h(
+        ErrorNotice,
+        null,
+        why == 'signin'
+          ? 'The chat session ended. Sign in to continue.'
+          : 'Chat could not connect. Try again.',
+      ),
     h(
       'div',
       { className: 'OperatorPanel_Actions' },
       h(
         Button,
-        { type: 'button', 'data-panel-retry': '' },
-        signIn ? 'Sign in' : 'Retry',
+        {
+          type: 'button',
+          'data-panel-retry': '',
+          mod: why == 'signedout' && 'go',
+        },
+        why == 'connect' ? 'Retry' : 'Sign in',
       ),
-      !signIn && h('a', {
+      why == 'connect' && h('a', {
         'data-panel-fallback': '',
         href: chat,
         hidden: !chat,
@@ -128,7 +146,7 @@ export let panelView = (
     h(
       'div',
       { className: 'OperatorPanel_History', id: 'panel-history' },
-      panelProblem(false, chat),
+      panelProblem('connect', chat),
       // The box holds the drawing itself, as the page hydrates it.
       h('div', {
         'data-conversation': '',

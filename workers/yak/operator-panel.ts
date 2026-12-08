@@ -127,7 +127,7 @@ let lendPanel = async (
   }
   let dir = directoryAt(env)
   let claims = await sessionAt(req, env, null, dir)
-  if (!claims) return panelProblemPage(env, 'signin')
+  if (!claims) return panelProblemPage(env, 'signedout')
   let seats = (await dir.seated(claims.person))
     .filter((s) => !s.space.trashed && writes(s.role))
     .sort((a, b) => Number(b.own) - Number(a.own))
