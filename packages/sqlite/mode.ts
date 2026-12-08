@@ -37,7 +37,15 @@ import {
 import { labelStored, type Vocab } from '@yaks/vocab'
 import { pastShapes } from './history-shapes.ts'
 import { docDdl, indexed } from './ddl.ts'
-import { covered, type History, keep, type Mode, seen } from './history.ts'
+import {
+  covered,
+  type History,
+  keep,
+  keeps,
+  kind,
+  type Mode,
+  seen,
+} from './history.ts'
 import { turned } from './memo.ts'
 import { bindStorage } from './shape.ts'
 import { type Opts, storage, type Store } from './mod.ts'
@@ -64,6 +72,13 @@ let relations = (vocab: Vocab, derived: Derived, mode: Mode): Cte[] => [
     s.t == 'create view' ? [{ name: s.name, materialized: false, q: s.q }] : []
   ),
 ]
+
+// The components `mode` reads as a compound (./history.ts `seen`): on a
+// branch, each one keeping no versions.
+let compounds = (vocab: Vocab, mode: Mode): string[] =>
+  kind(mode) == 'branch'
+    ? [...covered(vocab)].filter((comp) => !keeps(vocab, comp))
+    : []
 
 // The names a statement's text holds, quoted or bare. More than the tables it
 // reads (a column, a word in a literal) costs only a relation it never reads.
@@ -178,6 +193,7 @@ export let moded = (
     }
     on.all = all
     on.opts.mode = mode
+    on.opts.compounds = compounds(vocab, mode)
     keep(made.driver, vocab, base.history, mode)
     turned(made.driver)
     return on.store
@@ -188,6 +204,7 @@ export let moded = (
   on.opts = {
     ...base,
     mode,
+    compounds: compounds(vocab, mode),
     // The schema is its main store's: a mode's store installs nothing, even
     // over a driver with no file, which would install on its first use.
     schemaReady: () => true,

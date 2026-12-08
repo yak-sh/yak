@@ -188,6 +188,10 @@ import { type ArchetypeSet, entryIs } from './archetype.ts'
 export type BindOpts = {
   /** Declared indices absent from this physical schema snapshot. */
   missingIndexes?: readonly string[]
+  /** The components this read sees as a compound, which SQLite copies whole
+   * wherever a join reads it: on a branch, each one keeping no versions
+   * (@yaks/sqlite's history). A test of one row reads them by its key. */
+  compounds?: readonly string[]
   /** Canonical root candidates; references and operands remain unrestricted. */
   eids?: readonly string[]
   /** Permission gates compare canonical eids without human-id addressing. */
@@ -474,6 +478,7 @@ type Ctx = {
   /** the components the file holds no table for (./absent.ts) */
   absent?: readonly string[]
   missingIndexes?: readonly string[]
+  compounds?: readonly string[]
   backed: Backings
   tags: Tags
   /** the backed components whose tags the statement reads, which it binds
@@ -2185,6 +2190,46 @@ let presence = (ctx: Ctx, cs: Clause[]): string | undefined => {
 // workerd refuses a sixth term (./compound.ts), and a seven-way or in the app
 // is what forced this shape. Each group is still one indexed `in`, so the cut
 // costs nothing that the scan it replaced did not.
+// `!C|<tests of C's row>` tested on a row in hand, where C is a compound
+// (`BindOpts.compounds`): each alternative reads C by the row's key, `!C` as
+// no row of it and every other as a row of it its test holds of, which is
+// exact because `!C` holds wherever C has no row. Left-joined instead, C is
+// copied whole: a person's privacy screen on a branch, `!_privacy|…`, read
+// every entity's privacy for each screened word, 128,282 rows for none
+// (bug 7ea335f8). Undefined where the alternatives read anything else.
+let byKey = (
+  ctx: Ctx,
+  arms: { where: Cond; joins: Link[]; x: Clause }[],
+): Cond | undefined => {
+  let none = (x: Clause): x is Pred =>
+    x.kind == 'pred' && x.path.length == 1 && !x.where && !x.not &&
+    opOf(x) == '' && blank(x.value) && !!ctx.compounds?.includes(x.path[0])
+  let lone = arms.map(({ x }) => x).find(none)?.path[0]
+  if (!lone) return
+  let link = arms.find((a) => a.joins.length)?.joins[0]
+  if (
+    !link || link.source != joining(ctx, lone) ||
+    arms.some(({ joins }) =>
+      joins.some((j) => j.source != link.source || j.on != link.on)
+    )
+  ) return
+  let row = (where: Cond) =>
+    exists(select({
+      cols: [val(1)],
+      from: link.table ?? raw(link.source),
+      where: and(raw(link.on), where),
+    }))
+  return or(
+    ...arms.map(({ where, joins, x }) =>
+      !joins.length
+        ? where
+        : none(x) && x.path[0] == lone
+        ? not(row(TRUE))
+        : row(where)
+    ),
+  )
+}
+
 let union = (ctx: Ctx, alts: Clause[]): Cond => {
   let arms = backlinks(alts).flatMap((x) => {
     // NULL and empty text are distinct index points. Their boolean OR after
@@ -2240,6 +2285,8 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
   // one a page walks (`inOrder`) is already in hand: its alternatives are tests
   // of that row, never selections of their own.
   if (ctx.correlated || ctx.bounded || ctx.row || ctx.walk || ctx.few) {
+    let keyed = byKey(ctx, branches)
+    if (keyed) return keyed
     for (let { branch } of branches) {
       for (let table of branch.tables) ctx.tables.add(table)
     }
@@ -5181,6 +5228,7 @@ export let prepared = (
     ),
     absent: opts.absent,
     missingIndexes: opts.missingIndexes,
+    compounds: opts.compounds,
     backed,
     tags,
     tagged,
@@ -5224,6 +5272,7 @@ export let prepared = (
   })
   let captured: BindOpts = {
     ...opts.missingIndexes ? { missingIndexes: opts.missingIndexes } : {},
+    ...opts.compounds ? { compounds: opts.compounds } : {},
     ...opts.graves ? { graves: true } : {},
     derived: scope?.derived ?? ctx.derived,
     backed: ctx.backed,
