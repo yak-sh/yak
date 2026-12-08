@@ -31,7 +31,6 @@ import { page as documentPath } from '@yaks/platform/files'
 import {
   dataAtEdge,
   fixed,
-  loadsAsset,
   opens,
   packageAt,
   packagePath,
@@ -191,9 +190,12 @@ let browser = (req: Request, env: Host): boolean => {
 // the gateway uses for its own.
 let served = 0
 let SITE_WAIT = 60
-// A bare subresource may still need the app worker after Site passes. Give
-// Site time for a normal hit without putting a slow fill and the app in series.
-let ASSET_SITE_WAIT = 250
+// A bare app file may still need the app worker after Site passes. Give Site
+// time for a normal hit without putting a slow fill and the app in series.
+let FILE_SITE_WAIT = 250
+// No other Site hop holds a visitor longer than this: the kernel answers
+// whatever Site holds, and a Site that stalls finishes behind it.
+let SITE_STALL = 2_000
 // Leave most of the 1.5 s picture-open budget for the answer and its paint.
 let CONNECTIONS_GRACE = 650
 // A release file reaches the kernel's assets in tens of milliseconds, rarely
@@ -403,18 +405,23 @@ let glance = async (
   env: FrontEnv,
   ctx: Lent,
   said: string[],
+  wait: number,
 ) => {
   let stop = new AbortController()
   let at = (env.CLOCK?.now ?? Date.now)()
   let work = Promise.resolve(kept(req, env, ctx, said, stop.signal))
     .then((answer) => ({ answer }))
   try {
-    let ready = await within(work, SITE_WAIT, env.CLOCK)
+    let ready = await within(work, wait, env.CLOCK)
     if (ready) return ready.answer
     stop.abort()
-    ctx.waitUntil(work.catch((error) => {
-      report(error, env, ctx, 'front Site fill', req)
-    }))
+    ctx.waitUntil(
+      work.then(({ answer }) => {
+        if (answer instanceof Response) return answer.body?.cancel()
+      }).catch((error) => {
+        report(error, env, ctx, 'front Site fill', req)
+      }),
+    )
     return null
   } finally {
     said.push(`site;dur=${(env.CLOCK?.now ?? Date.now)() - at}`)
@@ -699,12 +706,13 @@ let serving = async (
   let publicData = host != apex(env) && (read == 'query' || read == 'vocab') &&
     browser(req, env) &&
     dataAtEdge(req, path) && shareable(req, path) && settled(req, at, env)
-  // Signed-in subresources need the same bounded Site head start. `kept`
-  // still uses the legacy Site for a session and rejects stranger-only hits.
-  let assetRace = appFile && !uploaded(path) && loadsAsset(req)
+  // Every app file gets a bounded Site head start, a crawler's robots.txt as
+  // much as a browser's image, signed in or not. `kept` still uses the legacy
+  // Site for a session and rejects stranger-only hits.
+  let fileRace = appFile && !uploaded(path)
   let pageRace = appLoad && !session(req, env) && publicSite(env, host) &&
     !foreign(host, env) && splitPath(path)
-  let race = (assetRace || pageRace) &&
+  let race = (fileRace || pageRace) && !cli(req, env) &&
     !req.headers.has('Cloudflare-Workers-Version-Overrides')
   let refused: number | null = null
   let fallback: Response | undefined
@@ -716,7 +724,7 @@ let serving = async (
       said,
       waiting,
       signal,
-      assetRace ? ASSET_SITE_WAIT : SITE_WAIT,
+      fileRace ? FILE_SITE_WAIT : SITE_WAIT,
     )
     if (raced.primary) return finished(raced.response, req, env, at, cold, said)
     fallback = raced.response
@@ -755,9 +763,13 @@ let serving = async (
         )
       }
       waiting('site_wait')
-      let page = appLoad
-        ? await glance(req, env, ctx, said)
-        : await kept(req, env, ctx, said)
+      let page = await glance(
+        req,
+        env,
+        ctx,
+        said,
+        appLoad ? SITE_WAIT : SITE_STALL,
+      )
       if (page instanceof Response) {
         return finished(page, req, env, at, cold, said)
       }

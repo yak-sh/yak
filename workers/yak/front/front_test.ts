@@ -314,47 +314,50 @@ for (
   })
 }
 
-test('a front request returns a timeout and reports a pending kernel or Site', async () => {
-  for (let service of ['kernel', 'site']) {
-    let time = clock(), answer = Promise.withResolvers<Response>()
-    let f = front(
-      () => service == 'site' ? answer.promise : page(),
-      () => answer.promise,
-    )
+test('a front request returns a timeout and reports a pending kernel', async () => {
+  let time = clock(), answer = Promise.withResolvers<Response>()
+  let f = front(() => page(), () => answer.promise)
+  f.env.CLOCK = time
+  let result = f.go('https://yaks.app/connections?token=secret')
+  await time.advance(55_000)
+  let timeout = await result
+  assertEquals(timeout.status, 504)
+  assertEquals(timeout.headers.get('cache-control'), 'no-store')
+  await Promise.all(f.retained)
+  assertEquals(f.errors.length, 1)
+  let [error, http] = f.errors[0] as {
+    error?: { tags: Record<string, string> }
+    request?: { url: string }
+  }[]
+  assertEquals(error.error?.tags.waiting, 'kernel_wait')
+  assertEquals(http.request?.url, 'https://yaks.app/connections')
+  await time.advance(120_000)
+  assertEquals(f.errors.length, 1)
+  answer.resolve(new Response('late'))
+  await time.advance(0)
+  assertEquals(time.pending(), 0)
+})
+
+// A crawler's robots.txt on a custom domain carries no sec-fetch-dest, and an
+// apex page none either: neither waits on a stalled Site past its bound.
+test('a stalled Site hands a request to the kernel', async () => {
+  let cases = [
+    ['https://their-domain.com/robots.txt', 250],
+    ['https://ada.yaks.app/cookbook/data.json', 250],
+    ['https://yaks.app/gallery', 2_000],
+  ] as const
+  for (let [url, bound] of cases) {
+    let time = clock(), stalled = Promise.withResolvers<Response>()
+    let f = front(() => stalled.promise)
     f.env.CLOCK = time
-    let result = f.go(
-      service == 'site'
-        ? 'https://yaks.app/gallery'
-        : 'https://yaks.app/connections?token=secret',
-    )
-    await time.advance(55_000)
-    let timeout = await result
-    assertEquals(timeout.status, 504)
-    assertEquals(timeout.headers.get('cache-control'), 'no-store')
+    let pending = f.go(url)
+    await time.advance(bound - 1)
+    assertEquals([f.asked.length, f.forwarded.length], [1, 0], url)
+    await time.advance(1)
+    assertEquals(await (await pending).text(), 'kernel', url)
+    stalled.resolve(new Response(null, { status: 204 }))
     await Promise.all(f.retained)
-    assertEquals(f.errors.length, 1)
-    let [error, http] = f.errors[0] as {
-      error?: { tags: Record<string, string> }
-      request?: { url: string }
-    }[]
-    assertEquals(error.error?.tags.waiting, `${service}_wait`)
-    assertEquals(
-      http.request?.url,
-      service == 'site'
-        ? 'https://yaks.app/gallery'
-        : 'https://yaks.app/connections',
-    )
-    await time.advance(120_000)
-    assertEquals(f.errors.length, 1)
-    answer.resolve(page({
-      [SEEN]: JSON.stringify({
-        app: 'hung-front',
-        space: 'ada',
-        slug: 'cookbook',
-      }),
-    }))
-    await time.advance(0)
-    assertEquals(time.pending(), 0)
+    assertEquals(f.errors, [], url)
   }
 })
 
