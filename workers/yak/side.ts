@@ -347,7 +347,7 @@ export let listedApps = async (
   who: Who,
 ): Promise<Listed[]> => {
   let [{ all }, made] = await Promise.all([
-    dir.apps(space).then((apps) => shelf(apps, who)),
+    dir.live(space).then((apps) => shelf(apps, who)),
     dir.provenance(walkTo(space.slug, space.eid)),
   ])
   let named = (s?: { at: string; by: string | null } | null) =>
@@ -407,7 +407,7 @@ let peopleRows = async (
   if (!space) return []
   let walk = walkTo(space.slug, space.eid)
   if (holdersSpace(line)) {
-    let [people, apps] = await Promise.all([dir.people(walk), dir.apps(space)])
+    let [people, apps] = await Promise.all([dir.people(walk), dir.live(space)])
     let roles = await Promise.all(
       apps.filter((app) => !app.trashed).map(async (app) => {
         try {
@@ -541,7 +541,7 @@ let paymentRows = async (
   if (!seat) return []
   let { space } = seat
   if (part == 'allowances') {
-    let { all } = shelf(await dir.apps(space), { person, role: 'owner' })
+    let { all } = shelf(await dir.live(space), { person, role: 'owner' })
     return [allowancesRow(eid, {
       limits: gauges(space, all.length),
       budget: budget(await dir.withBudget(space)),

@@ -57,6 +57,7 @@ import {
   landing,
   logoPath,
   MANAGE,
+  type Managed,
   managed,
   managePath,
   type ManageView,
@@ -68,6 +69,7 @@ import {
   talkPath,
 } from '@yaks/platform/routes'
 import { updateFilter } from '@yaks/platform/update-rows'
+import type { Roster } from '@yaks/platform/directory-route'
 import { REACH } from '@yaks/platform/page-graph'
 import { SLUG } from '@yaks/platform/names'
 import { vouched, type Who, whoIs } from './session.ts'
@@ -167,7 +169,7 @@ let managingSpace = async (
   slug: string,
   person: string,
   view: SpaceView,
-  conversationRead: boolean,
+  roster: Roster,
 ) => {
   if (view == 'connections') {
     let seat = (await dir.seated(person)).find((s) => s.space.slug == slug)
@@ -175,18 +177,35 @@ let managingSpace = async (
       return { space: seat.space, role: seat.role, administrative: false }
     }
   }
-  // The Operator's pages list the space's apps out of the trash (side.ts
-  // `appsFor`); the space's settings count its trash too.
-  let operating = view == 'operator' || view == 'updates' ||
-    view == 'matches' || view == 'dashboard' || view == 'versions'
   return await dir.page(
     slug,
     null,
     person,
-    operating,
-    conversationRead ? false : operating || view == 'tasks' ? 'live' : true,
+    view == 'operator' || view == 'updates' || view == 'matches' ||
+      view == 'dashboard' || view == 'versions',
+    roster,
   )
 }
+
+// Which of a space's apps its page reads beside it (directory.ts `page`): a
+// conversation's counts none; the Operator's own pages, a conversation with
+// it, the space's logo and its install manifest those out of the trash (side.ts
+// `appsFor`, `listedApps`); a settings page every one, since its desk counts
+// the trash (`desk`).
+let LIVE_VIEWS = new Set<SpaceView>([
+  'updates',
+  'matches',
+  'dashboard',
+  'versions',
+  'tasks',
+])
+type SpaceAt = Extract<Managed, { space: string }>
+let rosterOf = (at: SpaceAt, conversationRead: boolean): Roster =>
+  conversationRead
+    ? false
+    : at.open || at.logo || at.manifest || LIVE_VIEWS.has(at.view)
+    ? 'live'
+    : true
 
 // A person's spaces and account, at the apex (T-39354): the person's own
 // pages at `/manage/account/<page>`, each space's settings at
@@ -238,7 +257,13 @@ export let manage = async (
           reached(space ? 'operator_foreseen' : 'operator_unforeseen', null)
         )
       }
-      page = managingSpace(dir, at.space, person, at.view, conversationRead)
+      page = managingSpace(
+        dir,
+        at.space,
+        person,
+        at.view,
+        rosterOf(at, conversationRead),
+      )
       page.catch(() => {})
       if (conversationRead) {
         if (q.has('talk') && !q.has('line') && !q.has('counts')) {
@@ -354,7 +379,7 @@ export let manage = async (
   }
   let view = at.view
   let paged = page ??
-    managingSpace(dir, at.space, person, view, conversationRead)
+    managingSpace(dir, at.space, person, view, rosterOf(at, conversationRead))
   if (
     !page && !conversationRead &&
     (req.method == 'GET' || req.method == 'HEAD') && !at.door

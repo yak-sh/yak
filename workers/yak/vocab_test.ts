@@ -440,8 +440,9 @@ test('the platform declares the uniques its races are decided by', () => {
   ) assert(platformIndexes.includes(`unique ${want}`), `no ${want}`)
   // And an address is no longer one of them (T-34657): `former` is history, so
   // two apps may hold one address a year apart. Which app answers at an address
-  // now is the tools' word, not an index's.
-  assert(!platformIndexes.some((i) => i.split(' ')[1] == 'former'))
+  // now is the tools' word, not an index's. It is still indexed, to be found.
+  assert(!platformIndexes.some((i) => i.startsWith('unique former')))
+  assert(platformIndexes.includes('index former slug'))
 })
 
 test('none of the fleet vocabulary comes with it', () => {
