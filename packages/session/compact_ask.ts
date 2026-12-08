@@ -88,6 +88,11 @@ export let completeCompact = async (
   }
 }
 
+/** The conversation a session's summaries are asked in, apart from its own
+ * transcript: one per session, so what summarizing it spent is read there. */
+export let summarizing = (parent: Eid): Eid =>
+  identityEid('compaction', [parent])
+
 /** One observed compaction exchange, with stable affinity across cuts. */
 export let compactAsk = async (
   g: Graph,
@@ -97,7 +102,7 @@ export let compactAsk = async (
   req: Request,
 ): Promise<Reply> => {
   let served = offered
-  let conversation = identityEid('compaction', [parent])
+  let conversation = summarizing(parent)
   let tool = identityEid('tool', ['session_compact'])
   let call = crypto.randomUUID()
   let input = crypto.randomUUID()

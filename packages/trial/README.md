@@ -184,7 +184,10 @@ suite's `long-session` case reads six logs of about 3,500 tokens each on a
 16,000-token window, a turn each, then asks for the request id the second held.
 Its trace records the most input one request carried (`peak`), the `window`, and
 how many summaries the harness wrote (`checkpoints`), and the tally prints them
-under the attempt with its input per request.
+under the attempt with its input per request. An attempt's tokens and cost
+include what writing those summaries spent, asked in a conversation of their own
+(@yaks/session `summarizing`), so a variant that summarizes is not counted
+cheaper for leaving them out.
 
 A variant's `compacts` says who keeps its attempts' context under the window:
 `harness` (the default), the runner's summary checkpoint; `model`, the model

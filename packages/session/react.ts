@@ -1,4 +1,4 @@
-import { compactAsk } from './compact_ask.ts'
+import { compactAsk, summarizing } from './compact_ask.ts'
 import { catalog, loading, schemas } from './deferred.ts'
 import {
   answered,
@@ -1104,7 +1104,7 @@ let summarize = async (
         project(entries, summaryLines(entries, chunk, tasks), tools, {
           results,
           history: true,
-          session: identityEid('compaction', [parent]),
+          session: summarizing(parent),
           inputText: await deps.inputText?.(entries),
         }),
       ),

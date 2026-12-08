@@ -1,5 +1,5 @@
 import { equal, test } from '@yaks/testing'
-import type { Model } from '@yaks/model'
+import type { Model, Usage } from '@yaks/model'
 import {
   type Behavior,
   type Compacts,
@@ -208,10 +208,12 @@ test("a case's earlier conversation is already answered when its message comes",
 // window it outgrows: who keeps it under the window is the variant's choice.
 let long = async (compacts: Compacts) => {
   let offered = new Set<string>()
-  let n = 0
+  let n = 0, spent = 0
   let model: Model = (req) => {
     n++
     req.tools.forEach((t) => offered.add(t.name))
+    let input = Math.ceil(JSON.stringify(req.items).length / 4)
+    spent += input
     let asked = req.items.at(-1)?.kind == 'user'
     return Promise.resolve({
       id: String(n),
@@ -224,7 +226,7 @@ let long = async (compacts: Compacts) => {
           args: '{}',
         }]
         : [{ kind: 'assistant', text: 'Nothing wrong.' }],
-      usage: { input_tokens: Math.ceil(JSON.stringify(req.items).length / 4) },
+      usage: { input_tokens: input },
     })
   }
   let ended = await attempt({
@@ -250,12 +252,14 @@ let long = async (compacts: Compacts) => {
     reads: trace.actions.length,
     checkpoints: trace.checkpoints,
     manages: MANAGES.filter((n) => offered.has(n)),
+    // Every request it made is counted, its summaries' too.
+    counted: (ended.usage as Usage).input_tokens == spent,
   }
 }
 
 test('a long session runs every turn, and the harness keeps it under its window', async () => {
-  let { reads, checkpoints, manages } = await long('harness')
-  equal([reads, manages], [3, []])
+  let { reads, checkpoints, manages, counted } = await long('harness')
+  equal([reads, manages, counted], [3, [], true])
   equal(checkpoints! > 0, true)
 })
 
@@ -264,6 +268,7 @@ test('a session whose model keeps its own context is offered its tools and summa
     reads: 3,
     checkpoints: 0,
     manages: ['drop', 'summarize', 'expand'],
+    counted: true,
   })
 })
 

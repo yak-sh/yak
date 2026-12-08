@@ -18,6 +18,7 @@ import {
   said,
   sessionTools,
   statusOf,
+  summarizing,
   textOf,
 } from '@yaks/session'
 import { identityEid } from '@yaks/graph/identity'
@@ -38,6 +39,7 @@ import {
 import { tokens as estimateTokens } from './mod.ts'
 import type { Asking, Call, Said } from './run.ts'
 import { coldReader } from '@yaks/copy'
+import { and, eq, present, want } from '@yaks/query'
 
 /** The cheap model that reads a built app's words cold (@yaks/copy
  * `coldReader`), one call per app, and the host provider it is asked on. */
@@ -233,7 +235,17 @@ export let attempt = async (o: Attempt): Promise<Said> => {
       await a.idle(s)
     }
     let entries = await a.transcript(s)
-    let paid = entries.filter((row) => row.usage)
+    // What it spent, with what summarizing it spent in its own conversation.
+    let paid = [
+      ...entries.filter((row) => row.usage),
+      ...await host.graph.read(and(
+        eq('entry.session', summarizing(s)),
+        present('usage'),
+        want('usage'),
+        want('cost'),
+      )),
+    ]
+    let asked = entries.filter((row) => row.usage)
     let phase = statusOf(entries)
     let trace: Trace = {
       actions: actionsOf(entries),
@@ -245,7 +257,7 @@ export let attempt = async (o: Attempt): Promise<Said> => {
         ? {
           peak: Math.max(
             0,
-            ...paid.map((b) => Number(comp(b, 'usage').input_tokens) || 0),
+            ...asked.map((b) => Number(comp(b, 'usage').input_tokens) || 0),
           ),
           ...o.spec.window ? { window: o.spec.window } : {},
           checkpoints: entries.filter((b) => b.checkpoint).length,
