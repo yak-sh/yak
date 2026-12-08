@@ -2,6 +2,8 @@ import { line } from '@yaks/query'
 import { Button, Notice } from '@yaks/ui/parts'
 import { type Front, useRows } from '@yaks/ux'
 import { createElement as h, type JSX, useEffect, useState } from 'react'
+import { MarkdownInline } from '@yaks/markdown'
+import { clip } from '@yaks/markdown/clip'
 import { type Apply, error } from './queue-form.ts'
 import { eidOf, type Task } from './work.ts'
 
@@ -162,10 +164,6 @@ export let ConversationLine = ({ api, app, row, standing, actor, apply }: {
   let summary = standing?.summary?.trim()
   let linked = summary?.match(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/)
   let changed = api.changeLink ? api.changeLink(row, linked?.[2]) : linked?.[2]
-  let brief = summary?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(
-    /[*`]/g,
-    '',
-  )
   return h(
     'div',
     {},
@@ -187,8 +185,8 @@ export let ConversationLine = ({ api, app, row, standing, actor, apply }: {
             ? standing.file ? 'Uploaded, reading…' : 'Operator is working…'
             : standing.state == 'failed'
             ? 'Review failed.'
-            : brief
-            ? brief.slice(0, 180) + (brief.length > 180 ? '…' : '')
+            : summary
+            ? h(MarkdownInline, { source: clip(summary, 180) })
             : 'Read the conversation',
         ),
         standing.state == 'answered' && changed

@@ -6941,6 +6941,9 @@ importers:
       '@yaks/inspect':
         specifier: 0.2.36
         version: link:../inspect
+      '@yaks/markdown':
+        specifier: 0.2.36
+        version: link:../markdown
       '@yaks/query':
         specifier: 0.2.36
         version: link:../query

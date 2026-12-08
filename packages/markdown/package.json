@@ -7,7 +7,8 @@
     "./structural": "./structural.ts",
     "./graph": "./graph.ts",
     "./away": "./away.ts",
-    "./site": "./site.ts"
+    "./site": "./site.ts",
+    "./clip": "./clip.ts"
   },
   "runs": {
     ".": [
@@ -20,6 +21,9 @@
       "browser"
     ],
     "./site": [
+      "browser"
+    ],
+    "./clip": [
       "browser"
     ]
   },

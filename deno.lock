@@ -6486,6 +6486,7 @@
             "npm:@yaks/inspect@0.2.36",
             "npm:@yaks/journal@0.2.36",
             "npm:@yaks/kernel@0.2.36",
+            "npm:@yaks/markdown@0.2.36",
             "npm:@yaks/provenance@0.2.36",
             "npm:@yaks/query@0.2.36",
             "npm:@yaks/ram@0.2.36",

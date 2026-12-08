@@ -14,6 +14,7 @@
 // place on the page draws it with: the Helpers box, the step that started
 // it, the aside on its own page, and the admin's list of the Operator's work.
 import { createElement as h, type ReactNode as Node } from 'react'
+import { MarkdownInline } from '@yaks/markdown'
 import { Card, Dot, More, Popover, Rows } from '@yaks/ui/parts'
 import {
   going,
@@ -136,7 +137,7 @@ export let Work = (
   },
 ) => {
   let recap = x.recap && !going(x)
-    ? h(Rows.Meta, { 'data-recap': '' }, x.recap)
+    ? h(Rows.Meta, { 'data-recap': '' }, h(MarkdownInline, { source: x.recap }))
     : null
   let runs = x.runs || x.model
     ? h(

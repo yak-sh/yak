@@ -549,7 +549,10 @@ test('a helper’s row sits under its turn’s newest reply, live while it works
     step: standing == 'running' ? 'Writing files…' : '',
     since: '2026-11-20T05:00:00.000Z',
     ...standing == 'done'
-      ? { until: '2026-11-20T05:09:00.000Z', recap: 'The generator is live.' }
+      ? {
+        until: '2026-11-20T05:09:00.000Z',
+        recap: 'The [generator](https://mill.yaks.app/yak/) is *live*.',
+      }
       : {},
   })
   let turn = [
@@ -605,7 +608,10 @@ test('a helper’s row sits under its turn’s newest reply, live while it works
   assertEquals(sent.lines[0].live, true)
   let ended = drawing('done')
   assertEquals(ended.row.live, undefined)
-  assertStringIncludes(ended.html(ended.row), 'The generator is live.')
+  assertStringIncludes(
+    ended.html(ended.row),
+    'The <a href="https://mill.yaks.app/yak/" target="_blank" rel="noopener" class="Body_Link">generator</a> is <em class="Body_Emphasis">live</em>.',
+  )
 })
 
 test('a run of steps takes the place of a shorter run from one of its steps', () => {

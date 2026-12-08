@@ -35,6 +35,7 @@
     "@yaks/fp": "0.2.36",
     "@yaks/graph": "0.2.36",
     "@yaks/inspect": "0.2.36",
+    "@yaks/markdown": "0.2.36",
     "@yaks/query": "0.2.36",
     "@yaks/ui": "0.2.36",
     "@yaks/ux": "0.2.36",

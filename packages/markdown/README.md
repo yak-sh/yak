@@ -16,6 +16,10 @@ h(Heading, { level: 2 }, h(Bold, null, 'Hello'))
 `headings`, `safeHref`, and the `Token` type without importing Preact. These
 exports are also available from `@yaks/markdown`.
 
+`@yaks/markdown/clip` exports `clip(source, most)`: a line of Markdown cut at
+the last word within `most` characters as it reads, its links kept whole and its
+emphasis closed, so a preview renders as the start of the whole line.
+
 `parse(source, { breaks = true } = {})` returns the Markdown tokens. The default
 turns single newlines into line breaks, suitable for chat messages. Use
 `parse(source, { breaks: false })` for documents whose prose wraps across source

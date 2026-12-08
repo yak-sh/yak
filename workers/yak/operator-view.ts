@@ -16,6 +16,7 @@ import {
 import type { Bundle, Comp } from '@yaks/graph'
 import { statusOf } from '@yaks/session/status'
 import { blocks, parse } from '@yaks/markdown/structural'
+import { clip } from '@yaks/markdown/clip'
 import type { H } from '@yaks/render'
 import { createElement as h } from 'react'
 import { markup as renderToString } from '@yaks/html'
@@ -379,7 +380,7 @@ export let standingIn = (entries: Bundle[]): Standing =>
  *   ...of, standing: 'waiting', step: 'Waiting for a place to run',
  * })
  * equal(helping({ ...of, entries: [...begun, line(3, { output: {}, content: { body: '**Imported 40 rows.**\n\nThe rest were there.' } })] }, names), {
- *   ...of, standing: 'done', step: '', until: '2026-11-08T15:00:03.000Z', recap: 'Imported 40 rows.',
+ *   ...of, standing: 'done', step: '', until: '2026-11-08T15:00:03.000Z', recap: '**Imported 40 rows.**',
  * })
  * equal(helping({ ...of, entries: [...begun, line(3, { exception: {}, content: { body: 'The sandbox stopped.\nat …' } })] }, names).step,
  *   'The sandbox stopped.')
@@ -425,10 +426,11 @@ export let helping = (
   }
 }
 
-// The first line of a helper's final reply, its markup's marks taken off,
-// and past `RECAP` characters cut at a word, so it never ends mid-word.
+// The first line of a helper's final reply in its Markdown, its block marks
+// (a heading's, a quote's, a list's) taken off, and past `RECAP` characters
+// as it reads cut at a word, its links and emphasis kept whole.
 let recapOf = (entries: Bundle[]) =>
-  clipped(
+  clip(
     String(
       comp(
         entries.findLast((b) =>
@@ -437,26 +439,14 @@ let recapOf = (entries: Bundle[]) =>
         'content',
       )
         ?.body ?? '',
-    ).split('\n').map((l) => l.replace(/^[\s#>*_-]+|[\s*_]+$/g, ''))
+    ).split('\n').map((l) =>
+      l.replace(/^(?:\s*(?:#+|>|[*-](?=\s)))*\s*/, '').trimEnd()
+    )
       .find(Boolean) ?? '',
+    RECAP,
   )
 
 let RECAP = 280
-
-/**
- * A line kept to `most` characters, cut at the last word that fits.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { clipped } from './operator-view.ts'
- * equal(clipped('Imported 40 rows.'), 'Imported 40 rows.')
- * equal(clipped('A new message rather than a reply', 20), 'A new message rather…')
- * ```
- */
-export let clipped = (line: string, most = RECAP) =>
-  line.length <= most
-    ? line
-    : line.slice(0, line.lastIndexOf(' ', most) + 1 || most).trimEnd() + '…'
 
 /** What the session is doing as its yak shows it (mascot.ts `MOVES`):
  * thinking or using a tool while it works, done or failed as it ends, and
