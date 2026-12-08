@@ -1,7 +1,13 @@
 // yak-front: what it answers itself from Site's cache, and that everything else
 // and every failure of its own reach the kernel unchanged.
 import { clock, test } from '@yaks/testing'
-import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
+import { within } from '@yaks/fp'
 import { languageCookie, LANGUAGES } from '@yaks/copy'
 import { FRONT_VERSION, type FrontEnv, serve, settled } from './front.ts'
 import { immutable, packageAt, pageAt, SEEN } from '@yaks/platform/kept'
@@ -1009,6 +1015,67 @@ test('only a signed-out Dashboard read without a version override redirects at t
   }
   assertEquals(f.forwarded.length, 3)
   assertEquals(f.asked, [])
+})
+
+test('the edge flushes the compressed Dashboard before its remaining panels arrive', async () => {
+  let rest = Promise.withResolvers<void>()
+  let opening = '<main>Open an app</main>'.repeat(1000)
+  let closing = '<aside>Recent work</aside>'
+  let write = new TextEncoder()
+  let f = front(() => page(), () =>
+    new Response(
+      new ReadableStream({
+        async start(body) {
+          body.enqueue(write.encode(opening))
+          await rest.promise
+          body.enqueue(write.encode(closing))
+          body.close()
+        },
+      }),
+      {
+        headers: {
+          'content-type': 'text/html',
+          'cache-control': 'private, no-store, no-transform',
+          'server-timing': 'dashboard_version;desc="test"',
+        },
+      },
+    ))
+  let url = 'https://yaks.app/ada'
+  let response = await f.go(url, {
+    headers: { cookie: 'yak_session=signed', 'accept-encoding': 'gzip' },
+  })
+  assertEquals(response.headers.get('content-encoding'), 'gzip')
+  assertStringIncludes(response.headers.get('vary')!, 'Accept-Encoding')
+  let reader = response.body!.pipeThrough(new DecompressionStream('gzip'))
+    .getReader()
+  let decode = new TextDecoder()
+  let first = async () => {
+    let drawn = ''
+    while (drawn.length < opening.length) {
+      let part = await reader.read()
+      assert(!part.done)
+      drawn += decode.decode(part.value, { stream: true })
+    }
+    return drawn
+  }
+  try {
+    assertEquals(await within(first(), 2000), opening)
+  } finally {
+    rest.resolve()
+  }
+  let last = ''
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    last += decode.decode(part.value, { stream: true })
+  }
+  assertEquals(last + decode.decode(), closing)
+  let identity = await f.go(url, {
+    headers: {
+      cookie: 'yak_session=signed',
+      'accept-encoding': 'gzip;q=0, *;q=1',
+    },
+  })
+  assertEquals(identity.headers.get('content-encoding'), null)
+  assertEquals(await identity.text(), opening + closing)
 })
 
 test("a stranger's sign-in card comes from Site and keeps the ad's arrival", async () => {

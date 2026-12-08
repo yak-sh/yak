@@ -11,6 +11,7 @@
     "./cache": "./cache.ts",
     "./purge": "./purge.ts",
     "./fetch": "./fetch.ts",
+    "./gzip": "./gzip.ts",
     "./upgrade": "./upgrade.ts"
   },
   "runs": {

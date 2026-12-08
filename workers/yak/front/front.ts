@@ -94,6 +94,7 @@ import {
   resending,
 } from '@yaks/workerd/fetch'
 import { workerWaits } from '@yaks/platform/app-worker'
+import { gzipped } from '@yaks/workerd/gzip'
 import { pageKind } from '@yaks/platform/interaction'
 import { releaseFile } from '@yaks/web/release-assets'
 import { wakeStore } from '@yaks/platform/store-wake'
@@ -871,6 +872,12 @@ let serving = async (
     htmlRay(req, out),
   ]
   out.headers.set('server-timing', timing.filter(Boolean).join(', '))
+  if (
+    out.status == 200 &&
+    out.headers.get('content-type')?.startsWith('text/html') &&
+    out.headers.get('server-timing')?.includes('dashboard_version;') &&
+    out.headers.get('cache-control')?.includes('no-transform')
+  ) return gzipped(req, out)
   return out
 }
 
