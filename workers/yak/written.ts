@@ -814,6 +814,8 @@ export let applied = (files: Files, changes: Change[]) => {
  */
 export type GitEdit = { commit?: string; ref?: Bundle }
 
+let ROUNDS = 32
+
 export let modifying = async <T>(
   raw: Objects,
   dir: Directory,
@@ -847,7 +849,9 @@ export let modifying = async <T>(
     ? openedFor(app, asked)
     : null
   let row = app
-  for (let n = 0; n < 5; n++) {
+  // Every write to a draft moves its commit, so of writes made at once one
+  // lands a round and the rest go again: the bound is how many may be at once.
+  for (let n = 0; n < ROUNDS; n++) {
     // The app's drafts and its newest write, which names the draft a writer
     // with none of its own opens: read in one turn, they answer from one
     // state, so a draft another write of its opened is either seen or opened
