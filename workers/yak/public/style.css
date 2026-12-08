@@ -1531,13 +1531,23 @@
       0 0 / 100% 100% no-repeat;
   }
 
-  /* The plans, on the home page and the pricing page: narrower than the
-     examples, since there are only three, and as wide as their words are
-     large. */
+  /* What a space costs, in words at the reading width. Holding the plans,
+     it is as wide as its page's column, so the cards use the screen and a
+     price and its yearly line each fit their line; its words stay at the
+     reading width, centred, in line with the sections around it. */
   .Cost {
     display: grid;
     gap: 1.25rem;
     width: min(100%, 49em);
+    justify-self: center;
+  }
+
+  .Cost:has(> .Plans) {
+    width: 100%;
+  }
+
+  .Cost:has(> .Plans) > :not(.Plans) {
+    width: min(100%, 52rem);
     justify-self: center;
   }
 
@@ -1780,12 +1790,16 @@
   }
 
   /* The pricing page (pricing.html): three plans side by side on a
-     laptop, stacked on a phone. A wider column than a letter, because
-     columns of numbers are the one thing here that is not prose — and no
-     wider than three of them need. */
+     laptop, stacked on a phone, across the wide column so each has room for
+     its words. Everything else on it reads at the plans' words' width. */
   .Pricing {
-    --measure: 52rem;
+    --measure: var(--wide-measure);
     --rhythm: 3rem;
+  }
+
+  .Pricing .Page > :not(.Cost) {
+    width: min(100%, 52rem);
+    justify-self: center;
   }
 
   /* The public plans draw attention to the paid offers. */

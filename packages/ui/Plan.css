@@ -1,11 +1,15 @@
 /* Price, note, list, and action share rows when cards sit beside each other. */
+/* Each card has room around its price and between its groups: the price
+   and its note, the list, the action. */
 .Plans {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: var(--gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--wide-gap, var(--gap));
 }
 
 .Plan {
+  --card-pad: var(--wide-gap, var(--gap));
+  --card-gap: var(--gap);
   grid-row: span 4;
   grid-template-rows: subgrid;
   text-align: left;
