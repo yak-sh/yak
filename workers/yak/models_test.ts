@@ -1677,7 +1677,7 @@ test('./api/ai/run distinguishes a missing model from missing pricing', async ()
       [unknown, 400, 'model'],
       [listed, 502, 'model_failed'],
       ['@cf/vendor/unverified', 502, 'model_failed'],
-      ['partner/listed', 502, 'model_failed'],
+      ['@hf/vendor/unverified', 502, 'model_failed'],
     ] as const
   ) {
     let result = await v.run({ model, input: {} })
@@ -1686,6 +1686,49 @@ test('./api/ai/run distinguishes a missing model from missing pricing', async ()
     assert(result.said.error.message.includes(model))
   }
   assertEquals(searched, [unknown, listed, '@cf/vendor/unverified'])
+  assertEquals(v.asked, [])
+  assertEquals((await v.spent()).meter?.models ?? 0, 0)
+})
+
+test('./api/ai/run refuses unpriced partner or bare model names without buying inference', async () => {
+  let reports: Bundle[] = []
+  let searched: (string | undefined)[] = []
+  let v = await direct(() => ({ response: 'must not run' }), {
+    catalogue: (params) => {
+      searched.push(params?.search)
+      return Promise.resolve([])
+    },
+    env: {
+      MODEL_FETCH: () => Promise.resolve(new Response(null, { status: 404 })),
+      ERRORS: { send: (rows) => (reports.push(...rows), Promise.resolve()) },
+    },
+  })
+  cleanup(v.close)
+  for (
+    let model of [
+      'facebook/bart-large-cnn',
+      'gpt-6-luna',
+      'meta/llama-3.1-8b-instruct',
+      'meta/llama-3.1-8b-instruct',
+      'mistral/mistral-7b-instruct-v0.1',
+      'qwen/qwen1.5-14b-chat-awq',
+      'zzz/not-a-model',
+    ]
+  ) {
+    let { status, said } = await within(
+      v.env,
+      {},
+      () => v.run({ model, input: {} }),
+    )
+    assertEquals(status, 400)
+    assertEquals(said.error.code, 'model')
+    assertEquals(
+      said.error.message,
+      `No published price for ${model}; ask another model`,
+    )
+  }
+  assertEquals(searched, [])
+  assertEquals(reports.filter((r) => r.exception), [])
   assertEquals(v.asked, [])
   assertEquals((await v.spent()).meter?.models ?? 0, 0)
 })

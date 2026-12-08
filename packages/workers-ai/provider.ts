@@ -81,6 +81,9 @@ export let providers = (
     : refusing,
 })
 
+let noPublishedPrice = (model: string) =>
+  new ModelError('model', `No published price for ${model}; ask another model`)
+
 // A model the catalogue prices nothing for, said once per transport.
 let unpriced = new WeakMap<typeof fetch, Set<string>>()
 let priceless = (
@@ -88,10 +91,7 @@ let priceless = (
   fetcher: typeof fetch,
   spending: Spending,
 ) => {
-  let error = new ModelError(
-    'model',
-    `No published price for ${model}; ask another model`,
-  )
+  let error = noPublishedPrice(model)
   let said = unpriced.get(fetcher) ?? new Set<string>()
   unpriced.set(fetcher, said)
   if (!said.has(model)) spending.report?.(error, model)
@@ -99,18 +99,16 @@ let priceless = (
   return error
 }
 
-// A missing price page does not prove that a model is unavailable. Only
-// the Workers AI catalogue can tell us that, and only for native IDs.
+// A missing price page does not prove that a model is unavailable. For
+// partner and bare IDs we can only say the price was not published. For
+// native IDs the binding can distinguish a missing listing from missing docs.
 let nativeInfo = async (model: string, ai: Binding, lent: Lent) => {
   try {
     return await modelInfo(model, lent.fetch, { scope: lent.scope })
   } catch (error) {
-    if (
-      !(error instanceof ModelPageMissing) || !model.startsWith('@cf/') ||
-      !ai.models
-    ) {
-      throw error
-    }
+    if (!(error instanceof ModelPageMissing)) throw error
+    if (!model.startsWith('@')) throw noPublishedPrice(model)
+    if (!model.startsWith('@cf/') || !ai.models) throw error
     let matches
     try {
       matches = await ai.models({ search: model, per_page: 1000 })
