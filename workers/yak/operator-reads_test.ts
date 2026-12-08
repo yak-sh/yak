@@ -3,7 +3,7 @@
 // someone up always opens the Read on signing up.
 import { equal, test } from '@yaks/testing'
 import { batched, type Embedder } from '@yaks/embedding'
-import { opened, SIGNING_UP } from './operator-reads.ts'
+import { opened, readNoteParts, SIGNING_UP } from './operator-reads.ts'
 
 // Each text a point on the axes of the words it holds.
 let AXES = ['voice', 'icon', 'text', 'app']
@@ -32,6 +32,18 @@ test('words open the Read whose title they match, and none when they match none'
 
 test('a message signing someone up opens the Read on signing up', async () => {
   equal(await eids('hi, I am new here', true), [SIGNING_UP])
+})
+
+test('a stored Reads note projects a stable part for each document', () => {
+  let header = 'Opened from your Reads for these words; follow it:\n\n'
+  let voice =
+    '# N-1 Voice\n\nVoice guidance.\n\n---\n\n# Examples\n\nSpeak plainly.'
+  let icons = '# N-2 Icon\n\nIcon guidance.'
+  equal(
+    readNoteParts(header + voice + '\n\n---\n\n' + icons),
+    [header + voice, header + icons],
+  )
+  equal(readNoteParts(header + icons), [header + icons])
 })
 
 test('a cold Reads lookup can batch the message and uncached titles together', async () => {

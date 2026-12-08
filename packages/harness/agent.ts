@@ -255,6 +255,7 @@ export type Opts<H extends Host = Host> = ChildLimits & {
   outputLimit?: number
   /** A multi-user host supplies its scoped result storage at the same model boundary. */
   resultText?: Deps['resultText']
+  promptText?: Deps['promptText']
   /** the share of its model's context window a transcript fills before it is
    * compacted, for every model (@yaks/session `Deps.compactAt`) */
   compactAt?: number
@@ -766,6 +767,7 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
     contextItems: opts.context,
     requestItems: opts.requestItems,
     turnItems: opts.turnItems,
+    promptText: opts.promptText,
     meter: opts.meter,
     resultText: opts.resultText ??
       ((entry) => outputView(h.g, entry, opts.outputLimit)),

@@ -193,6 +193,8 @@ export let project = (
     resultUpdatesAsUser?: boolean
     /** Collect transient prompt entries at the request tail. */
     turnItems?: Item[]
+    /** Project a stored prompt note as its individual instructions. */
+    promptText?: (entry: Bundle, text: string) => readonly string[]
     /** Observe the projected items associated with a transcript entry. */
     projected?: (entry: Bundle, items: Item[]) => void
   } = {},
@@ -319,7 +321,10 @@ export let project = (
         return
       }
       let items = scope == 'turn' && opts.turnItems ? opts.turnItems : out
-      items.push(message({ kind: 'instruction', text: textOf(b) }, source(b)))
+      let text = textOf(b)
+      for (let part of opts.promptText?.(b, text) ?? [text]) {
+        items.push(message({ kind: 'instruction', text: part }, source(b)))
+      }
     } else if (kind == 'input') {
       let input = opts.inputText?.(b) ?? textOf(b)
       out.push(message({

@@ -424,7 +424,10 @@ test('an anchored turn sends only what its conversation lacks, and continues onl
     requestInstructions: () => Promise.resolve({ instructions: told }),
     instructionScope: () => reader,
     requestItems: () =>
-      Promise.resolve([{ kind: 'instruction', text: 'Help' }]),
+      Promise.resolve([
+        { kind: 'instruction', text: 'Help' },
+        { kind: 'instruction', text: 'Help' },
+      ]),
     turnItems: () => Promise.resolve([{ kind: 'instruction', text: here }]),
   }
   // The host's context each request carried, beside the meter line.

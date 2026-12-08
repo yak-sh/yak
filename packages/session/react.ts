@@ -470,6 +470,8 @@ export type Deps = {
   inputText?: (transcript: Bundle[]) => Promise<(entry: Bundle) => InputText>
   /** Optional bounded model-facing tool-result projection; storage stays unchanged. */
   resultText?: (entry: Bundle) => Promise<string>
+  /** Model-facing parts of a stored prompt note. */
+  promptText?: NonNullable<Parameters<typeof project>[3]>['promptText']
   /** Resolve explicitly admitted multimodal context without storing bytes in entries. */
   contextItems?: (
     window: Bundle[],
@@ -2437,6 +2439,7 @@ export let react = async (
     inputText: inputs,
     resultUpdatesAsUser: !providerModel.lateResults,
     turnItems,
+    promptText: deps.promptText,
     projected: (entry, items) => {
       if (!entry.prompt && !entry.task_context && !entry.checkpoint) {
         historyWeight += itemsTokens(items)
@@ -2464,7 +2467,12 @@ export let react = async (
       anchorId ? strings(comp(asked!, 'sending')?.context) : [],
     )
     let current = moment.map((item) => `turn:${itemHash(item)}`)
-    let fresh = turnItems.filter((i) => !held.has(itemHash(i)))
+    let fresh = turnItems.filter((i) => {
+      let key = itemHash(i)
+      if (held.has(key)) return false
+      held.add(key)
+      return true
+    })
     turnItems.splice(
       0,
       turnItems.length,
@@ -2475,7 +2483,6 @@ export let react = async (
     holds = [
       ...new Set([
         ...[...held].filter((key) => !key.startsWith('turn:')),
-        ...fresh.map(itemHash),
         ...current,
       ]),
     ]

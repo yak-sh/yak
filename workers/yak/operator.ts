@@ -199,7 +199,7 @@ import type { OperatorStore } from './operator-store.ts'
 import { embedder, FLOORS, withheld } from './embedding.ts'
 import { sharingText } from '@yaks/embedding'
 import { embeddings } from './metered.ts'
-import { readsNote } from './operator-reads.ts'
+import { readNoteParts, readsNote } from './operator-reads.ts'
 import {
   ANSWERING,
   confirmOf,
@@ -3790,7 +3790,11 @@ export let operating = (
         ? undefined
         : await unseated(store, session, work.held, dir())
     },
-    projection: `${PROJECTION}, current space oracle map`,
+    promptText: (entry, text) =>
+      comp(entry, 'prompt')?.source == 'operator:reads'
+        ? readNoteParts(text)
+        : [text],
+    projection: `${PROJECTION}, current space oracle map and individual Reads`,
     // A room can change whose authority it acts with between turns.
     instructionScope: async (session) => {
       let ctx = await (await workFor(session)).ctx

@@ -56,6 +56,9 @@ export let opened = async (
   return [...new Set([...forced, ...matched])].slice(0, MOST + forced.length)
 }
 
+let OPENED = 'Opened from your Reads for these words; follow it:\n\n'
+let BETWEEN = '\n\n---\n\n'
+
 /** The note beside a turn's words that carries the Reads they open, or
  * none. */
 export let readsNote = async (
@@ -69,6 +72,15 @@ export let readsNote = async (
   let names = await readsOf(g, session, { bases })
   let open = await opened(names, words, embed, signup)
   if (!open.length) return
-  return 'Opened from your Reads for these words; follow it:\n\n' +
-    open.map((b) => readText(g, b)).join('\n\n---\n\n')
+  return OPENED + open.map((b) => readText(g, b)).join(BETWEEN)
 }
+
+/** Give each opened Read a stable instruction of its own, even for notes
+ * already written. Changing the selection or its order can then reuse any
+ * unchanged document the provider already holds. */
+export let readNoteParts = (note: string): readonly string[] =>
+  note.startsWith(OPENED)
+    ? note.slice(OPENED.length)
+      .split(/\n\n---\n\n(?=# (?:#[0-9a-f]{10}|[A-Za-z]-\d+)(?: |\n))/)
+      .map((read) => OPENED + read)
+    : [note]
