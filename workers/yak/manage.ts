@@ -468,7 +468,7 @@ export let manage = async (
     if (canWarm && answer.ok) warmRoster()
     return answer
   }
-  let sidebar = (contact = true) =>
+  let sidebar = (contact = true, counted = loading(req)) =>
     c.time(
       'sidebar',
       () =>
@@ -479,7 +479,7 @@ export let manage = async (
           who,
           apps().then(sideApps),
           contact,
-          loading(req),
+          counted,
         ),
     )
   if (view == 'tasks') {
@@ -592,7 +592,9 @@ export let manage = async (
         space,
         chatter,
         chat,
-        sidebar(),
+        // The opening frame must not wait for Updates from any Builder. Its
+        // side watches the counts once drawn, while the conversation streams.
+        sidebar(true, !stream && loading(req)),
         chosen,
         url.searchParams.has('from')
           ? Number(url.searchParams.get('from'))

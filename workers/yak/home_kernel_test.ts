@@ -467,6 +467,44 @@ test("a space whose apps have no robots file answers the platform's", async () =
   )
 })
 
+test('the Operator landing sends its editor while the Builder is still reading the conversation', async () => {
+  let { k, at: { trips: slug }, them: { cookie } } = await world()
+  let builder = k.builder((await k.dir.space(slug))!.eid)
+  let original = builder.fetch
+  let conversation = Promise.withResolvers<void>()
+  let requested: string[] = []
+  builder.fetch = async (req) => {
+    let path = new URL(req.url).pathname
+    requested.push(path)
+    if (path == '/operator/conversation') await conversation.promise
+    return original.call(builder, req)
+  }
+  try {
+    let page = await k.at('yaks.app', chatPath(slug), {
+      headers: { cookie, 'sec-fetch-mode': 'navigate' },
+    })
+    assertEquals(page.status, 200)
+    let stream = page.body!.getReader()
+    let first = new TextDecoder().decode((await stream.read()).value)
+    let { document } = parseHTML(first)
+    assert(document.querySelector('[data-operator-stream]'))
+    assert(document.querySelector('#ask textarea[name=say]'))
+    assertEquals(document.querySelector('script[data-operator-answer]'), null)
+    assert(document.querySelector('[data-side-view]'))
+    assertEquals(requested.includes('/operator/updates'), false)
+    conversation.resolve()
+    let tail = new TextDecoder().decode((await stream.read()).value)
+    assertStringIncludes(tail, 'data-operator-answer')
+    assertEquals((await stream.read()).done, true)
+    assertEquals(requested.filter((p) => p.startsWith('/operator/')), [
+      '/operator/conversation',
+    ])
+  } finally {
+    conversation.resolve()
+    builder.fetch = original
+  }
+})
+
 test('a dashboard page reads the directory in one trip', async () => {
   let { k, at: { trips: slug, reached: other }, them, agent } = await world()
   let { cookie } = them

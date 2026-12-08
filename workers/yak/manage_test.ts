@@ -175,10 +175,10 @@ let wakeProbe = async () => {
   let fetch = builder.fetch.bind(builder)
   builder.fetch = (r) => (new URL(r.url).pathname == WAKE && wakes++, fetch(r))
   let cool = () => void (now += 10_000)
-  cool() // Let the sign-in redirect's wake expire.
   return {
     slug,
     cool,
+    signInAgain: () => signIn(site, person.email),
     wakes: () => wakes,
     ask: async (path: string, cookie = person.cookie) => {
       let answer = await site.at('yaks.app', path, {
@@ -190,6 +190,13 @@ let wakeProbe = async () => {
     },
   }
 }
+
+test('signing in again does not wake the Operator before the destination needs it', async () => {
+  let { cool, signInAgain, wakes } = await wakeProbe()
+  cool()
+  await signInAgain()
+  assertEquals(wakes(), 0)
+})
 
 test('the apex and a space’s pages share a speculative Operator wake', async () => {
   let { slug, ask, cool, wakes } = await wakeProbe()

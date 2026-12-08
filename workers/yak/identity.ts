@@ -1161,12 +1161,10 @@ let landed = async (
     return page
   }
   // A space they can't be given now is the settle's to report, and /manage
-  // tries again. Its Operator, which the chat they land on asks first, is
-  // woken as they are sent there (build-door.ts `woken`).
-  let land = (space: Pick<Space, 'eid' | 'slug'>) => {
-    woken(env, space.eid)
-    return hostUrl(env, chatPath(space.slug))
-  }
+  // tries again. Let the destination prepare the Operator and open its store
+  // with the conversation read. A speculative wake here can start owed work
+  // just as the person arrives and needs that same object (T-3196).
+  let land = (space: Pick<Space, 'slug'>) => hostUrl(env, chatPath(space.slug))
   return redirect(
     to ||
       (home ? land(home) : await c.time(
