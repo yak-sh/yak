@@ -81,7 +81,7 @@ import { configOf, keyed, prefixOf } from './files.ts'
 import { rootOf } from '@yaks/platform/files'
 import { type Letter, letterRows } from './mail.ts'
 import { INTERNAL } from './mail-config.ts'
-import type { Actor, Bundle } from '@yaks/graph'
+import { type Actor, type Bundle, token } from '@yaks/graph'
 import { createElement as h, type ReactNode } from 'react'
 import { Button, Card, Form, Notice } from '@yaks/ui/parts'
 import { markup } from './html.ts'
@@ -104,6 +104,8 @@ import { PICTURES } from '@yaks/platform/routes'
 import { DEMOED } from '@yaks/platform/home/demos'
 import { opens } from '@yaks/platform/visits'
 import type { Args, Ctx, Out } from './tool.ts'
+import { CallError } from '@yaks/tools/errors'
+import { Stale } from '@yaks/graph/errors'
 
 // Where the gallery lives, and where a letter's links land. What the page says
 // about itself — its title and its line — is seo.ts's, beside the same two
@@ -119,23 +121,136 @@ export let IMAGE = PICTURES
 // never reaches the platform's owner; his letter follows the review.
 export let CODE_REVIEW = INTERNAL
 
-// What the letter's links carry: which app and which answer. The answer rides
-// in the ticket rather than the query string for the reason `forever` does in
-// erase.ts — the kernel signs it, so nobody can talk a decline into an
-// approval by editing an address. A ticket never lapses: it answers the ask
-// until the ask is settled (`settled`), and a link from an older letter,
-// which also carries the second it once died, opens the same.
-export type Ticket = { app: string; list: boolean }
+// What the letter's links carry: which submission of which app, the revision
+// it was asked about, and which answer. The answer rides in the ticket rather
+// than the query string for the reason `forever` does in erase.ts — the kernel
+// signs it, so nobody can talk a decline into an approval by editing an
+// address. A ticket never lapses: it answers its own submission until that is
+// settled (`settled`) or superseded by a later one (`bound`). The submission
+// is the ask's own time (`gallery.asked_at`), which every new ask writes
+// afresh, and the revision is the published version.
+//
+// Older letters carry less. Before T-5723 a ticket carried the second it died,
+// a week after it was signed (`LIFE`), which still says which submission it
+// was signed for. Between T-5723 and T-6348 it carried only the app and the
+// answer, which binds to no submission: such a link opens a fresh confirmation
+// of the current one and never decides on its own.
+export type Ticket = {
+  app: string
+  list: boolean
+  /** the submission it was signed for, `gallery.asked_at` */
+  asked?: string
+  /** the published version that submission asked about */
+  version?: number
+}
 
-export let ticket = (shared: Shared, list: boolean, secret: string) =>
-  seal('review', { app: shared.eid, list } satisfies Ticket, secret)
+/** One submission as a decision is bound to it: the entity, the ask's own
+ * time, and the published version on review. */
+export type Submission = { eid: string; asked: string; version: number }
+
+/** The submission waiting on `shared`, or null when nothing waits. */
+export let submission = (
+  shared: Pick<Shared, 'eid' | 'gallery' | 'published'>,
+): Submission | null =>
+  standing(shared) == 'asked'
+    ? {
+      eid: shared.eid,
+      asked: shared.gallery!.askedAt,
+      version: shared.published?.version ?? 0,
+    }
+    : null
+
+/** `shared` as the ask written at `at` will leave it: what a letter sent
+ * with that ask signs its tickets for, since it is written before the ask. */
+export let pending = <T extends Shared>(shared: T, at: Date): T => ({
+  ...shared,
+  gallery: { askedAt: at.toISOString(), listedAt: '' },
+})
+
+export let ticket = (shared: Shared, list: boolean, secret: string) => {
+  let at = submission(shared)
+  return seal(
+    'review',
+    {
+      app: shared.eid,
+      list,
+      ...at ? { asked: at.asked, version: at.version } : {},
+    } satisfies Ticket,
+    secret,
+  )
+}
+
+// How long a ticket lived before T-5723, which is how a ticket of then says
+// when it was signed.
+let LIFE = 7 * 24 * 60 * 60_000
+
+/** A review ticket, with when it was signed when only that says which
+ * submission it was for (`signed`, a ticket from before T-5723). */
+export type Held = Ticket & { signed?: number }
 
 export let ticketed = async (
   token: string,
   secret: string,
-): Promise<Ticket | null> => {
-  let t = await opened<Ticket>('review', token, secret)
-  return t && typeof t.app == 'string' ? { app: t.app, list: !!t.list } : null
+): Promise<Held | null> => {
+  let t = await opened<Held & { exp?: unknown }>('review', token, secret)
+  if (!t || typeof t.app != 'string') return null
+  return {
+    app: t.app,
+    list: !!t.list,
+    ...typeof t.asked == 'string' ? { asked: t.asked } : {},
+    ...typeof t.version == 'number' ? { version: t.version } : {},
+    ...typeof t.exp == 'number' ? { signed: t.exp - LIFE } : {},
+  }
+}
+
+/** How a held ticket stands to what waits now: `current` decides it,
+ * `changed` is the same submission at another version, `superseded` was for
+ * an earlier one, and `unbound` cannot say which it was for. Changed and
+ * unbound links confirm the current submission afresh; a superseded one
+ * changes nothing. */
+export type Binding = 'current' | 'changed' | 'superseded' | 'unbound'
+
+// A ticket from before T-5723 was signed just before the ask it went with
+// was written, in the same request.
+let SKEW = 10_000
+
+/// bound({ app: 'a', list: true, asked: 't1', version: 2 }, { eid: 'a', asked: 't1', version: 2 }) -> 'current'
+/// bound({ app: 'a', list: true, asked: 't1', version: 2 }, { eid: 'a', asked: 't1', version: 3 }) -> 'changed'
+/// bound({ app: 'a', list: true, asked: 't0', version: 2 }, { eid: 'a', asked: 't1', version: 2 }) -> 'superseded'
+/// bound({ app: 'a', list: true }, { eid: 'a', asked: 't1', version: 2 }) -> 'unbound'
+export let bound = (
+  held: Held,
+  now: Submission,
+  publishedAt = '',
+): Binding => {
+  if (held.app != now.eid) return 'superseded'
+  if (held.asked != null) {
+    if (held.asked != now.asked) return 'superseded'
+    return held.version === now.version ? 'current' : 'changed'
+  }
+  if (held.signed == null) return 'unbound'
+  if (Date.parse(now.asked) > held.signed + SKEW) return 'superseded'
+  return Date.parse(publishedAt) > held.signed + SKEW ? 'changed' : 'current'
+}
+
+/** Why a decision bound to `expect` cannot be made on `shared` as it reads
+ * now, or null when it can: the same entity, still waiting on that very
+ * submission, at that version. */
+export let unlike = (
+  shared: Pick<Shared, 'eid' | 'gallery' | 'published'>,
+  expect: Submission,
+): string | null => {
+  let now = submission(shared)
+  if (shared.eid != expect.eid) return 'it is not the one submitted'
+  if (!now) return 'that submission is no longer waiting for review'
+  if (now.asked != expect.asked) {
+    return 'that submission was replaced by a newer one'
+  }
+  if (now.version != expect.version) {
+    return `it changed to version ${now.version} since version ` +
+      `${expect.version} was shown`
+  }
+  return null
 }
 
 /** What became of an ask no longer waiting, as a review link answers a press
@@ -721,7 +836,7 @@ filed.`,
 // delete does (erase.ts): a mail client that fetches every link in a letter
 // before anyone reads it must not be able to list an app by doing its job.
 //
-// The ticket says which app and which answer; the cookie says who is answering
+// The ticket says which submission, which version and which answer; the cookie says who is answering
 // (`staff`). Both are needed: the ticket because the kernel signed what is
 // being decided, the cookie because the letter also lands in the box's graph,
 // where agents read mail.
@@ -730,6 +845,8 @@ let confirm = (at: {
   about: string
   url: string
   owner: string
+  /** the published version being decided */
+  version?: number
   list: boolean
   token: string
   why?: string
@@ -758,6 +875,7 @@ let confirm = (at: {
         at.about || '(no description)',
         h('br', null),
         `by ${at.owner}`,
+        ...at.version ? [h('br', null), `version ${at.version}`] : [],
       ),
       note(
         at.what == 'skill'
@@ -795,7 +913,7 @@ let done = (env: Host, title: string, lead: string, status = 200) =>
 // door (directory.ts `stamp`) rather than a person's write — a listing is the
 // platform's word about what is shared, never its own about itself.
 
-let submission = (shared: Shared, at: string): Bundle => ({
+let asking = (shared: Shared, at: string): Bundle => ({
   entity: { eid: shared.eid },
   gallery: {
     asked_at: at,
@@ -810,7 +928,7 @@ let submission = (shared: Shared, at: string): Bundle => ({
 })
 
 export let ask = (env: Env, shared: Shared, now = new Date()) =>
-  stamp(env, { entities: [submission(shared, now.toISOString())] })
+  stamp(env, { entities: [asking(shared, now.toISOString())] })
 
 /** One directory transaction records the ask and queues its letter. The
  * first caller to mark the app owns the letter, even across Worker retries. */
@@ -818,7 +936,7 @@ export let submit = (env: Env, app: App, letter: Letter, now = new Date()) => {
   let at = now.toISOString()
   return stamp(env, {
     entities: [{
-      ...submission(app, at),
+      ...asking(app, at),
       $was: { gallery: { listed_at: null, asked_at: null } },
     }, ...letterRows(letter, env, at)],
   })
@@ -826,7 +944,9 @@ export let submit = (env: Env, app: App, letter: Letter, now = new Date()) => {
 
 /** The decision every door writes: the review link, gallery_review, and an
  * ask that skips review. A decline clears the pending ask while retaining who
- * decided and why. */
+ * decided and why. It holds only while the row is as it was read: the same
+ * ask, listing and version (`$was`), so of two decisions made on one read,
+ * one is written and the other is refused as stale. */
 export let decision = (
   shared: Shared,
   approve: boolean,
@@ -844,6 +964,16 @@ export let decision = (
     via: actor.via ?? null,
     reason,
   },
+  $was: {
+    gallery: {
+      asked_at: token(shared.gallery?.askedAt || null),
+      listed_at: token(shared.gallery?.listedAt || null),
+    },
+    // Version 0 is how a row with no version reads back: nothing to hold.
+    ...shared.published?.version
+      ? { published: { version: token(shared.published.version) } }
+      : {},
+  },
 })
 
 export let decide = (
@@ -856,6 +986,47 @@ export let decide = (
   stamp(env, { entities: [decision(shared, approve, actor, reason)] }, {
     actor,
   })
+
+/** What gallery_review's `submission` argument binds a decision to, checked
+ * against `shared` as it reads now: refused as a conflict when that
+ * submission is no longer the one waiting (`unlike`). Unsaid, nothing is
+ * bound and the explicit admin decision stands on the row as read. */
+export let expecting = (shared: Shared, raw: unknown): void => {
+  if (raw == null) return
+  let s = raw as Partial<Submission>
+  if (
+    typeof raw != 'object' || typeof s.eid != 'string' ||
+    typeof s.asked != 'string' || typeof s.version != 'number'
+  ) {
+    throw new CallError(
+      'arguments',
+      'submission is { eid, asked, version }, as the review link binds it',
+    )
+  }
+  let why = unlike(shared, s as Submission)
+  if (why) throw new CallError('conflict', `${why}. Nothing was changed.`)
+}
+
+/** `decide`, with a row that moved under it refused as a conflict: the
+ * decision another door made first stands, and this one writes nothing. */
+export let judge = async (
+  env: Env,
+  shared: Shared,
+  approve: boolean,
+  actor: Actor,
+  reason = '',
+) => {
+  try {
+    await decide(env, shared, approve, actor, reason)
+  } catch (e) {
+    if (!(e instanceof Stale)) throw e
+    throw new CallError(
+      'conflict',
+      'it was decided or changed while this decision was being made. ' +
+        'Nothing was changed; read it again.',
+    )
+  }
+}
 
 /** The word off the row entirely: un-asked and un-listed at once, which is
  * what withdrawing means (`gallery: false`, app_unpublish). */
@@ -980,10 +1151,14 @@ export let answer = async (
   // what may be listed. An app that has been unpublished, deleted or thrown
   // away since the letter went is simply not there any more, and the answer
   // says so rather than stamping a row nothing points at.
-  let at = await dir.offer(ok.app)
-  // Or a skill (shared-skill.ts): the same door, the same two answers.
-  let skill = at ? null : await dir.skillOffered({ eid: ok.app })
-  if (!at && !skill) {
+  let look = async () => {
+    let at = await dir.offer(ok.app)
+    // Or a skill (shared-skill.ts): the same door, the same two answers.
+    let skill = at ? null : await dir.skillOffered({ eid: ok.app })
+    return at || skill ? { at, skill, shared: at?.app ?? skill!.skill } : null
+  }
+  let found = await look()
+  if (!found) {
     return done(
       env,
       'The app is no longer available.',
@@ -992,11 +1167,26 @@ export let answer = async (
       409,
     )
   }
+  let { at, skill, shared } = found
   let space = at?.space ?? skill!.space
   let owner = space.title || space.slug
   let title = at?.app.title ?? skill!.skill.title
-  let over = settled(at?.app ?? skill!.skill, title)
+  let over = settled(shared, title)
   if (over) return done(env, over.title, over.lead, 409)
+  let now = submission(shared)!
+  let binding = bound(ok, now, shared.published?.at)
+  if (binding == 'superseded') {
+    return done(
+      env,
+      `This link was for an earlier request for ${title}.`,
+      'That request was answered or withdrawn, and a newer one has its own ' +
+        'letter. Nothing was changed.',
+      409,
+    )
+  }
+  let what = at ? 'app' as const : 'skill' as const
+  // What is drawn is what a press decides: the confirmation carries a ticket
+  // signed for the submission and version on this page.
   let said = {
     title,
     about: at ? at.app.published!.about : skill!.skill.published.about,
@@ -1004,20 +1194,50 @@ export let answer = async (
       ? url(at.space, at.app, env)
       : `the skill ${skill!.skill.published.name}, from ${space.slug}`,
     owner,
+    version: now.version,
     list: ok.list,
-    token: held,
-    what: at ? 'app' as const : 'skill' as const,
+    token: await ticket(shared, ok.list, env.SESSION_SECRET!),
+    what,
+    ...binding == 'changed'
+      ? {
+        why: `The ${what} changed since the letter: this is version ` +
+          `${now.version}.`,
+      }
+      : binding == 'unbound'
+      ? {
+        why: 'This link does not say which request it was for. This is the ' +
+          'request waiting now.',
+      }
+      : {},
   }
   if (req.method != 'POST') return confirm(said, env)
+  if (binding != 'current') {
+    return confirm({ ...said, status: 409 }, env)
+  }
   let session = await browserOf(req, env.SESSION_SECRET, env)
-  await run({ env, dir, person: who }, 'gallery_review', {
-    ...at
-      ? { app: `${at.space.slug}/${at.app.slug}` }
-      : { skill: skill!.skill.published.name },
-    decision: ok.list ? 'approve' : 'decline',
-    by: who,
-    ...(session?.via ? { via: session.via } : {}),
-  })
+  try {
+    await run({ env, dir, person: who }, 'gallery_review', {
+      ...at
+        ? { app: `${at.space.slug}/${at.app.slug}` }
+        : { skill: skill!.skill.published.name },
+      decision: ok.list ? 'approve' : 'decline',
+      submission: now,
+      by: who,
+      ...(session?.via ? { via: session.via } : {}),
+    })
+  } catch (e) {
+    // Answered, withdrawn or changed between this page and the press: what
+    // stands now, and nothing written.
+    if (!(e instanceof CallError) || e.code != 'conflict') throw e
+    let again = await look()
+    let later = again && settled(again.shared, title)
+    return done(
+      env,
+      later?.title ?? `${title} changed while you were deciding.`,
+      later?.lead ?? 'Nothing was changed. Open the link again to see it.',
+      409,
+    )
+  }
   if (ok.list) {
     return done(
       env,

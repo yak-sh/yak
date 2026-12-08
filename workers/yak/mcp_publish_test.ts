@@ -331,6 +331,145 @@ test('an app is published by name, and the name is one app', async () => {
   }
 })
 
+// T-6348: a review link decides only the submission and version it put in
+// front of the platform's owner, once, and only while he still is one. A link
+// to a submission since replaced, or to a version since republished, changes
+// nothing; the page offers the one waiting now instead.
+test('a gallery review link decides only its own submission', async () => {
+  let k = await kernel()
+  let seat = crypto.randomUUID()
+  let platform = (await k.dir.platform())!.eid
+  let role = (r: 'owner' | 'editor') =>
+    k.dir.stamp({
+      entities: [{
+        entity: { eid: seat },
+        member: { space: platform, person: jeff.person, role: r },
+      }],
+    }, { 'x-yak-person': k.owner.person, 'x-yak-role': 'owner' })
+  let jeff = await k.account()
+  try {
+    await role('owner')
+    let agent = connector(k, jeff.cookie)
+    let mine = jeff.email.split('@')[0]
+    let them = { cookie: jeff.cookie }
+    let made = async (slug: string, title: string) => {
+      await agent.tool('app_new', { kit: false, slug, title, access: 'public' })
+      await deployed(slug, 'v1')
+      await agent.tool('app_publish', {
+        space: mine,
+        app: slug,
+        name: unique(slug),
+        about: title,
+        gallery: true,
+      })
+    }
+    let deployed = async (slug: string, words: string) => {
+      await agent.tool('app_files', {
+        space: mine,
+        app: slug,
+        op: 'write',
+        path: 'index.html',
+        content:
+          `<meta property="og:image" content="card.png"><h1>${words}</h1>`,
+      })
+      await agent.tool('app_deploy', { space: mine, app: slug })
+    }
+    let links = async (title: string, after = 0) =>
+      [
+        ...(await letter(k, 'hello@yaks.app', title, after)).body.matchAll(
+          /https:\/\/yaks\.app\/gallery\/review\?t=([^\s]+)/g,
+        ),
+      ].map((m) => decodeURIComponent(m[1]))
+    let open = async (t: string, cookie = them) => {
+      let r = await k.at(
+        'yaks.app',
+        `/gallery/review?t=${encodeURIComponent(t)}`,
+        {
+          headers: cookie,
+        },
+      )
+      return { status: r.status, html: await r.text() }
+    }
+    let press = async (t: string, cookie = them) => {
+      let r = await k.at('yaks.app', '/gallery/review', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          ...cookie,
+        },
+        body: new URLSearchParams({ t }).toString(),
+        redirect: 'manual',
+      })
+      return { status: r.status, html: await r.text() }
+    }
+    let form = (html: string) =>
+      parseHTML(html).document.querySelector('input[name=t]')!
+        .getAttribute('value')!
+    let gallery = async (slug: string) =>
+      (await k.dir.offers()).find(({ app }) => app.slug == slug)!.app.gallery
+
+    // A version republished while it waits: the old link decides nothing and
+    // shows the version waiting now, whose own confirmation then decides it.
+    await made('menu', 'Menu card')
+    let [yes] = await links('Menu card')
+    await deployed('menu', 'v2')
+    assertStringIncludes(
+      await agent.tool('app_publish', { space: mine, app: 'menu' }),
+      'v2',
+    )
+    let stale = await press(yes)
+    assertEquals(stale.status, 409)
+    assertStringIncludes(stale.html, 'version 2')
+    assertEquals((await gallery('menu'))?.listedAt, '')
+    let shown = await open(yes)
+    assertEquals(shown.status, 200)
+    assertStringIncludes(shown.html, 'version 2')
+    assertEquals((await press(form(shown.html))).status, 200)
+    assert((await gallery('menu'))?.listedAt)
+    await agent.tool('app_set', { space: mine, app: 'menu', gallery: false })
+
+    // Two presses at once, yes and no: one decision is written, and the other
+    // press is told what stands.
+    let sent = letters(k, 'hello@yaks.app').length
+    await made('notes', 'Note pad')
+    let [list, decline] = await links('Note pad', sent)
+    let both = await Promise.all([press(list), press(decline)])
+    assertEquals(both.map((r) => r.status).sort(), [200, 409])
+    let first = await gallery('notes')
+    assertEquals(
+      first?.decision,
+      both[0].status == 200 ? 'approved' : 'declined',
+    )
+
+    // Asked again after that: the first letter's links are for a request
+    // already answered, and change nothing; the new letter's links decide.
+    await agent.tool('app_set', { space: mine, app: 'notes', gallery: false })
+    sent = letters(k, 'hello@yaks.app').length
+    await agent.tool('app_set', { space: mine, app: 'notes', gallery: true })
+    let [again] = await links('Note pad', sent)
+    for (let old of [list, decline]) {
+      let r = await press(old)
+      assertEquals(r.status, 409)
+      assertStringIncludes(r.html, 'earlier request')
+    }
+    assertEquals((await gallery('notes'))?.listedAt, '')
+    assert((await gallery('notes'))?.askedAt)
+
+    // Drawn for an owner, pressed by somebody who is no longer one: refused.
+    let drawn = await open(again)
+    assertEquals(drawn.status, 200)
+    await role('editor')
+    assertEquals((await press(form(drawn.html))).status, 403)
+    assertEquals((await gallery('notes'))?.listedAt, '')
+  } finally {
+    await k.dir.stamp({ entities: [{ entity: { eid: seat }, member: null }] }, {
+      'x-yak-person': k.owner.person,
+      'x-yak-role': 'owner',
+    }).catch(() => {})
+    await k.stop()
+  }
+})
+
 // The whole of T-34475: an owner asks for the gallery, a letter to the
 // platform's owner carries the decision, and the app is on the public page —
 // and in a stranger's search — only after an admin approves it through the web

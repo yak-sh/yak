@@ -286,11 +286,13 @@ import { addressed as sourceAt, integrationEid } from '@yaks/connections'
 // carries the decision, and the listing every door here reads.
 import {
   codeReviewLetter,
-  decide as decideGallery,
   door as galleryDoor,
   drop as unGallery,
+  expecting,
   feature,
+  judge,
   letter as galleryLetter,
+  pending,
   pictureOf,
   review as reviewCode,
   saying,
@@ -1355,12 +1357,13 @@ let toGallery = async (
   }
   if (skip) {
     await demonstrate(ctx, space, app, call)
-    await decideGallery(ctx.env, app, true, skip, 'listed without review')
+    await judge(ctx.env, app, true, skip, 'listed without review')
     return saying('listed', ctx.env)
   }
   let owner = await ctx.dir.nameAt(ctx.person) ?? space.slug
+  let now = new Date()
   let asking = await ours(ctx.dir, space)
-    ? await reviewLetter(ctx, space, app, owner)
+    ? await reviewLetter(ctx, space, pending(app, now), owner)
     : codeReviewLetter({
       title: app.title,
       about: app.published.about,
@@ -1371,7 +1374,7 @@ let toGallery = async (
       version: app.published.version,
     })
   try {
-    await submitGallery(ctx.env, app, asking)
+    await submitGallery(ctx.env, app, asking, now)
   } catch (e) {
     if (
       e instanceof Stale && e.comp == 'gallery' && typeof e.current == 'string'
@@ -10076,6 +10079,18 @@ let OURS: Row[] = [
         ),
         via: str('the session making the decision'),
         reason: str('why the app and listing were approved or declined'),
+        submission: {
+          type: 'object',
+          description: 'the one submission to decide, as a review link ' +
+            'binds it: refused, with nothing changed, unless it is still ' +
+            'the one waiting at that version',
+          properties: {
+            eid: str('the app or skill'),
+            asked: str('when that submission was asked (gallery.asked_at)'),
+            version: { type: 'number', description: 'its published version' },
+          },
+          required: ['eid', 'asked', 'version'],
+        },
       },
       required: ['decision'],
     },
@@ -10098,8 +10113,9 @@ let OURS: Row[] = [
       if (!approve && args.decision != 'decline') {
         throw refuse('arguments', 'decision is approve or decline')
       }
+      expecting(at.app, args.submission)
       if (approve) await demonstrate(ctx, at.space, at.app, call)
-      await decideGallery(
+      await judge(
         ctx.env,
         at.app,
         approve,

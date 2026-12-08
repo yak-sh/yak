@@ -39,7 +39,16 @@ import {
   upstreamOf,
 } from '@yaks/platform/upstream'
 import { type Host, replyTo } from '@yaks/platform/host'
-import { ask, decide, door, review, ticket, type Verdict } from './gallery.ts'
+import {
+  ask,
+  door,
+  expecting,
+  judge,
+  pending,
+  review,
+  ticket,
+  type Verdict,
+} from './gallery.ts'
 import { ours } from './gallery-demo.ts'
 import { mail } from './mail.ts'
 import { SLUG } from '@yaks/platform/names'
@@ -455,11 +464,12 @@ let standingOf = (offer: SkillOffer) =>
  * an app's ask does (tools.ts `toGallery`). */
 let askReview = async (ctx: Ctx, space: Space, skill: SkillOffer) => {
   let owner = await ctx.dir.nameAt(ctx.person) ?? space.slug
+  let now = new Date()
   let letter = await ours(ctx.dir, space)
-    ? await ownerLetter(ctx.env, { space, skill, owner })
+    ? await ownerLetter(ctx.env, { space, skill: pending(skill, now), owner })
     : skillReviewLetter({ space, skill, owner })
   await mail(ctx.env)(letter)
-  await ask(ctx.env, skill)
+  await ask(ctx.env, skill, now)
 }
 
 /** `app_publish(skill: …)`. */
@@ -621,7 +631,8 @@ export let decided = async (
   if (!approve && args.decision != 'decline') {
     throw refuse('arguments', 'decision is approve or decline')
   }
-  await decide(
+  expecting(skill, args.submission)
+  await judge(
     ctx.env,
     skill,
     approve,

@@ -11,6 +11,7 @@ import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import type { App, Directory, Gallery, Space } from './directory.ts'
 import {
+  bound,
   card,
   CODE_REVIEW,
   codeReviewLetter,
@@ -36,9 +37,12 @@ import {
   shotAt,
   showcase,
   type Shown,
+  submission,
   ticket,
   ticketed,
+  unlike,
 } from './gallery.ts'
+import { token } from '@yaks/graph'
 import { reputed, standing } from './gallery-row.ts'
 import { DEMOS } from './demos.ts'
 import type { Version } from '@yaks/platform/versions'
@@ -366,18 +370,80 @@ test('a site page on staging keeps the demos on yaks.app', () => {
   )
 })
 
-// The ticket carries which answer, signed, so a decline cannot be talked into
-// a listing by editing an address, and it never lapses on its own.
-test('a gallery ticket carries its answer and never lapses', async () => {
+// The ticket carries which answer to which submission at which version,
+// signed, so a decline cannot be talked into a listing by editing an address,
+// and it never lapses on its own.
+test('a gallery ticket carries its answer and submission and never lapses', async () => {
   let secret = 'gallery-secret'
-  let yes = await ticket(app(), true, secret)
-  let no = await ticket(app(), false, secret)
-  assertEquals(await ticketed(yes, secret), { app: 'app-eid', list: true })
+  let pending = app({ gallery: asked })
+  let yes = await ticket(pending, true, secret)
+  let no = await ticket(pending, false, secret)
+  let held = { app: 'app-eid', asked: asked.askedAt, version: 1 }
+  assertEquals(await ticketed(yes, secret), { ...held, list: true })
   assertEquals((await ticketed(no, secret))?.list, false)
   assertEquals(await ticketed(yes, 'another-secret'), null)
   assertEquals(await ticketed('not-a-ticket', secret), null)
-  let old = await seal('review', { app: 'app-eid', list: true, exp: 1 }, secret)
-  assertEquals(await ticketed(old, secret), { app: 'app-eid', list: true })
+  let unbound = await seal('review', { app: 'app-eid', list: true }, secret)
+  assertEquals(await ticketed(unbound, secret), { app: 'app-eid', list: true })
+})
+
+// A link decides only the submission it was signed for, at the version it
+// showed; older letters bind by when they were signed, or not at all.
+test('a review link binds to its own submission and version', async () => {
+  let secret = 'gallery-secret'
+  let week = 7 * 24 * 60 * 60_000
+  let now = { eid: 'app-eid', asked: asked.askedAt, version: 1 }
+  let held = async (t: Record<string, unknown>) =>
+    (await ticketed(await seal('review', t, secret), secret))!
+  let of = async (t: Record<string, unknown>, published = '') =>
+    bound(await held({ app: 'app-eid', list: true, ...t }), now, published)
+  assertEquals(await of({ asked: now.asked, version: 1 }), 'current')
+  assertEquals(await of({ asked: now.asked, version: 2 }), 'changed')
+  assertEquals(
+    await of({ asked: '2026-09-01T00:00:00.000Z', version: 1 }),
+    'superseded',
+  )
+  assertEquals(
+    bound(await held({ app: 'other', list: true, ...now }), now),
+    'superseded',
+  )
+  assertEquals(await of({}), 'unbound')
+  let signedAt = Date.parse(now.asked)
+  assertEquals(await of({ exp: signedAt + week }), 'current')
+  assertEquals(await of({ exp: signedAt - 60_000 + week }), 'superseded')
+  assertEquals(
+    await of({ exp: signedAt + week }, '2026-09-07T00:00:00.000Z'),
+    'changed',
+  )
+})
+
+// What gallery_review refuses, with nothing changed, for a link bound to a
+// submission that is not the one waiting at that version now.
+test('a bound decision is refused unless its submission still waits', () => {
+  let pending = app({ gallery: asked })
+  let at = { eid: pending.eid, asked: asked.askedAt, version: 1 }
+  assertEquals(unlike(pending, at), null)
+  assertStringIncludes(unlike(pending, { ...at, eid: 'other' })!, 'not the one')
+  assertStringIncludes(
+    unlike(app({ gallery: live }), at)!,
+    'no longer waiting',
+  )
+  assertStringIncludes(
+    unlike(app({ gallery: { ...asked, askedAt: 'later' } }), at)!,
+    'replaced by a newer one',
+  )
+  assertStringIncludes(unlike(pending, { ...at, version: 2 })!, 'version 1')
+  assertEquals(submission(app()), null)
+})
+
+// The decision holds only on the row it read: the ask, the listing and the
+// version, so of two decisions on one read the graph writes one.
+test('a gallery decision holds only on the submission it read', () => {
+  let pending = app({ gallery: asked })
+  assertEquals(decision(pending, true, {}).$was, {
+    gallery: { asked_at: token(asked.askedAt), listed_at: null },
+    published: { version: token(1) },
+  })
 })
 
 // A press on an ask already answered says what became of it.

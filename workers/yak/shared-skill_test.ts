@@ -5,7 +5,8 @@
 import { line } from '@yaks/query'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
-import { platform } from './testing.ts'
+import { platform, signedInAs } from './testing.ts'
+import * as gallery from './gallery.ts'
 import { owned } from './directory-fixture.ts'
 import { directoryOf, META } from './directory.ts'
 import { operatorMemory, unwatched } from './operator-testing.ts'
@@ -381,6 +382,58 @@ test('a new version waits for review, and an update names what changed', async (
   assertStringIncludes(
     await run(taker, 'app_update', { space: 'shop', skill: 'pitch-copy' }),
     'already at v2',
+  )
+})
+
+// The review link for a skill decides only the version it was sent about: a
+// new text is a new submission, so the first letter's link changes nothing
+// and the second's lists it, once (T-6348).
+test("a skill's review link decides only the version it was sent for", async () => {
+  let cookie = await signedInAs(env, admin.person)
+  let door = async (link: string, post = false) => {
+    let t = new URL(link).searchParams.get('t')!
+    let req = post
+      ? new Request(`https://yaks.app${gallery.REVIEW}`, {
+        method: 'POST',
+        headers: { cookie },
+        body: new URLSearchParams({ t }),
+      })
+      : new Request(link, { headers: { cookie } })
+    let r = (await gallery.answer(req, env, gallery.REVIEW, dir, call))!
+    return { status: r.status, html: await r.text() }
+  }
+  let asked = async () => {
+    await run(admin, 'gallery_code_review', {
+      skill: 'menu-copy',
+      verdict: 'approve',
+      findings: 'Writes menus.',
+    })
+    let body = (await letterTo(replyTo(env)))!.body
+    return body.match(/https:\/\/\S+\/gallery\/review\?t=\S+/)![0]
+  }
+  await skillIn(kitchen, 'menu-copy', 'Name the dish first.\n')
+  await run(maker, 'app_publish', { space: 'kitchen', skill: 'menu-copy' })
+  let first = await asked()
+  let [mine] = await storeOf(kitchen).g.read(line`.skill&.doc.title=menu-copy`)
+  await storeOf(kitchen).g.apply([{
+    entity: { eid: mine.entity.eid },
+    content: { body: 'Name the dish first.\nThen the price.\n' },
+  }])
+  await run(maker, 'app_publish', { space: 'kitchen', skill: 'menu-copy' })
+  let second = await asked()
+  let stale = await door(first, true)
+  assertEquals(stale.status, 409)
+  assertStringIncludes(stale.html, 'earlier request')
+  let shown = await door(second)
+  assertEquals(shown.status, 200)
+  assertStringIncludes(shown.html, 'version 2')
+  assertStringIncludes((await door(second, true)).html, 'is listed')
+  let again = await door(second, true)
+  assertEquals(again.status, 409)
+  assertStringIncludes(again.html, 'already listed')
+  assertStringIncludes(
+    await run(admin, 'app_published', { name: 'menu-copy' }),
+    'menu-copy v2',
   )
 })
 
