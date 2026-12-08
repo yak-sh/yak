@@ -49,6 +49,17 @@ test('a half that did worse on a behavior is cut again; one that did no worse is
   equal(idle(bearing(calls)), ['c', 'd'])
 })
 
+test('a behavior the whole persona never passes tells nothing of its parts', () => {
+  let calls = told({
+    all: [...tries('whole', 'kits', 0, 35), ...tries('-a', 'kits', 0, 35)],
+    against: 'whole',
+    drops: new Map([['-a', ['a']]]),
+    checks: new Map(),
+    drop: 0.1,
+  })
+  equal(calls, [])
+})
+
 test('the next round names the part that bears, alone', () => {
   let next = [
     ...all,

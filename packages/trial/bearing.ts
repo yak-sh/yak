@@ -9,7 +9,8 @@
  * - It `bears` a behavior when every variant without it that told did worse
  *   there; `within` is the smallest such group, 1 when it was left out alone.
  * - Otherwise it is `untold`: no variant without it gave a call yet, or no
- *   case measures the behavior though the part `shapes` it (./map.ts).
+ *   case measures the behavior though the part `shapes` it (./map.ts). A
+ *   behavior the whole persona passed none of is measured by nothing.
  *
  * A bisection (`split`) leaves out halves, keeps halves that told no worse,
  * halves again those that did worse, and runs again those it could not
@@ -76,7 +77,9 @@ export let told = (o: {
     if (!arm) return []
     return behaviors.flatMap((behavior) => {
       let mine = sum(arm.cases, behavior), whole = sum(base.cases, behavior)
-      if (!mine[1] || !whole[1]) return []
+      // A behavior the whole persona never brings about tells nothing of
+      // any part: leaving one out can only fail it as often.
+      if (!mine[1] || !whole[0]) return []
       return [{
         variant,
         behavior,

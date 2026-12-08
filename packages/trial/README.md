@@ -534,6 +534,24 @@ The rounds share the whole persona's variant (its key is the persona's id and a
 hash of its text), so its attempts count for every round. The persona must hold
 still while a bisection runs: edits wait as proposals until it is done.
 
+A behavior the whole persona passes none of says nothing of any part, so it is
+left out of every call.
+
+For N-1@4ff5c9bf (2026-12-08, $2.33), on the three cases calibration put apart:
+
+- digest-schedule and ask-after-topic on Haiku 5.5, 48 attempts per arm across
+  two rounds: the whole persona and each half passed all 48. Each half holds up
+  digest-schedule's behavior alone: M-31946 in the first, M-4492 in the second.
+- kits-empty-state on Sonnet 5.5, 35 per arm: every arm failed every attempt.
+  Its one response lists the app's files before opening the kits guide, so it
+  measures nothing yet, and calibration's one run calling it apart was luck.
+- Nothing was cut. Every part `shapes` some behavior these cases don't measure
+  (M-4492, mapped to digest-schedule's alone, also shapes 8df59089 and 60c858bd,
+  which its own words name), so no part is idle on all it holds up.
+
+The cheapest next step is cases that measure more behaviors apart; another round
+on these three cuts nothing.
+
 ### What a map costs
 
 To call a behavior no worse at a 0.1 drop, when the whole persona always passes
@@ -575,16 +593,16 @@ yak trial apart <h>,<s>
 For N-1@4ff5c9bf, one run per arm (2026-12-08, $1.26: $0.26 on Haiku 5.5 for all
 twelve, $0.75 on Sonnet 5.5 for four, $0.25 on Opus 5.5 for one):
 
-| case                                                         | apart on   | on each model                                                        |
-| ------------------------------------------------------------ | ---------- | -------------------------------------------------------------------- |
-| digest-schedule, ask-after-topic                             | Haiku 5.5  | apart                                                                |
-| kits-empty-state                                             | Sonnet 5.5 | Haiku whole, Sonnet apart                                            |
-| face-suggestion, ask-beside-question                         | none       | Haiku whole, Sonnet bare                                             |
-| nan-summary (before its fixtures were fixed)                 | none       | whole on Haiku, Sonnet and Opus                                      |
-| sprig-preview, two-asks, long-session, ask-into-running-turn | none       | Haiku bare                                                           |
-| rewrite-two-asks, rewrite-spurgeon                           | none       | Haiku mixed: whole and bare each passed 2 or 3 of the 7 cases scored |
+| case                                                         | apart on  | on each model                                                          |
+| ------------------------------------------------------------ | --------- | ---------------------------------------------------------------------- |
+| digest-schedule, ask-after-topic                             | Haiku 5.5 | apart                                                                  |
+| kits-empty-state                                             | none      | Haiku whole, Sonnet apart in one run, whole in 35 (a bisection, above) |
+| face-suggestion, ask-beside-question                         | none      | Haiku whole, Sonnet bare                                               |
+| nan-summary (before its fixtures were fixed)                 | none      | whole on Haiku, Sonnet and Opus                                        |
+| sprig-preview, two-asks, long-session, ask-into-running-turn | none      | Haiku bare                                                             |
+| rewrite-two-asks, rewrite-spurgeon                           | none      | Haiku mixed: whole and bare each passed 2 or 3 of the 7 cases scored   |
 
-So three of the twelve measure N-1's parts at all, and a bisection on the rest
+So two of the twelve measure N-1's parts at all, and a bisection on the rest
 reads noise. A case that passes bare everywhere needs a harder moment or is not
 about the persona.
 
