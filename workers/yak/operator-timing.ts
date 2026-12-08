@@ -228,6 +228,7 @@ export let measuredModel = (
     let first: number | undefined, firstText: number | undefined
     let last: number | undefined
     let reply: Reply | undefined
+    let acknowledgment: { at: number; ms: number } | undefined
     let calls: Part[] = []
     let mark = () => first ??= Date.now()
     try {
@@ -237,6 +238,14 @@ export let measuredModel = (
           await req.onSubmit?.()
           sent = Date.now()
         },
+        onAck: req.onAck && (async (evidence) => {
+          let at = Date.now()
+          try {
+            await req.onAck!(evidence)
+          } finally {
+            acknowledgment = { at, ms: Date.now() - at }
+          }
+        }),
         onFirst: () => {
           mark()
           req.onFirst?.()
@@ -289,6 +298,18 @@ export let measuredModel = (
             ...tokensOf(reply),
             key,
           },
+          ...acknowledgment
+            ? [{
+              phase: 'provider acknowledgment',
+              at,
+              ms: Math.max(0, acknowledgment.at - at),
+              key: 'provider acknowledgment|' + key,
+            }, {
+              phase: 'record provider acknowledgment',
+              ...acknowledgment,
+              key: 'record provider acknowledgment|' + key,
+            }]
+            : [],
           ...firstText == null ? [] : [{
             phase: 'first text',
             at,
