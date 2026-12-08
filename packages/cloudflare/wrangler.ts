@@ -51,8 +51,11 @@ let UNREACHED = /^\s*fetch failed\b/
 // are single-use (100312): a new process starts a fresh upload session rather
 // than resubmitting the consumed token. A version just uploaded can stay
 // unreadable past Wrangler's own two seconds of asking (100146): a new process
-// uploads it again.
-let RACED = /\[code: (?:100146|100312)\]/
+// uploads it again. In its incidents Cloudflare answers 404 "This Worker does
+// not exist on your account" (10007) for a Worker it served a second before
+// and after, between 200s for the same read; asking again gets past it, and a
+// Worker that is in fact gone costs only the retries.
+let RACED = /\[code: (?:10007|100146|100312)\]/
 
 // Asset uploads are authorized by the upload session's own JWT, not the
 // deploy's token: their 401 refuses the session, and a new process opens

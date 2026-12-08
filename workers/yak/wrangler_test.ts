@@ -140,6 +140,10 @@ for (
       `Uploaded yak (11.30 sec)\n✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak/versions/v1) failed.\n\n  The requested Worker version could not be found, please check the ID being passed and try again. [code: 100146]`,
     ],
     [
+      'a Worker Cloudflare briefly says is missing',
+      `✘ [ERROR] A request to the Cloudflare API (/accounts/a/workers/scripts/yak/versions?deployable=true) failed.\n\n  This Worker does not exist on your account. [code: 10007]`,
+    ],
+    [
       'a container application internal error',
       `╭ Deploy a container application deploy changes to your application\n│\n\n✘ [ERROR] There has been an internal error\n\n\nIf you think this is a bug then please create an issue`,
     ],
