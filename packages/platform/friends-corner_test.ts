@@ -10,35 +10,36 @@ import { FRIENDS_MESSAGE } from './friends-pane.ts'
 let PLATFORM = 'https://yaks.app'
 
 // The app's side-car on a page at `origin`, its friends pane framed: what it
-// tells the frame, and the frame's word to it.
+// tells the frame, and the frame's word to it. The page's window is the
+// test's own: linkedom's is globalThis, which every file run beside this
+// one shares.
 let corner = async (origin = 'https://acme.yaks.app') => {
   let { html } = await appSidecarLook()
   let { document, window } = parseHTML(`<html><body>${html}</body></html>`)
+  let win = Object.assign(new EventTarget(), {
+    location: { origin },
+    CustomEvent: window.CustomEvent,
+    Event: window.Event,
+  })
+  Object.defineProperty(document, 'defaultView', { value: win })
   let told: unknown[] = []
   let inside = {
     postMessage: (m: unknown, to: string) => to == PLATFORM && told.push(m),
   }
-  let Frame = window.HTMLIFrameElement.prototype
-  Object.defineProperty(Frame, 'contentWindow', {
-    get: () => inside,
-    configurable: true,
-  })
-  Object.defineProperty(window, 'location', {
-    value: { origin },
-    configurable: true,
-  })
   let car = document.querySelector<HTMLElement>('.Sidecar')!
   let side = sidecar(car)
   let tab = car.querySelector<HTMLElement>('[data-item="friends"]')!
   let pane = car.querySelector<HTMLElement>('[data-pane="friends"]')!
   friendsCorner({ pane, tab, side, platform: PLATFORM + '/' })
+  let frame = pane.querySelector('iframe')
+  if (frame) Object.defineProperty(frame, 'contentWindow', { value: inside })
   let say = (data: Record<string, unknown>, from = PLATFORM) =>
-    window.dispatchEvent(Object.assign(new window.Event('message'), {
+    win.dispatchEvent(Object.assign(new Event('message'), {
       data: { name: FRIENDS_MESSAGE, ...data },
       origin: from,
       source: inside,
     }))
-  return { told, say, side, tab, pane, frame: pane.querySelector('iframe') }
+  return { told, say, side, tab, pane, frame }
 }
 
 test("an app's friends pane frames yaks.app's friends page, named for the page it is on", async () => {
