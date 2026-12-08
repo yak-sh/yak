@@ -81,8 +81,7 @@ import { foreseen, noting, prepared, woken } from './build-door.ts'
 import { DAYS } from './views.ts'
 import { admin } from './tool.ts'
 import { reachOf } from './operator-reach.ts'
-import { friendsOf as standingWith, messagesOf } from './friends.ts'
-import { offered } from './app-transfer.ts'
+import { friendsOf as standingWith } from './friends.ts'
 import { json } from '@yaks/platform/refused'
 import { moved, redirect, shelf } from './apps.ts'
 import {
@@ -184,6 +183,7 @@ let managingSpace = async (
     view == 'operator' || view == 'updates' || view == 'matches' ||
       view == 'dashboard' || view == 'versions',
     roster,
+    view == 'dashboard' ? { caller: 'member' } : undefined,
   )
 }
 
@@ -924,21 +924,9 @@ let rowsAhead = (
     return [agentsIn(at.env, dir, person), dir.provenance(walk)]
   }
   if (view == 'new') return [agentsIn(at.env, dir, person)]
-  // The Dashboard's suggestions, and the directory's share of its Updates
-  // (`offersIn`). Recent work is read with the streamed activity so its
-  // release history cannot hold the first byte.
-  if (view == 'dashboard') {
-    return [
-      dir.suggesting(walk, [], person),
-      offered(dir, walk, person),
-      // Friends' requests and messages, which only the person's own space
-      // shows (friends.ts `isOwn`). Whose space it is comes back with this
-      // trip, so they are asked beside it, each read by index (their newest
-      // messages are 40 each way): waiting to know was a trip of their own.
-      standingWith(dir, person),
-      messagesOf(dir, person),
-    ]
-  }
+  // The ask box shows Suggestions. Recent work, offers and messages are
+  // read with the streamed activity, once the page knows the person's seat.
+  if (view == 'dashboard') return [dir.suggesting(walk, [], person)]
   if (view == 'billing') {
     return [
       dir.domainOrders(walk),

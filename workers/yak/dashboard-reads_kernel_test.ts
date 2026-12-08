@@ -16,7 +16,7 @@ import { parseHTML } from 'linkedom'
 let watched = (
   ns: Namespace,
   calls: string[],
-  gate: (at: URL) => Promise<void>,
+  gate: (req: Request) => Promise<void>,
 ) => {
   let get = ns.get.bind(ns)
   ns.get = ((id: Parameters<Namespace['get']>[0]) => {
@@ -24,9 +24,8 @@ let watched = (
     let fetch = stub.fetch.bind(stub)
     return Object.assign(Object.create(stub), {
       fetch: async (req: Request) => {
-        let at = new URL(req.url)
-        calls.push(at.pathname)
-        await gate(at)
+        calls.push(new URL(req.url).pathname)
+        await gate(req)
         return fetch(req)
       },
     })
@@ -56,8 +55,9 @@ let builderHeld: Promise<void> | undefined
 let skew = 0
 let k = await fresh({}, (env) => {
   env.CLOCK = { ...system, now: () => Date.now() + skew }
-  watched(env.STORE, directory, (at) => {
-    if (activityHeld && at.searchParams.get('q')?.includes('.deploy.app.')) {
+  watched(env.STORE, directory, (req) => {
+    let queries = new URL(req.url).searchParams.getAll('q')
+    if (activityHeld && queries.some((q) => q.includes('.deploy.app.'))) {
       releaseRead = true
       return activityHeld
     }
@@ -103,7 +103,7 @@ test('a Dashboard opens after one directory trip while Recent work waits', async
       'Notes',
     )
     await until(() => releaseRead)
-    assertEquals(directory.slice(0, 2), ['/reads', '/query'])
+    assertEquals(directory[0], '/reads')
   } finally {
     activityHeld = undefined
     activity.resolve()

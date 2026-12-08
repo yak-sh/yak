@@ -2611,6 +2611,7 @@ let revised = async (
 }
 
 export type Page = ReturnType<typeof paged>
+type PageRead = { files?: boolean; caller?: 'member' }
 type RoutePage = Awaited<ReturnType<ReturnType<typeof directoryRows>['page']>>
 
 let appIdentity = (name: string) =>
@@ -2947,17 +2948,21 @@ export let directory = (
       person?: string | null,
       over = false,
       every: Roster = !app,
-      files = false,
+      detail: boolean | PageRead = false,
       admits?: (page: RoutePage) => boolean,
     ): Promise<RoutePage & { remembered?: number }> => {
+      let wanted = typeof detail == 'boolean' ? { files: detail } : detail
       let read = (refreshing?: true): Promise<RoutePage> => {
         let look = refreshing
           ? directory(via, { ...options, memory: undefined, copyFirst: false })
             .page
           : page
-        return look(slug, app, person, over, every, files)
+        return look(slug, app, person, over, every, wanted)
       }
-      if (!memory || !admits || over || every !== !app || files) return read()
+      if (
+        !memory || !admits || over || every !== !app || wanted.files ||
+        wanted.caller
+      ) return read()
       let { value, remembered } = await memory.read(
         JSON.stringify([slug, app ?? null, person ?? null]),
         (options.time ?? system).now,
@@ -3520,10 +3525,17 @@ export let directoryRows = (rows: {
       }
     },
     browserSession: async (eid: string, person: string) => {
-      let { owner, present, row } = await self.credential(eid, person)
+      let rows = await query(
+        line`.entity.eid=${[
+          eid,
+          person,
+        ]}&?person&?trashed&?sessions_ended&?browser_session&?cancelled`,
+      )
+      let owner = rows.find((r) => r.entity.eid == person)
+      let row = rows.find((r) => r.entity.eid == eid)
       return {
         ended: !!owner?.sessions_ended,
-        present,
+        present: !!owner?.person && !owner.trashed,
         cancelled: !!row?.cancelled,
         session: row?.browser_session
           ? {
@@ -3590,16 +3602,18 @@ export let directoryRows = (rows: {
       person?: string | null,
       over = false,
       every: Roster = !app,
-      files = false,
+      { files, caller }: PageRead = {},
     ) => {
       let seat = person
         ? chain([
           line`|(.member.space.space.slug=${slug}&.member.person=${person})`,
-          line`|(.grant.app.app.space.space.slug=${slug}&.grant.person=${person})`,
-          line`|(.invite.to.space.slug=${slug}&.invite.person=${person})`,
-          line`|(.invite.to.app.space.space.slug=${slug}&.invite.person=${person})`,
-          line`|(.browser.by=${person})`,
-          line`|(.entity.eid=${person}&?doc&?email)`,
+          ...caller == 'member' ? [] : [
+            line`|(.grant.app.app.space.space.slug=${slug}&.grant.person=${person})`,
+            line`|(.invite.to.space.slug=${slug}&.invite.person=${person})`,
+            line`|(.invite.to.app.space.space.slug=${slug}&.invite.person=${person})`,
+            line`|(.browser.by=${person})`,
+            line`|(.entity.eid=${person}&?doc&?email)`,
+          ],
           ...over
             ? [
               line`|(.space.store=${PLATFORM_SPACE})`,
@@ -3618,7 +3632,7 @@ export let directoryRows = (rows: {
       let mine = epoch != null && epoch == wrote(META_STORE)
         ? found()
         : undefined
-      if (mine && person) {
+      if (mine && person && caller != 'member') {
         let to = new Map<string, { eid: string; role: string } | null>(
           rows.filter((row) => row.space || row.app)
             .map((row) => [row.entity.eid, null]),
@@ -3665,7 +3679,7 @@ export let directoryRows = (rows: {
           ),
         }
       }
-      if (person) {
+      if (person && caller != 'member') {
         let caller = rows.find((row) => row.entity.eid == person)
         said = {
           ...said,
@@ -4869,20 +4883,17 @@ export let directoryRows = (rows: {
     // (operator.ts `opened`) and is named `operator`, and an agent's writing
     // for a person (@yaks/platform/instrument `agentRow`), named as itself. A
     // person's own are left out, and so are the releases of apps in the trash.
-    // One read, by the walk, so a page asks it beside the read that learns the
-    // space (manage.ts `foresee`). The store finds the space's live apps
-    // before their releases (@yaks/sql `lacking`), so a release costs nothing
-    // once its app is trashed. Each release's writer comes back beside it, as
-    // a bundle of its own.
+    // The activity already knows its space eid. Seek from the space's app
+    // index without first walking through its slug. Each release's writer
+    // comes back beside it, as a bundle of its own.
     agentWork: async (
       walk: Walk,
       operator: Space['operator'],
       count = 40,
     ): Promise<Release[]> => {
+      let space = await walk.eid
       let rows = await query(
-        line`.deploy.app.app.space${
-          sub(walk.path)
-        }&!deploy.app.trashed&?created&.order=-created.at&.limit=${count}&.fields=${[
+        line`.deploy.app.app.space=${space}&!deploy.app.trashed&?created&.order=-created.at&.limit=${count}&.fields=${[
           'deploy.app',
           'deploy.version',
           'created.at',
@@ -4891,7 +4902,6 @@ export let directoryRows = (rows: {
           'created.by.acts_for.person',
         ]}`,
       )
-      let space = await walk.eid
       let agents = new Map(
         rows.flatMap((r) =>
           r.acts_for ? [[r.entity.eid, agentName(r) ?? 'An agent']] : []
@@ -4920,9 +4930,21 @@ export let directoryRows = (rows: {
       person: string,
     ): Promise<{ uses: Omit<Uses, 'selling'>; dismissed: string[] }> => {
       let [serving, named, members, me] = await Promise.all([
-        query(line`.hostname.serves.app.space${sub(walk.path)}&!trashed`),
-        query(line`.hostname.space${sub(walk.path)}&!trashed`),
-        query(line`.member.space${sub(walk.path)}`),
+        query(
+          line`.hostname.serves.app.space${
+            sub(walk.path)
+          }&!trashed&.fields=hostname.serves`,
+        ),
+        one(
+          line`.hostname.space${
+            sub(walk.path)
+          }&!trashed&.fields=entity.eid&.limit=1`,
+        ),
+        query(
+          line`.member.space${
+            sub(walk.path)
+          }&.member.person&.fields=entity.eid&.limit=2`,
+        ),
         one(line`.entity.eid=${person}&?phone&?dismissed_suggestions`),
       ])
       let shown = new Set(apps.map((a) => a.eid))
@@ -4933,8 +4955,8 @@ export let directoryRows = (rows: {
             ? serving.some((r) =>
               !!r.hostname?.serves && shown.has(idOf(r.hostname.serves))
             )
-            : named.length > 0,
-          people: members.filter((r) => r.member?.person).length > 1,
+            : !!named,
+          people: members.length > 1,
           texts: apps.some((a) => !!a.phone),
           phoned: !!me?.phone?.number,
         },
