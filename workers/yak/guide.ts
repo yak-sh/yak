@@ -598,6 +598,8 @@ export let NARROW =
   'declares. In the platform directory, use .space.slug for a space’s address ' +
   'and .app&.fields=app.slug,doc.title for app slugs and display titles. ' +
   'Use graph_schema with app: "yak/platform" for directory fields. ' +
+  "A space's plan, spending and model and voice budget are no app's rows: " +
+  "app_list(space: '<space>') says them. " +
   'To find a person by email there, use ' +
   'q ".person&.email.address=ada@example.com&.in=yak/platform". The ' +
   'person marker and email{address} belong to the same entity. ' +
