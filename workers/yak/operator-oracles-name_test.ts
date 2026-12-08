@@ -45,7 +45,7 @@ let current = await app()
 let ctx = await operatorContext(env, { person }, space)
 
 test('a reused app slug gets its own oracle without taking the old topic or its learned contents', async () => {
-  await oracleMap(ctx, g)
+  await oracleMap(ctx, g, space.eid)
   equal(await oracleTopic(ctx, g, current), oracleOf(person, current))
   let [kept] = await g.get([oldTopic])
   equal(kept.content, { body: 'What the old recipe box learned.' })
@@ -56,6 +56,21 @@ test('a reused app slug gets its own oracle without taking the old topic or its 
     body: 'Recipe box. https://home.yaks.app/recipes/',
   })
   let before = await g.read(line`.topic&*`)
-  await oracleMap(ctx, g)
+  await oracleMap(ctx, g, space.eid)
   equal(await g.read(line`.topic&*`), before)
+})
+
+test('the map describes the current space and another space resolves by slug', async () => {
+  let away = await dir.mint(person, 'away', 'Away', owner)
+  await dir.apply({
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      operator_reach: { operator: space.eid, space: away, role: 'editor' },
+    }],
+  }, owner)
+  let their = await operatorContext(env, { person }, space)
+  let map = await oracleMap(their, g, space.eid)
+  equal(map.includes('app home/recipes'), true)
+  equal(map.includes('space away'), false)
+  equal(await oracleTopic(their, g, 'away'), oracleOf(person, away))
 })

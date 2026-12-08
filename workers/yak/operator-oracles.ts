@@ -105,22 +105,30 @@ let topics = (person: string, { spaces, apps }: Subjects): Bundle[] => [
   ]),
 ]
 
-/** The short map shared by a conversation and its work forks: each app with
+/** The current space's map shared by a conversation and its work forks: each app with
  * what it holds and the commands it declares for its regular tasks, so a file
  * or a fact that belongs in one is known to have a home there, and a task a
  * command (T-162679, D-162751). The lines come from the caller's roster
  * (standing.ts `listed`), so no app's notes, memories or connector guide are
  * read for it. */
-export let oracleMap = async (ctx: Ctx, g: Graph): Promise<string> => {
+export let oracleMap = async (
+  ctx: Ctx,
+  g: Graph,
+  space: string,
+): Promise<string> => {
   let all = await subjects(ctx)
+  let here = {
+    spaces: all.spaces.filter((s) => s.eid == space),
+    apps: all.apps.filter((a) => a.space.eid == space),
+  }
   let [, lines] = await Promise.all([
-    keep(g, topics(ctx.person, all)),
-    listed(ctx, all.apps),
+    keep(g, topics(ctx.person, here)),
+    listed(ctx, all.apps, { space }),
   ])
   return [
     '## Oracles',
-    'Use the latest map for the current spaces and apps in reach.',
-    ...all.spaces.flatMap((s) => [
+    'This map describes the current space. Use commands to discover what apps in other spaces hold and do.',
+    ...here.spaces.flatMap((s) => [
       `- ${short(oracleOf(ctx.person, s.eid))} space ${safe(s.slug)}: ${
         safe(s.title)
       }`,
@@ -137,11 +145,16 @@ export let oracleMap = async (ctx: Ctx, g: Graph): Promise<string> => {
   ].join('\n')
 }
 
-/** The topic an oracle is asked about, by the `#id` the map names it with
- * (or its eid), resolved as the Operator's own graph resolves any id. */
+/** The topic an oracle is asked about, by space or space/app slug, or by
+ * the short or full id the map names it with. */
 export let oracleTopic = async (ctx: Ctx, g: Graph, said: string) => {
   let all = await subjects(ctx)
   await keep(g, topics(ctx.person, all))
+  let app = all.apps.find(({ space, app }) =>
+    `${space.slug}/${app.slug}` == said
+  )?.app
+  let subject = app ?? all.spaces.find((space) => space.slug == said)
+  if (subject) return oracleOf(ctx.person, subject.eid)
   let [eid] = await addressed(g, [said])
   return resolve(ctx.person, all, eid)
 }
@@ -233,5 +246,5 @@ export let topicOf = (b: Bundle | undefined): string | undefined =>
 export let TOPIC = {
   type: 'string',
   description:
-    'Consult the oracle of this app or space topic: its #id from the Oracles map. Supply the question as prompt.',
+    'Consult the oracle of an app or space. Give its space/app slug, space slug or #id from the Oracles map and supply the question as prompt.',
 }

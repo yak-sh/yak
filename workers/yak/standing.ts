@@ -217,12 +217,16 @@ let kept = async (env: Env, person: string): Promise<Record<string, Line>> => {
  *
  * The door already walked the reach before it asks for this, so it rides in
  * (mcp.ts `door`). A caller without one — the builder — reads it here.
+ * A space's partial listing uses the same cached lines and keeps the
+ * persisted roster intact.
  */
 export let listed = async (
   ctx: Ctx,
   reach?: Reached[],
+  scope?: { space: string },
 ): Promise<Listed[]> => {
   let all: Reached[] = reach ?? await reachable(ctx)
+  if (scope) all = all.filter(({ space }) => space.eid == scope.space)
   let names = all.map(({ space, app, who }) =>
     who?.guest ? '' : named(space, app)
   )
@@ -253,7 +257,7 @@ export let listed = async (
   }
   let was = Object.keys(roster)
   if (
-    missed && ctx.person &&
+    !scope && missed && ctx.person &&
     (was.length != Object.keys(now).length || was.some((n) => !now[n]) ||
       names.some((n, i) => n && read.has(i)))
   ) {

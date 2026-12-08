@@ -134,7 +134,7 @@ let script = (req: Request): Item[] => {
   }
   if (fork && outcome.includes('How should I write recipe amounts?')) {
     return call('spawn', {
-      topic: short(oracleOf(owner, app.eid)),
+      topic: 'home/recipes',
       prompt: 'How should recipe amounts be written?',
     })
   }
@@ -221,7 +221,7 @@ await meta(env).apply([{
   doc: { body: 'Use metric units throughout this space.' },
 }], KERNEL)
 await release('Use millilitres for liquids.')
-await oracleMap(ctx, store.g)
+await oracleMap(ctx, store.g, space.eid)
 let refreshed = await oracleContext(ctx, store.g, app.eid)
 let hidden = crypto.randomUUID()
 await store.g.apply([
@@ -320,7 +320,7 @@ await dir.apply({
   }],
 }, { 'x-yak-person': owner, 'x-yak-role': 'owner' })
 let secondContext = await operatorContext(env, { person: second }, space)
-let secondMap = await oracleMap(secondContext, store.g)
+let secondMap = await oracleMap(secondContext, store.g, space.eid)
 let secondOracle = await oracleContext(secondContext, store.g, app.eid)
 let projectionDoor = operatorApi(store, state(), {
   seat: () => Promise.resolve(null),
