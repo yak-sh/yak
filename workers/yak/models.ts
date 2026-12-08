@@ -536,6 +536,7 @@ export let modelRun: Answer = async (
     let why = e instanceof Error ? e.message : String(e)
     caught(e, {
       request: 'POST /api/ai/run',
+      model: asked.model,
       space: space.slug,
       app: app.slug,
     })

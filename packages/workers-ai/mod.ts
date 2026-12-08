@@ -1,5 +1,5 @@
 import {
-  type Listing,
+  type Catalogue,
   listing,
   modelInfo,
   nativeReads,
@@ -76,10 +76,9 @@ export {
 } from './audio.ts'
 
 /** The part of the `AI` binding this package calls. */
-export type Binding = {
+export type Binding = Catalogue & {
   /** The binding fetch door returns upstream status/body without parsing. */
   fetch?: typeof fetch
-  models?: (params?: { per_page?: number; page?: number }) => Promise<Listing[]>
   run(
     model: string,
     input: unknown,

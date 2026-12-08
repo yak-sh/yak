@@ -265,3 +265,29 @@ test('embedding input-only pricing can be metered without inventing an output pr
   )
   assertEquals(incomplete.price, undefined)
 })
+
+test('the unified model page keeps the native ID when the legacy slug is missing or ambiguous', async () => {
+  let name = '@cf/deepseek-ai/deepseek-v4.1-flash-1017'
+  for (let legacy of [404, 200]) {
+    let urls: string[] = []
+    let info = await modelInfo(name, (url) => {
+      urls.push(String(url))
+      return Promise.resolve(
+        urls.length == 1
+          ? new Response(
+            legacy == 404
+              ? null
+              : 'Model ID\n\n`deepseek-ai/deepseek-v4.1-flash-1017` Copy\n' +
+                pricedPage(9),
+            { status: legacy },
+          )
+          : new Response(`Model ID\n\n\`${name}\` Copy\n` + pricedPage(4)),
+      )
+    })
+    assertEquals(urls.map((url) => new URL(url).pathname), [
+      '/workers-ai/models/deepseek-v4.1-flash-1017/index.md',
+      '/ai/models/%40cf/deepseek-ai/deepseek-v4.1-flash-1017/index.md',
+    ])
+    assertEquals(info.price, { input: 4, output: 2 })
+  }
+})

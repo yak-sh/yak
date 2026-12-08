@@ -1,5 +1,5 @@
 // Workers AI's binding listing and published model page, never a code catalogue.
-import type { Listed, Price } from '@yaks/model'
+import { type Listed, ModelError, type Price } from '@yaks/model'
 import { type Clock, type Scope, sharing, system } from '@yaks/fp'
 import { pageReads } from './reads.ts'
 
@@ -77,23 +77,48 @@ let speechPrice = (body: string): number | undefined => {
 
 type Info = { model: Published; reads: Record<string, number> }
 
+export class ModelPageMissing extends Error {
+  constructor(model: string, options?: ErrorOptions) {
+    super(
+      `Cloudflare has no matching Workers AI model page for ${model} (404)`,
+      options,
+    )
+    this.name = 'ModelPageMissing'
+  }
+}
+
+let modelPage = async (name: string, fetcher: typeof fetch) => {
+  let parts = name.split('/')
+  if (parts.some((part) => !part || part == '.' || part == '..')) {
+    throw new ModelError('model', `Invalid Workers AI model name: ${name}`)
+  }
+  let path = parts.map(encodeURIComponent).join('/')
+  let legacy = `workers-ai/models/${encodeURIComponent(parts.at(-1)!)}`
+  // The unified catalogue keeps the full ID, including @cf. Dropping it
+  // can send the pricing lookup to the third-party model of the same name.
+  for (let page of [legacy, `ai/models/${path}`]) {
+    let res = await fetcher(
+      `https://developers.cloudflare.com/${page}/index.md`,
+    )
+    if (res.status == 404) continue
+    if (!res.ok) {
+      throw new Error(`Workers AI model page for ${name} says ${res.status}`)
+    }
+    let body = await res.text()
+    // A short legacy URL can be shared by models from different vendors.
+    let id = body.match(/^Model ID[ \t]*\r?\n\s*`([^`\r\n]+)`/m)?.[1]
+    if (id == name || !id && (page == legacy || !name.startsWith('@cf/'))) {
+      return body
+    }
+  }
+  throw new ModelPageMissing(name)
+}
+
 let readInfo = async (
   name: string,
   fetcher: typeof fetch = fetch,
 ): Promise<Info> => {
-  let slug = name.split('/').at(-1)
-  let res = await fetcher(
-    `https://developers.cloudflare.com/workers-ai/models/${slug}/index.md`,
-  )
-  if (res.status == 404) {
-    let path = name.replace(/^@cf\//, '').split('/').map(encodeURIComponent)
-      .join('/')
-    res = await fetcher(
-      `https://developers.cloudflare.com/ai/models/${path}/index.md`,
-    )
-  }
-  if (!res.ok) throw new Error(`Workers AI model page says ${res.status}`)
-  let body = await res.text()
+  let body = await modelPage(name, fetcher)
   let context = body.match(/Context Window[^\n]*?([\d,]+) tokens/i)
   let price = pagePrice(body, name)
   let speechPerThousand = speechPrice(body)
@@ -146,12 +171,14 @@ export let nativeReads = async (
 ): Promise<Record<string, number>> =>
   (await described(name, fetcher, reading)).reads
 
+export type Catalogue = {
+  models?: (
+    params?: { per_page?: number; page?: number; search?: string },
+  ) => Promise<Listing[]>
+}
+
 export let listing = async (
-  ai: {
-    models?: (
-      params?: { per_page?: number; page?: number },
-    ) => Promise<Listing[]>
-  },
+  ai: Catalogue,
   fetcher: typeof fetch = fetch,
   reading: Reading = {},
 ): Promise<Published[]> => {

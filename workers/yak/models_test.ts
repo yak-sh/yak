@@ -1595,6 +1595,40 @@ for (let priced of [false, true]) {
   })
 }
 
+test('./api/ai/run distinguishes a missing model from missing pricing', async () => {
+  let listed = '@cf/vendor/listed'
+  let unknown = '@cf/other/listed'
+  let searched: (string | undefined)[] = []
+  let v = await direct(() => ({ response: 'must not run' }), {
+    catalogue: (params) => {
+      searched.push(params?.search)
+      return params?.search == '@cf/vendor/unverified'
+        ? Promise.reject(new Error('Catalogue unavailable'))
+        : Promise.resolve([{ name: listed }])
+    },
+    env: {
+      MODEL_FETCH: () => Promise.resolve(new Response(null, { status: 404 })),
+    },
+  })
+  cleanup(v.close)
+  for (
+    let [model, status, code] of [
+      [unknown, 400, 'model'],
+      [listed, 502, 'model_failed'],
+      ['@cf/vendor/unverified', 502, 'model_failed'],
+      ['partner/listed', 502, 'model_failed'],
+    ] as const
+  ) {
+    let result = await v.run({ model, input: {} })
+    assertEquals(result.status, status)
+    assertEquals(result.said.error.code, code)
+    assert(result.said.error.message.includes(model))
+  }
+  assertEquals(searched, [unknown, listed, '@cf/vendor/unverified'])
+  assertEquals(v.asked, [])
+  assertEquals((await v.spent()).meter?.models ?? 0, 0)
+})
+
 test('./api/ai/run shares one price lookup across concurrent and repeated calls', async () => {
   let reads = 0
   let v = await direct(() => {

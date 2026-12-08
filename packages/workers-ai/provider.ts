@@ -27,7 +27,12 @@ import {
   schnellRate,
   schnellSize,
 } from './image.ts'
-import { modelInfo, type Published, singleTextClassifier } from './list.ts'
+import {
+  modelInfo,
+  ModelPageMissing,
+  type Published,
+  singleTextClassifier,
+} from './list.ts'
 import {
   type Binding,
   failure,
@@ -91,6 +96,34 @@ let priceless = (
   if (!said.has(model)) spending.report?.(error, model)
   said.add(model)
   return error
+}
+
+// A missing price page does not prove that a model is unavailable. Only
+// the Workers AI catalogue can tell us that, and only for native IDs.
+let nativeInfo = async (model: string, ai: Binding, lent: Lent) => {
+  try {
+    return await modelInfo(model, lent.fetch, { scope: lent.scope })
+  } catch (error) {
+    if (
+      !(error instanceof ModelPageMissing) || !model.startsWith('@cf/') ||
+      !ai.models
+    ) {
+      throw error
+    }
+    let matches
+    try {
+      matches = await ai.models({ search: model, per_page: 1000 })
+    } catch (cause) {
+      throw new ModelPageMissing(model, { cause })
+    }
+    if (matches.some((row) => row.name == model) || matches.length >= 1000) {
+      throw error
+    }
+    throw new ModelError(
+      'model',
+      `Workers AI does not offer ${model}; ask another model`,
+    )
+  }
 }
 
 // Cloudflare retired MeloTTS. Its replacement takes `text` and returns an
@@ -172,7 +205,7 @@ export let native = (
       ? { name: model, modalities: ['image'] }
       : track
       ? { name: model }
-      : await modelInfo(model, lent.fetch, reading)
+      : await nativeInfo(model, ai, lent)
     let { price, speechPerThousand } = info
     let image = imageInput && imageRate &&
       { rate: imageRate, input: imageInput }

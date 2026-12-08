@@ -30,6 +30,7 @@ export let vale = async (
     access = 'public',
     manifest = {} as unknown,
     models = 0,
+    catalogue = undefined as Binding['models'],
     env = {} as Partial<Env>,
     deploy = true,
     dormancy = false,
@@ -42,6 +43,7 @@ export let vale = async (
       asked.push(a)
       return Promise.resolve(answer(a, asked.length))
     },
+    ...(catalogue ? { models: catalogue } : {}),
     gateway: () => ({ getUrl: () => Promise.resolve('') }),
   })
   let p = (dormancy ? preparedPlatform : platform)(
