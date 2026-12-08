@@ -2391,14 +2391,26 @@ export let operatorFrames = (
         }
       }),
     /** words of a reply written in a session, stored, until its step lands */
-    typing: (session: string, text: string, turns?: string[]) =>
-      inOrder(async () => {
+    typing: (
+      session: string,
+      text: string,
+      turns?: string[],
+      measured?: (frame: { at: number; ms: number; stages: string }) => void,
+    ) => {
+      let at = Date.now()
+      return inOrder(async () => {
+        let started = Date.now()
         let reply = replies.get(session)
+        let first = !reply
+        let resolved = started
         if (!reply) {
-          let owner = await ownerOf(store, session)
+          let [owner, task, [fork]] = await Promise.all([
+            ownerOf(store, session),
+            keyOf(store, session),
+            store.g.get([session], ['fork', 'spawned']),
+          ])
           if (!owner) return
-          let task = await keyOf(store, session)
-          let [fork] = await store.g.get([session], ['fork', 'spawned'])
+          resolved = Date.now()
           let parent = comp(fork, 'spawned')?.parent
           let turn = turns?.at(-1)
           let input = comp(fork, 'fork')?.request ??
@@ -2428,9 +2440,12 @@ export let operatorFrames = (
           }
           replies.set(session, reply)
         }
+        let labeled = Date.now()
         reply.text += text
+        let sent = false
         for (let w of all()) {
           if (w.person != reply.person || !w.ready) continue
+          sent = true
           if (w.typing?.session == session) {
             send(w, { transient: [typed(w, 'append', text)] })
             continue
@@ -2438,7 +2453,19 @@ export let operatorFrames = (
           let { transient, ...writing } = begin(w, session)
           send(w, { bundles: [row(w, writing)], transient })
         }
-      }),
+        if (first && sent) {
+          measured?.({
+            at,
+            ms: Date.now() - at,
+            stages: [
+              `queue;dur=${started - at}`,
+              `session;dur=${resolved - started}`,
+              `message;dur=${labeled - resolved}`,
+            ].join(', '),
+          })
+        }
+      })
+    },
   }
 }
 

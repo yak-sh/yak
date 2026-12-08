@@ -1094,9 +1094,19 @@ export class Builder extends Durable {
             )
           },
           typing: (session, text, turns) => {
-            void frames.typing(session, text, turns).catch((e) =>
-              caught(e, { request: 'operator socket' })
-            )
+            void frames.typing(session, text, turns, (frame) => {
+              for (let turn of turns ?? []) {
+                recordTurn(this.#env, {
+                  turn,
+                  session,
+                  space: this.ctx.id?.name,
+                }, {
+                  phase: 'first reply frame',
+                  key: `reply frame|${session}|${frame.at}`,
+                  ...frame,
+                })
+              }
+            }).catch((e) => caught(e, { request: 'operator socket' }))
             void import('./operator-calls.ts').then(({ typed }) =>
               typed(store, session, text)
             ).catch((e) => caught(e, { request: 'operator call' }))
