@@ -10,7 +10,14 @@ import { keyEid, keys } from '@yaks/key'
 import { storage } from '@yaks/sqlite'
 import { mem, spy } from '../sqlite/testing.ts'
 import { COMPAT } from './comp.ts'
-import { commitTrees, diffTrees, index, listFiles, listTrees } from './index.ts'
+import {
+  commitTrees,
+  diffTrees,
+  index,
+  listFiles,
+  listTrees,
+  treesRead,
+} from './index.ts'
 import { DIR, FILE, sorted, treeBody, treeEntries } from './tree.ts'
 import { carriedOf } from './import.ts'
 import { oid } from './oid.ts'
@@ -252,6 +259,17 @@ test('trees compared read only the directories that differ', async () => {
   ])
   // Both roots, both lib/ and lib/0/, and new/: never lib/1/ to lib/4/.
   assertEquals(bytes.reads() - reads, 7)
+  // Trees kept as they are read are read once, compared or listed after.
+  let seen = treesRead()
+  let [diff, listed] = [
+    await diffTrees(g, bytes, [[one, two]], seen),
+    await listTrees(g, bytes, [two]),
+  ]
+  reads = bytes.reads()
+  assertEquals(await diffTrees(g, bytes, [[one, two]], seen), diff)
+  assertEquals(await listTrees(g, bytes, [two], undefined, seen), listed)
+  // Only lib/1/ to lib/4/, which the comparison never needed.
+  assertEquals(bytes.reads() - reads, 4)
   let every = [...Object.keys(lib), 'index.html']
   assertEquals(await diffTrees(g, bytes, [[null, one], [two, three]]), [
     { added: every.sort(), changed: [], removed: [] },

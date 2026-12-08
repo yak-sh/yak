@@ -152,7 +152,8 @@ export type Carried = {
   addresses: ReadonlyMap<string, string>
 }
 
-type Entry = { name: string; oid: string; dir: boolean }
+/** One child of a tree as a walk reads it: a directory or a file. */
+export type TreeItem = { name: string; oid: string; dir: boolean }
 
 // The address each object's bytes are kept under, by object id: a hundred ids
 // to a read, and the reads sent together.
@@ -177,12 +178,63 @@ let addresses = async (
   return shas
 }
 
-let entriesOf = (body: Uint8Array): Entry[] =>
+let entriesOf = (body: Uint8Array): TreeItem[] =>
   treeEntries(body).map((child) => ({
     name: child.name,
     oid: child.oid,
     dir: child.mode == DIR,
   }))
+
+/** Trees already read, as {@link treesRead} keeps them. */
+export type TreesRead = {
+  get: (tree: string) => TreeItem[] | undefined
+  set: (tree: string, entries: TreeItem[]) => void
+}
+
+/** The entries of trees already read, by object id, the newest `most`. A
+ * tree's id is the digest of its body, so what one read says stands for good,
+ * whichever store it came from: a process that keeps one and hands it to
+ * {@link listTrees} and {@link diffTrees} reads each tree once. */
+export let treesRead = (most = 4_000): TreesRead => {
+  let held = new Map<string, TreeItem[]>()
+  return {
+    get: (tree) => held.get(tree),
+    set: (tree, entries) => {
+      held.set(tree, entries)
+      if (held.size > most) held.delete(held.keys().next().value!)
+    },
+  }
+}
+
+// The entries of each of these trees, those `read` holds from there and the
+// rest by their addresses and bodies, six bodies at a time; and the addresses
+// of `files`, asked in the same read.
+let treesAt = async (
+  g: Pick<Writes, 'read'>,
+  bytes: Blobs,
+  trees: string[],
+  read?: TreesRead,
+  files: string[] = [],
+) => {
+  let entries = new Map<string, TreeItem[]>()
+  let unread = []
+  for (let tree of new Set(trees)) {
+    let held = read?.get(tree)
+    if (held) entries.set(tree, held)
+    else unread.push(tree)
+  }
+  let ids = [...unread, ...files]
+  let shas = ids.length ? await addresses(g, ids) : new Map<string, string>()
+  await lanes(6)(unread, async (tree) => {
+    let sha = shas.get(tree)
+    let body = sha && await bytes.get(sha)
+    if (!body) throw new Error(`git: missing tree body ${tree}`)
+    let children = entriesOf(body)
+    entries.set(tree, children)
+    read?.set(tree, children)
+  })
+  return { entries, shas }
+}
 
 /** The files below each of several trees, without reading any file bodies.
  * The trees are walked together, a level at a time, so a directory or file
@@ -194,34 +246,45 @@ export let listTrees = async (
   bytes: Blobs,
   trees: string[],
   carried?: Carried,
+  read?: TreesRead,
 ): Promise<Map<string, Files>> => {
   let shas = new Map<string, string>()
-  let entries = new Map<string, Entry[]>()
+  let entries = new Map<string, TreeItem[]>()
   let dirs = new Set(trees)
   let next = new Set(trees)
   let held = (id: string) => carried?.objects.get(id)
   while (next.size) {
     let ids = [...next]
     next = new Set()
-    for (let id of ids) {
+    let files = ids.filter((id) => !dirs.has(id))
+    for (let id of files) {
       let address = carried?.addresses.get(id)
       if (address) shas.set(id, address)
     }
-    for (let [id, sha] of await addresses(g, ids.filter((id) => !held(id)))) {
-      shas.set(id, sha)
+    let walked = await treesAt(
+      g,
+      bytes,
+      ids.filter((id) => dirs.has(id) && !held(id)),
+      read,
+      files.filter((id) => !held(id)),
+    )
+    for (let id of files) {
+      let sha = walked.shas.get(id)
+      if (sha) shas.set(id, sha)
     }
-    let missing = ids.find((id) => !shas.has(id) && held(id)?.type != 'tree')
+    let missing = files.find((id) => !shas.has(id))
     if (missing) throw new Error(`git: missing object ${missing}`)
-    await lanes(6)(ids.filter((id) => dirs.has(id)), async (oid) => {
-      let body = held(oid)?.bytes ?? await bytes.get(shas.get(oid)!)
-      if (!body) throw new Error(`git: missing tree body ${oid}`)
-      let children = entriesOf(body)
-      entries.set(oid, children)
+    for (let tree of ids.filter((id) => dirs.has(id))) {
+      let body = held(tree)?.bytes
+      let children = body ? entriesOf(body) : walked.entries.get(tree)!
+      entries.set(tree, children)
       for (let child of children) {
         if (child.dir) dirs.add(child.oid)
-        if (!shas.has(child.oid)) next.add(child.oid)
+        if (!shas.has(child.oid) && !entries.has(child.oid)) {
+          next.add(child.oid)
+        }
       }
-    })
+    }
   }
   let under = (tree: string, path: string): [string, string][] =>
     entries.get(tree)!.flatMap((e) =>
@@ -250,9 +313,10 @@ export let diffTrees = async (
   g: Pick<Writes, 'read'>,
   bytes: Blobs,
   pairs: [before: string | null, after: string][],
+  read?: TreesRead,
 ): Promise<Changes[]> => {
   type Step = { n: number; path: string; a: string | null; b: string | null }
-  let entries = new Map<string, Entry[]>()
+  let entries = new Map<string, TreeItem[]>()
   let out: Changes[] = pairs.map(() => ({
     added: [],
     changed: [],
@@ -269,13 +333,9 @@ export let diffTrees = async (
         ),
       ),
     ]
-    let shas = await addresses(g, ids)
-    await lanes(6)(ids, async (oid) => {
-      let sha = shas.get(oid)
-      let body = sha && await bytes.get(sha)
-      if (!body) throw new Error(`git: missing tree body ${oid}`)
-      entries.set(oid, entriesOf(body))
-    })
+    for (let [tree, children] of (await treesAt(g, bytes, ids, read)).entries) {
+      entries.set(tree, children)
+    }
     let named = (tree: string | null) =>
       new Map((tree ? entries.get(tree)! : []).map((e) => [e.name, e]))
     let next: Step[] = []
@@ -293,7 +353,7 @@ export let diffTrees = async (
             b: y?.dir ? y.oid : null,
           })
         }
-        let file = (e?: Entry) => !!e && !e.dir
+        let file = (e?: TreeItem) => !!e && !e.dir
         if (file(x)) (file(y) ? d.changed : d.removed).push(at)
         else if (file(y)) d.added.push(at)
       }

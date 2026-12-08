@@ -26,6 +26,7 @@ import {
   type Releases,
   type Repo,
   storedPacks,
+  treesRead,
   type Writes,
 } from '@yaks/git'
 import type { Child, InHand, Kind, Oids } from '@yaks/git'
@@ -364,6 +365,10 @@ let remembered = (
   remember(env, root.tree.oid, files)
 }
 
+// The trees this isolate has read: a tree is its content, so listing an app's
+// versions again reads none it read before (bug c02ee7b4).
+let seen = treesRead()
+
 let parentAt = (env: Bound, parent: string | null) =>
   parent ? recalled(env, parent)?.root ?? parent : null
 
@@ -383,7 +388,9 @@ export let atTrees = async (env: Bound, trees: string[]) => {
   }
   if (!walk.length) return out
   let { objects, bytes } = objectsOf(env)
-  for (let [tree, files] of await listTrees(objects, bytes, walk)) {
+  for (
+    let [tree, files] of await listTrees(objects, bytes, walk, undefined, seen)
+  ) {
     out.set(tree, remember(env, tree, files))
   }
   return out
@@ -405,7 +412,12 @@ export let changesAt = async (
   let walked = new Map<number, Changes>()
   if (walk.length) {
     let { objects, bytes } = objectsOf(env)
-    let diffs = await diffTrees(objects, bytes, walk.map((n) => pairs[n]))
+    let diffs = await diffTrees(
+      objects,
+      bytes,
+      walk.map((n) => pairs[n]),
+      seen,
+    )
     walk.forEach((n, i) => walked.set(n, diffs[i]))
   }
   return pairs.map(([a, b], n) => {
