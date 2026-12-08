@@ -257,9 +257,11 @@ let reads = (tx: ReadTx, has: Words, mode: Mode, vocab: Vocabulary) => {
     )
   }
   let read = async (queries: Built[]): Promise<Row[]> => {
+    // A round can answer with more rows than a call takes arguments, so
+    // they are gathered by concat, never spread into a push.
     let members: Row[] = []
     for (let q of new Set(queries.filter(Boolean))) {
-      members.push(...rows(await tx.read(membership(q))))
+      members = members.concat(rows(await tx.read(membership(q))))
     }
     return hydrate(members)
   }

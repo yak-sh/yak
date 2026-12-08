@@ -496,6 +496,30 @@ test('a server read asks each round of discussion once, however many threads it 
   }
 })
 
+test('a round may answer more rows than a call takes arguments', async () => {
+  let { tx, close } = await setup('ram', [
+    row('person'),
+    row('root', { task: {}, filed: { assignee: 'person' } }),
+  ])
+  // The first membership read answers its row 150,000 times over.
+  let wide = false
+  let flood: Pick<Graph, 'read' | 'get'> = {
+    read: async (q, opts) => {
+      let found = await tx.read(q, opts)
+      if (wide || typeof q == 'string' || !found.length) return found
+      wide = true
+      return Array.from({ length: 150_000 }, () => found[0])
+    },
+    get: (ids, comps) => tx.get(ids, comps),
+  }
+  try {
+    let found = await readInbox(flood, vocab, 'person')
+    assertEquals(found.map((t) => t.eid), ['root'])
+  } finally {
+    close()
+  }
+})
+
 test('overlapping discussion batches deduplicate messages and retain blockers', async () => {
   let all: Bundle[] = [row('person'), row('worker', { task: {} })]
   for (let i = 0; i < 300; i++) {
