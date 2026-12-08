@@ -439,6 +439,87 @@ yak trial adopt recipe-app.<result>   # the result becomes the best
   `trial_adopt` on the round makes the candidate the best, and records it as an
   adoption.
 
+## What each part holds up
+
+Every part of a persona was written to bring about or stop something an agent
+did. The graph keeps that as a map:
+
+- `behavior{}` + `doc{title}`: something agents do or should not do, in a line
+  ("Each of Jeff's asks is done, none dropped or folded into another"). It
+  `cites` the corrections it comes from: Jeff's words, the memory that holds
+  them.
+- `shapes`, an edge from a part (a document a persona contains or reads, a
+  skill) to the behavior it was written for.
+- `checks`, an edge from a case to the behavior it checks. A case that checks
+  none stands for itself.
+
+What each part holds up is read from ablation rounds, never stored
+(./bearing.ts). A variant that leaves out a group of parts is compared with the
+whole persona on each behavior, pooling the behavior's cases, by the
+non-inferiority test a round's verdict uses:
+
+- **idle**: some variant without the part did no worse on the behavior.
+- **bears**: every variant without it that told did worse; `alone` when it was
+  left out by itself, else `within` the smallest group that did worse.
+- **untold**: no variant without it told yet.
+
+A bisection finds the parts that bear without one variant per part: leave out
+each half, keep the halves that did no worse, halve again those that did worse,
+run again those it could not tell, and stop when each part that bears is left
+out alone. Idle is said of each part on its own, and two idle parts can hold a
+behavior up between them, so the last round leaves out every part idle on every
+behavior together; only that variant is adopted.
+
+```sh
+yak trial ablate N-1 --suite packages/trial/suites/standing.json --halves > r1.json
+yak trial load r1.json && yak trial run <r1> --cap 5
+yak trial ablate N-1 --suite packages/trial/suites/standing.json --after <r1> > r2.json
+# … until it prints "nothing left to cut"
+yak trial bearing <r1>,<r2>,…
+```
+
+The rounds share the whole persona's variant (its key is the persona's id and a
+hash of its text), so its attempts count for every round. The persona must hold
+still while a bisection runs: edits wait as proposals until it is done.
+
+### What a map costs
+
+To call a behavior no worse at a 0.1 drop, when the whole persona always passes
+it, takes 35 attempts per arm (./verdict.ts `more`); at a 0.2 drop, 16. On Haiku
+5.5 a standing-suite attempt of up to six requests under N-1 took about 57k
+input tokens, 36k of them cached, and 500 output: $0.0027 at list price. One
+response from the same context, the persona cached, is about $0.0005. So, for
+N-1's 22 contained documents and 9 behaviors at a 0.1 drop (315 attempts per
+variant):
+
+| map                                         | variants | one response | six requests |
+| ------------------------------------------- | -------- | ------------ | ------------ |
+| each document left out alone                | 23       | $3.60        | $20          |
+| by passage (about 140), leaving out each    | 141      | $22          | $120         |
+| by passage, bisected, 15 passages that bear | about 97 | $15          | $82          |
+
+A bisection costs about 2k·log₂(N/k) variants for k bearing parts of N, so it
+pays where few parts bear. A case only tells parts apart on a model that passes
+it with the whole persona and fails it with none: the Haiku pilot passed the ask
+cases, sprig-preview, digest-schedule and long-session, and failed nan-summary
+and face-suggestion even whole.
+
+## Summaries that report their voids
+
+A document that `summarizes` another (an edge from the summary to its original)
+stands in for it where a persona carried it. An agent that still opens the
+original after that has found the summary lacking:
+
+```sh
+yak trial voids
+```
+
+For each summary, how many times agents opened the original since the summary
+stood (graph_show, read_open or persona_read naming its eid, handle or number),
+in how many sessions and when last (./voids.ts). None is a summary that has held
+so far; any is a void. That it held without regressing is the other half: the
+behaviors the original `shapes`, trialed with the summary in its place.
+
 ## Adoptions
 
 Every adoption, by `trial_adopt` or on a round's win, is a row beside the change

@@ -311,7 +311,11 @@
         "compacts": {
           "$id": "urn:uuid:828e96b8-0ad3-49cd-a214-f48f6c2987fc",
           "type": "string",
-          "enum": ["harness", "model", "both"],
+          "enum": [
+            "harness",
+            "model",
+            "both"
+          ],
           "description": "who keeps its behavior attempts' context under their window: `harness`, the runner's summary checkpoint (absent means this); `model`, the model with its own `drop`, `summarize` and `expand` and no checkpoint; `both`"
         }
       }
@@ -1530,6 +1534,60 @@
       },
       "positional": [
         "since"
+      ]
+    },
+    "behavior": {
+      "$id": "urn:uuid:7c7fbd85-8a03-4bad-8ec7-df4fcc156b10",
+      "component": true,
+      "type": "object",
+      "properties": {},
+      "description": "an entity that is something agents do or should not do, which a persona is written to bring about or stop: its doc{title} says the behavior in a line (\"Each of Jeff's asks is done, none dropped or folded into another\"). It `cites` the corrections it comes from, a case `checks` it, and a persona's part `shapes` it; what each part holds up of it is read from ablation rounds (@yaks/trial/bearing)"
+    },
+    "shapes": {
+      "$id": "urn:uuid:5af1984e-830d-403a-abbd-ab64e35a820e",
+      "component": true,
+      "type": "object",
+      "edge": "shapes",
+      "reversed": "shaped by",
+      "properties": {},
+      "description": "edge tag: this part of a persona (a document it contains or reads, a skill) was written to bring about or stop that behavior",
+      "embed": false
+    },
+    "checks": {
+      "$id": "urn:uuid:f0e9d0e2-27e5-4d1e-bbb4-bbab58c9832a",
+      "component": true,
+      "type": "object",
+      "edge": "checks",
+      "reversed": "checked by",
+      "properties": {},
+      "description": "edge tag: this case checks that behavior; its attempts' passes count toward what each part of a persona holds up of it",
+      "embed": false
+    },
+    "summarizes": {
+      "$id": "urn:uuid:5e32a74a-ceb1-4541-ad4e-378d156e7ee8",
+      "component": true,
+      "type": "object",
+      "edge": "summarizes",
+      "reversed": "summarized by",
+      "properties": {},
+      "description": "edge tag: this document says that one in fewer words and stands in for it where a persona carried it. An agent that still reads the original says the summary left a void (@yaks/trial/voids)",
+      "embed": false
+    }
+  },
+  "kinds": {
+    "behavior": {
+      "$id": "urn:uuid:7c7fbd85-8a03-4bad-8ec7-df4fcc156b10",
+      "description": "something agents do or should not do, which a persona is written to bring about or stop: the corrections it comes from are what it `cites`, the cases that check it `checks` it, and the persona parts written for it `shapes` it",
+      "with": {
+        "doc": true
+      },
+      "examples": [
+        {
+          "behavior": {},
+          "doc": {
+            "title": "Each of Jeff's asks is done, none dropped or folded into another"
+          }
+        }
       ]
     }
   }

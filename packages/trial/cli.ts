@@ -5,6 +5,7 @@
 // (./round.ts). Each only hands the work the host's graph and what it read
 // from this machine.
 import type { CliCommand } from '@yaks/cli/host'
+import type { Eid } from '@yaks/graph'
 
 let round = {
   type: 'string',
@@ -229,6 +230,17 @@ export let commands: CliCommand[] = [{
         description:
           'a JSON file of a model\'s guidance: {"drop": [document ids], "add": "text"}',
       },
+      halves: {
+        type: 'boolean',
+        description:
+          'start a bisection: two variants, each without half the documents in served order, in place of one per document',
+      },
+      after: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "carry a bisection on from its rounds so far, the last one last: each group the last did worse without is halved, each it couldn't tell is run again, and once nothing is left to cut, one variant leaves out every document idle for every behavior (./bearing.ts)",
+      },
     },
   },
   positional: ['persona'],
@@ -238,6 +250,10 @@ export let commands: CliCommand[] = [{
     let { voice, wear, wearLayers } = await import('@yaks/persona')
     let { and, eq, list, present } = await import('@yaks/query')
     let { ablated } = await import('./ablate.ts')
+    let { bearing, halves, idle, measured, split } = await import(
+      './bearing.ts'
+    )
+    let { find, gather } = await import('./round.ts')
     let said = String(args.persona)
     let eid = (await host.graph.address([said])).get(said) ?? said
     let worn = await wear(host.storage, host.vocab)(eid)
@@ -271,6 +287,27 @@ export let commands: CliCommand[] = [{
     }`
     let read = async (path: unknown) =>
       typeof path == 'string' ? JSON.parse(await readTextFile(path)) : undefined
+    let served = (eids: Eid[]) => docs.filter((d) => eids.includes(d))
+    let groups: Eid[][] | undefined
+    if (args.halves) groups = halves(docs)
+    let after = Array.isArray(args.after)
+      ? args.after.flatMap((r) => String(r).split(','))
+      : []
+    if (after.length) {
+      let rounds = await Promise.all(after.map((r) => find(host.graph, r)))
+      let { calls } = await measured(host.graph, rounds)
+      let last = new Set(
+        (await gather(host.graph, rounds.at(-1)!)).filter((b) => b.variant)
+          .map((b) => b.entity.eid),
+      )
+      groups = split(calls.filter((t) => last.has(t.variant))).map(served)
+      let rest = served(idle(bearing(calls)))
+      if (!groups.length && rest.length > 1) groups = [rest]
+      if (!groups.length) {
+        context.out('nothing left to cut: see `yak trial bearing`')
+        return 0
+      }
+    }
     let file = ablated({
       worn,
       say,
@@ -288,8 +325,97 @@ export let commands: CliCommand[] = [{
       drop: typeof args.drop == 'number' ? args.drop : 0.1,
       rise: typeof args.rise == 'number' ? args.rise : 0.2,
       guided: await read(args.guided),
+      groups,
     })
     context.out(JSON.stringify(file, null, 2))
+    return 0
+  },
+}, {
+  name: 'trial_bearing',
+  noun: 'trial',
+  verb: 'bearing',
+  description:
+    "Say what each part of a persona holds up, from its ablation rounds: for each part and each behavior its cases `checks` (a case that checks none stands for itself), whether it bears it (a variant without it did worse there; `within` how many parts that variant left out), is idle (a variant without it did no worse) or is untold yet (./bearing.ts). Read from the rounds' rows, never stored.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['rounds'],
+    properties: {
+      rounds: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "the ablation rounds, by key, id or eid: one, or a bisection's rounds",
+      },
+    },
+  },
+  positional: ['rounds'],
+  run: async (args, host, context) => {
+    let { human } = await import('@yaks/id')
+    let { bearing, measured } = await import('./bearing.ts')
+    let { find } = await import('./round.ts')
+    let words = (Array.isArray(args.rounds) ? args.rounds : [args.rounds])
+      .flatMap((r) => String(r).split(','))
+    let rounds = await Promise.all(words.map((r) => find(host.graph, r)))
+    let { calls, rows } = await measured(host.graph, rounds)
+    let held = bearing(calls)
+    let eids = [...new Set(held.flatMap((r) => [r.part, r.behavior]))]
+    let known = new Map(
+      [...rows, ...await host.graph.get(eids)].map((b) => [b.entity.eid, b]),
+    )
+    let id = human(host.vocab)
+    let name = (eid: Eid) => {
+      let b = known.get(eid)
+      let title = (b?.doc as { title?: string } | undefined)?.title
+      return b ? `${id(b)}${title ? ` ${title}` : ''}` : eid
+    }
+    let by = Map.groupBy(held, (r) => r.part)
+    context.out(
+      [...by].map(([part, rs]) =>
+        [
+          name(part),
+          ...rs.map((r) =>
+            `  ${r.holds}${
+              r.holds == 'bears'
+                ? r.within == 1 ? ' alone' : ` within ${r.within}`
+                : ''
+            }  ${name(r.behavior)}`
+          ),
+        ].join('\n')
+      ).join('\n') || 'no variant has told on any behavior yet',
+    )
+    return 0
+  },
+}, {
+  name: 'trial_voids',
+  noun: 'trial',
+  verb: 'voids',
+  description:
+    'Say whether each summary left a void: for each document that `summarizes` another, how many times agents opened the original since the summary stood (graph_show, read_open, persona_read, by its eid, handle or number), in how many sessions, and when last. None is a summary that has held so far; any is a void (./voids.ts). Read from the recorded calls, never stored.',
+  inputSchema: { type: 'object', additionalProperties: false, properties: {} },
+  run: async (_args, host, context) => {
+    let { human } = await import('@yaks/id')
+    let { gathered, voids } = await import('./voids.ts')
+    let id = human(host.vocab)
+    let { summaries, calls } = await gathered(host.graph, id)
+    let rows = new Map(
+      (summaries.length
+        ? await host.graph.get(
+          summaries.flatMap((s) => [s.summary, s.original]),
+        )
+        : []).map((b) => [b.entity.eid, id(b)]),
+    )
+    context.out(
+      voids(summaries, calls).map((v) =>
+        `${rows.get(v.summary) ?? v.summary} summarizes ${
+          rows.get(v.original) ?? v.original
+        } since ${v.since.slice(0, 10)}: ${
+          v.holds == 'held'
+            ? 'held, nobody has opened the original'
+            : `void, the original opened ${v.reads} times in ${v.sessions} sessions, last ${v.last}`
+        }`
+      ).join('\n') || 'no document summarizes another',
+    )
     return 0
   },
 }, {

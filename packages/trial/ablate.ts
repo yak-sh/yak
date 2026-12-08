@@ -1,7 +1,8 @@
 /** Instruction pruning: a behavior round that sets a persona as worn against
- * the same persona with one of its documents left out, one variant per
- * document, and, given a model's own guidance, against the persona with the
- * deletions and additions it names. The round's bar names the whole persona
+ * the same persona with a group of its documents left out, one variant per
+ * group (each document alone unless `groups` says otherwise: a bisection,
+ * ./bearing.ts, leaves out halves), and, given a model's own guidance,
+ * against the persona with the deletions and additions it names. The round's bar names the whole persona
  * as the current setup (./verdict.ts), so a deletion is kept only where its
  * variant is no worse.
  *
@@ -34,12 +35,33 @@ export type Ablation = {
   version: string
   /** the round file whose cases, model and skill the round reuses */
   suite: RoundFile
+  /** the documents each variant leaves out, by eid; each contained
+   * document alone where absent */
+  groups?: Eid[][]
   key: string
   cases?: string[]
   runs?: number
   drop: number
   rise: number
   guided?: Guidance
+}
+
+/** A variant's key and title for the group it leaves out: its documents'
+ * ids where they are few, else how many and a hash of them, so the key stays
+ * short and the same group always has the same key. */
+/// left(['M-1']) -> { key: '-M-1', title: 'M-1' }
+/// left(['M-1', 'M-2']) -> { key: '-M-1+M-2', title: 'M-1, M-2' }
+/// left(['a', 'b', 'c', 'd', 'e']).key -> '-5x5f9b6934'
+export let left = (ids: string[]): { key: string; title: string } => {
+  if (ids.length <= 3) {
+    return { key: `-${ids.join('+')}`, title: ids.join(', ') }
+  }
+  let h = 0x811c9dc5
+  for (let c of ids.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193)
+  return {
+    key: `-${ids.length}x${(h >>> 0).toString(16).padStart(8, '0')}`,
+    title: `${ids.length} documents: ${ids.join(', ')}`,
+  }
 }
 
 let without = (worn: Worn, gone: (b: Bundle) => boolean): Worn => ({
@@ -55,8 +77,9 @@ let without = (worn: Worn, gone: (b: Bundle) => boolean): Worn => ({
 /// let file = ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, guided: { drop: ['b'], add: 'Be brief.' } })
 /// file.variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a', 'b'], ['N-1@x.-b', 'a'], ['N-1@x.guided', 'a\n\nBe brief.']]
 /// file.variants!.map((v) => v.sets) -> [[], [{ entity: { eid: 'ea' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }], [{ entity: { eid: 'eb' }, contains: null }, { entity: { eid: 'p' }, doc: { body: 'P\n\nBe brief.' } }]]
+/// ablated({ worn, say, id: (b) => b.entity.eid, edges, version: 'N-1@x', suite, key: 'r', drop: 0.1, rise: 0.2, groups: [['a', 'b']] }).variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'ab'], ['N-1@x.-a+b', '']]
 /** The round file of one ablation: the whole persona, then one variant
- * without each document it contains, then the guided variant. */
+ * without each group of documents it contains, then the guided variant. */
 export let ablated = (o: Ablation): RoundFile => {
   let whole = `${o.version}.whole`
   let off = (docs: Bundle[]): Bundle[] =>
@@ -92,13 +115,17 @@ export let ablated = (o: Ablation): RoundFile => {
       body: o.say(o.worn),
       sets: [],
     },
-    ...o.worn.contains.map((doc) => ({
-      key: `${o.version}.-${o.id(doc)}`,
-      title: `${o.version} without ${o.id(doc)}`,
-      body: o.say(without(o.worn, (b) => b.entity.eid == doc.entity.eid)),
-      from: whole,
-      sets: off([doc]),
-    })),
+    ...(o.groups ?? o.worn.contains.map((b) => [b.entity.eid])).map((eids) => {
+      let docs = o.worn.contains.filter((b) => eids.includes(b.entity.eid))
+      let named = left(docs.map(o.id))
+      return {
+        key: `${o.version}.${named.key}`,
+        title: `${o.version} without ${named.title}`,
+        body: o.say(without(o.worn, (b) => docs.includes(b))),
+        from: whole,
+        sets: off(docs),
+      }
+    }),
     ...guided ? [guided] : [],
   ]
   // By default the behavior cases: a whole benchmark (the recall case) runs
