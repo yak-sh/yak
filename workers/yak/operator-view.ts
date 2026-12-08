@@ -697,6 +697,7 @@ export let talk = (
           at,
           seq,
           transient: live || tone == 'on',
+          ...live ? { live } : {},
           ...is ? { is } : {},
         })),
         now: working,

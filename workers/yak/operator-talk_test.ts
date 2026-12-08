@@ -217,6 +217,9 @@ test('a tool in flight stays in the activity slot until its result joins the ear
   equal(p.rows(), rowsOf(talk(task, all, names)))
   equal(p.rows().length, 2)
   equal(p.box.querySelector('.Transcript_Activity #row-again') != null, true)
+  // The step under way says what it is doing; no line says it again.
+  equal(p.box.querySelector('[data-now]'), null)
+  equal(talk(task, all, names).includes('data-now'), false)
   let finished = [
     ...all,
     entry('again-result', 5, { result: { call: 'again' } }),
@@ -224,6 +227,7 @@ test('a tool in flight stays in the activity slot until its result joins the ear
   p.talk.heard(frame('task-1', finished, names, 4).operator)
   equal(p.rows(), rowsOf(talk(task, finished, names)))
   equal(p.box.querySelector('.Transcript_Activity #row-again'), null)
+  equal(p.box.querySelector('[data-now]')?.textContent, 'Thinking…')
 })
 
 test('a reply as it is written is drawn as a settled reply, until its step lands', () => {
@@ -234,7 +238,8 @@ test('a reply as it is written is drawn as a settled reply, until its step lands
   equal(typed.querySelector('.Transcript_Reply strong')?.textContent, 'lentil')
   equal(typed.querySelector('[aria-label="Entry actions"]') != null, true)
   equal(typed.querySelector('time'), null)
-  equal(p.box.querySelector('[data-now]')?.textContent, 'Typing…')
+  // The reply being written says what it is doing; no line says it again.
+  equal(p.box.querySelector('[data-now]'), null)
   p.talk.heard(frame('task-1', [asked, answer], names, 1).operator)
   equal(p.rows(), rowsOf(talk(task, [asked, answer], names)))
 })

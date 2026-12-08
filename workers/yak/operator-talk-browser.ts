@@ -254,7 +254,15 @@ export let mountTalk = (
   let shown = ({ lines, beside }: Pick<Held, 'lines' | 'beside'>) =>
     lines.map((line) => {
       let { id, of, live, transient, html, chat, at, seq } = line
-      let props = { id, of, chat, at, seq, transient: live || transient }
+      let props = {
+        id,
+        of,
+        chat,
+        at,
+        seq,
+        transient: live || transient,
+        ...live ? { live } : {},
+      }
       let uses = line.uses ??
         (shownFiles[id] && front.ent(id) ? [id] : undefined)
       if (!uses) return { ...props, html }

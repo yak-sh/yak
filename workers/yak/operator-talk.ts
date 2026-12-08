@@ -90,8 +90,9 @@ export type Held = {
 
 /** A line of the conversation, and what it is when it is not the Operator's
  * words to the person: a step, a notice, their own words or a helper's row
- * (operator-draw.ts `Line`). */
-export type TalkLine = Line & { is?: Drawn['is'] }
+ * (operator-draw.ts `Line`), and whether it is a helper's row while the
+ * helper works. */
+export type TalkLine = Line & Pick<Drawn, 'is' | 'live'>
 
 /** Whether a line arriving below a reader who scrolled up is news to them:
  * only what the Operator wrote to them, never a step it took or anything
@@ -121,7 +122,11 @@ export let readerAt = (task: string): string => conversationAt('operator', task)
 
 /** The conversation: its lines, and under them what it is doing now, in
  * words and a breathing dot, the one place the page says it (the aside lists
- * only helpers); the yak beside the box shows it too. How many lines came
+ * only helpers); the yak beside the box shows it too. A line under way (a
+ * step it is taking, a reply being written) already says what it is doing,
+ * so the words are left out while one shows and the turn is under way; a
+ * helper's row is the helper's own work, not the conversation's, and leaves
+ * them in. How many lines came
  * before those drawn is said on it (`data-earlier`), for the page. */
 export let Talk = (
   {
@@ -188,7 +193,7 @@ export let Talk = (
     news,
     earlier,
     more,
-    now: now
+    now: now && !(pending && lines.some((l) => l.transient && !l.live))
       ? h(
         State,
         pending ? { mod: 'active' } : {},

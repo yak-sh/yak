@@ -45,11 +45,13 @@ test('what the Operator is doing is a line under the conversation, and the yak b
   let answered = [...asked, entry('out', 3, { output: { source: 'ask' } })]
   let crashed = [...asked, entry('x', 3, { exception: { message: 'down' } })]
   for (
-    let [entries, doing, words] of [
-      [asked, 'thinking', 'Thinking…'],
-      [calling, 'tool', 'Checking cookbook for errors…'],
-      [answered, 'done', ''],
-      [crashed, 'failed', ''],
+    let [entries, doing, words, line] of [
+      [asked, 'thinking', 'Thinking…', 'Thinking…'],
+      // the step under way says it, so the line under the conversation does
+      // not say it again
+      [calling, 'tool', 'Checking cookbook for errors…', ''],
+      [answered, 'done', '', ''],
+      [crashed, 'failed', '', ''],
     ] as const
   ) {
     let thread = parseHTML(
@@ -64,7 +66,7 @@ test('what the Operator is doing is a line under the conversation, and the yak b
         // works
         !!thread.querySelector('.Transcript_Status .State-active'),
       ],
-      [words ? doing : null, words, !!words],
+      [words ? doing : null, line, !!line],
     )
     assertEquals(thread.querySelector('img'), null)
     let { operator } = frame('t', entries, names, 0)

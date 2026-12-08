@@ -1902,11 +1902,11 @@ test('a conversation’s row taken away leaves the page as it stands, and its ne
   await page.hear({
     operator: { task, lines: none, now: 'Thinking…', doing: 'thinking' },
   })
-  let now = [...page.document.querySelectorAll('[data-task] [data-now]')]
-    .at(-1)?.textContent
+  let doing = [...page.document.querySelectorAll('[data-task][data-doing]')]
+    .at(-1)?.getAttribute('data-doing')
   page.leave()
   assertEquals([kept == shown, page.talks()], [true, talks])
-  assertEquals(now, 'Thinking…')
+  assertEquals(doing, 'thinking')
 })
 
 // However long the conversation, the page graph holds one row of it beside
