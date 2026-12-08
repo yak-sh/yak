@@ -6,11 +6,23 @@ import { WorkflowEntrypoint } from 'cloudflare:workers'
 import type { PosterInput, PosterStep } from '@yaks/platform/stream-posters'
 import type { Env } from './env.ts'
 import { compose } from '@yaks/workerd/compose'
+import { headed } from '@yaks/workerd/upgrade'
 import { config, facets } from './worker-facets.ts'
 
 let yak = compose(config, facets)
 
-export default yak.default
+export default {
+  ...yak.default,
+  fetch: async (...args: Parameters<typeof yak.default.fetch>) => {
+    let began = Date.now()
+    let res = await yak.default.fetch(...args)
+    let timing = res.headers.get('server-timing')
+    if (!timing?.includes('dashboard_version;')) return res
+    let headers = new Headers(res.headers)
+    headers.append('server-timing', `kernel_entry;dur=${Date.now() - began}`)
+    return headed(res, headers)
+  },
+}
 export let {
   Store,
   ObjectAssets,

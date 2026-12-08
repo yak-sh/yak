@@ -7,6 +7,7 @@ import {
 } from 'cloudflare:workers'
 import type { Deferred } from '@yaks/workerd'
 import type { Caller } from '@yaks/egress'
+import { lazy } from '@yaks/fp'
 import { type Env, hasScriptBrowser } from '../env.ts'
 import type { ScriptAttempt } from '../outlast.ts'
 import { homeOf } from '../outlast-home.ts'
@@ -66,35 +67,32 @@ export let bridging = (bridge: Bridge) => {
   }()
 }
 
-// Agent entrypoints share the same isolated code evaluator, loaded with the
-// first of them.
-export let agentEnv = async () => {
-  let [{ evaluator }, { reserveScript, browseScript }] = await Promise.all([
-    import('../code-runtime.ts'),
-    import('../script-spend.ts'),
-  ])
-  return (env: Env): Env => ({
-    ...shelved(env),
-    ...(env.LOADER
-      ? {
-        CODE_MODE: evaluator(
-          env.LOADER,
-          bridging,
-          {
-            lend: lending(env),
-            permit: (bill) => reserveScript(env, bill),
-            browse: (bill, work) => browseScript(env, bill, work),
-            ...env.REPLS
-              ? {
-                repls: (repl: string) =>
-                  env.REPLS!.get(env.REPLS!.idFromName(repl)),
-              }
-              : {},
-          },
-        ),
-      }
-      : {}),
+// Loading the evaluator happens on the first script call in this environment.
+let evaluating = (env: Env, loader: NonNullable<Env['LOADER']>) =>
+  lazy(async () => {
+    let [{ evaluator }, { reserveScript, browseScript }] = await Promise.all([
+      import('../code-runtime.ts'),
+      import('../script-spend.ts'),
+    ])
+    let repls = env.REPLS
+    return evaluator(loader, bridging, {
+      lend: lending(env),
+      permit: (bill) => reserveScript(env, bill),
+      browse: (bill, work) => browseScript(env, bill, work),
+      ...repls
+        ? { repls: (repl: string) => repls.get(repls.idFromName(repl)) }
+        : {},
+    })
   })
+
+export let agentEnv = (env: Env): Env => {
+  let lent = shelved(env)
+  if (!env.LOADER) return lent
+  let evaluate = evaluating(env, env.LOADER)
+  return {
+    ...lent,
+    CODE_MODE: async (...args) => (await evaluate())(...args),
+  }
 }
 
 export let scriptClasses = (): Record<string, Deferred> => ({

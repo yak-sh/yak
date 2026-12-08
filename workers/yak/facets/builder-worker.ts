@@ -8,11 +8,8 @@ export let Builder: Deferred = {
   base: Object,
   methods: objectHosts.Builder.methods,
   load: async () => {
-    let [Built, agent] = await Promise.all([
-      instrumented(import('../build.ts').then((m) => m.Builder)),
-      agentEnv(),
-    ])
+    let Built = await instrumented(import('../build.ts').then((m) => m.Builder))
     return (ctx: ConstructorParameters<typeof Built>[0], env: Env) =>
-      new Built(ctx, agent(env))
+      new Built(ctx, agentEnv(env))
   },
 }

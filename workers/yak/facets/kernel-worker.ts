@@ -240,11 +240,8 @@ export let classes: Record<string, Deferred> = {
     DurableObject,
     OUTLAST,
     async (ctx: never, env) => {
-      let [{ Outlast }, agent] = await Promise.all([
-        import('../outlast-object.ts'),
-        agentEnv(),
-      ])
-      return new Outlast(ctx, agent(env))
+      let { Outlast } = await import('../outlast-object.ts')
+      return new Outlast(ctx, agentEnv(env))
     },
   ),
   // A bot listening on a chat platform's socket (chat.ts): yaks.app's own,
@@ -434,8 +431,8 @@ export let classes: Record<string, Deferred> = {
 // Each env is given the agents' code evaluator once.
 let agented = new WeakMap<object, Env>()
 let kernel = async (env: Env) => {
-  let [k, agent] = await Promise.all([import('../kernel.ts'), agentEnv()])
-  if (!agented.has(env)) agented.set(env, agent(env))
+  let k = await import('../kernel.ts')
+  if (!agented.has(env)) agented.set(env, agentEnv(env))
   return { k, env: agented.get(env)! }
 }
 

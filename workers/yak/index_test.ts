@@ -95,6 +95,13 @@ test('the entry says its deploy, and hands every other request to the router', a
     [await routed.text(), routed.headers.has('strict-transport-security')],
     ['platform', true],
   )
+  let dashboard = await yak.fetch(new Request('https://yaks.app/ada'), {
+    APPS: door,
+    CF_VERSION_METADATA: { id: 'v1' },
+  })
+  let timing = dashboard.headers.get('server-timing') ?? ''
+  equal(timing.includes('dashboard_version;desc="v1"'), true)
+  equal(timing.includes('kernel_entry;dur='), true)
 })
 
 test('the script browser service forwards upgrades only for sessions issued to its run', async () => {
