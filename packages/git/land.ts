@@ -245,20 +245,23 @@ let lines = (out: string) => out.split('\n').filter(Boolean)
 // not its whole history.
 let DEPTH = 200
 
-// `git log --raw` names the blob each commit left at a path
+// `git log --raw` names the blobs each commit moved a path between
 // (`:mode mode src dst status\tpath`), so one walk of the base's recent history
 // yields every content each path has held — no `rev-parse` per file per
-// commit. Merge commits print no raw lines and contribute nothing, which is
-// right: a merge introduces no content of its own. The base TIP is included
-// harmlessly — its blob for a path is `base:path`, which a file in the
-// `base...HEAD` diff cannot equal.
+// commit. Both sides count: a file written long before the walk's depth and
+// changed within it shows its old content only as that change's `src`. Merge
+// commits print no raw lines and contribute nothing, which is right: a merge
+// introduces no content of its own. The base TIP's own blob is included
+// harmlessly — it is `base:path`, which a file in the `base...HEAD` diff cannot
+// equal.
 let held = (log: string) => {
   let past = new Map<string, Set<string>>()
   for (let line of lines(log)) {
-    let m = /^:\S+ \S+ \S+ (\S+) \S+\t(.+)$/.exec(line)
+    let m = /^:\S+ \S+ (\S+) (\S+) \S+\t(.+)$/.exec(line)
     if (!m) continue
-    if (!past.has(m[2])) past.set(m[2], new Set())
-    past.get(m[2])!.add(m[1])
+    let [, src, dst, path] = m
+    if (!past.has(path)) past.set(path, new Set())
+    past.get(path)!.add(src).add(dst)
   }
   return past
 }

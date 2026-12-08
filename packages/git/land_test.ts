@@ -519,6 +519,25 @@ test('a blob the base already moved past is a rewind', async () => {
   assertEquals(found, [{ file: 'a.ts', rewound: true }])
 })
 
+// A file written before the walk's depth and changed within it names its old
+// content only as the blob that change replaced.
+test('a blob a base commit replaced is a rewind', async () => {
+  let ask = asking({
+    changed: ['a.ts'],
+    touched: ['a.ts'],
+    past: [],
+    head: [['a.ts', 'one']],
+  })
+  let found = await reverts(
+    (args) =>
+      args.includes('--raw')
+        ? Promise.resolve(':100644 100644 one two M\ta.ts\n')
+        : ask(args),
+    'main',
+  )
+  assertEquals(found, [{ file: 'a.ts', rewound: true }])
+})
+
 // The same blob, reached by taking lines away: deleting what the base added
 // lands the file at what it held before, and adds back nothing.
 test('a diff that adds no line is a deletion, not a rewind', async () => {
