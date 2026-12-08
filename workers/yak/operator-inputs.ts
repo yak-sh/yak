@@ -17,7 +17,13 @@ import type { Space } from './directory.ts'
 import type { OperatorStore } from './operator-store.ts'
 import { owns } from './operator-access.ts'
 import { attachmentKey } from './attachment-key.ts'
-import { asIs, fileText, SHOWN, shownCost } from './operator-channels.ts'
+import {
+  asIs,
+  fileText,
+  SHOWN,
+  type Shown,
+  shownCost,
+} from './operator-channels.ts'
 import {
   attachmentId,
   type File,
@@ -216,7 +222,10 @@ export let fileContext = (
     _entries: Bundle[],
     current: { model: Model; name: string; session: string },
   ) => {
-    let reads = await modelReads(current.model, current.name)
+    let reads: Shown = {
+      reads: await modelReads(current.model, current.name),
+      converts: !!current.model.converts,
+    }
     let out = new Map<string, Item[]>()
     let room = SHOWN
     let wanted = new Set<string>()

@@ -444,6 +444,12 @@ export type Model = ((req: Request) => Promise<Reply>) & {
     | ((
       name: string,
     ) => Record<string, number> | Promise<Record<string, number>>)
+  /** Whether a file it is shown as it is (`reads`) is converted again on
+   * every request of the conversation after it: on OpenAI's Responses API a
+   * Word file held each later request's first output 3.5 s longer, a
+   * three-page PDF 2 s. A caller that can read a document's text itself
+   * sends that text instead, read once and cached with the rest. */
+  converts?: true
   /** What a request priced by the call rather than by its tokens (a track of
    * music) would cost within `remaining` dollars, null where it would not
    * fit; undefined for a request its tokens price. */

@@ -372,6 +372,7 @@ export let responses = (opts: Options): Model => {
   return Object.assign(ask(opts, client), {
     reads,
     lateResults: true as const,
+    converts: true as const,
     list,
     info,
     // Only OpenAI's own API, which keeps replies, counts input.

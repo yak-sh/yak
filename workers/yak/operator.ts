@@ -203,6 +203,7 @@ import {
   RELAYED,
   replyRows,
   type Request as Requested,
+  type Shown,
   SMS,
   speaker,
   speakersOf,
@@ -2214,7 +2215,11 @@ export let operating = (
       held && space ? servedTo(held, space) : undefined,
       held && space ? firstTo(held, space) : undefined,
     )
-    return modelReads(implementations[selected.provider], selected.model)
+    let served = implementations[selected.provider]
+    return {
+      reads: await modelReads(served, selected.model),
+      converts: !!served.converts,
+    }
   }
   let shown = fileContext(store, env, async (session) => {
     let space = (await workingOf(store, session))?.space
@@ -4615,14 +4620,14 @@ export type Operator = {
     agreed: boolean,
     code?: string,
   ) => Promise<{ confirmed: string } | import('./phone-contact.ts').PhoneProof>
-  /** What the model that answers `held`'s words in `space` reads as it is,
-   * beside text (@yaks/model `Model.reads`). */
+  /** What the model that answers `held`'s words in `space` is shown of a
+   * file as it is (@yaks/model `Model.reads`, `Model.converts`). */
   reads: (
     model?: string,
     provider?: string,
     held?: Asker,
     space?: Space,
-  ) => Promise<Record<string, number>>
+  ) => Promise<Shown>
   /** Where words that came for `held` in `space` go, for the session bus to
    * take them in (@yaks/session `take`): their one conversation, begun where
    * it has not been, or the one signing up by text (`signup`, their number);

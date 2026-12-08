@@ -109,12 +109,37 @@ export let SHOWN = 24 * 1024 * 1024
  */
 export let shownCost = (size: number) => size + 3 * 4 * Math.ceil(size / 3)
 
+/** What a model is shown of a file as it is: the kinds it reads (@yaks/model
+ * `Model.reads`), and whether it converts them again on every request
+ * (`Model.converts`). */
+export type Shown = { reads: Record<string, number>; converts?: boolean }
+
 /** Whether the model is shown a file as it is, rather than the text drawn
- * from it: a kind it reads (`reads`, @yaks/model `Model.reads`), at a size it
- * takes and whose cost fits {@link SHOWN}. */
-export let asIs = (reads: Record<string, number>, file: File) =>
-  file.size != null && file.size <= (reads[file.mime] ?? -1) &&
-  shownCost(file.size) <= SHOWN
+ * from it: a kind it reads, at a size it takes and whose cost fits
+ * {@link SHOWN}, and, for a model that converts what it is shown on every
+ * request, not a document read here as its text ({@link readAsText}).
+ *
+ * ```ts
+ * import { asIs } from './operator-channels.ts'
+ * import { equal } from '@yaks/testing'
+ * let reads = { 'image/png': 1e6, 'application/pdf': 1e6, 'text/csv': 1e6 }
+ * let file = (name: string, mime: string) => ({ key: name, name, mime, size: 1000 })
+ * let converts = { reads, converts: true }
+ * equal(asIs(converts, file('page.png', 'image/png')), true)
+ * equal(asIs(converts, file('minutes.pdf', 'application/pdf')), false)
+ * equal(asIs(converts, file('roster.csv', 'text/csv')), false)
+ * equal(asIs({ reads }, file('minutes.pdf', 'application/pdf')), true)
+ * ```
+ */
+export let asIs = ({ reads, converts }: Shown, file: File) =>
+  !(converts && readAsText(file)) && file.size != null &&
+  file.size <= (reads[file.mime] ?? -1) && shownCost(file.size) <= SHOWN
+
+/** Whether a file's text is drawn here: a document (a PDF, a Word file, a
+ * spreadsheet, a web page, plain text), not a picture. */
+export let readAsText = (file: Pick<File, 'name' | 'mime'>) =>
+  !file.mime.startsWith('image/') &&
+  (supported(file.name, file.mime) || file.mime.startsWith('text/'))
 export type Request = {
   space: string
   person: string
@@ -1952,15 +1977,17 @@ export let handleChannels = (
         // What the model reads as it is goes to it as it is (operator.ts
         // `shown`); the rest goes with the words read from it, kept on its
         // attachment beside the words (@yaks/session `take`).
-        let reads = await operator.reads(
-          request.model,
-          request.provider,
-          { person: request.person, administrative: access.administrative },
-          space,
-        )
+        let shown = request.files?.length
+          ? await operator.reads(
+            request.model,
+            request.provider,
+            { person: request.person, administrative: access.administrative },
+            space,
+          )
+          : { reads: {} }
         let files = await Promise.all(
           (request.files ?? []).map(async (file) =>
-            asIs(reads, file)
+            asIs(shown, file)
               ? file
               : { ...file, text: await fileText(env, space, file) }
           ),

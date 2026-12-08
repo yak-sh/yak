@@ -236,6 +236,7 @@ export let providers = (
       mark: marking('openai', retention),
       anchor: (comps) => store ? responseAnchor(comps) : undefined,
       lateResults: true,
+      converts: true,
       recover: true,
       ...options.background ? { retrieve: true } : {},
       info: true,

@@ -8,7 +8,7 @@ export let deferredModel = (
   meta:
     & Pick<
       Model,
-      'mark' | 'vocab' | 'anchor' | 'lateResults' | 'hosted'
+      'mark' | 'vocab' | 'anchor' | 'lateResults' | 'hosted' | 'converts'
     >
     & {
       recover?: true
