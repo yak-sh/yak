@@ -67,14 +67,17 @@ export type PanelView = {
   /** what it says while the conversation holds no message */
   empty: string
   chat: string
-  content: ReactNode
+  /** the conversation as the server drew it, HTML the page hydrates over */
+  conversation: string
   composer: ReactNode
 }
 
 /** The same conversation and message box, and what closes it. The app it
  * sits over goes with every message as its context, so the panel names it
  * only in its box's placeholder. */
-export let panelView = ({ empty, chat, content, composer }: PanelView) =>
+export let panelView = (
+  { empty, chat, conversation, composer }: PanelView,
+) =>
   h(
     'section',
     { className: 'OperatorPanel_Chat', 'aria-label': 'Operator chat' },
@@ -91,7 +94,12 @@ export let panelView = ({ empty, chat, content, composer }: PanelView) =>
       'div',
       { className: 'OperatorPanel_History', id: 'panel-history' },
       panelProblem(false, chat),
-      h('div', { 'data-conversation': '', hidden: true }, content),
+      // The box holds the drawing itself, as the page hydrates it.
+      h('div', {
+        'data-conversation': '',
+        hidden: true,
+        dangerouslySetInnerHTML: { __html: conversation },
+      }),
       h(
         'p',
         { className: 'OperatorPanel_Empty', 'data-panel-empty': '' },

@@ -8,6 +8,9 @@ import { act } from '@yaks/react/testing'
 import type { Bundle } from '@yaks/graph'
 import type { ChatMark } from '@yaks/platform/operator-replies'
 import { parseHTML } from 'linkedom'
+import { stub } from '@std/testing/mock'
+import { markup } from '@yaks/html'
+import { panelView } from '@yaks/platform/operator-panel-view'
 import { namer } from '@yaks/session/conversation'
 import { inputOf } from '@yaks/session/intake'
 import { TAKE } from '@yaks/ux/conversation'
@@ -139,6 +142,30 @@ test('mounted over what the server drew, it changes nothing', () => {
 test('mounted over every line a read from an earlier one drew, it changes nothing', () => {
   using p = page(words(TAKE + 2), undefined, TAKE + 2)
   equal(p.box.innerHTML, p.drawn)
+})
+
+test('mounted over what the server drew in the side panel, it changes nothing', () => {
+  let { document } = parseHTML(
+    `<html><body>${
+      markup(panelView({
+        empty: '',
+        chat: '',
+        conversation: talk(task, [asked, call], names),
+        composer: null,
+      }))
+    }</body></html>`,
+  )
+  let box = document.querySelector('[data-conversation]') as HTMLElement
+  let drawn = box.innerHTML
+  let reported: unknown[] = []
+  let report = stub(globalThis, 'reportError', (e) => void reported.push(e))
+  try {
+    pageGraph([], 'ada').close()
+    mountTalk({ box, words: docs, person: 'ada', clock: () => at })
+  } finally {
+    report.restore()
+  }
+  equal({ html: box.innerHTML, reported }, { html: drawn, reported: [] })
 })
 
 test("a step's lines are drawn from the entries its frame sends, as the server draws them", () => {

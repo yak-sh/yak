@@ -2012,7 +2012,7 @@ export let panelPage = async (
         : `Ask ${space.operator} about the page you’re on.`,
       chat: here,
       composer: h(Ask, { asking, place }),
-      content: h('div', { dangerouslySetInnerHTML: { __html: talked.html } }),
+      conversation: talked.html,
     })) + `<script type="module">
 // Each line's menu (@yaks/ux/context-menu), drawn before a line may be.
 import ${script(asset(env, '_overlays.js'))}
