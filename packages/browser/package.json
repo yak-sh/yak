@@ -21,6 +21,7 @@
     "@yaks/fp": "0.2.36"
   },
   "devDependencies": {
-    "@yaks/testing": "0.2.36"
+    "@yaks/testing": "0.2.36",
+    "fflate": "0.8.3"
   }
 }

@@ -3867,7 +3867,8 @@
           "dependencies": [
             "npm:@cloudflare/puppeteer@1.4.0",
             "npm:@yaks/fp@0.2.36",
-            "npm:@yaks/testing@0.2.36"
+            "npm:@yaks/testing@0.2.36",
+            "npm:fflate@0.8.3"
           ]
         }
       },

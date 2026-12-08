@@ -970,6 +970,9 @@ importers:
       '@yaks/testing':
         specifier: 0.2.36
         version: link:../testing
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
 
   packages/builders:
     dependencies:

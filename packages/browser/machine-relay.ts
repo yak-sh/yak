@@ -1,5 +1,6 @@
 import {
   browserHosts,
+  extensionAddress,
   MACHINE_BROWSER_PROTOCOL,
   MACHINE_CAPACITY,
   packet,
@@ -69,7 +70,11 @@ export let machineRelay = (
       let peer = machine()
       if (!peer) return new Response(null, { status: 503 })
       let hosts = searchParams.getAll('host')
-      if (pathname != '/open' || !browserHosts(hosts)) {
+      let extension = searchParams.get('extension') ?? undefined
+      if (
+        pathname != '/open' || !browserHosts(hosts) ||
+        extension != null && !extensionAddress(extension)
+      ) {
         return new Response(null, { status: 400 })
       }
       if (sessions().length >= MACHINE_CAPACITY) {
@@ -78,7 +83,7 @@ export let machineRelay = (
       return upgrade((socket) => {
         state.acceptWebSocket(socket, ['session', id])
         socket.serializeAttachment(id)
-        tell(peer, JSON.stringify({ kind: 'open', id, hosts }))
+        tell(peer, JSON.stringify({ kind: 'open', id, hosts, extension }))
       })
     },
     webSocketMessage(socket: Socket, raw: string | ArrayBuffer) {

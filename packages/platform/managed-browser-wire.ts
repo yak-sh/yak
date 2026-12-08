@@ -20,6 +20,8 @@ export type Lease = Principal & {
   call: string
   integration?: string
   remember?: boolean
+  /** The address of an extension build the run's browser loads. */
+  extension?: string
 }
 
 export type Usage = {
@@ -79,6 +81,12 @@ export let command = (data: unknown): Command | undefined => {
       return { kind }
     case 'navigate':
       return typed(path, 256) ? { kind, path } : undefined
+    case 'extension':
+      return path == null
+        ? { kind }
+        : typed(path, 256)
+        ? { kind, path }
+        : undefined
     case 'click':
     case 'hover':
     case 'wait':

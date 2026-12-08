@@ -21,9 +21,9 @@ machine. Use the full `machine` ID from the tool's structured result. An empty
 credential.
 
 The connector needs Deno and a sandboxed Chromium executable. Copy
-`machine-connector.ts`, `machine-pool.ts` and `machine-wire.ts` into
-`/opt/yak-browser` and `machine-service/yak-browser@.service` into
-`/etc/systemd/system`.
+`machine-connector.ts`, `machine-extension.ts`, `machine-pool.ts` and
+`machine-wire.ts` into `/opt/yak-browser` and
+`machine-service/yak-browser@.service` into `/etc/systemd/system`.
 
 Register each space separately with a fresh credential. Pick a short instance
 name for each registration and create its unprivileged system user and group
@@ -44,6 +44,14 @@ to its space over a separate connection. An idle Chromium starts with a blank
 profile in that instance's private runtime directory. Each process and profile
 is used for one run and discarded when it closes. Chromium's DevTools protocol
 travels over a pipe inside the guest.
+
+A machine run can load an extension. `browser_start` takes `extension`, an https
+address of a ZIP of the unpacked build, with `manifest.json` at its root or in
+one folder. The connector fetches it, unpacks it into the run's profile and
+starts Chromium with `--load-extension`. The run's tabs share the extension's
+context, and `browser_act` `{kind: 'extension'}` opens its side panel page in a
+tab (`path` names another of its pages). Cloudflare's browser loads no
+extensions.
 
 Space Settings lists registered machines and their browser capability. The same
 `browser_start` and `browser_act` tools use the registered backend and the same

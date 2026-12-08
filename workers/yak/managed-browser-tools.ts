@@ -19,6 +19,7 @@ import type { Space } from './directory.ts'
 import { mint } from '@yaks/graph'
 import { caught } from './defects.ts'
 import { browserMachine } from './browser-machines.ts'
+import { extensionAddress } from '@yaks/browser/machine-wire'
 import { activityViewer } from './stream.ts'
 import {
   browserId,
@@ -218,11 +219,27 @@ export let managedBrowserTools: Row[] = [
         space,
         connection: string('Connection reference from browser_connections.'),
         restore: { type: 'boolean' },
+        extension: string(
+          'An https address of a ZIP of an unpacked extension build to load. Needs a browser machine registered to the space. browser_act {kind:"extension"} opens its side panel, or {kind:"extension",path} another of its pages.',
+        ),
       },
     },
     run: async (ctx, args) => {
       let { space, login, principal } = await browserFor(ctx, args, true)
       let connection = login.row.entity.eid
+      let machine = await browserMachine(ctx.env, ctx.dir, space)
+      if (args.extension != null && !extensionAddress(args.extension)) {
+        throw refuse(
+          'arguments',
+          'Give the extension build as an https address of its ZIP.',
+        )
+      }
+      if (args.extension != null && !machine) {
+        throw refuse(
+          'unavailable',
+          'Loading an extension needs a browser machine registered to the space. Register one with machine_register, or start without extension.',
+        )
+      }
       let lease: Lease = {
         ...principal,
         connection,
@@ -231,7 +248,8 @@ export let managedBrowserTools: Row[] = [
         remember: args.restore === true,
         call: ctx.call!,
         id: mint(),
-        machine: await browserMachine(ctx.env, ctx.dir, space),
+        machine,
+        ...args.extension ? { extension: args.extension as string } : {},
       }
       let advice = recovery(ctx, space, connection, lease.id, lease.remember)
       let run = await valid(

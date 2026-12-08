@@ -11,6 +11,7 @@ export let machineSessions = (
   relay: Relay,
   mint: () => string,
   hosts: string[] = [],
+  extension?: string,
 ): Sessions<Browser> => {
   let sockets = new Map<string, WebSocket>()
   let call = (path: string, id: string, signal?: AbortSignal) =>
@@ -18,7 +19,12 @@ export let machineSessions = (
       new Request(
         `https://machine-browser${path}?${new URLSearchParams([
           ['id', id],
-          ...path == '/open' ? hosts.map((host) => ['host', host]) : [],
+          ...path == '/open'
+            ? [
+              ...hosts.map((host) => ['host', host]),
+              ...extension ? [['extension', extension]] : [],
+            ]
+            : [],
         ])}`,
         { headers: { upgrade: 'websocket' }, signal },
       ),

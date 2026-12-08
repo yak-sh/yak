@@ -22,6 +22,7 @@ export type Action =
   | { kind: 'wheel'; dx: number; dy: number }
   | { kind: 'tab'; tab?: number }
   | { kind: 'closeTab' }
+  | { kind: 'extension'; path?: string }
   | { kind: 'dialog'; accept: boolean }
   | { kind: 'wait'; target: number }
 

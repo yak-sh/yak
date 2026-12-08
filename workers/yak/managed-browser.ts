@@ -191,6 +191,7 @@ let backendOf = async (env: Env, lease: Lease, site?: Site) => {
       browserRelayed(env, lease.machine),
       mint,
       site && allowedHosts(site),
+      lease.extension,
     )
   }
   let { browserSessions } = await import('@yaks/browser/cloudflare')
@@ -369,6 +370,7 @@ export let browserObject = (
     open: async (site, options, lease) =>
       managedDriver(await backendOf(env, lease, site), site, {
         ...options,
+        extension: !!lease.extension,
         time: clock,
         hold: (work) => state.waitUntil(work),
         report: (stage, error) => report(lease, stage, error),

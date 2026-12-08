@@ -4,6 +4,7 @@ import { machinePool } from './machine-pool.ts'
 let fixture = (initial = ['pilot.example']) => {
   let processes: {
     hosts: string[]
+    extension?: string
     messages: string[]
     closed: boolean
     receive(data: string): void
@@ -13,9 +14,10 @@ let fixture = (initial = ['pilot.example']) => {
   let ended: string[] = []
   let pool = machinePool(
     2,
-    (hosts, receive, exit) => {
+    (hosts, receive, exit, extension) => {
       let process = {
         hosts,
+        extension,
         receive,
         exit,
         messages: [] as string[],
@@ -69,4 +71,16 @@ test('a mismatched allowlist gets a fresh process and a disconnect closes the po
   processes[1].exit()
   processes[2].exit()
   equal(processes.length, 3)
+})
+
+test('a run with an extension gets its own Chromium and leaves the spare warm', () => {
+  let { pool, processes } = fixture()
+  let build = 'https://yaks.app/extension.zip'
+  equal(pool.start('panel', ['pilot.example'], build), 'starting')
+  equal(processes.map(({ extension, closed }) => [extension, closed]), [
+    [undefined, false],
+    [build, false],
+  ])
+  equal(pool.start('next', ['pilot.example']), 'warm')
+  equal(processes.length, 2)
 })

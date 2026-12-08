@@ -47,9 +47,17 @@ test('the machine relay keeps CDP in its run and closes it when the controller l
   let machine = open!
   openRun(id)
   let first = open!
-  openRun(other)
+  let build = 'https://checks.yaks.app/extension.zip'
+  request(
+    `/open?host=${hosts[0]}&extension=${encodeURIComponent(build)}&id=${other}`,
+  )
   let second = open!
   equal(openRun(crypto.randomUUID()).status, 429)
+  equal(
+    request('/open?host=checks.yaks.app&extension=http://a.test/x.zip&id=' + id)
+      .status,
+    400,
+  )
   relay.webSocketMessage(first, '{"id":1,"method":"Browser.getVersion"}')
   relay.webSocketMessage(
     machine,
@@ -60,7 +68,7 @@ test('the machine relay keeps CDP in its run and closes it when the controller l
   relay.webSocketClose(first)
   equal(received.get(machine)!.map(packet), [
     { kind: 'open', id, hosts },
-    { kind: 'open', id: other, hosts },
+    { kind: 'open', id: other, hosts, extension: build },
     { kind: 'data', id, data: '{"id":1,"method":"Browser.getVersion"}' },
     { kind: 'close', id },
   ])

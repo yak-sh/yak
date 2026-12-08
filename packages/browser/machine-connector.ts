@@ -1,5 +1,5 @@
 // The machine runs only this connector and its isolated Chrome processes.
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn } from 'node:child_process'
 import process from 'node:process'
 import type { Duplex } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
@@ -12,6 +12,7 @@ import {
   packet,
 } from './machine-wire.ts'
 import { machinePool } from './machine-pool.ts'
+import { extensionFiles, MAX_EXTENSION } from './machine-extension.ts'
 
 let [address, credentialFile, profiles, chrome = '/usr/bin/chromium'] =
   Deno.args
@@ -29,44 +30,55 @@ if (warmHosts.length && !browserHosts(warmHosts)) {
   throw new Error('Invalid browser warm hosts')
 }
 
+// The build is fetched and unpacked for each run that names it, so a run
+// never sees another run's extension or its storage.
+let unpacked = async (address: string, profile: string) => {
+  let response = await fetch(address, { signal: AbortSignal.timeout(20_000) })
+  if (!response.ok || !response.body) {
+    throw new Error(`Extension build returned HTTP ${response.status}`)
+  }
+  let chunks: Uint8Array[] = []
+  let size = 0
+  for await (let chunk of response.body) {
+    size += chunk.length
+    if (size > MAX_EXTENSION) throw new Error('Extension build is too large')
+    chunks.push(chunk)
+  }
+  let zip = new Uint8Array(size)
+  chunks.reduce((at, chunk) => (zip.set(chunk, at), at + chunk.length), 0)
+  let directory = profile + '/extension'
+  for (let { path, data } of await extensionFiles(zip)) {
+    let file = directory + '/' + path
+    await Deno.mkdir(file.slice(0, file.lastIndexOf('/')), { recursive: true })
+    await Deno.writeFile(file, data)
+  }
+  return directory
+}
+
 let launch = (
   hosts: string[],
   receive: (data: string) => void,
   ended: () => void,
+  extension?: string,
 ) => {
   let started = performance.now()
   let profile = Deno.makeTempDirSync({ dir: profiles })
   let directory = performance.now()
-  let child = spawn(chrome, [
-    '--headless',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-    '--disable-background-networking',
-    '--disable-component-update',
-    '--disable-quic',
-    '--disable-sync',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-pipe',
-    '--host-resolver-rules=' +
-    ['MAP * ^NOTFOUND', ...hosts.map((host) => 'EXCLUDE ' + host)].join(
-      ', ',
-    ),
-    '--user-data-dir=' + profile,
-    'about:blank',
-  ], {
-    detached: true,
-    env: { HOME: profile, PATH: '/usr/bin:/bin' },
-    stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
-  })
-  let input = child.stdio[3] as Duplex
-  let output = child.stdio[4] as Duplex
-  let spawned = performance.now()
-  child.once('spawn', () => spawned = performance.now())
+  let child: ChildProcess | undefined
+  let input: Duplex | undefined
+  let waiting: string[] = []
   let stopping = false
+  let discard = () => {
+    try {
+      Deno.removeSync(profile, { recursive: true })
+    } finally {
+      ended()
+    }
+  }
   let stop = () => {
-    if (stopping || !child.pid) return
+    if (stopping) return
     stopping = true
+    if (!child?.pid) return
     try {
       process.kill(-child.pid, 'SIGKILL')
     } catch (error) {
@@ -74,47 +86,90 @@ let launch = (
     }
   }
   let ready = false
-  let decode = new StringDecoder('utf8')
-  let buffer = ''
-  output.on('data', (chunk) => {
-    buffer += decode.write(chunk)
-    let at: number
-    while ((at = buffer.indexOf('\0')) >= 0) {
-      let data = buffer.slice(0, at)
-      buffer = buffer.slice(at + 1)
-      if (!ready && JSON.parse(data).id === 0) {
-        ready = true
-        let ms = (duration: number) => Math.round(duration)
-        console.info(
-          `Chromium ready: profile directory ${
-            ms(directory - started)
-          } ms, spawn ${
-            ms(spawned - directory)
-          } ms, profile load and DevTools ${
-            ms(performance.now() - spawned)
-          } ms`,
-        )
-      } else receive(data)
-    }
-    if (buffer.length > MAX_FRAME) stop()
-  })
   let send = (data: string) => {
+    if (!input) {
+      waiting.push(data)
+      return
+    }
     if (!input.write(data + '\0') && input.writableLength > MAX_FRAME) stop()
   }
-  input.on('error', stop)
-  output.on('error', stop)
-  child.on('error', () => console.error('Could not launch Chromium'))
-  child.on('close', () => {
-    stop()
-    try {
-      Deno.removeSync(profile, { recursive: true })
-    } finally {
-      ended()
-    }
-  })
-  // Process startup is complete when its browser-level pipe answers. This
-  // request is consumed here, before the relay sees it.
-  send(JSON.stringify({ id: 0, method: 'Browser.getVersion' }))
+  let run = (unpacked?: string) => {
+    if (stopping) return discard()
+    let prepared = performance.now()
+    child = spawn(chrome, [
+      '--headless',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--disable-background-networking',
+      '--disable-component-update',
+      '--disable-quic',
+      '--disable-sync',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-pipe',
+      '--host-resolver-rules=' +
+      ['MAP * ^NOTFOUND', ...hosts.map((host) => 'EXCLUDE ' + host)].join(
+        ', ',
+      ),
+      '--user-data-dir=' + profile,
+      ...unpacked
+        ? [
+          '--disable-extensions-except=' + unpacked,
+          '--load-extension=' + unpacked,
+        ]
+        : [],
+      'about:blank',
+    ], {
+      detached: true,
+      env: { HOME: profile, PATH: '/usr/bin:/bin' },
+      stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
+    })
+    input = child.stdio[3] as Duplex
+    let output = child.stdio[4] as Duplex
+    let spawned = performance.now()
+    child.once('spawn', () => spawned = performance.now())
+    let decode = new StringDecoder('utf8')
+    let buffer = ''
+    output.on('data', (chunk) => {
+      buffer += decode.write(chunk)
+      let at: number
+      while ((at = buffer.indexOf('\0')) >= 0) {
+        let data = buffer.slice(0, at)
+        buffer = buffer.slice(at + 1)
+        if (!ready && JSON.parse(data).id === 0) {
+          ready = true
+          let ms = (duration: number) => Math.round(duration)
+          console.info(
+            `Chromium ready: profile directory ${ms(directory - started)} ms, ${
+              unpacked ? `extension ${ms(prepared - directory)} ms, ` : ''
+            }spawn ${ms(spawned - prepared)} ms, profile load and DevTools ${
+              ms(performance.now() - spawned)
+            } ms`,
+          )
+        } else receive(data)
+      }
+      if (buffer.length > MAX_FRAME) stop()
+    })
+    input.on('error', stop)
+    output.on('error', stop)
+    child.on('error', () => console.error('Could not launch Chromium'))
+    child.on('close', () => {
+      stop()
+      discard()
+    })
+    // Process startup is complete when its browser-level pipe answers. This
+    // request is consumed here, before the relay sees it.
+    send(JSON.stringify({ id: 0, method: 'Browser.getVersion' }))
+    for (let data of waiting.splice(0)) send(data)
+  }
+  if (!extension) run()
+  else {
+    unpacked(extension, profile).then(run, (error) => {
+      console.error(`Could not load the extension build: ${error.message}`)
+      stopping = true
+      discard()
+    })
+  }
   return { send, close: stop, ready: () => ready }
 }
 
@@ -159,7 +214,7 @@ let oneConnection = (ready: () => void) =>
       if (!message) return
       let { id } = message
       if (message.kind == 'open') {
-        let state = pool.start(id, message.hosts)
+        let state = pool.start(id, message.hosts, message.extension)
         if (state) console.info(`Browser run allocated from Chromium ${state}`)
       } else if (message.kind == 'data') pool.send(id, message.data)
       else pool.close(id)

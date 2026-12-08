@@ -37,6 +37,9 @@ export type ManagedOptions = {
   checkpoint?: Checkpoint
   save?: (checkpoint: Checkpoint) => Promise<void>
   report: (stage: string, error?: unknown) => void
+  /** The browser loaded an extension, which runs only in its default
+   * context. Its pages are readable beside the site's. */
+  extension?: boolean
 }
 
 export type Checkpoint = SignInState & {
@@ -67,8 +70,15 @@ let intercept = (
   report: ManagedOptions['report'],
   signingIn: () => boolean,
   submitting: () => boolean,
+  own: (url: string) => boolean,
 ) =>
 (request: HTTPRequest) => {
+  if (own(request.url())) {
+    void request.continue().catch((error) =>
+      report('applying a site request policy', error)
+    )
+    return
+  }
   let navigation = request.isNavigationRequest()
   let top = navigation && request.frame() === page.mainFrame()
   let allow = (!top || signingIn() || readable(site, request.url())) &&
@@ -260,10 +270,14 @@ let from = async (
   time: Clock,
   report: ManagedOptions['report'],
   checkpoint?: Checkpoint,
+  extension = false,
 ): Promise<
   Omit<Driver, 'close'> & { checkpoint(): Promise<Checkpoint | undefined> }
 > => {
   let context: BrowserContext | undefined
+  let origin: string | undefined
+  let own = (url: string) => !!origin && url.startsWith(origin + '/')
+  let shown = (url: string) => readable(site, url) || own(url)
   let credentialsPresent = false
   let submitting = false
   let verifying = false
@@ -293,7 +307,9 @@ let from = async (
         'Tab limit reached. Use closeTab before opening another.',
       )
     }
-    context ??= await browser.createBrowserContext()
+    context ??= extension
+      ? browser.defaultBrowserContext()
+      : await browser.createBrowserContext()
     let page = await context.newPage()
     let item: Tab = { page }
     page.on(
@@ -308,6 +324,7 @@ let from = async (
               at(page, site, site.login.path) ||
               !!site.challenge && at(page, site, site.challenge.path)
             ),
+        own,
       ),
     )
     await Promise.all([
@@ -348,8 +365,20 @@ let from = async (
     return page
   }
   let fresh = async (state: SignInState, path: string, login = false) => {
-    await context?.close()
-    context = undefined
+    if (extension) {
+      // The default context outlives its tabs, so its site state is cleared.
+      for (let { page } of tabs.values()) await page.close()
+      let cdp = await browser.target().createCDPSession()
+      await cdp.send('Storage.clearCookies')
+      await cdp.send('Storage.clearDataForOrigin', {
+        origin: site.origin,
+        storageTypes: 'all',
+      })
+      await cdp.detach()
+    } else {
+      await context?.close()
+      context = undefined
+    }
     credentialsPresent = login
     verifying = false
     tabs.clear()
@@ -359,6 +388,44 @@ let from = async (
       await pageAt(page, site, path)
     } finally {
       await clear?.()
+    }
+    return page
+  }
+  // An unpacked extension's id comes from its folder, so it is found from
+  // its running service worker.
+  let extensionPage = async (path?: string) => {
+    let worker = extension && await browser.waitForTarget(
+      (target) =>
+        target.type() == 'service_worker' &&
+        target.url().startsWith('chrome-extension://'),
+      { timeout: WAIT },
+    ).catch(() => undefined)
+    if (!worker) {
+      throw new BrowserActionError(
+        'No extension is running. Start the browser with an extension build that has a service worker.',
+      )
+    }
+    origin = new URL(worker.url()).origin
+    let panel = path ??
+      await (await worker.worker())?.evaluate(() =>
+        (globalThis as unknown as {
+          chrome: {
+            runtime: {
+              getManifest(): { side_panel?: { default_path?: string } }
+            }
+          }
+        }).chrome.runtime.getManifest().side_panel?.default_path
+      )
+    if (!panel) {
+      throw new BrowserActionError(
+        'This extension has no side panel. Name the page to open with path.',
+      )
+    }
+    let page = new URL(panel, origin + '/').href
+    if (!own(page)) {
+      throw new BrowserActionError(
+        'Navigation refused. Give a path inside the extension.',
+      )
     }
     return page
   }
@@ -372,7 +439,7 @@ let from = async (
       }
       return
     }
-    if (!readable(site, page.url())) throw new BrowserPaused()
+    if (!shown(page.url())) throw new BrowserPaused()
     switch (action.kind) {
       case 'observe':
         return
@@ -417,6 +484,8 @@ let from = async (
         if (action.tab == null) await add(site.pages[0])
         else await select(action.tab)
         return
+      case 'extension':
+        return void await add(await extensionPage(action.path))
       case 'closeTab': {
         if (tabs.size < 2) {
           throw new BrowserActionError(
@@ -456,14 +525,14 @@ let from = async (
     }
     await nextDocument(current)
     let { page } = current
-    if (!readable(site, page.url())) throw new BrowserPaused()
+    if (!shown(page.url())) throw new BrowserPaused()
     let seen = await results(page)
     let image = await page.screenshot({
       type: 'jpeg',
       quality: 55,
       encoding: 'base64',
     })
-    if (!readable(site, page.url())) throw new BrowserPaused()
+    if (!shown(page.url())) throw new BrowserPaused()
     return { ...seen, image, tabs: tabsSeen, dialog: false }
   }
   if (checkpoint?.tabs.length) {
@@ -592,8 +661,16 @@ let from = async (
 export let managedDriver = async (
   sessions: Sessions<Browser>,
   site: Site,
-  { time = system, hold, report, opened, released, checkpoint, save }:
-    ManagedOptions,
+  {
+    time = system,
+    hold,
+    report,
+    opened,
+    released,
+    checkpoint,
+    save,
+    extension,
+  }: ManagedOptions,
 ): Promise<Driver> => {
   let allocate = () =>
     openSession(
@@ -628,7 +705,7 @@ export let managedDriver = async (
     try {
       return {
         browser,
-        page: await from(browser, site, time, report, checkpoint),
+        page: await from(browser, site, time, report, checkpoint, extension),
         end,
       }
     } catch (error) {

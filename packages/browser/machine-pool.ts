@@ -10,14 +10,16 @@ type Slot = {
   id?: string
 }
 
-/** Each process is assigned once. Its network allowlist and blank profile are
- * fixed before launch. One spare may use any capacity left by active runs. */
+/** Each process is assigned once. Its network allowlist, blank profile and any
+ * extension are fixed before launch. One spare, without an extension, may use
+ * any capacity left by active runs. */
 export let machinePool = (
   capacity: number,
   open: (
     hosts: string[],
     receive: (data: string) => void,
     ended: () => void,
+    extension?: string,
   ) => Process,
   receive: (id: string, data: string) => void,
   ended: (id: string) => void,
@@ -28,7 +30,7 @@ export let machinePool = (
   let hosts = initial
   let stopped = false
   let keyOf = (hosts: string[]) => [...new Set(hosts)].sort().join(',')
-  let launch = (key: string, id?: string) => {
+  let launch = (key: string, id?: string, extension?: string) => {
     let slot: Slot = { key, id }
     if (id) sessions.set(id, slot)
     else spare = slot
@@ -40,7 +42,7 @@ export let machinePool = (
       sessions.delete(slot.id)
       ended(slot.id)
       warm()
-    })
+    }, extension)
   }
   let warm = () => {
     if (!stopped && !spare && hosts.length && sessions.size < capacity) {
@@ -49,7 +51,7 @@ export let machinePool = (
   }
   warm()
   return {
-    start(id: string, requested: string[]) {
+    start(id: string, requested: string[], extension?: string) {
       if (sessions.has(id)) return
       if (sessions.size >= capacity) {
         ended(id)
@@ -58,15 +60,18 @@ export let machinePool = (
       hosts = requested
       let key = keyOf(hosts)
       let ready = false
-      if (spare?.key === key) {
+      if (spare?.key === key && !extension) {
         ready = spare.process?.ready() ?? false
         spare.id = id
         sessions.set(id, spare)
         spare = undefined
       } else {
-        spare?.process?.close()
-        spare = undefined
-        launch(key, id)
+        // A matching spare stays warm while capacity remains beside this run.
+        if (spare?.key !== key || sessions.size + 1 >= capacity) {
+          spare?.process?.close()
+          spare = undefined
+        }
+        launch(key, id, extension)
       }
       warm()
       return ready ? 'warm' : 'starting'
