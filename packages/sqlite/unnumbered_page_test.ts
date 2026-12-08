@@ -43,12 +43,19 @@ let vocab = loadVocab([archetypeDoc, {
 // the N links to `t` after it, the first ten tagged.
 let N = 3000
 let db = new Database(':memory:')
-// Every statement prepared, so a read through the graph can be counted.
-let prepared: ReturnType<Database['prepare']>[] = []
+// Every statement prepared and not yet finalized, so a read through the
+// graph can be counted. A finalized statement's handle is freed memory:
+// reading its status, let alone resetting it, crashed the process later.
+let prepared = new Set<ReturnType<Database['prepare']>>()
 let prepare = db.prepare.bind(db)
 db.prepare = (sql: string) => {
   let stmt = prepare(sql)
-  prepared.push(stmt)
+  let finalize = stmt.finalize.bind(stmt)
+  stmt.finalize = () => {
+    prepared.delete(stmt)
+    finalize()
+  }
+  prepared.add(stmt)
   return stmt
 }
 let d = driver(db)
@@ -184,13 +191,7 @@ await g.apply(Array.from({ length: 256 }, (_, i) => ({
 })))
 let counted = async (read: () => unknown) => {
   let steps = () =>
-    prepared.reduce((n, s) => {
-      try {
-        return n + status(s.unsafeHandle, 4, 1)
-      } catch {
-        return n
-      }
-    }, 0)
+    [...prepared].reduce((n, s) => n + status(s.unsafeHandle, 4, 1), 0)
   steps()
   let rows = await read()
   return { rows, steps: steps() }
