@@ -1488,6 +1488,27 @@ test('the dashboard warm targets the promoted version without signing in', async
   )
   assertEquals(await warm(crypto.randomUUID()), false)
   assertEquals(await warm(version, false), false)
+  let seen = [crypto.randomUUID(), version]
+  assertEquals(
+    await warmDashboard(
+      'production',
+      version,
+      () =>
+        Promise.resolve(
+          new Response(null, {
+            status: 303,
+            headers: {
+              'server-timing':
+                `dashboard_version;desc="${seen.shift()}", page_modules;dur=0`,
+            },
+          }),
+        ),
+      () => {},
+      true,
+    ),
+    true,
+  )
+  assertEquals(seen, [])
 })
 
 test('the new dashboard warms while the old version still takes visits', async () => {

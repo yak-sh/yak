@@ -19,7 +19,12 @@ export default {
     let timing = res.headers.get('server-timing')
     if (!timing?.includes('dashboard_version;')) return res
     let headers = new Headers(res.headers)
-    headers.append('server-timing', `kernel_entry;dur=${Date.now() - began}`)
+    headers.append(
+      'server-timing',
+      `kernel_entry;dur=${Date.now() - began};desc="${
+        new Date(began).toISOString()
+      }"`,
+    )
     return headed(res, headers)
   },
 }

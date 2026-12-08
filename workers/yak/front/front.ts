@@ -812,7 +812,11 @@ let serving = async (
     )
     : await resending(env.KERNEL, forwarded, env.CLOCK, retry))
   if (!fallback && !query && res.headers.has('server-timing')) {
-    said.push(`kernel_binding;dur=${Date.now() - kernelAt}`)
+    let started = res.headers.get('server-timing')
+        ?.includes('dashboard_version;')
+      ? `;desc="${new Date(kernelAt).toISOString()}"`
+      : ''
+    said.push(`kernel_binding;dur=${Date.now() - kernelAt}${started}`)
   }
   routed(req, res, env, ctx, query ? 'query' : 'kernel')
   if (socket) {

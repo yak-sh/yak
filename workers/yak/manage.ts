@@ -348,7 +348,7 @@ export let manage = async (
       req.headers.get(DASHBOARD_WARM_VERSION) == version
     ) {
       await c.time('page_modules', () => import('./operator-page.ts'))
-      dashboardWarm = {
+      dashboardWarm ??= {
         version,
         at: Date.now(),
         ray: rayOf(req.headers.get('cf-ray')),

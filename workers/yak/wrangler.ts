@@ -1631,34 +1631,48 @@ export let warmDashboard = async (
   version: string,
   get: typeof fetch = fetch,
   note = console.log,
+  staged = false,
 ) => {
   let target = DASHBOARD_WARM[at]
   if (!target) return false
   let started = Date.now()
+  let deadline = started + 2_000
   try {
-    let response = await get(target.url, {
-      method: 'HEAD',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(2_000),
-      headers: {
-        'Cloudflare-Workers-Version-Overrides': `${target.worker}="${version}"`,
-        [DASHBOARD_WARM_VERSION]: version,
-      },
-    })
-    let timing = response.headers.get('server-timing') ?? ''
-    let served = /dashboard_version;desc="([^"]+)"/.exec(timing)?.[1]
-    let pageModules = /(?:^|,\s*)page_modules;dur=([\d.]+)/.exec(timing)?.[1]
-    let ms = Date.now() - started
-    let ray = response.headers.get('cf-ray')
-    note(
-      `Dashboard warm ${at}: HTTP ${response.status}, ${ms} ms, version ${
-        served ?? 'unreported'
-      } (wanted ${version})${
-        pageModules == null ? '' : `, page modules ${pageModules} ms`
-      }${ray ? `, ray ${ray}` : ''}`,
-    )
-    await response.body?.cancel()
-    return response.status == 303 && served == version && pageModules != null
+    do {
+      let response = await get(target.url, {
+        method: 'HEAD',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+        headers: {
+          'Cloudflare-Workers-Version-Overrides':
+            `${target.worker}="${version}"`,
+          [DASHBOARD_WARM_VERSION]: version,
+        },
+      })
+      let timing = response.headers.get('server-timing') ?? ''
+      let served = /dashboard_version;desc="([^"]+)"/.exec(timing)?.[1]
+      let pageModules = /(?:^|,\s*)page_modules;dur=([\d.]+)/.exec(timing)?.[1]
+      let ms = Date.now() - started
+      let ray = response.headers.get('cf-ray')
+      note(
+        `Dashboard warm ${at}${
+          staged ? ' before promotion' : ''
+        }: HTTP ${response.status}, ${ms} ms, version ${
+          served ?? 'unreported'
+        } (wanted ${version})${
+          pageModules == null ? '' : `, page modules ${pageModules} ms`
+        }${ray ? `, ray ${ray}` : ''}`,
+      )
+      await response.body?.cancel()
+      if (served == version) {
+        return response.status == 303 && pageModules != null
+      }
+      if (!staged) return false
+      // A colo can still be serving the previous deployment. Try again while
+      // the one warm-up budget has time for the new isolate to answer.
+      await sleep(Math.max(0, Math.min(125, deadline - Date.now())))
+    } while (Date.now() < deadline)
+    return false
   } catch {
     note(`Dashboard warm ${at}: no response in ${Date.now() - started} ms`)
     return false
@@ -2000,7 +2014,8 @@ if (import.meta.main) {
               sole,
               () => undefined,
             ),
-          warm: (version) => warmDashboard(at, version),
+          warm: (version) =>
+            warmDashboard(at, version, fetch, console.log, true),
         },
       )
       : run(args)
