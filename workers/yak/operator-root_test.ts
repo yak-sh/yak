@@ -281,8 +281,11 @@ test('the fork reads the conversation and can start a fresh helper', () => {
     ),
     true,
   )
+  // A fork takes no brief: a title, and at most the person's own words of
+  // the ask it takes when several wait.
   let params = atRoot.tools.find((t) => t.name == 'fork')!.parameters
   assertEquals(Object.keys(params.properties as object).sort(), [
+    'ask',
     'title',
   ])
 })
