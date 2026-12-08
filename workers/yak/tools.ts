@@ -2436,6 +2436,14 @@ let published = async (
   let branched = closing?.branch != null
     ? { ...closing, branch: closing.branch }
     : null
+  // What the released pages draw without the kit (preview.ts `kitSaid`),
+  // read through the release's own reader, so a page the compile read is
+  // not read again. A release put back, remade or repaired says nothing.
+  let kitting = target || recompile || repair ? undefined : kitSaid(
+    Object.keys(files.manifest() ?? {}),
+    async (path) => decoder.decode(await bytesAt(path) ?? new Uint8Array()),
+    { space: space.slug, app: app.slug },
+  )
   let finish = async (): Promise<Released> => {
     // The rows a kept branch holds are counted beside the reacquire below: a
     // read, acted on only once the caller stands again.
@@ -2552,6 +2560,7 @@ let published = async (
       serves,
       said: ran +
         trailing +
+        (await kitting ?? '') +
         mergedSaid(merging) +
         keptSaid(left, closing, space, standing) +
         servesSaid(serves) +
@@ -2945,11 +2954,6 @@ export let released = async (
       : over
       ? await over(await served(blobs, standing, ctx.env))
       : pushed ?? drafted!.files
-    // What the released pages draw without the kit, said with the release
-    // and read beside its compile (preview.ts `kitSaid`).
-    let kitting = next && !target && !over && !repair && !reviewing
-      ? kitSaid(blobs, next, { space: space.slug, app: app.slug })
-      : undefined
     // A draft its preview already built releases that build rather than
     // asking the compiler for the same files again. A draft nobody previewed
     // or follows has no build to look for.
@@ -3048,7 +3052,6 @@ export let released = async (
       },
       releaseEid,
     )
-    if (kitting) out = { ...out, said: out.said + await kitting }
     released = true
     if (deferred) {
       let held = fence

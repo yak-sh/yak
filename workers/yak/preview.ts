@@ -1434,10 +1434,13 @@ let readings = (
   background(odd.then(() => {}, () => {}))
   return {
     odd,
-    kit: files.then((f) => kitSaid(raw, f, where), (error) => {
-      caught(error, where)
-      return ''
-    }),
+    kit: files.then(
+      (f) => kitSaid(Object.keys(f), (path) => copyText(raw, f, path), where),
+      (error) => {
+        caught(error, where)
+        return ''
+      },
+    ),
   }
 }
 
@@ -1445,18 +1448,17 @@ let readings = (
  * app's pages draw for themselves (@yaks/platform/toolkit `handRolled`), or
  * nothing. A read that fails is filed and says nothing. */
 export let kitSaid = (
-  raw: Objects,
-  files: Files,
+  paths: string[],
+  read: (path: string) => Promise<string>,
   where: Record<string, string>,
 ): Promise<string> =>
-  handRolledIn(
-    own(Object.keys(files)),
-    (path) => copyText(raw, files, path),
-    TOOLKIT,
-  ).then((said) => said ? `\n${said}` : '', (error) => {
-    caught(error, where)
-    return ''
-  })
+  handRolledIn(own(paths), read, TOOLKIT).then(
+    (said) => said ? `\n${said}` : '',
+    (error) => {
+      caught(error, where)
+      return ''
+    },
+  )
 
 let oddSaid = (odd: Odd[]) =>
   odd.length
