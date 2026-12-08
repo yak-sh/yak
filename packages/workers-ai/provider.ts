@@ -8,6 +8,7 @@
 // Workers AI takes it, priced from the catalogue before it is made and held
 // to what the host's spending affords, then settled at what it cost.
 
+import { toBase64 } from '@yaks/fp'
 import {
   affordable,
   charged,
@@ -92,6 +93,22 @@ let priceless = (
   return error
 }
 
+// Cloudflare retired MeloTTS. Its replacement takes `text` and returns an
+// MP3 stream, but deployed apps still send `prompt` and read `{ audio }`.
+let melotts = '@cf/myshell-ai/melotts'
+let meloSpeech = ({ prompt, lang = 'en' }: Record<string, unknown>) => {
+  if (typeof prompt != 'string' || !prompt.trim()) {
+    throw new ModelError('bad_request', 'MeloTTS needs a nonempty prompt')
+  }
+  if (lang !== 'en' && lang !== 'es') {
+    throw new ModelError('bad_request', 'MeloTTS now supports only en and es')
+  }
+  return {
+    model: `@cf/deepgram/aura-2-${lang}`,
+    input: { text: prompt, encoding: 'mp3' },
+  }
+}
+
 let speechResponse = async (answer: unknown): Promise<Response> => {
   if (answer instanceof ReadableStream) {
     return new Response(answer, {
@@ -141,6 +158,12 @@ export let native = (
     let sent = input && typeof input == 'object'
       ? input as Record<string, unknown>
       : {}
+    let melo = asked == melotts
+    if (melo) {
+      let replacement = meloSpeech(sent)
+      model = replacement.model
+      input = sent = replacement.input
+    }
     let track = music(model)
     let imageInput = model == schnell ? schnellInput(sent) : undefined
     let reading = { scope: lent.scope }
@@ -153,7 +176,9 @@ export let native = (
     let { price, speechPerThousand } = info
     let image = imageInput && imageRate &&
       { rate: imageRate, input: imageInput }
-    if (!track && !price && speechPerThousand == null && !image) {
+    if (
+      speechPerThousand == null && (melo || !track && !price && !image)
+    ) {
       throw priceless(model, lent.fetch, spending)
     }
     let classifier = singleTextClassifier(model) && price?.output == 0
@@ -273,7 +298,13 @@ export let native = (
       })
     if (speechCost != null) {
       await hold.settle(speechCost, false)
-      return answer
+      return melo
+        ? {
+          audio: toBase64(
+            new Uint8Array(await (answer as Response).arrayBuffer()),
+          ),
+        }
+        : answer
     }
     let out = said(answer)
     if (image) {

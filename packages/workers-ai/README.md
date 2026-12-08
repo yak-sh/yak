@@ -172,11 +172,16 @@ usage's cost. The account's spent credit is reported through `spending.report`;
 an input the model refuses (`unfit`) is refunded and refused as `bad_request`.
 It answers what the model said, out of AI Gateway's envelope.
 
+Existing native calls to the retired `@cf/myshell-ai/melotts` still take
+`{prompt, lang?}` and return `{audio}` containing base64 MP3. English (the
+default) and Spanish use Deepgram Aura-2 at its published character rate; other
+languages are refused rather than voiced in the wrong language.
+
 For native text-to-speech, the model's published input character rate is used
 for the quote and settlement. The same rate is included in `list()` as
 `speechPerThousand`. Speech models appear in the list when their cost can be
-quoted from the input text. The native call returns a `Response` with the audio
-body.
+quoted from the input text. A direct call to an active speech model returns a
+`Response` with the audio body.
 
 Native DistilBERT sentiment classification uses the published input-token rate.
 It accepts a single nonempty `text` string, uses its size to bound the charge

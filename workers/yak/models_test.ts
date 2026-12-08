@@ -1371,6 +1371,89 @@ test('./api/ai/run returns speech bytes and charges for the submitted text', asy
   }])
 })
 
+for (let lang of [undefined, 'es']) {
+  test(`./api/ai/run keeps the retired MeloTTS request and reply (${lang ?? 'default'})`, async () => {
+    let audio = Uint8Array.of(0x49, 0x44, 0x33)
+    let model = '@cf/myshell-ai/melotts'
+    let slug = `aura-2-${lang ?? 'en'}`
+    let replacement = `@cf/deepgram/${slug}`
+    let cost = 0.03
+    let pages: string[] = []
+    let v = await direct(
+      () =>
+        lang == 'es'
+          ? new Blob([audio]).stream()
+          : new Response(audio, { headers: { 'content-type': 'audio/mpeg' } }),
+      {
+        models: MONTH - 1.5 * cost,
+        env: {
+          MODEL_FETCH: (url) => {
+            let page = new URL(String(url)).pathname
+            pages.push(page)
+            return Promise.resolve(
+              new Response(
+                page.endsWith('/melotts/index.md')
+                  ? 'Text-to-Speech • MyShell\n| Unit Pricing | $0.000205 per audio minute |'
+                  : 'Text-to-Speech • Deepgram\n| Unit Pricing | $0.03 per 1k characters |',
+              ),
+            )
+          },
+        },
+      },
+    )
+    cleanup(v.close)
+    let prompt = 'Hola. '.repeat(166) + 'Hola'
+    let input = { prompt, lang }
+    assertEquals(await v.run({ model, input }), {
+      status: 200,
+      said: { audio: 'SUQz' },
+    })
+    assertAlmostEquals(
+      await sourceTotal(v.env, (await v.spent()).eid, 'workers-ai'),
+      cost,
+    )
+    for (
+      let invalid of [{ prompt, lang: 'fr' }, { prompt, lang: ['en'] }, {
+        prompt: '',
+        lang,
+      }]
+    ) {
+      let { status, said } = await v.run({ model, input: invalid })
+      assertEquals([status, said.error.code], [400, 'bad_request'])
+    }
+    assertEquals((await v.run({ model, input })).status, 429)
+    assertEquals(pages, [`/workers-ai/models/${slug}/index.md`])
+    assertEquals(v.asked, [{
+      model: replacement,
+      input: { text: prompt, encoding: 'mp3' },
+      options: { returnRawResponse: true },
+    }])
+  })
+}
+
+test('./api/ai/run does not buy replacement speech without a character price', async () => {
+  let v = await direct(() => {
+    throw new Error('must not run')
+  }, {
+    env: {
+      MODEL_FETCH: () =>
+        Promise.resolve(
+          new Response(
+            'Text-to-Speech • Deepgram\n| Unit Pricing | $0.15 per M input tokens, $0.5 per M output tokens |',
+          ),
+        ),
+    },
+  })
+  cleanup(v.close)
+  let { status, said } = await v.run({
+    model: '@cf/myshell-ai/melotts',
+    input: { prompt: 'Hello.' },
+  })
+  assertEquals([status, said.error.code], [400, 'model'])
+  assertEquals(v.asked, [])
+  assertEquals((await v.spent()).meter?.models ?? 0, 0)
+})
+
 let SCHNELL = '@cf/black-forest-labs/flux-1-schnell'
 // The image tariff is published in Cloudflare's platform pricing Markdown, not
 // as input/output token rates on the model page.
