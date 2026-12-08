@@ -744,6 +744,10 @@ export type Filing = {
   /** the source (`utm_source`) an agent's check names in a page's address:
    * its breaks are filed even from a verified bot's render */
   check?: string
+  /** Classifies a break, or the sender alone if the submission had none. */
+  automated?: (broke?: Break) => string | undefined
+  /** Receives per-class counts for this submission, without report text. */
+  countAutomated?: (counts: Record<string, number>) => void
 }
 
 let no = (status: number, error: string, message: string) =>
@@ -755,9 +759,10 @@ let no = (status: number, error: string, message: string) =>
  * would lose exactly the breaks nobody sees. What a verified bot's render
  * sends is dropped before the flood ceiling, so a bot never spends the
  * reports a person's page may need, save a page an agent opened to check it
- * (`check`); past the ceiling the door says stop; a no somebody meant is no
- * break ({@link broken}); and each break is filed with the release its page
- * ran, else the one serving.
+ * (`check`). A host that classifies automation (`automated`) instead counts
+ * those breaks apart, without filing them; past the person's ceiling the door
+ * says stop. A no somebody meant is no break ({@link broken}), and each
+ * break is filed with the release its page ran, else the one serving.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -781,10 +786,31 @@ export let door =
       return no(405, 'method_not_allowed', 'a report is posted')
     }
     let breaks = await received(request, filing.refusal)
-    // Only a bot's render is dropped before the ceiling: a person's page spends
-    // the allowance with every post, a post with no break in it too, so a page
-    // in a loop is told to stop whatever it sends.
-    if (unwatched(request)) {
+    let indexes: number[] | undefined
+    let automated = filing.automated
+    if (automated) {
+      // An empty post by a person still spends the allowance, but automated
+      // clients cannot spend it with either valid breaks or empty posts.
+      if (!breaks.length && automated()) {
+        return new Response(null, { status: 204 })
+      }
+      let counts: Record<string, number> = Object.create(null)
+      let kept: number[] = []
+      breaks = breaks.filter((b, index) => {
+        let kind = automated(b)
+        if (!kind) {
+          kept.push(index)
+          return true
+        }
+        counts[kind] = (counts[kind] ?? 0) + 1
+        return false
+      })
+      indexes = kept
+      if (Object.keys(counts).length) {
+        filing.countAutomated?.(counts)
+        if (!breaks.length) return new Response(null, { status: 204 })
+      }
+    } else if (unwatched(request)) {
       breaks = breaks.filter((b) => !!filing.check && b.source == filing.check)
       if (!breaks.length) return new Response(null, { status: 204 })
     }
@@ -795,7 +821,10 @@ export let door =
       ? await filing.serving?.() ?? null
       : null
     for (let [index, b] of breaks.entries()) {
-      await filing.file({ ...b, version: b.version ?? version }, index)
+      await filing.file(
+        { ...b, version: b.version ?? version },
+        indexes?.[index] ?? index,
+      )
     }
     return new Response(null, { status: 204 })
   }

@@ -269,14 +269,11 @@ admin as an anonymous visitor:
   `/apps/<name>?utm_source=agent-check` before pressing, or post to
   `/install?name=<name>&utm_source=agent-check`. `yak admin browse` tags
   every page of ours it opens so, unless its address names a source of its
-  own, and what such a page reports breaking is filed (`app_errors` for an
-  app's page) though Cloudflare verifies its browser as a bot.
-- **A check that throws on purpose** to see the report filed leaves an open
-  bug, and the open-bug watch files a task for it. Once you have seen it
-  filed, archive the bug itself with `bug_archive` and a reason naming the
-  check (`yak --config ~/.yak/tracker.json bug archive <bug> --reason '…'
-  --source yaks.app --scope <space eid>`). Archiving the error row in an inbox puts
-  away its letter, not its bug.
+  own. Page reports from marked checks, verified crawlers and recognizable
+  scripts count separately in Workers Logs (`Automated page reports`); they
+  don't file tracker bugs or notify an app's Operator.
+- **To test tracker filing itself**, use a local test or a staging app rather
+  than deliberately opening a production bug.
 
 ## A live page in a browser
 

@@ -13,6 +13,7 @@ import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
 import { within } from './defects.ts'
 import { answer, PATH } from './page-report.ts'
+import { BROWSER_UA } from './report-testing.ts'
 import { shell } from './pages.ts'
 import { sheeted } from './sheets.ts'
 import { page } from './site/mod.ts'
@@ -142,7 +143,11 @@ let filed = async (
   }
   let res = await within(env, {}, () =>
     answer(
-      new Request(`https://yaks.app${PATH}`, { method: 'POST', body, headers }),
+      new Request(`https://yaks.app${PATH}`, {
+        method: 'POST',
+        body,
+        headers: { 'user-agent': BROWSER_UA, ...headers },
+      }),
       {},
     ))
   equal(res.status, 204)
@@ -234,7 +239,7 @@ test('a stuck kit page reports reads and the client error through the platform d
   let [row] = await filed(sent[1].body, {
     'sec-fetch-site': 'same-origin',
     'user-agent':
-      'Mozilla/5.0 (iPhone) Version/27.2 Mobile/15E148 Safari/604.1',
+      'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/27.2 Mobile/15E148 Safari/604.1',
   })
   let error = row.error as Comp
   let exception = row.exception as Comp
@@ -339,8 +344,20 @@ test('a throw in a platform page reaches the tracker, tagged with the page', asy
   ok(JSON.stringify(row).includes('m$1 is not defined'))
 })
 
+test('a headless browser cannot file a platform page bug', async () => {
+  let body = await sole('<script>m$1()</script>')
+  equal(
+    await filed(body, {
+      'sec-fetch-site': 'same-origin',
+      'user-agent': BROWSER_UA.replace('Chrome/', 'HeadlessChrome/'),
+    }),
+    [],
+  )
+})
+
 test('a break is tagged with the browser that sent it', async () => {
-  let safari = 'Mozilla/5.0 (iPhone) Version/18.2 Mobile/15E148 Safari/604.1'
+  let safari =
+    'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.2 Mobile/15E148 Safari/604.1'
   let [row] = await filed(await sole('<script>m$1()</script>'), {
     'sec-fetch-site': 'same-origin',
     'user-agent': safari,
@@ -448,7 +465,7 @@ test('the iOS shell is filed from no page, tagged as it says, at its commit', as
         page: 'https://yaks.app/manage/ada/operator',
         tags,
       })]),
-      {},
+      { 'user-agent': '' },
     )
   let [row] = await shell({
     variant: 'checks',

@@ -355,7 +355,8 @@
     "./early-report": "./early-report.ts",
     "./opening": "./opening.ts",
     "./splash": "./splash.ts",
-    "./visitor": "./visitor.ts"
+    "./visitor": "./visitor.ts",
+    "./report-audience": "./report-audience.ts"
   },
   "runs": {
     ".": [

@@ -2,6 +2,7 @@
 // App serving and the page wire: requests through the app router, with the
 // directory's decisions over RAM rows. Storage's size and erasure use private
 // SQLite through the same host seams as Store; the Operator is a service door.
+import { BROWSER_UA } from './report-testing.ts'
 import { sizeOf } from '@yaks/blob'
 import { encode } from 'fast-png'
 import { blobPrefix } from './blob-key.ts'
@@ -1399,10 +1400,30 @@ test('a break is the platform writing about the app, not in it', async () => {
   let { env } = scenario
   stores(env)
   let { space, app } = await seeded(env, 'private', scenario.dir)
+  for (
+    let client of [{}, {
+      headers: { 'user-agent': BROWSER_UA },
+      cf: { verifiedBotCategory: 'Search Engine Crawler' },
+    }]
+  ) {
+    let req = visit('/cookbook/api/report', {
+      method: 'POST',
+      headers: client.headers,
+      body: JSON.stringify({
+        message: 'TypeError: Failed to fetch at main.tsx:40',
+        url: '/cookbook/',
+      }),
+    })
+    let automated = await apps.fetch(Object.assign(req, { cf: client.cf }), env)
+    assertEquals(automated.status, 204)
+  }
+  let who = { person: ADA, role: 'owner' as const }
+  assertEquals((await openIn(env, space, app, who, true)).length, 0)
   // The report door takes anyone: a break belongs to whoever was looking.
   let filed = await apps.fetch(
     visit('/cookbook/api/report', {
       method: 'POST',
+      headers: { 'user-agent': BROWSER_UA },
       body: JSON.stringify({
         message: 'x is not a function',
         url: '/cookbook/',
@@ -1413,7 +1434,6 @@ test('a break is the platform writing about the app, not in it', async () => {
   assertEquals(filed.status, 204)
   // It landed under the kernel's own door — no person vouched, no level held,
   // and the member guard stands down for the platform's own row.
-  let who = { person: ADA, role: 'owner' as const }
   let open = await openIn(env, space, app, who, true)
   assertEquals(open.length, 1)
   assertEquals(open[0].kind, 'exception')
@@ -1493,7 +1513,7 @@ test('a report survives a reset after its member notification was recorded', asy
       apps.fetch(
         visit('/cookbook/api/report', {
           method: 'POST',
-          headers: { [IDEMPOTENCY]: key },
+          headers: { 'user-agent': BROWSER_UA, [IDEMPOTENCY]: key },
           body: JSON.stringify({ message: 'a page error', version: 1 }),
         }),
         env,
@@ -1530,6 +1550,7 @@ test('draft edits leave served breaks open until deployment', async () => {
     await apps.fetch(
       visit('/cookbook/api/report', {
         method: 'POST',
+        headers: { 'user-agent': BROWSER_UA },
         body: JSON.stringify({ message: `failed to load ${url}`, url }),
       }),
       env,
@@ -1556,6 +1577,7 @@ test('seen closes a whole deploy at once (T-34338)', async () => {
     await apps.fetch(
       visit('/cookbook/api/report', {
         method: 'POST',
+        headers: { 'user-agent': BROWSER_UA },
         body: JSON.stringify({ message: `boom ${n}`, url: '/cookbook/' }),
       }),
       env,

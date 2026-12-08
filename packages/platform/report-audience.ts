@@ -1,0 +1,32 @@
+// Browser reports count under their sender, not the owner of the page.
+import type { Filing } from '@yaks/tracker/report'
+import { CHECK } from './bots.ts'
+import { classed } from './visitor.ts'
+
+// Shipped iOS shells don't set a UA themselves. The system HTTP client
+// may supply one, but the apex must also accept shell reports without it.
+let apple = /\bCFNetwork\/[\d.]+\s+Darwin\/[\d.]+\b/
+
+/** Classify and count valid automated breaks once per submission. The log
+ * carries no report text, paths or visitor details. Classified automation
+ * never enters the tracker or notifies an app's Operator.
+ */
+export let reportAudience = (
+  req: Request,
+  door: 'app' | 'platform',
+  count = (counts: Record<string, number>) =>
+    console.info({ message: 'Automated page reports', door, ...counts }),
+): Pick<Filing, 'automated' | 'countAutomated'> => {
+  let kind = classed(req)
+  let ua = req.headers.get('user-agent')
+  let native = kind == 'bot' && door == 'platform' && (!ua || apple.test(ua))
+  return {
+    automated: (b) => {
+      if (b?.source == CHECK) return 'check'
+      if (kind == 'browser') return
+      if (native && b?.request.startsWith('shell ') && b.tags?.variant) return
+      return kind
+    },
+    countAutomated: count,
+  }
+}

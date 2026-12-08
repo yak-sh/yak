@@ -1,3 +1,7 @@
+// A browser in fixtures that post an error on a person's behalf.
+export let BROWSER_UA =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36'
+
 // Run a page's woven script in a top-level browser realm. The error fixtures
 // supply the document and events. There is no rendered frame in this realm.
 export let runReporter = (

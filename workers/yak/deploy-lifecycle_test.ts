@@ -1,3 +1,4 @@
+import { BROWSER_UA } from './report-testing.ts'
 import { assertEquals, assertRejects } from '@std/assert'
 import { cleanup, test, until } from '@yaks/testing'
 import { directoryDerived } from '@yaks/platform/directory-derived'
@@ -563,6 +564,7 @@ test('a broken release stays live until someone rolls it back, rollback selects 
   let res = await apps.fetch(
     new Request('https://ada.yaks.app/recipes/api/report', {
       method: 'POST',
+      headers: { 'user-agent': BROWSER_UA },
       body: JSON.stringify({
         version: 2,
         page: 'https://ada.yaks.app/recipes/',

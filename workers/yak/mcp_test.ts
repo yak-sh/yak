@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
+import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -1479,7 +1480,10 @@ test(
       let dies = (said: string) =>
         k.at(`${jeff54}.yaks.app`, '/recipes/api/report', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'user-agent': BROWSER_UA,
+            'content-type': 'application/json',
+          },
           body: JSON.stringify({
             message: said,
             url: `https://${jeff54}.yaks.app/recipes/`,
@@ -1560,6 +1564,7 @@ test(
         assertEquals(
           (await k.at(`${jeff54}.yaks.app`, '/recipes/api/report', {
             method: 'POST',
+            headers: { 'user-agent': BROWSER_UA },
             body: JSON.stringify({
               message: broke.said,
               stack: `TypeError: ${broke.said}\n    at https://${jeff54}.yaks` +

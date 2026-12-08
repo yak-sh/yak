@@ -10,7 +10,7 @@ import { test } from '@yaks/testing'
 import { broken } from '@yaks/tracker/report'
 import { parseHTML } from 'linkedom'
 import { client, connector, kernel, seed, unique } from './probe.ts'
-import { runReporter } from './report-testing.ts'
+import { BROWSER_UA, runReporter } from './report-testing.ts'
 
 let space = unique('start')
 let host = `${space}.yaks.app`
@@ -75,7 +75,10 @@ test('a page whose module will not link or load reports it, tagged with the page
     let filed = (body: Blob) =>
       k.at(host, '/site/api/report', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'user-agent': BROWSER_UA,
+          'content-type': 'application/json',
+        },
         body,
       })
 

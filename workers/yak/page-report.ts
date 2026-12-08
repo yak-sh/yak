@@ -23,7 +23,7 @@ import { refusal } from './unseen.ts'
 import { reportInteractions } from '@yaks/platform/interaction-report'
 import { INTERACTION_PATH } from '@yaks/timing/interaction'
 import { isPerson } from '@yaks/platform/visitor'
-import { CHECK } from '@yaks/platform/bots'
+import { reportAudience } from '@yaks/platform/report-audience'
 import { arrival, checked } from './arrival.ts'
 import { sessionPerson } from './session.ts'
 import { bound, type Env } from './env.ts'
@@ -99,7 +99,7 @@ export let answer = (req: Request, env: Host): Promise<Response> => {
   let page = fromOurs(req, env)
   return door({
     refusal,
-    check: CHECK,
+    ...reportAudience(req, 'platform'),
     file: (broke) => {
       let said = shell(broke)
       if (!(said || page && ours(broke, env)) || over('platform')) return

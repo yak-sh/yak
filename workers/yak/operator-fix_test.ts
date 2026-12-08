@@ -2,6 +2,7 @@
 // writing a component its vocab.json never declared is one break, however
 // often it happens, and one Operator run declares it, deploys, and says so
 // beside the break on the dashboard.
+import { BROWSER_UA } from './report-testing.ts'
 import { test, until } from '@yaks/testing'
 import { assertEquals, assertRejects, assertStringIncludes } from '@std/assert'
 import { connector, fresh, meta, seed, signIn, unique } from './probe.ts'
@@ -349,6 +350,7 @@ test('a broken release reaches the Operator, which can roll back only that app',
     await missing.body?.cancel()
     let report = await k.at(host, '/recipes/api/report', {
       method: 'POST',
+      headers: { 'user-agent': BROWSER_UA },
       body: JSON.stringify({
         version: 2,
         page: `https://${host}/recipes/`,

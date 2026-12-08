@@ -14,10 +14,8 @@
 // feedback is kept and never mailed, and a space nobody else is in is deleted
 // without a confirmation letter (workers/yak tools.ts).
 //
-// A visitor Cloudflare verified as a company's bot is nobody's too, and every
-// page's report door drops what one says broke (@yaks/tracker/report `door`),
-// save a page an agent opened to check it (`CHECK`): Cloudflare verifies the
-// browser `yak admin browse` drives as well (workers/yak browse.ts).
+// A visitor Cloudflare verified as a company's bot is nobody's too. Page
+// reports from these clients and from agent checks count apart from bugs.
 
 export let BOT = '@bot.yak.sh'
 export let ADMIN = `admin${BOT}`
@@ -58,7 +56,7 @@ export let isFleetAddress = (address: string): boolean =>
 // source (`utm_source=agent-check`): an agent checking a live page, through a
 // browser or a script that says it is one, tags its visit so, and the funnel
 // counts what it does apart from a person's (workers/yak funnel.ts), and the
-// page's report door files what it says broke (@yaks/tracker/report `door`).
+// page's report door counts what it says broke without filing a bug.
 export let CHECK = 'agent-check'
 
 /// checking('https://yaks.app/vale/') -> 'https://yaks.app/vale/?utm_source=agent-check'

@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
+import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -823,7 +824,10 @@ test('deploy keeps every break open until explicitly fixed', async () => {
     let report = (message: string) =>
       k.at(`${space}.yaks.app`, '/weather/api/report', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'user-agent': BROWSER_UA,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify({
           message,
           url: `https://${space}.yaks.app/weather/`,

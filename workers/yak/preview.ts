@@ -1855,6 +1855,7 @@ let serve = async (
   signal?.throwIfAborted()
   if (!found) return no()
   let { dir, space, who, path, mount } = found
+  let visitor = req
   // No ambient platform login follows a preview or reaches its app code.
   let headers = new Headers(req.headers)
   headers.delete('cookie')
@@ -1894,6 +1895,8 @@ let serve = async (
       who,
       clock(),
       mount,
+      false,
+      visitor,
     )
     return privateResponse(to.door == '/line' ? cors(page) : page)
   }

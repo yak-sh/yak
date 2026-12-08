@@ -19,7 +19,7 @@ import { COPY } from './page-copy.ts'
 import { test, until } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import type { Bundle, Comp } from '@yaks/graph'
-import { runReporter } from './report-testing.ts'
+import { BROWSER_UA, runReporter } from './report-testing.ts'
 import {
   client,
   connector,
@@ -48,7 +48,7 @@ test('a page reports its own breaks, and the agent hears', async () => {
     let report = (body: unknown, type = 'application/json') =>
       k.at(`${jeff59}.yaks.app`, '/recipes/api/report', {
         method: 'POST',
-        headers: { 'content-type': type },
+        headers: { 'user-agent': BROWSER_UA, 'content-type': type },
         body: JSON.stringify(body),
       })
 
@@ -188,7 +188,10 @@ test('a refusal the door meant is not a break', async () => {
     let report = (body: unknown) =>
       k.at(`${club60}.yaks.app`, '/runs/api/report', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'user-agent': BROWSER_UA,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify(body),
       })
 
@@ -340,7 +343,7 @@ test('a break names the version the app is serving', async () => {
 
     await (await k.at(`${jeff61}.yaks.app`, '/recipes/api/report', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'user-agent': BROWSER_UA, 'content-type': 'application/json' },
       body: JSON.stringify({
         message: 'boom is not a function',
         url: `https://${jeff61}.yaks.app/recipes/`,
@@ -398,7 +401,7 @@ test('a break names the page version that ran, not the newest release', async ()
     assertEquals(reports.map((b) => b.version), [version, 0])
     await (await k.at(`${jeff64}.yaks.app`, '/recipes/api/report', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'user-agent': BROWSER_UA, 'content-type': 'application/json' },
       body: JSON.stringify(reports),
     })).body?.cancel()
     await (await k.at(`${jeff64}.yaks.app`, '/recipes/api/query?.book', {
@@ -488,7 +491,10 @@ test('a page that dies on its first import says so', async () => {
     assertEquals(
       (await k.at(`${jeff62}.yaks.app`, '/weather/api/report', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'user-agent': BROWSER_UA,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify(reports[0]),
       })).status,
       204,
@@ -652,7 +658,10 @@ test("the platform's own scripts are never the app's break", async () => {
     for (let body of [...await noise.filed(), ...filed]) {
       await (await k.at(`${jeff63}.yaks.app`, '/weather/api/report', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'user-agent': BROWSER_UA,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify(body),
       })).body?.cancel()
     }
@@ -877,7 +886,7 @@ test('a break keeps the cause the page said', async () => {
     let cause = 'it has not reopened: 7 attempts; HTTP probe returned 426'
     await (await k.at(`${slug}.yaks.app`, '/recipes/api/report', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'user-agent': BROWSER_UA, 'content-type': 'application/json' },
       body: JSON.stringify({
         message: `wss://${slug}.yaks.app/recipes/api/ws closed (1006)`,
         cause,

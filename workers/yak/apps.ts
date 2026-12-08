@@ -62,7 +62,7 @@ import { installFile, isInstallPath } from '@yaks/platform/install-icons'
 import { installOut, installVersion } from './installed-icons.ts'
 import { splashAsked, splashPrefix } from '@yaks/platform/splash'
 import { monogram } from '@yaks/platform/monogram'
-import { CHECK } from '@yaks/platform/bots'
+import { reportAudience } from '@yaks/platform/report-audience'
 import { forwarded, NOBODY, NOT_A_WRITER } from './build-door.ts'
 import { asset as siteAsset, client } from './sheets.ts'
 import { apiOut, assetUrl, cssUrls } from '@yaks/platform/asset-url'
@@ -1946,6 +1946,7 @@ let api = async (
   c: Clock,
   mount: string,
   friendPage: boolean,
+  visitor: Request,
 ) =>
   await appDoor(
     apiAsk(req, env, dir, space, source.app, path, source.who),
@@ -1967,6 +1968,7 @@ let api = async (
       c,
       mount,
       friendPage,
+      visitor,
     )
 
 let pageVouch = async (
@@ -2061,6 +2063,7 @@ export let storeApi = async (
   c: Clock,
   mount: string,
   friendPage = false,
+  visitor = req,
 ) => {
   // The store client and its named modules come from the platform's assets.
   if (path == '/client.js') return platformFile(req, env, '/_client.js')
@@ -2079,13 +2082,12 @@ export let storeApi = async (
   // break, whoever answered it: the platform's own doors, or the app's worker
   // relaying an outside service's refusal (unseen.ts `refusal` is the one
   // rule). A break whose page named no version ran the one serving, read past
-  // the directory's cache. An agent's check is heard though Cloudflare
-  // verified the browser it drove (@yaks/platform/bots `CHECK`).
+  // the directory's cache. Automated reports are counted apart from bugs.
   if (path == '/report') {
     let reportKey = req.headers.get(IDEMPOTENCY) || undefined
     return reportDoor({
       refusal,
-      check: CHECK,
+      ...reportAudience(visitor, 'app'),
       flooding: () => flooding(space, app),
       serving: () => serving(env, space, app),
       file: (broke, index) =>
@@ -3791,6 +3793,7 @@ let served = async (
         c,
         at,
         !itself && !opened?.attached && (!walls || !!opened),
+        visitor,
       )
     // Upload representations get a short keep revalidated against their rows;
     // release assets and platform modules are kept as pages are.

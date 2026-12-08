@@ -6,6 +6,7 @@
 // it the app's own, and a space, which is that space's own hostname under
 // another name — front page at `/`, every app at `/<app>/`. The hostname is the
 // key, so two spaces cannot both claim it.
+import { BROWSER_UA } from './report-testing.ts'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -104,6 +105,7 @@ test('a hostname finds its app, and only one app', async () => {
     // The release stays live until an agent rolls it back (M-37965).
     let failed = await k.at(herbusiness101, '/api/report', {
       method: 'POST',
+      headers: { 'user-agent': BROWSER_UA },
       body: JSON.stringify({
         version: 2,
         page: `https://${herbusiness101}/`,

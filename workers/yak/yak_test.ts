@@ -2,6 +2,7 @@
 // apex and its soft 404, a space and app born in the directory and served,
 // the session cookie forged and signed, the file door, the graph API, and a
 // route that threw becoming an error entity behind a soft page.
+import { BROWSER_UA } from './report-testing.ts'
 import { MODES } from '@yaks/member'
 import { test } from '@yaks/testing'
 import {
@@ -364,7 +365,7 @@ test('the kernel routes, vouches, serves, and surfaces', async () => {
     let beforeReport = k.reported.length
     let filed = await k.at(`${jeff69}.yaks.app`, '/recipes/api/report', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'user-agent': BROWSER_UA, 'content-type': 'application/json' },
       body: JSON.stringify({
         message: 'whisk is not a function',
         stack: 'TypeError: whisk is not a function\n' +

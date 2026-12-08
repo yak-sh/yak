@@ -1,4 +1,5 @@
 // The connector through the whole kernel (probe.ts `kernel`), by subject.
+import { BROWSER_UA } from './report-testing.ts'
 import {
   assert,
   assertEquals,
@@ -322,7 +323,10 @@ test(
       assertEquals(
         (await k.at(`${jeff53}.yaks.app`, '/recipes/api/report', {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: {
+            'user-agent': BROWSER_UA,
+            'content-type': 'application/json',
+          },
           body: JSON.stringify({
             message: 'boom is not a function',
             stack: 'at /recipes/:1',
