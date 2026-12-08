@@ -404,7 +404,8 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    align-items: center;
+    /* Its links' words stand on the line its buttons' labels stand on. */
+    align-items: baseline;
     gap: var(--half-gap) var(--gap);
     font-size: var(--small);
     font-weight: 700;
