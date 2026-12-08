@@ -51,16 +51,20 @@ let open = async (
   }
   return { document, root, page, settle }
 }
-// Each element under `root` as its path of tags and classes, and a leaf's
-// words, so two pages can be compared by what they show.
+// Each element under `root` as its path of tags and classes, and the text, less
+// its spacing, of
+// one that holds only text and inline elements, so two pages can be compared
+// by what they show.
+const INLINE = new Set(['a', 'button', 'code', 'em', 'img', 'span', 'strong'])
+let inline = (el: Element): boolean =>
+  [...el.children].every((c) => INLINE.has(c.localName) && inline(c))
 let outline = (root: Element) => {
   let lines: string[] = []
   let walk = (el: Element, at: string) => {
     for (let c of el.children) {
       let path = `${at}>${c.localName}.${c.getAttribute('class') ?? ''}`
-      lines.push(
-        c.children.length || !c.textContent ? path : `${path} ${c.textContent}`,
-      )
+      let words = c.textContent?.replace(/\s+/g, '')
+      lines.push(inline(c) && words ? `${path} ${words}` : path)
       walk(c, path)
     }
   }

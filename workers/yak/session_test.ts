@@ -7,6 +7,7 @@
 // Driven directly rather than through workerd: the renewal is one function
 // every answer leaves through (index.ts), and what it does with a cookie is
 // the whole of it.
+import { aim, type Domain } from '@yaks/platform/routes'
 import { test } from '@yaks/testing'
 import {
   assert,
@@ -64,6 +65,11 @@ test('session cookie domains follow the configured hostname trust', () => {
   )
   assertEquals(domainOf(req('customer.example'), ENV), '')
   assertEquals(domainOf(req('yaks.app'), ENV), 'yaks.app')
+  let aimed = aim(new Request('https://yak.sh/'), 'yak.sh', {
+    space: { slug: 'jeff' },
+    app: { slug: 'site' },
+  } as Pick<Domain, 'space' | 'app'>, ENV)
+  assertEquals(domainOf(aimed, ENV), '')
 })
 
 // The cookie a browser sends `days` into a ninety-day session.

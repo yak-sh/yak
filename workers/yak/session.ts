@@ -23,7 +23,7 @@ import { COOKIE, cookie, opened, seal, sign } from './lib/token.ts'
 import type { Directory, Role } from './directory.ts'
 import type { Env } from './env.ts'
 import { apex, type Host } from '@yaks/platform/host'
-import { hostOf } from '@yaks/platform/routes'
+import { ADDRESS, hostOf } from '@yaks/platform/routes'
 import { agentEid, agentRow, instrumentEid } from '@yaks/platform/instrument'
 import type { Bundle } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
@@ -340,8 +340,13 @@ type Keeper = Env
 // The cookie's Domain: the platform's own apex, so one sign-in serves every
 // space's hostname. On a dev host there is no domain to share — an IP takes
 // no Domain attribute at all — so the cookie stays host-only.
+// The cookie names the host the browser addressed. A custom domain's request
+// is carried to its space's address (@yaks/platform/routes `aim`), which
+// leaves the browser's own host in ADDRESS; a cookie for `yaks.app` set from
+// there is one the browser drops.
 export let domainOf = (req: Request, env: Host) => {
-  let host = hostOf(req, env)
+  let address = req.headers.get(ADDRESS)
+  let host = address ? new URL(address).hostname : hostOf(req, env)
   return host == apex(env) || host.endsWith(`.${apex(env)}`) ? apex(env) : ''
 }
 
