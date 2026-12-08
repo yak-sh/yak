@@ -2056,9 +2056,7 @@ test('a fixer for an Operator timing bug gets the direct trace read', async () =
   await alone(f.g, f.config)(evidence, PLATFORM, (rows) => put(f.tracker, rows))
   let [entry] = await rows(f.g, 'entry')
   let body = String(comp(entry, 'content').body)
-  ok(body.includes(
-    'env -u YAKS_HOST yak --config /srv/tracker.json tracker turn <error.tags.turn>',
-  ))
+  ok(body.includes('the tracker_turn tool'))
   // The space the timings name is a person's, where the session's own
   // account holds no seat: the fixer reads it as the platform admin.
   ok(body.includes('`yak <tool> --app <space>/<app> --as admin`'))

@@ -88,7 +88,15 @@ let office = async (diff: string | ((id: string) => string) = PATCH) => {
     holder: 'me',
     model: {} as Runner['model'],
     tools: ['shell', 'graph_apply', 'graph_query'].map(tool),
-    named: () => ['mail_send', 'session_handup', 'admin_errors'].map(tool),
+    named: () =>
+      [
+        'mail_send',
+        'session_handup',
+        'admin_errors',
+        'admin_logs',
+        'tracker_turn',
+      ]
+        .map(tool),
     resolveInstructions: () => 'The persona.',
   } as Runner
   let scope = isolate(g, { sandbox })
@@ -115,7 +123,16 @@ test('an exposed session holds its sandbox, submit_patch and the named reads, no
     let names = (await r.toolSnapshot!('ask', 'fixer', undefined, []))
       .map((t) => t.name)
     ok(names.includes('shell') && names.includes('submit_patch'))
-    ok(names.includes('graph_query') && names.includes('session_handup'))
+    for (
+      let read of [
+        'graph_query',
+        'session_handup',
+        'admin_logs',
+        'tracker_turn',
+      ]
+    ) {
+      ok(names.includes(read), read)
+    }
     for (let host of ['graph_apply', 'mail_send', 'admin_errors']) {
       ok(!names.includes(host), host)
     }
