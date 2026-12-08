@@ -27,10 +27,14 @@ know belongs in that area's skill (`skill-writing`), not in a longer brief.
 ## A brief is a prompt
 
 The owner, on prompting: "agents are so bad at prompting. you gotta put vibes no
-policeis!" Briefs are where we prompt most, so it's truest here. Hand an agent a
-list of orders and it does exactly what they name, right up to the edge where
-they're wrong. Hand it what should be true, why the owner wants it, and what
-good looks like, and it makes the calls neither of you foresaw.
+policeis!", and "the goal of prompting is to *give more freedom and autonomy to
+agents*, while keeping explicit guardrails where needed" (M-58). Briefs are
+where we prompt most, so it's truest here. Hand an agent a list of orders and it
+does exactly what they name, right up to the edge where they're wrong. Hand it
+what should be true, why the owner wants it, and what good looks like, and it
+makes the calls neither of you foresaw. It is usually the same model as you and
+already knows the craft you're tempted to explain: name what to attend to ("use
+good game design principles"), not the book.
 
 So write a brief the way you'd hand work to a sharp colleague over a desk:
 here's what should be true when you're done, here's why it matters to him,
@@ -87,9 +91,11 @@ that can drift. His words: "let's not do data-modeling just off-the-cuff like
 that in briefs. let the agents research and design the data-model. that's their
 job".
 
-**The few constraints that bite here**: one shape after the change (M-17871), no
-yaks app brought down, fail closed, a package boundary it mustn't cross. The
-persona and the skills carry the rest, and repeating them buries what matters.
+**Guardrails only where a mistake can't be undone**: one shape after the change
+(M-17871), no yaks app brought down, fail closed, a package boundary it mustn't
+cross. The persona and the skills carry the rest, and repeating them buries what
+matters. When a run comes back wrong, find the line of the brief (or the skill)
+that produced it and delete or widen it before you add another.
 
 **Pointers, not copies**: the task, the design, shas, files, memory ids. A
 pointer stays true; a pasted excerpt goes stale.

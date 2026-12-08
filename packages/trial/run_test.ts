@@ -16,7 +16,7 @@ import { sessionDoc, sessions } from '@yaks/session'
 import { toolsDoc } from '@yaks/tools/vocab'
 import { loadVocab } from '@yaks/vocab'
 import { find, gather, keyed, load } from './round.ts'
-import { run } from './run.ts'
+import { owed, run } from './run.ts'
 import { type RoundFile, tally } from './skill.ts'
 import { trialDoc } from './vocab.ts'
 
@@ -299,4 +299,44 @@ test('a reply with nothing readable leaves the row for the next run to ask again
   equal([retried.asked, retried.failed], [3, 0])
   equal((await comps(garbled.g, garbled.round, 'guess')).length, 8)
   equal(await find(garbled.g, 'r2'), garbled.round)
+})
+
+test('a prompt-writing case is asked with the cases it names, found under its skill', async () => {
+  let g: Graph = graph({
+    storage: ram(vocab, { number: true }),
+    vocab,
+    plugins: [keys(vocab), aliases(), sessions()],
+  })
+  await g.install()
+  let two = {
+    tools: [],
+    then: 'And the other.',
+    require: [{ label: 'do it', action: { tool: 'do' } }],
+  }
+  let { round } = await load(g, {
+    key: 'p1',
+    title: 'Prompting',
+    skill: 'standing',
+    output: ['behavior'],
+    behavior: true,
+    using: { provider: 'fake', model: 'fake-1' },
+    variants: [{ key: 'now', title: 'Now', body: 'Edit well.' }],
+    cases: [
+      { key: 'two', title: 'Two', body: 'Do one.', behavior: two },
+      {
+        key: 'fix',
+        title: 'Fix',
+        body: 'It did one.',
+        behavior: {
+          tools: [],
+          require: [],
+          rewrite: { persona: 'Do one.', cases: ['two'] },
+        },
+      },
+    ],
+    plan: { variants: ['now'], cases: ['fix'], personas: [false] },
+  })
+  let [call] = await owed(g, round)
+  equal(call.behavior?.instructions, 'Edit well.')
+  equal(call.behavior?.scoring, [{ key: 'two', text: 'Do one.', spec: two }])
 })

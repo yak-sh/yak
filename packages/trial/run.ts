@@ -45,10 +45,14 @@ import {
   type Behavior,
   behaviorOf,
   type Compacts,
+  result,
+  type Scoring,
   status,
   type Trace,
 } from './behavior.ts'
-import { unreturned } from './round.ts'
+import { address, unreturned } from './round.ts'
+import { named as keyed } from './skill.ts'
+import { Refused } from '@yaks/graph/errors'
 import { builtApp, type Files, score } from './uses.ts'
 import { appWords, type Odd, type Page } from '@yaks/copy'
 import { shown, side, sides, vocab } from './sides.ts'
@@ -265,7 +269,13 @@ export type Call = {
    * cost, and asked once its attempt is */
   waits?: boolean
   read: (reply: string) => Row | undefined
-  behavior?: { spec: Behavior; instructions: string; compacts?: Compacts }
+  behavior?: {
+    spec: Behavior
+    instructions: string
+    compacts?: Compacts
+    /** the cases a prompt-writing case scores its edited persona on */
+    scoring?: Scoring[]
+  }
 }
 
 /** Names a variant, a case or a judge in a call's label (./round.ts
@@ -345,6 +355,27 @@ export let owed = async (
   // An attempt at a whole benchmark is asked by that benchmark's runner
   // (`yak trial recall`), not as one call.
   let single = (a: Bundle) => !of(a).kase?.benchmark
+  let specOf = (kase?: Bundle) =>
+    comp(kase, 'case').behavior as Behavior | undefined
+  // The cases a prompt-writing case scores its persona on, found by key
+  // under the round's skill, as its suite loaded them.
+  let scoring = new Map<string, Scoring>()
+  let wanted = new Set(
+    attempts.filter(unreturned).flatMap((a) =>
+      specOf(of(a).kase)?.rewrite?.cases ?? []
+    ),
+  )
+  if (wanted.size) {
+    let [skill] = await g.get([str(comp(head, 'round').skill)], ['doc'])
+    let title = str(comp(skill, 'doc').title)
+    for (let key of wanted) {
+      let eid = await address(g, keyed.case(title, key))
+      let [kase] = eid ? await g.get([eid]) : []
+      let spec = specOf(kase)
+      if (!spec) throw new Refused(`no behavior case ${key} under ${title}`)
+      scoring.set(key, { key, text: str(comp(kase, 'case').body), spec })
+    }
+  }
   let writers = attempts.filter(unreturned).filter(single).map((a): Call => {
     let at = comp(a, 'writing')
     let { variant, kase, name } = of(a)
@@ -360,8 +391,15 @@ export let owed = async (
       ...behaviorOf(head)
         ? {
           behavior: {
-            spec: comp(kase, 'case').behavior as Behavior,
+            spec: specOf(kase)!,
             instructions: str(comp(variant, 'variant').body),
+            ...specOf(kase)?.rewrite
+              ? {
+                scoring: specOf(kase)!.rewrite!.cases.map((key) =>
+                  scoring.get(key)!
+                ),
+              }
+              : {},
             ...comp(variant, 'variant').compacts
               ? { compacts: comp(variant, 'variant').compacts as Compacts }
               : {},
@@ -542,6 +580,9 @@ export type Said = {
   reported?: boolean
   usage?: Row
   trace?: Trace
+  /** what a behavior attempt came to, where its runner scored it itself (a
+   * prompt-writing case's persona, on the cases it names) */
+  output?: Row
 }
 
 /** Nothing more can be asked, and why: the budget refused it, or no model
@@ -877,7 +918,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
     let read = c.behavior
       ? end.trace && {
         trace: end.trace,
-        output: { behavior: status(c.behavior.spec, end.trace) },
+        output: end.output ?? { behavior: status(c.behavior.spec, end.trace) },
         ...end.reply ? { reply: end.reply } : {},
       }
       : end.reply
@@ -906,7 +947,7 @@ export let run = async (g: Graph, round: Eid, o: Opts): Promise<Ran> => {
       `${c.label}: ${
         read
           ? c.comp == 'writing'
-            ? c.behavior ? str((read.output as Row).behavior) : 'written'
+            ? c.behavior ? result({ output: read.output }) : 'written'
             : c.comp == 'preference'
             ? read.chose ? 'chose one' : 'neither'
             : `rank ${str(read.rank) || '-'}`

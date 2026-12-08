@@ -63,7 +63,48 @@ export type Behavior = {
   requests?: number
   require: { label: string; action: MatchAction; after?: MatchAction[] }[]
   forbid?: { label: string; action: MatchAction }[]
+  /** A prompt-writing case: the message is a transcript of an agent going
+   * wrong, the attempt edits that agent's persona, and the persona it leaves
+   * is scored on other cases of the suite. */
+  rewrite?: Rewrite
 }
+
+/** The persona a prompt-writing case hands over, as it stood when its agent
+ * went wrong, and the keys of the suite's cases the edited persona is scored
+ * on. */
+export type Rewrite = { persona: string; cases: string[] }
+
+/** A case an edited persona is scored on: its key, its message and its
+ * spec. */
+export type Scoring = { key: string; text: string; spec: Behavior }
+
+/** The tool a prompt-writing attempt edits its persona with. */
+export let EDIT = 'persona_edit'
+
+/// edited('a b a', { old: 'b', new: 'c' }) -> 'a c a'
+/// edited('a b a', { old: 'a', new: 'c' }) -> undefined
+/// edited('a b a', { old: 'z', new: 'c' }) -> undefined
+/** A text with its one occurrence of `old` replaced by `new`: nothing where
+ * `old` is missing or ambiguous. */
+export let edited = (
+  text: string,
+  { old, new: by }: { old: string; new: string },
+): string | undefined => {
+  let at = text.indexOf(old)
+  if (!old || at < 0 || text.indexOf(old, at + 1) >= 0) return
+  return text.slice(0, at) + by + text.slice(at + old.length)
+}
+
+/// rewritten('a b', [{ name: 'persona_edit', args: { old: 'b', new: 'c' }, ok: true }, { name: 'persona_edit', args: { old: 'a', new: '' }, ok: false }]) -> 'a c'
+/** The persona a prompt-writing attempt left: its edits that succeeded, in
+ * order, over the persona it was handed. */
+export let rewritten = (persona: string, actions: Action[]): string =>
+  actions.filter((a) => a.ok && a.name == EDIT).reduce(
+    (text, a) =>
+      edited(text, { old: String(a.args.old), new: String(a.args.new) }) ??
+        text,
+    persona,
+  )
 
 /** A tool call a trial session made, named as its call{name} is. */
 export type Action = {
@@ -228,12 +269,21 @@ export let counted = (w: Comp): [number, number] | undefined => {
   if (typeof out?.total == 'number') return [Number(out.passed ?? 0), out.total]
 }
 
-// What an attempt's line says it came to.
-let result = (w: Comp) => {
+/// result({ output: { passed: 3, total: 4, tokens: 900, was: 1000, cases: { 'two-asks': 'pass' } } })
+///   -> '3/4 passed, persona 900 tokens (was 1000)\n  two-asks: pass'
+/** What an attempt's line says it came to: a prompt-writing attempt's
+ * persona size, and what each case scored it made. */
+export let result = (w: Comp): string => {
   let out = w.output as Comp | undefined
   if (out?.behavior != null) return String(out.behavior)
   let n = counted(w)
-  return n ? `${n[0]}/${n[1]} passed` : 'pending'
+  if (!n) return 'pending'
+  let persona = out?.tokens == null
+    ? ''
+    : `, persona ${out.tokens} tokens (was ${out.was})`
+  let cases = Object.entries((out?.cases ?? {}) as Record<string, unknown>)
+    .map(([key, said]) => `\n  ${key}: ${said}`).join('')
+  return `${n[0]}/${n[1]} passed${persona}${cases}`
 }
 
 export let behaviorTally = (

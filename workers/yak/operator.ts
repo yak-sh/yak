@@ -2092,7 +2092,7 @@ export let operating = (
   let consulting: Tool = {
     ...spawn,
     description:
-      'Start a fresh helper with a concise prompt when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply topic from the Oracles map and the question as prompt. Its answer comes back automatically.',
+      "Start a fresh helper with a short prompt, the person's own words and the goal, leaving the how to the helper, when the conversation is very long, the work needs a different model, or you are already in a fork and a separate part needs a clean start. A task id can supply its original title and body instead. To consult an app or space oracle, supply topic from the Oracles map and the question as prompt. Its answer comes back automatically.",
   }
   // The model an input asks for, once its provider lists it (`chosen`). Both
   // are named by their names, so the store gives one it has not met a row as

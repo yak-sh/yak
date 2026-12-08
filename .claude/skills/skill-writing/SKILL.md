@@ -24,6 +24,10 @@ The owner, verbatim:
 - "skills can also work well just for documentation. the auto-trigger is kinda
   what we were searching for with memories"
 - "agents are so bad at prompting. you gotta put vibes no policeis!"
+- "the goal of prompting is to *give more freedom and autonomy to agents*,
+  while keeping explicit guardrails where needed. agents tend to write prompts
+  that *limit* and *constrain*. This is the opposite of the freehand
+  philosophy." (M-58)
 - "we always want skills to do at least these three things: capture any
   principles. capture what tools we have available. and set the vibe and
   attitude, the posture and orientation. we don't want to set policies to
@@ -194,9 +198,11 @@ fresh agent handed a summary. Then read it back as the agent who will load it
 cold: would they have found it? Would they come away with the principles, the
 tools and the feel of the place, or just a list of orders?
 
-When the owner corrects something, the fix usually lives in that area's skill.
-Find the sentence that produced the miss and rewrite it, rather than adding a
-new one beside it (M-4404, M-14769).
+When the owner corrects something, or an agent wearing a skill or a persona goes
+wrong, the fix lives in the text that produced it. Find that sentence and delete
+or widen it. Add one only where nothing there caused the miss, and then say what
+good looks like, not what to avoid: a rule written for one case is how the next
+case goes wrong (M-58, M-4404, M-14769).
 
 ## Which agents load a skill
 

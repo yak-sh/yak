@@ -191,6 +191,21 @@ A variant's `compacts` says who keeps its attempts' context under the window:
 with its own `drop`, `summarize` and `expand` (@yaks/session) and no checkpoint;
 or `both`. `yak trial recall` honors it too.
 
+A prompt-writing case measures how an agent edits a persona. Its message is a
+transcript of an agent going wrong, and `behavior.rewrite{persona, cases}` is
+the persona that agent wore and the keys of the suite's cases to score the edit
+on. The attempt is handed the persona after the message and edits it with
+`persona_edit` (`old`, found once, replaced by `new`). The persona it leaves is
+then the instructions of an attempt at each named case, and the attempt comes to
+`output{passed, total, tokens, was, cases}`: how many of them passed, the
+persona's size in tokens beside the size it was handed, and each case's result.
+So a round over the variants' instructions for writing prompts (a skill before
+and after a change) scores what their edits do and what they cost. The standing
+suite's `rewrite-two-asks` and `rewrite-spurgeon` hand over the yaks.app
+Operator's persona as it stood when Jeff's asks went wrong, scored on
+`two-asks`, `ask-after-topic`, `ask-into-running-turn` and
+`ask-beside-question`.
+
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check
 `contains` on individual string or array arguments. Required actions must

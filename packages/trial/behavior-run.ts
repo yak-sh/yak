@@ -26,8 +26,13 @@ import {
   type Action,
   type Behavior,
   type Compacts,
+  EDIT,
+  edited,
   MANAGES,
   reply,
+  rewritten,
+  type Scoring,
+  status,
   type Trace,
 } from './behavior.ts'
 import { tokens as estimateTokens } from './mod.ts'
@@ -82,7 +87,12 @@ let sum = (rows: Bundle[], of: string, key: string): number | undefined => {
   return amounts.length ? amounts.reduce((a, b) => a + b, 0) : undefined
 }
 
-export let attempt = async (o: {
+type Run = (
+  args: Action['args'],
+  ctx?: { entries: Bundle[] },
+) => Promise<string>
+
+type Attempt = {
   model: Model
   provider: string
   name: string
@@ -93,7 +103,11 @@ export let attempt = async (o: {
   signal?: AbortSignal
   price?: Price
   compacts?: Compacts
-}): Promise<Said> => {
+  /** tools the runner answers itself, beside the case's fixtures */
+  more?: (Omit<Behavior['tools'][number], 'fixtures'> & { run: Run })[]
+}
+
+export let attempt = async (o: Attempt): Promise<Said> => {
   let host = await compose(
     { db: ':memory:', plugins },
     ['graph'],
@@ -175,7 +189,7 @@ export let attempt = async (o: {
     provider: o.provider,
     name: o.name,
     instructions: o.instructions,
-    tools: [...tools, ...own],
+    tools: [...tools, ...o.more ?? [], ...own],
     ...compacts == 'model' ? { compact: false } : {},
   })
   // The conversation so far: a session holding its model until the case's
@@ -253,6 +267,113 @@ export let attempt = async (o: {
   }
 }
 
+// The tool a prompt-writing attempt edits the persona it was handed with,
+// each edit made over the ones before it that succeeded.
+let editing = (persona: string) => ({
+  name: EDIT,
+  description:
+    'Replace one passage of the persona: `old` exactly as it stands, found once in the persona, with `new` (empty to delete it).',
+  parameters: {
+    type: 'object',
+    properties: { old: { type: 'string' }, new: { type: 'string' } },
+    required: ['old', 'new'],
+    additionalProperties: false,
+  },
+  run: (args: Action['args'], ctx?: { entries: Bundle[] }) => {
+    let text = edited(rewritten(persona, actionsOf(ctx?.entries ?? [])), {
+      old: String(args.old ?? ''),
+      new: String(args.new ?? ''),
+    })
+    if (text == null) {
+      throw new CallError(
+        EDIT,
+        '`old` must appear in the persona exactly once',
+      )
+    }
+    return Promise.resolve(
+      `Edited. The persona is ${estimateTokens(text)} tokens.`,
+    )
+  },
+})
+
+/**
+ * A prompt-writing attempt: the case's message, a transcript of an agent
+ * going wrong, with the persona that agent wore, which the attempt edits
+ * with {@link EDIT}. The persona it leaves is then the instructions of each
+ * case it is scored on, and the attempt comes to how many of them pass and
+ * the persona's size in tokens, beside the size of the one it was handed.
+ */
+export let rewriting = async (
+  o: Attempt & { scoring: Scoring[] },
+): Promise<Said> => {
+  let { persona } = o.spec.rewrite!
+  let wrote = await attempt({
+    ...o,
+    prompt: `${o.prompt}\n\n<persona>\n${persona}\n</persona>`,
+    more: [editing(persona)],
+  })
+  let text = rewritten(persona, wrote.trace?.actions ?? [])
+  let scored = await Promise.all(o.scoring.map((c) =>
+    attempt({
+      ...o,
+      instructions: text,
+      prompt: c.text,
+      spec: c.spec,
+      compacts: undefined,
+    })
+  ))
+  let cases = Object.fromEntries(o.scoring.map((c, at) => {
+    let trace = scored[at].trace
+    return [c.key, trace ? status(c.spec, trace) : 'incomplete']
+  }))
+  let all = [wrote, ...scored]
+  let total = (key: string) => {
+    let ns = all.map((s) => s.usage?.[key]).filter((n) => n != null)
+    return ns.length ? ns.reduce((a: number, n) => a + Number(n), 0) : undefined
+  }
+  let costs = all.map((s) => s.cost).filter((n) => n != null)
+  return {
+    reply: wrote.reply,
+    trace: wrote.trace,
+    usage: Object.fromEntries(
+      ['input_tokens', 'output_tokens', 'cached_tokens'].flatMap((key) => {
+        let value = total(key)
+        return value == null ? [] : [[key, value]]
+      }),
+    ),
+    cost: costs.length ? costs.reduce((a, n) => a + n!, 0) : undefined,
+    reported: all.every((s) => s.reported),
+    output: {
+      passed: Object.values(cases).filter((said) => said == 'pass').length,
+      total: o.scoring.length,
+      tokens: estimateTokens(text),
+      was: estimateTokens(persona),
+      cases,
+    },
+  }
+}
+
+// The most one attempt's session can use: each request carrying the opening
+// and every reply before it at its largest.
+let most = (instructions: string, text: string, spec: Behavior): Usage => {
+  let requests = spec.requests ?? REQUESTS
+  let offered = spec.tools.map(({ fixtures: _fixtures, ...tool }) => tool)
+  let opening = estimateTokens(
+    instructions + text + (spec.then ?? '') + (spec.turns ?? []).join('') +
+      JSON.stringify(spec.earlier ?? []) + JSON.stringify(offered),
+  )
+  let largest = Math.max(
+    0,
+    ...spec.tools.flatMap((tool) =>
+      tool.fixtures.map(({ reply }) => estimateTokens(reply))
+    ),
+  )
+  return {
+    input_tokens: requests * (opening + (requests - 1) * (tokens + largest)),
+    output_tokens: requests * tokens,
+  }
+}
+
 export let fixtureAsking = (
   host: Host,
 ): Asking & { close: () => Promise<void> } => {
@@ -265,26 +386,16 @@ export let fixtureAsking = (
       if (!call.behavior) return
       let price = priceOf(await modelRow(call))
       if (!price) return
-      let { instructions, spec } = call.behavior
-      let requests = spec.requests ?? REQUESTS
-      let offered = spec.tools.map(({ fixtures: _fixtures, ...tool }) => tool)
-      let opening = estimateTokens(
-        instructions + call.text + (spec.then ?? '') +
-          (spec.turns ?? []).join('') +
-          JSON.stringify(spec.earlier ?? []) + JSON.stringify(offered),
-      )
-      let largest = Math.max(
-        0,
-        ...spec.tools.flatMap((tool) =>
-          tool.fixtures.map(({ reply }) => estimateTokens(reply))
+      let { instructions, spec, scoring } = call.behavior
+      // A prompt-writing attempt is its own session over the persona it is
+      // handed, then each case it is scored on, worn with that persona.
+      let persona = spec.rewrite?.persona ?? ''
+      return [
+        weigh(price, most(instructions, call.text + persona, spec)),
+        ...(scoring ?? []).map((c) =>
+          weigh(price, most(persona, c.text, c.spec))
         ),
-      )
-      let usage: Usage = {
-        input_tokens: requests *
-          (opening + (requests - 1) * (tokens + largest)),
-        output_tokens: requests * tokens,
-      }
-      return weigh(price, usage)
+      ].reduce((a, n) => a + n, 0)
     },
     close: async () =>
       await (await providers?.catch(() => undefined))?.lent.release?.(),
@@ -324,8 +435,10 @@ export let fixtureAsking = (
       if (!model || !m) {
         return { stop: `no configured model ${provider}/${name}` }
       }
-      return await attempt({
-        ...call.behavior,
+      let { scoring, ...behavior } = call.behavior
+      return await (behavior.spec.rewrite ? rewriting : attempt)({
+        ...behavior,
+        scoring: scoring ?? [],
         model,
         provider,
         name,

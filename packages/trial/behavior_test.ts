@@ -7,7 +7,7 @@ import {
   MANAGES,
   type Trace,
 } from './behavior.ts'
-import { attempt } from './behavior-run.ts'
+import { attempt, rewriting } from './behavior-run.ts'
 
 let spec: Behavior = {
   tools: [{
@@ -235,5 +235,67 @@ test('a session whose model keeps its own context is offered its tools and summa
     reads: 3,
     checkpoints: 0,
     manages: ['drop', 'summarize', 'expand'],
+  })
+})
+
+// A prompt-writing case: the writer edits the persona with `old`, and each
+// case it is scored on wears what it left, reading the guide unless the
+// persona still says only to answer.
+let rewrite = async (old: string) => {
+  let model: Model = (req) => {
+    let writer = req.tools.some((t) => t.name == 'persona_edit')
+    let first = !req.items.some((i) => i.kind == 'result')
+    let call = writer
+      ? { name: 'persona_edit', args: JSON.stringify({ old, new: '' }) }
+      : !req.instructions?.includes('Only answer.')
+      ? { name: 'file_read', args: '{"path":"guide.md"}' }
+      : undefined
+    return Promise.resolve({
+      id: '1',
+      model: req.model,
+      items: first && call
+        ? [{ kind: 'call', id: 'a', ...call }]
+        : [{ kind: 'assistant', text: 'Done.' }],
+      usage: { input_tokens: 10, output_tokens: 1 },
+    })
+  }
+  let persona = 'Be useful. Only answer. Only answer questions.'
+  return await rewriting({
+    model,
+    name: 'fixture',
+    provider: 'standin',
+    instructions: 'Edit personas well.',
+    prompt: 'It answered when asked to act.',
+    spec: { tools: [], require: [], rewrite: { persona, cases: ['a', 'b'] } },
+    scoring: ['a', 'b'].map((key) => ({
+      key,
+      text: 'Update the screen.',
+      spec,
+    })),
+  })
+}
+
+test("a prompt-writing attempt's edited persona is scored on the cases it names", async () => {
+  let ended = await rewrite('Only answer. ')
+  equal(ended.output, {
+    passed: 2,
+    total: 2,
+    tokens: 9,
+    was: 12,
+    cases: { a: 'pass', b: 'pass' },
+  })
+  // The writer and both cases it was scored on.
+  equal(ended.usage, { input_tokens: 60, output_tokens: 6 })
+})
+
+test('an edit whose passage is not found once leaves the persona as it was', async () => {
+  let ended = await rewrite('Only answer')
+  equal((ended.trace as Trace).actions[0].ok, false)
+  equal(ended.output, {
+    passed: 0,
+    total: 2,
+    tokens: 12,
+    was: 12,
+    cases: { a: 'missing read the guide', b: 'missing read the guide' },
   })
 })

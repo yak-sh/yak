@@ -576,7 +576,7 @@
         "behavior": {
           "$id": "urn:uuid:0e2c0f04-3a99-4337-aca7-88f72a70e383",
           "type": "object",
-          "description": "tool declarations and fixture replies, the person's next message given while the turn is at work (`then`), with required and forbidden actions used only to score the trace"
+          "description": "tool declarations and fixture replies, the person's next message given while the turn is at work (`then`), with required and forbidden actions used only to score the trace; a prompt-writing case's persona and the keys of the cases its edit is scored on (`rewrite{persona, cases}`)"
         },
         "body": {
           "$id": "urn:uuid:7516e00c-25f9-4540-a5c7-ebf2a303e4c8",
