@@ -12,6 +12,32 @@ let round = {
   description: 'the round: the key it was loaded under, its id or its eid',
 }
 
+type Host = Parameters<CliCommand['run']>[1]
+
+/** A persona as worn, its text, and its id with a hash of that text
+ * (`N-1@6c20ed0e`): the version a round's variants are keyed by, so a later
+ * round never rewrites an earlier one's. */
+let wornAs = async (host: Host, said: string) => {
+  let { voice, wear } = await import('@yaks/persona')
+  let eid = (await host.graph.address([said])).get(said) ?? said
+  let worn = await wear(host.storage, host.vocab)(eid)
+  if (!worn) throw new Error(`no persona is ${said}`)
+  let say = voice(host.vocab)
+  let text = say(worn)
+  let hash = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)),
+  )
+  let version = `${said}@${
+    [...hash.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  }`
+  return { eid, worn, say, text, version }
+}
+
+let words = (v: unknown): string[] =>
+  (Array.isArray(v) ? v : v == null ? [] : [v]).flatMap((r) =>
+    String(r).split(',')
+  )
+
 export let commands: CliCommand[] = [{
   name: 'trial_score',
   noun: 'trial',
@@ -247,17 +273,14 @@ export let commands: CliCommand[] = [{
   run: async (args, host, context) => {
     let { readTextFile } = await import('@yaks/file/io')
     let { human } = await import('@yaks/id')
-    let { voice, wear, wearLayers } = await import('@yaks/persona')
+    let { wearLayers } = await import('@yaks/persona')
     let { and, eq, list, present } = await import('@yaks/query')
     let { ablated } = await import('./ablate.ts')
     let { bearing, halves, idle, measured, split } = await import(
       './bearing.ts'
     )
     let { find, gather } = await import('./round.ts')
-    let said = String(args.persona)
-    let eid = (await host.graph.address([said])).get(said) ?? said
-    let worn = await wear(host.storage, host.vocab)(eid)
-    if (!worn) throw new Error(`no persona is ${said}`)
+    let { eid, worn, say, version } = await wornAs(host, String(args.persona))
     // The edge including each document, from this persona, its bases or a
     // persona it includes: what adopting a variant without it takes off.
     let personas = new Set([
@@ -275,16 +298,6 @@ export let commands: CliCommand[] = [{
       let { from, to } = b.edge as { from: string; to: string }
       return personas.has(from) ? [[to, b.entity.eid] as const] : []
     }))
-    let say = voice(host.vocab)
-    let hash = new Uint8Array(
-      await crypto.subtle.digest(
-        'SHA-256',
-        new TextEncoder().encode(say(worn)),
-      ),
-    )
-    let version = `${said}@${
-      [...hash.slice(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join('')
-    }`
     let read = async (path: unknown) =>
       typeof path == 'string' ? JSON.parse(await readTextFile(path)) : undefined
     let served = (eids: Eid[]) => docs.filter((d) => eids.includes(d))
@@ -328,6 +341,170 @@ export let commands: CliCommand[] = [{
       groups,
     })
     context.out(JSON.stringify(file, null, 2))
+    return 0
+  },
+}, {
+  name: 'trial_calibrate',
+  noun: 'trial',
+  verb: 'calibrate',
+  description:
+    "Write a calibration round file: every behavior case of the suite (or `cases`) under a persona as worn and under no instructions, on one model. A case measures the persona's parts on a model only where it passes whole and fails bare (`yak trial apart`). With `after`, it asks only the cases every earlier round failed whole, so the next model up is asked only what the cheaper ones couldn't pass. States no bar, so it adopts nothing. Prints the file; load it with `yak trial load`.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['persona', 'suite', 'model'],
+    properties: {
+      persona: { type: 'string', description: 'the persona, by id (N-1)' },
+      suite: {
+        type: 'string',
+        description:
+          'the round file whose cases it runs (packages/trial/suites/standing.json)',
+      },
+      model: {
+        type: 'string',
+        description: 'the model, by name (claude-haiku-5-5)',
+      },
+      provider: {
+        type: 'string',
+        description: 'the provider, by name (default claude)',
+      },
+      effort: { type: 'string', description: 'the effort, where it takes one' },
+      key: {
+        type: 'string',
+        description:
+          'the round key (default calibrate-<persona>-<version>-<model>)',
+      },
+      cases: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          "the suite's cases to run, by key (default every behavior case)",
+      },
+      runs: {
+        type: 'integer',
+        minimum: 1,
+        description: 'attempts per arm and case (default 1)',
+      },
+      after: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'the calibration rounds on cheaper models: only the cases each of them failed whole are run',
+      },
+    },
+  },
+  positional: ['persona'],
+  run: async (args, host, context) => {
+    let { readTextFile } = await import('@yaks/file/io')
+    let { calibration, standing } = await import('./calibrate.ts')
+    let { address, find, gather } = await import('./round.ts')
+    let { named } = await import('./skill.ts')
+    let { text, version } = await wornAs(host, String(args.persona))
+    let suite = JSON.parse(await readTextFile(String(args.suite)))
+    let cases: string[] | undefined = args.cases ? words(args.cases) : undefined
+    let after = words(args.after)
+    if (after.length) {
+      let rounds = await Promise.all(after.map((r) => find(host.graph, r)))
+      let failed = (await Promise.all(rounds.map((r) => gather(host.graph, r))))
+        .map((all) =>
+          new Set(
+            standing(all).filter((c) => c.stands == 'whole').map((c) => c.case),
+          )
+        )
+      // Each failed in every round so far, in the suite's order.
+      let keyed = await Promise.all(
+        (suite.cases as { key: string }[]).map(async (
+          c,
+        ) => [
+          await address(host.graph, named.case(suite.skill, c.key)),
+          c.key,
+        ]),
+      )
+      cases = keyed.filter(([e]) => e && failed.every((f) => f.has(e)))
+        .map(([, k]) => k!).filter((k) => !cases || cases.includes(k))
+      if (!cases.length) {
+        context.out('no case failed whole on every model so far')
+        return 0
+      }
+    }
+    let model = String(args.model)
+    let file = calibration({
+      version,
+      body: text,
+      suite,
+      using: {
+        provider: typeof args.provider == 'string' ? args.provider : 'claude',
+        model,
+        ...typeof args.effort == 'string' ? { effort: args.effort } : {},
+      },
+      key: typeof args.key == 'string'
+        ? args.key
+        : `calibrate-${version.replace('@', '-')}-${model}`,
+      cases,
+      runs: Number(args.runs) || 1,
+    })
+    context.out(JSON.stringify(file, null, 2))
+    return 0
+  },
+}, {
+  name: 'trial_apart',
+  noun: 'trial',
+  verb: 'apart',
+  description:
+    "Say, from calibration rounds given cheapest model first, the cheapest model each case tells a persona's parts apart on: passes it whole and fails it bare. Beside it, how the case stood on each model asked: apart, bare (passes with no instructions), whole (fails even with the persona) or mixed (more runs settle it). Read from the rounds' rows, never stored.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['rounds'],
+    properties: {
+      rounds: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'the calibration rounds, by key, id or eid, cheapest model first',
+      },
+    },
+  },
+  positional: ['rounds'],
+  run: async (args, host, context) => {
+    let { cheapest, standing } = await import('./calibrate.ts')
+    let { find, gather } = await import('./round.ts')
+    let rounds = await Promise.all(
+      words(args.rounds).map((r) => find(host.graph, r)),
+    )
+    let gathered = await Promise.all(rounds.map((r) => gather(host.graph, r)))
+    let using = gathered.map((all, i) =>
+      String(
+        (all.find((b) => b.entity.eid == rounds[i])?.using as {
+          model?: unknown
+        })?.model ?? '',
+      )
+    )
+    let models = new Map(
+      (await host.graph.get(using.filter(Boolean), ['model'])).map((b) => [
+        b.entity.eid,
+        String((b.model as { name?: unknown }).name ?? b.entity.eid),
+      ]),
+    )
+    let said = cheapest(gathered.map((all, i) => ({
+      model: models.get(using[i]) ?? (using[i] || `round ${i + 1}`),
+      cases: standing(all),
+    })))
+    let titles = new Map(
+      (said.length ? await host.graph.get(said.map((c) => c.case)) : []).map((
+        b,
+      ) => [
+        b.entity.eid,
+        String((b.doc as { title?: unknown })?.title ?? b.entity.eid),
+      ]),
+    )
+    context.out(
+      said.map((c) =>
+        `${titles.get(c.case) ?? c.case}: ${c.model ?? 'no model yet'}  (${
+          c.on.join(', ')
+        })`
+      ).join('\n') || 'no attempt has returned yet',
+    )
     return 0
   },
 }, {

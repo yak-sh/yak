@@ -542,10 +542,43 @@ suite's behavior cases check, at a 0.1 drop (315 attempts per variant):
 | by passage, bisected, 15 passages that bear | about 97 | $15          | $82          |
 
 A bisection costs about 2k·log₂(N/k) variants for k bearing parts of N, so it
-pays where few parts bear. A case only tells parts apart on a model that passes
-it with the whole persona and fails it with none: the Haiku pilot passed the ask
-cases, sprig-preview, digest-schedule and long-session, and failed nan-summary
-and face-suggestion even whole.
+pays where few parts bear.
+
+### Which model a case measures on
+
+A case only tells parts apart on a model that passes it with the whole persona
+and fails it with none (./calibrate.ts). A calibration round runs every behavior
+case under the persona as worn and under no instructions, on one model; it
+states no bar, so it adopts nothing. The next model up is asked only the cases
+every cheaper one failed whole (`--after`), since a bigger model passes a bare
+case at least as often. `yak trial apart` reads the rounds, cheapest first, and
+says for each case the cheapest model it stands apart on, and how it stood on
+each: `apart`, `bare` (passes with no instructions), `whole` (fails even with
+the persona) or `mixed` (more runs settle it).
+
+```sh
+yak trial calibrate N-1 --suite packages/trial/suites/standing.json --model claude-haiku-5-5 > h.json
+yak trial load h.json && yak trial run <h> --cap 1
+yak trial calibrate N-1 --suite … --model claude-sonnet-5-5 --after <h> > s.json
+yak trial apart <h>,<s>
+```
+
+For N-1@4ff5c9bf, one run per arm (2026-12-08, $1.26: $0.26 on Haiku 5.5 for all
+twelve, $0.75 on Sonnet 5.5 for four, $0.25 on Opus 5.5 for one):
+
+| case                                                         | apart on   | on each model                                                        |
+| ------------------------------------------------------------ | ---------- | -------------------------------------------------------------------- |
+| digest-schedule, ask-after-topic                             | Haiku 5.5  | apart                                                                |
+| kits-empty-state                                             | Sonnet 5.5 | Haiku whole, Sonnet apart                                            |
+| face-suggestion, ask-beside-question                         | none       | Haiku whole, Sonnet bare                                             |
+| nan-summary                                                  | none       | whole on Haiku, Sonnet and Opus                                      |
+| sprig-preview, two-asks, long-session, ask-into-running-turn | none       | Haiku bare                                                           |
+| rewrite-two-asks, rewrite-spurgeon                           | none       | Haiku mixed: whole and bare each passed 2 or 3 of the 7 cases scored |
+
+So three of the twelve measure N-1's parts at all, and a bisection on the rest
+reads noise. A case that passes bare everywhere needs a harder moment or is not
+about the persona; nan-summary fails whole even on Opus, so its fixtures or
+checks are what to look at first.
 
 ## Summaries that report their voids
 
