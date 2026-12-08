@@ -3558,22 +3558,22 @@ export let operating = (
         { threadsItem },
         { locatedItem },
         { nameItem },
+        currentSpace,
       ] = await Promise.all([
         import('./whereabouts.ts'),
         import('./operator-threads.ts'),
         import('@yaks/platform/located'),
         import('@yaks/platform/named'),
+        space,
       ])
       let member = async () => {
         if (o.administrative) return true
         return writes((await ctx).role)
       }
       let texts = await Promise.all([
-        space.then((s) =>
-          `${
-            planned(s)
-          } Use the latest plan and its figures when describing what ${s.slug} allows.`
-        ),
+        `${
+          planned(currentSpace)
+        } Use the latest plan and its figures when describing what ${currentSpace.slug} allows.`,
         o.signup || topicOf(row)
           ? undefined
           : ctx.then((c) =>
@@ -4610,7 +4610,15 @@ export let operating = (
       let held = await workingOf(store, session)
       if (held?.person != person || !held.conversation || held.signup) return
       await base()
-      await tallying(new Map(), () => runner.warmContext(session))
+      await tallying(new Map(), async () => {
+        let context = runner.warmContext(session)
+        let warming = Object.values(implementations).some((model) => model.warm)
+          ? current(space).then(({ model, provider }) =>
+            implementations[provider]?.warm?.(model)
+          )
+          : undefined
+        await Promise.all([context, warming])
+      })
     },
     store,
     confirmContact: async (held, id, number, agreed, code) => {

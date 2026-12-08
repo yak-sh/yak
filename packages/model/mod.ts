@@ -420,6 +420,8 @@ export type Mark = Record<string, Record<string, unknown>>
  * A plain function is a model that stores nothing.
  */
 export type Model = ((req: Request) => Promise<Reply>) & {
+  /** Open an idle provider connection without asking for a generation. */
+  warm?: (name: string) => Promise<void>
   /** Download/store a saved recording only; never calls generation. */
   recover?: (call: string) => Promise<Reply>
   /** A saved complete answer, with any original accounting finished; never generation. */

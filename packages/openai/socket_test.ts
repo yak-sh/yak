@@ -47,6 +47,28 @@ let client = (fetch: typeof globalThis.fetch, now = clock()) =>
 let upgrade = (socket: Socket) =>
   Object.assign(new Response(), { webSocket: socket })
 
+test('a warming connection sends nothing until the first continuation uses it', async () => {
+  let opened = Promise.withResolvers<void>()
+  let handshake = Promise.withResolvers<Response>()
+  let socket = new Socket((s) => s.hear(completed))
+  let upgrades = 0
+  let api = client(() => {
+    upgrades++
+    opened.resolve()
+    return handshake.promise
+  })
+  let warm = api.warm(ask.model)
+  await opened.promise
+  let generation = api.run(ask, { conversation: 'chat' })
+  equal(socket.sent, [])
+  handshake.resolve(upgrade(socket))
+  await warm
+  let reply = await generation
+  equal(reply.transport, 'websocket')
+  equal(upgrades, 1)
+  equal(socket.sent.length, 1)
+})
+
 test('saved continuations reuse a socket without changing the stored response or frame hooks', async () => {
   let opened = 0
   let beforeSend = 0

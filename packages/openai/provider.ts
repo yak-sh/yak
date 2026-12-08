@@ -240,6 +240,7 @@ export let providers = (
       anchor: (comps) => store ? responseAnchor(comps) : undefined,
       lateResults: true,
       converts: true,
+      ...options.socket?.length ? { warm: true } : {},
       recover: true,
       ...options.background ? { retrieve: true } : {},
       info: true,

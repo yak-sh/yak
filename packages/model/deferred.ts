@@ -11,6 +11,7 @@ export let deferredModel = (
       'mark' | 'vocab' | 'anchor' | 'lateResults' | 'hosted' | 'converts'
     >
     & {
+      warm?: true
       recover?: true
       retrieve?: true
       info?: true
@@ -19,12 +20,15 @@ export let deferredModel = (
     },
 ): Model => {
   let get = lazy(load)
-  let { recover, retrieve, info, count, reads, ...record } = meta
+  let { warm, recover, retrieve, info, count, reads, ...record } = meta
   return Object.assign(
     async (...args: Parameters<Model>) => (await get())(...args),
     record,
     {
       list: async () => await (await get()).list?.() ?? [],
+      ...warm
+        ? { warm: async (name: string) => (await get()).warm?.(name) }
+        : {},
       ...reads === true
         ? { reads: async (name: string) => modelReads(await get(), name) }
         : reads

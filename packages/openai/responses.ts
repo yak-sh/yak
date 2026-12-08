@@ -395,6 +395,7 @@ export let responses = (opts: Options): Model => {
   })
   return Object.assign(ask(opts, client), {
     reads,
+    ...opts.socket?.length ? { warm: client.warm } : {},
     lateResults: true as const,
     converts: true as const,
     list,

@@ -662,6 +662,7 @@ let countable = (value: ResponseRequest) =>
  * connectivity, not authorization. Neither keeps conversation state. */
 export let transport = (options: ResponseOptions): {
   run: (value: ResponseRequest, run?: RunOptions) => Promise<ResponseResult>
+  warm: (name: string) => Promise<void>
   get: (
     response: string,
     signal?: AbortSignal,
@@ -692,6 +693,58 @@ export let transport = (options: ResponseOptions): {
       if (value && !secrets.includes(value)) secrets.push(value)
     }
   }
+  let endpointOf = (auth: TransportCredential) =>
+    (base ?? auth.base ?? 'https://api.openai.com/v1').replace(/\/$/, '')
+  let headersOf = (auth: TransportCredential) => {
+    let headers = new Headers(options.headers)
+    if (auth.token) headers.set('authorization', `Bearer ${auth.token}`)
+    if (auth.account) headers.set('chatgpt-account-id', auth.account)
+    return headers
+  }
+  let socketFor = (name: string, endpoint: string) =>
+    connect && options.store && endpoint == 'https://api.openai.com/v1' &&
+    options.socket?.includes(name)
+  let openingSocket = async (
+    endpoint: string,
+    headers: Headers,
+    signal?: AbortSignal,
+  ) => {
+    if (!connect) return
+    let opening = watchdog(800, clock, signal)
+    try {
+      return await connect(endpoint, headers, opening.signal)
+    } finally {
+      opening.close()
+    }
+  }
+  let warming: Promise<boolean> | undefined
+  let warm = async (name: string) => {
+    if (!connect || !options.store || !options.socket?.includes(name)) return
+    let auth = await credentials(
+      options.credentials.get,
+      CREDENTIAL_FAULT,
+      pause,
+      options.authentication == 'optional',
+      0,
+      options.credentials.hint,
+      options.redact,
+    )
+    let endpoint = endpointOf(auth)
+    if (!socketFor(name, endpoint)) return
+    if (warming) {
+      await warming
+      return
+    }
+    warming = openingSocket(endpoint, headersOf(auth)).then((socket) => {
+      socket?.release(true)
+      return !!socket
+    })
+    try {
+      await warming
+    } finally {
+      warming = undefined
+    }
+  }
 
   let run = async (
     value: ResponseRequest,
@@ -714,8 +767,7 @@ export let transport = (options: ResponseOptions): {
     let requestId = id()
     let shaped = options.shape?.(value) ?? request(value, options.store)
     let prepare = () => {
-      let endpoint = (base ?? auth.base ?? 'https://api.openai.com/v1')
-        .replace(/\/$/, '')
+      let endpoint = endpointOf(auth)
       // The Codex endpoint rejects max_output_tokens; the public API accepts it.
       let payload = JSON.stringify(
         endpoint == CODEX
@@ -726,12 +778,10 @@ export let transport = (options: ResponseOptions): {
           )
           : shaped,
       )
-      let headers = new Headers(options.headers)
+      let headers = headersOf(auth)
       headers.set('accept', 'text/event-stream')
-      if (auth.token) headers.set('authorization', `Bearer ${auth.token}`)
       headers.set('content-type', 'application/json')
       headers.set('x-client-request-id', requestId)
-      if (auth.account) headers.set('chatgpt-account-id', auth.account)
       if (endpoint == CODEX && run.conversation) {
         headers.set('session_id', run.conversation)
       }
@@ -743,19 +793,14 @@ export let transport = (options: ResponseOptions): {
       run.signal?.throwIfAborted()
       let { endpoint, payload, headers } = prepared
 
-      let socket: Awaited<ReturnType<ReturnType<typeof responsesSocket>>>
+      let socket: Awaited<ReturnType<typeof openingSocket>>
       if (
-        connect && typeof shaped.model == 'string' &&
-        options.socket?.includes(shaped.model) &&
-        !corrected && endpoint == 'https://api.openai.com/v1' &&
-        run.conversation && options.store && shaped.store !== false &&
+        typeof shaped.model == 'string' && socketFor(shaped.model, endpoint) &&
+        !corrected && run.conversation && shaped.store !== false &&
         shaped.previous_response_id && !shaped.background
       ) {
-        let opening = watchdog(800, clock, run.signal)
-        try {
-          socket = await connect(endpoint, headers, opening.signal)
-        } finally {
-          opening.close()
+        if (!warming || await warming.catch(() => false)) {
+          socket = await openingSocket(endpoint, headers, run.signal)
         }
       }
       try {
@@ -1062,6 +1107,7 @@ export let transport = (options: ResponseOptions): {
   }
   return {
     run,
+    warm,
     reach,
     get: (response, signal) => background(response, 'GET', signal),
     cancel: async (response) => {
