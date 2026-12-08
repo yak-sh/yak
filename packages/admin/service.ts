@@ -6,8 +6,9 @@
 // main's head from origin; once that head is late, it reads what
 // yak serves from wrangler, and compares the two in this checkout's git
 // through the build's watch paths. Wrangler is asked only about a late head
-// that is not yet live: its OAuth refresh rewrites one shared file without a
-// lock (deploys.ts `deploymentLists`), so its readers stay rare. Whether
+// that is not yet live, or which commit a version yaks.app newly answers with
+// is: its OAuth refresh rewrites one shared file without a lock (deploys.ts
+// `deploymentLists`), so its readers stay rare. Whether
 // Builds is running the head's build, or when it failed, is read from the
 // check run Builds keeps on the commit in GitHub, `Workers Builds: yak`, which
 // is in progress from the moment the build runs until it ends. `gh` reads it
@@ -29,7 +30,8 @@
 // seconds.
 //
 // The apps main keeps in git are pushed from its committed files, each once
-// the Worker its pages import from is live (`ready` in the catch-up).
+// the Worker its pages import from is live (`ready` in the catch-up), which
+// it learns at each look, however fast main moves.
 
 import { RELEASE_MESSAGE } from '@yaks/platform/versions'
 
@@ -244,15 +246,21 @@ export type Debut = { sha: string; at: number; version: string }
 export type Doors = {
   /** main's head at origin, and when origin first showed it (ms) */
   main: () => Promise<{ sha: string; at: number }>
-  /** what yak serves, and each commit its recent deployments put live with
-   * when the first of them did (ms) */
-  live: () => Promise<Omit<Live, 'has'> & { debuts: Debut[] }>
+  /** the version yaks.app answers with: one HTTP read, no wrangler */
+  kernel: () => Promise<string>
+  /** what yak serves, the version that serves it, and each commit its recent
+   * deployments put live with when the first of them did (ms) */
+  live: () => Promise<
+    Omit<Live, 'has'> & { version: string; debuts: Debut[] }
+  >
   /** the message a version was made with, if it has one */
   said: (version: string) => Promise<string | undefined>
   /** whether yaks.app's home page answers 200: nothing, or why it does not */
   answers: () => Promise<string | undefined>
   /** whether two commits hold the same Worker source */
   same: (a: string, b: string) => Promise<boolean>
+  /** whether commit `b` is `a` or comes after it */
+  descends: (a: string, b: string) => Promise<boolean>
   /** whether Workers Builds is running the build that deploys a commit's
    * Worker source, or when it failed: the build of the newest commit at or
    * before it that changed that source, since a push that changes none starts
@@ -394,6 +402,7 @@ export let box = (
   }
   return {
     main: mainHead(run, have),
+    kernel: async () => (await gateway(stopping, go)).kernel,
     live: async () => {
       let [raw, observed] = await Promise.all([
         wrangled(['deployments', 'list']),
@@ -428,6 +437,7 @@ export let box = (
       }
       return {
         sha,
+        version: now.version,
         at: Date.parse(now.at),
         rollback: promoted.rollback,
         debuts: debuts(rows).map((d) => ({ ...d, at: Date.parse(d.at) })),
@@ -454,6 +464,15 @@ export let box = (
       )
       if (r.code != 0 && r.code != 1) {
         throw new Error(`git diff exited ${r.code}: ${r.err.trim()}`)
+      }
+      return r.code == 0
+    },
+    descends: async (a, b) => {
+      await have(a)
+      await have(b)
+      let r = await git(dir, ['merge-base', '--is-ancestor', a, b], stopping)
+      if (r.code != 0 && r.code != 1) {
+        throw new Error(`git merge-base exited ${r.code}: ${r.err.trim()}`)
       }
       return r.code == 0
     },
@@ -812,9 +831,27 @@ let catchUp = async (
   // An app's page imports what the Worker serves (`./api/client.js`, the
   // compiler's catalog), so an app is released from a commit whose Worker
   // source is live: main's head where it changed none since the commit known
-  // live, else that commit until the head goes live.
-  let ready = async (tip: string) =>
-    live && (live == tip || await doors.same(live, tip)) ? tip : live
+  // live, else that commit until the head goes live. What is live is learned
+  // at every look the head's source is not, never only once a head is late:
+  // a main that moves faster than LATE would otherwise release nothing. The
+  // version yaks.app answers with is one HTTP read; wrangler is asked which
+  // commit it is only when it changes. A rollback, or a front still serving
+  // an older deploy, never moves the release source back.
+  let version: string | undefined
+  let learn = async () => {
+    let now = await doors.kernel()
+    if (now == version) return
+    let served = await doors.live()
+    version = served.version
+    if (served.rollback || served.sha == live) return
+    if (!live || await doors.descends(live, served.sha)) live = served.sha
+  }
+  let has = async (tip: string) =>
+    !!live && (live == tip || await doors.same(live, tip))
+  let ready = async (tip: string) => {
+    if (!await has(tip)) await learn()
+    return await has(tip) ? tip : live
+  }
   for (;;) {
     let at = doors.now()
     try {

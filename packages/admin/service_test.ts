@@ -54,21 +54,25 @@ let fixture = (
   let started = 0
   let build: Build = {}
   let reports: [Error, Record<string, unknown>][] = []
+  let served = () => ({
+    sha: LIVE,
+    at: Date.parse('2026-10-13T12:39:47Z'),
+    rollback: false,
+    debuts: [],
+    ...live,
+  })
   let doors: Doors = {
     main: () => Promise.resolve({ sha: HEAD, at: landed }),
+    kernel: () => Promise.resolve(`v-${served().sha}`),
     live: () => {
       looked++
-      return Promise.resolve({
-        sha: LIVE,
-        at: Date.parse('2026-10-13T12:39:47Z'),
-        rollback: false,
-        debuts: [],
-        ...live,
-      })
+      let now = served()
+      return Promise.resolve({ ...now, version: `v-${now.sha}` })
     },
     said: () => Promise.resolve(undefined),
     answers: () => Promise.resolve(undefined),
     same: () => Promise.resolve(same),
+    descends: () => Promise.resolve(true),
     build: () => Promise.resolve(build),
     start: () => {
       started++
@@ -254,7 +258,13 @@ test('persistent hook refusals deploy directly and a failed direct deploy stays 
   equal((await f.look()).step, 'direct')
   equal(direct, [HEAD, HEAD])
   f.doors.live = () =>
-    Promise.resolve({ sha: HEAD, at: f.at.now, rollback: false, debuts: [] })
+    Promise.resolve({
+      sha: HEAD,
+      version: 'v-head',
+      at: f.at.now,
+      rollback: false,
+      debuts: [],
+    })
   f.at.now += 4 * MIN
   equal((await f.look()).step, 'live')
 })
@@ -366,7 +376,13 @@ let deploys = (took: number[], home?: string) => {
     version: `v${i}`,
   }))
   f.doors.live = () =>
-    Promise.resolve({ sha: HEAD, at: landed, rollback: false, debuts })
+    Promise.resolve({
+      sha: HEAD,
+      version: 'v-head',
+      at: landed,
+      rollback: false,
+      debuts,
+    })
   f.doors.said = (version) => {
     let i = Number(version.slice(1))
     return Promise.resolve(
@@ -448,7 +464,8 @@ test('the service reads a settled head no more, and a failing look once', async 
     stop.signal,
     f.doors,
   )
-  equal(f.looked, 1)
+  // One read learns what is live for the apps, one for the late head.
+  equal(f.looked, 2)
   equal(reports.length, 1)
   match(String(reports[0]), /origin has no main/)
 })
@@ -823,4 +840,86 @@ test('an app is released once the Worker its page imports from is live, and at o
   let apps = (sha: string) =>
     ['yak/home', 'jeff/yak-sh', 'yourname/recipes'].map((a) => `${sha}:${a}`)
   equal(pushed, [...apps(HEAD), ...apps(NEXT)])
+})
+
+// T-6601: main moved every minute, each head a Worker source change, so no
+// head grew LATE and the apps never learned what was live: yak.sh's server
+// render went stale. Each deploy that goes live releases the apps from it.
+test('apps release from each deploy that goes live while main keeps moving', async () => {
+  let f = fixture()
+  let stop = new AbortController()
+  let pushed: string[] = []
+  // A look a minute: main's head and what yak serves at that look.
+  let looks = [['a', 'old'], ['b', 'old'], ['c', 'a'], ['d', 'a'], ['e', 'c']]
+  let [tip, serves] = looks.shift()!
+  let wrangled = 0
+  f.doors.main = () => Promise.resolve({ sha: tip, at: f.at.now })
+  f.doors.kernel = () => Promise.resolve(`v-${serves}`)
+  f.doors.live = () => {
+    wrangled++
+    return Promise.resolve({
+      sha: serves,
+      version: `v-${serves}`,
+      at: f.at.now,
+      rollback: false,
+      debuts: [],
+    })
+  }
+  f.doors.same = (a, b) => Promise.resolve(a == b)
+  f.doors.tree = (sha, to) =>
+    Promise.resolve(to.app == 'yak-sh' ? `${sha} ${to.dir}` : undefined)
+  f.doors.release = (sha, to) => {
+    pushed.push(`${sha}:${to.space}/${to.app}`)
+    return Promise.resolve([])
+  }
+  f.doors.wait = () => {
+    f.at.now += MIN
+    let next = looks.shift()
+    if (next) [tip, serves] = next
+    else stop.abort()
+    return Promise.resolve()
+  }
+  await service(host(f.g, f.report), {}, stop.signal, f.doors)
+  equal(pushed, ['old:jeff/yak-sh', 'a:jeff/yak-sh', 'c:jeff/yak-sh'])
+  // Wrangler is asked only when the version yaks.app answers with changes.
+  equal(wrangled, 3)
+  equal(f.reports, [])
+})
+
+test('a rollback or an older deploy never moves the release source back', async () => {
+  let f = fixture()
+  let stop = new AbortController()
+  let pushed: string[] = []
+  let looks: [string, boolean][] = [['new', false], ['old', true], [
+    'older',
+    false,
+  ]]
+  let [serves, rollback] = looks.shift()!
+  f.doors.main = () => Promise.resolve({ sha: 'tip', at: f.at.now })
+  f.doors.kernel = () => Promise.resolve(`v-${serves}`)
+  f.doors.live = () =>
+    Promise.resolve({
+      sha: serves,
+      version: `v-${serves}`,
+      at: f.at.now,
+      rollback,
+      debuts: [],
+    })
+  f.doors.same = (a, b) => Promise.resolve(a == b)
+  f.doors.descends = (a, b) => Promise.resolve(a == b || a == 'older')
+  f.doors.tree = (sha, to) =>
+    Promise.resolve(to.app == 'yak-sh' ? sha : undefined)
+  f.doors.release = (sha, to) => {
+    pushed.push(`${sha}:${to.app}`)
+    return Promise.resolve([])
+  }
+  f.doors.wait = () => {
+    f.at.now += MIN
+    let next = looks.shift()
+    if (next) [serves, rollback] = next
+    else stop.abort()
+    return Promise.resolve()
+  }
+  await service(host(f.g, f.report), {}, stop.signal, f.doors)
+  equal(pushed, ['new:yak-sh'])
 })
