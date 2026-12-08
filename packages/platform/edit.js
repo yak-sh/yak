@@ -18,8 +18,11 @@
   let version = () =>
     document.documentElement.dataset.yakVersion || script?.dataset.yakVersion
   let host = document.createElement('yaks-sidecar')
+  // Read against the page: this script is served from the platform, and an
+  // import from it reads a relative address against its own.
+  let sidecar = new URL(api + 'api/_sidecar.js', document.baseURI).href
   withBody(() =>
-    import(api + 'api/_sidecar.js').then(({ appSidecar, look }) => {
+    import(sidecar).then(({ appSidecar, look }) => {
       let root = shade(host, look.css)
       root.innerHTML = look.html
       inCorner(host)
