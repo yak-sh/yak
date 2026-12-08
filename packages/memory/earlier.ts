@@ -31,6 +31,16 @@ let KEPT =
  * from its displayed text. */
 export type RecalledItem = { id: string; text: string }
 
+/** Stable prompt parts for the evidence in a recall note. Overlapping
+ * selections can reuse the same attributed words or memory in a conversation. */
+export let recallParts = (prompt: string): string[] =>
+  prompt.split('\n\n').flatMap((block) => {
+    let [heading, ...lines] = block.split('\n')
+    return lines.length && (heading == WORDS || heading == KEPT)
+      ? lines.map((line) => heading + '\n' + line)
+      : [block]
+  })
+
 export let recalledItems = (prompt: string): RecalledItem[] =>
   prompt.split('\n\n').flatMap((block) => {
     let [heading, ...lines] = block.split('\n')

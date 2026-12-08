@@ -14,6 +14,7 @@ import {
 } from './operator-timing.ts'
 import { appRecap, replyNotice } from '@yaks/platform/operator-replies'
 import { RECALL_SOURCE } from './operator-recall.ts'
+import { recallParts } from '@yaks/memory/earlier'
 import { url as hostUrl } from '@yaks/platform/host'
 import { chatPath } from '@yaks/platform/routes'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
@@ -3690,11 +3691,14 @@ export let operating = (
         ? undefined
         : await unseated(store, session, work.held, dir())
     },
-    promptText: (entry, text) =>
-      comp(entry, 'prompt')?.source == 'operator:reads'
-        ? readNoteParts(text)
-        : [text],
-    projection: `${PROJECTION}, current space oracle map and individual Reads`,
+    promptText: (entry, text) => {
+      let source = comp(entry, 'prompt')?.source
+      if (source == RECALL_SOURCE) return recallParts(text)
+      if (source == 'operator:reads') return readNoteParts(text)
+      return [text]
+    },
+    projection:
+      `${PROJECTION}, current space oracle map, individual Reads and recall`,
     // A room can change whose authority it acts with between turns.
     instructionScope: async (session) => {
       let ctx = await (await workFor(session)).ctx

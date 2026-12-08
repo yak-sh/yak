@@ -124,6 +124,8 @@ await store.vectors!.work()
 let question = 'How often should my backyard veggies get a drink?'
 await chat(person, question)
 let turn = promptOf(asked.at(-1)!)
+await chat(person, 'When should I water my veggies before work?')
+let again = promptOf(asked.at(-1)!)
 await chat(bea, question)
 let ownRecall = (await store.g.read('.prompt.source="operator:earlier"&*'))
   .filter((row) => JSON.stringify(row.content).includes(PERSONAL))
@@ -144,6 +146,14 @@ let replied = promptOf(asked.at(-1)!)
 test('a memory worded unlike the message reaches its turn by meaning', () => {
   equal(turn.includes('Nearest memories and decisions'), true)
   equal(turn.includes(KEPT), true)
+})
+test('a memory recalled again appears once in the model context', async () => {
+  equal(again.split(KEPT).length - 1, 1)
+  let notes = await store.g.read('.prompt.source="operator:earlier"&*')
+  equal(
+    notes.filter((row) => JSON.stringify(row.content).includes(KEPT)).length,
+    2,
+  )
 })
 test("auto-recall leaves out another person's private memories", () => {
   equal(turn.includes(PRIVATE), false)
