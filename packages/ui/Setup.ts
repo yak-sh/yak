@@ -277,7 +277,8 @@ let gmail = step(
 
 /** Shut; open on the step to do now, the rest waiting on it; a step done
  * and the next open; a step just ticked; one with no directions; every step
- * done; and the corner's card and the sheet held in the page's flow. */
+ * done; and the corner's card and the sheet, over its backdrop, held in
+ * the page's flow. */
 export let specimens = (): Specimen[] => (group = 0, [
   ['Setup, shut', card(false, [stripe(), waiting('Turn on ACH Direct Debit')])],
   [
@@ -330,9 +331,14 @@ export let specimens = (): Specimen[] => (group = 0, [
   ],
   [
     'Setup-sheet',
-    card(true, [stripe('done'), ach(true), pricing(false), gmail], {
-      done: 1,
-      mod: 'sheet',
-    }),
+    h(
+      'div',
+      { style: { position: 'relative', display: 'grid', padding: '2rem' } },
+      h(Setup.Backdrop, { style: { position: 'absolute' } }),
+      card(true, [stripe('done'), ach(true), pricing(false), gmail], {
+        done: 1,
+        mod: 'sheet',
+      }),
+    ),
   ],
 ])
