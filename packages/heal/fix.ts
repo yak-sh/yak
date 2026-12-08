@@ -306,9 +306,11 @@ export let fixing = (g: Graph, options: Options = {}) => {
     let previousDeploy = str(seen?.deployed)
     let live = await pass.deployed()
     let report = hits > previousHits
+    // A task that says what it waits on (`blocked`) or waits on a person
+    // is woken by a new report, never by a deploy.
     let deploy = live > previousDeploy &&
       (!continuing || seen?.hits == null ||
-        !await awaitingPerson(g, task.entity.eid))
+        !task.blocked && !await awaitingPerson(g, task.entity.eid))
     let observedDeploy = deploy ? live : previousDeploy
     let receipt = {
       fixer: {

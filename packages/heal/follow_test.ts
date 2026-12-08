@@ -74,7 +74,7 @@ let vocab = loadVocab([
   pick(provenanceDoc, 'created'),
   edgeDoc,
   pick(docDoc, 'doc'),
-  pick(taskDoc, 'task', 'started', 'requires'),
+  pick(taskDoc, 'task', 'started', 'requires', 'blocked'),
   pick(projectDoc, 'project', 'filed'),
   pick(personaDoc, 'person'),
   pick(sessionDoc, 'session', 'entry', 'claim', 'using', 'native', 'stop'),
@@ -1620,6 +1620,25 @@ test('a deploy wake waits for the person’s prerequisite to close', async () =>
   }])
   await f.run()
   equal(await count(f.g, 'entry'), before + 2)
+  f.close()
+})
+
+let stuck = await settledCase()
+await put(stuck.f.g, [
+  { entity: { eid: taskEid(bug) }, blocked: { on: 'a new 5xx group' } },
+  {
+    entity: { eid: 'c'.repeat(40) },
+    deployed: { live: '2026-10-02T00:00:10Z' },
+  },
+])
+test('a blocked task’s fixer sleeps through deploys and wakes for a report', async () => {
+  let { f } = stuck
+  let before = await count(f.g, 'entry')
+  await f.run()
+  equal(await count(f.g, 'entry'), before)
+  await report(f)
+  await f.run()
+  equal(await count(f.g, 'entry'), before + 1)
   f.close()
 })
 

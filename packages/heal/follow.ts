@@ -142,6 +142,7 @@ export let follow = (
     'started',
     'completed',
     'cancelled',
+    'blocked',
   ]
     .filter((name) => g.vocab.comp(name))
   // A tracker graph has a page per bug. The platform's Worker answers only
