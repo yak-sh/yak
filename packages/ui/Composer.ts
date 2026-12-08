@@ -42,12 +42,15 @@ import paperclip from 'lucide/dist/esm/icons/paperclip.mjs'
 import mic from 'lucide/dist/esm/icons/mic.mjs'
 import { Notice } from './Notice.ts'
 import { Attachments } from './Attachments.ts'
+import { Surface } from './Surface.ts'
 
 let Gather: Part = ({ over, ...p }) =>
   h(Drop, { ...p, mod: ['gather', over ? 'over' : ''] })
 let Send: Part = (p) => h(Button, { ...p, mod: p.mod ?? 'go' })
 let Choice: Part = ({ as: _as, ...p }) => h(Field, { ...p, choose: true })
 let Voice: Part = (p) => h(Button, { ...p, mod: 'quiet' })
+// The well is drawn as a field is: Surface's well, a box rather than an input.
+let Well: Part = (p) => h(Surface.Well, { ...p, as: 'div' })
 let Bare = (p: FieldProps) => h(Field, { ...p, mod: 'bare' })
 // A composer's field sends on Enter, and a phone's keyboard says so with its
 // Send key (@yaks/ux/composer `SENDS`).
@@ -83,7 +86,7 @@ export let Composer:
       Form,
       Figure: 'img',
       Tools: 'div',
-      Well: 'div',
+      Well,
       Attach,
       File: Drop.File,
       Stop: Button,
