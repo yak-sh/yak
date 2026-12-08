@@ -257,6 +257,37 @@ test('a copy past the engine’s parameters is written as literals', () => {
   ])
 })
 
+test('a text written out once is written the same way for other values', () => {
+  // `naming([seen])` with its two values `k` and `n` for `b`.
+  let other = (k: string, n: string) =>
+    select({
+      with: [{
+        ...seen,
+        q: select({
+          cols: [col('id')],
+          from: table('item'),
+          where: eq(col('k'), val(k)),
+        }),
+      }],
+      cols: [col('id', 's')],
+      from: table('seen', 's'),
+      where: and(
+        eq(col('n', 's'), val(n)),
+        exists(select({ cols: [lit(1)], from: table('seen') })),
+      ),
+    })
+  let first = limited(other('a', 'b'))
+  let again = limited(other('x', 'y'))
+  equal([again.sql, again.params], [first.sql, ['x', 'y', 'x']])
+  // Past the engine's parameters, each value is its own literal.
+  for (let k of ['c', 'e']) {
+    equal(
+      limited(other(k, 'd'), 2).sql.endsWith(`"k" = '${k}') as "seen"))`),
+      true,
+    )
+  }
+})
+
 test('a table’s index hint is left off a relation written out', () => {
   for (let hint of ['not indexed', 'indexed by "item_k"']) {
     let r = limited(select({

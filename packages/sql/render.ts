@@ -1201,10 +1201,47 @@ let MARGIN = 10
 // The texts found to need nothing, since a kept statement is rendered again
 // each time it runs.
 let settled = new Set<string>()
+// What each text was written as, since writing it out reads the whole text
+// again for every relation it moves (a fifth of the directory's CPU on a
+// Dashboard's reads, T-6443): the text written and, for each parameter it binds,
+// which of the statement's own that is. Nothing but how many a copy binds
+// depends on what they are, so the plan holds for every value; a text a copy
+// of which is written as literals is planned as `null` and written each time.
+let plans = new Map<string, { sql: string; from: number[] } | null>()
+// How many copies have been written as literals, so planning can tell.
+let literalized = 0
 let flat = (r: Raw, cap: number, most: number): Raw => {
   if (most == Infinity || !r.sql.includes('with')) return r
   let key = `${most}:${cap}:${r.sql}`
   if (settled.has(key)) return r
+  let plan = plans.get(key)
+  if (plan) {
+    return raw(plan.sql, plan.from.map((i) => r.params[i]), r.table, r.origin)
+  }
+  if (plan === null) return flattened(r, cap, most, key)
+  let before = literalized
+  let out = flattened(
+    { ...r, params: r.params.map((_, i) => i) },
+    cap,
+    most,
+    key,
+  )
+  if (out.sql == r.sql) return r
+  if (literalized != before) {
+    keep(plans, key, null)
+    return flattened(r, cap, most, key)
+  }
+  let from = out.params as number[]
+  keep(plans, key, { sql: out.sql, from })
+  return raw(out.sql, from.map((i) => r.params[i]), r.table, r.origin)
+}
+
+let keep = <V>(held: Map<string, V>, key: string, value: V) => {
+  if (held.size >= 512) held.clear()
+  held.set(key, value)
+}
+
+let flattened = (r: Raw, cap: number, most: number, key: string): Raw => {
   let under = (sql: string) => cursors(sql) <= most - MARGIN
   let native = most == STOCK_DEPTH
   // Only workerd imposes the 100 KB statement limit.
@@ -1408,6 +1445,7 @@ let spliced = (
     at = use.end
     let binds = copy.params.length <= room
     if (binds) room -= copy.params.length
+    if (!binds) literalized++
     sql += `(${binds ? copy.sql : literals(copy)})${
       use.alias ? '' : ` as ${name}`
     }`
