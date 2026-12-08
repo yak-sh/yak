@@ -151,6 +151,13 @@ summary.Setup_Line::after {
 .Setup_Detail > .Button {
   justify-self: start;
 }
+/* The records to add elsewhere, one after another, in the smaller size. */
+.Setup_Records {
+  display: grid;
+  gap: var(--gap);
+  font-size: var(--small);
+  min-width: 0;
+}
 
 /* Every step done: the head says so, in the positive tone. */
 .Setup-done > .Setup_Head {

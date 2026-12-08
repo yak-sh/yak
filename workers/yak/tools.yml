@@ -1313,7 +1313,9 @@ domain_attach:
     mail records after provisioning. Mail uses the apex if it has no MX record,
     and mail.<hostname> if the hostname already takes mail or is below the
     apex. Attaching again can update the redirect, retry mail setup, or restore
-    a trashed attachment. Only space owners can attach domains. A space needs
+    a trashed attachment. Until the domain is live, the space's owners also
+    have adding its records as a step in their Finish setting up card, written
+    for the domain's DNS provider. Only space owners can attach domains. A space needs
     the Plus plan or an exemption. If the space is ineligible, the tool returns
     the plan-settings URL and returns no checkout link. Signing in opens plan
     settings. Hostname registration requires eligibility. Documentation is at

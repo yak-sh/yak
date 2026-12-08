@@ -175,6 +175,15 @@ Copy the exact names, values and MX priorities. `domain_status` also reports
 which records Resend has verified. If the mail domain has no DMARC policy, add a
 TXT record at `_dmarc.<mail-domain>` with `v=DMARC1; p=none`.
 
+## The owners' setup step
+
+Attaching a domain that is not serving yet also gives the space's owners a step
+in **Finish setting up**, the card on their space's pages: adding its records,
+written for the provider the domain's nameservers belong to (where to click, a
+button to its DNS page, and each record's name and value to copy). It says what
+is still pending and checks itself off once the domain is live, so a person who
+attaches a domain for someone else can leave the DNS change to them.
+
 ## Adding the records at each registrar
 
 The mistake people make at half of these registrars: **the Name/Host field is a

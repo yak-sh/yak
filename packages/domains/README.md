@@ -41,6 +41,16 @@ yaks.app fills them in workers/yak `facets/domains-effects.ts`.
   name that renews above `RENEWS_AT_MOST` ($30) is not registrable.
 - `offerLine(offer)` and `dollars(cents)`: a price as a person reads it.
 
+## Where a domain's DNS is managed (`./dns-hosts`)
+
+- `dnsHostOf(nameservers)`: the DNS provider those nameservers are (`DNS_HOSTS`:
+  GoDaddy, Cloudflare, Squarespace and Google Domains, Namecheap, Wix, Network
+  Solutions, Porkbun, Hover, Route 53, IONOS), or undefined.
+- `pointAt(records, zone, host?)`: the records a person adds, named as the
+  provider names them (`www`, `@`), an apex CNAME as the provider's ALIAS where
+  it has one, and the directions for that provider, or for any provider when it
+  is unknown, saying the ways through where the apex can't take a CNAME.
+
 ```ts
 import { offerLine } from '@yaks/domains'
 offerLine({ name: 'ada.com', registrable: true, cents: 1117, renews: 1117 })

@@ -16,16 +16,19 @@ import {
   assertStringIncludes,
 } from '@std/assert'
 import { parseHTML } from 'linkedom'
+import { blockers, blockersHeld } from '@yaks/platform/blockers'
 import {
   attach,
   attached,
   client,
   connector,
+  dnsNs,
   dnsTxt,
   domainState,
   kernel,
   meta,
   onPlus,
+  reach,
   seed,
   unique,
 } from './probe.ts'
@@ -652,6 +655,66 @@ test('plan settings preserves its destination through sign-in', async () => {
           'https://yaks.app/pricing'
       ),
     )
+  } finally {
+    await k.stop()
+  }
+})
+
+// Attaching files adding the records as a step for the space's owners,
+// written for the DNS provider the domain's nameservers name, and the step
+// checks itself off once the domain is live.
+test('attaching a domain files its DNS records as an owner’s setup step', async () => {
+  let k = await kernel()
+  let jeff13 = unique('jeff13')
+  let zone = unique('ourchurch') + '.org'
+  let host = `www.${zone}`
+  try {
+    let owner = await seed(k, [{ slug: jeff13, apps: ['site'] }])
+    let space = owner.eids[jeff13]
+    await onPlus(k, space)
+    await dnsNs(k, zone, 'ns51.domaincontrol.com.', 'ns52.domaincontrol.com.')
+    await connector(k, owner.cookie).tool('domain_attach', {
+      space: jeff13,
+      app: 'site',
+      hostname: host,
+    })
+    let steps = async () =>
+      blockersHeld(
+        await (await reach(
+          k,
+          owner,
+          `/query?q=${encodeURIComponent(blockers(space))}`,
+        )).json(),
+        space,
+      )
+    let [step] = await steps()
+    let { name, value } = (await domainState(k, host)).ownership_verification!
+    assertObjectMatch(step, {
+      of: 'domain',
+      title: `Add ${host}’s DNS records`,
+      unblocks: ['site'],
+      state: 'unpointed',
+      go: 'Open GoDaddy',
+      href: 'https://dcc.godaddy.com/control/portfolio',
+      records: [
+        { type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' },
+        { type: 'TXT', name: name.replace(`.${zone}`, ''), value },
+      ],
+    })
+    assertStringIncludes(
+      step.directions!,
+      'The TXT record has not been found yet.',
+    )
+    assertStringIncludes(step.directions!, 'Domain Portfolio')
+    // Attached again, it is still one step.
+    await connector(k, owner.cookie).tool('domain_attach', {
+      space: jeff13,
+      app: 'site',
+      hostname: host,
+    })
+    assertEquals((await steps()).length, 1)
+    await dnsTxt(k, name, value)
+    assertObjectMatch((await steps())[0], { state: 'done' })
   } finally {
     await k.stop()
   }

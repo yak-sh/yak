@@ -5,7 +5,8 @@
  * top, the next step that can be done opens by itself, and the steps waiting
  * on another sit shut below, saying what they wait on, so the person never
  * rereads the list to find their place. A step opens to the asker's
- * directions and its button, inside its own pane: a link to the page where
+ * directions, any records to add elsewhere with their names and values to
+ * copy, and its button, inside its own pane: a link to the page where
  * it is done, or a press that does it there (`NEED`). With nothing left to
  * do there is no card, unless the person just finished, when it says the
  * space is set up.
@@ -24,7 +25,7 @@
 import { createElement as h, type ReactNode } from 'react'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
-import { Check, Progress, Resize, Setup } from '@yaks/ui/Setup'
+import { Check, Progress, Records, Resize, Setup } from '@yaks/ui/Setup'
 import { State } from '@yaks/ui/State'
 import type { Blocker, Standing } from './blockers.ts'
 
@@ -58,6 +59,7 @@ let STATES: Record<Standing, [tone: string, words: string]> = {
   reviewing: ['info', 'Waiting on review'],
   off: ['caution', 'Not turned on'],
   ungranted: ['caution', 'Not granted'],
+  unpointed: ['caution', 'Not live yet'],
   unmarked: ['caution', 'Not done'],
   waiting: ['info', 'Waiting'],
   done: ['positive', 'Done'],
@@ -127,6 +129,7 @@ let step = (b: Blocker, open: boolean, fresh: boolean): ReactNode => {
         b.directions
           ? h(Setup.Directions, null, h(Markdown, { source: b.directions }))
           : null,
+        b.records?.length ? h(Records, { of: b.records }) : null,
         waiting ? null : action(b),
       ),
     ),

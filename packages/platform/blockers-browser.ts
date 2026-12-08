@@ -27,6 +27,7 @@ import { mint } from '@yaks/graph'
 import type { Client } from '@yaks/client'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { openOverlay } from '@yaks/ui/overlays'
+import { copying, shown as copiable } from '@yaks/ui/copy-browser'
 import { pageGraph } from './page-graph.ts'
 import { actionFailure } from './account-browser.ts'
 import {
@@ -78,6 +79,7 @@ export let bindBlockers = (
     let card = gone ? null : blockersCard(all, open, { fresh, finished, sheet })
     drawn.append(fragment(doc, card))
     morph(slot, drawn)
+    copiable(slot)
     // A browser shuts a fold put in open beside an open one of its name,
     // which a step moving up the list as it is done leaves for a moment;
     // opening it once in place shuts the other instead.
@@ -198,6 +200,7 @@ export let bindBlockers = (
   // A fold's toggle does not bubble, so the slot hears it on the way down.
   slot.addEventListener('toggle', toggled, true)
   slot.addEventListener('click', pressed)
+  let uncopy = copying(slot)
   // On the page's stack of what Escape closes, while it is the sheet.
   let unstack = openOverlay(slot, () => resize(false), {
     opener: null,
@@ -208,6 +211,7 @@ export let bindBlockers = (
   return () => {
     slot.removeEventListener('toggle', toggled, true)
     slot.removeEventListener('click', pressed)
+    uncopy()
     unstack()
     off()
     rows.close()

@@ -299,6 +299,8 @@ export let personRows = async (
       dir.apps(space),
       provider,
       env,
+      async (eids) =>
+        (await import('./domains.ts')).pointings(env, dir, space, eids),
     )
     return blockerRows(person, blocked, all)
   }

@@ -105,10 +105,11 @@ A step is one thing. The test is: can this be completed in isolation?
 A step's done state is computed from where the truth lives, never a stored flag:
 `payments` from the seller's account status (`seller.ready`), `bank_debit` from
 its bank debit capability (`seller.bankDebit`), `donation_loan` from the
-`donation_loan` row granting `borrower`. Where nothing can tell, as with a
-provider's application reviewed by email, the need is `of: 'marked'` with a
-`title`, and the person marks it done from its pane; that `done{at, by}` mark is
-the record.
+`donation_loan` row granting `borrower`, `domain` from the custom hostname
+`hostname` as it stands live: done once its ownership is verified and its
+certificate active. Where nothing can tell, as with a provider's application
+reviewed by email, the need is `of: 'marked'` with a `title`, and the person
+marks it done from its pane; that `done{at, by}` mark is the record.
 
 A `payments` step begun and not done opens to what the provider is still waiting
 for (`seller.due`, in plain words, one item each), before the asker's
@@ -150,6 +151,15 @@ yaks.app:
   }
 ]
 ```
+
+domain_attach files the `domain` need itself, one per attachment, whenever the
+domain is not serving yet. Its step is written for the DNS provider the domain's
+nameservers name (@yaks/domains/dns-hosts): where to click there, a button to
+the provider's DNS page, and the records as that provider names them, each name
+and value with a Copy button; for a provider it does not know, the same in words
+any provider's panel fits, and the button opens the space's Domains page. While
+it is not live it opens to what it still waits on, in plain words. Reading the
+step asks Cloudflare, so it turns done on its own.
 
 Done steps stay in the card, checked, so a person sees how far they are; the
 next step that can be done opens by itself, and the card goes once every step is

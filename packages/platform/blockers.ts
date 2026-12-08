@@ -11,9 +11,12 @@
  *   (the space's seller can take payments, `seller.ready`, or it is the
  *   house), `bank_debit` (its account can take bank debits,
  *   `seller.bankDebit`), `donation_loan` (it granted the `borrower` space
- *   donation access, a `donation_loan` row), and `marked`, a step done
- *   outside yaks.app that nothing can tell is done, done once a person in the
- *   space marks it so (`done`), that mark being the record.
+ *   donation access, a `donation_loan` row), `domain` (the DNS records of
+ *   the domain attachment `hostname` are added where its DNS is managed, and
+ *   it serves: ownership verified and its certificate active, read live,
+ *   `Pointing`), and `marked`, a step done outside yaks.app that nothing can
+ *   tell is done, done once a person in the space marks it so (`done`), that
+ *   mark being the record.
  *
  * A step is one thing that can be completed in isolation. Anything with a
  * completion of its own is a step of its own, and one that can only be done
@@ -67,14 +70,15 @@ export type Of =
   | 'payments'
   | 'bank_debit'
   | 'donation_loan'
+  | 'domain'
   | 'marked'
 
 /** One step: the request it is (`request`, the eid of the connection or the
  * need), what it is of, what to do, the service's logo, the titles of the
  * apps it holds up, how it stands, what its button says (`go`) and the page
  * it opens (`href`; none for a step the button does itself, `needRequest`),
- * what the asker wrote for the person, and the titles of the steps it waits
- * on while it waits. */
+ * what the asker wrote for the person, the DNS records to add for a domain,
+ * and the titles of the steps it waits on while it waits. */
 export type Blocker = {
   request: string
   of: Of
@@ -85,7 +89,26 @@ export type Blocker = {
   go: string
   href?: string
   directions?: string
+  records?: Rec[]
   after?: string[]
+}
+
+/** A DNS record as a person adds it. */
+export type Rec = { type: string; name: string; value: string }
+
+/** A domain attachment as it stands live: its name, the app it serves (none
+ * for the space), whether it serves (`live`: ownership verified and its
+ * certificate active), what it still waits on in plain words, the records to
+ * add as its DNS provider names them, that provider's directions, and the
+ * page its records are edited on. */
+export type Pointing = {
+  name: string
+  app?: string
+  live: boolean
+  pending: string[]
+  records: Rec[]
+  directions: string
+  dns?: { title: string; page: string }
 }
 
 /** A connection as the space holds it. */
@@ -108,6 +131,7 @@ export type Need = {
   directions?: string
   requires?: string
   borrower?: string
+  hostname?: string
   title?: string
   done?: boolean
 }
@@ -142,12 +166,15 @@ export type Asked = {
   /** each integration's title and the address of its logo, by name */
   integrations: Map<string, { title: string; logo?: string }>
   provider: Provider
+  /** each domain attachment a need names, as it stands, by eid; one not
+   * here (in the trash, or gone) holds nothing up */
+  domains?: Map<string, Pointing>
 }
 
 /** How a step stands: a connection with no credential yet, or one the
  * service refused; payments not begun, begun and left unfinished, or sent
  * and waiting on the provider's review; bank debits off; a grant not made;
- * a step outside yaks.app not marked done; waiting on another step; done. */
+ * a domain not serving yet; a step outside yaks.app not marked done; waiting on another step; done. */
 export type Standing =
   | 'needed'
   | 'broken'
@@ -156,6 +183,7 @@ export type Standing =
   | 'reviewing'
   | 'off'
   | 'ungranted'
+  | 'unpointed'
   | 'unmarked'
   | 'waiting'
   | 'done'
@@ -164,7 +192,13 @@ let paymentsState = (seller: Asked['seller']): Standing =>
   !seller ? 'unstarted' : seller.submitted ? 'reviewing' : 'unfinished'
 
 // The order steps of one standing take: the provider's own setup first.
-let ORDER: Of[] = ['payments', 'bank_debit', 'donation_loan', 'marked']
+let ORDER: Of[] = [
+  'payments',
+  'bank_debit',
+  'donation_loan',
+  'domain',
+  'marked',
+]
 
 // Where a step stands in the list: done, can be done now, or waiting.
 let place = (b: Blocker) => b.state == 'done' ? 0 : b.state == 'waiting' ? 2 : 1
@@ -224,10 +258,13 @@ export let blockersOf = (asked: Asked): Blocker[] => {
   for (let n of asked.needs) {
     if (n.app && !live.has(n.app)) continue
     if (!ORDER.includes(n.of as Of)) continue
+    if (n.of == 'domain' && !asked.domains?.has(n.hostname ?? '')) continue
     let key = n.of == 'marked'
       ? n.eid
       : n.of == 'donation_loan'
       ? `${n.of}|${n.borrower}`
+      : n.of == 'domain'
+      ? `${n.of}|${n.hostname}`
       : n.of
     groups.set(key, [...groups.get(key) ?? [], n])
   }
@@ -270,6 +307,23 @@ export let blockersOf = (asked: Asked): Blocker[] => {
         title: `Grant ${asked.spaces.get(to) ?? 'a space'} donation access`,
         state: asked.lent.includes(to) ? 'done' : 'ungranted',
         go: 'Grant donation access',
+      }
+    }
+    if (of == 'domain') {
+      let d = asked.domains!.get(first.hostname!)!
+      let still = !d.live && d.pending.length
+        ? `Still waiting:\n\n${d.pending.map((p) => `- ${p}`).join('\n')}`
+        : undefined
+      return {
+        ...base,
+        unblocks: d.app && live.has(d.app) ? holds([live.get(d.app)!]) : [],
+        title: `Add ${d.name}’s DNS records`,
+        state: d.live ? 'done' : 'unpointed',
+        directions: [still, d.directions, base.directions].filter(Boolean)
+          .join('\n\n'),
+        records: d.records,
+        go: d.dns ? `Open ${d.dns.title}` : 'Open Domains',
+        href: d.dns?.page ?? managePath('domains', slug),
       }
     }
     return {
@@ -359,17 +413,25 @@ let comp = <T>(b: Bundle, name: string) => (b[name] ?? {}) as Partial<T>
 
 let body = (b: Bundle) => comp<{ body: string }>(b, 'directions').body
 
+/** How the domain attachments `hostnames` (eids) stand live, by eid; one in
+ * the trash or gone left out. */
+export type Pointings = (
+  hostnames: string[],
+) => Promise<Map<string, Pointing>>
+
 /** The blockers of `space`, whose apps are `apps` (asked beside the rest),
  * read through `read`: its connections, the links from its apps to them,
  * its needs, and the donation access it granted, each asked at once, and the
- * integrations its connections go through and the spaces its needs name
- * after, the logos at addresses on `host`. */
+ * integrations its connections go through, the spaces its needs name and
+ * how the domains they name stand (`pointings`) after, the logos at
+ * addresses on `host`. */
 export let blockersRead = async (
   read: Read,
   space: Space,
   apps: Asked['apps'] | Promise<Asked['apps']>,
   provider: Provider,
   host: Host = {},
+  pointings: Pointings = () => Promise.resolve(new Map()),
 ): Promise<Blocker[]> => {
   let [roster, held, links, asks, loans] = await Promise.all([
     apps,
@@ -392,6 +454,7 @@ export let blockersRead = async (
       app: need.app,
       requires: need.requires,
       borrower: need.borrower,
+      hostname: need.hostname,
       title: need.title,
       directions: body(b),
       done: b.done ? true : undefined,
@@ -402,9 +465,15 @@ export let blockersRead = async (
   )
   let names = [...new Set(open.map((c) => c.integration))]
   let named = [...new Set(needs.flatMap((n) => n.borrower ?? []))]
-  let [faces, spaces] = await Promise.all([
+  let hostnames = [
+    ...new Set(
+      needs.flatMap((n) => n.of == 'domain' && n.hostname ? [n.hostname] : []),
+    ),
+  ]
+  let [faces, spaces, domains] = await Promise.all([
     names.length ? read(line`.integration.name=${names}`) : [],
     named.length ? read(line`.entity.eid=${named}&.space&?doc`) : [],
+    hostnames.length ? pointings(hostnames) : new Map<string, Pointing>(),
   ])
   return blockersOf({
     space: { slug: space.slug, title: space.title },
@@ -437,6 +506,7 @@ export let blockersRead = async (
       return [name, { title: i.title || name, ...logo ? { logo } : {} }]
     })),
     provider,
+    domains,
   })
 }
 

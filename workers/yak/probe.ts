@@ -1352,9 +1352,10 @@ export let cloudflare = (
       logbook.conversions.push(await req.json())
       return Response.json({ events_received: 1 })
     }
-    if (url.pathname == '/probe/txt' || url.pathname == '/probe/mx') {
+    let probed = /^\/probe\/(txt|mx|ns)$/.exec(url.pathname)
+    if (probed) {
       let { name, values } = await req.json()
-      let type = url.pathname == '/probe/mx' ? 'MX' : 'TXT'
+      let type = probed[1].toUpperCase()
       dns.set(`${type} ${name}`, values)
       return ok(null)
     }
@@ -1371,8 +1372,8 @@ export let cloudflare = (
         Status: 0,
         Answer: (dns.get(`${type} ${name}`) ?? []).map((value) => ({
           name,
-          type: type == 'MX' ? 15 : 16,
-          data: type == 'MX' ? value : JSON.stringify(value),
+          type: { MX: 15, NS: 2 }[type] ?? 16,
+          data: type == 'TXT' ? JSON.stringify(value) : value,
         })),
       })
     }
@@ -1504,6 +1505,19 @@ export let dnsTxt = async (
   ...values: string[]
 ) => {
   let response = await fetch(`${k.cloudflare}/probe/txt`, {
+    method: 'POST',
+    body: JSON.stringify({ name, values }),
+  })
+  await response.body?.cancel()
+}
+
+/** The nameservers the kernel's DNS stand-in answers for the zone `name`. */
+export let dnsNs = async (
+  k: Pick<Kernel, 'cloudflare'>,
+  name: string,
+  ...values: string[]
+) => {
+  let response = await fetch(`${k.cloudflare}/probe/ns`, {
     method: 'POST',
     body: JSON.stringify({ name, values }),
   })

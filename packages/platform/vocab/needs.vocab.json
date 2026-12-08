@@ -5,7 +5,7 @@
       "$id": "urn:uuid:38377fd2-d939-4021-8937-adc8cecf3d68",
       "component": true,
       "type": "object",
-      "description": "One step a person must take before something in a space works, asked for by whoever needs it: of the space, for the app that needs it (none for the space itself), and what the step is. A step is one thing that can be completed in isolation: anything with a completion of its own is a need of its own, and one that can only be done after another `requires` it and waits until that one is done. Directions carry only what has no completion of its own (open a page, sign in). `of` says how the platform tells it is done, from where the truth lives: 'payments' once the space's seller can take payments (seller.ready); 'bank_debit' once its account can take bank debits (seller.bankDebit, the provider's capability); 'donation_loan' once the space has granted the `borrower` space donation access (its donation_loan row); 'marked' for a step done outside yaks.app where nothing can tell (applying for a provider's pricing program), named by `title`, done once a person in the space marks it so (`done`), and that mark is the record. A key or a sign-in is asked as a needed connection (connection_need), never as a need. Whether a step is done is computed, never kept (@yaks/platform/blockers).",
+      "description": "One step a person must take before something in a space works, asked for by whoever needs it: of the space, for the app that needs it (none for the space itself), and what the step is. A step is one thing that can be completed in isolation: anything with a completion of its own is a need of its own, and one that can only be done after another `requires` it and waits until that one is done. Directions carry only what has no completion of its own (open a page, sign in). `of` says how the platform tells it is done, from where the truth lives: 'payments' once the space's seller can take payments (seller.ready); 'bank_debit' once its account can take bank debits (seller.bankDebit, the provider's capability); 'donation_loan' once the space has granted the `borrower` space donation access (its donation_loan row); 'domain' once the domain attachment `hostname` serves, its ownership verified and its certificate active, read live from the custom hostname, filed by domain_attach for the space's owners, the records to add and where written for the domain's DNS provider; 'marked' for a step done outside yaks.app where nothing can tell (applying for a provider's pricing program), named by `title`, done once a person in the space marks it so (`done`), and that mark is the record. A key or a sign-in is asked as a needed connection (connection_need), never as a need. Whether a step is done is computed, never kept (@yaks/platform/blockers).",
       "properties": {
         "space": {
           "$id": "urn:uuid:805cf8f3-fca8-4ee7-b319-42c1a4a4934a",
@@ -26,6 +26,7 @@
             "payments",
             "bank_debit",
             "donation_loan",
+            "domain",
             "marked"
           ]
         },
@@ -42,6 +43,13 @@
           "ref": "space",
           "death": "cascade",
           "description": "for 'donation_loan', the space to be granted donation access"
+        },
+        "hostname": {
+          "$id": "urn:uuid:313a1000-e634-4951-ae1c-d2f9b3dc5630",
+          "type": "string",
+          "ref": "hostname",
+          "death": "cascade",
+          "description": "for 'domain', the domain attachment whose DNS records are to be added"
         },
         "title": {
           "$id": "urn:uuid:d2b575a6-9108-4f64-bf4f-27bfb0e382ec",

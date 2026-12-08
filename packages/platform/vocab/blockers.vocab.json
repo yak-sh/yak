@@ -5,7 +5,7 @@
       "$id": "urn:uuid:4a223ebe-eb0c-4d74-9b69-9a4569f983d4",
       "component": true,
       "type": "object",
-      "description": "One step a person must take before something in a space works, as their page graph holds it: computed by the directory from an open request (a need or a needed connection) and what fulfils it, never stored. Of the space, its place in the list, the request it is (its eid is the row's `request`), what it is of, what to do, the service's logo, the apps it holds up, how it stands (`done` once fulfilled, `waiting` while a step it requires is not), what its button says and the page it opens (none for a step its button does, need_request), the asker's directions, and the titles of the steps it waits on.",
+      "description": "One step a person must take before something in a space works, as their page graph holds it: computed by the directory from an open request (a need or a needed connection) and what fulfils it, never stored. Of the space, its place in the list, the request it is (its eid is the row's `request`), what it is of, what to do, the service's logo, the apps it holds up, how it stands (`done` once fulfilled, `waiting` while a step it requires is not), what its button says and the page it opens (none for a step its button does, need_request), the asker's directions, the DNS records to add for a domain, and the titles of the steps it waits on.",
       "properties": {
         "space": {
           "$id": "urn:uuid:bcb74bb7-86c0-46be-8a3c-3f0fcc19639b",
@@ -53,6 +53,14 @@
         "directions": {
           "$id": "urn:uuid:08ffa381-5437-4fb7-bd14-c3dd0046c4b7",
           "type": "string"
+        },
+        "records": {
+          "$id": "urn:uuid:ef782b3e-2848-4bbf-8054-692a4f7ac701",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "for a domain, the DNS records to add, each {type, name, value}, named as its DNS provider names them"
         },
         "after": {
           "$id": "urn:uuid:0dcfe353-496e-489d-a763-c95dbc169063",

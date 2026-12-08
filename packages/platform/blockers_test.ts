@@ -13,6 +13,7 @@ import {
   blockersSpace,
   needDo,
   needWrite,
+  type Pointing,
 } from './blockers.ts'
 import {
   blockersCard,
@@ -578,4 +579,89 @@ test('a page opened with nothing named draws the corner card, opened by hand in 
   equal(press(p, '.Setup_Title'), false)
   toggle(p.slot.querySelector('.Setup')!, true)
   equal([size(p), opened(p)], ['corner', 'b'])
+})
+
+// A domain attachment's step, as the host reads it live.
+let pointing = (over: Partial<Pointing> = {}): Pointing => ({
+  name: 'www.grove.org',
+  app: 'give',
+  live: false,
+  pending: ['The CNAME record has not been found yet.'],
+  records: [{ type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' }],
+  directions: 'Sign in to GoDaddy.',
+  dns: { title: 'GoDaddy', page: 'https://dcc.godaddy.com/control/portfolio' },
+  ...over,
+})
+let site = (domains: Map<string, Pointing>) =>
+  blockersOf(asked({
+    needs: [{ eid: 'd', of: 'domain', hostname: 'h' }],
+    domains,
+  }))
+
+test('a domain is a step until it is live, written for its DNS provider', () => {
+  let [step] = site(new Map([['h', pointing()]]))
+  equal(step, {
+    request: 'd',
+    of: 'domain',
+    title: 'Add www.grove.org’s DNS records',
+    unblocks: ['Give'],
+    state: 'unpointed',
+    directions:
+      'Still waiting:\n\n- The CNAME record has not been found yet.\n\nSign in to GoDaddy.',
+    records: [{ type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' }],
+    go: 'Open GoDaddy',
+    href: 'https://dcc.godaddy.com/control/portfolio',
+  })
+  let unknown = site(
+    new Map([['h', pointing({ dns: undefined, app: undefined })]]),
+  )
+  equal([unknown[0].go, unknown[0].href, unknown[0].unblocks], [
+    'Open Domains',
+    '/manage/grove/domains',
+    [],
+  ])
+  equal(site(new Map([['h', pointing({ live: true })]]))[0].state, 'done')
+  // In the trash or gone, it holds nothing up.
+  equal(site(new Map()), [])
+})
+
+test('a domain’s records sit in its pane, each name and value to copy', () => {
+  let doc = html(site(new Map([['h', pointing()]])), true)
+  let pane = doc.getElementById(stepId('d'))!
+  equal(
+    [...pane.querySelectorAll('.Setup_Records .Copy_Text')].map((c) =>
+      c.textContent
+    ),
+    ['www', 'origin.saas.yaks.app'],
+  )
+  equal(pane.querySelector('.Setup_State, .State')!.textContent, 'Not live yet')
+  equal(
+    pane.querySelector('.Setup_Detail > .Button')!.getAttribute('target'),
+    '_blank',
+  )
+})
+
+test('the read asks how the domains its needs name stand', async () => {
+  let asked: string[][] = []
+  let all = await blockersRead(
+    (q) =>
+      Promise.resolve(
+        q.toString().includes('.need.space')
+          ? [{
+            entity: { eid: 'd' },
+            need: { space: 'S', of: 'domain', hostname: 'h' },
+          }]
+          : [],
+      ),
+    { eid: 'S', slug: 'grove', seller: null },
+    [],
+    { title: 'Stripe' },
+    {},
+    (
+      eids,
+    ) => (asked.push(eids),
+      Promise.resolve(new Map([['h', pointing({ app: undefined })]]))),
+  )
+  equal(asked, [['h']])
+  equal(all.map((b) => b.title), ['Add www.grove.org’s DNS records'])
 })

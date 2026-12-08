@@ -268,6 +268,7 @@ import {
   apex,
   APEX_WAYS,
   customOf,
+  domainNeed,
   HOST,
   provision,
   reachable,
@@ -1193,6 +1194,12 @@ let mailboxes = (
     (named.length ? ` (${named.join(', ')})` : '') + `, and any other name, ` +
     `such as clerk@${mail}, reaches the space's home app inbox and its Operator.`
 }
+
+// What an attach that is not serving yet files for the space's owners.
+let STEPPED = (host: string) =>
+  `The space's owners also have adding ${host}'s records as a step in ` +
+  'Finish setting up on yaks.app, written for its DNS provider, which ' +
+  'checks itself off once the domain is live.'
 
 let dmarc = (mail: string) =>
   `If the domain has no DMARC policy, add TXT _dmarc.${mail} → v=DMARC1; p=none.`
@@ -8461,6 +8468,8 @@ let OURS: Row[] = [
           ? await provision(ctx.env, host)
           : null
         let verification = custom?.ownership_verification ?? {}
+        // Not serving yet, its records are a step for the space's owners.
+        let stepped = !!custom || mine.stage != 'active'
         let mail = mine.mail ?? await placed(ctx.env, host)
         await ctx.dir.apply({
           entities: [{
@@ -8478,7 +8487,7 @@ let OURS: Row[] = [
             },
             ...mine.trashed ? { trashed: null } : {},
             ...mine.mail ? {} : { mail_domain: mail },
-          }],
+          }, ...stepped ? [domainNeed(space.eid, mine.eid)] : []],
         }, vouched(who))
         let m = await setUp(ctx.env, mail)
         let recs = [
@@ -8501,7 +8510,8 @@ let OURS: Row[] = [
               ? `Its records, where ${host}'s DNS is managed:\n\n` +
                 recs.map(recordLine).join('\n') +
                 (m.records.length ? `\n\n${dmarc(mail.name)}` : '')
-              : unready(host, mail.name, m)),
+              : unready(host, mail.name, m)) +
+            (stepped ? `\n\n${STEPPED(host)}` : ''),
           space,
         }
       }
@@ -8535,7 +8545,7 @@ let OURS: Row[] = [
             to,
           },
           mail_domain: mail,
-        }],
+        }, domainNeed(space.eid, eid)],
       }, vouched(who))
       let custom
       try {
@@ -8574,7 +8584,8 @@ let OURS: Row[] = [
             m.records.length ? dmarc(mail.name) + '\n\n' : ''
           }DNS usually takes minutes and can take a day; ` +
           'the certificate is issued within minutes of the record ' +
-          `resolving. domain_status(hostname: '${host}') says where it is.`,
+          `resolving. domain_status(hostname: '${host}') says where it is.` +
+          `\n\n${STEPPED(host)}`,
         space,
       }
     },

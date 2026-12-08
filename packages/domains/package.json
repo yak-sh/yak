@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./mod.ts",
-    "./vocab": "./vocab.ts"
+    "./vocab": "./vocab.ts",
+    "./dns-hosts": "./dns-hosts.ts"
   },
   "license": "Apache-2.0",
   "description": "Domains a person buys through their space: a name searched and priced at a registry, an order its payment writes, the registration a registry works through, the place it is attached to with every DNS record written for them, and renewal that follows the space's plan.",

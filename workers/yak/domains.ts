@@ -67,6 +67,10 @@ import { plans } from './payments.ts'
 import { choiceOf } from './domain-renewal.ts'
 import { vouched, type Who } from './session.ts'
 import { readMail, ready } from './domain-mail.ts'
+import { dnsHostOf, pointAt } from '@yaks/domains/dns-hosts'
+import type { Pointing } from '@yaks/platform/blockers'
+import type { Bundle } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 
 export let needsHostnames = (env: Host = {}) =>
   'the platform has no Cloudflare token to attach custom hostnames with ' +
@@ -342,7 +346,7 @@ type Reply = {
   Answer?: { name: string; type: number; data: string }[]
 }
 
-let lookup = async (env: Env, name: string, type: 'TXT' | 'MX') => {
+let lookup = async (env: Env, name: string, type: 'TXT' | 'MX' | 'NS') => {
   let at = new URL(env.DNS_API ?? 'https://cloudflare-dns.com/dns-query')
   at.searchParams.set('name', name)
   at.searchParams.set('type', type)
@@ -374,6 +378,123 @@ export let mailHost = async (env: Env, host: string) => {
   let mx = (reply.Answer ?? []).some((a) => a.type == 15)
   return mx ? `mail.${host}` : host
 }
+
+let bare = (name: string) => name.toLowerCase().replace(/\.$/, '')
+
+/** Where `host`'s DNS is managed: the zone holding it and that zone's
+ * nameservers, found by asking for the NS records of the name and of each
+ * name above it at once and keeping the nearest that answers. Undefined
+ * when DNS names none. */
+export let zoneOf = async (env: Env, host: string) => {
+  let labels = host.split('.')
+  let names = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'))
+  let replies = await Promise.all(names.map((n) => lookup(env, n, 'NS')))
+  for (let [i, reply] of replies.entries()) {
+    let ns = (reply.Answer ?? [])
+      .filter((a) => a.type == 2 && bare(a.name) == names[i])
+      .map((a) => bare(a.data))
+    if (ns.length) return { zone: names[i], ns }
+  }
+}
+
+// The domain a person registered, when DNS cannot say: `host` itself at an
+// apex, else the name below it that is one.
+let registered = (host: string) => {
+  let l = host.split('.')
+  while (l.length > 2 && !apex(l.join('.'))) l.shift()
+  return l.join('.')
+}
+
+// What each step still waiting on means to the person adding the records;
+// a step gone wrong says what Cloudflare said instead.
+let WAITING: Record<Step['step'], string> = {
+  ownership: 'The TXT record has not been found yet.',
+  dns: 'The CNAME record has not been found yet.',
+  validation: 'Cloudflare is checking where the domain points.',
+  certificate:
+    'The HTTPS certificate is being issued, which follows within minutes of the records being found.',
+}
+
+/**
+ * How the domain attachment `row` stands live, for its setup step
+ * (@yaks/platform/blockers `Pointing`): live once its ownership is verified
+ * and its certificate active, else what it still waits on in plain words,
+ * with its records and directions written for the DNS provider its
+ * nameservers name (@yaks/domains/dns-hosts). Asking Cloudflare also keeps
+ * the row's stage, as domain_status does, so the step turns done on its own
+ * the moment the domain serves.
+ */
+export let pointingOf = async (
+  env: Env,
+  row: Hostname,
+  app?: string,
+): Promise<Pointing> => {
+  let base = { name: row.name, ...app ? { app } : {} }
+  if (row.stage == 'active' && vouchedFor(row)) {
+    return { ...base, live: true, pending: [], records: [], directions: '' }
+  }
+  let [now, where] = await Promise.all([
+    customOf(env, row.name).then((c) => refresh(env, row, c))
+      .catch((e) => report(e, 'read domain provisioning', row.name)),
+    zoneOf(env, row.name).catch((e) =>
+      report(e, 'look up nameservers', row.name)
+    ),
+  ])
+  let how = now?.how
+  let pending = !now
+    ? ['Its status is unavailable right now.']
+    : !how
+    ? ['Cloudflare no longer has this domain; attach it again from Domains.']
+    : how.filter((s) => s.state != 'done').map((s) =>
+      s.state == 'error' ? sentence(s.said) : WAITING[s.step]
+    )
+  let zone = where?.zone ?? registered(row.name)
+  let host = where ? dnsHostOf(where.ns) : undefined
+  let to = pointAt(
+    now?.records.length
+      ? now.records
+      : records(row.name, env, row.verification),
+    zone,
+    host,
+  )
+  return {
+    ...base,
+    live: now?.stage == 'active',
+    pending: [...new Set(pending)],
+    records: to.records,
+    directions: to.directions + '\n\nRecords are usually found within ' +
+      'minutes and sometimes take a day. This step checks itself off once ' +
+      `${row.name} is live.`,
+    ...host ? { dns: { title: host.title, page: host.page(zone) } } : {},
+  }
+}
+
+/** How each of `space`'s domain attachments `eids` stands live, by eid;
+ * one in the trash, gone or serving nothing left out. */
+export let pointings = async (
+  env: Env,
+  dir: Directory,
+  space: Space,
+  eids: string[],
+): Promise<Map<string, Pointing>> => {
+  let rows = (await dir.hosts(space))
+    .filter((h) => eids.includes(h.eid) && !h.trashed && h.serves)
+  return new Map(
+    await Promise.all(rows.map(async (h) =>
+      [
+        h.eid,
+        await pointingOf(env, h, h.serves == space.eid ? undefined : h.serves!),
+      ] as const
+    )),
+  )
+}
+
+/** The need a domain attachment `hostname` of `space` files (@yaks/platform
+ * /blockers): one per attachment, found again by every later attach. */
+export let domainNeed = (space: string, hostname: string): Bundle => ({
+  entity: { eid: derivedEid(`need|domain|${hostname}`) },
+  need: { space, of: 'domain', hostname },
+})
 
 // The ownership TXT challenge a hostname is held to: the one it was given,
 // kept even if a later Cloudflare answer omits it.

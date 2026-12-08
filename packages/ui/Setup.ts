@@ -7,8 +7,9 @@
  * do) over a `Note` of how it stands (a `State`) and what it holds up or
  * waits on (`Unblocks`), two lines at most, and a chevron saying it opens;
  * open, its `Detail` holds the asker's `Directions`, inset under the name
- * and smaller, and the `Button` that does the step, inside the step's own
- * pane. Opening one step
+ * and smaller, any `Records` to type in somewhere else (a domain's DNS
+ * records, each a `Pairs` of type, name and value, the name and value each a
+ * `Copy`), and the `Button` that does the step, inside the step's own pane. Opening one step
  * shuts the others (their shared `name`), and a step opens and shuts with a
  * short slide.
  *
@@ -38,10 +39,12 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h, type ReactNode } from 'react'
 import { block, type Part, type Props } from './el.ts'
 import { Button } from './Button.ts'
+import { Copy } from './Copy.ts'
 import { Dot } from './Dot.ts'
 import { IconButton } from './IconButton.ts'
 import { Logo } from './Logo.ts'
 import { Meter } from './Meter.ts'
+import { Pairs } from './Pairs.ts'
 import { State } from './State.ts'
 import { Surface, tagged } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -68,6 +71,7 @@ export let Setup:
     | 'Unblocks'
     | 'Detail'
     | 'Directions'
+    | 'Records'
     | 'Backdrop',
     Part
   > = block(tagged(Surface.Raised, 'details'), 'Setup', {
@@ -85,6 +89,7 @@ export let Setup:
     Unblocks: 'span',
     Detail: 'div',
     Directions: 'div',
+    Records: 'div',
     Backdrop: 'div',
   })
 
@@ -116,6 +121,38 @@ export let Progress = (
     className: 'Setup_Progress',
   })
 
+/** A record to type in somewhere else: its type, name and value. */
+export type Entry = { type: string; name: string; value: string }
+
+/** The records a step asks a person to add elsewhere, each its type, and
+ * its name and value to copy apart, since a form asks for them in separate
+ * boxes. */
+export let Records = ({ of }: { of: Entry[] }): ReactNode =>
+  h(
+    Setup.Records,
+    null,
+    of.map((r) =>
+      h(
+        Pairs,
+        { key: `${r.type} ${r.name} ${r.value}` },
+        h(Pairs.Key, null, 'Type'),
+        h(Pairs.Value, null, r.type),
+        h(Pairs.Key, null, 'Name'),
+        h(
+          Pairs.Value,
+          null,
+          h(Copy, { what: `the ${r.type} record’s name` }, r.name),
+        ),
+        h(Pairs.Key, null, 'Value'),
+        h(
+          Pairs.Value,
+          null,
+          h(Copy, { what: `the ${r.type} record’s value` }, r.value),
+        ),
+      )
+    ),
+  )
+
 /** What it is, in a line.
 export let description =
   'What a person must do before something works: a small card of steps, each completable on its own, checked off as they are done.'
@@ -126,6 +163,7 @@ export let sheet = (c: Colors): Sheet => ({
   Setup_Head: { row: true, spaced: true, bold: true },
   Setup_Count: { fg: c.muted },
   Setup_List: { col: true, gap: true },
+  Setup_Records: { col: true, gap: true },
   Setup_Line: { row: true, spaced: true },
   'Setup_Item-done': { fg: c.muted },
   'Setup_Item-waiting': { fg: c.muted },
@@ -152,6 +190,7 @@ let step = (
   go: string,
   directions?: ReactNode[],
   fresh = false,
+  records?: Entry[],
 ): ReactNode => {
   let line = h(
     Setup.Line,
@@ -186,6 +225,7 @@ let step = (
             directions.map((p, i) => h('p', { key: i }, p)),
           )
           : null,
+        records ? h(Records, { of: records }) : null,
         how == 'waiting' ? null : h(Button, { mod: 'go', href: '#' }, go),
       ),
     ),
@@ -311,6 +351,31 @@ export let specimens = (): Specimen[] => (group = 0, [
         ],
         true,
         'Connect',
+      ),
+    ]),
+  ],
+  [
+    'Setup, a domain’s records to add',
+    card(true, [
+      step(
+        'Add oakstudio.com’s DNS records',
+        'Needed by Site',
+        ['caution', 'Not live yet'],
+        true,
+        'Open GoDaddy',
+        [
+          'Still waiting: Cloudflare has not seen the record point here yet.',
+          'Sign in to GoDaddy and open Domain Portfolio, then oakstudio.com → DNS → Add New Record, once for each record.',
+        ],
+        false,
+        [
+          { type: 'CNAME', name: 'www', value: 'origin.saas.yaks.app' },
+          {
+            type: 'TXT',
+            name: '_cf-custom-hostname.www',
+            value: 'ownership-token-from-cloudflare',
+          },
+        ],
       ),
     ]),
   ],
