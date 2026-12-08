@@ -259,6 +259,7 @@ export type Opts<H extends Host = Host> = ChildLimits & {
    * compacted, for every model (@yaks/session `Deps.compactAt`) */
   compactAt?: number
   compactShare?: Deps['compactShare']
+  compactIdle?: Deps['compactIdle']
   elideCold?: Deps['elideCold']
   background?: Deps['background']
   /** each step of every transcript, as it lands */
@@ -714,6 +715,7 @@ export let lend = <H extends Host>(opts: Opts<H>): Runner => {
     typed: opts.typed,
     compactAt: opts.compactAt,
     compactShare: opts.compactShare,
+    compactIdle: opts.compactIdle,
     instructions: typeof opts.instructions == 'string'
       ? opened(opts.instructions)
       : undefined,

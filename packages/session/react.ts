@@ -8,6 +8,7 @@ import {
   nextElision,
   pruning,
   replied,
+  summarized,
 } from './pruning.ts'
 import { absent, and, eq, line as query, or, present } from '@yaks/query'
 import { entryStatus, reach } from './reach.ts'
@@ -378,6 +379,13 @@ export type Deps = {
   compactModel?: Served
   /** Use the session's selected model for compaction when its route requires it. */
   compactWithCurrent?: (using: Comp | undefined) => boolean
+  /** Prepare a smaller context after a completed reply, using this token
+   * budget and the host's lifetime for detached work. */
+  compactIdle?: {
+    tokens: number
+    schedule: (work: () => Promise<void>) => void
+    applies?: (session: Eid, model: string) => boolean | Promise<boolean>
+  }
   /** Project old turn context out of a cold request without archiving it. */
   elideCold?: boolean
   /** Whether a transcript drops (`drops`), for a host whose personas wear
@@ -1109,6 +1117,86 @@ let summarize = async (
     .map((i) => i.text).join('\n').trim()
   if (!summary) throw new ModelError('compaction', 'Empty summary')
   return summary
+}
+
+let checkpointAt = (through: Bundle, entries: Bundle[], tasks: Tasks) => ({
+  through: through.entity.eid,
+  seq: seqOf(through),
+  pruning: pruning(entries, seqOf(through)),
+  tasks,
+})
+
+let preparing = new WeakMap<Graph, Set<Eid>>()
+
+// Work for a future turn reads the completed transcript. The current reply
+// has already been saved, and a newer input can send its own request while
+// the summary is being calculated. Keep the summary only on the history it
+// read, so it never moves the boundary of a request already under way.
+let prepareCheckpoint = async (
+  cut: Parameters<typeof compaction>[0],
+  deps: Deps,
+  source: Eid,
+  model: string,
+  summarizer: Served,
+  save: (mark: Comp, summary: string) => Bundle[] | Promise<Bundle[]>,
+) => {
+  let { g, session } = cut
+  let idle = deps.compactIdle!
+  let active = preparing.get(g)
+  if (!active) preparing.set(g, active = new Set())
+  if (active.has(session)) return
+  active.add(session)
+  try {
+    if (idle.applies && !await idle.applies(session, model)) return
+    let { entries, ended } = await reading(g, session, deps, true)
+    if (
+      statusOf(entries, { ended }) != 'settled' ||
+      newestAsk(entries)?.entity.eid != source || openCalls(entries).length
+    ) return
+    let seen = ownNewest(entries, session)
+    let readable = await deps.readable?.(session)
+    let said = lines(
+      elide(context(entries), elidedBefore(entries, session)),
+      askingOf(entries),
+    ).filter((b) => !b.prompt && !b.task_context && (!readable || readable(b)))
+    let [tasks, inputs] = await Promise.all([
+      tasksOf(g, session),
+      deps.inputText?.(entries),
+    ])
+    let state = snapshot(tasks)
+    let plan = await compaction({
+      ...cut,
+      entries,
+      said,
+      inputText: inputs,
+      cap: idle.tokens,
+      fixed: cut.fixed + itemsTokens(taskItems(state)),
+    })
+    let through = plan?.chunk.at(-1)
+    if (
+      !plan || !through || halting(deps)?.aborted ||
+      await moved(g, session, seen)
+    ) {
+      return
+    }
+    let summary = await summarize(
+      g,
+      session,
+      source,
+      deps,
+      entries,
+      plan.chunk,
+      cut.tools,
+      plan.results,
+      tasks,
+      summarizer,
+    )
+    if (!halting(deps)?.aborted && !await moved(g, session, seen)) {
+      await save(checkpointAt(through, entries, state), summary)
+    }
+  } finally {
+    active.delete(session)
+  }
 }
 
 let two = (n: number) => String(Math.round(n * 100) / 100)
@@ -2195,12 +2283,24 @@ export let react = async (
   let preceding = newestAsk(entries)
   let heldOffer = anchorId ? await toolsSent(g, asked) : []
   let heldTools = toolNames(heldOffer)
+  let resetTools = checkpoint && deps.compactIdle &&
+      (!deps.compactIdle.applies ||
+        await deps.compactIdle.applies(session, modelName))
+    ? checkpoint
+    : undefined
+  let toolHistory = resetTools
+    ? entries.filter((b) => seqOf(b) > summarized(resetTools))
+    : entries
+  let lastOffer =
+    resetTools && (!preceding || seqOf(preceding) <= seqOf(resetTools))
+      ? undefined
+      : preceding
   let priorTools = tools.some((t) => t.deferred)
-    ? preceding === asked && anchorId
+    ? lastOffer === asked && anchorId
       ? heldTools
-      : toolNames(await toolsSent(g, preceding))
+      : toolNames(await toolsSent(g, lastOffer))
     : []
-  let declared = schemas(tools, entries, priorTools).map(
+  let declared = schemas(tools, toolHistory, priorTools).map(
     ({ name, description, parameters }) => ({ name, description, parameters }),
   )
   // A provider may keep inline tool declarations from the anchored request.
@@ -2497,12 +2597,7 @@ export let react = async (
       return append([
         line(
           {
-            checkpoint: {
-              through: through.entity.eid,
-              seq: seqOf(through),
-              pruning: pruning(entries, seqOf(through)),
-              tasks: snapshot(held),
-            },
+            checkpoint: checkpointAt(through, entries, snapshot(held)),
             notice: {},
           },
           summary,
@@ -3046,7 +3141,7 @@ export let react = async (
     }
     return failed ?? await current()
   }
-  return complete(
+  let settled = await complete(
     ask,
     reply,
     providerModel,
@@ -3055,4 +3150,26 @@ export let react = async (
     undefined,
     streamedCalls,
   )
+  let idle = deps.compactIdle
+  if (
+    idle && summarizer && settled.status == 'settled' && !reply.cut &&
+    !from && !questions && sending?.window == null &&
+    Number(reply.usage?.input_tokens) > idle.tokens
+  ) {
+    idle.schedule(() =>
+      prepareCheckpoint(
+        { ...cut, measured: Number(reply.usage?.input_tokens) },
+        deps,
+        ask.entity.eid,
+        modelName,
+        summarizer,
+        (checkpoint, summary) =>
+          g.apply(
+            [line({ checkpoint, notice: {} }, summary)],
+            { trusted: true },
+          ),
+      ).catch((error) => deps.report?.(error, session, 'idle-compaction'))
+    )
+  }
+  return settled
 }

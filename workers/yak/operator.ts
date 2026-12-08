@@ -191,6 +191,7 @@ import {
   since,
   spansOf,
   type Tally,
+  tallying,
   traced,
 } from './lib/hops.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -3472,6 +3473,16 @@ export let operating = (
         ? 0.4
         : undefined,
     compactWithCurrent: (using) => using?.provider == local,
+    compactIdle: {
+      tokens: 64_000,
+      schedule: (work) => retain(tallying(new Map(), work)),
+      applies: async (session, model) => {
+        if (model != 'gpt-6.2-sol') return false
+        let work = await workFor(session)
+        return work.channel == 'chat' && !!work.held.conversation &&
+          (await work.ctx).person == work.held.person
+      },
+    },
     // A summary is asked of the model it answers with now (`current`), its
     // rows written where the store has not met it.
     ...options.name ? { name } : {

@@ -2792,6 +2792,95 @@ test('compaction asks keep their own usage and provenance outside parent history
   assertEquals(own.filter((b) => b.output).every((b) => !b.usage), true)
 })
 
+test('a finished reply prepares its next checkpoint off the send path', async () => {
+  for (let overlap of [false, true]) {
+    let g = world()
+    await g.apply([{
+      entity: { eid: 'old-call' },
+      entry: { session: ids.s },
+      call: { to: ids.t, id: 'old', args: { text: 'earlier' } },
+    }, {
+      entity: { eid: 'old-answer' },
+      entry: { session: ids.s },
+      result: { call: 'old-call' },
+      content: { body: 'Earlier echo.' },
+    }])
+    await appendEntry(g, ids.s, 'Earlier decision. '.repeat(5000))
+    await appendEntry(g, ids.s, 'Keep this latest request.')
+    let usage = {
+      input_tokens: 40_000,
+      cached_tokens: 39_000,
+      output_tokens: 4,
+      total_tokens: 40_004,
+    }
+    let begun = Promise.withResolvers<Request>()
+    let release = Promise.withResolvers<void>()
+    let kept: Promise<void>[] = []
+    let { model, asked } = scripted([
+      { ...says('first', 'First answer.'), usage },
+      says('second', 'Second answer.'),
+    ])
+    let deps = {
+      model,
+      tools: [{ ...echo, deferred: true }],
+      mint,
+      compactIdle: {
+        tokens: 30_000,
+        schedule: (work: () => Promise<void>) => kept.push(work()),
+      },
+      compactModel: {
+        model: async (request: Request) => {
+          begun.resolve(request)
+          await release.promise
+          return says('summary', 'Prior decision kept.')
+        },
+        name: 'fake-1',
+        provider: ids.p,
+      },
+    }
+    try {
+      assertEquals(await rest(g, ids.s, deps), 'settled')
+      assertEquals(asked[0].tools.map((t) => t.name), ['echo', 'tool_load'])
+      assertEquals(
+        (await transcript(g, ids.s)).some((b) => b.checkpoint),
+        false,
+      )
+      assertEquals(
+        JSON.stringify((await begun.promise).items).includes(
+          'Earlier decision.',
+        ),
+        true,
+      )
+      if (overlap) {
+        await appendEntry(g, ids.s, 'And this, while the summary runs.')
+        assertEquals(await rest(g, ids.s, deps), 'settled')
+        assertEquals(asked[1].anchor, 'first')
+      }
+      release.resolve()
+      await Promise.all(kept)
+      let lines = await transcript(g, ids.s)
+      assertEquals(lines.some((b) => b.checkpoint), !overlap)
+      assertEquals(
+        lines.some((b) => textOf(b).startsWith('Earlier decision.')),
+        true,
+      )
+      if (!overlap) {
+        await appendEntry(g, ids.s, 'Use that earlier decision.')
+        assertEquals(await rest(g, ids.s, deps), 'settled')
+        assertEquals(asked[1].anchor, undefined)
+        assertEquals(asked[1].tools.map((t) => t.name), ['tool_load'])
+        let parts = JSON.stringify(asked[1].items)
+        assertEquals(parts.includes('Prior decision kept.'), true)
+        assertEquals(parts.includes('Keep this latest request.'), true)
+        assertEquals(parts.includes('Use that earlier decision.'), true)
+      }
+    } finally {
+      release.resolve()
+      await Promise.all(kept)
+    }
+  }
+})
+
 test('a failed compaction records reported failure usage and never invents counts', async () => {
   for (let reported of [true, false]) {
     let g = world()
