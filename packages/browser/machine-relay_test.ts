@@ -65,6 +65,13 @@ test('the machine relay keeps CDP in its run and closes it when the controller l
   )
   equal(received.get(first), ['{"id":1,"result":{}}'])
   equal(received.get(second), [])
+  ;(second as { readyState: number }).readyState = WebSocket.CLOSING
+  relay.webSocketMessage(
+    machine,
+    JSON.stringify({ kind: 'data', id: other, data: 'late' }),
+  )
+  equal(received.get(second), [])
+  ;(second as { readyState: number }).readyState = WebSocket.OPEN
   relay.webSocketClose(first)
   equal(received.get(machine)!.map(packet), [
     { kind: 'open', id, hosts },

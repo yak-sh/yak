@@ -90,7 +90,10 @@ export let machineRelay = (
       if (socket === machine()) {
         let message = packet(raw)
         if (!message || message.kind == 'open') return
+        // A run's socket may already be closing while the machine's frames
+        // for it are still in flight.
         for (let target of state.getWebSockets(message.id)) {
+          if (target.readyState != WebSocket.OPEN) continue
           if (message.kind == 'data') tell(target, message.data)
           else target.close(1000, 'Browser closed')
         }
