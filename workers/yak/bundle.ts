@@ -1,8 +1,6 @@
-// The kernel's modules: every door stays a dynamic import, and what the entry
-// imports statically shares one chunk. The entry (index.ts) loads each class's
-// code on its first call, and a module is evaluated when it is first imported,
-// so that chunk is all a cold isolate evaluates before it knows what it was
-// woken for (T-148770).
+// The kernel ships as one ES module. esbuild leaves dynamic doors as deferred
+// initializers, so their code still evaluates on first use. Object hosts
+// group their eager imports and keep the rest in separate modules.
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { build, type BuildOptions, type Metafile, stop } from 'esbuild'
@@ -62,17 +60,12 @@ let operatorRead = (meta: Metafile) => {
 // node:fs, node:os or node:child_process (node:fs/promises it has).
 let ABSENT = new Set(['node:fs', 'node:os', 'node:child_process'])
 
-// Opened only with a `cwd` (@yaks/mcp/skills), which a box passes and the
-// Worker never does.
-let HOST = new Set(['../../packages/mcp/skills-host.ts'])
-
 /** Each chunk that imports a node module the Worker lacks, with those modules
  * and the source files importing them. A door whose chunk imports one fails
  * each time it is opened, after a deploy that uploaded fine. */
 export let lacking = (meta: Metafile): Record<string, string[]> => {
   let failing: Record<string, string[]> = {}
   for (let [file, chunk] of Object.entries(meta.outputs)) {
-    if (chunk.entryPoint && HOST.has(chunk.entryPoint)) continue
     let absent = [...new Set(chunk.imports.map((i) => i.path))]
       .filter((path) => ABSENT.has(path))
     if (!absent.length) continue
@@ -92,6 +85,16 @@ let bareBuiltin = new RegExp(
 
 let native = (name: string) =>
   name.startsWith('node:') || name.startsWith('cloudflare:')
+
+let available = (source: Metafile) => {
+  let missing = lacking(source)
+  if (Object.keys(missing).length) {
+    throw new Error(
+      `Worker uses unavailable modules: ${JSON.stringify(missing)}`,
+    )
+  }
+  return source
+}
 
 /** How esbuild reads the kernel's source: `named` is the byte name of each
  * asset its modules point at (assets.ts `planned`), and `imports` what each
@@ -195,21 +198,15 @@ export let bundleServing = async (
       splitting: entry == 'public-serving',
       outdir: output,
     })
-    let source = result.metafile!
-    let missing = lacking(source)
-    if (Object.keys(missing).length) {
-      throw new Error(
-        `Serving Worker uses unavailable modules: ${JSON.stringify(missing)}`,
-      )
-    }
+    let source = available(result.metafile!)
     io.writeTextFileSync(meta, JSON.stringify(source))
   } finally {
     stop()
   }
 }
 
-/** Build the source once, then group its eager closure without duplicating
- * the modules shared with a deferred door. Both passes compose source maps. */
+/** Build the entry and its doors with their source maps. Object hosts group
+ * their eager closure without duplicating imports shared with a deferred door. */
 export let bundle = async (
   root: string,
   output: string,
@@ -217,27 +214,32 @@ export let bundle = async (
   entryPoint = 'index.ts',
   externalObjects: readonly ObjectHost[] = [],
 ) => {
+  let publicDir = join(root, 'public')
+  let names = planned(publicDir).names
+  let base = options(
+    root,
+    names,
+    scriptImports(publicDir, names),
+    entryPoint,
+    externalObjects,
+  )
+  if (entryPoint == 'index.ts') {
+    try {
+      let built = await build({ ...base, splitting: false, outdir: output })
+      io.writeTextFileSync(meta, JSON.stringify(available(built.metafile!)))
+    } finally {
+      stop()
+    }
+    return
+  }
   let scratch = io.makeTempDirSync({
     dir: dirname(output),
     prefix: '.modules-',
   })
   try {
-    let publicDir = join(root, 'public')
-    let names = planned(publicDir).names
-    let built = await build({
-      ...options(
-        root,
-        names,
-        scriptImports(publicDir, names),
-        entryPoint,
-        externalObjects,
-      ),
-      outdir: scratch,
-    })
+    let built = await build({ ...base, outdir: scratch })
     let source = built.metafile!
-    if (entryPoint == 'index.ts' || entryPoint == 'builder-entry.ts') {
-      operatorRead(source)
-    }
+    if (entryPoint == 'builder-entry.ts') operatorRead(source)
     let entry = Object.keys(source.outputs).find((file) =>
       source.outputs[file].entryPoint == entryPoint
     )!

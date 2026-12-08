@@ -124,7 +124,7 @@ let source = async (options: SkillOptions): Promise<SkillFiles> => {
   let bytes = new Map<string, Uint8Array>()
   let scope = options.repository ?? ''
   if (options.cwd != undefined) {
-    let { localFiles } = await import('./skills-host.ts')
+    let { localFiles } = await import('#local-skills')
     let view = await localFiles(options.cwd)
     scope = view.scope
     bytes = view.files
