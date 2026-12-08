@@ -1490,6 +1490,61 @@ test('the dashboard warm targets the promoted version without signing in', async
   assertEquals(await warm(version, false), false)
 })
 
+test('the new dashboard warms while the old version still takes visits', async () => {
+  let previous = crypto.randomUUID()
+  let version = crypto.randomUUID()
+  let deploy = async (options: string[] = [], stageCode = 0) => {
+    let ran: string[] = []
+    let code = await stagedDeploy(
+      ['deploy', '--message', 'new', ...options],
+      () =>
+        Promise.resolve({ code: 0, output: `Worker Version ID: ${version}` }),
+      (args) => {
+        ran.push(
+          args.slice(0, args.indexOf('--yes') < 0 ? 2 : args.indexOf('--yes'))
+            .join(' '),
+        )
+        if (args.includes(`${version}@0%`)) {
+          assertEquals(args[args.indexOf('--message') + 1], 'old')
+          return Promise.resolve(stageCode)
+        }
+        return Promise.resolve(0)
+      },
+      () => false,
+      () => {},
+      undefined,
+      {
+        current: () =>
+          Promise.resolve({
+            created_on: new Date().toISOString(),
+            versions: [{ version_id: previous, percentage: 100 }],
+            annotations: { 'workers/message': 'old' },
+          }),
+        warm: (id) => {
+          ran.push(`warm ${id}`)
+          return Promise.resolve(false)
+        },
+      },
+    )
+    return [code, ...ran]
+  }
+  let stage = `versions deploy ${previous}@100% ${version}@0%`
+  let promote = `versions deploy ${version}@100%`
+  assertEquals(await deploy(), [
+    0,
+    stage,
+    `warm ${version}`,
+    promote,
+    'triggers deploy',
+  ])
+  assertEquals(await deploy([], 1), [0, stage, promote, 'triggers deploy'])
+  assertEquals(await deploy([UPDATE_MODE, 'immediate']), [
+    0,
+    promote,
+    'triggers deploy',
+  ])
+})
+
 test('a failed production probe requests immediate updates', async () => {
   let mode = async (
     answer: (signal: AbortSignal) => Promise<Response>,

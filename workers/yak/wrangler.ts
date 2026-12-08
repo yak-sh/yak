@@ -1737,6 +1737,11 @@ export let updateMode = async (
 let UPLOADED = /Worker Version ID: ([0-9a-f]{8}-[0-9a-f-]{27})/
 let MIGRATING = /pending Durable Object migration/
 
+type WarmDeployment = {
+  current: () => Promise<ReturnType<typeof sole>>
+  warm: (version: string) => Promise<boolean>
+}
+
 /// staged(['deploy', '--message', 'm', '-c', 'b.toml']).upload -> ['versions', 'upload', '--message', 'm', '-c', 'b.toml']
 /// staged(['--env', 's', 'deploy', '-c', 'b.toml', '--message', 'm']).promote('v1') -> ['versions', 'deploy', 'v1@100%', '--yes', '--env', 's', '-c', 'b.toml', '--message', 'm']
 /// staged(['deploy', '--config=b.toml', '--message', 'm', '-e', 's']).triggers -> ['triggers', 'deploy', '--config=b.toml', '-e', 's']
@@ -1783,6 +1788,7 @@ export let stagedDeploy = async (
   declined: () => boolean,
   note = console.log,
   wentLive?: (version: string) => void,
+  warming?: WarmDeployment,
 ): Promise<number> => {
   let steps = staged(args)
   let { code, output } = await upload(steps.upload)
@@ -1795,6 +1801,22 @@ export let stagedDeploy = async (
   if (!version) {
     note('wrangler versions upload named no version; nothing went live')
     return 1
+  }
+  // A version override can reach a version that takes zero traffic. Warm
+  // that isolate before it starts taking visits. Urgent object updates and
+  // deployments without a single serving version take the direct path.
+  if (warming && !kept(args, UPDATE_MODE).length) {
+    let current = await warming.current()
+    let previous = current?.versions[0]?.version_id
+    if (previous && previous != version) {
+      let stage = steps.promote(version)
+      stage.splice(2, 1, `${previous}@100%`, `${version}@0%`)
+      let message = stage.indexOf('--message')
+      if (message >= 0) stage[message + 1] = messageOf(current)
+      let prepared = await run(stage)
+      if (declined()) return prepared
+      if (!prepared) await warming.warm(version)
+    }
   }
   let promoted = await run(steps.promote(version))
   if (promoted || declined()) return promoted
@@ -1971,6 +1993,14 @@ if (import.meta.main) {
         console.log,
         (version) => {
           dashboard = { version, warmed: warmDashboard(at, version) }
+        },
+        DASHBOARD_WARM[at] && {
+          current: () =>
+            cloudflare.deployments('wrangler.toml', envs(args)).then(
+              sole,
+              () => undefined,
+            ),
+          warm: (version) => warmDashboard(at, version),
         },
       )
       : run(args)
