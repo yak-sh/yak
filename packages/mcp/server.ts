@@ -337,7 +337,7 @@ let said = (t: Tool, answer: Bundle[], failed: boolean): CallToolResult => {
     // a client parsing the first block finds JSON (@yaks/tools `texts`).
     content: [
       ...(failed
-        ? [point ? `${refused}. ${point}` : refused]
+        ? [point ? `${refused.replace(/[.\s]+$/, '')}. ${point}` : refused]
         : texts(answer, Infinity))
         .map((text) => ({ type: 'text' as const, text })),
       ...imagesIn(answer).map(({ data, mime_type }) => ({

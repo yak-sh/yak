@@ -16,6 +16,7 @@ import {
   countedIn,
   forgotten,
   hearing,
+  letter,
   occurrence,
   reported,
   reportOf,
@@ -33,13 +34,18 @@ let heard = (
   tool: string,
   code: string,
   said: string,
-  { call = mint(), at = '2026-11-10T10:00:00.000Z', space = s1 } = {},
+  {
+    call = mint(),
+    at = '2026-11-10T10:00:00.000Z',
+    space = s1,
+    release = undefined as string | undefined,
+  } = {},
 ) =>
   occurrence(
     { code, said },
     { entity: { eid: call }, $actor: { by: mint(), via: session } },
     tool,
-    { space },
+    { space, release },
     at,
   )
 let counted = async (g: ReturnType<typeof store>, report: string) =>
@@ -170,6 +176,31 @@ test('a report groups by tool, code and cause, the most first', async () => {
   ok(body.includes(countedIn(first!)))
   ok(body.includes('<id>, <token>, <n> stand for what the caller sent'))
   equal(await counted(grouped, first!), 4)
+})
+
+let rows = (...b: ReturnType<typeof heard>[]) =>
+  b as Parameters<typeof letter>[1]
+
+test('a group only releases before the serving one refused comes after the rest, set apart', () => {
+  let { body } = letter(
+    'r',
+    rows(
+      heard('command', 'arguments', 'title is required', { release: 'old' }),
+      heard('command', 'arguments', 'title is required', { release: 'old' }),
+      heard('graph_query', 'Unknown', 'unknown prop: .budget', {
+        release: 'new',
+      }),
+    ),
+    'new',
+  )
+  let [, now, apart, before] = body.split('\n\n')
+  ok(now.startsWith('1 × graph_query'))
+  ok(apart.startsWith('Only releases before new, the one serving now'))
+  ok(before.startsWith('2 × command'))
+  ok(
+    !letter('r', rows(heard('a', 'b', 'c', { release: 'new' })), 'new').body
+      .includes('Only releases before'),
+  )
 })
 
 test('the same firing again writes no second report', async () => {

@@ -40,6 +40,9 @@ test('a word of an app never deployed is installed by app_deploy, and one it doe
       !platform.message.includes(
         ".budget is a word of yaks.app's own directory",
       ) ||
+      !platform.message.includes(
+        "app_list(space: '<space>') says a space's plan, its spending",
+      ) ||
       platform.message.includes('vocab.json declares are installed')
     ) throw platform
     let write = (comp: string) =>

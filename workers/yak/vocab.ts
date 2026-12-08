@@ -230,9 +230,10 @@ export let directoryWord = (word: string): string | undefined =>
   directoryOnly().has(word)
     ? `.${word} is a word of yaks.app's own directory, where the platform ` +
       'keeps spaces, people, plans, spending and connections. No app’s store ' +
-      'holds it, and no vocab.json may declare it. graph_query here reads ' +
-      "this app's own rows: graph_schema() lists their words, and " +
-      "connection_list reads a space's connections."
+      'holds it, and no vocab.json may declare it. graph_query reads apps’ ' +
+      "own rows, whose words graph_schema() lists. app_list(space: '<space>') " +
+      "says a space's plan, its spending and its model and voice budget, and " +
+      "connection_list(space: '<space>') its connections."
     : undefined
 // The most of an app's own components a refusal lists.
 let OWN = 12

@@ -32,6 +32,11 @@
 // firing forgets the occurrences behind them once their report has left and
 // they are `KEPT` old (`forgotten`). One never counted, or counted in a
 // letter still waiting on the mail, stays until it is reported.
+//
+// A report fires up to an hour after the calls it counts, and a fix often
+// ships in between. So the letter compares each group against the release
+// serving as it is written: a group no call on that release made is set
+// apart, as one whose fix may already be live, to try again before fixing.
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, derivedEid, who } from '@yaks/graph'
@@ -42,7 +47,7 @@ import { background, caught } from './defects.ts'
 import type { Env } from './env.ts'
 import { INTERNAL, toPlatform } from './mail-config.ts'
 import { KERNEL, meta } from './meta.ts'
-import { VERSION } from './running.ts'
+import { running, VERSION } from './running.ts'
 import type { Ctx } from './tool.ts'
 
 /** The most occurrences one report counts; the rest wait for the next. */
@@ -188,8 +193,9 @@ export let reportOf = (at: string) => derivedEid(`refusal_report ${at}`)
 export let countedIn = (report: string) => line`.counted.report=${report} *`
 
 /** The letter for a report's occurrences, grouped by tool, code and cause,
- * the most refused first. */
-export let letter = (report: string, rows: Row[]) => {
+ * the most refused first; those the `serving` release refused ahead of those
+ * only earlier releases did. */
+export let letter = (report: string, rows: Row[], serving?: string) => {
   let groups = new Map<string, Row[]>()
   for (let row of rows) {
     let key = [
@@ -199,7 +205,13 @@ export let letter = (report: string, rows: Row[]) => {
     ].join('\n')
     groups.set(key, [...groups.get(key) ?? [], row])
   }
-  let ranked = [...groups.values()].sort((a, b) => b.length - a.length)
+  let releases = (rows: Row[]) => [
+    ...new Set(rows.map((r) => text(r.tool_refusal, 'release'))),
+  ]
+  let current = (rows: Row[]) => !serving || releases(rows).includes(serving)
+  let ranked = [...groups.values()].sort((a, b) =>
+    +current(b) - +current(a) || b.length - a.length
+  )
   let distinct = (rows: Row[], k: string) =>
     new Set(rows.map((r) => text(r.tool_refusal, k)).filter(Boolean)).size
   let said = ranked.slice(0, GROUPS).map((rows) => {
@@ -215,9 +227,7 @@ export let letter = (report: string, rows: Row[]) => {
       `first ${times[0]} · last ${
         times.at(-1)
       } · ${spaces} spaces · ${sessions} sessions · release ${
-        [...new Set(rows.map((r) => text(r.tool_refusal, 'release')))].join(
-          ', ',
-        )
+        releases(rows).join(', ')
       }`,
       `calls ${calls.join(', ')}${
         rows.length > calls.length
@@ -227,6 +237,16 @@ export let letter = (report: string, rows: Row[]) => {
     ].join('\n')
   })
   let rest = ranked.length - said.length
+  let earlier = ranked.slice(0, GROUPS).findIndex((rows) => !current(rows))
+  if (earlier >= 0) {
+    said.splice(
+      earlier,
+      0,
+      `Only releases before ${serving}, the one serving now, refused the ` +
+        'groups below: a fix shipped since may already answer them. Make ' +
+        'the call again before fixing one.',
+    )
+  }
   return {
     title: `yaks.app tool refusals: ${rows.length} in ${ranked.length} ${
       ranked.length == 1 ? 'group' : 'groups'
@@ -254,11 +274,12 @@ export let letter = (report: string, rows: Row[]) => {
 
 /** Count what no report has counted yet into one, written as its letter
  * with the marks that say each occurrence is counted, in one transaction.
- * Nothing to count writes nothing. */
+ * Nothing to count writes nothing. `serving` is the release writing it. */
 export let reported = async (
   g: Pick<Graph, 'read' | 'get' | 'apply'>,
   at: string,
   most = MOST,
+  serving = running()?.id,
 ): Promise<string | null> => {
   let report = reportOf(at)
   let [held] = await g.get([report])
@@ -267,7 +288,7 @@ export let reported = async (
     line`.tool_refusal !counted * .order=tool_refusal.at .limit=${most}`,
   ) as Row[]
   if (!rows.length) return null
-  let { title, body } = letter(report, rows)
+  let { title, body } = letter(report, rows, serving)
   let [address, mailed] = toPlatform(INTERNAL, report, {
     subject: title,
     body,
