@@ -505,6 +505,44 @@ test('the Operator landing sends its editor while the Builder is still reading t
   }
 })
 
+test('the dashboard sends its frame while every Builder is still reading Updates', async () => {
+  let { k, at: { trips, reached }, them: { cookie } } = await world()
+  let held = Promise.withResolvers<void>()
+  let counts: string[] = []
+  let builders = await Promise.all([trips, reached].map(async (slug) => {
+    let builder = k.builder((await k.dir.space(slug))!.eid)
+    let original = builder.fetch
+    builder.fetch = async (req) => {
+      let path = new URL(req.url).pathname
+      if (path == '/operator/updates' || path == '/operator/fixes') {
+        if ((await req.clone().text()).includes('"count":true')) {
+          counts.push(slug)
+        }
+        await held.promise
+      }
+      return original.call(builder, req)
+    }
+    return () => builder.fetch = original
+  }))
+  try {
+    let page = await k.at('yaks.app', dashboardPath(trips), {
+      headers: { cookie, 'sec-fetch-mode': 'navigate' },
+    })
+    assertEquals(page.status, 200)
+    let stream = page.body!.getReader()
+    let { document } = parseHTML(
+      new TextDecoder().decode((await stream.read()).value),
+    )
+    assert(document.querySelector('[data-side-view]'))
+    assertEquals(counts, [])
+    held.resolve()
+    while (!(await stream.read()).done);
+  } finally {
+    held.resolve()
+    builders.forEach((restore) => restore())
+  }
+})
+
 test('a dashboard page reads the directory in one trip', async () => {
   let { k, at: { trips: slug, reached: other }, them, agent } = await world()
   let { cookie } = them
