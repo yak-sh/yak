@@ -175,13 +175,16 @@ let managingSpace = async (
       return { space: seat.space, role: seat.role, administrative: false }
     }
   }
+  // The Operator's pages list the space's apps out of the trash (side.ts
+  // `appsFor`); the space's settings count its trash too.
+  let operating = view == 'operator' || view == 'updates' ||
+    view == 'matches' || view == 'dashboard' || view == 'versions'
   return await dir.page(
     slug,
     null,
     person,
-    view == 'operator' || view == 'updates' || view == 'matches' ||
-      view == 'dashboard' || view == 'versions',
-    !conversationRead,
+    operating,
+    conversationRead ? false : operating || view == 'tasks' ? 'live' : true,
   )
 }
 

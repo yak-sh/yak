@@ -9,6 +9,7 @@ import { directoryIndex } from './directory-index.ts'
 import { directoryHoldsMove } from './directory-index-move.ts'
 import { directoryDoc, referralDoc } from './directory-vocab.ts'
 import { platformDoc } from './vocab.ts'
+import { pageLine } from './directory-route.ts'
 import { ADMIN, DEMO, NUMBERS } from './bots.ts'
 
 let words = loadVocab([
@@ -25,6 +26,7 @@ let words = loadVocab([
   pick(directoryDoc, [
     'directory_order',
     'email',
+    'former',
     'holds',
     'member',
     'newcomer',
@@ -345,4 +347,48 @@ test('unfiltered counts and sparse listings read their buckets and indexed pages
   let next = listing(String(first[49].eid))
   equal(next.map((r) => r.eid), newest.slice(50).map((r) => r.entity.eid))
   ok(sparse.steps() - start < 5000, `${sparse.steps() - start} VM steps`)
+})
+
+// A space of three apps, and `binned` more in the trash, each of which left
+// its address for `former.slug` (erase.ts `trash`).
+let trashOf = (binned: number) => {
+  let { store, steps } = fixture()
+  let lab = mint(), slugs = new Map<string, string>()
+  let app = (slug: string, trashed = false) => {
+    let eid = mint()
+    slugs.set(eid, slug)
+    return {
+      entity: { eid },
+      app: { space: lab, slug: trashed ? null : slug },
+      ...trashed ? { trashed: {}, former: { slug } } : {},
+    }
+  }
+  seed(store, [
+    { entity: { eid: lab }, space: { slug: 'lab' } },
+    ...['notes', 'cart', 'shop'].map((slug) => app(slug)),
+    app('old', true),
+    ...Array.from({ length: binned }, (_, i) => app(`gone-${i}`, true)),
+  ])
+  return (app: string | null, every: boolean | 'live') => {
+    let q = String(pageLine('lab', app, every))
+    store.rows(q)
+    let before = steps()
+    let rows = store.rows(q).flatMap((r) => slugs.get(String(r.eid)) ?? [])
+    return { rows: rows.toSorted(), steps: steps() - before }
+  }
+}
+let fewBinned = trashOf(10), manyBinned = trashOf(400)
+
+test("a page of a space's apps out of the trash, or of one beside them, reads none of its trash", () => {
+  for (
+    let [app, every, rows] of [
+      [null, 'live', ['cart', 'notes', 'shop']],
+      ['notes', true, ['cart', 'notes', 'shop']],
+      ['old', true, ['cart', 'notes', 'old', 'shop']],
+    ] as const
+  ) {
+    let few = fewBinned(app, every), many = manyBinned(app, every)
+    equal([few.rows, many.rows], [[...rows], [...rows]])
+    ok(many.steps < few.steps + 200, `${few.steps} -> ${many.steps} steps`)
+  }
 })

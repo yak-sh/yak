@@ -2,7 +2,9 @@ import { bound, type Env } from './env.ts'
 import { builtIn, roleLevel } from '@yaks/member'
 import {
   ABOUT,
+  LIVE,
   pageLine,
+  type Roster,
   SPACE_ABOUT,
   SPACE_PARTS,
 } from '@yaks/platform/directory-route'
@@ -2623,7 +2625,7 @@ let paged = (
   app: string | null | undefined,
   person: string | null | undefined,
   over: boolean,
-  every: boolean,
+  every: Roster,
 ) => {
   let meta = rows.find((row) => platformSpace(row.space))?.entity.eid
   let apps = rows.filter((row) => row.app).map(appOf)
@@ -2944,7 +2946,7 @@ export let directory = (
       app?: string | null,
       person?: string | null,
       over = false,
-      every = !app,
+      every: Roster = !app,
       files = false,
       admits?: (page: RoutePage) => boolean,
     ): Promise<RoutePage & { remembered?: number }> => {
@@ -3580,13 +3582,14 @@ export let directoryRows = (rows: {
     // its answer says about the space (agent.ts `answered`): the apps out of
     // the trash, beside those at the address in it (directory-route.ts
     // `pageLine`). A space's trash only grows, and every call into it would
-    // otherwise read all of it.
+    // otherwise read all of it. A page drawn beside the space's Operator asks
+    // for its `live` apps alone, kept as the request's `live` read.
     page: async (
       slug: string,
       app?: string | null,
       person?: string | null,
       over = false,
-      every = !app,
+      every: Roster = !app,
       files = false,
     ) => {
       let seat = person
@@ -3639,7 +3642,10 @@ export let directoryRows = (rows: {
         every,
       )
       if (mine && page.space && page.roster && !app) {
-        mine.apps.set(page.space.eid, { at: epoch!, apps: page.roster })
+        mine[every == 'live' ? 'live' : 'apps'].set(page.space.eid, {
+          at: epoch!,
+          apps: page.roster,
+        })
       }
       // The browsers whose guest work the person claimed (attribution.ts
       // `browsersOf`), read in this same trip.
@@ -3717,9 +3723,9 @@ export let directoryRows = (rows: {
       let held = line`apps.app.slug=${app}`
       let at = line`.app.slug=${app}&.app.space.${sub(mine)}`
       let which = every
-        ? line`((.app.space.${sub(mine)}&.app.space.${sub(held)}&!trashed)|(${
-          sub(at)
-        }))`
+        ? line`((.app.space.${sub(mine)}&.app.space.${sub(held)}&${
+          sub(LIVE)
+        })|(${sub(at)}))`
         : line`((${sub(at)})|(.home&.app.space.${sub(mine)}&.app.space.${
           sub(held)
         }))`
@@ -4122,7 +4128,7 @@ export let directoryRows = (rows: {
           : undefined
       })
       if (read.every((r) => r)) return structuredClone(read.flat() as App[])
-      return (await query(line`.app.space=${eids}&!trashed&${sub(ABOUT)}`))
+      return (await query(line`.app.space=${eids}&${sub(LIVE)}&${sub(ABOUT)}`))
         .map(appOf)
     },
     // The space that pays as this customer of the payment provider
@@ -5674,7 +5680,7 @@ export let directoryRows = (rows: {
         line`(.member.person=${person})`,
         withGrants ? line`|(.grant.person=${person})` : NONE,
         line`|(.space&(${sub(spacesIn)})&${sub(SPACE_ABOUT)})`,
-        line`|(.app&(${sub(appsIn)})&!trashed&${sub(ABOUT)})`,
+        line`|(.app&(${sub(appsIn)})&${sub(LIVE)}&${sub(ABOUT)})`,
       ]))
       let spaces = new Map(
         rows.filter((r) => r.space).map((r) => [r.entity.eid, spaceOf(r)]),

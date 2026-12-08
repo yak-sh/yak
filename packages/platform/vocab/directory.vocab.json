@@ -654,7 +654,8 @@
       "properties": {
         "slug": {
           "$id": "urn:uuid:cc08419b-1d7a-4e28-81b5-5744f22e1a42",
-          "type": "string"
+          "type": "string",
+          "index": true
         },
         "slugs": {
           "$id": "urn:uuid:4983b3dc-7808-44d4-bbf1-a8cb26cddaf3",

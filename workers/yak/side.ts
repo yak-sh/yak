@@ -164,9 +164,10 @@ export let pickable = async (
   }))
 }
 
-/** The apps of `space` that `who` may open from the side. */
+/** The apps of `space` that `who` may open from the side, none of them in
+ * the trash. */
 export let appsFor = async (dir: Directory, space: Space, who: Who) =>
-  shelf(await dir.apps(space), who).mine
+  shelf(await dir.live(space), who).mine
 
 /** What the side shows of each of `apps`. */
 export let sideApps = (apps: App[]) =>

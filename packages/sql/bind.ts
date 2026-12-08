@@ -2284,15 +2284,18 @@ let union = (ctx: Ctx, alts: Clause[]): Cond => {
   // the store mover's 50-row page of the directory's releases read all
   // 28,127 (bug 73244693).
   let owned = ctx.ownerPage && !ctx.d.admitted ? ctx.ownerPage : undefined
-  // Its arm is compiled again knowing the component its rows are read from,
+  // Each arm is compiled again knowing the component its rows are read from,
   // as a statement is (`lower`), so that component is no test of each row:
-  // tested, `.deploy` listed every release's owner on each page.
+  // tested, `.deploy` listed every release's owner on each page. A property
+  // of it is then the row's own column, which the arm's index can seek:
+  // probed instead, a space's apps holding an address walked every app in
+  // its trash (bug 73244693).
   let cols = ctx.d.admitted
     ? ['"entity".*']
     : [`${ctx.d.ownerKey('entity')} as "id"`]
   let selects = branches.map((b) => {
     let { branch, where, joins, x } = b
-    if (owned && branch.present) {
+    if (branch.present) {
       branch = { ...branch, tables: new Set<string>(), candidates: undefined }
       where = clause(branch, x)
       joins = joinsOf(branch)

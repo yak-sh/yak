@@ -71,22 +71,36 @@ export let SPACE_PARTS: string[] = [
 ]
 export let SPACE_ABOUT: Built = parts(SPACE_PARTS)
 
+/** Which of a space's apps a page reads beside its own: every one, those out
+ * of the trash (`live`), or none but the app at the address and the front
+ * page. */
+export type Roster = boolean | 'live'
+
+/** An app out of the trash. One in the trash has left its address and keeps
+ * it as `former.slug` (erase.ts `trash`), so the apps with an address are read
+ * off a space's slug index, never walking its trash, which only grows. */
+export let LIVE: Built = line`.app.slug&!trashed`
+
 export let pageLine = (
   slug: string,
   app: string | null | undefined,
-  every = !app,
+  every: Roster = !app,
   seat: Built = NONE,
   views = false,
 ): Built => {
   let at = line`.app.space.space.slug=${slug}`
   let address = line`(${sub(at)}&.app.slug=${app ?? ''})`
-  // An app in the trash has left its address and keeps it as `former.slug`
-  // (erase.ts `trash`).
+  let live = line`(${sub(at)}&${sub(LIVE)})`
   let binned = line`(${sub(at)}&.trashed&.former.slug=${app ?? ''})`
-  // Every app of the bare address; beside a named one, those out of the
-  // trash, and the address's own wherever it is (directory.ts `page`).
+  // Every app of the bare address, or those out of the trash; beside a named
+  // one, those out of the trash, and the address's own wherever it is
+  // (directory.ts `page`).
   let which = every
-    ? app ? line`((${sub(at)}&!trashed)|${sub(address)}|${sub(binned)})` : at
+    ? app
+      ? line`(${sub(live)}|${sub(address)}|${sub(binned)})`
+      : every == 'live'
+      ? live
+      : at
     : line`(${sub(address)}|(${sub(at)}&.home))`
   return line`(.space.slug=${slug}&${sub(SPACE_ABOUT)})|(${sub(which)}&${
     sub(ABOUT)
