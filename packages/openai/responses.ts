@@ -81,7 +81,7 @@ let str = (value: unknown, fallback = '') =>
   typeof value == 'string' ? value : fallback
 
 // The neutral items in the API's four shapes.
-let shape: Record<Item['kind'], (item: Item) => unknown> = {
+let shape: Record<Item['kind'], (item: Item) => Frame> = {
   image: (i) => {
     let image = i as Extract<Item, { kind: 'image' }>
     return {
@@ -138,6 +138,26 @@ let shape: Record<Item['kind'], (item: Item) => unknown> = {
 export let input = (items: Item[]): unknown[] =>
   items.map((i) => shape[i.kind](i))
 
+// The provider accepts multiple consecutive parts of the same role as one
+// message. Keep each part and its order, without paying to rebuild a message
+// for every adjacent note, attachment, or assistant text block on replay.
+let coalesced = (items: Item[]): Frame[] => {
+  let messages: Frame[] = []
+  for (let item of items) {
+    let frame = shape[item.kind](item)
+    let last = messages.at(-1)
+    if (
+      last && typeof frame.role == 'string' && last.role === frame.role &&
+      Array.isArray(last.content) && Array.isArray(frame.content)
+    ) {
+      last.content.push(...frame.content)
+    } else {
+      messages.push(frame)
+    }
+  }
+  return messages
+}
+
 // Object insertion order from a graph or MCP server is not schema meaning.
 // Arrays keep their order (tuple schemas and alternatives may depend on it).
 let canonical = (value: unknown): unknown =>
@@ -186,6 +206,7 @@ let explicitCache = (model: string): boolean =>
 // instructions are unchanged.
 let prompt = (req: Request, scoped: Frame[]) => {
   let prefix = req.cachePrefix
+  let history = [...req.items, ...req.turnContext ?? []]
   let explicit = explicitCache(req.model)
   let cache = explicit
     ? { prompt_cache_options: { mode: 'implicit', ttl: '30m' } }
@@ -196,7 +217,7 @@ let prompt = (req: Request, scoped: Frame[]) => {
     return {
       input: [
         ...added.length ? [declaring(added)] : [],
-        ...input([...req.items, ...req.turnContext ?? []]),
+        ...coalesced(history),
       ],
       ...cache,
     }
@@ -204,7 +225,7 @@ let prompt = (req: Request, scoped: Frame[]) => {
   if (!prefix || !req.instructions) {
     return {
       ...req.instructions ? { instructions: req.instructions } : {},
-      input: input([...req.items, ...req.turnContext ?? []]),
+      input: input(history),
     }
   }
   let shared = req.instructions.slice(0, prefix.length)
@@ -228,7 +249,7 @@ let prompt = (req: Request, scoped: Frame[]) => {
       },
       ...local ? input([{ kind: 'instruction', text: local }]) : [],
       ...scoped.length ? [declaring(scoped)] : [],
-      ...input([...req.items, ...req.turnContext ?? []]),
+      ...coalesced(history),
     ],
     ...cache,
   }

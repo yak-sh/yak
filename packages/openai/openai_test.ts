@@ -606,3 +606,38 @@ test('an anchored request keeps the cached prefix: no instructions again, and on
     input([{ kind: 'user', text: 'Mail Ada.' }]),
   )
 })
+
+test('a cached replay groups adjacent parts and keeps role and tool boundaries', () => {
+  let first = { kind: 'user' as const, text: 'Read this image.' }
+  let image = {
+    kind: 'image' as const,
+    mediaType: 'image/png',
+    label: 'Attached image',
+    bytes: Uint8Array.of(1),
+  }
+  let call = { kind: 'call' as const, id: 'c', name: 'echo', args: '{}' }
+  let result = { kind: 'result' as const, id: 'c', output: 'Read.' }
+  let second = { kind: 'user' as const, text: 'What did it say?' }
+  let instruction = { kind: 'instruction' as const, text: 'Use the image.' }
+  let ask: Request = {
+    ...req,
+    model: 'gpt-6.2-sol',
+    anchor: 'resp_1',
+    instructions: 'Platform.',
+    cachePrefix: { key: 'operator', length: 9, retention: 43_200 },
+    items: [first, image, call, result, second],
+    turnContext: [instruction, { ...instruction, text: 'Answer briefly.' }],
+  }
+  let frames = input([...ask.items, ...ask.turnContext!]) as {
+    role?: string
+    content?: unknown[]
+  }[]
+  assertEquals(body(ask).input, [
+    { role: 'user', content: [...frames[0].content!, ...frames[1].content!] },
+    ...frames.slice(2, 5),
+    {
+      role: 'developer',
+      content: [...frames[5].content!, ...frames[6].content!],
+    },
+  ])
+})

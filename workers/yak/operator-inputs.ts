@@ -152,12 +152,11 @@ export let attached = (
   }))
 }
 
-/** How the Operator projects a conversation's files into a request
- * (@yaks/session `Deps.projection`): a document whose text it draws goes to
- * a model that converts what it is shown as that text (operator-channels.ts
- * `asIs`). A conversation anchored under an earlier projection is sent whole
- * once, so the documents its provider holds as files go as their text. */
-export let PROJECTION = 'documents as text'
+/** How the Operator projects its history into a request (@yaks/session
+ * `Deps.projection`). Convertible documents travel as text, and OpenAI
+ * receives adjacent parts of the same role in one message. A conversation
+ * anchored under an earlier projection is sent whole once. */
+export let PROJECTION = 'text documents and grouped message parts'
 
 /** Cache bytes and conversions for one wake. Each step resolves capabilities
  * anew, so a model change can take a document natively or need its text. */
