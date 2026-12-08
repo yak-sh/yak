@@ -1462,10 +1462,17 @@ test('a staged deploy uploads, puts its version live, then applies its triggers'
 test('the dashboard warm targets the promoted version without signing in', async () => {
   let version = crypto.randomUUID()
   let calls: Request[] = []
-  await warmDashboard('production', version, (at, init) => {
-    calls.push(new Request(at, init))
-    return Promise.resolve(new Response(null, { status: 302 }))
-  }, () => {})
+  let warm = (served: string) =>
+    warmDashboard('production', version, (at, init) => {
+      calls.push(new Request(at, init))
+      return Promise.resolve(
+        new Response(null, {
+          status: 303,
+          headers: { 'server-timing': `dashboard_version;desc="${served}"` },
+        }),
+      )
+    }, () => {})
+  assertEquals(await warm(version), true)
   assertEquals(calls.map((req) => [req.method, req.url, req.redirect]), [
     ['HEAD', 'https://yaks.app/checks', 'manual'],
   ])
@@ -1474,6 +1481,7 @@ test('the dashboard warm targets the promoted version without signing in', async
     calls[0].headers.get('cloudflare-workers-version-overrides'),
     `yak="${version}"`,
   )
+  assertEquals(await warm(crypto.randomUUID()), false)
 })
 
 test('a failed production probe requests immediate updates', async () => {

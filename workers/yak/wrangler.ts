@@ -1626,7 +1626,7 @@ export let warmDashboard = async (
   note = console.log,
 ) => {
   let target = DASHBOARD_WARM[at]
-  if (!target) return
+  if (!target) return false
   let started = Date.now()
   try {
     let response = await get(target.url, {
@@ -1641,14 +1641,17 @@ export let warmDashboard = async (
       response.headers.get('server-timing') ?? '',
     )?.[1]
     let ms = Date.now() - started
+    let ray = response.headers.get('cf-ray')
     note(
       `Dashboard warm ${at}: HTTP ${response.status}, ${ms} ms, version ${
         served ?? 'unreported'
-      }`,
+      } (wanted ${version})${ray ? `, ray ${ray}` : ''}`,
     )
     await response.body?.cancel()
+    return response.status == 303 && served == version
   } catch {
     note(`Dashboard warm ${at}: no response in ${Date.now() - started} ms`)
+    return false
   }
 }
 
@@ -1938,7 +1941,8 @@ if (import.meta.main) {
     })
   // The kernel's deploy goes live in a step of its own, the guard's look
   // right before it (`staged`), in the update mode its graph and probe chose.
-  let promoted: string | undefined
+  let dashboard: { version: string; warmed: Promise<boolean> } | undefined
+  let at = environment(argv)
   let deploy = async (argv: string[]) => {
     let override = deploying(argv) ? await mode : []
     let args = override.length
@@ -1955,7 +1959,9 @@ if (import.meta.main) {
         run,
         door.declined,
         console.log,
-        (version) => promoted = version,
+        (version) => {
+          dashboard = { version, warmed: warmDashboard(at, version) }
+        },
       )
       : run(args)
   }
@@ -2154,10 +2160,10 @@ if (import.meta.main) {
     if (result.status == 'rejected') throw result.reason
   }
   let code = (completed[0] as PromiseFulfilledResult<number>).value
-  // A refreshed front binding can reach the new kernel. Warm it when the
-  // normal deployment is already finished, regardless of the probe's result.
-  if (!code && promoted && !door?.declined()) {
-    await warmDashboard(environment(argv), promoted)
+  // The first probe runs beside the trigger and front refresh. If it missed
+  // the promoted version, the refreshed binding gives it a second chance.
+  if (!code && dashboard && !door?.declined() && !await dashboard.warmed) {
+    await warmDashboard(at, dashboard.version)
   }
   system.exit(code)
 }
