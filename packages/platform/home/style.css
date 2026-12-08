@@ -456,10 +456,6 @@
   min-width: 0;
 }
 
-.Home_Demo .Home_Ask {
-  grid-row: 3;
-}
-
 .Story_Page .Home_Phone {
   --radius: 2rem;
   grid-row: 1;
@@ -1291,7 +1287,6 @@
   }
 
   .Home_Picks,
-  .Home_Demo .Home_Ask,
   .Home_Phone::before,
   .Home_Shot {
     display: none;

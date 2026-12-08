@@ -368,13 +368,6 @@ export let Story = (
       <aside className='Home_Demo' aria-label='Example' data-story-demo=''>
         <Phone told={landing} />
         <Picks demos={landing.demos} />
-        <Ask
-          copy={copy}
-          action={action}
-          id='example-say'
-          cta='walk'
-          hint='home.story.idea'
-        />
       </aside>
       <Features copy={copy} landing={landing} />
     </div>

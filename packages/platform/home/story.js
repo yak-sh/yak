@@ -165,15 +165,9 @@ let mascot = (root, calm, narrow) => {
 }
 
 let ideas = (root) => {
-  let hero = root.querySelector('#say')
-  let demo = root.querySelector('#example-say')
+  let box = root.querySelector('#say')
   for (let button of root.querySelectorAll('[data-service-idea]')) {
     button.addEventListener('click', () => {
-      let r = demo.getBoundingClientRect()
-      let box = button.closest('.Story_Hero') || !r.height || r.top < 0 ||
-          r.bottom > innerHeight
-        ? hero
-        : demo
       if (!box.value) {
         box.value = `Make me an app that uses ${button.dataset.serviceIdea} to `
       }

@@ -94,7 +94,6 @@ let ACTIONS: Record<string, string> = {
   '[data-cta="start"]': 'start',
   '[data-cta="examples"]': 'examples',
   '[data-cta="join"]': 'join',
-  '[data-cta="walk"]': 'walk',
   '[data-cta="walk-ask"]': 'walk-ask',
   '[data-cta="yak"]': 'yak',
   '[data-cta="free"]': 'free',
@@ -149,7 +148,6 @@ let HOME_SECTIONS = new Set([
   'examples',
   'cost',
   'say',
-  'example-say',
 ])
 let HOME_TARGETS = [
   ...[...HOME_SECTIONS].flatMap((id) => [`section-${id}`, `in-${id}`]),
