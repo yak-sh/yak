@@ -29,7 +29,8 @@ import {
 } from './image.ts'
 import {
   modelInfo,
-  ModelPageMissing,
+  noPublishedPrice,
+  offered,
   type Published,
   resnet,
   singleTextClassifier,
@@ -81,9 +82,6 @@ export let providers = (
     : refusing,
 })
 
-let noPublishedPrice = (model: string) =>
-  new ModelError('model', `No published price for ${model}; ask another model`)
-
 // A model the catalogue prices nothing for, said once per transport.
 let unpriced = new WeakMap<typeof fetch, Set<string>>()
 let priceless = (
@@ -99,31 +97,12 @@ let priceless = (
   return error
 }
 
-// A missing price page does not prove that a model is unavailable. For
-// partner and bare IDs we can only say the price was not published. For
-// native IDs the binding can distinguish a missing listing from missing docs.
-let nativeInfo = async (model: string, ai: Binding, lent: Lent) => {
-  try {
-    return await modelInfo(model, lent.fetch, { scope: lent.scope })
-  } catch (error) {
-    if (!(error instanceof ModelPageMissing)) throw error
-    if (!model.startsWith('@')) throw noPublishedPrice(model)
-    if (!model.startsWith('@cf/') || !ai.models) throw error
-    let matches
-    try {
-      matches = await ai.models({ search: model, per_page: 1000 })
-    } catch (cause) {
-      throw new ModelPageMissing(model, { cause })
-    }
-    if (matches.some((row) => row.name == model) || matches.length >= 1000) {
-      throw error
-    }
-    throw new ModelError(
-      'model',
-      `Workers AI does not offer ${model}; ask another model`,
-    )
-  }
-}
+let nativeInfo = (model: string, ai: Binding, lent: Lent) =>
+  offered(
+    model,
+    ai,
+    (name) => modelInfo(name, lent.fetch, { scope: lent.scope }),
+  )
 
 // Cloudflare retired MeloTTS. Its replacement takes `text` and returns an
 // MP3 stream, but deployed apps still send `prompt` and read `{ audio }`.

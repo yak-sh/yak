@@ -3,6 +3,7 @@ import {
   listing,
   modelInfo,
   nativeReads,
+  offered,
   type Published,
 } from './list.ts'
 import { type Scope, toBase64 } from '@yaks/fp'
@@ -643,6 +644,7 @@ export let workersAi = (
   info: (name: string) => Promise<Published>
 } & Model => {
   let current = successor(options.successors)
+  let reading = { scope: options.scope }
   let deliver = async (receipt: MediaReceipt): Promise<Reply> => {
     let audio = await pricedAudio(
       receipt.model,
@@ -785,9 +787,17 @@ export let workersAi = (
     recover: (call: string) => recoveredMedia(call, options.receipts, deliver),
     list: () => listing(ai, options.fetch, { scope: options.scope }),
     info: (name: string) =>
-      modelInfo(current(name), options.fetch, { scope: options.scope }),
+      offered(
+        current(name),
+        ai,
+        (model) => modelInfo(model, options.fetch, reading),
+      ),
     reads: (name: string) =>
-      nativeReads(current(name), options.fetch, { scope: options.scope }),
+      offered(
+        current(name),
+        ai,
+        (model) => nativeReads(model, options.fetch, reading),
+      ),
     quote: (req: Request, remaining: number) =>
       music(current(req.model))
         ? musicQuote(current(req.model), req.input ?? {}, remaining)

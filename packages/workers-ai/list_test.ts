@@ -2,7 +2,7 @@
 import { clock, test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { modelInfo, pagePrice, resnet } from './list.ts'
-import { modelReads } from '@yaks/model'
+import { ModelError, modelReads } from '@yaks/model'
 import { workersAi } from './mod.ts'
 
 test('vision input follows the selected model page without an inference call', async () => {
@@ -214,6 +214,35 @@ test('native model pages stay first and failed metadata never confirms a model',
     Error,
     '404',
   )
+})
+
+test("the model refuses a name with no page as the caller's, as its native door does", async () => {
+  let listed = ['@cf/vendor/undocumented']
+  let model = workersAi({
+    run: () => {
+      throw new Error('No inference for metadata')
+    },
+    models: (params) =>
+      Promise.resolve(
+        listed.filter((name) => name == params?.search).map((name) => ({
+          name,
+        })),
+      ),
+  }, {
+    fetch: () => Promise.resolve(new Response('Missing', { status: 404 })),
+  })
+  for (
+    let [name, said] of [
+      ['zzz/not-a-model', 'No published price for zzz/not-a-model'],
+      ['@cf/zzz/not-a-model', 'Workers AI does not offer @cf/zzz/not-a-model'],
+    ]
+  ) {
+    await assertRejects(() => model.info!(name), ModelError, said)
+    await assertRejects(() => modelReads(model, name), ModelError, said)
+  }
+  // A listed model whose docs are missing is the platform's to hear of.
+  let error = await assertRejects(() => model.info!(listed[0]))
+  assertEquals(error instanceof ModelError, false)
 })
 
 let pricedPage = (input: number) =>

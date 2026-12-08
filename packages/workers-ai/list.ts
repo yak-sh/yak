@@ -199,6 +199,45 @@ export type Catalogue = {
   ) => Promise<Listing[]>
 }
 
+/** The refusal for a model whose price is not published: the caller's to
+ * correct by asking another. */
+export let noPublishedPrice = (model: string) =>
+  new ModelError('model', `No published price for ${model}; ask another model`)
+
+/**
+ * What `read` says of `model` from its page, a missing page refused as the
+ * caller's to correct. A missing page does not prove a model is unavailable:
+ * for a partner or bare ID it only says no price is published; for a native
+ * `@cf/` ID the catalogue tells a model it does not list from one whose docs
+ * are missing, and only the second stays a {@link ModelPageMissing}.
+ */
+export let offered = async <T>(
+  model: string,
+  catalogue: Catalogue,
+  read: (model: string) => Promise<T>,
+): Promise<T> => {
+  try {
+    return await read(model)
+  } catch (error) {
+    if (!(error instanceof ModelPageMissing)) throw error
+    if (!model.startsWith('@')) throw noPublishedPrice(model)
+    if (!model.startsWith('@cf/') || !catalogue.models) throw error
+    let matches
+    try {
+      matches = await catalogue.models({ search: model, per_page: 1000 })
+    } catch (cause) {
+      throw new ModelPageMissing(model, { cause })
+    }
+    if (matches.some((row) => row.name == model) || matches.length >= 1000) {
+      throw error
+    }
+    throw new ModelError(
+      'model',
+      `Workers AI does not offer ${model}; ask another model`,
+    )
+  }
+}
+
 export let listing = async (
   ai: Catalogue,
   fetcher: typeof fetch = fetch,
