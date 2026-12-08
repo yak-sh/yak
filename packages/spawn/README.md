@@ -99,19 +99,22 @@ marked `account{offered}` that is further under its weekly pace, as its
 `rate_limit` rows read and leaving out the Fable share a reset gives back, as
 `claude-budget` does (`accountFor`, @yaks/model `freest`); an account nothing
 has read yet goes first, and one whose five hours are spent, or nearly, or whose
-week is used up, goes last. The choice is recorded on the request, so every
-later run of the session carries on its thread in the same account. A run its
-plan's limit ends moves instead, where another offered account has room: its
-thread moves to that account's transcripts (@yaks/session `moveThread`), the
-request names the new account, and a request telling it to carry on starts its
-next run there, on the same thread and in the same checkout. The run is started
-with that account's variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`),
-and without it for the CLI's default directory, which Claude Code reads its
-`~/.claude.json` beside. A provider that offers no account runs on the server's
-own environment, except Claude and Grok, which start nothing without an offered
-account. An account whose plan ends, such as a subscription taken for a trial,
-carries `account{expires}`: from then on no run is given it, so its provider
-starts nothing more.
+week is used up, goes last. An account a person's live session runs on
+(`session{operator}` not `ended`, whose transcript file sits in its directory)
+is left to that person: a spawn takes it only when every other account is over
+pace or spent. The choice is recorded on the request, so every later run of the
+session carries on its thread in the same account. A run its plan's limit ends
+moves instead, where another offered account has room: its thread moves to that
+account's transcripts (@yaks/session `moveThread`), the request names the new
+account, and a request telling it to carry on starts its next run there, on the
+same thread and in the same checkout. The run is started with that account's
+variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`), and without it for
+the CLI's default directory, which Claude Code reads its `~/.claude.json`
+beside. A provider that offers no account runs on the server's own environment,
+except Claude and Grok, which start nothing without an offered account. An
+account whose plan ends, such as a subscription taken for a trial, carries
+`account{expires}`: from then on no run is given it, so its provider starts
+nothing more.
 
 The process is stored on the session entity. It runs through `@yaks/process` in
 a detached systemd user scope, so it can outlive the process that opened the

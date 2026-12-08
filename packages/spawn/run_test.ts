@@ -263,6 +263,45 @@ test('a first run signs in with the offered account further under its weekly pac
   })
 })
 
+test('a spawn leaves the account a person is talking on to them while another is under pace', async () => {
+  let { g } = tracked(false)
+  let { own, teams } = await accounts(g)
+  // Three days into the week: both accounts under their pace.
+  await g.apply([
+    { entity: { eid: 'L1' }, rate_limit: { used: 10 } },
+    {
+      entity: { eid: 'L2' },
+      rate_limit: {
+        provider: identityEid('provider', ['claude']),
+        account: teams,
+        window: 10080,
+        used: 40,
+        resets: new Date(ACCOUNT_TIME + 4 * 86400_000).toISOString(),
+      },
+    },
+  ])
+  let operator = async (home: string, ended = false) => {
+    let [file] = await onDisk(g, `${home}/projects/-w/${mint()}.jsonl`)
+    let session = mint()
+    await g.apply([file, {
+      entity: { eid: session },
+      session: { transcript: file.entity.eid, operator: true, ended },
+    }], { trusted: true })
+  }
+  await operator('/u/.claude-teams', true)
+  let account = async (n: number) => {
+    await g.apply(asking(`S${n}`, `E${n}`, 'fix it'))
+    await started(g, `S${n}`)
+    return comp((await g.get([`E${n}`]))[0], 'using').account
+  }
+  assertEquals(await account(1), own)
+  await operator('/u/.claude')
+  assertEquals(await account(2), teams)
+  // Every other account over pace: the person's is taken after all.
+  await g.apply([{ entity: { eid: 'L2' }, rate_limit: { used: 70 } }])
+  assertEquals(await account(3), own)
+})
+
 test('a run that ran before its request recorded an account carries its thread into the one it is given', async () => {
   let { g } = tracked(false)
   let dir = Deno.makeTempDirSync({ prefix: 'spawn-' })

@@ -276,8 +276,10 @@ const FULL = 90
  * goes first, so its first run reads it. An account whose five hours are
  * spent or nearly so, or whose week is used up, goes after every account
  * with room, however close its week is to resetting, and the answer says
- * `full` where none has any. Nothing where
- * there are no accounts.
+ * `full` where none has any. An account a person's session runs on (`kept`)
+ * goes after every other account under its pace, so spawns leave it to the
+ * person: it is taken only where every other is over pace or spent. Nothing
+ * where there are no accounts.
  *
  * ```ts
  * import { freest } from './route.ts'
@@ -316,12 +318,27 @@ const FULL = 90
  * equal(freest({ accounts, readings: [hours('a', 100, '2026-11-13T23:00:00Z')], now })?.account, 'a')
  * equal(freest({ accounts: accounts.slice(0, 1), readings: [hours('a', 100)], now })?.full, true)
  * equal(freest({ accounts: [], readings: [], now }), undefined)
+ * // An account a person's session runs on is left to it while another is
+ * // under its pace, and taken once every other is over.
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 40)], now, kept: ['a'] }), {
+ *   account: 'b',
+ *   why: '.claude-teams is 3 points under its weekly pace, ' +
+ *     '.claude is 23 points under its weekly pace, kept for an operator',
+ * })
+ * equal(freest({ accounts, readings: [week('a', 20), week('b', 50)], now, kept: ['a'] })?.account, 'a')
+ * equal(freest({ accounts, readings: [week('a', 20)], now, kept: ['b'] })?.account, 'a')
  * ```
  */
 export let freest = (
-  asked: { accounts: Account[]; readings: Reading[]; now: number },
+  asked: {
+    accounts: Account[]
+    readings: Reading[]
+    now: number
+    kept?: Eid[]
+  },
 ): Freest | undefined => {
   let { readings, now } = asked
+  let kept = new Set(asked.kept)
   let current = (r: Reading) => !(r.resets && Date.parse(r.resets) <= now)
   // An account's newest reading of a window, of the plan or of its limit on
   // one model.
@@ -350,8 +367,12 @@ export let freest = (
     ...a,
     ...weigh(a),
     spent: spent(a),
+    kept: kept.has(a.account),
   }))
-    .sort((x, y) => Number(!!x.spent) - Number(!!y.spent) || y.under - x.under)
+  // Spent goes last; before it, a kept account weighs with those over pace.
+  let tier = (w: typeof weighed[0]) =>
+    w.spent ? 2 : w.kept || w.under < 0 ? 1 : 0
+  weighed.sort((x, y) => tier(x) - tier(y) || y.under - x.under)
   if (!weighed.length) return
   let said = (w: typeof weighed[0]) =>
     `${w.name} ${
@@ -360,7 +381,7 @@ export let freest = (
         : w.fresh ??
           `is ${Math.abs(w.under)} points ${w.under < 0 ? 'over' : 'under'} ` +
             'its weekly pace'
-    }`
+    }${w.kept ? ', kept for an operator' : ''}`
   return {
     account: weighed[0].account,
     why: weighed.map(said).join(', '),

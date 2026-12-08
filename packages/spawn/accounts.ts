@@ -4,6 +4,7 @@
 import { system as systemClock } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
+import { absolute } from '@yaks/file/local'
 import { ACCOUNTS } from '@yaks/model'
 import { freest, type Reading } from '@yaks/model/route'
 
@@ -51,7 +52,22 @@ export let offeredTo = async (
   })
 }
 
-/** The offered account a run is best given, and whether its plan is full. */
+// The accounts a person's live session runs on (`session{operator}` not
+// `ended`): the one whose directory holds its transcript's file.
+let operated = async (g: Graph, homes: Map<string, string>) => {
+  let live = await g.read('.session.operator=true&.session.ended!=true')
+  let transcripts = live.map((b) => comp(b, 'session')?.transcript)
+    .filter((t) => t != null).map(String)
+  let files = transcripts.length ? await g.get(transcripts, ['file']) : []
+  let paths = await Promise.all(files.map((f) => absolute(g, f)))
+  return [...homes].filter(([, home]) =>
+    paths.some((p) => p?.startsWith(`${home}/`))
+  ).map(([eid]) => eid)
+}
+
+/** The offered account a run is best given, and whether its plan is full.
+ * One a person's live session runs on is left to that person while another
+ * is under its pace ({@link freest} `kept`). */
 export let offered = async (
   g: Graph,
   runner: string,
@@ -73,6 +89,7 @@ export let offered = async (
       b.rate_limit as Reading
     ),
     now,
+    kept: await operated(g, homes),
   })
   return chosen && {
     eid: chosen.account,
