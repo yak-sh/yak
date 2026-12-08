@@ -404,6 +404,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-items: center;
     gap: var(--half-gap) var(--gap);
     font-size: var(--small);
     font-weight: 700;
