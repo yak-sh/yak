@@ -103,7 +103,7 @@ import { Button, Card, Empty, Field, Group } from '@yaks/ui/parts'
 import { day, esc, markup, raw } from './html.ts'
 import { lost, oops, shell } from './pages.ts'
 import { deskFrame } from './desk-pages.ts'
-import { FRAMED } from './frame.ts'
+import { adminFrame, FRAMED } from './frame.ts'
 import { LIVE } from '@yaks/web/picture'
 import { type IconName, icons } from './icons.ts'
 import { type Host, spaceHost, url } from '@yaks/platform/host'
@@ -1258,7 +1258,7 @@ let desk = (
       ),
       content: body,
       class: 'Directory_Content',
-      framed: [{ paths: [PATH] }],
+      framed: [adminFrame],
     })),
     { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' },
     FRAMED,

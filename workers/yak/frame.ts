@@ -35,7 +35,7 @@ import {
   Stack,
   Toolbar,
 } from '@yaks/ui/parts'
-import { ACCOUNT, MANAGE, managePath } from '@yaks/platform/routes'
+import { ACCOUNT, ADMIN, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
 import { OWN, SCROLL } from '@yaks/web/picture'
 import { icons } from './icons.ts'
@@ -114,6 +114,16 @@ export let accountFrame: DeskFrame = {
   paths: [`${MANAGE}/${ACCOUNT}`],
   eyebrow: 'Your account',
   content: h(Loading, { state: 'account' }),
+}
+
+/** What a press on a link to the platform's admin pages draws at once, from
+ * an admin page or from the Operator's side, while the page reads the
+ * directory: from the Operator a press on Admin showed nothing for 560 ms
+ * until that document came. */
+export let adminFrame: DeskFrame = {
+  paths: [ADMIN],
+  eyebrow: 'Admin',
+  content: h(Loading, { state: 'admin' }),
 }
 
 /** The layout (pages.ts `shell`) of a page drawn in the frame. */

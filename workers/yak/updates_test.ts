@@ -19,7 +19,7 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import type { Env } from './env.ts'
 import type { Space } from './directory.ts'
 import { updates } from './updates.ts'
-import { AGAIN, AHEAD } from '@yaks/ui/navigate'
+import { AGAIN, AHEAD, FRAME } from '@yaks/ui/navigate'
 import type { Telling } from './operator-updates.ts'
 import { SPACE } from './build-door.ts'
 import { updatesAt } from '@yaks/platform/updates-view'
@@ -357,18 +357,28 @@ test('Updates searches the inbox and archive, in one space or across spaces', as
   assertEquals(await waiting(), counted, 'history leaves unread counts alone')
 })
 
-test('the chat and All updates sidebars link to Admin only for the platform admin', async () => {
+test('the chat and All updates sidebars link to Admin, and hold its frame, only for the platform admin', async () => {
+  // The link's name, and the heading a press on it draws at once.
   let link = async (path: string, cookie: string) => {
     let res = await k.at(k.host, path, { headers: { cookie } })
     let { document } = parseHTML(await res.text())
     assertEquals(res.status, 200, path)
-    return document.querySelector(`#menu a[href="${ADMIN}"]`)?.textContent
-      ?.trim() ?? null
+    return [
+      document.querySelector(`#menu a[href="${ADMIN}"]`)?.textContent?.trim(),
+      document.querySelector<HTMLTemplateElement>(
+        `template[${FRAME}="${ADMIN}"]`,
+      )?.content.querySelector('.Desk_Head')?.textContent,
+    ]
   }
-  for (let [person, expected] of [[k.owner, 'Admin'], [other, null]] as const) {
+  for (
+    let [person, expected] of [
+      [k.owner, ['Admin', 'Admin']],
+      [other, [undefined, undefined]],
+    ] as const
+  ) {
     let own = (await k.dir.own(person.person))!
     for (let path of [chatPath(own.slug), talkPath('updates')]) {
-      assertEquals(await link(path, person.cookie), expected, path)
+      assertEquals(await link(path, person.cookie), [...expected], path)
     }
   }
 })
