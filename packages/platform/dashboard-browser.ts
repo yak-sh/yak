@@ -32,9 +32,11 @@ import {
 } from './dashboard.ts'
 import {
   type Dashboard,
+  dashboardActivity,
   dashboardOf,
   type DashboardView,
   dashboardView,
+  DEFERRED,
   VIEW_ATTR,
 } from './dashboard-view.ts'
 import { spaceApps, spaceAppsWords } from './space-apps.ts'
@@ -52,10 +54,19 @@ let paint = (
   root: HTMLElement,
   view: DashboardView,
   read: Dashboard,
+  workPending = read.pending,
+  updatesPending = read.pending,
 ): void => {
   let next = root.cloneNode(false) as HTMLElement
   next.append(
-    fragment(root.ownerDocument, dashboardView(view, read)),
+    fragment(
+      root.ownerDocument,
+      dashboardView(
+        view,
+        read,
+        dashboardActivity(view, read, workPending, updatesPending),
+      ),
+    ),
   )
   morph(root, next, KEPT)
   root.dispatchEvent(
@@ -96,19 +107,36 @@ export let bindDashboard = (
     remote: false,
   })
   let watches = [...remote, dismissals]
-  let held = drawn(view.person, root)?.rows
-  let said = held && JSON.stringify(dashboardOf(view, held))
-  // The server's panels stand until the live reads answer. Dismissals are
-  // local and can change those panels while the reads are still coming in.
+  let [apps, work, fixes, , updates, offers] = remote
+  let deferred = root.hasAttribute(DEFERRED)
+  let initial = drawn(view.person, root)?.rows
+  let held = deferred ? undefined : initial
+  let heldApps = deferred ? initial : undefined
+  let shown = (
+    read: Dashboard,
+    workPending = read.pending,
+    updatesPending = read.pending,
+  ) => JSON.stringify([read, workPending, updatesPending])
+  let said = initial && shown(dashboardOf(view, initial), deferred, deferred)
+  let waiting = (w: typeof apps) => !w.ready && !w.refused
   let draw = () => {
-    if (held && remote.every((w) => w.ready || w.refused)) held = undefined
-    let rows = held ?? remote.flatMap((w) => w.value)
-    let pending = !held && !remote[0].ready && !remote[0].value.length
+    // Keep a streamed document's panels until live reads settle. A fetched
+    // frame holds just the apps until their watch answers; its other panels
+    // can fill in independently. Local dismissals apply to either frame.
+    if (held && !remote.some(waiting)) held = undefined
+    if (apps.ready) heldApps = undefined
+    let rows = held ??
+      remote.flatMap((w) => w == apps ? heldApps ?? w.value : w.value)
+    let pending = !held && !heldApps && !apps.ready && !apps.value.length
     let read = dashboardOf(view, [...rows, ...dismissals.value], pending)
-    let next = JSON.stringify(read)
+    let workPending = deferred ? waiting(work) || waiting(fixes) : pending
+    let updatesPending = deferred
+      ? waiting(updates) || waiting(offers)
+      : pending
+    let next = shown(read, workPending, updatesPending)
     if (next == said) return
     said = next
-    paint(root, view, read)
+    paint(root, view, read, workPending, updatesPending)
   }
   let click = (e: Event) => {
     let pressed = e.target as Element

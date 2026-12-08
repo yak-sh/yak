@@ -218,6 +218,7 @@ import {
   dashboardSuggestions,
   type DashboardView,
   dashboardView,
+  DEFERRED as DASHBOARD_DEFERRED,
   VIEW_ATTR as DASHBOARD,
 } from '@yaks/platform/dashboard-view'
 import {
@@ -2737,6 +2738,7 @@ let dashboardOn = (
   rows: Bundle[] | null,
   activity?: Node,
   offered?: Node,
+  deferred = false,
 ): TalkPage => ({
   title: 'Dashboard',
   sub: new URL(view.at).host,
@@ -2751,6 +2753,7 @@ let dashboardOn = (
       className: 'Dash',
       'data-view': 'dashboard',
       [DASHBOARD]: JSON.stringify(view),
+      [DASHBOARD_DEFERRED]: deferred ? '' : undefined,
     },
     activity
       ? [
@@ -2777,6 +2780,7 @@ export let dashboardPage = async (
   dir: Directory,
   side: Beside | Promise<Beside> = {},
   c: Clock = clock(),
+  stream = true,
 ) => {
   let person = who.person ?? ''
   // Each part read, or none where it failed, its answer marked on the
@@ -2791,26 +2795,45 @@ export let dashboardPage = async (
       },
     )
   let recent: Bundle[] = []
-  let work = spared(
-    'work',
-    personRows(dir, person, agentWork(space.eid), env),
-    [],
-  )
-    .then((rows) => recent = rows)
-  let activity = Promise.all([
-    work,
-    spared(
-      'fixes',
-      operatorDoor(env, space, who, 'fixes', {}) as Promise<Fix[]>,
-      [],
-    ),
-    spared('updates', updatesOf(env, space, who, false, dir), null),
-  ])
+  let activity = stream
+    ? Promise.all([
+      spared('work', personRows(dir, person, agentWork(space.eid), env), [])
+        .then((rows) => recent = rows),
+      spared(
+        'fixes',
+        operatorDoor(env, space, who, 'fixes', {}) as Promise<Fix[]>,
+        [],
+      ),
+      spared('updates', updatesOf(env, space, who, false, dir), null),
+    ])
+    : null
   let [apps, beside] = await Promise.all([
     spared('apps', dashboardApps(dir, person, space.eid), []),
     Promise.resolve(side).then((out) => reached('dashboard_side', out)),
   ])
   let view = dashboardAt(env, space, who)
+  let chat = openingParts(env, space, who, 'new', beside)
+  let snapshot = (rows: Bundle[]) =>
+    h('script', {
+      type: 'application/json',
+      'data-page-graph': '',
+      dangerouslySetInnerHTML: { __html: drawnRows(person, rows) },
+    })
+  // The in-place navigator and the kept-picture bootstrap read through the
+  // last byte before drawing. Give them a complete frame and let the same
+  // Dashboard watches that handle live changes fill in the secondary panels.
+  if (!activity) {
+    let pending = dashboardActivity(view, dashboardOf(view, apps, true))
+    return c.measure('render', () =>
+      talkPage(
+        env,
+        space,
+        who,
+        beside,
+        dashboardOn(view, apps, [...pending, snapshot(apps)], undefined, true),
+        [chat],
+      ))
+  }
   let offered = within(
     spared(
       'suggestions',
@@ -2827,11 +2850,7 @@ export let dashboardPage = async (
   let finish = (all: Bundle[], waiting = 0, pending = false) =>
     html([
       dashboardActivity(view, dashboardOf(view, all, pending)),
-      h('script', {
-        type: 'application/json',
-        'data-page-graph': '',
-        dangerouslySetInnerHTML: { __html: drawnRows(person, all) },
-      }),
+      snapshot(all),
       waiting ? run(addWaiting(null, String(waiting))) : null,
     ])
   // The rest of the document, its scripts too, waits on the activity, which
@@ -2860,7 +2879,6 @@ export let dashboardPage = async (
     })
   })
   let slot = h('template', { 'data-dashboard-activity': '' })
-  let chat = openingParts(env, space, who, 'new', beside)
   return c.measure('render', () =>
     talkPage(
       env,

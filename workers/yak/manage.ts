@@ -596,10 +596,14 @@ export let manage = async (
       'page_modules',
       () => import('./operator-page.ts'),
     ))
-    // Its frame waits on no Builder: the activity streams in behind it, and
-    // its side watches the Updates counts once drawn, as a streamed Operator
-    // open's does. Cold Builders just after sign-in held it 500 ms (T-3196).
-    return ready(dashboardPage(env, space, who, dir, sidebar(false, false), c))
+    // Only a document navigation can draw a partial response. The navigator
+    // (including older tabs using fetch mode) and kept pictures read it whole.
+    let stream = !req.headers.has(FRESH) &&
+      req.headers.get(NAVIGATE) != '1' &&
+      req.headers.get('sec-fetch-mode') != 'cors'
+    return ready(
+      dashboardPage(env, space, who, dir, sidebar(false, false), c, stream),
+    )
   }
   // Its Matches are its members' to pick in (matches.ts).
   if (view == 'matches' && writes(who.role) && !space.trashed) {

@@ -49,6 +49,9 @@ export type DashboardView = {
 /** The Dashboard's view element's attribute, holding its `DashboardView`. */
 export let VIEW_ATTR = 'data-dashboard-view'
 
+/** A complete Dashboard frame whose activity arrives through live reads. */
+export let DEFERRED = 'data-dashboard-deferred'
+
 /** What the Dashboard draws, read from its rows. */
 export type Dashboard = {
   /** its rows are not in yet: it draws its frame, and says nothing is
@@ -409,9 +412,14 @@ let updatesPart = (view: DashboardView, read: Dashboard) => {
 }
 
 /** The work and Updates the Dashboard can send after its opening panels. */
-export let dashboardActivity = (view: DashboardView, read: Dashboard) => [
-  workPart(view, read),
-  updatesPart(view, read),
+export let dashboardActivity = (
+  view: DashboardView,
+  read: Dashboard,
+  workPending = read.pending,
+  updatesPending = read.pending,
+) => [
+  workPart(view, { ...read, pending: workPending }),
+  updatesPart(view, { ...read, pending: updatesPending }),
 ]
 
 /** The suggestion links that can arrive after the Ask form. */

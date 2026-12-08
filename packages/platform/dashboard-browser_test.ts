@@ -12,12 +12,19 @@ import {
   suggestions,
   workRows,
 } from './dashboard.ts'
-import { type DashboardView, VIEW_ATTR } from './dashboard-view.ts'
+import {
+  dashboardOf,
+  type DashboardView,
+  dashboardView,
+  DEFERRED,
+  VIEW_ATTR,
+} from './dashboard-view.ts'
+import { fragment } from '@yaks/html/dom'
 import { drawnRows } from './page-graph.ts'
 import { graph } from './page-graph_fixture_test.ts'
 import { managePath } from './routes.ts'
 import { listedRows, spaceApps } from './space-apps.ts'
-import { updateCards, updateRows } from './update-rows.ts'
+import { updateCards, updateOffers, updateRows } from './update-rows.ts'
 
 let SPACE = 'space-ada'
 let ADA = 'person-ada'
@@ -259,6 +266,53 @@ test('a Dashboard keeps its drawn apps while live reads open, then takes new row
   equal([app(), redraws], ['Strides', 0])
   g.set(spaceApps(SPACE), apps.slice(0, 1))
   equal([app(), redraws], ['Roster', 1])
+})
+
+test('the fetched Dashboard keeps its app tiles and Ask draft as activity arrives', () => {
+  let { document } = parseHTML(
+    `<!doctype html><html><body><div ${DEFERRED} ${VIEW_ATTR}='${
+      JSON.stringify(view)
+    }'><script type="application/json" data-page-graph>${
+      drawnRows(ADA, apps)
+    }</script></div></body></html>`,
+  )
+  let root = document.querySelector<HTMLElement>(`[${VIEW_ATTR}]`)!
+  root.prepend(
+    fragment(document, dashboardView(view, dashboardOf(view, apps, true))),
+  )
+  let firstTile = root.querySelector('.Dash_App')
+  let ask = root.querySelector<HTMLTextAreaElement>('.Dash_AskBox')!
+  // linkedom writes textarea.value into its children, unlike a browser.
+  Object.defineProperty(ask, 'value', { value: 'My draft', writable: true })
+  let g = graph((b: Bundle[]) => Promise.resolve(b))
+  bindDashboard(root, g)
+  equal(root.querySelector('.Dash_App'), firstTile)
+  equal(root.querySelector('.Dash_Updates .Dash_None'), null)
+
+  g.set(suggestions(SPACE), offered)
+  equal(root.querySelectorAll('.Dash_Suggest a').length, 2)
+  equal(root.querySelector('.Dash_App'), firstTile)
+  g.set(agentWork(SPACE), work)
+  equal(root.querySelectorAll('.Dash_Did').length, 2)
+  g.set(updateCards(SPACE), news)
+  equal(root.querySelectorAll('.Dash_UpdateTitle').length, 2)
+  equal(root.querySelector('.Dash_AskBox'), ask)
+  equal(ask.value, 'My draft')
+
+  g.set(updateCards(SPACE), [])
+  equal(root.querySelector('.Dash_Updates .Dash_None'), null)
+  g.set(updateOffers(SPACE), [])
+  equal(
+    root.querySelector('.Dash_Updates .Dash_None')?.textContent,
+    'Nothing new.',
+  )
+  g.set(agentWork(SPACE), [])
+  equal(root.querySelector('.Dash_Work .Dash_None'), null)
+  g.set(operatorFixes(SPACE), [])
+  equal(root.querySelectorAll('.Dash_Work .Dash_None').length, 1)
+  g.set(spaceApps(SPACE), apps.slice(0, 1))
+  equal(root.querySelectorAll('.Dash_App').length, 1)
+  equal(root.querySelector('.Dash_AppName')?.textContent, 'Roster')
 })
 
 test('a suggestion row from before its request was kept fills the box with its line', () => {

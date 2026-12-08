@@ -10,6 +10,8 @@ import {
   dashboardPath,
 } from '@yaks/platform/routes'
 import { checking } from '@yaks/platform/bots'
+import { NAVIGATE } from '@yaks/ui/navigate'
+import { FRESH } from '@yaks/web/picture'
 import { WAKE, WARM } from './door.ts'
 import type { Namespace } from '@yaks/durable-object/door'
 import type { Stored } from '@yaks/workerd/cache'
@@ -235,6 +237,45 @@ test('a Dashboard sends its apps and ask box before suggestions and activity', a
   let fit = opening.querySelector('script[type="module"][src*="_fit-list.js"]')
   assert(fit)
   assertEquals(fit.hasAttribute('blocking'), false)
+})
+
+test('a Dashboard fetched whole finishes without asking for activity or suggestions', async () => {
+  await open()
+  await k.settled()
+  let waiting = Promise.withResolvers<void>()
+  builderHeld = activityHeld = suggestionsHeld = waiting.promise
+  try {
+    let whole: Record<string, string>[] = [
+      { [NAVIGATE]: '1' },
+      { 'sec-fetch-mode': 'cors' },
+      { [FRESH]: '1', 'sec-fetch-mode': 'same-origin' },
+    ]
+    for (let headers of whole) {
+      activityRequested = suggestionsRequested = false
+      operator.length = 0
+      let res = await k.at('yaks.app', dashboardPath(slug), {
+        headers: { ...headers, cookie: them.cookie },
+      })
+      assertEquals(res.status, 200)
+      let page = parseHTML(await res.text()).document
+      let dashboard = page.querySelector('[data-dashboard-deferred]')!
+      assertEquals(
+        dashboard.querySelector('.Dash_AppName')?.textContent,
+        'Notes',
+      )
+      assert(dashboard.querySelector('.Dash_Ask textarea[name=say]'))
+      assert(dashboard.querySelector('script[data-page-graph]'))
+      assert(dashboard.querySelector('.Dash_Updates'))
+      assertEquals(dashboard.querySelector('.Dash_Updates .Dash_None'), null)
+      assertEquals(dashboard.querySelector('.Dash_Suggests'), null)
+      assertEquals(suggestionsRequested, false)
+      assertEquals(activityRequested, false)
+      assertEquals(operator.filter((p) => p.startsWith('/operator/')), [])
+    }
+  } finally {
+    builderHeld = activityHeld = suggestionsHeld = undefined
+    waiting.resolve()
+  }
 })
 
 test('a Dashboard whose Operator is slow is sent whole, its activity pending', async () => {
