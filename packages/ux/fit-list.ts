@@ -7,9 +7,46 @@ type Browser = Pick<
   | 'cancelAnimationFrame'
 >
 
-let bottom = (view: HTMLElement, win: Browser) =>
-  view.getBoundingClientRect().top + view.clientTop + view.clientHeight -
-  parseFloat(win.getComputedStyle(view).paddingBottom)
+/** Fit `list` once to its scroller: every row shown that fits whole above
+ * what follows the list, the rest hidden behind More, unless More stands
+ * open. Its own text runs in the page as it is drawn (`fitScript`), so it
+ * names no function inside it and reaches for nothing outside it. */
+export let fitOnce = (
+  list: HTMLElement,
+  win: Pick<typeof globalThis, 'getComputedStyle'>,
+): void => {
+  let view = list.closest<HTMLElement>('[data-fit-scroll]')
+  let more = list.querySelector<HTMLElement>('[data-fit-more]')
+  if (!view || !more) return
+  let all = ([...list.children] as HTMLElement[]).filter((row) => row !== more)
+  if (!view.clientHeight || !all.length) return
+  for (let row of all) row.hidden = false
+  more.hidden = false
+  let end = view.lastElementChild!.getBoundingClientRect().bottom
+  let floor = view.getBoundingClientRect().top + view.clientTop +
+    view.clientHeight - parseFloat(win.getComputedStyle(view).paddingBottom)
+  let overflow = end + view.scrollTop - floor
+  let last = all.at(-1)!.getBoundingClientRect().bottom
+  let reserve = more.getBoundingClientRect().bottom - last
+  if (overflow <= reserve) {
+    more.hidden = true
+    more.setAttribute('aria-expanded', 'false')
+    let label = more.querySelector('[data-fit-label]')
+    if (label) label.textContent = more.title = 'More'
+  } else if (more.getAttribute('aria-expanded') != 'true') {
+    for (let row of all) {
+      if (row.getBoundingClientRect().bottom > last - overflow) {
+        row.hidden = true
+      }
+    }
+  }
+}
+
+/** The code of a script that fits the page's list as the page is drawn,
+ * before its first paint: put inside what scrolls with it, after the list
+ * and all that follows it. */
+export let fitScript = (): string =>
+  `{let list=document.currentScript.closest('[data-fit-scroll]')?.querySelector('[data-fit-list]');if(list)(${fitOnce})(list,window)}`
 
 /** Keep whole rows in view, leaving room for the disclosure and everything
  * after the list. Without the browser enhancement, every row is shown. */
@@ -25,26 +62,7 @@ export let fitList = (list: HTMLElement, win: Browser): () => void => {
     more.setAttribute('aria-expanded', String(open))
     label.textContent = more.title = open ? 'Less' : 'More'
   }
-  let fit = () => {
-    let all = rows()
-    if (!view.clientHeight || !all.length) return
-    for (let row of all) row.hidden = false
-    more.hidden = false
-
-    let end = view.lastElementChild!.getBoundingClientRect().bottom
-    let overflow = end + view.scrollTop - bottom(view, win)
-    let last = all.at(-1)!.getBoundingClientRect().bottom
-    let reserve = more.getBoundingClientRect().bottom - last
-    if (overflow <= reserve) {
-      more.hidden = true
-      expand(false)
-    } else if (more.getAttribute('aria-expanded') != 'true') {
-      let cropped = all.filter((row) =>
-        row.getBoundingClientRect().bottom > last - overflow
-      )
-      for (let row of cropped) row.hidden = true
-    }
-  }
+  let fit = () => fitOnce(list, win)
   let toggle = () => {
     let first = rows().find((row) => row.hidden)
     expand(!!first)

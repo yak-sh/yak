@@ -2,6 +2,7 @@
 import { createElement as h, type ReactNode } from 'react'
 import { Button, Form, Icon, layer, SideNav } from '@yaks/ui/parts'
 import { HOLD } from '@yaks/ui/navigate'
+import { fitScript } from '@yaks/ux/fit-list'
 import { type IconName, icons } from './icons.ts'
 import { Idle } from './mascot.ts'
 import { managePath } from '@yaks/platform/routes'
@@ -144,6 +145,9 @@ export let Sidebar = (at: Sidebar) => {
             at.footer.map(draw),
           )
           : null,
+        // The apps list fitted as it is drawn, so the first paint shows
+        // the side as it stays (@yaks/ux/fit-list).
+        h('script', { dangerouslySetInnerHTML: { __html: fitScript() } }),
       ),
     ),
   )
