@@ -1931,6 +1931,12 @@ export let operating = (
       `operator work ${session}`,
       () => working(env, store, session, options.directory),
     )
+  let servingFor = (session: string) =>
+    recallHop(
+      PLATFORM_STORE,
+      `operator serving ${session}`,
+      () => servedIn(g, session),
+    )
   let catalogueFor = (
     session: string,
     { here, eid }: Awaited<ReturnType<typeof working>>,
@@ -2178,7 +2184,8 @@ export let operating = (
   // is silent.
   let catalogued = (model: string) =>
     recallHop(PLATFORM_STORE, `operator model listing ${model}`, async () => {
-      let row = await listingOf(bases(env), model)
+      reached('catalogue_started', null)
+      let row = reached('catalogue_read', await listingOf(bases(env), model))
       let long = listPrice(model)?.cache_write_12h
       return row?.price && long != null && row.price.cache_write_12h == null
         ? { ...row, price: { ...row.price, cache_write_12h: long } }
@@ -3489,7 +3496,7 @@ export let operating = (
       }
       let [skills, served, conversation] = await Promise.all([
         skillItems(g, current),
-        servedIn(g, current.session),
+        servingFor(current.session),
         topOf(store.g, current.session),
       ])
       return reached('request_items', [
@@ -3546,6 +3553,18 @@ export let operating = (
     },
     turnItems: async ({ session, background }) => {
       reached('turn_items_start', null)
+      void servingFor(session).then(({ model, provider }) => {
+        let name = comp(model, 'model')?.name
+        let from = comp(provider, 'provider')?.name
+        if (
+          typeof name == 'string' && from != MACHINE && from != MACHINE_ONLY
+        ) {
+          // Accounting takes the same read once it knows the final request.
+          return catalogued(name)
+        }
+      }).catch((e) =>
+        defect(e, { request: 'operator model catalogue', session })
+      )
       if (background) {
         let work = await workFor(session)
         let ctx = await work.ctx
