@@ -26,6 +26,8 @@
 import type { Bundle } from '@yaks/graph'
 import type { ChatMark } from './operator-replies.ts'
 import { derivedEid } from '@yaks/graph/identity'
+import { type Clock, system } from '@yaks/fp'
+import type { Tab } from '@yaks/notify/whereabouts'
 import type { VocabDoc } from '@yaks/vocab'
 import operatorTalkJson from './vocab/operator-talk.vocab.json' with {
   type: 'json',
@@ -38,6 +40,35 @@ let LINE =
 export type Talk = { space: string; task?: string }
 /** The conversation and the transcript position already rendered by the tab. */
 export type TalkWatch = Talk & { after?: string }
+
+/** Renew the warm Operator on its existing conversation socket while the
+ * tab is visible and focused. The pulse is separate from presence writes. */
+export let warmTalk = (
+  send: (frame: { tab: Tab; warm: true }) => void,
+  clock: Clock = system,
+): { show: (tab: Tab) => void; close: () => void } => {
+  let tab: Tab | undefined
+  let cancel: (() => void) | undefined
+  // A Durable Object can hibernate after ten seconds without any events.
+  let pulse = () => {
+    if (!tab) return
+    send({ tab, warm: true })
+    cancel = clock.after(8_000, pulse)
+  }
+  let close = () => {
+    cancel?.()
+    cancel = undefined
+    tab = undefined
+  }
+  return {
+    show: (next) => {
+      if (!next.visible || !next.focused) return close()
+      tab = next
+      cancel ??= clock.after(8_000, pulse)
+    },
+    close,
+  }
+}
 
 /** One utterance streamed in the conversation. Its `line` is also the id
  * of its final transcript entry. */

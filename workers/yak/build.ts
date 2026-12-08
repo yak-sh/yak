@@ -83,9 +83,11 @@ export type State = Hibernation & Restartable & {
 
 // What a page reading the Operator's store says of its tab (@yaks/notify
 // `tabSaid`), none for any other frame.
-let tabOf = (data: string | ArrayBuffer): Tab | undefined => {
+let tabOf = (data: string | ArrayBuffer) => {
   try {
-    return tabSaid(JSON.parse(String(data)))
+    let said = JSON.parse(String(data))
+    let tab = tabSaid(said)
+    return tab && { tab, warm: said.warm === true }
   } catch { /* not a tab's say */ }
 }
 
@@ -1403,15 +1405,17 @@ export class Builder extends Durable {
     let held = ws.deserializeAttachment() as Socket | Paged | null
     // A page reading the Operator's store through @yaks/api.
     if (paged(held)) {
-      let tab = tabOf(data)
+      let said = tabOf(data)
       let person = (held as Paged).read?.person
-      if (tab && person) {
-        ws.serializeAttachment({ ...held, tab })
+      if (said && person) {
+        let { tab, warm } = said
+        if (!warm) ws.serializeAttachment({ ...held, tab })
         if (tab.visible && tab.focused && !this.#operator) {
           this.#ctx.waitUntil?.(
             this.#work().catch((e) => caught(e, { request: 'operator warm' })),
           )
         }
+        if (warm) return
         return void this.#present(person).catch((e) =>
           caught(e, { request: 'operator whereabouts' })
         )

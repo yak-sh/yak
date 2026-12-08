@@ -58,7 +58,7 @@ import { PAGE_PRESENCE, personLine } from '@yaks/platform/person-lines'
 import { FRIENDS } from '@yaks/platform/account-rows'
 import { cardsSpace, updateRows } from '@yaks/platform/update-rows'
 import { draftsSpace, operatorWrite } from '@yaks/platform/operator-drafts'
-import { talkAsked } from '@yaks/platform/operator-talk'
+import { talkAsked, warmTalk } from '@yaks/platform/operator-talk'
 import {
   ACTIVITY_LINE,
   ACTIVITY_LINK,
@@ -715,8 +715,9 @@ let socketFor = (
   // friends watch's directory socket (on every framed page) and each
   // Operator's conversation alike hear its visibility, focus or idle
   // moving, never the same tab said again.
-  let sayTab = (say: (frame: unknown) => void) => {
+  let sayTab = (say: (frame: unknown) => void, keepWarm = false) => {
     let last: Tab | undefined
+    let warmth = keepWarm ? warmTalk(say, env.CLOCK) : undefined
     let told = (next: Tab) => {
       if (
         next.visible == last?.visible && next.focused == last.focused &&
@@ -725,11 +726,15 @@ let socketFor = (
         return
       }
       last = next
+      warmth?.show(next)
       say({ tab: next })
     }
     if (tab) told(tab)
     sayers.add(told)
-    return () => void sayers.delete(told)
+    return () => {
+      warmth?.close()
+      sayers.delete(told)
+    }
   }
   // A line the space's Operator store answers of the person, on the
   // tab's socket there, opened with the seat read here: the object takes
@@ -913,7 +918,12 @@ let socketFor = (
           settingsSpace(line) ?? matchesAsked(line)?.space ??
           fixesSpace(line) ?? talk?.space
         if (operator != undefined) {
-          return operating(operator, line, sink, talk && sayTab)
+          return operating(
+            operator,
+            line,
+            sink,
+            talk && ((say) => sayTab(say, true)),
+          )
         }
         // Every line a tab watches is yaks.app's own page code, never a
         // customer's, so one its stores refuse is the platform's bug: filed
