@@ -1,6 +1,13 @@
 /** Match a limit kill to the work that started and did not finish in the
  * killed invocation. Workers Logs holds the marks even when code no longer
  * runs. Analytics remains the authority on whether a kill occurred. */
+import {
+  type Event as Raw,
+  type Filter,
+  filter,
+  telemetry,
+} from './observability.ts'
+
 export let MARK = 'yak alarm work'
 
 export type Mark = {
@@ -24,8 +31,7 @@ export let marked = async <T>(
   }
 }
 
-type Event = {
-  timestamp: number
+type Event = Omit<Raw, 'source' | '$metadata' | '$workers'> & {
   source?: Partial<Mark>
   $metadata?: { requestId?: string; traceId?: string }
   $workers?: {
@@ -35,13 +41,6 @@ type Event = {
     scriptVersion?: { id?: string }
   }
 }
-type Filter = { key: string; operation: string; value: string; type: 'string' }
-let filter = (key: string, value: string, operation = 'eq'): Filter => ({
-  key,
-  operation,
-  value,
-  type: 'string',
-})
 
 type Query = {
   account: string
@@ -50,43 +49,20 @@ type Query = {
   since: string
   until: string
 }
+// Only a complete answer attributes a kill: a cut one could miss the mark
+// that ended a job.
 let events = async (q: Query, filters: Filter[], go: typeof fetch) => {
-  let response = await go(
-    `https://api.cloudflare.com/client/v4/accounts/${q.account}/workers/observability/telemetry/query`,
-    {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer ' + q.token,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        queryId: 'yak-alarm-kills',
-        view: 'events',
-        limit: 1000,
-        timeframe: { from: Date.parse(q.since), to: Date.parse(q.until) },
-        parameters: {
-          datasets: ['cloudflare-workers'],
-          filters: [filter('$metadata.service', q.script), ...filters],
-          filterCombination: 'and',
-        },
-      }),
-      signal: AbortSignal.timeout(8000),
-    },
-  )
-  if (!response.ok) {
-    await response.body?.cancel()
-    throw Error(`Workers Logs answered ${response.status}`)
-  }
-  let answer = await response.json() as {
-    success?: boolean
-    result?: { events?: { count?: number; events?: Event[] } }
-  }
-  let result = answer.result?.events
-  if (!answer.success || !result) {
-    throw Error('Workers Logs answered no events')
-  }
-  let rows = result.events ?? []
-  return (result.count ?? rows.length) > rows.length ? [] : rows
+  let { events, count } = await telemetry({
+    CF_ACCOUNT: q.account,
+    token: q.token,
+    id: 'yak-alarm-kills',
+    since: Date.parse(q.since),
+    until: Date.parse(q.until),
+    limit: 1000,
+    datasets: ['cloudflare-workers'],
+    filters: [filter('$metadata.service', q.script), ...filters],
+  }, go)
+  return count > events.length ? [] : events as Event[]
 }
 
 type Kill = {

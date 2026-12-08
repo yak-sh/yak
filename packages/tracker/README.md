@@ -608,11 +608,12 @@ yak bug reopen <global-bug-eid> --source yaks.app
 ```
 
 For an Operator `Slow turn` occurrence, read its timing parts with
-`yak tracker turn <turn eid>` under the same tracker config. Use the
-occurrence's `error.tags.turn`, not its session eid. The platform tracker
-already records the space and session alongside the timing parts when known, so
-this read does not need a browser or a query to every space. Pass `--after` with
-the returned `next` eid when there are more parts.
+`yak tracker turn <turn eid>` under the same tracker config, or the
+`tracker_turn` tool on the box's MCP server. Use the occurrence's
+`error.tags.turn`, not its session eid. The platform tracker already records the
+space and session alongside the timing parts when known, so this read does not
+need a browser or a query to every space. Pass `--after` with the returned
+`next` eid when there are more parts.
 
 ### File spool recovery
 

@@ -45,6 +45,12 @@ repository's.
   sets it), and `said(answer)` reads its data or throws its errors, as
   `Unavailable` when every one is Cloudflare's internal failure. `api(env)` is
   where analytics reads go, the Analytics Engine SQL API's base as well.
+- `./observability`: `telemetry(query, fetch?)` reads Workers Logs' events that
+  `filter(key, value, operation?)`s pick in a window, with a token holding
+  Workers Observability read. It answers the events and how many matched in all,
+  which the answer's series counts, so a caller can tell a cut answer.
+  `./alarm-logs` reads the alarm marks with it, and @yaks/admin's `logs` a
+  request's trace.
 - `./deployed`: what serves a Worker. `reads(root, headers)` reads a config's
   deployments and versions through the account API, with the headers
   `credentials(WRANGLER, root)` gets from Wrangler's own login;

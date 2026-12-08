@@ -112,6 +112,8 @@ import {
 } from './push.ts'
 import { fileHistory, saveCarried, workingSource } from './git-files.ts'
 import { errors, tail } from './logs.ts'
+import { observe } from './observed.ts'
+import { script as wrangled } from '@yaks/cloudflare/deployed'
 import { revert } from './revert.ts'
 import { modelLine, operatorModel, operatorRows } from './model.ts'
 import type { Rows } from '@yaks/platform/operator-model'
@@ -126,6 +128,8 @@ let CHECKS_SPACE = 'checks'
 let TUNNEL_TOKEN = 'TUNNEL_TOKEN'
 // The admin's Cloudflare API token, minted for the five platform verbs.
 let ADMIN_TOKEN = 'CLOUDFLARE_ADMIN_TOKEN'
+// The box's own token for Workers Logs: Workers Observability read, no more.
+let LOGS_TOKEN = 'CLOUDFLARE_WORKERS_LOGS_TOKEN'
 
 let word = (a: Args, name: string): string | undefined =>
   typeof a[name] == 'string' ? a[name] as string : undefined
@@ -1307,6 +1311,34 @@ export let runs = (
         { fetch: host.fetch, graph, resolved: argsOf(call).resolved === true },
       )
       return [said(call, report)]
+    }),
+
+    // Read-only and the box's own: a fixer reads its bug's evidence without a
+    // yaks.app account, so no platform() check stands in front of it.
+    admin_logs: verb(async (call, vault) => {
+      let a = argsOf(call)
+      let token = await reveal(vault, LOGS_TOKEN)
+      if (!token) {
+        throw new Error(
+          `${LOGS_TOKEN} is not in this box’s vault: Workers Logs are read with it`,
+        )
+      }
+      let toml = await fs.readTextFile(`${checkout}/workers/yak/wrangler.toml`)
+      let lines = await observe({
+        ray: word(a, 'ray'),
+        trace: word(a, 'trace'),
+        service: word(a, 'service'),
+        match: word(a, 'match'),
+        errors: a.errors === true,
+        since: word(a, 'since'),
+        until: word(a, 'until'),
+        limit: a.limit == undefined ? undefined : Number(a.limit),
+      }, {
+        CF_ACCOUNT: wrangled(toml).account ?? '',
+        token,
+        now: Date.now(),
+      }, host.fetch)
+      return [said(call, lines.join('\n'))]
     }),
 
     admin_tail: verb(async (call) => {

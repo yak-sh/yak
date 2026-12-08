@@ -99,6 +99,24 @@ yak admin errors --as admin
 yak admin errors --since 14d --resolved --as admin
 ```
 
+`logs` reads what yaks.app's Workers did, as Workers Logs keeps it for a week,
+with the box's own read-only token: the secret `CLOUDFLARE_WORKERS_LOGS_TOKEN`
+(Workers Observability read on the yaks account, nothing more). It needs no
+yaks.app account, so the session fixing a bug reads its evidence itself
+(`./observed`, over @yaks/cloudflare `./observability`). A ray answers the whole
+of each trace its request belongs to, across Workers; a trace answers itself; a
+window (`--since`, `--until`, an hour by default) takes `--service`, `--match`
+and `--errors`. Each event is one line, oldest first: its Worker, kind
+(invocation, span or console line), outcome, status, wall and CPU time, message,
+a console line's own fields, and the ray, request, trace, span, Durable Object
+and version ids. Only those fields are shown, with the credentials an address
+carries hidden (@yaks/tracker `redacted`): no headers, addresses or places.
+
+```sh
+yak admin logs --ray a6684244dac669cd
+yak admin logs --since 2026-12-07T21:35:39Z --until 2026-12-07T21:35:51Z --service yak --match /mcp
+```
+
 `yak admin letters @changelog.md --as admin` starts a trial of every Operator's
 email between visits (@yaks/platform/outreach-trial): one directory row, which
 the directory writes as one batch on the Operator's own model and reads back

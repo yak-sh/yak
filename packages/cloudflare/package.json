@@ -7,6 +7,7 @@
     "./registrar": "./registrar.ts",
     "./analytics": "./analytics.ts",
     "./alarm-logs": "./alarm-logs.ts",
+    "./observability": "./observability.ts",
     "./deployed": "./deployed.ts",
     "./durable-transfer": "./durable-transfer.ts",
     "./staged-worker": "./staged-worker.ts",

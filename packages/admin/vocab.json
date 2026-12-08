@@ -1178,6 +1178,51 @@
       "readOnly": true,
       "openWorld": true
     },
+    "admin_logs": {
+      "tool": true,
+      "noun": "admin",
+      "verb": "logs",
+      "title": "Read yaks.app's Workers Logs for a request or a window",
+      "description": "What yaks.app's Workers did, as Workers Logs keeps it for a week: invocations, spans of outbound calls and console lines, oldest first, one line each with its Worker, outcome, status, wall and CPU time, redacted message, and the ray, request, trace, span, Durable Object and version ids that join it to others. Name a ray (a tracker occurrence's ray tag, or a response's cf-ray) for the whole trace of its request, a trace for one trace, or a window (since and until) with any of service, match and errors. Reads with the box's own read-only Observability token, so a fixer reads its bug's evidence itself. Shows no headers, addresses or places, and hides the credentials an address carries.\n\n  yak admin logs --ray a6684244dac669cd\n  yak admin logs --since 2026-12-07T21:35:39Z --until 2026-12-07T21:35:51Z --service yak --match /mcp\n  yak admin logs --since 2026-12-08T02:13:43Z --until 2026-12-08T02:14:52Z --match /api/ai/run --errors",
+      "input": {
+        "ray": {
+          "type": "string",
+          "description": "a request's Cloudflare ray id, 16 hex digits; answers the whole trace it belongs to"
+        },
+        "trace": {
+          "type": "string",
+          "description": "a trace id, 32 hex digits, as a line or a tracker occurrence names it"
+        },
+        "since": {
+          "type": "string",
+          "description": "the window's start, a timestamp such as 2026-12-07T21:35:39Z; a week back for a ray or trace, else an hour before until"
+        },
+        "until": {
+          "type": "string",
+          "description": "the window's end, a timestamp; now by default"
+        },
+        "service": {
+          "type": "string",
+          "description": "one Worker's events: yak, yak-front, or another script's name"
+        },
+        "match": {
+          "type": "string",
+          "description": "only events whose message includes this text, such as a path (/mcp) or a host"
+        },
+        "errors": {
+          "type": "boolean",
+          "description": "only events at error level"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "how many events, the newest; 50 by default"
+        }
+      },
+      "readOnly": true,
+      "openWorld": true
+    },
     "admin_tail": {
       "tool": true,
       "surfaces": [

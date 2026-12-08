@@ -662,7 +662,6 @@
     },
     "tracker_turn": {
       "tool": true,
-      "surfaces": ["cli"],
       "noun": "tracker",
       "verb": "turn",
       "title": "Read an Operator turn’s timings",
