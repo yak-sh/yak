@@ -3721,9 +3721,15 @@ export let operating = (
           `operator context authority ${session}`,
           async () => {
             let work = await workFor(session)
-            let [ctx, platform] = await Promise.all([work.ctx, work.platform])
+            let [ctx, platform, space] = await Promise.all([
+              work.ctx,
+              work.platform,
+              work.space,
+            ])
             return JSON.stringify([
               work.eid,
+              space.slug,
+              space.operator,
               ctx.person,
               ctx.role,
               ctx.pa,
