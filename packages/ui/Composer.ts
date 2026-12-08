@@ -55,7 +55,7 @@ let Bare = (p: FieldProps) => h(Field, { ...p, mod: 'bare' })
 // A composer's field sends on Enter, and a phone's keyboard says so with its
 // Send key (@yaks/ux/composer `SENDS`).
 let sending = (F: FunctionComponent<FieldProps>) => (p: FieldProps) =>
-  h(F, { enterkeyhint: 'send', ...p })
+  h(F, { enterKeyHint: 'send', ...p })
 let Attach: Part = ({ children, ...p }) =>
   h('label', p, h(Icon, { of: paperclip }), children)
 

@@ -135,7 +135,7 @@ export let said = (s: Series): string => {
 let chart = (kind: 'line' | 'bars', s: Series) => ({
   class: `Chart Chart-${kind}`,
   role: 'img',
-  tabindex: 0,
+  tabIndex: 0,
   'aria-label': said(s),
   'data-chart': kind,
   'data-from': s.from,

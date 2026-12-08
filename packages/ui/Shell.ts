@@ -172,7 +172,7 @@ export let specimens = (): Specimen[] => [
       ),
       h(Shell.Grip, {
         role: 'separator',
-        tabindex: 0,
+        tabIndex: 0,
         'aria-orientation': 'vertical',
         'aria-label': 'Resize what is beside the page',
       }),

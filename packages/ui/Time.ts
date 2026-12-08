@@ -43,9 +43,9 @@ export let time = <N>(
     ? h('time', {
       ...props,
       class: ['Time', className, props.class].filter(Boolean).join(' '),
-      datetime: at,
+      dateTime: at,
       'data-zone': timeZone,
-      tabindex: props.tabindex ?? 0,
+      tabIndex: props.tabIndex ?? 0,
       'data-tip': full,
       'data-relative': written || lasting ? undefined : '',
       'data-lasting': lasting ? '' : undefined,

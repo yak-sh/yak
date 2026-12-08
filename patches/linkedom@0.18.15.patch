@@ -15,7 +15,7 @@ index 408535e4068a29aa807ddc92f44d59973842e541..2e2d8ae45673ce8abd0bb1d57269308c
      const clickEvent = new Event('click', {bubbles: true, cancelable: true});
      clickEvent.button = 0;
 diff --git a/cjs/interface/element.js b/cjs/interface/element.js
-index 5d513d6afd3f53ada6cc4ec8c8ffd4c2e207144f..d71e702b30560eb8a0afc2dbaf8a551125c3e38d 100644
+index 5d513d6afd3f53ada6cc4ec8c8ffd4c2e207144f..8a9c2bdd410578ec88c37a5d681cd0f49f08865c 100644
 --- a/cjs/interface/element.js
 +++ b/cjs/interface/element.js
 @@ -223,7 +223,10 @@ class Element extends ParentNode {
@@ -30,6 +30,30 @@ index 5d513d6afd3f53ada6cc4ec8c8ffd4c2e207144f..d71e702b30560eb8a0afc2dbaf8a5511
  
    getAttribute(name) {
      if (name === 'class')
+@@ -233,6 +236,7 @@ class Element extends ParentNode {
+   }
+ 
+   getAttributeNode(name) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     let next = this[NEXT];
+     while (next.nodeType === ATTRIBUTE_NODE) {
+       if (next.name === name)
+@@ -256,6 +260,7 @@ class Element extends ParentNode {
+   hasAttributes() { return this[NEXT].nodeType === ATTRIBUTE_NODE; }
+ 
+   removeAttribute(name) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     if (name === 'class' && this[CLASS_LIST])
+         this[CLASS_LIST].clear();
+     let next = this[NEXT];
+@@ -280,6 +285,7 @@ class Element extends ParentNode {
+   }
+ 
+   setAttribute(name, value) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     if (name === 'class')
+       this.className = value;
+     else {
 diff --git a/cjs/interface/event-target.js b/cjs/interface/event-target.js
 index 450b3d6331e1fe138defa8168a28458908e69d39..a1658893452358d7450497cfefa017af388d8fa3 100644
 --- a/cjs/interface/event-target.js
@@ -76,7 +100,7 @@ index b3201f82cb70feab79c4a21cff68e26701cd8f89..5a176b82cd029679522209eb90e646fa
      const clickEvent = new Event('click', {bubbles: true, cancelable: true});
      clickEvent.button = 0;
 diff --git a/esm/interface/element.js b/esm/interface/element.js
-index c98f5f7dde4ca256411c0b204f4608f316c26461..da15a46d7f059a1e7ed0949d97e42eb66a7cea92 100644
+index c98f5f7dde4ca256411c0b204f4608f316c26461..5af3b4254bdaef9fea606416cc74206df135e628 100644
 --- a/esm/interface/element.js
 +++ b/esm/interface/element.js
 @@ -225,7 +225,10 @@ export class Element extends ParentNode {
@@ -91,6 +115,30 @@ index c98f5f7dde4ca256411c0b204f4608f316c26461..da15a46d7f059a1e7ed0949d97e42eb6
  
    getAttribute(name) {
      if (name === 'class')
+@@ -235,6 +238,7 @@ export class Element extends ParentNode {
+   }
+ 
+   getAttributeNode(name) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     let next = this[NEXT];
+     while (next.nodeType === ATTRIBUTE_NODE) {
+       if (next.name === name)
+@@ -258,6 +262,7 @@ export class Element extends ParentNode {
+   hasAttributes() { return this[NEXT].nodeType === ATTRIBUTE_NODE; }
+ 
+   removeAttribute(name) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     if (name === 'class' && this[CLASS_LIST])
+         this[CLASS_LIST].clear();
+     let next = this[NEXT];
+@@ -282,6 +287,7 @@ export class Element extends ParentNode {
+   }
+ 
+   setAttribute(name, value) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     if (name === 'class')
+       this.className = value;
+     else {
 diff --git a/esm/interface/event-target.js b/esm/interface/event-target.js
 index edffded19e2af9c11d91795e1a6c2625665330d5..0b90cdaf23200c750779a93bef0432aac7e93d35 100644
 --- a/esm/interface/event-target.js
@@ -121,7 +169,7 @@ index 46161e8bfbf4ab80ee4b09622ea2730f1bd3f7f2..5e78e58806a6c1e20da513f1fc34ba8e
    isSameNode(node) { return this === node; }
  
 diff --git a/worker.js b/worker.js
-index fa7dc792b82e558ed5265cbe5b175e7a859264cf..36eda6b9a744d528cf63d50df68891bbc7db5f3b 100644
+index fa7dc792b82e558ed5265cbe5b175e7a859264cf..b52518c6c4bf6d57171a3abcd58f0406e05eb746 100644
 --- a/worker.js
 +++ b/worker.js
 @@ -2701,7 +2701,7 @@ const wm = new WeakMap();
@@ -145,3 +193,35 @@ index fa7dc792b82e558ed5265cbe5b175e7a859264cf..36eda6b9a744d528cf63d50df68891bb
    hasChildNodes() { return !!this.lastChild; }
    isSameNode(node) { return this === node; }
  
+@@ -7648,6 +7653,7 @@ let Element$1 = class Element extends ParentNode {
+   }
+ 
+   getAttributeNode(name) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     let next = this[NEXT];
+     while (next.nodeType === ATTRIBUTE_NODE) {
+       if (next.name === name)
+@@ -7671,6 +7677,7 @@ let Element$1 = class Element extends ParentNode {
+   hasAttributes() { return this[NEXT].nodeType === ATTRIBUTE_NODE; }
+ 
+   removeAttribute(name) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     if (name === 'class' && this[CLASS_LIST])
+         this[CLASS_LIST].clear();
+     let next = this[NEXT];
+@@ -7695,6 +7702,7 @@ let Element$1 = class Element extends ParentNode {
+   }
+ 
+   setAttribute(name, value) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     if (name === 'class')
+       this.className = value;
+     else {
+@@ -7972,6 +7980,7 @@ let SVGElement$1 = class SVGElement extends Element$1 {
+   }
+ 
+   setAttribute(name, value) {
++    if (ignoreCase(this) && this.namespaceURI === 'http://www.w3.org/1999/xhtml') name = name.toLowerCase();
+     if (name === 'class')
+       this.className = value;
+     else if (name === 'style') {

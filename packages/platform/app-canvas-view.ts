@@ -126,7 +126,7 @@ export let canvasTab = (tab?: string | null): string => {
 // the panel. While both are there a pair of radios switches them (pages.css
 // shows the frame of the checked one, and the other loads once shown), the
 // draft first, since it is what is changing.
-let editedLabel = (at: string) => ['Edited ', h(Time, { at, tabindex: -1 })]
+let editedLabel = (at: string) => ['Edited ', h(Time, { at, tabIndex: -1 })]
 
 let draftList = (app: string, drafts: ShownDraft[]): Node => [
   h('p', { role: 'status', 'data-draft-status': '', hidden: true }),
