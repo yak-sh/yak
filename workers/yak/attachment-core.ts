@@ -262,6 +262,7 @@ export let attachmentCore = (
   spaceAt: SpaceAt,
   vocabIn: (space: string) => Promise<Vocab>,
   vocabAt: (app: string) => Promise<Vocab>,
+  editIn: (graph: Graph, app: string) => Promise<Graph>,
 ): Tool[] =>
   core(opts).map((tool): Tool => {
     let name = tool.name ?? ''
@@ -291,8 +292,21 @@ export let attachmentCore = (
           if (name == 'graph_query') {
             return pagedQuery(tool, locatedCall, graph)
           }
-          let bundles = tool.run(locatedCall, graph)
-          return writes ? targeted(spaceAt, said, await bundles) : bundles
+          let target = { app: said.app, space: said.space }
+          apart(target)
+          let app = named(target.space, target.app)
+          // Text edits read existing values to build their guards. Use the
+          // same space that can receive the patch. Link endpoints may name
+          // other spaces, and a raw bundle can override the call's app.
+          let text = args.text !== undefined || Array.isArray(args.edits) &&
+              args.edits.some((edit) => edit?.text?.length)
+          let override = Array.isArray(args.bundles) &&
+            args.bundles.some((b) => b && typeof b == 'object' && '$app' in b)
+          let source = app && text && !override &&
+              !(Array.isArray(args.links) && args.links.length)
+            ? await editIn(graph, app)
+            : graph
+          return targeted(spaceAt, said, await tool.run(locatedCall, source))
         }
         let { space: _, app: __, self: ___, ...args } = said
         let { space, who } = await inSpace(ctx, said)

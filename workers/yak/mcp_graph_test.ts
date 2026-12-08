@@ -1732,6 +1732,18 @@ test('a word the space already has is used where it lives', async () => {
       (await rows('.book', 'lending')).map((r) => r.entity.eid),
       [piranesi],
     )
+    // The text to guard lives in the home, not the explicitly named app.
+    await agent.tool('graph_apply', {
+      app: 'lending',
+      edits: [{
+        id: piranesi,
+        text: [{ path: 'book.title', append: ' (loan)' }],
+      }],
+    })
+    assertEquals(
+      (await rows(`id=${piranesi}`, 'reading-list'))[0].book!.title,
+      'Piranesi (loan)',
+    )
     let refused = (filter: string, app: string) =>
       agent.tool('graph_query', { filter, app }).then(
         () => '',
@@ -1783,7 +1795,7 @@ test('a word the space already has is used where it lives', async () => {
     // One store holds both books: the reading list's, where `book` lives.
     assertEquals(
       (await rows('.book', 'reading-list')).map((r) => r.book!.title).sort(),
-      ['Piranesi', 'Solenoid'],
+      ['Piranesi (loan)', 'Solenoid'],
     )
     // And the lending app's own read command answers from there too.
     let shelf = await agent.call('tools/call', {

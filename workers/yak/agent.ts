@@ -908,6 +908,19 @@ export let searching =
     return Array.isArray(hits) ? hits as Bundle[] : []
   }
 
+// An explicitly aimed write can use declarations and rows from its own
+// space, including another app there that owns a borrowed component. No
+// component from a different space can supply the text this write guards.
+let inWriteSpace = (reach: Reach[], target: Reach): {
+  scope: Reach[]
+  one: Reach
+} => {
+  let scope = reach.filter((r) => r.space.eid == target.space.eid)
+  let one = scope.find((r) => r.app.eid == target.app.eid) ?? target
+  if (!scope.includes(one)) scope.push(one)
+  return { scope, one }
+}
+
 /**
  * What the connector lists for a signed-in caller, as @yaks/mcp `listing`
  * options over their reach: the generic tier with each component's guide
@@ -936,6 +949,21 @@ export let connected = (ctx: Ctx, reach: Reach[], graph: Graph) => ({
     async (app) => {
       let target = await named(ctx, app, false, reach)
       return app == META_STORE ? platformVocab() : spoken(ctx, [target])
+    },
+    async (host, app) => {
+      let target = await named(ctx, app, true, reach)
+      let { scope } = inWriteSpace(reach, target)
+      let fresh = renewing(ctx, scope, async () => {
+        let now = await inReach(ctx)
+        let selected = await named(ctx, app, true, now)
+        return inWriteSpace(now, selected).scope
+      })
+      let storage = held(ctx, scope, fresh)
+      return {
+        ...host,
+        get: storage.get,
+        address: (ids) => reached(detached(storage), host.vocab, ids),
+      }
     },
   ),
   search: searching(ctx, reach),
@@ -991,15 +1019,13 @@ export let reachWrite = async (
 ) => {
   let asked = (Array.isArray(bundles) ? bundles : [bundles]) as Bundle[]
   let { batch, space, where } = await aimed(ctx, reach, asked)
-  let scope = space ? reach.filter((r) => r.space.eid == space) : reach
-  // The same `Reach` the fan-out is holding, where it holds one: reach.ts
-  // routes by identity — a word's declarers are picked out of this very
-  // list — so a second object naming the same app is not it.
-  let one = where &&
-    (scope.find((r) => r.app.eid == where.app.eid) ?? where)
+  let { scope, one } = where ? inWriteSpace(reach, where) : {
+    scope: space ? reach.filter((r) => r.space.eid == space) : reach,
+    one: undefined,
+  }
   let out = await written(
     ctx.env,
-    one && !scope.includes(one) ? [...scope, one] : scope,
+    scope,
     one,
     batch,
     { ...await titling(ctx.dir, ctx.person), ...headers },
@@ -1008,7 +1034,7 @@ export let reachWrite = async (
   )
   if (ctx.activityApp) {
     let places = new Set(out.where.split(' and '))
-    for (let target of one ? [...scope, one] : scope) {
+    for (let target of scope) {
       if (places.has(at(target))) ctx.activityApp(target.app)
     }
   }

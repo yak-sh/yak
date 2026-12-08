@@ -4,11 +4,13 @@ import {
   commandsOf,
   connector,
   fresh,
+  owned,
   signIn,
   txt,
+  unique,
   vocabFile,
 } from './probe.ts'
-import { mint } from '@yaks/graph'
+import { type Comp, mint } from '@yaks/graph'
 import { toolEid } from '@yaks/tools'
 import { operatorContext, operatorRoster } from './operator.ts'
 import { operatorMemory } from './operator-testing.ts'
@@ -201,6 +203,58 @@ test('a scoped graph_show of a full eid uses one Store query and no directory fi
       equal(queries.length, 1, JSON.stringify(queries))
       ok(queries[0].store.startsWith(`${space}/${app}.`))
       equal(directory.filter((path) => path == '/eids'), [])
+    }
+  } finally {
+    await k.stop()
+  }
+})
+
+test('a named text edit does not read the same entity from another space', async () => {
+  let { k, fetched } = await watched()
+  try {
+    let person = await signIn(k)
+    let agent = connector(k, person.cookie)
+    let space = person.name, other = unique('foreign'), app = 'notes'
+    await owned(k, person.person, other)
+    let eid = mint(), former = mint()
+    for (let slug of [space, other]) {
+      await agent.tool('app_new', {
+        space: slug,
+        slug: app,
+        title: app,
+        kit: false,
+      })
+      await agent.tool('app_deploy', { space: slug, app })
+      await agent.tool('graph_apply', {
+        space: slug,
+        app,
+        bundles: [{
+          entity: { eid },
+          alias: { name: former },
+          doc: { title: 'Note', body: slug },
+        }],
+      })
+    }
+    await k.settled()
+    for (let slug of [space, other]) {
+      fetched.length = 0
+      let { rows } = await agent.answer('graph_apply', {
+        app: `${slug}/${app}`,
+        edits: [{
+          id: former,
+          text: [{ path: 'doc.body', append: ' updated' }],
+        }],
+      })
+      equal(rows.filter((b) => b.doc).map((b) => (b.doc as Comp).body), [
+        `${slug} updated`,
+      ])
+      equal(rows.filter((b) => b.doc).map((b) => b.entity.eid), [eid])
+      let queries = fetched.filter((r) => r.path == '/query')
+      ok(queries.length > 0)
+      ok(
+        queries.every((r) => r.store.startsWith(`${slug}/${app}.`)),
+        JSON.stringify(queries),
+      )
     }
   } finally {
     await k.stop()
