@@ -5,6 +5,7 @@ name = "yak-front"
 main = "index.ts"
 account_id = "0f9613dfd3f0451df0bd0f12a1372ea3"
 compatibility_date = "2026-06-01"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 preview_urls = false
 minify = true
