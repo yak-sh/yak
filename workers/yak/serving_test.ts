@@ -3181,17 +3181,23 @@ test('an app marked rooted keeps its pages based at the root', () => {
   assertEquals([row({}).rooted, row({ rooted: {} }).rooted], [false, true])
 })
 
-test("an app worker's own request is woven no scripts, and no badge", () => {
+test('only a signed-out page visitor is offered the app badge', () => {
   let space = (tier: 'plus' | null) => ({ tier }) as Space
   let app = { published: null } as unknown as App
   let asked = new Request('https://ada.yaks.app/', {
     headers: { 'x-yak-grant': 'g' },
   })
   let visit = new Request('https://ada.yaks.app/')
+  let guest = { person: null, role: null }
   let who = { person: 'p', role: null }
   assertEquals(apps.worn(asked, space(null), app, {}, who), null)
-  assertEquals(apps.worn(visit, space(null), app, {}, who), {
+  assertEquals(apps.worn(visit, space(null), app, {}, guest), {
     badge: 'https://yaks.app/',
+    edit: null,
+    bar: null,
+  })
+  assertEquals(apps.worn(visit, space(null), app, {}, who), {
+    badge: null,
     edit: null,
     bar: null,
   })
@@ -3204,7 +3210,7 @@ test("an app worker's own request is woven no scripts, and no badge", () => {
       },
       app,
       {},
-      who,
+      guest,
     ),
     {
       badge: null,
