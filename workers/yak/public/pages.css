@@ -1559,10 +1559,10 @@
     .Talk_Box {
       padding-inline: 1rem;
     }
-    /* The box ends short of yaks.app's side-car in the window's corner,
-       which says how far in from the edge it reaches (--sidecar-span). */
-    .Talk_Box {
-      padding-right: calc(var(--sidecar-span, 0px) + .5rem);
+    /* The box keeps the window's width, and yaks.app's side-car stands
+       over it rather than beside it. */
+    :root {
+      --sidecar-lift: var(--talk-box, 0px);
     }
     .Talk_Hello {
       padding-top: 10vh;
@@ -1581,6 +1581,9 @@
     }
     .Talk_App:target {
       display: grid;
+    }
+    :root:has(.Talk_App:target) {
+      --sidecar-lift: 0px;
     }
     .Talk_Back {
       display: inline-flex;

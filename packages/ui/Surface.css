@@ -64,6 +64,21 @@
   mask: var(--raised-hatch) var(--lift) var(--lift) no-clip;
   pointer-events: none;
 }
+/* A raised thing that turns turns by --spin, never by its own rotate: its
+   face and outline turn while what it is raised off stays put, as a card
+   spun on a desk leaves the desk where it was. */
+@property --spin {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+:where(.Surface_Raised, .Surface_Press, .Menu, .Menu_Summary, .Button, .Card-button) {
+  rotate: var(--spin);
+}
+:where(.Surface_Raised, .Surface_Press, .Menu, .Menu_Summary, .Button, .Card-button)::before {
+  --spin: inherit;
+  rotate: calc(-1 * var(--spin));
+}
 :is(.Surface_Press) {
   cursor: pointer;
 }

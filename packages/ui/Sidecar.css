@@ -3,7 +3,8 @@
    bar sets its search apart. A tab opens its pane over the pill, growing out
    of the tab; the open tab is a raised capsule in the pill, which slides
    along under the tabs as another opens, and the panes slide the same way,
-   in the tabs' order. Scrolled down, or with the yak pressed, the tabs tuck
+   in the tabs' order. A page whose own control holds the window's foot (a
+   chat's box on a phone) lifts it clear by --sidecar-lift. Scrolled down, or with the yak pressed, the tabs tuck
    into the yak, last out first in, and spring back out one after another.
    Every move runs on the motion tokens (derived.css), so a reader who asked
    for less motion sees each change drawn at once. */
@@ -13,7 +14,7 @@
   --sidecar-yak: 44px;
   position: fixed;
   right: var(--sidecar-edge);
-  bottom: var(--sidecar-foot);
+  bottom: calc(var(--sidecar-foot) + var(--sidecar-lift, 0px));
   z-index: 60;
   display: grid;
   justify-items: end;
@@ -45,9 +46,10 @@
    share the place while they pass. A pane has no head of its own: its tab
    names it. What it holds scrolls inside it, so its outline stays. */
 .Sidecar_Panes {
-  /* The room over the bar: the window, less its foot, the bar, the gap and
-     what a page keeps at its head (--sidecar-top). */
-  --sidecar-room: calc(100dvh - var(--sidecar-foot) - var(--sidecar-yak) -
+  /* The room over the bar: the window, less its foot and lift, the bar, the
+     gap and what a page keeps at its head (--sidecar-top). */
+  --sidecar-room: calc(100dvh - var(--sidecar-foot) - var(--sidecar-lift,
+    0px) - var(--sidecar-yak) -
     6px - .75rem - var(--sidecar-top, 4rem));
   display: grid;
   width: min(24rem, 100vw - 2 * var(--sidecar-edge));

@@ -3211,12 +3211,14 @@ let foot = sticky && window.ResizeObserver && new ResizeObserver(() => {
   footing ??= requestAnimationFrame(() => {
     footing = null
     askRoot.closest('[data-talk-view]')?.style.setProperty('--transcript-foot', sticky.offsetHeight + 'px')
+    document.documentElement.style.setProperty('--talk-box', sticky.offsetHeight + 'px')
   })
 })
 foot?.observe(sticky)
 signal.addEventListener('abort', () => {
   foot?.disconnect()
   if (footing != null) cancelAnimationFrame(footing)
+  document.documentElement.style.removeProperty('--talk-box')
 }, { once: true })
 // The conversation is threaded about the app chosen once the press's frame
 // has painted the app beside it: drawing it again is most of a press's time,

@@ -269,25 +269,26 @@
   }
 }
 
+/* The Build button nudges by --spin, so its shadow stays put (Surface.css). */
 @keyframes Home_Nudge {
   0%,
   100% {
-    rotate: 0deg;
+    --spin: 0deg;
     scale: 1;
   }
 
   20% {
-    rotate: -4deg;
+    --spin: -4deg;
     scale: 1.08;
   }
 
   45% {
-    rotate: 4deg;
+    --spin: 4deg;
     scale: 1.08;
   }
 
   70% {
-    rotate: 0deg;
+    --spin: 0deg;
     scale: 1;
   }
 }
