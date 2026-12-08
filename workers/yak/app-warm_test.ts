@@ -1,9 +1,12 @@
-import { test } from '@yaks/testing'
+import { clock, equal, ok, test } from '@yaks/testing'
+import type { Bundle } from '@yaks/graph'
+import { within } from './defects.ts'
 import { assertEquals } from '@std/assert'
 import { warmApp, warmApps } from './app-warm.ts'
 import { WARMING } from './dispatch.ts'
 import type { App, Space } from './directory.ts'
 import type { Env } from './env.ts'
+import { STUCK } from './wake.ts'
 
 // An environment whose dispatch namespace records each start it is sent, and
 // fails them with `fails`, one each, until it runs out.
@@ -70,24 +73,41 @@ test('a page starts the first few of the apps it draws', async () => {
 
 let OPAQUE = 'internal error; reference = oec6j4s7j2824om86sf4d5s6'
 
-test('a start the namespace fails in its own words is sent once more', async () => {
-  let s = site(OPAQUE, 'Worker not found.')
-  let mail = app('mail')
-  warmApp(s.env, space, mail, 0)
-  await s.settled()
-  assertEquals(s.started.length, 2)
-  warmApp(s.env, space, mail, 1)
-  await s.settled()
-  assertEquals(s.started.length, 2)
+// How many starts `warmApp` sent and what was reported, a start failed with
+// each of `fails` in turn, one draw each, `apart` ms apart.
+let draws = async (apart: number, ...fails: string[]) => {
+  let s = site(...fails)
+  let rows: Bundle[] = []
+  let env = {
+    ...s.env,
+    ERRORS: {
+      send: (sample: Bundle[]) => (rows.push(...sample), Promise.resolve()),
+    },
+  } as Env
+  let mail = app('mail', 'worker.js')
+  let warn = console.warn
+  console.warn = () => {}
+  try {
+    for (let i = 0; i <= fails.length; i++) {
+      await within(env, {}, async () => {
+        warmApp(env, space, mail, i * apart)
+        await s.settled()
+      }, clock())
+    }
+  } finally {
+    console.warn = warn
+  }
+  let reported = rows.filter((r) => r.exception)
+    .map((r) => (r.exception as { value: string }).value)
+  return { started: s.started.length, reported }
+}
+
+test('a start the namespace refuses in its own words is tried on the next draw, unreported', async () => {
+  equal(await draws(60_000, OPAQUE, OPAQUE), { started: 3, reported: [] })
 })
 
-test('a start that fails twice is tried again on the next draw', async () => {
-  let s = site(OPAQUE, OPAQUE)
-  let mail = app('mail', 'worker.js')
-  warmApp(s.env, space, mail, 0)
-  await s.settled()
-  assertEquals(s.started.length, 2)
-  warmApp(s.env, space, mail, 1)
-  await s.settled()
-  assertEquals(s.started.length, 3)
+test('a start refused for as long as a wake is reported once, then waits', async () => {
+  let { reported } = await draws(STUCK / 2, OPAQUE, OPAQUE, OPAQUE, OPAQUE)
+  equal(reported.length, 1)
+  ok(reported[0].includes('the runtime has refused its start since'))
 })

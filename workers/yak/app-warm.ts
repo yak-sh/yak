@@ -10,7 +10,8 @@ import type { Env } from './env.ts'
 import { nowhere, script, scriptName, WARMING } from './dispatch.ts'
 import { ahead } from './door.ts'
 import { wake } from './used.ts'
-import { opaque } from '@yaks/durable-object/resets'
+import { refusals } from '@yaks/durable-object/resets'
+import { STUCK } from './wake.ts'
 import { spaceHost } from '@yaks/platform/host'
 
 // An app started in the last minute is still up: a page drawn again, or a
@@ -18,6 +19,17 @@ import { spaceHost } from '@yaks/platform/host'
 let WARM = 60_000
 let MOST = 1024
 let warm = new Map<string, number>()
+
+// The namespace can refuse a start in its own opaque words for a minute on
+// end: a lookup of a script never uploaded hung 5 s and failed so, twice a
+// minute apart, between lookups that answered `Worker not found` (bug
+// e1871a99). The next draw starts the app again, so a start is reported once
+// refused for as long as a wake is (wake.ts `STUCK`).
+let refused = refusals(STUCK, {
+  what: (key) => `app start ${key}`,
+  act: 'its start',
+  next: 'the next draw',
+})
 
 // The apps any one page starts, its first: a side lists a person's apps in
 // the order they reach for them.
@@ -40,28 +52,29 @@ export let warmApp = (
   wake(env, storeName(space, app))
   let { DISPATCH } = env
   if (!DISPATCH || app.worker === '') return
-  let start = () =>
-    script(DISPATCH, name, app, { person: null, role: null }).fetch(
-      new Request(`https://${spaceHost(env, space.slug)}/${app.slug}/`, {
-        method: 'HEAD',
-        headers: { [WARMING]: '1' },
-      }),
-    )
   ahead(
     async () => {
       try {
-        // The namespace can fail a start in its own opaque words: looking up
-        // a script that was never uploaded once hung 5 s and failed so,
-        // where every other lookup answered `Worker not found` (bug
-        // e1871a99). A start changes nothing, so it is sent once more on a
-        // fresh stub, and a second failure is reported.
-        return await start().catch((e) =>
-          opaque(e) ? start() : Promise.reject(e)
+        let started = await script(DISPATCH, name, app, {
+          person: null,
+          role: null,
+        }).fetch(
+          new Request(`https://${spaceHost(env, space.slug)}/${app.slug}/`, {
+            method: 'HEAD',
+            headers: { [WARMING]: '1' },
+          }),
         )
+        refused.answered(key)
+        return started
       } catch (error) {
-        if (nowhere(error)) return new Response(null)
+        if (nowhere(error)) {
+          refused.answered(key)
+          return new Response(null)
+        }
         if (warm.get(key) == now) warm.delete(key)
-        throw error
+        let failure = refused.refused(key, error, now)
+        if (failure == null) return new Response(null)
+        throw failure
       }
     },
     { request: 'app warm', app: app.eid },

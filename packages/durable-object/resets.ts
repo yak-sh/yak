@@ -283,6 +283,71 @@ export let starved = (e: unknown): boolean =>
 export let opaque = (e: unknown): e is Error =>
   e instanceof Error && OPAQUE.test(e.message)
 
+/** A caller's streaks of refused calls (`refusals`): `answered` ends a
+ * key's, `refused` answers the failure to report now, or null. */
+export type Refusals = {
+  answered: (key: string) => void
+  refused: (key: string, error: unknown, now: number) => unknown
+}
+
+/** What a refused call is, in the words its log line and report say:
+ * `wake yak-meter`, `its firing`, `the next tick`. */
+export type Refused = {
+  what: (key: string) => string
+  act: string
+  next: string
+}
+
+/**
+ * What a caller does with each call the runtime refused in its own opaque
+ * words (`opaque`), keyed by what it called: the failure to report now, or
+ * null for one that waits. The runtime refuses so for seconds to a minute
+ * while it moves what is called, and the caller tries again on its own (the
+ * next tick, the next draw): so it is a line in the log until the key has
+ * been refused for `stuck` ms, and then reported once, with the failure as
+ * its cause. Any other failure is reported at once. A streak is this
+ * isolate's, held in memory; a call that answers ends its key's.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * let warn = console.warn
+ * console.warn = () => {}
+ * let r = refusals(60_000, { what: (k) => `wake ${k}`, act: 'its firing', next: 'the next tick' })
+ * let refused = new Error('internal error; reference = abc')
+ * assertEquals(r.refused('meter', refused, 0), null)
+ * assertEquals((r.refused('meter', refused, 60_000) as Error).message,
+ *   'wake meter: the runtime has refused its firing since 1970-01-01T00:00:00.000Z')
+ * assertEquals(r.refused('meter', refused, 120_000), null)
+ * let other = new Error('boom')
+ * assertEquals(r.refused('meter', other, 0), other)
+ * console.warn = warn
+ * ```
+ */
+export let refusals = (stuck: number, say: Refused): Refusals => {
+  let streaks = new Map<string, { since: number; told: boolean }>()
+  return {
+    answered: (key: string) => void streaks.delete(key),
+    refused: (key: string, error: unknown, now: number): unknown => {
+      if (!opaque(error)) return error
+      let streak = streaks.get(key) ?? { since: now, told: false }
+      streaks.set(key, streak)
+      let since = new Date(streak.since).toISOString()
+      if (streak.told || now - streak.since < stuck) {
+        console.warn(
+          `${say.what(key)}: refused since ${since}: ${error.message}; ` +
+            `${say.next} tries again`,
+        )
+        return null
+      }
+      streak.told = true
+      return new Error(
+        `${say.what(key)}: the runtime has refused ${say.act} since ${since}`,
+        { cause: error },
+      )
+    },
+  }
+}
+
 // The pauses before a replayable call is sent again, one per resend, backing
 // off as Cloudflare's guidance for a Durable Object's retryable errors has
 // it. An object restarts for each newer deploy that reaches it, and each
