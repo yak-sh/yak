@@ -1,4 +1,4 @@
-import { equal, test } from '@yaks/testing'
+import { type Clock, clock, equal, test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import {
   type FetchLike,
@@ -28,6 +28,7 @@ let worker = (
     put?: (name: string) => Promise<void>
     match?: (name: string) => Promise<void>
   } = {},
+  time?: Clock,
 ) => {
   let stores = new Map<string, Map<string, Response>>()
   let cache = (name: string): Cache => {
@@ -98,7 +99,7 @@ let worker = (
     opens: (p) => (p as { url?: string }).url,
     shelled: (url) => new URL(url).pathname.startsWith('/manage'),
     ...more,
-  })
+  }, time)
   let waiting: Promise<unknown>[] = []
   let settled = async () => {
     while (waiting.length) await waiting.shift()
@@ -307,8 +308,72 @@ test('an embedded navigation stays with the browser even when the address has a 
   await w.settled()
 })
 
+test('a stalled picture cache cannot hold the cold document or cause a second fetch', async () => {
+  let time = clock()
+  for (let during of ['open', 'match']) {
+    let stalled = Promise.withResolvers<void>()
+    let hold = false
+    let waiting = () => hold ? stalled.promise : Promise.resolve()
+    let w = worker(
+      2,
+      {},
+      during == 'open' ? { open: waiting } : { match: waiting },
+      time,
+    )
+    let path = '/checks'
+    if (during == 'match') await w.leave(path, page('last seen'))
+    hold = true
+    let modes: (RequestMode | false)[] = []
+    w.site.set(path, (req) => {
+      modes.push(typeof req == 'object' && 'mode' in req && req.mode)
+      return Promise.resolve(new Response(page('current')))
+    })
+    let opened = w.open(path)
+    try {
+      await time.advance(249)
+      equal(w.asked, [])
+      await time.advance(1)
+      await time.advance(0)
+      equal(w.asked, [path])
+      equal(await opened, page('current'))
+    } finally {
+      hold = false
+      stalled.resolve()
+      await opened
+      await w.settled()
+      await time.advance(0)
+    }
+    equal(modes, ['navigate'])
+    equal(w.asked, [path])
+  }
+})
+
+test('an offline open still uses its picture when Cache Storage is slow', async () => {
+  let time = clock()
+  let stalled = Promise.withResolvers<void>()
+  let hold = false
+  let w = worker(2, {}, {
+    open: () => hold ? stalled.promise : Promise.resolve(),
+  }, time)
+  let path = '/checks'
+  await w.leave(path, page('last seen'))
+  w.navigator.onLine = false
+  hold = true
+  let opened = w.open(path)
+  try {
+    await time.advance(10_000)
+    equal(w.asked, [])
+    equal(time.pending(), 0)
+  } finally {
+    stalled.resolve()
+    await w.settled()
+  }
+  equal((await opened)?.includes('last seen'), true)
+})
+
 test('a kept picture draws while its fresh request is pending and takes its answer once', async () => {
-  let w = worker()
+  let time = clock()
+  let w = worker(2, {}, {}, time)
   let enabled = true
   w.scope.registration = {
     navigationPreload: {
@@ -326,6 +391,7 @@ test('a kept picture draws while its fresh request is pending and takes its answ
   w.site.set('/checks', () => network.promise)
   let drawn = await w.open('/checks')
   equal(drawn?.includes('as last seen'), true)
+  equal(time.pending(), 0)
   let fresh = w.ask('/checks', { fresh: true })
   network.resolve(new Response(page('fresh')))
   equal(await fresh, page('fresh'))

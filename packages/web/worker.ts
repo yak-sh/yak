@@ -7,7 +7,8 @@
  *   asks it (`FRESH`), for the bootstrap to take.
  * - A page opened with no picture of its own, at an address the site's
  *   shell stands for (`shelled`), is answered with the shell the same way:
- *   the newest one a page sent.
+ *   the newest one a page sent. A slow picture lookup falls back to the
+ *   original network navigation when online.
  * - A page sends snapshots while open (./keep.ts), and its picture is kept
  *   under its address, the newest `pages` of them.
  * - A file named by its bytes (`named`, a path prefix) never changes, so it
@@ -46,6 +47,7 @@
  *
  * @module
  */
+import { type Clock, system } from '@yaks/fp'
 import {
   BUILD_HEADER,
   FRESH,
@@ -286,6 +288,11 @@ export type PushLike = {
 // about half a minute.
 let PUSHED = 10_000
 
+// Give a picture a short head start; on Safari opening or reading Cache
+// Storage can take seconds, and a cold open cannot even ask for HTML until
+// the worker stops waiting for a picture.
+let PICTURE_WAIT = 250
+
 // How long a file waits on the kept files. Safari's Cache Storage can stall
 // for minutes, and a module held that long never runs: on 28 November an
 // Operator conversation drawn just after a release never started its chat.
@@ -294,7 +301,11 @@ let FILE_WAIT = 1_000
 
 /** Keep `scope`'s pages and files (see the module), now and as it runs. A
  * page open as the worker starts is its at once, so the page can be kept. */
-export let keeping = (scope: Scope, opts: Keeping): void => {
+export let keeping = (
+  scope: Scope,
+  opts: Keeping,
+  time: Clock = system,
+): void => {
   let { caches, location } = scope
   let pictures = opts.pictures ?? true
   let address = opts.address ?? ((url: string) => url)
@@ -578,11 +589,26 @@ export let keeping = (scope: Scope, opts: Keeping): void => {
       return reached(now)
     }
     if (unpictured.delete(key)) return network()
-    let drawn = await kept(key).catch((e) => {
-      tell(e)
+    let lookup = kept(key).catch((error) => {
+      tell(error)
       return undefined
     })
-    if (!drawn) return network()
+    let cancel: (() => void) | undefined
+    // Offline, a slow picture may be the only way to show this page.
+    let drawn = scope.navigator?.onLine == false
+      ? await lookup
+      : await Promise.race([
+        lookup,
+        new Promise<undefined>((done) =>
+          cancel = time.after(PICTURE_WAIT, () => done(undefined))
+        ),
+      ]).finally(() => cancel?.())
+    if (!drawn) {
+      // No picture was sent, so don't fetch a separate replacement if the
+      // cache wakes up later. Let go of the unread picture body instead.
+      void lookup.then((res) => res?.body?.cancel()).catch(() => {})
+      return network()
+    }
     // The picture's bootstrap reads its page whole before writing it over
     // the picture, at the address redirects end at, so the page is asked as
     // the bootstrap asks it past a stopped worker (`FRESH`): a site that
