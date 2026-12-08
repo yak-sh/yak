@@ -1,4 +1,4 @@
-import { recordTurn, turnAt, turnEnded } from './operator-timing.ts'
+import { recordTurn, timed, turnAt, turnEnded } from './operator-timing.ts'
 import { possessive } from '@yaks/text'
 import { BROWSER_VOICE } from '@yaks/platform/operator-voice'
 import { line } from '@yaks/query'
@@ -1998,52 +1998,54 @@ export let handleChannels = (
           )
         }
         let starting = Date.now()
-        let given = await operator.ask(
-          { person: request.person, administrative: access.administrative },
-          space,
-          {
-            say: body,
-            ...request.channel == HANDOFF && request.task ? { task } : {},
-          },
-          {
-            request: row.entity.eid,
-            input: request.retry,
-            task,
-            session: derivedEid('operator-session|' + row.entity.eid),
-            ...request.resume &&
-                (request.channel == PAGE || request.channel == 'chat')
-              ? {
-                resume: request.resume,
-                ...request.channel == PAGE && request.app
-                  ? { recordApp: request.app }
-                  : {},
-              }
-              : resuming
-              ? { resume }
-              : {},
-            files,
-            channel: request.channel,
-            ...request.channel == 'signup' ? { signup: request.address } : {},
-            ...confirmOf(request) ? { confirm: confirmOf(request) } : {},
-            ...unverifiedOf(request)
-              ? { unverified: unverifiedOf(request) }
-              : {},
-            framing,
-            from: FROM[request.channel]?.(request),
-            ...row.heard ? { heard: true } : {},
-            ...request.call ? { call: request.call } : {},
-            ...request.model ? { model: request.model } : {},
-            ...request.provider ? { provider: request.provider } : {},
-            // In a shared conversation, keep the input as its speaker's.
-            ...request.writer ? { by: request.writer } : {},
-            // Nobody asked for a break's fix, nor raised what another
-            // conversation did: the Operator did.
-            ...request.channel == HANDOFF
-              ? { by: request.from_space }
-              : OWN.has(request.channel)
-              ? { by: space.eid }
-              : {},
-          },
+        let { value: given, stages } = await timed(() =>
+          operator.ask(
+            { person: request.person, administrative: access.administrative },
+            space,
+            {
+              say: body,
+              ...request.channel == HANDOFF && request.task ? { task } : {},
+            },
+            {
+              request: row.entity.eid,
+              input: request.retry,
+              task,
+              session: derivedEid('operator-session|' + row.entity.eid),
+              ...request.resume &&
+                  (request.channel == PAGE || request.channel == 'chat')
+                ? {
+                  resume: request.resume,
+                  ...request.channel == PAGE && request.app
+                    ? { recordApp: request.app }
+                    : {},
+                }
+                : resuming
+                ? { resume }
+                : {},
+              files,
+              channel: request.channel,
+              ...request.channel == 'signup' ? { signup: request.address } : {},
+              ...confirmOf(request) ? { confirm: confirmOf(request) } : {},
+              ...unverifiedOf(request)
+                ? { unverified: unverifiedOf(request) }
+                : {},
+              framing,
+              from: FROM[request.channel]?.(request),
+              ...row.heard ? { heard: true } : {},
+              ...request.call ? { call: request.call } : {},
+              ...request.model ? { model: request.model } : {},
+              ...request.provider ? { provider: request.provider } : {},
+              // In a shared conversation, keep the input as its speaker's.
+              ...request.writer ? { by: request.writer } : {},
+              // Nobody asked for a break's fix, nor raised what another
+              // conversation did: the Operator did.
+              ...request.channel == HANDOFF
+                ? { by: request.from_space }
+                : OWN.has(request.channel)
+                ? { by: space.eid }
+                : {},
+            },
+          )
         )
         let stored = turnAt(row)
         let turn = {
@@ -2065,6 +2067,7 @@ export let handleChannels = (
             phase: fork ? 'conversation admission' : 'session admission',
             at: starting,
             ms: Date.now() - starting,
+            ...stages ? { stages } : {},
           },
           ...Number.isFinite(stored)
             ? [{

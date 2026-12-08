@@ -7,6 +7,7 @@ import {
   recording,
   recordTurn,
   stagedFor,
+  stagedSince,
   toolCalled,
   toolStaged,
   turnAt,
@@ -3764,10 +3765,10 @@ export let operating = (
         }
         // A step shared by several turns reports its tool's stages to each:
         // the ones its run named, and the waits it made.
-        let stages = work.phase == 'context' ? undefined : [
-          stagedFor(work.call),
-          waitedSince(work.at),
-        ].filter(Boolean).join(', ') || undefined
+        let stages = work.phase == 'context'
+          ? stagedSince(work.at)
+          : [stagedFor(work.call), waitedSince(work.at)].filter(Boolean)
+            .join(', ') || undefined
         let nested = work.phase == 'context' ? [] : calledFor(work.call)
         for (let turn of turns) {
           if (nested.length) recordTurn(env, turn, ...nested)
@@ -3780,6 +3781,7 @@ export let operating = (
                 at: work.at,
                 ms: work.ms,
                 key: 'context|' + work.ask,
+                ...stages ? { stages } : {},
               }
               : {
                 phase: work.name == 'fork' ? 'fork start' : 'tool',
@@ -4026,12 +4028,15 @@ export let operating = (
   // been, or the one a sign-up by text has; the model chosen for them; and
   // what is written beside them.
   let listening: Operator['listening'] = async (held, space, o = {}) => {
-    let selected = await readying(
-      held,
-      space,
-      o.model,
-      o.provider,
-      UNASKED.has(o.channel ?? ''),
+    let selected = reached(
+      'admit_ready',
+      await readying(
+        held,
+        space,
+        o.model,
+        o.provider,
+        UNASKED.has(o.channel ?? ''),
+      ),
     )
     let session = o.resume ??
       (o.signup
@@ -4040,6 +4045,7 @@ export let operating = (
     if (!await conversed(store, session)) {
       await started(session, held.person, space)
     }
+    reached('admit_session', null)
     return {
       session,
       using: usingOf(selected.model, selected.provider, o.effort),
@@ -4047,8 +4053,11 @@ export let operating = (
         let channel = words.channel?.name
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
-        return [
-          await carrying(
+        // Each is read apart from the others, at once: the session's row,
+        // and the notes beside the words (recall, decisions, Reads).
+        let none = Promise.resolve<Bundle[]>([])
+        let [carried, ...notes] = await Promise.all([
+          carrying(
             session,
             held,
             space,
@@ -4060,13 +4069,24 @@ export let operating = (
               ...o.signup ? { signup: o.signup } : {},
             },
             !o.signup && !o.resume,
-          ),
-          ...theirs ? await before(session, said, held, space) : [],
-          ...theirs ? await waiting(session, held, space) : [],
-          ...theirs || o.signup
-            ? await readsBeside(session, said, space, !!o.signup)
-            : [],
-        ]
+          ).then((b) => reached('admit_carried', b)),
+          theirs
+            ? before(session, said, held, space).then((b) =>
+              reached('admit_recalled', b)
+            )
+            : none,
+          theirs
+            ? waiting(session, held, space).then((b) =>
+              reached('admit_waiting', b)
+            )
+            : none,
+          theirs || o.signup
+            ? readsBeside(session, said, space, !!o.signup).then((b) =>
+              reached('admit_reads', b)
+            )
+            : none,
+        ])
+        return [carried, ...notes.flat()]
       },
       told: () => options.tell?.(session),
     }
@@ -4098,7 +4118,7 @@ export let operating = (
     // A person's words with no task are the next input of their one
     // conversation with the Operator.
     if (!named) {
-      let [kept] = await g.get([input], ['entry'])
+      let [kept] = reached('admit_kept', await g.get([input], ['entry']))
       let session = comp(kept, 'entry')?.session
       if (typeof session == 'string') return { task: '', session, input }
       let open = await listening(held, space, o)
@@ -4112,6 +4132,7 @@ export let operating = (
         await open.beside(given, { files: o.files, said: text }),
         { trusted: true },
       )
+      reached('admit_taken', null)
       open.told()
       return { task: '', session: open.session, input }
     }

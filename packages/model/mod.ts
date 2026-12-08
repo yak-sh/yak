@@ -310,6 +310,12 @@ export type Request = {
    * a tool loaded mid-conversation leaves the cached prefix whole. Unknown
    * where absent. */
   held?: string[]
+  /** with an `anchor`, the tokens the conversation it continues holds as its
+   * provider counted them: the anchor's own request's input and its reply's
+   * output. What the request adds is bounded on this side, so its whole
+   * input is bounded without asking the provider to count it
+   * ({@link requestBound}). Unknown where absent. */
+  history?: number
   /** the conversation this request continues, the same for each of its
    * requests, so a provider that keys its prompt cache by conversation finds
    * the prefix the last one cached */

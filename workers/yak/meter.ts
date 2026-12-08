@@ -27,6 +27,7 @@ import {
   retained,
 } from '@yaks/model'
 import { reserved, settled } from './model-spend.ts'
+import { BudgetError } from '@yaks/platform/operator-wait'
 import { outputTokens } from './model-tokens.ts'
 import { mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
@@ -270,11 +271,12 @@ export let CALL = 3_600_000
 // Bytes of streamed text a token covers on average.
 let BYTES = 4
 
-/** The input tokens a call is held for: its provider's own count of the
+/** The input tokens a call is held for where the space cannot afford its
+ * bound (@yaks/model `requestBound`): its provider's own count of the
  * request where it counts one, which is what it bills, anchored history
- * included; else the bound worked out from the request (@yaks/model
- * `requestBound`), which for an anchored request is the whole window. A
- * count that fails is a defect, and the call is held to the bound. */
+ * included; else the bound. A count is a round trip to the provider as long
+ * as a short reply's, so it is asked for only then. A count that fails is a
+ * defect, and the call is held to the bound. */
 let inputOf = async (
   model: Model,
   req: Parameters<Model>[0],
@@ -335,44 +337,58 @@ export let accounted = (
       let unbounded = !own && unboundable(req, tariff, window)
       if (unbounded) throw new ModelError('limit', unbounded)
       let call = req.call ?? mint()
-      reached('counting', null)
-      let [who, counted] = await Promise.all([
-        whose?.(req),
-        own
-          ? 0
-          : inputOf(model, req, window!).then((n) => reached('counted', n)),
-      ])
-      let { visitor, person } = who ?? {}
+      let { visitor, person } = await whose?.(req) ?? {}
+      // What may be held at `input` tokens. A quote on the request's bound
+      // that would cut the output asked, or take more than half of what is
+      // left (so a call beside it still fits), is none, and the provider
+      // counts.
+      let quoting = (input: number, bound: boolean) => (remaining: number) => {
+        if (own) return model.quote!(req, remaining) ?? null
+        // What the provider's own tools may add is reserved beside it.
+        let extra = model.hosted
+        let held = input + (extra?.input ?? 0)
+        let output = req.questions
+          ? window
+          : outputTokens(info, req.tokens, held)
+        let quote = affordable(
+          tariff!,
+          held,
+          remaining,
+          output,
+          extra?.searches,
+        )
+        if (bound && quote && quote.dollars > remaining / 2) return null
+        return (req.questions || bound) && quote?.tokens != output
+          ? null
+          : quote
+      }
+      let holding = (input: number, bound: boolean) =>
+        reserved(
+          { STORE: ns },
+          space,
+          quoting(input, bound),
+          call,
+          {
+            visitor,
+            person,
+            source,
+            likely: own ? undefined : likely(req, tariff!, Infinity),
+            until: new Date(Date.now() + CALL),
+          },
+        )
+      // Held at the request's bound, which needs no round trip; only a space
+      // that cannot afford it waits for the provider's count.
+      let countable = !own && !!model.count && window! > 0
       reached('reserving', null)
-      let hold = await reserved(
-        { STORE: ns },
-        space,
-        (remaining) => {
-          if (own) return model.quote!(req, remaining) ?? null
-          // What the provider's own tools may add is reserved beside it.
-          let extra = model.hosted
-          let input = counted + (extra?.input ?? 0)
-          let output = req.questions
-            ? window
-            : outputTokens(info, req.tokens, input)
-          let quote = affordable(
-            tariff!,
-            input,
-            remaining,
-            output,
-            extra?.searches,
-          )
-          return req.questions && quote?.tokens != output ? null : quote
-        },
-        call,
-        {
-          visitor,
-          person,
-          source,
-          likely: own ? undefined : likely(req, tariff!, Infinity),
-          until: new Date(Date.now() + CALL),
-        },
-      )
+      let hold: Awaited<ReturnType<typeof holding>>
+      try {
+        hold = await holding(own ? 0 : requestBound(req, window!), countable)
+      } catch (error) {
+        if (!countable || !(error instanceof BudgetError)) throw error
+        reached('counting', null)
+        let counted = reached('counted', await inputOf(model, req, window!))
+        hold = await holding(counted, false)
+      }
       reached('reserved', hold)
       let submitted = false, begun = false, output = false, written = 0
       let acknowledged = false

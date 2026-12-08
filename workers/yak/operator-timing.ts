@@ -9,7 +9,15 @@ import type { Bundle, Comp } from '@yaks/graph'
 import type { Model, Reply } from '@yaks/model'
 import { background, caught } from './defects.ts'
 import type { Env } from './env.ts'
-import { ambient, since, spansOf, type Tally } from './lib/hops.ts'
+import {
+  ambient,
+  since,
+  spansOf,
+  type Tally,
+  tallying,
+  traced,
+  tracing,
+} from './lib/hops.ts'
 import type { Called } from '@yaks/code-mode'
 
 export let recording = (env: Env) =>
@@ -93,6 +101,46 @@ export let waitedSince = (
       `${name};dur=${ms}${what ? `;desc="${described(what)}"` : ''}`
     ).join(', '),
   )
+}
+
+/** Where a part that began at `at` spent its time, as its stages: what it
+ * waited on (`waitedSince`), then each stage its step's tally reached in it
+ * (lib/hops.ts `reached`), `at_<stage>` with its ms from `at`. A part with
+ * no wait of its own to name, such as a turn's context, says by these which
+ * of its steps it was in when it was slow. */
+export let stagedSince = (
+  at: number,
+  tally = ambient(),
+): string | undefined => {
+  let ms = tally && since(tally)
+  if (!tally || ms == null) return
+  let begun = Date.now() - ms
+  let marks = [...tally]
+    .filter(([name]) => name.startsWith('at_'))
+    .map(([name, from]) => [name, Math.round(begun + from - at)] as const)
+    .filter(([, from]) => from >= 0)
+    .sort(([, a], [, b]) => a - b)
+    .map(([name, from]) => `${name};dur=${from}`)
+  return [waitedSince(at, tally), stagesOf(marks.join(', '))]
+    .filter(Boolean).join(', ') || undefined
+}
+
+/** `work`, run where its waits are traced: on the tally it runs on, or a
+ * fresh one where it runs on none; and the stages it passed
+ * (`stagedSince`). */
+export let timed = async <T>(
+  work: () => Promise<T>,
+): Promise<{ value: T; stages?: string }> => {
+  let at = Date.now()
+  let tally = ambient()
+  let run = async () => {
+    let value = await work()
+    return { value, stages: stagedSince(at) }
+  }
+  if (tally) return tracing(tally), await run()
+  let own: Tally = new Map()
+  traced(own)
+  return await tallying(own, run)
 }
 
 // A description stays inside its quotes; its commas stay, since stagesOf

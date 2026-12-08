@@ -332,6 +332,12 @@ let spans = new WeakMap<Tally, Span[]>()
  * overlapped. */
 export let traced = (tally: Tally) => void spans.set(tally, [])
 
+/** Trace `tally`'s waits from now on, where they are not traced already: a
+ * caller timing one stretch of a request keeps what the request traced. */
+export let tracing = (tally: Tally) => {
+  if (!spans.has(tally)) traced(tally)
+}
+
 /** The waits a traced request made, as they ended. */
 export let spansOf = (tally: Tally): Span[] => spans.get(tally) ?? []
 

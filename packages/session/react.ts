@@ -22,6 +22,7 @@ import { toolEid } from '@yaks/tools/result'
 import type { InputText } from './source.ts'
 import type { Steps } from '@yaks/tools/title'
 import type { Refusal } from '@yaks/tools'
+
 export { CallError as ToolError } from '@yaks/tools/errors'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
@@ -149,6 +150,15 @@ import { given, origins } from './answer.ts'
 import type { Attempt } from '@yaks/effects'
 import { StepHandoff } from './draining.ts'
 import { contextOf, type Figures, meterLine } from './meter.ts'
+
+/** The tokens an anchor's conversation holds, as its provider counted them:
+ * the anchored ask's input and its reply's output (@yaks/model
+ * `Request.history`); nothing where it kept no usage. */
+let historyOf = (ask: Bundle): { history?: number } => {
+  let usage = comp(ask, USAGE)
+  let n = Number(usage?.input_tokens) + Number(usage?.output_tokens)
+  return Number.isSafeInteger(n) && n > 0 ? { history: n } : {}
+}
 
 /** The caller, supplied by react rather than by model arguments, and a
  * signal that aborts when the process running the transcript is leaving: a
@@ -2367,7 +2377,7 @@ export let react = async (
       { name, description, parameters },
     ) => ({ name, description, parameters })),
     anchor: anchorId,
-    ...anchorId ? { held: heldTools } : {},
+    ...anchorId ? { held: heldTools, ...historyOf(asked!) } : {},
     conversation: session,
   }
   // Compact once the next request would fill `compactAt` of the model's

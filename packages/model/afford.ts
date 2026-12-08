@@ -106,16 +106,30 @@ export let likely = (
 }
 
 /** A request's input bound. An anchor continues a conversation the provider
- * holds, whose earlier turns this side cannot measure. */
+ * holds, whose earlier turns this side cannot measure: they weigh what the
+ * provider counted them at (`history`), or the whole window where that is
+ * unknown.
+ *
+ * ```ts
+ * import { requestBound } from '@yaks/model'
+ * import { equal } from '@yaks/testing'
+ * let req = { instructions: 'x'.repeat(100), items: [], tools: [] }
+ * let added = requestBound(req, 100_000)
+ * equal(requestBound({ ...req, anchor: 'r' }, 100_000), 100_000)
+ * equal(requestBound({ ...req, anchor: 'r', history: 300 }, 100_000), 300 + added)
+ * equal(requestBound({ ...req, anchor: 'r', history: 99_999 }, 100_000), 100_000)
+ * ```
+ */
 export let requestBound = (
-  req: Prompt & Pick<Request, 'anchor' | 'tools'>,
+  req: Prompt & Pick<Request, 'anchor' | 'history' | 'tools'>,
   context: number,
-): number =>
-  req.anchor ? context : promptBound(
-    promptOf(req),
-    context,
-    req.tools,
-  )
+): number => {
+  let added = promptBound(promptOf(req), context, req.tools)
+  if (!req.anchor) return added
+  return req.history == null || !(req.history >= 0)
+    ? context
+    : Math.min(context, req.history + added)
+}
 
 /** A request's price as it can be billed. A provider keeps the longest cache
  * lifetime it offers that is not over what the request asks

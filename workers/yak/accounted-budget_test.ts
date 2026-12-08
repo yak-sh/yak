@@ -166,6 +166,36 @@ test('two anchored turns counted by their provider both run on the last $2', asy
   assertAlmostEquals(await ending.used(), 18 + 2 * (0.225 + 0.02), 1e-9)
 })
 
+// The history its provider counted bounds an anchored turn's input, so a
+// space with room for that bound holds it without asking for a count.
+let roomy = await fixture(0, 3)
+test('an anchored turn whose history is known is held at its bound, with no count', async () => {
+  let counts = 0
+  let raw: Model = Object.assign(async (ask: Parameters<Model>[0]) => {
+    await ask.onSubmit!()
+    return {
+      id: 'answer',
+      model: ask.model,
+      items: [],
+      usage: { input_tokens: 90_000, output_tokens: 2000 },
+    }
+  }, {
+    info: () =>
+      Promise.resolve({
+        name: 'sol',
+        context: 500_000,
+        price: { input: 2, output: 10, cached: 0.1, cache_write: 2.5 },
+      }),
+    count: () => Promise.resolve(void counts++).then(() => 90_000),
+  })
+  let turn = { model: 'sol', items: [], tools: [], anchor: 'resp_1' }
+  let model = withModel(roomy.space, raw)
+  await model({ ...turn, history: 88_000 })
+  // Unknown history bounds it at the window, more than half of what is left.
+  await model(turn)
+  assertEquals(counts, 1)
+})
+
 let rejected = await fixture()
 let checkpoint = await fixture()
 let question = await fixture(0.1985)
