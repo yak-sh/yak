@@ -12,6 +12,7 @@
   let CSS = `
 :host {
   all: initial !important;
+  visibility: inherit !important;
   display: block !important;
   position: static !important;
 }

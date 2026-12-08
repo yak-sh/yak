@@ -79,6 +79,7 @@ export let appSidecarView = () =>
 let OWN = `
 :host {
   all: initial !important;
+  visibility: inherit !important;
   display: block !important;
   pointer-events: none !important;
 }
