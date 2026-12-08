@@ -2035,6 +2035,8 @@ if (import.meta.main) {
                   join(dir, 'bundle.ts'),
                   output,
                   meta,
+                  'index.ts',
+                  ...Object.keys(current),
                 ]),
             ),
           dir,

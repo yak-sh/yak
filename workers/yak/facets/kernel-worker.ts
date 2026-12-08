@@ -35,9 +35,13 @@ import {
   made,
   openFiles,
 } from './object-runtime.ts'
-import { Builder } from './builder-worker.ts'
-import { storeWorker } from './store-worker.ts'
+import { objectHosts } from '@yaks/platform/object-hosts'
 import { agentEnv, lending, scriptClasses } from './script-worker.ts'
+
+// The bundle sets these from the same namespace owners as its bindings.
+// An unbundled kernel still supplies both classes.
+declare const YAK_EXTERNAL_STORE: boolean
+declare const YAK_EXTERNAL_BUILDER: boolean
 
 let withGitPacks = (env: Env): Env => ({
   ...filed(env),
@@ -47,9 +51,6 @@ let withGitPacks = (env: Env): Env => ({
         .refresh(space, tip),
   },
 })
-
-export { BUILDER } from './builder-worker.ts'
-export { STORE } from './store-worker.ts'
 
 // What each deferred object answers: its class's own methods, every one of
 // which the tracker wraps (defects-runtime.ts `instrument`, @yaks/tracker/instrument). index_test.ts
@@ -156,7 +157,14 @@ export let classes: Record<string, Deferred> = {
         workerUpgrade,
       ),
   ),
-  Store: storeWorker(withGitPacks),
+  ...typeof YAK_EXTERNAL_STORE != 'undefined' && YAK_EXTERNAL_STORE ? {} : {
+    Store: {
+      base: Object,
+      methods: objectHosts.Store.methods,
+      load: async () =>
+        (await import('./store-worker.ts')).storeWorker(withGitPacks).load(),
+    },
+  },
   ObjectAssets: entered(WorkerEntrypoint, ['fetch'], (_ctx, env) => ({
     fetch: (req: Request) => env.ASSETS.fetch(req),
   })),
@@ -181,7 +189,13 @@ export let classes: Record<string, Deferred> = {
     load: async () =>
       made(await instrumented(import('../stream.ts').then((m) => m.Wire))),
   },
-  Builder,
+  ...typeof YAK_EXTERNAL_BUILDER != 'undefined' && YAK_EXTERNAL_BUILDER ? {} : {
+    Builder: {
+      base: Object,
+      methods: objectHosts.Builder.methods,
+      load: async () => (await import('./builder-worker.ts')).Builder.load(),
+    },
+  },
   // A person's page graph sockets (reach-door.ts `pageGraph`): the kernel
   // hands each tab's upgrade here, so no stateless invocation holds a socket
   // for the tab's life, which Cloudflare sheds.

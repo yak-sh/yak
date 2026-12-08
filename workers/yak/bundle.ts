@@ -11,6 +11,7 @@ import { dirname, join, resolve } from 'node:path'
 import { builtinModules } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { planned, scriptImports } from './assets.ts'
+import type { ObjectHost } from '@yaks/platform/object-hosts'
 
 /** The entry's static imports, leaving every dynamic door unopened. */
 export let closure = (meta: Metafile, entry: string): Set<string> => {
@@ -29,8 +30,11 @@ export let closure = (meta: Metafile, entry: string): Set<string> => {
 // The modules explicitly opened by an Updates read, plus the facets
 // operatorStore binds. Each root brings its static imports with it.
 let operatorRead = (meta: Metafile) => {
+  let operator = meta.inputs['operator-load.ts']
+  if (!operator) return
   let roots = new Set([
     'index.ts',
+    'builder-entry.ts',
     'build.ts',
     'defects-runtime.ts',
     'code-runtime.ts',
@@ -39,7 +43,7 @@ let operatorRead = (meta: Metafile) => {
     'operator-host.ts',
     'operator-api.ts',
     '../../packages/durable-object/alarm.ts',
-    ...meta.inputs['operator-load.ts'].imports
+    ...operator.imports
       .filter((i) => i.kind == 'dynamic-import').map((i) => i.path),
   ])
   let chunks = new Set(
@@ -97,6 +101,7 @@ export let options = (
   named: Record<string, string> = {},
   imports: Record<string, string[]> = {},
   entry = 'index.ts',
+  externalObjects: readonly ObjectHost[] = [],
 ): BuildOptions => ({
   absWorkingDir: root,
   entryPoints: [entry],
@@ -141,6 +146,8 @@ export let options = (
     'process.env.NODE_ENV': '"production"',
     YAK_NAMED: JSON.stringify(named),
     YAK_IMPORTS: JSON.stringify(imports),
+    YAK_EXTERNAL_STORE: String(externalObjects.includes('Store')),
+    YAK_EXTERNAL_BUILDER: String(externalObjects.includes('Builder')),
   },
 })
 
@@ -208,6 +215,7 @@ export let bundle = async (
   output: string,
   meta: string,
   entryPoint = 'index.ts',
+  externalObjects: readonly ObjectHost[] = [],
 ) => {
   let scratch = io.makeTempDirSync({
     dir: dirname(output),
@@ -217,11 +225,19 @@ export let bundle = async (
     let publicDir = join(root, 'public')
     let names = planned(publicDir).names
     let built = await build({
-      ...options(root, names, scriptImports(publicDir, names), entryPoint),
+      ...options(
+        root,
+        names,
+        scriptImports(publicDir, names),
+        entryPoint,
+        externalObjects,
+      ),
       outdir: scratch,
     })
     let source = built.metafile!
-    if (entryPoint == 'index.ts') operatorRead(source)
+    if (entryPoint == 'index.ts' || entryPoint == 'builder-entry.ts') {
+      operatorRead(source)
+    }
     let entry = Object.keys(source.outputs).find((file) =>
       source.outputs[file].entryPoint == entryPoint
     )!
@@ -291,10 +307,16 @@ export let bundle = async (
 
 if (import.meta.main) {
   let root = dirname(fileURLToPath(import.meta.url))
-  let [output, meta, entry] = system.args
+  let [output, meta, entry, ...externalObjects] = system.args
   if (entry == 'query' || entry == 'public-serving') {
     await bundleServing(root, resolve(output), resolve(meta), entry)
   } else {
-    await bundle(root, resolve(output), resolve(meta), entry)
+    await bundle(
+      root,
+      resolve(output),
+      resolve(meta),
+      entry,
+      externalObjects as ObjectHost[],
+    )
   }
 }

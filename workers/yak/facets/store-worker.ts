@@ -1,19 +1,7 @@
 import type { Deferred } from '@yaks/workerd'
+import { objectHosts } from '@yaks/platform/object-hosts'
 import { filed, instrumented, made } from './object-runtime.ts'
 
-export let STORE = [
-  'tick',
-  'alarm',
-  'fetch',
-  'webSocketMessage',
-  'webSocketClose',
-  'webSocketError',
-  // @yaks/durable-object `Durable`'s own.
-  'specify',
-  'open',
-  'accept',
-  'enter',
-] as const
 // The Store, at every address the binding names — the directory at
 // `yak/platform` and every app's own beside it (T-33815). It carries the
 // DO's own name, so wrangler's migration list never moves (T-33807). Each
@@ -21,7 +9,7 @@ export let STORE = [
 // past its own catch, and what it reports itself, is a defect we hear about.
 export let storeWorker = (prepare = filed): Deferred => ({
   base: Object,
-  methods: STORE,
+  methods: objectHosts.Store.methods,
   load: async () =>
     made(
       await instrumented(import('../graph.ts').then((m) => m.Store)),

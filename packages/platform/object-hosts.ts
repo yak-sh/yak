@@ -13,18 +13,33 @@
  * for 61 to 122 s (jeff/sound and locustgrove/directory, Dec 4 to 7), past
  * every reader's 10 s deadline (door.ts `GRAPH_WAIT`). Five seconds lets the
  * calls in flight finish and keeps that wait inside the deadline. */
+let durableMethods = [
+  'specify',
+  'open',
+  'accept',
+  'enter',
+] as const
+
+let websocketMethods = [
+  'webSocketMessage',
+  'webSocketClose',
+  'webSocketError',
+] as const
+
 export let objectHosts = {
   Store: {
     binding: 'STORE',
     entry: 'store-entry.ts',
     update: { mode: 'deferred', max_delay: 5 },
     runtime: true,
+    methods: ['tick', 'alarm', 'fetch', ...websocketMethods, ...durableMethods],
   },
   Builder: {
     binding: 'BUILDER',
     entry: 'builder-entry.ts',
     update: { mode: 'deferred', max_delay: 1800 },
     runtime: false,
+    methods: ['wipe', 'alarm', 'fetch', ...websocketMethods, ...durableMethods],
   },
 } as const
 

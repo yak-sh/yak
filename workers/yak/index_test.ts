@@ -5,16 +5,15 @@ import { VERSION } from '@yaks/workerd'
 import { methods as answered } from '@yaks/tracker/instrument'
 import yak, * as entry from './index.ts'
 import {
-  BUILDER,
   CHATS,
   LEXICON,
   OUTLAST,
   PUBLIC_DIRECTORY,
   PURGER,
   REPL,
-  STORE,
   WIRE,
 } from './facets/kernel-worker.ts'
+import { objectHosts } from '@yaks/platform/object-hosts'
 import { Store } from './graph.ts'
 import { Wire } from './stream.ts'
 import { Builder } from './build.ts'
@@ -32,9 +31,9 @@ let methods = (C: { prototype: object }) =>
 test('each deferred object answers every method its class has', () => {
   equal(
     [
-      STORE,
+      objectHosts.Store.methods,
       WIRE,
-      BUILDER,
+      objectHosts.Builder.methods,
       PUBLIC_DIRECTORY,
       PURGER,
       OUTLAST,
