@@ -146,12 +146,33 @@ let COMMON = [
   'Notice',
 ]
 
-/** What `app_new` says of an app it staged without the kit: what the app
- * gives up and how any build takes it back. */
+// What a page of an app's own draws from, named where a blank app is told how
+// its files start: the parts a ledger, a list or a form is drawn with.
+let STARTS = {
+  ui: [
+    'AppShell',
+    'Button',
+    'Card',
+    'Form',
+    'Modal',
+    'Select',
+    'Rows',
+    'Empty',
+  ],
+  ux: ['Fields', 'Submit', 'Answer', 'useAnswered'],
+}
+
+/** What `app_new` says of an app it staged without the kit: that blank means
+ * no files, not no kit, and what the files written into it start from. */
 export let withoutKit = (t: Toolkit): string =>
   `It has no UI kit until its package.json names it: "@yaks/ui": "platform" and "@yaks/ux": "platform" give any build the kit's parts (${
     and([...COMMON.filter((p) => t.ui.includes(p)), 'the rest'])
-  }) in the app's own theme, and every @yaks package is a "platform" dependency the same way (guide with pages kits and toolkit).`
+  }) in the app's own theme, and every @yaks package is a "platform" dependency the same way (guide with pages kits and toolkit).
+Blank means no files are staged, not no kit. The files you write start from the kit like any yaks app: package.json names "@yaks/ui": "platform" and "@yaks/ux": "platform"; index.html holds <div id="app"> and loads main.tsx; main.tsx calls \`await wearStock()\` (from @yaks/ui/stock) and draws the app from @yaks/ui parts (${
+    STARTS.ui.filter((p) => t.ui.includes(p)).join(', ')
+  }) and @yaks/ux (${
+    STARTS.ux.filter((p) => t.ux.includes(p)).join(', ')
+  }), its own look set in theme.css (guide with page kits).`
 
 // The controls a page draws for itself, each with the parts that draw it.
 let CONTROLS: [RegExp, string, string[]][] = [
@@ -202,7 +223,7 @@ export let handRolled = (
     and(found.map((f) => `${f.path} draws ${and(f.drawn.map((d) => d.what))}`))
   } of its own, without the kit. Draw them with @yaks/ui's ${and(ui)}${
     ux.length ? `, and @yaks/ux's ${and(ux)}` : ''
-  }, in the app's own theme, before deploying, unless the person asked for controls of the app's own: name "@yaks/ui": "platform" in package.json and import the parts in a page module (guide with page kits).`
+  }, in the app's own theme, before deploying. Writing an app's own files, blank or not, still takes the kit: name "@yaks/ui": "platform" in package.json and import the parts in a page module (guide with page kits).`
 }
 
 /** Whether {@link handRolled} reads a file: a page source of the app's own. */

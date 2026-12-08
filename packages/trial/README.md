@@ -162,17 +162,19 @@ and `plan.personas: [false]`. In a behavior round, `variant{body}` supplies the
 opening instructions and `case{body, behavior}` supplies the user prompt and
 tool fixtures. Each `behavior.tools` entry is a model tool declaration (`name`,
 `description`, `parameters`) with a `fixtures` array. The first fixture matching
-its `args` and optional `after` actions returns its `reply`. Omit `args` for a
-catch-all reply. A call without a matching fixture is recorded as a refusal.
-`behavior.then` is the person's next message, given once the session's first
-tool call returns, so it arrives while the turn is still at work: the standing
-suite's `two-asks` case sends a second, unrelated ask that way and requires both
-done. `behavior.by` names whose words the case's messages are, as a person's are
-named; without it they come from an unknown sender, whom a persona may rightly
-refuse. `behavior.earlier` is the conversation before the case's message, each
-of the person's earlier messages with the replies it got (`said`, `answered`),
-already answered when the case begins: the standing suite's `ask-after-topic`
-case asks for a person right after an exchange about another topic.
+its `args`, its optional `contains` (pieces the call's own arguments hold, as a
+check's `contains` reads them) and its optional `after` actions returns its
+`reply`. Omit `args` for a catch-all reply. A call without a matching fixture is
+recorded as a refusal. `behavior.then` is the person's next message, given once
+the session's first tool call returns, so it arrives while the turn is still at
+work: the standing suite's `two-asks` case sends a second, unrelated ask that
+way and requires both done. `behavior.by` names whose words the case's messages
+are, as a person's are named; without it they come from an unknown sender, whom
+a persona may rightly refuse. `behavior.earlier` is the conversation before the
+case's message, each of the person's earlier messages with the replies it got
+(`said`, `answered`), already answered when the case begins: the standing
+suite's `ask-after-topic` case asks for a person right after an exchange about
+another topic.
 
 A long session is a case with `behavior.turns`, the person's messages after the
 case's, each given once the session has settled after the one before.

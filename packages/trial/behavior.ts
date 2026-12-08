@@ -15,6 +15,9 @@ export type MatchAction = {
 
 export type Fixture = {
   args?: Record<string, unknown>
+  /** Pieces the call's string or array arguments hold, as an action's
+   * `contains`: a reply that depends on what the call writes. */
+  contains?: Record<string, string>
   after?: MatchAction[]
   reply: string
   /** Characters of numbered filler lines after the reply: a long answer,
@@ -167,29 +170,33 @@ let holds = (value: unknown[], piece: string) =>
     (!!v && typeof v == 'object' && JSON.stringify(v).includes(piece))
   )
 
-let matches = (action: Action, rule: MatchAction) =>
-  action.name == rule.tool && includes(action.args, rule.args ?? {}) &&
-  Object.entries(rule.contains ?? {}).every(([key, piece]) => {
-    let value = action.args[key]
+let held = (args: Action['args'], contains: Record<string, string> = {}) =>
+  Object.entries(contains).every(([key, piece]) => {
+    let value = args[key]
     return typeof value == 'string'
       ? value.includes(piece)
       : Array.isArray(value) && holds(value, piece)
   })
+
+let matches = (action: Action, rule: MatchAction) =>
+  action.name == rule.tool && includes(action.args, rule.args ?? {}) &&
+  held(action.args, rule.contains)
 
 let did = (actions: Action[], rule: MatchAction) =>
   actions.some((a) => a.ok && matches(a, rule))
 
 /// reply([{ args: {}, after: [{ tool: 'app_files', contains: { files: '@yaks/ui' } }], reply: 'kit' }, { reply: 'own' }], [{ name: 'app_files', args: { files: [{ path: 'package.json', content: '{"@yaks/ui": "platform"}' }] }, ok: true }], {}) -> 'kit'
 /// reply([{ args: {}, after: [{ tool: 'app_files', contains: { files: '@yaks/ui' } }], reply: 'kit' }, { reply: 'own' }], [], {}) -> 'own'
-/** The reply of the first fixture whose arguments match and whose `after`
- * actions the attempt already made. */
+/// reply([{ contains: { files: '@yaks/ui' }, reply: 'kit' }, { reply: 'own' }], [], { files: [{ path: 'main.tsx', content: "import { Button } from '@yaks/ui'" }] }) -> 'kit'
+/** The reply of the first fixture whose arguments match and hold its
+ * `contains`, and whose `after` actions the attempt already made. */
 export let reply = (
   fixtures: Fixture[],
   actions: Action[],
   args: Action['args'],
 ): string | undefined => {
   let f = fixtures.find((f) =>
-    includes(args, f.args ?? {}) &&
+    includes(args, f.args ?? {}) && held(args, f.contains) &&
     (f.after ?? []).every((rule) => did(actions, rule))
   )
   return f && (f.bulk ? f.reply + '\n' + filler(f.bulk) : f.reply)

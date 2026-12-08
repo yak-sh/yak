@@ -88,7 +88,7 @@ test('a page drawing its own controls without the kit is told the parts that dra
       'index.html': '<form><button>Add</button></form><table></table>',
       'theme.css': 'button { color: red }',
     }),
-    'index.html draws buttons, a form and a table of its own, without the kit. Draw them with @yaks/ui\'s Button and Table, and @yaks/ux\'s Fields and Submit, in the app\'s own theme, before deploying, unless the person asked for controls of the app\'s own: name "@yaks/ui": "platform" in package.json and import the parts in a page module (guide with page kits).',
+    'index.html draws buttons, a form and a table of its own, without the kit. Draw them with @yaks/ui\'s Button and Table, and @yaks/ux\'s Fields and Submit, in the app\'s own theme, before deploying. Writing an app\'s own files, blank or not, still takes the kit: name "@yaks/ui": "platform" in package.json and import the parts in a page module (guide with page kits).',
   )
 })
 
@@ -128,8 +128,15 @@ test('an app is read for its own page sources, never what it vendored or built',
   ok(said!.startsWith('index.html draws buttons of its own'), said)
 })
 
-test('an app without the kit is told what it gave up and how to take it back', () => {
+test('an app without the kit is told what it gave up and what its own files start from', () => {
   let said = withoutKit(kit)
   ok(said.includes("kit's parts (Button, Modal, Table and the rest)"), said)
   ok(said.includes('"@yaks/ui": "platform"'), said)
+  ok(said.includes('Blank means no files are staged, not no kit.'), said)
+  ok(
+    said.includes(
+      'from @yaks/ui parts (Button, Modal) and @yaks/ux (Fields, Submit)',
+    ),
+    said,
+  )
 })
