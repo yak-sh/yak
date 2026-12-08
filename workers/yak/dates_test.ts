@@ -48,3 +48,15 @@ test('a time the server draws again has its tip said again', () => {
   dates(document as unknown as Document, now)
   equal(ago.getAttribute('data-tip'), 'Nov 6th, 2026, 3:42 PM')
 })
+
+test('a time in a drawing that says its moment keeps its words for the page to hydrate over', () => {
+  let { document } = parseHTML(
+    `<html><body><div data-drawn-at="${Date.parse(at)}">${
+      markup(h(Time, { at, now: Date.parse(at), timeZone: 'UTC' }))
+    }</div></body></html>`,
+  )
+  dates(document as unknown as Document, now)
+  let [ago] = document.querySelectorAll('time')
+  equal(ago.textContent, 'just now')
+  equal(ago.getAttribute('data-tip'), 'Nov 6th, 2026, 3:42 PM')
+})

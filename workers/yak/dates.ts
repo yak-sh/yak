@@ -9,7 +9,11 @@ let zoned = new WeakMap<Element, string>()
 
 /** Say server-drawn times again in the reader's clock and timezone: ages and
  * durations in words, and every tooltip, which a time inside a menu's trigger
- * lends the trigger. A written day stays the day it was drawn as. */
+ * lends the trigger. A written day stays the day it was drawn as. The words
+ * of a time in a drawing that says the moment it was drawn about
+ * (`data-drawn-at`, @yaks/ux Conversation) are its own: the page hydrates
+ * over it reading that moment, and words said here first would differ from
+ * what it draws. */
 export let dates = (doc: Document, now = Date.now()): void => {
   for (let time of doc.querySelectorAll<HTMLElement>('time.Time')) {
     let at = time.getAttribute('datetime') ?? ''
@@ -19,7 +23,8 @@ export let dates = (doc: Document, now = Date.now()): void => {
       short: time.hasAttribute('data-short'),
       timeZone: time.dataset.zone,
     }
-    if (face.lasting || time.hasAttribute('data-relative')) {
+    let own = !!time.closest('[data-drawn-at]')
+    if (!own && (face.lasting || time.hasAttribute('data-relative'))) {
       let words = said(at, face)
       if (time.textContent != words) time.textContent = words
     }
