@@ -15,7 +15,6 @@ test('every door the kernel opens imports only node modules the Worker has', asy
   let { metafile } = await build({
     ...options(root),
     outdir: join(root, '.modules-test'),
-    splitting: false,
     write: false,
     minify: false,
     sourcemap: false,

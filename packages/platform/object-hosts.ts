@@ -90,6 +90,7 @@ export let bindObjectHosts = (
 
 type Service = { binding: string; service: string; entrypoint?: string }
 type HostConfig = ObjectConfig & Record<string, unknown> & {
+  compatibility_flags?: string[]
   services?: Service[]
   vars?: Record<string, unknown>
   queues?: { producers?: unknown[]; consumers?: unknown[] }
@@ -163,7 +164,9 @@ export let objectHostConfig = (
     main: objectHosts[kind].entry,
     account_id: from.account_id ?? config.account_id,
     compatibility_date: from.compatibility_date ?? config.compatibility_date,
-    compatibility_flags: from.compatibility_flags ?? config.compatibility_flags,
+    compatibility_flags:
+      (from.compatibility_flags ?? config.compatibility_flags)
+        ?.filter((flag) => flag != 'new_module_registry'),
     limits: from.limits ?? config.limits,
     observability: from.observability ?? config.observability,
     workers_dev: false,

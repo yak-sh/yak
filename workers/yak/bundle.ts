@@ -1,6 +1,6 @@
-// The kernel ships as one ES module. esbuild leaves dynamic doors as deferred
-// initializers, so their code still evaluates on first use. Object hosts
-// group their eager imports and keep the rest in separate modules.
+// The Worker bundles group each entry's eager imports and keep the other
+// doors in separate modules, where the kernel's registry can compile them
+// on first use.
 import * as io from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { build, type BuildOptions, type Metafile, stop } from 'esbuild'
@@ -239,27 +239,21 @@ export let bundle = async (
     entryPoint,
     externalObjects,
   )
-  if (entryPoint == 'index.ts') {
-    try {
-      let built = await build({
-        ...base,
-        define: { ...base.define, YAK_HEAD_SCRIPTS: await headScripts() },
-        splitting: false,
-        outdir: output,
-      })
-      io.writeTextFileSync(meta, JSON.stringify(available(built.metafile!)))
-    } finally {
-      stop()
-    }
-    return
-  }
   let scratch = io.makeTempDirSync({
     dir: dirname(output),
     prefix: '.modules-',
   })
   try {
-    let built = await build({ ...base, outdir: scratch })
-    let source = built.metafile!
+    let built = await build({
+      ...base,
+      define: {
+        ...base.define,
+        ...entryPoint == 'index.ts' &&
+          { YAK_HEAD_SCRIPTS: await headScripts() },
+      },
+      outdir: scratch,
+    })
+    let source = available(built.metafile!)
     if (entryPoint == 'builder-entry.ts') operatorRead(source)
     let entry = Object.keys(source.outputs).find((file) =>
       source.outputs[file].entryPoint == entryPoint

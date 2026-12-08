@@ -43,6 +43,7 @@ test('the Builder owns its update policy and binds to peer and kernel services',
   let config = objectHostConfig(
     {
       account_id: 'account',
+      compatibility_flags: ['nodejs_compat', 'new_module_registry'],
       env: {
         staging: {
           routes: ['example.test'],
@@ -69,6 +70,7 @@ test('the Builder owns its update policy and binds to peer and kernel services',
     },
   )
   assertEquals(config.name, 'yak-builder-staging')
+  assertEquals(config.compatibility_flags, ['nodejs_compat'])
   assertEquals(config.vars, {
     APEX: 'yaks.fyi',
     WORKER_NAME: 'yak-builder-staging',
